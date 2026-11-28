@@ -6,7 +6,15 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
-(2026-11-28, session 74 / P38) was verified **PROVISIONED FROM SCRATCH
+(2026-11-29, session 76 / P39) was re-verified on a RECYCLED sandbox
+whose processes died but whose data survived — the §3 recovery path
+walked live (a rootless PG whose unclean shutdown had lost the EMPTY
+housekeeping subdirectories [pg_notify, pg_stat, pg_replslot, …]:
+recreate the missing empty dirs + WAL recovery runs + no re-initdb, no
+data loss, the roles/databases/schema intact at 37 dev tables) + fresh
+Redis per §5 (rebound to both loopbacks) + the venv + node_modules
+re-provisioned, then the full gate matrix reproduced exactly. The
+prior revision (2026-11-28, session 74 / P38) was verified **PROVISIONED FROM SCRATCH
 through this guide's own steps §1–§9** (the sandbox recycle had wiped the
 environment completely: fresh rootless PG 17 via §3's script, the ledgersg
 role + both databases + the v1.2.2 schema load, fresh Redis 8 per §5, the
@@ -203,6 +211,28 @@ live under `${PG_BASE}/log/`):
 # stop / restart: same command with "stop" / "restart"
 ```
 
+**P39 troubleshooting — the recycled-host recovery (walked live,
+session 76):** if the data directory SURVIVED an unclean shutdown (a
+killed VM/container — `PG_VERSION` still present) but the server
+refuses to start with `FATAL: could not open directory "pg_notify"`,
+the EMPTY housekeeping subdirectories were lost (some sandboxes/backup
+tools drop empty dirs). Recovery: recreate them and let WAL recovery
+run — no `initdb`, no data loss:
+
+```bash
+cd "${PG_BASE}/data"
+mkdir -p pg_commit_ts pg_dynshmem pg_notify pg_replslot pg_serial \
+         pg_snapshots pg_stat pg_stat_tmp pg_tblspc pg_twophase \
+         pg_logical/snapshots pg_logical/mappings
+chmod 700 pg_commit_ts pg_dynshmem pg_notify pg_replslot pg_serial \
+          pg_snapshots pg_stat pg_stat_tmp pg_tblspc pg_twophase
+"$PGBIN/pg_ctl" -D "${PG_BASE}/data" -l "${PG_BASE}/log/postgres.log" \
+    -w -t 30 -o "-p 5432" start
+# the log shows "database system was not properly shut down; automatic
+# recovery in progress" → "redo done" — then the roles/databases/schema
+# survive intact (verify with §4's own queries)
+```
+
 On another host, any PostgreSQL works — keep the `DB_*` values in
 `apps/backend/.env` in lockstep. See `skills/rootless-postgresql/SKILL.md`
 for the full runbook (the `skills/` folder is reference material, not part
@@ -308,7 +338,7 @@ python manage.py check     # 0 errors (1 known django_ratelimit W001)
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-11-28 P38): 1146 passed, 0 failed, 5 skipped
+# expected (post-2026-11-29 P39): 1159 passed, 0 failed, 5 skipped
 # (the P38 gates: the credit-note InvoiceNow gates + the Celery web-process
 #  wiring; the P37 gates: the credit-note reference truth; the P24-era suite
 #  was re-verified 969P on a fresh clone — the role `ledgersg_app` must

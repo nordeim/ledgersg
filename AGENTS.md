@@ -8,12 +8,14 @@ live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 74 / P38):
-- Backend: pytest 1146 passed / 0 failed / 5 skipped (1151 collected)
-  (+12: the P38 gates — the credit-note InvoiceNow gates + the Celery
-  web-process wiring; +20: the P37 gates — the credit-note reference
-  truth + the reason note; +25: the P36 gates — 13 Schematron arithmetic
-  rules, 12 tax-currency/Percent)
+Current truth (all gates executed and green, session 76 / P39):
+- Backend: pytest 1159 passed / 0 failed / 5 skipped (1164 collected)
+  (+13: the P39 gates — the emailed-PDF credit-note gates: the workflow-
+  layer unblocking + the email presentation truth; +12: the P38 gates —
+  the credit-note InvoiceNow gates + the Celery web-process wiring;
+  +20: the P37 gates — the credit-note reference truth + the reason
+  note; +25: the P36 gates — 13 Schematron arithmetic rules, 12
+  tax-currency/Percent)
 - Backend lint: the closed ruff classes at **0** across the WHOLE tree
   (the P30 production closure + the P31 extension + the P32 set:
   W291/W293 whitespace, I001 import order, F401 unused imports,
@@ -2421,3 +2423,46 @@ dispatch path is first exercised, exercise it LIVE against a
 configured org before calling it delivered (the plan's Phase 3 live
 contract re-verification is where this one surfaced — exactly what
 that step is for).
+
+## 2026-11-29 P39 Sprint — New Patterns & Lessons (session 76)
+
+### A Deferral's Rationale Is A Claim About The Codebase — Re-Audit It Before Trusting It
+The P39 headline: the P38 deferred register had registered "the emailed-PDF
+gate for credit notes" with the rationale "deferred because the UI
+advertises NO email affordance for credit notes (no broken promise —
+unlike the InvoiceNow button of H1)". That rationale was factually
+wrong — one browser probe on the demo credit note found the plain Send
+button rendering ENABLED (canSend gates on !isQuote + !isDraft +
+!isVoid + contact.email — it excludes QUOTES, not credit notes), and
+one API probe found the 400. The defect class: a deferral is not a
+neutral "later" — its rationale is a factual assertion about the
+codebase ("no UI affordance exists"), written by an auditor who checked
+one affordance (the InvoiceNow button, the sprint's focus) and assumed
+the rest. The sibling affordance on the same page was never probed.
+The lesson: when a deferred register item's rationale names a
+NEGATIVE ("no affordance", "unreachable", "no consumer"), re-verify the
+negative with the cheapest possible probe BEFORE building the next
+sprint on it — a deferral rationale that has gone stale silently
+converts a "nice-to-have widening" into a standing broken promise.
+The corollary: when a sprint widens one gate on a surface, sweep the
+SAME surface's sibling gates and sibling affordances in the same pass
+(the P38 sweep checked the InvoiceNow button; the P39 sweep of the
+email button found the register's own error). And the second corollary:
+register rationales should cite WHERE they checked ("the detail page
+renders no Send-via-InvoiceNow for X" cites a probe; "no affordance"
+cites an assumption).
+
+### The Gate-Ordering Truth: Assertions Behind A Gate Are RED On The Base Tree
+The P39 TDD design step surfaced a subtlety worth naming: send_email's
+gates fire in order (type → status → recipients), so a test asserting
+"DRAFT credit notes are refused NAMING THE STATUS" is RED on the base
+tree — not because the status gate is broken, but because the TYPE gate
+fires first and its refusal message names the type. The failure output
+looks like a message mismatch, not a gate defect. The lesson: when
+writing gate-widening specs, run the gate-ordering analysis FIRST (the
+P38 plan's own step) and classify each assertion: does it test a gate
+the type gate SITS IN FRONT OF? If yes, it is a RED gate on the base
+tree (it will only pass once the type gate opens), NOT a control —
+mixing the two mislabels the evidence and can hide a genuinely broken
+downstream gate behind an expected-RED. The controls are only the
+assertions whose gates fire INDEPENDENTLY of the widened one.

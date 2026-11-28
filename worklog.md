@@ -2443,3 +2443,120 @@ the NULL-context SELECT tradeoff; H-05b models; PaymentsTab prefill;
 the TanStack incompatibility; the membership-cache window; the P20-era
 FE-M2/M3 designs; CI hardening (the mypy gate); the version-story
 reconciliation — the P21–P37 deferred registers carry forward unchanged.
+
+## Session 76 — P39 Sprint: the emailed-PDF credit-note gates + the email presentation truth (2026-11-29)
+
+**Base:** `10f4af4d` (main — post-P38 + the session-75 log) · **Plan:**
+`docs/REMEDIATION_PLAN_2026-11-29_P39.md` · **Report:**
+`docs/REMEDIATION_2026-11-29_P39_REPORT.md` · **Session log:**
+`docs/session_76.md`
+
+### Environment — the recycled-sandbox recovery (walked live, now in DEPLOYMENT.md §3)
+
+The sandbox recycle killed every process but KEPT the file trees. PG 17's
+data directory survived intact (the roles, both databases, the v1.2.2
+schema at 37 dev tables) — but the unclean shutdown had lost the EMPTY
+housekeeping subdirectories (pg_notify, pg_stat, pg_replslot,
+pg_logical/snapshots, …): the server refused to start until the set was
+recreated, then WAL recovery completed with no data loss and no
+re-initdb. Redis 8.0.2 relaunched on BOTH loopbacks (the
+`bind 127.0.0.1 ::1` conf-file form — the comma `--bind` value fails DNS
+here and the repeated `--bind` flag keeps only the last). The venv +
+node_modules + Playwright re-provisioned; the demo substrate
+re-bootstrapped (CN-00001 → INV-00001 verified); the dev stack daemonized
+(:8000, :8001 RLS as `ledgersg_app`, :3000).
+
+### Baseline reproduction — every documented gate exact
+
+backend **1146P/0F/5S (30.20s)** · vitest **698/698 (85 files)** · tsc 0 ·
+whole-tree eslint **0E/0W** · live e2e:full **43/43 (2.7m)** · rls_smoke
+**13/13** · mobile-nav **17/17** (the forty-sixth settlement) + the
+`translate` probe PASS — **the named mobile-nav focus re-settled: no
+TailwindCSS v4 bug** (the Tailwind-V4 validation report + the
+nextjs16-tailwind4/tailwind-patterns skills consulted) ·
+`make lint-mechanical` exit 0 · ruff production **148** / tests **73**
+exact · npm audit **0** · build:server green + prod-CSP **5/5**. The
+standing test-suite task verified IN PLACE (vitest + playwright configs
+driving 698 + 43 specs).
+
+### Audit (Mode C) — 0 Critical / 2 High / 1 Low (all reproduced live at both layers)
+
+The P38 slice re-audited clean in source (both InvoiceNow gates + the
+Celery wiring). The fresh sweep — the EMAIL channel, the sibling the P38
+register registered:
+
+- **H1 — the emailed-PDF credit-note workflow block.** The P38 deferred
+  register's rationale ("the UI advertises NO email affordance for
+  credit notes") was factually wrong: a live browser probe on CN-00001
+  found the plain Send button rendering ENABLED (`canSend` excludes
+  quotes, not credit notes) while the live API probe returned the 400
+  ("Only SALES_INVOICE documents can be emailed as tax invoices" — the
+  P18/BE-L5 gate, calibrated pre-P37 when the PDF rendered the raw enum
+  as the heading; its rationale expired when P37 made the PDF truthful).
+- **H2 — the email presentation truth.** The email layer was
+  invoice-hardcoded end to end (the subject "Invoice CN-…", the body
+  "your invoice"/"Amount Due:", the response copy) — widening H1 alone
+  would have created the mislabelling defect (the P38 costume lesson).
+- **L1 — the unguarded due_date.** The email body renders "Due Date:
+  None" for a NULL due_date (the column is nullable; the PATCH surface
+  accepts allow_null; the PDF template always guards).
+
+### Remediation executed (TDD — 1 new spec, 8 RED gates + 5 controls, +13)
+
+The gate-ordering analysis (the P38 plan's own step) classified the
+DRAFT/VOID-CN and no-recipient gates as RED on the base tree (they stop
+at the type gate, never reaching the gates their asserts name). RED
+confirmed for exactly the right reasons (the refusal message; the
+'Invoice …' != 'Credit note …' subject). GREEN: the send-email type
+gate widened to the emailable set **{SALES_INVOICE, SALES_CREDIT_NOTE}**
+(quotes + inbound types still refused); `DOCUMENT_TYPES`'s central
+`email_noun` entry; the subject/body/response copy carry the document's
+own noun — **byte-identical on the invoice path** (the pinned
+contract); the guarded Due Date line; the docstrings + the type-true
+log line.
+
+### The live contract re-verification
+
+`POST /documents/{CN-00001}/send/` → **200 `sent:true`** with the eager
+console backend carrying the type-true email (the subject "Credit note
+CN-00001 from Ledger Demo Pte Ltd"; the body "your credit note" +
+"Total: SGD 272.5000"). The journey 400 → 200 is the sprint's evidence
+chain. The browser surface: the credit-note detail page's Send button
+click → the success toast + "Successfully sent credit note CN-00001 …"
+in the backend log.
+
+### Final gate (all verified, executed)
+
+backend **1159P/0F/5S** (+13) · vitest **698/698 (85 files)** · tsc 0 ·
+whole-tree eslint **0 errors / 0 warnings** · **e2e:full 43P/0F/0S** ·
+**rls_smoke 13/13 as `ledgersg_app`** · **mobile-nav 17/17** (the
+forty-seventh settlement) · the `translate` probe re-PASS · **npm audit
+0 across dev+prod** · build:server green + **prod-CSP 5/5** · ruff
+production **148** / tests **73** (unchanged — no lint class touched) ·
+schema v1.2.2 (no DDL). 8 DOM-verified + pixel-verified screenshots
+(264-271, variance 5226–6402) — the feature captures: the credit-note
+detail page with the now-honest Send button + the byte-stable invoice
+detail. The `.env.example`s re-verified truthful (zero new env readers —
+the fixes read DB fields + the type registry).
+
+### Deferred (registered, not dropped)
+
+The ruff semantic batch — **148 production findings** (unchanged: the UP
+typing batch ×105 [mypy-gate precondition], E501 ×38 + the format axis,
+S110 ×4, N818 ×1); the tests/-tree residual — **73** (E501×73 only);
+**NEW: the credit-note UI presentation semantics** (the payment-state
+block renders "Amount Due" on credit notes; the API detail serializer
+omits `related_document` — the original-invoice reference invisible in
+the web surface; presentation semantics only, both deferred as additive
+FE/serializer passes with their own vitest pins); the `unit_code`
+modeling gap; the Invoice-path BillingReference declaration;
+BR-CO-11/12/18 (each with its registered precondition); the Storecove
+adapter's outbound call (the registered unverifiable item); the
+`/accounts/search/` limit-contract migration; the capped-default flip;
+the audit-log INSERT policy (DDL); BE-L3/BE-L4 locking; the CSV errors[]
+strings; dead-letter design; UEN checksum; the NULL-context SELECT
+tradeoff; H-05b models; PaymentsTab prefill; the TanStack
+incompatibility; the membership-cache window; the P20-era FE-M2/M3
+designs; the credit-note allocation-model decision (P8's register); CI
+hardening (the mypy gate); the version-story reconciliation — the
+P21–P38 deferred registers carry forward unchanged.

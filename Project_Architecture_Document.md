@@ -1,7 +1,7 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.28.0
+> **Version**: 3.29.0
 > **Last Updated**: 2026-11-28
 > **P38 note**: the credit-note InvoiceNow gates — both workflow entry points (send-invoicenow's type gate + approve_document's auto-transmit condition) widened to the outbound transmittable set {SALES_INVOICE, SALES_CREDIT_NOTE} while the quotes + inbound PURCHASE_* types stay refused; verified live: the real demo credit note queues 200/QUEUED. + the Celery web-process wiring — the canonical `from .celery import app as celery_app` import in `config/__init__.py` (the pre-P38 empty package left every WSGI-process @shared_task on Celery's DEFAULT amqp app: the first real queue_task dispatch 500'd) — see `docs/REMEDIATION_PLAN_2026-11-28_P38.md`.
 >
@@ -63,7 +63,7 @@
 ### Key Metrics (P36, 2026-11-28)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **1,887 Tests Passing** | 1146 Backend + 698 Frontend unit + 43 e2e (11 always + 32 backend-gated; 43/43 live-green, deterministic, incl. the fresh-DB first-run proof) + the 13-step runtime-role smoke |
+| **Test Coverage** | **1,900 Tests Passing** | 1159 Backend + 698 Frontend unit + 43 e2e (11 always + 32 backend-gated; 43/43 live-green, deterministic, incl. the fresh-DB first-run proof) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 29 Tables + 1 View (+2 token-blacklist), Row-Level Security Enforced |
@@ -73,7 +73,7 @@
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
 | **Frontend Unit** | 698 (85 files) | 100% | Vitest + RTL (on vitest 4.1.12 — the P23 advisory closure) | ✅ Passing |
-| **Backend (pytest)** | 1146 passed / 5 skipped (1151 collected) | 100% of run | pytest | ✅ Passing |
+| **Backend (pytest)** | 1159 passed / 5 skipped (1164 collected) | 100% of run | pytest | ✅ Passing |
 | **E2E (Playwright)** | 43 (11 always + 32 backend-gated) | 100% live | Playwright | ✅ Passing |
 | **Total Passing** | **1,887** | — | Mixed | ✅ Verified |
 
