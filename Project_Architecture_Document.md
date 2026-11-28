@@ -1,8 +1,9 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.29.0
-> **Last Updated**: 2026-11-28
+> **Version**: 3.30.0
+> **Last Updated**: 2026-11-29
+> **P40 note**: the credit-note web presentation truth — the document detail response now carries the nested `related_document` {id, document_number, issue_date} (the operator surface finally sees the original-invoice reference the customer-facing PDF has carried since P37; `get_document` select_relateds the FK so the reference rides the detail SELECT), the credit-note payment state carries its own vocabulary (Amount Applied / Amount Unapplied, neutral styling — the invoice path byte-identical), the invoices list carries a type filter (the credit-note entry path that never existed — the default view byte-identical to the P9/C-2 lockout), and the void dialog's noun derives from the document type — see `docs/REMEDIATION_PLAN_2026-11-29_P40.md`.
 > **P38 note**: the credit-note InvoiceNow gates — both workflow entry points (send-invoicenow's type gate + approve_document's auto-transmit condition) widened to the outbound transmittable set {SALES_INVOICE, SALES_CREDIT_NOTE} while the quotes + inbound PURCHASE_* types stay refused; verified live: the real demo credit note queues 200/QUEUED. + the Celery web-process wiring — the canonical `from .celery import app as celery_app` import in `config/__init__.py` (the pre-P38 empty package left every WSGI-process @shared_task on Celery's DEFAULT amqp app: the first real queue_task dispatch 500'd) — see `docs/REMEDIATION_PLAN_2026-11-28_P38.md`.
 >
 > **P37 note**: the credit-note reference truth — the original-invoice reference (the IBG-03 group) wired through every presentation layer: the mapper threads the DB's related_document (guaranteed since P14), the generator emits cac:BillingReference/cac:InvoiceDocumentReference (number + issue date) in the UBL position, the XSDs declare the shape, BR-SG-07 pins the presence floor on every CreditNote root, the PDF renders the reference block under a CREDIT NOTE heading, and the reason note rides as cbc:Note (the BR-111-GST-SG surface) — see `docs/REMEDIATION_PLAN_2026-11-28_P37.md`.
@@ -63,7 +64,7 @@
 ### Key Metrics (P36, 2026-11-28)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **1,900 Tests Passing** | 1159 Backend + 698 Frontend unit + 43 e2e (11 always + 32 backend-gated; 43/43 live-green, deterministic, incl. the fresh-DB first-run proof) + the 13-step runtime-role smoke |
+| **Test Coverage** | **1,921 Tests Passing** | 1166 Backend + 710 Frontend unit + 45 e2e (11 always + 34 backend-gated; 45/45 live-green, deterministic, incl. the fresh-DB first-run proof + the P40 credit-notes journey) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 29 Tables + 1 View (+2 token-blacklist), Row-Level Security Enforced |
@@ -72,9 +73,9 @@
 ### Test Breakdown
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
-| **Frontend Unit** | 698 (85 files) | 100% | Vitest + RTL (on vitest 4.1.12 — the P23 advisory closure) | ✅ Passing |
-| **Backend (pytest)** | 1159 passed / 5 skipped (1164 collected) | 100% of run | pytest | ✅ Passing |
-| **E2E (Playwright)** | 43 (11 always + 32 backend-gated) | 100% live | Playwright | ✅ Passing |
+| **Frontend Unit** | 710 (86 files) | 100% | Vitest + RTL (on vitest 4.1.12 — the P23 advisory closure) | ✅ Passing |
+| **Backend (pytest)** | 1166 passed / 5 skipped | 100% of run | pytest | ✅ Passing |
+| **E2E (Playwright)** | 45 (11 always + 34 backend-gated) | 100% live | Playwright | ✅ Passing |
 | **Total Passing** | **1,887** | — | Mixed | ✅ Verified |
 
 ---
@@ -257,7 +258,7 @@ ledgersg/   (repo root — clone anywhere; the P13-era absolute path is retired)
 ### Page Data Truth (P6/C-5 — all pages render real backend data)
 Every dashboard page is wired to the real API — mock fixtures are deleted:
 *   **Invoices list** (P5): `useInvoices` → `{results, count}` list contract.
-*   **Invoice detail** (P6): `useInvoice` → detail serializer incl. `amount_paid`/`amount_due` (F-11); approve/void/send mutations; `await params` in the page component (route params are a Promise in this Next.js version).
+*   **Invoice detail** (P6): `useInvoice` → detail serializer incl. `amount_paid`/`amount_due` (F-11) + the nested `related_document` {id, document_number, issue_date} (P40 — the linked Original badge on credit notes); the credit-note payment state renders Amount Applied/Amount Unapplied (P40); approve/void/send mutations; `await params` in the page component (route params are a Promise in this Next.js version).
 *   **General ledger** (P6): `useLedger` → the flat line-level `journal-entries/ledger/` endpoint (one row per journal line; the aggregated entries list cannot drive a line-level table).
 *   **Settings** (P6): `useOrganisation` → org detail + allowlisted PATCH updates + GST register/deregister (the GST endpoints seed the GST control accounts).
 *   **Invoice actions** (P7): the detail page exposes Approve / Void (REQUIRED-reason dialog) / Send email / Send via InvoiceNow (with live status badge) / PDF download / Print; error toasts surface the backend's real messages (`{error:{message}}` envelope parsed by the api-client).

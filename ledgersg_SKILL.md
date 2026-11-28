@@ -1,9 +1,9 @@
 ---
 name: ledgersg
 description: "Engineering skill for the LedgerSG codebase — a SQL-First, double-entry accounting platform for Singapore SMBs (Django 6 + DRF + Next.js 16 + PostgreSQL 16 RLS). Captures the architecture, the hard lessons of the 2026-11-21 P0+P1+P2+P3+P4 remediations, testing prerequisites and gates, and the debugging guide a future agent needs before touching financial code."
-version: 2.26.0
+version: 2.27.0
 last_updated: 2026-11-28
-project_state: "P39 remediated; all gates green — 1159 backend tests (0 failed, 5 skipped; +13 the P39 gates: the emailed-PDF credit-note gates [the send-email type gate refused every non-SALES_INVOICE while the UI's plain Send button rendered enabled on APPROVED credit notes — the P38 deferred register's no-affordance rationale was live-disproven; now the gate carries the emailable set {SALES_INVOICE, SALES_CREDIT_NOTE} and the email subject/body/response copy carry the document's own noun — the P37 PDF pattern applied to the email layer; quotes + inbound types still refused]; +12 the P38 gates: the credit-note InvoiceNow gates + the Celery web-process wiring [both carry forward green]) frontend 698 vitest (85 files) + 43 e2e (43/43 live) — P38 headline: the credit-note InvoiceNow gates; carries the P37 state forward — 1134 backend tests (+20: the credit-note reference truth [the BillingReference wiring + BR-SG-07 + the PDF presentation + the cbc:Note reason note]); carries the P36 state forward — 1114 backend tests (+25: the Peppol arithmetic truth); carries the P35 state forward — 1089 backend tests (+16: the Schematron business-rule truth + the transmission failure-path truth); carries the P34 state forward — 1073 backend tests (+26: the credit-note Peppol truth + the ISO-4217 currency-input vocabulary); carries the P33 state forward — 1047 backend tests (+11: the currency-truth gates)"
+project_state: "P40 remediated; all gates green — 1166 backend tests (0 failed, 5 skipped; +7 the P40 gates: the credit-note web presentation truth [the original-invoice reference now rides the document detail response — the nested related_document {id, document_number, issue_date} + the linked Original badge on the web detail page; the credit-note payment state carries its own vocabulary Amount Applied/Amount Unapplied; the invoices list carries a type filter — the credit-note entry path that never existed; the void dialog's type-true noun]; +13 the P39 gates: the emailed-PDF credit-note gates [the send-email type gate refused every non-SALES_INVOICE while the UI's plain Send button rendered enabled on APPROVED credit notes — the P38 deferred register's no-affordance rationale was live-disproven; now the gate carries the emailable set {SALES_INVOICE, SALES_CREDIT_NOTE} and the email subject/body/response copy carry the document's own noun — the P37 PDF pattern applied to the email layer; quotes + inbound types still refused]; +12 the P38 gates: the credit-note InvoiceNow gates + the Celery web-process wiring [both carry forward green]) frontend 710 vitest (86 files) + 45 e2e (45/45 live) — P39 headline: the emailed-PDF credit-note gates; P38 headline: the credit-note InvoiceNow gates; carries the P37 state forward — 1134 backend tests (+20: the credit-note reference truth [the BillingReference wiring + BR-SG-07 + the PDF presentation + the cbc:Note reason note]); carries the P36 state forward — 1114 backend tests (+25: the Peppol arithmetic truth); carries the P35 state forward — 1089 backend tests (+16: the Schematron business-rule truth + the transmission failure-path truth); carries the P34 state forward — 1073 backend tests (+26: the credit-note Peppol truth + the ISO-4217 currency-input vocabulary); carries the P33 state forward — 1047 backend tests (+11: the currency-truth gates)"
 ---
 
 # LedgerSG — Engineering Skill
@@ -77,7 +77,7 @@ cd apps/backend
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# Current state (2026-11-29, post-P39): 0 failed, 1159 passed, 5 skipped — SUITE GREEN (+13 the P39 gates: the emailed-PDF credit-note gates — the workflow-layer unblocking + the email presentation truth; +12 the P38 gates; +20 the P37 gates; +25 the P36 gates); the closed ruff classes at 0 across the WHOLE tree (production + tests; make lint-mechanical / the CI step — the extended P32 class set)
+# Current state (2026-11-29, post-P40): 0 failed, 1166 passed, 5 skipped — SUITE GREEN (+7 the P40 gates: the credit-note web presentation truth — the original-invoice reference on the detail serializer + the bounded query seam; +13 the P39 gates: the emailed-PDF credit-note gates; +12 the P38 gates; +20 the P37 gates; +25 the P36 gates); the closed ruff classes at 0 across the WHOLE tree (production + tests; make lint-mechanical / the CI step — the extended P32 class set)
 pytest tests/invariants -q   # 34 gates: atomic rollback (+ the P13 handler-layer
                              # rollback + reversal-atomicity + sub-mil tolerance
                              # gates), void net-zero, F5 tie-out, schema
@@ -91,7 +91,7 @@ pytest tests/security -q     # 83 passed + 3 skipped: RLS transaction isolation,
                              # session_hint contracts
 ```
 
-Frontend gates (`apps/web`): `npm test` (698 vitest, 85 files — on vitest 4.1.12, the P23
+Frontend gates (`apps/web`): `npm test` (710 vitest, 86 files — on vitest 4.1.12, the P23
 advisory closure), `npm run typecheck` (tsc, 0
 errors), `npm run test:e2e` (playwright; 11 tests green without a backend —
 31 backend-gated specs skip with reasons), `npm run test:e2e:full` (all 43 —

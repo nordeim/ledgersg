@@ -8,14 +8,14 @@ live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 76 / P39):
-- Backend: pytest 1159 passed / 0 failed / 5 skipped (1164 collected)
-  (+13: the P39 gates — the emailed-PDF credit-note gates: the workflow-
-  layer unblocking + the email presentation truth; +12: the P38 gates —
-  the credit-note InvoiceNow gates + the Celery web-process wiring;
-  +20: the P37 gates — the credit-note reference truth + the reason
-  note; +25: the P36 gates — 13 Schematron arithmetic rules, 12
-  tax-currency/Percent)
+Current truth (all gates executed and green, session 79 / P40):
+- Backend: pytest 1166 passed / 0 failed / 5 skipped
+  (+7: the P40 gates — the credit-note web presentation truth: the
+  original-invoice reference on the document detail serializer + the
+  bounded query seam; +13: the P39 gates — the emailed-PDF credit-note
+  gates: the workflow-layer unblocking + the email presentation truth;
+  +12: the P38 gates — the credit-note InvoiceNow gates + the Celery
+  web-process wiring)
 - Backend lint: the closed ruff classes at **0** across the WHOLE tree
   (the P30 production closure + the P31 extension + the P32 set:
   W291/W293 whitespace, I001 import order, F401 unused imports,
@@ -25,7 +25,7 @@ Current truth (all gates executed and green, session 76 / P39):
   report's 157 under-counted by the W605 the P32 sprint closed];
   `make lint-mechanical` + the CI step gate the extended class set
   over production + tests — unchanged by P35/P36: no lint class touched)
-- Frontend: vitest 698/698 (85 files, on vitest 4.1.12 — the P23
+- Frontend: vitest 710/710 (86 files, on vitest 4.1.12 — the P23
   advisory closure), coverage green at the RAISED per-glob ratchets
   (the P29 honest-ratchet completion: lib 73/54/78/75, hooks
   55/47/51/55 [the branches floor sat 15 points below the measured
@@ -2466,3 +2466,48 @@ tree (it will only pass once the type gate opens), NOT a control —
 mixing the two mislabels the evidence and can hide a genuinely broken
 downstream gate behind an expected-RED. The controls are only the
 assertions whose gates fire INDEPENDENTLY of the widened one.
+
+## 2026-11-29 P40 Sprint — New Patterns & Lessons (session 79)
+
+### A Surface That No Path Reaches Is A Phantom Surface
+The P39 deferred register registered the credit-note UI presentation
+semantics as "presentation semantics only, no broken promise" — the
+framing assumed operators could reach the credit-note detail page and
+merely saw imperfect labels on it. This session's audit found the
+deeper truth: NO UI navigation path reached a credit note AT ALL. The
+invoices list hardcoded `type=SALES_INVOICE` (the P9/C-2 filter,
+correct for its original purpose), the quotes list sends its own
+filter, the banking allocation filters to invoices/bills — the
+credit-note detail page existed only at a URL nobody could navigate
+to, a phantom surface. The lesson: when a register item says
+"presentation semantics only", check whether any path reaches the
+surface at all before ranking its severity — a truthful page nobody
+can find is more broken than an imperfect page everyone can. The
+corollary: a type filter that locks a list to ONE document type is a
+product decision that silently deletes every other document class
+from the UI; when the backend fully supports a class (create, approve,
+PDF, email, transmit — P37 through P39 built exactly that for credit
+notes), the list surface owes it an entry path. And the second
+corollary: the fix for a phantom surface is additive by construction —
+a type filter defaulting to the historical lockout keeps every
+existing pin green (the default view byte-identical) while opening
+the door.
+
+### The Payment State Is A Type-Dependent Vocabulary, Not A Universal One
+The credit-note payment-state finding repeated the P39 email-noun
+pattern in a new medium: the detail page rendered "Amount Paid /
+Amount Due" with the due value in alert red for a document class the
+money direction runs BACKWARDS on. A credit note's amount_paid is the
+APPLIED credit and its amount_due is the UNAPPLIED remainder — the
+same DB columns carrying different domain meanings per document type.
+The lesson: financial presentation vocabulary (labels + urgency
+styling) must branch on the document type wherever the money
+direction does — the invoice path's "Amount Due" red communicates
+owed money; on a credit note the identical styling communicates the
+exact opposite. The vocabulary source is the domain's own engine
+(the allocation service's "allocated"/"outstanding"), not invented
+UI words. And the corollary: when widening a serializer for a
+reference the presentation layer needs, ship the nested object (the
+number + the date the PDF's own IRAS contract names), not the bare
+FK — the web detail page cannot render "Original INV-00001" from a
+UUID without a second fetch.

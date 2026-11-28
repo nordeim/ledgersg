@@ -2560,3 +2560,132 @@ incompatibility; the membership-cache window; the P20-era FE-M2/M3
 designs; the credit-note allocation-model decision (P8's register); CI
 hardening (the mypy gate); the version-story reconciliation — the
 P21–P38 deferred registers carry forward unchanged.
+
+## Session 79 — P40 Sprint: the credit-note web presentation truth (2026-11-29)
+
+**Base:** `62dd4c28` (main — post-P39 + the session-78 log) · **Plan:**
+`docs/REMEDIATION_PLAN_2026-11-29_P40.md` · **Report:**
+`docs/REMEDIATION_2026-11-29_P40_REPORT.md` · **Session log:**
+`docs/session_79.md`
+
+### Environment — the recycled-sandbox recovery (the DEPLOYMENT.md §3
+path, walked live again)
+
+PG 17's data directory survived the recycle (the roles, both databases,
+the v1.2.2 schema at 37 dev tables) minus the EMPTY housekeeping
+subdirectories + the stale `postmaster.pid` — the set recreated + WAL
+recovery completed (no data loss, no re-initdb). Redis 8.0.2 relaunched
+bound to both loopbacks via the conf-file form. The backend venv
+(Python 3.12.16, Django 6.0.10) + the web node_modules + Playwright
+chromium re-provisioned; the demo substrate re-bootstrapped (CN-00001 →
+INV-00001 verified); the dev stack daemonized (:8000, :8001 the RLS
+instance as `ledgersg_app`, :3000).
+
+### Baseline reproduction — every documented gate exact (the P39 state
+holds)
+
+backend **1159P/0F/5S (31.18s)** · vitest **698/698 (85 files)** · tsc
+0 · whole-tree eslint **0E/0W** · live e2e:full **43/43 (2.7m)** ·
+rls_smoke **13/13** · mobile-nav **17/17** (the forty-eighth
+settlement) + the `translate` probe PASS — **the named mobile-nav focus
+re-settled: no TailwindCSS v4 bug** (the Tailwind-V4 validation report
++ the nextjs16-tailwind4/tailwind-patterns skills consulted) ·
+`make lint-mechanical` exit 0 · ruff production **148** / tests **73**
+exact · npm audit **0** · build:server green + prod-CSP **5/5**. The
+standing test-suite task verified IN PLACE (vitest + playwright configs
+driving 698 + 43 specs).
+
+### Audit (Mode C) — 0 Critical / 3 High / 1 Low (all reproduced live
+at the browser layer)
+
+The P39 slice re-audited clean in source. The fresh sweep — the P39
+deferred register's own candidates, re-audited live, plus the NEW
+discovery:
+
+- **H1 — the credit-note payment-state block** (the registered
+  candidate, confirmed live): the demo CN-00001's totals column renders
+  "Amount Paid 0.00 / **Amount Due 272.50**" with the due value in
+  `text-alert` red — presenting the credit as a customer debt (the
+  value is the UNAPPLIED CREDIT that nets against INV-00001;
+  `showPaymentState = !isVoid && !isQuote` — no credit-note branch).
+- **H2 — the invisible original-invoice reference** (the registered
+  candidate, confirmed live): the detail serializer omits
+  `related_document` while the list carries the bare id, the create
+  path accepts it (P14/H-4), and the customer-facing PDF has rendered
+  the "Original Invoice" block since P37 — the operator surface had
+  nothing (zero occurrences, live-probed).
+- **H3 — the entry path (the NEW discovery)**: the invoices list
+  hardcodes `type=SALES_INVOICE`, the quotes list sends its own filter,
+  the banking allocation filters to invoices/bills — **NO UI
+  navigation path reaches a credit note AT ALL**. The credit-note
+  detail page is a phantom surface reachable only by pasting its URL.
+- **L1 — the void dialog's costume**: "Void invoice CN-00001?" with
+  the button "Void invoice" on a credit note (the quote variant
+  renders "Void invoice QT-…?" too) — the P39 raw-type-in-a-costume
+  class, on the web.
+
+### Remediation executed (TDD — 2 new specs + 1 new e2e spec; 8 RED
+gates + 8 controls across the layers, +7 backend / +12 vitest / +2
+e2e)
+
+RED confirmed for exactly the right reasons on both layers (the absent
+`related_document` key; "Amount Unapplied" not found; no Original
+link; "Void credit note CN-…?" absent; no "Filter by document type").
+GREEN: the serializer's additive nested `related_document`
+{id, document_number, issue_date} (the invoice path serializes null) +
+`get_document`'s `select_related("related_document")` (the reference
+rides the detail SELECT — query-parity-pinned); the component's
+`isCreditNote` branch (**"Amount Applied" / "Amount Unapplied"**,
+neutral styling — the invoice path byte-identical) + the linked
+**"Original INV-…"** badge; the void dialog's type-true noun; the
+invoices page's **type filter** (Invoices / Credit notes, the default
+byte-identical to the P9/C-2 lockout) with the offset reset on change
+(the P27 state machine) + the type-aware copy.
+
+### The live contract re-verification
+
+`GET /documents/{CN-00001}/` → **200 carrying `related_document:
+{"id": "49bb0f0b-…", "document_number": "INV-00001", "issue_date":
+"2026-01-01"}`** — the real original reference on the real demo credit
+note. The browser journey (the new e2e spec): the invoices page → the
+type filter "Credit notes" → the CN-00001 row → the detail page renders
+"Amount Applied" + "Amount Unapplied" (never "Amount Due") + the
+"Original INV-00001" link → the link navigates to the original
+invoice; the void dialog reads "Void credit note CN-00001?".
+
+### Final gate (all verified, executed)
+
+backend **1166P/0F/5S** (+7) · vitest **710/710 (86 files)** (+12) ·
+tsc 0 · whole-tree eslint **0 errors / 0 warnings** · **e2e:full
+45P/0F/0S** (+2 the credit-notes journey) · **rls_smoke 13/13 as
+`ledgersg_app`** · **mobile-nav 17/17** (the forty-ninth settlement) ·
+the `translate` probe re-PASS · **npm audit 0 across dev+prod** ·
+build:server green + **prod-CSP 5/5** · `make lint-mechanical` exit 0
+· ruff production **148** / tests **73** (unchanged — no lint class
+touched) · schema v1.2.2 (no DDL). 8 DOM-verified + pixel-verified
+screenshots (272-279, variance 5385-5977) — the feature captures: the
+credit-notes list view (the new entry path), the credit-note detail
+(Applied/Unapplied + the Original badge), the credit-note void dialog
+(the noun truth). The `.env.example`s re-verified truthful (zero new
+env readers — the fixes read DB fields + the document type).
+
+### Deferred (registered, not dropped)
+
+The credit-note creation UI (a form with the related-invoice picker +
+the P14/H-4 cap UX — its own product decision); the quote detail's
+converted-invoice link (the serializer now exposes related_document
+for quotes too — an additive FE pass); the ruff semantic batch —
+**148 production findings** (unchanged: the UP typing batch ×105, E501
+×38 + the format axis, S110 ×4, N818 ×1); the tests/-tree residual —
+**73** (E501×73 only); the `unit_code` modeling gap; the Invoice-path
+BillingReference declaration; BR-CO-11/12/18 (each with its registered
+precondition); the Storecove adapter's outbound call (the registered
+unverifiable item); the `/accounts/search/` limit-contract migration;
+the capped-default flip; the audit-log INSERT policy (DDL); BE-L3/BE-L4
+locking; the CSV errors[] strings; dead-letter design; UEN checksum;
+the NULL-context SELECT tradeoff; H-05b models; PaymentsTab prefill;
+the TanStack incompatibility; the membership-cache window; the P20-era
+FE-M2/M3 designs; the credit-note allocation-model decision (P8's
+register); CI hardening (the mypy gate); the version-story
+reconciliation — the P21–P39 deferred registers carry forward
+unchanged.

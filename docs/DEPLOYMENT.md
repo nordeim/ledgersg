@@ -338,9 +338,12 @@ python manage.py check     # 0 errors (1 known django_ratelimit W001)
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-11-29 P39): 1159 passed, 0 failed, 5 skipped
-# (the P38 gates: the credit-note InvoiceNow gates + the Celery web-process
-#  wiring; the P37 gates: the credit-note reference truth; the P24-era suite
+# expected (post-2026-11-29 P40): 1166 passed, 0 failed, 5 skipped
+# (the P40 gates: the original-invoice reference on the document detail
+#  serializer + the bounded query seam; the P39 gates: the emailed-PDF
+#  credit-note gates; the P38 gates: the credit-note InvoiceNow gates +
+#  the Celery web-process wiring; the P37 gates: the credit-note
+#  reference truth; the P24-era suite
 #  was re-verified 969P on a fresh clone — the role `ledgersg_app` must
 #  still carry the schema's dev default password
 #  `CHANGE_ME_IN_PRODUCTION` for the RLS tests)

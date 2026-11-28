@@ -5,7 +5,7 @@
 # This pipeline institutionalizes the "SQL-First" mandate by:
 # 1. Manually initializing PostgreSQL with database_schema.sql (not migrations)
 # 2. Running pytest with --no-migrations and --reuse-db flags
-# 3. Validating the backend suite (1159 tests, P39 — +13 the P39 gates: the emailed-PDF credit-note gates [the send-email type gate widened to the emailable set + the type-aware email subject/body/response copy]; +12 the P38 gates: the credit-note InvoiceNow gates + the Celery web-process wiring; +20 the P37 gates: the credit-note reference truth) against the true production schema; the unified closed-class ruff gate (P30+P31+P32/CFG-M3: production + tests)
+# 3. Validating the backend suite (1166 tests, P40 — +7 the P40 gates: the credit-note web presentation truth [the original-invoice reference on the document detail serializer + the bounded query seam]; +13 the P39 gates: the emailed-PDF credit-note gates; +12 the P38 gates: the credit-note InvoiceNow gates + the Celery web-process wiring) against the true production schema; the unified closed-class ruff gate (P30+P31+P32/CFG-M3: production + tests)
 # 4. Running the always-green no-backend e2e subset (P18/CFG-L1)
 #
 # Version: 1.2.1 (P19: the ci-summary gate now includes security-scan)
