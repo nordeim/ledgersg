@@ -155,7 +155,8 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
             <AlertTriangle className="h-8 w-8 text-accent-secondary" />
             <p className="font-medium text-text-primary">No organisation selected</p>
             <p className="text-sm text-text-secondary">
-              Select an organisation to view its invoices.
+              Select an organisation to view its{" "}
+              {isQuote ? "quotes" : "invoices"}.
             </p>
           </CardContent>
         </Card>
@@ -167,7 +168,7 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
     return (
       <div className="flex items-center justify-center gap-2 py-24 text-text-secondary">
         <Loader2 className="h-5 w-5 animate-spin" />
-        <span>Loading invoice…</span>
+        <span>Loading {docNoun}…</span>
       </div>
     );
   }
@@ -228,8 +229,17 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
   // prefilled with this contact + invoice + outstanding amount (the
   // allocation section settles it). Available exactly for outstanding
   // invoice states.
+  // P41/FE-P41-H1: credit notes are excluded — the receive-payment form
+  // is an invoice workflow (its allocation list queries type=SALES_INVOICE
+  // only), so a CN prefill rode the submit as an INVISIBLE allocation the
+  // form never displayed and the backend accepted (no type gate — the
+  // P8-registered allocation-model decision), marking the credit note
+  // PAID while the original invoice stayed un-netted. The UI affordance
+  // now matches the supported workflow; the API model decision stays
+  // registered.
   const canRecordPayment =
     !isQuote &&
+    !isCreditNote &&
     ["SENT", "APPROVED", "OVERDUE", "PARTIALLY_PAID"].includes(invoice.status);
   // Void is available exactly for the statuses the engine accepts
   // (P8/G-3: PAID is remedied with a credit note; a paid invoice's Void
@@ -249,13 +259,14 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
   // state — the labels + the styling branch on the type (Applied/Unapplied,
   // neutral — a credit is not owed money).
   const showPaymentState = !isVoid && !isQuote;
-  // P40/FE-P40-H2: the original-invoice reference the PDF has carried since
-  // P37 ("a credit note must show the number and date of the original tax
-  // invoice") — rendered as a linked badge so the operator can open the
-  // original without downloading the PDF. Credit notes only: a quote's
-  // reference is the CONVERTED invoice (a different semantic with its own
-  // label design — registered deferred).
   const originalRef = isCreditNote ? invoice.related_document ?? null : null;
+  // P41/FE-P41-M2: the quote's own reference — the CONVERTED invoice (a
+  // forward link: where the quote went, distinct from the credit note's
+  // backward "Original" correction reference; the P40 register's "own
+  // label design" requirement). The list shows the CONVERTED badge; the
+  // detail page — the surface the operator opens after converting — now
+  // links straight to the invoice it became.
+  const convertedRef = isQuote ? invoice.related_document ?? null : null;
 
   const handleSend = async () => {
     if (!invoice.contact.email) return;
@@ -337,6 +348,23 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
                     className="bg-surface text-text-secondary hover:text-accent-primary"
                   >
                     Original {originalRef.document_number}
+                  </Badge>
+                </Link>
+              )}
+              {/* P41/FE-P41-M2: the quote's converted-invoice link — the
+                  forward reference (where the quote WENT), the quote-true
+                  twin of the credit note's "Original" backward reference. */}
+              {convertedRef && (
+                <Link
+                  href={`/invoices/${convertedRef.id}`}
+                  aria-label={`Converted invoice ${convertedRef.document_number}`}
+                  className="inline-flex"
+                >
+                  <Badge
+                    variant="outline"
+                    className="bg-surface text-text-secondary hover:text-accent-primary"
+                  >
+                    Invoice {convertedRef.document_number}
                   </Badge>
                 </Link>
               )}

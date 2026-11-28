@@ -46,3 +46,144 @@ test("quotes page lists quotes with the New Quote + Convert affordances", async 
     await expect(body.getByText(/no quotes yet/i)).toBeVisible();
   }
 });
+
+/**
+ * P41/FE-P41-M2 — the converted-invoice link on the quote detail.
+ *
+ * The serializer has carried related_document for quotes since P40 (the
+ * converted invoice); pre-P41 the quote DETAIL page rendered nothing about
+ * where the quote went (the list shows only the CONVERTED badge — the
+ * live probe on QT-00001 → INV-00031 found zero document links).
+ *
+ * Self-stocked through the public API (the P26 pagination-fodder
+ * precedent): a converted quote is idempotently ensured (reused if the
+ * marker quote already exists, created + converted otherwise). A converted
+ * quote posts no journal lines (the invoice is DRAFT), matching the
+ * fodder discipline.
+ */
+test("the quote detail links to the converted invoice (P41/FE-P41-M2)", async ({
+  page,
+}) => {
+  // (1) Self-stock: a converted quote whose reference marks it ours.
+  const loginResponse = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
+    data: {
+      email: process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
+      password: process.env.E2E_DEMO_PASSWORD ?? "demo1234pass",
+    },
+  });
+  test.expect(loginResponse.ok()).toBeTruthy();
+  const token = ((await loginResponse.json()) as {
+    tokens: { access: string };
+  }).tokens.access;
+  const auth = { Authorization: `Bearer ${token}` };
+
+  const orgsResponse = await page.request.get(
+    `${apiUrl}/api/v1/auth/organisations/`,
+    { headers: auth }
+  );
+  test.expect(orgsResponse.ok()).toBeTruthy();
+  const orgs = (await orgsResponse.json()) as {
+    results: Array<{ org: { id: string } }>;
+  };
+  const orgId = orgs.results[0]?.org.id;
+  test.expect(orgId).toBeTruthy();
+
+  const quotesList = (await (
+    await page.request.get(
+      `${apiUrl}/api/v1/${orgId}/invoicing/documents/?type=SALES_QUOTE`,
+      { headers: auth }
+    )
+  ).json()) as {
+    results: Array<{
+      id: string;
+      document_number: string;
+      reference: string | null;
+      status: string;
+    }>;
+  };
+  const MARKER = "E2E-P41-CONVERTED";
+  const existing = quotesList.results.find((q) => q.reference === MARKER);
+
+  let quoteId = existing?.id;
+  if (!quoteId) {
+    // create a DRAFT quote, then convert it (the journey's own fixture)
+    const contacts = (await (
+      await page.request.get(`${apiUrl}/api/v1/${orgId}/invoicing/contacts/?limit=1`, {
+        headers: auth,
+      })
+    ).json()) as { results: Array<{ id: string }> };
+    test.expect(contacts.results[0]?.id).toBeTruthy();
+
+    const accounts = (await (
+      await page.request.get(
+        `${apiUrl}/api/v1/${orgId}/accounts/?account_type=REVENUE`,
+        { headers: auth }
+      )
+    ).json()) as { results: Array<{ id: string }> };
+    const revenueId = accounts.results[0]?.id;
+
+    const taxCodes = (await (
+      await page.request.get(`${apiUrl}/api/v1/${orgId}/gst/tax-codes/?is_active=true`, {
+        headers: auth,
+      })
+    ).json()) as { results: Array<{ id: string; code: string }> };
+    const sr = taxCodes.results.find((t) => t.code === "SR");
+    test.expect(sr).toBeTruthy();
+
+    const issueDate = new Date().toISOString().slice(0, 10);
+    const createdQuote = await page.request.post(
+      `${apiUrl}/api/v1/${orgId}/invoicing/documents/`,
+      {
+        headers: { ...auth, "Content-Type": "application/json" },
+        data: {
+          document_type: "SALES_QUOTE",
+          contact_id: contacts.results[0].id,
+          issue_date: issueDate,
+          due_date: issueDate,
+          currency: "SGD",
+          reference: MARKER,
+          lines: [
+            {
+              account_id: revenueId,
+              description: "e2e P41 converted-link journey",
+              quantity: 1,
+              unit_price: "10.00",
+              tax_code_id: sr!.id,
+            },
+          ],
+        },
+      }
+    );
+    test.expect(createdQuote.ok()).toBeTruthy();
+    quoteId = ((await createdQuote.json()) as { id: string }).id;
+
+    const converted = await page.request.post(
+      `${apiUrl}/api/v1/${orgId}/invoicing/quotes/convert/`,
+      {
+        headers: { ...auth, "Content-Type": "application/json" },
+        data: { quote_id: quoteId },
+      }
+    );
+    test.expect(converted.ok()).toBeTruthy();
+  }
+
+  // (2) The browser journey: the quote detail carries the linked badge and
+  // the link actually navigates to the converted invoice's detail page.
+  await loginViaUi(page);
+  await page.goto(`/quotes/${quoteId}`);
+  const heading = page.getByRole("heading", { name: /^QT-\d+/, level: 1 });
+  await expect(heading).toBeVisible({ timeout: 15000 });
+  // the quote's own number (the h1 the journey lands on)
+  const quoteNumber = ((await heading.innerText()).match(/QT-\d+/) || [""])[0];
+  expect(quoteNumber).toMatch(/^QT-\d+$/);
+
+  const convertedLink = page.getByRole("link", {
+    name: /converted invoice INV-\d+/i,
+  });
+  await expect(convertedLink).toBeVisible({ timeout: 15000 });
+
+  await convertedLink.click();
+  await expect(
+    page.getByRole("heading", { name: /^INV-\d+$/, level: 1 })
+  ).toBeVisible({ timeout: 15000 });
+});

@@ -78,6 +78,14 @@ test.describe("Credit notes journey (P40 — the entry path + the reference + th
     await expect(page.getByText("Amount Due")).toHaveCount(0);
     await expect(page.getByText("Amount Paid")).toHaveCount(0);
 
+    // (4b) P41/FE-P41-H1: Record Payment is an invoice workflow — the
+    // receive-payment form's allocation list shows only invoices, so a CN
+    // prefill rode the submit as an INVISIBLE allocation. The affordance
+    // must not render on a credit note.
+    await expect(
+      page.getByRole("link", { name: /record payment/i })
+    ).toHaveCount(0);
+
     const originalLink = page.getByRole("link", {
       name: /original invoice INV-\d+/i,
     });
