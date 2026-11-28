@@ -22,7 +22,11 @@ def send_invoice_email_task(
     self, org_id: str, document_id: str, recipients: list, cc: list | None = None, bcc: list | None = None
 ):
     """
-    Background task to generate PDF and send invoice via email.
+    Background task to generate the PDF and email the document.
+
+    P39/BE-P39-H1: the emailable set is {SALES_INVOICE,
+    SALES_CREDIT_NOTE} — the send_email gate owns the set; the task
+    renders the document's own noun (P39/BE-P39-H2).
 
     P8/G-6: cc/bcc travel with the send contract — they were validated by
     the API since P7 but silently dropped here.
@@ -60,10 +64,23 @@ def send_invoice_email_task(
 
 
 def _send_invoice_email(org_id, document_id, recipients, cc=None, bcc=None):
-    """The send itself, executed under the org's RLS context."""
+    """The send itself, executed under the org's RLS context.
+
+    P39/BE-P39-H2: the subject + body carry the document's own noun
+    (the P37 PDF-heading pattern, applied to the email layer) — a credit
+    note emailed with the subject "Invoice CN-…" was the mislabelling
+    class the widening made mandatory to fix in the same sprint.
+    """
     org = Organisation.objects.get(id=org_id)
     document = InvoiceDocument.objects.get(id=document_id, org_id=org_id)
     contact = document.contact
+
+    # The noun from the central type registry — only the emailable types
+    # reach this task (the send_email gate owns the set).
+    from apps.invoicing.services.document_service import DOCUMENT_TYPES
+
+    noun = DOCUMENT_TYPES[document.document_type]["email_noun"]
+    is_credit_note = document.document_type == "SALES_CREDIT_NOTE"
 
     context = {
         "org_name": org.name,
@@ -72,9 +89,11 @@ def _send_invoice_email(org_id, document_id, recipients, cc=None, bcc=None):
         "total_amount": document.total_incl,
         "currency": org.base_currency,
         "due_date": document.due_date,
+        "noun": noun,
+        "is_credit_note": is_credit_note,
     }
 
-    subject = f"Invoice {document.document_number} from {org.name}"
+    subject = f"{noun.capitalize()} {document.document_number} from {org.name}"
     text_content = render_to_string("invoicing/email/invoice_email.txt", context)
     html_content = render_to_string("invoicing/email/invoice_email.html", context)
 
@@ -97,6 +116,9 @@ def _send_invoice_email(org_id, document_id, recipients, cc=None, bcc=None):
     )
 
     email.send()
-    logger.info(f"Successfully sent invoice {document_id} to {recipients}")
+    logger.info(
+        f"Successfully sent {noun} {document.document_number} "
+        f"({document_id}) to {recipients}"
+    )
 
     return {"status": "sent", "document_id": document_id}

@@ -1,10 +1,10 @@
 Dear {{ contact_name }},
 
-Please find attached your invoice {{ document_number }} from {{ org_name }}.
+Please find attached your {{ noun }} {{ document_number }} from {{ org_name }}.
 
-Amount Due: {{ currency }} {{ total_amount }}
-Due Date: {{ due_date }}
-
+{% if is_credit_note %}Total:{% else %}Amount Due:{% endif %} {{ currency }} {{ total_amount }}
+{% if due_date %}Due Date: {{ due_date }}
+{% endif %}
 Thank you for your business!
 
 ---

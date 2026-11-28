@@ -13,20 +13,22 @@
 <body>
     <div class="container">
         <div class="header">
-            LedgerSG — Invoice Notification
+            LedgerSG — {{ noun|capfirst }} Notification
         </div>
         <div class="content">
             <p>Dear {{ contact_name }},</p>
-            <p>Please find attached your invoice <strong>{{ document_number }}</strong> from <strong>{{ org_name }}</strong>.</p>
+            <p>Please find attached your {{ noun }} <strong>{{ document_number }}</strong> from <strong>{{ org_name }}</strong>.</p>
             <table style="width: 100%; border-top: 1px solid #eee; padding-top: 10px;">
                 <tr>
-                    <td><strong>Amount Due:</strong></td>
+                    <td><strong>{% if is_credit_note %}Total:{% else %}Amount Due:{% endif %}</strong></td>
                     <td>{{ currency }} {{ total_amount }}</td>
                 </tr>
+                {% if due_date %}
                 <tr>
                     <td><strong>Due Date:</strong></td>
                     <td>{{ due_date }}</td>
                 </tr>
+                {% endif %}
             </table>
             <p>Thank you for your business!</p>
         </div>

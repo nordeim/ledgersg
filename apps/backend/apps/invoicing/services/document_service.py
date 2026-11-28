@@ -33,8 +33,19 @@ from common.exceptions import ResourceNotFound, ValidationError
 # while the seeded sequence promised QT-, PURCHASE_INVOICE PINV vs BILL-).
 # Already-issued numbers are stored values and unaffected.
 DOCUMENT_TYPES = {
-    "SALES_INVOICE": {"prefix": "INV", "next_status": "SENT"},
-    "SALES_CREDIT_NOTE": {"prefix": "CN", "next_status": "APPROVED"},
+    "SALES_INVOICE": {
+        "prefix": "INV",
+        "next_status": "SENT",
+        # P39/BE-P39-H2: the noun the email subject/body/response copy
+        # renders for this type (the P37 PDF-heading pattern, applied to
+        # the email layer). Only the emailable types carry the key.
+        "email_noun": "invoice",
+    },
+    "SALES_CREDIT_NOTE": {
+        "prefix": "CN",
+        "next_status": "APPROVED",
+        "email_noun": "credit note",
+    },
     "SALES_DEBIT_NOTE": {"prefix": "DN", "next_status": "APPROVED"},
     "SALES_QUOTE": {"prefix": "QT", "next_status": "SENT"},
     "PURCHASE_INVOICE": {"prefix": "BILL", "next_status": "APPROVED"},
@@ -1152,22 +1163,35 @@ class DocumentService:
 
         Raises:
             ResourceNotFound: If document doesn't exist
-            ValidationError: If email data is invalid
+            ValidationError: If the document type is not in the emailable
+                set (SALES_INVOICE, SALES_CREDIT_NOTE — P39/BE-P39-H1),
+                the status is not APPROVED (or settled), or email data
+                is invalid
         """
         from apps.invoicing.tasks import send_invoice_email_task
         from common.tenant_context import queue_task
 
         document = DocumentService.get_document(org_id, document_id)
 
-        # P18/BE-L5: the emailed PDF is a rendered TAX INVOICE (IRAS
-        # labelling is status-bound) — the same gate send_invoicenow
-        # carries. VOID/DRAFT/quote documents must not reach a customer's
-        # inbox as an invoice.
-        if document.document_type != "SALES_INVOICE":
+        # P18/BE-L5 + P39/BE-P39-H1: the emailed PDF is a rendered TAX
+        # INVOICE or CREDIT NOTE (IRAS labelling is status-bound) — the
+        # same emailable set send_invoicenow carries. VOID/DRAFT/quote
+        # documents must not reach a customer's inbox as an invoice.
+        # The pre-P39 gate refused every non-SALES_INVOICE, calibrated
+        # when the PDF template rendered the raw enum as the heading —
+        # the P37 pass made the credit-note PDF truthful (the "CREDIT
+        # NOTE" heading + the "Original Invoice" block), expiring that
+        # rationale while the UI's Send button rendered enabled on
+        # APPROVED credit notes the whole time (the live-probed broken
+        # promise). Quotes stay refused (a quotation is not a fiscal
+        # document — its own template + copy review); PURCHASE_* types
+        # stay refused (this org RECEIVES them; the email channel
+        # presents its own outbound documents).
+        if document.document_type not in ("SALES_INVOICE", "SALES_CREDIT_NOTE"):
             raise ValidationError(
                 f"Cannot email document. Document type is "
-                f"'{document.document_type}'. Only SALES_INVOICE documents "
-                "can be emailed as tax invoices."
+                f"'{document.document_type}'. Only SALES_INVOICE and "
+                "SALES_CREDIT_NOTE documents can be emailed."
             )
         if document.status not in ("APPROVED", "PARTIALLY_PAID", "PAID"):
             raise ValidationError(
@@ -1196,12 +1220,16 @@ class DocumentService:
             bcc=email_data.get("bcc") or [],
         )
 
+        # P39/BE-P39-H2: the response copy carries the document's own
+        # noun — byte-identical on the invoice path (the pinned
+        # test_invoice_operations contract), truthful for credit notes.
+        noun = DOCUMENT_TYPES[document.document_type]["email_noun"]
         return {
             "document_id": str(document_id),
             "sent": True,
             "recipients": to_emails,
             "sent_at": timezone.now().isoformat(),
-            "message": "Invoice email has been queued for sending.",
+            "message": f"{noun.capitalize()} email has been queued for sending.",
         }
 
     @staticmethod
