@@ -196,6 +196,22 @@ class InvoiceDocumentListSerializer(serializers.ModelSerializer):
         return obj.get_status_display()
 
 
+class RelatedDocumentSerializer(serializers.ModelSerializer):
+    """The original-document reference a document carries (P40/BE-P40-H2).
+
+    The lightweight nested shape mirrors the PDF's own context contract
+    (P37: "a credit note must show the number and date of the original
+    tax invoice") — the id for the web detail page's link, the number +
+    the issue date the IRAS wording names. A quote's reference is the
+    CONVERTED invoice (the P9/C-6 link); a plain invoice's is null.
+    """
+
+    class Meta:
+        model = InvoiceDocument
+        fields = ["id", "document_number", "issue_date"]
+        read_only_fields = fields
+
+
 class InvoiceDocumentDetailSerializer(serializers.ModelSerializer):
     """Detailed serializer for document views."""
 
@@ -207,6 +223,13 @@ class InvoiceDocumentDetailSerializer(serializers.ModelSerializer):
     # and the DB exposes amount_due as a generated column
     # (total_amount - amount_paid) that the model does not declare.
     amount_due = serializers.SerializerMethodField()
+    # P40/BE-P40-H2: the original-invoice reference — the detail surface
+    # the operator's web page consumes must carry what the customer-facing
+    # PDF has carried since P37 (the list serializer already carries the
+    # bare id; the detail page needs the number + the date to render the
+    # reference without a second fetch). get_document select_relateds the
+    # FK so the reference rides the detail SELECT (no extra round trip).
+    related_document = RelatedDocumentSerializer(read_only=True)
 
     class Meta:
         model = InvoiceDocument
@@ -221,6 +244,7 @@ class InvoiceDocumentDetailSerializer(serializers.ModelSerializer):
             "journal_entry_id", "peppol_status",
             "approved_at", "voided_at",
             "status_history",
+            "related_document",
             "created_at", "updated_at"
         ]
         read_only_fields = [

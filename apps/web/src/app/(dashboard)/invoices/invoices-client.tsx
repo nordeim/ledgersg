@@ -64,11 +64,43 @@ function formatAmount(value: string) {
  * table at a conventional 20 rows per page. */
 const INVOICES_PAGE_SIZE = 20;
 
+/** P40/FE-P40-H3: the sales-document types this surface owns — the type
+ * filter's vocabulary. The default (SALES_INVOICE) is byte-identical to
+ * the pre-P40 lockout; SALES_CREDIT_NOTE is the entry path the credit
+ * notes never had (the invoices page was the only honest home for
+ * them — the quotes own their own page, the bills belong to banking). */
+type SalesDocType = "SALES_INVOICE" | "SALES_CREDIT_NOTE";
+
+const SALES_DOC_VIEWS: Record<
+  SalesDocType,
+  { label: string; heading: string; subtitle: string; searchPlaceholder: string }
+> = {
+  SALES_INVOICE: {
+    label: "Invoices",
+    heading: "Invoices",
+    subtitle: "Manage your sales invoices and track payments",
+    searchPlaceholder: "Search invoices…",
+  },
+  SALES_CREDIT_NOTE: {
+    label: "Credit notes",
+    heading: "Credit notes",
+    subtitle: "Manage credit notes issued against your invoices",
+    searchPlaceholder: "Search credit notes…",
+  },
+};
+
 export function InvoicesClient() {
   const { currentOrg, isLoading: authLoading } = useAuth();
   const orgId = currentOrg?.id ?? null;
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
+  // P40/FE-P40-H3: the type filter — the credit-note entry path. The
+  // default keeps the P9/C-2 invoice-only lockout byte-identical (every
+  // existing pin green by construction); "Credit notes" re-queries the
+  // documents endpoint with the type the quotes page's own filter
+  // established (?type= — the param the backend reads).
+  const [typeFilter, setTypeFilter] = useState<SalesDocType>("SALES_INVOICE");
+  const view = SALES_DOC_VIEWS[typeFilter];
 
   // P26: the search goes SERVER-SIDE (the hook's `search` filter) —
   // debounced at 300ms, the contacts-page convention. A page-local
@@ -118,7 +150,10 @@ export function InvoicesClient() {
       // backend returns EVERY document (quotes and bills rendered as
       // invoices, opening at /invoices/{id} labelled INVOICE with a
       // fabricated Amount Due). The quotes page sends its own filter.
-      type: "SALES_INVOICE",
+      // P40/FE-P40-H3: the filter is now the state-driven type select —
+      // SALES_INVOICE by default (byte-identical), SALES_CREDIT_NOTE
+      // through the type filter beside the search box.
+      type: typeFilter,
       ...(debouncedSearch ? { search: debouncedSearch } : {}),
     },
     undefined,
@@ -144,21 +179,25 @@ export function InvoicesClient() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-text-primary">
-            Invoices
+            {view.heading}
           </h1>
-          <p className="text-sm text-text-secondary mt-1">
-            Manage your sales invoices and track payments
-          </p>
+          <p className="text-sm text-text-secondary mt-1">{view.subtitle}</p>
         </div>
-        <Link href="/invoices/new">
-          <Button className="rounded-sm bg-accent-primary text-void hover:bg-accent-primary-dim">
-            <Plus className="h-4 w-4 mr-2" />
-            New Invoice
-          </Button>
-        </Link>
+        {/* The CTA is the invoice-creation surface — credit notes are
+            API-created today (their own form design is registered
+            deferred, P40 §4); advertising invoice creation on the
+            credit-notes view would be a broken affordance. */}
+        {typeFilter === "SALES_INVOICE" && (
+          <Link href="/invoices/new">
+            <Button className="rounded-sm bg-accent-primary text-void hover:bg-accent-primary-dim">
+              <Plus className="h-4 w-4 mr-2" />
+              New Invoice
+            </Button>
+          </Link>
+        )}
       </div>
 
-      {/* Search */}
+      {/* Search + the type filter */}
       <div className="flex items-center gap-4">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
@@ -166,10 +205,34 @@ export function InvoicesClient() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search invoices…"
-            aria-label="Search invoices by number or customer"
+            placeholder={view.searchPlaceholder}
+            aria-label={`Search ${view.heading.toLowerCase()} by number or customer`}
             className="w-full pl-9 pr-4 py-2 rounded-sm border border-border bg-surface text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent-primary/50"
           />
+        </div>
+        {/* P40/FE-P40-H3: the credit-note entry path — the type select.
+            The change handler restarts the paging (the P27 filter-change
+            state machine: a new FILTER set restarts the paging, the same
+            lesson the banking lists + the search debounce carry). */}
+        <div>
+          <label htmlFor="invoice-type-filter" className="sr-only">
+            Filter by document type
+          </label>
+          <select
+            id="invoice-type-filter"
+            value={typeFilter}
+            onChange={(e) => {
+              setTypeFilter(e.target.value as SalesDocType);
+              setOffset(0);
+            }}
+            className="rounded-sm border border-border bg-surface text-text-primary py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent-primary/50"
+          >
+            {(Object.keys(SALES_DOC_VIEWS) as SalesDocType[]).map((t) => (
+              <option key={t} value={t}>
+                {SALES_DOC_VIEWS[t].label}
+              </option>
+            ))}
+          </select>
         </div>
         {data ? (
           <span className="text-xs text-text-muted tabular-nums">
@@ -182,7 +245,7 @@ export function InvoicesClient() {
       {isLoading ? (
         <div role="status" aria-live="polite" className="flex items-center gap-2 text-text-secondary py-12 justify-center">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          <span className="text-sm">Loading invoices…</span>
+          <span className="text-sm">Loading {view.heading.toLowerCase()}…</span>
         </div>
       ) : isError ? (
         <Card className="border-alert/40 bg-carbon rounded-sm">
@@ -217,16 +280,20 @@ export function InvoicesClient() {
               <div>
                 <p className="font-medium text-text-primary">
                   {search
-                    ? "No invoices match your search"
-                    : "No invoices yet"}
+                    ? `No ${view.heading.toLowerCase()} match your search`
+                    : typeFilter === "SALES_CREDIT_NOTE"
+                      ? "No credit notes yet"
+                      : "No invoices yet"}
                 </p>
                 <p className="text-sm text-text-secondary mt-1">
                   {search
                     ? "Try a different number or customer name."
-                    : "Create your first invoice to get started."}
+                    : typeFilter === "SALES_CREDIT_NOTE"
+                      ? "Credit notes you issue against invoices appear here."
+                      : "Create your first invoice to get started."}
                 </p>
               </div>
-              {!search ? (
+              {!search && typeFilter === "SALES_INVOICE" ? (
                 <Link href="/invoices/new">
                   <Button className="rounded-sm bg-accent-primary text-void hover:bg-accent-primary-dim">
                     <Plus className="h-4 w-4 mr-2" />

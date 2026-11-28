@@ -76,6 +76,18 @@ export interface InvoiceDetailLine {
   is_bcrs_deposit: boolean;
 }
 
+/**
+ * The original-document reference the detail response carries
+ * (P40/BE-P40-H2) — a credit note's original invoice (the P37 PDF block)
+ * or a quote's converted invoice (the P9/C-6 link); null on a plain
+ * invoice.
+ */
+export interface RelatedDocumentRef {
+  id: string;
+  document_number: string;
+  issue_date: string | null;
+}
+
 export interface InvoiceDetail {
   id: string;
   document_type: string;
@@ -109,6 +121,7 @@ export interface InvoiceDetail {
   approved_at: string | null;
   voided_at: string | null;
   status_history: unknown[];
+  related_document?: RelatedDocumentRef | null;
   created_at: string;
   updated_at: string;
 }

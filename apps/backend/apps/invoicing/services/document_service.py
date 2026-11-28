@@ -180,8 +180,12 @@ class DocumentService:
             # a 5-line detail paid 14 queries where 3 would do).
             # No order_by on the prefetch — the related manager's
             # default order is the serialized-line contract.
+            # P40/BE-P40-H2: the original-document reference rides the
+            # document SELECT too (select_related, not a lazy FK walk —
+            # the credit-note detail costs the same bounded set as the
+            # invoice detail, pinned by the P40 query-parity gate).
             return (
-                InvoiceDocument.objects.select_related("contact")
+                InvoiceDocument.objects.select_related("contact", "related_document")
                 .prefetch_related(
                     Prefetch(
                         "lines",

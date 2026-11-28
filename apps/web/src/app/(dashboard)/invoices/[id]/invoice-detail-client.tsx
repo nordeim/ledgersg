@@ -211,6 +211,15 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
   const isDraft = invoice.status === "DRAFT";
   const isVoid = invoice.status === "VOID";
   const isPaid = invoice.status === "PAID";
+  // P40/FE-P40-H1: the credit-note branch — on a credit note the payment
+  // state is the CREDIT state (amount_paid is the applied credit,
+  // amount_due the unapplied one that nets against the original invoice);
+  // the P6/F-11 invoice labels would present the credit as a customer debt.
+  const isCreditNote = invoice.document_type.endsWith("CREDIT_NOTE");
+  // P40/FE-P40-L1: the void dialog's noun derives from the document type
+  // (the P39 raw-type-in-a-costume lesson, on the web surface) — the
+  // docNoun below keeps the variant framing for quotes.
+  const voidNoun = isQuote ? "quote" : isCreditNote ? "credit note" : "invoice";
   // InvoiceNow requires an APPROVED (ledger-posted) document — the backend
   // refuses anything else (P8/G-8: the old !isDraft && !isVoid gate
   // enabled SENT/PARTIALLY_PAID/PAID/OVERDUE buttons that always 400'd).
@@ -236,8 +245,17 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
     !sending;
   // The payment state is truthful for every non-void INVOICE — an unpaid
   // invoice owes its full total (P6/F-11: always surface it). Quotes never
-  // carry payments (P8/Q-4).
+  // carry payments (P8/Q-4). P40/FE-P40-H1: credit notes carry the credit
+  // state — the labels + the styling branch on the type (Applied/Unapplied,
+  // neutral — a credit is not owed money).
   const showPaymentState = !isVoid && !isQuote;
+  // P40/FE-P40-H2: the original-invoice reference the PDF has carried since
+  // P37 ("a credit note must show the number and date of the original tax
+  // invoice") — rendered as a linked badge so the operator can open the
+  // original without downloading the PDF. Credit notes only: a quote's
+  // reference is the CONVERTED invoice (a different semantic with its own
+  // label design — registered deferred).
+  const originalRef = isCreditNote ? invoice.related_document ?? null : null;
 
   const handleSend = async () => {
     if (!invoice.contact.email) return;
@@ -306,6 +324,22 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
                 <Clock className="h-3 w-3" />
                 Due {formatDate(invoice.due_date)}
               </span>
+              {/* P40/FE-P40-H2: the linked original-invoice reference — the
+                  web twin of the PDF's "Original Invoice" block (P37). */}
+              {originalRef && (
+                <Link
+                  href={`/invoices/${originalRef.id}`}
+                  aria-label={`Original invoice ${originalRef.document_number}`}
+                  className="inline-flex"
+                >
+                  <Badge
+                    variant="outline"
+                    className="bg-surface text-text-secondary hover:text-accent-primary"
+                  >
+                    Original {originalRef.document_number}
+                  </Badge>
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -560,14 +594,29 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
               {showPaymentState && (
                 <>
                   <div className="flex justify-between text-sm">
-                    <span className="text-text-secondary">Amount Paid</span>
+                    <span className="text-text-secondary">
+                      {isCreditNote ? "Amount Applied" : "Amount Paid"}
+                    </span>
                     <span className={isPaid ? "text-success" : "text-text-primary"}>
                       {formatAmount(invoice.amount_paid)}
                     </span>
                   </div>
                   <div className="flex justify-between text-sm font-medium">
-                    <span className="text-text-secondary">Amount Due</span>
-                    <span className={isPaid ? "text-success" : "text-alert"}>
+                    <span className="text-text-secondary">
+                      {isCreditNote ? "Amount Unapplied" : "Amount Due"}
+                    </span>
+                    {/* P40/FE-P40-H1: the alert red is the INVOICE branch's
+                        owed-money signal — on a credit note the same red
+                        would communicate the money direction backwards. */}
+                    <span
+                      className={
+                        isPaid
+                          ? "text-success"
+                          : isCreditNote
+                            ? "text-text-primary"
+                            : "text-alert"
+                      }
+                    >
                       {formatAmount(invoice.amount_due)}
                     </span>
                   </div>
@@ -593,12 +642,13 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
       <Dialog open={voidDialogOpen} onOpenChange={setVoidDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Void invoice {invoice.document_number}?</DialogTitle>
+            <DialogTitle>Void {voidNoun} {invoice.document_number}?</DialogTitle>
             <DialogDescription>
               Voiding posts a reversing journal entry (drafts simply retire)
               and marks the document VOID. Documents with payment
-              allocations must be unallocated first; paid invoices require
-              a credit note instead. This cannot be undone.
+              allocations must be unallocated first
+              {!isCreditNote && !isQuote && "; paid invoices require a credit note instead"}
+              . This cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
@@ -624,7 +674,7 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
             />
             {voidReasonTouched && !voidReason.trim() && (
               <p id="void-reason-error" className="text-sm text-alert" role="alert">
-                A reason is required to void this invoice.
+                A reason is required to void this {voidNoun}.
               </p>
             )}
           </div>
@@ -645,7 +695,7 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
               {voidInvoice.isPending && (
                 <Loader2 className="h-4 w-4 animate-spin" />
               )}
-              Void invoice
+              Void {voidNoun}
             </Button>
           </DialogFooter>
         </DialogContent>
