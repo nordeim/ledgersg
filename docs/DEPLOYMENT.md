@@ -23,7 +23,7 @@ credit-note InvoiceNow gates + the Celery web-process wiring — the
 canonical `config/__init__.py` app import the guide's own §10 worker
 command depends on)**, the §9 web tree + `npm install` + the substrate
 bootstrap script run — every step walked and re-verified on a fresh
-host), then the live gates on the provisioned stack: e2e 43/43 ·
+host), then the live gates on the provisioned stack: e2e 46/46 ·
 rls_smoke 13/13 as `ledgersg_app` (the :8001 instance per §12.3) ·
 mobile-nav 17/17 + the translate probe PASS (the forty-fifth settlement)
 · `make lint-mechanical` green (the closed ruff classes at 0 across the
@@ -48,11 +48,11 @@ schemas and the three roles survived intact, backend
 closed ruff classes at 0 across the WHOLE tree (the P30 production
 closure + the P31 B904/tests-tree extension + the P32 dead-code/shadow/
 suppress set — `make lint-mechanical` / the CI step),
-vitest 698/698
+vitest 726/726
 (85 files, on vitest 4.1.12 — the P23 advisory closure; the P28
 dependency closure: npm audit 0 across dev+prod), typecheck 0 errors,
 whole-tree eslint 0 errors / 0 warnings, build:server green, the
-production-CSP smoke 5/5, live e2e 43P/0F/0S (43 specs), the runtime-role
+production-CSP smoke 5/5, live e2e 46P/0F/0S (46 specs), the runtime-role
 smoke 13/13 as `ledgersg_app`, the mobile-nav probe 17/17 — the
 thirty-third consecutive settlement, P32 (the dedicated `translate`
 probe re-PASS: 7 mid-flight samples); the session-62 headline: the
@@ -338,7 +338,9 @@ python manage.py check     # 0 errors (1 known django_ratelimit W001)
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-11-29 P40): 1166 passed, 0 failed, 5 skipped
+# expected (post-2026-11-29 P41): 1166 passed, 0 failed, 5 skipped
+# (unchanged by P41 — an FE-only sprint; the P40 gates: the original-invoice
+# reference on the document detail serializer + the bounded query seam)
 # (the P40 gates: the original-invoice reference on the document detail
 #  serializer + the bounded query seam; the P39 gates: the emailed-PDF
 #  credit-note gates; the P38 gates: the credit-note InvoiceNow gates +
@@ -432,7 +434,7 @@ Frontend gates (run before every push):
 
 ```bash
 npm run typecheck           # 0 errors
-npm test                    # 698 vitest tests (85 files, on vitest 4.1.12)
+npm test                    # 726 vitest tests (87 files, on vitest 4.1.12)
 npm run test:coverage       # green at the honest measured-floor ratchet
 npm run build:server        # the only build mode
 npm run test:e2e            # green without a backend (gated specs skip)
@@ -492,8 +494,8 @@ bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 # 5) compute an F5 return:  POST /api/v1/{org}/gst/returns/
 #    {"filing_frequency":"MONTHLY","start_date":"<month>-01","periods":1}
 #    then POST /api/v1/{org}/gst/returns/{id}/?force=true
-npm run test:e2e:full       # 43 specs: 11 always + 32 backend-gated
-                           # (43/43 live-green on the FIRST run of a
+npm run test:e2e:full       # 46 specs: 11 always + 35 backend-gated
+                           # (46/46 live-green on the FIRST run of a
                            # fresh DB — re-proven P26: the new invoices
                            # pagination spec stocks its own fodder
                            # through the public API; 43P/0F/0S)

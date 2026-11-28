@@ -2689,3 +2689,108 @@ FE-M2/M3 designs; the credit-note allocation-model decision (P8's
 register); CI hardening (the mypy gate); the version-story
 reconciliation — the P21–P39 deferred registers carry forward
 unchanged.
+
+---
+
+## 2026-11-29 — Session 82 / P41 — The Workflow-Affordance Truth (The Record-Payment Gate + The Converted-Invoice Link + The Noun Costumes)
+
+**Base:** `ec9c9e8f` (post-P40 + the session-79/80/81 logs) · **Plan:**
+`docs/REMEDIATION_PLAN_2026-11-29_P41.md` · **Report:**
+`docs/REMEDIATION_2026-11-29_P41_REPORT.md`
+
+### The environment (the recycled-sandbox recovery, walked live again)
+
+PG 17's data survived (roles, both databases, the v1.2.2 schema at 38
+domain + 7 public dev tables) with the stale `postmaster.pid` (removed;
+no process) + the lost empty housekeeping dirs (recreated; WAL
+recovery); Redis via the conf-file form; the venv + node_modules + the
+v1.58.2-matching Playwright chromium re-provisioned; the demo
+substrate re-bootstrapped idempotently (79 ledger lines, 13 approved
+invoices) + a NEW quote QT-00001 → INV-00031 pair created + converted
+through the public API as this session's audit fixture; the dev stack
+daemonized (:8000, :8001 RLS as `ledgersg_app`, :3000).
+
+### The baseline — the documented P40 state reproduced exactly
+
+backend 1166P/0F/5S · vitest 710/710 (86 files) · tsc 0 · eslint 0E/0W
+· live e2e:full 45/45 · rls_smoke 13/13 · **mobile-nav 17/17 (the
+fiftieth settlement) + the translate probe PASS — no TailwindCSS v4
+bug** (the named focus, re-settled clean) · lint-mechanical exit 0 ·
+ruff 148/73 exact · npm audit 0 · build:server green + prod-CSP 5/5.
+
+### The audit — the sibling affordances the P40 widening exposed
+
+- **H1 (reproduced live + executed at the API layer)**: the Record
+  Payment CTA rendered on the demo CN-00001 (APPROVED) while the
+  receive-payment form's AllocationSection queries type=SALES_INVOICE
+  only — the prefilled CN allocation entry rode the submit INVISIBLE.
+  The executed probe: POST /banking/payments/receive/ with the traced
+  payload 201'd — CN-00001 mutated APPROVED → PAID while the original
+  INV-00001 (1090.00) stayed un-netted (a cash receipt that nets to
+  nothing); reverted by voiding, the substrate restored exactly.
+- **M2 (the P40 register's own deferred candidate, confirmed live)**:
+  the quote detail rendered no converted-invoice reference — QT-00001
+  converted to INV-00031; the detail response carries related_document
+  (since P40); zero document links on the page (only nav + CTA).
+- **L1**: the quote variant's loading state read "Loading invoice…"
+  and its no-org guard "…its invoices." (the voidNoun costume class,
+  two lines over from the P40 fix).
+
+0 Critical / 1 High / 1 Medium / 1 Low.
+
+### The sprint (TDD)
+
+**RED**: the new spec's 4 gates failed for exactly the right reasons
+(the Record Payment link on a credit note, the absent "Converted
+invoice INV-…" link, "Loading invoice…" on quotes, "…its invoices." on
+the quote guard); the 12 controls passed on the base tree.
+
+**GREEN**: `canRecordPayment` gains `!isCreditNote` (the UI affordance
+matches the supported workflow; the backend allocate() type question
+stays with the P8-registered model decision); the linked
+**"Invoice INV-…"** badge (aria-label "Converted invoice INV-…") in
+the quote detail header — the forward-link semantic, the register's
+"own label design"; `Loading {docNoun}…` + the plural branch.
+
+### The live contract re-verification
+
+The CN-00001 detail renders NO Record Payment affordance (Send/PDF
+kept); the QT-00001 detail renders the linked "Invoice INV-00031"
+badge which navigates to INV-00031's detail page; the outstanding
+invoice INV-00012 KEEPS its prefilled Record Payment link.
+
+### Final gate (all verified, executed)
+
+backend **1166P/0F/5S** (unchanged — the FE-only sprint re-ran the
+full suite) · vitest **726/726 (87 files)** (+16) · tsc 0 · eslint
+**0 errors / 0 warnings** · **e2e:full 46P/0F/0S** (+1 the
+self-stocked converted-link journey; the credit-notes journey gains
+the no-Record-Payment assertion) · **rls_smoke 13/13 as
+`ledgersg_app`** · **mobile-nav 17/17** (the fifty-first settlement) ·
+the `translate` probe re-PASS · **npm audit 0 across dev+prod** ·
+build:server green + **prod-CSP 5/5** · `make lint-mechanical` exit 0
+· ruff production **148** / tests **73** (unchanged — no backend file
+touched) · schema v1.2.2 (no DDL). 8 DOM-verified + pixel-verified
+screenshots (280-287, variance 5283-6010) — the feature captures: the
+quote detail with the converted-invoice badge, the credit-note detail
+toolbar without the Record Payment CTA. The `.env.example`s
+re-verified truthful (zero new env readers).
+
+### Deferred (registered, not dropped)
+
+The credit-note allocation-model decision (P8's register — now the
+SOLE owner of the backend allocate() type question; the P41 UI gate
+closes 100% of the UI-reachable paths); the credit-note creation UI
+(its own product decision); the ruff semantic batch — **148
+production findings** (unchanged: the UP typing batch ×105, E501 ×38
++ the format axis, S110×4, N818×1); the tests/-tree residual — **73**
+(E501×73 only); the `unit_code` modeling gap; the Invoice-path
+BillingReference declaration; BR-CO-11/12/18; the Storecove adapter's
+outbound call; the `/accounts/search/` limit-contract migration; the
+capped-default flip; the audit-log INSERT policy (DDL); BE-L3/BE-L4
+locking; the CSV errors[] strings; dead-letter design; UEN checksum;
+the NULL-context SELECT tradeoff; H-05b models; PaymentsTab prefill;
+the TanStack incompatibility; the membership-cache window; the P20-era
+FE-M2/M3 designs; CI hardening (the mypy gate); the version-story
+reconciliation — the P21–P40 deferred registers carry forward
+unchanged.

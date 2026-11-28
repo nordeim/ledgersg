@@ -8,9 +8,10 @@ live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 79 / P40):
+Current truth (all gates executed and green, session 82 / P41):
 - Backend: pytest 1166 passed / 0 failed / 5 skipped
-  (+7: the P40 gates — the credit-note web presentation truth: the
+  (unchanged by P41 — an FE-only sprint, the full suite re-run; +7: the
+  P40 gates — the credit-note web presentation truth: the
   original-invoice reference on the document detail serializer + the
   bounded query seam; +13: the P39 gates — the emailed-PDF credit-note
   gates: the workflow-layer unblocking + the email presentation truth;
@@ -25,8 +26,10 @@ Current truth (all gates executed and green, session 79 / P40):
   report's 157 under-counted by the W605 the P32 sprint closed];
   `make lint-mechanical` + the CI step gate the extended class set
   over production + tests — unchanged by P35/P36: no lint class touched)
-- Frontend: vitest 710/710 (86 files, on vitest 4.1.12 — the P23
-  advisory closure), coverage green at the RAISED per-glob ratchets
+- Frontend: vitest 726/726 (87 files, on vitest 4.1.12 — the P23
+  advisory closure; +16: the P41 gates — the workflow-affordance truth:
+  the Record Payment gate + the converted-invoice link + the nouns),
+  coverage green at the RAISED per-glob ratchets
   (the P29 honest-ratchet completion: lib 73/54/78/75, hooks
   55/47/51/55 [the branches floor sat 15 points below the measured
   51.16], app 75/65/73/76, components 83/76/69/84, providers
@@ -182,12 +185,14 @@ Current truth (all gates executed and green, session 79 / P40):
   a11y batch (the Reference name, the keyboard-reachable CSV import,
   the loader live regions, the payment-card keyboard contract, the
   reconcile aria-pressed), the timezone-safe date helpers
-- E2E: 43 specs (11 always-green + 32 backend-gated); live run 43P/0F/0S
+- E2E: 46 specs (11 always-green + 35 backend-gated); live run 46P/0F/0S
 green INCLUDING the fresh-DB first-run proof (re-proven session 50 /
 P26: drop + recreate the dev DB → one §9 bootstrap run → the FIRST
 test:e2e:full = 43/43, 0 skipped — the new invoices-pagination spec
 stocks its own fodder through the public API, the P25 lesson applied
-at design time); CI runs the always-green 11
+at design time; P26 +2 the credit-notes journey, P41 +1 the
+converted-link journey — both self-stocked through the public API);
+CI runs the always-green 11
   (P18/CFG-L1)
 - Production-CSP smoke (P16/FE-C1): 5/5 — nonce served, hydration
   happened, zero violations (the gate class the dev suite cannot cover)
@@ -2511,3 +2516,44 @@ reference the presentation layer needs, ship the nested object (the
 number + the date the PDF's own IRAS contract names), not the bare
 FK — the web detail page cannot render "Original INV-00001" from a
 UUID without a second fetch.
+
+## 2026-11-29 P41 Sprint — New Patterns & Lessons (session 82)
+
+### An Affordance Nobody Could Reach Is Audited Only When Someone Reaches It
+The P41 headline: the Record Payment CTA had excluded quotes but never
+credit notes since the P9/B-3b sprint that built it — and for most of its
+life the bug was UNREACHABLE (the credit-note detail page was a phantom
+surface until P40 opened the type filter; nobody could click a button on
+a page nobody could visit). P40's widening was correct, but it silently
+PROMOTED every affordance on the newly-reachable surface from dead code to
+live contract: the CTA met real users for the first time wearing an
+invoice workflow on a credit-note page — the deep-link prefill carried a
+CN allocation the receive-payment form's own allocation list could never
+display (it queries type=SALES_INVOICE), so the entry rode the submit
+INVISIBLE, and the executed probe proved the chain end to end (the
+payment 201'd, the credit note flipped to PAID while the original
+invoice stayed un-netted). The lesson: when a sprint opens a surface (an
+entry path, a type filter, a permission widening), sweep the surface's
+OWN toolbar affordances in the same pass — every button on a
+newly-reachable page is a new contract, and the sibling gates the
+original sprint forgot (quotes vs credit notes, the recurring
+type-vocabulary trap) are exactly where the promoted surface fails. The
+cheap probe: for every CTA on a newly-reachable surface, paste the
+document type into the workflow the CTA launches and ask "what does THIS
+type's journey through that workflow look like?" — here the answer was
+an allocation the form never shows.
+
+### The Backend's Model Decision Owns The Gate The UI Cannot Foreclose
+The P41 design step: the obvious "complete" fix was a hard type gate in
+allocate() refusing non-invoice documents — but the P8 register owns the
+credit-note allocation-model decision (a future refund model may
+legitimately allocate against credit notes), and a UI-truth sprint has no
+business foreclosing a registered product decision. The resolution: the
+UI gate (canRecordPayment excludes credit notes) closes 100% of the
+UI-reachable paths to the hazard — the deep-link prefill was the ONLY
+producer of credit-note allocations in the UI — while the API keeps its
+current behavior and the register keeps its decision. The lesson: when a
+hazard has a UI affordance layer and a backend model layer, fix the
+layer the hazard actually flows through and leave the model decision to
+its owner; a gate that forecloses a registered decision is a regression
+wearing a fix's costume.

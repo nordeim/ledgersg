@@ -1,7 +1,7 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.30.0
+> **Version**: 3.31.0
 > **Last Updated**: 2026-11-29
 > **P40 note**: the credit-note web presentation truth — the document detail response now carries the nested `related_document` {id, document_number, issue_date} (the operator surface finally sees the original-invoice reference the customer-facing PDF has carried since P37; `get_document` select_relateds the FK so the reference rides the detail SELECT), the credit-note payment state carries its own vocabulary (Amount Applied / Amount Unapplied, neutral styling — the invoice path byte-identical), the invoices list carries a type filter (the credit-note entry path that never existed — the default view byte-identical to the P9/C-2 lockout), and the void dialog's noun derives from the document type — see `docs/REMEDIATION_PLAN_2026-11-29_P40.md`.
 > **P38 note**: the credit-note InvoiceNow gates — both workflow entry points (send-invoicenow's type gate + approve_document's auto-transmit condition) widened to the outbound transmittable set {SALES_INVOICE, SALES_CREDIT_NOTE} while the quotes + inbound PURCHASE_* types stay refused; verified live: the real demo credit note queues 200/QUEUED. + the Celery web-process wiring — the canonical `from .celery import app as celery_app` import in `config/__init__.py` (the pre-P38 empty package left every WSGI-process @shared_task on Celery's DEFAULT amqp app: the first real queue_task dispatch 500'd) — see `docs/REMEDIATION_PLAN_2026-11-28_P38.md`.
@@ -64,7 +64,7 @@
 ### Key Metrics (P36, 2026-11-28)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **1,921 Tests Passing** | 1166 Backend + 710 Frontend unit + 45 e2e (11 always + 34 backend-gated; 45/45 live-green, deterministic, incl. the fresh-DB first-run proof + the P40 credit-notes journey) + the 13-step runtime-role smoke |
+| **Test Coverage** | **1,938 Tests Passing** | 1166 Backend + 726 Frontend unit + 46 e2e (11 always + 35 backend-gated; 46/46 live-green, deterministic, incl. the fresh-DB first-run proof + the P40 credit-notes journey + the P41 converted-link journey) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 29 Tables + 1 View (+2 token-blacklist), Row-Level Security Enforced |
@@ -73,7 +73,7 @@
 ### Test Breakdown
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
-| **Frontend Unit** | 710 (86 files) | 100% | Vitest + RTL (on vitest 4.1.12 — the P23 advisory closure) | ✅ Passing |
+| **Frontend Unit** | 726 (87 files) | 100% | Vitest + RTL (on vitest 4.1.12 — the P23 advisory closure) | ✅ Passing |
 | **Backend (pytest)** | 1166 passed / 5 skipped | 100% of run | pytest | ✅ Passing |
 | **E2E (Playwright)** | 45 (11 always + 34 backend-gated) | 100% live | Playwright | ✅ Passing |
 | **Total Passing** | **1,887** | — | Mixed | ✅ Verified |
