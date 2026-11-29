@@ -130,8 +130,22 @@ if [ -n "$REVENUE_ID" ]; then
   # contacts.results[0], which 400s whenever the picked invoice belongs
   # to another contact — executed on the base tree: 400 "The credit note
   # contact must match the original invoice's contact."
-  INVOICES_JSON=$(curl -s "$API/invoicing/documents/?type=SALES_INVOICE&status=APPROVED&limit=100" -H "Authorization: Bearer $TOKEN")
-  CNS_JSON=$(curl -s "$API/invoicing/documents/?type=SALES_CREDIT_NOTE&limit=100" -H "Authorization: Bearer $TOKEN")
+  # P52/E2E-P52-M1 (the registered INFO-51-1, closed): both pick
+  # queries are UNBOUNDED — the additive full-set mode (no `limit` param
+  # returns the COMPLETE filtered set). The P50 form carried
+  # `limit=100` on both, and a bounded fetch is a guard over a SUBSET of
+  # the state: the credited map missed the oldest CNs beyond the bound
+  # and the pick overrated the headroom — executed on the base tree: a
+  # 101-CN org's invoice passed the border predicate (1090 - 872 = 218
+  # >= 218) while its 101st credit (218.00, row 101, beyond the bound)
+  # made the real headroom 0, and the script's CN creation died 400
+  # "Cumulative credit (1308.00) exceeds the original invoice total
+  # (1090.00)" — exit 1, the recovery contract broken on that state. The
+  # drift direction is the same class: a QUALIFYING invoice beyond the
+  # bound is missed as surely as a credited-out one, and the
+  # fresh-invoice fallback mints per run (the P46 mint-forever class).
+  INVOICES_JSON=$(curl -s "$API/invoicing/documents/?type=SALES_INVOICE&status=APPROVED" -H "Authorization: Bearer $TOKEN")
+  CNS_JSON=$(curl -s "$API/invoicing/documents/?type=SALES_CREDIT_NOTE" -H "Authorization: Bearer $TOKEN")
   PICK_JSON=$(INVOICES_JSON="$INVOICES_JSON" CNS_JSON="$CNS_JSON" python3 -c '
 import json, os
 from decimal import Decimal

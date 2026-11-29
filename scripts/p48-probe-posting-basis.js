@@ -78,9 +78,12 @@ function fail(msg) {
   const bankAccountId = bankAccounts.body.results[0].id;
 
   // an APPROVED Demo Trading invoice with enough outstanding (the list
-  // rows carry contact_id + contact_name, not a nested contact object)
+  // rows carry contact_id + contact_name, not a nested contact object).
+  // P52/E2E-P52-M1: the read is UNBOUNDED (the additive full-set mode)
+  // — the P48 form's `limit=100` missed qualifying rows beyond the
+  // bound on an accumulated substrate and the pick false-failed.
   const invoices = await httpJson(
-    `/api/v1/${orgId}/invoicing/documents/?type=SALES_INVOICE&status=APPROVED&limit=100`,
+    `/api/v1/${orgId}/invoicing/documents/?type=SALES_INVOICE&status=APPROVED`,
     "GET", null, auth
   );
   const target = invoices.body.results.find(

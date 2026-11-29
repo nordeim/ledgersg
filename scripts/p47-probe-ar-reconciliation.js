@@ -62,17 +62,22 @@ function fail(msg) {
   const auth = token;
 
   // ---- (1a) the raw ingredients (the API's own lists) ----
+  // P52/E2E-P52-M1: the reads are UNBOUNDED (the additive full-set
+  // mode) — this probe computes its aged-AR EXPECTATION over these
+  // lists, and a bounded read would silently mis-verify on an
+  // accumulated substrate beyond 100 rows (a green gate over a
+  // subset-computed expectation).
   const invoices = await httpJson(
-    `/api/v1/${orgId}/invoicing/documents/?type=SALES_INVOICE&status=APPROVED&limit=100`,
+    `/api/v1/${orgId}/invoicing/documents/?type=SALES_INVOICE&status=APPROVED`,
     "GET", null, auth
   );
   // PARTIALLY_PAID + OVERDUE join the outstanding set
   const partial = await httpJson(
-    `/api/v1/${orgId}/invoicing/documents/?type=SALES_INVOICE&status=PARTIALLY_PAID&limit=100`,
+    `/api/v1/${orgId}/invoicing/documents/?type=SALES_INVOICE&status=PARTIALLY_PAID`,
     "GET", null, auth
   );
   const overdue = await httpJson(
-    `/api/v1/${orgId}/invoicing/documents/?type=SALES_INVOICE&status=OVERDUE&limit=100`,
+    `/api/v1/${orgId}/invoicing/documents/?type=SALES_INVOICE&status=OVERDUE`,
     "GET", null, auth
   );
   const outstandingRows = [
@@ -91,7 +96,7 @@ function fail(msg) {
   }
 
   const cns = await httpJson(
-    `/api/v1/${orgId}/invoicing/documents/?type=SALES_CREDIT_NOTE&limit=100`,
+    `/api/v1/${orgId}/invoicing/documents/?type=SALES_CREDIT_NOTE`,
     "GET", null, auth
   );
   let cnUnappliedNetting = 0;

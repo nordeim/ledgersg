@@ -152,9 +152,20 @@ async function ensureDemoActivity(page: import("@playwright/test").Page) {
   // each row's non-VOID credited total from the headroom — the
   // P50/TOOLING-P50-M2 cap-aware pick mirrored into the helper, with the
   // same fresh-invoice fallback below.
+  // P52/E2E-P52-M1 (the registered INFO-51-1, closed): the CN query is
+  // UNBOUNDED — the additive full-set mode (no `limit` param returns the
+  // COMPLETE filtered set, the same mode the documents query above
+  // speaks). The P51 form carried `limit=200`, and a bounded fetch is a
+  // guard over a SUBSET of the state: the credited map missed the
+  // oldest CNs beyond the bound, the pick overrated the headroom, and
+  // the CN creation 400ed on an invoice the map said was clear
+  // (executed on the base tree: a 210-CN org's oldest invoice — its 10
+  // credits beyond row 200 — passed the predicate and the make() died
+  // "Cumulative credit (1272.50) exceeds the original invoice total
+  // (1090.00)").
   const cnRows = (await (
     await page.request.get(
-      `${apiUrl}/api/v1/${orgId}/invoicing/documents/?type=SALES_CREDIT_NOTE&limit=200`,
+      `${apiUrl}/api/v1/${orgId}/invoicing/documents/?type=SALES_CREDIT_NOTE`,
       { headers: auth }
     )
   ).json()) as {
