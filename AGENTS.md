@@ -8,9 +8,13 @@ live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 89 / P44):
-- Backend: pytest 1166 passed / 0 failed / 5 skipped
-  (unchanged by P41/P42 — FE-only sprints, the full suite re-run each;
+Current truth (all gates executed and green, session 91 / P45):
+- Backend: pytest 1171 passed / 0 failed / 5 skipped
+  (+5: the P45 gates — the documents list's related_document_id filter,
+  the already-credited query the credit-note creation UI consumes —
+  additive, byte-identical when the param is absent; unchanged by
+  P41–P44 on the counts they carried: the FE-only sprints re-ran the
+  full suite each;
   +7: the P40 gates — the credit-note web presentation truth: the
   original-invoice reference on the document detail serializer + the
   bounded query seam; +13: the P39 gates — the emailed-PDF credit-note
@@ -26,8 +30,12 @@ Current truth (all gates executed and green, session 89 / P44):
   report's 157 under-counted by the W605 the P32 sprint closed];
   `make lint-mechanical` + the CI step gate the extended class set
   over production + tests — unchanged by P35/P36: no lint class touched)
-- Frontend: vitest 761/761 (90 files, on vitest 4.1.12 — the P23
-  advisory closure; +8: the P44 gates — the visible-list-is-the-
+- Frontend: vitest 771/771 (91 files, on vitest 4.1.12 — the P23
+  advisory closure; +10: the P45 gates — the follow-through truth:
+  the credit-note creation UI (the payload/arithmetic/form spec + the
+  hook-coverage gates: the Issue-credit-note CTA, the locked-contact
+  form, the remaining-creditable display, the useCreateCreditNote
+  toast/invalidation contract); +8: the P44 gates — the visible-list-is-the-
   allocator truth: the receive-payment form's URL ?document= prefill
   guard — the AllocationSection prunes allocations its own visible
   open-documents list does not carry; +14: the P43 gates — the
@@ -2627,6 +2635,29 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-29 P45 Sprint — New Patterns & Lessons (session 91)
+
+### The Follow-Through Truth — An Instruction A UI Gives Must Have An In-App Producer
+The P45 headline: the invoice detail's void dialog tells every
+paid-invoice user "paid invoices require a credit note instead" (the
+P8/G-3 remediation posture — a paid invoice is remedied with a credit
+note, not a void) — but NO UI surface created one. The backend's POST
+contract was real, locked, and tested (P14/H-4 same-contact +
+P18/BE-M2/M6 the cumulative cap under the original's row lock); the
+UI's producer set was empty. The user read the app's own guidance and
+had no in-app path to act on it. The lesson: an instruction a UI
+gives is a PROMISE about a capability — audit every instructional
+string against the surfaces that can fulfill it ("requires X instead"
+implies a producer for X; a dead instruction is a lie with a button's
+authority behind it). The corollaries: the feature's own registered
+"product decision" framing can hide a workflow DEAD-END (the register
+carried "the credit-note creation UI — its own product decision" for
+33 sprints while the void dialog's promise went unfulfilled); and the
+form that fulfills such a promise derives its identity from the
+object it acts ON (the contact LOCKED to the original's — a picker
+would invite the guaranteed 400 the backend's same-contact rule
+throws), never from a free choice the backend will refuse.
 
 ## 2026-11-29 P44 Sprint — New Patterns & Lessons (session 89)
 

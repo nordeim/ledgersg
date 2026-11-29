@@ -1,9 +1,9 @@
 ---
 name: ledgersg
 description: "Engineering skill for the LedgerSG codebase — a SQL-First, double-entry accounting platform for Singapore SMBs (Django 6 + DRF + Next.js 16 + PostgreSQL 16 RLS). Captures the architecture, the hard lessons of the 2026-11-21 P0+P1+P2+P3+P4 remediations, testing prerequisites and gates, and the debugging guide a future agent needs before touching financial code."
-version: 2.31.0
+version: 2.32.0
 last_updated: 2026-11-29
-project_state: "P44 remediated; all gates green — 1166 backend tests (unchanged by P41/P42/P43/P44 — FE-only sprints; frontend 761 vitest (90 files) + 46 e2e (46/46 live) — P44 headline: the visible-list-is-the-allocator truth [the receive-payment form's URL ?document= prefill no longer seeds an INVISIBLE allocation that rides the submit — live-proven: a crafted banking deep link carrying an APPROVED quote id flipped the quote PAID through an allocation invisible in a list rendering only the contact's outstanding invoices; now the AllocationSection guard prunes allocations its own visible open-documents list does not carry — one seam closing the non-invoice, non-outstanding, and cross-contact classes for both payment forms, the P9/B-3b valid deep-link prefill untouched] + the prior P43 route-is-not-the-type truth [the document detail's quote branch derives from the response's own document_type, not the route variant — the wrong route self-corrects: the document's own type drives the framing, the gates, and the badges on every route] + the prior P42 send-affordance truth [the email Send button's type + status gates aligned to the P39 backend contract; the success toast renders the response's own type-true message; the quote variant's Quote To label] + the prior P41 gates — the workflow-affordance truth [the Record Payment CTA retired from credit notes; the quote detail's linked converted-invoice badge; the quote variant's noun costumes] + the prior P40 gates — the credit-note web presentation truth [the original-invoice reference on the detail response; the Applied/Unapplied vocabulary; the invoices-list type filter; the void dialog's type-true noun]"
+project_state: "P45 remediated; all gates green — 1171 backend tests (+5 the P45 filter gates; frontend 771 vitest (91 files) + 47 e2e (47/47 live) — P45 headline: the follow-through truth [the credit-note creation UI — the void dialog's own instruction \"paid invoices require a credit note instead\" finally has an in-app producer: the Issue-credit-note CTA on issued invoices, the locked-contact form against a specific original, the remaining-creditable display mirroring the backend's locked cumulative cap, and the additive related_document_id list filter — the already-credited query] + the prior P44 visible-list-is-the-allocator truth: the visible-list-is-the-allocator truth [the receive-payment form's URL ?document= prefill no longer seeds an INVISIBLE allocation that rides the submit — the AllocationSection guard prunes allocations its own visible open-documents list does not carry] + the prior P43 route-is-not-the-type truth [the document detail's quote branch derives from the response's own document_type, not the route variant — the wrong route self-corrects: the document's own type drives the framing, the gates, and the badges on every route] + the prior P42 send-affordance truth [the email Send button's type + status gates aligned to the P39 backend contract; the success toast renders the response's own type-true message; the quote variant's Quote To label] + the prior P41 gates — the workflow-affordance truth [the Record Payment CTA retired from credit notes; the quote detail's linked converted-invoice badge; the quote variant's noun costumes] + the prior P40 gates — the credit-note web presentation truth [the original-invoice reference on the detail response; the Applied/Unapplied vocabulary; the invoices-list type filter; the void dialog's type-true noun]"
 ---
 
 # LedgerSG — Engineering Skill
@@ -77,7 +77,7 @@ cd apps/backend
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# Current state (2026-11-29, post-P43): 0 failed, 1166 passed, 5 skipped — SUITE GREEN (unchanged by P41/P42/P43 — FE-only sprints; carries the P40 +7, the P39 +13, the P38 +12 gates); the closed ruff classes at 0 across the WHOLE tree (production + tests; make lint-mechanical / the CI step — the extended P32 class set)
+# Current state (2026-11-29, post-P45): 0 failed, 1171 passed, 5 skipped — SUITE GREEN (+5 the P45 filter gates; carries the P40 +7, the P39 +13, the P38 +12 gates); the closed ruff classes at 0 across the WHOLE tree (production + tests; make lint-mechanical / the CI step — the extended P32 class set)
 pytest tests/invariants -q   # 34 gates: atomic rollback (+ the P13 handler-layer
                              # rollback + reversal-atomicity + sub-mil tolerance
                              # gates), void net-zero, F5 tie-out, schema
@@ -91,7 +91,7 @@ pytest tests/security -q     # 83 passed + 3 skipped: RLS transaction isolation,
                              # session_hint contracts
 ```
 
-Frontend gates (`apps/web`): `npm test` (761 vitest, 90 files — on vitest 4.1.12, the P23
+Frontend gates (`apps/web`): `npm test` (771 vitest, 91 files — on vitest 4.1.12, the P23
 advisory closure), `npm run typecheck` (tsc, 0
 errors), `npm run test:e2e` (playwright; 11 tests green without a backend —
 35 backend-gated specs skip with reasons), `npm run test:e2e:full` (all 46 —

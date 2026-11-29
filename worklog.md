@@ -1,5 +1,139 @@
 # LedgerSG — Worklog
 
+## 2026-11-29 — Session 91 / P45 — The Follow-Through Truth (The Credit-Note Creation UI)
+
+**Base:** `a88e33aa` (main — post-P44 + the session-90 log) · **Plan:**
+`docs/REMEDIATION_PLAN_2026-11-29_P45.md` · **Report:**
+`docs/REMEDIATION_2026-11-29_P45_REPORT.md` · **Session log:**
+`docs/session_91.md`
+
+### The environment (the deepest continuity yet — the stack SURVIVED the session recycle)
+
+PG 17 (the RLS connections live), Redis, both backend instances
+(:8000, :8001 as `ledgersg_app`), the web dev server (:3000), the
+venvs and node_modules all survived the recycle between sessions — the
+first time nothing needed re-provisioning. The §1–§9 fresh-host path
+stands as re-walked live by session 89; the P45 gates re-executed on
+this stack.
+
+### The baseline (the documented P44 state holds, all exact)
+
+backend **1166P/0F/5S** · vitest **761/761 (90 files)** · tsc 0 ·
+eslint **0E/0W** · live e2e:full **46/46** (first-run green — no
+cold-compile flake) · rls_smoke **13/13** · **mobile-nav 17/17 (the
+fifty-eighth settlement) + the `translate` probe PASS — the named
+focus: no TailwindCSS v4 bug** · lint-mechanical exit 0 · ruff
+**148/73** exact · npm audit 0 · build:server green + **prod-CSP
+5/5**. The vitest + playwright configs verified IN PLACE and current
+(the standing test-suite task).
+
+### The audit (Mode C) — the gap
+
+The P44 slice re-verified in source (clean). The full-surface live
+walk (10 routes + 5 report tabs + the banking tabs + the dialogs: no
+blank surfaces, no unexpected console errors — the cold-reload
+`/auth/me/` 401→refresh→retry class registered INFO-45-1, the
+documented P4/E-1 design). The money-truth walk: the dashboard matches
+the metrics API exactly; the TB balances at 2,899.40; the BS assets
+1,853.00 = liabilities 153.00 + equity 1,700.00; the aged AR 90+ bucket
+1,689.50 exact (all 12 outstanding invoices 332 days overdue by
+due-date arithmetic). The pagination-hazard check: the
+AllocationSection's limit-absent query returns the FULL set (the P24
+back-compat contract) — no truncation hazard in the P44 guard.
+
+**The fresh finding (the registered deferred item, verified live as
+session 90's own "suggested next")**: the credit-note creation UI does
+not exist. The backend fully supports CN creation (P14/H-4 same-contact
++ P18/BE-M2/M6 locked cumulative cap), but no route, no CTA, no form
+creates one — and the invoice detail's void dialog tells every
+paid-invoice user *"paid invoices require a credit note instead"* (the
+P8/G-3 posture) with no in-app follow-through. **0 Critical / 0 High /
+1 Medium / 1 Informational.**
+
+### The sprint (TDD)
+
+**RED (backend)**: the new filter spec — the param ignored (both CNs
+return for any original) + garbage not a 400; the additive-controls
+(byte-identical param-absent envelope; the empty set for an original
+with no CNs) green on the base tree. **RED (frontend)**: the P45 spec
+— the module missing (the transform failure on the absent import);
+after the form landed, the spec's own gates drove out the real fixes:
+the customer-mirroring the InvoiceForm's picker does (the schema's
+customer gate), the nested first-error walk (line errors never surface
+via Object.values(errors)[0].message), and the useWatch swap (the
+form-owner's methods.watch does not re-render on nested line changes
+in jsdom — the live total, the cap warning, and the submit gates all
+depend on it).
+
+**GREEN**: the additive `related_document_id` filter (view +
+`list_documents`); `buildCreditNotePayload` + `remainingCreditable`
+(pure, Decimal-based, VOID CNs excluded — the same arithmetic the
+backend's cap performs); `useCreateCreditNote` (the CN-true toast +
+the invalidations) + the `related_document_id` filter key on
+`useInvoices`; the `/invoices/[id]/credit-note` route + the
+`CreditNoteForm` (the ORIGINAL's context, the contact LOCKED — the
+same-contact rule makes a picker a guaranteed 400, the line editor
+reusing InvoiceLineRow + the GST engine, the remaining-creditable
+display with the pre-flight warning); the Issue-credit-note CTA on
+issued invoices (SENT/APPROVED/OVERDUE/PARTIALLY_PAID/PAID).
+
+**The e2e addition**: one additive block in the existing credit-notes
+journey — self-stocked against the `E2E-P45-ORIGINAL` marker invoice
+(check-then-create + approve through the API), the UI walk (CTA → form
+→ line → live total 10.90 → submit → the CN detail with the P40
+framing), the money truth through the API (DRAFT, the original + the
+contact + the total exact), and the cap-hygiene void (the marker
+invoice stays reusable; voided CNs are excluded from the backend's
+cap). The P40 row pickers aligned (not weakened): the journey opens
+THE demo credit note, never a voided one — the status badge lives
+outside the row link, so the filter applies at the row level.
+
+**The live contract verification**: a CN created through the REAL
+browser form against a real APPROVED invoice — the money truth exact
+through the API (DRAFT, related_document, same contact, total
+21.8000), the remaining-creditable display reflecting the created CN
+(1090 − 21.80 = 1068.20), then the hygiene void with the post-void
+remaining restored to 1090.0000 (the VOID exclusion from the cap —
+live-verified).
+
+### Final gate (all verified, executed)
+
+backend **1171P/0F/5S** (+5) · vitest **771/771 (91 files)** (+10:
+the 8-gate P45 spec + 2 hook-coverage gates — the coverage ratchet's
+hooks-tier floor NOT lowered, the new hook covered by its own direct
+gates) · tsc 0 · eslint **0E/0W** · **e2e:full 47/47** (+1) ·
+**rls_smoke 13/13 as `ledgersg_app`** · **mobile-nav 17/17** (the
+fifty-ninth settlement) · the `translate` probe re-PASS · **npm audit
+0** · build:server green + **prod-CSP 5/5** · `make lint-mechanical`
+exit 0 · ruff **148/73** (the additive filter adds no violation) ·
+the coverage ratchet green · schema v1.2.2 (no DDL). 8 DOM-verified +
+pixel-verified screenshots (312-319, variance 5327-5930). The
+`.env.example` sweep: zero drift (the new surface reads no environment
+variable). The API guide carries the new filter (v3.14.0).
+
+### Deferred (registered, not dropped)
+
+INFO-45-1 (the cold-reload `/auth/me/` 401→refresh→retry console-noise
+class — the documented P4/E-1 design); the CN-form's credit-line
+defaults (an empty first line rather than pre-copying the original's
+lines — a product decision registered for the next session); the
+loading-window submit race (the P44 register); the credit-note
+allocation-model decision (P8's register — now with a UI producer for
+credit notes, the apply-side question gains a UI surface to ask
+against); the quote-email product decision; the ruff semantic batch —
+**148 production findings**; the tests/-tree residual — **73**; the
+`unit_code` modeling gap; the Invoice-path BillingReference
+declaration; BR-CO-11/12/18; the Storecove adapter's outbound call;
+the `/accounts/search/` limit-contract migration; the capped-default
+flip; the audit-log INSERT policy; BE-L3/BE-L4 locking; the CSV
+errors[] strings; dead-letter design; UEN checksum; the NULL-context
+SELECT tradeoff; H-05b models; PaymentsTab prefill; the TanStack
+incompatibility; the membership-cache window; the P20-era FE-M2/M3
+designs; CI hardening (the mypy gate); the version-story
+reconciliation — the P21–P44 deferred registers carry forward
+unchanged.
+
+
 ## 2026-11-23 — Session 23: P11 Sprint (Accounting Truth & Config Honesty)
 
 **Base:** `1b3e267d` (main) · **Plan:** `docs/REMEDIATION_PLAN_2026-11-23_P11.md` · **Report:** `docs/REMEDIATION_2026-11-23_P11_REPORT.md` · **Session log:** `docs/session_23.md` (the first half's raw log: `docs/session_22.md`)

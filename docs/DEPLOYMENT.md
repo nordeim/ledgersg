@@ -6,6 +6,17 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
+(2026-11-29, session 91 / P45) was re-verified on a sandbox whose full
+stack SURVIVED the session recycle (PG 17 with the RLS connections,
+Redis, both backend instances, the web dev server, the venvs — the
+deepest continuity yet; the §1–§9 path stands as re-walked live by the
+session-89 revision below, with the P45 gate matrix re-executed on the
+remediated tree: backend 1171P/0F/5S (+5 the P45 filter gates), vitest
+771/771 (91 files), live e2e 47/47, rls_smoke 13/13, mobile-nav 17/17 +
+the `translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the
+P45 live contract verified through the real browser — a credit note
+created through the new form against a real APPROVED invoice with the
+money truth exact through the API). The prior revision
 (2026-11-29, session 89 / P44) was re-verified on a FULLY-RESET sandbox
 (no PG, no Redis, no venvs — nothing survived): the §1–§9 fresh-host path
 walked live from zero (rootless PG 17 installed via `docs/setup_pg_z.sh`,
@@ -405,10 +416,11 @@ python manage.py check     # 0 errors (1 known django_ratelimit W001)
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-11-29 P44): 1166 passed, 0 failed, 5 skipped
-# (unchanged by P41/P42/P43/P44 — FE-only sprints, the full suite re-run each; the
-#  P40 gates: the original-invoice reference on the document detail
-#  serializer + the bounded query seam)
+# expected (post-2026-11-29 P45): 1171 passed, 0 failed, 5 skipped
+# (+5 the P45 gates: the documents list's related_document_id filter —
+#  the already-credited query the credit-note creation UI consumes;
+#  unchanged by P41–P44 on the counts they carried — FE-only sprints,
+#  the full suite re-run each)
 # (the P40 gates: the original-invoice reference on the document detail
 #  serializer + the bounded query seam; the P39 gates: the emailed-PDF
 #  credit-note gates; the P38 gates: the credit-note InvoiceNow gates +
@@ -502,7 +514,7 @@ Frontend gates (run before every push):
 
 ```bash
 npm run typecheck           # 0 errors
-npm test                    # 761 vitest tests (90 files, on vitest 4.1.12)
+npm test                    # 771 vitest tests (91 files, on vitest 4.1.12)
 npm run test:coverage       # green at the honest measured-floor ratchet
 npm run build:server        # the only build mode
 npm run test:e2e            # green without a backend (gated specs skip)
