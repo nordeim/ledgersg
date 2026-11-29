@@ -218,16 +218,82 @@ test("the quote detail links to the converted invoice (P41/FE-P41-M2)", async ({
       { headers: auth }
     )
   ).json()) as {
-    results: Array<{ id: string; status: string }>;
+    results: Array<{ id: string; status: string; amount_due: string }>;
   };
   for (const inv of markerInvoices.results) {
     if (inv.status === "DRAFT") {
       const approved = await page.request.post(
         `${apiUrl}/api/v1/${orgId}/invoicing/documents/${inv.id}/approve/`,
-        { headers: { ...auth, "Content-Type": "application/json" } }
+        { headers: { ...auth, "Content-Type": "application/json" }, data: {} }
       );
       test.expect(approved.ok()).toBeTruthy();
     }
+  }
+  // P51/E2E-P51-M3: the self-sufficiency completion — the DRAFT healing
+  // above cannot recover the state a prior run (or an operator) leaves
+  // by SETTLING the marker invoice: every marker row PAID, nothing
+  // outstanding for the P44 receive-dialog block. Executed on the base
+  // tree (the second consecutive test:e2e:full run): the banking
+  // journey's first-outstanding-row picker clicked THIS journey's
+  // SGT-dated converted marker invoice (it sorts first by -issue_date),
+  // settled it through the P9/B-3b deep link, and the P44 block then
+  // failed at its INV-row visibility gate — a single-run gate can never
+  // see a cross-run settle (the P46 marker-reuse class). The banking
+  // picker is now pinned to its own invoice; this journey stocks its
+  // own outstanding row when nothing remains (the P46 precedent — the
+  // journey never leans on a substrate state it cannot restore).
+  const outstandingExists = markerInvoices.results.some(
+    (inv) =>
+      ["APPROVED", "SENT", "OVERDUE", "PARTIALLY_PAID"].includes(inv.status) &&
+      parseFloat(inv.amount_due) > 0
+  );
+  if (!outstandingExists) {
+    const accounts = (await (
+      await page.request.get(
+        `${apiUrl}/api/v1/${orgId}/accounts/?account_type=REVENUE`,
+        { headers: auth }
+      )
+    ).json()) as { results: Array<{ id: string }> };
+    const revenueId = accounts.results[0]?.id;
+    const taxCodes = (await (
+      await page.request.get(
+        `${apiUrl}/api/v1/${orgId}/gst/tax-codes/?is_active=true`,
+        { headers: auth }
+      )
+    ).json()) as { results: Array<{ id: string; code: string }> };
+    const sr = taxCodes.results.find((t) => t.code === "SR");
+    test.expect(revenueId && sr).toBeTruthy();
+    const issueDate = new Date().toISOString().slice(0, 10);
+    const created = await page.request.post(
+      `${apiUrl}/api/v1/${orgId}/invoicing/documents/`,
+      {
+        headers: { ...auth, "Content-Type": "application/json" },
+        data: {
+          document_type: "SALES_INVOICE",
+          contact_id: markerContactId,
+          issue_date: issueDate,
+          due_date: issueDate,
+          currency: "SGD",
+          reference: "E2E-P51-MARKER-STOCK",
+          lines: [
+            {
+              account_id: revenueId!,
+              description: "e2e P51 marker outstanding stock",
+              quantity: 1,
+              unit_price: "10.00",
+              tax_code_id: sr!.id,
+            },
+          ],
+        },
+      }
+    );
+    test.expect(created.ok()).toBeTruthy();
+    const stocked = ((await created.json()) as { id: string }).id;
+    const approved = await page.request.post(
+      `${apiUrl}/api/v1/${orgId}/invoicing/documents/${stocked}/approve/`,
+      { headers: { ...auth, "Content-Type": "application/json" }, data: {} }
+    );
+    test.expect(approved.ok()).toBeTruthy();
   }
 
   // (2) The browser journey: the quote detail carries the linked badge and

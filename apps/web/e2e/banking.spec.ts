@@ -41,8 +41,22 @@ async function loginViaUi(page: import("@playwright/test").Page) {
  * creates its own outstanding invoice via the API — unique reference per
  * run, DRAFT → APPROVED (journal posted), so every re-run has a row to
  * settle regardless of what earlier runs consumed.
+ *
+ * P51/E2E-P51-M3: the helper now RETURNS its own invoice (id + number) —
+ * the settle test's row picker historically clicked the FIRST
+ * /Approved|Sent|…/ row of the invoices list, and on the SECOND suite run
+ * against the same substrate that row is NOT this helper's invoice: the
+ * quotes journey's converted marker invoice carries the SGT-stamped
+ * issue_date (the convert flow stamps timezone.localdate() — one day ahead
+ * of the UTC-stamped helper invoice in the 16:00-24:00 UTC window), so it
+ * sorts FIRST by -issue_date and the settle test paid IT (executed:
+ * RCP-00006 settled INV-00022, breaking the quotes journey's own P44
+ * receive-dialog block on the same run — the P46 marker-reuse class, the
+ * run-stability variant: a single-run gate can never see it).
  */
-async function ensureOutstandingInvoice(page: import("@playwright/test").Page) {
+async function ensureOutstandingInvoice(
+  page: import("@playwright/test").Page
+): Promise<{ id: string; documentNumber: string }> {
   const login = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
     data: {
       email: process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
@@ -139,6 +153,13 @@ async function ensureOutstandingInvoice(page: import("@playwright/test").Page) {
     { headers: auth, data: {} }
   );
   test.expect(approved.ok()).toBeTruthy();
+  // P51/E2E-P51-M3: the caller pins its row to THIS invoice (never the
+  // list's first outstanding row — see the helper's docstring).
+  const approvedDoc = (await approved.json()) as {
+    id: string;
+    document_number: string;
+  };
+  return { id: approvedDoc.id, documentNumber: approvedDoc.document_number };
 }
 
 test("bank account dialog creates a real account (P9/B-4)", async ({ page }) => {
@@ -173,18 +194,29 @@ test("bank account dialog creates a real account (P9/B-4)", async ({ page }) => 
 });
 
 test("record payment settles an invoice end to end (P9/B-3, B-3b)", async ({ page }) => {
-  await ensureOutstandingInvoice(page);
+  const own = await ensureOutstandingInvoice(page);
   await loginViaUi(page);
 
-  // Find an outstanding invoice (this run's own — see the helper above).
+  // Find this run's OWN invoice (the P51/M3 run-stability fix — the
+  // pre-P51 picker took the FIRST /Approved|…/ row of the list, which on
+  // a second run against the same substrate is the quotes journey's
+  // SGT-dated converted marker invoice, not this run's own). Pin the row
+  // through the list's own server-side search (the P40 credit-notes
+  // journey's precedent — robust against whatever else accumulated on
+  // page 1).
   await page.getByRole("link", { name: /^Invoices$/ }).click();
   await expect(page).toHaveURL(/\/invoices\/?$/, { timeout: 20000 });
-
-  const outstandingRow = page
-    .locator("tr", { hasText: /Approved|Sent|Overdue|Partially Paid/ })
-    .first();
+  await page
+    .getByRole("textbox", { name: /search invoices/i })
+    .fill(own.documentNumber);
+  const outstandingRow = page.locator("tr", {
+    hasText: own.documentNumber,
+  });
+  await expect(outstandingRow.first()).toBeVisible({ timeout: 15000 });
   await outstandingRow.getByRole("link").first().click();
-  await expect(page).toHaveURL(/\/invoices\/[a-f0-9-]+/i, { timeout: 20000 });
+  await expect(page).toHaveURL(new RegExp(`/invoices/${own.id}`, "i"), {
+    timeout: 20000,
+  });
 
   // The P9/B-3b action: Record Payment deep-links into Banking prefilled
   // (?receive=1&contact=…&document=…&amount=…).
@@ -220,10 +252,17 @@ test("record payment settles an invoice end to end (P9/B-3, B-3b)", async ({ pag
   await expect(receiveOverlay).toBeHidden({ timeout: 20000 });
 
   await page.getByRole("link", { name: /^Invoices$/ }).click();
-  const settledRow = page.locator("tr", { hasText: "INV-" }).filter({
-    hasText: /Paid|Partially Paid/,
+  // P51/M3: assert THIS run's own invoice settled (the pre-P51 assertion
+  // accepted any Paid row — the wrong-invoice settle passed silently).
+  await page
+    .getByRole("textbox", { name: /search invoices/i })
+    .fill(own.documentNumber);
+  const settledRow = page.locator("tr", {
+    hasText: own.documentNumber,
   });
-  await expect(settledRow.first()).toBeVisible({ timeout: 20000 });
+  await expect(settledRow.first()).toHaveText(/Paid|Partially Paid/, {
+    timeout: 20000,
+  });
 });
 
 test("statement import sends real multipart and matches reconcile (P9/B-1, B-2, B-6)", async ({

@@ -142,11 +142,44 @@ async function ensureDemoActivity(page: import("@playwright/test").Page) {
     })
   ).json()) as { results: DocumentRow[] };
   const cnGross = 250.0 * 1.09; // the CN this helper creates (incl. GST)
+  // P51/E2E-P51-M1 (the registered INFO-50-1, closed): the P14/H-4
+  // cumulative cap counts NON-VOID credit notes against the original —
+  // DRAFT included (document_service.py excludes only VOID) — so the
+  // amount_paid dimension alone passes invoices a prior run already
+  // credited out (executed on the base tree: a fully-credited invoice
+  // passed the predicate and the make() died 400 "Cumulative credit
+  // (1362.50) exceeds the original invoice total (1090.00)"). Subtract
+  // each row's non-VOID credited total from the headroom — the
+  // P50/TOOLING-P50-M2 cap-aware pick mirrored into the helper, with the
+  // same fresh-invoice fallback below.
+  const cnRows = (await (
+    await page.request.get(
+      `${apiUrl}/api/v1/${orgId}/invoicing/documents/?type=SALES_CREDIT_NOTE&limit=200`,
+      { headers: auth }
+    )
+  ).json()) as {
+    results: Array<{
+      related_document_id: string | null;
+      status: string;
+      total_incl: string;
+    }>;
+  };
+  const credited = new Map<string, number>();
+  for (const cn of cnRows.results) {
+    if (cn.status === "VOID" || !cn.related_document_id) continue;
+    credited.set(
+      cn.related_document_id,
+      (credited.get(cn.related_document_id) || 0) + parseFloat(cn.total_incl)
+    );
+  }
   const postedInv = docs.results.find(
     (d) =>
       d.document_type === "SALES_INVOICE" &&
       ["APPROVED", "PAID"].includes(d.status) &&
-      parseFloat(d.total_incl) - parseFloat(d.amount_paid || "0") >= cnGross + 1
+      parseFloat(d.total_incl) -
+        parseFloat(d.amount_paid || "0") -
+        (credited.get(d.id) || 0) >=
+        cnGross + 1
   );
   const postedCn = docs.results.find(
     (d) =>
@@ -260,10 +293,23 @@ async function ensureDemoActivity(page: import("@playwright/test").Page) {
       data: { filing_frequency: "MONTHLY", start_date: monthStart, periods: 1 },
     });
     test.expect(created.ok()).toBeTruthy();
+    // P51/E2E-P51-M2 (the P50/M6 mask class, in the helper): the 201
+    // response of the return-creation is the P21/BE-M6 LIST envelope
+    // {message, count, results[]} — the pre-P51 extraction read
+    // `data[0]`, a key the response never carried, so `data[0]` THREW
+    // (TypeError: Cannot read properties of undefined) on every
+    // fresh-database run (executed on the base tree — the exact scenario
+    // this branch was written for; masked since P21 only because the §9
+    // bootstrap pre-creates the return before the suite runs). The id
+    // rides results[0] — the P50/TOOLING-P50-M6 extraction mirrored.
     const createdBody = (await created.json()) as {
-      data: Array<{ id: string }>;
+      results?: Array<{ id: string }>;
     };
-    returnId = createdBody.data[0]?.id;
+    // loud, not silent-skip: a 201 without a usable results[0].id is the
+    // M6 mask class — the compute below must not quietly not-run.
+    const createdId = createdBody.results?.[0]?.id;
+    test.expect(createdId).toBeTruthy();
+    returnId = createdId!;
   }
   if (returnId) {
     const computed = await page.request.post(
