@@ -6,7 +6,39 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
-(2026-11-30, session 104 / P50) was re-verified on a RECOVERED sandbox
+(2026-11-30, session 108 / P51) was re-verified on a FULLY-RESET sandbox
+(the recycle lost everything — PG, Redis, the venvs, the clone; the
+complete fresh-install path from §1 was walked live from zero: the
+rootless PG 17 install via `docs/setup_pg_z.sh`, the LedgerSG role +
+both databases + the v1.2.2 schema loaded into BOTH (30 domain tables +
+47 numeric(19,4) money columns, exact), Redis 8 rootless, the venv +
+node_modules + Playwright chromium 1208, the daemonised stack (:8000,
+:8001 as `ledgersg_app`, :3000), the §9 bootstrap run clean end to end,
+the substrate asserted) and then — the P51 headline — the e2e suite was
+run TWICE CONSECUTIVELY on the same substrate, 48/48 both runs: the
+run-stability proof. The P51 sprint completed the e2e-helper contracts
+(the p11 `ensureDemoActivity` helper now speaks the contracts the
+P49/P50 sprints taught the bootstrap script, execution-proven by the
+new standing gate `scripts/p51-probe-e2e-helper-contracts.js`: the
+invoice pick subtracts each candidate's non-VOID credited total — DRAFT
+credit notes count against the P14/H-4 cumulative cap — and the F5
+return-creation id rides the P21/BE-M6 LIST envelope's `results[0]`
+where the pre-P51 helper read `data[0]` and THREW on any fresh-database
+run); the sprint's own two-run methodology ALSO caught a latent
+run-stability defect no single-run gate can see: the banking settle
+test's first-outstanding-row picker settled the quotes journey's
+SGT-dated converted marker invoice on the second run (the convert flow
+stamps `timezone.localdate()` — one day ahead of the UTC-stamped helper
+invoice in the 16:00-24:00 UTC window, so it sorts first by
+`-issue_date`) and broke the quotes journey's P44 block in the same
+run; fixed by pinning the banking row to its own helper invoice + the
+quotes marker-substrate no-outstanding self-healing. The full gate
+matrix re-executed on the remediated tree: backend 1199P/0F/5S
+(unchanged — zero production source files in the diff), vitest
+779/779 (92 files), live e2e 48/48 × 2 consecutive, rls_smoke 13/13,
+mobile-nav 17/17 + the `translate` probe PASS, ruff 148/73 exact,
+prod-CSP 5/5, and the P46/P47/P48/P50 probes all re-PASS. The prior
+revision (2026-11-30, session 104 / P50) was re-verified on a RECOVERED sandbox
 (the PG data directory SURVIVED the recycle — the §3 recycled-host
 recovery block below was walked live: the stale postmaster.pid removed,
 WAL recovery ran, the roles + both databases + the v1.2.2 schema
@@ -640,6 +672,18 @@ export E2E_API_URL=http://127.0.0.1:8000 E2E_DEMO_EMAIL=demo@ledgersg.sg \
 # compute). Run it once on a fresh database:
 bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 
+# P51/E2E-P51-M1+M2+M3 — the e2e helper speaks the same contracts: the
+# p11 ensureDemoActivity pick is cap-aware in BOTH dimensions (amount_paid
+# AND the non-VOID credited total — DRAFT credit notes count against the
+# P14/H-4 cap) and its F5 return-creation id reads the LIST envelope's
+# results[0] (the pre-P51 data[0] read THREW TypeError on any
+# fresh-database run, masked since P21 only because this bootstrap
+# pre-creates the return). The banking settle test's row picker is pinned
+# to its own invoice and the quotes journey self-stocks its marker
+# substrate — the suite is run-stable: two consecutive test:e2e:full runs
+# on the same substrate stay 48/48 (proven by the standing gate
+# scripts/p51-probe-e2e-helper-contracts.js + the two-run GREEN gate).
+#
 # P50/TOOLING-P50-M1..M6 — the bootstrap is now RECOVERY-COMPLETE: its
 # guards speak the substrate contract on every re-run state (the step-4b
 # guard counts APPROVED credit notes; the step-4a pick is cap-aware; the

@@ -1,5 +1,122 @@
 # LedgerSG — Worklog
 
+## 2026-11-30 — Session 108 / P51 — The E2E-Helper Contract Completion (The p11 Helper Speaks the Cap and the Envelope the P49/P50 Sprints Taught the Bootstrap)
+
+**Base:** `bbf66530` (main — post-P50 + the session-105/106/107 logs) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-11-30_P51.md` · **Report:**
+`docs/REMEDIATION_2026-11-30_P51_REPORT.md` · **Session log:**
+`docs/session_108.md`
+
+### The environment (FULLY-RESET — the complete fresh-install path
+### walked live from zero)
+
+The recycle lost everything (no PG, no Redis, no venvs, no clone — only
+the Playwright 1200 cache, with the pinned 1.58.2 needing 1208): the §1→
+§11 path walked live — rootless PG 17 via `docs/setup_pg_z.sh`, the
+`ledgersg` role + both databases + the v1.2.2 schema loaded into BOTH
+(30 domain tables + 47 numeric(19,4) columns, exact), Redis 8 rootless
+(PONG), the venv + node_modules + Playwright chromium 1208 provisioned,
+the stack daemonised (:8000, :8001 as `ledgersg_app` with the
+DB_USER/DB_PASSWORD override, :3000), the §9 bootstrap run clean end to
+end, the substrate asserted (CN-00001 APPROVED 218.00).
+
+### The baseline (reproduced on the base tree — every gate exact)
+
+backend **1199P/0F/5S** · vitest **779/779 (92 files)** · tsc 0 ·
+eslint 0E/0W · ruff 148/73 exact · lint-mechanical 0 · npm audit 0 ·
+rls_smoke 13/13 · mobile-nav 17/17 (the seventieth settlement) + the
+translate probe PASS · build:server + prod-CSP 5/5 · the coverage
+ratchet green · the P46/P47/P48/P50 probes PASS · e2e:full **48/48**
+(first run on the fresh substrate) · the `.env.example` sweep zero-drift
+both templates.
+
+### The audit (Mode C — every finding reproduced by execution before
+### the plan)
+
+- **E2E-P51-M1 (Medium-High — the registered INFO-50-1, closed):** the
+  p11 helper's `postedInv` predicate was cap-aware in the `amount_paid`
+  dimension only — the backend's P14/H-4 cumulative cap sums the credit
+  notes against the original **excluding only VOID** (DRAFT counts), so
+  an invoice a prior run already credited out still passed. Executed
+  (scratch org S1): a fully-credited 1090.00 invoice passed the
+  predicate and the helper's 272.50 CN creation died **400 "Cumulative
+  credit (1362.50) exceeds the original invoice total (1090.00)"** —
+  the p11 trio failed with 0 APPROVED CNs landed. The fix mirrors the
+  P50/M2 cap-aware pick into the helper (one CN list query + a credited
+  map + the subtracted predicate, the fresh-invoice fallback intact).
+- **E2E-P51-M2 (Medium — the P50/M6 mask class, in the helper):** the
+  F5 return-creation extraction read `createdBody.data[0]` while the
+  201 response has carried the P21/BE-M6 LIST envelope `{message,
+  count, results[]}` since the unification — `data[0]` on an undefined
+  key **THREW TypeError** on any fresh-database run (the exact scenario
+  the P14-era branch was written for), masked since P21 only because
+  the §9 bootstrap pre-creates the return. Executed (scratch org S2):
+  the spec crashed at the extraction, leaving the return
+  created-but-uncomputed (the next helper call computed it through the
+  existing-return path — the green-gate-over-a-broken-state class in
+  the run's own tail). Fixed: `results[0]`, with a loud assertion (a
+  201 without a usable id fails the helper, never silently skips).
+- **E2E-P51-M3 (the mid-sprint catch — the run-stability pair):** the
+  sprint's own two-run methodology (baseline + GREEN run on the same
+  substrate) exposed a latent cross-run defect no single-run gate can
+  see: the banking settle test's first-outstanding-row picker clicked
+  the quotes journey's SGT-dated converted marker invoice on the second
+  run (the convert flow stamps `timezone.localdate()` — one day ahead
+  of the UTC-stamped helper invoice in the 16:00-24:00 UTC window, so
+  it sorts first by `-issue_date`), settled it (RCP-00006, 10.90 fully
+  allocated → INV-00022 PAID), and the quotes journey's own P44
+  receive-dialog block failed in the SAME run (the marker contact
+  carried zero outstanding invoices). Fixed both seams: the banking
+  picker pinned to its own helper invoice (through the list's
+  server-side search — the P40 precedent) + the quotes marker-substrate
+  no-outstanding self-healing (stocks a fresh APPROVED marker invoice —
+  the P46 self-sufficiency precedent).
+
+### The TDD cycle
+
+RED: `scripts/p51-probe-e2e-helper-contracts.js` — two scratch-org
+states, each running the REAL p11 spec with the scratch credentials
+(the env contract the helper itself reads): **2/2 broken on the base
+tree** (S1 the cap 400 with 0 APPROVED CNs; S2 the envelope TypeError).
+GREEN: the same probe **2/2 PASS** on the remediated helper + the M3
+gate: **two consecutive e2e:full runs 48/48 (2.9m + 3.0m)** — the first
+on the exact broken substrate state (INV-00022 already PAID; the
+self-healing recovered it), the second proving the re-run stays green.
+
+### The full matrix on the remediated tree
+
+backend **1199P/0F/5S** (unchanged — zero backend files) · vitest
+**779/779 (92 files)** (unchanged — zero `src/` files) · tsc 0 ·
+eslint 0E/0W · e2e:full **48/48 × 2 consecutive** · rls_smoke 13/13 ·
+mobile-nav 17/17 (the seventy-first settlement) + the translate probe
+PASS · the P46/P47/P48/P50 probes re-PASS · **the P51 probe 2/2** ·
+ruff 148/73 exact · lint-mechanical 0 · npm audit 0 · build:server +
+prod-CSP 5/5 · the coverage ratchet green · 8 pixel-verified
+screenshots (360-367, variance 5425-6100).
+
+### The docs truth pass
+
+README (the P51 milestone + the Overall row P0–P51), CLAUDE 2.51.0 →
+2.52.0, AGENTS (the header truths + the P51 lesson: audit the siblings
+of every fixed seam — an envelope change breaks every consumer that
+read the old shape, and a single-run gate can never see a cross-run
+contract), SKILL 2.37.0 → 2.38.0, PAD 3.40.0 → 3.41.0 (the P51 note +
+the Key Metrics heading + the coverage row), DEPLOYMENT (the P51
+revision note — the fully-reset fresh-install walk + the two-run GREEN
+gate — + §9's helper-contract note), the API guide (the P51 Addendum —
+**no version bump**, no contract changed; the surfaces re-validated
+live), ci.yml, the worklog + the session-108 log + this sprint's plan
++ report.
+
+**Suggested next:** INFO-48-1 (the persisted-recognition-state
+question), INFO-48-2 (the currency-allocation model), INFO-51-1 (the
+bounded pick queries — an org with >100/200 rows sees beyond-the-limit
+rows), the accumulated-substrate reset (INFO-46-2 — every accumulated
+re-run recoverable AND now run-stable), or the standing ruff UP batch
+(its mypy-gate precondition).
+
+---
+
 ## 2026-11-30 — Session 104 / P50 — The Substrate-Contract Completion (The Bootstrap's Guards Speak the Contract on Every Re-Run State)
 
 **Base:** `be8d581e` (main — post-P49 + the session-102/103 logs) · **Plan:**

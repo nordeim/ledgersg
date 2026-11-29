@@ -2,13 +2,37 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-11-30 — P50 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P50 and the README status table for the
+Current Status (2026-11-30 — P51 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P51 and the README status table for the
 live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 104 / P50 —
+Current truth (all gates executed and green, session 108 / P51 —
+the e2e-helper contract completion; ZERO production source files in the
+diff [the changes are the p11 e2e helper + the p51 probe + the docs];
+the standing gate scripts/p51-probe-e2e-helper-contracts.js builds two
+scratch-org states and runs the REAL p11 spec against each — both
+broken on the base tree for distinct named reasons, both green on the
+remediated helper: the postedInv pick subtracts each candidate
+invoice's non-VOID credited total [DRAFT credit notes count against
+the P14/H-4 cumulative cap's headroom — executed: a fully-credited
+1090.00 invoice passed the amount_paid-only predicate and the helper's
+272.50 CN creation died 400 "Cumulative credit (1362.50) exceeds the
+original invoice total (1090.00)"; the P50/M2 cap-aware pick mirrored
+into the helper, with the same fresh-invoice fallback — the registered
+INFO-50-1 closed]; the F5 return-creation id rides the P21/BE-M6 LIST
+envelope's results[0] [the pre-P51 extraction read data[0] — a key the
+response never carried — and THREW TypeError on any fresh-database
+run, masked since P21 only because the §9 bootstrap pre-creates the
+return before the suite runs; the P50/M6 mask class closed at its last
+known sibling, now loud: a 201 without a usable id fails the helper,
+never silently skips the compute]. The GREEN gate: the probe 2/2 PASS
++ e2e:full 48/48 on the standing substrate. Full matrix exact: 1199P ·
+779/779 · ruff 148/73 · rls 13/13 · mobile-nav 17/17 + translate PASS
+· CSP 5/5 · the P46/P47/P48/P50 probes re-PASS · .env.example
+zero-drift) — carries forward the P50 substrate-contract truth
+(session 104 —
 the substrate-contract completion; ZERO production source files in the
 diff [the changes are the substrate tooling + the p50 probe + the p47
 probe fix + the docs]; the standing gate scripts/p50-probe-substrate-
@@ -299,7 +323,10 @@ P49 and session 104 / P50: drop + recreate the dev DB → one §9
 bootstrap run → the FIRST test:e2e:full = 48/48, 0 skipped — the P49
 fixed bootstrap lands the APPROVED credit note on a cold start, and the
 P50 guards speak the contract on every re-run state — the probe
-scripts/p50-probe-substrate-contract.js pins the recovery paths)
+scripts/p50-probe-substrate-contract.js pins the recovery paths;
+session 108 / P51: the e2e helper's own cap/envelope contracts are now
+pinned too — scripts/p51-probe-e2e-helper-contracts.js runs the REAL
+p11 spec against two scratch-org states)
 at design time; P26 +2 the credit-notes journey, P41 +1 the
 converted-link journey — both self-stocked through the public API);
 CI runs the always-green 11
@@ -2730,6 +2757,48 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-30 P51 Sprint — New Patterns & Lessons (session 108)
+
+### Audit The Siblings Of Every Fixed Seam — An Envelope Change Breaks Every Consumer That Read The Old Shape, And The Last Known Sibling Is Where The Defect Hides
+
+The P50 sprint caught the bootstrap script reading `d.get("id")` off
+the F5 return-creation LIST envelope (TOOLING-P50-M6 — the §9 step-5
+compute never ran on any fresh host); the P51 sprint found the SAME
+envelope drift sitting in the p11 e2e helper — reading
+`createdBody.data[0]`, a key the response has not carried since the
+P21/BE-M6 list-envelope unification, and worse than the script's
+silently-empty variant: `data[0]` on an undefined key THROWS
+(TypeError), crashing the helper on any fresh-database run. The mask:
+the full e2e flow always runs the §9 bootstrap first (which pre-creates
+the return), so the helper's own creation branch — the exact scenario
+it was WRITTEN for, per its own P14-era comment — never executed in the
+standard flow; a masked branch is a defect you have not met yet (the
+P50 lesson, now proven twice).
+
+The general lesson: when a fix lands at one seam (the bootstrap's
+extraction, P50/M6), AUDIT THE SIBLINGS of that seam before closing the
+sprint — every other consumer of the same response shape (the e2e
+helper read the same 201; the P49 sprint had already fixed the helper's
+contact derivation, so the helper was a KNOWN sibling surface). The
+P51 sprint was exactly that audit: the registered INFO-50-1 (the
+helper's cap-unaware pick, the P50/M2 sibling) and the envelope drift
+(the P50/M6 sibling) closed together by one standing probe that runs
+the REAL spec — the probe convention extended from "run the real
+script" (P50) to "run the real spec with scratch credentials" (P51):
+the helper reads E2E_DEMO_EMAIL/E2E_DEMO_PASSWORD, so a scratch user
+isolates the state without touching the demo substrate.
+
+The third lesson: a predicate that speaks a DIFFERENT contract than the
+enforcement layer is a latent 400 — the helper's `postedInv` predicate
+checked `total_incl - amount_paid >= cnGross` while the backend's
+cumulative cap sums the non-VOID credit notes against the original
+(DRAFT included). The P50 sprint taught the formula to the bootstrap
+script; the helper kept its own older formula for three more sessions
+because the standing substrate never produced the divergence state —
+only the probe's scratch org did (a fully-credited invoice + no
+APPROVED CN anywhere). Execution beats reading: the state the predicate
+mishandles must be BUILT and RUN, not reasoned about.
 
 ## 2026-11-30 P50 Sprint — New Patterns & Lessons (session 104)
 
