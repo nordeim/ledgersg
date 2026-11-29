@@ -86,6 +86,11 @@ interface DocumentRow {
   status: string;
   total_incl: string;
   amount_paid: string;
+  // P49/E2E-P49-M2: the CN's contact must match its original invoice's
+  // contact (the backend's P14/H-4 same-contact rule) — the helper needs
+  // the row's own contact when it REUSES a posted invoice another spec
+  // created (contacts.results[0] may be a different contact).
+  contact_id: string;
 }
 
 /**
@@ -174,13 +179,14 @@ async function ensureDemoActivity(page: import("@playwright/test").Page) {
       type: string,
       reference: string,
       lines: unknown[],
-      relatedDocumentId?: string
+      relatedDocumentId?: string,
+      contactIdForDoc?: string
     ) => {
       const created = await page.request.post(`${apiUrl}/api/v1/${orgId}/invoicing/documents/`, {
         headers: auth,
         data: {
           document_type: type,
-          contact_id: contactId,
+          contact_id: contactIdForDoc ?? contactId,
           issue_date: new Date().toISOString().slice(0, 10),
           reference,
           lines,
@@ -212,6 +218,13 @@ async function ensureDemoActivity(page: import("@playwright/test").Page) {
       ]);
     }
     if (!postedCn) {
+      // P49/E2E-P49-M2: the CN's contact is its ORIGINAL INVOICE's own
+      // contact — when a posted invoice is reused (another spec's marker,
+      // e.g. the credit-notes journey's E2E-P45-ORIGINAL), the backend's
+      // same-contact rule rejects contacts.results[0] (executed on the
+      // base tree: 400 "The credit note contact must match the original
+      // invoice's contact."). The create branch falls back to contactId,
+      // which IS the created invoice's contact by construction.
       await make(
         "SALES_CREDIT_NOTE",
         "E2E-P11-CN",
@@ -224,7 +237,8 @@ async function ensureDemoActivity(page: import("@playwright/test").Page) {
             tax_code_id: sr.id,
           },
         ],
-        invId
+        invId,
+        postedInv?.contact_id ?? contactId
       );
     }
   }

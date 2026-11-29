@@ -83,8 +83,16 @@ fi
 
 if [ -n "$REVENUE_ID" ]; then
   # The credit note requires a related SALES_INVOICE — create one if none
-  # exists (idempotent reuse otherwise).
-  INVOICE_ID=$(jsonget "$(curl -s "$API/invoicing/documents/?document_type=SALES_INVOICE&status=APPROVED" -H "Authorization: Bearer $TOKEN")" \
+  # exists (idempotent reuse otherwise). P49/TOOLING-P49-M1: the filter
+  # param is `type` — the documents view reads query_params.get("type")
+  # (the API guide's documented contract); the pre-P49 `document_type=`
+  # was silently ignored, so this reuse query could hand back a QUOTE or
+  # any newest APPROVED row (the list orders by -issue_date), and the
+  # CN_COUNT guard below counted ALL documents — on a fresh host 13 ≠ 0
+  # — so the CN-creation block was skipped entirely and the demo
+  # substrate shipped WITHOUT its APPROVED credit note (the p11 e2e trio
+  # then failed: 45/48 on every cold start).
+  INVOICE_ID=$(jsonget "$(curl -s "$API/invoicing/documents/?type=SALES_INVOICE&status=APPROVED" -H "Authorization: Bearer $TOKEN")" \
     '(d.get("results") or [{}])[0].get("id","")')
   if [ -z "$INVOICE_ID" ] || [ "$INVOICE_ID" = "None" ]; then
     # Pick an open fiscal-period issue date: the org's fiscal year start.
@@ -101,21 +109,34 @@ if [ -n "$REVENUE_ID" ]; then
     curl -s -X POST "$API/invoicing/documents/$INVOICE_ID/approve/" "${AUTH[@]}" -d '{}' > /dev/null || true
   fi
   echo "[substrate] step 4a — invoice OK ($INVOICE_ID)"
-  # The credit note (only if none exists — P11's linkage contract)
-  CN_COUNT=$(jsonget "$(curl -s "$API/invoicing/documents/?document_type=SALES_CREDIT_NOTE" -H "Authorization: Bearer $TOKEN")" \
+  # The credit note (only if none exists — P11's linkage contract).
+  # P49: `type` (the contract) + the P25 loud-failure convention — the
+  # pre-P49 CN POST's `> /dev/null || true` mask is exactly the class
+  # the P25 fix closed for the invoice: a rejected creation printed
+  # "credit note OK" while nothing landed. The response body is now
+  # captured and a rejection exits 1.
+  CN_COUNT=$(jsonget "$(curl -s "$API/invoicing/documents/?type=SALES_CREDIT_NOTE" -H "Authorization: Bearer $TOKEN")" \
     'len(d.get("results") or [])')
   if [ "$CN_COUNT" = "0" ]; then
     ISSUE_DATE=$(jsonget "$(curl -s "$API/invoicing/documents/$INVOICE_ID/" -H "Authorization: Bearer $TOKEN")" 'd.get("issue_date","")')
     [ -n "$ISSUE_DATE" ] && [ "$ISSUE_DATE" != "None" ] || ISSUE_DATE="2026-01-20"
-    curl -s -X POST "$API/invoicing/documents/" "${AUTH[@]}" \
-      -d "{\"document_type\":\"SALES_CREDIT_NOTE\",\"contact_id\":\"$CONTACT_ID\",\"issue_date\":\"$ISSUE_DATE\",\"due_date\":\"$ISSUE_DATE\",\"currency\":\"SGD\",\"related_document_id\":\"$INVOICE_ID\",\"lines\":[{\"account_id\":\"$REVENUE_ID\",\"description\":\"Demo substrate credit note\",\"quantity\":1,\"unit_price\":\"200.00\",\"tax_code_id\":\"$TAX_CODE_ID\"}]}" > /dev/null || true
-    CN_ID=$(jsonget "$(curl -s "$API/invoicing/documents/?document_type=SALES_CREDIT_NOTE&status=DRAFT" -H "Authorization: Bearer $TOKEN")" \
-      '(d.get("results") or [{}])[0].get("id","")')
-    if [ -n "$CN_ID" ] && [ "$CN_ID" != "None" ]; then
-      curl -s -X POST "$API/invoicing/documents/$CN_ID/approve/" "${AUTH[@]}" -d '{}' > /dev/null || true
+    CN_BODY=$(curl -s -X POST "$API/invoicing/documents/" "${AUTH[@]}" \
+      -d "{\"document_type\":\"SALES_CREDIT_NOTE\",\"contact_id\":\"$CONTACT_ID\",\"issue_date\":\"$ISSUE_DATE\",\"due_date\":\"$ISSUE_DATE\",\"currency\":\"SGD\",\"related_document_id\":\"$INVOICE_ID\",\"lines\":[{\"account_id\":\"$REVENUE_ID\",\"description\":\"Demo substrate credit note\",\"quantity\":1,\"unit_price\":\"200.00\",\"tax_code_id\":\"$TAX_CODE_ID\"}]}")
+    CN_CREATED_ID=$(jsonget "$CN_BODY" 'd.get("id","")')
+    if [ -z "$CN_CREATED_ID" ] || [ "$CN_CREATED_ID" = "None" ]; then
+      echo "FAIL: substrate credit-note creation rejected — $CN_BODY"
+      exit 1
     fi
+    CN_APPROVE_BODY=$(curl -s -X POST "$API/invoicing/documents/$CN_CREATED_ID/approve/" "${AUTH[@]}" -d '{}')
+    CN_STATUS=$(jsonget "$CN_APPROVE_BODY" 'd.get("status","")')
+    if [ "$CN_STATUS" != "APPROVED" ]; then
+      echo "FAIL: substrate credit-note approve rejected — $CN_APPROVE_BODY"
+      exit 1
+    fi
+    echo "[substrate] step 4b — credit note OK ($CN_CREATED_ID, APPROVED)"
+  else
+    echo "[substrate] step 4b — credit note OK (reused: $CN_COUNT existing)"
   fi
-  echo "[substrate] step 4b — credit note OK"
 fi
 
 # ---- Step 4c: the pagination fodder top-up (P25/E2E-M1) -----------------
@@ -140,7 +161,9 @@ ledger_count() {
   jsonget "$(curl -s "$API/journal-entries/ledger/?limit=1" -H "Authorization: Bearer $TOKEN")" 'd.get("count", 0)'
 }
 approved_count() {
-  jsonget "$(curl -s "$API/invoicing/documents/?document_type=SALES_INVOICE&status=APPROVED" -H "Authorization: Bearer $TOKEN")" 'len(d.get("results") or [])'
+  # P49/TOOLING-P49-M1: `type` — the contract (the pre-P49 param was
+  # ignored and counted every APPROVED document of any type).
+  jsonget "$(curl -s "$API/invoicing/documents/?type=SALES_INVOICE&status=APPROVED" -H "Authorization: Bearer $TOKEN")" 'len(d.get("results") or [])'
 }
 if [ -n "$REVENUE_ID" ]; then
   while { [ "$(ledger_count)" -lt "$FODDER_TARGET_LINES" ] || [ "$(approved_count)" -lt "$FODDER_TARGET_APPROVED" ]; } && [ "$FODDER_N" -lt "$FODDER_MAX" ]; do
