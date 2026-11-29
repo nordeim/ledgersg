@@ -1,5 +1,140 @@
 # LedgerSG — Worklog
 
+## 2026-11-29 — Session 95 / P47 — The AR-Reconciliation Truth (The Credit-Note Netting + The Deposit-Based Payment Posting)
+
+**Base:** `1aeefff9` (main — post-P46 + the session-94 log) · **Plan:**
+`docs/REMEDIATION_PLAN_2026-11-29_P47.md` · **Report:**
+`docs/REMEDIATION_2026-11-29_P47_REPORT.md` · **Session log:**
+`docs/session_95.md`
+
+### The environment (REBUILT this session — the recycle lost the
+processes; the DATA survived)
+
+The workspace had been reset (a fresh clone); rootless PG 17 recovered
+through the documented P39 recycled-host recovery block (the
+`pg_notify` housekeeping directories recreated, the stale postmaster.pid
+removed, WAL recovery ran, zero data loss: the roles, both databases,
+the v1.2.2 schema, the demo substrate intact); Redis 8.0.2 reinstalled
+rootless on both loopbacks; the venv + node_modules + Playwright
+chromium 1208 re-provisioned; both backends (:8000, :8001 as
+`ledgersg_app`) + the web dev server (:3000) daemonised via
+`scripts/daemonize.py`. One test-DB incident (the P8-registered
+destructive-invocation hazard — a first pytest run without
+`--reuse-db --no-migrations` dropped the schema-loaded
+`test_ledgersg_dev`): recovered through the documented §4 fresh-load
+path (drop + recreate + `psql -f database_schema.sql` → 30 exact).
+
+### The baseline (the documented P46 state holds, all exact)
+
+backend **1171P/0F/5S** · vitest **779/779 (92 files)** · tsc 0 ·
+eslint **0E/0W** · live e2e:full **48/48 (first-run green)** ·
+rls_smoke **13/13** · **mobile-nav 17/17 (the sixty-second settlement)
++ the `translate` probe PASS — the named focus: no TailwindCSS v4
+bug** · lint-mechanical exit 0 · ruff **148/73** exact · npm audit 0 ·
+build:server green + **prod-CSP 5/5** · the vitest + playwright configs
+verified IN PLACE and current (the standing test-suite task) · **the
+P46 marker-reuse probe PASS** (the reuse contract holds on the current
+tree).
+
+### The audit (Mode C) — the control account vs the subledger
+
+The P46 slice re-audited clean (both journey fixes, the copyLines
+helper, the form, the spec, the e2e block; the `.reference`
+field-shape sweep across the whole web tree — every remaining reader
+is field-valid). The full-surface live walk + the money-truth walk: no
+blank surfaces, no unexpected console errors (the INFO-45-1 class
+only) — but the walk's cross-surface gap decomposed EXACTLY to two
+named sources: **aged AR 15,870.40 vs ledger AR 15,390.80 = 272.50
+(CN-00001, APPROVED, unapplied, against INV-00001 — the P8
+allocation-model decision, 39 sprints registered) + 207.10 (19 × 10.90
+unallocated RECEIVED payments — the P44 journey's guard payments, one
+per e2e run; a fresh finding, unregistered until now: an unallocated
+payment posts Cr AR for its FULL amount while no receivable is
+reduced, and allocate-later posts no clearing — the control account
+and the per-invoice subledger permanently disagree by the unapplied
+remainder).**
+
+**0 Critical / 0 High / 2 Medium (both shipped this sprint) / 0 Low /
+1 Informational (carried).**
+
+### The sprint (TDD)
+
+**RED**: the 8 netting gates (the aged row nets the CN against ITS
+original invoice in the original's bucket; the dashboard mirrors it;
+the per-invoice floor at 0; the as-at bound on the CN's own issue
+date; VOID/DRAFT never net; the partially-applied CN nets its
+unapplied part; the payables twin) + the 8 deposit-posting gates (an
+unallocated RECEIVED payment posts Dr Bank / Cr 2510 with NO AR line;
+a fully-allocated creation posts byte-identical to the old posting;
+the partial split; the allocate-later clearing bounded by the derived
+deposit balance; the MADE twin on 1410; the unallocate return; the
+void reversing the whole entry set; the old-model compat — a payment
+with no deposit lines allocates without a clearing) — **15 gates RED
+on the base tree for the right reasons, 1 control green (the
+fully-allocated compat case)**.
+
+**GREEN**: `aged_service._netting_map` (one query: the non-DRAFT/
+non-VOID CNs with unapplied > 0, grouped per related_document_id,
+as-at-bounded) applied per invoice with the floor; the dashboard's
+`query_outstanding_receivables/payables` net identically (the
+mirrored surfaces); `_create_payment_journal_entry` allocation-aware
+(the AR/AP leg only for the create payload's allocations; the
+remainder Cr 2510 / Dr 1410 — the seeded-for-every-org accounts,
+fail-closed resolvers); `allocate()` posts the deposit clearing
+(`Dr 2510 / Cr AR`, the MADE twin) linked `source_id = payment.id`;
+`unallocate()` posts the released slice's return; `void()` reverses
+ALL the payment's entries; `_deposit_flows` derives the deposit
+standing/cleared flows from the linked entries — an old-model payment
+derives 0 and keeps its old semantics BY CONSTRUCTION. The
+existing-gate alignment (never weakened): the fixture charts gain the
+2510/1410 accounts the seeded CoA always creates (the root conftest +
+6 test files); the P6 exact-control gates' payments now carry their
+allocations (the pinned case — the AR/AP leg — stays exactly as
+asserted); the p24 ledger gate's account-filtered count 16 → 14
+(documented: the unallocated payments' AR credit lines moved to 2510;
+the whole-ledger 28-line counts hold); the entries' NOT-NULL poster
+falls back to the payment's own entry poster when a service caller
+passes `user_id=None`.
+
+**The e2e self-sufficiency fix (FE-P47-M3)**: the P40 credit-notes
+journeys' row lookup assumed page 1 carries a non-void row — 31
+accumulated VOID credit notes (one per e2e run, the P45 journey's own
+cap hygiene) filled page 1 and the lookup found nothing (live-proven
+on the remediated tree mid-matrix). Fixed: a find-or-create DRAFT
+credit note through the API (non-void, journal-safe, nets nothing in
+the new arithmetic) pinned through the list's SEARCH — robust against
+any accumulation, created once and reused across runs.
+
+### The full matrix (the remediated tree, all gates executed)
+
+backend **1187P/0F/5S (+16)** · vitest **779/779 (unchanged — zero FE
+source files)** · tsc 0 · eslint 0E/0W · live e2e **48/48** ·
+rls_smoke **13/13** · mobile-nav **17/17 (the sixty-third settlement)
++ the `translate` probe PASS** · the marker-reuse probe re-PASS ·
+lint-mechanical exit 0 · ruff production **148** / tests **73** exact
+(the new code adds no finding — verified) · npm audit 0 · build:server
+green + prod-CSP 5/5 · **the AR-reconciliation probe PASS** (the aged
+AR nets 15,870.40 − 272.50 = 15,597.90; the dashboard's outstanding
+matches exactly; an unallocated 12.34 payment posts bank +12.34 /
+2510 −12.34 with **AR net delta 0.00**; the void restores every
+account).
+
+### The deliverables
+
+8 DOM-verified + pixel-verified screenshots (328-335, variance
+5256-6247: the aged AR netted, the dashboard's mirrored outstanding,
+the trial balance, the receive-payment dialog, the payments list, the
+invoices list, the credit-notes list with the journey's DRAFT row, the
+mobile nav open); the `.env.example` sweep (zero drift both templates
+— P47 reads no environment variable); the docs truth pass (README
+badge 2014 + the P47 milestone + the backend/frontend rows, CLAUDE
+2.48.0, AGENTS [the header truths + the P47 lesson: the
+control-account-vs-subledger truth], SKILL 2.34.0, PAD 3.37.0,
+DEPLOYMENT [§7 counts 1187], the API guide **v3.15.0** — a semantic
+response-value change [the aged/dashboard figures net on CN-carrying
+books]), ci.yml, the worklog + this entry + the session-95 log + the
+P47 report.
+
 ## 2026-11-29 — Session 93 / P46 — The Green-Gate-Over-A-Broken-State Truth (The E2E Marker-Reuse Contract + The Credit-Line Pre-Copy)
 
 **Base:** `76029e01` (main — post-P45 + the session-92 log) · **Plan:**

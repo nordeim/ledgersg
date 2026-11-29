@@ -8,10 +8,20 @@ live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 93 / P46 —
-zero backend files in the P46 diff; the backend numbers unchanged):
-- Backend: pytest 1171 passed / 0 failed / 5 skipped
-  (+5: the P45 gates — the documents list's related_document_id filter,
+Current truth (all gates executed and green, session 95 / P47 —
+the backend gains the P47 netting + deposit-posting gates; the frontend
+unchanged — zero FE source files in the diff):
+- Backend: pytest 1187 passed / 0 failed / 5 skipped
+  (+16: the P47 gates — the credit-note netting in the aged AR/AP + the
+  dashboard's outstanding figures [the P8 allocation-model decision
+  shipped as per-document netting: each approved CN's unapplied nets
+  against ITS original invoice, the original's own bucket, floored at
+  0, as-at-bounded, both sides symmetric] + the deposit-based payment
+  posting [an unallocated payment's remainder posts to 2510 Deposits
+  Received / 1410 Deposits Paid, never the AR/AP control account; the
+  allocate-later clearing + the unallocate/void reversal completion,
+  backward-compatible by derivation];
+  +5: the P45 gates — the documents list's related_document_id filter,
   the already-credited query the credit-note creation UI consumes —
   additive, byte-identical when the param is absent; unchanged by
   P41–P44 on the counts they carried: the FE-only sprints re-ran the
@@ -32,7 +42,11 @@ zero backend files in the P46 diff; the backend numbers unchanged):
   `make lint-mechanical` + the CI step gate the extended class set
   over production + tests — unchanged by P35/P36: no lint class touched)
 - Frontend: vitest 779/779 (92 files, on vitest 4.1.12 — the P23
-  advisory closure; +8: the P46 gates — the green-gate-over-a-broken-state
+  advisory closure; unchanged by P47 [zero FE source files — the P40
+  e2e journeys gained their own self-sufficient non-void credit-note
+  row: a find-or-create DRAFT CN pinned through the list's search,
+  robust against the 31 accumulated VOID rows that had filled page 1];
+  +8: the P46 gates — the green-gate-over-a-broken-state
   truth + the credit-line pre-copy: the copyOriginalLines helper's mapping
   + fallback gates (the fallback gate holds the coverage ratchet's
   lib-tier floor — the helper's ??/|| branches covered by their own
@@ -2643,6 +2657,41 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-29 P47 Sprint — New Patterns & Lessons (session 95)
+
+### The Control-Account-Vs-Subledger Truth — The Ledger Basis And The Report Surfaces Must Reconcile, And The Fix Lands Where The Semantics Live
+The P47 headline: an approved credit note posts Cr AR immediately
+(the ledger basis nets it), while the aged AR/AP and the dashboard's
+outstanding counted the invoice's outstanding only — the control
+account and the per-invoice subledger permanently disagreed by every
+approved CN's unapplied amount, and the demo books carried the
+decomposition arithmetic openly (aged 15,870.40 vs ledger 15,390.80 =
+272.50 CN + 207.10 unallocated payments). The lesson: when two surfaces
+disagree, DECOMPOSE the divergence to its sources before designing the
+fix — the two sources had different owners (a 39-sprint-registered
+report-model decision and an unregistered posting defect), and the
+decomposition is what made both visible. The corollaries: net at the
+REPORT seam what the ledger already nets (the aged + dashboard net
+identically — the mirrored-surfaces contract), but post at the SOURCE
+what the reports cannot represent (an unallocated payment is a customer
+ADVANCE — the textbook home is the deposit liability the seeded CoA
+already carries, 2510/1410, never the AR/AP control account; a
+report-side mask would have hidden the posting defect forever); a
+"needs an allocation model decision" register entry is a FINDING with a
+design question attached, not a reason to stop auditing the surface
+(the per-document model — each CN nets against ITS original, the
+pairing the schema has carried since P14 — was derivable all along);
+and the compat derivation (the deposit balance read from the payment's
+own linked entries) makes the posting change safe by construction — an
+old-model payment derives balance 0 and keeps its old semantics
+without a migration. The second lesson: an e2e journey's row lookup
+that assumes page 1 carries what it needs is a SUBSTRATE-COUPLED
+fragility — 31 accumulated VOID credit notes (one per run, the P45
+journey's own cap hygiene) silently filled page 1; the self-sufficient
+form pins the journey's own row through a deterministic lookup (a
+find-or-create DRAFT row + the list's search — robust against any
+accumulation, created once and reused).
 
 ## 2026-11-29 P46 Sprint — New Patterns & Lessons (session 93)
 

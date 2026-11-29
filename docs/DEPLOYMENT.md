@@ -13,7 +13,7 @@ directories recreated, WAL recovery ran, NO data loss — the roles, both
 databases, and the v1.2.2 schema intact: 30 domain tables + 47 numeric(19,4)
 columns in `test_ledgersg_dev`), Redis 8.0.2 reinstalled rootless, the venv
 + node_modules + Playwright 1208 re-provisioned per §6/§9, and the full
-gate matrix re-executed on the remediated tree: backend **1171P/0F/5S
+gate matrix re-executed on the remediated tree: backend **1187P/0F/5S (+16 the P47 netting + deposit-posting gates)
 (unchanged — zero backend files in the P46 diff)**, vitest **779/779
 (92 files)**, live e2e **48/48**, rls_smoke 13/13, mobile-nav 17/17 + the
 `translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the P46 live
@@ -26,7 +26,7 @@ stack SURVIVED the session recycle (PG 17 with the RLS connections,
 Redis, both backend instances, the web dev server, the venvs — the
 deepest continuity yet; the §1–§9 path stands as re-walked live by the
 session-89 revision below, with the P45 gate matrix re-executed on the
-remediated tree: backend 1171P/0F/5S (+5 the P45 filter gates), vitest
+remediated tree: backend 1187P/0F/5S (+16 the P47 netting + deposit-posting gates; carries the P45 +5), vitest
 771/771 (91 files), live e2e 47/47, rls_smoke 13/13, mobile-nav 17/17 +
 the `translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the
 P45 live contract verified through the real browser — a credit note
@@ -431,7 +431,7 @@ python manage.py check     # 0 errors (1 known django_ratelimit W001)
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-11-29 P45): 1171 passed, 0 failed, 5 skipped
+# expected (post-2026-11-29 P47): 1187 passed, 0 failed, 5 skipped
 # (+5 the P45 gates: the documents list's related_document_id filter —
 #  the already-credited query the credit-note creation UI consumes;
 #  unchanged by P41–P44 on the counts they carried — FE-only sprints,
