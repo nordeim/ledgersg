@@ -247,9 +247,22 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
   const canVoid = ["DRAFT", "SENT", "APPROVED", "OVERDUE", "PARTIALLY_PAID"].includes(
     invoice.status
   );
+  // P42/FE-P42-H1: the email gate mirrors the backend contract exactly —
+  // the P39 emailable set is {SALES_INVOICE, SALES_CREDIT_NOTE} AND the
+  // emailable statuses {APPROVED, PARTIALLY_PAID, PAID} ("Only APPROVED
+  // (or settled) documents can be emailed."). The pre-P42 gate forgot
+  // BOTH dimensions beyond DRAFT/VOID: quotes rendered an enabled Send
+  // button the backend always refused with a 400 (live-probed on the
+  // APPROVED QT-00004 — the exact status every CONVERTED quote carries),
+  // and SENT/OVERDUE documents did too (the P8/G-8 class fixed for the
+  // InvoiceNow sibling 33 sprints ago, never swept onto the email
+  // button). The quote-email product question (a quotation's own
+  // template + copy review) stays with the P39 register; the UI gate
+  // closes every UI-reachable path to the refusal — this detail page is
+  // the only Send surface.
   const canSend =
-    !isDraft &&
-    !isVoid &&
+    !isQuote &&
+    ["APPROVED", "PARTIALLY_PAID", "PAID"].includes(invoice.status) &&
     invoice.contact.email &&
     !sendInvoice.isPending &&
     !sending;
@@ -538,10 +551,11 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
             </div>
           </div>
 
-          {/* Bill To */}
+          {/* Bill To (P42/FE-P42-L2: the quote variant carries the PDF's own
+              label — quote_pdf.html renders "Quote To") */}
           <div className="mb-12">
             <p className="text-sm font-medium text-text-muted uppercase tracking-wide mb-2">
-              Bill To
+              {isQuote ? "Quote To" : "Bill To"}
             </p>
             <h4 className="font-display text-lg font-semibold text-text-primary mb-1">
               {invoice.contact.name}

@@ -307,7 +307,23 @@ export function useVoidInvoice(orgId: string, invoiceId: string) {
   });
 }
 
-// Send invoice via email
+/**
+ * The REAL send-email response envelope (P39): `{document_id, sent,
+ * recipients, sent_at, message}` — the message carries the document's
+ * own type-true copy ("Invoice email has been queued for sending." /
+ * "Credit note email has been queued for sending."). The pre-P42
+ * mutationFn annotated this response as `Invoice` (a type lie — the
+ * hook family's own P5 lesson, applied here) and the toast never read it.
+ */
+export interface SendEmailResponse {
+  document_id: string;
+  sent: boolean;
+  recipients: string[];
+  sent_at: string;
+  message: string;
+}
+
+// Send document via email
 export function useSendInvoice(orgId: string, invoiceId: string) {
   const queryClient = useQueryClient();
 
@@ -319,24 +335,29 @@ export function useSendInvoice(orgId: string, invoiceId: string) {
       cc?: string[];
       bcc?: string[];
     }) => {
-      const response = await api.post<Invoice>(
+      const response = await api.post<SendEmailResponse>(
         endpoints.invoices(orgId).send(invoiceId),
         emailData
       );
       return response;
     },
-    onSuccess: () => {
+    // P42/FE-P42-L1: the toast renders the response's own type-true
+    // message (the P39 backend registry carries the document's noun —
+    // the pre-P42 copy mislabelled every emailed credit note as an
+    // invoice, and promised "has been sent" for an async Celery action
+    // that has only been QUEUED).
+    onSuccess: (response) => {
       toast({
-        title: "Invoice sent",
-        description: "The invoice has been sent via email.",
+        title: "Sent",
+        description: response.message,
         variant: "success",
       });
       queryClient.invalidateQueries({ queryKey: [orgId, "invoices", invoiceId] });
     },
     onError: (error: Error) => {
       toast({
-        title: "Failed to send invoice",
-        description: error.message || "An error occurred while sending the invoice.",
+        title: "Failed to send",
+        description: error.message || "An error occurred while sending the document.",
         variant: "error",
       });
     },

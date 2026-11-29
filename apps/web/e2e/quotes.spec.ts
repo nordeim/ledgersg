@@ -177,6 +177,13 @@ test("the quote detail links to the converted invoice (P41/FE-P41-M2)", async ({
   const quoteNumber = ((await heading.innerText()).match(/QT-\d+/) || [""])[0];
   expect(quoteNumber).toMatch(/^QT-\d+$/);
 
+  // P42/FE-P42-H1: the email Send button renders DISABLED on the quote —
+  // the converted quote is APPROVED with a contact email, so the pre-P42
+  // gate rendered it ENABLED while the P39 backend gate refuses every
+  // SALES_QUOTE with a 400 (the live-probed QT-00004 chain: the enabled
+  // button, the click's failure toast verbatim, the executed 400).
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
+
   const convertedLink = page.getByRole("link", {
     name: /converted invoice INV-\d+/i,
   });
