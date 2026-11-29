@@ -132,7 +132,30 @@ def test_org(test_user):
 
 @pytest.fixture
 def gl_account(test_org):
-    """Create a GL account for bank accounts."""
+    """Create a GL account for bank accounts.
+
+    P47/BE-P47-M2 fixture alignment: also seed the deposit accounts
+    (2510 Deposits Received / 1410 Deposits Paid) every real org's
+    seeded CoA carries (database_schema.sql seed_default_accounts) — an
+    unallocated payment's remainder posts there, so a chart without
+    them would fail closed where production never would.
+    """
+    Account.objects.create(
+        org=test_org,
+        code="2510",
+        name="Deposits Received",
+        account_type="LIABILITY",
+        description="Customer advances (unallocated receipts)",
+        is_active=True,
+    )
+    Account.objects.create(
+        org=test_org,
+        code="1410",
+        name="Deposits Paid",
+        account_type="ASSET",
+        description="Supplier advances (unallocated payments)",
+        is_active=True,
+    )
     return Account.objects.create(
         org=test_org,
         code="1100",

@@ -58,6 +58,17 @@ def _invalidate_dashboard_cache(org_id) -> None:
             "dashboard cache invalidation failed for org %s", org_id
         )
 
+def _initial_allocated_total(data: dict[str, Any]) -> Decimal:
+    """P47/BE-P47-M2: the total of the allocations riding the create
+    payload (create_received_with_allocations validates and applies them
+    inside the same transaction — the posting may trust the input: a
+    failing allocation rolls the payment AND its entry back together)."""
+    return sum(
+        (money(a["allocated_amount"]) for a in (data.get("allocations") or [])),
+        Decimal("0.0000"),
+    )
+
+
 class PaymentService:
     """Service class for payment operations."""
 
@@ -140,8 +151,15 @@ class PaymentService:
         )
 
 
-        # Create journal entry
-        journal_entry = PaymentService._create_payment_journal_entry(org_id, payment, user_id)
+        # Create journal entry — P47/BE-P47-M2: allocation-aware. The
+        # entry credits AR only for the allocations riding this payload;
+        # the unallocated remainder credits 2510 Deposits Received (an
+        # unallocated payment is a customer advance, not a receivable
+        # reduction — posting it to AR made the control account
+        # permanently disagree with the per-invoice subledger).
+        journal_entry = PaymentService._create_payment_journal_entry(
+            org_id, payment, user_id, _initial_allocated_total(data)
+        )
         payment.journal_entry = journal_entry
         payment.save()
 
@@ -201,8 +219,12 @@ class PaymentService:
         )
 
 
-        # Create journal entry
-        journal_entry = PaymentService._create_payment_journal_entry(org_id, payment, user_id)
+        # Create journal entry — P47/BE-P47-M2: allocation-aware (the MADE
+        # twin: Dr AP only for the allocated part; the remainder Dr 1410
+        # Deposits Paid — a supplier advance, not a payable reduction).
+        journal_entry = PaymentService._create_payment_journal_entry(
+            org_id, payment, user_id, _initial_allocated_total(data)
+        )
         payment.journal_entry = journal_entry
         payment.save()
 
@@ -382,6 +404,10 @@ class PaymentService:
             # reversals; entries are immutable). The reversal prefers
             # today's period and falls back to the original entry's date
             # when the current period is closed (e.g. year-end).
+            # P47/BE-P47-M2: the reversal covers ALL the payment's entries
+            # — the creation entry AND the deposit clearings/returns (each
+            # carries source_id = the payment id) — so the ledger nets back
+            # to zero across the payment's whole entry set.
             from apps.journal.services import JournalService
 
             original_entry = JournalService.get_entry(
@@ -395,13 +421,22 @@ class PaymentService:
 
             # P32/BE-P32-H1: the reversal binding was dead (never read —
             # the void path needs only the side effect); the call stays.
-            JournalService.create_reversal(
-                org_id=org_id,
-                original_entry_id=payment.journal_entry_id,
-                reversal_date=reversal_date,
-                reason=f"Void of payment {payment.payment_number}: {reason}",
-                user_id=user_id,
+            entry_ids_to_reverse = set(
+                JournalEntry.objects.filter(
+                    org_id=org_id, source_id=payment.id
+                ).values_list("id", flat=True)
             )
+            entry_ids_to_reverse.add(payment.journal_entry_id)
+            for entry_id in sorted(entry_ids_to_reverse, key=str):
+                JournalService.create_reversal(
+                    org_id=org_id,
+                    original_entry_id=entry_id,
+                    reversal_date=reversal_date,
+                    reason=(
+                        f"Void of payment {payment.payment_number}: {reason}"
+                    ),
+                    user_id=user_id,
+                )
 
         # P5/H-2: a voided payment no longer represents money — release its
         # allocations and recompute each document's amount_paid/status.
@@ -619,6 +654,95 @@ class PaymentService:
                 document.status = "PARTIALLY_PAID"
             document.save()
 
+        # P47/BE-P47-M2: the clearing entry — money that was standing on
+        # the deposit account (the unallocated remainder at receipt) moves
+        # to the AR/AP control account as it is applied. Bounded by the
+        # payment's standing deposit (min): a payment created under the
+        # pre-P47 posting carries no deposit lines, derives standing 0,
+        # and posts NO clearing — its old semantics (the ledger pre-dropped
+        # the full amount at creation) are preserved by construction.
+        new_allocations_total = sum(
+            (money(a["allocated_amount"]) for a in allocations), Decimal("0.0000")
+        )
+        standing_deposit, _cleared = PaymentService._deposit_flows(org_id, payment)
+        clearing = min(new_allocations_total, standing_deposit)
+        if clearing > 0:
+            from apps.journal.services import JournalService
+
+            # P47: entries carry a NOT NULL poster — service callers may
+            # pass user_id=None (the concurrency contracts do); the
+            # payment's own entry poster is the faithful attribution for
+            # the clearing leg of the same money story.
+            poster_id = user_id or payment.journal_entry.posted_by_id
+
+            if payment.payment_type == "RECEIVED":
+                ar_account = payment.contact.receivable_account
+                if not ar_account:
+                    ar_account = JournalService._get_ar_account(org_id)
+                deposits_account = PaymentService._get_deposits_account(org_id)
+                clearing_lines = [
+                    {
+                        "account_id": deposits_account.id,
+                        "debit": clearing,
+                        "credit": Decimal("0.0000"),
+                        "description": (
+                            f"Deposit applied: {payment.payment_number}"
+                        ),
+                    },
+                    {
+                        "account_id": ar_account.id,
+                        "debit": Decimal("0.0000"),
+                        "credit": clearing,
+                        "description": (
+                            f"Allocated to documents: {payment.contact.name}"
+                        ),
+                    },
+                ]
+                clearing_description = (
+                    f"Deposit clearing: {payment.payment_number} - "
+                    f"{payment.contact.name}"
+                )
+            else:
+                ap_account = payment.contact.payable_account
+                if not ap_account:
+                    ap_account = JournalService._get_ap_account(org_id)
+                deposits_paid_account = PaymentService._get_deposits_paid_account(org_id)
+                clearing_lines = [
+                    {
+                        "account_id": ap_account.id,
+                        "debit": clearing,
+                        "credit": Decimal("0.0000"),
+                        "description": (
+                            f"Allocated to documents: {payment.contact.name}"
+                        ),
+                    },
+                    {
+                        "account_id": deposits_paid_account.id,
+                        "debit": Decimal("0.0000"),
+                        "credit": clearing,
+                        "description": (
+                            f"Deposit applied: {payment.payment_number}"
+                        ),
+                    },
+                ]
+                clearing_description = (
+                    f"Deposit clearing: {payment.payment_number} - "
+                    f"{payment.contact.name}"
+                )
+            JournalService.create_entry(
+                org_id=org_id,
+                entry_date=PaymentService._clearing_entry_date(org_id, payment),
+                source_type=(
+                    "PAYMENT_RECEIVED"
+                    if payment.payment_type == "RECEIVED"
+                    else "PAYMENT_MADE"
+                ),
+                description=clearing_description,
+                lines=clearing_lines,
+                user_id=poster_id,
+                source_id=payment.id,
+            )
+
         AuditEventLog.objects.create(
             org_id=org_id,
             user_id=user_id,
@@ -767,6 +891,90 @@ class PaymentService:
             )
         document.save()
 
+        # P47/BE-P47-M2: the return entry — the released slice's money
+        # moves back from the AR/AP control account to the deposit
+        # account (the allocation is gone from the subledger, so the
+        # ledger must release the matching control-account leg). Bounded
+        # by the payment's cleared deposit flow (how much ever moved
+        # deposit -> AR/AP and has not moved back): an old-model payment
+        # (or a fully-allocated-at-creation payment with no deposit leg)
+        # derives 0 and posts nothing — its old semantics are preserved.
+        _standing, cleared_deposit = PaymentService._deposit_flows(org_id, payment)
+        returning = min(old_amount, cleared_deposit)
+        if returning > 0:
+            from apps.journal.services import JournalService
+
+            # P47: the NOT NULL poster fallback (see the clearing note).
+            poster_id = user_id or payment.journal_entry.posted_by_id
+
+            if payment.payment_type == "RECEIVED":
+                ar_account = payment.contact.receivable_account
+                if not ar_account:
+                    ar_account = JournalService._get_ar_account(org_id)
+                deposits_account = PaymentService._get_deposits_account(org_id)
+                return_lines = [
+                    {
+                        "account_id": ar_account.id,
+                        "debit": returning,
+                        "credit": Decimal("0.0000"),
+                        "description": (
+                            f"Allocation released: {payment.payment_number}"
+                        ),
+                    },
+                    {
+                        "account_id": deposits_account.id,
+                        "debit": Decimal("0.0000"),
+                        "credit": returning,
+                        "description": (
+                            f"Deposit restored: {payment.payment_number}"
+                        ),
+                    },
+                ]
+                return_description = (
+                    f"Deposit return: {payment.payment_number} - "
+                    f"{payment.contact.name}"
+                )
+            else:
+                ap_account = payment.contact.payable_account
+                if not ap_account:
+                    ap_account = JournalService._get_ap_account(org_id)
+                deposits_paid_account = PaymentService._get_deposits_paid_account(org_id)
+                return_lines = [
+                    {
+                        "account_id": deposits_paid_account.id,
+                        "debit": returning,
+                        "credit": Decimal("0.0000"),
+                        "description": (
+                            f"Deposit restored: {payment.payment_number}"
+                        ),
+                    },
+                    {
+                        "account_id": ap_account.id,
+                        "debit": Decimal("0.0000"),
+                        "credit": returning,
+                        "description": (
+                            f"Allocation released: {payment.payment_number}"
+                        ),
+                    },
+                ]
+                return_description = (
+                    f"Deposit return: {payment.payment_number} - "
+                    f"{payment.contact.name}"
+                )
+            JournalService.create_entry(
+                org_id=org_id,
+                entry_date=PaymentService._clearing_entry_date(org_id, payment),
+                source_type=(
+                    "PAYMENT_RECEIVED"
+                    if payment.payment_type == "RECEIVED"
+                    else "PAYMENT_MADE"
+                ),
+                description=return_description,
+                lines=return_lines,
+                user_id=poster_id,
+                source_id=payment.id,
+            )
+
         # Audit log
         AuditEventLog.objects.create(
             org_id=org_id,
@@ -788,19 +996,38 @@ class PaymentService:
         org_id: UUID,
         payment: Payment,
         user_id: Optional[UUID] = None,
+        initial_allocated: Decimal | None = None,
     ) -> JournalEntry:
         """
-        Create journal entry for a payment.
+        Create journal entry for a payment — P47/BE-P47-M2 allocation-aware.
 
         For RECEIVED payments:
-        - Debit: Bank Account (GL)
-        - Credit: Accounts Receivable
+        - Debit: Bank Account (GL), the full amount
+        - Credit: Accounts Receivable — only the initially-allocated total
+        - Credit: 2510 Deposits Received — the unallocated remainder
 
         For MADE payments:
-        - Debit: Accounts Payable
-        - Credit: Bank Account (GL)
+        - Debit: Accounts Payable — only the initially-allocated total
+        - Debit: 1410 Deposits Paid — the unallocated remainder
+        - Credit: Bank Account (GL), the full amount
+
+        An unallocated payment is a customer/supplier ADVANCE, not a
+        receivable/payable reduction: posting it to the AR/AP control
+        account made the control account permanently disagree with the
+        per-invoice subledger by the unapplied remainder (the P47
+        finding: 19 x 10.90 standing on the demo books). The fully-
+        allocated case emits no deposit line — byte-identical to the
+        pre-P47 posting (the compat contract).
         """
         from apps.journal.services import JournalService
+
+        # P47: the AR/AP leg covers only the allocations riding the
+        # create payload (validated by the with-allocations path in the
+        # same transaction — a failing allocation rolls the payment AND
+        # its entry back together); the remainder lands on the deposit
+        # account the seeded CoA carries for every org.
+        allocated = money(initial_allocated or Decimal("0.0000"))
+        remainder = money(payment.base_amount - allocated)
 
         # Get bank account's GL account
         # P7/F-5 defense-in-depth: the schema (NOT NULL) and the bank-account
@@ -831,13 +1058,32 @@ class PaymentService:
                     "credit": Decimal("0.0000"),
                     "description": f"Payment received: {payment.payment_number}",
                 },
-                {
-                    "account_id": ar_account.id,
-                    "debit": Decimal("0.0000"),
-                    "credit": payment.base_amount,
-                    "description": f"Payment from: {payment.contact.name}",
-                },
             ]
+            if allocated > 0:
+                lines.append(
+                    {
+                        "account_id": ar_account.id,
+                        "debit": Decimal("0.0000"),
+                        "credit": allocated,
+                        "description": f"Payment from: {payment.contact.name}",
+                    }
+                )
+            if remainder > 0:
+                # P47/BE-P47-M2: the unallocated remainder is a customer
+                # advance — 2510 Deposits Received, never the AR control
+                # account (the divergence source).
+                deposits_account = PaymentService._get_deposits_account(org_id)
+                lines.append(
+                    {
+                        "account_id": deposits_account.id,
+                        "debit": Decimal("0.0000"),
+                        "credit": remainder,
+                        "description": (
+                            f"Customer advance: {payment.payment_number} "
+                            "(unallocated at receipt)"
+                        ),
+                    }
+                )
             description = f"Payment received: {payment.payment_number} - {payment.contact.name}"
 
         else:  # MADE
@@ -849,18 +1095,35 @@ class PaymentService:
 
             lines = [
                 {
-                    "account_id": ap_account.id,
-                    "debit": payment.base_amount,
-                    "credit": Decimal("0.0000"),
-                    "description": f"Payment to: {payment.contact.name}",
-                },
-                {
                     "account_id": bank_gl_account.id,
                     "debit": Decimal("0.0000"),
                     "credit": payment.base_amount,
                     "description": f"Payment made: {payment.payment_number}",
                 },
             ]
+            if allocated > 0:
+                lines.append(
+                    {
+                        "account_id": ap_account.id,
+                        "debit": allocated,
+                        "credit": Decimal("0.0000"),
+                        "description": f"Payment to: {payment.contact.name}",
+                    }
+                )
+            if remainder > 0:
+                # P47/BE-P47-M2: the supplier advance — 1410 Deposits Paid.
+                deposits_paid_account = PaymentService._get_deposits_paid_account(org_id)
+                lines.append(
+                    {
+                        "account_id": deposits_paid_account.id,
+                        "debit": remainder,
+                        "credit": Decimal("0.0000"),
+                        "description": (
+                            f"Supplier advance: {payment.payment_number} "
+                            "(unallocated at payment)"
+                        ),
+                    }
+                )
             description = f"Payment made: {payment.payment_number} - {payment.contact.name}"
 
         return JournalService.create_entry(
@@ -870,4 +1133,89 @@ class PaymentService:
             description=description,
             lines=lines,
             user_id=user_id,
+            source_id=payment.id,
         )
+
+    @staticmethod
+    def _get_deposits_account(org_id: UUID):
+        """2510 Deposits Received — the customer-advance liability the
+        seeded CoA creates for every org (P47/BE-P47-M2)."""
+        from apps.journal.services import JournalService
+
+        return JournalService._resolve_control_account(
+            org_id,
+            code="2510",
+            names=("Deposits Received",),
+            sub_type_code=None,
+            label="Deposits Received",
+            hint="Please set up your Chart of Accounts.",
+        )
+
+    @staticmethod
+    def _get_deposits_paid_account(org_id: UUID):
+        """1410 Deposits Paid — the supplier-advance asset (P47/BE-P47-M2)."""
+        from apps.journal.services import JournalService
+
+        return JournalService._resolve_control_account(
+            org_id,
+            code="1410",
+            names=("Deposits Paid",),
+            sub_type_code=None,
+            label="Deposits Paid",
+            hint="Please set up your Chart of Accounts.",
+        )
+
+    @staticmethod
+    def _deposit_flows(org_id: UUID, payment: Payment) -> tuple[Decimal, Decimal]:
+        """P47/BE-P47-M2: the payment's deposit-account flows, derived from
+        the linked entries (every payment entry carries source_id = the
+        payment id):
+          - standing: credits minus debits on the deposit account — the
+            advance still carried on the books for this payment;
+          - cleared: debits minus credits on the CLEARING entries (the
+            creation entry excluded) — how much has moved deposit ->
+            AR/AP and may move back on unallocate.
+        Backward-compatible by construction: a payment posted under the
+        pre-P47 model carries no deposit lines, so both derive 0 and no
+        clearing/return is ever posted for it."""
+        from apps.core.models import JournalLine
+
+        deposit_code = (
+            "2510" if payment.payment_type == "RECEIVED" else "1410"
+        )
+        # RECEIVED: the deposit is a CREDIT-side advance (liability) —
+        # standing = credits − debits; MADE: a DEBIT-side advance (asset)
+        # — standing = debits − credits.
+        if payment.payment_type == "RECEIVED":
+            standing_sign, cleared_sign = 1, 1
+        else:
+            standing_sign, cleared_sign = -1, -1
+        all_lines = JournalLine.objects.filter(
+            entry__org_id=org_id,
+            entry__source_id=payment.id,
+            account__org_id=org_id,
+            account__code=deposit_code,
+        )
+        standing = standing_sign * sum(
+            (line.credit - line.debit for line in all_lines), Decimal("0.0000")
+        )
+        cleared = cleared_sign * sum(
+            (
+                line.debit - line.credit
+                for line in all_lines.exclude(entry_id=payment.journal_entry_id)
+            ),
+            Decimal("0.0000"),
+        )
+        return standing, cleared
+
+    @staticmethod
+    def _clearing_entry_date(org_id: UUID, payment: Payment) -> date:
+        """The clearing/return entry date: today's calendar date, falling
+        back to the payment's own date when no open period covers today
+        (the void path's reversal-date convention)."""
+        from apps.journal.services import JournalService
+
+        entry_date = timezone.localdate()
+        if not JournalService._get_fiscal_period(org_id, entry_date):
+            entry_date = payment.payment_date
+        return entry_date

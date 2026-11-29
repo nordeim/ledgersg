@@ -126,6 +126,12 @@ def pagination_fx(
     fx["bank"] = bank
     from apps.banking.services import PaymentService
 
+    # P47/BE-P47-M2 fixture note: the payments stay UNALLOCATED (the
+    # pagination fodder they always were). Under the deposit-based
+    # posting each still posts 2 GL lines — Dr the bank GL account (1200
+    # in this fixture's chart) + Cr 2510 Deposits Received — so the
+    # whole-ledger 28-line counts hold; only the account-filtered count
+    # below adjusts (the AR credit line moved to 2510).
     for _i in range(2):
         PaymentService.create_received(
             org_id=fx["org"].id,
@@ -236,7 +242,11 @@ class TestLedgerPaginationP24:
             _ledger_url(pagination_fx) + f"?limit=5&account_id={account_id}"
         )
         assert response.status_code == status.HTTP_200_OK
-        assert response.data["count"] == 16
+        # P47/BE-P47-M2: 14, not 16 — the 12 manual-entry 1200 lines + the
+        # 2 payments' bank-side Dr 1200 lines; the unallocated payments'
+        # AR credit lines moved to 2510 Deposits Received (the credit
+        # side of the received-but-unapplied advance).
+        assert response.data["count"] == 14
         assert len(response.data["results"]) == 5
         assert f"account_id={account_id}" in response.data["next"]
         assert "limit=5" in response.data["next"] and "offset=5" in response.data["next"]

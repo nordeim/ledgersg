@@ -105,14 +105,30 @@ def org(user):
 
 @pytest.fixture
 def accounts(org):
-    """Minimal chart matching the real seed's control codes."""
+    """Minimal chart matching the real seed's control codes.
+
+    P47/BE-P47-M2 fixture alignment: the deposit accounts (2510/1410)
+    join the chart — seed_default_accounts creates them for every real
+    org, and an unallocated payment's remainder posts there.
+    """
     bank = Account.objects.create(
         org=org, code="1100", name="Bank Account", account_type="ASSET", is_bank=True
     )
     ar = Account.objects.create(
         org=org, code="1200", name="Accounts Receivable", account_type="ASSET"
     )
-    return {"bank": bank, "ar": ar}
+    deposits_received = Account.objects.create(
+        org=org, code="2510", name="Deposits Received", account_type="LIABILITY"
+    )
+    deposits_paid = Account.objects.create(
+        org=org, code="1410", name="Deposits Paid", account_type="ASSET"
+    )
+    return {
+        "bank": bank,
+        "ar": ar,
+        "deposits_received": deposits_received,
+        "deposits_paid": deposits_paid,
+    }
 
 
 @pytest.fixture

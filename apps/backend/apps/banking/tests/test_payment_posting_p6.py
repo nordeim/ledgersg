@@ -130,18 +130,29 @@ def accounts(org):
     ar = Account.objects.create(
         org=org, code="1200", name="Accounts Receivable", account_type="ASSET"
     )
+    # P47/BE-P47-M2 fixture alignment: the deposit accounts the seeded
+    # CoA carries for every real org — an unallocated payment's remainder
+    # posts to 2510/1410, never to the AR/AP control accounts.
+    deposits_paid = Account.objects.create(
+        org=org, code="1410", name="Deposits Paid", account_type="ASSET"
+    )
     liabilities_header = Account.objects.create(
         org=org, code="2000", name="Liabilities", account_type="LIABILITY", is_header=True
     )
     ap = Account.objects.create(
         org=org, code="2100", name="Accounts Payable", account_type="LIABILITY"
     )
+    deposits_received = Account.objects.create(
+        org=org, code="2510", name="Deposits Received", account_type="LIABILITY"
+    )
     return {
         "decoy_cash": decoy_cash,
         "bank": bank,
         "ar": ar,
+        "deposits_paid": deposits_paid,
         "liabilities_header": liabilities_header,
         "ap": ap,
+        "deposits_received": deposits_received,
     }
 
 
@@ -186,11 +197,12 @@ def supplier(org):
     )
 
 
-def _approved_invoice(org, contact, total_incl=Decimal("1090.0000")):
+def _approved_invoice(org, contact, total_incl=Decimal("1090.0000"),
+                      doc_type="SALES_INVOICE"):
     return InvoiceDocument.objects.create(
         org=org,
-        document_type="SALES_INVOICE",
-        document_number=f"INV-{uuid.uuid4().hex[:6].upper()}",
+        document_type=doc_type,
+        document_number=f"{doc_type[:3]}-{uuid.uuid4().hex[:6].upper()}",
         contact=contact,
         issue_date=date(2024, 1, 1),
         due_date=date(2024, 1, 31),
@@ -299,13 +311,33 @@ class TestSecondAllocationOnPartiallyPaid:
 
 
 class TestExactControlAccounts:
-    """P6/F-5: AR/AP land on 1200/2100 exactly — never a broad match."""
+    """P6/F-5: AR/AP land on 1200/2100 exactly — never a broad match.
+
+    P47/BE-P47-M2 fixture alignment: the pinned case is the payment that
+    CARRIES an AR/AP leg — the allocations ride the create payload so the
+    posting credits AR/AP (an unallocated payment's remainder posts to
+    the deposit accounts instead; the P47 spec covers that side)."""
 
     def test_received_payment_je_lands_ar_on_exact_control_account(
         self, org, bank_account, customer, user, accounts
     ):
-        _received_payment(
-            org, bank_account, customer, user, Decimal("500.00")
+        invoice = _approved_invoice(org, customer)
+        PaymentService.create_received_with_allocations(
+            org_id=org.id,
+            data={
+                "contact_id": customer.id,
+                "bank_account_id": bank_account.id,
+                "payment_date": date(2024, 1, 15),
+                "amount": Decimal("500.00"),
+                "payment_method": "BANK_TRANSFER",
+                "allocations": [
+                    {
+                        "document_id": invoice.id,
+                        "allocated_amount": Decimal("500.00"),
+                    }
+                ],
+            },
+            user_id=user.id,
         )
 
         entry = JournalEntry.objects.filter(
@@ -325,7 +357,24 @@ class TestExactControlAccounts:
     def test_made_payment_je_lands_ap_on_exact_control_account(
         self, org, bank_account, supplier, user, accounts
     ):
-        _made_payment(org, bank_account, supplier, user, Decimal("500.00"))
+        bill = _approved_invoice(org, supplier, doc_type="PURCHASE_INVOICE")
+        PaymentService.create_made_with_allocations(
+            org_id=org.id,
+            data={
+                "contact_id": supplier.id,
+                "bank_account_id": bank_account.id,
+                "payment_date": date(2024, 1, 15),
+                "amount": Decimal("500.00"),
+                "payment_method": "BANK_TRANSFER",
+                "allocations": [
+                    {
+                        "document_id": bill.id,
+                        "allocated_amount": Decimal("500.00"),
+                    }
+                ],
+            },
+            user_id=user.id,
+        )
 
         entry = JournalEntry.objects.filter(
             org_id=org.id, source_type="PAYMENT_RECEIVED"

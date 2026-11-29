@@ -36,8 +36,139 @@ async function uiLogin(page: import("@playwright/test").Page) {
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 20000 });
 }
 
+/**
+ * P47/FE-P47-M3: the journey's own non-void credit-note row.
+ *
+ * The P40 journeys' row lookup assumed page 1 of the credit-notes list
+ * carries a non-void row; 31 accumulated VOID credit notes (one per
+ * e2e:full run — the P45 journey's own cap-hygiene voids) filled page 1
+ * and the lookup found nothing — a substrate-coupled fragility,
+ * live-proven on this tree. The self-sufficient form: find-or-create a
+ * DRAFT credit note through the API (DRAFT is non-void, journal-safe,
+ * nets nothing in the aged/dashboard arithmetic), then SEARCH its
+ * number in the UI list — the search narrows to exactly our row, robust
+ * against any accumulation (no page-1 dependency). Created once,
+ * reused across runs (the find returns the standing DRAFT row).
+ */
+async function resolveJourneyCreditNote(page: import("@playwright/test").Page) {
+  const loginResponse = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
+    data: {
+      email: process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
+      password: process.env.E2E_DEMO_PASSWORD ?? "demo1234pass",
+    },
+  });
+  test.expect(loginResponse.ok()).toBeTruthy();
+  const token = ((await loginResponse.json()) as {
+    tokens: { access: string };
+  }).tokens.access;
+  const auth = { Authorization: `Bearer ${token}` };
+
+  const orgs = (await (
+    await page.request.get(`${apiUrl}/api/v1/auth/organisations/`, {
+      headers: auth,
+    })
+  ).json()) as { results: Array<{ org: { id: string } }> };
+  const orgId = orgs.results[0]?.org.id;
+  test.expect(orgId).toBeTruthy();
+
+  // the find: a standing DRAFT credit note carrying its original (the
+  // list's own documented filters — fields the rows DO return)
+  const drafts = (await (
+    await page.request.get(
+      `${apiUrl}/api/v1/${orgId}/invoicing/documents/?type=SALES_CREDIT_NOTE&status=DRAFT`,
+      { headers: auth }
+    )
+  ).json()) as {
+    results: Array<{
+      id: string;
+      document_number: string;
+      related_document_id: string | null;
+    }>;
+  };
+  const existing = drafts.results.find((d) => d.related_document_id !== null);
+  if (existing) {
+    return { documentNumber: existing.document_number, auth, orgId };
+  }
+
+  // the create: a DRAFT CN correcting Demo Trading's first APPROVED
+  // invoice (the same-contact rule; the demo substrate's own contact —
+  // never the P45 marker contact, whose remaining-creditable arithmetic
+  // the P45/P46 journeys pin at the full 1,090.00)
+  const demoContacts = (await (
+    await page.request.get(
+      `${apiUrl}/api/v1/${orgId}/invoicing/contacts/?search=${encodeURIComponent("Demo Trading")}`,
+      { headers: auth }
+    )
+  ).json()) as { results: Array<{ id: string }> };
+  const demoContactId = demoContacts.results[0]?.id;
+  test.expect(demoContactId).toBeTruthy();
+
+  const demoInvoices = (await (
+    await page.request.get(
+      `${apiUrl}/api/v1/${orgId}/invoicing/documents/?type=SALES_INVOICE&status=APPROVED&contact_id=${demoContactId}`,
+      { headers: auth }
+    )
+  ).json()) as { results: Array<{ id: string }> };
+  const originalId = demoInvoices.results[0]?.id;
+  test.expect(originalId).toBeTruthy();
+
+  const accounts = (await (
+    await page.request.get(
+      `${apiUrl}/api/v1/${orgId}/accounts/?account_type=REVENUE`,
+      { headers: auth }
+    )
+  ).json()) as { results: Array<{ id: string }> };
+  const revenueId = accounts.results[0]?.id;
+
+  const taxCodes = (await (
+    await page.request.get(
+      `${apiUrl}/api/v1/${orgId}/gst/tax-codes/?is_active=true`,
+      { headers: auth }
+    )
+  ).json()) as { results: Array<{ id: string; code: string }> };
+  const sr = taxCodes.results.find((t) => t.code === "SR");
+  test.expect(sr).toBeTruthy();
+
+  const issueDate = new Date().toISOString().slice(0, 10);
+  const created = await page.request.post(
+    `${apiUrl}/api/v1/${orgId}/invoicing/documents/`,
+    {
+      headers: { ...auth, "Content-Type": "application/json" },
+      data: {
+        document_type: "SALES_CREDIT_NOTE",
+        contact_id: demoContactId,
+        issue_date: issueDate,
+        due_date: issueDate,
+        currency: "SGD",
+        reference: "E2E-P40-JOURNEY-ROW",
+        related_document_id: originalId,
+        lines: [
+          {
+            account_id: revenueId,
+            description: "e2e P40 journey row (a non-void CN for the list)",
+            quantity: 1,
+            unit_price: "10.00",
+            tax_code_id: sr!.id,
+          },
+        ],
+      },
+    }
+  );
+  test.expect(created.ok()).toBeTruthy();
+  const documentNumber = ((await created.json()) as {
+    document_number: string;
+  }).document_number;
+  test.expect(documentNumber).toMatch(/^CN-\d+$/);
+  return { documentNumber, auth, orgId };
+}
+
 test.describe("Credit notes journey (P40 — the entry path + the reference + the payment-state truth)", () => {
   test("the type filter surfaces credit notes and the detail page carries the truth", async ({ page }) => {
+    // P47/FE-P47-M3: the journey's own non-void row (find-or-create a
+    // DRAFT CN through the API; the UI lookup SEARCHES its number — no
+    // page-1 dependency on the accumulated VOID rows)
+    const { documentNumber } = await resolveJourneyCreditNote(page);
+
     await uiLogin(page);
 
     // (1) The entry path: the invoices page carries the type filter,
@@ -55,21 +186,27 @@ test.describe("Credit notes journey (P40 — the entry path + the reference + th
     await expect(page.getByRole("cell", { name: /CN-\d+/ })).toHaveCount(0);
 
     // (3) Selecting Credit notes re-queries: the heading follows and the
-    // demo credit note row surfaces (the entry path that never existed).
-    // P45 alignment: the P45 creation journey's cap-hygiene void
+    // journey's own credit-note row surfaces (the entry path that never
+    // existed). P45 alignment: the P45 creation journey's cap-hygiene void
     // legitimately introduces VOID credit-note rows to the list — this
-    // journey opens THE demo credit note (the non-void framing it
-    // pins), never a voided one (whose payment state never renders).
+    // journey opens a NON-VOID credit note (the DRAFT row it resolved,
+    // pinned by its own document number through the list's search),
+    // never a voided one (whose payment state never renders).
     // The status badge lives in its own cell outside the row link, so
     // the void filter applies at the ROW level.
     await typeFilter.selectOption("SALES_CREDIT_NOTE");
     await expect(
       page.getByRole("heading", { name: /^Credit notes$/, level: 1 })
     ).toBeVisible();
+    // the search narrows the list to exactly the journey's row (the
+    // P26 server-side search on document number — robust against any
+    // VOID-row accumulation past the first page)
+    await page
+      .getByRole("textbox", { name: /search credit notes/i })
+      .fill(documentNumber);
     const cnRow = page
       .locator("tr", { hasNotText: /void/i })
-      .getByRole("link", { name: /CN-\d+/ })
-      .first();
+      .getByRole("link", { name: new RegExp(documentNumber, "i") });
     await expect(cnRow).toBeVisible({ timeout: 15000 });
     // the row link carries the number + the type chip — pin just the number
     const cnNumber = ((await cnRow.innerText()).match(/CN-\d+/) || [""])[0];
@@ -114,19 +251,24 @@ test.describe("Credit notes journey (P40 — the entry path + the reference + th
   });
 
   test("the credit-note void dialog names the credit note (the noun truth)", async ({ page }) => {
+    // P47/FE-P47-M3: the same self-sufficient row resolution (the
+    // shared DRAFT credit note — non-void, searchable by its number)
+    const { documentNumber } = await resolveJourneyCreditNote(page);
+
     await uiLogin(page);
 
     await page.getByRole("link", { name: /^Invoices$/ }).click();
     const typeFilter = page.getByLabel(/filter by document type/i);
     await expect(typeFilter).toBeVisible({ timeout: 15000 });
     await typeFilter.selectOption("SALES_CREDIT_NOTE");
-    // P45 alignment: skip the P45 journey's voided credit notes — the
-    // void dialog's noun truth pins a live credit note (the status
-    // badge lives outside the link; filter at the row level).
+    // the search narrows to the journey's own row (no page-1 dependency
+    // on the accumulated VOID credit notes)
+    await page
+      .getByRole("textbox", { name: /search credit notes/i })
+      .fill(documentNumber);
     const cnRow = page
       .locator("tr", { hasNotText: /void/i })
-      .getByRole("link", { name: /CN-\d+/ })
-      .first();
+      .getByRole("link", { name: new RegExp(documentNumber, "i") });
     await expect(cnRow).toBeVisible({ timeout: 15000 });
     await cnRow.click();
 

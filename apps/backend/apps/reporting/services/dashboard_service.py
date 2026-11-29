@@ -13,7 +13,6 @@ from uuid import UUID
 
 from django.core.cache import cache
 from django.db.models import F, Sum
-from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.core.models import (
@@ -233,21 +232,59 @@ class DashboardService:
 
         return money(result.get("total") or Decimal("0.0000"))
 
-    def query_outstanding_receivables(self, org_id: str) -> Decimal:
-        """Query outstanding receivables from unpaid sales invoices."""
-        org_uuid = UUID(org_id) if isinstance(org_id, str) else org_id
-
-        result = (
+    # P47/BE-P47-M1: the credit-note netting (the per-document
+    # allocation model, shipped — see aged_service._netting_map for the
+    # model statement). The dashboard's outstanding figures must net the
+    # same credit notes the aged report nets (the mirrored-surfaces
+    # contract the aged service's docstring carries): netting one and
+    # not the other would trade a cross-ledger divergence for a
+    # cross-report one.
+    def _netted_outstanding(self, org_uuid: UUID, doc_types: list, netting_type: str) -> Decimal:
+        """Outstanding over the document types, each invoice's outstanding
+        netted by the unapplied credit notes correcting it (per-invoice
+        floor 0 — a CN against a fully-paid original nets it to 0, never
+        below), summed."""
+        outstanding_rows = (
             InvoiceDocument.objects.filter(
                 org_id=org_uuid,
-                document_type__in=["SALES_INVOICE", "SALES_DEBIT_NOTE"],
+                document_type__in=doc_types,
                 status__in=["APPROVED", "PARTIALLY_PAID", "OVERDUE"],
             )
             .filter(amount_paid__lt=F("total_incl"))
-            .aggregate(total=Sum(F("total_incl") - Coalesce(F("amount_paid"), Decimal("0.0000"))))
+            .values_list("id", "total_incl", "amount_paid")
         )
+        from apps.reporting.services.aged_service import _netting_map
 
-        return money(max(result.get("total") or Decimal("0.0000"), Decimal("0.0000")))
+        netting = _netting_map(
+            org_uuid, netting_type, timezone.localdate()
+        )
+        total = Decimal("0.0000")
+        for doc_id, total_incl, amount_paid in outstanding_rows:
+            outstanding = (total_incl or Decimal("0.0000")) - (
+                amount_paid or Decimal("0.0000")
+            )
+            outstanding -= netting.get(doc_id, Decimal("0.0000"))
+            if outstanding > 0:
+                total += outstanding
+        return money(total)
+
+    def query_outstanding_receivables(self, org_id: str) -> Decimal:
+        """Query outstanding receivables from unpaid sales invoices.
+
+        P47/BE-P47-M1: the outstanding nets the approved sales credit
+        notes' unapplied amounts against their original invoices — the
+        same per-document netting the aged receivables report carries
+        (an approved CN posts Cr AR immediately; the outstanding figure
+        the customer-owing surfaces show must agree with the ledger
+        basis).
+        """
+        org_uuid = UUID(org_id) if isinstance(org_id, str) else org_id
+
+        return self._netted_outstanding(
+            org_uuid,
+            ["SALES_INVOICE", "SALES_DEBIT_NOTE"],
+            "SALES_CREDIT_NOTE",
+        )
 
     def query_outstanding_payables(self, org_id: str) -> Decimal:
         """Query outstanding payables from unpaid purchase invoices.
@@ -256,20 +293,18 @@ class DashboardService:
         still owes its remainder, and the amount_paid__lt filter handles
         the arithmetic (mirrors receivables; the pre-P7 status filter made
         partially-paid bills vanish from payables entirely).
+
+        P47/BE-P47-M1: the payable twin of the receivables netting — the
+        approved purchase credit notes' unapplied amounts net against
+        their original bills.
         """
         org_uuid = UUID(org_id) if isinstance(org_id, str) else org_id
 
-        result = (
-            InvoiceDocument.objects.filter(
-                org_id=org_uuid,
-                document_type__in=["PURCHASE_INVOICE", "PURCHASE_DEBIT_NOTE"],
-                status__in=["APPROVED", "PARTIALLY_PAID", "OVERDUE"],
-            )
-            .filter(amount_paid__lt=F("total_incl"))
-            .aggregate(total=Sum(F("total_incl") - Coalesce(F("amount_paid"), Decimal("0.0000"))))
+        return self._netted_outstanding(
+            org_uuid,
+            ["PURCHASE_INVOICE", "PURCHASE_DEBIT_NOTE"],
+            "PURCHASE_CREDIT_NOTE",
         )
-
-        return money(max(result.get("total") or Decimal("0.0000"), Decimal("0.0000")))
 
     def calculate_gst_liability(self, org_id: str, period_start: date, period_end: date) -> dict:
         """Calculate GST liability (output tax - input tax) for a period.
