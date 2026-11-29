@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRightLeft,
   Printer,
+  ReceiptText,
   Send,
   CheckCircle,
   Ban,
@@ -308,6 +309,19 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
   // detail page — the surface the operator opens after converting — now
   // links straight to the invoice it became.
   const convertedRef = isQuote ? invoice.related_document ?? null : null;
+  // P45/FE-P45-M1: the credit-note creation CTA — the follow-through of the
+  // void dialog's own instruction ("paid invoices require a credit note
+  // instead", the P8/G-3 posture; the instruction had NO in-app producer
+  // until this route). Issued invoices only (SENT/APPROVED/OVERDUE/
+  // PARTIALLY_PAID/PAID — the IRAS semantic: a credit note corrects an
+  // ISSUED tax invoice; a DRAFT is not one yet, and the backend's own gate
+  // (non-VOID + the P14/H-4 same-contact + cap rules) stays the authority).
+  const canIssueCreditNote =
+    !isQuote &&
+    !isCreditNote &&
+    ["SENT", "APPROVED", "OVERDUE", "PARTIALLY_PAID", "PAID"].includes(
+      invoice.status
+    );
 
   const handleSend = async () => {
     if (!invoice.contact.email) return;
@@ -459,6 +473,21 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
               )}
               Void
             </Button>
+          )}
+
+          {/* P45/FE-P45-M1: the void dialog's own instruction — "paid
+              invoices require a credit note instead" — finally has its
+              in-app follow-through: the credit-note creation form. */}
+          {canIssueCreditNote && (
+            <Link
+              href={`/invoices/${id}/credit-note`}
+              className="inline-flex"
+            >
+              <Button variant="outline" className="gap-2">
+                <ReceiptText className="h-4 w-4" />
+                Issue credit note
+              </Button>
+            </Link>
           )}
 
           <Button

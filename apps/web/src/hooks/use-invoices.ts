@@ -151,6 +151,11 @@ export function useInvoices(
     /** The backend list filters by contact — the payment forms' allocation
      * section queries a contact's outstanding documents (P9/B-3b). */
     contact_id?: string;
+    /** P45/BE-P45-M1: the corrected-original dimension — the credit-note
+     * creation UI's already-credited query (which credit notes correct
+     * THIS invoice). Additive on the backend: absent the param, the
+     * response is byte-identical. */
+    related_document_id?: string;
   },
   options?: {
     /** P10/L-3: callers can hold the query off — e.g. the allocation
@@ -228,6 +233,46 @@ export function useCreateInvoice(orgId: string) {
       toast({
         title: "Failed to create invoice",
         description: error.message || "An error occurred while creating the invoice.",
+        variant: "error",
+      });
+    },
+  });
+}
+
+// Create credit note
+// P45/FE-P45-M1: the credit-note creation UI's mutation — the SAME
+// endpoint and payload shape as useCreateInvoice (the backend's
+// document create contract takes document_type + related_document_id),
+// separated for the CN-true toast copy and the P14/H-4 payload the
+// credit-note form builds (buildCreditNotePayload).
+export function useCreateCreditNote(orgId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: import("@/lib/invoice-submit").CreditNotePayload) => {
+      const response = await api.post<Invoice>(
+        endpoints.invoices(orgId).list,
+        data
+      );
+      return response;
+    },
+    onSuccess: () => {
+      toast({
+        title: "Credit note created",
+        description:
+          "The credit note has been created as a draft. Approve it to post the reversing journal entry.",
+        variant: "success",
+      });
+      // Invalidate invoices list (CNs surface through the type filter),
+      // the dashboard + ledger (approve posts the reversal), and any
+      // original-invoice detail (the already-credited display).
+      queryClient.invalidateQueries({ queryKey: [orgId, "invoices"] });
+      queryClient.invalidateQueries({ queryKey: [orgId, "dashboard"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to create credit note",
+        description: error.message || "An error occurred while creating the credit note.",
         variant: "error",
       });
     },

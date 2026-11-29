@@ -23,6 +23,8 @@
  *   - `discount_pct` is applied server-side since the P3/H-03 remediation
  */
 
+import { Decimal } from "decimal.js";
+
 import type { Invoice } from "@/shared/schemas/invoice";
 import type { TaxCode } from "@/shared/schemas/invoice";
 
@@ -90,6 +92,77 @@ export function buildDocumentPayload(
       is_bcrs_deposit: line.is_bcrs_deposit,
     })),
   };
+}
+
+/**
+ * P45/FE-P45-M1: the credit-note create contract — a credit note is the
+ * correction of a SPECIFIC original tax invoice (the P14/H-4 rules:
+ * the contact must match the original's, the reference is required),
+ * so the payload derives its identity from the original rather than a
+ * picked contact. No `due_date` — the service derives it from the
+ * contact's payment terms; the numbering stays the backend's.
+ */
+export interface CreditNotePayload {
+  document_type: "SALES_CREDIT_NOTE";
+  contact_id: string;
+  related_document_id: string;
+  issue_date: string;
+  reference?: string;
+  notes?: string;
+  lines: DocumentLinePayload[];
+}
+
+/**
+ * Build the credit-note create payload from the form state + the
+ * original invoice it corrects. The contact is the ORIGINAL's contact
+ * (locked — the same-contact rule makes any other choice a guaranteed
+ * 400), and `related_document_id` is the original's id.
+ */
+export function buildCreditNotePayload(
+  invoice: Invoice,
+  original: { id: string; contact: { id: string } },
+  taxCodeIdByCode: ReadonlyMap<TaxCode, string>
+): CreditNotePayload {
+  return {
+    document_type: "SALES_CREDIT_NOTE",
+    contact_id: original.contact.id,
+    related_document_id: original.id,
+    issue_date: invoice.issue_date,
+    reference: invoice.reference || undefined,
+    notes: invoice.notes || undefined,
+    lines: invoice.lines.map((line) => ({
+      account_id: line.account_id,
+      description: line.description,
+      quantity: line.quantity,
+      unit_price: line.unit_price,
+      discount_pct: line.discount_pct,
+      tax_code_id: taxCodeIdByCode.get(line.tax_code) ?? "",
+      is_bcrs_deposit: line.is_bcrs_deposit,
+    })),
+  };
+}
+
+/**
+ * The remaining creditable against an original invoice — the client-side
+ * mirror of the backend's cumulative cap (P14/H-4 + P18/BE-M2/M6): the
+ * original's total (incl. GST) minus the sum of the NON-VOID existing
+ * credit notes' totals (incl. GST). The display is advisory — the
+ * backend holds the row lock and stays the authority; this number can
+ * race a concurrent credit note.
+ */
+export function remainingCreditable(
+  originalTotalIncl: string,
+  existingCns: ReadonlyArray<{ status?: string; total_incl: string }>
+): string {
+  let credited = new Decimal("0");
+  for (const cn of existingCns) {
+    if (cn.status === "VOID") continue;
+    credited = credited.plus(new Decimal(cn.total_incl || "0"));
+  }
+  return new Decimal(originalTotalIncl || "0")
+    .minus(credited)
+    .toDecimalPlaces(4)
+    .toFixed(4);
 }
 
 /**

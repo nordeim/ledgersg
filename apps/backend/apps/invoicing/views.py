@@ -189,6 +189,12 @@ class InvoiceDocumentListCreateView(APIView):
         doc_type = request.query_params.get("type")
         status_filter = request.query_params.get("status")
         contact_id = request.query_params.get("contact_id")
+        # P45/BE-P45-M1: the already-credited query — the credit-note
+        # creation UI asks "which credit notes correct THIS invoice" (the
+        # remaining-creditable display: the original total − the already
+        # credited). Additive: absent the param, the response is
+        # byte-identical (the P24 back-compat shape).
+        related_document_id = request.query_params.get("related_document_id")
         date_from = request.query_params.get("date_from")
         date_to = request.query_params.get("date_to")
         search = request.query_params.get("search")
@@ -199,6 +205,10 @@ class InvoiceDocumentListCreateView(APIView):
 
         if contact_id:
             contact_id = parse_uuid_param(str(contact_id), "contact_id")
+        if related_document_id:
+            related_document_id = parse_uuid_param(
+                str(related_document_id), "related_document_id"
+            )
 
         # P9/S-1: garbage date params are a 400, not a Django filter 500
         # (the service passes the raw string into issue_date filters).
@@ -212,6 +222,7 @@ class InvoiceDocumentListCreateView(APIView):
             document_type=doc_type,
             status=status_filter,
             contact_id=contact_id,
+            related_document_id=related_document_id,
             date_from=date_from,
             date_to=date_to,
             search=search,

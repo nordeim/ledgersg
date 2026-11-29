@@ -109,6 +109,7 @@ class DocumentService:
         document_type: str | None = None,
         status: str | None = None,
         contact_id: UUID | None = None,
+        related_document_id: UUID | None = None,
         date_from: date | None = None,
         date_to: date | None = None,
         search: str | None = None,
@@ -121,6 +122,9 @@ class DocumentService:
             document_type: Filter by type (INVOICE, QUOTE, etc.)
             status: Filter by status
             contact_id: Filter by contact
+            related_document_id: Filter by the corrected original
+                (P45/BE-P45-M1 — the credit-note creation UI's
+                already-credited query)
             date_from: Filter from date
             date_to: Filter to date
             search: Search document number
@@ -141,6 +145,12 @@ class DocumentService:
 
         if contact_id:
             queryset = queryset.filter(contact_id=contact_id)
+
+        # P45/BE-P45-M1: the corrected-original dimension — the
+        # credit-note creation UI's already-credited query (which
+        # credit notes correct THIS invoice).
+        if related_document_id:
+            queryset = queryset.filter(related_document_id=related_document_id)
 
         if date_from:
             queryset = queryset.filter(issue_date__gte=date_from)

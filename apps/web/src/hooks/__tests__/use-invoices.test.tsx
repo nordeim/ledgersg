@@ -12,16 +12,20 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
-import { useInvoices } from "@/hooks/use-invoices";
+import { useCreateCreditNote, useInvoices } from "@/hooks/use-invoices";
+import { toast } from "@/hooks/use-toast";
 import { api } from "@/lib/api-client";
 
 vi.mock("@/lib/api-client", () => ({
-  api: { get: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn() },
   endpoints: {
     invoices: (orgId: string) => ({
       list: `/api/v1/${orgId}/invoicing/documents/`,
     }),
   },
+}));
+vi.mock("@/hooks/use-toast", () => ({
+  toast: vi.fn(),
 }));
 
 const mockList = {
@@ -147,5 +151,104 @@ describe("useInvoices (P26 page param)", () => {
 
     const url = mockedGet.mock.calls[0][0] as string;
     expect(url).toContain("search=INV-000042");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// P45/FE-P45-M1: useCreateCreditNote — the credit-note creation UI's
+// mutation. Direct coverage (the hooks-tier ratchet): the mutationFn
+// posts to the documents list endpoint with the CN payload, the
+// success path toasts the CN-true copy + invalidates the invoices and
+// dashboard caches, the error path toasts the backend's message.
+// ---------------------------------------------------------------------------
+
+describe("useCreateCreditNote (P45)", () => {
+  const mockedPost = vi.mocked(api.post);
+  const mockedToast = vi.mocked(toast);
+
+  const CN_PAYLOAD = {
+    document_type: "SALES_CREDIT_NOTE" as const,
+    contact_id: "22222222-2222-4222-8222-222222222222",
+    related_document_id: "11111111-1111-4111-8111-111111111111",
+    issue_date: "2026-11-29",
+    lines: [
+      {
+        account_id: "a-4000",
+        description: "Returned goods",
+        quantity: "1.0000",
+        unit_price: "100.0000",
+        discount_pct: "0.00",
+        tax_code_id: "t-sr",
+        is_bcrs_deposit: false,
+      },
+    ],
+  };
+
+  function useHook() {
+    return useCreateCreditNote("org-1");
+  }
+
+  it("posts the CN payload to the documents list endpoint and toasts the CN-true copy on success", async () => {
+    mockedPost.mockResolvedValueOnce({
+      id: "d-new",
+      document_number: "CN-000011",
+    } as Awaited<ReturnType<typeof api.post>>);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const wrapper = function Wrapper({ children }: { children: React.ReactNode }) {
+      return (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      );
+    };
+
+    const { result } = renderHook(() => useHook(), { wrapper });
+
+    result.current.mutate(CN_PAYLOAD);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(mockedPost).toHaveBeenCalledWith(
+      "/api/v1/org-1/invoicing/documents/",
+      CN_PAYLOAD
+    );
+    expect(mockedToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Credit note created",
+        variant: "success",
+      })
+    );
+    // both invalidations fire (the CN list + the dashboard totals)
+    const keys = invalidateSpy.mock.calls
+      .map((c) => JSON.stringify(c[0]?.queryKey ?? []));
+    expect(keys.some((k) => k.includes("invoices"))).toBe(true);
+    expect(keys.some((k) => k.includes("dashboard"))).toBe(true);
+  });
+
+  it("toasts the backend's error message on failure", async () => {
+    mockedPost.mockRejectedValueOnce(
+      new Error("Cumulative credit (2000.00) exceeds the original invoice total (1090.00).")
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    const wrapper = function Wrapper({ children }: { children: React.ReactNode }) {
+      return (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      );
+    };
+
+    const { result } = renderHook(() => useHook(), { wrapper });
+
+    result.current.mutate(CN_PAYLOAD);
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(mockedToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Failed to create credit note",
+        description: expect.stringContaining("exceeds the original invoice total"),
+        variant: "error",
+      })
+    );
   });
 });

@@ -56,11 +56,20 @@ test.describe("Credit notes journey (P40 — the entry path + the reference + th
 
     // (3) Selecting Credit notes re-queries: the heading follows and the
     // demo credit note row surfaces (the entry path that never existed).
+    // P45 alignment: the P45 creation journey's cap-hygiene void
+    // legitimately introduces VOID credit-note rows to the list — this
+    // journey opens THE demo credit note (the non-void framing it
+    // pins), never a voided one (whose payment state never renders).
+    // The status badge lives in its own cell outside the row link, so
+    // the void filter applies at the ROW level.
     await typeFilter.selectOption("SALES_CREDIT_NOTE");
     await expect(
       page.getByRole("heading", { name: /^Credit notes$/, level: 1 })
     ).toBeVisible();
-    const cnRow = page.getByRole("link", { name: /CN-\d+/ }).first();
+    const cnRow = page
+      .locator("tr", { hasNotText: /void/i })
+      .getByRole("link", { name: /CN-\d+/ })
+      .first();
     await expect(cnRow).toBeVisible({ timeout: 15000 });
     // the row link carries the number + the type chip — pin just the number
     const cnNumber = ((await cnRow.innerText()).match(/CN-\d+/) || [""])[0];
@@ -111,7 +120,13 @@ test.describe("Credit notes journey (P40 — the entry path + the reference + th
     const typeFilter = page.getByLabel(/filter by document type/i);
     await expect(typeFilter).toBeVisible({ timeout: 15000 });
     await typeFilter.selectOption("SALES_CREDIT_NOTE");
-    const cnRow = page.getByRole("link", { name: /CN-\d+/ }).first();
+    // P45 alignment: skip the P45 journey's voided credit notes — the
+    // void dialog's noun truth pins a live credit note (the status
+    // badge lives outside the link; filter at the row level).
+    const cnRow = page
+      .locator("tr", { hasNotText: /void/i })
+      .getByRole("link", { name: /CN-\d+/ })
+      .first();
     await expect(cnRow).toBeVisible({ timeout: 15000 });
     await cnRow.click();
 
@@ -133,5 +148,212 @@ test.describe("Credit notes journey (P40 — the entry path + the reference + th
       page.getByText(/paid invoices require a credit note instead/i)
     ).toHaveCount(0);
     await page.getByRole("button", { name: /cancel/i }).click();
+  });
+});
+
+test.describe("Credit note creation (P45 — the follow-through of the void dialog's own instruction)", () => {
+  test("the issue-credit-note CTA creates a credit note against the invoice", async ({ page }) => {
+    // (1) Self-stock (the P41/P44 self-sufficiency convention): an
+    // APPROVED invoice with the P45 marker — created once, reused across
+    // runs (the journey's own credit notes are voided at the end, so the
+    // cumulative-cap arithmetic stays stable).
+    const loginResponse = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
+      data: {
+        email: process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
+        password: process.env.E2E_DEMO_PASSWORD ?? "demo1234pass",
+      },
+    });
+    test.expect(loginResponse.ok()).toBeTruthy();
+    const token = ((await loginResponse.json()) as {
+      tokens: { access: string };
+    }).tokens.access;
+    const auth = { Authorization: `Bearer ${token}` };
+
+    const orgs = (await (
+      await page.request.get(`${apiUrl}/api/v1/auth/organisations/`, {
+        headers: auth,
+      })
+    ).json()) as { results: Array<{ org: { id: string } }> };
+    const orgId = orgs.results[0]?.org.id;
+    test.expect(orgId).toBeTruthy();
+
+    const MARKER = "E2E-P45-ORIGINAL";
+    const invoicesList = (await (
+      await page.request.get(
+        `${apiUrl}/api/v1/${orgId}/invoicing/documents/?type=SALES_INVOICE`,
+        { headers: auth }
+      )
+    ).json()) as {
+      results: Array<{ id: string; reference: string | null; status: string }>;
+    };
+    let originalId = invoicesList.results.find(
+      (d) => d.reference === MARKER && d.status === "APPROVED"
+    )?.id;
+
+    if (!originalId) {
+      const contacts = (await (
+        await page.request.get(
+          `${apiUrl}/api/v1/${orgId}/invoicing/contacts/?limit=1`,
+          { headers: auth }
+        )
+      ).json()) as { results: Array<{ id: string }> };
+      test.expect(contacts.results[0]?.id).toBeTruthy();
+
+      const accounts = (await (
+        await page.request.get(
+          `${apiUrl}/api/v1/${orgId}/accounts/?account_type=REVENUE`,
+          { headers: auth }
+        )
+      ).json()) as { results: Array<{ id: string }> };
+      const revenueId = accounts.results[0]?.id;
+      test.expect(revenueId).toBeTruthy();
+
+      const taxCodes = (await (
+        await page.request.get(
+          `${apiUrl}/api/v1/${orgId}/gst/tax-codes/?is_active=true`,
+          { headers: auth }
+        )
+      ).json()) as { results: Array<{ id: string; code: string }> };
+      const sr = taxCodes.results.find((t) => t.code === "SR");
+      test.expect(sr).toBeTruthy();
+
+      const issueDate = new Date().toISOString().slice(0, 10);
+      const created = await page.request.post(
+        `${apiUrl}/api/v1/${orgId}/invoicing/documents/`,
+        {
+          headers: { ...auth, "Content-Type": "application/json" },
+          data: {
+            document_type: "SALES_INVOICE",
+            contact_id: contacts.results[0].id,
+            issue_date: issueDate,
+            due_date: issueDate,
+            currency: "SGD",
+            reference: MARKER,
+            lines: [
+              {
+                account_id: revenueId,
+                description: "e2e P45 original invoice",
+                quantity: 1,
+                unit_price: "1000.00",
+                tax_code_id: sr!.id,
+              },
+            ],
+          },
+        }
+      );
+      test.expect(created.ok()).toBeTruthy();
+      originalId = ((await created.json()) as { id: string }).id;
+
+      // The CTA gates on issued statuses — approve the fresh invoice (the
+      // substrate's own fiscal window covers the demo dates).
+      const approved = await page.request.post(
+        `${apiUrl}/api/v1/${orgId}/invoicing/documents/${originalId}/approve/`,
+        { headers: { ...auth, "Content-Type": "application/json" } }
+      );
+      test.expect(approved.ok()).toBeTruthy();
+    }
+
+    // (2) The browser journey: the invoice detail carries the CTA.
+    await uiLogin(page);
+    await page.goto(`/invoices/${originalId}`);
+    const invHeading = page.getByRole("heading", { name: /^INV-\d+/, level: 1 });
+    await expect(invHeading).toBeVisible({ timeout: 15000 });
+    const originalNumber = (
+      (await invHeading.innerText()).match(/INV-\d+/) || [""]
+    )[0];
+
+    // P45/FE-P45-M1: the void dialog's own instruction finally has its
+    // follow-through — the CTA on an issued invoice.
+    const cta = page.getByRole("link", { name: /issue credit note/i });
+    await expect(cta).toBeVisible();
+    await cta.click();
+    await expect(page).toHaveURL(
+      new RegExp(`/invoices/${originalId}/credit-note/?$`)
+    );
+
+    // The form renders the original's context + the remaining creditable.
+    await expect(
+      page.getByRole("heading", { name: /^New Credit Note$/ })
+    ).toBeVisible({ timeout: 15000 });
+    await expect(
+      page.getByText(`Credit note against ${originalNumber}`)
+    ).toBeVisible();
+    await expect(page.getByText(/Remaining creditable/i)).toBeVisible();
+    // the locked contact is displayed as context — never a picker
+    await expect(
+      page.getByText(/Customer \(locked\)/i)
+    ).toBeVisible();
+
+    // Fill the line like a user: description + account + price.
+    await page
+      .getByLabel(/line 1 description/i)
+      .fill("e2e P45 correction — returned goods");
+    await page.getByRole("combobox", { name: /line 1 account/i }).click();
+    await page.getByRole("option").first().click();
+    await page.getByLabel(/line 1 unit price/i).fill("10");
+
+    // The sidebar's live total reflects the entry (the useWatch fix —
+    // 10.00 + 9% SR GST = 10.90).
+    await expect(page.getByText("10.90").first()).toBeVisible({
+      timeout: 10000,
+    });
+
+    await page.getByRole("button", { name: /issue credit note/i }).click();
+
+    // The created credit note's detail page: the P40 credit framing.
+    const cnHeading = page.getByRole("heading", { name: /^CN-\d+/, level: 1 });
+    await expect(cnHeading).toBeVisible({ timeout: 15000 });
+    const cnNumber = ((await cnHeading.innerText()).match(/CN-\d+/) || [""])[0];
+    await expect(page.getByText("Amount Applied")).toBeVisible();
+    await expect(
+      page.getByRole("link", {
+        name: new RegExp(`original invoice ${originalNumber}`, "i"),
+      })
+    ).toBeVisible();
+
+    // (3) The money truth through the API: the CN exists, DRAFT, corrects
+    // the original, same contact, the entered total.
+    const cnDetail = (await (
+      await page.request.get(
+        `${apiUrl}/api/v1/${orgId}/invoicing/documents/?type=SALES_CREDIT_NOTE&related_document_id=${originalId}`,
+        { headers: auth }
+      )
+    ).json()) as {
+      results: Array<{
+        id: string;
+        document_number: string;
+        status: string;
+        total_incl: string;
+        contact_id: string;
+      }>;
+    };
+    // P45/BE-P45-M1: the new related_document_id filter surfaces the CN
+    // created through the UI (the already-credited query, live).
+    const createdCn = cnDetail.results.find(
+      (d) => d.document_number === cnNumber
+    );
+    test.expect(createdCn).toBeTruthy();
+    test.expect(createdCn!.status).toBe("DRAFT");
+    test.expect(createdCn!.total_incl).toBe("10.9000");
+
+    const originalDetail = (await (
+      await page.request.get(
+        `${apiUrl}/api/v1/${orgId}/invoicing/documents/${originalId}/`,
+        { headers: auth }
+      )
+    ).json()) as { contact: { id: string } };
+    test.expect(createdCn!.contact_id).toBe(originalDetail.contact.id);
+
+    // (4) The cap-stability hygiene (the P11 void path — a DRAFT simply
+    // retires; voided CNs are excluded from the backend's cumulative
+    // cap, so the marker invoice stays reusable across runs).
+    const voided = await page.request.post(
+      `${apiUrl}/api/v1/${orgId}/invoicing/documents/${createdCn!.id}/void/`,
+      {
+        headers: { ...auth, "Content-Type": "application/json" },
+        data: { reason: "E2E-P45 cap hygiene — voided after the journey's assertions" },
+      }
+    );
+    test.expect(voided.ok()).toBeTruthy();
   });
 });
