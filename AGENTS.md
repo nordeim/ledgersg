@@ -2,13 +2,35 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-11-30 — P52 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P52 and the README status table for the
+Current Status (2026-11-30 — P53 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P53 and the README status table for the
 live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 112 / P52 —
+Current truth (all gates executed and green, session 116 / P53 —
+the substrate-compaction contract; ZERO production source files in the diff
+[the changes are the new compactor script, the new probe, the capture/verify
+scripts, and the docs]; the standing gate
+scripts/p53-probe-substrate-compaction.js measures the drift, runs the REAL
+compactor (scripts/compact_demo_substrate.py — the signature-based,
+FK-safe, idempotent reset: every e2e journey's document carries an
+e2e-prefixed line description, the canonical rows carry the bootstrap's
+'Demo substrate' descriptions; the ledger's line-immutability trigger
+bypassed surgically inside the atomic block and re-armed before commit;
+the dashboard cache invalidated post-delete), then asserts the canonical
+contract — 12 documents (INV-00001..00011 + CN-00001), 1635.00 raw /
+1417.00 netted outstanding with the aged report AND the dashboard
+mirroring it, 0 payments, CN-00001 APPROVED 218.00 — plus the idempotence
+(a second run deletes 0) — and S2 runs the REAL credit-notes + quotes
+specs on the compacted substrate (the self-healing proof: both journeys
+re-create their markers and pass). The drift measured on the base tree:
+45 documents / 2823.10 raw / 26 payments — the drift GREW live during the
+audit (the e2e baseline minting its per-run rows), the registered
+INFO-46-2 closed after 7 sprints. Full matrix exact: 1199P · 779/779 ·
+ruff 148/73 · rls 13/13 · mobile-nav 17/17 + translate PASS · CSP 5/5 ·
+the P46-P52 probes re-PASS · the P53 probe 2/2 · .env.example zero-drift)
+— carries forward the P52 full-set contract truth (session 112 —
 the full-set contract; ZERO production source files in the diff
 [the changes are the e2e helper's CN query, the bootstrap script's
 two pick queries, the p47/p48 probes' reads, the p52 probe, and the
@@ -347,7 +369,12 @@ p11 spec against two scratch-org states; session 112 / P52: every
 contract-bearing pick speaks the full-set contract — the credited maps
 read the COMPLETE filtered set, pinned by
 scripts/p52-probe-full-set-contract.js against the beyond-the-bound
-states)
+states; session 116 / P53: the substrate-compaction contract — the
+demo book's canonical story is a named, restorable state, pinned by
+scripts/p53-probe-substrate-compaction.js + the compactor
+scripts/compact_demo_substrate.py (the e2e-signature-based reset; the
+marker journeys' self-healing proven ON the compacted substrate by the
+probe's S2 — the REAL credit-notes + quotes specs re-run green))
 at design time; P26 +2 the credit-notes journey, P41 +1 the
 converted-link journey — both self-stocked through the public API);
 CI runs the always-green 11
@@ -2778,6 +2805,62 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-30 P53 Sprint — New Patterns & Lessons (session 116)
+
+### A Demo Book That Drifts With Every CI Run Is A Story Nobody Wrote — The Canonical Contract Must Be A Named, Restorable State
+
+The register carried the accumulated-substrate question since P46 (7
+sprints): the e2e journeys mint their fodder per run (fresh-unique rows,
+the run-stability contract), the drift is honest load — and the demo
+book's STORY (the aged-AR total, the cash position, the payments list)
+drifts forever. The P53 measurement: 43 documents at the audit's start
+(45 by the RED — the drift grew LIVE while the e2e baseline ran, the
+defect's own evidence), 26 of them fodder, 24 payments (every payment a
+journey/probe mint), and a netted outstanding of 2605.10 = 1417.00
+canonical + 1188.10 fodder — the arithmetic closes EXACTLY, which is
+the point: the drift is measurable, therefore nameable, therefore
+restorable.
+
+Three lessons from the build:
+
+1. **The signature is self-documenting.** Every e2e journey's document
+   carries a line description starting with "e2e"/"E2E" ("e2e P45
+   correction — returned goods", "E2E payment-settlement invoice") while
+   the canonical rows carry the bootstrap's "Demo substrate"
+   descriptions — the fodder ANNOUNCES itself. The compactor deletes by
+   that signature, not by a row-by-row allowlist (which would rot with
+   every re-numbering), and future journeys that keep the convention are
+   compacted automatically; one that stops signing falls out VISIBLE
+   (the probe's zero-e2e-rows assertion).
+
+2. **A maintenance tool must speak the DB's own guards.** The GREEN
+   execution hit the ledger's line-immutability trigger
+   (trg_journal_line_immutable: "Journal lines cannot be deleted. Create
+   a reversal entry instead." — the PRODUCT invariant for posted books).
+   The compactor does NOT route around it: it disables that one guard
+   surgically INSIDE its atomic block and re-arms it before commit (a
+   failure anywhere rolls the guard back to armed) — and it invalidates
+   the dashboard cache the same way the API mutations do, because the
+   ORM deletes bypass the API-layer invalidation (the first GREEN run
+   left the dashboard showing the pre-compaction 2605.10 while the aged
+   report said 1417.00 — a split mirror, caught by the probe).
+
+3. **The canonical arithmetic must be derived from the LIVE contract,
+   not from first principles.** The first plan draft said 13 documents
+   and 2417.00 outstanding — both wrong: the quote is fodder (the P41
+   journey re-creates it), and the CN's credit nets at the REPORT layer
+   (the aged report's and the dashboard's own rule), not on the
+   invoice's amount_due. The corrected contract — 12 documents, 1635.00
+   raw / 1417.00 netted — came from the executed probe, and the probe's
+   assertions now PIN it. Write the contract from the system's
+   behavior, then make the tool restore exactly that.
+
+The reset tool and the load: the suite re-mints its fodder by design
+(fresh-unique rows are the run-stability contract); the compactor runs
+when the story needs resetting (before a demo, after a CI cycle). The
+probe pins BOTH: the canonical state post-compaction AND the journeys'
+self-healing on it.
 
 ## 2026-11-30 P52 Sprint — New Patterns & Lessons (session 112)
 

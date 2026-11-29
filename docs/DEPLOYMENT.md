@@ -6,7 +6,28 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
-(2026-11-30, session 112 / P52) was re-verified on a RECOVERED sandbox
+(2026-11-30, session 116 / P53) was re-verified on a RECOVERED sandbox
+again (the recycle kept everything — the PG data directory AND its
+processes, Redis, the venv, node_modules; the stack answered before any
+rebuild) and then — the P53 headline — the substrate-compaction contract
+landed: the demo book's canonical story is a NAMED, RESTORABLE state
+(12 documents — the §9 bootstrap's INV-00001 + CN-00001 + the aged
+seed's INV-00002..00011; 1417.00 netted outstanding; 0 payments), and
+`scripts/compact_demo_substrate.py` restores it (the signature-based,
+FK-safe, idempotent reset — every e2e journey's document carries an
+e2e-prefixed line description, the canonical rows carry the bootstrap's
+"Demo substrate" descriptions; the ledger's line-immutability trigger
+is surgically bypassed ONLY inside the tool's atomic block and re-armed
+before commit; the org's dashboard cache is invalidated post-delete).
+The standing gate `scripts/p53-probe-substrate-compaction.js` pins the
+canonical contract + the idempotence + the marker journeys'
+self-healing on the compacted substrate (the REAL credit-notes +
+quotes specs re-run green), and the full live gate ran 48/48 on the
+compacted substrate (the fresh-substrate first-run proof). The full
+gate matrix re-executed: 1199P/0F/5S (unchanged — zero production
+source files in the diff), 779/779 (92 files), rls 13/13, mobile-nav
+17/17 + the `translate` probe PASS, ruff 148/73, prod-CSP 5/5, and the
+P46-P52 probes all re-PASS. The prior revision (2026-11-30, session 112 / P52) was re-verified on a RECOVERED sandbox
 (the recycle kept EVERYTHING — the PG data directory AND its running
 processes, Redis, the venv, node_modules; the stack on :8000/:8001/
 :3000 answered before any rebuild, the substrate verified — the
@@ -693,6 +714,18 @@ export E2E_API_URL=http://127.0.0.1:8000 E2E_DEMO_EMAIL=demo@ledgersg.sg \
 # compute). Run it once on a fresh database:
 bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 
+# P53/E2E-P53-M1 — the substrate-compaction contract: this script's §9
+# bootstrap mints the CANONICAL story (INV-00001 + CN-00001, the "Demo
+# substrate" descriptions) and the e2e journeys mint their fodder per run
+# (self-signed with e2e-prefixed line descriptions). When the demo book's
+# story needs resetting — before a demo, after a CI cycle — run the
+# compactor: `apps/backend/.venv/bin/python
+# scripts/compact_demo_substrate.py [--dry-run]` (the signature-based,
+# FK-safe, idempotent reset; the canonical contract it restores: 12
+# documents, 1417.00 netted outstanding, 0 payments; the standing gate
+# scripts/p53-probe-substrate-compaction.js pins it). The suite is the
+# load, the compactor is the reset.
+#
 # P52/E2E-P52-M1 — the full-set contract: this script's own pick queries
 # are UNBOUNDED (the additive full-set mode — no `limit` param returns the
 # COMPLETE filtered set). The P50-era `limit=100` bounds made the credited

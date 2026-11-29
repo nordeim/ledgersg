@@ -1,5 +1,110 @@
 # LedgerSG — Worklog
 
+## 2026-11-30 — Session 116 / P53 — The Substrate-Compaction Contract (The Demo Book's Canonical Story, Restored and Pinned)
+
+**Base:** `542a28a8` (main — post-P52 + the session-115 log) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-11-30_P53.md` · **Report:**
+`docs/REMEDIATION_2026-11-30_P53_REPORT.md` · **Session log:**
+`docs/session_116.md`
+
+### The environment (RECOVERED again — the strongest form of the §3
+### recovery proof is the one that never has to run)
+
+The recycle kept everything: the PG data directory AND its processes,
+Redis, the venv, node_modules, and the full stack (:8000, :8001 as
+`ledgersg_app`, :3000) answered health checks before any rebuild. `git
+pull` brought in `542a28a8` (the user's session-115 log commit); the
+substrate verified.
+
+### The baseline (reproduced on the base tree — every gate exact)
+
+backend **1199P/0F/5S** · vitest **779/779 (92 files)** · tsc 0 ·
+eslint 0E/0W · ruff 148/73 exact · lint-mechanical 0 · npm audit 0 ·
+rls_smoke 13/13 · mobile-nav 17/17 (the seventy-fourth settlement) + the
+translate probe PASS · e2e:full **48/48** · the P46-P52 probes PASS ·
+the `.env.example` sweep zero-drift both templates.
+
+### The audit (Mode C — every finding measured before it was named)
+
+- **E2E-P53-M1 (Medium — the registered INFO-46-2, closed after 7
+  sprints): the accumulated substrate.** Measured on the demo org: **43
+  documents at the audit's start — 45 by the RED (the drift GREW live
+  while the e2e baseline ran, the defect's own evidence) — of which 26+
+  are fodder**, every one carrying an e2e-prefixed line description
+  (the journeys' own self-announcing signatures: "e2e P45 correction —
+  returned goods" ×11 VOID, "e2e pagination fodder" ×8 DRAFT, "E2E
+  payment-settlement invoice" ×7, the P45 original, the P41
+  quote+markers, the P51 marker stock, the P40 journey CN) while the
+  canonical rows carry the bootstrap's "Demo substrate" descriptions.
+  Plus **24→26 payments (every payment in the book a journey/probe
+  mint)** and their journal entries (54). The drift arithmetic closes
+  exactly: the netted outstanding 2605.10 = **1417.00 canonical +
+  1188.10 fodder**. The critical precondition verified in the specs'
+  sources: **both marker journeys self-heal** (the contact-if-missing +
+  invoice-if-missing branches), so the fodder is safely deletable.
+
+### The TDD cycle
+
+RED: `scripts/p53-probe-substrate-compaction.js` — S1 measures the
+drift, then runs the compactor → **the tool does not exist → exit 1 →
+FAIL** (the canonical contract failing with no restoration path). GREEN:
+the compactor `scripts/compact_demo_substrate.py` — the signature-based
+(any document with an e2e/E2E line description + every org payment +
+their journal entries), FK-safe (payments first — the payment-allocation
+document FK is RESTRICT — then documents, then the collected JEs with
+their reversal partners), transaction-wrapped, `--dry-run`,
+**idempotent**, with TWO sub-truths the GREEN execution surfaced and
+fixed: (1) the ledger's **line-immutability trigger**
+(`trg_journal_line_immutable`: "Journal lines cannot be deleted. Create
+a reversal entry instead." — the product invariant) is surgically
+disabled ONLY inside the atomic block and re-armed before commit; (2)
+the **dashboard cache** is invalidated post-delete (the ORM bypasses the
+API-layer invalidation — the first GREEN run left the dashboard showing
+the pre-compaction 2605.10 while the aged report said 1417.00, a split
+mirror the probe caught). The canonical arithmetic itself was corrected
+BY the execution: 12 documents (not 13 — the quote is fodder), 1635.00
+raw / 1417.00 netted (the CN's credit nets at the REPORT layer, not on
+amount_due). **PROBE PASS 2/2**: S1 the canonical contract + the
+idempotence; S2 the REAL credit-notes + quotes specs re-run on the
+compacted substrate — 6/6, the marker journeys re-creating their
+markers.
+
+### The full matrix on the remediated tree
+
+backend **1199P/0F/5S** (unchanged — zero backend files) · vitest
+**779/779 (92 files)** (unchanged — zero `src/` files) · e2e:full
+**48/48 on the compacted substrate** (the fresh-substrate first-run
+proof, the P49 class) · tsc 0 · eslint 0E/0W · rls_smoke 13/13 ·
+mobile-nav 17/17 (the seventy-fifth settlement) + the translate probe
+PASS · the P46-P52 probes re-PASS · **the P53 probe 2/2** · ruff 148/73
+exact · lint-mechanical 0 · npm audit 0 · build:server + prod-CSP 5/5 ·
+the coverage ratchet green · 8 pixel-verified screenshots (376-383, the
+canonical story — incl. the banking payments list in its truthful
+empty state).
+
+### The docs truth pass
+
+README (the P53 milestone + the Overall row P0–P53), CLAUDE 2.53.0 →
+2.54.0, AGENTS (the header truths + the E2E bullet's compaction pin +
+the P53 lesson: a demo book that drifts with every CI run is a story
+nobody wrote — the canonical contract must be a named, restorable
+state; the tooling must be signature-based and speak the DB's own
+guards), SKILL 2.39.0 → 2.40.0, PAD 3.42.0 → 3.43.0 (the P53 note +
+the Key Metrics heading + the coverage row), DEPLOYMENT (the P53
+revision note + the compactor in §9's substrate story), the API guide
+(the P53 Addendum — **no version bump**, no contract changed; the
+compactor speaks the ORM, not the API), ci.yml, the .env.example
+re-verification note, the worklog + the session-116 log + this sprint's
+plan + report.
+
+**Suggested next:** INFO-53-1 (the scratch-org GC — the probes' minted
+users/orgs accumulate org-scoped), INFO-48-1 (the
+persisted-recognition-state question), INFO-48-2 (the currency-allocation
+model), the standing ruff UP batch (its mypy-gate precondition), or
+INFO-45-1 (the cold-reload 401 console-noise class).
+
+---
+
 ## 2026-11-30 — Session 112 / P52 — The Full-Set Contract (Every Contract-Bearing Pick Sees the Complete State, Never a Bounded Subset)
 
 **Base:** `90407b61` (main — post-P51 + the session-111 log) ·
