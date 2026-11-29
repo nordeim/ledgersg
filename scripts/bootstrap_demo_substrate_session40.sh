@@ -58,9 +58,26 @@ if [ -z "$CONTACT_ID" ] || [ "$CONTACT_ID" = "None" ]; then
     'd.get("id","")')
 fi
 [ -n "$CONTACT_ID" ] && [ "$CONTACT_ID" != "None" ] || { echo "FAIL: no contact"; exit 1; }
-# PATCH the detail with the truthful profile (the edit dialog prefills from DETAIL)
-curl -s -X PATCH "$API/invoicing/contacts/$CONTACT_ID/" "${AUTH[@]}" \
-  -d '{"uen":"519234567K","gst_reg_number":"M9123456X","peppol_id":"019234:Demo Trading Pte Ltd"}' > /dev/null || true
+# PATCH the detail with the truthful profile (the edit dialog prefills from DETAIL).
+# P50/TOOLING-P50-M4: the PATCH goes loud — the pre-P50 `> /dev/null || true`
+# mask let a rejected profile PATCH silently strip the P11 prefill substrate
+# (the uen/gst_reg_number/peppol_id the edit dialog prefills from DETAIL).
+# P50/TOOLING-P50-M5 (caught by the M4 hardening on its FIRST executed run):
+# the pre-P50 payload's peppol_id "019234:Demo Trading Pte Ltd" was NEVER
+# valid — the validator accepts the schemes 0195/0088/0060/9901
+# (contact_service.py:_validate_peppol_id) — so the PATCH 400'd on EVERY
+# run since the payload was written and the §9 step-3 "truthful profile"
+# (gst_reg_number + peppol_id) NEVER landed on any fresh host; the p11
+# contacts spec never noticed because it PATCHes its own valid values over
+# the same contact. The identifier is now the contact's own UEN in the
+# documented 0195 scheme:identifier form.
+PATCH_BODY=$(curl -s -X PATCH "$API/invoicing/contacts/$CONTACT_ID/" "${AUTH[@]}" \
+  -d '{"uen":"519234567K","gst_reg_number":"M9123456X","peppol_id":"0195:519234567K"}')
+PATCH_ID=$(jsonget "$PATCH_BODY" 'd.get("id","")')
+if [ -z "$PATCH_ID" ] || [ "$PATCH_ID" = "None" ]; then
+  echo "FAIL: contact profile PATCH rejected — $PATCH_BODY"
+  exit 1
+fi
 echo "[substrate] step 3 — contact OK ($CONTACT_ID)"
 
 # ---- Step 4: one invoice + one credit note, both APPROVED (journal posted)
@@ -92,8 +109,54 @@ if [ -n "$REVENUE_ID" ]; then
   # — so the CN-creation block was skipped entirely and the demo
   # substrate shipped WITHOUT its APPROVED credit note (the p11 e2e trio
   # then failed: 45/48 on every cold start).
-  INVOICE_ID=$(jsonget "$(curl -s "$API/invoicing/documents/?type=SALES_INVOICE&status=APPROVED" -H "Authorization: Bearer $TOKEN")" \
-    '(d.get("results") or [{}])[0].get("id","")')
+  #
+  # P50/TOOLING-P50-M2 (the registered INFO-49-1, executed): the pick is
+  # CAP-AWARE — the backend's P14/H-4 cumulative cap (document_service.py:
+  # already_credited + this_total <= original.total_incl, where
+  # already_credited sums the NON-VOID credit notes against the original)
+  # means the original must carry >= 218.00 of headroom for the substrate
+  # note (200.00 + SR 9%). The pre-P50 pick was simply the NEWEST APPROVED
+  # invoice — executed on the base tree: with an old 1000.00 invoice and a
+  # new 100.00 one, the pick handed the NEW one to the credit note and the
+  # creation died on the cap (400 "Cumulative credit (218.00) exceeds the
+  # original invoice total (109.00)") while the old invoice carried
+  # 1090.00 of headroom. The pick now walks the APPROVED list in order and
+  # takes the first row with real headroom; when nothing qualifies, the
+  # fresh-invoice branch below creates one (the recovery is total).
+  #
+  # P50/TOOLING-P50-M3 rides the same pick: the chosen row's own
+  # contact_id is the credit note's contact (the P14/H-4 same-contact
+  # rule — the E2E-P49-M2 fix mirrored). The pre-P50 script passed
+  # contacts.results[0], which 400s whenever the picked invoice belongs
+  # to another contact — executed on the base tree: 400 "The credit note
+  # contact must match the original invoice's contact."
+  INVOICES_JSON=$(curl -s "$API/invoicing/documents/?type=SALES_INVOICE&status=APPROVED&limit=100" -H "Authorization: Bearer $TOKEN")
+  CNS_JSON=$(curl -s "$API/invoicing/documents/?type=SALES_CREDIT_NOTE&limit=100" -H "Authorization: Bearer $TOKEN")
+  PICK_JSON=$(INVOICES_JSON="$INVOICES_JSON" CNS_JSON="$CNS_JSON" python3 -c '
+import json, os
+from decimal import Decimal
+try:
+    inv = (json.loads(os.environ["INVOICES_JSON"]) or {}).get("results") or []
+    cns = (json.loads(os.environ["CNS_JSON"]) or {}).get("results") or []
+except Exception as e:
+    raise SystemExit("documents list query not JSON (%s): %s... %s..." % (
+        e, os.environ["INVOICES_JSON"][:200], os.environ["CNS_JSON"][:200]))
+credited = {}
+for c in cns:
+    if c.get("status") == "VOID":
+        continue  # the P14/H-4 cap counts non-VOID credit notes only
+    rid = c.get("related_document_id")
+    if rid:
+        credited[rid] = credited.get(rid, Decimal("0")) + Decimal(str(c.get("total_incl") or "0"))
+for d in inv:
+    head = Decimal(str(d.get("total_incl") or "0")) - credited.get(d.get("id"), Decimal("0"))
+    if head >= Decimal("218.00"):
+        print(json.dumps({"id": d["id"], "contact_id": d.get("contact_id") or ""}))
+        break
+')
+  INVOICE_ID=$(jsonget "$PICK_JSON" 'd.get("id","")')
+  INVOICE_CONTACT_ID=$(jsonget "$PICK_JSON" 'd.get("contact_id","")')
+  INVOICE_SRC="reused (cap-aware pick)"
   if [ -z "$INVOICE_ID" ] || [ "$INVOICE_ID" = "None" ]; then
     # Pick an open fiscal-period issue date: the org's fiscal year start.
     ISSUE_DATE=$(jsonget "$(curl -s "$API/fiscal-years/" -H "Authorization: Bearer $TOKEN")" \
@@ -106,22 +169,57 @@ if [ -n "$REVENUE_ID" ]; then
       echo "FAIL: substrate invoice creation rejected — $INVOICE_BODY"
       exit 1
     fi
-    curl -s -X POST "$API/invoicing/documents/$INVOICE_ID/approve/" "${AUTH[@]}" -d '{}' > /dev/null || true
+    # P50/TOOLING-P50-M4: the approve goes loud — the pre-P50
+    # `> /dev/null || true` mask let a rejected approve leave the
+    # substrate invoice DRAFT (the contract is an APPROVED invoice),
+    # handing the credit-note creation a broken original.
+    INVOICE_APPROVE_BODY=$(curl -s -X POST "$API/invoicing/documents/$INVOICE_ID/approve/" "${AUTH[@]}" -d '{}')
+    INVOICE_APPROVE_STATUS=$(jsonget "$INVOICE_APPROVE_BODY" 'd.get("status","")')
+    if [ "$INVOICE_APPROVE_STATUS" != "APPROVED" ]; then
+      echo "FAIL: substrate invoice approve rejected — $INVOICE_APPROVE_BODY"
+      exit 1
+    fi
+    INVOICE_CONTACT_ID="$CONTACT_ID"
+    INVOICE_SRC="created"
   fi
-  echo "[substrate] step 4a — invoice OK ($INVOICE_ID)"
-  # The credit note (only if none exists — P11's linkage contract).
-  # P49: `type` (the contract) + the P25 loud-failure convention — the
-  # pre-P49 CN POST's `> /dev/null || true` mask is exactly the class
+  echo "[substrate] step 4a — invoice OK ($INVOICE_ID, $INVOICE_SRC)"
+  # The credit note (only if no APPROVED one exists — P11's linkage
+  # contract). P49: `type` (the contract) + the P25 loud-failure convention
+  # — the pre-P49 CN POST's `> /dev/null || true` mask is exactly the class
   # the P25 fix closed for the invoice: a rejected creation printed
   # "credit note OK" while nothing landed. The response body is now
   # captured and a rejection exits 1.
-  CN_COUNT=$(jsonget "$(curl -s "$API/invoicing/documents/?type=SALES_CREDIT_NOTE" -H "Authorization: Bearer $TOKEN")" \
-    'len(d.get("results") or [])')
+  #
+  # P50/TOOLING-P50-M1: the guard speaks the SUBSTRATE CONTRACT — it
+  # counts APPROVED credit notes (`?type=SALES_CREDIT_NOTE&status=
+  # APPROVED`, the exact DEPLOYMENT §11 assertion), never "any credit
+  # note". The pre-P50 guard counted every row of any status: executed on
+  # the base tree, an org whose only credit note was VOID re-ran the
+  # script to a GREEN "reused: 1 existing" echo while ZERO APPROVED
+  # credit notes existed — the P49 mask class through a different
+  # predicate (a guard counting a SUPERSET of the contract's predicate is
+  # a green echo over a broken state). A non-numeric count (a failed or
+  # malformed list response — the jsonget `|| true` empty-string path)
+  # is loud too: it previously satisfied the else-branch's reuse echo.
+  CN_LIST_JSON=$(curl -s "$API/invoicing/documents/?type=SALES_CREDIT_NOTE&status=APPROVED" -H "Authorization: Bearer $TOKEN")
+  CN_COUNT=$(jsonget "$CN_LIST_JSON" 'len(d.get("results") or [])')
+  case "$CN_COUNT" in
+    ""|*[!0-9]*)
+      echo "FAIL: the APPROVED credit-note count query returned no number — $CN_LIST_JSON"
+      exit 1
+      ;;
+  esac
   if [ "$CN_COUNT" = "0" ]; then
     ISSUE_DATE=$(jsonget "$(curl -s "$API/invoicing/documents/$INVOICE_ID/" -H "Authorization: Bearer $TOKEN")" 'd.get("issue_date","")')
     [ -n "$ISSUE_DATE" ] && [ "$ISSUE_DATE" != "None" ] || ISSUE_DATE="2026-01-20"
+    # P50/TOOLING-P50-M3: the CN's contact is the PICKED INVOICE's own
+    # contact ($INVOICE_CONTACT_ID — the P14/H-4 same-contact rule),
+    # never contacts.results[0]: on an accumulated substrate the picked
+    # invoice may belong to another spec's contact, and the pre-P50
+    # pairing 400'd (executed: "The credit note contact must match the
+    # original invoice's contact.").
     CN_BODY=$(curl -s -X POST "$API/invoicing/documents/" "${AUTH[@]}" \
-      -d "{\"document_type\":\"SALES_CREDIT_NOTE\",\"contact_id\":\"$CONTACT_ID\",\"issue_date\":\"$ISSUE_DATE\",\"due_date\":\"$ISSUE_DATE\",\"currency\":\"SGD\",\"related_document_id\":\"$INVOICE_ID\",\"lines\":[{\"account_id\":\"$REVENUE_ID\",\"description\":\"Demo substrate credit note\",\"quantity\":1,\"unit_price\":\"200.00\",\"tax_code_id\":\"$TAX_CODE_ID\"}]}")
+      -d "{\"document_type\":\"SALES_CREDIT_NOTE\",\"contact_id\":\"$INVOICE_CONTACT_ID\",\"issue_date\":\"$ISSUE_DATE\",\"due_date\":\"$ISSUE_DATE\",\"currency\":\"SGD\",\"related_document_id\":\"$INVOICE_ID\",\"lines\":[{\"account_id\":\"$REVENUE_ID\",\"description\":\"Demo substrate credit note\",\"quantity\":1,\"unit_price\":\"200.00\",\"tax_code_id\":\"$TAX_CODE_ID\"}]}")
     CN_CREATED_ID=$(jsonget "$CN_BODY" 'd.get("id","")')
     if [ -z "$CN_CREATED_ID" ] || [ "$CN_CREATED_ID" = "None" ]; then
       echo "FAIL: substrate credit-note creation rejected — $CN_BODY"
@@ -135,7 +233,7 @@ if [ -n "$REVENUE_ID" ]; then
     fi
     echo "[substrate] step 4b — credit note OK ($CN_CREATED_ID, APPROVED)"
   else
-    echo "[substrate] step 4b — credit note OK (reused: $CN_COUNT existing)"
+    echo "[substrate] step 4b — credit note OK (reused: $CN_COUNT APPROVED)"
   fi
 fi
 
@@ -171,25 +269,59 @@ if [ -n "$REVENUE_ID" ]; then
     ISSUE_DATE=$(jsonget "$(curl -s "$API/fiscal-years/" -H "Authorization: Bearer $TOKEN")" \
       '(d.get("results") or [{}])[0].get("start_date","")')
     [ -n "$ISSUE_DATE" ] && [ "$ISSUE_DATE" != "None" ] || ISSUE_DATE="2026-01-10"
-    FODDER_ID=$(jsonget "$(curl -s -X POST "$API/invoicing/documents/" "${AUTH[@]}" \
-      -d "{\"document_type\":\"SALES_INVOICE\",\"contact_id\":\"$CONTACT_ID\",\"issue_date\":\"$ISSUE_DATE\",\"due_date\":\"$ISSUE_DATE\",\"currency\":\"SGD\",\"reference\":\"SUBSTRATE-PAGE-$FODDER_N\",\"lines\":[{\"account_id\":\"$REVENUE_ID\",\"description\":\"Demo substrate pagination fodder $FODDER_N\",\"quantity\":1,\"unit_price\":\"50.00\",\"tax_code_id\":\"$TAX_CODE_ID\"}]}")" \
-      'd.get("id","")')
-    if [ -n "$FODDER_ID" ] && [ "$FODDER_ID" != "None" ]; then
-      curl -s -X POST "$API/invoicing/documents/$FODDER_ID/approve/" "${AUTH[@]}" -d '{}' > /dev/null || true
+    # P50/TOOLING-P50-M4: the fodder create + approve go loud — the
+    # pre-P50 masks let a rejected creation/approve silently deplete the
+    # pagination/voidable stock, the count echo revealing the shortfall
+    # only after the loop exhausted its budget.
+    FODDER_BODY=$(curl -s -X POST "$API/invoicing/documents/" "${AUTH[@]}" \
+      -d "{\"document_type\":\"SALES_INVOICE\",\"contact_id\":\"$CONTACT_ID\",\"issue_date\":\"$ISSUE_DATE\",\"due_date\":\"$ISSUE_DATE\",\"currency\":\"SGD\",\"reference\":\"SUBSTRATE-PAGE-$FODDER_N\",\"lines\":[{\"account_id\":\"$REVENUE_ID\",\"description\":\"Demo substrate pagination fodder $FODDER_N\",\"quantity\":1,\"unit_price\":\"50.00\",\"tax_code_id\":\"$TAX_CODE_ID\"}]}")
+    FODDER_ID=$(jsonget "$FODDER_BODY" 'd.get("id","")')
+    if [ -z "$FODDER_ID" ] || [ "$FODDER_ID" = "None" ]; then
+      echo "FAIL: fodder invoice $FODDER_N creation rejected — $FODDER_BODY"
+      exit 1
+    fi
+    FODDER_APPROVE_BODY=$(curl -s -X POST "$API/invoicing/documents/$FODDER_ID/approve/" "${AUTH[@]}" -d '{}')
+    FODDER_APPROVE_STATUS=$(jsonget "$FODDER_APPROVE_BODY" 'd.get("status","")')
+    if [ "$FODDER_APPROVE_STATUS" != "APPROVED" ]; then
+      echo "FAIL: fodder invoice $FODDER_N approve rejected — $FODDER_APPROVE_BODY"
+      exit 1
     fi
   done
 fi
 echo "[substrate] step 4c — pagination fodder OK (ledger lines: $(ledger_count), approved invoices: $(approved_count))"
 
 # ---- Step 5: compute an F5 return (the F5 truth substrate) --------------
-RETURN_COUNT=$(jsonget "$(curl -s "$API/gst/returns/" -H "Authorization: Bearer $TOKEN")" \
-  'len(d.get("results") or [])')
+# P50/TOOLING-P50-M4: the count guard is numeric-loud and the compute
+# asserts its COMPUTED status — the pre-P50 masks (`|| true` on the
+# compute; the empty-count skip) let a failed compute or a malformed
+# list response echo "F5 return OK" over an uncomputed substrate.
+RETURNS_JSON=$(curl -s "$API/gst/returns/" -H "Authorization: Bearer $TOKEN")
+RETURN_COUNT=$(jsonget "$RETURNS_JSON" 'len(d.get("results") or [])')
+case "$RETURN_COUNT" in
+  ""|*[!0-9]*)
+    echo "FAIL: the GST-returns count query returned no number — $RETURNS_JSON"
+    exit 1
+    ;;
+esac
 if [ "$RETURN_COUNT" = "0" ]; then
-  RETURN_ID=$(jsonget "$(curl -s -X POST "$API/gst/returns/" "${AUTH[@]}" \
-    -d '{"filing_frequency":"MONTHLY","start_date":"2026-01-01","periods":1}')" \
-    'd.get("id","")')
-  if [ -n "$RETURN_ID" ] && [ "$RETURN_ID" != "None" ]; then
-    curl -s -X POST "$API/gst/returns/$RETURN_ID/?force=true" "${AUTH[@]}" -d '{}' > /dev/null || true
+  # P50/TOOLING-P50-M6 (caught by the M4 hardening): the return-creation
+  # response is the LIST envelope {message, count, results[]} — the
+  # pre-P50 `d.get("id","")` on it was ALWAYS empty, so the compute below
+  # never ran and the §9 step-5 "compute an F5 return" was silently false
+  # on every fresh host (the return stayed DRAFT; no spec depended on it,
+  # so nothing failed). The id rides results[0].
+  RETURN_BODY=$(curl -s -X POST "$API/gst/returns/" "${AUTH[@]}" \
+    -d '{"filing_frequency":"MONTHLY","start_date":"2026-01-01","periods":1}')
+  RETURN_ID=$(jsonget "$RETURN_BODY" '(d.get("results") or [{}])[0].get("id","")')
+  if [ -z "$RETURN_ID" ] || [ "$RETURN_ID" = "None" ]; then
+    echo "FAIL: F5 return creation rejected or carried no id — $RETURN_BODY"
+    exit 1
+  fi
+  COMPUTE_BODY=$(curl -s -X POST "$API/gst/returns/$RETURN_ID/?force=true" "${AUTH[@]}" -d '{}')
+  COMPUTE_STATUS=$(jsonget "$COMPUTE_BODY" 'd.get("status","")')
+  if [ "$COMPUTE_STATUS" != "COMPUTED" ]; then
+    echo "FAIL: F5 compute rejected — $COMPUTE_BODY"
+    exit 1
   fi
 fi
 echo "[substrate] step 5 — F5 return OK"

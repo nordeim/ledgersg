@@ -108,7 +108,22 @@ function fail(msg) {
   const expectedAged = unnetted - cnUnappliedNetting;
 
   // ---- (1b) the aged report nets ----
-  const today = new Date().toISOString().slice(0, 10);
+  // P50/TOOLING-P50-M7: `today` must be the SERVER'S ORG-LOCAL DATE, not
+  // UTC — the settings pin TIME_ZONE="Asia/Singapore" (USE_TZ=true), so
+  // every server-side as-of surface (the dashboard's
+  // query_outstanding_receivables via timezone.localdate(),
+  // dashboard_service.py; the convert flow's issue_date stamping) runs on
+  // the SGT calendar, which is AHEAD of UTC by 8 hours. In the 16:00-24:00
+  // UTC window a UTC `today` lags the server date by one day: converted
+  // invoices stamped with the org-local date (executed this session:
+  // INV-00022 issue_date 2026-11-30 while UTC was 2026-11-29 16:45) are
+  // excluded by an as_at=UTC-today aged query while the dashboard includes
+  // them — the probe's arithmetic split across two dates and failed by
+  // exactly the converted invoice's 10.90. All prior probe runs (P47-P49)
+  // executed before 16:00 UTC, where localdate() == the UTC date and the
+  // boundary never fired. Compute the SGT date the way the server does
+  // (UTC + 8h — keep in lockstep with the settings' TIME_ZONE).
+  const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
   const aged = await httpJson(
     `/api/v1/${orgId}/reports/aged/?type=receivables&as_at=${today}`,
     "GET", null, auth
