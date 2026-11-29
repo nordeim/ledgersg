@@ -26,11 +26,13 @@ Current truth (all gates executed and green, session 85 / P42):
   report's 157 under-counted by the W605 the P32 sprint closed];
   `make lint-mechanical` + the CI step gate the extended class set
   over production + tests — unchanged by P35/P36: no lint class touched)
-- Frontend: vitest 739/739 (88 files, on vitest 4.1.12 — the P23
-  advisory closure; +13: the P42 gates — the send-affordance truth:
-  the email-button gate + the toast noun + the Quote-To costume;
-  +16: the P41 gates — the Record Payment gate + the converted-invoice
-  link + the nouns),
+- Frontend: vitest 753/753 (89 files, on vitest 4.1.12 — the P23
+  advisory closure; +14: the P43 gates — the route-is-not-the-type
+  truth: the document detail's quote branch derives from the
+  response's document_type, not the route variant; +13: the P42
+  gates — the send-affordance truth: the email-button gate + the
+  toast noun + the Quote-To costume; +16: the P41 gates — the Record
+  Payment gate + the converted-invoice link + the nouns),
   coverage green at the RAISED per-glob ratchets
   (the P29 honest-ratchet completion: lib 73/54/78/75, hooks
   55/47/51/55 [the branches floor sat 15 points below the measured
@@ -2594,3 +2596,31 @@ buttons with two different opinions of it. The status set mirrors the
 backend exactly (no looser, no tighter): a looser set re-creates the
 guaranteed-400; a tighter one forecloses a channel the backend
 deliberately opened (PARTIALLY_PAID/PAID are emailable).
+
+## 2026-11-29 P43 Sprint — New Patterns & Lessons (session 87)
+
+### The Route Is Not The Type — The Response Owns Every Data-Bearing Branch
+The P43 headline: the document detail's quote branch derived from the
+ROUTE variant prop (the P8-era derivation) while its P40 sibling
+isCreditNote derived from the response's own document_type — and the
+asymmetry re-opened every gate the last three sprints had closed, at
+once, through the URL: a quote pasted under /invoices/{id} rendered
+INVOICE framing with the Send button ENABLED (the P42 gate — the click
+400s), Send-via-InvoiceNow visible (the P38 gate), and the Record
+Payment deep-link carrying the QUOTE id — the live probe walked the
+P41 invisible-allocation chain end to end (the payment 201'd, the
+quote flipped PAID while its converted invoice stayed un-netted). The
+mirror direction rendered a DRAFT invoice under /quotes/{id} as a
+QUOTATION with a Convert button whose click was a guaranteed 400. The
+lesson: when a page serves a type-agnostic resource, every
+data-bearing branch derives from the response's own truth — the
+route is a navigation hint the user controls via the URL bar, and a
+gate keyed on it is a gate keyed on user input. The corollary: when a
+newer sprint establishes a derivation pattern (P40's
+derive-from-the-response), sweep the codebase for the OLDER siblings
+still reading the route/prop — the pre-discipline branches are
+exactly where the pattern's hazard class lives on. And the pre-load
+exception is real: before the response arrives (loading, guards,
+error states) the route noun is the ONLY truth available — the
+costume stays route-keyed there by design; the seam is the query
+result, not the mount.

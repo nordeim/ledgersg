@@ -1,8 +1,9 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.32.0
+> **Version**: 3.33.0
 > **Last Updated**: 2026-11-29
+> **P43 note**: the route-is-not-the-type truth — the document detail's quote branch derives from the RESPONSE's own `document_type`, not the route `variant` (the P40 `isCreditNote` pattern applied to the oldest branch; a quote pasted under `/invoices/{id}` previously rendered INVOICE framing with the P42 Send gate, the P38 InvoiceNow gate, and the P41 Record-Payment invisible-allocation chain all re-opened at once — live-proven incl. the executed money chain that flipped the quote PAID while its converted invoice stayed un-netted; now the wrong route self-corrects: the document's own type drives the framing, the gates, and the badges on every route) — see `docs/REMEDIATION_PLAN_2026-11-29_P43.md`.
 > **P42 note**: the send-affordance truth — the email Send button's UI gate now mirrors the P39 backend contract exactly (`canSend`: `!isQuote && ["APPROVED", "PARTIALLY_PAID", "PAID"].includes(status) && contact.email` — the pre-P42 gate had rendered the button ENABLED on every quote [the convert flow marks every converted quote APPROVED — the exact status the button enabled] and on the SENT/OVERDUE statuses the backend refuses with a 400; the P39 plan's inline quote of the line claimed a `!isQuote` that never existed, a transcription error the register carried as fact for three sprints), the send-email success toast renders the response's own type-true `message` (the `SendEmailResponse` envelope — the pre-P42 `Invoice` annotation was a type lie), and the quote variant carries the PDF's own "Quote To" label — see `docs/REMEDIATION_PLAN_2026-11-29_P42.md`.
 > **P41 note**: the workflow-affordance truth — the Record Payment CTA retired from credit notes (the receive-payment form's allocation list shows only invoices, so the CN prefill rode the submit as an invisible allocation), the quote detail's linked "Invoice INV-…" converted-invoice badge (aria-label "Converted invoice …"), and the quote variant's loading/guard noun costumes.
 > **P40 note**: the credit-note web presentation truth — the document detail response now carries the nested `related_document` {id, document_number, issue_date} (the operator surface finally sees the original-invoice reference the customer-facing PDF has carried since P37; `get_document` select_relateds the FK so the reference rides the detail SELECT), the credit-note payment state carries its own vocabulary (Amount Applied / Amount Unapplied, neutral styling — the invoice path byte-identical), the invoices list carries a type filter (the credit-note entry path that never existed — the default view byte-identical to the P9/C-2 lockout), and the void dialog's noun derives from the document type — see `docs/REMEDIATION_PLAN_2026-11-29_P40.md`.
@@ -63,10 +64,10 @@
 
 **LedgerSG** is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs. It eliminates the complexity of IRAS compliance through a "SQL-First" design philosophy and a distinctive "Illuminated Carbon" neo-brutalist UI.
 
-### Key Metrics (P42, 2026-11-29)
+### Key Metrics (P43, 2026-11-29)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **1,951 Tests Passing** | 1166 Backend + 739 Frontend unit + 46 e2e (11 always + 35 backend-gated; 46/46 live-green, deterministic, incl. the fresh-DB first-run proof + the P40 credit-notes journey + the P41 converted-link journey) + the 13-step runtime-role smoke |
+| **Test Coverage** | **1,965 Tests Passing** | 1166 Backend + 753 Frontend unit + 46 e2e (11 always + 35 backend-gated; 46/46 live-green, deterministic, incl. the fresh-DB first-run proof + the P40 credit-notes journey + the P41 converted-link journey with the P43 wrong-route block) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 29 Tables + 1 View (+2 token-blacklist), Row-Level Security Enforced |
@@ -75,10 +76,10 @@
 ### Test Breakdown
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
-| **Frontend Unit** | 739 (88 files) | 100% | Vitest + RTL (on vitest 4.1.12 — the P23 advisory closure) | ✅ Passing |
+| **Frontend Unit** | 753 (89 files) | 100% | Vitest + RTL (on vitest 4.1.12 — the P23 advisory closure) | ✅ Passing |
 | **Backend (pytest)** | 1166 passed / 5 skipped | 100% of run | pytest | ✅ Passing |
 | **E2E (Playwright)** | 46 (11 always + 35 backend-gated) | 100% live | Playwright | ✅ Passing |
-| **Total Passing** | **1,951** | — | Mixed | ✅ Verified |
+| **Total Passing** | **1,965** | — | Mixed | ✅ Verified |
 
 ---
 

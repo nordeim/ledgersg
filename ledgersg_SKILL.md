@@ -1,9 +1,9 @@
 ---
 name: ledgersg
 description: "Engineering skill for the LedgerSG codebase — a SQL-First, double-entry accounting platform for Singapore SMBs (Django 6 + DRF + Next.js 16 + PostgreSQL 16 RLS). Captures the architecture, the hard lessons of the 2026-11-21 P0+P1+P2+P3+P4 remediations, testing prerequisites and gates, and the debugging guide a future agent needs before touching financial code."
-version: 2.29.0
+version: 2.30.0
 last_updated: 2026-11-29
-project_state: "P42 remediated; all gates green — 1166 backend tests (unchanged by P41/P42 — FE-only sprints; frontend 739 vitest (88 files) + 46 e2e (46/46 live) — P42 headline: the send-affordance truth [the email Send button's type + status gates aligned to the P39 backend contract — the pre-P42 gate rendered the button ENABLED on every APPROVED quote (the exact status every converted quote carries) and on the SENT/OVERDUE statuses while the backend refused every one with a 400 — the P39 plan's inline quote of canSend claimed a !isQuote that never existed, a transcription error the register carried as fact for three sprints; the success toast now renders the response's own type-true message; the quote variant's Quote To label — the PDF's own noun] — all live-proven at three layers: the Playwright probe, the agent-browser click, the executed 400) + the prior P41 gates — the workflow-affordance truth [the Record Payment CTA retired from credit notes; the quote detail's linked converted-invoice badge; the quote variant's noun costumes] + the prior P40 gates — the credit-note web presentation truth [the original-invoice reference on the detail response; the Applied/Unapplied vocabulary; the invoices-list type filter; the void dialog's type-true noun]"
+project_state: "P43 remediated; all gates green — 1166 backend tests (unchanged by P41/P42/P43 — FE-only sprints; frontend 753 vitest (89 files) + 46 e2e (46/46 live) — P43 headline: the route-is-not-the-type truth [the document detail's quote branch derives from the response's own document_type, not the route variant — a quote pasted under /invoices/{id} previously rendered INVOICE framing with the P42 Send gate, the P38 InvoiceNow gate, and the P41 Record-Payment invisible-allocation chain all re-opened at once; live-proven incl. the executed money chain — the quote flipped PAID while its converted invoice stayed un-netted; now the wrong route self-corrects: the document's own type drives the framing, the gates, and the badges on every route] + the prior P42 send-affordance truth [the email Send button's type + status gates aligned to the P39 backend contract — the pre-P42 gate rendered the button ENABLED on every APPROVED quote (the exact status every converted quote carries) and on the SENT/OVERDUE statuses while the backend refused every one with a 400 — the P39 plan's inline quote of canSend claimed a !isQuote that never existed, a transcription error the register carried as fact for three sprints; the success toast now renders the response's own type-true message; the quote variant's Quote To label — the PDF's own noun] — all live-proven at three layers: the Playwright probe, the agent-browser click, the executed 400) + the prior P41 gates — the workflow-affordance truth [the Record Payment CTA retired from credit notes; the quote detail's linked converted-invoice badge; the quote variant's noun costumes] + the prior P40 gates — the credit-note web presentation truth [the original-invoice reference on the detail response; the Applied/Unapplied vocabulary; the invoices-list type filter; the void dialog's type-true noun]"
 ---
 
 # LedgerSG — Engineering Skill
@@ -77,7 +77,7 @@ cd apps/backend
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# Current state (2026-11-29, post-P42): 0 failed, 1166 passed, 5 skipped — SUITE GREEN (unchanged by P41/P42 — FE-only sprints; carries the P40 +7, the P39 +13, the P38 +12 gates); the closed ruff classes at 0 across the WHOLE tree (production + tests; make lint-mechanical / the CI step — the extended P32 class set)
+# Current state (2026-11-29, post-P43): 0 failed, 1166 passed, 5 skipped — SUITE GREEN (unchanged by P41/P42/P43 — FE-only sprints; carries the P40 +7, the P39 +13, the P38 +12 gates); the closed ruff classes at 0 across the WHOLE tree (production + tests; make lint-mechanical / the CI step — the extended P32 class set)
 pytest tests/invariants -q   # 34 gates: atomic rollback (+ the P13 handler-layer
                              # rollback + reversal-atomicity + sub-mil tolerance
                              # gates), void net-zero, F5 tie-out, schema
@@ -91,7 +91,7 @@ pytest tests/security -q     # 83 passed + 3 skipped: RLS transaction isolation,
                              # session_hint contracts
 ```
 
-Frontend gates (`apps/web`): `npm test` (739 vitest, 88 files — on vitest 4.1.12, the P23
+Frontend gates (`apps/web`): `npm test` (753 vitest, 89 files — on vitest 4.1.12, the P23
 advisory closure), `npm run typecheck` (tsc, 0
 errors), `npm run test:e2e` (playwright; 11 tests green without a backend —
 35 backend-gated specs skip with reasons), `npm run test:e2e:full` (all 46 —

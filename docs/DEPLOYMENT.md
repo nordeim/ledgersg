@@ -6,7 +6,31 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
-(2026-11-29, session 85 / P42) was re-verified on a RECYCLED sandbox
+(2026-11-29, session 87 / P43) was re-verified on a RECYCLED sandbox
+whose processes died but whose data survived — the §3 recovery path
+walked live AGAIN (the stale `postmaster.pid` removed, the missing
+empty housekeeping subdirectories recreated, WAL recovery completed — no
+re-initdb, no data loss, the roles/databases/v1.2.2 schema intact at 38
+domain + 7 public dev tables), fresh Redis per §5 (rebound to both
+loopbacks), the venv + node_modules re-provisioned (the recycled
+`~/.cache/ms-playwright` again carried only the 1200 builds — `npx
+playwright install chromium` re-provisioned the pinned 1.58.2's 1208
+builds), then the full gate matrix on the remediated tree reproduced
+exactly: backend 1166P/0F/5S (unchanged — an FE-only sprint), vitest
+753/753 (89 files, +14 the P43 gates), tsc 0, eslint 0E/0W, live e2e
+46/46 (the converted-link journey gains the wrong-route block),
+rls_smoke 13/13 as `ledgersg_app` (the :8001 instance per §12.3),
+mobile-nav 17/17 + the `translate` probe PASS (the fifty-fourth +
+fifty-fifth settlements), `make lint-mechanical` exit 0, ruff 148/73
+exact, npm audit 0, build:server green + the prod-CSP smoke 5/5, and
+the P43 live contracts re-verified through the browser (the quote
+under `/invoices/{id}` renders QUOTATION framing with the Send button
+DISABLED, InvoiceNow/Record Payment absent, "Quote To" + the converted
+badge rendering; the invoice under `/quotes/{id}` renders INVOICE
+framing with no Convert — the wrong route self-corrects to the
+document's own truth).
+The prior revision (2026-11-29, session 85 / P42) was re-verified on a
+RECYCLED sandbox
 whose processes died but whose data survived — the §3 recovery path
 walked live AGAIN (the stale `postmaster.pid` removed, the missing
 empty housekeeping subdirectories recreated, WAL recovery completed — no
@@ -359,8 +383,8 @@ python manage.py check     # 0 errors (1 known django_ratelimit W001)
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-11-29 P42): 1166 passed, 0 failed, 5 skipped
-# (unchanged by P41/P42 — FE-only sprints, the full suite re-run each; the
+# expected (post-2026-11-29 P43): 1166 passed, 0 failed, 5 skipped
+# (unchanged by P41/P42/P43 — FE-only sprints, the full suite re-run each; the
 #  P40 gates: the original-invoice reference on the document detail
 #  serializer + the bounded query seam)
 # (the P40 gates: the original-invoice reference on the document detail

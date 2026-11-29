@@ -2918,3 +2918,124 @@ the TanStack incompatibility; the membership-cache window; the P20-era
 FE-M2/M3 designs; CI hardening (the mypy gate); the version-story
 reconciliation — the P21–P41 deferred registers carry forward
 unchanged.
+
+## 2026-11-29 — Session 87 / P43 — The Route-Is-Not-The-Type Truth (The Document Detail's Quote Branch Derivation)
+
+**Base:** `8a9523a2` (post-P42 + the session-85/86 logs) · **Plan:**
+`docs/REMEDIATION_PLAN_2026-11-29_P43.md` · **Report:**
+`docs/REMEDIATION_2026-11-29_P43_REPORT.md`
+
+### The environment (the recycled-sandbox recovery, walked live again)
+
+PG 17's data survived (roles, both databases, the v1.2.2 schema at 38
+domain + 7 public dev tables) with the stale `postmaster.pid` (removed;
+no process) + the lost empty housekeeping dirs (recreated; WAL
+recovery — "redo done"); Redis via the conf-file form; the venv +
+node_modules re-provisioned; Playwright chromium re-provisioned for the
+pinned 1.58.2 (the recycled cache again carried only the 1200 builds —
+the 1208 builds restored); the demo substrate re-bootstrapped
+idempotently (103 ledger lines, 19 approved invoices); the dev stack
+daemonized (:8000, :8001 RLS as `ledgersg_app`, :3000).
+
+### The baseline — the documented P42 state reproduced exactly
+
+backend 1166P/0F/5S · vitest 739/739 (87→88 files, 88) · tsc 0 ·
+eslint 0E/0W · live e2e:full 46/46 · rls_smoke 13/13 · **mobile-nav
+17/17 (the fifty-fourth settlement) + the translate probe PASS — no
+TailwindCSS v4 bug** (the named focus, re-settled clean) ·
+lint-mechanical exit 0 · ruff 148/73 exact · npm audit 0 ·
+build:server green + prod-CSP 5/5.
+
+### The audit (the P42 slice clean; the fresh finding is the codebase's one data-bearing route-derived branch)
+
+The P42 slice verified in source — 0 new findings. The toolbar
+sibling-gate sweep re-verified every affordance against its backend
+contract. The fresh discovery path: the document detail's `isQuote`
+reads the ROUTE variant (the P8-era derivation) while its P40 sibling
+`isCreditNote` reads the response's `document_type` — and the backend
+detail endpoint is type-agnostic, so the URL is free to disagree with
+the document.
+
+**M1 confirmed live at THREE layers. (i)** the APPROVED quote QT-00007
+under `/invoices/{quoteId}`: INVOICE framing, "Bill To", the Send
+button ENABLED (the click's failure toast verbatim — the exact
+P42-H1 hazard resurrected through the route), Send via InvoiceNow
+visible (the P38 gate), the Record Payment deep-link carrying the
+QUOTE id, Convert absent, the converted badge absent. **(ii)** the
+mirror: the DRAFT invoice INV-00041 under `/quotes/{invoiceId}` —
+QUOTATION framing + a Convert button whose click 400s ("Only quotes
+can be converted"). **(iii)** the executed money-state chain: the
+wrong-route Record Payment deep-link prefilled the quote as the
+receive-payment form's invisible allocation, the submit 201'd
+("Payment received"), and **the quote flipped to PAID (10.9000) while
+its converted invoice stayed DRAFT (0.0000)** — the exact P41-H1 class
+live through the URL. Substrate repaired immediately via the
+correction engine (payment voided; the cascade deleted the allocation;
+the quote restored to APPROVED — verified). Reachability: URL-paste
+only (every in-app link producer verified type-correct).
+
+0 Critical / 0 High / 1 Medium.
+
+### The sprint (TDD)
+
+**RED**: the new spec's 9 gates failed for exactly the right reasons
+(the quote-under-invoices INVOICE framing / enabled Send / visible
+InvoiceNow / visible Record Payment / absent Convert / absent
+converted badge / "Bill To"; the invoice-under-quotes Convert button /
+QUOTATION framing); the 5 controls passed on the base tree. (One
+control initially used getByRole + not.toBeInTheDocument — a harness
+bug; fixed to queryByRole before the RED classification was accepted.)
+
+**GREEN**: the pre-load block keeps the route noun (`routeIsQuote` —
+the P41 costumes: no document yet to derive from); post-load `isQuote`
+derives from the response (`invoice.document_type === "SALES_QUOTE"`);
+the header back link derives from the response truth. The page
+self-corrects on every route.
+
+### The live contract re-verification
+
+The quote under `/invoices/{quoteId}` renders QUOTATION framing with
+the Send button DISABLED, InvoiceNow/Record Payment absent, "Quote To"
++ the converted badge rendering; the invoice under
+`/quotes/{invoiceId}` renders INVOICE framing with no Convert; the
+right-route controls green in the 46/46 run.
+
+### Final gate (all verified, executed)
+
+backend **1166P/0F/5S** (unchanged — the FE-only sprint re-ran the
+full suite) · vitest **753/753 (89 files)** (+14) · tsc 0 · eslint
+**0 errors / 0 warnings** · **e2e:full 46P/0F/0S** (the
+converted-link journey gains the wrong-route block) · **rls_smoke
+13/13 as `ledgersg_app`** · **mobile-nav 17/17** (the fifty-fifth
+settlement) · the `translate` probe re-PASS · **npm audit 0 across
+dev+prod** · build:server green + **prod-CSP 5/5** ·
+`make lint-mechanical` exit 0 · ruff production **148** / tests **73**
+(unchanged — no backend file touched) · schema v1.2.2 (no DDL). 8
+DOM-verified + pixel-verified screenshots (296-303, variance
+5247-5783) — the feature captures: the quote under the wrong
+/invoices/ route self-corrected (QUOTATION framing + disabled Send +
+the converted badge); the invoice under the wrong /quotes/ route
+self-corrected (INVOICE framing, no Convert). The `.env.example`s
+re-verified truthful (zero new env readers).
+
+### Deferred (registered, not dropped)
+
+The banking receive-payment form's URL `?document={any-id}` prefill
+(the chain producer behind the CTA — a form-side type guard would
+duplicate the P8-registered allocation-model decision; the P43 fix
+closes the CTA producer at both routes); the credit-note
+allocation-model decision (P8's register); the credit-note creation UI
+(its own product decision); the quote-email product decision (the P39
+register); the ruff semantic batch — **148 production findings**
+(unchanged: the UP typing batch ×105, E501×38 + the format axis,
+S110×4, N818×1); the tests/-tree residual — **73** (E501×73 only);
+the `unit_code` modeling gap; the Invoice-path BillingReference
+declaration; BR-CO-11/12/18; the Storecove adapter's outbound call;
+the `/accounts/search/` limit-contract migration; the capped-default
+flip; the audit-log INSERT policy (DDL); BE-L3/BE-L4 locking; the CSV
+errors[] strings; dead-letter design; UEN checksum; the NULL-context
+SELECT tradeoff; H-05b models; PaymentsTab prefill; the TanStack
+incompatibility; the membership-cache window; the P20-era FE-M2/M3
+designs; CI hardening (the mypy gate); the version-story
+reconciliation — the P21–P42 deferred registers carry forward
+unchanged.
