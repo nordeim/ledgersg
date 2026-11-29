@@ -8,7 +8,32 @@ live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 98 / P48 —
+Current truth (all gates executed and green, session 101 / P49 —
+the fresh-host substrate truth; ZERO production source files in the
+diff [the fixes are the substrate tooling + the e2e helper + the
+docs]: the bootstrap script's documents queries spoke a filter param
+the API does not read — `?document_type=` where the documents view
+reads `type` (the API guide's documented contract, spoken correctly
+by every web client and every other e2e spec) — so on a fresh host
+the step-4b CN_COUNT guard counted ALL documents (13 ≠ 0), the
+CN-creation block was skipped entirely (its "credit note OK" echo
+masking the skip), and the demo substrate shipped WITHOUT its
+APPROVED credit note; the p11 e2e trio then failed 45/48 and the
+documented "48/48 first-run green" baseline was NOT reproducible
+from a cold start while every accumulated-substrate run stayed green
+(the INFO-46-2 mask, 25+ sessions); the step-4a reuse query could
+also hand back a QUOTE as the CN's original (the list orders by
+-issue_date). Fixed: the 4 sites speak `?type=` + the CN
+creation/approve fail LOUD (the P25 convention) + the p11
+ensureDemoActivity helper derives the CN's contact from its original
+invoice's own contact_id (the P14/H-4 same-contact rule — executed:
+400 "The credit note contact must match the original invoice's
+contact."). The GREEN gate is the cold-start path re-walked end to
+end: the dev DB wiped → the v1.2.2 schema reloaded → the FIXED
+bootstrap → the substrate asserted through the API (?type=
+SALES_CREDIT_NOTE&status=APPROVED → CN-00001 APPROVED 218.00 — the
+one-liner DEPLOYMENT §11 now documents) → e2e:full 48/48 first-run
+on the re-bootstrapped substrate; carries the P48 state forward —
 the backend gains the P48 posting-basis gates; the frontend
 unchanged — zero FE source files in the diff):
 - Backend: pytest 1199 passed / 0 failed / 5 skipped
@@ -2675,6 +2700,42 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-29 P49 Sprint — New Patterns & Lessons (session 101)
+
+### The Substrate-Contract Lesson — Tooling Must Speak The API's Documented Param Names, A Success Echo Is Not A Success Proof, And Only A Cold-Start Re-Walk Proves A Fresh-Host Contract
+The P49 headline: the demo-substrate bootstrap script queried the
+documents API with `?document_type=` — a param the view does not read
+(it reads `type`; the API guide documents `?type=`; every web client
+and every other e2e spec already spoke it). Silently ignored, the
+break had two faces: the CN_COUNT guard counted ALL documents (13 ≠ 0
+on a fresh host) so the CN-creation block was SKIPPED ENTIRELY — its
+"credit note OK" echo masking the skip — and the invoice-reuse query
+could hand back a QUOTE as the CN's original. The demo substrate
+shipped without its APPROVED credit note on every cold start, the p11
+e2e trio failed 45/48, and the documented "48/48 first-run green"
+baseline was NOT reproducible from a fresh host — while every
+accumulated-substrate run stayed green, for 25+ sessions (the
+INFO-46-2 mask; the P25 fodder comment in the same script documents
+the identical class). The lessons: (1) tooling that queries an API
+must use the API's DOCUMENTED param names — an unknown query param is
+silently ignored, and a guard that counts on a filter that never
+applied counts the wrong thing forever; (2) a success ECHO is not a
+success PROOF — assert the state (the substrate now carries the
+`?type=SALES_CREDIT_NOTE&status=APPROVED` assertion in DEPLOYMENT
+§11, and the CN creation fails LOUD per the P25 convention: a
+`> /dev/null || true` mask on a step whose whole job is "the data
+exists after this runs" is a silent-contract-break machine; (3) only
+a COLD-START re-walk proves a fresh-host contract — a baseline
+"reproduced" on an accumulated substrate proves nothing about the
+documented path a fresh host walks (the wipe → schema → bootstrap →
+e2e:full sequence is now this sprint's GREEN gate); (4) an e2e helper
+that REUSES substrate it does not control must derive its invariants
+from that substrate's own rows (the CN's contact comes from the
+original invoice's contact_id, never from an arbitrary list head) —
+the P40/P47 self-sufficiency precedent restated; (5) when a
+whole-tree sweep finds your script is the SINGLE outlier on a param
+convention, the script is wrong, not the convention.
 
 ## 2026-11-29 P48 Sprint — New Patterns & Lessons (session 98)
 

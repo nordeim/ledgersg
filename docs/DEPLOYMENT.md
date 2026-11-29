@@ -6,6 +6,33 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
+(2026-11-29, session 101 / P49) was re-verified on a FULLY REBUILT
+sandbox (the recycle lost EVERYTHING — the PG data directory included,
+so this session walked the complete fresh-install path from §1: the
+rootless PG 17 install, the schema load into both databases, Redis
+8.0.2, the venv + node_modules + Playwright 1208, the daemonised
+stack) and then — the P49 headline — re-walked the COLD-START path a
+second time end to end (the dev database wiped → the v1.2.2 schema
+reloaded → the demo-substrate bootstrap → the substrate asserted →
+`npm run test:e2e:full` **48/48 first-run**). That cold start exposed
+and closed a substrate-contract break the accumulated databases had
+masked for 25+ sessions: the bootstrap script's documents queries
+spoke `?document_type=` — a filter param the documents API does not
+read (the view reads `type`; see the API guide) — so the CN-count
+guard counted ALL documents, the CN-creation block was skipped
+entirely (its success echo masking the skip), and a fresh host's demo
+substrate shipped WITHOUT its APPROVED credit note (the p11 e2e trio
+failed 45/48 on every cold start). Fixed this sprint: the 4 script
+sites speak `?type=`, the CN creation/approve FAIL LOUD (a rejection
+prints the body and exits 1), the p11 e2e helper derives the CN's
+contact from its original invoice (the same-contact rule), and §11
+below gains the one-line substrate assertion every fresh host should
+run. The full gate matrix re-executed on the remediated tree: backend
+**1199P/0F/5S (unchanged — zero production source files in the
+diff)**, vitest **779/779 (92 files)**, live e2e **48/48 first-run on
+the re-bootstrapped substrate**, rls_smoke 13/13, mobile-nav 17/17 +
+the `translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the
+P46/P47/P48 probes all re-PASS. The prior revision
 (2026-11-29, session 98 / P48) was re-verified on a REBUILT sandbox (the
 recycle lost the processes; the DATA survived): PG 17 recovered through the
 documented recycled-host recovery block below (the `pg_notify` housekeeping
@@ -551,7 +578,7 @@ Frontend gates (run before every push):
 
 ```bash
 npm run typecheck           # 0 errors
-npm test                    # 771 vitest tests (91 files, on vitest 4.1.12)
+npm test                    # 779 vitest tests (92 files, on vitest 4.1.12)
 npm run test:coverage       # green at the honest measured-floor ratchet
 npm run build:server        # the only build mode
 npm run test:e2e            # green without a backend (gated specs skip)
@@ -576,6 +603,20 @@ export E2E_API_URL=http://127.0.0.1:8000 E2E_DEMO_EMAIL=demo@ledgersg.sg \
 # linked credit note + approvals, the pagination fodder top-up, the F5
 # compute). Run it once on a fresh database:
 bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
+
+# P49/TOOLING-P49-M1 — ASSERT the substrate after the bootstrap (the
+# one-liner this checklist gained the hard way: the pre-P49 script's
+# documents queries spoke `?document_type=`, a param the API does not
+# read — the CN-count guard counted ALL documents, the CN-creation
+# block was skipped entirely, and a fresh host's substrate silently
+# shipped WITHOUT its APPROVED credit note, breaking the p11 e2e trio
+# 45/48 on every cold start while accumulated databases stayed green.
+# The script now speaks `?type=` and FAILS LOUD on a rejected CN
+# creation — assert the state anyway; a success echo is not a success
+# proof):
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "http://127.0.0.1:8000/api/v1/$ORG_ID/invoicing/documents/?type=SALES_CREDIT_NOTE&status=APPROVED" \
+  | python3 -c "import sys,json; r=json.load(sys.stdin)['results']; print('substrate CN:', r[0]['document_number'], r[0]['status']) if r else (_ for _ in ()).throw(SystemExit('FAIL: no APPROVED credit note — the substrate contract broke'))"
 
 # The equivalent manual steps (what the script does):
 # 1) register/login the demo user:  POST /api/v1/auth/register/
@@ -611,11 +652,14 @@ bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 # 5) compute an F5 return:  POST /api/v1/{org}/gst/returns/
 #    {"filing_frequency":"MONTHLY","start_date":"<month>-01","periods":1}
 #    then POST /api/v1/{org}/gst/returns/{id}/?force=true
-npm run test:e2e:full       # 46 specs: 11 always + 35 backend-gated
-                           # (46/46 live-green on the FIRST run of a
+npm run test:e2e:full       # 48 specs: 11 always + 37 backend-gated
+                           # (48/48 live-green on the FIRST run of a
                            # fresh DB — re-proven P26: the new invoices
                            # pagination spec stocks its own fodder
-                           # through the public API; 43P/0F/0S)
+                           # through the public API; re-proven P49: the
+                           # fixed bootstrap actually lands the APPROVED
+                           # credit note on a cold start — the wiped →
+                           # schema → bootstrap → 48/48 first-run walk)
 ```
 
 (P20/X-H1, the truth correction: the old parenthetical claimed "the p11

@@ -1,5 +1,104 @@
 # LedgerSG — Worklog
 
+## 2026-11-29 — Session 101 / P49 — The Fresh-Host Substrate Truth (The Bootstrap's Silent Filter-Param Break + The E2E Helper's Contact-Consistency Gap)
+
+**Base:** `986f6788` (main — post-P48 + the session-99/100 logs) · **Plan:**
+`docs/REMEDIATION_PLAN_2026-11-29_P49.md` · **Report:**
+`docs/REMEDIATION_2026-11-29_P49_REPORT.md` · **Session log:**
+`docs/session_101.md`
+
+### The environment (FULLY REBUILT this session — the recycle lost
+### EVERYTHING, the PG data directory included)
+
+The complete fresh-install path from DEPLOYMENT §1 walked live: rootless
+PG 17 (`docs/setup_pg_z.sh` + `skills/rootless-postgresql/SKILL.md`),
+the `ledgersg` role + both databases, the v1.2.2 schema into both (the
+30/47 verification queries exact), Redis 8.0.2 rootless (PONG), the
+venv + node_modules + Playwright chromium 1208, both backends (:8000,
+:8001 as `ledgersg_app`) + the web dev server (:3000) daemonised via
+`scripts/daemonize.py`.
+
+### The baseline (reproduced on the base tree — every gate exact EXCEPT
+### the fresh-host e2e, which WAS the finding)
+
+backend **1199P/0F/5S** · vitest **779/779 (92 files)** · tsc 0 ·
+eslint 0E/0W · ruff 148/73 exact · lint-mechanical 0 · npm audit 0 ·
+rls_smoke 13/13 · mobile-nav 17/17 (the sixty-sixth settlement) + the
+translate probe PASS · build + prod-CSP 5/5 · the P46/P47/P48 probes
+PASS — but `test:e2e:full` returned **45/48**: the p11 trio (F5 boxes,
+contacts round-trip, dashboard GST) failed inside `ensureDemoActivity`'s
+CN creation.
+
+### The audit (Mode C — every finding reproduced by execution before
+### the plan)
+
+- **TOOLING-P49-M1 (High):** `scripts/bootstrap_demo_substrate_
+  session40.sh` queried `?document_type=` in 4 places — a param the
+  documents view does NOT read (it reads `type`; the API guide
+  documents `?type=`; the whole-tree sweep found the bootstrap the
+  SINGLE outlier). On the fresh host the step-4b `CN_COUNT` guard
+  counted ALL 13 documents (≠ 0) so the CN-creation block was skipped
+  entirely — its "credit note OK" echo masking the skip — and the
+  substrate shipped WITHOUT its APPROVED credit note. The step-4a
+  reuse query could also hand back a QUOTE as the CN's original
+  (executed: the unfiltered query returns QT-00001 first). The mask:
+  the accumulated substrate (INFO-46-2) kept every prior session's
+  e2e green — 25+ sessions.
+- **E2E-P49-M2 (Medium):** the p11 helper paired the REUSED posted
+  invoice (the credit-notes spec's 1090.00 marker, contact
+  E2E-P45-ORIGINAL) with `contacts.results[0]` for the CN creation —
+  the backend's P14/H-4 same-contact rule rejects the pair (executed:
+  the exact 400). 
+- **DOC-P49-L1 (Low):** README's "48/48 re-proven on the first run of
+  a fresh DB" claim (execution-disproven), DEPLOYMENT §9's stale
+  771/91 vitest counts + the 46-spec e2e block.
+
+### TDD (execution-level RED → the cold-start GREEN)
+
+**RED (executed + preserved):** (1) e2e:full 45/48 on the fresh
+substrate; (2) the substrate inspection — 13 documents, ZERO credit
+notes after the bootstrap "completed"; (3) the param comparison, live —
+`?document_type=SALES_CREDIT_NOTE` → 13 (ignored) vs `?type=
+SALES_CREDIT_NOTE` → 0 (the contract); (4) the exact 400 reproduction
+(the contact-mismatch body).
+
+**GREEN:** (M1) the bootstrap's 4 sites speak `?type=` + the CN
+creation/approve FAIL LOUD (the P25 convention — the response body
+captured, exit 1; the step-4b echo carries the CN id + APPROVED
+status); (M2) `DocumentRow.contact_id` + the CN's contact derived from
+its original invoice (`postedInv?.contact_id ?? contactId`).
+
+**The GREEN gate — the cold-start path re-walked end to end:** the dev
+DB wiped (DROP WITH FORCE) → recreated → the v1.2.2 schema reloaded →
+both backends restarted → the FIXED bootstrap ("credit note OK
+(3f506ccf…, APPROVED)") → the substrate asserted through the API
+(`?type=SALES_CREDIT_NOTE&status=APPROVED` → **CN-00001, APPROVED,
+218.00**) → **e2e:full 48/48 first-run** on the re-bootstrapped
+substrate — the exact §2→§11 path a fresh host walks.
+
+### The full matrix on the remediated tree
+
+backend **1199P/0F/5S (unchanged — zero production source files)** ·
+vitest **779/779** · tsc 0 · eslint 0E/0W · e2e **48/48 first-run** ·
+rls_smoke 13/13 · mobile-nav 17/17 (the sixty-seventh settlement) + the
+translate probe PASS · the P46/P47/P48 probes re-PASS · ruff 148/73
+exact · lint-mechanical 0 · npm audit 0 · build + prod-CSP 5/5 · the
+coverage ratchet green · 8 pixel-verified screenshots (344-351: the
+credit-notes list carrying the bootstrap's APPROVED CN-00001 — the
+substrate row this sprint restores — plus the standing set) · the
+`.env.example` sweep zero-drift both templates · the API guide
+validated live with NO version bump (no contract changed; the `?type=`
+filter contract pinned both ways in the new P49 Addendum).
+
+### The docs truth pass
+
+README (the P49 milestone + the e2e rows' fresh-DB claims corrected +
+the Overall row P0–P49), CLAUDE 2.50.0, AGENTS (the header truths + the
+P49 lesson: the substrate-contract lesson), SKILL 2.36.0, PAD 3.39.0,
+DEPLOYMENT (the P49 revision note + §9's counts 779/92 + the 48-spec
+e2e block + the substrate assertion one-liner), the API guide (the P49
+Addendum), ci.yml, this worklog + the session-101 log + the P49 report.
+
 ## 2026-11-29 — Session 98 / P48 — The Posting-Basis Truth (The Creation-Recognition Double-Post + The FX Basis + The Unallocate Recognition)
 
 **Base:** `487df515` (main — post-P47 + the session-96/97 logs) · **Plan:**
