@@ -8,7 +8,7 @@ live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 85 / P42):
+Current truth (all gates executed and green, session 89 / P44):
 - Backend: pytest 1166 passed / 0 failed / 5 skipped
   (unchanged by P41/P42 — FE-only sprints, the full suite re-run each;
   +7: the P40 gates — the credit-note web presentation truth: the
@@ -26,13 +26,16 @@ Current truth (all gates executed and green, session 85 / P42):
   report's 157 under-counted by the W605 the P32 sprint closed];
   `make lint-mechanical` + the CI step gate the extended class set
   over production + tests — unchanged by P35/P36: no lint class touched)
-- Frontend: vitest 753/753 (89 files, on vitest 4.1.12 — the P23
-  advisory closure; +14: the P43 gates — the route-is-not-the-type
-  truth: the document detail's quote branch derives from the
-  response's document_type, not the route variant; +13: the P42
-  gates — the send-affordance truth: the email-button gate + the
-  toast noun + the Quote-To costume; +16: the P41 gates — the Record
-  Payment gate + the converted-invoice link + the nouns),
+- Frontend: vitest 761/761 (90 files, on vitest 4.1.12 — the P23
+  advisory closure; +8: the P44 gates — the visible-list-is-the-
+  allocator truth: the receive-payment form's URL ?document= prefill
+  guard — the AllocationSection prunes allocations its own visible
+  open-documents list does not carry; +14: the P43 gates — the
+  route-is-not-the-type truth: the document detail's quote branch
+  derives from the response's document_type, not the route variant;
+  +13: the P42 gates — the send-affordance truth: the email-button
+  gate + the toast noun + the Quote-To costume; +16: the P41 gates —
+  the Record Payment gate + the converted-invoice link + the nouns),
   coverage green at the RAISED per-glob ratchets
   (the P29 honest-ratchet completion: lib 73/54/78/75, hooks
   55/47/51/55 [the branches floor sat 15 points below the measured
@@ -2624,3 +2627,33 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-29 P44 Sprint — New Patterns & Lessons (session 89)
+
+### The Visible List Is The Allocator — State Seeded From The URL Must Not Ride A Submit Through A Surface That Never Displayed It
+The P44 headline: the banking receive-payment deep link
+(?receive=1&contact=…&document={id}&amount=…) seeded an allocation
+straight into the form's state, bypassing the ONLY surface through
+which a user can see or edit allocations — the AllocationSection's
+visible rows (the chosen contact's outstanding SALES_INVOICEs). The
+live probe (the direct URL surface, the last reachable producer after
+the P41 CTA retirement and the P43 route fix closed their own): a
+crafted link carrying an APPROVED quote id flipped the quote PAID
+(amount_paid 10.9000) while its converted invoice stayed un-netted —
+through an allocation invisible in a list rendering 12 INV rows and
+0 QT rows. The lesson: when a URL param seeds component state that
+later rides a payload, the state must flow through — or be validated
+against — the SAME visible surface the user edits; an allocation the
+form's own list does not show is a lie the submit will execute
+anyway. The corollary: the guard belongs at the seam that OWNS the
+truth (the AllocationSection owns the open-documents query — the
+PaymentsTab has no query to validate against, and the backend
+question stays its own registered decision): prune what the visible
+list does not carry, at the moment the list's data arrives. One seam
+then covers every producer class — the non-invoice ids, the
+non-outstanding ids, the cross-contact stale allocations — for every
+consuming form (receive AND make share the section). And the
+positive case is the guard's own control: the valid outstanding-
+invoice prefill (the P9/B-3b deep-link UX) must survive untouched —
+the existing banking e2e journey pins it, and the new spec's control
+gates assert it.

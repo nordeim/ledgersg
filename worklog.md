@@ -3039,3 +3039,122 @@ incompatibility; the membership-cache window; the P20-era FE-M2/M3
 designs; CI hardening (the mypy gate); the version-story
 reconciliation — the P21–P42 deferred registers carry forward
 unchanged.
+
+## 2026-11-29 — Session 89 / P44 — The Visible-List-Is-The-Allocator Truth (The Receive-Payment Form's URL-Prefill Allocation Guard)
+
+**Base:** `a95d529e` (main — post-P43 + the session-88 log) · **Plan:**
+`docs/REMEDIATION_PLAN_2026-11-29_P44.md` · **Report:**
+`docs/REMEDIATION_2026-11-29_P44_REPORT.md` · **Session log:**
+`docs/session_89.md`
+
+### The environment (a FULLY-RESET sandbox — the fresh-host path walked from zero)
+
+No PG, no Redis, no venvs — nothing survived the recycle (a deeper
+reset than sessions 85/87 recovered from). Rootless PG 17 installed
+via `docs/setup_pg_z.sh` + the rootless-postgresql skill (fresh
+initdb; the LedgerSG role + both databases + the v1.2.2 schema per
+DEPLOYMENT.md §3/§4 — 30 domain tables + 47 numeric(19,4) columns in
+EACH database, exact), Redis 8.0.2 rootless per §5, the backend venv +
+web node_modules + Playwright 1208 builds provisioned, the demo
+substrate bootstrapped, the dev stack daemonized (:8000, :8001 RLS as
+`ledgersg_app`, :3000).
+
+### The baseline (the documented P43 state holds)
+
+backend **1166P/0F/5S** · vitest **753/753 (89 files)** · tsc 0 ·
+eslint **0E/0W** · live e2e:full **46/46** (after one first-run
+cold-compile flake — 2 credit-notes specs against the freshly started
+dev server; the re-run + the isolated run green; registered INFO-1,
+the known dev-mode class) · rls_smoke **13/13 as `ledgersg_app`** ·
+**mobile-nav 17/17 (the fifty-sixth settlement) + the `translate`
+probe PASS — the named focus: no TailwindCSS v4 bug** ·
+lint-mechanical exit 0 · ruff **148/73** exact · npm audit 0 ·
+build:server green + **prod-CSP 5/5**. The vitest + playwright configs
+verified IN PLACE and current (the standing test-suite task).
+
+### The audit (Mode C) — the fresh finding
+
+The P43 slice verified in source (clean); the URL-surface sweep
+re-confirmed the banking client is the ONLY search-param reader
+surface. The fresh finding (session 88's registered "suggested next"):
+the receive-payment deep link
+(`?receive=1&contact=…&document={id}&amount=…`) seeds an allocation
+straight into the form's state, bypassing the ONLY surface a user can
+see or edit allocations through — the AllocationSection's visible rows
+(the contact's outstanding SALES_INVOICEs). **Confirmed live at the
+executed money layer through the DIRECT URL surface** (the last
+reachable producer — P41/P43 had closed the CTAs): the crafted link
+carrying an APPROVED quote id flipped **QT-00003 to PAID
+(amount_paid 10.9000)** through an allocation invisible in a list
+rendering **12 INV rows and 0 QT rows**; substrate repaired
+immediately via the correction engine (payment voided, cascade
+verified, quote restored to APPROVED). The backend truth verified in
+source: the allocation gate is STATUS-based (a converted quote
+passes) + the outstanding cap; nothing gates the TYPE (the P8
+register owns that question).
+
+**0 Critical / 0 High / 1 Medium / 1 Informational.**
+
+### The sprint (TDD)
+
+**RED**: the new spec's 5 gates failed for exactly the right reasons
+(the quote-id prefill, the settled-invoice prefill, the mixed prefill,
+the empty-open-set case, the contact-switch staleness — none pruned
+today); the 3 controls passed (the valid prefill surviving with its
+visible input carrying the amount; empty allocations never
+triggering; the loading state not pruning). One harness bug fixed
+before the RED classification (number-input read-back normalizes
+"5000.00" → "5000").
+
+**GREEN**: the `useEffect` guard in the shared AllocationSection —
+when the open-documents data arrives, allocations whose document_id
+is not in the visible set are pruned through onChange (only when a
+dangling entry exists). One existing fixture aligned (not weakened):
+the P9/B-3b payload spec's mock returned an EMPTY list while
+asserting an allocation rode the payload — the exact hazard class;
+the fixture now carries the prefilled document as a REAL outstanding
+invoice (the production truth), the assertion untouched.
+
+**The e2e addition**: one additive block in the quotes converted-link
+journey — the SAME quote id crafted into the banking deep link, the
+money truth asserted through the API (the quote stays APPROVED with
+amount_paid 0.0000; the newest payment carries NO allocations) + the
+self-sufficient bank-account check-then-create.
+
+### The live contract re-verification (the executed-layer proof)
+
+The SAME probe re-run on the remediated code: the payment records AND
+**the quote stays APPROVED (amount_paid 0.0000)** — the same URL, the
+opposite outcome. The positive case: the banking record-payment
+journey (the valid deep-link prefill) green in the 46/46 run.
+
+### Final gate (all verified, executed)
+
+backend **1166P/0F/5S** (unchanged) · vitest **761/761 (90 files)**
+(+8) · tsc 0 · eslint **0E/0W** · **e2e:full 46/46** (the quotes
+journey gains the P44 block) · **rls_smoke 13/13 as `ledgersg_app`**
+· **mobile-nav 17/17** (the fifty-seventh settlement) · the
+`translate` probe re-PASS · **npm audit 0** · build:server green +
+**prod-CSP 5/5** · `make lint-mechanical` exit 0 · ruff 148/73
+(unchanged) · the coverage ratchet green · schema v1.2.2 (no DDL).
+8 DOM-verified + pixel-verified screenshots (304-311, variance
+5457-6073). The `.env.example` sweep re-run: zero drift.
+
+### Deferred (registered, not dropped)
+
+The loading-window submit race (not humanly reachable — the form
+requires a bank-account pick + an amount entry; the scripted case is
+the API-caller trust level, the P8 register's own); the credit-note
+allocation-model decision (P8's register — now closed at every
+UI-reachable producer by P41+P42+P43+P44); the credit-note creation
+UI; the quote-email product decision; the ruff semantic batch —
+**148 production findings**; the tests/-tree residual — **73**; the
+`unit_code` modeling gap; the Invoice-path BillingReference
+declaration; BR-CO-11/12/18; the Storecove adapter's outbound call;
+the `/accounts/search/` limit-contract migration; the capped-default
+flip; the audit-log INSERT policy; BE-L3/BE-L4 locking; the CSV
+errors[] strings; dead-letter design; UEN checksum; the NULL-context
+SELECT tradeoff; H-05b models; the TanStack incompatibility; the
+membership-cache window; the P20-era FE-M2/M3 designs; CI hardening
+(the mypy gate); the version-story reconciliation — the P21–P43
+deferred registers carry forward unchanged.

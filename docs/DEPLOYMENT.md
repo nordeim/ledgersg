@@ -6,6 +6,28 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
+(2026-11-29, session 89 / P44) was re-verified on a FULLY-RESET sandbox
+(no PG, no Redis, no venvs — nothing survived): the §1–§9 fresh-host path
+walked live from zero (rootless PG 17 installed via `docs/setup_pg_z.sh`,
+the LedgerSG role + both databases + the v1.2.2 schema created per §3/§4
+— 30 domain tables + 47 numeric(19,4) columns in BOTH databases, exact;
+Redis 8.0.2 rootless per §5; the venv + node_modules + Playwright 1208
+builds provisioned per §6/§9; the demo substrate bootstrapped via the
+§9 one-command script), then the full gate matrix on the remediated
+tree reproduced exactly: backend 1166P/0F/5S (unchanged — an FE-only
+sprint), vitest 761/761 (90 files, +8 the P44 gates), tsc 0, eslint
+0E/0W, live e2e 46/46 (the quotes journey gains the P44 URL-prefill
+guard block), rls_smoke 13/13 as `ledgersg_app` (the :8001 instance per
+§12.3), mobile-nav 17/17 + the `translate` probe PASS (the fifty-sixth +
+fifty-seventh settlements), `make lint-mechanical` exit 0, ruff 148/73
+exact, npm audit 0, build:server green + the prod-CSP smoke 5/5, the
+coverage ratchet green, and the P44 live contract re-verified through
+the browser (the crafted banking deep link `/banking/?receive=1&contact=…
+&document={quoteId}&amount=…` records the payment while the quote stays
+APPROVED with amount_paid 0.0000 and the newest payment carries NO
+allocations — the pre-fix probe on the same URL flipped the quote PAID;
+the invoice detail's Record Payment CTA still prefills the visible
+allocation input — the §9 deep-link UX unchanged). The prior revision
 (2026-11-29, session 87 / P43) was re-verified on a RECYCLED sandbox
 whose processes died but whose data survived — the §3 recovery path
 walked live AGAIN (the stale `postmaster.pid` removed, the missing
@@ -383,8 +405,8 @@ python manage.py check     # 0 errors (1 known django_ratelimit W001)
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-11-29 P43): 1166 passed, 0 failed, 5 skipped
-# (unchanged by P41/P42/P43 — FE-only sprints, the full suite re-run each; the
+# expected (post-2026-11-29 P44): 1166 passed, 0 failed, 5 skipped
+# (unchanged by P41/P42/P43/P44 — FE-only sprints, the full suite re-run each; the
 #  P40 gates: the original-invoice reference on the document detail
 #  serializer + the bounded query seam)
 # (the P40 gates: the original-invoice reference on the document detail
@@ -480,7 +502,7 @@ Frontend gates (run before every push):
 
 ```bash
 npm run typecheck           # 0 errors
-npm test                    # 739 vitest tests (88 files, on vitest 4.1.12)
+npm test                    # 761 vitest tests (90 files, on vitest 4.1.12)
 npm run test:coverage       # green at the honest measured-floor ratchet
 npm run build:server        # the only build mode
 npm run test:e2e            # green without a backend (gated specs skip)
@@ -605,7 +627,7 @@ TOKEN=$(curl -s -X POST http://127.0.0.1:8000/api/v1/auth/login/ \
   | python3 -c "import sys,json; print(json.load(sys.stdin)['tokens']['access'])")
 export ORG_ID=$(curl -s -H "Authorization: Bearer $TOKEN" \
   http://127.0.0.1:8000/api/v1/auth/organisations/ \
-  | python3 -c "import sys,json; print(json.load(sys.stdin)[0]['org']['id'])")
+  | python3 -c "import sys,json; print(json.load(sys.stdin)['results'][0]['org']['id'])")
 echo "org: $ORG_ID"
 
 # 4. Browser: log in at http://localhost:3000, press F5 — you must stay on
@@ -694,6 +716,18 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" \
 #      (P11/M-5): PATCH base_currency="garbage" -> 400; timezone="Asia/Singapore" -> 200
 #    - garbage env combinations boot cleanly (P11/H-5):
 #      DEBUG=true + DEBUG_TOOLBAR=false starts and serves (no ImportError)
+
+# 11. P44 URL-surface guard spot check
+#    - the banking receive-payment deep link only prefills allocations the
+#      visible open-documents list carries: an invoice detail's Record
+#      Payment CTA deep link opens /banking prefilled with the invoice's
+#      row visibly carrying the amount; a CRAFTED deep link (or a stale
+#      bookmark) carrying any other document id — a quote, a credit note,
+#      a settled invoice, another contact's invoice — opens the form with
+#      the contact picked but NO invisible allocation riding the submit
+#      (the pre-P44 chain flipped an APPROVED quote PAID through an
+#      allocation the user never saw; the AllocationSection guard prunes
+#      what the visible list does not carry when the list's data arrives).
 ```
 
 The full e2e run performs ~30 logins/refreshes. The dev settings budgets
