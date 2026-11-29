@@ -88,32 +88,69 @@ test("the quote detail links to the converted invoice (P41/FE-P41-M2)", async ({
   const orgId = orgs.results[0]?.org.id;
   test.expect(orgId).toBeTruthy();
 
+  // P46/FE-P46-M1: the marker-reuse contract, keyed on fields the
+  // documents list ACTUALLY returns. The P41 lookup keyed on
+  // `reference` — a field the list rows NEVER carry (verified live: the
+  // row keys are amount_due, amount_paid, contact_id, contact_name,
+  // currency, document_number, document_type, due_date, id, issue_date,
+  // related_document_id, status, status_display, total_incl) — so the
+  // find never matched and EVERY run created a new quote + converted
+  // invoice pair (the duplicates accumulated per e2e:full run — a green
+  // gate over a broken state contract; the reuse is now provable by
+  // scripts/p46-probe-marker-reuse.js). The fix: a DEDICATED MARKER
+  // CONTACT (find-or-create via the contacts endpoint's documented
+  // search) plus the documents list's OWN documented filters
+  // (type + status + contact_id), with the row's related_document_id
+  // (a field the list DOES return) identifying the CONVERTED marker —
+  // an APPROVED quote for this contact that was NOT converted (a crash
+  // between create and convert) must not satisfy the reuse lookup.
+  // The reference stays on the payload (the provenance survives in
+  // the detail view).
+  const MARKER = "E2E-P41-CONVERTED";
+  let markerContacts = (await (
+    await page.request.get(
+      `${apiUrl}/api/v1/${orgId}/invoicing/contacts/?search=${encodeURIComponent(MARKER)}`,
+      { headers: auth }
+    )
+  ).json()) as { results: Array<{ id: string }> };
+  if (markerContacts.results.length === 0) {
+    const createdContact = await page.request.post(
+      `${apiUrl}/api/v1/${orgId}/invoicing/contacts/`,
+      {
+        headers: { ...auth, "Content-Type": "application/json" },
+        data: { name: MARKER, is_customer: true },
+      }
+    );
+    test.expect(createdContact.ok()).toBeTruthy();
+    markerContacts = {
+      results: [((await createdContact.json()) as { id: string })],
+    };
+  }
+  const markerContactId = markerContacts.results[0].id;
+  test.expect(markerContactId).toBeTruthy();
+
   const quotesList = (await (
     await page.request.get(
-      `${apiUrl}/api/v1/${orgId}/invoicing/documents/?type=SALES_QUOTE`,
+      `${apiUrl}/api/v1/${orgId}/invoicing/documents/?type=SALES_QUOTE&status=APPROVED&contact_id=${markerContactId}`,
       { headers: auth }
     )
   ).json()) as {
     results: Array<{
       id: string;
       document_number: string;
-      reference: string | null;
+      related_document_id: string | null;
       status: string;
     }>;
   };
-  const MARKER = "E2E-P41-CONVERTED";
-  const existing = quotesList.results.find((q) => q.reference === MARKER);
+  // the CONVERTED marker: an APPROVED quote for the dedicated marker
+  // contact whose related_document_id is set (the converted invoice)
+  const existing = quotesList.results.find(
+    (q) => q.related_document_id !== null
+  );
 
   let quoteId = existing?.id;
   if (!quoteId) {
     // create a DRAFT quote, then convert it (the journey's own fixture)
-    const contacts = (await (
-      await page.request.get(`${apiUrl}/api/v1/${orgId}/invoicing/contacts/?limit=1`, {
-        headers: auth,
-      })
-    ).json()) as { results: Array<{ id: string }> };
-    test.expect(contacts.results[0]?.id).toBeTruthy();
-
     const accounts = (await (
       await page.request.get(
         `${apiUrl}/api/v1/${orgId}/accounts/?account_type=REVENUE`,
@@ -137,7 +174,7 @@ test("the quote detail links to the converted invoice (P41/FE-P41-M2)", async ({
         headers: { ...auth, "Content-Type": "application/json" },
         data: {
           document_type: "SALES_QUOTE",
-          contact_id: contacts.results[0].id,
+          contact_id: markerContactId,
           issue_date: issueDate,
           due_date: issueDate,
           currency: "SGD",
@@ -165,6 +202,32 @@ test("the quote detail links to the converted invoice (P41/FE-P41-M2)", async ({
       }
     );
     test.expect(converted.ok()).toBeTruthy();
+  }
+
+  // P46/FE-P46-M1: the marker contact's OWN substrate — the converted
+  // invoice is born DRAFT; ensure it is APPROVED so the contact carries
+  // an outstanding invoice (the P44 receive-dialog block at the end of
+  // this journey needs an INV- row in the open-documents list; the
+  // pre-P46 journey leaned on Demo Trading's demo invoices implicitly —
+  // an invisible cross-journey substrate dependency the dedicated
+  // marker contact surfaces). Runs on BOTH paths (idempotent,
+  // self-healing: a prior run's crash could leave it DRAFT).
+  const markerInvoices = (await (
+    await page.request.get(
+      `${apiUrl}/api/v1/${orgId}/invoicing/documents/?type=SALES_INVOICE&contact_id=${markerContactId}`,
+      { headers: auth }
+    )
+  ).json()) as {
+    results: Array<{ id: string; status: string }>;
+  };
+  for (const inv of markerInvoices.results) {
+    if (inv.status === "DRAFT") {
+      const approved = await page.request.post(
+        `${apiUrl}/api/v1/${orgId}/invoicing/documents/${inv.id}/approve/`,
+        { headers: { ...auth, "Content-Type": "application/json" } }
+      );
+      test.expect(approved.ok()).toBeTruthy();
+    }
   }
 
   // (2) The browser journey: the quote detail carries the linked badge and

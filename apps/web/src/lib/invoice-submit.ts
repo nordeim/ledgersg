@@ -25,7 +25,7 @@
 
 import { Decimal } from "decimal.js";
 
-import type { Invoice } from "@/shared/schemas/invoice";
+import type { Invoice, InvoiceInput } from "@/shared/schemas/invoice";
 import type { TaxCode } from "@/shared/schemas/invoice";
 
 export interface ContactPayload {
@@ -163,6 +163,58 @@ export function remainingCreditable(
     .minus(credited)
     .toDecimalPlaces(4)
     .toFixed(4);
+}
+
+/** The shape of an original-invoice detail line the pre-copy reads (the
+ * structural subset of InvoiceDetailLine — pure data, no hooks import). */
+export interface OriginalLineSource {
+  description: string;
+  quantity: string;
+  unit_price: string;
+  discount_pct: string;
+  account_id: string;
+  tax_code_code: string | null;
+  is_bcrs_deposit: boolean;
+}
+
+/**
+ * P46/FE-P46-M2: the credit-line pre-copy — map the ORIGINAL invoice's
+ * detail lines to the form's line model so a correction starts from what
+ * was invoiced instead of retyping it (the P45 register's own "suggested
+ * next"; shipped as an OPT-IN button — the empty start stays the default).
+ *
+ * Mapping contract:
+ *   - the money/quantity/discount values COPY through Decimal.toString()
+ *     (trailing zeros trimmed): the detail's 4-decimal strings would
+ *     VIOLATE the form schema's regexes (quantity/discount allow at most
+ *     2 decimals) — "1.0000" copies as "1", "500.0000" as "500";
+ *   - the tax code comes from the detail's `tax_code_code` — this
+ *     system's own create contract requires a tax_code_id per line, so a
+ *     real code is always present; a null code (foreign/legacy data)
+ *     falls back to the schema's own default ("SR" — the same default a
+ *     fresh blank line gets), and the live preview recomputes so the
+ *     user SEES the resulting total immediately;
+ *   - the computed preview fields are zeroed — the GST engine owns the
+ *     live math on render, never the copy;
+ *   - every row gets a FRESH id (the form's keying; the original's line
+ *     ids belong to the original's rows).
+ */
+export function copyOriginalLines(
+  original: { lines: ReadonlyArray<OriginalLineSource> }
+): InvoiceInput["lines"] {
+  return original.lines.map((line) => ({
+    id: crypto.randomUUID(),
+    description: line.description,
+    quantity: new Decimal(line.quantity || "0").toString(),
+    unit_price: new Decimal(line.unit_price || "0").toString(),
+    discount_pct: new Decimal(line.discount_pct || "0").toString(),
+    tax_code: (line.tax_code_code ?? "SR") as InvoiceInput["lines"][number]["tax_code"],
+    is_bcrs_deposit: line.is_bcrs_deposit,
+    account_id: line.account_id,
+    line_subtotal: "0.00",
+    gst_amount: "0.00",
+    line_total: "0.00",
+  }));
 }
 
 /**

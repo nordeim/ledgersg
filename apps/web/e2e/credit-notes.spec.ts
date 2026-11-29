@@ -151,107 +151,157 @@ test.describe("Credit notes journey (P40 — the entry path + the reference + th
   });
 });
 
+/**
+ * P46/FE-P46-M1: the shared marker bootstrap — find-or-create the
+ * DEDICATED MARKER CONTACT (the contacts endpoint's documented search,
+ * the p10 helper's own convention), then find-or-create the marker
+ * invoice (an APPROVED 1,090.00 SALES_INVOICE). Returns the API context
+ * + the marker invoice's id. Idempotent (check-then-create on both
+ * layers) and REUSABLE across runs — the contract the P45 lookup broke
+ * (it keyed on `reference`, a field the documents-list rows NEVER
+ * return, so every run minted a new invoice; 11 duplicates accumulated
+ * before the fix — the reuse provable by
+ * scripts/p46-probe-marker-reuse.js).
+ */
+async function resolveMarkerOriginal(page: import("@playwright/test").Page) {
+  // (1) Self-stock (the P41/P44 self-sufficiency convention): an
+  // APPROVED invoice with the P45 marker — created once, reused across
+  // runs (the journey's own credit notes are voided at the end, so the
+  // cumulative-cap arithmetic stays stable).
+  const loginResponse = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
+    data: {
+      email: process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
+      password: process.env.E2E_DEMO_PASSWORD ?? "demo1234pass",
+    },
+  });
+  test.expect(loginResponse.ok()).toBeTruthy();
+  const token = ((await loginResponse.json()) as {
+    tokens: { access: string };
+  }).tokens.access;
+  const auth = { Authorization: `Bearer ${token}` };
+
+  const orgs = (await (
+    await page.request.get(`${apiUrl}/api/v1/auth/organisations/`, {
+      headers: auth,
+    })
+  ).json()) as { results: Array<{ org: { id: string } }> };
+  const orgId = orgs.results[0]?.org.id;
+  test.expect(orgId).toBeTruthy();
+
+  // P46/FE-P46-M1: the marker-reuse contract, keyed on fields the
+  // documents list ACTUALLY returns. The P45 lookup keyed on
+  // `reference` — a field the list rows NEVER carry (verified live:
+  // the row keys are amount_due, amount_paid, contact_id,
+  // contact_name, currency, document_number, document_type, due_date,
+  // id, issue_date, related_document_id, status, status_display,
+  // total_incl) — so the find never matched and EVERY run created a
+  // new APPROVED 1,090.00 invoice (11 duplicates accumulated before
+  // the fix — a green gate over a broken state contract; the reuse is
+  // now provable by scripts/p46-probe-marker-reuse.js). The fix: a
+  // DEDICATED MARKER CONTACT (find-or-create via the contacts
+  // endpoint's documented search — the p10 helper's own convention)
+  // plus the documents list's OWN documented filters
+  // (type + status + contact_id). The reference stays on the payload
+  // (the provenance survives in the detail view).
+  const MARKER = "E2E-P45-ORIGINAL";
+  let markerContacts = (await (
+    await page.request.get(
+      `${apiUrl}/api/v1/${orgId}/invoicing/contacts/?search=${encodeURIComponent(MARKER)}`,
+      { headers: auth }
+    )
+  ).json()) as { results: Array<{ id: string }> };
+  if (markerContacts.results.length === 0) {
+    const createdContact = await page.request.post(
+      `${apiUrl}/api/v1/${orgId}/invoicing/contacts/`,
+      {
+        headers: { ...auth, "Content-Type": "application/json" },
+        data: { name: MARKER, is_customer: true },
+      }
+    );
+    test.expect(createdContact.ok()).toBeTruthy();
+    markerContacts = {
+      results: [((await createdContact.json()) as { id: string })],
+    };
+  }
+  const markerContactId = markerContacts.results[0].id;
+  test.expect(markerContactId).toBeTruthy();
+
+  const invoicesList = (await (
+    await page.request.get(
+      `${apiUrl}/api/v1/${orgId}/invoicing/documents/?type=SALES_INVOICE&status=APPROVED&contact_id=${markerContactId}`,
+      { headers: auth }
+    )
+  ).json()) as {
+    results: Array<{ id: string; status: string }>;
+  };
+  // the FIRST APPROVED invoice for the dedicated marker contact IS the
+  // marker (deterministic — the contact exists only for this journey)
+  let originalId = invoicesList.results[0]?.id;
+
+  if (!originalId) {
+    const accounts = (await (
+      await page.request.get(
+        `${apiUrl}/api/v1/${orgId}/accounts/?account_type=REVENUE`,
+        { headers: auth }
+      )
+    ).json()) as { results: Array<{ id: string }> };
+    const revenueId = accounts.results[0]?.id;
+    test.expect(revenueId).toBeTruthy();
+
+    const taxCodes = (await (
+      await page.request.get(
+        `${apiUrl}/api/v1/${orgId}/gst/tax-codes/?is_active=true`,
+        { headers: auth }
+      )
+    ).json()) as { results: Array<{ id: string; code: string }> };
+    const sr = taxCodes.results.find((t) => t.code === "SR");
+    test.expect(sr).toBeTruthy();
+
+    const issueDate = new Date().toISOString().slice(0, 10);
+    const created = await page.request.post(
+      `${apiUrl}/api/v1/${orgId}/invoicing/documents/`,
+      {
+        headers: { ...auth, "Content-Type": "application/json" },
+        data: {
+          document_type: "SALES_INVOICE",
+          contact_id: markerContactId,
+          issue_date: issueDate,
+          due_date: issueDate,
+          currency: "SGD",
+          reference: MARKER,
+          lines: [
+            {
+              account_id: revenueId,
+              description: "e2e P45 original invoice",
+              quantity: 1,
+              unit_price: "1000.00",
+              tax_code_id: sr!.id,
+            },
+          ],
+        },
+      }
+    );
+    test.expect(created.ok()).toBeTruthy();
+    originalId = ((await created.json()) as { id: string }).id;
+
+    // The CTA gates on issued statuses — approve the fresh invoice (the
+    // substrate's own fiscal window covers the demo dates).
+    const approved = await page.request.post(
+      `${apiUrl}/api/v1/${orgId}/invoicing/documents/${originalId}/approve/`,
+      { headers: { ...auth, "Content-Type": "application/json" } }
+    );
+    test.expect(approved.ok()).toBeTruthy();
+  }
+  return { originalId: originalId!, auth, orgId: orgId! };
+}
+
 test.describe("Credit note creation (P45 — the follow-through of the void dialog's own instruction)", () => {
   test("the issue-credit-note CTA creates a credit note against the invoice", async ({ page }) => {
     // (1) Self-stock (the P41/P44 self-sufficiency convention): an
     // APPROVED invoice with the P45 marker — created once, reused across
     // runs (the journey's own credit notes are voided at the end, so the
     // cumulative-cap arithmetic stays stable).
-    const loginResponse = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
-      data: {
-        email: process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
-        password: process.env.E2E_DEMO_PASSWORD ?? "demo1234pass",
-      },
-    });
-    test.expect(loginResponse.ok()).toBeTruthy();
-    const token = ((await loginResponse.json()) as {
-      tokens: { access: string };
-    }).tokens.access;
-    const auth = { Authorization: `Bearer ${token}` };
-
-    const orgs = (await (
-      await page.request.get(`${apiUrl}/api/v1/auth/organisations/`, {
-        headers: auth,
-      })
-    ).json()) as { results: Array<{ org: { id: string } }> };
-    const orgId = orgs.results[0]?.org.id;
-    test.expect(orgId).toBeTruthy();
-
-    const MARKER = "E2E-P45-ORIGINAL";
-    const invoicesList = (await (
-      await page.request.get(
-        `${apiUrl}/api/v1/${orgId}/invoicing/documents/?type=SALES_INVOICE`,
-        { headers: auth }
-      )
-    ).json()) as {
-      results: Array<{ id: string; reference: string | null; status: string }>;
-    };
-    let originalId = invoicesList.results.find(
-      (d) => d.reference === MARKER && d.status === "APPROVED"
-    )?.id;
-
-    if (!originalId) {
-      const contacts = (await (
-        await page.request.get(
-          `${apiUrl}/api/v1/${orgId}/invoicing/contacts/?limit=1`,
-          { headers: auth }
-        )
-      ).json()) as { results: Array<{ id: string }> };
-      test.expect(contacts.results[0]?.id).toBeTruthy();
-
-      const accounts = (await (
-        await page.request.get(
-          `${apiUrl}/api/v1/${orgId}/accounts/?account_type=REVENUE`,
-          { headers: auth }
-        )
-      ).json()) as { results: Array<{ id: string }> };
-      const revenueId = accounts.results[0]?.id;
-      test.expect(revenueId).toBeTruthy();
-
-      const taxCodes = (await (
-        await page.request.get(
-          `${apiUrl}/api/v1/${orgId}/gst/tax-codes/?is_active=true`,
-          { headers: auth }
-        )
-      ).json()) as { results: Array<{ id: string; code: string }> };
-      const sr = taxCodes.results.find((t) => t.code === "SR");
-      test.expect(sr).toBeTruthy();
-
-      const issueDate = new Date().toISOString().slice(0, 10);
-      const created = await page.request.post(
-        `${apiUrl}/api/v1/${orgId}/invoicing/documents/`,
-        {
-          headers: { ...auth, "Content-Type": "application/json" },
-          data: {
-            document_type: "SALES_INVOICE",
-            contact_id: contacts.results[0].id,
-            issue_date: issueDate,
-            due_date: issueDate,
-            currency: "SGD",
-            reference: MARKER,
-            lines: [
-              {
-                account_id: revenueId,
-                description: "e2e P45 original invoice",
-                quantity: 1,
-                unit_price: "1000.00",
-                tax_code_id: sr!.id,
-              },
-            ],
-          },
-        }
-      );
-      test.expect(created.ok()).toBeTruthy();
-      originalId = ((await created.json()) as { id: string }).id;
-
-      // The CTA gates on issued statuses — approve the fresh invoice (the
-      // substrate's own fiscal window covers the demo dates).
-      const approved = await page.request.post(
-        `${apiUrl}/api/v1/${orgId}/invoicing/documents/${originalId}/approve/`,
-        { headers: { ...auth, "Content-Type": "application/json" } }
-      );
-      test.expect(approved.ok()).toBeTruthy();
-    }
+    const { originalId, auth, orgId } = await resolveMarkerOriginal(page);
 
     // (2) The browser journey: the invoice detail carries the CTA.
     await uiLogin(page);
@@ -355,5 +405,62 @@ test.describe("Credit note creation (P45 — the follow-through of the void dial
       }
     );
     test.expect(voided.ok()).toBeTruthy();
+  });
+
+  // P46/FE-P46-M2: the credit-line pre-copy — the OPT-IN copy button (the
+  // P45 register's own "suggested next"). Reuses the SAME marker bootstrap
+  // (self-sufficient). No submit — this block adds NO substrate (the submit
+  // path is the P45 test's; the serial file order runs the P45 test first,
+  // so its cap-hygiene void has restored the marker's remaining creditable
+  // to the full total — the same boundary a fresh marker would give).
+  test("the copy-lines button pre-fills the form from the original (P46/FE-P46-M2)", async ({ page }) => {
+    const { originalId } = await resolveMarkerOriginal(page);
+
+    await uiLogin(page);
+    await page.goto(`/invoices/${originalId}`);
+    const cta = page.getByRole("link", { name: /issue credit note/i });
+    await expect(cta).toBeVisible();
+    await cta.click();
+    await expect(page).toHaveURL(
+      new RegExp(`/invoices/${originalId}/credit-note/?$`)
+    );
+    await expect(
+      page.getByRole("heading", { name: /^New Credit Note$/ })
+    ).toBeVisible({ timeout: 15000 });
+
+    // the opt-in copy button is visible (the original carries a line)
+    const copyButton = page.getByRole("button", {
+      name: /copy lines from INV-\d+/i,
+    });
+    await expect(copyButton).toBeVisible();
+
+    // the form starts EMPTY (the P45 safe-start design carried)
+    await expect(page.getByLabel(/line 1 description/i)).toHaveValue("");
+
+    await copyButton.click();
+
+    // the original's line landed in the editor (the description verbatim;
+    // the price at the row's display scale — the MoneyInput's thousands
+    // separator + 4 decimals)
+    await expect(page.getByLabel(/line 1 description/i)).toHaveValue(
+      "e2e P45 original invoice"
+    );
+    await expect(page.getByLabel(/line 1 unit price/i)).toHaveValue("1,000.0000");
+
+    // the sidebar total = the original's total (1000.00 + 9% GST =
+    // 1090.00, the toFixed(2) display — no thousands separator)
+    await expect(page.getByText("1090.00").first()).toBeVisible({
+      timeout: 10000,
+    });
+
+    // the equality boundary: the copied total EQUALS the remaining
+    // creditable — the pre-flight warning must NOT fire (the ≤ contract,
+    // the live twin of the P45 spec's control (vii))
+    await expect(
+      page.getByText(/exceeds the remaining creditable/i)
+    ).toHaveCount(0);
+
+    // the button disables after the copy (never clobbers user edits)
+    await expect(copyButton).toBeDisabled();
   });
 });

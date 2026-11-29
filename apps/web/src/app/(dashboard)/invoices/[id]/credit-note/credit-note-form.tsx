@@ -3,7 +3,7 @@
 import * as React from "react";
 import { FormProvider, useForm, useFieldArray, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Loader2, Plus } from "lucide-react";
+import { ArrowLeft, Copy, Loader2, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -23,6 +23,7 @@ import { calculateFromLines } from "@/lib/gst-engine";
 import { localTodayISO } from "@/shared/format";
 import {
   buildCreditNotePayload,
+  copyOriginalLines,
   remainingCreditable,
   validateSubmissionReadiness,
 } from "@/lib/invoice-submit";
@@ -126,17 +127,36 @@ export function CreditNoteForm({ originalId }: CreditNoteFormProps) {
   const { data: taxCodes } = useTaxCodes(orgId, issueDate);
   const { data: revenueAccounts } = useRevenueAccounts(orgId);
 
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, remove, replace } = useFieldArray({
     control,
     name: "lines",
   });
 
+  // P46/FE-P46-M2: the credit-line pre-copy — the OPT-IN "Copy lines
+  // from {original}" button (the P45 register's own "suggested next").
+  // The empty start stays the default (a stray submit on a pre-copied
+  // full-value form would credit the original's ENTIRE total — the
+  // safe-start posture P45 shipped deliberately); one click pre-fills
+  // the editor with the original's lines for the copy-then-reduce
+  // correction flow. After the first copy the button DISABLES — a
+  // re-copy would silently clobber the user's edits (the remove-line
+  // button already covers reduction).
+  const [hasCopied, setHasCopied] = React.useState(false);
+  const canCopyOriginal = original !== undefined && original.lines.length > 0;
+  const handleCopyOriginalLines = () => {
+    if (!original || original.lines.length === 0) return;
+    replace(copyOriginalLines(original));
+    setHasCopied(true);
+  };
+
   // P45 (the live-totals truth): useWatch — the subscription hook —
-  // drives the sidebar's live totals. The form-owner's own
+  // drives the sidebar's live totals. In jsdom the form-owner's own
   // methods.watch("lines") does NOT re-render on nested line changes
-  // (live-proven in the real browser: the row total updates while the
-  // owner-rendered sidebar stays 0.00 — the dead-preview class the
-  // production InvoiceForm still carries).
+  // (the P45 spec's own gates caught this); useWatch re-renders in BOTH
+  // jsdom and the real browser. (The production InvoiceForm's
+  // methods.watch("lines") preview WORKS in the real browser — live-proven
+  // in session 92: the initial "dead preview" reading was a probe's own
+  // assertion-string bug, a false alarm.)
   const watchedLines = useWatch({ control, name: "lines" });
 
   // P45: the schema's own customer gate — the original's contact mirrors
@@ -398,16 +418,36 @@ export function CreditNoteForm({ originalId }: CreditNoteFormProps) {
               <CardTitle className="font-display text-lg text-text-primary">
                 Credit Lines
               </CardTitle>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleAddLine}
-                className="rounded-sm border-border text-text-secondary"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Line
-              </Button>
+              <div className="flex items-center gap-2">
+                {canCopyOriginal && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleCopyOriginalLines}
+                    disabled={hasCopied}
+                    title={
+                      hasCopied
+                        ? "The original's lines are already copied — edit them below"
+                        : `Pre-fill the editor with the lines of ${original.document_number}`
+                    }
+                    className="rounded-sm border-border text-text-secondary"
+                  >
+                    <Copy className="h-4 w-4 mr-2" />
+                    Copy lines from {original.document_number}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAddLine}
+                  className="rounded-sm border-border text-text-secondary"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Line
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               <div
