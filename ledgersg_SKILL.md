@@ -1,9 +1,9 @@
 ---
 name: ledgersg
 description: "Engineering skill for the LedgerSG codebase — a SQL-First, double-entry accounting platform for Singapore SMBs (Django 6 + DRF + Next.js 16 + PostgreSQL 16 RLS). Captures the architecture, the hard lessons of the 2026-11-21 P0+P1+P2+P3+P4 remediations, testing prerequisites and gates, and the debugging guide a future agent needs before touching financial code."
-version: 2.32.0
+version: 2.33.0
 last_updated: 2026-11-29
-project_state: "P45 remediated; all gates green — 1171 backend tests (+5 the P45 filter gates; frontend 771 vitest (91 files) + 47 e2e (47/47 live) — P45 headline: the follow-through truth [the credit-note creation UI — the void dialog's own instruction \"paid invoices require a credit note instead\" finally has an in-app producer: the Issue-credit-note CTA on issued invoices, the locked-contact form against a specific original, the remaining-creditable display mirroring the backend's locked cumulative cap, and the additive related_document_id list filter — the already-credited query] + the prior P44 visible-list-is-the-allocator truth: the visible-list-is-the-allocator truth [the receive-payment form's URL ?document= prefill no longer seeds an INVISIBLE allocation that rides the submit — the AllocationSection guard prunes allocations its own visible open-documents list does not carry] + the prior P43 route-is-not-the-type truth [the document detail's quote branch derives from the response's own document_type, not the route variant — the wrong route self-corrects: the document's own type drives the framing, the gates, and the badges on every route] + the prior P42 send-affordance truth [the email Send button's type + status gates aligned to the P39 backend contract; the success toast renders the response's own type-true message; the quote variant's Quote To label] + the prior P41 gates — the workflow-affordance truth [the Record Payment CTA retired from credit notes; the quote detail's linked converted-invoice badge; the quote variant's noun costumes] + the prior P40 gates — the credit-note web presentation truth [the original-invoice reference on the detail response; the Applied/Unapplied vocabulary; the invoices-list type filter; the void dialog's type-true noun]"
+project_state: "P46 remediated; all gates green — 1171 backend tests (unchanged by P46: zero backend files; +5 the P45 filter gates) ; frontend 779 vitest (92 files, +8 the P46 gates) + 48 e2e (48/48 live) — P46 headline: the green-gate-over-a-broken-state truth [the e2e marker-reuse contract — both marker lookups (the P41 quotes journey + the P45 credit-notes journey) keyed on `reference`, a field the documents-list rows NEVER return, so every e2e run minted a new APPROVED marker invoice + quote pair forever; now keyed on a dedicated marker contact + the list's own documented filters, PROVABLE by the marker-reuse probe across two consecutive journey runs] + the credit-line pre-copy [the credit-note form's opt-in Copy-lines-from-{original} button — one click pre-fills the editor with the original's lines normalized through Decimal.toString(), the sidebar total updates live, the button then disables; live-verified incl. the equality boundary] + the prior P45 follow-through truth [the credit-note creation UI — the void dialog's own instruction \"paid invoices require a credit note instead\" finally has an in-app producer: the Issue-credit-note CTA on issued invoices, the locked-contact form against a specific original, the remaining-creditable display mirroring the backend's locked cumulative cap, and the additive related_document_id list filter — the already-credited query] + the prior P44 visible-list-is-the-allocator truth [the receive-payment form's URL ?document= prefill no longer seeds an INVISIBLE allocation that rides the submit — the AllocationSection guard prunes allocations its own visible open-documents list does not carry] + the prior P43 route-is-not-the-type truth [the document detail's quote branch derives from the response's own document_type, not the route variant — the wrong route self-corrects: the document's own type drives the framing, the gates, and the badges on every route] + the prior P42 send-affordance truth [the email Send button's type + status gates aligned to the P39 backend contract; the success toast renders the response's own type-true message; the quote variant's Quote To label] + the prior P41 gates — the workflow-affordance truth [the Record Payment CTA retired from credit notes; the quote detail's linked converted-invoice badge; the quote variant's noun costumes] + the prior P40 gates — the credit-note web presentation truth [the original-invoice reference on the detail response; the Applied/Unapplied vocabulary; the invoices-list type filter; the void dialog's type-true noun]"
 ---
 
 # LedgerSG — Engineering Skill
@@ -77,7 +77,7 @@ cd apps/backend
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# Current state (2026-11-29, post-P45): 0 failed, 1171 passed, 5 skipped — SUITE GREEN (+5 the P45 filter gates; carries the P40 +7, the P39 +13, the P38 +12 gates); the closed ruff classes at 0 across the WHOLE tree (production + tests; make lint-mechanical / the CI step — the extended P32 class set)
+# Current state (2026-11-29, post-P46): 0 failed, 1171 passed, 5 skipped — SUITE GREEN (unchanged by P46: zero backend files; carries the P45 +5, the P40 +7, the P39 +13, the P38 +12 gates); the closed ruff classes at 0 across the WHOLE tree (production + tests; make lint-mechanical / the CI step — the extended P32 class set)
 pytest tests/invariants -q   # 34 gates: atomic rollback (+ the P13 handler-layer
                              # rollback + reversal-atomicity + sub-mil tolerance
                              # gates), void net-zero, F5 tie-out, schema
@@ -91,10 +91,10 @@ pytest tests/security -q     # 83 passed + 3 skipped: RLS transaction isolation,
                              # session_hint contracts
 ```
 
-Frontend gates (`apps/web`): `npm test` (771 vitest, 91 files — on vitest 4.1.12, the P23
+Frontend gates (`apps/web`): `npm test` (779 vitest, 92 files — on vitest 4.1.12, the P23
 advisory closure), `npm run typecheck` (tsc, 0
 errors), `npm run test:e2e` (playwright; 11 tests green without a backend —
-35 backend-gated specs skip with reasons), `npm run test:e2e:full` (all 46 —
+37 backend-gated specs skip with reasons), `npm run test:e2e:full` (all 48 —
 needs the Django backend on :8000 + Redis AND the E2E_DEMO_* trio exported
 (see docs/DEPLOYMENT.md §9); `npx playwright install chromium` first;
 development settings raise the refresh/DRF throttle budgets so the suite is

@@ -6,6 +6,21 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
+(2026-11-29, session 93 / P46) was re-verified on a REBUILT sandbox (the
+recycle lost the processes; the DATA survived): PG 17 recovered through the
+documented recycled-host recovery block below (the `pg_notify` housekeeping
+directories recreated, WAL recovery ran, NO data loss — the roles, both
+databases, and the v1.2.2 schema intact: 30 domain tables + 47 numeric(19,4)
+columns in `test_ledgersg_dev`), Redis 8.0.2 reinstalled rootless, the venv
++ node_modules + Playwright 1208 re-provisioned per §6/§9, and the full
+gate matrix re-executed on the remediated tree: backend **1171P/0F/5S
+(unchanged — zero backend files in the P46 diff)**, vitest **779/779
+(92 files)**, live e2e **48/48**, rls_smoke 13/13, mobile-nav 17/17 + the
+`translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the P46 live
+contracts verified through the real browser (the copy-lines button
+pre-fills the editor from a real APPROVED invoice with the total exact and
+the equality boundary holding; the marker-reuse probe proving two
+consecutive journey runs mint no duplicate markers). The prior revision
 (2026-11-29, session 91 / P45) was re-verified on a sandbox whose full
 stack SURVIVED the session recycle (PG 17 with the RLS connections,
 Redis, both backend instances, the web dev server, the venvs — the

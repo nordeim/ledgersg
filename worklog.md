@@ -1,5 +1,109 @@
 # LedgerSG — Worklog
 
+## 2026-11-29 — Session 93 / P46 — The Green-Gate-Over-A-Broken-State Truth (The E2E Marker-Reuse Contract + The Credit-Line Pre-Copy)
+
+**Base:** `76029e01` (main — post-P45 + the session-92 log) · **Plan:**
+`docs/REMEDIATION_PLAN_2026-11-29_P46.md` · **Report:**
+`docs/REMEDIATION_2026-11-29_P46_REPORT.md` · **Session log:**
+`docs/session_93.md`
+
+### The environment (REBUILT this session — the recycle lost the
+processes; the DATA survived)
+
+The workspace had been reset (a fresh clone needed); the PG data
+directory SURVIVED but its empty housekeeping subdirectories were lost —
+the documented P39 recycled-host recovery block (`pg_notify` etc.
+recreated, WAL recovery ran, zero data loss: the roles, both databases,
+the v1.2.2 schema, and the demo substrate intact). Redis 8.0.2
+reinstalled rootless; the venv + node_modules + Playwright 1208
+re-provisioned; both backends (:8000, :8001 as `ledgersg_app`) + the web
+dev server (:3000) daemonised via the repo's own `scripts/daemonize.py`.
+
+### The baseline (the documented P45 state holds, all exact)
+
+backend **1171P/0F/5S** · vitest **771/771 (91 files)** · tsc 0 ·
+eslint **0E/0W** · live e2e:full **47/47** · rls_smoke **13/13** ·
+**mobile-nav 17/17 (the sixtieth settlement) + the `translate` probe
+PASS — the named focus: no TailwindCSS v4 bug** · lint-mechanical
+exit 0 · ruff **148/73** exact · npm audit 0 · build:server green +
+**prod-CSP 5/5**. The vitest + playwright configs verified IN PLACE
+and current (the standing test-suite task).
+
+### The audit (Mode C) — the green gate over a broken state
+
+The P45 slice re-audited clean (the additive filter, the helpers, the
+hook, the form's hooks-before-guards; the instruction-follow-through
+sweep on the new form's own copy — "void an existing credit note first"
+→ the CN detail's Void covers it; "shown on the credit note PDF" → the
+CN PDF renders notes; every instructional string has its producer). The
+full-surface live walk + the money-truth walk: 0 new behavioral
+defects (only the documented INFO-45-1 class) — but the money walk
+flagged the DRIFT: outstanding receivables 13,679.50 vs the P45
+audit's 1,689.50. The root cause — the finding:
+
+**FE-P46-M1 (Medium)**: BOTH e2e marker-reuse lookups (the P41 quotes
+journey + the P45 credit-notes journey) key on `reference`, a field
+the documents-list rows NEVER return — so the check-then-create never
+matches and **every e2e:full run mints a new APPROVED 1,090.00 marker
+invoice + a converted-quote pair forever** (11 duplicate invoices +
+12 duplicate quotes accumulated in the dev DB, ~1,100.00 of substrate
+drift per run). The assertions stayed green the whole time — each run
+is self-sufficient, so no single-run test can see a contract that
+spans RUNS. **FE-P46-L1 (Low)**: the credit-note form's comment asserts
+the retracted "dead-preview" finding as live-proven (the P45 session's
+own final verdict was a false alarm — the probe's assertion string was
+the bug). **0 Critical / 0 High / 1 Medium / 1 Low / 1 Informational
+(carried).**
+
+### The sprint (TDD)
+
+**RED**: the marker-reuse probe (`scripts/p46-probe-marker-reuse.js`)
+executed on the base tree — both journeys green, the marker set +1/+1
+(the printed failure evidence); the P46 vitest spec — 5 gates failed
+for the right reasons (the helper + the button absent), 2 controls
+green on the base tree. **GREEN**: the marker lookups re-keyed on a
+DEDICATED MARKER CONTACT (find-or-create via the contacts search) +
+the list's OWN documented filters (type + status + contact_id; the
+quotes journey adds `related_document_id` non-null — the converted
+marker) with the self-healing approve-ensure for the converted
+invoice; the `copyOriginalLines` helper (the normalized
+Decimal.toString() mapping — the detail's 4-decimal strings would
+violate the schema's regexes verbatim) + the opt-in Copy-lines button
+(the empty start preserved, the button disables after the copy); the
+comment-truth fix. The coverage ratchet's lib-tier floor held by
+COVERING the helper's fallback branches (gate viii) — never by
+lowering the floor.
+
+### The full matrix (on the remediated tree)
+
+backend **1171P/0F/5S (unchanged — zero backend files in the diff)** ·
+vitest **779/779 (92 files, +8)** · tsc 0 · eslint 0E/0W · live e2e
+**48/48 (+1 the P46 copy-lines block; the marker bootstrap shared, the
+P45 assertions untouched)** · rls_smoke 13/13 · mobile-nav 17/17 (the
+sixty-first settlement) · the `translate` probe re-PASS · lint-mechanical
+exit 0 · ruff 148/73 (trivially exact — no backend file touched) ·
+npm audit 0 · build:server green + prod-CSP 5/5 · the coverage ratchet
+green · **the marker-reuse probe PASS (two consecutive real-journey
+runs, the marker counts identical)** · the copy-lines live contract
+probe PASS (the real browser: the lines land, the total exact, the
+equality boundary holds — no warning at total == remaining, the button
+disables, no console errors beyond the documented class).
+
+### The deliverables
+
+8 DOM-verified + pixel-verified screenshots (320-327, variance
+5203-5913: the form blank with the copy button, the form after the
+copy, the copy-then-reduce state, the created-CN detail, the
+credit-notes list, the dashboard, the invoices list, the mobile nav
+open); the `.env.example` sweep (zero drift both templates — the new
+surface reads no environment variable); the docs truth pass — README
+(badge 1998, the P46 milestone, the status rows, the test breakdown),
+CLAUDE 2.47.0, AGENTS (the header truths + the P46 lesson), SKILL
+2.33.0, PAD 3.36.0, DEPLOYMENT (the revision note — the rebuilt-
+sandbox recovery story), the API guide **carries v3.14.0** (no
+contract change — test-infrastructure + component-level only), ci.yml,
+the worklog + this log + the P46 report.
+
 ## 2026-11-29 — Session 91 / P45 — The Follow-Through Truth (The Credit-Note Creation UI)
 
 **Base:** `a88e33aa` (main — post-P44 + the session-90 log) · **Plan:**

@@ -1,8 +1,9 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.35.0
+> **Version**: 3.36.0
 > **Last Updated**: 2026-11-29
+> **P46 note**: the green-gate-over-a-broken-state truth — the e2e marker-reuse contract fixed (both marker lookups — the P41 quotes journey + the P45 credit-notes journey — keyed on `reference`, a field the documents-list rows never return, so every e2e:full run minted a new APPROVED marker invoice + quote pair forever; now keyed on a dedicated marker contact + the list's own documented filters, provable by `scripts/p46-probe-marker-reuse.js` across two consecutive journey runs) + the credit-line pre-copy (the credit-note form's opt-in "Copy lines from {original}" button — the P45 register's own "suggested next": the normalized Decimal.toString() mapping, the live total via useWatch, the disabled-after-copy contract) — see `docs/REMEDIATION_PLAN_2026-11-29_P46.md`.
 > **P44 note**: the visible-list-is-the-allocator truth — the receive-payment form's URL `?document=` prefill no longer seeds an INVISIBLE allocation that rides the submit (the banking deep link seeded the allocation straight into the form's state, bypassing the only surface a user can see or edit allocations through — the AllocationSection's visible rows; live-proven: a crafted URL carrying an APPROVED quote id flipped the quote PAID through an allocation invisible in a list rendering only the contact's outstanding invoices; now the AllocationSection guard prunes allocations its own visible open-documents list does not carry — one seam closing the non-invoice, non-outstanding, and cross-contact classes for both payment forms, the valid deep-link prefill untouched) — see `docs/REMEDIATION_PLAN_2026-11-29_P44.md`.
 > **P43 note**: the route-is-not-the-type truth — the document detail's quote branch derives from the RESPONSE's own `document_type`, not the route `variant` (the P40 `isCreditNote` pattern applied to the oldest branch; a quote pasted under `/invoices/{id}` previously rendered INVOICE framing with the P42 Send gate, the P38 InvoiceNow gate, and the P41 Record-Payment invisible-allocation chain all re-opened at once — live-proven incl. the executed money chain that flipped the quote PAID while its converted invoice stayed un-netted; now the wrong route self-corrects: the document's own type drives the framing, the gates, and the badges on every route) — see `docs/REMEDIATION_PLAN_2026-11-29_P43.md`.
 > **P42 note**: the send-affordance truth — the email Send button's UI gate now mirrors the P39 backend contract exactly (`canSend`: `!isQuote && ["APPROVED", "PARTIALLY_PAID", "PAID"].includes(status) && contact.email` — the pre-P42 gate had rendered the button ENABLED on every quote [the convert flow marks every converted quote APPROVED — the exact status the button enabled] and on the SENT/OVERDUE statuses the backend refuses with a 400; the P39 plan's inline quote of the line claimed a `!isQuote` that never existed, a transcription error the register carried as fact for three sprints), the send-email success toast renders the response's own type-true `message` (the `SendEmailResponse` envelope — the pre-P42 `Invoice` annotation was a type lie), and the quote variant carries the PDF's own "Quote To" label — see `docs/REMEDIATION_PLAN_2026-11-29_P42.md`.
@@ -65,10 +66,10 @@
 
 **LedgerSG** is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs. It eliminates the complexity of IRAS compliance through a "SQL-First" design philosophy and a distinctive "Illuminated Carbon" neo-brutalist UI.
 
-### Key Metrics (P44, 2026-11-29)
+### Key Metrics (P46, 2026-11-29)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **1,989 Tests Passing** | 1171 Backend + 771 Frontend unit + 47 e2e (11 always + 36 backend-gated; 47/47 live-green, deterministic, incl. the fresh-DB first-run proof + the P40 credit-notes journey with the P45 credit-note creation block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block) + the 13-step runtime-role smoke |
+| **Test Coverage** | **1,998 Tests Passing** | 1171 Backend + 779 Frontend unit + 48 e2e (11 always + 37 backend-gated; 48/48 live-green, deterministic, incl. the fresh-DB first-run proof + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 29 Tables + 1 View (+2 token-blacklist), Row-Level Security Enforced |
@@ -77,10 +78,10 @@
 ### Test Breakdown
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
-| **Frontend Unit** | 771 (91 files) | 100% | Vitest + RTL (on vitest 4.1.12 — the P23 advisory closure) | ✅ Passing |
+| **Frontend Unit** | 779 (92 files) | 100% | Vitest + RTL (on vitest 4.1.12 — the P23 advisory closure) | ✅ Passing |
 | **Backend (pytest)** | 1171 passed / 5 skipped | 100% of run | pytest | ✅ Passing |
-| **E2E (Playwright)** | 46 (11 always + 35 backend-gated) | 100% live | Playwright | ✅ Passing |
-| **Total Passing** | **1,973** | — | Mixed | ✅ Verified |
+| **E2E (Playwright)** | 48 (11 always + 37 backend-gated) | 100% live | Playwright | ✅ Passing |
+| **Total Passing** | **1,998** | — | Mixed | ✅ Verified |
 
 ---
 

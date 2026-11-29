@@ -8,7 +8,8 @@ live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 91 / P45):
+Current truth (all gates executed and green, session 93 / P46 —
+zero backend files in the P46 diff; the backend numbers unchanged):
 - Backend: pytest 1171 passed / 0 failed / 5 skipped
   (+5: the P45 gates — the documents list's related_document_id filter,
   the already-credited query the credit-note creation UI consumes —
@@ -30,8 +31,15 @@ Current truth (all gates executed and green, session 91 / P45):
   report's 157 under-counted by the W605 the P32 sprint closed];
   `make lint-mechanical` + the CI step gate the extended class set
   over production + tests — unchanged by P35/P36: no lint class touched)
-- Frontend: vitest 771/771 (91 files, on vitest 4.1.12 — the P23
-  advisory closure; +10: the P45 gates — the follow-through truth:
+- Frontend: vitest 779/779 (92 files, on vitest 4.1.12 — the P23
+  advisory closure; +8: the P46 gates — the green-gate-over-a-broken-state
+  truth + the credit-line pre-copy: the copyOriginalLines helper's mapping
+  + fallback gates (the fallback gate holds the coverage ratchet's
+  lib-tier floor — the helper's ??/|| branches covered by their own
+  direct gate, never the floor lowered) + the opt-in Copy-lines button's
+  form gates (populates / live total / disabled-after-copy / the
+  line-less guard / the empty-start control);
+  +10: the P45 gates — the follow-through truth:
   the credit-note creation UI (the payload/arithmetic/form spec + the
   hook-coverage gates: the Issue-credit-note CTA, the locked-contact
   form, the remaining-creditable display, the useCreateCreditNote
@@ -2635,6 +2643,33 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-29 P46 Sprint — New Patterns & Lessons (session 93)
+
+### The Green-Gate-Over-A-Broken-State Truth — A Reuse Contract Spans Runs; No Single-Run Assertion Can Verify It
+The P46 headline: both e2e marker-reuse lookups (the P41 quotes
+journey + the P45 credit-notes journey) keyed on `reference` — a field
+the documents-list rows NEVER return — so the check-then-create never
+matched and EVERY `test:e2e:full` run minted a new APPROVED 1,090.00
+marker invoice + a converted-quote pair forever (11 duplicate invoices
++ 12 duplicate quotes accumulated, the demo substrate's money truths
+drifting ~1,100.00 per run). The gates stayed GREEN the whole time:
+each run is self-sufficient, so no single-run assertion can see a
+contract that spans RUNS. The lesson: a state contract (reuse,
+check-then-create, "created once") is only verifiable by a STATE probe
+across executions — count the markers, run the real journey again,
+count again; assert the delta is zero. The corollaries: key every
+lookup on fields the endpoint ACTUALLY returns (verify the row shape
+against the serializer, never against the payload you sent — the list
+never echoes `reference`); a documented intent comment ("created once,
+reused across runs") is a CLAIM the state must be audited against, not
+a fact; and a dedicated marker CONTACT scopes the fixture determinism
+away from the demo substrate's own rows (its first APPROVED invoice IS
+the marker — no field-shape games needed). And the second lesson this
+sprint: a retracted finding must not survive as a comment's
+"live-proven" claim — when a probe's false alarm is resolved, sweep
+the code for the assertion the false alarm wrote
+(the dead-preview comment asserted a retraction as truth).
 
 ## 2026-11-29 P45 Sprint — New Patterns & Lessons (session 91)
 

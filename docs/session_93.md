@@ -1,0 +1,40 @@
+# Session 93 — P46 Sprint: The Green-Gate-Over-A-Broken-State Truth
+
+**Date:** 2026-11-29 · **Sprint:** P46 · **Base:** `76029e01` (post-P45 + the session-92 log)
+**Plan:** `docs/REMEDIATION_PLAN_2026-11-29_P46.md` · **Report:** `docs/REMEDIATION_2026-11-29_P46_REPORT.md`
+
+## The session's continuity note
+
+The sandbox was fully recycled this time (the workspace was reset — a fresh clone needed; the processes all gone), but the PG data directory SURVIVED with its empty housekeeping subdirectories lost — the documented P39 recycled-host recovery block (`pg_notify` etc. recreated, WAL recovery ran, zero data loss: the `ledgersg`/`ledgersg_app` roles, both databases, the v1.2.2 schema, and the demo substrate intact). Redis 8.0.2 reinstalled rootless; the venv + node_modules + Playwright 1208 re-provisioned; both backends (:8000, :8001 as `ledgersg_app`) + the web dev server (:3000) daemonised via the repo's own `scripts/daemonize.py` (the double-fork pattern pg_ctl uses — the only way processes survive the between-call reaping this sandbox does).
+
+## The audit that framed the sprint
+
+**The baseline reproduced the documented P45 state exactly**: backend 1171P/0F/5S (32.02s) · vitest 771/771 (91 files, 123.16s) · tsc 0 · whole-tree eslint 0E/0W · live e2e:full 47/47 (3.3m, first-run green) · rls_smoke 13/13 as `ledgersg_app` · **mobile-nav 17/17 (the sixtieth settlement) + the `translate` probe PASS — no TailwindCSS v4 bug** (the named focus, settled clean; the Tailwind-V4 report + the nextjs16-tailwind4/tailwind-patterns skills consulted) · lint-mechanical exit 0 · ruff 148/73 exact · npm audit 0 · build:server green + prod-CSP 5/5. The vitest + playwright configs verified IN PLACE and current (the standing test-suite task).
+
+The audit then re-read the P45 commit's every surface in source (the additive filter, the helpers, the hook, the form) and walked the app live (the full-surface walk + the money-truth walk — no blank surfaces, no unexpected console errors, only the documented INFO-45-1 class). The money-truth walk's internal consistency held (the TB balanced at 16,023.00; the BS balanced; the bank/AR threads exact) — but the ABSOLUTE numbers had drifted from the P45 audit's (outstanding 13,679.50 vs 1,689.50). The drift led to the finding:
+
+**The fresh finding — the green gate over a broken state contract (Medium)**: BOTH e2e marker-reuse lookups (the P41 quotes journey + the P45 credit-notes journey) key on `reference`, a field the documents-list rows NEVER return (verified live: the row keys are amount_due, amount_paid, contact_id, contact_name, currency, document_number, document_type, due_date, id, issue_date, related_document_id, status, status_display, total_incl) — so the check-then-create never matched and **every e2e:full run minted a new APPROVED 1,090.00 marker invoice + a converted-quote pair forever**. 11 duplicate marker invoices + 12 duplicate quotes accumulated in the dev DB (~1,100.00 of substrate drift per run). The assertions stayed green the whole time — each run is self-sufficient, so no single-run test can see a contract that spans RUNS. Plus one Low: the credit-note form's comment asserted the retracted "dead-preview" finding as live-proven (the P45 session's own final verdict was a false alarm).
+
+The plan was written and validated against the codebase (the list's row shape, the contacts search contract, the existing filters, the useFieldArray replace API, the schema regexes, the e2e journeys' assertion lists) before execution.
+
+## The sprint (TDD)
+
+**RED (the probe)**: `scripts/p46-probe-marker-reuse.js` executed the REAL journeys twice and counted the markers by scanning the APPROVED rows' details — on the base tree, both journeys green yet the marker set GREW +1/+1 (the printed failure evidence). **RED (the spec)**: the P46 vitest spec — 5 gates failed for the right reasons (the helper + the button absent), 2 controls green on the base tree (the empty start, the line-less guard).
+
+**GREEN**: the marker lookups re-keyed on a **dedicated marker contact** (find-or-create via the contacts endpoint's documented search) + the documents list's OWN documented filters (`type` + `status` + `contact_id`; the quotes journey adds the row's `related_document_id` non-null — the converted marker, robust against a crash between create and convert) with a self-healing approve-ensure for the converted invoice (the P44 receive-dialog block's open-documents list needs an outstanding invoice — an invisible cross-journey substrate dependency the dedicated contact surfaced); the `copyOriginalLines` helper (the mapping contract: **Decimal.toString() normalization** — the detail's 4-decimal strings would VIOLATE the form schema's quantity/discount regexes verbatim; the jsdom-vs-browser display lessons: the row's MoneyInput renders the 4-decimal display scale + the thousands separator the jsdom fixture never reached) + the opt-in **Copy lines from {original}** button (the empty start preserved — the safe-start posture; the button disables after the copy — never clobbers user edits); the comment-truth fix.
+
+**The coverage ratchet held, not lowered**: the new helper's `??`/`||` fallback branches initially dropped the lib tier below its 78% floor — the fix was the spec's gate (viii) COVERING the fallback contract (null code → the schema default; empty money strings → zero), never a lowered threshold.
+
+**The live contract verifications**: the marker-reuse probe PASS — two consecutive real-journey runs, the marker counts identical before and after (the reuse finally provable); the copy-lines probe through the REAL browser — the lines land verbatim, the sidebar total reads the original's total, the **equality boundary holds** (the copied total EQUALS the remaining creditable — no warning, the ≤ contract's live twin), the button disables, no console errors beyond the documented class.
+
+## The full matrix
+
+backend **1171P/0F/5S (unchanged — zero backend files in the diff)** · vitest **779/779 (92 files, +8)** · tsc 0 · eslint 0E/0W · live e2e **48/48 (+1 the P46 copy-lines block)** · rls_smoke 13/13 · mobile-nav 17/17 (the sixty-first settlement) · the `translate` probe re-PASS · npm audit 0 · build:server green + prod-CSP 5/5 · lint-mechanical exit 0 · ruff 148/73 (trivially exact) · the coverage ratchet green · the marker-reuse probe PASS.
+
+## The deliverables
+
+8 DOM-verified + pixel-verified screenshots (320-327, variance 5203-5913: the form blank with the copy button, the form after the copy, the copy-then-reduce state, the created-CN detail, the credit-notes list, the dashboard, the invoices list, the mobile nav open); the `.env.example` sweep (zero drift both templates); the docs truth pass — README (badge 1998, the P46 milestone, the status rows, the test breakdown), CLAUDE 2.47.0, AGENTS (the header truths + the P46 lesson), SKILL 2.33.0, PAD 3.36.0, DEPLOYMENT (the revision note — the rebuilt-sandbox recovery story), the API guide **carries v3.14.0** (no contract change — the P44 precedent), ci.yml, the worklog + this log + the P46 report.
+
+## The lesson (registered in AGENTS.md)
+
+**A reuse contract spans runs — no single-run assertion can verify it.** Both e2e journeys carried "created once, reused across runs" as a comment while every run minted a new marker, and every gate stayed green because each run is self-sufficient. A state contract is only verifiable by a STATE probe across executions: count the markers, run the real journey again, count again, assert the delta is zero. The corollaries: key every lookup on fields the endpoint ACTUALLY returns (verify the row shape against the serializer, never against the payload you sent — the list never echoes `reference`); a documented intent comment is a CLAIM the state must be audited against, not a fact; and a dedicated marker CONTACT scopes the fixture determinism away from the demo substrate's own rows (its first APPROVED invoice IS the marker). The second lesson: a retracted finding must not survive as a comment's "live-proven" claim — when a probe's false alarm is resolved, sweep the code for the assertion the false alarm wrote.
