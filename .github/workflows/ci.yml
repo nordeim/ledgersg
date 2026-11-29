@@ -5,7 +5,7 @@
 # This pipeline institutionalizes the "SQL-First" mandate by:
 # 1. Manually initializing PostgreSQL with database_schema.sql (not migrations)
 # 2. Running pytest with --no-migrations and --reuse-db flags
-# 3. Validating the backend suite (1166 tests, P41 — unchanged by the FE-only P41 sprint: the workflow-affordance truth [the Record Payment gate on credit notes + the quote detail's converted-invoice link + the noun costumes — all frontend]; +7 the P40 gates: the credit-note web presentation truth [the original-invoice reference on the document detail serializer + the bounded query seam]; +13 the P39 gates: the emailed-PDF credit-note gates; +12 the P38 gates: the credit-note InvoiceNow gates + the Celery web-process wiring) against the true production schema; the unified closed-class ruff gate (P30+P31+P32/CFG-M3: production + tests)
+# 3. Validating the backend suite (1166 tests, P42 — unchanged by the FE-only P41/P42 sprints: P41 the workflow-affordance truth [the Record Payment gate on credit notes + the quote detail's converted-invoice link + the noun costumes]; P42 the send-affordance truth [the email Send button's type + status gates + the toast noun + the Quote-To label — all frontend]; +7 the P40 gates: the credit-note web presentation truth [the original-invoice reference on the document detail serializer + the bounded query seam]; +13 the P39 gates: the emailed-PDF credit-note gates; +12 the P38 gates: the credit-note InvoiceNow gates + the Celery web-process wiring) against the true production schema; the unified closed-class ruff gate (P30+P31+P32/CFG-M3: production + tests)
 # 4. Running the always-green no-backend e2e subset (P18/CFG-L1)
 #
 # Version: 1.2.1 (P19: the ci-summary gate now includes security-scan)

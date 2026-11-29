@@ -6,7 +6,28 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
-(2026-11-29, session 76 / P39) was re-verified on a RECYCLED sandbox
+(2026-11-29, session 85 / P42) was re-verified on a RECYCLED sandbox
+whose processes died but whose data survived — the §3 recovery path
+walked live AGAIN (the stale `postmaster.pid` removed, the missing
+empty housekeeping subdirectories recreated, WAL recovery completed — no
+re-initdb, no data loss, the roles/databases/v1.2.2 schema intact at 38
+domain + 7 public dev tables), fresh Redis per §5 (rebound to both
+loopbacks), the venv + node_modules re-provisioned (note: on a recycled
+`~/.cache/ms-playwright`, re-run `npx playwright install chromium` — the
+pinned 1.58.2 needs its matching build), then the full gate matrix on
+the remediated tree reproduced exactly: backend 1166P/0F/5S (unchanged —
+an FE-only sprint), vitest 739/739 (88 files, +13 the P42 gates), tsc 0,
+eslint 0E/0W, live e2e 46/46 (the converted-link journey gains the
+Send-disabled assertion), rls_smoke 13/13 as `ledgersg_app` (the :8001
+instance per §12.3), mobile-nav 17/17 + the `translate` probe PASS (the
+fifty-second + fifty-third settlements), `make lint-mechanical` exit 0,
+ruff 148/73 exact, npm audit 0, build:server green + the prod-CSP smoke
+5/5, and the P42 live contracts re-verified through the browser (the
+APPROVED quote's Send button renders DISABLED; the APPROVED invoice +
+credit note KEEP theirs enabled; the toast renders the response's
+type-true "queued for sending" copy).
+The prior revision (2026-11-29, session 76 / P39) was re-verified on a
+RECYCLED sandbox
 whose processes died but whose data survived — the §3 recovery path
 walked live (a rootless PG whose unclean shutdown had lost the EMPTY
 housekeeping subdirectories [pg_notify, pg_stat, pg_replslot, …]:
@@ -338,9 +359,10 @@ python manage.py check     # 0 errors (1 known django_ratelimit W001)
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-11-29 P41): 1166 passed, 0 failed, 5 skipped
-# (unchanged by P41 — an FE-only sprint; the P40 gates: the original-invoice
-# reference on the document detail serializer + the bounded query seam)
+# expected (post-2026-11-29 P42): 1166 passed, 0 failed, 5 skipped
+# (unchanged by P41/P42 — FE-only sprints, the full suite re-run each; the
+#  P40 gates: the original-invoice reference on the document detail
+#  serializer + the bounded query seam)
 # (the P40 gates: the original-invoice reference on the document detail
 #  serializer + the bounded query seam; the P39 gates: the emailed-PDF
 #  credit-note gates; the P38 gates: the credit-note InvoiceNow gates +
@@ -434,7 +456,7 @@ Frontend gates (run before every push):
 
 ```bash
 npm run typecheck           # 0 errors
-npm test                    # 726 vitest tests (87 files, on vitest 4.1.12)
+npm test                    # 739 vitest tests (88 files, on vitest 4.1.12)
 npm run test:coverage       # green at the honest measured-floor ratchet
 npm run build:server        # the only build mode
 npm run test:e2e            # green without a backend (gated specs skip)

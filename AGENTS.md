@@ -8,10 +8,10 @@ live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 82 / P41):
+Current truth (all gates executed and green, session 85 / P42):
 - Backend: pytest 1166 passed / 0 failed / 5 skipped
-  (unchanged by P41 — an FE-only sprint, the full suite re-run; +7: the
-  P40 gates — the credit-note web presentation truth: the
+  (unchanged by P41/P42 — FE-only sprints, the full suite re-run each;
+  +7: the P40 gates — the credit-note web presentation truth: the
   original-invoice reference on the document detail serializer + the
   bounded query seam; +13: the P39 gates — the emailed-PDF credit-note
   gates: the workflow-layer unblocking + the email presentation truth;
@@ -26,9 +26,11 @@ Current truth (all gates executed and green, session 82 / P41):
   report's 157 under-counted by the W605 the P32 sprint closed];
   `make lint-mechanical` + the CI step gate the extended class set
   over production + tests — unchanged by P35/P36: no lint class touched)
-- Frontend: vitest 726/726 (87 files, on vitest 4.1.12 — the P23
-  advisory closure; +16: the P41 gates — the workflow-affordance truth:
-  the Record Payment gate + the converted-invoice link + the nouns),
+- Frontend: vitest 739/739 (88 files, on vitest 4.1.12 — the P23
+  advisory closure; +13: the P42 gates — the send-affordance truth:
+  the email-button gate + the toast noun + the Quote-To costume;
+  +16: the P41 gates — the Record Payment gate + the converted-invoice
+  link + the nouns),
   coverage green at the RAISED per-glob ratchets
   (the P29 honest-ratchet completion: lib 73/54/78/75, hooks
   55/47/51/55 [the branches floor sat 15 points below the measured
@@ -2557,3 +2559,38 @@ hazard has a UI affordance layer and a backend model layer, fix the
 layer the hazard actually flows through and leave the model decision to
 its owner; a gate that forecloses a registered decision is a regression
 wearing a fix's costume.
+
+## 2026-11-29 P42 Sprint — New Patterns & Lessons (session 85)
+
+### A Plan's Inline Code Quote Is A Claim, Not Evidence
+The P42 headline: the email Send button had rendered ENABLED on every
+quote since the P7 sprint that wrote it — while the P39 backend gate
+refuses every SALES_QUOTE with a 400 — and the register never caught it
+because the P39 PLAN quoted the canSend line WITH a `!isQuote` that
+never existed in the source (a transcription error), then reasoned from
+the quote: "canSend excludes quotes, not credit notes." The false belief
+survived three sprints because the P39 probe only fired the credit-note
+dimension — the dimension the (wrongly quoted) line seemed to leave
+open. The convert flow made it worse silently: conversion sets the
+quote's status to APPROVED (the enum has no CONVERTED value), so every
+quote the P41 e2e journey self-stocked carried the enabled
+guaranteed-to-400 button. The lesson: when a plan quotes a line of code
+as the rationale for NOT probing something, re-read the actual line
+before trusting the register — an inline quote is a claim about the
+source, and claims get re-verified. The cheap probe this class always
+deserves: paste each document type into every toolbar button's backend
+workflow and read what comes back.
+
+### The Sibling Button Gets The Same Gate Discipline The Original Got
+The P42 audit step: the P8/G-8 sprint fixed canSendInvoiceNow by
+tightening it to the backend's exact contract (status === "APPROVED")
+— but its EMAIL sibling three buttons over kept the loose
+!isDraft && !isVoid gate for 33 sprints, enabled on statuses the
+backend refuses (SENT/OVERDUE) and types it refuses (quotes). The
+lesson: when a sprint tightens one affordance's gate to a backend
+contract, sweep the SIBLING affordances that hit the SAME contract in
+the same pass — the backend has one gate; the UI should not carry two
+buttons with two different opinions of it. The status set mirrors the
+backend exactly (no looser, no tighter): a looser set re-creates the
+guaranteed-400; a tighter one forecloses a channel the backend
+deliberately opened (PARTIALLY_PAID/PAID are emailable).

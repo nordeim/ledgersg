@@ -2794,3 +2794,127 @@ the TanStack incompatibility; the membership-cache window; the P20-era
 FE-M2/M3 designs; CI hardening (the mypy gate); the version-story
 reconciliation — the P21–P40 deferred registers carry forward
 unchanged.
+
+## 2026-11-29 — Session 85 / P42 — The Send-Affordance Truth (The Email-Button Gate + The Toast Noun + The Quote-To Costume)
+
+**Base:** `1d429e6f` (post-P41 + the session-82/83/84 logs) · **Plan:**
+`docs/REMEDIATION_PLAN_2026-11-29_P42.md` · **Report:**
+`docs/REMEDIATION_2026-11-29_P42_REPORT.md`
+
+### The environment (the recycled-sandbox recovery, walked live again)
+
+PG 17's data survived (roles, both databases, the v1.2.2 schema at 38
+domain + 7 public dev tables) with the stale `postmaster.pid` (removed;
+no process) + the lost empty housekeeping dirs (recreated; WAL
+recovery); Redis via the conf-file form; the venv + node_modules
+re-provisioned; Playwright chromium re-provisioned for the pinned
+1.58.2 (the recycled cache carried only the 1200 headless-shell build
+— `npx playwright install chromium` restores the matching 1208); the
+demo substrate re-bootstrapped idempotently (93 ledger lines, 16
+approved invoices, 4 APPROVED quotes — the P41 journey's self-stocked
+growth); the dev stack daemonized (:8000, :8001 RLS as `ledgersg_app`,
+:3000).
+
+### The baseline — the documented P41 state reproduced exactly
+
+backend 1166P/0F/5S · vitest 726/726 (87 files) · tsc 0 · eslint 0E/0W
+· live e2e:full 46/46 · rls_smoke 13/13 · **mobile-nav 17/17 (the
+fifty-second settlement) + the translate probe PASS — no TailwindCSS v4
+bug** (the named focus, re-settled clean) · lint-mechanical exit 0 ·
+ruff 148/73 exact · npm audit 0 · build:server green + prod-CSP 5/5.
+
+### The audit (the P41 slice clean; the fresh findings are the Send-email siblings)
+
+The P41 slice verified in source — 0 new findings. The fresh discovery
+path: the P39 plan's OWN inline quote of `canSend` claimed a `!isQuote`
+existed in the source; it NEVER did (verified across every commit since
+P7) — a transcription error the register carried as fact for three
+sprints, while the convert flow manufactured the hazard's perfect
+substrate (every converted quote sits in APPROVED status — the exact
+status the loose gate enabled).
+
+**H1 confirmed live at THREE layers**: the plain Send (email) button
+rendered ENABLED on the APPROVED quote QT-00004 while the P39 backend
+gate refuses every quote — (i) the Playwright probe (visible, not
+disabled); (ii) the agent-browser click (the independent tool) with the
+failure toast captured verbatim ("Cannot email document. Document type
+is 'SALES_QUOTE'. Only SALES_INVOICE and SALES_CREDIT_NOTE documents
+can be emailed."); (iii) the executed API probe (the 400). The same
+gate forgot the STATUS dimension too (SENT/OVERDUE enabled — the
+backend accepts only APPROVED/PARTIALLY_PAID/PAID; the P8/G-8 class
+fixed for the InvoiceNow sibling 33 sprints ago).
+
+**L1**: the success toast ignored the response's type-true `message`
+(carried since P39) and toasted the hardcoded "Invoice sent / The
+invoice has been sent via email." (mislabelling every emailed credit
+note as an invoice + promising "has been sent" for an async Celery
+action). **L2**: "Bill To" on the quote variant while the
+customer-facing quote_pdf.html renders "Quote To".
+
+0 Critical / 1 High / 2 Low.
+
+### The sprint (TDD)
+
+**RED**: the new spec's 6 gates failed for exactly the right reasons
+(the Send button ENABLED on the APPROVED quote / the SENT invoice / the
+OVERDUE invoice, the invoice-costume toast on the credit-note path, the
+"has been sent" copy on the invoice path, "Bill To" on the quote
+variant); the 7 controls passed on the base tree. (The toast gates'
+first harness failed for the WRONG reason — the module-level hook mock
+auto-mocked the real hook the toast lives in; fixed with
+`vi.importActual` before the RED classification was accepted.)
+
+**GREEN**: `canSend` mirrors the P39 backend contract exactly
+(`!isQuote && ["APPROVED","PARTIALLY_PAID","PAID"].includes(status) &&
+contact.email`), keeping its always-rendered disabled shape; the toast
+renders the response's own `message` (title "Sent") with the REAL
+envelope typed (`SendEmailResponse` — the pre-P42 `Invoice` annotation
+was a type lie); the label derives from the variant
+(`{isQuote ? "Quote To" : "Bill To"}`).
+
+### The live contract re-verification
+
+The APPROVED quote's Send button renders DISABLED (Void/PDF/Print
+kept, InvoiceNow/Record Payment/Convert absent, "Quote To" renders);
+the APPROVED invoice KEEPS its Send button enabled ("Bill To" kept);
+the APPROVED credit note KEEPS its Send button enabled (the P39
+channel); the invoice send → 200 with the type-true message and the
+browser toast rendering "Sent — Invoice email has been queued for
+sending."
+
+### Final gate (all verified, executed)
+
+backend **1166P/0F/5S** (unchanged — the FE-only sprint re-ran the
+full suite) · vitest **739/739 (88 files)** (+13) · tsc 0 · eslint
+**0 errors / 0 warnings** · **e2e:full 46P/0F/0S** (the converted-link
+journey gains the Send-disabled assertion) · **rls_smoke 13/13 as
+`ledgersg_app`** · **mobile-nav 17/17** (the fifty-third settlement) ·
+the `translate` probe re-PASS · **npm audit 0 across dev+prod** ·
+build:server green + **prod-CSP 5/5** · `make lint-mechanical` exit 0
+· ruff production **148** / tests **73** (unchanged — no backend file
+touched) · schema v1.2.2 (no DDL). 8 DOM-verified + pixel-verified
+screenshots (288-295, variance 5572-5986) — the feature captures: the
+APPROVED quote detail with the DISABLED Send button + the "Quote To"
+label; the controls: the invoice + credit-note details with their
+enabled Send buttons. The `.env.example`s re-verified truthful (zero
+new env readers).
+
+### Deferred (registered, not dropped)
+
+The credit-note allocation-model decision (P8's register — the sole
+owner of the backend `allocate()` type question); the credit-note
+creation UI (its own product decision); the quote-email product
+decision (the P39 register — the disabled button is forward-compatible
+with whatever it decides); the ruff semantic batch — **148 production
+findings** (unchanged: the UP typing batch ×105, E501 ×38 + the format
+axis, S110×4, N818×1); the tests/-tree residual — **73** (E501×73
+only); the `unit_code` modeling gap; the Invoice-path
+BillingReference declaration; BR-CO-11/12/18; the Storecove adapter's
+outbound call; the `/accounts/search/` limit-contract migration; the
+capped-default flip; the audit-log INSERT policy (DDL); BE-L3/BE-L4
+locking; the CSV errors[] strings; dead-letter design; UEN checksum;
+the NULL-context SELECT tradeoff; H-05b models; PaymentsTab prefill;
+the TanStack incompatibility; the membership-cache window; the P20-era
+FE-M2/M3 designs; CI hardening (the mypy gate); the version-story
+reconciliation — the P21–P41 deferred registers carry forward
+unchanged.
