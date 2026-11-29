@@ -504,6 +504,7 @@ class PaymentService:
         payment_id: UUID,
         allocations: List[Dict[str, Any]],
         user_id: Optional[UUID] = None,
+        initial: bool = False,
     ) -> Payment:
         """
         Allocate a payment to one or more documents.
@@ -513,6 +514,15 @@ class PaymentService:
             payment_id: Payment UUID
             allocations: List of {'document_id': UUID, 'allocated_amount': Decimal}
             user_id: Allocating user ID
+            initial: P48/BE-P48-M1 — True when this call applies the
+                CREATE payload's own allocations (create_*_with_
+                allocations): their AR/AP leg is already posted by the
+                creation entry's allocation-aware posting, so posting
+                the deposit clearing for the same slice would
+                DOUBLE-COUNT the recognition (the AR credit posts once
+                at creation and once as the clearing). The allocation
+                rows, document recomputes, audit log, and cache
+                invalidation all still run.
 
         Returns:
             Updated Payment instance
@@ -661,12 +671,26 @@ class PaymentService:
         # pre-P47 posting carries no deposit lines, derives standing 0,
         # and posts NO clearing — its old semantics (the ledger pre-dropped
         # the full amount at creation) are preserved by construction.
-        new_allocations_total = sum(
-            (money(a["allocated_amount"]) for a in allocations), Decimal("0.0000")
+        # P48/BE-P48-M1: skipped entirely for the create payload's own
+        # allocations (initial=True) — their AR/AP leg is posted by the
+        # creation entry (the allocation-aware posting), so a clearing
+        # for the same slice would double-count the recognition.
+        # P48/BE-P48-M2: both sides of the min() are in the BASE basis —
+        # the base-basis total of the new allocations (allocated x rate,
+        # the base_allocated_amount formula) against the deposit standing
+        # derived from the entries (always base). At exchange_rate != 1 a
+        # payment-currency total min'd against a base standing compared
+        # two different currencies.
+        new_allocations_base = sum(
+            (
+                money(money(a["allocated_amount"]) * payment.exchange_rate)
+                for a in allocations
+            ),
+            Decimal("0.0000"),
         )
         standing_deposit, _cleared = PaymentService._deposit_flows(org_id, payment)
-        clearing = min(new_allocations_total, standing_deposit)
-        if clearing > 0:
+        clearing = min(new_allocations_base, standing_deposit)
+        if clearing > 0 and not initial:
             from apps.journal.services import JournalService
 
             # P47: entries carry a NOT NULL poster — service callers may
@@ -778,11 +802,15 @@ class PaymentService:
         single commit boundary."""
         payment = PaymentService.create_received(org_id=org_id, data=data, user_id=user_id)
         if data.get("allocations"):
+            # P48/BE-P48-M1: initial=True — these allocations' AR leg is
+            # posted by the creation entry (the allocation-aware posting);
+            # the clearing would double-count it.
             PaymentService.allocate(
                 org_id=org_id,
                 payment_id=payment.id,
                 allocations=data["allocations"],
                 user_id=user_id,
+                initial=True,
             )
         return payment
 
@@ -796,11 +824,14 @@ class PaymentService:
         """P16/BE-M4: the make-payment twin of create_received_with_allocations."""
         payment = PaymentService.create_made(org_id=org_id, data=data, user_id=user_id)
         if data.get("allocations"):
+            # P48/BE-P48-M1: initial=True — the MADE twin (see the
+            # receive path's note).
             PaymentService.allocate(
                 org_id=org_id,
                 payment_id=payment.id,
                 allocations=data["allocations"],
                 user_id=user_id,
+                initial=True,
             )
         return payment
 
@@ -894,13 +925,45 @@ class PaymentService:
         # P47/BE-P47-M2: the return entry — the released slice's money
         # moves back from the AR/AP control account to the deposit
         # account (the allocation is gone from the subledger, so the
-        # ledger must release the matching control-account leg). Bounded
-        # by the payment's cleared deposit flow (how much ever moved
-        # deposit -> AR/AP and has not moved back): an old-model payment
-        # (or a fully-allocated-at-creation payment with no deposit leg)
-        # derives 0 and posts nothing — its old semantics are preserved.
-        _standing, cleared_deposit = PaymentService._deposit_flows(org_id, payment)
-        returning = min(old_amount, cleared_deposit)
+        # ledger must release the matching control-account leg).
+        # P48/BE-P48-M3: the bound is the released slice's RECOGNITION,
+        # wherever it was posted — at CREATION (the create payload's
+        # allocation-aware posting) or through a later CLEARING — never
+        # the clearing flow alone (the creation-recognized slice was
+        # invisible to the old bound, so releasing an initial allocation
+        # left the AR/AP leg credited with no allocation backing it).
+        # P48/BE-P48-M2: the released slice is its stored BASE amount
+        # (base_allocated_amount), never the payment-currency amount.
+        # The identity every payment entry set maintains (R + S =
+        # base_amount: each entry posts its AR/AP leg or its deposit leg
+        # against the bank leg) derives the recognized total without
+        # walking account identities:
+        #   recognized = base_amount - standing
+        # and the recognition the SURVIVING allocations still need:
+        #   surviving base total. The released recognition is the excess:
+        #   returning = min(released base, max(recognized - surviving, 0)).
+        # Compat: a payment whose entries carry NO deposit line (the
+        # old-model shape — and its byte-identical twin, the
+        # fully-allocated-at-creation payment) never re-raises the
+        # control-account leg without attribution: returning = 0 (the
+        # registered INFO-48-1 residual; the old semantics preserved).
+        _standing, _cleared = PaymentService._deposit_flows(org_id, payment)
+        released_base = allocation.base_allocated_amount
+        if _standing == 0 and _cleared == 0:
+            returning = Decimal("0.0000")
+        else:
+            surviving_base = sum(
+                (
+                    a.base_allocated_amount
+                    for a in PaymentAllocation.objects.filter(payment=payment)
+                ),
+                Decimal("0.0000"),
+            )
+            recognized = payment.base_amount - _standing
+            returning = min(
+                released_base,
+                max(recognized - surviving_base, Decimal("0.0000")),
+            )
         if returning > 0:
             from apps.journal.services import JournalService
 
@@ -1026,7 +1089,16 @@ class PaymentService:
         # same transaction — a failing allocation rolls the payment AND
         # its entry back together); the remainder lands on the deposit
         # account the seeded CoA carries for every org.
-        allocated = money(initial_allocated or Decimal("0.0000"))
+        # P48/BE-P48-M2: the allocated total converts to the BASE basis
+        # (x exchange_rate, the base_allocated_amount formula) — the
+        # pre-P48 code posted the payment-currency sum as the AR/AP leg
+        # against the base-currency bank line, so an FX payment's AR leg
+        # and deposit remainder were cross-currency nonsense at any
+        # rate != 1. One basis per thread (the P33 precedent): every leg
+        # of this entry is base.
+        allocated = money(
+            money(initial_allocated or Decimal("0.0000")) * payment.exchange_rate
+        )
         remainder = money(payment.base_amount - allocated)
 
         # Get bank account's GL account
