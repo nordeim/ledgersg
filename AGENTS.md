@@ -2,16 +2,44 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-11-27 — P24 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P24 and the README status table for the
+Current Status (2026-11-30 — P50 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P50 and the README status table for the
 live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 101 / P49 —
-the fresh-host substrate truth; ZERO production source files in the
-diff [the fixes are the substrate tooling + the e2e helper + the
-docs]: the bootstrap script's documents queries spoke a filter param
+Current truth (all gates executed and green, session 104 / P50 —
+the substrate-contract completion; ZERO production source files in the
+diff [the changes are the substrate tooling + the p50 probe + the p47
+probe fix + the docs]; the standing gate scripts/p50-probe-substrate-
+contract.js builds three scratch-org recovery states and runs the REAL
+bootstrap against each — all 3 broken on the base tree for distinct
+named reasons, all 3 green on the remediated script: the step-4b guard
+counts APPROVED credit notes, never "any row" [executed: a VOID-only-CN
+org re-ran to a GREEN "reused: 1 existing" echo with ZERO APPROVED CNs];
+the step-4a pick is cap-aware [total_incl − Σ non-VOID CN total_incl ≥
+218.00 — executed: the newest-invoice pick died on the cumulative cap
+while an older invoice carried the headroom; the registered INFO-49-1
+closed]; the CN's contact derives from the picked invoice's own
+contact_id [the E2E-P49-M2 fix mirrored; executed: the same-contact
+400]. The M4 loud-failure completion caught TWO latent defects on its
+first executed run: the contact-profile PATCH's Peppol ID was NEVER
+valid [019234 → 0195:519234567K — the §9 step-3 truthful profile never
+landed on any fresh host] and the F5 return-creation id extraction read
+the wrong envelope [the LIST envelope — the §9 step-5 compute never
+ran; now results[0].id + the COMPUTED assertion]. M7: the P47 probe's
+UTC `today` lagged the server's org-local date (TIME_ZONE Asia/
+Singapore) in the 16:00-24:00 UTC window [executed: the probe failed by
+exactly the org-local-dated converted invoice's 10.90; the probe now
+computes the SGT date]. The GREEN gate: the dev DB wiped → schema →
+FIXED bootstrap [every echo a proven state] → substrate asserted
+[CN-00001 APPROVED 218.00 · the truthful profile landed · F5 COMPUTED]
+→ e2e:full 48/48 first-run + the probe 3/3. Full matrix exact: 1199P ·
+779/779 · ruff 148/73 · rls 13/13 · mobile-nav 17/17 + translate PASS ·
+CSP 5/5 · the P46/P47/P48 probes re-PASS · .env.example zero-drift) —
+carries forward the P49 fresh-host substrate truth (session 101; ZERO
+production source files in the diff [the fixes are the substrate
+tooling + the e2e helper + the docs]): the bootstrap script's documents queries spoke a filter param
 the API does not read — `?document_type=` where the documents view
 reads `type` (the API guide's documented contract, spoken correctly
 by every web client and every other e2e spec) — so on a fresh host
@@ -265,11 +293,13 @@ unchanged — zero FE source files in the diff):
   a11y batch (the Reference name, the keyboard-reachable CSV import,
   the loader live regions, the payment-card keyboard contract, the
   reconcile aria-pressed), the timezone-safe date helpers
-- E2E: 46 specs (11 always-green + 35 backend-gated); live run 46P/0F/0S
-green INCLUDING the fresh-DB first-run proof (re-proven session 50 /
-P26: drop + recreate the dev DB → one §9 bootstrap run → the FIRST
-test:e2e:full = 43/43, 0 skipped — the new invoices-pagination spec
-stocks its own fodder through the public API, the P25 lesson applied
+- E2E: 48 specs (11 always-green + 37 backend-gated); live run 48P/0F/0S
+green INCLUDING the fresh-DB first-run proof (re-proven session 101 /
+P49 and session 104 / P50: drop + recreate the dev DB → one §9
+bootstrap run → the FIRST test:e2e:full = 48/48, 0 skipped — the P49
+fixed bootstrap lands the APPROVED credit note on a cold start, and the
+P50 guards speak the contract on every re-run state — the probe
+scripts/p50-probe-substrate-contract.js pins the recovery paths)
 at design time; P26 +2 the credit-notes journey, P41 +1 the
 converted-link journey — both self-stocked through the public API);
 CI runs the always-green 11
@@ -2700,6 +2730,68 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-30 P50 Sprint — New Patterns & Lessons (session 104)
+
+### The Guard Must Speak The Contract — A Guard Counting A Superset Of The Contract's Predicate Is A Green Echo Over A Broken State, And A Recovery Path Is Only Proven By Executing The State It Recovers From
+
+The P49 sprint fixed the bootstrap's filter PARAM; the P50 sprint found
+the same mask class in the bootstrap's guard PREDICATE: the step-4b
+CN_COUNT guard counted ANY credit note (`?type=SALES_CREDIT_NOTE` with
+no status filter) while the substrate contract — DEPLOYMENT §11's own
+assertion — is "an APPROVED credit note exists". Executed: an org whose
+only credit note was VOID (the state a voided substrate CN or an
+interrupted create-approve window leaves) re-ran the script to a GREEN
+"credit note OK (reused: 1 existing)" echo while ZERO APPROVED credit
+notes existed. The lesson generalizes the P49 one: a guard that counts
+a SUPERSET of the contract's predicate (any-row vs APPROVED-row) is a
+green echo over a broken state — the guard must query EXACTLY the
+contract's predicate, and a non-numeric count (a failed or malformed
+response collapsing to an empty string) must be LOUD, because an empty
+string satisfies every "else" branch.
+
+The second lesson: the reuse branches of an idempotent tooling script
+are its RECOVERY PATHS, and a recovery path is only proven by executing
+the state it recovers from. The fresh-host walk (the P49 GREEN gate)
+proves the creation path; it says nothing about the re-run states —
+the voided-CN org, the interrupted create-approve window, the
+small-newest-invoice substrate, the another-contact's-invoice
+substrate. The standing gate scripts/p50-probe-substrate-contract.js
+builds each state on a scratch org through the public API and runs the
+REAL script against it — 3 scenarios, each broken on the base tree for
+a distinct named reason, each green on the remediated script. A
+substrate tool's contract is "the data exists after this runs" — on
+EVERY state the tool can be run against, not just the virgin one.
+
+The third lesson: loud-failure hardening PAYS FOR ITSELF ON THE FIRST
+RUN. Making the bootstrap's four remaining masked calls
+(`> /dev/null || true`) loud caught TWO latent defects the masks had
+hidden for good, in the very first executed run: the contact-profile
+PATCH's Peppol ID was never valid (the scheme 019234 is not one of
+0195/0088/0060/9901 — the §9 step-3 "truthful profile" never landed on
+ANY fresh host, and the p11 contacts spec never noticed because it
+PATCHes its own valid values over the same contact), and the F5
+return-creation id extraction read `d.get("id")` off the LIST envelope
+`{message, count, results[]}` — always empty, so the §9 step-5 compute
+NEVER ran (the return stayed DRAFT forever; no spec depended on it, so
+nothing failed). A masked failure is not a tolerated failure — it is a
+defect you have not met yet; the P25 convention (capture the response,
+exit 1) should cover every contract-bearing call in a substrate tool,
+and the two catches prove why.
+
+The fourth lesson: server-local time is part of the contract. The P47
+probe's UTC `today` lagged the server's org-local date (TIME_ZONE
+Asia/Singapore, USE_TZ=true — the dashboard and the convert flow both
+run on `timezone.localdate()`) in the 16:00-24:00 UTC window: a
+converted invoice stamped 2026-11-30 org-local while UTC was 11-29
+16:45 split the probe's arithmetic across two dates — the aged
+report's as-at contract (correctly) excluded the row the probe's
+unbounded sum included, and the probe failed by exactly the converted
+invoice's 10.90. Every prior probe run (P47-P49) executed before 16:00
+UTC, where the two dates coincide — a timezone-window flaw that only
+fires in one-third of the day. A probe that compares two server
+surfaces must compute time the way the SERVER does, not the way the
+probe's own machine does.
 
 ## 2026-11-29 P49 Sprint — New Patterns & Lessons (session 101)
 

@@ -6,6 +6,42 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
+(2026-11-30, session 104 / P50) was re-verified on a RECOVERED sandbox
+(the PG data directory SURVIVED the recycle — the §3 recycled-host
+recovery block below was walked live: the stale postmaster.pid removed,
+WAL recovery ran, the roles + both databases + the v1.2.2 schema
+intact; Redis + the venv + node_modules re-provisioned) and then
+re-walked the COLD-START path end to end a SECOND time (the dev
+database wiped → the schema reloaded → the FIXED bootstrap, every
+step's echo a proven state → the substrate asserted → `npm run
+test:e2e:full` **48/48 first-run**). That re-walk shipped the P50
+headline — the substrate-contract completion: the bootstrap's guards
+now speak the substrate contract on EVERY re-run state, not just the
+fresh host. The step-4b guard counts **APPROVED** credit notes (never
+"any row" — pre-P50 a VOID-only-CN org re-ran the script to a GREEN
+"reused" echo while zero APPROVED credit notes existed), the step-4a
+pick is **cap-aware** (`total_incl − Σ non-VOID credit-note totals ≥
+218.00` — the P14/H-4 cumulative cap; pre-P50 the newest-invoice pick
+could die on the cap while an older invoice carried the headroom), and
+the CN's contact derives from the picked invoice's own row (the
+same-contact rule). The loud-failure completion caught two latent
+defects the old masks had hidden for good — the contact-profile
+PATCH's Peppol ID was never valid (the §9 step-3 truthful profile
+never landed on any fresh host; now `0195:<UEN>`), and the F5
+return-creation id extraction read the wrong envelope (the §9 step-5
+compute never ran; the return stayed DRAFT forever; now
+`results[0].id` + a COMPUTED assertion). The recovery paths are
+PROVABLE: `node scripts/p50-probe-substrate-contract.js` builds three
+scratch-org recovery states and runs the real bootstrap against each —
+3/3 green on the remediated script (all 3 broken on the base tree).
+The full gate matrix re-executed on the remediated tree: backend
+**1199P/0F/5S (unchanged — zero production source files in the
+diff)**, vitest **779/779 (92 files)**, live e2e **48/48 first-run on
+the re-bootstrapped substrate**, rls_smoke 13/13, mobile-nav 17/17 +
+the `translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the
+P46/P47/P48 probes all re-PASS (the P47 probe with its timezone-window
+fix — a probe comparing server surfaces must compute time the way the
+server does). The prior revision
 (2026-11-29, session 101 / P49) was re-verified on a FULLY REBUILT
 sandbox (the recycle lost EVERYTHING — the PG data directory included,
 so this session walked the complete fresh-install path from §1: the
@@ -604,6 +640,18 @@ export E2E_API_URL=http://127.0.0.1:8000 E2E_DEMO_EMAIL=demo@ledgersg.sg \
 # compute). Run it once on a fresh database:
 bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 
+# P50/TOOLING-P50-M1..M6 — the bootstrap is now RECOVERY-COMPLETE: its
+# guards speak the substrate contract on every re-run state (the step-4b
+# guard counts APPROVED credit notes; the step-4a pick is cap-aware; the
+# CN's contact derives from the picked invoice), every contract-bearing
+# call fails LOUD (the invoice approve, the contact-profile PATCH — whose
+# Peppol ID payload was never valid pre-P50, so the step-3 truthful
+# profile never landed on any fresh host — the fodder create/approve, and
+# the F5 compute, whose id extraction read the wrong envelope pre-P50 so
+# the compute never ran). The recovery paths are pinned by the standing
+# gate: node scripts/p50-probe-substrate-contract.js (3 scratch-org
+# scenarios against the real script — all green).
+#
 # P49/TOOLING-P49-M1 — ASSERT the substrate after the bootstrap (the
 # one-liner this checklist gained the hard way: the pre-P49 script's
 # documents queries spoke `?document_type=`, a param the API does not

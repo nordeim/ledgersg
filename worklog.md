@@ -1,5 +1,148 @@
 # LedgerSG — Worklog
 
+## 2026-11-30 — Session 104 / P50 — The Substrate-Contract Completion (The Bootstrap's Guards Speak the Contract on Every Re-Run State)
+
+**Base:** `be8d581e` (main — post-P49 + the session-102/103 logs) · **Plan:**
+`docs/REMEDIATION_PLAN_2026-11-30_P50.md` · **Report:**
+`docs/REMEDIATION_2026-11-30_P50_REPORT.md` · **Session log:**
+`docs/session_104.md`
+
+### The environment (RECOVERED — the PG data directory survived the
+### recycle; the processes did not)
+
+The §3 recycled-host recovery path walked live: the stale postmaster.pid
+removed, WAL recovery ran, the roles + both databases + the v1.2.2 schema
+intact (the P49 substrate CN-00001 APPROVED 218.00 still there); Redis
+8.x rootless re-provisioned, the backend venv + web node_modules +
+Playwright chromium 1208 re-provisioned, both backends (:8000, :8001 as
+`ledgersg_app`) + the web dev server (:3000) daemonised via
+`scripts/daemonize.py`. The cold-start walk later in the sprint wiped and
+rebootstrapped the dev database.
+
+### The baseline (reproduced on the base tree — every gate exact)
+
+backend **1199P/0F/5S** · vitest **779/779 (92 files)** · tsc 0 ·
+eslint 0E/0W · ruff 148/73 exact · lint-mechanical 0 · npm audit 0 ·
+rls_smoke 13/13 · mobile-nav 17/17 (the sixty-eighth settlement) + the
+translate probe PASS · build:server + prod-CSP 5/5 · the P46/P47/P48
+probes PASS · e2e:full **48/48** on the survived substrate · the
+`.env.example` sweep zero-drift both templates.
+
+### The audit (Mode C — every finding reproduced by execution before
+### the plan)
+
+- **TOOLING-P50-M1 (High):** the step-4b `CN_COUNT` guard counted ANY
+  credit note while the substrate contract (DEPLOYMENT §11's own
+  assertion) is "an APPROVED credit note exists" — executed (scratch
+  org S1): an org whose only CN was VOID re-ran the script to a GREEN
+  "reused: 1 existing" echo while **0 APPROVED credit notes existed**
+  (the P49 mask class through a different predicate). Plus the
+  empty-count mask: jsonget's `|| true` turns a malformed response into
+  an empty count that satisfies the else-branch.
+- **TOOLING-P50-M2 (Medium — the registered INFO-49-1, closed):** the
+  step-4a reuse picked the NEWEST APPROVED invoice with zero regard to
+  the P14/H-4 cumulative-cap headroom — executed (S2): with an old
+  1000.00 invoice and a new 100.00 one, the pick handed the NEW one and
+  the CN creation died `400 "Cumulative credit (218.00) exceeds the
+  original invoice total (109.00)"` while the old carried 1090.00 of
+  headroom.
+- **TOOLING-P50-M3 (Medium):** the CN creation passed
+  `contacts.results[0]` regardless of the picked invoice — the exact
+  P14/H-4 gap P49 closed in the p11 helper — executed (S3): `400 "The
+  credit note contact must match the original invoice's contact."`
+- **TOOLING-P50-M4 (Low) + its catches M5/M6:** the remaining masked
+  calls (the invoice approve, the contact PATCH, the fodder
+  create/approve, the F5 compute) went loud — and the hardening's FIRST
+  executed run caught two latent defects the masks had hidden for good:
+  **M5** the profile PATCH's Peppol ID `019234:Demo Trading Pte Ltd` was
+  NEVER valid (the schemes are 0195/0088/0060/9901) — the §9 step-3
+  truthful profile NEVER landed on any fresh host; **M6** the F5
+  return-creation response is the LIST envelope, so the pre-P50
+  `d.get("id")` was always empty and the §9 step-5 compute NEVER ran
+  (the return stayed DRAFT forever).
+- **TOOLING-P50-M7:** the P47 probe's UTC `today` lagged the server's
+  org-local date (TIME_ZONE Asia/Singapore) in the 16:00-24:00 UTC
+  window — executed: a converted invoice stamped 2026-11-30 org-local
+  while UTC was 11-29 16:45 split the probe's arithmetic across two
+  dates (the aged report's as-at contract correctly excluded the row;
+  the probe's unbounded sum included it) — the probe failed by exactly
+  10.90. Fixed: the probe computes the SGT date the way the server does.
+
+### TDD (execution-level RED → GREEN — the standing gate
+### `scripts/p50-probe-substrate-contract.js`)
+
+**RED (executed + preserved):** the probe builds three scratch-org
+recovery states through the public API (S1 the VOID-only-CN org, S2 the
+small-newest-invoice org, S3 the another-contact's-invoice org) and runs
+the REAL bootstrap script against each — **3 of 3 broken on the base
+tree**, each for a distinct named reason (the green echo over 0 APPROVED
+CNs; the cumulative-cap 400 on the wrong invoice; the same-contact 400).
+
+**GREEN:** the guard counts APPROVED CNs (the exact §11 query) + a
+non-numeric count exits 1; the pick walks the APPROVED list and takes
+the first row with `total_incl − Σ(non-VOID CN total_incl against it) ≥
+218.00` (the backend's own formula), falling back to the fresh-invoice
+branch; the CN's contact is the picked row's own `contact_id`; the four
+masked calls capture + exit 1 (and the M5 payload + M6 envelope fixes
+landed); the probe **3/3 PASS**.
+
+**The GREEN gate — the cold-start path re-walked end to end:** the dev
+DB dropped (WITH FORCE) → recreated → the v1.2.2 schema reloaded (30/47
+verification queries exact) → both backends restarted → the FIXED
+bootstrap (every step's echo a proven state: invoice APPROVED, CN
+APPROVED, the truthful profile landed — `uen 519234567K · gst
+M9123456X · peppol 0195:519234567K` — the F5 return COMPUTED, net
+117.00) → the §11 substrate assertion (CN-00001 APPROVED 218.00) →
+**e2e:full 48/48 first-run (3.1m)**.
+
+### The full matrix on the remediated tree
+
+backend **1199P/0F/5S** (unchanged — zero backend files) · vitest
+**779/779 (92 files)** · tsc 0 · eslint 0E/0W · rls_smoke **13/13** ·
+mobile-nav **17/17** (the sixty-ninth settlement) + the `translate`
+probe PASS · the P46 marker-reuse probe re-PASS · the P47
+AR-reconciliation probe re-PASS (with the M7 fix) · the P48
+posting-basis probe re-PASS · the P50 probe **3/3** · build:server
+green + prod-CSP **5/5** · ruff **148/73** exact · lint-mechanical 0 ·
+npm audit 0 · the coverage ratchet green · 8 DOM-verified +
+pixel-verified screenshots (352-359, variance 5425-6136).
+
+### The standing verdicts (re-settled)
+
+- **Mobile nav: working as expected, NO TailwindCSS v4 bug** — 17/17
+  (the sixty-eighth + sixty-ninth settlements) + the `translate` probe
+  PASS; the trap-4 site statically clean; the
+  `nextjs16-tailwind4`/`tailwind-patterns` skills consulted.
+- **Vitest + Playwright suites: in place and current** — the configs
+  drive 779 unit specs (92 files) + 48 e2e specs, all green; the
+  coverage ratchet green. No config changes required.
+- **`.env.example`: zero drift both templates** — 17/17 backend vars
+  read (the 2 framework-read exceptions verified), the web's 2 LIVE
+  vars read; the P50 surfaces read no environment variable.
+
+### The docs truth pass
+
+README (the §Test-Suites code blocks' stale counts corrected: 1034 →
+1199, 698 → 779/92 files, 29 → 37, 43 → 48 + the P50 milestone + the
+Overall row P0–P50), CLAUDE 2.51.0, AGENTS (the header truths + the
+stale E2E bullet corrected [46/35/46P → 48/37/48P] + the line-5 date
+label + the P50 lesson: the guard-must-speak-the-contract lesson), SKILL
+2.37.0, PAD 3.40.0 (the handbook's stale expected outputs 647/398 →
+1199/779 + the Key Metrics heading + the 29-tables/30-relations
+wording), DEPLOYMENT (the P50 revision note + §9's recovery-complete
+note), the API guide (the P50 Addendum — NO version bump; the
+substrate-tooling surfaces the bootstrap consumes, pinned), ci.yml, the
+worklog + the session-104 log + the P50 report.
+
+### Suggested next
+
+INFO-50-1 (the p11 helper's `postedInv` predicate is cap-aware in the
+`amount_paid` dimension but not the credited dimension); INFO-48-1 (the
+persisted-recognition-state question); INFO-48-2 (the currency-allocation
+model); the accumulated-substrate reset (INFO-46-2 — now orthogonal: the
+P50 fix makes every accumulated re-run recoverable); the standing ruff
+UP batch (its mypy-gate precondition).
+
 ## 2026-11-29 — Session 101 / P49 — The Fresh-Host Substrate Truth (The Bootstrap's Silent Filter-Param Break + The E2E Helper's Contact-Consistency Gap)
 
 **Base:** `986f6788` (main — post-P48 + the session-99/100 logs) · **Plan:**

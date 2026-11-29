@@ -1,8 +1,9 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.39.0
-> **Last Updated**: 2026-11-29
+> **Version**: 3.40.0
+> **Last Updated**: 2026-11-30
+> **P50 note**: the substrate-contract completion — the bootstrap's guards now speak the substrate contract on every re-run state, execution-proven by the new standing gate `scripts/p50-probe-substrate-contract.js` (3 scratch-org recovery states, all 3 broken on the base tree for distinct named reasons, all 3 green on the remediated script): the step-4b guard counts APPROVED credit notes (never \"any row\" — executed: a VOID-only-CN org re-ran the script to a GREEN \"reused: 1 existing\" echo while ZERO APPROVED CNs existed), the step-4a pick is cap-aware (total_incl − Σ non-VOID CN total_incl ≥ 218.00 — the backend's own P14/H-4 formula; the registered INFO-49-1 closed), and the CN's contact derives from the picked invoice's own contact_id (the E2E-P49-M2 fix mirrored); the M4 loud-failure completion caught two latent defects on its first executed run — the contact-profile PATCH's Peppol ID was never valid (019234 → 0195:519234567K — the §9 step-3 truthful profile never landed on any fresh host) and the F5 return-creation id extraction read the wrong envelope (the LIST envelope — the §9 step-5 compute never ran; the return stayed DRAFT forever; now results[0].id + the COMPUTED assertion); plus M7 — the P47 probe's UTC `today` lagged the server's org-local date (TIME_ZONE Asia/Singapore) in the 16:00-24:00 UTC window (the probe now computes the SGT date) — the GREEN gate is the cold-start path re-walked (the dev DB wiped → the schema reloaded → the FIXED bootstrap with every echo a proven state → the substrate asserted: CN-00001 APPROVED 218.00, the truthful profile landed, the F5 return COMPUTED → e2e:full 48/48 first-run) — zero production source files in the diff — see `docs/REMEDIATION_PLAN_2026-11-30_P50.md`.\n"
 > **P49 note**: the fresh-host substrate truth — the demo-substrate bootstrap script's documents queries spoke a filter param the API does not read (`?document_type=` where the documents view reads `type` — the API guide's documented contract), so on a fresh host the CN_COUNT guard counted ALL documents (13 ≠ 0), the CN-creation block was skipped entirely (its success echo masking the skip), and the substrate shipped WITHOUT its APPROVED credit note — the p11 e2e trio failed 45/48 on every cold start while every accumulated-substrate run stayed green (the INFO-46-2 mask, 25+ sessions); fixed: the 4 script sites speak `?type=` + the CN creation/approve fail LOUD (the P25 convention) + the p11 e2e helper derives the CN's contact from its original invoice's own contact_id (the P14/H-4 same-contact rule); the GREEN gate is the cold-start path re-walked end to end (the dev DB wiped → the v1.2.2 schema reloaded → the FIXED bootstrap → the substrate asserted through the API → e2e:full 48/48 first-run) — zero production source files in the diff; the DEPLOYMENT §11 checklist gains the substrate assertion one-liner — see `docs/REMEDIATION_PLAN_2026-11-29_P49.md`.
 > **P48 note**: the posting-basis truth — the creation-recognition double-post fixed (a payment created WITH partial allocations posts its allocated slice's AR/AP leg exactly ONCE: the create-payload allocations' leg is posted at creation, and the follow-on allocate() call inside create_*_with_allocations no longer posts a spurious clearing for the same slice — execution-proven on the base tree: a 100.00 payment with 40.00 allocated posted 2 entries, AR net −80.00 (should be −40.00), 2510 net +20.00 (should be +60.00), silently, on the receive/make-payment forms' own inline-allocation path; live-proven fixed by scripts/p48-probe-posting-basis.js) + the FX-basis consistency (every posting leg in the BASE currency — the initial-allocated total, the allocate clearing bound, and the unallocate released slice all convert through the PaymentAllocation.base_allocated_amount formula; at exchange_rate != 1 the pre-P48 code posted cross-currency amounts) + the unallocate recognition (the release path returns the creation-backed slice — the return bound derives from the entry identity R + S = base_amount; the old-model shape keeps returning 0, the P47 compat contract preserved) — see `docs/REMEDIATION_PLAN_2026-11-29_P48.md`.
 > **P47 note**: the AR-reconciliation truth — the credit-note netting (the P8 allocation-model decision shipped as per-document netting: each approved CN's unapplied amount nets against ITS original invoice in the aged AR/AP + the dashboard's outstanding figures, the original's own bucket, floored at 0 per invoice, as-at-bounded, both sides symmetric — the control account and the per-invoice subledger finally agree) + the deposit-based payment posting (an unallocated payment's remainder posts to 2510 Deposits Received / 1410 Deposits Paid, never the AR/AP control account; allocate() posts the deposit clearing, unallocate() the return, void() reverses the whole entry set; an old-model payment derives deposit balance 0 and keeps its old semantics) + the e2e self-sufficiency fix (the credit-notes journey's own find-or-create DRAFT CN pinned through the list's search — robust against the accumulated VOID rows) — see `docs/REMEDIATION_PLAN_2026-11-29_P47.md`.
@@ -69,7 +70,7 @@
 
 **LedgerSG** is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs. It eliminates the complexity of IRAS compliance through a "SQL-First" design philosophy and a distinctive "Illuminated Carbon" neo-brutalist UI.
 
-### Key Metrics (P48, 2026-11-29)
+### Key Metrics (P50, 2026-11-30)
 | Metric | Value | Details |
 |--------|-------|---------|
 | **Test Coverage** | **2,026 Tests Passing** | 1199 Backend + 779 Frontend unit + 48 e2e (11 always + 37 backend-gated; 48/48 live-green, deterministic, incl. the fresh-DB first-run proof + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block) + the 13-step runtime-role smoke |
@@ -342,7 +343,7 @@ class InvoiceService:
 | `invoicing` | Sales/purchases, contacts | `document`, `document_line`, `document_attachment` | 3 |
 | `banking` | Cash management | `bank_account`, `payment`, `payment_allocation`, `bank_transaction` | 4 |
 | `audit` | Immutable audit trail | `event_log`, `org_event_log` (view) | 2 |
-| **Total** | | | **30 tables** |
+| **Total** | | | **30 relations** (29 tables + 1 view — the §4 verification query counts both) |
 
 ### RLS Policies
 Every tenant-data table has RLS enabled (schema v1.2.0 §17 completed the
@@ -421,8 +422,8 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # Run Tests
 pytest --reuse-db --no-migrations
 
-# Expected Output:
-# ============================= 647 passed, 0 failed, 5 skipped =============================
+# Expected Output (post-2026-11-29 P48, re-proven P50):
+# ============================= 1199 passed, 0 failed, 5 skipped =============================
 # (P1 fixed the 26 documented fixture failures; the suite has been fully green since)
 ```
 
@@ -433,10 +434,10 @@ pytest --reuse-db --no-migrations
 cd apps/web
 npm test
 
-# Expected Output:
-# Test Files: 37 passed (37)
-# Tests: 398 passed (398)
-# Duration: ~60s
+# Expected Output (post-P48, re-proven P50):
+# Test Files: 92 passed (92)
+# Tests: 779 passed (779)
+# Duration: ~125s
 ```
 
 ---
