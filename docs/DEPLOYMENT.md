@@ -6,6 +6,22 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
+(2026-11-29, session 98 / P48) was re-verified on a REBUILT sandbox (the
+recycle lost the processes; the DATA survived): PG 17 recovered through the
+documented recycled-host recovery block below (the `pg_notify` housekeeping
+directories recreated, the stale postmaster.pid removed, WAL recovery ran,
+NO data loss — the roles, both databases, the v1.2.2 schema [38 dev tables /
+47 money columns], and the demo substrate intact), Redis 8.0.2 reinstalled
+rootless, the venv + node_modules + Playwright 1208 re-provisioned per
+§6/§9, and the full gate matrix re-executed on the remediated tree: backend
+**1199P/0F/5S (+12 the P48 posting-basis gates — the creation-recognition
+double-post, the FX basis, the unallocate recognition)**, vitest **779/779
+(92 files)**, live e2e **48/48**, rls_smoke 13/13, mobile-nav 17/17 + the
+`translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the P48 live
+contract verified through the real API (`scripts/p48-probe-posting-basis.js`
+PASS — a partial-allocation-at-creation payment posts its allocated slice's
+AR leg exactly once: AR −20.00, bank +50.00, 2510 −30.00, the void restores
+every account). The prior revision
 (2026-11-29, session 93 / P46) was re-verified on a REBUILT sandbox (the
 recycle lost the processes; the DATA survived): PG 17 recovered through the
 documented recycled-host recovery block below (the `pg_notify` housekeeping
@@ -13,7 +29,7 @@ directories recreated, WAL recovery ran, NO data loss — the roles, both
 databases, and the v1.2.2 schema intact: 30 domain tables + 47 numeric(19,4)
 columns in `test_ledgersg_dev`), Redis 8.0.2 reinstalled rootless, the venv
 + node_modules + Playwright 1208 re-provisioned per §6/§9, and the full
-gate matrix re-executed on the remediated tree: backend **1187P/0F/5S (+16 the P47 netting + deposit-posting gates)
+gate matrix re-executed on the remediated tree: backend **1171P/0F/5S
 (unchanged — zero backend files in the P46 diff)**, vitest **779/779
 (92 files)**, live e2e **48/48**, rls_smoke 13/13, mobile-nav 17/17 + the
 `translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the P46 live
@@ -431,7 +447,13 @@ python manage.py check     # 0 errors (1 known django_ratelimit W001)
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-11-29 P47): 1187 passed, 0 failed, 5 skipped
+# expected (post-2026-11-29 P48): 1199 passed, 0 failed, 5 skipped
+# (+12 the P48 gates: the posting-basis truth — the creation-recognition
+# double-post fixed [a payment created WITH partial allocations posts its
+# allocated slice's AR/AP leg exactly once] + the FX-basis consistency
+# [every posting leg in the base currency] + the unallocate recognition
+# [the release path returns the creation-backed slice];
+# +16 the P47 gates: the netting + the deposit-based posting)
 # (+5 the P45 gates: the documents list's related_document_id filter —
 #  the already-credited query the credit-note creation UI consumes;
 #  unchanged by P41–P44 on the counts they carried — FE-only sprints,

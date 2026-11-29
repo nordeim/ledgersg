@@ -1,5 +1,147 @@
 # LedgerSG — Worklog
 
+## 2026-11-29 — Session 98 / P48 — The Posting-Basis Truth (The Creation-Recognition Double-Post + The FX Basis + The Unallocate Recognition)
+
+**Base:** `487df515` (main — post-P47 + the session-96/97 logs) · **Plan:**
+`docs/REMEDIATION_PLAN_2026-11-29_P48.md` · **Report:**
+`docs/REMEDIATION_2026-11-29_P48_REPORT.md` · **Session log:**
+`docs/session_98.md`
+
+### The environment (REBUILT this session — the recycle lost the
+### processes; the DATA survived)
+
+The workspace had been reset (a fresh clone); rootless PG 17 recovered
+through the documented P39 recycled-host recovery block (the
+`pg_notify` housekeeping directories recreated, the stale
+postmaster.pid removed, WAL recovery ran — "redo done" in the log —
+zero data loss: the roles, both databases, the v1.2.2 schema [38 dev
+tables / 47 money columns], the demo substrate intact [122 documents]);
+Redis 8.0.2 reinstalled rootless (PONG); the venv + node_modules +
+Playwright chromium 1208 re-provisioned; both backends (:8000, :8001
+as `ledgersg_app`) + the web dev server (:3000) daemonised via
+`scripts/daemonize.py` (one provisioning lesson: the daemonizer's
+`<cwd>` runs the command AFTER chdir — absolute interpreter paths).
+
+### The baseline (the documented P47 state holds, all exact)
+
+backend **1187P/0F/5S (61.61s)** · vitest **779/779 (92 files)** ·
+tsc 0 · eslint **0E/0W** · live e2e:full **48/48 (3.5m) — first-run
+green** · rls_smoke **13/13 as `ledgersg_app`** · mobile-nav **17/17**
+(the sixty-fourth settlement) + the `translate` probe PASS ·
+lint-mechanical exit 0 · production ruff **148** / tests **73** exact ·
+npm audit 0 · build:server + prod-CSP **5/5** · the P47
+AR-reconciliation probe PASS (aged AR nets 15,870.40 − 272.50 =
+15,597.90; the dashboard matches; an unallocated 12.34 posts AR net
+delta 0.00) · the P46 marker-reuse probe PASS.
+
+### The audit (Mode C — the P47 posting surfaces; every finding
+### reproduced by execution before the plan)
+
+The netting surfaces (aged + dashboard), the void path, and the e2e
+self-sufficiency fix re-read clean; the `.env.example` sweep zero-drift
+both templates; the full-surface live walk + money walk clean (the
+INFO-45-1 class only) with the money truths internally consistent at
+the report level — but the entry-level audit found THREE defects the
+report-level gates cannot see, each reproduced by running the suspect
+path through the real service on the base tree (scratch probes):
+
+- **BE-P48-M1 (High) — the creation-recognition double-post:**
+  `create_*_with_allocations` posts the create payload's allocations'
+  AR/AP leg at creation, THEN the follow-on allocate() call posts a
+  clearing for the same slice (bounded by the deposit standing alone,
+  which cannot see the creation entry's recognition). Probe: a 100.00
+  payment with 40.00 allocated at creation → 2 entries, AR net −80.00
+  (should be −40.00), 2510 net +20.00 (should be +60.00). Real-user-
+  reachable: the receive/make-payment forms submit inline allocations
+  with the create payload (the common partial-payment case). Silent.
+- **BE-P48-M2 (Medium) — the FX-basis mismatch:** at exchange_rate != 1
+  the P47 arithmetic mixed the payment-currency and base-currency bases
+  in the posting legs and both min() bounds. Probe: USD 1,000.00 @
+  1.35 with 600.00 allocated → AR −1,200.00 / 2510 +150.00 (should be
+  −810.00 / +540.00).
+- **BE-P48-M3 (Medium) — the unallocate recognition:** the release
+  path's return bound counted only the clearing flow, so releasing a
+  creation-recognized slice left the AR/AP leg credited with no
+  allocation backing it (entangled with M1 on the base tree — the
+  spurious clearing masked it).
+
+### TDD
+
+**RED:** `apps/banking/tests/test_payment_deposit_posting_p48.py` —
+12 gates (7 RED on the base tree for the right reasons — the
+failure outputs name the defects; 5 controls green on both trees: the
+fully-allocated compat contract, the later-allocation unallocate, the
+old-model unallocate, the fully-allocated-at-creation residual, the
+void regression). The gates assert the totals across ALL the payment's
+entries (the source_id join + the reversals) — the P47 gate class that
+asserted only the creation entry was exactly what let the double-post
+through.
+
+**GREEN:** (M1) `allocate(initial=True)` — the create payload's own
+allocations skip the clearing (their AR/AP leg is already posted at
+creation); `create_*_with_allocations` pass the flag. (M2) every
+posting leg in the base currency — the initial total, the clearing
+bound, and the released slice all convert through the
+`base_allocated_amount` formula (allocated × rate). (M3) the unallocate
+return bound derives from the entry identity (R + S = base_amount):
+`min(released base, max(recognized − surviving allocations' base, 0))`
+for payments carrying deposit flows; 0 for the old-model shape (the
+P47 compat contract preserved byte-for-byte).
+
+**Alignment:** ZERO existing gates needed alignment — the full suite
+greened 1187 → **1199P/0F/5S** on the first run (the P47 gates assert
+the creation entry or the later-allocation paths; the compat paths are
+unchanged). Ruff 148/73 exact (the new code adds no finding);
+lint-mechanical 0.
+
+### The live gates (post-change, the full matrix)
+
+live e2e:full **48/48 (3.0m)** · rls_smoke **13/13** · mobile-nav
+**17/17** (the sixty-fifth settlement) + the `translate` probe PASS ·
+the marker-reuse probe PASS · the P47 AR-reconciliation probe re-PASS
+(the netting contracts unchanged) · **the P48 posting-basis probe
+PASS** (`scripts/p48-probe-posting-basis.js`: a 50.00 payment with
+20.00 allocated at creation through the real API posts AR −20.00
+exactly once, bank +50.00, 2510 −30.00; the document's amount_paid
+carries the same slice; the void restores every account) · build:server
++ prod-CSP **5/5** · vitest 779/779 (unchanged — zero FE source files)
+· tsc 0 · eslint 0E/0W · npm audit 0 · the coverage ratchet green.
+
+### The screenshots (336-343)
+
+8 DOM-truth-asserted + pixel-verified captures: the receive-payment
+dialog carrying an inline PARTIAL allocation (the exact form payload
+whose posting this sprint fixes — the banking deep link prefill, the
+allocation input reduced to the 20-of-50 partial slice), the aged AR
+netted, the trial balance, the general ledger, the dashboard, the
+payments list, the invoices list, the mobile nav open — all
+md5-unique, variance 5528-6020 (threshold 30).
+
+### The docs truth pass
+
+README (badge 2026, the P48 milestone, the backend row v0.7.2), CLAUDE
+2.49.0, AGENTS (the header truths + the P48 lesson: the recognition
+seam), SKILL 2.35.0, PAD 3.38.0, DEPLOYMENT (the session-98 revision
+note + §7 counts 1199), **the API guide v3.16.0** (the
+posted-entry-set corrections addendum), ci.yml (the header counts),
+the `.env.example` sweep re-verified (zero drift — the P48 surfaces
+read no environment variable).
+
+### Deferred (registered, not dropped)
+
+INFO-48-1 (the fully-allocated-at-creation payment's unallocate keeps
+the old-model 0-return semantics — the entry shape is byte-identical
+to the old model, the attribution impossible without persisted
+recognition state; the 19 legacy unallocated payments and the
+refund-owed residual stay the P47 register); INFO-48-2 (the
+allocation-vs-document currency check compares the payment-currency
+allocated_amount against the document's total_incl — pre-P14
+semantics, registered for a future currency-allocation-model decision);
+INFO-47-1/46-2/46-3/45-1 carried; the loading-window submit race; the
+quote-email product decision; the ruff semantic batch (148 — the
+mypy-gate precondition); the tests/-tree residual (73); the
+P21–P47 deferred registers carry forward unchanged.
+
 ## 2026-11-29 — Session 95 / P47 — The AR-Reconciliation Truth (The Credit-Note Netting + The Deposit-Based Payment Posting)
 
 **Base:** `1aeefff9` (main — post-P46 + the session-94 log) · **Plan:**

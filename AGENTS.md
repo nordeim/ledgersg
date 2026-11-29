@@ -8,11 +8,29 @@ live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 95 / P47 —
-the backend gains the P47 netting + deposit-posting gates; the frontend
+Current truth (all gates executed and green, session 98 / P48 —
+the backend gains the P48 posting-basis gates; the frontend
 unchanged — zero FE source files in the diff):
-- Backend: pytest 1187 passed / 0 failed / 5 skipped
-  (+16: the P47 gates — the credit-note netting in the aged AR/AP + the
+- Backend: pytest 1199 passed / 0 failed / 5 skipped
+  (+12: the P48 gates — the posting-basis truth: the creation-recognition
+  double-post fixed [a payment created WITH partial allocations posts its
+  allocated slice's AR/AP leg exactly ONCE — the create-payload
+  allocations' leg is posted at creation, and the follow-on allocate()
+  call inside create_*_with_allocations no longer posts a spurious
+  clearing for the same slice — execution-proven on the base tree: a
+  100.00 payment with 40.00 allocated posted 2 entries, AR net −80.00
+  (should be −40.00), 2510 net +20.00 (should be +60.00), silently, on
+  the receive/make-payment forms' own inline-allocation path] + the
+  FX-basis consistency [every posting leg in the BASE currency: the
+  initial-allocated total, the allocate clearing bound, and the
+  unallocate released slice all convert through the
+  PaymentAllocation.base_allocated_amount formula — at exchange_rate != 1
+  the pre-P48 code posted cross-currency amounts] + the unallocate
+  recognition [the release path returns the creation-backed slice —
+  the return bound derives from the entry identity R + S = base_amount,
+  never a clearing-flow-only min; the old-model shape keeps returning 0
+  — the P47 compat contract preserved];
+  +16: the P47 gates — the credit-note netting in the aged AR/AP + the
   dashboard's outstanding figures [the P8 allocation-model decision
   shipped as per-document netting: each approved CN's unapplied nets
   against ITS original invoice, the original's own bucket, floored at
@@ -2657,6 +2675,39 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-29 P48 Sprint — New Patterns & Lessons (session 98)
+
+### The Recognition Seam — Never Post Twice What One Entry Already Recognized, And Never Let A Composable Seam Forget Which Slice It Already Posted
+The P48 headline: the P47 deposit-posting sprint introduced THREE
+entry-level defects that every report-level gate stayed green through —
+a payment created WITH partial allocations posted its allocated
+slice's AR leg TWICE (once in the creation entry, once as a spurious
+clearing from the follow-on allocate() call inside
+create_*_with_allocations; 100.00 with 40.00 allocated → AR −80.00,
+2510 +20.00), the FX paths mixed the payment-currency and base-currency
+bases in the posting legs and both min() bounds (USD 1,000.00 @ 1.35
+with 600.00 allocated → AR −1,200.00 — nonsense), and the release
+path's return bound counted only the clearing flow so releasing an
+initial allocation left the AR leg credited with no allocation backing
+it. The lessons: (1) when a seam COMPOSES two steps that each post —
+create posts the payload's allocations' leg, then calls the allocator
+— the caller must tell the callee which slice is already recognized
+(the `initial=True` flag): a bound computed from the deposit standing
+alone cannot see another entry's recognition; (2) one basis per thread
+— the subledger's own stored base values
+(PaymentAllocation.base_allocated_amount) are the single source every
+posting amount must derive from, never a payment-currency total min'd
+against a base standing; (3) the unallocate return bound derives from
+the ENTRY IDENTITY (R + S = base_amount — every payment entry posts
+its AR/AP leg or its deposit leg against the bank leg), not from
+re-walking one flow; (4) the gate class that let all three through:
+a gate that asserts only the CREATION entry cannot see what the
+follow-on calls post — the P48 gates assert the totals across ALL the
+payment's entries (the source_id join + the reversals); (5) reproduce
+by execution BEFORE the plan — both defects were found by running the
+suspect path through the real service on the base tree (scratch probes,
+then the probes' scenarios became the RED gates).
 
 ## 2026-11-29 P47 Sprint — New Patterns & Lessons (session 95)
 
