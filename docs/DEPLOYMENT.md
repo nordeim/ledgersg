@@ -6,7 +6,28 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
-(2026-11-30, session 108 / P51) was re-verified on a FULLY-RESET sandbox
+(2026-11-30, session 112 / P52) was re-verified on a RECOVERED sandbox
+(the recycle kept EVERYTHING — the PG data directory AND its running
+processes, Redis, the venv, node_modules; the stack on :8000/:8001/
+:3000 answered before any rebuild, the substrate verified — the
+strongest form of the §3 recovery proof is the one that never has to
+run) and then — the P52 headline — the full-set contract landed: every
+contract-bearing pick now sees the COMPLETE state, never a bounded
+subset (execution-proven by the new standing gate
+`scripts/p52-probe-full-set-contract.js`: the p11 e2e helper's
+credit-note query and THIS script's own two pick queries dropped their
+P51/P50-era `limit=200`/`limit=100` bounds — a bounded fetch is a guard
+over a SUBSET of the state, and beyond the bound the credited maps
+missed the oldest rows, the picks overrated the headroom, and the
+cumulative-cap 400 returned through the limit; executed: a 210-CN org
+and a 101-CN border case both broken on the base tree, both green on
+the unbounded queries — the additive full-set mode, no `limit` param,
+the COMPLETE filtered set). The full gate matrix re-executed on the
+remediated tree: backend 1199P/0F/5S (unchanged — zero production
+source files in the diff), vitest 779/779 (92 files), live e2e 48/48,
+rls_smoke 13/13, mobile-nav 17/17 + the `translate` probe PASS, ruff
+148/73 exact, prod-CSP 5/5, and the P46/P47/P48/P50/P51 probes all
+re-PASS. The prior revision (2026-11-30, session 108 / P51) was re-verified on a FULLY-RESET sandbox
 (the recycle lost everything — PG, Redis, the venvs, the clone; the
 complete fresh-install path from §1 was walked live from zero: the
 rootless PG 17 install via `docs/setup_pg_z.sh`, the LedgerSG role +
@@ -672,6 +693,19 @@ export E2E_API_URL=http://127.0.0.1:8000 E2E_DEMO_EMAIL=demo@ledgersg.sg \
 # compute). Run it once on a fresh database:
 bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 
+# P52/E2E-P52-M1 — the full-set contract: this script's own pick queries
+# are UNBOUNDED (the additive full-set mode — no `limit` param returns the
+# COMPLETE filtered set). The P50-era `limit=100` bounds made the credited
+# map a guard over a SUBSET of the state: beyond the bound the map missed
+# the oldest credit notes, the pick overrated the headroom, and the CN
+# creation 400ed (executed at the exact border: a 101-CN org's invoice
+# passed the map's predicate at 218.00 of fake headroom → the 400 → exit
+# 1 — the recovery contract broken on that state; the drift direction is
+# the same class — a QUALIFYING invoice beyond the bound is missed and the
+# fresh-invoice fallback mints per run). The p11 e2e helper's CN query and
+# the p47/p48 probes' reads went unbounded in the same sprint (pinned by
+# scripts/p52-probe-full-set-contract.js).
+#
 # P51/E2E-P51-M1+M2+M3 — the e2e helper speaks the same contracts: the
 # p11 ensureDemoActivity pick is cap-aware in BOTH dimensions (amount_paid
 # AND the non-VOID credited total — DRAFT credit notes count against the

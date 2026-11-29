@@ -2,13 +2,30 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-11-30 — P51 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P51 and the README status table for the
+Current Status (2026-11-30 — P52 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P52 and the README status table for the
 live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 108 / P51 —
+Current truth (all gates executed and green, session 112 / P52 —
+the full-set contract; ZERO production source files in the diff
+[the changes are the e2e helper's CN query, the bootstrap script's
+two pick queries, the p47/p48 probes' reads, the p52 probe, and the
+docs]; the standing gate scripts/p52-probe-full-set-contract.js
+builds two scratch-org states — a 210-CN org whose oldest invoice's
+credits sit beyond the helper's 200 bound, and a 101-CN org whose
+border-credited invoice passes the script's bounded map at exactly
+218.00 of fake headroom — and runs the REAL p11 spec and the REAL
+bootstrap script against each: both broken on the base tree (the
+cumulative-cap 400 returning THROUGH the limit; the script's exit 1),
+both green on the unbounded queries [the additive full-set mode — no
+`limit` param returns the COMPLETE filtered set, the same shape the
+helper's own documents query has spoken since P11]. Full matrix
+exact: 1199P · 779/779 · ruff 148/73 · rls 13/13 · mobile-nav 17/17 +
+translate PASS · CSP 5/5 · the P46/P47/P48/P50/P51 probes re-PASS ·
+the P52 probe 2/2 · .env.example zero-drift) — carries forward the
+P51 e2e-helper contract truth (session 108 —
 the e2e-helper contract completion; ZERO production source files in the
 diff [the changes are the p11 e2e helper + the p51 probe + the docs];
 the standing gate scripts/p51-probe-e2e-helper-contracts.js builds two
@@ -326,7 +343,11 @@ P50 guards speak the contract on every re-run state — the probe
 scripts/p50-probe-substrate-contract.js pins the recovery paths;
 session 108 / P51: the e2e helper's own cap/envelope contracts are now
 pinned too — scripts/p51-probe-e2e-helper-contracts.js runs the REAL
-p11 spec against two scratch-org states)
+p11 spec against two scratch-org states; session 112 / P52: every
+contract-bearing pick speaks the full-set contract — the credited maps
+read the COMPLETE filtered set, pinned by
+scripts/p52-probe-full-set-contract.js against the beyond-the-bound
+states)
 at design time; P26 +2 the credit-notes journey, P41 +1 the
 converted-link journey — both self-stocked through the public API);
 CI runs the always-green 11
@@ -2757,6 +2778,42 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-30 P52 Sprint — New Patterns & Lessons (session 112)
+
+### A Bounded Fetch Is A Guard Over A Subset Of The State — The P50 Superset-Guard Lesson's Mirror Image
+
+The P50 sprint taught that a guard counting a SUPERSET of the contract's
+predicate is a green echo over a broken state (any-row vs APPROVED-row).
+The P52 sprint found the mirror image: a fetch returning a SUBSET of the
+contract's state is a pick that decides blind — the credited map behind
+the P51 cap-aware pick spoke `limit=200`, the bootstrap's P50 pick spoke
+`limit=100`, and in both cases the rows BEYOND the bound are exactly
+where the defect hides: the map understates the credits, the pick
+overstates the headroom, and the cumulative-cap 400 returns through the
+limit — executed on a 210-CN scratch org (the helper) and a 101-CN
+scratch org at the exact border (the script, exit 1 — its own recovery
+contract broken on that state). The drift direction is the same class:
+a QUALIFYING row beyond the bound is missed as surely as a credited-out
+one, and the fresh-invoice fallback mints per run (the P46 class).
+
+The general lesson: when a fix lands at one seam, AUDIT THE INGREDIENT
+LISTS of the fix itself — the P51 sprint's cap-aware pick was correct
+arithmetic over a bounded input; the P52 sprint's probe had to BUILD the
+state 10 rows past the bound to meet the defect. A bound is a silent
+predicate about the world ("there will never be more than N rows") that
+nobody wrote down; the additive full-set mode (no `limit` param — the
+COMPLETE filtered set) is the API's own documented answer, and the pick's
+ingredient contract IS the full set. The sibling seams (the p47/p48
+probes' reads — one computes its aged-AR EXPECTATION over a bounded
+list) carried the same defect invisibly: a probe that verifies over a
+subset can pass green over a broken state.
+
+The second lesson: the row-bounded intents are NOT defects —
+`payments/?limit=1` (the newest payment, deliberately) and the ledger
+count read (`limit=1`, the envelope's COUNT) speak row-bounded INTENTS;
+the state-bounded picks were the class. Audit the seam's CONTRACT, not
+its shape.
 
 ## 2026-11-30 P51 Sprint — New Patterns & Lessons (session 108)
 

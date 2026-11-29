@@ -1,5 +1,105 @@
 # LedgerSG — Worklog
 
+## 2026-11-30 — Session 112 / P52 — The Full-Set Contract (Every Contract-Bearing Pick Sees the Complete State, Never a Bounded Subset)
+
+**Base:** `90407b61` (main — post-P51 + the session-111 log) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-11-30_P52.md` · **Report:**
+`docs/REMEDIATION_2026-11-30_P52_REPORT.md` · **Session log:**
+`docs/session_112.md`
+
+### The environment (RECOVERED — the recycle kept everything)
+
+The strongest form of the §3 recovery proof is the one that never has to
+run: the PG data directory AND its processes survived, Redis answered
+PONG, the venv + node_modules were intact, and the full stack (:8000,
+:8001 as `ledgersg_app`, :3000) answered health checks before any
+rebuild. `git pull` brought in `90407b61` (the user's session-111 log
+commit); the substrate verified (CN-00001 APPROVED 218.00).
+
+### The baseline (reproduced on the base tree — every gate exact)
+
+backend **1199P/0F/5S** · vitest **779/779 (92 files)** · tsc 0 ·
+eslint 0E/0W · ruff 148/73 exact · lint-mechanical 0 · npm audit 0 ·
+rls_smoke 13/13 · mobile-nav 17/17 (the seventy-second settlement) + the
+translate probe PASS · e2e:full **48/48** (the P51 run-stability gate
+holding) · the P46/P47/P48/P50/P51 probes PASS · the `.env.example`
+sweep zero-drift both templates.
+
+### The audit (Mode C — every finding reproduced by execution before
+### the plan)
+
+- **E2E-P52-M1 (Medium-High — the registered INFO-51-1, closed): the
+  bounded-list contract.** Every contract-bearing pick fetched a SUBSET
+  of the state: the p11 e2e helper's credit-note query carried
+  `limit=200` (the P51/M1 pick's own ingredient), the bootstrap's two
+  pick queries carried `limit=100` (the P50/M2 pick's ingredients), and
+  the p47/p48 standing probes' reads carried `limit=100`. A bounded
+  fetch is a guard over a SUBSET of the state — the P50
+  superset-guard lesson's mirror image: the credited maps miss the
+  oldest rows beyond the bound, the picks overstate headroom, and the
+  P51/M1 cumulative-cap 400 returns through the limit. **Executed**
+  (scratch orgs): a 210-CN org's oldest invoice (its 10 credits beyond
+  row 200) passed the helper's map and its 272.50 CN creation died **400
+  "Cumulative credit (1272.50) exceeds the original invoice total
+  (1090.00)"**; a 101-CN org's border-credited invoice passed the
+  script's map at exactly 218.00 of fake headroom and the script's
+  218.00 creation died **400 "Cumulative credit (1308.00) exceeds the
+  original invoice total (1090.00)" → exit 1** — the P50 recovery
+  contract broken on that state. The drift direction (a QUALIFYING row
+  beyond the bound missed → the fresh-invoice fallback mints per run)
+  is the same class.
+- **The sibling seams (the P51 lesson applied to the fix's own
+  class):** the p47 probe computes its aged-AR EXPECTATION over bounded
+  reads (a silent mis-verification hazard beyond 100 rows) and the p48
+  probe picks its target from a bounded list (a false-fail hazard) —
+  both fixed in the same sprint. The row-bounded intents
+  (`payments/?limit=1`, the ledger COUNT read) stay — correct by
+  intent.
+
+### The TDD cycle
+
+RED: `scripts/p52-probe-full-set-contract.js` — two beyond-the-bound
+scratch-org states, each running the REAL surface (the p11 spec with
+the scratch credentials; the bootstrap script with the scratch
+credentials): **2/2 broken on the base tree** (S1 the helper's
+cumulative-cap 400 through the bound; S2 the script's exact-border 400
++ exit 1). GREEN: the same probe **2/2 PASS** on the unbounded queries
++ the full live gate **48/48**.
+
+### The full matrix on the remediated tree
+
+backend **1199P/0F/5S** (unchanged — zero backend files) · vitest
+**779/779 (92 files)** (unchanged — zero `src/` files) · tsc 0 ·
+eslint 0E/0W · e2e:full **48/48** · rls_smoke 13/13 · mobile-nav 17/17
+(the seventy-third settlement) + the translate probe PASS · the
+P46/P47/P48/P50/P51 probes re-PASS · **the P52 probe 2/2** · ruff
+148/73 exact · lint-mechanical 0 · npm audit 0 · build:server +
+prod-CSP 5/5 · the coverage ratchet green · 8 pixel-verified
+screenshots (368-375).
+
+### The docs truth pass
+
+README (the P52 milestone + the Overall row P0–P52), CLAUDE 2.52.0 →
+2.53.0, AGENTS (the header truths + the E2E bullet's full-set pin + the
+P52 lesson: a bounded fetch is a guard over a SUBSET of the state — the
+P50 superset lesson's mirror image; audit the INGREDIENT LISTS of every
+fix, not just the fix's seam), SKILL 2.38.0 → 2.39.0, PAD 3.41.0 →
+3.42.0 (the P52 note + the Key Metrics heading + the coverage row),
+DEPLOYMENT (the P52 revision note — the recovered-host walk + the
+full-set note — + §9's full-set note), the API guide (the P52 Addendum —
+**no version bump**, no contract changed; the additive full-set mode
+re-verified live), ci.yml, the .env.example re-verification note, the
+worklog + the session-112 log + this sprint's plan + report.
+
+**Suggested next:** INFO-52-1 (the unbounded queries' response-size
+trade — a streaming consumer would bound the cost without bounding the
+contract), INFO-48-1 (the persisted-recognition-state question),
+INFO-48-2 (the currency-allocation model), the accumulated-substrate
+reset (INFO-46-2 — now recoverable, run-stable, and full-set-complete),
+or the standing ruff UP batch (its mypy-gate precondition).
+
+---
+
 ## 2026-11-30 — Session 108 / P51 — The E2E-Helper Contract Completion (The p11 Helper Speaks the Cap and the Envelope the P49/P50 Sprints Taught the Bootstrap)
 
 **Base:** `bbf66530` (main — post-P50 + the session-105/106/107 logs) ·
