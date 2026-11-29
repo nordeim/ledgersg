@@ -193,4 +193,30 @@ test("the quote detail links to the converted invoice (P41/FE-P41-M2)", async ({
   await expect(
     page.getByRole("heading", { name: /^INV-\d+$/, level: 1 })
   ).toBeVisible({ timeout: 15000 });
+
+  // P43/FE-P43-M1: the wrong-route block — the SAME quote opened under the
+  // /invoices/ route (a pasted id or a stale pre-P8 bookmark) must render
+  // the document's own truth, not the route's claim: the pre-P43 page
+  // rendered INVOICE framing with the Send button ENABLED (the live-probed
+  // failure toast: "Cannot email document. Document type is 'SALES_QUOTE'…"),
+  // Send via InvoiceNow visible, the Record Payment deep-link carrying the
+  // QUOTE id (the P41 invisible-allocation chain), Convert absent, and the
+  // converted badge absent. The response-derived branch self-corrects the
+  // wrong route: QUOTATION framing, the Send button DISABLED, no Record
+  // Payment, the converted badge rendering.
+  await page.goto(`/invoices/${quoteId}`);
+  await expect(
+    page.getByRole("heading", { name: /^QT-\d+/, level: 1 })
+  ).toBeVisible({ timeout: 15000 });
+  const wrongRouteFrame = page.locator("h3").first();
+  await expect(wrongRouteFrame).toHaveText("QUOTATION", { timeout: 15000 });
+  await expect(
+    page.getByRole("button", { name: "Send", exact: true })
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("link", { name: /Record Payment/i })
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: /converted invoice INV-\d+/i })
+  ).toBeVisible({ timeout: 15000 });
 });

@@ -100,12 +100,30 @@ interface InvoiceDetailClientProps {
 export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailClientProps) {
   const { currentOrg, isLoading: authLoading } = useAuth();
   const orgId = currentOrg?.id ?? null;
-  const isQuote = variant === "quote";
+  // P43/FE-P43-M1: the route variant is a PRE-LOAD hint only — the
+  // loading-state noun, the no-org guard, and their back links (the P41
+  // costumes: no document exists yet to derive from, so the route the
+  // user opened is the natural reading). Every POST-load branch derives
+  // from the response's own document_type instead (see the isQuote
+  // derivation after the query states) — the wrong route
+  // (/invoices/{quoteId} — a pasted id or a stale pre-P8 bookmark) must
+  // not dress a quote in invoice framing with the gates that follow:
+  // the live-probed chain on the base tree rendered the APPROVED quote
+  // QT-00007 under /invoices/{id} as an INVOICE with the Send button
+  // ENABLED (the P42 gate re-opened — the click's 400 toast verbatim),
+  // Send-via-InvoiceNow visible (the P38 gate), the Record Payment
+  // deep-link carrying the QUOTE id (the P41 invisible-allocation
+  // chain — the executed probe flipped the quote PAID while its
+  // converted invoice stayed un-netted), Convert absent, and the
+  // converted badge absent; the mirror route rendered a DRAFT invoice as
+  // a QUOTATION with a Convert button (the guaranteed-400). The route
+  // is not the type — the response is (the P40 isCreditNote pattern).
+  const routeIsQuote = variant === "quote";
   // P10/L-1: quote users came through /quotes — every back link (and the
   // error card's vocabulary) must follow the variant, not hardcode
   // /invoices.
-  const backHref = isQuote ? "/quotes" : "/invoices";
-  const docNoun = isQuote ? "quote" : "invoice";
+  const backHref = routeIsQuote ? "/quotes" : "/invoices";
+  const docNoun = routeIsQuote ? "quote" : "invoice";
 
   const { data: invoice, isLoading, isError } = useInvoice(orgId as string, id);
   const approveInvoice = useApproveInvoice(orgId as string, id);
@@ -144,7 +162,7 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
         <div className="flex items-center gap-4">
           <Link
             href={backHref}
-            aria-label={isQuote ? "Back to quotes" : "Back to invoices"}
+            aria-label={routeIsQuote ? "Back to quotes" : "Back to invoices"}
             className="inline-flex h-10 w-10 items-center justify-center border border-border text-text-secondary hover:bg-surface"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -156,7 +174,7 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
             <p className="font-medium text-text-primary">No organisation selected</p>
             <p className="text-sm text-text-secondary">
               Select an organisation to view its{" "}
-              {isQuote ? "quotes" : "invoices"}.
+              {routeIsQuote ? "quotes" : "invoices"}.
             </p>
           </CardContent>
         </Card>
@@ -179,7 +197,7 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
         <div className="flex items-center gap-4">
           <Link
             href={backHref}
-            aria-label={isQuote ? "Back to quotes" : "Back to invoices"}
+            aria-label={routeIsQuote ? "Back to quotes" : "Back to invoices"}
             className="inline-flex h-10 w-10 items-center justify-center border border-border text-text-secondary hover:bg-surface"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -212,6 +230,16 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
   const isDraft = invoice.status === "DRAFT";
   const isVoid = invoice.status === "VOID";
   const isPaid = invoice.status === "PAID";
+  // P43/FE-P43-M1: the quote branch derives from the RESPONSE's own
+  // document_type — the P40 isCreditNote pattern applied to the oldest
+  // branch (the pre-P43 derivation read the route variant, so a quote
+  // opened under /invoices/{id} — a pasted id or a stale pre-P8
+  // bookmark — rendered invoice framing with the P42 Send gate, the
+  // P38 InvoiceNow gate, and the P41 Record-Payment chain all re-opened
+  // on a document the backend refuses; live-probed at three layers
+  // before this fix). The page now self-corrects: the document's own
+  // type drives the framing, the gates, and the badges on every route.
+  const isQuote = invoice.document_type === "SALES_QUOTE";
   // P40/FE-P40-H1: the credit-note branch — on a credit note the payment
   // state is the CREDIT state (amount_paid is the applied credit,
   // amount_due the unapplied one that nets against the original invoice);
@@ -322,7 +350,7 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link
-            href={backHref}
+            href={isQuote ? "/quotes" : "/invoices"}
             aria-label={isQuote ? "Back to quotes" : "Back to invoices"}
             className="inline-flex h-10 w-10 items-center justify-center border border-border text-text-secondary hover:bg-surface"
           >
