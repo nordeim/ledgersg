@@ -219,4 +219,112 @@ test("the quote detail links to the converted invoice (P41/FE-P41-M2)", async ({
   await expect(
     page.getByRole("link", { name: /converted invoice INV-\d+/i })
   ).toBeVisible({ timeout: 15000 });
+
+  // P44/FE-P44-M1: the URL-prefill invisible-allocation guard — the SAME
+  // quote id crafted into the banking deep link
+  // (/banking/?receive=1&contact=…&document={quoteId}&amount=…) must not
+  // seed an allocation that rides the submit invisibly. The live probe
+  // (session 89) flipped the quote PAID through this exact URL on the
+  // base tree: the open-documents list showed only invoices (the quote
+  // invisible) while the prefilled allocation executed on submit. The
+  // visible-list guard prunes what the list does not carry: the payment
+  // records, the quote stays APPROVED, and the payment carries NO
+  // allocations.
+  const quoteDetail = (await (
+    await page.request.get(`${apiUrl}/api/v1/${orgId}/invoicing/documents/${quoteId}/`, {
+      headers: auth,
+    })
+  ).json()) as { contact: { id: string } };
+
+  // Self-sufficient bank account (check-then-create, the P20/X-H1
+  // precedent) — the journey must stay green when run alone on a fresh
+  // substrate with no bank account yet.
+  let bankAccounts = (await (
+    await page.request.get(
+      `${apiUrl}/api/v1/${orgId}/banking/bank-accounts/?is_active=true`,
+      { headers: auth }
+    )
+  ).json()) as { results: Array<{ id: string; account_name: string }> };
+  if (bankAccounts.results.length === 0) {
+    const glBankAccounts = (await (
+      await page.request.get(`${apiUrl}/api/v1/${orgId}/accounts/?is_bank=true`, {
+        headers: auth,
+      })
+    ).json()) as { results: Array<{ id: string }> };
+    test.expect(glBankAccounts.results[0]?.id).toBeTruthy();
+    const created = await page.request.post(
+      `${apiUrl}/api/v1/${orgId}/banking/bank-accounts/`,
+      {
+        headers: { ...auth, "Content-Type": "application/json" },
+        data: {
+          account_name: "E2E-P44-BANK",
+          bank_name: "E2E P44 Bank",
+          account_number: "8884440",
+          currency: "SGD",
+          gl_account: glBankAccounts.results[0].id,
+          paynow_type: null,
+        },
+      }
+    );
+    test.expect(created.ok()).toBeTruthy();
+    bankAccounts = (await (
+      await page.request.get(
+        `${apiUrl}/api/v1/${orgId}/banking/bank-accounts/?is_active=true`,
+        { headers: auth }
+      )
+    ).json()) as { results: Array<{ id: string; account_name: string }> };
+  }
+
+  await page.goto(
+    `/banking/?receive=1&contact=${quoteDetail.contact.id}&document=${quoteId}&amount=10.90`
+  );
+  const receiveDialog = page.getByRole("dialog");
+  await expect(
+    receiveDialog.getByRole("heading", { name: /receive payment/i })
+  ).toBeVisible({ timeout: 15000 });
+
+  // the open-documents list carries ONLY invoices — the quote row is the
+  // pre-fix invisibility itself (asserted so the guard's substrate is
+  // proven in the browser)
+  await expect(receiveDialog.getByText(/QT-\d+/)).toHaveCount(0);
+  await expect(
+    receiveDialog.getByText(/INV-\d+/).first()
+  ).toBeVisible({ timeout: 15000 });
+
+  await receiveDialog.getByLabel("Payment amount").fill("10.90");
+  await receiveDialog.getByRole("combobox").first().click();
+  await page.getByRole("option").first().click();
+  await receiveDialog
+    .getByRole("button", { name: /receive payment/i })
+    .click();
+
+  // the form closes — the payment recorded (no 400, no validation stall)
+  await expect(receiveDialog).toBeHidden({ timeout: 20000 });
+
+  // the money truth through the API: the quote stays APPROVED with
+  // nothing paid against it…
+  const quoteAfter = (await (
+    await page.request.get(`${apiUrl}/api/v1/${orgId}/invoicing/documents/${quoteId}/`, {
+      headers: auth,
+    })
+  ).json()) as { status: string; amount_paid: string };
+  expect(quoteAfter.status).not.toBe("PAID");
+  expect(parseFloat(quoteAfter.amount_paid)).toBe(0);
+
+  // …and the newest payment carries NO allocations (the guard pruned the
+  // invisible prefill before the submit — the payload truth)
+  const newestPayment = (await (
+    await page.request.get(
+      `${apiUrl}/api/v1/${orgId}/banking/payments/?limit=1`,
+      { headers: auth }
+    )
+  ).json()) as { results: Array<{ id: string }> };
+  test.expect(newestPayment.results[0]?.id).toBeTruthy();
+  const paymentDetail = (await (
+    await page.request.get(
+      `${apiUrl}/api/v1/${orgId}/banking/payments/${newestPayment.results[0].id}/`,
+      { headers: auth }
+    )
+  ).json()) as { allocations: unknown[] };
+  expect(paymentDetail.allocations).toEqual([]);
 });

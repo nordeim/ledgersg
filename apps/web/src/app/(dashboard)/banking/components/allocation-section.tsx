@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useInvoices, type InvoiceListItem } from "@/hooks/use-invoices";
@@ -62,6 +62,34 @@ export function AllocationSection({
         parseFloat(doc.amount_due || "0") > 0
     );
   }, [data]);
+
+  // P44/FE-P44-M1: the visible-list-is-the-allocator guard — an
+  // allocation the visible open-documents list does not carry must not
+  // ride the submit. The receive-payment deep link
+  // (?receive=1&contact=…&document={id}&amount=…) seeds an allocation
+  // straight into the form's state, bypassing this section's rows (the
+  // ONLY surface through which a user can see or edit allocations); the
+  // live-probed chain (session 89): a crafted URL carrying an APPROVED
+  // QUOTE id flipped the quote PAID (amount_paid 10.9000) while its
+  // converted invoice stayed un-netted — through an allocation the user
+  // never saw, invisible in a list that only ever renders the chosen
+  // contact's outstanding invoices. Every other producer class closes at
+  // this one seam too: non-outstanding ids (DRAFT/PAID rows never render),
+  // cross-contact staleness (a contact switch leaves the previous
+  // contact's allocation dangling), and the make-payment form (this
+  // section is shared). The guard fires ONLY when the list's own data has
+  // arrived — while loading or on error the truth is unknown and state
+  // stays untouched (the backend's status gate + outstanding cap remain
+  // the loud guards); a submit inside the loading gap is not humanly
+  // reachable (the form requires a bank-account pick + an amount entry).
+  // onChange is `setAllocations` in both consuming forms (stable).
+  useEffect(() => {
+    if (!data) return;
+    const visibleIds = new Set(openDocuments.map((doc) => doc.id));
+    if (allocations.some((a) => !visibleIds.has(a.document_id))) {
+      onChange(allocations.filter((a) => visibleIds.has(a.document_id)));
+    }
+  }, [data, openDocuments, allocations, onChange]);
 
   const allocationFor = (docId: string) =>
     allocations.find((a) => a.document_id === docId)?.allocated_amount ?? "";

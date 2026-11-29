@@ -15,9 +15,37 @@ vi.mock("@/hooks/use-contacts", () => ({
   useContacts: vi.fn().mockReturnValue({ data: [], isLoading: false }),
 }));
 
-// P9/B-3b: the allocation section's document list
+// P9/B-3b: the allocation section's document list. P44: the list carries
+// the prefilled document as a REAL outstanding invoice — the deep link
+// prefills an outstanding invoice of the chosen contact (the production
+// truth), and the P44 visible-list guard prunes allocations the list
+// does not show. The pre-P44 fixture returned an empty list while
+// asserting an allocation rode the payload — the exact invisible-
+// allocation hazard class the guard closes.
 vi.mock("@/hooks/use-invoices", () => ({
-  useInvoices: vi.fn().mockReturnValue({ data: { results: [], count: 0 } }),
+  useInvoices: vi.fn().mockReturnValue({
+    data: {
+      results: [
+        {
+          id: "d-55555555-5555-4555-8555-555555555555",
+          document_type: "SALES_INVOICE",
+          document_number: "INV-000041",
+          contact_id: "11111111-1111-4111-8111-111111111111",
+          contact_name: "ABC Pte Ltd",
+          issue_date: "2026-01-15",
+          due_date: "2026-02-14",
+          status: "APPROVED",
+          status_display: "Approved",
+          total_incl: "5400.0000",
+          currency: "SGD",
+          amount_paid: "400.0000",
+          amount_due: "5000.0000",
+        },
+      ],
+      count: 1,
+    },
+    isLoading: false,
+  }),
 }));
 
 const mockUseBankAccounts = useBankAccounts as Mock;
