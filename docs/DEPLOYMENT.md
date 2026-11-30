@@ -6,7 +6,24 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
-(2026-11-30, session 116 / P53) was re-verified on a RECOVERED sandbox
+(2026-11-30, session 120 / P54) was re-verified on a RECOVERED sandbox
+again (the recycle kept everything; the stack answered before any
+rebuild) and then — the P54 headline — the probe-org GC landed: the
+p50/p51/p52 standing-gate probes mint per-run scratch users+orgs
+(self-signed @ledgersg.example.sg), measured on the base tree at 33
+users / 33 orgs / 1234 documents / 300 journal entries (67% of the
+DB's users); `scripts/gc_probe_orgs.py` collects them (the
+signature-based, transaction-wrapped, idempotent reset, speaking the
+DB's own guards: the PROTECT web [memberships → roles → orgs → users],
+chk_reversal_consistency [the two-phase JE delete], and the
+line-immutability trigger [bypassed surgically inside the atomic
+block, re-armed before commit]). The standing gate
+`scripts/p54-probe-probe-org-gc.js` pins the mint → prove → collect
+cycle. The full gate matrix re-executed on the GC'd DB: 1199P/0F/5S
+(unchanged — zero production source files in the diff), 779/779 (92
+files), e2e 48/48, rls 13/13, mobile-nav 17/17 + the `translate` probe
+PASS, ruff 148/73, prod-CSP 5/5, and the P46-P53 probes all re-PASS.
+The prior revision (2026-11-30, session 116 / P53) was re-verified on a RECOVERED sandbox
 again (the recycle kept everything — the PG data directory AND its
 processes, Redis, the venv, node_modules; the stack answered before any
 rebuild) and then — the P53 headline — the substrate-compaction contract
@@ -714,6 +731,16 @@ export E2E_API_URL=http://127.0.0.1:8000 E2E_DEMO_EMAIL=demo@ledgersg.sg \
 # compute). Run it once on a fresh database:
 bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 
+# P54/E2E-P54-M1 — the probe-org GC: the standing-gate probes (p50/p51/
+# p52) mint per-run scratch users+orgs (self-signed
+# @ledgersg.example.sg); they accumulate — collect them with
+# `apps/backend/.venv/bin/python scripts/gc_probe_orgs.py [--dry-run|
+# --report]` (the signature-based, transaction-wrapped, idempotent
+# reset; the standing gate scripts/p54-probe-probe-org-gc.js pins the
+# mint → prove → collect cycle). The two substrate tools are siblings:
+# the compactor resets the demo org's canonical story, the GC collects
+# the probes' scratch state.
+#
 # P53/E2E-P53-M1 — the substrate-compaction contract: this script's §9
 # bootstrap mints the CANONICAL story (INV-00001 + CN-00001, the "Demo
 # substrate" descriptions) and the e2e journeys mint their fodder per run

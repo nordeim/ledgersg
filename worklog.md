@@ -1,5 +1,97 @@
 # LedgerSG — Worklog
 
+## 2026-11-30 — Session 120 / P54 — The Probe-Org GC (The Scratch Substrate's Own Compaction, the INFO-53-1 Closed)
+
+**Base:** `55856f5d` (main — post-P53 + the session-119 log) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-11-30_P54.md` · **Report:**
+`docs/REMEDIATION_2026-11-30_P54_REPORT.md` · **Session log:**
+`docs/session_120.md`
+
+### The environment (RECOVERED again) and the baseline (exact)
+
+The recycle kept everything; the stack answered health checks before
+any rebuild; `git pull` brought in `55856f5d` (the user's session-119
+log). Baseline: backend **1199P/0F/5S** · vitest **779/779 (92 files)**
+· tsc 0 · eslint 0E/0W · ruff 148/73 exact · lint-mechanical 0 · npm
+audit 0 · rls_smoke 13/13 · mobile-nav **17/17 (the seventy-sixth
+settlement)** + the translate probe PASS · e2e:full **48/48** · the
+P46-P53 probes PASS · the `.env.example` sweep zero-drift.
+
+### The audit (Mode C) — the register's newest residual, measured
+
+**E2E-P54-M1 (Medium — the registered INFO-53-1, closed one sprint
+after its registration): the probe substrate's accumulation.** The
+p50/p51/p52 standing-gate probes mint per-run scratch users+orgs to
+prove their contracts, and the mints accumulate forever — measured on
+the base tree: **33 probe users + 33 probe orgs (67% of the DB's
+users), carrying 1234 documents, 300 journal entries, 38 contacts**,
+every one self-signed `p5?-probe-<tag>-<Date.now()>@ledgersg.example.sg`
+(the orgs "P50/P51/P52 Probe s? Pte Ltd") — the same self-announcing
+signature class as the e2e journeys' line descriptions (the P53 lesson
+applied at the second layer).
+
+### The TDD cycle (three DB guards, each discovered by execution)
+
+RED: `scripts/p54-probe-probe-org-gc.js` — S1 fails at the GC's
+absence (the accumulation documented, no collection path). GREEN: the
+GC `scripts/gc_probe_orgs.py` — in three honest iterations, each
+surfacing a real DB guard the tool now speaks:
+
+1. **The PROTECT web** (`ProtectedError: Role.org`):
+   `UserOrganisation.role` and `Role.org` are PROTECT — the order is
+   memberships → roles → orgs → users.
+2. **`chk_reversal_consistency`** (an entry with `is_reversed = true`
+   must keep `reversed_by`): the Django collector's SET_NULL phase
+   runs BEFORE its delete phase, so a single JE batch containing both
+   sides of a reversal pair nulls the source's `reversed_by`
+   mid-flight and violates the check. The fix: the JEs fall in TWO
+   phases — the `is_reversed=true` sources first (their partners'
+   nulling is harmless), then the rest.
+3. **The line-immutability trigger** (the P53 convention): bypassed
+   surgically inside the atomic block, re-armed before commit (the
+   finally-block's re-arm also taught the TransactionManagementError
+   shape — the original error surfaces first, the re-arm masks it if
+   swallowed; the GC now surfaces the original).
+
+First collection: **33 users + 33 orgs + 15,597 cascaded rows**; post-
+state 0/0/0/0; idempotent. **PROBE PASS — 2/2, run twice**: S1
+measure/collect/assert 0 + idempotence + the demo org's canonical 12
+rows intact; S2 the REAL p52 probe (the biggest scratch-org minter)
+re-run green on the GC'd DB — the second probe run then measured 2
+users / 2 orgs / 346 documents (the first run's fresh mints) and
+collected them: **the mint → prove → collect cycle pinned**.
+
+### The full matrix on the remediated tree
+
+backend **1199P/0F/5S** (unchanged — zero backend files) · vitest
+**779/779 (92 files)** (unchanged — zero `src/` files) · e2e:full
+**48/48 on the GC'd DB** · tsc 0 · eslint 0E/0W · rls_smoke 13/13 ·
+mobile-nav 17/17 (the seventy-seventh settlement) + the translate probe
+PASS · the P46-P53 probes re-PASS · **the P54 probe 2/2 (×2, the cycle
+proof)** · ruff 148/73 exact · lint-mechanical 0 · npm audit 0 ·
+build:server + prod-CSP 5/5 · the coverage ratchet green · 8
+pixel-verified screenshots (384-391).
+
+### The docs truth pass
+
+README (the P54 milestone + the Overall row P0–P54), CLAUDE 2.54.0 →
+2.55.0, AGENTS (the header truths + the E2E bullet's GC pin + the P54
+lesson: the probes that mint scratch state to prove contracts must
+name their mint's signature, and the collector must speak the DB's own
+guards — a whole-org delete is NOT a bigger compactor, it meets
+different guards), SKILL 2.40.0 → 2.41.0, PAD 3.43.0 → 3.44.0, the
+DEPLOYMENT P54 revision note + the GC in §9 (the compactor's sibling),
+the API guide (the P54 Addendum — **no version bump**, no contract
+changed), ci.yml, the `.env.example` re-verification note, the worklog
++ the session-120 log + this sprint's plan + report.
+
+**Suggested next:** INFO-54-1 (the single `make substrate-reset` entry
+point — compactor + GC + bootstrap), INFO-48-1, INFO-48-2, the
+standing ruff UP batch (its mypy-gate precondition), or INFO-45-1 (the
+cold-reload 401 console-noise class).
+
+---
+
 ## 2026-11-30 — Session 116 / P53 — The Substrate-Compaction Contract (The Demo Book's Canonical Story, Restored and Pinned)
 
 **Base:** `542a28a8` (main — post-P52 + the session-115 log) ·

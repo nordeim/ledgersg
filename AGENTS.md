@@ -2,13 +2,41 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-11-30 — P53 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P53 and the README status table for the
+Current Status (2026-11-30 — P54 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P54 and the README status table for the
 live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 116 / P53 —
+Current truth (all gates executed and green, session 120 / P54 —
+the probe-org GC; ZERO production source files in the diff [the
+changes are the new GC script, the new probe, the capture/verify
+scripts, and the docs]; the standing gate
+scripts/p54-probe-probe-org-gc.js: S1 measures the probe set (the
+GC's --report), runs the REAL scripts/gc_probe_orgs.py (the
+signature-based collection — every @ledgersg.example.sg mint,
+their orgs, and everything org-scoped beneath them, 15597 rows on
+the first collection), then asserts 0 users / 0 orgs / 0 documents
++ the idempotence + the demo org's canonical 12 rows intact (the
+login, INV-00001..00011 + CN-00001, the aged report answering);
+S2 re-runs the REAL p52 probe (the biggest scratch-org minter: the
+210-CN and 101-CN orgs + the p11 spec x2) on the GC'd DB — green;
+run twice, the second run collecting the first run's fresh mints
+2/2/346 — the mint->prove->collect cycle pinned). The measured
+accumulation on the base tree: 33 probe users / 33 probe orgs /
+1234 documents / 300 journal entries (67% of the DB's users) — the
+registered INFO-53-1, closed one sprint after its registration.
+The GC speaks two DB-guard truths the execution surfaced: the
+PROTECT web (UserOrganisation.role + Role.org — the order is
+memberships -> roles -> orgs -> users) and chk_reversal_consistency
+(is_reversed=true must keep reversed_by — the JEs fall in two
+phases, the is_reversed=true sources first); the line-immutability
+trigger bypassed surgically inside the atomic block and re-armed
+before commit, the P53 convention. Full matrix exact: 1199P ·
+779/779 · ruff 148/73 · rls 13/13 · mobile-nav 17/17 + translate
+PASS · CSP 5/5 · the P46-P53 probes re-PASS · the P54 probe 2/2 ·
+.env.example zero-drift) — carries forward the P53 substrate-
+compaction truth (session 116 —
 the substrate-compaction contract; ZERO production source files in the diff
 [the changes are the new compactor script, the new probe, the capture/verify
 scripts, and the docs]; the standing gate
@@ -374,7 +402,13 @@ demo book's canonical story is a named, restorable state, pinned by
 scripts/p53-probe-substrate-compaction.js + the compactor
 scripts/compact_demo_substrate.py (the e2e-signature-based reset; the
 marker journeys' self-healing proven ON the compacted substrate by the
-probe's S2 — the REAL credit-notes + quotes specs re-run green))
+probe's S2 — the REAL credit-notes + quotes specs re-run green);
+session 120 / P54: the probe-org GC — the scratch substrate's own
+compaction, pinned by scripts/p54-probe-probe-org-gc.js +
+scripts/gc_probe_orgs.py (the @ledgersg.example.sg signature
+collection; the p52 probe re-run green on the GC'd DB by the probe's
+S2, then its fresh mints collected by the next run — the
+mint->prove->collect cycle))
 at design time; P26 +2 the credit-notes journey, P41 +1 the
 converted-link journey — both self-stocked through the public API);
 CI runs the always-green 11
@@ -2805,6 +2839,52 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-30 P54 Sprint — New Patterns & Lessons (session 120)
+
+### The Probes That Mint Scratch State To Prove Contracts Must Name Their Mint's Signature — And The Collector Must Speak The DB's Own Guards
+
+The P53 sprint closed the demo book's drift (INFO-46-2); one sprint
+later the SAME class surfaced at the second layer: the p50/p51/p52
+standing-gate probes mint fresh users + orgs per run to prove their
+contracts, and that scratch state accumulates forever — measured on
+the base tree: **33 probe users + 33 probe orgs (67% of the DB's
+users), carrying 1234 documents, 300 journal entries, 38 contacts**,
+every one self-signed `p5?-probe-<tag>-<Date.now()>@ledgersg.example.sg`
+(the orgs "P50/P51/P52 Probe s? Pte Ltd"). The registered INFO-53-1,
+closed one sprint after its registration.
+
+Three lessons from the build:
+
+1. **The mint's signature is the collection contract.** The probes'
+   email domain announces the mint exactly as the e2e journeys' line
+   descriptions announce theirs (the P53 lesson applied at the second
+   layer). The GC deletes by `*@ledgersg.example.sg` — no row-by-row
+   allowlist, forward-compatible (a future p55 probe keeping the
+   convention is collected automatically), and visible when it fails.
+
+2. **A whole-org delete is NOT a bigger compactor — it meets DIFFERENT
+   guards.** The demo-org compactor learned the line-immutability
+   trigger; the org-level GC met two more, both only discoverable by
+   execution: (a) the PROTECT web — `UserOrganisation.role` and
+   `Role.org` are PROTECT, so an org cannot fall while a role
+   references it and a role cannot fall while a membership references
+   it: the order is memberships -> roles -> orgs -> users; (b)
+   `chk_reversal_consistency` (an entry with `is_reversed = true` must
+   keep `reversed_by`) — the Django collector's SET_NULL phase runs
+   BEFORE its delete phase, so a single JE batch containing both sides
+   of a reversal pair nulls the source's `reversed_by` mid-flight and
+   violates the check. The fix: the JEs fall in TWO phases — the
+   `is_reversed=true` sources first (while their partners still stand,
+   the collector's updates only null the partners' `reversal_of`,
+   harmless), then the rest.
+
+3. **Prove the cycle, not just the tool.** The GC's standing gate runs
+   TWICE: the first run collects the accumulation and re-runs the REAL
+   p52 probe (the biggest minter) on the collected DB — green, minting
+   2 fresh orgs; the second run then measures 2/2/346 and collects
+   them. Mint -> prove -> collect: the gate pins the cycle, not a
+   one-shot cleanup.
 
 ## 2026-11-30 P53 Sprint — New Patterns & Lessons (session 116)
 
