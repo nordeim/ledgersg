@@ -598,6 +598,29 @@ chmod 700 pg_commit_ts pg_dynshmem pg_notify pg_replslot pg_serial \
 # survive intact (verify with §4's own queries)
 ```
 
+**P63 troubleshooting — the partially-survived ROOT prefix (walked live,
+session 146, both shapes the same morning):** a recycle can keep the
+`pg/root` **binaries** (initdb present) while dropping parts of the
+extracted **share** tree — then `bash docs/setup_pg_z.sh` (pre-P63 its
+extraction guard checked only initdb) skipped the re-extraction and
+`pg_ctl start` died:
+
+```
+FATAL:  could not open directory ".../pg/root/usr/share/postgresql/17/timezonesets":
+        No such file or directory
+HINT:  This may indicate an incomplete PostgreSQL installation...
+```
+
+The P63 fix makes the script's guard require BOTH sides (the initdb binary
+AND the `usr/share/postgresql/<major>/timezonesets` sentinel), so
+**re-running `bash docs/setup_pg_z.sh` now re-extracts the debs over the
+partial tree and starts cleanly** (the extraction is idempotent; the deb
+cache under `${PG_BASE}/deb` survives these recycles). The same session
+also hit the P39 data-dir shape right after the WAL-recovered boot
+(`pg_notify` missing) — the two shapes compose: re-run the script, then
+apply the P39 mkdir repair above if the log still shows a missing
+housekeeping subdirectory.
+
 On another host, any PostgreSQL works — keep the `DB_*` values in
 `apps/backend/.env` in lockstep. See `skills/rootless-postgresql/SKILL.md`
 for the full runbook (the `skills/` folder is reference material, not part

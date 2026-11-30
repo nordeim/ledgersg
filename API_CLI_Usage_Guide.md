@@ -183,6 +183,21 @@ today) now returns the creation-recognized slice — an invariant-level fix
 gated by the P48 pytest suite (the release-path entry identity: the payment's
 AR/AP recognition must equal its allocations' base total).
 
+## P63 Addendum — no API-surface change; the CI-wiring + installer sprint (2026-11-30, session 146)
+
+**The P63 sprint touched no endpoint, request/response contract, or auth
+flow.** The runtime diff is one CI workflow step (the `backend-tests` job
+now executes the P62 test-DB contract probe after the install step — it
+needs no database), the workflow's version comment (1.2.5), the setup
+script's one-condition extraction guard (`docs/setup_pg_z.sh` — the
+share-side sentinel), the p62 probe's dead-line cleanup, the new wiring
+probe (`scripts/p63-probe-gate-wiring.py`), and docs. Every API surface
+documented here is byte-stable; CLI consumers (curl, the scripts) are
+unaffected. The one consumer-visible truth worth recording: **CI now
+executes the test-DB contract probe on every push** — the gate that
+guards the `pytest` invocation shape every CLI example in this guide
+shells out to actually runs where it matters.
+
 ## P62 Addendum — no API-surface change; the test-runner contract sprint (2026-11-30, session 144)
 
 **The P62 sprint touched no endpoint, request/response contract, or auth

@@ -1,8 +1,21 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.49.0
+> **Version**: 3.50.0
 > **Last Updated**: 2026-11-30
+> **P63 note**: the gates that never ran in CI + the installer's partial-survival hole.
+> `scripts/p62-probe-test-db-contract.py` (the P62 "standing probe" — the test-DB contract
+> pin) was referenced by ci.yml's version comment and DEPLOYMENT §7 but executed by NO CI
+> job — the exact P59 class; the `backend-tests` job now RUNS it after the install step
+> (it needs no database), pinned by the new wiring probe `scripts/p63-probe-gate-wiring.py`
+> (a REAL YAML walk — RED 1/4 pre-fix → 4/4). And `docs/setup_pg_z.sh`'s extraction guard
+> checked only the initdb binary — a partially-survived `pg/root` (initdb present, share
+> tree gone — the fifth recycle's actual shape) skipped the idempotent re-extraction and
+> died at `pg_ctl start` (`FATAL: could not open directory .../timezonesets`, proven live);
+> the guard now requires BOTH sides (the binary AND the `timezonesets` share sentinel —
+> proven by staged simulation: sentinel aside → re-extract → ready → stop/start cycle
+> green). DEPLOYMENT §3 documents the partial-root recovery. Zero API/schema/frontend
+> changes. See `docs/REMEDIATION_PLAN_2026-11-30_P63.md`.
 > **P62 note**: the bare-pytest dev-DB destruction — the `.env` DB_NAME leak into the testing
 > settings + the guard that lived only in the Makefile. A bare `pytest` (no flags) on any host
 > with `apps/backend/.env` present: decouple's `AutoConfig` walk (up from `config/settings/`,

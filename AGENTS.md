@@ -2,9 +2,30 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-11-30 — P62 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P62 and the README status table for the
-live numbers. P62 closed the bare-pytest dev-DB destruction — proven by
+Current Status (2026-11-30 — P63 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P63 and the README status table for the
+live numbers. P63 closed the gates that never ran in CI + the installer's
+partial-survival hole — run on the FIFTH recycle (a SHALLOWER
+class: only the repo was taken; the PG data dir + root + the deb cache
+SURVIVED — the §3 data-dir repair [pg_notify] + the fixed script's
+re-extraction restored the stack without any initdb; every P62 baseline
+number reproduced exactly BEFORE any change). M1: the P62 probe
+[the test-DB contract pin] was referenced by ci.yml's version comment
+and DEPLOYMENT §7 but executed by NO CI job — the exact P59 class (a
+gate that exists, is documented as standing, and gates nothing on any
+push; verified by YAML walk: 8 backend-tests steps, none run it); the
+fix: the backend-tests job RUNS it after the install step (no database
+needed — S1 stages its own .env) + the new wiring probe
+scripts/p63-probe-gate-wiring.py (RED 1/4 → GREEN 4/4) + the probe's
+dead double-set cleaned. M2: docs/setup_pg_z.sh's extraction guard
+checked only the initdb BINARY — a partially-survived pg/root (initdb
+present, share gone) skipped the idempotent re-extraction and died at
+pg_ctl start ("FATAL: could not open directory .../timezonesets" —
+proven live this session, 16:06:52); the fix: the guard requires BOTH
+sides (the initdb binary AND the timezonesets share sentinel), GREEN by
+staged simulation (sentinel aside → the script re-extracts → ready →
+stop/start cycle green); DEPLOYMENT §3 gains the partial-root recovery
+note. P62 closed the bare-pytest dev-DB destruction — proven by
 execution TWICE on the fourth-recycle fresh host (the deepest: the repo,
 venv, node_modules, Redis AND the PG data dir + binaries + deb cache
 all gone; every P61 baseline number reproduced exactly BEFORE any
@@ -48,7 +69,11 @@ The live gate baseline: pytest 1199P/5S (against test_ledgersg_dev —
 the documented contract, true locally and in CI post-P62) ·
 vitest 786/786 · tsc 0 · eslint 0 · lint-mech 0 · lint-scripts 0 ·
 lint-mypy 859/859 · ruff production 0 (the N818 decision) · e2e
-no-backend 15P/38S · e2e:full 53/53 · rls_smoke 13/13. The detailed
+no-backend 15P/38S · e2e:full 53/53 · rls_smoke 13/13 — and the
+P63 layer now runs in CI: the backend-tests job executes the p62
+probe (5/5, the test-DB contract) + the p63 wiring probe (4/4,
+pinned by scripts/p63-probe-gate-wiring.py — the gates that must
+RUN, not just exist). The detailed
 sections between this header and the P0-patterns appendix are HISTORICAL
 — written 2026-03-08; treat their counts as superseded.)
 
@@ -3042,6 +3067,35 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-30 P63 Sprint — New Patterns & Lessons (session 146)
+
+### A Gate That Never Runs Anywhere Is Not A Standing Gate — And Installers Must See Both Sides Of Their Own Tree
+
+The P63 findings, both from the session's own live recovery: (a) the
+P62 probe — born as "the standing probe" per its own report and
+DEPLOYMENT §7, referenced in ci.yml's version comment — was executed
+by NO CI job. The exact P59 class one more time: a gate that exists,
+is documented as standing, and gates nothing on any push. The
+lesson: **"standing" means WIRED — a new gate artifact ships with
+its CI step in the same sprint, and the wiring itself gets a probe**
+(scripts/p63-probe-gate-wiring.py — a REAL YAML walk, not a grep:
+some step's `run` must execute the probe; a comment is not a step).
+(b) docs/setup_pg_z.sh's idempotence guard checked only the initdb
+BINARY — the fifth recycle kept initdb but dropped the share tree, so
+the script skipped the re-extraction and died at server start with a
+FATAL pointing at "an incomplete PostgreSQL installation" without
+saying what to do. The lesson: **an idempotent installer's skip-guard
+must cover the whole surface the later steps depend on, not just the
+first binary they invoke** — the guard now requires the share
+sentinel too (the exact directory whose loss produced the FATAL), and
+the recovery is simply: re-run the script (the extraction is
+idempotent). Both fixes GREEN by staged simulation — the wiring by
+the probe's RED→GREEN, the installer by moving the sentinel aside and
+watching the fixed script re-extract and reach "[pg] ready". The
+session also walked BOTH documented recovery shapes back-to-back (the
+§3 data-dir repair for pg_notify, then the partial-root shape) — the
+two compose; DEPLOYMENT §3 now says so.
 
 ## 2026-11-30 P62 Sprint — New Patterns & Lessons (session 144)
 
