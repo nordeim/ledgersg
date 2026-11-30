@@ -10,7 +10,7 @@ import io
 from contextlib import suppress
 from datetime import date
 from decimal import Decimal
-from typing import Any, Dict, List, Optional
+from typing import Any
 from uuid import UUID, uuid4
 
 from django.db import transaction
@@ -33,10 +33,10 @@ class ReconciliationService:
     @staticmethod
     def list_transactions(
         org_id: UUID,
-        bank_account_id: Optional[UUID] = None,
-        date_from: Optional[date] = None,
-        date_to: Optional[date] = None,
-        is_reconciled: Optional[bool] = None,
+        bank_account_id: UUID | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        is_reconciled: bool | None = None,
         unreconciled_only: bool = False,
     ) -> QuerySet[BankTransaction]:
         """
@@ -109,8 +109,8 @@ class ReconciliationService:
         org_id: UUID,
         bank_account_id: UUID,
         csv_file,
-        user_id: Optional[UUID] = None,
-    ) -> Dict[str, Any]:
+        user_id: UUID | None = None,
+    ) -> dict[str, Any]:
         """
         Import bank transactions from a CSV file.
 
@@ -323,7 +323,7 @@ class ReconciliationService:
         org_id: UUID,
         transaction_id: UUID,
         payment_id: UUID,
-        user_id: Optional[UUID] = None,
+        user_id: UUID | None = None,
     ) -> BankTransaction:
         """
         Reconcile a bank transaction to a payment.
@@ -419,7 +419,7 @@ class ReconciliationService:
     def unreconcile(
         org_id: UUID,
         transaction_id: UUID,
-        user_id: Optional[UUID] = None,
+        user_id: UUID | None = None,
     ) -> BankTransaction:
         """
         Remove reconciliation from a bank transaction.
@@ -490,7 +490,7 @@ class ReconciliationService:
         org_id: UUID,
         transaction_id: UUID,
         tolerance: Decimal = Decimal("1.00"),
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """
         Suggest payment matches for a bank transaction.
 

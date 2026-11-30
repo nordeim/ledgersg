@@ -12,7 +12,7 @@ API Documentation:
   - GET /document_submissions/{id} - Check status
 """
 
-from typing import Any, Dict
+from typing import Any
 
 import requests
 
@@ -201,7 +201,7 @@ class StorecoveAdapter(APAdapterBase):
         except requests.exceptions.RequestException:
             return False
 
-    def _prepare_payload(self, xml_payload: str, peppol_id: str) -> Dict[str, Any]:
+    def _prepare_payload(self, xml_payload: str, peppol_id: str) -> dict[str, Any]:
         """
         Prepare Storecove API payload.
 

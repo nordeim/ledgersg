@@ -5,7 +5,6 @@ Business logic for bank account CRUD operations.
 SEC-001 Remediation: All operations validated and logged.
 """
 
-from typing import List, Optional
 from uuid import UUID
 
 from django.db import transaction
@@ -23,7 +22,7 @@ class BankAccountService:
     def create(
         org_id: UUID,
         data: dict,
-        user_id: Optional[UUID] = None,
+        user_id: UUID | None = None,
     ) -> BankAccount:
         """
         Create a new bank account with GL linkage.
@@ -107,10 +106,10 @@ class BankAccountService:
     @staticmethod
     def list(
         org_id: UUID,
-        is_active: Optional[bool] = None,
-        currency: Optional[str] = None,
-        search: Optional[str] = None,
-    ) -> List[BankAccount]:
+        is_active: bool | None = None,
+        currency: str | None = None,
+        search: str | None = None,
+    ) -> list[BankAccount]:
         """
         List bank accounts for an organisation.
 
@@ -181,7 +180,7 @@ class BankAccountService:
         org_id: UUID,
         account_id: UUID,
         data: dict,
-        user_id: Optional[UUID] = None,
+        user_id: UUID | None = None,
     ) -> BankAccount:
         """
         Update a bank account.
@@ -257,7 +256,7 @@ class BankAccountService:
     def deactivate(
         org_id: UUID,
         account_id: UUID,
-        user_id: Optional[UUID] = None,
+        user_id: UUID | None = None,
     ) -> BankAccount:
         """
         Deactivate a bank account (soft delete).
@@ -310,7 +309,7 @@ class BankAccountService:
     def set_default(
         org_id: UUID,
         account_id: UUID,
-        user_id: Optional[UUID] = None,
+        user_id: UUID | None = None,
     ) -> BankAccount:
         """
         Set a bank account as the default.

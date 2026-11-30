@@ -5,7 +5,7 @@ Maps LedgerSG InvoiceDocument to UBL 2.1 PINT-SG data structure.
 """
 
 from decimal import Decimal
-from typing import Any, Dict
+from typing import Any
 
 
 class XMLMappingService:
@@ -29,7 +29,7 @@ class XMLMappingService:
     }
 
     @staticmethod
-    def map_invoice_to_ubl(invoice) -> Dict[str, Any]:
+    def map_invoice_to_ubl(invoice) -> dict[str, Any]:
         """
         Convert InvoiceDocument to UBL 2.1 data structure.
 
@@ -173,7 +173,7 @@ class XMLMappingService:
             raise ValueError("; ".join(errors))
 
     @staticmethod
-    def _map_supplier(org) -> Dict[str, Any]:
+    def _map_supplier(org) -> dict[str, Any]:
         """
         Map Organisation to supplier party structure.
 
@@ -198,7 +198,7 @@ class XMLMappingService:
         }
 
     @staticmethod
-    def _map_customer(contact) -> Dict[str, Any]:
+    def _map_customer(contact) -> dict[str, Any]:
         """
         Map Contact to customer party structure.
 
@@ -223,7 +223,7 @@ class XMLMappingService:
         }
 
     @staticmethod
-    def _map_payment_terms(invoice) -> Dict[str, Any]:
+    def _map_payment_terms(invoice) -> dict[str, Any]:
         """
         Map invoice payment terms.
 
@@ -239,7 +239,7 @@ class XMLMappingService:
         }
 
     @staticmethod
-    def _calculate_tax_totals(invoice) -> Dict[str, Any]:
+    def _calculate_tax_totals(invoice) -> dict[str, Any]:
         """
         Calculate tax totals grouped by tax rate.
 
@@ -291,7 +291,7 @@ class XMLMappingService:
         }
 
     @staticmethod
-    def _map_line(line) -> Dict[str, Any]:
+    def _map_line(line) -> dict[str, Any]:
         """
         Map invoice line to UBL format.
 

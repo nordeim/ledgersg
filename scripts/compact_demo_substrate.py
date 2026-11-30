@@ -2,33 +2,47 @@
 """P53/E2E-P53-M1 — the demo-substrate compactor (the registered INFO-46-2, closed).
 
 The demo book's story is a NAMED, RESTORABLE state: the §9 bootstrap's
-INV-00001 + CN-00001 + the aged seed's INV-00002..00011 (13 documents,
-2417.00 of outstanding, ZERO payments — the canonical story carries no
-cash side). Every e2e journey mints its fodder per run (fresh-unique
-rows, the run-stability contract) and every mint is SELF-SIGNED: the
-journeys' documents carry line descriptions that start with "e2e"/"E2E"
-("e2e P45 correction — returned goods", "E2E payment-settlement
-invoice", "e2e pagination fodder", "e2e P41 converted-link journey",
-"e2e P51 marker outstanding stock", "e2e P40 journey row") while the
-canonical rows all start with "Demo substrate" (the bootstrap's own
-descriptions). This tool resets the demo org to the canonical story by
-that signature — no row-by-row allowlist to rot, and future journeys
-that keep the signing convention are compacted automatically.
+INV-00001 + CN-00001 + the aged seed's INV-00002..00011 (12 documents,
+1635.00 raw / 1417.00 netted outstanding, ZERO payments — the canonical
+story carries no cash side). Every e2e journey mints its fodder per run
+(fresh-unique rows, the run-stability contract) and every mint is
+SELF-SIGNED: the journeys' documents carry line descriptions that start
+with "e2e"/"E2E" ("e2e P45 correction — returned goods", "E2E
+payment-settlement invoice", "e2e pagination fodder", "e2e P41
+converted-link journey", "e2e P51 marker outstanding stock", "e2e P40
+journey row") while the canonical rows all start with "Demo substrate"
+(the bootstrap's own descriptions). This tool resets the demo org to the
+canonical story by that signature — no row-by-row allowlist to rot, and
+future journeys that keep the signing convention are compacted
+automatically.
 
 The deletion set:
   (a) every document in the org with ANY line whose description starts
       with "e2e"/"E2E" (case-insensitive);
   (b) every payment in the org (the canonical story carries none — the
       voided probe payments already restored their documents'
-      amount_paid, the P25 void contract);
+      amount_paid, the P25 void contract; P58/BE-P58-H2: a payment
+      that was NOT voided but allocated against a SURVIVING canonical
+      document gets its amount_paid/status recomputed after the delete,
+      exactly as PaymentService.void does);
   (c) the journal entries of both, plus their reversal partners (the
-      void flows' original+reversal pairs).
+      void flows' original+reversal pairs). P58/BE-P58-C3: the closure
+      now FOLLOWS the pointer — a collected original's reversal lives
+      at original.reversed_by (JournalService.create_reversal sets only
+      that side; reversal_of_entry is never populated) — and the delete
+      runs in TWO PHASES because of chk_reversal_consistency (an entry
+      with is_reversed=true must keep its reversed_by): the Django
+      collector's SET_NULL phase runs BEFORE the delete phase of the
+      same batch, so a single batch containing both sides of a pair
+      would null the source's reversed_by mid-flight and violate the
+      check. Phase 1 deletes the sources (is_reversed=true) while their
+      partners still stand; phase 2 deletes the rest.
 
 The FK-safe order (allocation.payment CASCADEs with its payment; the
 payment-allocation document FK is RESTRICT, so no document may fall
 while an allocation points at it; document lines CASCADE;
 related_document/journal_entry/matched_payment are SET_NULL):
-  payments -> documents -> journal entries, all inside one
+  payments -> documents -> journal entries (two phases), all inside one
   transaction.atomic() block. Idempotent by construction (a second run
   finds nothing). --dry-run prints the plan without touching anything.
 
@@ -62,7 +76,6 @@ logging.disable(logging.CRITICAL)
 from django.db import transaction  # noqa: E402
 from apps.core.models import (  # noqa: E402
     AppUser,
-    BankTransaction,
     InvoiceDocument,
     JournalEntry,
     Payment,
@@ -72,13 +85,17 @@ from apps.core.models import (  # noqa: E402
 
 
 def resolve_org(email: str):
+    """P58/BE-P58-M3: ONE org-resolution convention, shared with
+    reset_substrate.py — default-membership-first, matching the API's
+    my_organisations ordering, so the compactor and the reset gate can
+    never disagree about which org is 'the demo org'."""
     user = AppUser.objects.filter(email=email).first()
     if not user:
         raise SystemExit(f"no user for {email}")
     membership = (
         UserOrganisation.objects.filter(user=user)
         .select_related("org")
-        .order_by("created_at")
+        .order_by("-is_default", "org__name")
         .first()
     )
     if not membership:
@@ -100,7 +117,15 @@ def collect_fodder(org):
         if d.journal_entry_id:
             je_ids.add(d.journal_entry_id)
     # the reversal partners (the void flows' pairs) — collected until the
-    # set closes (a partner's partner is already in the set)
+    # set closes (a partner's partner is already in the set).
+    # P58/BE-P58-C3: the closure now FOLLOWS the pointer. The old query
+    # was Q(reversed_by_id__in=ids) | Q(reversal_of_entry_id__in=ids) —
+    # the first arm finds originals whose reversal is in the set, and the
+    # second arm is DEAD (reversal_of_entry is never populated anywhere;
+    # JournalService.create_reversal sets only original.reversed_by). The
+    # reversal of a collected ORIGINAL lives at original.reversed_by —
+    # query it directly (the ids__in subquery), so the partner is found
+    # in the direction that actually occurs.
     frontier = list(je_ids)
     while frontier:
         partners = JournalEntry.objects.filter(org=org).filter(
@@ -117,7 +142,16 @@ def collect_fodder(org):
 def models_q_for_partners(ids):
     from django.db.models import Q
 
-    return Q(reversed_by_id__in=ids) | Q(reversal_of_entry_id__in=ids)
+    return (
+        # the C3 fix: the reversal OF a collected original (the direction
+        # create_reversal actually populates — reversed_by on the source)
+        Q(id__in=JournalEntry.objects.filter(id__in=ids).exclude(reversed_by=None).values("reversed_by_id"))
+        # the original whose reversal is collected (kept from the old closure)
+        | Q(reversed_by_id__in=ids)
+        # the never-populated arm, kept for forward compatibility with any
+        # future writer that sets reversal_of_entry
+        | Q(reversal_of_entry_id__in=ids)
+    )
 
 
 def compact(org, dry_run: bool) -> int:
@@ -133,11 +167,25 @@ def compact(org, dry_run: bool) -> int:
         line = d.lines.first()
         print(
             f"[compactor]   - {d.document_number} {d.document_type} {d.status} "
-            f"{d.total_amount if hasattr(d, 'total_amount') else ''} | {(line.description if line else '')[:52]}"
+            f"{d.total_incl} | {(line.description if line else '')[:52]}"
         )
     if dry_run:
         print("[compactor] DRY-RUN — nothing deleted")
         return 0
+
+    # P58/BE-P58-H2: the SURVIVORS of the payment delete — documents the
+    # doomed allocations point at that are NOT themselves fodder. Their
+    # amount_paid/status must be recomputed after the delete (the ORM
+    # cascade bypasses PaymentService.void's restoration arithmetic; a
+    # canonical INV allocated by a non-voided e2e payment would stay
+    # PARTIALLY_PAID with a stale amount_paid, and the dashboard's
+    # netted outstanding would silently drift below 1417.00).
+    fodder_doc_ids = set(docs.values_list("id", flat=True))
+    affected_survivors = [
+        doc_id
+        for doc_id in allocations.values_list("document_id", flat=True)
+        if doc_id and doc_id not in fodder_doc_ids
+    ]
 
     with transaction.atomic():
         # (1) payments first — their allocations CASCADE, the bank
@@ -148,17 +196,26 @@ def compact(org, dry_run: bool) -> int:
         #     related_document/journal_entry SET_NULL on the survivors
         #     (none of the canonical rows reference fodder)
         deleted_docs, _ = docs.delete()
-        # (3) the collected journal entries. The ledger's immutability
-        #     contract is a DB trigger (trg_journal_line_immutable,
-        #     BEFORE DELETE OR UPDATE on journal.line: "Journal lines
-        #     cannot be deleted. Create a reversal entry instead.") —
-        #     the PRODUCT invariant for posted books. This tool resets a
-        #     DEMO substrate, not a real ledger, so it disables that one
-        #     guard surgically INSIDE the transaction and re-enables it
-        #     before commit (ALTER TABLE is transactional: a failure
-        #     anywhere rolls the guard back to armed). The entry-level
-        #     guard (trg_journal_entry_immutable) is UPDATE-only — a
-        #     DELETE passes it untouched. The audit triggers (trg_audit_*)
+        # (3) the collected journal entries, in TWO PHASES
+        #     (P58/BE-P58-C3 — the GC's proven dance): phase 1 deletes
+        #     the sources (is_reversed=true) while their partners still
+        #     stand — the collector's updates then only null the
+        #     partners' references (harmless); phase 2 deletes the rest.
+        #     A single batch would null a source's reversed_by
+        #     mid-flight and violate chk_reversal_consistency
+        #     (non-deferrable).
+        #
+        #     The ledger's immutability contract is a DB trigger
+        #     (trg_journal_line_immutable, BEFORE DELETE OR UPDATE on
+        #     journal.line: "Journal lines cannot be deleted. Create a
+        #     reversal entry instead.") — the PRODUCT invariant for
+        #     posted books. This tool resets a DEMO substrate, not a
+        #     real ledger, so it disables that one guard surgically
+        #     INSIDE the transaction and re-enables it before commit
+        #     (ALTER TABLE is transactional: a failure anywhere rolls
+        #     the guard back to armed). The entry-level guard
+        #     (trg_journal_entry_immutable) is UPDATE-only — a DELETE
+        #     passes it untouched. The audit triggers (trg_audit_*)
         #     stay armed and record the compaction itself.
         from django.db import connection
 
@@ -167,21 +224,35 @@ def compact(org, dry_run: bool) -> int:
                 'ALTER TABLE "journal"."line" DISABLE TRIGGER trg_journal_line_immutable'
             )
         try:
-            deleted_entries, _ = entries.delete()
+            _, phase1 = entries.filter(is_reversed=True).delete()
+            _, phase2 = entries.delete()
+            deleted_entries = phase1.get("core.JournalEntry", 0) + phase2.get("core.JournalEntry", 0)
+            # P58/BE-P58-H2: restore the survivors' amount_paid/status —
+            # the same arithmetic PaymentService.void runs (the P16/L2
+            # status ladder, evidence-aware on the InvoiceNow branch)
+            for doc in InvoiceDocument.objects.filter(id__in=affected_survivors):
+                from django.db.models import Sum
+
+                remaining = (
+                    PaymentAllocation.objects.filter(document=doc).aggregate(
+                        s=Sum("allocated_amount")
+                    )["s"]
+                    or 0
+                )
+                doc.amount_paid = remaining
+                if remaining <= 0:
+                    doc.status = "SENT" if doc.invoicenow_sent_at else "APPROVED"
+                elif remaining < doc.total_incl:
+                    doc.status = "PARTIALLY_PAID"
+                else:
+                    doc.status = "PAID"
+                doc.save()
         finally:
             with connection.cursor() as cursor:
                 cursor.execute(
                     'ALTER TABLE "journal"."line" ENABLE TRIGGER trg_journal_line_immutable'
                 )
 
-    # the after-state (the canonical contract)
-    remaining = list(
-        InvoiceDocument.objects.filter(org=org)
-        .order_by("document_number")
-        .values_list("document_number", flat=True)
-    )
-    remaining_payments = Payment.objects.filter(org=org).count()
-    remaining_jes = JournalEntry.objects.filter(org=org).count()
     # the ORM deletes bypass the API-layer cache invalidation — reset the
     # dashboard's mirror the same way the API mutations do (the P41
     # dashboard-mirror contract: the metrics must reflect the compacted
@@ -205,26 +276,92 @@ def compact(org, dry_run: bool) -> int:
     # with the raw key Django's RedisCache formats (":1:" + key, the
     # default version prefix) so the invalidation lands regardless of
     # which REDIS_URL convention the server runs under.
+    #
+    # P58/BE-P58-H3 — the sweep's own hardening: the host/port come from
+    # the parsed REDIS_URL (the configured universe) with the local-dev
+    # 127.0.0.1:6379 as the sweep companion — a dev stack whose Redis
+    # lives on another host gets the CONFIGURED universe swept too, not
+    # silently neither (the same no-op class P57 registered, one level
+    # up). socket_timeout bounds a stalled Redis (LOADING) so the
+    # compactor cannot hang post-commit; the clients are closed; and
+    # the coa service's account_balance:{account_id} keys (300s TTL,
+    # apps/coa/services.py) are swept alongside the dashboard key — the
+    # ORM deletes bypass those invalidations just the same.
+    sweep_cache_keys(org)
+    # the after-state (the canonical contract)
+    _final_report(org, deleted_docs, deleted_payments, deleted_entries)
+    return 0
+
+
+def _redis_sweep_targets():
+    """The (host, port) pairs to sweep: the configured REDIS_URL's host
+    plus the local-dev default (deduplicated)."""
+    from urllib.parse import urlparse
+
+    pairs = []
+    url = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
+    try:
+        parsed = urlparse(url)
+        if parsed.hostname:
+            pairs.append((parsed.hostname, parsed.port or 6379))
+    except ValueError:
+        pass
+    if ("127.0.0.1", 6379) not in pairs:
+        pairs.append(("127.0.0.1", 6379))
+    return pairs
+
+
+def sweep_cache_keys(org) -> None:
     try:
         import redis as redis_lib
-
-        raw_key = f":1:dashboard:{org.id}"
-        for db_num in (0, 1):
-            try:
-                client = redis_lib.Redis(
-                    host="127.0.0.1", port=6379, db=db_num, socket_connect_timeout=2
-                )
-                deleted = client.delete(raw_key)
-                print(
-                    f"[compactor] raw dashboard-cache key deleted in redis db {db_num}: {deleted}"
-                )
-            except Exception as exc:  # per-universe, best-effort, logged
-                print(f"[compactor] redis db {db_num} unreachable — skipped ({exc})")
     except ImportError:
         print(
             "[compactor] WARNING — redis-py unavailable: the raw cross-universe "
             "dashboard-cache sweep skipped (the configured-universe delete above ran)"
         )
+        return
+
+    # the dashboard key + every account-balance key of the org's accounts
+    from apps.core.models import Account
+
+    keys = [f":1:dashboard:{org.id}"]
+    for account_id in Account.objects.filter(org=org).values_list("id", flat=True):
+        keys.append(f":1:account_balance:{account_id}")
+
+    for host, port in _redis_sweep_targets():
+        for db_num in (0, 1):
+            client = None
+            try:
+                client = redis_lib.Redis(
+                    host=host, port=port, db=db_num,
+                    socket_connect_timeout=2, socket_timeout=2,
+                )
+                deleted = client.delete(*keys)
+                print(
+                    f"[compactor] raw cache keys ({len(keys)}) deleted at "
+                    f"{host}:{port} db {db_num}: {deleted}"
+                )
+            except Exception as exc:  # per-universe, best-effort, logged
+                print(f"[compactor] redis {host}:{port} db {db_num} unreachable — skipped ({exc})")
+            finally:
+                if client is not None:
+                    try:
+                        client.close()
+                    except Exception:
+                        pass
+
+
+def _final_report(org, deleted_docs, deleted_payments, deleted_entries) -> None:
+    """The after-state report (the canonical contract) — kept as its own
+    helper so compact() reads as: collect -> delete -> recompute -> sweep
+    -> report."""
+    remaining = list(
+        InvoiceDocument.objects.filter(org=org)
+        .order_by("document_number")
+        .values_list("document_number", flat=True)
+    )
+    remaining_payments = Payment.objects.filter(org=org).count()
+    remaining_jes = JournalEntry.objects.filter(org=org).count()
     print(
         f"[compactor] deleted: {deleted_docs} documents (+lines), "
         f"{deleted_payments} payments (+allocations), {deleted_entries} journal entries (+lines)"
@@ -233,7 +370,6 @@ def compact(org, dry_run: bool) -> int:
         f"[compactor] canonical state: {len(remaining)} documents "
         f"({', '.join(remaining)}) · {remaining_payments} payments · {remaining_jes} journal entries"
     )
-    return 0
 
 
 def main() -> int:

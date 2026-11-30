@@ -5,9 +5,10 @@ Business logic for payment creation, allocation, and voiding.
 SEC-001 Remediation: All operations validated and logged.
 """
 
+import builtins
 from datetime import date
 from decimal import Decimal
-from typing import Any, Dict, List, Optional
+from typing import Any
 from uuid import UUID
 
 from django.db import connection, transaction
@@ -100,7 +101,7 @@ class PaymentService:
     def create_received(
         org_id: UUID,
         data: dict,
-        user_id: Optional[UUID] = None,
+        user_id: UUID | None = None,
     ) -> Payment:
         """
         Create a received payment from a customer.
@@ -171,7 +172,7 @@ class PaymentService:
     def create_made(
         org_id: UUID,
         data: dict,
-        user_id: Optional[UUID] = None,
+        user_id: UUID | None = None,
     ) -> Payment:
         """
         Create a payment made to a supplier.
@@ -234,13 +235,13 @@ class PaymentService:
     @staticmethod
     def list(
         org_id: UUID,
-        payment_type: Optional[str] = None,
-        contact_id: Optional[UUID] = None,
-        bank_account_id: Optional[UUID] = None,
-        date_from: Optional[date] = None,
-        date_to: Optional[date] = None,
-        is_reconciled: Optional[bool] = None,
-        is_voided: Optional[bool] = None,
+        payment_type: str | None = None,
+        contact_id: UUID | None = None,
+        bank_account_id: UUID | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        is_reconciled: bool | None = None,
+        is_voided: bool | None = None,
     ) -> QuerySet[Payment]:
         """
         List payments with optional filters.
@@ -354,7 +355,7 @@ class PaymentService:
         org_id: UUID,
         payment_id: UUID,
         reason: str,
-        user_id: Optional[UUID] = None,
+        user_id: UUID | None = None,
     ) -> Payment:
         """
         Void a payment.
@@ -502,8 +503,8 @@ class PaymentService:
     def allocate(
         org_id: UUID,
         payment_id: UUID,
-        allocations: List[Dict[str, Any]],
-        user_id: Optional[UUID] = None,
+        allocations: builtins.list[dict[str, Any]],
+        user_id: UUID | None = None,
         initial: bool = False,
     ) -> Payment:
         """
@@ -790,8 +791,8 @@ class PaymentService:
     @transaction.atomic()
     def create_received_with_allocations(
         org_id: UUID,
-        data: Dict[str, Any],
-        user_id: Optional[UUID] = None,
+        data: dict[str, Any],
+        user_id: UUID | None = None,
     ) -> Payment:
         """P16/BE-M4: create a received payment AND its allocations in ONE
         transaction. The pre-P16 view called create_received (commits the
@@ -818,8 +819,8 @@ class PaymentService:
     @transaction.atomic()
     def create_made_with_allocations(
         org_id: UUID,
-        data: Dict[str, Any],
-        user_id: Optional[UUID] = None,
+        data: dict[str, Any],
+        user_id: UUID | None = None,
     ) -> Payment:
         """P16/BE-M4: the make-payment twin of create_received_with_allocations."""
         payment = PaymentService.create_made(org_id=org_id, data=data, user_id=user_id)
@@ -836,7 +837,7 @@ class PaymentService:
         return payment
 
     @staticmethod
-    def get_allocations(payment_id: UUID) -> List[PaymentAllocation]:
+    def get_allocations(payment_id: UUID) -> builtins.list[PaymentAllocation]:
         """
         Get all allocations for a payment.
 
@@ -855,7 +856,7 @@ class PaymentService:
     def unallocate(
         org_id: UUID,
         allocation_id: UUID,
-        user_id: Optional[UUID] = None,
+        user_id: UUID | None = None,
     ) -> None:
         """
         Remove an allocation from a payment.
@@ -1058,7 +1059,7 @@ class PaymentService:
     def _create_payment_journal_entry(
         org_id: UUID,
         payment: Payment,
-        user_id: Optional[UUID] = None,
+        user_id: UUID | None = None,
         initial_allocated: Decimal | None = None,
     ) -> JournalEntry:
         """

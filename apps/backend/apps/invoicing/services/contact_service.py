@@ -8,7 +8,6 @@ Manages customers and suppliers including:
 - Customer/Supplier categorization
 """
 
-from typing import Optional
 from uuid import UUID
 
 from django.db.models import QuerySet
@@ -23,10 +22,10 @@ class ContactService:
     @staticmethod
     def list_contacts(
         org_id: UUID,
-        is_customer: Optional[bool] = None,
-        is_supplier: Optional[bool] = None,
-        is_active: Optional[bool] = None,
-        search: Optional[str] = None
+        is_customer: bool | None = None,
+        is_supplier: bool | None = None,
+        is_active: bool | None = None,
+        search: str | None = None
     ) -> QuerySet[Contact]:
         """
         List contacts for an organisation.

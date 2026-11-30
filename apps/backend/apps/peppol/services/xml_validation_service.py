@@ -12,13 +12,13 @@ is the single source of truth for the policy — the configuration gate
 asserts the constant.
 """
 
-from typing import Any, Dict, List  # noqa: UP006 — Dict matches the codebase idiom
+from typing import Any  # noqa: UP006 — Dict matches the codebase idiom
 
 from lxml import etree, isoschematron
 
 # P14/X-1: the parser policy (the knobs, asserted by the configuration gate —
 # lxml.etree.XMLParser does not expose its construction flags for reading).
-_HARDENED_PARSER_FLAGS: Dict[str, Any] = {
+_HARDENED_PARSER_FLAGS: dict[str, Any] = {
     "resolve_entities": False,
     "no_network": True,
     "load_dtd": False,
@@ -108,7 +108,7 @@ class XMLValidationService:
         except Exception as e:
             return None, str(e)
 
-    def _validate_xsd(self, xml_doc: etree.Element, schema) -> List[Dict[str, Any]]:
+    def _validate_xsd(self, xml_doc: etree.Element, schema) -> list[dict[str, Any]]:
         """
         Validate XML against XSD schema.
 
@@ -177,7 +177,7 @@ class XMLValidationService:
             return "INVOICE"
         return "UNKNOWN"
 
-    def validate_invoice_xml(self, xml_string: str) -> Dict[str, Any]:
+    def validate_invoice_xml(self, xml_string: str) -> dict[str, Any]:
         """
         Validate Invoice XML.
 
@@ -237,7 +237,7 @@ class XMLValidationService:
 
         return result
 
-    def validate_credit_note_xml(self, xml_string: str) -> Dict[str, Any]:
+    def validate_credit_note_xml(self, xml_string: str) -> dict[str, Any]:
         """
         Validate CreditNote XML.
 
@@ -293,7 +293,7 @@ class XMLValidationService:
 
         return result
 
-    def _validate_schematron(self, xml_doc: etree.Element) -> List[Dict[str, Any]]:
+    def _validate_schematron(self, xml_doc: etree.Element) -> list[dict[str, Any]]:
         """
         Validate the PINT-SG business rules (P35/BE-P35-H1).
 

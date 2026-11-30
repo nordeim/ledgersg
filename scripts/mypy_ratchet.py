@@ -11,8 +11,20 @@ conversation).
 The policy: the count may NEVER grow. This script runs mypy on the same
 scoped tree, counts the errors, and:
   - exit 0 at <= baseline, printing the shrink headroom;
-  - exit 1 above baseline, printing the delta and the NEW files' names
-    (a gate that cannot fail is not a gate).
+  - exit 1 above baseline, printing the delta and the files with
+    findings (compare against the previous run's list — a gate that
+    cannot fail is not a gate).
+
+P58/BE-P58-C1: mypy is resolved via `sys.executable -m mypy`, NOT the
+hardcoded apps/backend/.venv/bin/mypy path — the CI runner installs with
+`pip install -e ".[dev]"` into the setup-python interpreter and has no
+.venv, so the old path made the CI step crash with FileNotFoundError on
+every push (the gate could never run where it was born to run).
+
+P58/BE-P58-C2: mypy's exit code is CHECKED. A crashed mypy (returncode 2:
+bad config, plugin failure) emits no ` error: ` lines on stdout — the
+old code counted 0 and printed "RATCHET OK", a false green that would
+pass forever while measuring nothing. Now a crash is a hard FAIL.
 
 `--update-baseline` rewrites the pin — for the honest shrink commits
 ONLY (the sprint that fixes a slice re-pins at the lower count; the
@@ -25,7 +37,6 @@ Usage (the repo-root convention):
 from __future__ import annotations
 
 import argparse
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -38,24 +49,60 @@ MYPY_EXCLUDE = "/tests/"
 
 
 def run_mypy() -> tuple[int, list[str]]:
-    """Run mypy on the scoped tree; return (error_count, error_lines)."""
+    """Run mypy on the scoped tree; return (error_count, error_lines).
+
+    P58/BE-P58-C1: `[sys.executable, "-m", "mypy"]` — the ratchet runs
+    under a python that has mypy importable in BOTH the venv and the CI
+    runner's setup-python interpreter (which installs with pip, no venv).
+    P58/BE-P58-C2: a mypy crash (returncode 2) is a hard failure — it
+    must never masquerade as "0 errors".
+    """
     cmd = [
-        str(REPO / "apps" / "backend" / ".venv" / "bin" / "mypy"),
+        sys.executable,
+        "-m",
+        "mypy",
         *SCOPE,
         f"--exclude={MYPY_EXCLUDE}",
     ]
-    proc = subprocess.run(
-        cmd,
-        cwd=REPO / "apps" / "backend",
-        capture_output=True,
-        text=True,
-    )
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=REPO / "apps" / "backend",
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError:
+        print(
+            "RATCHET FAIL — mypy is not importable by this interpreter "
+            f"({sys.executable}); install the dev extras (pip install -e '.[dev]')"
+        )
+        raise SystemExit(1)
+    if proc.returncode not in (0, 1):
+        # 0 = clean, 1 = findings reported, anything else = mypy itself
+        # failed (bad config, plugin crash). stdout carries no findings
+        # in that mode — counting them would be a false green.
+        print(
+            f"RATCHET FAIL — mypy itself crashed (rc={proc.returncode}); "
+            "the gate refuses to measure a broken run"
+        )
+        if proc.stderr.strip():
+            print(f"mypy stderr:\n{proc.stderr.strip()[:2000]}")
+        raise SystemExit(1)
     lines = [ln for ln in proc.stdout.splitlines() if " error: " in ln]
     return len(lines), lines
 
 
 def read_baseline() -> int:
-    return int(BASELINE_FILE.read_text().strip())
+    """P58/BE-P58-L5: a corrupt/missing pin is a clean gate failure,
+    not a ValueError traceback."""
+    try:
+        return int(BASELINE_FILE.read_text().strip())
+    except (OSError, ValueError) as exc:
+        print(
+            f"RATCHET FAIL — the pin file {BASELINE_FILE} is unreadable "
+            f"({exc}); re-pin it with --update-baseline after verifying the tree"
+        )
+        raise SystemExit(1)
 
 
 def write_baseline(count: int) -> None:
@@ -95,7 +142,10 @@ def main() -> int:
         delta = count - baseline
         new_files = sorted({ln.split(":")[0] for ln in lines})
         print(f"RATCHET FAIL — {count} errors > the pinned {baseline} (+{delta})")
-        print(f"the tree's {len(new_files)} files with findings (look for NEW files):")
+        print(
+            f"the tree's {len(new_files)} files with findings "
+            "(compare against the previous run — the NEW ones are yours):"
+        )
         shown = new_files if len(new_files) <= 100 else new_files[:100]
         for f in shown:
             print(f"  {f}")

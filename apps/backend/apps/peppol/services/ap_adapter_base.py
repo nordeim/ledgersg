@@ -8,7 +8,7 @@ for Peppol/InvoiceNow transmission.
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, Optional
+from typing import Any
 
 
 class TransmissionStatus(Enum):
@@ -42,15 +42,15 @@ class TransmissionResult:
     """
 
     success: bool
-    message_id: Optional[str] = None
+    message_id: str | None = None
     status: TransmissionStatus = field(default=TransmissionStatus.PENDING)
-    error_code: Optional[str] = None
-    error_message: Optional[str] = None
-    raw_response: Optional[Dict[str, Any]] = None
+    error_code: str | None = None
+    error_message: str | None = None
+    raw_response: dict[str, Any] | None = None
 
     @classmethod
     def success(
-        cls, message_id: str, raw_response: Optional[Dict[str, Any]] = None
+        cls, message_id: str, raw_response: dict[str, Any] | None = None
     ) -> "TransmissionResult":
         """
         Factory method for successful transmission results.
@@ -77,7 +77,7 @@ class TransmissionResult:
         error_code: str,
         error_message: str,
         status: TransmissionStatus = TransmissionStatus.FAILED,
-        raw_response: Optional[Dict[str, Any]] = None,
+        raw_response: dict[str, Any] | None = None,
     ) -> "TransmissionResult":
         """
         Factory method for failed transmission results.

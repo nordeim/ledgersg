@@ -92,6 +92,55 @@ def collect_targets(min_age_days: float):
     return users, org_ids, docs, jes
 
 
+def blast_radius_report(users, org_ids):
+    """P58/BE-P58-M2 — the GC's blast-radius guards.
+
+    The GC's collection used to be purely user-membership-derived: every
+    org a probe user belongs to was collected wholesale. Two hazards,
+    guarded here (both abort the run BEFORE anything is deleted):
+
+    (1) the SHARED-ORG hazard: a probe user invited into a shared org
+        (the demo org included) would take that org's memberships, roles,
+        and the org itself with the sweep. Guard: every org in the set
+        must have a member set composed ENTIRELY of probe users.
+
+    (2) the POSTED-BY hazard: AppUser.delete() cascades
+        JournalEntry.posted_by (CASCADE) — a probe user who posted a JE
+        in an org OUTSIDE the collected set would take that org's JE
+        with them. Guard: no collected user may have posted outside the
+        collected orgs.
+
+    Returns a list of violation strings (empty = safe to proceed)."""
+    from apps.core.models import UserOrganisation
+
+    violations = []
+    user_ids = [u.id for u in users]
+    for org_id in org_ids:
+        non_probe_members = (
+            UserOrganisation.objects.filter(org_id=org_id)
+            .exclude(user_id__in=user_ids)
+            .select_related("user")
+        )
+        for membership in non_probe_members:
+            violations.append(
+                f"org {org_id} has a NON-PROBE member ({membership.user.email}) — "
+                "a shared org the GC must never collect"
+            )
+    stragglers = (
+        JournalEntry.objects.filter(posted_by_id__in=user_ids)
+        .exclude(org_id__in=org_ids)
+        .select_related("org")
+    )
+    for je in stragglers[:10]:
+        violations.append(
+            f"probe user posted JE {je.entry_number} in org {je.org.name} "
+            "(outside the collected set) — the user delete would cascade it away"
+        )
+    if stragglers.count() > 10:
+        violations.append(f"... and {stragglers.count() - 10} more posted-outside JEs")
+    return violations
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group()
@@ -120,6 +169,21 @@ def main() -> int:
         print("[gc] DRY-RUN — nothing deleted")
         return 0
 
+    # P58/BE-P58-M2: the blast-radius guards run BEFORE any delete — a
+    # shared org or a posted-outside JE aborts the whole run (the GC is a
+    # dev tool, but its blast radius must be enforced by the code, not by
+    # the convention that probes only ever mint isolated orgs).
+    violations = blast_radius_report(users, org_ids)
+    if violations:
+        for v in violations:
+            print(f"[gc] BLAST-RADIUS REFUSED — {v}")
+        print(
+            "GC ABORT — the collection crosses a shared org or a posted-outside "
+            "journal entry; nothing was deleted (inspect and mint the probe set "
+            "isolated, or clear the shared membership manually)"
+        )
+        return 1
+
     from apps.core.models import Organisation, Role
 
     orgs = Organisation.objects.filter(id__in=org_ids)
@@ -147,12 +211,13 @@ def main() -> int:
             # only null the partners' reversal_of (harmless, the
             # partners are is_reversed=false); phase 2 deletes the
             # rest, whose references were already nulled or absent.
-            deleted_entries, _ = JournalEntry.objects.filter(
+            phase1, _ = JournalEntry.objects.filter(
                 org__in=orgs, is_reversed=True
             ).delete()
-            deleted_entries2, _ = JournalEntry.objects.filter(
+            phase2, _ = JournalEntry.objects.filter(
                 org__in=orgs
             ).delete()
+            deleted_entries = phase1 + phase2
             # the PROTECT web needs an explicit order: UserOrganisation.role
             # is PROTECT (a Role cannot fall while a membership references
             # it) and Role.org is PROTECTED (an Organisation cannot fall
@@ -160,10 +225,8 @@ def main() -> int:
             # then the org's roles, then the org itself (whose cascade
             # takes every other org-scoped row in the collector's
             # dependency order)
-            deleted_memberships, _ = UserOrganisation.objects.filter(
-                org__in=orgs
-            ).delete()
-            deleted_roles, _ = Role.objects.filter(org__in=orgs).delete()
+            UserOrganisation.objects.filter(org__in=orgs).delete()
+            Role.objects.filter(org__in=orgs).delete()
             deleted_org_rows, _ = orgs.delete()
             deleted_user_rows, _ = AppUser.objects.filter(
                 id__in=[u.id for u in users]

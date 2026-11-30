@@ -6,7 +6,6 @@ enabling non-blocking approval workflows and retry logic.
 """
 
 import logging
-from typing import Optional
 
 from celery import shared_task
 from django.utils import timezone
@@ -192,7 +191,7 @@ def retry_failed_transmission_task(self, transmission_log_id: str, org_id: str) 
 
 
 @shared_task
-def check_transmission_status_task(message_id: str, org_id: str) -> Optional[dict]:
+def check_transmission_status_task(message_id: str, org_id: str) -> dict | None:
     """
     Check status of an in-flight Peppol transmission.
 

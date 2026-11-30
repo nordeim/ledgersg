@@ -6,7 +6,7 @@ Generates UBL 2.1 XML from mapped data structure.
 
 import hashlib
 from decimal import Decimal
-from typing import Any, Dict
+from typing import Any
 
 from lxml import etree
 
@@ -45,7 +45,7 @@ class XMLGeneratorService:
         """Initialize the XML generator service."""
         pass
 
-    def generate_invoice_xml(self, mapped_data: Dict[str, Any]) -> str:
+    def generate_invoice_xml(self, mapped_data: dict[str, Any]) -> str:
         """
         Generate UBL 2.1 Invoice XML from mapped data.
 
@@ -140,7 +140,7 @@ class XMLGeneratorService:
 
         return xml_string.decode("utf-8")
 
-    def generate_credit_note_xml(self, mapped_data: Dict[str, Any]) -> str:
+    def generate_credit_note_xml(self, mapped_data: dict[str, Any]) -> str:
         """
         Generate UBL 2.1 CreditNote XML from mapped data.
 
@@ -284,7 +284,7 @@ class XMLGeneratorService:
         element = etree.SubElement(parent, f"{{{ns}}}{tag_name}")
         element.text = str(value)
 
-    def _create_supplier_party(self, supplier_data: Dict[str, Any]) -> etree.Element:
+    def _create_supplier_party(self, supplier_data: dict[str, Any]) -> etree.Element:
         """
         Create AccountingSupplierParty element.
 
@@ -330,7 +330,7 @@ class XMLGeneratorService:
 
         return party
 
-    def _create_customer_party(self, customer_data: Dict[str, Any]) -> etree.Element:
+    def _create_customer_party(self, customer_data: dict[str, Any]) -> etree.Element:
         """
         Create AccountingCustomerParty element.
 
@@ -374,7 +374,7 @@ class XMLGeneratorService:
 
         return party
 
-    def _create_address(self, address_data: Dict[str, str]) -> etree.Element:
+    def _create_address(self, address_data: dict[str, str]) -> etree.Element:
         """
         Create PostalAddress element.
 
@@ -414,7 +414,7 @@ class XMLGeneratorService:
 
         return address
 
-    def _create_payment_terms(self, payment_data: Dict[str, Any]) -> etree.Element:
+    def _create_payment_terms(self, payment_data: dict[str, Any]) -> etree.Element:
         """Create PaymentTerms element."""
         terms = etree.Element(f"{{{self.NAMESPACE_CAC}}}PaymentTerms")
 
@@ -451,7 +451,7 @@ class XMLGeneratorService:
             issue_date.text = reference_data["issue_date"]
         return reference
 
-    def _create_tax_total(self, tax_data: Dict[str, Any], currency: str) -> etree.Element:
+    def _create_tax_total(self, tax_data: dict[str, Any], currency: str) -> etree.Element:
         """
         Create TaxTotal element.
 
@@ -499,7 +499,7 @@ class XMLGeneratorService:
 
         return tax_total
 
-    def _create_monetary_total(self, totals_data: Dict[str, str], currency: str) -> etree.Element:
+    def _create_monetary_total(self, totals_data: dict[str, str], currency: str) -> etree.Element:
         """
         Create LegalMonetaryTotal element.
 
@@ -551,7 +551,7 @@ class XMLGeneratorService:
 
         return monetary_total
 
-    def _create_invoice_line(self, line_data: Dict[str, Any], currency: str) -> etree.Element:
+    def _create_invoice_line(self, line_data: dict[str, Any], currency: str) -> etree.Element:
         """
         Create InvoiceLine element.
 

@@ -106,7 +106,7 @@ def main() -> int:
     logging.disable(logging.CRITICAL)
 
     from django.db.models import Sum  # noqa: E402
-    from apps.core.models import AppUser, InvoiceDocument, Payment, UserOrganisation  # noqa: E402
+    from apps.core.models import AppUser, InvoiceDocument, JournalEntry, Payment, UserOrganisation  # noqa: E402
 
     problems = []
 
@@ -115,7 +115,22 @@ def main() -> int:
     if not demo:
         problems.append(f"the demo user {DEMO_EMAIL} does not exist (run with --full to bootstrap)")
     else:
-        org = UserOrganisation.objects.filter(user=demo).first().org
+        # P58/BE-P58-M3: the SAME org-resolution convention as the compactor
+        # (default-membership-first, matching the API's my_organisations
+        # ordering) + the None-guard — a demo user with no membership is a
+        # VERIFY FAIL, not an AttributeError traceback.
+        membership = (
+            UserOrganisation.objects.filter(user=demo)
+            .select_related("org")
+            .order_by("-is_default", "org__name")
+            .first()
+        )
+        if not membership:
+            problems.append(f"the demo user {DEMO_EMAIL} has no organisation membership")
+            org = None
+        else:
+            org = membership.org
+    if demo and org is not None:
         docs = InvoiceDocument.objects.filter(org=org)
         payments = Payment.objects.filter(org=org)
         numbers = sorted(docs.values_list("document_number", flat=True))
@@ -134,6 +149,29 @@ def main() -> int:
             problems.append(f"the raw INV total {raw} != {CANONICAL_RAW}")
         if netted != CANONICAL_NETTED:
             problems.append(f"the netted total {netted} != {CANONICAL_NETTED}")
+        # P58/BE-P58-C3+M1 — the JOURNAL assertion: the canonical story
+        # carries NO reversal-source entries and exactly one JE per canonical
+        # document (12). The old gate never looked at the journal — the exact
+        # blindness that let the compactor's orphaned REVERSAL entries survive
+        # every reset as a false PASS.
+        reversals = JournalEntry.objects.filter(org=org, source_type="REVERSAL").count()
+        if reversals != 0:
+            problems.append(
+                f"{reversals} REVERSAL-source journal entries survive (canonical 0 — "
+                "the compactor's reversal-partner contract)"
+            )
+        total_jes = JournalEntry.objects.filter(org=org).count()
+        if total_jes != len(CANONICAL_NUMBERS):
+            problems.append(
+                f"{total_jes} journal entries survive (canonical {len(CANONICAL_NUMBERS)} — "
+                "one per canonical document)"
+            )
+        # P58/BE-P58-H2 — the survivors' amount_paid: the canonical documents
+        # carry no cash side (0 payments), so any non-zero amount_paid is a
+        # stale allocation the compactor failed to recompute.
+        stale_paid = docs.exclude(amount_paid=0).count()
+        if stale_paid:
+            problems.append(f"{stale_paid} canonical documents carry a non-zero amount_paid (canonical 0)")
 
     # the probe set
     probe_users = AppUser.objects.filter(email__iendswith=PROBE_EMAIL_SUFFIX)

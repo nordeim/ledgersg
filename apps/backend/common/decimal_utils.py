@@ -5,16 +5,16 @@ CRITICAL: All monetary calculations MUST use these utilities to ensure
 precision and prevent floating-point errors.
 """
 
+from collections.abc import Iterable
 from contextlib import contextmanager
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
-from typing import Iterable, Union
 
 # Precision constants
 MONEY_PLACES = Decimal("0.0001")  # 4 decimal places for internal storage
 DISPLAY_PLACES = Decimal("0.01")   # 2 decimal places for display
 
 
-def money(value: Union[str, int, float, Decimal]) -> Decimal:
+def money(value: str | int | float | Decimal) -> Decimal:
     """
     Convert any numeric input to a Decimal at 4 decimal places.
 
@@ -66,7 +66,7 @@ def money(value: Union[str, int, float, Decimal]) -> Decimal:
         return converted.quantize(MONEY_PLACES)
 
 
-def display_money(value: Union[str, int, float, Decimal]) -> str:
+def display_money(value: str | int | float | Decimal) -> str:
     """
     Format a monetary value to 2 decimal places for display.
 
@@ -109,7 +109,7 @@ def display_money(value: Union[str, int, float, Decimal]) -> str:
         raise ValueError(f"Cannot format {value!r}: {e}") from None
 
 
-def sum_money(values: Iterable[Union[str, int, Decimal]]) -> Decimal:
+def sum_money(values: Iterable[str | int | Decimal]) -> Decimal:
     """
     Sum an iterable of monetary values with proper precision.
 
@@ -129,8 +129,8 @@ def sum_money(values: Iterable[Union[str, int, Decimal]]) -> Decimal:
     return total.quantize(MONEY_PLACES)
 
 
-def multiply_money(a: Union[str, int, Decimal],
-                   b: Union[str, int, Decimal]) -> Decimal:
+def multiply_money(a: str | int | Decimal,
+                   b: str | int | Decimal) -> Decimal:
     """
     Multiply two monetary values with proper precision.
 
@@ -149,8 +149,8 @@ def multiply_money(a: Union[str, int, Decimal],
     return result.quantize(MONEY_PLACES)
 
 
-def divide_money(dividend: Union[str, int, Decimal],
-                 divisor: Union[str, int, Decimal]) -> Decimal:
+def divide_money(dividend: str | int | Decimal,
+                 divisor: str | int | Decimal) -> Decimal:
     """
     Divide two monetary values with proper precision.
 
@@ -175,8 +175,8 @@ def divide_money(dividend: Union[str, int, Decimal],
     return result.quantize(MONEY_PLACES)
 
 
-def calculate_percentage(base: Union[str, int, Decimal],
-                        percentage: Union[str, int, Decimal]) -> Decimal:
+def calculate_percentage(base: str | int | Decimal,
+                        percentage: str | int | Decimal) -> Decimal:
     """
     Calculate a percentage of a base amount.
 
@@ -197,7 +197,7 @@ def calculate_percentage(base: Union[str, int, Decimal],
     return result.quantize(MONEY_PLACES)
 
 
-def round_half_up(value: Union[str, int, Decimal],
+def round_half_up(value: str | int | Decimal,
                   decimal_places: int = 4) -> Decimal:
     """
     Round a value to specified decimal places using ROUND_HALF_UP.
@@ -243,7 +243,7 @@ GST_RATE = Decimal("0.09")
 GST_FRACTION = Decimal("9") / Decimal("109")  # For GST-inclusive amounts
 
 
-def calculate_gst(net_amount: Union[str, int, Decimal]) -> Decimal:
+def calculate_gst(net_amount: str | int | Decimal) -> Decimal:
     """
     Calculate 9% GST on a net amount.
 
@@ -260,7 +260,7 @@ def calculate_gst(net_amount: Union[str, int, Decimal]) -> Decimal:
     return multiply_money(net_amount, GST_RATE)
 
 
-def extract_gst_from_inclusive(inclusive_amount: Union[str, int, Decimal]) -> tuple[Decimal, Decimal]:
+def extract_gst_from_inclusive(inclusive_amount: str | int | Decimal) -> tuple[Decimal, Decimal]:
     """
     Extract GST and net amount from a GST-inclusive total.
 
@@ -295,7 +295,7 @@ class Money:
         Money('9.0000')
     """
 
-    def __init__(self, value: Union[str, int, Decimal]):
+    def __init__(self, value: str | int | Decimal):
         self._value = money(value)
 
     @property

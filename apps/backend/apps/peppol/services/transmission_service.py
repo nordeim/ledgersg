@@ -10,7 +10,7 @@ Orchestrates the complete transmission workflow:
 6. Handle retries and errors
 """
 
-from typing import Any, Optional
+from typing import Any
 
 from django.utils import timezone
 
@@ -341,7 +341,7 @@ class TransmissionService:
         log.save()
 
     def get_adapter_for_org(
-        self, org_id: str, settings: Optional[OrganisationPeppolSettings] = None
+        self, org_id: str, settings: OrganisationPeppolSettings | None = None
     ) -> APAdapterBase:
         """
         Get appropriate AP adapter for organization.
@@ -452,7 +452,7 @@ class TransmissionService:
             log.save()
             raise
 
-    def _get_recipient_peppol_id(self, invoice) -> Optional[str]:
+    def _get_recipient_peppol_id(self, invoice) -> str | None:
         """
         Get recipient Peppol ID from invoice contact.
 
@@ -485,7 +485,7 @@ class TransmissionService:
         else:
             return TransmissionStatus.REJECTED
 
-    def _get_http_code_for_error(self, error_code: Optional[str]) -> str:
+    def _get_http_code_for_error(self, error_code: str | None) -> str:
         """
         Map error code to HTTP status code.
 

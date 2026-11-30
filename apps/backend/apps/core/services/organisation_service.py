@@ -10,7 +10,6 @@ Handles organisation lifecycle management including:
 
 import uuid
 from datetime import date, timedelta
-from typing import Optional
 
 from django.db import IntegrityError, connection, transaction
 
@@ -33,7 +32,7 @@ def create_organisation(
     entity_type: str = "",
     gst_registered: bool = False,
     gst_reg_number: str = "",
-    gst_reg_date: Optional[date] = None,
+    gst_reg_date: date | None = None,
     fy_start_month: int = 1,
     base_currency: str = "SGD",
     **kwargs
@@ -354,7 +353,7 @@ def toggle_gst_registration(
     org: Organisation,
     registered: bool,
     reg_number: str = "",
-    reg_date: Optional[date] = None
+    reg_date: date | None = None
 ) -> Organisation:
     """
     Toggle GST registration status.
