@@ -39,7 +39,6 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-// @ts-expect-error — tailwindcss ships no exported types for compile()
 import { compile } from "tailwindcss";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
