@@ -1,8 +1,20 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.50.0
-> **Last Updated**: 2026-11-30
+> **Version**: 3.51.0
+> **Last Updated**: 2026-12-01
+> **P64 note**: the audit-log INSERT forgery surface — the schema v1.2.3 §18 scoping.
+> The audit.event_log INSERT policy was WITH CHECK (TRUE) — the runtime role could
+> fabricate audit rows for ANY org (proven live as ledgersg_app, session 148); and
+> the ORM's INSERT ... RETURNING read is governed by the SELECT policy, so pre-org
+> LOGIN/LOGOUT rows never landed in production under the app role (silently
+> swallowed — the suite ran as the superuser and never saw it). The fix: the §18
+> idempotent block (the scoped INSERT + SELECT policies preserving the two
+> legitimate shapes) + the _emit_auth_audit tenant-context fix + the standing
+> pytest gate (tests/security/test_audit_log_insert_policy_p64.py, RED 4/7 →
+> GREEN 7/7) + the live proofs (forgery rejected; a live login on :8001 lands
+> its row; rls_smoke 13/13). Zero API/frontend changes. See
+> `docs/REMEDIATION_PLAN_2026-12-01_P64.md`.
 > **P63 note**: the gates that never ran in CI + the installer's partial-survival hole.
 > `scripts/p62-probe-test-db-contract.py` (the P62 "standing probe" — the test-DB contract
 > pin) was referenced by ci.yml's version comment and DEPLOYMENT §7 but executed by NO CI

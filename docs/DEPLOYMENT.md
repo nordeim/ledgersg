@@ -5,441 +5,24 @@ host, starting from `git clone`.** LedgerSG ships as two applications over
 one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
-and Redis (the Django cache AND the Celery broker). This revision
-(2026-11-30, session 136 / P58) was re-verified on a FULLY-RECYCLED fresh
-sandbox — the recycle lost the clone, the venv, node_modules, Redis AND
-the PG binaries AND the PG data directory this time (the SECOND complete
-loss since P49), so the guide's §1–§11 path ran end-to-end from nothing:
-the PG 17 install + roles/databases + schema load (30 domain tables + 47
-NUMERIC(19,4) columns), Redis 8.0.2 rootless, the venv (django 6.0.10) +
+and Redis (the Django cache AND the Celery broker).
+**This revision (2026-12-01, session 148 / P64)** was re-verified on
+a FULLY-RECYCLED fresh sandbox — the sixth and deepest recycle class
+since P49 (the clone, the venv, node_modules, Redis AND the PG
+binaries + data dir were all taken) — so the §1–§11 path ran
+end-to-end from nothing: the rootless PG 17 install, the roles + both
+databases + the v1.2.3 schema load (30 domain tables + 47
+NUMERIC(19,4) columns, exact), Redis 8.0.2 rootless, the venv +
 npm ci + chromium-1208, the daemonised stack (:8000, :8001 as
-`ledgersg_app`, :3000), the §9 bootstrap, `make substrate-reset` → the
-canonical 12/0/aged 1417.00 — every documented count reproduced exactly.
-The P58 headlines: the gate's own truths (the mypy ratchet now runs from
-ANY interpreter — `sys.executable -m mypy` — so the CI step can actually
-run on the GitHub runner, and a crashed mypy is a hard FAIL instead of a
-false-green 0; `make lint-mypy` exit 0 at 860 — the pin P59 later shrank
-honestly to **859** via the invoicing/tasks.py `list[str]` params; P61
-closed the seam's last sibling: an interpreter with NO mypy prints
-"RATCHET OK — 0/859" because `python -m mypy` exits rc=1 with zero
-stdout — the fix makes the rc=1-with-zero-findings shape a hard FAIL,
-provable by scripts/p57-probe-mypy-gate.py S4) + the
-compactor's
-reversal-partner contract delivered (the pointer-following closure + the
-two-phase JE delete around `chk_reversal_consistency` + the reset gate's
-new journal-entry assertions) + the GC's blast-radius guards + the ruff
-UP slice (production 148 → 42). NEW in this revision: the §0 production
-path in one page (the dev-vs-prod step table an operator previously had
-to derive by merging §1–§11 with §12) and the §12 backup/restore
-procedure (the tested pg_dump/pg_restore/verify sequence). The prior
-revision (2026-11-30, session 132 / P57) was re-verified on a FULLY-RESET sandbox
-— the recycle lost the clone, the venv, node_modules, Redis AND the PG
-binaries, but the PG data directory SURVIVED and was REPAIRED (the new
-§3 sub-path: 12 emptyable runtime subdirectories recreated
-[pg_notify, pg_serial, pg_snapshots, pg_twophase, pg_stat,
-pg_stat_tmp, pg_replslot, pg_logical/snapshots, pg_logical/mappings,
-pg_tblspc, pg_commit_ts, pg_dynshmem, the pg_multixact pair], the stale
-postmaster.pid removed, `pg_ctl start` → the WAL replay clean — the
-databases, the roles AND the demo substrate intact), then Redis
-reinstalled rootless per §5, the venv + node_modules + chromium-1208
-rebuilt, the stack up, the substrate reset. The P57 headlines: the mypy
-ratchet (the register's standing precondition — the shrink-only pin at
-860 [P59: 859] over the production scope, `make lint-mypy` + the CI
-step) and the
-compactor's cross-universe dashboard-cache sweep (the invalidation now
-lands in BOTH dev Redis dbs — the settings default db 1 and the
-runserver convention db 0 — so the post-compaction mirror holds). The
-prior revision (2026-11-30, session 128 / P56) was re-verified on a RECOVERED sandbox
-again (the recycle kept everything; the stack answered before any
-rebuild), then the P56 headline landed — the cold-reload silence (the
-registered INFO-45-1, closed eleven sprints after its registration):
-the web client now PRE-REFRESHES on a cold reload when the session_hint
-cookie says a session exists but the in-memory access token is gone
-(the token is never persisted — the zero-JWT-exposure mandate), so the
-boot's first authenticated call carries a fresh token instead of eating
-a 401 (measured: 2 noisy 401s per dev boot → 0; 38 requests → 35). The
-first production frontend change since P44 — exactly one file
-(apps/web/src/lib/api-client.ts); the frontend suite 783/783 (93 files
-— the count moved for the first time since P49) and the live e2e 49/49
-(the new "the cold reload is silent" test). The prior revision
-(2026-11-30, session 124 / P55) was re-verified on a RECOVERED sandbox
-again (the recycle kept everything; the stack answered before any
-rebuild) and then — the P55 headline — the substrate-reset entry point
-landed: the repo's FIRST root `Makefile` (`make substrate-reset` /
-`make substrate-reset-full`) + `scripts/reset_substrate.py` compose the
-trilogy (the GC → the compactor → the VERIFICATION — the canonical 12
-with exact numbers, 0 payments, raw 1635.00 / netted 1417.00, the probe
-set at 0; exit 1 on any mismatch; `--full` prepends the idempotent
-§9 bootstrap, a no-op reuse on a healthy book). The standing gate
-`scripts/p55-probe-substrate-reset.js` pins the cycle. The full gate
-matrix re-executed on the reset substrate (the e2e run ALONE — the
-serial-order lesson): 1199P/0F/5S (unchanged — zero production source
-files in the diff), 779/779 (92 files), e2e 48/48, rls 13/13,
-mobile-nav 17/17 + the `translate` probe PASS, ruff 148/73, prod-CSP
-5/5, and the P46-P54 probes all re-PASS. The prior revision
-(2026-11-30, session 120 / P54) was re-verified on a RECOVERED sandbox
-again (the recycle kept everything; the stack answered before any
-rebuild) and then — the P54 headline — the probe-org GC landed: the
-p50/p51/p52 standing-gate probes mint per-run scratch users+orgs
-(self-signed @ledgersg.example.sg), measured on the base tree at 33
-users / 33 orgs / 1234 documents / 300 journal entries (67% of the
-DB's users); `scripts/gc_probe_orgs.py` collects them (the
-signature-based, transaction-wrapped, idempotent reset, speaking the
-DB's own guards: the PROTECT web [memberships → roles → orgs → users],
-chk_reversal_consistency [the two-phase JE delete], and the
-line-immutability trigger [bypassed surgically inside the atomic
-block, re-armed before commit]). The standing gate
-`scripts/p54-probe-probe-org-gc.js` pins the mint → prove → collect
-cycle. The full gate matrix re-executed on the GC'd DB: 1199P/0F/5S
-(unchanged — zero production source files in the diff), 779/779 (92
-files), e2e 48/48, rls 13/13, mobile-nav 17/17 + the `translate` probe
-PASS, ruff 148/73, prod-CSP 5/5, and the P46-P53 probes all re-PASS.
-The prior revision (2026-11-30, session 116 / P53) was re-verified on a RECOVERED sandbox
-again (the recycle kept everything — the PG data directory AND its
-processes, Redis, the venv, node_modules; the stack answered before any
-rebuild) and then — the P53 headline — the substrate-compaction contract
-landed: the demo book's canonical story is a NAMED, RESTORABLE state
-(12 documents — the §9 bootstrap's INV-00001 + CN-00001 + the aged
-seed's INV-00002..00011; 1417.00 netted outstanding; 0 payments), and
-`scripts/compact_demo_substrate.py` restores it (the signature-based,
-FK-safe, idempotent reset — every e2e journey's document carries an
-e2e-prefixed line description, the canonical rows carry the bootstrap's
-"Demo substrate" descriptions; the ledger's line-immutability trigger
-is surgically bypassed ONLY inside the tool's atomic block and re-armed
-before commit; the org's dashboard cache is invalidated post-delete).
-The standing gate `scripts/p53-probe-substrate-compaction.js` pins the
-canonical contract + the idempotence + the marker journeys'
-self-healing on the compacted substrate (the REAL credit-notes +
-quotes specs re-run green), and the full live gate ran 48/48 on the
-compacted substrate (the fresh-substrate first-run proof). The full
-gate matrix re-executed: 1199P/0F/5S (unchanged — zero production
-source files in the diff), 779/779 (92 files), rls 13/13, mobile-nav
-17/17 + the `translate` probe PASS, ruff 148/73, prod-CSP 5/5, and the
-P46-P52 probes all re-PASS. The prior revision (2026-11-30, session 112 / P52) was re-verified on a RECOVERED sandbox
-(the recycle kept EVERYTHING — the PG data directory AND its running
-processes, Redis, the venv, node_modules; the stack on :8000/:8001/
-:3000 answered before any rebuild, the substrate verified — the
-strongest form of the §3 recovery proof is the one that never has to
-run) and then — the P52 headline — the full-set contract landed: every
-contract-bearing pick now sees the COMPLETE state, never a bounded
-subset (execution-proven by the new standing gate
-`scripts/p52-probe-full-set-contract.js`: the p11 e2e helper's
-credit-note query and THIS script's own two pick queries dropped their
-P51/P50-era `limit=200`/`limit=100` bounds — a bounded fetch is a guard
-over a SUBSET of the state, and beyond the bound the credited maps
-missed the oldest rows, the picks overrated the headroom, and the
-cumulative-cap 400 returned through the limit; executed: a 210-CN org
-and a 101-CN border case both broken on the base tree, both green on
-the unbounded queries — the additive full-set mode, no `limit` param,
-the COMPLETE filtered set). The full gate matrix re-executed on the
-remediated tree: backend 1199P/0F/5S (unchanged — zero production
-source files in the diff), vitest 779/779 (92 files), live e2e 48/48,
-rls_smoke 13/13, mobile-nav 17/17 + the `translate` probe PASS, ruff
-148/73 exact, prod-CSP 5/5, and the P46/P47/P48/P50/P51 probes all
-re-PASS. The prior revision (2026-11-30, session 108 / P51) was re-verified on a FULLY-RESET sandbox
-(the recycle lost everything — PG, Redis, the venvs, the clone; the
-complete fresh-install path from §1 was walked live from zero: the
-rootless PG 17 install via `docs/setup_pg_z.sh`, the LedgerSG role +
-both databases + the v1.2.2 schema loaded into BOTH (30 domain tables +
-47 numeric(19,4) money columns, exact), Redis 8 rootless, the venv +
-node_modules + Playwright chromium 1208, the daemonised stack (:8000,
-:8001 as `ledgersg_app`, :3000), the §9 bootstrap run clean end to end,
-the substrate asserted) and then — the P51 headline — the e2e suite was
-run TWICE CONSECUTIVELY on the same substrate, 48/48 both runs: the
-run-stability proof. The P51 sprint completed the e2e-helper contracts
-(the p11 `ensureDemoActivity` helper now speaks the contracts the
-P49/P50 sprints taught the bootstrap script, execution-proven by the
-new standing gate `scripts/p51-probe-e2e-helper-contracts.js`: the
-invoice pick subtracts each candidate's non-VOID credited total — DRAFT
-credit notes count against the P14/H-4 cumulative cap — and the F5
-return-creation id rides the P21/BE-M6 LIST envelope's `results[0]`
-where the pre-P51 helper read `data[0]` and THREW on any fresh-database
-run); the sprint's own two-run methodology ALSO caught a latent
-run-stability defect no single-run gate can see: the banking settle
-test's first-outstanding-row picker settled the quotes journey's
-SGT-dated converted marker invoice on the second run (the convert flow
-stamps `timezone.localdate()` — one day ahead of the UTC-stamped helper
-invoice in the 16:00-24:00 UTC window, so it sorts first by
-`-issue_date`) and broke the quotes journey's P44 block in the same
-run; fixed by pinning the banking row to its own helper invoice + the
-quotes marker-substrate no-outstanding self-healing. The full gate
-matrix re-executed on the remediated tree: backend 1199P/0F/5S
-(unchanged — zero production source files in the diff), vitest
-779/779 (92 files), live e2e 48/48 × 2 consecutive, rls_smoke 13/13,
-mobile-nav 17/17 + the `translate` probe PASS, ruff 148/73 exact,
-prod-CSP 5/5, and the P46/P47/P48/P50 probes all re-PASS. The prior
-revision (2026-11-30, session 104 / P50) was re-verified on a RECOVERED sandbox
-(the PG data directory SURVIVED the recycle — the §3 recycled-host
-recovery block below was walked live: the stale postmaster.pid removed,
-WAL recovery ran, the roles + both databases + the v1.2.2 schema
-intact; Redis + the venv + node_modules re-provisioned) and then
-re-walked the COLD-START path end to end a SECOND time (the dev
-database wiped → the schema reloaded → the FIXED bootstrap, every
-step's echo a proven state → the substrate asserted → `npm run
-test:e2e:full` **48/48 first-run**). That re-walk shipped the P50
-headline — the substrate-contract completion: the bootstrap's guards
-now speak the substrate contract on EVERY re-run state, not just the
-fresh host. The step-4b guard counts **APPROVED** credit notes (never
-"any row" — pre-P50 a VOID-only-CN org re-ran the script to a GREEN
-"reused" echo while zero APPROVED credit notes existed), the step-4a
-pick is **cap-aware** (`total_incl − Σ non-VOID credit-note totals ≥
-218.00` — the P14/H-4 cumulative cap; pre-P50 the newest-invoice pick
-could die on the cap while an older invoice carried the headroom), and
-the CN's contact derives from the picked invoice's own row (the
-same-contact rule). The loud-failure completion caught two latent
-defects the old masks had hidden for good — the contact-profile
-PATCH's Peppol ID was never valid (the §9 step-3 truthful profile
-never landed on any fresh host; now `0195:<UEN>`), and the F5
-return-creation id extraction read the wrong envelope (the §9 step-5
-compute never ran; the return stayed DRAFT forever; now
-`results[0].id` + a COMPUTED assertion). The recovery paths are
-PROVABLE: `node scripts/p50-probe-substrate-contract.js` builds three
-scratch-org recovery states and runs the real bootstrap against each —
-3/3 green on the remediated script (all 3 broken on the base tree).
-The full gate matrix re-executed on the remediated tree: backend
-**1199P/0F/5S (unchanged — zero production source files in the
-diff)**, vitest **779/779 (92 files)**, live e2e **48/48 first-run on
-the re-bootstrapped substrate**, rls_smoke 13/13, mobile-nav 17/17 +
-the `translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the
-P46/P47/P48 probes all re-PASS (the P47 probe with its timezone-window
-fix — a probe comparing server surfaces must compute time the way the
-server does). The prior revision
-(2026-11-29, session 101 / P49) was re-verified on a FULLY REBUILT
-sandbox (the recycle lost EVERYTHING — the PG data directory included,
-so this session walked the complete fresh-install path from §1: the
-rootless PG 17 install, the schema load into both databases, Redis
-8.0.2, the venv + node_modules + Playwright 1208, the daemonised
-stack) and then — the P49 headline — re-walked the COLD-START path a
-second time end to end (the dev database wiped → the v1.2.2 schema
-reloaded → the demo-substrate bootstrap → the substrate asserted →
-`npm run test:e2e:full` **48/48 first-run**). That cold start exposed
-and closed a substrate-contract break the accumulated databases had
-masked for 25+ sessions: the bootstrap script's documents queries
-spoke `?document_type=` — a filter param the documents API does not
-read (the view reads `type`; see the API guide) — so the CN-count
-guard counted ALL documents, the CN-creation block was skipped
-entirely (its success echo masking the skip), and a fresh host's demo
-substrate shipped WITHOUT its APPROVED credit note (the p11 e2e trio
-failed 45/48 on every cold start). Fixed this sprint: the 4 script
-sites speak `?type=`, the CN creation/approve FAIL LOUD (a rejection
-prints the body and exits 1), the p11 e2e helper derives the CN's
-contact from its original invoice (the same-contact rule), and §11
-below gains the one-line substrate assertion every fresh host should
-run. The full gate matrix re-executed on the remediated tree: backend
-**1199P/0F/5S (unchanged — zero production source files in the
-diff)**, vitest **779/779 (92 files)**, live e2e **48/48 first-run on
-the re-bootstrapped substrate**, rls_smoke 13/13, mobile-nav 17/17 +
-the `translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the
-P46/P47/P48 probes all re-PASS. The prior revision
-(2026-11-29, session 98 / P48) was re-verified on a REBUILT sandbox (the
-recycle lost the processes; the DATA survived): PG 17 recovered through the
-documented recycled-host recovery block below (the `pg_notify` housekeeping
-directories recreated, the stale postmaster.pid removed, WAL recovery ran,
-NO data loss — the roles, both databases, the v1.2.2 schema [38 dev tables /
-47 money columns], and the demo substrate intact), Redis 8.0.2 reinstalled
-rootless, the venv + node_modules + Playwright 1208 re-provisioned per
-§6/§9, and the full gate matrix re-executed on the remediated tree: backend
-**1199P/0F/5S (+12 the P48 posting-basis gates — the creation-recognition
-double-post, the FX basis, the unallocate recognition)**, vitest **779/779
-(92 files)**, live e2e **48/48**, rls_smoke 13/13, mobile-nav 17/17 + the
-`translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the P48 live
-contract verified through the real API (`scripts/p48-probe-posting-basis.js`
-PASS — a partial-allocation-at-creation payment posts its allocated slice's
-AR leg exactly once: AR −20.00, bank +50.00, 2510 −30.00, the void restores
-every account). The prior revision
-(2026-11-29, session 93 / P46) was re-verified on a REBUILT sandbox (the
-recycle lost the processes; the DATA survived): PG 17 recovered through the
-documented recycled-host recovery block below (the `pg_notify` housekeeping
-directories recreated, WAL recovery ran, NO data loss — the roles, both
-databases, and the v1.2.2 schema intact: 30 domain tables + 47 numeric(19,4)
-columns in `test_ledgersg_dev`), Redis 8.0.2 reinstalled rootless, the venv
-+ node_modules + Playwright 1208 re-provisioned per §6/§9, and the full
-gate matrix re-executed on the remediated tree: backend **1171P/0F/5S
-(unchanged — zero backend files in the P46 diff)**, vitest **779/779
-(92 files)**, live e2e **48/48**, rls_smoke 13/13, mobile-nav 17/17 + the
-`translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the P46 live
-contracts verified through the real browser (the copy-lines button
-pre-fills the editor from a real APPROVED invoice with the total exact and
-the equality boundary holding; the marker-reuse probe proving two
-consecutive journey runs mint no duplicate markers). The prior revision
-(2026-11-29, session 91 / P45) was re-verified on a sandbox whose full
-stack SURVIVED the session recycle (PG 17 with the RLS connections,
-Redis, both backend instances, the web dev server, the venvs — the
-deepest continuity yet; the §1–§9 path stands as re-walked live by the
-session-89 revision below, with the P45 gate matrix re-executed on the
-remediated tree: backend 1187P/0F/5S (+16 the P47 netting + deposit-posting gates; carries the P45 +5), vitest
-771/771 (91 files), live e2e 47/47, rls_smoke 13/13, mobile-nav 17/17 +
-the `translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the
-P45 live contract verified through the real browser — a credit note
-created through the new form against a real APPROVED invoice with the
-money truth exact through the API). The prior revision
-(2026-11-29, session 89 / P44) was re-verified on a FULLY-RESET sandbox
-(no PG, no Redis, no venvs — nothing survived): the §1–§9 fresh-host path
-walked live from zero (rootless PG 17 installed via `docs/setup_pg_z.sh`,
-the LedgerSG role + both databases + the v1.2.2 schema created per §3/§4
-— 30 domain tables + 47 numeric(19,4) columns in BOTH databases, exact;
-Redis 8.0.2 rootless per §5; the venv + node_modules + Playwright 1208
-builds provisioned per §6/§9; the demo substrate bootstrapped via the
-§9 one-command script), then the full gate matrix on the remediated
-tree reproduced exactly: backend 1166P/0F/5S (unchanged — an FE-only
-sprint), vitest 761/761 (90 files, +8 the P44 gates), tsc 0, eslint
-0E/0W, live e2e 46/46 (the quotes journey gains the P44 URL-prefill
-guard block), rls_smoke 13/13 as `ledgersg_app` (the :8001 instance per
-§12.3), mobile-nav 17/17 + the `translate` probe PASS (the fifty-sixth +
-fifty-seventh settlements), `make lint-mechanical` exit 0, ruff 148/73
-exact, npm audit 0, build:server green + the prod-CSP smoke 5/5, the
-coverage ratchet green, and the P44 live contract re-verified through
-the browser (the crafted banking deep link `/banking/?receive=1&contact=…
-&document={quoteId}&amount=…` records the payment while the quote stays
-APPROVED with amount_paid 0.0000 and the newest payment carries NO
-allocations — the pre-fix probe on the same URL flipped the quote PAID;
-the invoice detail's Record Payment CTA still prefills the visible
-allocation input — the §9 deep-link UX unchanged). The prior revision
-(2026-11-29, session 87 / P43) was re-verified on a RECYCLED sandbox
-whose processes died but whose data survived — the §3 recovery path
-walked live AGAIN (the stale `postmaster.pid` removed, the missing
-empty housekeeping subdirectories recreated, WAL recovery completed — no
-re-initdb, no data loss, the roles/databases/v1.2.2 schema intact at 38
-domain + 7 public dev tables), fresh Redis per §5 (rebound to both
-loopbacks), the venv + node_modules re-provisioned (the recycled
-`~/.cache/ms-playwright` again carried only the 1200 builds — `npx
-playwright install chromium` re-provisioned the pinned 1.58.2's 1208
-builds), then the full gate matrix on the remediated tree reproduced
-exactly: backend 1166P/0F/5S (unchanged — an FE-only sprint), vitest
-753/753 (89 files, +14 the P43 gates), tsc 0, eslint 0E/0W, live e2e
-46/46 (the converted-link journey gains the wrong-route block),
-rls_smoke 13/13 as `ledgersg_app` (the :8001 instance per §12.3),
-mobile-nav 17/17 + the `translate` probe PASS (the fifty-fourth +
-fifty-fifth settlements), `make lint-mechanical` exit 0, ruff 148/73
-exact, npm audit 0, build:server green + the prod-CSP smoke 5/5, and
-the P43 live contracts re-verified through the browser (the quote
-under `/invoices/{id}` renders QUOTATION framing with the Send button
-DISABLED, InvoiceNow/Record Payment absent, "Quote To" + the converted
-badge rendering; the invoice under `/quotes/{id}` renders INVOICE
-framing with no Convert — the wrong route self-corrects to the
-document's own truth).
-The prior revision (2026-11-29, session 85 / P42) was re-verified on a
-RECYCLED sandbox
-whose processes died but whose data survived — the §3 recovery path
-walked live AGAIN (the stale `postmaster.pid` removed, the missing
-empty housekeeping subdirectories recreated, WAL recovery completed — no
-re-initdb, no data loss, the roles/databases/v1.2.2 schema intact at 38
-domain + 7 public dev tables), fresh Redis per §5 (rebound to both
-loopbacks), the venv + node_modules re-provisioned (note: on a recycled
-`~/.cache/ms-playwright`, re-run `npx playwright install chromium` — the
-pinned 1.58.2 needs its matching build), then the full gate matrix on
-the remediated tree reproduced exactly: backend 1166P/0F/5S (unchanged —
-an FE-only sprint), vitest 739/739 (88 files, +13 the P42 gates), tsc 0,
-eslint 0E/0W, live e2e 46/46 (the converted-link journey gains the
-Send-disabled assertion), rls_smoke 13/13 as `ledgersg_app` (the :8001
-instance per §12.3), mobile-nav 17/17 + the `translate` probe PASS (the
-fifty-second + fifty-third settlements), `make lint-mechanical` exit 0,
-ruff 148/73 exact, npm audit 0, build:server green + the prod-CSP smoke
-5/5, and the P42 live contracts re-verified through the browser (the
-APPROVED quote's Send button renders DISABLED; the APPROVED invoice +
-credit note KEEP theirs enabled; the toast renders the response's
-type-true "queued for sending" copy).
-The prior revision (2026-11-29, session 76 / P39) was re-verified on a
-RECYCLED sandbox
-whose processes died but whose data survived — the §3 recovery path
-walked live (a rootless PG whose unclean shutdown had lost the EMPTY
-housekeeping subdirectories [pg_notify, pg_stat, pg_replslot, …]:
-recreate the missing empty dirs + WAL recovery runs + no re-initdb, no
-data loss, the roles/databases/schema intact at 37 dev tables) + fresh
-Redis per §5 (rebound to both loopbacks) + the venv + node_modules
-re-provisioned, then the full gate matrix reproduced exactly. The
-prior revision (2026-11-28, session 74 / P38) was verified **PROVISIONED FROM SCRATCH
-through this guide's own steps §1–§9** (the sandbox recycle had wiped the
-environment completely: fresh rootless PG 17 via §3's script, the ledgersg
-role + both databases + the v1.2.2 schema load, fresh Redis 8 per §5, the
-venv per §6, the §7 suite green **1146P/0F/5S (+12 the P38 gates: the
-credit-note InvoiceNow gates + the Celery web-process wiring — the
-canonical `config/__init__.py` app import the guide's own §10 worker
-command depends on)**, the §9 web tree + `npm install` + the substrate
-bootstrap script run — every step walked and re-verified on a fresh
-host), then the live gates on the provisioned stack: e2e 46/46 ·
-rls_smoke 13/13 as `ledgersg_app` (the :8001 instance per §12.3) ·
-mobile-nav 17/17 + the translate probe PASS (the forty-eighth settlement)
-· `make lint-mechanical` green (the closed ruff classes at 0 across the
-whole tree) · `make lint-scripts` green (P59: the closed classes over the repo's
-scripts/ tree; P61: the set grows to E501+S110+SIM105+F541 — the
-scripts register is 0 AND gated; the wrap scripts carry file-level
-`# ruff: noqa: E501`, their long lines ARE the wrap-pair data) ·
-ruff E501 0 across the whole tree (P59 production 37 + P60 tests 76 +
-P61 scripts 27) · the no-backend e2e subset 15
-passed / 38 skipped (P59: the mobile-nav contract now gates every push)
-· build:server + the prod-CSP smoke 5/5 · the credit-note
-InvoiceNow contract live-verified (the real demo credit note queues
-200/QUEUED with a pollable transmission log). The prior revision
-(session 72 / P37) re-verified the guide against the then-current
-codebase on the standing environment. The prior
-revision (session 66 / P34 — the re-verification, unchanged in
-substance
-(2026-11-28, session 64 / P33) **provisioned from scratch through this
-guide's own steps §1–§9** (the sandbox recycle had wiped the
-environment: fresh rootless PG 17 via §3's script, the ledgersg role +
-both databases + the schema load, fresh Redis 8 per §5, the venv per
-§6, the §7 suite green 1047P/0F/5S (+11 the currency-truth gates), the
-§9 web tree + the bootstrap script run — every step walked and
-re-verified; rootless PG 17 + Redis per §3/§5 — the
-cluster RECOVERED this session after the sandbox recycle damaged the
-data directory's empty structural subdirectories; the databases, all
-schemas and the three roles survived intact, backend
-1036P/0F/5S (+2 — the P32 conftest fixture-resolution gates), the
-closed ruff classes at 0 across the WHOLE tree (the P30 production
-closure + the P31 B904/tests-tree extension + the P32 dead-code/shadow/
-suppress set — `make lint-mechanical` / the CI step),
-vitest 726/726
-(85 files, on vitest 4.1.12 — the P23 advisory closure; the P28
-dependency closure: npm audit 0 across dev+prod), typecheck 0 errors,
-whole-tree eslint 0 errors / 0 warnings, build:server green, the
-production-CSP smoke 5/5, live e2e 46P/0F/0S (46 specs), the runtime-role
-smoke 13/13 as `ledgersg_app`, the mobile-nav probe 17/17 — the
-thirty-third consecutive settlement, P32 (the dedicated `translate`
-probe re-PASS: 7 mid-flight samples); the session-62 headline: the
-dead-code & shadow-fragility closure + the tests-tree residual (the
-F811 fixture class closed architecturally via the integration conftest
-placement — see `docs/REMEDIATION_2026-11-28_P32_REPORT.md`) +
-the tests-tree mechanical extension (221 findings closed) + the unified
-closed-class ratchet; the session-57 headline: the ruff
-mechanical closure (650 production findings closed — the mechanical
-classes pinned at 0 by `make lint-mechanical` + the CI step; `ruff
-check --fix` now SAFE) + the fourth-surface walk completion (the
-reconcile/unreconcile responses JOIN bank_account — byte-identical
-payloads — see `docs/REMEDIATION_2026-11-28_P30_REPORT.md`); the
-session-55
-headline: the SQL-level push-down (the four service-driven lists —
-contacts, documents, payments, bank transactions — now fetch only the
-requested page via SQL LIMIT/OFFSET and count via SQL COUNT(*), the
-envelope byte-identical — see `docs/REMEDIATION_2026-11-28_P28_REPORT.md`); the
-session-52 headline: the pagination state-machine truth (the debounce
-race + the org-switch and filter-change offset resets on every list
-surface — see `docs/REMEDIATION_2026-11-28_P27_REPORT.md`); the
-session-50 headline: the frontend pagination wiring (every list surface
-— invoices, contacts, payments, bank-transactions, quotes — pages
-server-side at size 20 through the shared control) + the Peppol
-transmission-log pagination contract (the last unbounded backend
-list — see `docs/REMEDIATION_2026-11-28_P26_REPORT.md`) —
-carrying the P17 concurrency truth forward (double-reversal / double-void /
-double-reconcile refused under row locks; the 400-contract sweep; the Celery
-tenant context; the `/admin/` gate; the `STORAGES` manifest migration) and
-adding the P18 batch: the statutory-record locks on generate/review F5, the
-unallocate/unreconcile/convert/credit-cap row locks, the header/archived
-account posting gate, the remaining three Peppol task bodies under the RLS
-tenant context, the on-commit dispatch coverage, the §15c completion
-(admin opt-in tables) — on schema **v1.2.2** (v1.2.1 + django_session +
-django_admin_log for the ENABLE_ADMIN opt-in; the API itself never touches
-them).
-
-Verified truths this guide is built on: the schema file
-`apps/backend/database_schema.sql` (v1.2.2) CREATEs ROLEs inside DO blocks
-so the loader must connect as a SUPERUSER; the backend suite requires
-`--reuse-db --no-migrations` against a pre-initialised `test_ledgersg_dev`;
-Redis on `:6379` is a hard prerequisite even for dev (the tenant middleware
-membership cache); the web app reads exactly `NEXT_PUBLIC_API_URL` and
-`NEXT_OUTPUT_MODE` (P2/B-4 audit; `BACKEND_URL` is reserved — P7/F-13);
-money is `NUMERIC(19,4)` (§16 of the schema carries the in-place widening
-migration for databases created on ≤ v1.0.2).
+ledgersg_app, :3000), the §9 bootstrap, `make substrate-reset` →
+the canonical 12/0/aged 1417.00. The P64 headline: the audit-log
+INSERT policy scoping (the §18 block — the WITH CHECK (TRUE)
+forgery surface closed, proven live as ledgersg_app; plus the
+second face: the ORM's INSERT ... RETURNING read is governed by the
+SELECT policy, so pre-org LOGIN/LOGOUT rows never landed in
+production — the SELECT NULL branch restores them). The prior
+revision preambles moved to §16 (the appendix at the end — the
+history is preserved verbatim; the guide now leads the document).
 
 ---
 
@@ -645,7 +228,7 @@ psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev     -f database_schema.sql
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 ```
 
-Verify (a fresh v1.2.2 load carries 29 domain tables + 1 view in the
+Verify (a fresh v1.2.3 load carries 29 domain tables + 1 view in the
 seven domain schemas this query counts = 30; the token-blacklist (§15b)
 and Django framework tables (§15c) live in `public` and are NOT counted
 here — the count is 30 on any schema-load-only host. A database that
@@ -659,6 +242,12 @@ psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.columns WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND data_type='numeric' AND numeric_precision=19 AND numeric_scale=4;"
 # 47
+# P64/BE-M1 — the audit INSERT policy is SCOPED (v1.2.3 §18; pre-v1.2.3
+# it was WITH CHECK (TRUE) — the runtime role could fabricate audit rows
+# for ANY org):
+psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
+  "SELECT with_check FROM pg_policies WHERE schemaname='audit' AND tablename='event_log' AND policyname='rls_insert_event_log';"
+# expected: ((org_id IS NULL) AND (current_org_id() IS NULL)) OR (org_id = current_org_id())
 ```
 
 **Existing database on schema ≤ v1.0.2?** Do not re-load. Apply the §16
@@ -694,6 +283,18 @@ The §15c tables let the pytest suite run transactional test classes — the
 teardown flush needs `django_session` / `django_admin_log` /
 `django_content_type` (the P17 fresh-host gap: on a schema-only v1.2.0
 database every transactional teardown errored out).
+
+**Existing database on schema v1.2.2 (pre-P64)?** Apply the §18 audit-
+INSERT-policy scoping block (idempotent — DROP + CREATE; the standing
+gate `apps/backend/tests/security/test_audit_log_insert_policy_p64.py`
+pins the shape):
+
+```bash
+cd apps/backend
+sed -n '/^-- §18  AUDIT INSERT POLICY SCOPING/,/^-- VERSION CHANGELOG/p' database_schema.sql | grep -vE '^-- ' > /tmp/section18.sql
+psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev     -f /tmp/section18.sql
+psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f /tmp/section18.sql
+```
 
 **Never run `python manage.py makemigrations`** — schema changes are
 hand-written DDL patches + version bump + model alignment, gated by
@@ -744,7 +345,10 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-11-29 P48): 1199 passed, 0 failed, 5 skipped
+# expected (post-2026-12-01 P64): 1207 passed, 0 failed, 5 skipped
+# (+7 the P64 audit-policy gates [the §18 scoped INSERT+SELECT policies,
+#  the emission contract] + the version-gate split that moved the pin to
+#  v1.2.3; the historical counts follow:)
 # (+12 the P48 gates: the posting-basis truth — the creation-recognition
 # double-post fixed [a payment created WITH partial allocations posts its
 # allocated slice's AR/AP leg exactly once] + the FX-basis consistency
@@ -1368,6 +972,18 @@ python ../../scripts/rls_smoke.py --base http://127.0.0.1:8001
 # expected: "13/13 steps green as ledgersg_app" — register → create org
 # (201 — the C-1 regression) → contact → invoice → approve (journal posts
 # under RLS) → bank account → payment+allocation → F5 compute
+#
+# P64/BE-M1 — while you are on the app role, close the loop on the audit
+# policy too: the smoke's own login audit rows + the §18 scoped policies.
+# A live login through the :8001 instance must land its LOGIN audit row
+# (the emission sets the tenant context — pre-P64 the row silently never
+# landed under the app role):
+#   curl -s -X POST http://127.0.0.1:8001/api/v1/auth/login/ \
+#     -H 'Content-Type: application/json' \
+#     -d '{"email":"demo@ledgersg.sg","password":"demo1234pass"}'
+#   psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
+#     "SELECT org_id IS NOT NULL FROM audit.event_log WHERE action='LOGIN'
+#      ORDER BY id DESC LIMIT 1;"   # t (a row, carrying its org)
 ```
 
 ### 12.4 Email (SMTP)
@@ -1410,6 +1026,9 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #   v1.2.1   → apply the §15c v1.2.2 completion (django_session +
 #              django_admin_log — only needed if you plan to enable
 #              /admin/ via ENABLE_ADMIN; the API never touches them)
+#   v1.2.2   → apply §18 (the scoped audit INSERT + SELECT policies,
+#              v1.2.3 — the WITH CHECK (TRUE) forgery surface closed;
+#              idempotent DROP+CREATE, see §4's verification query)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
@@ -1466,3 +1085,451 @@ afterwards. Full instructions:
 `docs/how-to-git-push-using-ssh-wrapper_SKILL.md` (for sandboxes without
 an OpenSSH binary it also documents the paramiko `ssh` shim to put on
 PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
+
+
+
+## 16. Revision history (appendix — moved to the end by P64/DOC-M1)
+
+<!-- The revision preambles accumulated at the top of the document from
+     P46 to P63 — 437 lines of history a reader had to wade through
+     before "Step-by-step overview". P64 moved them here VERBATIM;
+     nothing was deleted. New revision notes prepend to this appendix
+     (newest first, the same order they accumulated in). -->
+
+
+This revision
+(2026-11-30, session 136 / P58) was re-verified on a FULLY-RECYCLED fresh
+sandbox — the recycle lost the clone, the venv, node_modules, Redis AND
+the PG binaries AND the PG data directory this time (the SECOND complete
+loss since P49), so the guide's §1–§11 path ran end-to-end from nothing:
+the PG 17 install + roles/databases + schema load (30 domain tables + 47
+NUMERIC(19,4) columns), Redis 8.0.2 rootless, the venv (django 6.0.10) +
+npm ci + chromium-1208, the daemonised stack (:8000, :8001 as
+`ledgersg_app`, :3000), the §9 bootstrap, `make substrate-reset` → the
+canonical 12/0/aged 1417.00 — every documented count reproduced exactly.
+The P58 headlines: the gate's own truths (the mypy ratchet now runs from
+ANY interpreter — `sys.executable -m mypy` — so the CI step can actually
+run on the GitHub runner, and a crashed mypy is a hard FAIL instead of a
+false-green 0; `make lint-mypy` exit 0 at 860 — the pin P59 later shrank
+honestly to **859** via the invoicing/tasks.py `list[str]` params; P61
+closed the seam's last sibling: an interpreter with NO mypy prints
+"RATCHET OK — 0/859" because `python -m mypy` exits rc=1 with zero
+stdout — the fix makes the rc=1-with-zero-findings shape a hard FAIL,
+provable by scripts/p57-probe-mypy-gate.py S4) + the
+compactor's
+reversal-partner contract delivered (the pointer-following closure + the
+two-phase JE delete around `chk_reversal_consistency` + the reset gate's
+new journal-entry assertions) + the GC's blast-radius guards + the ruff
+UP slice (production 148 → 42). NEW in this revision: the §0 production
+path in one page (the dev-vs-prod step table an operator previously had
+to derive by merging §1–§11 with §12) and the §12 backup/restore
+procedure (the tested pg_dump/pg_restore/verify sequence). The prior
+revision (2026-11-30, session 132 / P57) was re-verified on a FULLY-RESET sandbox
+— the recycle lost the clone, the venv, node_modules, Redis AND the PG
+binaries, but the PG data directory SURVIVED and was REPAIRED (the new
+§3 sub-path: 12 emptyable runtime subdirectories recreated
+[pg_notify, pg_serial, pg_snapshots, pg_twophase, pg_stat,
+pg_stat_tmp, pg_replslot, pg_logical/snapshots, pg_logical/mappings,
+pg_tblspc, pg_commit_ts, pg_dynshmem, the pg_multixact pair], the stale
+postmaster.pid removed, `pg_ctl start` → the WAL replay clean — the
+databases, the roles AND the demo substrate intact), then Redis
+reinstalled rootless per §5, the venv + node_modules + chromium-1208
+rebuilt, the stack up, the substrate reset. The P57 headlines: the mypy
+ratchet (the register's standing precondition — the shrink-only pin at
+860 [P59: 859] over the production scope, `make lint-mypy` + the CI
+step) and the
+compactor's cross-universe dashboard-cache sweep (the invalidation now
+lands in BOTH dev Redis dbs — the settings default db 1 and the
+runserver convention db 0 — so the post-compaction mirror holds). The
+prior revision (2026-11-30, session 128 / P56) was re-verified on a RECOVERED sandbox
+again (the recycle kept everything; the stack answered before any
+rebuild), then the P56 headline landed — the cold-reload silence (the
+registered INFO-45-1, closed eleven sprints after its registration):
+the web client now PRE-REFRESHES on a cold reload when the session_hint
+cookie says a session exists but the in-memory access token is gone
+(the token is never persisted — the zero-JWT-exposure mandate), so the
+boot's first authenticated call carries a fresh token instead of eating
+a 401 (measured: 2 noisy 401s per dev boot → 0; 38 requests → 35). The
+first production frontend change since P44 — exactly one file
+(apps/web/src/lib/api-client.ts); the frontend suite 783/783 (93 files
+— the count moved for the first time since P49) and the live e2e 49/49
+(the new "the cold reload is silent" test). The prior revision
+(2026-11-30, session 124 / P55) was re-verified on a RECOVERED sandbox
+again (the recycle kept everything; the stack answered before any
+rebuild) and then — the P55 headline — the substrate-reset entry point
+landed: the repo's FIRST root `Makefile` (`make substrate-reset` /
+`make substrate-reset-full`) + `scripts/reset_substrate.py` compose the
+trilogy (the GC → the compactor → the VERIFICATION — the canonical 12
+with exact numbers, 0 payments, raw 1635.00 / netted 1417.00, the probe
+set at 0; exit 1 on any mismatch; `--full` prepends the idempotent
+§9 bootstrap, a no-op reuse on a healthy book). The standing gate
+`scripts/p55-probe-substrate-reset.js` pins the cycle. The full gate
+matrix re-executed on the reset substrate (the e2e run ALONE — the
+serial-order lesson): 1199P/0F/5S (unchanged — zero production source
+files in the diff), 779/779 (92 files), e2e 48/48, rls 13/13,
+mobile-nav 17/17 + the `translate` probe PASS, ruff 148/73, prod-CSP
+5/5, and the P46-P54 probes all re-PASS. The prior revision
+(2026-11-30, session 120 / P54) was re-verified on a RECOVERED sandbox
+again (the recycle kept everything; the stack answered before any
+rebuild) and then — the P54 headline — the probe-org GC landed: the
+p50/p51/p52 standing-gate probes mint per-run scratch users+orgs
+(self-signed @ledgersg.example.sg), measured on the base tree at 33
+users / 33 orgs / 1234 documents / 300 journal entries (67% of the
+DB's users); `scripts/gc_probe_orgs.py` collects them (the
+signature-based, transaction-wrapped, idempotent reset, speaking the
+DB's own guards: the PROTECT web [memberships → roles → orgs → users],
+chk_reversal_consistency [the two-phase JE delete], and the
+line-immutability trigger [bypassed surgically inside the atomic
+block, re-armed before commit]). The standing gate
+`scripts/p54-probe-probe-org-gc.js` pins the mint → prove → collect
+cycle. The full gate matrix re-executed on the GC'd DB: 1199P/0F/5S
+(unchanged — zero production source files in the diff), 779/779 (92
+files), e2e 48/48, rls 13/13, mobile-nav 17/17 + the `translate` probe
+PASS, ruff 148/73, prod-CSP 5/5, and the P46-P53 probes all re-PASS.
+The prior revision (2026-11-30, session 116 / P53) was re-verified on a RECOVERED sandbox
+again (the recycle kept everything — the PG data directory AND its
+processes, Redis, the venv, node_modules; the stack answered before any
+rebuild) and then — the P53 headline — the substrate-compaction contract
+landed: the demo book's canonical story is a NAMED, RESTORABLE state
+(12 documents — the §9 bootstrap's INV-00001 + CN-00001 + the aged
+seed's INV-00002..00011; 1417.00 netted outstanding; 0 payments), and
+`scripts/compact_demo_substrate.py` restores it (the signature-based,
+FK-safe, idempotent reset — every e2e journey's document carries an
+e2e-prefixed line description, the canonical rows carry the bootstrap's
+"Demo substrate" descriptions; the ledger's line-immutability trigger
+is surgically bypassed ONLY inside the tool's atomic block and re-armed
+before commit; the org's dashboard cache is invalidated post-delete).
+The standing gate `scripts/p53-probe-substrate-compaction.js` pins the
+canonical contract + the idempotence + the marker journeys'
+self-healing on the compacted substrate (the REAL credit-notes +
+quotes specs re-run green), and the full live gate ran 48/48 on the
+compacted substrate (the fresh-substrate first-run proof). The full
+gate matrix re-executed: 1199P/0F/5S (unchanged — zero production
+source files in the diff), 779/779 (92 files), rls 13/13, mobile-nav
+17/17 + the `translate` probe PASS, ruff 148/73, prod-CSP 5/5, and the
+P46-P52 probes all re-PASS. The prior revision (2026-11-30, session 112 / P52) was re-verified on a RECOVERED sandbox
+(the recycle kept EVERYTHING — the PG data directory AND its running
+processes, Redis, the venv, node_modules; the stack on :8000/:8001/
+:3000 answered before any rebuild, the substrate verified — the
+strongest form of the §3 recovery proof is the one that never has to
+run) and then — the P52 headline — the full-set contract landed: every
+contract-bearing pick now sees the COMPLETE state, never a bounded
+subset (execution-proven by the new standing gate
+`scripts/p52-probe-full-set-contract.js`: the p11 e2e helper's
+credit-note query and THIS script's own two pick queries dropped their
+P51/P50-era `limit=200`/`limit=100` bounds — a bounded fetch is a guard
+over a SUBSET of the state, and beyond the bound the credited maps
+missed the oldest rows, the picks overrated the headroom, and the
+cumulative-cap 400 returned through the limit; executed: a 210-CN org
+and a 101-CN border case both broken on the base tree, both green on
+the unbounded queries — the additive full-set mode, no `limit` param,
+the COMPLETE filtered set). The full gate matrix re-executed on the
+remediated tree: backend 1199P/0F/5S (unchanged — zero production
+source files in the diff), vitest 779/779 (92 files), live e2e 48/48,
+rls_smoke 13/13, mobile-nav 17/17 + the `translate` probe PASS, ruff
+148/73 exact, prod-CSP 5/5, and the P46/P47/P48/P50/P51 probes all
+re-PASS. The prior revision (2026-11-30, session 108 / P51) was re-verified on a FULLY-RESET sandbox
+(the recycle lost everything — PG, Redis, the venvs, the clone; the
+complete fresh-install path from §1 was walked live from zero: the
+rootless PG 17 install via `docs/setup_pg_z.sh`, the LedgerSG role +
+both databases + the v1.2.2 schema loaded into BOTH (30 domain tables +
+47 numeric(19,4) money columns, exact), Redis 8 rootless, the venv +
+node_modules + Playwright chromium 1208, the daemonised stack (:8000,
+:8001 as `ledgersg_app`, :3000), the §9 bootstrap run clean end to end,
+the substrate asserted) and then — the P51 headline — the e2e suite was
+run TWICE CONSECUTIVELY on the same substrate, 48/48 both runs: the
+run-stability proof. The P51 sprint completed the e2e-helper contracts
+(the p11 `ensureDemoActivity` helper now speaks the contracts the
+P49/P50 sprints taught the bootstrap script, execution-proven by the
+new standing gate `scripts/p51-probe-e2e-helper-contracts.js`: the
+invoice pick subtracts each candidate's non-VOID credited total — DRAFT
+credit notes count against the P14/H-4 cumulative cap — and the F5
+return-creation id rides the P21/BE-M6 LIST envelope's `results[0]`
+where the pre-P51 helper read `data[0]` and THREW on any fresh-database
+run); the sprint's own two-run methodology ALSO caught a latent
+run-stability defect no single-run gate can see: the banking settle
+test's first-outstanding-row picker settled the quotes journey's
+SGT-dated converted marker invoice on the second run (the convert flow
+stamps `timezone.localdate()` — one day ahead of the UTC-stamped helper
+invoice in the 16:00-24:00 UTC window, so it sorts first by
+`-issue_date`) and broke the quotes journey's P44 block in the same
+run; fixed by pinning the banking row to its own helper invoice + the
+quotes marker-substrate no-outstanding self-healing. The full gate
+matrix re-executed on the remediated tree: backend 1199P/0F/5S
+(unchanged — zero production source files in the diff), vitest
+779/779 (92 files), live e2e 48/48 × 2 consecutive, rls_smoke 13/13,
+mobile-nav 17/17 + the `translate` probe PASS, ruff 148/73 exact,
+prod-CSP 5/5, and the P46/P47/P48/P50 probes all re-PASS. The prior
+revision (2026-11-30, session 104 / P50) was re-verified on a RECOVERED sandbox
+(the PG data directory SURVIVED the recycle — the §3 recycled-host
+recovery block below was walked live: the stale postmaster.pid removed,
+WAL recovery ran, the roles + both databases + the v1.2.2 schema
+intact; Redis + the venv + node_modules re-provisioned) and then
+re-walked the COLD-START path end to end a SECOND time (the dev
+database wiped → the schema reloaded → the FIXED bootstrap, every
+step's echo a proven state → the substrate asserted → `npm run
+test:e2e:full` **48/48 first-run**). That re-walk shipped the P50
+headline — the substrate-contract completion: the bootstrap's guards
+now speak the substrate contract on EVERY re-run state, not just the
+fresh host. The step-4b guard counts **APPROVED** credit notes (never
+"any row" — pre-P50 a VOID-only-CN org re-ran the script to a GREEN
+"reused" echo while zero APPROVED credit notes existed), the step-4a
+pick is **cap-aware** (`total_incl − Σ non-VOID credit-note totals ≥
+218.00` — the P14/H-4 cumulative cap; pre-P50 the newest-invoice pick
+could die on the cap while an older invoice carried the headroom), and
+the CN's contact derives from the picked invoice's own row (the
+same-contact rule). The loud-failure completion caught two latent
+defects the old masks had hidden for good — the contact-profile
+PATCH's Peppol ID was never valid (the §9 step-3 truthful profile
+never landed on any fresh host; now `0195:<UEN>`), and the F5
+return-creation id extraction read the wrong envelope (the §9 step-5
+compute never ran; the return stayed DRAFT forever; now
+`results[0].id` + a COMPUTED assertion). The recovery paths are
+PROVABLE: `node scripts/p50-probe-substrate-contract.js` builds three
+scratch-org recovery states and runs the real bootstrap against each —
+3/3 green on the remediated script (all 3 broken on the base tree).
+The full gate matrix re-executed on the remediated tree: backend
+**1199P/0F/5S (unchanged — zero production source files in the
+diff)**, vitest **779/779 (92 files)**, live e2e **48/48 first-run on
+the re-bootstrapped substrate**, rls_smoke 13/13, mobile-nav 17/17 +
+the `translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the
+P46/P47/P48 probes all re-PASS (the P47 probe with its timezone-window
+fix — a probe comparing server surfaces must compute time the way the
+server does). The prior revision
+(2026-11-29, session 101 / P49) was re-verified on a FULLY REBUILT
+sandbox (the recycle lost EVERYTHING — the PG data directory included,
+so this session walked the complete fresh-install path from §1: the
+rootless PG 17 install, the schema load into both databases, Redis
+8.0.2, the venv + node_modules + Playwright 1208, the daemonised
+stack) and then — the P49 headline — re-walked the COLD-START path a
+second time end to end (the dev database wiped → the v1.2.2 schema
+reloaded → the demo-substrate bootstrap → the substrate asserted →
+`npm run test:e2e:full` **48/48 first-run**). That cold start exposed
+and closed a substrate-contract break the accumulated databases had
+masked for 25+ sessions: the bootstrap script's documents queries
+spoke `?document_type=` — a filter param the documents API does not
+read (the view reads `type`; see the API guide) — so the CN-count
+guard counted ALL documents, the CN-creation block was skipped
+entirely (its success echo masking the skip), and a fresh host's demo
+substrate shipped WITHOUT its APPROVED credit note (the p11 e2e trio
+failed 45/48 on every cold start). Fixed this sprint: the 4 script
+sites speak `?type=`, the CN creation/approve FAIL LOUD (a rejection
+prints the body and exits 1), the p11 e2e helper derives the CN's
+contact from its original invoice (the same-contact rule), and §11
+below gains the one-line substrate assertion every fresh host should
+run. The full gate matrix re-executed on the remediated tree: backend
+**1199P/0F/5S (unchanged — zero production source files in the
+diff)**, vitest **779/779 (92 files)**, live e2e **48/48 first-run on
+the re-bootstrapped substrate**, rls_smoke 13/13, mobile-nav 17/17 +
+the `translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the
+P46/P47/P48 probes all re-PASS. The prior revision
+(2026-11-29, session 98 / P48) was re-verified on a REBUILT sandbox (the
+recycle lost the processes; the DATA survived): PG 17 recovered through the
+documented recycled-host recovery block below (the `pg_notify` housekeeping
+directories recreated, the stale postmaster.pid removed, WAL recovery ran,
+NO data loss — the roles, both databases, the v1.2.2 schema [38 dev tables /
+47 money columns], and the demo substrate intact), Redis 8.0.2 reinstalled
+rootless, the venv + node_modules + Playwright 1208 re-provisioned per
+§6/§9, and the full gate matrix re-executed on the remediated tree: backend
+**1199P/0F/5S (+12 the P48 posting-basis gates — the creation-recognition
+double-post, the FX basis, the unallocate recognition)**, vitest **779/779
+(92 files)**, live e2e **48/48**, rls_smoke 13/13, mobile-nav 17/17 + the
+`translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the P48 live
+contract verified through the real API (`scripts/p48-probe-posting-basis.js`
+PASS — a partial-allocation-at-creation payment posts its allocated slice's
+AR leg exactly once: AR −20.00, bank +50.00, 2510 −30.00, the void restores
+every account). The prior revision
+(2026-11-29, session 93 / P46) was re-verified on a REBUILT sandbox (the
+recycle lost the processes; the DATA survived): PG 17 recovered through the
+documented recycled-host recovery block below (the `pg_notify` housekeeping
+directories recreated, WAL recovery ran, NO data loss — the roles, both
+databases, and the v1.2.2 schema intact: 30 domain tables + 47 numeric(19,4)
+columns in `test_ledgersg_dev`), Redis 8.0.2 reinstalled rootless, the venv
++ node_modules + Playwright 1208 re-provisioned per §6/§9, and the full
+gate matrix re-executed on the remediated tree: backend **1171P/0F/5S
+(unchanged — zero backend files in the P46 diff)**, vitest **779/779
+(92 files)**, live e2e **48/48**, rls_smoke 13/13, mobile-nav 17/17 + the
+`translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the P46 live
+contracts verified through the real browser (the copy-lines button
+pre-fills the editor from a real APPROVED invoice with the total exact and
+the equality boundary holding; the marker-reuse probe proving two
+consecutive journey runs mint no duplicate markers). The prior revision
+(2026-11-29, session 91 / P45) was re-verified on a sandbox whose full
+stack SURVIVED the session recycle (PG 17 with the RLS connections,
+Redis, both backend instances, the web dev server, the venvs — the
+deepest continuity yet; the §1–§9 path stands as re-walked live by the
+session-89 revision below, with the P45 gate matrix re-executed on the
+remediated tree: backend 1187P/0F/5S (+16 the P47 netting + deposit-posting gates; carries the P45 +5), vitest
+771/771 (91 files), live e2e 47/47, rls_smoke 13/13, mobile-nav 17/17 +
+the `translate` probe PASS, ruff 148/73 exact, prod-CSP 5/5, and the
+P45 live contract verified through the real browser — a credit note
+created through the new form against a real APPROVED invoice with the
+money truth exact through the API). The prior revision
+(2026-11-29, session 89 / P44) was re-verified on a FULLY-RESET sandbox
+(no PG, no Redis, no venvs — nothing survived): the §1–§9 fresh-host path
+walked live from zero (rootless PG 17 installed via `docs/setup_pg_z.sh`,
+the LedgerSG role + both databases + the v1.2.2 schema created per §3/§4
+— 30 domain tables + 47 numeric(19,4) columns in BOTH databases, exact;
+Redis 8.0.2 rootless per §5; the venv + node_modules + Playwright 1208
+builds provisioned per §6/§9; the demo substrate bootstrapped via the
+§9 one-command script), then the full gate matrix on the remediated
+tree reproduced exactly: backend 1166P/0F/5S (unchanged — an FE-only
+sprint), vitest 761/761 (90 files, +8 the P44 gates), tsc 0, eslint
+0E/0W, live e2e 46/46 (the quotes journey gains the P44 URL-prefill
+guard block), rls_smoke 13/13 as `ledgersg_app` (the :8001 instance per
+§12.3), mobile-nav 17/17 + the `translate` probe PASS (the fifty-sixth +
+fifty-seventh settlements), `make lint-mechanical` exit 0, ruff 148/73
+exact, npm audit 0, build:server green + the prod-CSP smoke 5/5, the
+coverage ratchet green, and the P44 live contract re-verified through
+the browser (the crafted banking deep link `/banking/?receive=1&contact=…
+&document={quoteId}&amount=…` records the payment while the quote stays
+APPROVED with amount_paid 0.0000 and the newest payment carries NO
+allocations — the pre-fix probe on the same URL flipped the quote PAID;
+the invoice detail's Record Payment CTA still prefills the visible
+allocation input — the §9 deep-link UX unchanged). The prior revision
+(2026-11-29, session 87 / P43) was re-verified on a RECYCLED sandbox
+whose processes died but whose data survived — the §3 recovery path
+walked live AGAIN (the stale `postmaster.pid` removed, the missing
+empty housekeeping subdirectories recreated, WAL recovery completed — no
+re-initdb, no data loss, the roles/databases/v1.2.2 schema intact at 38
+domain + 7 public dev tables), fresh Redis per §5 (rebound to both
+loopbacks), the venv + node_modules re-provisioned (the recycled
+`~/.cache/ms-playwright` again carried only the 1200 builds — `npx
+playwright install chromium` re-provisioned the pinned 1.58.2's 1208
+builds), then the full gate matrix on the remediated tree reproduced
+exactly: backend 1166P/0F/5S (unchanged — an FE-only sprint), vitest
+753/753 (89 files, +14 the P43 gates), tsc 0, eslint 0E/0W, live e2e
+46/46 (the converted-link journey gains the wrong-route block),
+rls_smoke 13/13 as `ledgersg_app` (the :8001 instance per §12.3),
+mobile-nav 17/17 + the `translate` probe PASS (the fifty-fourth +
+fifty-fifth settlements), `make lint-mechanical` exit 0, ruff 148/73
+exact, npm audit 0, build:server green + the prod-CSP smoke 5/5, and
+the P43 live contracts re-verified through the browser (the quote
+under `/invoices/{id}` renders QUOTATION framing with the Send button
+DISABLED, InvoiceNow/Record Payment absent, "Quote To" + the converted
+badge rendering; the invoice under `/quotes/{id}` renders INVOICE
+framing with no Convert — the wrong route self-corrects to the
+document's own truth).
+The prior revision (2026-11-29, session 85 / P42) was re-verified on a
+RECYCLED sandbox
+whose processes died but whose data survived — the §3 recovery path
+walked live AGAIN (the stale `postmaster.pid` removed, the missing
+empty housekeeping subdirectories recreated, WAL recovery completed — no
+re-initdb, no data loss, the roles/databases/v1.2.2 schema intact at 38
+domain + 7 public dev tables), fresh Redis per §5 (rebound to both
+loopbacks), the venv + node_modules re-provisioned (note: on a recycled
+`~/.cache/ms-playwright`, re-run `npx playwright install chromium` — the
+pinned 1.58.2 needs its matching build), then the full gate matrix on
+the remediated tree reproduced exactly: backend 1166P/0F/5S (unchanged —
+an FE-only sprint), vitest 739/739 (88 files, +13 the P42 gates), tsc 0,
+eslint 0E/0W, live e2e 46/46 (the converted-link journey gains the
+Send-disabled assertion), rls_smoke 13/13 as `ledgersg_app` (the :8001
+instance per §12.3), mobile-nav 17/17 + the `translate` probe PASS (the
+fifty-second + fifty-third settlements), `make lint-mechanical` exit 0,
+ruff 148/73 exact, npm audit 0, build:server green + the prod-CSP smoke
+5/5, and the P42 live contracts re-verified through the browser (the
+APPROVED quote's Send button renders DISABLED; the APPROVED invoice +
+credit note KEEP theirs enabled; the toast renders the response's
+type-true "queued for sending" copy).
+The prior revision (2026-11-29, session 76 / P39) was re-verified on a
+RECYCLED sandbox
+whose processes died but whose data survived — the §3 recovery path
+walked live (a rootless PG whose unclean shutdown had lost the EMPTY
+housekeeping subdirectories [pg_notify, pg_stat, pg_replslot, …]:
+recreate the missing empty dirs + WAL recovery runs + no re-initdb, no
+data loss, the roles/databases/schema intact at 37 dev tables) + fresh
+Redis per §5 (rebound to both loopbacks) + the venv + node_modules
+re-provisioned, then the full gate matrix reproduced exactly. The
+prior revision (2026-11-28, session 74 / P38) was verified **PROVISIONED FROM SCRATCH
+through this guide's own steps §1–§9** (the sandbox recycle had wiped the
+environment completely: fresh rootless PG 17 via §3's script, the ledgersg
+role + both databases + the v1.2.2 schema load, fresh Redis 8 per §5, the
+venv per §6, the §7 suite green **1146P/0F/5S (+12 the P38 gates: the
+credit-note InvoiceNow gates + the Celery web-process wiring — the
+canonical `config/__init__.py` app import the guide's own §10 worker
+command depends on)**, the §9 web tree + `npm install` + the substrate
+bootstrap script run — every step walked and re-verified on a fresh
+host), then the live gates on the provisioned stack: e2e 46/46 ·
+rls_smoke 13/13 as `ledgersg_app` (the :8001 instance per §12.3) ·
+mobile-nav 17/17 + the translate probe PASS (the forty-eighth settlement)
+· `make lint-mechanical` green (the closed ruff classes at 0 across the
+whole tree) · `make lint-scripts` green (P59: the closed classes over the repo's
+scripts/ tree; P61: the set grows to E501+S110+SIM105+F541 — the
+scripts register is 0 AND gated; the wrap scripts carry file-level
+`# ruff: noqa: E501`, their long lines ARE the wrap-pair data) ·
+ruff E501 0 across the whole tree (P59 production 37 + P60 tests 76 +
+P61 scripts 27) · the no-backend e2e subset 15
+passed / 38 skipped (P59: the mobile-nav contract now gates every push)
+· build:server + the prod-CSP smoke 5/5 · the credit-note
+InvoiceNow contract live-verified (the real demo credit note queues
+200/QUEUED with a pollable transmission log). The prior revision
+(session 72 / P37) re-verified the guide against the then-current
+codebase on the standing environment. The prior
+revision (session 66 / P34 — the re-verification, unchanged in
+substance
+(2026-11-28, session 64 / P33) **provisioned from scratch through this
+guide's own steps §1–§9** (the sandbox recycle had wiped the
+environment: fresh rootless PG 17 via §3's script, the ledgersg role +
+both databases + the schema load, fresh Redis 8 per §5, the venv per
+§6, the §7 suite green 1047P/0F/5S (+11 the currency-truth gates), the
+§9 web tree + the bootstrap script run — every step walked and
+re-verified; rootless PG 17 + Redis per §3/§5 — the
+cluster RECOVERED this session after the sandbox recycle damaged the
+data directory's empty structural subdirectories; the databases, all
+schemas and the three roles survived intact, backend
+1036P/0F/5S (+2 — the P32 conftest fixture-resolution gates), the
+closed ruff classes at 0 across the WHOLE tree (the P30 production
+closure + the P31 B904/tests-tree extension + the P32 dead-code/shadow/
+suppress set — `make lint-mechanical` / the CI step),
+vitest 726/726
+(85 files, on vitest 4.1.12 — the P23 advisory closure; the P28
+dependency closure: npm audit 0 across dev+prod), typecheck 0 errors,
+whole-tree eslint 0 errors / 0 warnings, build:server green, the
+production-CSP smoke 5/5, live e2e 46P/0F/0S (46 specs), the runtime-role
+smoke 13/13 as `ledgersg_app`, the mobile-nav probe 17/17 — the
+thirty-third consecutive settlement, P32 (the dedicated `translate`
+probe re-PASS: 7 mid-flight samples); the session-62 headline: the
+dead-code & shadow-fragility closure + the tests-tree residual (the
+F811 fixture class closed architecturally via the integration conftest
+placement — see `docs/REMEDIATION_2026-11-28_P32_REPORT.md`) +
+the tests-tree mechanical extension (221 findings closed) + the unified
+closed-class ratchet; the session-57 headline: the ruff
+mechanical closure (650 production findings closed — the mechanical
+classes pinned at 0 by `make lint-mechanical` + the CI step; `ruff
+check --fix` now SAFE) + the fourth-surface walk completion (the
+reconcile/unreconcile responses JOIN bank_account — byte-identical
+payloads — see `docs/REMEDIATION_2026-11-28_P30_REPORT.md`); the
+session-55
+headline: the SQL-level push-down (the four service-driven lists —
+contacts, documents, payments, bank transactions — now fetch only the
+requested page via SQL LIMIT/OFFSET and count via SQL COUNT(*), the
+envelope byte-identical — see `docs/REMEDIATION_2026-11-28_P28_REPORT.md`); the
+session-52 headline: the pagination state-machine truth (the debounce
+race + the org-switch and filter-change offset resets on every list
+surface — see `docs/REMEDIATION_2026-11-28_P27_REPORT.md`); the
+session-50 headline: the frontend pagination wiring (every list surface
+— invoices, contacts, payments, bank-transactions, quotes — pages
+server-side at size 20 through the shared control) + the Peppol
+transmission-log pagination contract (the last unbounded backend
+list — see `docs/REMEDIATION_2026-11-28_P26_REPORT.md`) —
+carrying the P17 concurrency truth forward (double-reversal / double-void /
+double-reconcile refused under row locks; the 400-contract sweep; the Celery
+tenant context; the `/admin/` gate; the `STORAGES` manifest migration) and
+adding the P18 batch: the statutory-record locks on generate/review F5, the
+unallocate/unreconcile/convert/credit-cap row locks, the header/archived
+account posting gate, the remaining three Peppol task bodies under the RLS
+tenant context, the on-commit dispatch coverage, the §15c completion
+(admin opt-in tables) — on schema **v1.2.2** (v1.2.1 + django_session +
+django_admin_log for the ENABLE_ADMIN opt-in; the API itself never touches
+them).
+
+Verified truths this guide is built on: the schema file
+`apps/backend/database_schema.sql` (v1.2.2) CREATEs ROLEs inside DO blocks
+so the loader must connect as a SUPERUSER; the backend suite requires
+`--reuse-db --no-migrations` against a pre-initialised `test_ledgersg_dev`;
+Redis on `:6379` is a hard prerequisite even for dev (the tenant middleware
+membership cache); the web app reads exactly `NEXT_PUBLIC_API_URL` and
+`NEXT_OUTPUT_MODE` (P2/B-4 audit; `BACKEND_URL` is reserved — P7/F-13);
+money is `NUMERIC(19,4)` (§16 of the schema carries the in-place widening
+migration for databases created on ≤ v1.0.2).
+

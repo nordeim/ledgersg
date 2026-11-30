@@ -2,10 +2,31 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-11-30 — P63 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P63 and the README status table for the
-live numbers. P63 closed the gates that never ran in CI + the installer's
-partial-survival hole — run on the FIFTH recycle (a SHALLOWER
+Current Status (2026-12-01 — P64 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P64 and the README status table for the
+live numbers. P64 closed the audit-log INSERT forgery surface — run on the
+SIXTH recycle (the DEEPEST class since P49: the repo, the venv,
+node_modules, Redis AND the PG binaries + data dir were all taken; the
+§1–§11 fresh-host path ran end-to-end from nothing and every P63
+baseline number reproduced exactly BEFORE any change). M1: the
+audit.event_log INSERT policy was WITH CHECK (TRUE) — the runtime role
+ledgersg_app could fabricate audit rows for ANY org, PROVEN LIVE this
+session (a forged foreign-org row landed as id 322); the second face:
+the ORM's INSERT ... RETURNING read is governed by the SELECT policy,
+so the pre-org LOGIN/LOGOUT row never landed in production under the
+app role (silently swallowed; the suite ran as the superuser and never
+saw it); the fix: schema v1.2.3 §18 (the scoped INSERT + SELECT
+policies preserving the two legitimate shapes) + the _emit_auth_audit
+tenant-context fix + the standing pytest gate
+tests/security/test_audit_log_insert_policy_p64.py (RED 4/7 → GREEN
+7/7 — CI-wired the day it is born) + the live proofs (the forged insert
+now REJECTED as ledgersg_app; a live login on :8001 lands its LOGIN row
+with the org; rls_smoke 13/13 re-run). M2: the vitest whole-suite
+coverage ratchet bumped at the session-measured floor (73/62/70/73 →
+74/63/71/74) + DEPLOYMENT restructured (the 437-line revision preamble
+moved to the §16 appendix — the step-by-step guide now leads). The
+prior sprint's story follows (P63 closed the gates that never ran in CI
++ the installer's partial-survival hole — run on the FIFTH recycle (a SHALLOWER
 class: only the repo was taken; the PG data dir + root + the deb cache
 SURVIVED — the §3 data-dir repair [pg_notify] + the fixed script's
 re-extraction restored the stack without any initdb; every P62 baseline

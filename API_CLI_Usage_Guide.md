@@ -183,6 +183,35 @@ today) now returns the creation-recognized slice — an invariant-level fix
 gated by the P48 pytest suite (the release-path entry identity: the payment's
 AR/AP recognition must equal its allocations' base total).
 
+## P64 Addendum — no API-surface change; the audit-policy scoping sprint (2026-12-01, session 148)
+
+**The P64 sprint touched no endpoint, request/response contract, or auth
+flow.** The runtime diff is the database layer (the schema v1.2.3 §18
+block — `audit.event_log`'s INSERT policy is now org-scoped, closing the
+`WITH CHECK (TRUE)` forgery surface where the runtime role could
+fabricate audit rows for ANY org, plus the SELECT policy's NULL branch),
+one auth-view internal (the `_emit_auth_audit` helper sets the tenant
+context around its LOGIN/LOGOUT insert — invisible to API consumers),
+the new standing pytest gate, and the vitest coverage ratchet bump.
+Every API surface documented here is byte-stable; CLI consumers (curl,
+the scripts) are unaffected.
+
+**Re-validated live this session (the sixth-recycle fresh host, the §4
+schema load at v1.2.3):** the health endpoint
+(`{"status": "healthy", "database": "connected", "version": "1.0.0"}`),
+the login envelope (`{user, tokens}` — the documented response shape),
+the organisations LIST envelope (`{results, count}` — the P21/BE-M6
+envelope the p11 helper reads), the documents `?type=` filter (the P49
+filter key — the envelope is the same LIST shape; `count` reflects the
+canonical substrate), the malformed-`date_from` 400, and the
+`not-a-uuid` path 404. One behavioral note worth recording: **the
+LOGIN/LOGOUT audit rows now actually land in production-shaped runs**
+(pre-P64 the ORM's `INSERT ... RETURNING` read was rejected by the
+SELECT policy under the `ledgersg_app` role and the emission's
+try/except silently swallowed it — proven live this session on the :8001
+app-role instance: a login's audit row now carries its org; pre-fix the
+same insert never landed).
+
 ## P63 Addendum — no API-surface change; the CI-wiring + installer sprint (2026-11-30, session 146)
 
 **The P63 sprint touched no endpoint, request/response contract, or auth
