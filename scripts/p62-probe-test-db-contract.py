@@ -83,11 +83,11 @@ def resolve_test_name(extra_env: dict[str, str]) -> str:
     )
     env = {
         **os.environ,
-        "DJANGO_SETTINGS_MODULE": "config.settings.development",
+        # The testing module is the contract under probe — resolve it
+        # explicitly (never the caller's own DJANGO_SETTINGS_MODULE).
+        "DJANGO_SETTINGS_MODULE": "config.settings.testing",
         **extra_env,
     }
-    # The testing module is the contract under probe — resolve it explicitly.
-    env["DJANGO_SETTINGS_MODULE"] = "config.settings.testing"
     proc = subprocess.run(
         [sys.executable, "-c", code],
         cwd=str(BACKEND),

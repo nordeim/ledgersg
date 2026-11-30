@@ -25,7 +25,15 @@ PG_MAJOR=$(apt-cache search --names-only '^postgresql-[0-9]+$' | grep -oE '[0-9]
 [ -n "$PG_MAJOR" ] || { echo "FAIL: no postgresql-N in apt cache"; exit 1; }
 echo "[pg] resolved major: $PG_MAJOR"
 
-if [ ! -x "${PG_ROOT}/usr/lib/postgresql/${PG_MAJOR}/bin/initdb" ]; then
+# P63/M2: the guard requires BOTH sides — the initdb binary AND the share
+# sentinel (usr/share/postgresql/<major>/timezonesets, the exact directory
+# whose loss produced the "FATAL: could not open directory .../timezonesets"
+# at server start on a partially-survived root/ — session 146, 16:06:52).
+# A recycle that keeps initdb but drops share files would otherwise skip the
+# idempotent re-extraction and fail confusingly at pg_ctl start; re-extracting
+# over a healthy tree costs nothing.
+if [ ! -x "${PG_ROOT}/usr/lib/postgresql/${PG_MAJOR}/bin/initdb" ] || \
+   [ ! -d "${PG_ROOT}/usr/share/postgresql/${PG_MAJOR}/timezonesets" ]; then
   cd "${PG_BASE}/deb"
   apt-get download "postgresql-${PG_MAJOR}" "postgresql-client-${PG_MAJOR}" postgresql-common libpq5
   for f in *.deb; do dpkg-deb -x "$f" "$PG_ROOT/"; done

@@ -8,12 +8,15 @@
 # 3. Validating the backend suite (1199 tests — unchanged by P61 [the P61 diff is gate-tooling + scripts + ONE documented noqa line in common/exceptions.py — the N818 decision; the runtime re-proven by the suite 1199P/0F/5S]; also unchanged by P60 [zero production source files in the P60 diff: the tsc fix is ONE frontend test-file line, the E501 batch is tests-tree line-wrapping, the rest is docs — provable by scripts/p60_wrap_e501_tests.py]; also unchanged by P59 [the P59 backend diff is tooling + lint + logging-polish: the lint-scripts gate + the E501 production wraps + the S110 debug lines — the runtime re-proven by the suite]; also unchanged by P57 [the P57 backend diff is signature-only annotations + tooling: the config/urls.py + config/ratelimits.py + config/celery.py annotations + the mypy config + the compactor sweep — the runtime re-proven by the suite, provable by scripts/p57-probe-mypy-gate.py]; also unchanged by P56 [zero backend files in the P56 diff: the cold-reload-silence sprint — ONE frontend file, src/lib/api-client.ts, provable by scripts/p56-probe-cold-reload-silence.js]; also unchanged by P55 [zero production source files in the P55 diff: the substrate-reset entry-point sprint — the root Makefile + the reset script + the p55 probe, provable by scripts/p55-probe-substrate-reset.js]; also unchanged by P54 [zero production source files in the P54 diff: the probe-org GC sprint — the GC + the p54 probe, provable by scripts/p54-probe-probe-org-gc.js]; also unchanged by P53 [zero production source files in the P53 diff: the substrate-compaction contract sprint — the compactor + the p53 probe, provable by scripts/p53-probe-substrate-compaction.js]; also unchanged by P52 [zero production source files in the P52 diff: the full-set contract sprint — every contract-bearing pick reads the COMPLETE filtered set, provable by scripts/p52-probe-full-set-contract.js]; also unchanged by P51 [zero production source files in the P51 diff: the e2e-helper contract completion sprint — the p11 ensureDemoActivity helper speaks the cap and the envelope the P49/P50 sprints taught the bootstrap, provable by scripts/p51-probe-e2e-helper-contracts.js; the suite run-stable across two consecutive full runs 48/48 x 2]; also unchanged by P50 [zero production source files in the P50 diff: the substrate-contract completion sprint — the bootstrap tooling's guards speak the contract on every re-run state, provable by scripts/p50-probe-substrate-contract.js; the e2e suite 48/48 first-run on a fresh re-bootstrapped database]; also unchanged by P49 [the fresh-host substrate truth sprint — the bootstrap tooling + the p11 e2e helper, test-infrastructure-level]; P48: +12 the posting-basis gates [the creation-recognition double-post fixed — a payment created WITH partial allocations posts its allocated slice's AR/AP leg exactly once + the FX-basis consistency (every posting leg in the base currency) + the unallocate recognition]; P47: +16 the credit-note netting + deposit-posting gates; P45 — +5 the related_document_id list-filter gates [the already-credited query the credit-note creation UI consumes]; P44 the visible-list-is-the-allocator truth [the receive-payment form's URL ?document= prefill guard — the AllocationSection prunes allocations its own visible list does not carry — frontend]; P43 the route-is-not-the-type truth [the document detail's quote branch derives from the response's document_type, not the route variant — frontend]; P41 the workflow-affordance truth [the Record Payment gate on credit notes + the quote detail's converted-invoice link + the noun costumes]; P42 the send-affordance truth [the email Send button's type + status gates + the toast noun + the Quote-To label — all frontend]; +7 the P40 gates: the credit-note web presentation truth [the original-invoice reference on the document detail serializer + the bounded query seam]; +13 the P39 gates: the emailed-PDF credit-note gates; +12 the P38 gates: the credit-note InvoiceNow gates + the Celery web-process wiring) against the true production schema; the unified closed-class ruff gate (P30+P31+P32/CFG-M3: production + tests)
 # 4. Running the always-green no-backend e2e subset (P18/CFG-L1)
 #
-# Version: 1.2.4 (P62: the bare-pytest dev-DB destruction closed — testing.py reads
-#   DB_NAME from the environment only [the .env AutoConfig walk can no longer
-#   retarget the suite at the dev database] + pytest.ini addopts carry
-#   --reuse-db --no-migrations [bare pytest == make test — this workflow's own
-#   pytest invocation keeps its explicit flags, now redundant-but-harmless] +
-#   the probe scripts/p62-probe-test-db-contract.py 4 scenarios)
+# Version: 1.2.5 (P63: the P62 gate wired into CI — the backend-tests job RUNS
+#   scripts/p62-probe-test-db-contract.py after the install step [the P59
+#   "never ran in CI" class closed; the probe needs no database] + the P63
+#   wiring probe scripts/p63-probe-gate-wiring.py 4 scenarios; the P62 story
+#   follows — testing.py reads DB_NAME from the environment only [the .env
+#   AutoConfig walk can no longer retarget the suite at the dev database] +
+#   pytest.ini addopts carry --reuse-db --no-migrations [bare pytest ==
+#   make test — this workflow's own pytest invocation keeps its explicit
+#   flags, now redundant-but-harmless])
 # Last Updated: 2026-11-30
 
 name: LedgerSG Enterprise CI
@@ -96,6 +99,18 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
+
+      - name: 🧷 Test-DB Contract Probe (P63/BE-M1 — the P62 gate wired into CI; the P59 "never ran in CI" class closed)
+        working-directory: ./apps/backend
+        run: |
+          # The P62 gate (the .env DB_NAME leak + the addopts guard) ran
+          # NOWHERE before P63 — referenced in this file's version comment
+          # only. It needs just Django importable + the repo tree (no
+          # database): the S1 leak check stages its own .env and verifies
+          # the testing settings resolve test_ledgersg_dev regardless;
+          # S2 verifies the DB_NAME env-var override (this job's own
+          # contract); S3/S4 the pytest.ini/Makefile/CI flags.
+          python ../../scripts/p62-probe-test-db-contract.py
 
       - name: 🧹 Mechanical Lint Gate (P30+P31+P32/CFG-M3 — the closed classes at 0, whole tree)
         working-directory: ./apps/backend
