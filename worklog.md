@@ -1,5 +1,115 @@
 # LedgerSG — Worklog
 
+## 2026-12-01 — Session 150 / P65 — The Audit-Log SECURITY DEFINER Writer (The Full Closure of the Write Surface)
+
+**Base:** `7c550bc9` (main — post-P64, the user's session-log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-01_P65.md` · **Report:**
+`docs/REMEDIATION_2026-12-01_P65_REPORT.md` · **Session log:**
+`docs/session_150.md`
+
+### The environment (a SHALLOW recycle — the lightest class since P49)
+
+The repo, PG (binaries + data dir + socket), Redis, the backend venv AND
+node_modules all SURVIVED the recycle; only the daemonised stack died.
+The recovery was the stack re-daemonisation (:8000, :8001 as
+`ledgersg_app` via the double-fork daemonizer, :3000) + the substrate
+reset — every P64 baseline number reproduced exactly BEFORE any change.
+
+### The baseline (the documented P64 state holds, every number exact)
+
+pytest **1207P/0F/5S** · the p62 probe 5/5 · the p63 probe 4/4 ·
+lint-mech 0 · lint-scripts 0 · mypy 859/859 · ruff production 0 · ruff
+tests E501 0 · vitest **786/786 (94 files)** + `test:coverage` exit 0 ·
+tsc 0 · eslint 0 · build:server + prod-CSP 5/5 · e2e:full **53/53** ·
+the CI shape 15P/38S · rls_smoke **13/13 as `ledgersg_app`** ·
+**mobile-nav 17/17 + the translate probe PASS — the standing concern:
+no TailwindCSS v4 bug** · RESET OK (12/0/1417.00). The vitest +
+playwright configs verified IN PLACE and CI-wired (the standing
+test-suite ask).
+
+### The audit (Mode C) — both findings proven live, the register's own residual
+
+The §18 scoping (P64) had closed the no-context forgery — but TWO
+app-role-reachable shapes remained, and this session executed BOTH live
+as `ledgersg_app`: **(a) the NULL-org noise forgery** — a direct INSERT
+with `org_id NULL` + an arbitrary action/entity/payload landed (row id
+716: a forged CREATE on a fabricated app_user, then cleaned); **(b) the
+context-setting bypass** — `set_config('app.current_org_id', X)` + an
+INSERT whose org matches X landed inside a rolled-back probe (the §18
+policy's own scoped branch, satisfied by a SELF-SET context — the
+ground truth the policy compares against is caller-controllable). Plus
+**P65-M2**: the vitest per-glob coverage tiers sat at their P29 pins
+(the registered json-aggregation follow-up).
+
+**0 Critical / 0 High-open / 1 High (both shapes of one surface) / 1
+Low.** (The two shapes are the two faces of the one registered
+residual; M2 is the config-honesty item.)
+
+### The sprint (TDD)
+
+**RED**: the new gate `tests/security/
+test_audit_log_secdef_writers_p65.py` failed 9/11 for the right
+reasons (the INSERT policy still exists; the NULL-org noise insert
+SUCCEEDS; the set_config+matching insert SUCCEEDS; the append_event
+probes fail with "function does not exist").
+
+**GREEN — the schema v1.2.4 §19 block**: `audit.append_event`
+(SECURITY DEFINER, `search_path=pg_catalog, audit, public` — the
+log_change discipline the conformance gate pins for the trigger) is
+the ONLY INSERT path, the org DERIVED from a live whitelisted subject
+row — the audited entity itself (or the bank_account/payment org-source
+anchor for the import-batch and post-delete shapes, discovered
+executing the suite), the acting user's default membership for the
+LOGIN/LOGOUT auth shape — never a caller-supplied parameter, never the
+tenant context; the INSERT policy is DROPPED (direct INSERT denied for
+every non-superuser shape — both live-proven shapes become
+structurally unreachable); the emission layer migrates to
+`AuditEventLog.emit` (the typed helper; the 11 ORM sites drop their
+org_id argument; `_emit_auth_audit` sheds the P64 SET LOCAL machinery
+— the function derives the org). The P64 gate's inverted scenarios
+strengthened in place (it rejects strictly more); the version-gate pin
+moved v1.2.3 → v1.2.4. The live proofs: both forgeries REJECTED as
+`ledgersg_app`; a live login on :8001 lands its LOGIN row WITH the org
+through the definer path (row id 720); rls_smoke 13/13; the full suite
+1219P/0F/5S.
+
+**T2**: the per-glob ratchet raised at the floor of the threshold
+engine's OWN actuals (a probe run with the tiers at 90 printed every
+glob's measured numbers): lib 75/54/78/75 → 77/57/80/75 · hooks
+55/47/51/55 → 57/49/51/58 · app 76/65/73/75 → 77/66/74/76;
+components/providers/shared/whole-suite already at floor.
+`test:coverage` exit 0 at the raised floors, two consecutive runs,
+786/786 unchanged.
+
+**T3**: the docs batch — DEPLOYMENT §4 (no-INSERT-policy verification +
+the §19 in-place block) + §7 (1219) + §12.3 (the REJECTED-forgery
+checks) + §13 (the ladder line) + §16 (the revision entry), the API
+guide P65 addendum, the `.env.example` P65 entry, the corpus truth
+pass (README/CLAUDE/AGENTS/SKILL/PAD).
+
+### Final gate (all verified, executed)
+
+pytest **1219P/0F/5S** · the p62 probe 5/5 · the p63 probe 4/4 · the
+secdef-writer gate **11/11** (NEW) · lint-mech 0 · lint-scripts 0 ·
+mypy 859/859 · ruff production 0 · ruff tests E501 0 · vitest
+**786/786** at the RAISED per-glob ratchet (two consecutive runs) ·
+tsc 0 · eslint 0 · build:server + **prod-CSP 5/5** · e2e:full
+**53/53** · the CI shape **15P/38S** · rls_smoke **13/13** ·
+**mobile-nav 17/17 + the translate probe PASS** · RESET OK
+(12/0/1417.00) · 8 DOM-verified + pixel-verified screenshots (472-479,
+the standing surfaces) · the `.env.example` sweep: zero drift.
+
+### Deferred (registered, not dropped)
+
+The inherent app-witness residual (a compromised app role can
+fabricate events about subjects it can name — bounded to the subject's
+own org + the CHECK vocabulary; the DB layer cannot close what the app
+layer alone witnessed); INFO-48-1/48-2 (the migration-weight product
+decisions); the auth-provider-session coverage-load timing sensitivity
+(one transient 2-failure run; green in isolation + both verification
+runs); the standing P21–P64 carry-forward register otherwise
+unchanged.
+
 ## 2026-12-01 — Session 148 / P64 — The Audit-Log INSERT Forgery Surface (Proven Live) + The Honest Coverage Ratchet
 
 **Base:** `c11612cf` (main — post-P63, the user's session-log commit) ·
