@@ -183,6 +183,26 @@ today) now returns the creation-recognized slice — an invariant-level fix
 gated by the P48 pytest suite (the release-path entry identity: the payment's
 AR/AP recognition must equal its allocations' base total).
 
+## P62 Addendum — no API-surface change; the test-runner contract sprint (2026-11-30, session 144)
+
+**The P62 sprint touched no endpoint, request/response contract, or auth
+flow.** The runtime diff is the test-only settings block
+(`config/settings/testing.py` — `DB_NAME` now reads from the environment
+only, so the documented dev `apps/backend/.env` can no longer retarget the
+suite at the dev database: pre-P62, a bare `pytest` on a `.env`-present
+host dropped the dev database and migrated an empty shell — proven by
+execution twice), `pytest.ini` (`addopts` now carries the canonical
+`--reuse-db --no-migrations` — a bare `pytest` is byte-equivalent to
+`make test`; `--create-db` is the fresh-DB path), the new probe
+(`scripts/p62-probe-test-db-contract.py`), and docs. Every API surface
+documented here is byte-stable; CLI consumers (curl, the scripts) are
+unaffected. The one consumer-visible truth worth recording: **every
+documented CLI example in this guide that shells out to `pytest` keeps
+working unchanged** — the flags the examples pass explicitly are now also
+the pytest.ini defaults (harmless duplication), and the suite's target
+database is `test_ledgersg_dev` wherever it runs (locally and in CI —
+the documented contract, now uniformly true).
+
 ## P61 Addendum — no API-surface change; the gate-tooling sprint (2026-11-30, session 142)
 
 **The P61 sprint touched no endpoint, request/response contract, or auth

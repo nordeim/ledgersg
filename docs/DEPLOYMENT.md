@@ -607,7 +607,13 @@ of the build).
 
 The schema is the source of truth; Django models are unmanaged mirrors
 (`managed = False`, `MIGRATE = False`). Load it into **both** databases —
-`test_ledgersg_dev` is what the pytest suite runs against:
+`test_ledgersg_dev` is what the pytest suite runs against (P62/BE-C1:
+`config/settings/testing.py` reads `DB_NAME` from the environment only —
+the default `test_ledgersg_dev` applies locally regardless of
+`apps/backend/.env`; CI sets the same value explicitly. Pre-P62 the
+documented dev `.env`'s `DB_NAME=ledgersg_dev` leaked through decouple's
+AutoConfig walk and silently retargeted the local suite — and any
+unflagged pytest invocation — at the DEV database):
 
 ```bash
 cd apps/backend
@@ -697,6 +703,18 @@ pip install -e ".[dev]"
 python manage.py check     # 0 errors (1 known django_ratelimit W001)
 ```
 
+**P62/DOC-M2 — the venv prerequisite (hit live on the fourth-recycle fresh
+host):** `python3 -m venv` needs `ensurepip`, which a bare Debian host does
+not carry — the failure reads *"The virtual environment was not created
+successfully because ensurepip is not available … apt install
+python3-13-venv"*. Rootless hosts cannot `apt install`; the two verified
+workarounds (both exercised 2026-11-30): create the venv from any
+interpreter that carries pip's bootstrap (`/path/to/pip-carrying-python -m
+venv .venv` — this sandbox's venv-python 3.12.16 worked; the project floor
+is `requires-python = ">=3.12"`), or `uv venv .venv` + `uv pip install -e
+".[dev]"`. Where root IS available, `apt install python3-venv` is the
+canonical fix.
+
 ## 7. Backend verification (the suite must be green)
 
 ```bash
@@ -733,6 +751,29 @@ dev database — so the runner targets the pre-initialised `test_ledgersg_dev`
 instead of prompting to destroy `ledgersg_dev`. And note: `manage.py test` is
 NOT this repo's runner — the custom SchemaTestRunner it would use targets
 `DB_NAME` too; always drive the suite with pytest as above.)
+
+**P62/BE-C1 — the export is now belt-and-braces, and a bare `pytest` is
+safe.** Pre-P62, three seams cooperated to make an unflagged `pytest` destroy
+the dev database on any host with `apps/backend/.env` present: (1) the
+testing settings read `DB_NAME` through decouple, whose `AutoConfig` walk
+stops at the dev `.env` (`DB_NAME=ledgersg_dev`), retargeting `TEST.NAME` at
+the DEV database; (2) pytest-django's default (no `--reuse-db`) drops and
+recreates `TEST.NAME` empty; (3) without `--no-migrations` it migrates the
+empty shell (`django_migrations` + `django_content_type` into `core`, nothing
+else — unmanaged models recreate nothing). Proven by execution twice on
+2026-11-30 (`7 failed, 189 passed, 1022 errors`; `ledgersg_dev` at 2 tables;
+every auth endpoint 500ing). The P62 fix closes all three at the root:
+`config/settings/testing.py` reads `DB_NAME` from the **environment only**
+(the `.env` walk cannot retarget the suite; the CI env-var contract is
+honored identically — `DB_NAME: test_ledgersg_dev` in ci.yml), and
+`pytest.ini`'s `addopts` carries `--reuse-db --no-migrations` (a bare
+`pytest` is byte-equivalent to `make test`). The export above stays: it is
+harmless, explicit, and matches CI's shape. After a schema change, force the
+fresh-DB path explicitly with `pytest --create-db` (then re-check §4's
+counts — the SQL-First contract). The standing probe:
+`apps/backend/.venv/bin/python scripts/p62-probe-test-db-contract.py` (4/4
+scenarios: the leak, the env-var override, the addopts guard, the
+documented-flags controls).
 
 ## 8. Run the backend
 

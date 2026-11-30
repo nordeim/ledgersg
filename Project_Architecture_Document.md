@@ -1,8 +1,26 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.48.0
+> **Version**: 3.49.0
 > **Last Updated**: 2026-11-30
+> **P62 note**: the bare-pytest dev-DB destruction — the `.env` DB_NAME leak into the testing
+> settings + the guard that lived only in the Makefile. A bare `pytest` (no flags) on any host
+> with `apps/backend/.env` present: decouple's `AutoConfig` walk (up from `config/settings/`,
+> stopping at the FIRST `.env`) leaked the dev `DB_NAME=ledgersg_dev` into
+> `config/settings/testing.py`'s `TEST.NAME` — pytest-django's default `create_test_db` then
+> DROPPED and recreated the dev database empty, and without `--no-migrations` migrated a
+> 2-table shell (`django_migrations` + `django_content_type` into `core`) — proven by
+> execution twice (7F/189P/1022E; the dev DB at 2 tables; every auth endpoint 500ing). The
+> local suite had ALSO silently run against `ledgersg_dev` through the same leak for 60+
+> sessions (green only because the dev DB carries the same schema). The fix:
+> `testing.py` reads `DB_NAME` from the environment ONLY (`os.environ.get` — the CI env-var
+> contract honored identically; the suite targets `test_ledgersg_dev` locally and in CI —
+> the documented contract now true everywhere) + `pytest.ini` `addopts` carry
+> `--reuse-db --no-migrations` (a bare `pytest` is byte-equivalent to `make test`;
+> `--create-db` is the explicit fresh-DB path after a schema change). The probe
+> `scripts/p62-probe-test-db-contract.py` (RED → 5/5). DEPLOYMENT §6 gained the ensurepip
+> venv prerequisite (the other fresh-host gap). Zero API/schema changes. See
+> `docs/REMEDIATION_PLAN_2026-11-30_P62.md`.
 > **P57 note**: the typing gate + the cross-universe cache truth: the mypy ratchet (`scripts/mypy_ratchet.py` + `make lint-mypy` + the CI step) pins the strict-mode production-scope mass at **860** (measured 898 this sprint; the config/ tree annotation-clean — the first slice; the pin may only move DOWN), with the documented `pyproject.toml` suppressions carrying the two contract-shaped classes (the un-stubbed imports; the split-settings star-import pass-through). The compactor's dashboard-cache invalidation now sweeps **both dev Redis universes** (db 0 and db 1 — the runserver convention vs the settings default) so the post-compaction mirror holds regardless of which REDIS_URL the server runs under. Zero API/schema changes.
 > **P56 note**: the cold-reload silence (the registered INFO-45-1, closed eleven sprints after its registration): the boot's cold-reload sequence is now **refresh-first** — when the session_hint evidence exists but the in-memory access token is gone (every full page reload — the token is never persisted, the zero-JWT-exposure mandate), `fetchWithAuth` pre-refreshes before firing, so `/auth/me/` carries a fresh token instead of eating a 401 (measured: 2 noisy 401s per StrictMode double-mounted boot → 0; 38 requests → 35). The `sessionKnownDead` flag (reset by `setAccessToken` AND `clearAuth`) keeps the dead-session path at exactly one refresh POST. The first production `src/` change since P44 — exactly one file, `src/lib/api-client.ts`; the tests moved with the contract (vitest 783/93 files, e2e 49). Zero production source files beyond it — see `docs/REMEDIATION_PLAN_2026-11-30_P56.md`.
 > **P61 note**: the ratchet's last false green — the no-mypy interpreter. Running the mypy

@@ -2,9 +2,28 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-11-30 — P61 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P61 and the README status table for the
-live numbers. P59 closed the mobile-nav CI blind spot — the no-backend
+Current Status (2026-11-30 — P62 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P62 and the README status table for the
+live numbers. P62 closed the bare-pytest dev-DB destruction — proven by
+execution TWICE on the fourth-recycle fresh host (the deepest: the repo,
+venv, node_modules, Redis AND the PG data dir + binaries + deb cache
+all gone; every P61 baseline number reproduced exactly BEFORE any
+change): a bare `pytest` (no flags) on any host with
+apps/backend/.env present — three seams: decouple's AutoConfig walk
+leaked the dev .env's DB_NAME=ledgersg_dev into the testing settings'
+TEST.NAME; pytest-django's default create_test_db dropped + recreated
+the DEV database empty; without --no-migrations it migrated a 2-table
+shell (django_migrations + django_content_type into core) — 7F/189P/
+1022E, every auth endpoint 500ing. The fix: config/settings/testing.py
+reads DB_NAME from the ENVIRONMENT only (the CI env-var contract
+honored identically) + pytest.ini addopts carry --reuse-db
+--no-migrations (bare pytest == make test); the probe
+scripts/p62-probe-test-db-contract.py RED → 5/5 GREEN; a bare targeted
+run now leaves the dev DB untouched (38 tables + the substrate before =
+after) and the suite runs against test_ledgersg_dev — the documented
+contract, now true locally and in CI. The local suite had silently run
+against ledgersg_dev through the same leak for 60+ sessions (green only
+because the dev DB carries the same schema). P59 closed the mobile-nav CI blind spot — the no-backend
 route-mocked e2e spec (15 no-backend tests now gate every push; the live
 e2e:full 53/53; the standalone audit 17/17 + translate PASS) + the vitest
 compiled-CSS companion (the real Tailwind 4.2.1 compile() engine asserting
@@ -19,7 +38,14 @@ green (an interpreter with NO mypy printed "RATCHET OK — 0/859" — the
 rc=1-with-zero-findings shape is now a hard FAIL, the probe's S4) +
 the scripts E501 register to 0 + lint-scripts gating E501/S110 + the
 N818 decision (keep the name, documented noqa — ruff production 0).
-The live gate baseline: pytest 1199P/5S ·
+P62 closed the bare-pytest dev-DB destruction (the .env DB_NAME leak
+into the testing settings + the guard that lived only in the Makefile:
+testing.py reads DB_NAME from the ENVIRONMENT only; pytest.ini addopts
+carry --reuse-db --no-migrations; the probe
+scripts/p62-probe-test-db-contract.py 5/5; DEPLOYMENT §6's venv
+prerequisite documented).
+The live gate baseline: pytest 1199P/5S (against test_ledgersg_dev —
+the documented contract, true locally and in CI post-P62) ·
 vitest 786/786 · tsc 0 · eslint 0 · lint-mech 0 · lint-scripts 0 ·
 lint-mypy 859/859 · ruff production 0 (the N818 decision) · e2e
 no-backend 15P/38S · e2e:full 53/53 · rls_smoke 13/13. The detailed
@@ -1064,7 +1090,10 @@ dropdb -h localhost -U ledgersg test_ledgersg_dev || true
 createdb -h localhost -U ledgersg test_ledgersg_dev
 psql -h localhost -U ledgersg -d test_ledgersg_dev -f apps/backend/database_schema.sql
 
-# Run tests (ALWAYS use these flags)
+# Run tests (the flags live in pytest.ini addopts post-P62 — a bare
+# `pytest` is byte-equivalent to `make test`; keep passing them
+# explicitly for intent, and use `pytest --create-db` after a schema
+# change for the fresh-DB path)
 source /opt/venv/bin/activate
 pytest --reuse-db --no-migrations
 
@@ -3013,6 +3042,45 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-30 P62 Sprint — New Patterns & Lessons (session 144)
+
+### The Guard Must Live Where The Footgun Fires — And Config Reads Have A Directory Walk
+
+The P62 headline: a bare `pytest` (no flags) on any host with
+`apps/backend/.env` present DESTROYED the dev database — proven by
+execution twice on the fourth-recycle fresh host. Three seams
+cooperated: (1) decouple's `AutoConfig` walks up from
+`config/settings/` and stops at the FIRST `.env` — the documented dev
+file's `DB_NAME=ledgersg_dev` leaked into `config/settings/
+testing.py`'s `TEST.NAME`, so pytest-django's target database WAS the
+dev database; (2) pytest-django's default (no `--reuse-db`) is
+`create_test_db` — DROP DATABASE + recreate empty; (3) without
+`--no-migrations` it migrated the empty shell (django_migrations +
+django_content_type into `core` — unmanaged models recreate nothing).
+The suite had ALSO been silently running against ledgersg_dev for 60+
+sessions through seam (1) alone — green only because the dev DB
+carries the same schema; the DOCUMENTED contract ("test_ledgersg_dev
+is what the pytest suite runs against") was CI-true, locally false.
+
+The lessons: (a) **a config reader with an upward directory walk is a
+lateral channel between settings modules** — a variable read "with a
+default" in one module inherits whatever the walk finds, silently
+retargeting every consumer of that default; a settings module whose
+contract is a SPECIFIC database (testing) must read that variable from
+the environment ONLY (`os.environ.get`), never from the walk.
+(b) **the guard must live where the footgun fires** — "always use
+these flags" in prose + a Makefile target does not stop a bare
+`pytest`; the canonical flags now live in `pytest.ini` `addopts`
+(bare == make test) and the fresh-DB path is the explicit
+`--create-db`. (c) **reproduce the documented path before trusting
+your own baseline instincts** — the session's first red run was
+attributed to a concurrent substrate reset before the real cause (the
+invocation itself) was isolated; two hypotheses, then the settings
+resolution probe settled it (`{'NAME': 'ledgersg_dev', ...}`). The
+probe (`scripts/p62-probe-test-db-contract.py`, 4 scenarios, RED →
+5/5) pins the contract; DEPLOYMENT §6 gained the ensurepip venv
+prerequisite (the other fresh-host gap hit this session).
 
 ## 2026-11-30 P57 Sprint — New Patterns & Lessons (session 132)
 
