@@ -2,13 +2,61 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-11-30 — P57 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P57 and the README status table for the
+Current Status (2026-11-30 — P58 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P58 and the README status table for the
 live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 132 / P57 —
+Current truth (all gates executed and green, session 136 / P58 —
+the FULLY-RECYCLED fresh-host path walked end-to-end from NOTHING
+[the SECOND complete loss since P49: the clone, the venv,
+node_modules, Redis, the PG binaries AND the PG data directory
+were all gone — PG 17 install, roles/databases, the schema load
+(30 domain tables + 47 NUMERIC(19,4)), Redis 8.0.2 rootless, the
+venv (django 6.0.10), npm ci, chromium-1208, the daemonised
+:8000/:8001-as-ledgersg_app/:3000 stack, the §9 bootstrap, the
+substrate reset to the canonical 12/0/1417.00]. THE P58 LESSON:
+the gate itself must be gated — a ratchet that cannot run on the
+runner (the hardcoded .venv/bin/mypy path crashed the CI step it
+was born for) and cannot fail on a crash (a crashed mypy counted
+as "0 errors" — RATCHET OK, a false green forever) is not a gate;
+and the reset gate must assert what the compactor PROMISES (the
+journal-entry assertions caught the orphaned REVERSAL entries the
+old gate was structurally blind to). THREE criticals closed:
+C1 the ratchet's sys.executable -m mypy (runs from ANY
+interpreter); C2 the returncode check (rc=2 -> hard FAIL with the
+stderr surfaced) + the clean baseline-read guard; C3 the
+compactor's reversal-partner contract DELIVERED (the
+pointer-following closure [a collected original's reversal lives
+at original.reversed_by — reversal_of_entry is never populated
+anywhere] + the two-phase JE delete around
+chk_reversal_consistency [the GC's proven dance: the Django
+collector's SET_NULL phase runs BEFORE the delete phase of the
+same batch, so a single batch with both sides of a reversal pair
+violates the check] — RED: 2 orphaned REVERSAL entries survived
+a clean exit 0; GREEN: 0 orphans, 12 canonical JEs). The Highs:
+H1 the compactor docstring's canonical numbers corrected
+(12/1635.00/1417.00); H2 the surviving documents'
+amount_paid/status recomputed after the payment delete (the
+PaymentService.void arithmetic); H3 the Redis sweep hardened (the
+derived-from-REDIS_URL host, socket_timeout=2, closed clients,
+the account_balance keys swept alongside the dashboard key). The
+Mediums: M1 the reset gate's JE assertions; M2 the GC's
+blast-radius guards (a shared-org probe user or a posted-outside
+JE ABORTS the run before anything is deleted); M3 one shared
+org-resolution convention (default-membership-first, matching
+the API) + the None-guard; M5 the ruff UP slice executed
+(production 148 -> 42; UP fully cleared; the mypy pin HELD at
+860 — the rewrites are typing-neutral, measured not assumed).
+The P58 probe 5/5 (S1 the CI shape, S2 the crashed-mypy FAIL,
+S3 the corrupt-baseline FAIL, S4 the orphan-free compaction +
+the journal-asserting gate, S5 the GC guard). Full matrix exact:
+1199P · 783/783 + the coverage ratchet · 49/49 e2e ALONE · ruff
+42/73 · lint-mech 0 · lint-mypy 860 · rls 13/13 · mobile-nav
+17/17 + translate PASS · CSP 5/5 · the P46-P57 probes re-PASS ·
+.env.example zero-drift) —
+carries forward the P57 gate truths (session 132 —
 the FULLY-RESET host path walked live: the sandbox lost the
 clone, the venv, node_modules, Redis AND the PG binaries, but
 the PG DATA directory survived — repaired (12 emptyable

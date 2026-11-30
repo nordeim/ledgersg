@@ -106,7 +106,7 @@ jobs:
           # UP015/UP017/E402/S608 + the tests-tree S105/S106/S108
           # per-file-ignores contract) — this gate pins them ALL at 0
           # across the whole tree so they cannot silently regress. The
-          # 148 production + 73 tests semantic findings stay in the
+          # 42 production + 73 tests semantic findings stay in the
           # deferred register (make lint is the full report).
           ruff check --select W291,W293,I001,F401,F403,F405,B904,F841,F811,F402,E741,A001,N806,N802,B007,B009,B017,B905,C408,SIM103,SIM105,SIM108,SIM110,SIM117,SIM118,SIM300,UP015,UP017,S608,E402,S105,S106,S108 apps common config tests
           echo "✅ Mechanical lint gate passed (0 findings in the closed classes)"

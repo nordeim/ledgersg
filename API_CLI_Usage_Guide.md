@@ -505,12 +505,15 @@ Everything else in the P24 addendum above is unchanged (the unpaginated
 strings behave as absent).
 
 **One documented divergence (not a change):** the account typeahead
-`GET /api/v1/{org_id}/coa/accounts/search/?q=…&limit=N` keeps its OWN
+`GET /api/v1/{org_id}/accounts/search/?q=…&limit=N` keeps its OWN
 legacy `limit` semantics (a result CAP, not a page: default 10, no upper
 bound, no offset, no next/previous) — it predates the P24 contract and
 serves autocomplete, not paging. Do not follow the P24 recipes there; the
 migration to the unified contract is registered for the search-surface
-work.
+work. (P58/DOC-P58-L1: the path was corrected — the mount is
+`/api/v1/{org_id}/accounts/search/` [config/urls.py mounts apps.coa.urls
+at `accounts/`, and apps/coa/urls.py's `search/`], with NO `coa/`
+prefix.)
 
 Current gate truth (session 48): backend **1009 passed / 0 failed / 5
 skipped** (the +14 are the hardening gates) · frontend **664 vitest + 42

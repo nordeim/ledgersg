@@ -1,5 +1,154 @@
 # LedgerSG — Worklog
 
+## 2026-11-30 — Session 136 / P58 — The Gate's Own Truths (The Ratchet That Could Not Run + The Compactor's Orphaned Reversals)
+
+**Base:** `64f75c09` (main — post-P57 + the session-135 log + the P58 plan) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-11-30_P58.md` · **Report:**
+`docs/REMEDIATION_2026-11-30_P58_REPORT.md` · **Session log:**
+`docs/session_136.md`
+
+### The environment (FULLY-RECYCLED — the second complete loss since P49, walked end-to-end from nothing)
+
+The recycle took EVERYTHING this time — the clone, the venv, node_modules,
+Redis, the PG binaries AND the PG data directory (P57's recycle had spared
+the data dir; this one did not — the §1-§11 fresh-host path ran in full:
+the PG 17 rootless install per `docs/setup_pg_z.sh`, the `ledgersg`
+SUPERUSER role + the `ledgersg_dev`/`test_ledgersg_dev` databases, the
+schema load into both [30 domain tables + 47 NUMERIC(19,4) columns — the
+§4 verification queries exact], Redis 8.0.2 rootless on :6379, the venv
+[django 6.0.10] + `npm ci` + playwright chromium-1208, the daemonised
+stack on :8000 + :8001-as-`ledgersg_app` + :3000, the §9 bootstrap, and
+`make substrate-reset` to the canonical 12 documents / 0 payments / aged
+1417.00). Every baseline gate reproduced exactly BEFORE any change:
+backend 1199P/0F/5S · vitest 783/783 (93 files) · e2e:full 49/49 (run
+ALONE) · tsc 0 · eslint 0E/0W · `make lint-mechanical` exit 0 ·
+`make lint-mypy` exit 0 at 860 · ruff 148/73 · rls_smoke 13/13 ·
+mobile-nav 17/17 (the eighty-fourth settlement) + the `translate` probe
+PASS · npm audit 0 · the P46-P57 standing probes re-PASS.
+
+### The audit (Mode C) — three criticals in the P53-P57 artifacts themselves
+
+The deep review of the recent changes (the P53 compactor, the P54 GC, the
+P55 reset gate, the P56 api-client, the P57 ratchet + config slice) found
+the defects the earlier sprints' own gates could not see: **C1** the
+ratchet's hardcoded `apps/backend/.venv/bin/mypy` (the CI runner installs
+with pip into the setup-python interpreter — no .venv — so the P57 CI step
+crashed FileNotFoundError on every push: the gate could never run where it
+was born to run); **C2** the ratchet ignored mypy's exit code (a crashed
+mypy — rc=2, the error on STDERR, zero ` error: ` lines on stdout —
+counted as "0 errors" and printed RATCHET OK: a false green that would
+pass forever while measuring nothing); **C3** the compactor's
+reversal-partner closure was dead in the direction it needs
+(`reversal_of_entry` is never populated anywhere — `create_reversal` sets
+only `original.reversed_by` — so the reversals of collected originals
+survived every compaction as orphans, violating the tool's own documented
+contract, and the P55 reset gate never looked at the journal to catch
+them). Plus the Highs (H1 the docstring's wrong canonical numbers, H2 the
+un-recomputed `amount_paid` on surviving documents, H3 the Redis sweep's
+hardcoded host / missing socket_timeout / unclosed clients / unswept
+account_balance keys), the Mediums (M1 the gate's missing JE assertions,
+M2 the GC's convention-only blast radius, M3 the two org-resolution
+conventions + a None-deref, M4 the ratchet's overpromising failure
+output, M5 the unblocked ruff UP batch), and the Low batch.
+
+### The TDD cycle (every fix RED first, proven by execution)
+
+- **C1+C2 (the ratchet)**: RED 0/3 — the venv-shape run crashed with a
+  FileNotFoundError traceback; the crashed-mypy run printed **RATCHET OK**
+  (rc=0!); the corrupt baseline raised a raw ValueError. GREEN 3/3 after
+  the fix: `[sys.executable, "-m", "mypy"]`, the returncode check (rc=2 →
+  `RATCHET FAIL — mypy itself crashed` with the stderr surfaced), the
+  clean baseline-read guard. The crash shape is real: a poisoned plugins
+  line makes mypy exit 2 with the error on stderr and nothing on stdout —
+  the exact false-green shape (proven live before writing the fix).
+- **C3+M1 (the compactor + the gate)**: RED — the p47-shaped drift (a
+  received payment with a partial allocation, then a void) minted through
+  the real services, compacted: **2 orphaned REVERSAL entries survived a
+  clean exit 0**; and on the orphaned book the reset gate printed RESET
+  OK (the false pass). GREEN — the pointer-following closure +
+  **the two-phase JE delete** (phase 1 `is_reversed=True` sources, phase
+  2 the rest — the GC's proven dance around `chk_reversal_consistency`;
+  a single batch would null a source's `reversed_by` mid-flight and hit
+  the non-deferrable CHECK) delivers **0 orphans, 12 canonical JEs, clean
+  exit**; the gate now asserts the journal (0 REVERSAL-source entries,
+  exactly 12 JEs, no canonical document with a non-zero `amount_paid`)
+  and FAILS the orphaned book with both problems named.
+- **H2 (the survivors' recompute)**: the affected-survivors set is
+  collected before the payment delete and their `amount_paid`/`status`
+  recomputed after (the PaymentService.void arithmetic — the P16/L2
+  status ladder, InvoiceNow-evidence-aware).
+- **H3 (the Redis sweep)**: the host/port derive from the parsed
+  `REDIS_URL` (the configured universe) with the local-dev 127.0.0.1:6379
+  companion; `socket_timeout=2` bounds a stalled Redis; the clients are
+  closed in `finally`; the coa service's `account_balance:{account_id}`
+  keys (300s TTL) are swept alongside the dashboard key — the same
+  bug class as E2E-P57-M2 with a different key.
+- **M2 (the GC guards)**: RED — a probe user invited into the demo org
+  (the blast-radius shape) would have taken the demo org wholesale.
+  GREEN — `blast_radius_report()` runs BEFORE any delete: every collected
+  org must be entirely probe-membered, and no collected user may have
+  posted a JE outside the set; violations ABORT with a named report. The
+  guard refused the demo-org shape, the demo org survived untouched
+  (12 documents/12 JEs intact), and the isolated world GCs clean.
+- **M3**: one shared org-resolution convention (default-membership-first,
+  matching the API's `my_organisations` ordering) in BOTH the compactor
+  and the reset gate + the None-guard (a membership-less demo user is a
+  VERIFY FAIL, not an AttributeError).
+- **M5 (the ruff UP slice)**: `ruff --select UP006,UP007,UP045 --fix`
+  (93 safe-auto-fixes) + all 12 UP035 deprecated-import rewrites + the
+  follow-on unused-import cleanup → **production 148 → 42** (E501×37,
+  S110×4, N818×1 remain registered); tests 73 unchanged; the mypy pin
+  HELD at 860/860 (measured, not assumed — the UP rewrites are
+  typing-neutral for mypy's count).
+
+### The full matrix on the remediated tree (all executed, all green)
+
+backend **1199P/0F/5S** · vitest **783/783 (93 files)** + the coverage
+ratchet green · e2e:full **49/49 ALONE** · tsc 0 · eslint 0E/0W ·
+`make lint-mechanical` exit 0 · **`make lint-mypy` exit 0 at 860** · ruff
+production **42** / tests **73** · rls_smoke 13/13 as `ledgersg_app` (the
+:8001 instance per §12.3) · mobile-nav **17/17 (the eighty-fourth +
+eighty-fifth settlements)** + the `translate` probe PASS · the P46-P57
+standing probes re-PASS · **the P58 probe 5/5** (S1 the CI shape, S2 the
+crashed-mypy FAIL, S3 the corrupt-baseline FAIL, S4 the orphan-free
+compaction + the journal-asserting gate, S5 the GC guard) · build:server
+green + prod-CSP 5/5 · npm audit 0 · `make substrate-reset` exit 0 on the
+remediated trilogy · the `.env.example` pair zero-drift (backend 17/17,
+web 2 live vars — the P58 surfaces read no new env vars) · 8
+pixel-verified screenshots (416-423, on the reset canonical state; the
+trial-balance truths pinned to the BALANCED state — the canonical book
+carries no bank row, a session-132-era truth corrected).
+
+### The docs truth pass
+
+README (the P58 milestone + the Overall row P0–P58) · CLAUDE 2.58.0 →
+**2.59.0** · AGENTS (the header truths + the P58 lesson: "the gate itself
+must be gated — a ratchet that cannot run on the runner and cannot fail
+on a crash is not a gate; and the reset gate must assert what the
+compactor promises") · SKILL 2.44.0 → **2.45.0** · PAD 3.47.0 →
+**3.48.0** · DEPLOYMENT (the P58 revision note + **§0 the production path
+in one page** + **the §12 backup/restore procedure**) · the API guide
+(the line-508 typeahead path corrected — **NO version bump**, zero API
+surface changes) · ci.yml (the ruff comment 148 → 42) · this worklog +
+the session-136 log + the P58 plan + the P58 report.
+
+**Deferred (registered, not dropped):** the ruff semantic remainder
+(E501×37 production + S110×4 + N818×1; the tests/-tree E501×73 — a
+separate mechanical sprint) · INFO-P58-1 `scripts/` sits outside both
+lint gates (that is WHY the L-batch survived; a follow-up may add
+`scripts` with its own measured pin) · INFO-P58-2 the per-file mypy
+baseline map · INFO-48-1 (persisted-recognition-state — a schema
+question) · INFO-48-2 (the currency-allocation model — a product
+decision) · the audit-log INSERT `WITH CHECK (TRUE)` forgery surface (a
+DDL change) · the standing P21-P57 carry-forward register unchanged.
+
+**Suggested next:** the E501 batch (production ×37 + tests ×73 — pure
+line-wrapping, zero semantic risk under both ratchets), the `scripts/`
+lint-scope conversation (INFO-P58-1), or INFO-48-1/48-2 (the two schema/
+product decisions the recognition-state question needs).
+
+---
+
 ## 2026-11-30 — Session 132 / P57 — The Mypy Gate + The Cross-Universe Cache Fix (The Register's Standing Precondition Closed)
 
 **Base:** `bedb0758` (main — post-P56 + the session-131 log) ·

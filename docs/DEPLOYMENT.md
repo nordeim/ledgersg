@@ -6,7 +6,27 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
-(2026-11-30, session 132 / P57) was re-verified on a FULLY-RESET sandbox
+(2026-11-30, session 136 / P58) was re-verified on a FULLY-RECYCLED fresh
+sandbox — the recycle lost the clone, the venv, node_modules, Redis AND
+the PG binaries AND the PG data directory this time (the SECOND complete
+loss since P49), so the guide's §1–§11 path ran end-to-end from nothing:
+the PG 17 install + roles/databases + schema load (30 domain tables + 47
+NUMERIC(19,4) columns), Redis 8.0.2 rootless, the venv (django 6.0.10) +
+npm ci + chromium-1208, the daemonised stack (:8000, :8001 as
+`ledgersg_app`, :3000), the §9 bootstrap, `make substrate-reset` → the
+canonical 12/0/aged 1417.00 — every documented count reproduced exactly.
+The P58 headlines: the gate's own truths (the mypy ratchet now runs from
+ANY interpreter — `sys.executable -m mypy` — so the CI step can actually
+run on the GitHub runner, and a crashed mypy is a hard FAIL instead of a
+false-green 0; `make lint-mypy` exit 0 at 860) + the compactor's
+reversal-partner contract delivered (the pointer-following closure + the
+two-phase JE delete around `chk_reversal_consistency` + the reset gate's
+new journal-entry assertions) + the GC's blast-radius guards + the ruff
+UP slice (production 148 → 42). NEW in this revision: the §0 production
+path in one page (the dev-vs-prod step table an operator previously had
+to derive by merging §1–§11 with §12) and the §12 backup/restore
+procedure (the tested pg_dump/pg_restore/verify sequence). The prior
+revision (2026-11-30, session 132 / P57) was re-verified on a FULLY-RESET sandbox
 — the recycle lost the clone, the venv, node_modules, Redis AND the PG
 binaries, but the PG data directory SURVIVED and was REPAIRED (the new
 §3 sub-path: 12 emptyable runtime subdirectories recreated
@@ -428,6 +448,30 @@ migration for databases created on ≤ v1.0.2).
 | — | §13 | Updating an existing deployment |
 | — | §14 | Common issues |
 | — | §15 | Pushing changes to this repository |
+
+### §0 The production path in one page (P58/DOC-P58-L2)
+
+Sections §1–§11 describe the **verified developer path** (the
+`development` settings module, `runserver`, `npm run dev`). A production
+operator follows the SAME step order with these changes — the guide is
+one story, not two:
+
+| Step | Developer path (§1–§11) | Production change |
+|---|---|---|
+| 1. Clone | `git clone https://github.com/nordeim/ledgersg.git` | identical |
+| 2–3. PostgreSQL + schema | rootless PG under `$PG_BASE`, role `ledgersg` SUPERUSER for the schema load | any managed/system PostgreSQL 16+; load the schema with the SUPERUSER, then run the app as `ledgersg_app` (§12.3: rotate its password) |
+| 4. Redis | rootless on :6379 | a managed/clustered Redis is fine — point `REDIS_URL` at it |
+| 5–6. Backend install | `.venv` + `pip install -e ".[dev]"` + pytest | `pip install -e .` (no dev extras) — the suite is CI's job, not the prod host's |
+| 7. Backend serving | `runserver` (development settings) | **`DJANGO_SETTINGS_MODULE=config.settings.production`**, `DEBUG=false`, a real `SECRET_KEY`, real `ALLOWED_HOSTS`, `REDIS_URL`, `CORS_ALLOWED_ORIGINS` in `apps/backend/.env`; serve with **gunicorn** on a local port (§12.1 unit) behind nginx (§12.2) |
+| 8. Frontend | `npm run dev` on :3000 | **`npm run build:server`** (the ONLY supported build — standalone) then `npm start` / `node .next/standalone/server.js` (§12.1 web unit); set `NEXT_PUBLIC_API_URL` to the public API origin at BUILD time |
+| 9. Celery | optional | run the worker + beat units (§10, §12.1) |
+| 10. Verify | §11 checklist against localhost | the same curls against the public origin; the prod-CSP smoke (`scripts/prod-csp-smoke.js`) |
+| 11. TLS | — | terminate TLS at nginx with certbot on BOTH server blocks (web :3000 proxy + API :8000 proxy — §12.2); `SECURE_SSL_REDIRECT` warnings apply |
+
+One-page TL;DR: **clone → PG + schema → Redis → backend venv (prod
+settings, gunicorn) → frontend `build:server` (standalone) → nginx + TLS
+for both → systemd units → verify with the §11 curls.**
+
 
 ---
 
@@ -1119,7 +1163,32 @@ failure). If a dev run fails only on login/refresh 429s, flush the dev cache
 - **Audit trail** (`audit.event_log`) is append-only with no UPDATE/DELETE
   grants to the application role (IRAS 5-year retention).
 - **Backups**: standard `pg_dump` of the database is sufficient (schema +
-  data + RLS policies all live in SQL).
+  data + RLS policies all live in SQL). The P58/DOC-P58-L2 procedure:
+
+  ```bash
+  # 1. BACKUP (all schemas, roles NOT included — keep the role grants in
+  #    your host provisioning; the app role's password is env state):
+  PGPASSWORD='<superuser-or-ledgersg-password>' \
+    pg_dump -h 127.0.0.1 -U ledgersg -Fc -f ledgersg_$(date +%F).dump ledgersg_dev
+
+  # 2. VERIFY the backup is restorable (a backup untested is a hope):
+  PGPASSWORD=postgres pg_restore -h 127.0.0.1 -U postgres -c -d ledgersg_restore_test \
+    --no-owner --role=ledgersg ledgersg_$(date +%F).dump   # into a scratch db
+
+  # 3. RESTORE on the new host (fresh db, schema NOT pre-loaded — the
+  #    dump carries it):
+  PGPASSWORD=postgres pg_restore -h 127.0.0.1 -U postgres -d ledgersg_dev \
+    --no-owner --role=ledgersg ledgersg_$(date +%F).dump
+
+  # 4. VERIFY the restored world (the §4 queries + the RLS check):
+  psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
+    "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
+  # 30 — and the §17 RLS 0-rows check
+  ```
+
+  Automate step 1 with a cron/systemd-timer (e.g. daily 02:00, keep 30
+  days); the audit schema's 5-year retention requirement means the
+  backup window must cover it.
 
 ### 12.1 Process management (systemd)
 
