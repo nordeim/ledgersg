@@ -2,13 +2,38 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-11-30 — P54 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P54 and the README status table for the
+Current Status (2026-11-30 — P55 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P55 and the README status table for the
 live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 120 / P54 —
+Current truth (all gates executed and green, session 124 / P55 —
+the substrate-reset entry point; ZERO production source files in
+the diff [the changes are the repo's FIRST root Makefile, the new
+reset script, the new probe, the capture/verify scripts, and the
+docs]; the standing gate scripts/p55-probe-substrate-reset.js: S1
+drifts the demo book deterministically (the p47 probe) then asserts
+one command — `make substrate-reset` — takes the world to the
+canonical contract (exactly 12 documents with the exact numbers,
+CN-00001 APPROVED, 0 payments, raw 1635.00 / netted 1417.00) + the
+probe set at 0; S2 asserts `make substrate-reset-full` (the
+idempotent bootstrap prepended — a no-op reuse on a healthy book)
+converges to the SAME contract, then the p53 probe's
+compacted-substrate journeys green on the reset state, then the
+final reset leaving the delivered canonical world. The composition
+is a GATE: scripts/reset_substrate.py verifies the contract it
+resets to (exit 1 on any mismatch) — the registered INFO-54-1,
+closed one sprint after its registration; the substrate trilogy
+composed: the compactor [P53] + the GC [P54] + the bootstrap
+[--full] -> one gated command). A contract-shape discovery of the
+first GREEN execution: the p46 marker-reuse probe's no-growth
+contract is NOT the functional proof of a reset state (it requires
+existing markers, which the reset just compacted away) — the p53
+probe is. Full matrix exact: 1199P · 779/779 · ruff 148/73 · rls
+13/13 · mobile-nav 17/17 + translate PASS · CSP 5/5 · the P46-P54
+probes re-PASS · the P55 probe 2/2 · .env.example zero-drift) —
+carries forward the P54 probe-org-GC truth (session 120 —
 the probe-org GC; ZERO production source files in the diff [the
 changes are the new GC script, the new probe, the capture/verify
 scripts, and the docs]; the standing gate
@@ -408,7 +433,15 @@ compaction, pinned by scripts/p54-probe-probe-org-gc.js +
 scripts/gc_probe_orgs.py (the @ledgersg.example.sg signature
 collection; the p52 probe re-run green on the GC'd DB by the probe's
 S2, then its fresh mints collected by the next run — the
-mint->prove->collect cycle))
+mint->prove->collect cycle);
+session 124 / P55: the substrate-reset entry point — one gated command
+composing the trilogy (the GC -> the compactor -> the verification),
+pinned by scripts/p55-probe-substrate-reset.js + scripts/
+reset_substrate.py + the repo's first root Makefile [`make
+substrate-reset` / `make substrate-reset-full`, the latter idempotent
+over its own recovery]; the functional proof by contract shape: the
+p53 probe's compacted-substrate journeys, NOT the p46 no-growth
+probe))
 at design time; P26 +2 the credit-notes journey, P41 +1 the
 converted-link journey — both self-stocked through the public API);
 CI runs the always-green 11
@@ -2839,6 +2872,49 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-30 P55 Sprint — New Patterns & Lessons (session 124)
+
+### The Composition Entry Point Is Itself A Gate — And The Full Path Must Be Idempotent Over Its Own Recovery
+
+The P53 compactor and the P54 GC closed the substrate story's two
+layers; one sprint later the register's own line (INFO-54-1) named
+the gap: **three tools (the compactor, the GC, the session-40
+bootstrap), three invocations, and no single command that takes the
+whole substrate to the canonical world AND verifies it did.** A
+half-run — the GC without the compactor, or vice versa — left the
+world half-reset and nothing failed.
+
+Three lessons from the build:
+
+1. **The reset is a gate, not just an action.** The composition's
+   last step is a VERIFICATION via the ORM: exactly 12 documents with
+   the exact numbers, CN-00001 APPROVED, 0 payments, the arithmetic
+   raw 1635.00 / netted 1417.00, the probe set at 0 — exit 1 on any
+   mismatch. A composition that only *runs* its siblings inherits
+   their failure modes; a composition that *verifies the contract it
+   resets to* fails loudly when the world is not what it claims.
+
+2. **`--full` must be idempotent over its own recovery.** The full
+   path prepends the session-40 bootstrap — which is itself
+   register-or-login, reuse-or-create — so on a healthy book it is a
+   no-op reuse and the full path converges to the same canonical
+   contract. The probe asserts exactly this (the full reset on the
+   healthy book: the SAME contract), because a recovery path that
+   only works from a destroyed state is a recovery path nobody can
+   test cheaply.
+
+3. **Pick the functional proof by its CONTRACT SHAPE, not its
+   proximity.** The first GREEN execution failed S2's functional
+   proof because I reached for the p46 marker-reuse probe — whose
+   no-growth contract REQUIRES existing markers — right after a reset
+   that had compacted them away: the journeys' self-healing mint read
+   as growth and the probe failed. The right proof was the p53 probe
+   (its S2 is *the marker-journeys-on-the-compacted-substrate gate*).
+   Lesson: when composing gates, ask what state each gate's contract
+   assumes; the proof of a reset state is a gate whose contract is
+   *journeys-green-on-a-reset-state*, not a gate whose contract is
+   *nothing-grew*.
 
 ## 2026-11-30 P54 Sprint — New Patterns & Lessons (session 120)
 

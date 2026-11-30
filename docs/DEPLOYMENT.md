@@ -6,6 +6,21 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
+(2026-11-30, session 124 / P55) was re-verified on a RECOVERED sandbox
+again (the recycle kept everything; the stack answered before any
+rebuild) and then — the P55 headline — the substrate-reset entry point
+landed: the repo's FIRST root `Makefile` (`make substrate-reset` /
+`make substrate-reset-full`) + `scripts/reset_substrate.py` compose the
+trilogy (the GC → the compactor → the VERIFICATION — the canonical 12
+with exact numbers, 0 payments, raw 1635.00 / netted 1417.00, the probe
+set at 0; exit 1 on any mismatch; `--full` prepends the idempotent
+§9 bootstrap, a no-op reuse on a healthy book). The standing gate
+`scripts/p55-probe-substrate-reset.js` pins the cycle. The full gate
+matrix re-executed on the reset substrate (the e2e run ALONE — the
+serial-order lesson): 1199P/0F/5S (unchanged — zero production source
+files in the diff), 779/779 (92 files), e2e 48/48, rls 13/13,
+mobile-nav 17/17 + the `translate` probe PASS, ruff 148/73, prod-CSP
+5/5, and the P46-P54 probes all re-PASS. The prior revision
 (2026-11-30, session 120 / P54) was re-verified on a RECOVERED sandbox
 again (the recycle kept everything; the stack answered before any
 rebuild) and then — the P54 headline — the probe-org GC landed: the
@@ -731,6 +746,20 @@ export E2E_API_URL=http://127.0.0.1:8000 E2E_DEMO_EMAIL=demo@ledgersg.sg \
 # compute). Run it once on a fresh database:
 bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 
+# P55/E2E-P55-M1 — THE SINGLE COMMAND: from the repo root, after any
+# drift (the e2e fodder, the probes' mints) or before any capture run:
+#   make substrate-reset        # the GC -> the compactor -> the
+#                               # VERIFICATION (exit 1 on any mismatch)
+#   make substrate-reset-full   # the same, with the idempotent §9
+#                               # bootstrap prepended (the fresh-DB
+#                               # recovery path; a no-op reuse on a
+#                               # healthy book)
+# The standing gate scripts/p55-probe-substrate-reset.js pins the
+# cycle (the deterministic drift via the p47 probe -> one command ->
+# the canonical + zero; the full-path idempotence; the p53 probe's
+# compacted-substrate journeys; the final reset). The two sibling
+# tools (below) remain individually invocable.
+#
 # P54/E2E-P54-M1 — the probe-org GC: the standing-gate probes (p50/p51/
 # p52) mint per-run scratch users+orgs (self-signed
 # @ledgersg.example.sg); they accumulate — collect them with

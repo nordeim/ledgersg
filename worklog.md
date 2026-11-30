@@ -1,5 +1,92 @@
 # LedgerSG — Worklog
 
+## 2026-11-30 — Session 124 / P55 — The Substrate-Reset Entry Point (The Trilogy Composed, the INFO-54-1 Closed)
+
+**Base:** `f0bc3397` (main — post-P54 + the session-123 log) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-11-30_P55.md` · **Report:**
+`docs/REMEDIATION_2026-11-30_P55_REPORT.md` · **Session log:**
+`docs/session_124.md`
+
+### The environment (RECOVERED again) and the baseline (exact)
+
+The recycle kept everything; the stack answered health checks before
+any rebuild; `git pull` brought in `f0bc3397` (the user's session-123
+log). Baseline: backend **1199P/0F/5S** · vitest **779/779 (92 files)**
+· tsc 0 · eslint 0E/0W · ruff 148/73 exact · lint-mechanical 0 · npm
+audit 0 · rls_smoke 13/13 · mobile-nav **17/17 (the seventy-eighth
+settlement)** + the translate probe PASS · the P46-P54 probes PASS ·
+the `.env.example` sweep zero-drift. The delivered P54 state verified
+present: **0 probe orgs, the demo book canonical (12 documents, 0
+payments)**.
+
+### The audit (Mode C) — the register's newest residual
+
+**E2E-P55-M1 (Medium — the registered INFO-54-1, closed one sprint
+after its registration): the substrate tools' missing single entry
+point.** The P53 compactor, the P54 GC, and the session-40 bootstrap
+were three tools with three invocations and no gate — a half-run (the
+GC without the compactor, or vice versa) left the world half-reset and
+nothing failed. The operational story ("reset the world before the
+captures / after the drift / on a fresh host") was a two-step ritual.
+
+### The TDD cycle (one contract-shape discovery)
+
+RED: `scripts/p55-probe-substrate-reset.js` — S1 drifts the demo book
+deterministically (the p47 probe: 1 payment minted, asserted real),
+then `make substrate-reset` → **`make: *** No rule to make target
+'substrate-reset'` → exit 2 → FAIL**. GREEN: the repo's **first root
+Makefile** (`make substrate-reset` / `make substrate-reset-full`) +
+`scripts/reset_substrate.py` — the composition **the GC → the
+compactor → the VERIFICATION** (exactly 12 documents with the exact
+numbers, CN-00001 APPROVED, 0 payments, raw 1635.00 / netted 1417.00,
+the probe set at 0 — **exit 1 on any mismatch**: the reset is a gate,
+not just an action), with `--full` prepending the idempotent bootstrap
+(a no-op reuse on a healthy book — **the full path idempotent over its
+own recovery**).
+
+The first GREEN execution failed S2's functional proof — a
+**contract-shape discovery**: I had reached for the p46 marker-reuse
+probe (no-growth contract) right after a reset that compacted the
+markers away — the journeys' self-healing mint read as growth. The
+right proof: the **p53 probe** (its S2 is *the
+marker-journeys-on-the-compacted-substrate gate*). Patched (the probe
++ the plan amended to match), re-run: **PROBE PASS — 2/2** (S1 the
+drift → one command → canonical + 0; S2 the full-path idempotence +
+the p53 journeys + the final reset).
+
+### The full matrix on the remediated tree (the serial order honored)
+
+backend **1199P/0F/5S** (unchanged — zero backend files) · vitest
+**779/779 (92 files)** (unchanged — zero `src/` files) · e2e:full
+**48/48, run ALONE on the reset substrate** (the P54 lesson enforced
+in the run order: pytest+vitest first, e2e alone, the browser gates
+last) · tsc 0 · eslint 0E/0W · rls_smoke 13/13 · mobile-nav 17/17 (the
+seventy-ninth settlement) + the translate probe PASS · the P46-P54
+probes re-PASS · **the P55 probe 2/2** · ruff 148/73 exact ·
+lint-mechanical 0 · npm audit 0 · build:server + prod-CSP 5/5 · the
+coverage ratchet green · 8 pixel-verified screenshots (392-399,
+**prepared by `make substrate-reset` itself** — the capture script's
+substrate gate asserting the canonical contract first).
+
+### The docs truth pass
+
+README (the P55 milestone + the Overall row P0–P55), CLAUDE 2.55.0 →
+2.56.0, AGENTS (the header truths + the E2E bullet's reset pin + the
+P55 lesson: **the composition entry point is itself a gate — and the
+full path must be idempotent over its own recovery; and pick the
+functional proof by its contract shape, not its proximity**), SKILL
+2.41.0 → 2.42.0, PAD 3.44.0 → 3.45.0, the DEPLOYMENT P55 revision note
++ **the single command in §9**, the API guide (the P55 Addendum — **no
+version bump**, no contract changed), ci.yml, the `.env.example`
+re-verification note, the worklog + the session-124 log + this
+sprint's plan + report.
+
+**Suggested next:** INFO-48-1, INFO-48-2, the standing ruff UP batch
+(its mypy-gate precondition), INFO-45-1 (the cold-reload 401
+console-noise class), or INFO-52-1's response-size trade.
+
+---
+
 ## 2026-11-30 — Session 120 / P54 — The Probe-Org GC (The Scratch Substrate's Own Compaction, the INFO-53-1 Closed)
 
 **Base:** `55856f5d` (main — post-P53 + the session-119 log) ·
