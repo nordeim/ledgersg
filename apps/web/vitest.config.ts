@@ -62,11 +62,13 @@ export default defineConfig({
         // again 71/60/68/71 → 73/62/70/73 at the P27-measured floor
         // 73.39/62.38/70.72/73.95 — the ratchet the P21–P27 reports
         // recorded but never wrote into the config; a ratchet nobody
-        // bumps is a rubber stamp)
-        lines: 73,
-        functions: 62,
-        branches: 70,
-        statements: 73,
+        // bumps is a rubber stamp; P64/CFG-M1: raised again at the
+        // session-148-measured floor 74.22/63.57/71.99/74.87 — the
+        // same convention, floor(measured), never lowered)
+        lines: 74,
+        functions: 63,
+        branches: 71,
+        statements: 74,
         // the lib tier floor (P13/M-4 measured 71.23/74.8/52.32/73.2;
         // P29/CFG-M2 raised at the measured floor 73.80/54.65/78.29/75.80
         // statements/functions/branches/lines — the P28 follow-up: the

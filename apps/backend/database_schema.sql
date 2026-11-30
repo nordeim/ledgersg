@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.2                                                        ║
+-- ║   Version:    1.2.3                                                        ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -3664,8 +3664,9 @@ CREATE POLICY rls_delete_tax_code ON gst.tax_code
     FOR DELETE USING (org_id = core.current_org_id());
 
 -- ──────────────────────────────────────────────
--- 17f. audit.event_log — strict org scope; INSERT stays open for the
--- definer trigger (M-6b's coverage expansion is the registered P16 item)
+-- 17f. audit.event_log — strict org scope; the INSERT and SELECT
+-- policies carry the P64 scoping (v1.2.3 §18 — the §17 fresh-load
+-- form and the §18 in-place form are byte-identical)
 -- ──────────────────────────────────────────────
 DO $$
 BEGIN
@@ -3688,9 +3689,34 @@ DROP POLICY IF EXISTS rls_update_event_log ON audit.event_log;
 DROP POLICY IF EXISTS rls_delete_event_log ON audit.event_log;
 
 CREATE POLICY rls_select_event_log ON audit.event_log
-    FOR SELECT USING (org_id = core.current_org_id());
+    FOR SELECT USING (
+        org_id = core.current_org_id()
+        OR (org_id IS NULL AND core.current_org_id() IS NULL)
+    );
+-- P64/BE-M1 (the second face): the SELECT policy's NULL branch is REQUIRED for
+-- the ORM's INSERT ... RETURNING id (Django's PK fetch): the pre-org LOGIN/
+-- LOGOUT emission (P11/M-8) inserts a NULL-org row with no tenant context,
+-- and the RETURNING read is governed by the SELECT policy — under the old
+-- org-only USING the read was rejected and the emission's try/except
+-- swallowed it, so pre-org auth rows NEVER landed in production (proven
+-- live, session 148; the suite ran as the superuser, RLS off, and never saw
+-- it). The only readers of this table are the ORM's own RETURNING and ops
+-- (no API endpoint reads audit.event_log — verified); no user-facing read
+-- surface widens.
+-- P64/BE-M1: the INSERT forgery closed. WITH CHECK (TRUE) let the runtime
+-- role ledgersg_app fabricate audit rows for ANY org (proven live, session
+-- 148: a forged foreign-org row landed as id 322). The scoped check keeps
+-- the two legitimate shapes and rejects everything else: the pre-org
+-- LOGIN/LOGOUT row (P11/M-8 — org_id NULL with no tenant context, the
+-- first branch) and the org-attributed write under the tenant context
+-- (the banking emission sites + the fixed auth emission — the second
+-- branch). The SECURITY DEFINER trigger (audit.log_change, owned by the
+-- schema-loading SUPERUSER) bypasses RLS and is unaffected.
 CREATE POLICY rls_insert_event_log ON audit.event_log
-    FOR INSERT WITH CHECK (TRUE);  -- the SECURITY DEFINER trigger writes rows
+    FOR INSERT WITH CHECK (
+        (org_id IS NULL AND core.current_org_id() IS NULL)
+        OR org_id = core.current_org_id()
+    );
 CREATE POLICY rls_update_event_log ON audit.event_log
     FOR UPDATE USING (FALSE);      -- the audit trail is append-only
 CREATE POLICY rls_delete_event_log ON audit.event_log
@@ -3709,10 +3735,75 @@ ALTER FUNCTION audit.log_change() SET search_path = pg_catalog, audit, public;
 --     AND c.relkind = 'r' AND c.relrowsecurity
 --   ORDER BY 1;   -- every tenant table must appear
 
+-- ============================================================================
+-- §18  AUDIT INSERT POLICY SCOPING (v1.2.3 — P64/BE-M1 remediation,
+-- 2026-12-01)
+-- ============================================================================
+-- The INSERT forgery surface, closed. Pre-v1.2.3 the INSERT policy was
+-- WITH CHECK (TRUE) — the runtime role ledgersg_app (bound by this table's
+-- FORCE RLS) could fabricate audit rows for ANY org: proven live in session
+-- 148 (a forged foreign-org row landed as id 322, then was cleaned). And
+-- the second face of the same finding: the ORM's INSERT ... RETURNING id
+-- is governed by the SELECT policy, so the pre-org LOGIN/LOGOUT row
+-- (org_id NULL, no tenant context — the P11/M-8 emission shape) could
+-- never land in production under the app role (the emission's try/except
+-- silently swallowed the rejection; the suite ran as the superuser, RLS
+-- off, and never saw it).
+--
+-- The remediation scopes BOTH policies around the two legitimate shapes:
+--   the pre-org auth row     (org_id NULL,    no tenant context)
+--   the org-scoped emission (org_id = the tenant context)
+-- and rejects everything else (foreign-org forgeries above all). The
+-- SECURITY DEFINER trigger (audit.log_change, owned by the schema-loading
+-- SUPERUSER) bypasses RLS and is unaffected.
+--
+-- This block is IDEMPOTENT (the §15c/§16/§17 precedent: DROP IF EXISTS +
+-- CREATE): safe to apply to any v1.2.2 database in place, and a no-op
+-- re-create on a fresh load (§17f's fresh-load form above is
+-- byte-identical). The standing gate:
+-- apps/backend/tests/security/test_audit_log_insert_policy_p64.py.
+--
+-- Verification (run manually after applying):
+--   SELECT with_check FROM pg_policies
+--     WHERE schemaname='audit' AND tablename='event_log'
+--       AND policyname='rls_insert_event_log';
+--   -- expected: ((org_id IS NULL AND (current_org_id() IS NULL)) OR
+--   --            (org_id = current_org_id()))  — the pg_policies rendering
+
+DROP POLICY IF EXISTS rls_select_event_log ON audit.event_log;
+DROP POLICY IF EXISTS rls_insert_event_log ON audit.event_log;
+
+CREATE POLICY rls_select_event_log ON audit.event_log
+    FOR SELECT USING (
+        org_id = core.current_org_id()
+        OR (org_id IS NULL AND core.current_org_id() IS NULL)
+    );
+CREATE POLICY rls_insert_event_log ON audit.event_log
+    FOR INSERT WITH CHECK (
+        (org_id IS NULL AND core.current_org_id() IS NULL)
+        OR org_id = core.current_org_id()
+    );
+
 
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.3 (2026-12-01) — §18: the audit-log INSERT policy scoping (P64/BE-M1)
+-- ---------------------------------------------------------------------------
+-- The INSERT forgery surface closed (registered P16, proven live session 148):
+-- WITH CHECK (TRUE) let ledgersg_app fabricate audit rows for ANY org. The
+-- scoped INSERT + SELECT policies keep the two legitimate shapes (the
+-- pre-org auth row; the org-scoped emission under the tenant context) and
+-- reject everything else — foreign-org forgeries above all. The second face
+-- the same session exposed: the ORM's INSERT ... RETURNING read is governed
+-- by the SELECT policy, so the pre-org LOGIN/LOGOUT row never landed in
+-- production under the app role (silently swallowed; the suite ran as the
+-- superuser and never saw it) — the SELECT NULL branch restores it. No
+-- column changes; models unaffected; the conformance gate's scope is column
+-- shapes. Standing gate: tests/security/test_audit_log_insert_policy_p64.py.
+--
+-- Applied as §18 (idempotent; a v1.2.2 host applies §18 in place).
 
 -- v1.2.2 (2026-11-27) — §15c Completion: the ENABLE_ADMIN surface (P18/BE-L1)
 -- ---------------------------------------------------------------------------
@@ -3796,5 +3887,5 @@ ALTER FUNCTION audit.log_change() SET search_path = pg_catalog, audit, public;
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.2 — PostgreSQL 16 Database Initialization                  ║
+-- ║  LedgerSG v1.2.3 — PostgreSQL 16 Database Initialization                  ║
 -- ╚══════════════════════════════════════════════════════════════════════════════╝
