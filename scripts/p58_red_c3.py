@@ -75,10 +75,17 @@ def mint_p47_drift():
     org = UserOrganisation.objects.filter(user=demo).first().org
     contact = Contact.objects.filter(org=org).first()
     bank = BankAccount.objects.filter(org=org).first()
-    income = Account.objects.filter(org=org, account_type="REVENUE", is_header=False, is_active=True).first()
+    income = (
+        Account.objects.filter(
+            org=org, account_type="REVENUE", is_header=False, is_active=True
+        ).first()
+    )
     tax_code = TaxCode.objects.filter(code="SR").first()
     if not (contact and bank and income):
-        raise SystemExit("the demo substrate lacks a contact, bank account, or revenue account (bootstrap first)")
+        raise SystemExit(
+            "the demo substrate lacks a contact, bank account, or revenue "
+            "account (bootstrap first)"
+        )
 
     # a fodder document the payment will settle (the p47 shape: allocated
     # at creation + a residual unallocated slice)
@@ -159,12 +166,25 @@ def main() -> int:
     rc, out = run_compactor()
     print(f"[c3] compactor rc={rc}")
     for ln in out.splitlines():
-        if "canonical state" in ln or "deleted:" in ln or "FAIL" in ln or "Error" in ln or "Traceback" in ln:
+        if (
+            "canonical state" in ln
+            or "deleted:" in ln
+            or "FAIL" in ln
+            or "Error" in ln
+            or "Traceback" in ln
+        ):
             print(f"[c3]   {ln}")
 
     orphans = count_reversal_orphans(org)
-    total_jes = __import__("apps.core.models", fromlist=["JournalEntry"]).JournalEntry.objects.filter(org=org).count()
-    print(f"[c3] post-compaction: {orphans} REVERSAL-source journal entries remain · {total_jes} total JEs")
+    total_jes = (
+        __import__("apps.core.models", fromlist=["JournalEntry"])
+        .JournalEntry.objects.filter(org=org)
+        .count()
+    )
+    print(
+        f"[c3] post-compaction: {orphans} REVERSAL-source journal entries "
+        f"remain · {total_jes} total JEs"
+    )
 
     if args.expect_fixed:
         ok = orphans == 0 and rc == 0
@@ -173,7 +193,10 @@ def main() -> int:
         # the RED proof: the orphan SURVIVES (the defect) and the tool
         # still exits 0 (the silent corruption)
         ok = orphans >= 1 and rc == 0
-        print(f"[c3] RED check: {'DEFECT PROVEN' if ok else 'unexpected'} — the orphaned reversal survives a clean exit")
+        print(
+            f"[c3] RED check: {'DEFECT PROVEN' if ok else 'unexpected'} "
+            "— the orphaned reversal survives a clean exit"
+        )
     return 0 if ok else 1
 
 

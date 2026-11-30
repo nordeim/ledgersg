@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ruff: noqa: E501 — this file's business is long lines: the wrap pairs carry the exact pre-wrap source strings as data
 """P59/BE-P59-M3 — the E501 production batch (37 lines, 19 files).
 
 Every wrap is line-wrapping ONLY (no behavior change). Verified by:

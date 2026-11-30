@@ -44,7 +44,9 @@ import os
 import sys
 
 # ---- the Django bootstrap (the dev settings + the dev DB defaults) ----
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "apps", "backend"))
+sys.path.insert(
+    0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "apps", "backend")
+)
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
 for var, default in [
     ("DB_NAME", "ledgersg_dev"),
@@ -165,7 +167,10 @@ def main() -> int:
         print(f"[gc]   ... and {len(users) - 10} more")
 
     if args.report:
-        print(f"REPORT {len(users)} users {len(org_ids)} orgs {docs} documents {jes} journal-entries")
+        print(
+            f"REPORT {len(users)} users {len(org_ids)} orgs "
+            f"{docs} documents {jes} journal-entries"
+        )
         return 0
     if args.dry_run:
         print("[gc] DRY-RUN — nothing deleted")
@@ -250,7 +255,8 @@ def main() -> int:
         f"{remaining_docs} documents / {remaining_jes} journal entries"
     )
     print(
-        f"DELETED {len(users)} users {len(org_ids)} orgs {docs} documents {deleted_entries} journal-entries"
+        f"DELETED {len(users)} users {len(org_ids)} orgs {docs} documents "
+        f"{deleted_entries} journal-entries"
     )
     return 0
 

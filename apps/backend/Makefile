@@ -12,7 +12,7 @@ help:
 	@echo "  make test-cov     - Run tests with coverage"
 	@echo "  make lint         - Run ruff linter (full report)"
 	@echo "  make lint-mechanical - Ruff gate: closed classes at 0, whole tree (P30+P31)"
-	@echo "  make lint-scripts    - Ruff gate: the same closed classes over scripts/ (P59)"
+	@echo "  make lint-scripts    - Ruff gate: the closed classes + E501/S110 over scripts/ (P59+P61)"
 	@echo "  make format       - Run ruff formatter"
 	@echo "  make typecheck    - Run mypy"
 	@echo "  make lint-mypy    - Mypy ratchet gate: the shrink-only pin (P57/BE-M1)"
@@ -66,7 +66,10 @@ lint-mechanical:
 # (line-wrapping churn), S603/S606 (subprocess shapes — intentional in
 # dev tooling), S108/S110/SIM105/F541/E702 (case-by-case).
 lint-scripts:
-	ruff check --select W291,W293,I001,F401,F403,F405,B904,F841,F811,F402,E741 ../../scripts
+	# P61: E501 joins the closed set — the scripts-tree register is 0
+	# (the three wrap scripts carry file-level `# ruff: noqa: E501`;
+	# their long lines ARE the wrap-pair data)
+	ruff check --select W291,W293,I001,F401,F403,F405,B904,F841,F811,F402,E741,E501,S110,SIM105,F541 ../../scripts
 
 format:
 	ruff format .

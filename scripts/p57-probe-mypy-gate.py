@@ -84,7 +84,11 @@ def count_config_findings() -> int:
         text=True,
         env=ENV,
     )
-    return sum(1 for ln in proc.stdout.splitlines() if ln.startswith("config/") and " error: " in ln)
+    return sum(
+        1
+        for ln in proc.stdout.splitlines()
+        if ln.startswith("config/") and " error: " in ln
+    )
 
 
 def main() -> int:
@@ -135,14 +139,59 @@ def main() -> int:
             f"S3 the config/ tree reports {cfg} finding(s) — the first slice "
             "(the annotations + the documented suppressions) has regressed"
         )
-    print(f"[S3] the config/ slice stands — the production-scope run's config findings: 0")
+    print("[S3] the config/ slice stands — the production-scope run's config findings: 0")
+
+    # ---------- S4: the no-mypy interpreter fails LOUD ----------------------
+    # P61/BE-P61-C1: `python -m mypy` under an interpreter with NO mypy
+    # exits rc=1 with zero stdout — the pre-P61 gate counted 0 error
+    # lines and printed "RATCHET OK" over a run that measured nothing
+    # (proven on the base tree with /usr/bin/python3). The S4 proof:
+    # find an interpreter that cannot import mypy (the CI missed-install
+    # shape), run the ratchet under it, and REQUIRE the loud failure.
+    import shutil  # noqa: PLC0415 — a probe-local import keeps S4 self-contained
+
+    probe_py = None
+    for py in (shutil.which("python3"), "/usr/bin/python3", "/usr/bin/python"):
+        if not py:
+            continue
+        can_import = subprocess.run(
+            [py, "-c", "import mypy"], capture_output=True
+        ).returncode == 0
+        if not can_import:
+            probe_py = py
+            break
+    if probe_py is None:
+        fail(
+            "S4 skipped-proof: every interpreter on this host CAN import "
+            "mypy (the no-mypy shape cannot be staged — point the probe at "
+            "a bare python)"
+        )
+    r4 = subprocess.run([probe_py, str(RATCHET)], capture_output=True, text=True)
+    if r4.returncode == 0:
+        fail(
+            "S4 the ratchet PASSED under a no-mypy interpreter — the P61-C1 "
+            "false green is back (a gate passing over a run that measured "
+            "nothing)"
+        )
+    if "no-mypy" not in r4.stdout:
+        fail(
+            "S4 the no-mypy failure is not the loud message: "
+            f"{r4.stdout.strip()[:200]}"
+        )
+    print(
+        f"[S4] the no-mypy interpreter ({probe_py}) fails loud — the "
+        "rc=1-with-zero-findings shape is a hard FAIL, not a 0-count pass"
+    )
 
     print(
-        "\nPROBE PASS — the mypy gate is real (the P57/BE-M1):\n"
+        "\nPROBE PASS — the mypy gate is real (the P57/BE-M1 + the P61/C1):\n"
         "             the pin is enforced (the count may never grow), the\n"
         "             regression-catch is proven by execution (the injected\n"
-        "             error flipped the gate, the cleanup restored it), and\n"
-        "             the first slice (config/ annotation-clean) stands."
+        "             error flipped the gate, the cleanup restored it), the\n"
+        "             first slice (config/ annotation-clean) stands, and\n"
+        "             the no-mypy interpreter fails loud (the rc=1-with-\n"
+        "             zero-findings shape is a hard FAIL, never a 0-count\n"
+        "             pass — the P61-C1 seam closed)."
     )
     return 0
 

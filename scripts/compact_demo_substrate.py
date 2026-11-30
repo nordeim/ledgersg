@@ -52,12 +52,15 @@ Env: DB_NAME/DB_USER/DB_PASSWORD/DB_HOST/DB_PORT (dev defaults), plus
      E2E_DEMO_EMAIL as the --email default.
 """
 import argparse
+import contextlib
 import logging
 import os
 import sys
 
 # ---- the Django bootstrap (the dev settings + the dev DB defaults) ----
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "apps", "backend"))
+sys.path.insert(
+    0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "apps", "backend")
+)
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
 for var, default in [
     ("DB_NAME", "ledgersg_dev"),
@@ -146,7 +149,11 @@ def models_q_for_partners(ids):
     return (
         # the C3 fix: the reversal OF a collected original (the direction
         # create_reversal actually populates — reversed_by on the source)
-        Q(id__in=JournalEntry.objects.filter(id__in=ids).exclude(reversed_by=None).values("reversed_by_id"))
+        Q(
+            id__in=JournalEntry.objects.filter(id__in=ids)
+            .exclude(reversed_by=None)
+            .values("reversed_by_id")
+        )
         # the original whose reversal is collected (kept from the old closure)
         | Q(reversed_by_id__in=ids)
         # the never-populated arm, kept for forward compatibility with any
@@ -227,7 +234,9 @@ def compact(org, dry_run: bool) -> int:
         try:
             _, phase1 = entries.filter(is_reversed=True).delete()
             _, phase2 = entries.delete()
-            deleted_entries = phase1.get("core.JournalEntry", 0) + phase2.get("core.JournalEntry", 0)
+            deleted_entries = phase1.get(
+                "core.JournalEntry", 0
+            ) + phase2.get("core.JournalEntry", 0)
             # P58/BE-P58-H2: restore the survivors' amount_paid/status —
             # the same arithmetic PaymentService.void runs (the P16/L2
             # status ladder, evidence-aware on the InvoiceNow branch)
@@ -346,10 +355,11 @@ def sweep_cache_keys(org) -> None:
                 print(f"[compactor] redis {host}:{port} db {db_num} unreachable — skipped ({exc})")
             finally:
                 if client is not None:
-                    try:
+                    # best-effort close: a redis client that was never
+                    # reachable has nothing to release (the sweep already
+                    # logged the unreachable universe above)
+                    with contextlib.suppress(Exception):
                         client.close()
-                    except Exception:
-                        pass
 
 
 def _final_report(org, deleted_docs, deleted_payments, deleted_entries) -> None:
@@ -369,7 +379,8 @@ def _final_report(org, deleted_docs, deleted_payments, deleted_entries) -> None:
     )
     print(
         f"[compactor] canonical state: {len(remaining)} documents "
-        f"({', '.join(remaining)}) · {remaining_payments} payments · {remaining_jes} journal entries"
+        f"({', '.join(remaining)}) · {remaining_payments} payments "
+        f"· {remaining_jes} journal entries"
     )
 
 

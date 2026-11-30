@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ruff: noqa: E501 — this file's business is long lines: the wrap pairs carry the exact pre-wrap source strings as data
 """P60/BE-P60-M3 — the tests-tree E501 remainder (17 lines), hand-wrapped.
 
 ruff format --line-length 100 cleared 59 of the 76 first (the formatter

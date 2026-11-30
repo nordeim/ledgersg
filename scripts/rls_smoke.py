@@ -91,7 +91,10 @@ def main():
         headers=h,
         timeout=30,
     )
-    if not step("create organisation (C-1)", r.status_code == 201, f"status={r.status_code} {r.text[:120] if r.status_code != 201 else ''}"):
+    if not step(
+        "create organisation (C-1)", r.status_code == 201,
+        f"status={r.status_code} {r.text[:120] if r.status_code != 201 else ''}",
+    ):
         return 1
 
     # 3. the org list must include it (NULL-context read — the §17 policy)
@@ -131,7 +134,10 @@ def main():
     bank_gl = next((a for a in bank_accounts if a.get("code") == "1100"), None) or (
         bank_accounts[0] if bank_accounts else None
     )
-    if not step("seeded CoA exists (4100 + bank GL)", revenue and bank_gl, f"count={len(accounts)}, bank={len(bank_accounts)}"):
+    if not step(
+        "seeded CoA exists (4100 + bank GL)", revenue and bank_gl,
+        f"count={len(accounts)}, bank={len(bank_accounts)}",
+    ):
         return 1
 
     r = s.get(f"{api}/{org_id}/gst/tax-codes/?is_active=true", headers=h, timeout=15)
@@ -162,14 +168,20 @@ def main():
         timeout=30,
     )
     doc = r.json().get("id") or (r.json().get("data") or {}).get("id")
-    if not step("create invoice", r.status_code == 201 and doc, f"status={r.status_code} {r.text[:150] if r.status_code != 201 else ''}"):
+    if not step(
+        "create invoice", r.status_code == 201 and doc,
+        f"status={r.status_code} {r.text[:150] if r.status_code != 201 else ''}",
+    ):
         return 1
 
     # 7. approve (posts the journal — RLS-covered writes)
     # Session-30 fix: the canonical approve path is the dedicated endpoint
     # (DRAFT -> APPROVED — the same path the e2e suite drives).
     r = s.post(f"{api}/{org_id}/invoicing/documents/{doc}/approve/", json={}, headers=h, timeout=30)
-    if not step("approve invoice (journal posts under RLS)", r.status_code == 200, f"status={r.status_code} {r.text[:150] if r.status_code >= 400 else ''}"):
+    if not step(
+        "approve invoice (journal posts under RLS)", r.status_code == 200,
+        f"status={r.status_code} {r.text[:150] if r.status_code >= 400 else ''}",
+    ):
         return 1
 
     # 8. bank account + payment (allocate exactly the outstanding — H-1 cap)
@@ -188,7 +200,10 @@ def main():
         timeout=15,
     )
     bank = r.json().get("id") or (r.json().get("data") or {}).get("id")
-    if not step("create bank account", r.status_code == 201 and bank, f"status={r.status_code} {r.text[:150] if r.status_code != 201 else ''}"):
+    if not step(
+        "create bank account", r.status_code == 201 and bank,
+        f"status={r.status_code} {r.text[:150] if r.status_code != 201 else ''}",
+    ):
         return 1
 
     # the document total is asserted by the receive-payment response
@@ -207,7 +222,10 @@ def main():
         headers=h,
         timeout=30,
     )
-    if not step("receive + allocate payment", r.status_code == 201, f"status={r.status_code} {r.text[:200] if r.status_code != 201 else ''}"):
+    if not step(
+        "receive + allocate payment", r.status_code == 201,
+        f"status={r.status_code} {r.text[:200] if r.status_code != 201 else ''}",
+    ):
         return 1
 
     # 9. F5 return + compute
@@ -223,8 +241,14 @@ def main():
     ret = next((x for x in returns if x.get("period_start") == month_start), None)
     if not step("F5 return created", ret is not None, f"status={r.status_code}"):
         return 1
-    r = s.post(f"{api}/{org_id}/gst/returns/{ret['id']}/?force=true", json={}, headers=h, timeout=30)
-    if not step("F5 compute (ledger reads under RLS)", r.status_code == 200, f"status={r.status_code} {r.text[:150] if r.status_code >= 400 else ''}"):
+    r = s.post(
+        f"{api}/{org_id}/gst/returns/{ret['id']}/?force=true",
+        json={}, headers=h, timeout=30,
+    )
+    if not step(
+        "F5 compute (ledger reads under RLS)", r.status_code == 200,
+        f"status={r.status_code} {r.text[:150] if r.status_code >= 400 else ''}",
+    ):
         return 1
 
     print(f"\n{sum(1 for _, ok, _ in STEPS if ok)}/{len(STEPS)} steps green as ledgersg_app")

@@ -70,7 +70,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--full", action="store_true",
-        help="prepend the idempotent bootstrap (the §9 fresh-DB recovery path; a no-op reuse on a healthy book)",
+        help=(
+            "prepend the idempotent bootstrap (the §9 fresh-DB recovery "
+            "path; a no-op reuse on a healthy book)"
+        ),
     )
     args = parser.parse_args()
 
@@ -148,7 +151,11 @@ def main() -> int:
         cn = docs.filter(document_number="CN-00001").first()
         if not cn or cn.status != "APPROVED":
             problems.append("CN-00001 is not APPROVED (the credit netting substrate)")
-        inv_total = docs.filter(document_number__startswith="INV-").aggregate(s=Sum("total_incl"))["s"] or 0
+        inv_total = (
+            docs.filter(document_number__startswith="INV-")
+            .aggregate(s=Sum("total_incl"))["s"]
+            or 0
+        )
         cn_total = (cn.total_incl if cn else 0)
         raw = round(float(inv_total), 2)
         netted = round(float(inv_total) - float(cn_total), 2)
@@ -178,7 +185,10 @@ def main() -> int:
         # stale allocation the compactor failed to recompute.
         stale_paid = docs.exclude(amount_paid=0).count()
         if stale_paid:
-            problems.append(f"{stale_paid} canonical documents carry a non-zero amount_paid (canonical 0)")
+            problems.append(
+                f"{stale_paid} canonical documents carry a non-zero "
+                "amount_paid (canonical 0)"
+            )
 
     # the probe set
     probe_users = AppUser.objects.filter(email__iendswith=PROBE_EMAIL_SUFFIX)
@@ -186,7 +196,10 @@ def main() -> int:
         UserOrganisation.objects.filter(user__in=probe_users).values_list("org_id", flat=True)
     )
     if probe_users.count() != 0 or len(probe_orgs) != 0:
-        problems.append(f"the probe set survives: {probe_users.count()} users / {len(probe_orgs)} orgs")
+        problems.append(
+            f"the probe set survives: {probe_users.count()} users "
+            f"/ {len(probe_orgs)} orgs"
+        )
 
     if problems:
         for p in problems:

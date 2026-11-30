@@ -71,9 +71,9 @@ def run_mypy() -> tuple[int, list[str]]:
             capture_output=True,
             text=True,
         )
-    except FileNotFoundError:
+    except FileNotFoundError as exc:
         print(
-            "RATCHET FAIL — mypy is not importable by this interpreter "
+            "RATCHET FAIL — mypy is not launchable by this interpreter "
             f"({sys.executable}); install the dev extras (pip install -e '.[dev]')"
         )
         raise SystemExit(1) from exc
@@ -89,6 +89,24 @@ def run_mypy() -> tuple[int, list[str]]:
             print(f"mypy stderr:\n{proc.stderr.strip()[:2000]}")
         raise SystemExit(1)
     lines = [ln for ln in proc.stdout.splitlines() if " error: " in ln]
+    if proc.returncode == 1 and not lines:
+        # P61/BE-P61-C1: `python -m mypy` with NO mypy installed exits
+        # rc=1 with "No module named mypy" on stderr and NOTHING on
+        # stdout — the P58-C2 crash guard (rc not in (0,1)) does not
+        # catch it, and 0 error lines <= the pin printed "RATCHET OK"
+        # over a run that measured nothing (proven by execution on the
+        # base tree with /usr/bin/python3). A REAL rc=1 from this
+        # strict config ALWAYS carries at least one ` error: ` line
+        # (the pin itself is 859 of them) — so a findings-free rc=1 is
+        # the missing-module shape, a hard failure.
+        print(
+            "RATCHET FAIL — mypy reported rc=1 with ZERO findings: this is "
+            f"the no-mypy shape, not a clean run ({sys.executable} cannot "
+            "import mypy — install the dev extras: pip install -e '.[dev]')"
+        )
+        if proc.stderr.strip():
+            print(f"stderr:\n{proc.stderr.strip()[:2000]}")
+        raise SystemExit(1)
     return len(lines), lines
 
 

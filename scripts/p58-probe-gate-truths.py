@@ -129,7 +129,10 @@ def s4_substrate_cycle():
     print((reset.stdout + reset.stderr).strip()[-300:])
     reset_ok = reset.returncode == 0 and "RESET OK" in reset.stdout
     ok = compact_ok and reset_ok
-    print(f"S4 {'PASS' if ok else 'FAIL'} — the orphan-free compaction + the journal-asserting gate")
+    print(
+        f"S4 {'PASS' if ok else 'FAIL'} — the orphan-free compaction "
+        "+ the journal-asserting gate"
+    )
     return ok
 
 
@@ -175,7 +178,10 @@ def s5_gc_guard():
     print(f"--- S5b: GC on the restored isolated world (rc={clean.returncode}) ---")
     clean_ok = clean.returncode == 0
     ok = guard_ok and demo_intact and clean_ok
-    print(f"S5 {'PASS' if ok else 'FAIL'} — the blast-radius guard refuses, the demo org survives, the isolated GC runs")
+    print(
+        f"S5 {'PASS' if ok else 'FAIL'} — the blast-radius guard refuses, "
+        "the demo org survives, the isolated GC runs"
+    )
     return ok
 
 
