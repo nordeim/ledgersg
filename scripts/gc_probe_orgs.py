@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""P54/E2E-P54-M1 — the probe-org GC (the registered INFO-53-1, closed).
+
+The probes that mint scratch state to prove contracts (the p50/p51/p52
+standing gates' per-run users + orgs) accumulate that state forever:
+measured on the base tree — 33 probe users + 33 probe orgs (67% of the
+DB's users), carrying 1234 documents, 300 journal entries, 38 contacts.
+Every mint is SELF-SIGNED: the probes register their users as
+p5?-probe-<tag>-<Date.now()>@ledgersg.example.sg and their orgs as
+"P50/P51/P52 Probe s? Pte Ltd" — the email domain announces the mint
+exactly as the e2e journeys' line descriptions announce theirs (the
+P53 compactor's convention, applied at the second layer).
+
+This tool collects the probe substrate by that signature: every user
+whose email ends with @ledgersg.example.sg, their orgs, and everything
+org-scoped beneath them (documents + lines, contacts, journal entries
++ lines, payments + allocations, bank accounts, sequences, fiscal
+periods, roles, memberships, audit rows — the Django collector's
+dependency order handles the RESTRICT/PROTECT web: payments before
+contacts, memberships before roles, bank accounts before accounts).
+The ledger's line-immutability trigger (trg_journal_line_immutable —
+"Journal lines cannot be deleted. Create a reversal entry instead.",
+the product invariant for posted books) is surgically disabled ONLY
+inside the atomic block and re-armed before commit, exactly as the
+P53 compactor learned; a failure anywhere rolls the guard back to
+armed. The demo user, the demo org, and every non-probe user are
+outside the signature by construction.
+
+Modes:
+  --report   count the probe set, delete nothing (the probe's
+             measurement mode): "REPORT <users> <orgs> <docs> <jes>"
+  --dry-run  print the deletion plan, delete nothing
+  (default)  collect: "DELETED <users> <orgs> <docs> <jes>" + the
+             post-state; idempotent by construction (a second run
+             finds nothing)
+
+Usage (from apps/backend, or anywhere with the venv's python):
+  python3 scripts/gc_probe_orgs.py [--report|--dry-run] [--min-age-days N]
+Env: DB_NAME/DB_USER/DB_PASSWORD/DB_HOST/DB_PORT (dev defaults).
+"""
+import argparse
+import logging
+import os
+import sys
+
+# ---- the Django bootstrap (the dev settings + the dev DB defaults) ----
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "apps", "backend"))
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
+for var, default in [
+    ("DB_NAME", "ledgersg_dev"),
+    ("DB_USER", "ledgersg"),
+    ("DB_PASSWORD", "ledgersg_secret_to_change"),
+    ("DB_HOST", "127.0.0.1"),
+    ("DB_PORT", "5432"),
+]:
+    os.environ.setdefault(var, default)
+
+import django  # noqa: E402
+
+django.setup()
+logging.disable(logging.CRITICAL)
+
+from django.db import transaction  # noqa: E402
+from apps.core.models import (  # noqa: E402
+    AppUser,
+    InvoiceDocument,
+    JournalEntry,
+    UserOrganisation,
+)
+
+PROBE_EMAIL_SUFFIX = "@ledgersg.example.sg"
+
+
+def probe_users_qs(min_age_days: float = 0):
+    qs = AppUser.objects.filter(email__iendswith=PROBE_EMAIL_SUFFIX)
+    if min_age_days:
+        from django.utils import timezone
+        from datetime import timedelta
+
+        cutoff = timezone.now() - timedelta(days=min_age_days)
+        qs = qs.filter(created_at__lt=cutoff)
+    return qs
+
+
+def collect_targets(min_age_days: float):
+    users = list(probe_users_qs(min_age_days))
+    org_ids = set(
+        UserOrganisation.objects.filter(user__in=users).values_list("org_id", flat=True)
+    )
+    docs = InvoiceDocument.objects.filter(org_id__in=org_ids).count()
+    jes = JournalEntry.objects.filter(org_id__in=org_ids).count()
+    return users, org_ids, docs, jes
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--report", action="store_true", help="count the probe set, delete nothing")
+    mode.add_argument("--dry-run", action="store_true", help="print the plan, delete nothing")
+    parser.add_argument(
+        "--min-age-days", type=float, default=0.0,
+        help="collect only probe mints older than N days (default: all)",
+    )
+    args = parser.parse_args()
+
+    users, org_ids, docs, jes = collect_targets(args.min_age_days)
+    print(
+        f"[gc] probe set: {len(users)} users ({PROBE_EMAIL_SUFFIX} mints), "
+        f"{len(org_ids)} orgs, {docs} documents, {jes} journal entries"
+    )
+    for u in users[:10]:
+        print(f"[gc]   - {u.email} (created {str(u.created_at)[:16]})")
+    if len(users) > 10:
+        print(f"[gc]   ... and {len(users) - 10} more")
+
+    if args.report:
+        print(f"REPORT {len(users)} users {len(org_ids)} orgs {docs} documents {jes} journal-entries")
+        return 0
+    if args.dry_run:
+        print("[gc] DRY-RUN — nothing deleted")
+        return 0
+
+    from apps.core.models import Organisation, Role
+
+    orgs = Organisation.objects.filter(id__in=org_ids)
+    with transaction.atomic():
+        from django.db import connection
+
+        # the ledger's line-immutability guard, bypassed surgically inside
+        # the atomic block and re-armed before commit (the P53 compactor's
+        # convention: ALTER TABLE is transactional, a failure rolls the
+        # guard back to armed)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                'ALTER TABLE "journal"."line" DISABLE TRIGGER trg_journal_line_immutable'
+            )
+        try:
+            # the JEs fall FIRST, as their own queryset deletes — and in
+            # TWO PHASES, because of chk_reversal_consistency (an entry
+            # with is_reversed = true must keep its reversed_by). The
+            # Django collector's SET_NULL phase runs BEFORE the delete
+            # phase of the same batch, so a single batch containing both
+            # sides of a reversal pair would null the SOURCE's
+            # reversed_by mid-flight and violate the check. Split:
+            # phase 1 deletes the sources (is_reversed=true) while
+            # their partners still stand — the collector's updates then
+            # only null the partners' reversal_of (harmless, the
+            # partners are is_reversed=false); phase 2 deletes the
+            # rest, whose references were already nulled or absent.
+            deleted_entries, _ = JournalEntry.objects.filter(
+                org__in=orgs, is_reversed=True
+            ).delete()
+            deleted_entries2, _ = JournalEntry.objects.filter(
+                org__in=orgs
+            ).delete()
+            # the PROTECT web needs an explicit order: UserOrganisation.role
+            # is PROTECT (a Role cannot fall while a membership references
+            # it) and Role.org is PROTECTED (an Organisation cannot fall
+            # while a Role references it) — so the memberships fall first,
+            # then the org's roles, then the org itself (whose cascade
+            # takes every other org-scoped row in the collector's
+            # dependency order)
+            deleted_memberships, _ = UserOrganisation.objects.filter(
+                org__in=orgs
+            ).delete()
+            deleted_roles, _ = Role.objects.filter(org__in=orgs).delete()
+            deleted_org_rows, _ = orgs.delete()
+            deleted_user_rows, _ = AppUser.objects.filter(
+                id__in=[u.id for u in users]
+            ).delete()
+        finally:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    'ALTER TABLE "journal"."line" ENABLE TRIGGER trg_journal_line_immutable'
+                )
+
+    # the post-state (the collection contract)
+    remaining_users, remaining_orgs, remaining_docs, remaining_jes = collect_targets(0)
+    print(
+        f"[gc] deleted: {len(users)} users ({deleted_user_rows} rows incl. cascades), "
+        f"{len(org_ids)} orgs ({deleted_org_rows} rows incl. cascades)"
+    )
+    print(
+        f"[gc] post-state: {remaining_users} probe users / {remaining_orgs} probe orgs / "
+        f"{remaining_docs} documents / {remaining_jes} journal entries"
+    )
+    print(
+        f"DELETED {len(users)} users {len(org_ids)} orgs {docs} documents {jes} journal-entries"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
