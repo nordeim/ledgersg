@@ -1,5 +1,131 @@
 # LedgerSG — Worklog
 
+## 2026-12-01 — Session 148 / P64 — The Audit-Log INSERT Forgery Surface (Proven Live) + The Honest Coverage Ratchet
+
+**Base:** `c11612cf` (main — post-P63, the user's session-log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-01_P64.md` · **Commits:**
+the plan → the fix batch (the schema §18 + the emission fix + the gate +
+the ratchet bump) → the docs batch (DEPLOYMENT restructure + the corpus
+truth pass) → the report + the session-148 log + the screenshots 464-471.
+
+### The environment (the SIXTH recycle — the deepest class since P49)
+
+The sandbox took the repo, the venv, node_modules, Redis AND the PG
+binaries + data dir (nothing survived; the first FOUR-recycle class
+again). Rebuilt from nothing: the clone @`c11612cf` →
+`bash docs/setup_pg_z.sh` (a FRESH initdb — no §3 repair applicable;
+the P63 both-sides guard verified on the fresh extraction) → the
+roles/databases + the schema load into BOTH DBs (30 domain tables + 47
+NUMERIC(19,4) columns, exact) → Redis 8.0.2 rootless (the three-deb
+path) → the venv (`python3 -m venv` — ensurepip present this host) →
+npm ci → chromium 1208 → the daemonised :8000/:8001-as-ledgersg_app/
+:3000 stack (a double-fork daemonizer — the sandbox kills nohup'd
+children at tool-call end; redis/pg_ctl's own daemonize survive, the
+runserver did not) → the §9 bootstrap → `make substrate-reset` RESET OK
+(12/0/1417.00). Every P63 baseline number reproduced exactly BEFORE any
+change: 1199P/5S · p62 5/5 · p63 4/4 · mech 0 · scripts 0 · mypy
+859/859 · ruff 0/0 · vitest 786/786 + coverage exit 0 · tsc 0 ·
+eslint 0 · e2e:full 53/53 · CI-shape 15P/38S · rls 13/13 · mobile-nav
+17/17 + translate PASS.
+
+### The audit findings (all validated live this session)
+
+- **P64-M1 (High — the headline)** the audit-log INSERT forgery
+  surface — the register's standing item since P16 (46 sprints),
+  PROVEN LIVE for the first time: as `ledgersg_app`, a forged
+  foreign-org row (`org_id=11111111-…`, `CREATE`, entity `core.app_user`)
+  INSERTED straight into `audit.event_log` (row id 322 landed, then
+  cleaned) under the v1.2.2 `WITH CHECK (TRUE)` policy — the runtime
+  role could fabricate audit history for ANY org. **The second face,
+  found by the live probe:** the ORM's `INSERT … RETURNING id` read is
+  governed by the SELECT policy — so the pre-org LOGIN/LOGOUT row
+  (P11/M-8: org NULL, no tenant context) NEVER landed in production
+  under the app role (the emission's try/except silently swallowed it;
+  the suite ran as the superuser, RLS off, and never saw it). Proven:
+  NULL-org `INSERT … RETURNING` → RLS error; the same INSERT without
+  RETURNING lands.
+- **P64-M2** the vitest whole-suite coverage ratchet sat at the P28 pin
+  (73/62/70/73) below the session-measured floor (74.22/63.57/71.99/
+  74.87) — the config's own "bump as coverage improves" convention
+  unapplied since P28. The vitest + playwright suites (the user's
+  standing ask): validated PRESENT + CI-wired (no gap existed — the
+  honest answer recorded in the plan).
+- **P64-M3** DEPLOYMENT's 437-line revision preamble buried the
+  step-by-step (a reader met the history wall before "Step-by-step
+  overview").
+
+### The fixes (TDD, RED-first)
+
+- **T1** the schema v1.2.3 §18 block: the scoped INSERT policy
+  `((org_id IS NULL AND current_org_id() IS NULL) OR org_id =
+  current_org_id())` + the SELECT policy's NULL branch (the ORM's
+  RETURNING read — no API endpoint reads audit.event_log, verified: the
+  emission writes + the trigger are the sole consumers). The §17
+  fresh-load form made byte-identical; the §18 in-place block (idempotent
+  DROP+CREATE, the §15c/§16/§17 precedent) applied to BOTH databases;
+  the header/changelog/banner bumped to v1.2.3. The coordinated
+  `_emit_auth_audit` fix (the ONE legitimate no-context writer): SET
+  LOCAL the default org around the LOGIN/LOGOUT insert (the
+  middleware's own pattern), restore after; the pre-org shape passes
+  the NULL branches as-is. The standing gate
+  `tests/security/test_audit_log_insert_policy_p64.py` — **RED 4/7**
+  (the shape reads `true`; the forged insert SUCCEEDS; the NULL-org
+  RETURNING shape dies on the SELECT policy; the mismatch insert
+  passes) → **GREEN 7/7**; the version gate's pin moved v1.2.2 → v1.2.3
+  (split into the three assertions, the old two preserved). CI-wired
+  the day it is born (rides the backend-tests pytest step — the P63
+  class does not recur). The live proofs: the forged insert now
+  REJECTED as `ledgersg_app`; a live LOGIN on :8001 (the app-role
+  instance) lands its LOGIN row WITH the org (row id 350 — pre-fix the
+  same insert never landed in production shape); rls_smoke 13/13
+  re-run; the full suite 1207P/0F/5S.
+- **T2** the vitest whole-suite ratchet raised 73/62/70/73 →
+  74/63/71/74 (floor(measured), the P28 convention); `test:coverage`
+  exit 0 at the new floor; 786/786 unchanged. The per-glob tiers left
+  at their pins (registered — the text-reporter rows do not map 1:1 to
+  the threshold engine's globs; the json-based aggregation is the
+  registered follow-up).
+- **T3** DEPLOYMENT restructured: the preamble moved verbatim to the
+  new §16 "Revision history" appendix; the §0/§1–§15 guide now leads.
+  §4 gains the v1.2.3 verification query (the policy shape) + the
+  §18 in-place block; §13 gains the `v1.2.2 → §18` mapping line; §12.3
+  gains the live login-audit-row check; §7's expected count 1199 →
+  1207.
+- **T4/T5** the API guide re-validated live (health, the login
+  envelope, the organisations LIST envelope, the documents `?type=`
+  filter, the malformed-date 400, the not-a-uuid 404) + the P64
+  addendum; the `.env.example` P64 entry (zero drift: backend 18 keys,
+  web 2 live variables — re-verified live); the corpus truth pass
+  (README badges/table/milestone, CLAUDE 2.62.0, AGENTS, SKILL 2.46.0,
+  PAD 3.51.0).
+
+### Final gate (all executed on the remediated tree)
+
+pytest **1207P/0F/5S** · the p62 probe **5/5** · the p63 probe **4/4**
+· the NEW audit-policy gate **7/7** · mech 0 · scripts 0 · mypy
+**859/859** · ruff production 0 · ruff tests E501 0 · vitest
+**786/786 (94 files)** + the RAISED coverage ratchet exit 0 · tsc 0 ·
+eslint 0 · build:server green + **prod-CSP 5/5** · e2e:full **53/53**
+· CI-shape **15P/38S** backend-stopped · rls **13/13** as
+ledgersg_app · **mobile-nav 17/17 + translate PASS** (the standing
+concern: NO TailwindCSS v4 bug — re-proven live this session: the
+audit's `[v4] space-y explicit-margin trap check` PASS, the translate
+probe with 7 mid-flight samples, the P23/FE-M1 compiled-contract spec)
+· RESET OK (12/0/1417.00) · 8 screenshots (464-471) DOM-truth asserted
++ pixel-verified · the `.env.example` zero-drift sweep (the P64 entry
+logged).
+
+### Deferred (registered, not dropped)
+
+The audit-log residual: NULL-org rows with no tenant context remain
+insertable by the app role (indistinguishable at the DB layer from the
+legitimate pre-org LOGIN shape) — the FULL closure (SECURITY
+DEFINER-only writers for every emission site) stays registered.
+INFO-48-1 (the persisted-recognition-state schema addition) + INFO-48-2
+(the currency-allocation model) — their own migration-weight sprint;
+the per-glob coverage-tier bump (the json-based aggregation); the
+standing P21–P63 register otherwise unchanged.
+
 ## 2026-11-30 — Session 146 / P63 — The Gates That Never Ran in CI + The Installer's Partial-Survival Hole
 
 **Base:** `93b35980` (main — post-P62, the user's session-log commit) ·
