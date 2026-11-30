@@ -111,9 +111,7 @@ def _selects_touching(ctx, anchor):
 def _locked_txn_fetches(ctx):
     """The FOR UPDATE SELECTs that fetch the bank-transaction row."""
     return [
-        s
-        for s in _selects_touching(ctx, 'banking"."bank_transaction')
-        if "for update" in s.lower()
+        s for s in _selects_touching(ctx, 'banking"."bank_transaction') if "for update" in s.lower()
     ]
 
 
@@ -177,10 +175,14 @@ class TestUnreconcileQueryCountP30:
         reconcile_url = (
             f"/api/v1/{fx['org'].id}/banking/bank-transactions/{fx['transaction'].id}/reconcile/"
         )
-        first = auth_client.post(reconcile_url, {"payment_id": str(fx["payment"].id)}, format="json")
+        first = auth_client.post(
+            reconcile_url, {"payment_id": str(fx["payment"].id)}, format="json"
+        )
         assert first.status_code == status.HTTP_200_OK, first.data
 
-        url = f"/api/v1/{fx['org'].id}/banking/bank-transactions/{fx['transaction'].id}/unreconcile/"
+        url = (
+            f"/api/v1/{fx['org'].id}/banking/bank-transactions/{fx['transaction'].id}/unreconcile/"
+        )
         with CaptureQueriesContext(connection) as ctx:
             response = auth_client.post(url)
         assert response.status_code == status.HTTP_200_OK, response.data

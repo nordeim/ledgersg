@@ -60,7 +60,8 @@ class TestAllocationCapP14:
                     }
                 ],
             )
-        assert "amount due" in str(excinfo.value).lower() or "outstanding" in str(excinfo.value).lower()
+        err = str(excinfo.value).lower()
+        assert "amount due" in err or "outstanding" in err
 
         # The document is untouched — never a negative amount_due.
         fx["invoice"].refresh_from_db()

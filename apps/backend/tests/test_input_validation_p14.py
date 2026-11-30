@@ -29,6 +29,7 @@ from tests.conftest import create_test_contact
 
 # ── M-4: the document create contract ────────────────────────────────────
 
+
 @pytest.mark.django_db
 class TestDocumentCreateContractP14:
     def _payload(self, fx, lines):
@@ -53,7 +54,12 @@ class TestDocumentCreateContractP14:
     @pytest.fixture
     def fx(self, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period):
         contact = create_test_contact(test_organisation, is_customer=True)
-        return {"org": test_organisation, "contact": contact, "accounts": test_accounts, "tax_codes": test_tax_codes}
+        return {
+            "org": test_organisation,
+            "contact": contact,
+            "accounts": test_accounts,
+            "tax_codes": test_tax_codes,
+        }
 
     def test_missing_lines_is_a_400(self, fx):
         """RED for M-4: no `lines` key → 400 (was KeyError → 500 in the view)."""
@@ -108,20 +114,21 @@ class TestDocumentCreateContractP14:
 
 # ── M-1: the UEN / GST-number validators ─────────────────────────────────
 
+
 @pytest.mark.parametrize(
     "uen,valid",
     [
-        ("12345678A", True),      # business (ROB): 8 digits + check letter
-        ("53001234K", True),      # business form
-        ("202612345D", True),     # local company: 9 digits + check letter
-        ("T08LL1234A", True),     # other entities: T/S + YY + 2 letters + 4 digits + letter
-        ("S18FC0001B", True),     # other entities (S prefix)
-        ("123456789", False),     # bare digits — not a UEN
+        ("12345678A", True),  # business (ROB): 8 digits + check letter
+        ("53001234K", True),  # business form
+        ("202612345D", True),  # local company: 9 digits + check letter
+        ("T08LL1234A", True),  # other entities: T/S + YY + 2 letters + 4 digits + letter
+        ("S18FC0001B", True),  # other entities (S prefix)
+        ("123456789", False),  # bare digits — not a UEN
         ("123456789012", False),  # too long
-        ("12345", False),         # too short
-        ("1234567A", False),      # 7 digits + letter — too short
-        ("123456789AB", False),   # 11 chars
-        ("1234567890", False),    # the bare ^\d{10}$ branch — NOT a UEN (branch registrations)
+        ("12345", False),  # too short
+        ("1234567A", False),  # 7 digits + letter — too short
+        ("123456789AB", False),  # 11 chars
+        ("1234567890", False),  # the bare ^\d{10}$ branch — NOT a UEN (branch registrations)
         ("GARBAGE!!", False),
     ],
 )
@@ -132,18 +139,20 @@ def test_uen_format_validation(uen, valid):
 @pytest.mark.parametrize(
     "gst,valid",
     [
-        ("M90345678K", True),     # M-form: M + 8 digits + check letter
+        ("M90345678K", True),  # M-form: M + 8 digits + check letter
         ("M1234567A", True),
-        ("202612345D", True),     # UEN-form GST number (valid — the old check REJECTED these)
+        ("202612345D", True),  # UEN-form GST number (valid — the old check REJECTED these)
         ("12345678A", True),
-        ("M1234567", False),      # missing check letter
-        ("X1234567A", False),     # wrong prefix for M-form and not a UEN form
+        ("M1234567", False),  # missing check letter
+        ("X1234567A", False),  # wrong prefix for M-form and not a UEN form
         ("M12345678", False),
         ("garbage", False),
     ],
 )
 def test_gst_reg_number_validation(gst, valid):
-    assert validate_gst_reg_number(gst) is valid, f"GST {gst!r} should be {'valid' if valid else 'invalid'}"
+    assert validate_gst_reg_number(gst) is valid, (
+        f"GST {gst!r} should be {'valid' if valid else 'invalid'}"
+    )
 
 
 class TestContactUenValidatorP14:

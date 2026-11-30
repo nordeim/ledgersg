@@ -16,34 +16,98 @@ class TestQueryParamValidation:
 
     CASES = [
         # (label, url factory)
-        ("banking payments date_from", lambda org: f"/api/v1/{org.id}/banking/payments/?date_from=not-a-date"),
-        ("banking transactions date_to", lambda org: f"/api/v1/{org.id}/banking/bank-transactions/?date_to=not-a-date"),
-        ("journal entries date_from", lambda org: f"/api/v1/{org.id}/journal-entries/entries/?date_from=not-a-date"),
-        ("journal ledger account_id", lambda org: f"/api/v1/{org.id}/journal-entries/ledger/?account_id=not-a-uuid"),
-        ("coa trial balance fiscal_year_id", lambda org: f"/api/v1/{org.id}/accounts/trial-balance/?fiscal_year_id=not-a-uuid"),
-        ("gst deadlines days", lambda org: f"/api/v1/{org.id}/gst/returns/deadlines/?days=not-a-number"),
+        (
+            "banking payments date_from",
+            lambda org: f"/api/v1/{org.id}/banking/payments/?date_from=not-a-date",
+        ),
+        (
+            "banking transactions date_to",
+            lambda org: f"/api/v1/{org.id}/banking/bank-transactions/?date_to=not-a-date",
+        ),
+        (
+            "journal entries date_from",
+            lambda org: f"/api/v1/{org.id}/journal-entries/entries/?date_from=not-a-date",
+        ),
+        (
+            "journal ledger account_id",
+            lambda org: f"/api/v1/{org.id}/journal-entries/ledger/?account_id=not-a-uuid",
+        ),
+        (
+            "coa trial balance fiscal_year_id",
+            lambda org: f"/api/v1/{org.id}/accounts/trial-balance/?fiscal_year_id=not-a-uuid",
+        ),
+        (
+            "gst deadlines days",
+            lambda org: f"/api/v1/{org.id}/gst/returns/deadlines/?days=not-a-number",
+        ),
         # P8/G-2 — the gaps the P7 sweep missed in the same functions:
-        ("banking payments contact_id", lambda org: f"/api/v1/{org.id}/banking/payments/?contact_id=not-a-uuid"),
-        ("banking payments bank_account_id", lambda org: f"/api/v1/{org.id}/banking/payments/?bank_account_id=not-a-uuid"),
-        ("banking transactions bank_account_id", lambda org: f"/api/v1/{org.id}/banking/bank-transactions/?bank_account_id=not-a-uuid"),
-        ("journal ledger date_from", lambda org: f"/api/v1/{org.id}/journal-entries/ledger/?date_from=not-a-date"),
-        ("journal ledger date_to", lambda org: f"/api/v1/{org.id}/journal-entries/ledger/?date_to=not-a-date"),
-        ("coa search negative limit", lambda org: f"/api/v1/{org.id}/accounts/search/?q=x&limit=-1"),
-        ("gst deadlines negative days", lambda org: f"/api/v1/{org.id}/gst/returns/deadlines/?days=-5"),
-        ("reports financial start_date", lambda org: f"/api/v1/{org.id}/reports/financial/?report_type=profit_loss&start_date=not-a-date"),
-        ("reports financial end_date", lambda org: f"/api/v1/{org.id}/reports/financial/?report_type=profit_loss&end_date=not-a-date"),
-        ("reports financial as_at_date", lambda org: f"/api/v1/{org.id}/reports/financial/?report_type=balance_sheet&as_at_date=not-a-date"),
+        (
+            "banking payments contact_id",
+            lambda org: f"/api/v1/{org.id}/banking/payments/?contact_id=not-a-uuid",
+        ),
+        (
+            "banking payments bank_account_id",
+            lambda org: f"/api/v1/{org.id}/banking/payments/?bank_account_id=not-a-uuid",
+        ),
+        (
+            "banking transactions bank_account_id",
+            lambda org: f"/api/v1/{org.id}/banking/bank-transactions/?bank_account_id=not-a-uuid",
+        ),
+        (
+            "journal ledger date_from",
+            lambda org: f"/api/v1/{org.id}/journal-entries/ledger/?date_from=not-a-date",
+        ),
+        (
+            "journal ledger date_to",
+            lambda org: f"/api/v1/{org.id}/journal-entries/ledger/?date_to=not-a-date",
+        ),
+        (
+            "coa search negative limit",
+            lambda org: f"/api/v1/{org.id}/accounts/search/?q=x&limit=-1",
+        ),
+        (
+            "gst deadlines negative days",
+            lambda org: f"/api/v1/{org.id}/gst/returns/deadlines/?days=-5",
+        ),
+        (
+            "reports financial start_date",
+            lambda org: (
+                f"/api/v1/{org.id}/reports/financial/?report_type=profit_loss&start_date=not-a-date"
+            ),
+        ),
+        (
+            "reports financial end_date",
+            lambda org: (
+                f"/api/v1/{org.id}/reports/financial/?report_type=profit_loss&end_date=not-a-date"
+            ),
+        ),
+        (
+            "reports financial as_at_date",
+            lambda org: (
+                f"/api/v1/{org.id}/reports/financial/?report_type=balance_sheet&as_at_date=not-a-date"
+            ),
+        ),
         # P9/S-1 + B-7 — the last siblings of the sweep:
-        ("invoicing documents date_from", lambda org: f"/api/v1/{org.id}/invoicing/documents/?date_from=not-a-date"),
-        ("invoicing documents date_to", lambda org: f"/api/v1/{org.id}/invoicing/documents/?date_to=not-a-date"),
+        (
+            "invoicing documents date_from",
+            lambda org: f"/api/v1/{org.id}/invoicing/documents/?date_from=not-a-date",
+        ),
+        (
+            "invoicing documents date_to",
+            lambda org: f"/api/v1/{org.id}/invoicing/documents/?date_to=not-a-date",
+        ),
         (
             "banking suggest-matches tolerance",
-            lambda org: f"/api/v1/{org.id}/banking/bank-transactions/00000000-0000-0000-0000-000000000000/suggest-matches/?tolerance=abc",
+            lambda org: (
+                f"/api/v1/{org.id}/banking/bank-transactions/00000000-0000-0000-0000-000000000000/suggest-matches/?tolerance=abc"
+            ),
         ),
     ]
 
     @pytest.mark.parametrize("label,url_factory", CASES, ids=[c[0] for c in CASES])
-    def test_garbage_params_are_400_not_500(self, auth_client, test_organisation, label, url_factory):
+    def test_garbage_params_are_400_not_500(
+        self, auth_client, test_organisation, label, url_factory
+    ):
         url = url_factory(test_organisation)
         response = auth_client.get(url)
         assert response.status_code == status.HTTP_400_BAD_REQUEST, (
@@ -68,7 +132,9 @@ class TestSuggestMatchesRoute404P18:
 
     @pytest.mark.django_db
     def test_malformed_transaction_id_is_route_404(self, auth_client, test_organisation):
-        url = f"/api/v1/{test_organisation.id}/banking/bank-transactions/not-a-uuid/suggest-matches/"
+        url = (
+            f"/api/v1/{test_organisation.id}/banking/bank-transactions/not-a-uuid/suggest-matches/"
+        )
         response = auth_client.get(url)
         assert response.status_code == status.HTTP_404_NOT_FOUND, (
             response.status_code,

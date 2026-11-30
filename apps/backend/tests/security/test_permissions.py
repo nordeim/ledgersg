@@ -139,4 +139,6 @@ def test_permission_unauthenticated(api_client, test_organisation):
 
     for url in endpoints:
         response = api_client.get(url)
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED, f"Endpoint {url} should require auth"
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED, (
+            f"Endpoint {url} should require auth"
+        )

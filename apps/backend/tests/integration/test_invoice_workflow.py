@@ -13,7 +13,9 @@ from rest_framework import status
 
 
 @pytest.mark.django_db
-def test_create_invoice_success(auth_client, test_organisation, test_user, test_accounts, test_tax_codes):
+def test_create_invoice_success(
+    auth_client, test_organisation, test_user, test_accounts, test_tax_codes
+):
     """Test creating a new invoice via API."""
     from apps.core.models import Contact
 
@@ -44,7 +46,7 @@ def test_create_invoice_success(auth_client, test_organisation, test_user, test_
                 "unit_price": "100.00",
                 "tax_code_id": str(test_tax_codes["SR"].id),
             }
-        ]
+        ],
     }
 
     response = auth_client.post(url, data, format="json")
@@ -62,7 +64,9 @@ def test_create_invoice_success(auth_client, test_organisation, test_user, test_
 
 
 @pytest.mark.django_db
-def test_invoice_workflow_approval_creates_journal(auth_client, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period):
+def test_invoice_workflow_approval_creates_journal(
+    auth_client, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
+):
     """Test that approving an invoice creates a journal entry."""
     from apps.core.models import Contact
     from apps.invoicing.services import DocumentService
@@ -77,13 +81,15 @@ def test_invoice_workflow_approval_creates_journal(auth_client, test_organisatio
     )
 
     # Create invoice using service
-    lines = [{
-        "account_id": test_accounts["4000"].id,  # Sales Revenue
-        "description": "Services",
-        "quantity": 1,
-        "unit_price": Decimal("100.00"),
-        "tax_code_id": test_tax_codes["SR"].id,
-    }]
+    lines = [
+        {
+            "account_id": test_accounts["4000"].id,  # Sales Revenue
+            "description": "Services",
+            "quantity": 1,
+            "unit_price": Decimal("100.00"),
+            "tax_code_id": test_tax_codes["SR"].id,
+        }
+    ]
 
     invoice = DocumentService.create_document(
         org_id=test_organisation.id,
@@ -91,7 +97,7 @@ def test_invoice_workflow_approval_creates_journal(auth_client, test_organisatio
         contact_id=contact.id,
         issue_date=date(2024, 1, 15),
         lines=lines,
-        user_id=test_user.id
+        user_id=test_user.id,
     )
 
     # Verify initial state
@@ -100,10 +106,7 @@ def test_invoice_workflow_approval_creates_journal(auth_client, test_organisatio
 
     # Transition: DRAFT -> SENT -> APPROVED (follow workflow)
     sent_invoice = DocumentService.transition_status(
-        org_id=test_organisation.id,
-        document_id=invoice.id,
-        new_status="SENT",
-        user_id=test_user.id
+        org_id=test_organisation.id, document_id=invoice.id, new_status="SENT", user_id=test_user.id
     )
     assert sent_invoice.status == "SENT"
 
@@ -111,7 +114,7 @@ def test_invoice_workflow_approval_creates_journal(auth_client, test_organisatio
         org_id=test_organisation.id,
         document_id=invoice.id,
         new_status="APPROVED",
-        user_id=test_user.id
+        user_id=test_user.id,
     )
 
     # Verify approved state
@@ -124,7 +127,9 @@ def test_invoice_workflow_approval_creates_journal(auth_client, test_organisatio
 
 
 @pytest.mark.django_db
-def test_invoice_status_transitions(auth_client, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period):
+def test_invoice_status_transitions(
+    auth_client, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
+):
     """Test valid and invalid status transitions."""
     from apps.core.models import Contact
     from apps.invoicing.services import DocumentService
@@ -137,13 +142,15 @@ def test_invoice_status_transitions(auth_client, test_organisation, test_user, t
         is_active=True,
     )
 
-    lines = [{
-        "account_id": test_accounts["4000"].id,
-        "description": "Services",
-        "quantity": 1,
-        "unit_price": Decimal("50.00"),
-        "tax_code_id": test_tax_codes["SR"].id,
-    }]
+    lines = [
+        {
+            "account_id": test_accounts["4000"].id,
+            "description": "Services",
+            "quantity": 1,
+            "unit_price": Decimal("50.00"),
+            "tax_code_id": test_tax_codes["SR"].id,
+        }
+    ]
 
     invoice = DocumentService.create_document(
         org_id=test_organisation.id,
@@ -151,7 +158,7 @@ def test_invoice_status_transitions(auth_client, test_organisation, test_user, t
         contact_id=contact.id,
         issue_date=date(2024, 1, 15),  # inside the open fiscal period
         lines=lines,
-        user_id=test_user.id
+        user_id=test_user.id,
     )
 
     # Valid: DRAFT → SENT
@@ -168,14 +175,14 @@ def test_invoice_status_transitions(auth_client, test_organisation, test_user, t
 
     # Invalid: APPROVED → DRAFT (should fail)
     with pytest.raises(Exception) as exc_info:
-        DocumentService.transition_status(
-            test_organisation.id, invoice.id, "DRAFT", test_user.id
-        )
+        DocumentService.transition_status(test_organisation.id, invoice.id, "DRAFT", test_user.id)
     assert "Cannot transition" in str(exc_info.value)
 
 
 @pytest.mark.django_db
-def test_invoice_gst_calculation(auth_client, test_organisation, test_user, test_accounts, test_tax_codes):
+def test_invoice_gst_calculation(
+    auth_client, test_organisation, test_user, test_accounts, test_tax_codes
+):
     """Test GST calculation on invoice lines."""
     from apps.core.models import Contact
     from apps.invoicing.services import DocumentService
@@ -189,14 +196,16 @@ def test_invoice_gst_calculation(auth_client, test_organisation, test_user, test
     )
 
     # Create invoice with SR (9% GST) line
-    lines = [{
-        "account_id": test_accounts["4000"].id,
-        "description": "Taxable supply",
-        "quantity": 1,
-        "unit_price": Decimal("100.00"),
-        "tax_code_id": test_tax_codes["SR"].id,
-        "is_bcrs_deposit": False,
-    }]
+    lines = [
+        {
+            "account_id": test_accounts["4000"].id,
+            "description": "Taxable supply",
+            "quantity": 1,
+            "unit_price": Decimal("100.00"),
+            "tax_code_id": test_tax_codes["SR"].id,
+            "is_bcrs_deposit": False,
+        }
+    ]
 
     invoice = DocumentService.create_document(
         org_id=test_organisation.id,
@@ -204,7 +213,7 @@ def test_invoice_gst_calculation(auth_client, test_organisation, test_user, test
         contact_id=contact.id,
         issue_date=date(2024, 1, 15),  # inside the open fiscal period
         lines=lines,
-        user_id=test_user.id
+        user_id=test_user.id,
     )
 
     # Verify GST calculation
@@ -217,7 +226,9 @@ def test_invoice_gst_calculation(auth_client, test_organisation, test_user, test
 
 
 @pytest.mark.django_db
-def test_invoice_bcrs_exemption(auth_client, test_organisation, test_user, test_accounts, test_tax_codes):
+def test_invoice_bcrs_exemption(
+    auth_client, test_organisation, test_user, test_accounts, test_tax_codes
+):
     """Test BCRS deposit GST exemption."""
     from apps.core.models import Contact
     from apps.invoicing.services import DocumentService
@@ -231,14 +242,16 @@ def test_invoice_bcrs_exemption(auth_client, test_organisation, test_user, test_
     )
 
     # Create invoice with BCRS deposit line
-    lines = [{
-        "account_id": test_accounts["4000"].id,
-        "description": "Beverage container deposit",
-        "quantity": 1,
-        "unit_price": Decimal("0.10"),
-        "tax_code_id": test_tax_codes["SR"].id,
-        "is_bcrs_deposit": True,  # BCRS exempt
-    }]
+    lines = [
+        {
+            "account_id": test_accounts["4000"].id,
+            "description": "Beverage container deposit",
+            "quantity": 1,
+            "unit_price": Decimal("0.10"),
+            "tax_code_id": test_tax_codes["SR"].id,
+            "is_bcrs_deposit": True,  # BCRS exempt
+        }
+    ]
 
     invoice = DocumentService.create_document(
         org_id=test_organisation.id,
@@ -246,7 +259,7 @@ def test_invoice_bcrs_exemption(auth_client, test_organisation, test_user, test_
         contact_id=contact.id,
         issue_date=date(2024, 1, 15),  # inside the open fiscal period
         lines=lines,
-        user_id=test_user.id
+        user_id=test_user.id,
     )
 
     # Verify no GST on BCRS
@@ -257,7 +270,9 @@ def test_invoice_bcrs_exemption(auth_client, test_organisation, test_user, test_
 
 
 @pytest.mark.django_db
-def test_quote_conversion_to_invoice(auth_client, test_organisation, test_user, test_accounts, test_tax_codes):
+def test_quote_conversion_to_invoice(
+    auth_client, test_organisation, test_user, test_accounts, test_tax_codes
+):
     """Test converting a quote to an invoice."""
     from apps.core.models import Contact
     from apps.invoicing.services import DocumentService
@@ -271,13 +286,15 @@ def test_quote_conversion_to_invoice(auth_client, test_organisation, test_user, 
     )
 
     # Create quote
-    lines = [{
-        "account_id": test_accounts["4000"].id,
-        "description": "Quoted services",
-        "quantity": 1,
-        "unit_price": Decimal("500.00"),
-        "tax_code_id": test_tax_codes["SR"].id,
-    }]
+    lines = [
+        {
+            "account_id": test_accounts["4000"].id,
+            "description": "Quoted services",
+            "quantity": 1,
+            "unit_price": Decimal("500.00"),
+            "tax_code_id": test_tax_codes["SR"].id,
+        }
+    ]
 
     quote = DocumentService.create_document(
         org_id=test_organisation.id,
@@ -285,7 +302,7 @@ def test_quote_conversion_to_invoice(auth_client, test_organisation, test_user, 
         contact_id=contact.id,
         issue_date=date.today(),
         lines=lines,
-        user_id=test_user.id
+        user_id=test_user.id,
     )
 
     assert quote.document_type == "SALES_QUOTE"
@@ -293,9 +310,7 @@ def test_quote_conversion_to_invoice(auth_client, test_organisation, test_user, 
 
     # Convert quote to invoice
     invoice = DocumentService.convert_quote_to_invoice(
-        org_id=test_organisation.id,
-        quote_id=quote.id,
-        user_id=test_user.id
+        org_id=test_organisation.id, quote_id=quote.id, user_id=test_user.id
     )
 
     # Verify conversion
@@ -308,9 +323,10 @@ def test_quote_conversion_to_invoice(auth_client, test_organisation, test_user, 
     assert quote.status == "APPROVED"
 
 
-
 @pytest.mark.django_db
-def test_invoice_voiding(auth_client, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period):
+def test_invoice_voiding(
+    auth_client, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
+):
     """Test voiding an approved invoice."""
     from apps.core.models import Contact
     from apps.invoicing.services import DocumentService
@@ -323,13 +339,15 @@ def test_invoice_voiding(auth_client, test_organisation, test_user, test_account
         is_active=True,
     )
 
-    lines = [{
-        "account_id": test_accounts["4000"].id,
-        "description": "Services",
-        "quantity": 1,
-        "unit_price": Decimal("100.00"),
-        "tax_code_id": test_tax_codes["SR"].id,
-    }]
+    lines = [
+        {
+            "account_id": test_accounts["4000"].id,
+            "description": "Services",
+            "quantity": 1,
+            "unit_price": Decimal("100.00"),
+            "tax_code_id": test_tax_codes["SR"].id,
+        }
+    ]
 
     # Create and approve invoice
     invoice = DocumentService.create_document(
@@ -338,7 +356,7 @@ def test_invoice_voiding(auth_client, test_organisation, test_user, test_account
         contact_id=contact.id,
         issue_date=date(2024, 1, 15),  # inside the open fiscal period
         lines=lines,
-        user_id=test_user.id
+        user_id=test_user.id,
     )
 
     invoice = DocumentService.transition_status(

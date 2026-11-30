@@ -48,7 +48,9 @@ def filed_base(test_organisation, test_user):
 
 class TestF5OverrideControlP14:
     @pytest.mark.django_db
-    def test_file_with_boxes_but_no_reason_is_refused(self, test_organisation, test_user, filed_base):
+    def test_file_with_boxes_but_no_reason_is_refused(
+        self, test_organisation, test_user, filed_base
+    ):
         """RED for H-05b: overrides without a reason are a 400."""
         with pytest.raises(ValidationError) as excinfo:
             GSTReturnService.file_return(
@@ -61,7 +63,9 @@ class TestF5OverrideControlP14:
         assert "reason" in str(excinfo.value).lower()
 
     @pytest.mark.django_db
-    def test_file_with_boxes_and_reason_persists_the_trail(self, test_organisation, test_user, filed_base):
+    def test_file_with_boxes_and_reason_persists_the_trail(
+        self, test_organisation, test_user, filed_base
+    ):
         """H-05b: with a real reason the filing succeeds AND the notes carry
         the reason + the computed-vs-filed delta (auditable evidence)."""
         result = GSTReturnService.file_return(
@@ -70,7 +74,10 @@ class TestF5OverrideControlP14:
             filed_by_id=test_user.id,
             filing_reference="IRAS-OVR-2",
             boxes={"box6_output_tax": Decimal("85.00")},
-            override_reason="Bad-debt relief adjustment for Feb write-off (audited schedule BD-7 attached)",
+            override_reason=(
+                "Bad-debt relief adjustment for Feb write-off "
+                "(audited schedule BD-7 attached)"
+            ),
         )
         assert result.status == "FILED"
         assert result.box6_output_tax == Decimal("85.00")
@@ -106,8 +113,11 @@ class TestF5OverrideControlP14:
     def test_serializer_exposes_override_reason(self):
         """The wire contract carries the new field."""
         serializer = GSTReturnFileSerializer(
-            data={"filing_reference": "R", "boxes": {"box6_output_tax": "1"},
-                  "override_reason": "a real reason here"}
+            data={
+                "filing_reference": "R",
+                "boxes": {"box6_output_tax": "1"},
+                "override_reason": "a real reason here",
+            }
         )
         assert serializer.is_valid(), serializer.errors
         assert serializer.validated_data["override_reason"] == "a real reason here"
@@ -142,7 +152,9 @@ class TestNRICMaskingP14:
     def _bank(self, fx, paynow_type, paynow_id):
         return BankAccount.objects.create(
             org=fx["org"],
-            gl_account=fx["accounts"]["1100"] if "1100" in fx["accounts"] else fx["accounts"]["1200"],
+            gl_account=fx["accounts"]["1100"]
+            if "1100" in fx["accounts"]
+            else fx["accounts"]["1200"],
             account_name="Mask Probe",
             bank_name="TB",
             account_number=f"00{uuid.uuid4().hex[:8]}",

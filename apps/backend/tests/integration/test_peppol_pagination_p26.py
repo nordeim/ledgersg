@@ -295,7 +295,8 @@ class TestPeppolPagination400sP26:
     def test_garbage_limit_is_a_typed_400(self, auth_client, peppol_fx):
         response = auth_client.get(_url(peppol_fx) + "?limit=abc")
         assert response.status_code == status.HTTP_400_BAD_REQUEST, (
-            f"garbage limit must be a 400, got {response.status_code}: {getattr(response, 'data', '')}"
+            f"garbage limit must be a 400, got {response.status_code}: "
+            f"{getattr(response, 'data', '')}"
         )
         assert "limit" in str(response.data)
 

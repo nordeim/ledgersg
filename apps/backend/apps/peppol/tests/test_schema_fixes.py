@@ -73,7 +73,9 @@ class TestSchemaFixes:
         # Should accept 4 decimals
         """<?xml version="1.0"?>
         <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2">
-            <TaxAmount xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">1000.0000</TaxAmount>
+            <TaxAmount
+                xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+            >1000.0000</TaxAmount>
         </Invoice>"""
 
         # Should reject 5 decimals (if AmountType is enforced)

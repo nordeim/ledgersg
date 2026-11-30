@@ -239,7 +239,10 @@ class TestInvoiceOperationsBusinessLogic:
         TransmissionService (audit H-08, see docs/REMEDIATION_PLAN_2026-11-21.md
         deferred debt register).
         """
-        pytest.skip("H-08 deferred: send_invoicenow returns fabricated success until wired to TransmissionService")
+        pytest.skip(
+            "H-08 deferred: send_invoicenow returns fabricated success "
+            "until wired to TransmissionService"
+        )
 
     @pytest.mark.django_db
     def test_status_transitions(

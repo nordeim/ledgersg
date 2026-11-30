@@ -184,7 +184,8 @@ class TestGSTRegistrationGuardP14:
 
         with pytest.raises(ValidationError) as excinfo:
             _make_invoice(fx, issue_date=date(2024, 3, 10))
-        assert "registration" in str(excinfo.value).lower() or "register" in str(excinfo.value).lower()
+        err = str(excinfo.value).lower()
+        assert "registration" in err or "register" in err
 
     @pytest.mark.django_db
     def test_gst_line_after_registration_is_accepted(self, doc_fixture):

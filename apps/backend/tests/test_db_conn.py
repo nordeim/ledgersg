@@ -26,6 +26,7 @@ def load_env(file_path=".env"):
                 value = value.strip().strip("'").strip('"')
                 os.environ[key.strip()] = value
 
+
 def test_database_connection():
     """
     Meticulously verify the database connection using environment variables.
@@ -33,9 +34,9 @@ def test_database_connection():
     # Ensure .env is loaded
     load_env()
 
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("📊 DATABASE CONNECTION STATUS REPORT")
-    print("="*60)
+    print("=" * 60)
 
     try:
         # Retrieve configuration
@@ -46,7 +47,15 @@ def test_database_connection():
         db_port = os.getenv("DB_PORT", "5432")
 
         if not all([db_name, db_user, db_password]):
-            missing = [k for k, v in {"DB_NAME": db_name, "DB_USER": db_user, "DB_PASSWORD": db_password}.items() if not v]
+            missing = [
+                k
+                for k, v in {
+                    "DB_NAME": db_name,
+                    "DB_USER": db_user,
+                    "DB_PASSWORD": db_password,
+                }.items()
+                if not v
+            ]
             print(f"❌ Error: Missing required environment variables: {', '.join(missing)}")
             sys.exit(1)
 
@@ -78,32 +87,39 @@ def test_database_connection():
                 print(f"🛡️  Server   : {version.split(',')[0]}")
 
                 # 2. Session Info
-                cur.execute("SELECT current_database(), current_user, inet_client_addr(), inet_server_addr();")
+                cur.execute(
+                    "SELECT current_database(), current_user, "
+                    "inet_client_addr(), inet_server_addr();"
+                )
                 db_actual, user_actual, client_addr, server_addr = cur.fetchone()
                 print(f"📁 Database : {db_actual}")
                 print(f"👤 Auth User: {user_actual}")
-                print(f"🌐 Topology : Client({client_addr or 'local'}) -> Server({server_addr or 'local'})")
+                print(
+                    f"🌐 Topology : Client({client_addr or 'local'}) "
+                    f"-> Server({server_addr or 'local'})"
+                )
 
                 # 3. Latency Check
                 cur.execute("SELECT now();")
                 db_time = cur.fetchone()[0]
                 print(f"🕒 DB Time  : {db_time}")
 
-        print("="*60)
+        print("=" * 60)
         print("🎉 [SUCCESS] Database connectivity is optimal.")
-        print("="*60 + "\n")
+        print("=" * 60 + "\n")
 
     except psycopg.OperationalError as e:
-        print("\n" + "!"*60)
+        print("\n" + "!" * 60)
         print("🚨 [FAILURE] CONNECTION ERROR")
-        print("!"*60)
+        print("!" * 60)
         print(f"Detail: {e}")
-        print("!"*60 + "\n")
+        print("!" * 60 + "\n")
         sys.exit(1)
     except Exception as e:
         print(f"\n💥 [CRITICAL] Unexpected error: {type(e).__name__}")
         print(f"Detail: {e}")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     test_database_connection()

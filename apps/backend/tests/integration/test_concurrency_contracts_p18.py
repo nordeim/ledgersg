@@ -54,9 +54,7 @@ class TestGenerateF5LocksReturnRowP18:
         with patch.object(
             GSTReturn.objects, "select_for_update", wraps=GSTReturn.objects.select_for_update
         ) as spy:
-            GSTReturnService.generate_f5(
-                org_id=test_organisation.id, return_id=computed_return.id
-            )
+            GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=computed_return.id)
             assert spy.called, (
                 "generate_f5() must select_for_update() the GSTReturn row "
                 "(BE-H1: the status gate is otherwise a TOCTOU — a concurrent "
@@ -87,9 +85,7 @@ class TestGenerateF5LocksReturnRowP18:
         filed_at = filed.filed_at
 
         with pytest.raises(ServiceValidationError, match="(?i)immutable|statutory"):
-            GSTReturnService.generate_f5(
-                org_id=test_organisation.id, return_id=computed_return.id
-            )
+            GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=computed_return.id)
 
         after = GSTReturn.objects.get(id=computed_return.id)
         assert after.status == "FILED"
@@ -100,7 +96,9 @@ class TestGenerateF5LocksReturnRowP18:
 
 class TestReviewReturnLocksReturnRowP18:
     @pytest.mark.django_db
-    def test_review_return_locks_the_return_row(self, test_organisation, test_user, computed_return):
+    def test_review_return_locks_the_return_row(
+        self, test_organisation, test_user, computed_return
+    ):
         """BE-H1: review_return() must take the same row lock — its
         COMPUTED->REVIEWED save can interleave with file_return() the
         same way (the gate reads, the filing commits, the save lands)."""
@@ -121,9 +119,7 @@ class TestReviewReturnLocksReturnRowP18:
             )
 
     @pytest.mark.django_db
-    def test_review_after_filing_refused(
-        self, test_organisation, test_user, computed_return
-    ):
+    def test_review_after_filing_refused(self, test_organisation, test_user, computed_return):
         """A filing that lands between the read and the review save must
         be caught by the post-lock re-check: review-after-file is refused
         with the statutory-record error, not a silent REVIEWED overwrite."""
@@ -157,9 +153,7 @@ class TestUnallocateLocksRowsP18:
         from tests.integration.test_payment_allocation_contract_p14 import _receive
 
         fx = payment_fixture
-        payment = _receive(
-            fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("109.00")
-        )
+        payment = _receive(fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("109.00"))
         PaymentService.allocate(
             org_id=fx["org"].id,
             payment_id=payment.id,
@@ -218,9 +212,7 @@ class TestUnreconcileLocksRowsP18:
         from tests.integration.test_payment_allocation_contract_p14 import _receive
 
         fx = payment_fixture
-        payment = _receive(
-            fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("109.00")
-        )
+        payment = _receive(fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("109.00"))
         txn = BankTransaction.objects.create(
             org=fx["org"],
             bank_account=fx["bank"],
@@ -328,7 +320,9 @@ class TestConvertQuoteLocksRowP18:
         return quote
 
     @pytest.mark.django_db
-    def test_convert_locks_the_quote_row(self, test_organisation, test_user, test_accounts, test_tax_codes):
+    def test_convert_locks_the_quote_row(
+        self, test_organisation, test_user, test_accounts, test_tax_codes
+    ):
         """The lock probe: the quote row must be read under
         select_for_update() inside the convert transaction."""
         from unittest.mock import patch
@@ -353,7 +347,9 @@ class TestConvertQuoteLocksRowP18:
             )
 
     @pytest.mark.django_db
-    def test_second_convert_refused(self, test_organisation, test_user, test_accounts, test_tax_codes):
+    def test_second_convert_refused(
+        self, test_organisation, test_user, test_accounts, test_tax_codes
+    ):
         """Sequential pin: after a successful conversion the quote is
         APPROVED — a second conversion must be refused."""
         from apps.invoicing.services import DocumentService
@@ -379,9 +375,7 @@ class TestAddLineLocksDocumentP18:
     any residual IntegrityError as a typed 400."""
 
     @pytest.mark.django_db
-    def test_add_line_locks_the_document_row(
-        self, payment_fixture, test_accounts, test_tax_codes
-    ):
+    def test_add_line_locks_the_document_row(self, payment_fixture, test_accounts, test_tax_codes):
         from unittest.mock import patch
 
         from apps.invoicing.services import DocumentService
@@ -428,12 +422,15 @@ class TestAddLineLocksDocumentP18:
         fx["invoice"].status = "DRAFT"
         fx["invoice"].save(update_fields=["status"])
 
-        with patch(
-            "apps.invoicing.services.document_service.InvoiceLine.objects.create",
-            side_effect=IntegrityError(
-                'duplicate key value violates unique constraint "uq_docline_doc_lineno"'
+        with (
+            patch(
+                "apps.invoicing.services.document_service.InvoiceLine.objects.create",
+                side_effect=IntegrityError(
+                    'duplicate key value violates unique constraint "uq_docline_doc_lineno"'
+                ),
             ),
-        ), pytest.raises(ServiceValidationError, match="(?i)line|concurrent"):
+            pytest.raises(ServiceValidationError, match="(?i)line|concurrent"),
+        ):
             DocumentService.add_line(
                 org_id=fx["org"].id,
                 document_id=fx["invoice"].id,

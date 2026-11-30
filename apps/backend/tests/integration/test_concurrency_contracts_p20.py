@@ -465,7 +465,11 @@ class TestCreateEntryInvalidatesBalanceCacheP20:
                 narration="P20 cache-invalidation probe",
                 lines=[
                     {"account_id": account.id, "debit": Decimal("100.00"), "credit": Decimal("0")},
-                    {"account_id": test_accounts["1200"].id, "debit": Decimal("0"), "credit": Decimal("100.00")},
+                    {
+                        "account_id": test_accounts["1200"].id,
+                        "debit": Decimal("0"),
+                        "credit": Decimal("100.00"),
+                    },
                 ],
                 user_id=test_user.id,
             )

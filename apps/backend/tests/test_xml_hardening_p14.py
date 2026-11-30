@@ -13,12 +13,13 @@ load_dtd=False, huge_tree=False) must reject all of these WITHOUT
 file/network access, while valid UBL still validates.
 """
 
-
 from apps.peppol.services.xml_validation_service import XMLValidationService
 
 VALID_UBL = """<?xml version="1.0" encoding="UTF-8"?>
 <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2">
-  <cbc:ID xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">INV-1</cbc:ID>
+  <cbc:ID
+    xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+  >INV-1</cbc:ID>
 </Invoice>
 """
 

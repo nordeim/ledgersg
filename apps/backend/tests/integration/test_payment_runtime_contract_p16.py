@@ -153,7 +153,9 @@ class TestReleaseRestoresSentStatusP16:
 
         payment = PaymentService.allocate(
             org_id=fx["org"].id,
-            payment_id=_receive(fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("40.00")).id,
+            payment_id=_receive(
+                fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("40.00")
+            ).id,
             allocations=[
                 {"document_id": str(fx["invoice"].id), "allocated_amount": Decimal("40.00")}
             ],
@@ -180,7 +182,9 @@ class TestReleaseRestoresSentStatusP16:
         fx = payment_fixture
         payment = PaymentService.allocate(
             org_id=fx["org"].id,
-            payment_id=_receive(fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("40.00")).id,
+            payment_id=_receive(
+                fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("40.00")
+            ).id,
             allocations=[
                 {"document_id": str(fx["invoice"].id), "allocated_amount": Decimal("40.00")}
             ],
@@ -197,9 +201,7 @@ class TestReleaseRestoresSentStatusP16:
 
 class TestNoDuplicatePaymentAuditRowsP16:
     @pytest.mark.django_db
-    def test_create_received_writes_no_manual_audit_row(
-        self, payment_fixture
-    ):
+    def test_create_received_writes_no_manual_audit_row(self, payment_fixture):
         """BE-L5: the trg_audit_payment trigger covers the INSERT — the
         manual AuditEventLog row duplicated it. Count rows for THIS payment
         only (the actor scoping lesson, P11)."""
@@ -211,9 +213,9 @@ class TestNoDuplicatePaymentAuditRowsP16:
         # this payment = INSERT + the journal_entry-linking UPDATE (both
         # legitimate); a "CREATE" row would be the manual duplicate.
         rows = list(
-            AuditEventLog.objects.filter(
-                entity_table="payment", entity_id=payment.id
-            ).values_list("action", flat=True)
+            AuditEventLog.objects.filter(entity_table="payment", entity_id=payment.id).values_list(
+                "action", flat=True
+            )
         )
         assert rows.count("CREATE") == 1, (
             "The trg_audit_payment trigger writes exactly ONE 'CREATE' row "

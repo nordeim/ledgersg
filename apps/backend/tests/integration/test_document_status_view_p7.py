@@ -96,14 +96,20 @@ class TestStatusTransitionAuthorization:
         """A member without can_void_invoices cannot void via /status/ (the
         pre-P7 'VOIDED' literal let this through — the authorization bypass)."""
         contact = Contact.objects.create(
-            org=test_organisation, contact_type="CUSTOMER", name="C", is_customer=True, is_active=True
+            org=test_organisation,
+            contact_type="CUSTOMER",
+            name="C",
+            is_customer=True,
+            is_active=True,
         )
         doc = _make_document(test_organisation, contact, "APPROVED")
         limited = _make_limited_member(test_organisation)
         client = _limited_client(api_client, limited)
 
         response = client.post(
-            self._url(test_organisation, doc), {"status": "VOID", "reason": "wrong amount"}, format="json"
+            self._url(test_organisation, doc),
+            {"status": "VOID", "reason": "wrong amount"},
+            format="json",
         )
         assert response.status_code == status.HTTP_403_FORBIDDEN, response.data
         doc.refresh_from_db()
@@ -116,7 +122,11 @@ class TestStatusTransitionAuthorization:
         works exactly like the dedicated endpoint — status flips and the
         reversal journal entry exists."""
         contact = Contact.objects.create(
-            org=test_organisation, contact_type="CUSTOMER", name="C", is_customer=True, is_active=True
+            org=test_organisation,
+            contact_type="CUSTOMER",
+            name="C",
+            is_customer=True,
+            is_active=True,
         )
         doc = _make_document(test_organisation, contact, "APPROVED")
         # A posted entry to reverse: approve path creates one; create directly.
@@ -139,7 +149,9 @@ class TestStatusTransitionAuthorization:
         doc.save()
 
         response = auth_client.post(
-            self._url(test_organisation, doc), {"status": "VOID", "reason": "wrong amount"}, format="json"
+            self._url(test_organisation, doc),
+            {"status": "VOID", "reason": "wrong amount"},
+            format="json",
         )
         assert response.status_code == status.HTTP_200_OK, response.data
         doc.refresh_from_db()
@@ -153,12 +165,18 @@ class TestStatusTransitionAuthorization:
         generic status endpoint must refuse to set them (no payment record
         would exist)."""
         contact = Contact.objects.create(
-            org=test_organisation, contact_type="CUSTOMER", name="C", is_customer=True, is_active=True
+            org=test_organisation,
+            contact_type="CUSTOMER",
+            name="C",
+            is_customer=True,
+            is_active=True,
         )
         doc = _make_document(test_organisation, contact, "APPROVED")
 
         for bad in ("PAID", "PARTIALLY_PAID"):
-            response = auth_client.post(self._url(test_organisation, doc), {"status": bad}, format="json")
+            response = auth_client.post(
+                self._url(test_organisation, doc), {"status": bad}, format="json"
+            )
             assert response.status_code == status.HTTP_400_BAD_REQUEST, (bad, response.data)
             doc.refresh_from_db()
             assert doc.status == "APPROVED"
@@ -167,25 +185,37 @@ class TestStatusTransitionAuthorization:
         """'VOIDED' (the pre-P7 literal), 'GARBAGE' and empty are 400s — the
         field is a ChoiceField over the real doc_status vocabulary."""
         contact = Contact.objects.create(
-            org=test_organisation, contact_type="CUSTOMER", name="C", is_customer=True, is_active=True
+            org=test_organisation,
+            contact_type="CUSTOMER",
+            name="C",
+            is_customer=True,
+            is_active=True,
         )
         doc = _make_document(test_organisation, contact, "DRAFT")
 
         for bad in ("VOIDED", "GARBAGE", ""):
-            response = auth_client.post(self._url(test_organisation, doc), {"status": bad}, format="json")
+            response = auth_client.post(
+                self._url(test_organisation, doc), {"status": bad}, format="json"
+            )
             assert response.status_code == status.HTTP_400_BAD_REQUEST, (bad, response.data)
 
     def test_approve_without_permission_forbidden(self, api_client, test_organisation, test_user):
         """APPROVED transitions require can_approve_invoices even on the
         generic endpoint (pre-P7: no gate at all)."""
         contact = Contact.objects.create(
-            org=test_organisation, contact_type="CUSTOMER", name="C", is_customer=True, is_active=True
+            org=test_organisation,
+            contact_type="CUSTOMER",
+            name="C",
+            is_customer=True,
+            is_active=True,
         )
         doc = _make_document(test_organisation, contact, "SENT")
         limited = _make_limited_member(test_organisation)
         client = _limited_client(api_client, limited)
 
-        response = client.post(self._url(test_organisation, doc), {"status": "APPROVED"}, format="json")
+        response = client.post(
+            self._url(test_organisation, doc), {"status": "APPROVED"}, format="json"
+        )
         assert response.status_code == status.HTTP_403_FORBIDDEN, response.data
         doc.refresh_from_db()
         assert doc.status == "SENT"

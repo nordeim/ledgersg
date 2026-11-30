@@ -34,7 +34,9 @@ def posting_fixtures(test_organisation):
         ("PURCHASE_ORDER", "PO-"),
     ]:
         DocumentSequence.objects.get_or_create(
-            org=test_organisation, document_type=doc_type, defaults={"prefix": prefix, "next_number": 1}
+            org=test_organisation,
+            document_type=doc_type,
+            defaults={"prefix": prefix, "next_number": 1},
         )
 
     today = date.today()
@@ -51,7 +53,8 @@ def posting_fixtures(test_organisation):
         label=f"Period {today.month} {today.year}",
         period_number=today.month,
         start_date=date(today.year, today.month, 1),
-        end_date=(date(today.year, today.month, 28) + timedelta(days=4)).replace(day=1) - timedelta(days=1),
+        end_date=(date(today.year, today.month, 28) + timedelta(days=4)).replace(day=1)
+        - timedelta(days=1),
         is_open=True,
     )
     return test_organisation
@@ -107,9 +110,7 @@ def _line_for(document, account_code):
     from apps.core.models import Account
 
     account = Account.objects.get(org_id=document.org_id, code=account_code)
-    line = JournalLine.objects.get(
-        entry_id=document.journal_entry_id, account_id=account.id
-    )
+    line = JournalLine.objects.get(entry_id=document.journal_entry_id, account_id=account.id)
     return line.debit, line.credit
 
 
@@ -123,8 +124,12 @@ class TestSalesCreditNotePosting:
             test_organisation, test_accounts, test_tax_codes, test_user, "SALES_INVOICE"
         )
         doc = _make_document(
-            test_organisation, test_accounts, test_tax_codes, test_user,
-            "SALES_CREDIT_NOTE", related_document=original,
+            test_organisation,
+            test_accounts,
+            test_tax_codes,
+            test_user,
+            "SALES_CREDIT_NOTE",
+            related_document=original,
         )
         _approve(test_organisation, doc, test_user)
         doc.refresh_from_db()
@@ -158,8 +163,12 @@ class TestSalesCreditNotePosting:
             test_organisation, test_accounts, test_tax_codes, test_user, "SALES_INVOICE"
         )
         doc = _make_document(
-            test_organisation, test_accounts, test_tax_codes, test_user,
-            "SALES_CREDIT_NOTE", related_document=original,
+            test_organisation,
+            test_accounts,
+            test_tax_codes,
+            test_user,
+            "SALES_CREDIT_NOTE",
+            related_document=original,
         )
         _approve(test_organisation, doc, test_user)
         doc.refresh_from_db()
@@ -167,9 +176,7 @@ class TestSalesCreditNotePosting:
         lines = JournalLine.objects.filter(entry_id=doc.journal_entry_id)
         debits = sum((line.debit for line in lines), Decimal("0"))
         credit_total = sum((line.credit for line in lines), Decimal("0"))
-        assert debits == credit_total, (
-            f"unbalanced credit-note entry: D={debits} C={credit_total}"
-        )
+        assert debits == credit_total, f"unbalanced credit-note entry: D={debits} C={credit_total}"
 
     @pytest.mark.django_db
     def test_sales_invoice_keeps_invoice_direction(
@@ -195,15 +202,25 @@ class TestSalesCreditNotePosting:
 class TestPurchaseCreditNotePosting:
     @pytest.mark.django_db
     def test_purchase_credit_note_reverses_ap_expense_gst(
-        self, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period, posting_fixtures
+        self,
+        test_organisation,
+        test_user,
+        test_accounts,
+        test_tax_codes,
+        test_fiscal_period,
+        posting_fixtures,
     ):
         """PURCHASE_CREDIT_NOTE: Dr AP, Cr expense, Cr GST-input."""
         original = _make_document(
             test_organisation, test_accounts, test_tax_codes, test_user, "PURCHASE_INVOICE"
         )
         doc = _make_document(
-            test_organisation, test_accounts, test_tax_codes, test_user,
-            "PURCHASE_CREDIT_NOTE", related_document=original,
+            test_organisation,
+            test_accounts,
+            test_tax_codes,
+            test_user,
+            "PURCHASE_CREDIT_NOTE",
+            related_document=original,
         )
         _approve(test_organisation, doc, test_user)
         doc.refresh_from_db()
@@ -218,13 +235,15 @@ class TestPurchaseCreditNotePosting:
         # Expense/revenue line (the fixture's 4000 account): reduced -> credit side
         rev_debit, rev_credit = _line_for(doc, "4000")
         assert rev_credit > 0 and rev_debit == 0, (
-            f"PURCHASE_CREDIT_NOTE must CREDIT the expense line (got debit={rev_debit}, credit={rev_credit})"
+            f"PURCHASE_CREDIT_NOTE must CREDIT the expense line "
+            f"(got debit={rev_debit}, credit={rev_credit})"
         )
 
         # GST input (1600): reduced -> credit side
         gst_debit, gst_credit = _line_for(doc, "1600")
         assert gst_credit > 0 and gst_debit == 0, (
-            f"PURCHASE_CREDIT_NOTE must CREDIT GST-input (got debit={gst_debit}, credit={gst_credit})"
+            f"PURCHASE_CREDIT_NOTE must CREDIT GST-input "
+            f"(got debit={gst_debit}, credit={gst_credit})"
         )
 
 
@@ -240,7 +259,10 @@ class TestF5ComputationDocumentTypes:
         )
         # A SENT quote has status in the F5 status filter but is NOT a posting type
         DocumentService.transition_status(
-            org_id=test_organisation.id, document_id=quote.id, new_status="SENT", user_id=test_user.id
+            org_id=test_organisation.id,
+            document_id=quote.id,
+            new_status="SENT",
+            user_id=test_user.id,
         )
         boxes = GSTCalculationService.get_f5_box_amounts(
             org_id=test_organisation.id,
@@ -256,7 +278,13 @@ class TestF5ComputationDocumentTypes:
 
     @pytest.mark.django_db
     def test_converted_quote_counts_once(
-        self, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period, posting_fixtures
+        self,
+        test_organisation,
+        test_user,
+        test_accounts,
+        test_tax_codes,
+        test_fiscal_period,
+        posting_fixtures,
     ):
         """Quote APPROVED by conversion + the converted invoice = ONE contribution, not two.
 
@@ -304,8 +332,12 @@ class TestF5ComputationDocumentTypes:
         )
         _approve(test_organisation, invoice, test_user)
         credit_note = _make_document(
-            test_organisation, test_accounts, test_tax_codes, test_user,
-            "SALES_CREDIT_NOTE", related_document=invoice,
+            test_organisation,
+            test_accounts,
+            test_tax_codes,
+            test_user,
+            "SALES_CREDIT_NOTE",
+            related_document=invoice,
         )
         _approve(test_organisation, credit_note, test_user)
 

@@ -55,17 +55,28 @@ def org():
     )
     Role.objects.create(org=org, name="Owner", description="Full access")
     UserOrganisation.objects.create(
-        user=user, org=org, role=Role.objects.get(org=org),
-        is_default=True, invited_at=date(2024, 1, 1), accepted_at=date(2024, 1, 1),
+        user=user,
+        org=org,
+        role=Role.objects.get(org=org),
+        is_default=True,
+        invited_at=date(2024, 1, 1),
+        accepted_at=date(2024, 1, 1),
     )
     fy = FiscalYear.objects.create(
-        org=org, label="FY2024",
-        start_date=date(2024, 1, 1), end_date=date(2024, 12, 31),
+        org=org,
+        label="FY2024",
+        start_date=date(2024, 1, 1),
+        end_date=date(2024, 12, 31),
         is_closed=False,
     )
     FiscalPeriod.objects.create(
-        org=org, fiscal_year=fy, label="Jan 2024", period_number=1,
-        start_date=date(2024, 1, 1), end_date=date(2024, 1, 31), is_open=True,
+        org=org,
+        fiscal_year=fy,
+        label="Jan 2024",
+        period_number=1,
+        start_date=date(2024, 1, 1),
+        end_date=date(2024, 1, 31),
+        is_open=True,
     )
     for doc_type, prefix in [
         ("SALES_INVOICE", "INV-"),
@@ -109,16 +120,30 @@ def accounts(org):
 def tax_codes(org):
     return {
         "SR": TaxCode.objects.create(
-            org=org, code="SR", description="Standard Rate",
-            rate=Decimal("0.0900"), is_input=False, is_output=True,
-            is_claimable=True, f5_supply_box=1, f5_tax_box=6,
-            is_active=True, effective_from=date(2024, 1, 1),
+            org=org,
+            code="SR",
+            description="Standard Rate",
+            rate=Decimal("0.0900"),
+            is_input=False,
+            is_output=True,
+            is_claimable=True,
+            f5_supply_box=1,
+            f5_tax_box=6,
+            is_active=True,
+            effective_from=date(2024, 1, 1),
         ),
         "TX": TaxCode.objects.create(
-            org=org, code="TX", description="Taxable Purchase",
-            rate=Decimal("0.0900"), is_input=True, is_output=False,
-            is_claimable=True, f5_purchase_box=5, f5_tax_box=7,
-            is_active=True, effective_from=date(2024, 1, 1),
+            org=org,
+            code="TX",
+            description="Taxable Purchase",
+            rate=Decimal("0.0900"),
+            is_input=True,
+            is_output=False,
+            is_claimable=True,
+            f5_purchase_box=5,
+            f5_tax_box=7,
+            is_active=True,
+            effective_from=date(2024, 1, 1),
         ),
     }
 
@@ -133,7 +158,9 @@ def _contact(org, document_type):
     )
 
 
-def _make_and_approve(org, accounts, tax_codes, user, document_type, account_code, tax_code, related_document=None):
+def _make_and_approve(
+    org, accounts, tax_codes, user, document_type, account_code, tax_code, related_document=None
+):
     """P14/H-4 contract update: credit notes carry the original invoice."""
     if related_document is not None:
         contact = related_document.contact
@@ -184,8 +211,7 @@ class TestDashboardGSTLiabilityIsReal:
         )
 
         assert liability["output_tax"] == Decimal("90.00"), (
-            f"one 1000.00 SR invoice must report 90.00 output tax "
-            f"(got {liability['output_tax']})"
+            f"one 1000.00 SR invoice must report 90.00 output tax (got {liability['output_tax']})"
         )
         assert liability["input_tax"] == Decimal("0.00")
         assert liability["net_gst"] == Decimal("90.00"), (
@@ -195,9 +221,17 @@ class TestDashboardGSTLiabilityIsReal:
     def test_credit_note_nets_the_liability(self, org, accounts, tax_codes):
         """An equal credit note nets the period's GST to zero (H-4 + C-1)."""
         cache.delete(f"dashboard:{org.id}")
-        invoice = _make_and_approve(org, accounts, tax_codes, _owner(org), "SALES_INVOICE", "4000", "SR")
+        invoice = _make_and_approve(
+            org, accounts, tax_codes, _owner(org), "SALES_INVOICE", "4000", "SR"
+        )
         _make_and_approve(
-            org, accounts, tax_codes, _owner(org), "SALES_CREDIT_NOTE", "4000", "SR",
+            org,
+            accounts,
+            tax_codes,
+            _owner(org),
+            "SALES_CREDIT_NOTE",
+            "4000",
+            "SR",
             related_document=invoice,
         )
 
@@ -206,8 +240,7 @@ class TestDashboardGSTLiabilityIsReal:
         )
 
         assert liability["output_tax"] == Decimal("0.00"), (
-            f"invoice + equal credit note must net output tax to 0 "
-            f"(got {liability['output_tax']})"
+            f"invoice + equal credit note must net output tax to 0 (got {liability['output_tax']})"
         )
 
     def test_claimable_purchase_reports_input_tax(self, org, accounts, tax_codes):
@@ -220,7 +253,6 @@ class TestDashboardGSTLiabilityIsReal:
         )
 
         assert liability["input_tax"] == Decimal("90.00"), (
-            f"one 1000.00 TX purchase must report 90.00 input tax "
-            f"(got {liability['input_tax']})"
+            f"one 1000.00 TX purchase must report 90.00 input tax (got {liability['input_tax']})"
         )
         assert liability["net_gst"] == Decimal("-90.00")

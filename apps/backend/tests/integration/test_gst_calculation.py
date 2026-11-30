@@ -166,7 +166,9 @@ def test_gst_iras_compliance_validation(auth_client, test_organisation):
 
 
 @pytest.mark.django_db
-def test_gst_f5_generation(auth_client, test_organisation, test_fiscal_period, test_accounts, test_tax_codes):
+def test_gst_f5_generation(
+    auth_client, test_organisation, test_fiscal_period, test_accounts, test_tax_codes
+):
     """Test F5 form generation."""
     from apps.core.models import GSTReturn
 

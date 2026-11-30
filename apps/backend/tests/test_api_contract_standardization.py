@@ -58,7 +58,7 @@ class TestAPIContractStandardization:
             org=test_organisation,
             code="9999",
             name="Search Test Account",
-            account_type="ASSET_CURRENT"
+            account_type="ASSET_CURRENT",
         )
         response = auth_client.get(f"/api/v1/{test_organisation.id}/accounts/search/?q=Search")
         assert response.status_code == status.HTTP_200_OK
@@ -91,14 +91,12 @@ class TestAPIContractStandardization:
         assert isinstance(response.data["results"], list)
 
     def test_bank_transaction_suggest_matches_contract(self, auth_client, test_organisation):
-        """GET /api/v1/{org_id}/banking/bank-transactions/{id}/suggest-matches/ - Should use 'results' and 'count'."""
+        """GET /api/v1/{org_id}/banking/bank-transactions/{id}/suggest-matches/
+        - Should use 'results' and 'count'."""
 
         # Create a COA account for the bank account
         gl_acc = Account.objects.create(
-            org=test_organisation,
-            code="1100",
-            name="Bank GL Account",
-            account_type="ASSET_CURRENT"
+            org=test_organisation, code="1100", name="Bank GL Account", account_type="ASSET_CURRENT"
         )
 
         bank_acc = BankAccount.objects.create(
@@ -109,17 +107,19 @@ class TestAPIContractStandardization:
             currency="SGD",
             gl_account=gl_acc,
             paynow_type=None,
-            paynow_id=None
+            paynow_id=None,
         )
         tx = BankTransaction.objects.create(
             org=test_organisation,
             bank_account=bank_acc,
             transaction_date=date.today(),
             amount=Decimal("100.00"),
-            description="Test Tx"
+            description="Test Tx",
         )
 
-        response = auth_client.get(f"/api/v1/{test_organisation.id}/banking/bank-transactions/{tx.id}/suggest-matches/")
+        response = auth_client.get(
+            f"/api/v1/{test_organisation.id}/banking/bank-transactions/{tx.id}/suggest-matches/"
+        )
         assert response.status_code == status.HTTP_200_OK
         assert "results" in response.data
         assert "count" in response.data

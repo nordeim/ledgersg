@@ -28,7 +28,9 @@ from tests.conftest import create_test_contact
 
 
 @pytest.fixture
-def payment_fixture(test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period):
+def payment_fixture(
+    test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
+):
     """A customer, a bank account, an approved 109.00 invoice (100 + 9% GST)."""
     org = test_organisation
 

@@ -191,7 +191,8 @@ class TestHugeOffsetP25:
     def test_huge_offset_is_a_typed_400_on_the_ledger(self, auth_client, pagination_fx):
         response = auth_client.get(_ledger_url(pagination_fx) + f"?limit=10&offset={self.HUGE}")
         assert response.status_code == status.HTTP_400_BAD_REQUEST, (
-            f"the huge offset must be a 400, got {response.status_code}: {getattr(response, 'data', '')}"
+            f"the huge offset must be a 400, got {response.status_code}: "
+            f"{getattr(response, 'data', '')}"
         )
         assert "offset" in str(response.data)
 
