@@ -183,6 +183,32 @@ today) now returns the creation-recognized slice — an invariant-level fix
 gated by the P48 pytest suite (the release-path entry identity: the payment's
 AR/AP recognition must equal its allocations' base total).
 
+## P65 Addendum — no API-surface change; the audit-log SECURITY DEFINER writer sprint (2026-12-01, session 150)
+
+**The P65 sprint touched no endpoint, request/response contract, or auth
+flow.** The runtime diff is the database layer (the schema v1.2.4 §19
+block — `audit.append_event`, a SECURITY DEFINER function with the
+org DERIVED from the audited subject, is now the ONLY INSERT path for
+`audit.event_log`; the INSERT policy is DROPPED, so direct INSERT by any
+non-superuser role is denied — closing the two shapes the §18 scoping
+left reachable: the NULL-org noise forgery and the set_config
+context-setting bypass, both proven live as `ledgersg_app`), the emission
+layer's migration to the `AuditEventLog.emit` helper (the 11 ORM sites
+drop their org_id argument; `_emit_auth_audit` sheds the P64 SET LOCAL
+machinery — invisible to API consumers), the new standing pytest gate,
+and the vitest per-glob coverage-tier bump. Every API surface documented
+here is byte-stable; CLI consumers (curl, the scripts) are unaffected.
+
+**Re-validated live this session (the shallow-recycle host, the §4 schema
+at v1.2.4 + §19 applied in place):** the health endpoint
+(`{"status": "healthy", "database": "connected", "version": "1.0.0"}`),
+the login envelope (`{user, tokens}`), and the LOGIN audit row
+still lands with its org on the :8001 app-role instance — now through
+the definer path (the emission's org is derived from the user's default
+membership inside `audit.append_event`). No endpoint reads
+`audit.event_log` (verified at P64 and unchanged) — the closure is
+DB-layer only.
+
 ## P64 Addendum — no API-surface change; the audit-policy scoping sprint (2026-12-01, session 148)
 
 **The P64 sprint touched no endpoint, request/response contract, or auth

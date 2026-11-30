@@ -228,7 +228,7 @@ psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev     -f database_schema.sql
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 ```
 
-Verify (a fresh v1.2.3 load carries 29 domain tables + 1 view in the
+Verify (a fresh v1.2.4 load carries 29 domain tables + 1 view in the
 seven domain schemas this query counts = 30; the token-blacklist (§15b)
 and Django framework tables (§15c) live in `public` and are NOT counted
 here — the count is 30 on any schema-load-only host. A database that
@@ -242,12 +242,18 @@ psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.columns WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND data_type='numeric' AND numeric_precision=19 AND numeric_scale=4;"
 # 47
-# P64/BE-M1 — the audit INSERT policy is SCOPED (v1.2.3 §18; pre-v1.2.3
-# it was WITH CHECK (TRUE) — the runtime role could fabricate audit rows
-# for ANY org):
+# P65/BE-M1 — the audit-log write surface is FULLY closed (v1.2.4 §19:
+# the SECURITY DEFINER writer audit.append_event is the ONLY INSERT path;
+# there is NO INSERT policy — direct INSERT by any non-superuser role is
+# denied. Pre-v1.2.4 the scoped policy still admitted two shapes, both
+# proven live as ledgersg_app: the NULL-org noise row and the
+# self-set-context org-attributed row):
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
-  "SELECT with_check FROM pg_policies WHERE schemaname='audit' AND tablename='event_log' AND policyname='rls_insert_event_log';"
-# expected: ((org_id IS NULL) AND (current_org_id() IS NULL)) OR (org_id = current_org_id())
+  "SELECT count(*) FROM pg_policies WHERE schemaname='audit' AND tablename='event_log' AND cmd='INSERT';"
+# 0
+psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
+  "SELECT p.proconfig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='audit' AND p.proname='append_event';"
+# {"search_path=pg_catalog, audit, public}
 ```
 
 **Existing database on schema ≤ v1.0.2?** Do not re-load. Apply the §16
@@ -285,15 +291,32 @@ teardown flush needs `django_session` / `django_admin_log` /
 database every transactional teardown errored out).
 
 **Existing database on schema v1.2.2 (pre-P64)?** Apply the §18 audit-
-INSERT-policy scoping block (idempotent — DROP + CREATE; the standing
-gate `apps/backend/tests/security/test_audit_log_insert_policy_p64.py`
-pins the shape):
+INSERT-policy scoping block, then §19 (both idempotent; the standing
+gates `apps/backend/tests/security/test_audit_log_insert_policy_p64.py`
+and `test_audit_log_secdef_writers_p65.py` pin the shapes):
 
 ```bash
 cd apps/backend
-sed -n '/^-- §18  AUDIT INSERT POLICY SCOPING/,/^-- VERSION CHANGELOG/p' database_schema.sql | grep -vE '^-- ' > /tmp/section18.sql
+sed -n '/^-- §18  AUDIT INSERT POLICY SCOPING/,/^-- §19/p' database_schema.sql | grep -vE '^-- ' > /tmp/section18.sql
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev     -f /tmp/section18.sql
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f /tmp/section18.sql
+```
+
+**Existing database on schema v1.2.3 (pre-P65)?** Apply the §19
+SECURITY-DEFINER-writer block (idempotent — CREATE OR REPLACE FUNCTION
++ DROP POLICY IF EXISTS; the emission layer calls it through
+`AuditEventLog.emit`):
+
+```bash
+cd apps/backend
+python3 - <<'PY'
+src = open('database_schema.sql').read()
+start = src.index('-- §19  AUDIT SECURITY-DEFINER WRITER')
+end = src.index('-- VERSION CHANGELOG', start)
+open('/tmp/section19.sql','w').write(src[start:end])
+PY
+psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev     -v ON_ERROR_STOP=1 -f /tmp/section19.sql
+psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -v ON_ERROR_STOP=1 -f /tmp/section19.sql
 ```
 
 **Never run `python manage.py makemigrations`** — schema changes are
@@ -345,7 +368,11 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-01 P64): 1207 passed, 0 failed, 5 skipped
+# expected (post-2026-12-01 P65): 1219 passed, 0 failed, 5 skipped
+# (+11 the P65 SECURITY-DEFINER-writer gates [the §19 definer path, the
+#  closed direct-INSERT shapes, the guards] + the version-gate pin move
+#  v1.2.3 -> v1.2.4; at P64 the count was 1207 = 1199 + the 7 audit-policy
+#  gates + the version-gate split)
 # (+7 the P64 audit-policy gates [the §18 scoped INSERT+SELECT policies,
 #  the emission contract] + the version-gate split that moved the pin to
 #  v1.2.3; the historical counts follow:)
@@ -984,6 +1011,23 @@ python ../../scripts/rls_smoke.py --base http://127.0.0.1:8001
 #   psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
 #     "SELECT org_id IS NOT NULL FROM audit.event_log WHERE action='LOGIN'
 #      ORDER BY id DESC LIMIT 1;"   # t (a row, carrying its org)
+#
+# P65/BE-M1 — the closure went further: direct INSERT into audit.event_log
+# is policy-denied for the runtime role entirely (NO INSERT policy, v1.2.4
+# §19) and the emission lands through the SECURITY DEFINER writer
+# audit.append_event (the org derived from the audited subject). The same
+# live-login check above still proves the production-shaped path; while
+# you are there, prove the closed surfaces (both REJECTED with
+# "row-level security"):
+#   PGPASSWORD=CHANGE_ME_IN_PRODUCTION psql -h 127.0.0.1 -U ledgersg_app \
+#     -d ledgersg_dev -c "INSERT INTO audit.event_log (org_id, action,
+#     entity_schema, entity_table, entity_id) VALUES (NULL, 'CREATE',
+#     'core', 'app_user', gen_random_uuid());"
+#   PGPASSWORD=CHANGE_ME_IN_PRODUCTION psql -h 127.0.0.1 -U ledgersg_app \
+#     -d ledgersg_dev -c "BEGIN; SELECT set_config('app.current_org_id',
+#     '<any-org-uuid>', true); INSERT INTO audit.event_log (org_id, action,
+#     entity_schema, entity_table, entity_id) VALUES ('<any-org-uuid>',
+#     'CREATE', 'core', 'app_user', gen_random_uuid()); ROLLBACK;"
 ```
 
 ### 12.4 Email (SMTP)
@@ -1028,7 +1072,10 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              /admin/ via ENABLE_ADMIN; the API never touches them)
 #   v1.2.2   → apply §18 (the scoped audit INSERT + SELECT policies,
 #              v1.2.3 — the WITH CHECK (TRUE) forgery surface closed;
-#              idempotent DROP+CREATE, see §4's verification query)
+#              idempotent DROP+CREATE, see §4's verification query), then §19
+#   v1.2.3   → apply §19 (the SECURITY DEFINER writer + the INSERT policy
+#              drop, v1.2.4 — the full write-surface closure; the emission
+#              layer calls audit.append_event through AuditEventLog.emit)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
@@ -1096,6 +1143,36 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
 
+
+This revision
+(2026-12-01, session 150 / P65) was re-verified on a SHALLOW-recycle
+sandbox — the lightest class since P49: the repo, the PG binaries + data
+dir + socket, Redis, the backend venv AND node_modules all SURVIVED the
+recycle; only the daemonised stack died, and the §1–§11 path shrank to
+the stack re-daemonisation + the substrate reset — every P64 baseline
+number reproduced exactly before any change (pytest 1207P/5S · p62 5/5 ·
+p63 4/4 · the lint gates 0 · mypy 859/859 · vitest 786/786 at the P64
+ratchet · tsc/eslint 0 · build + prod-CSP 5/5 · e2e:full 53/53 ·
+CI-shape 15P/38S · rls 13/13 · mobile-nav 17/17 + translate PASS ·
+RESET OK 12/0/1417.00). The P65 headline: the audit-log write surface
+FULLY closed — two app-role-reachable shapes remained open under the
+§18 scoped policy (both proven live: the NULL-org noise forgery, row id
+716; the set_config context-setting bypass), and the §19 closure
+(schema v1.2.4) makes audit.append_event (SECURITY DEFINER, the
+log_change search_path discipline) the ONLY INSERT path: the org is
+DERIVED from a live whitelisted subject row — the entity itself, or the
+bank_account/payment anchor for the import-batch and post-delete shapes
+— never a caller-supplied parameter, never the tenant context; the
+INSERT policy is DROPPED (direct INSERT denied for every non-superuser
+shape); the emission layer migrates to AuditEventLog.emit (the 11 ORM
+sites; _emit_auth_audit sheds the P64 SET LOCAL machinery). The new
+standing gate tests/security/test_audit_log_secdef_writers_p65.py
+(11 scenarios) + the P64 gate's now-inverted scenarios updated in place.
+§4's verification queries now expect NO INSERT policy + the pinned
+append_event proconfig; §13's ladder gains the v1.2.3 → §19 line; §7's
+expected count moves to 1219; §12.3 gains the two REJECTED-forgery live
+checks. The vitest per-glob coverage tiers raised at the engine-measured
+floor (lib/hooks/app — the P64 register's json-aggregation follow-up).
 
 This revision
 (2026-11-30, session 136 / P58) was re-verified on a FULLY-RECYCLED fresh

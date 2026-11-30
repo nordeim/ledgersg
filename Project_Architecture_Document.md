@@ -1,8 +1,24 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.51.0
+> **Version**: 3.52.0
 > **Last Updated**: 2026-12-01
+> **P65 note**: the audit-log write surface FULLY closed — the schema v1.2.4 §19 SECURITY DEFINER writer.
+> Two app-role-reachable shapes remained open under the v1.2.3 §18 scoping (both proven live as
+> ledgersg_app, session 150): the NULL-org noise forgery (a direct INSERT with an arbitrary
+> action/entity/payload landed, row id 716) and the context-setting bypass (set_config + a
+> matching INSERT satisfied the scoped policy itself — its ground truth is caller-controllable).
+> The fix: `audit.append_event` (SECURITY DEFINER, the log_change search_path discipline) is the
+> ONLY INSERT path, with the org DERIVED from a live whitelisted subject row — the audited entity
+> itself (or the bank_account/payment anchor for the import-batch and post-delete shapes), the
+> acting user's default membership for the LOGIN/LOGOUT auth shape — never a caller-supplied
+> parameter, never the tenant context; the INSERT policy is DROPPED (direct INSERT denied for
+> every non-superuser shape); the emission layer migrates to the `AuditEventLog.emit` helper (the
+> 11 ORM sites; `_emit_auth_audit` sheds the P64 SET LOCAL machinery). Standing gate
+> `tests/security/test_audit_log_secdef_writers_p65.py` (RED 9/11 → GREEN 11/11) + the live
+> proofs (both forgeries REJECTED as ledgersg_app; a live login on :8001 lands its LOGIN row
+> with the org through the definer path; rls_smoke 13/13; the suite 1219P/5S). Zero API/frontend
+> changes. See `docs/REMEDIATION_PLAN_2026-12-01_P65.md`.
 > **P64 note**: the audit-log INSERT forgery surface — the schema v1.2.3 §18 scoping.
 > The audit.event_log INSERT policy was WITH CHECK (TRUE) — the runtime role could
 > fabricate audit rows for ANY org (proven live as ledgersg_app, session 148); and

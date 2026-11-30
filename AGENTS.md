@@ -2,9 +2,36 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-01 — P64 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P64 and the README status table for the
-live numbers. P64 closed the audit-log INSERT forgery surface — run on the
+Current Status (2026-12-01 — P65 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P65 and the README status table for the
+live numbers. P65 closed the audit-log write surface FULLY (the schema
+v1.2.4 §19 SECURITY DEFINER writer — run on a SHALLOW recycle: the repo,
+PG [binaries + data + socket], Redis, the venv and node_modules all
+survived; the stack re-daemonised and every P64 baseline number
+reproduced exactly BEFORE any change). M1: two app-role-reachable shapes
+remained open under the §18 scoping, both PROVEN LIVE — the NULL-org
+noise forgery (a direct INSERT with arbitrary action/entity/payload
+landed as row id 716) and the context-setting bypass (set_config +
+a matching INSERT satisfied the §18 policy's own scoped branch — the
+ground truth the policy compares against is caller-controllable); the
+fix: audit.append_event (SECURITY DEFINER, the log_change search_path
+discipline) is the ONLY INSERT path, the org DERIVED from a live
+whitelisted subject row (the entity itself; or the bank_account/payment
+anchor for the import-batch and post-delete shapes; or the acting user's
+default membership for the LOGIN/LOGOUT auth shape) — never a
+caller-supplied parameter, never the tenant context; the INSERT policy
+is DROPPED (direct INSERT denied for every non-superuser shape); the
+emission layer migrates to AuditEventLog.emit (the 11 ORM sites drop
+their org_id argument; _emit_auth_audit sheds the P64 SET LOCAL
+machinery); the standing gate tests/security/
+test_audit_log_secdef_writers_p65.py (RED 9/11 → GREEN 11/11,
+CI-wired the day it is born) + the P64 gate's inverted scenarios
+strengthened in place. M2: the vitest per-glob coverage tiers raised at
+the engine-measured floor (lib/hooks/app — the registered
+json-aggregation follow-up). M3: the corpus truth pass (DEPLOYMENT §4/
+§7/§12.3/§13/§16, the API guide addendum, the .env.example P65 entry).
+The prior sprint's story follows (P64 closed the audit-log INSERT
+forgery surface — run on the
 SIXTH recycle (the DEEPEST class since P49: the repo, the venv,
 node_modules, Redis AND the PG binaries + data dir were all taken; the
 §1–§11 fresh-host path ran end-to-end from nothing and every P63
