@@ -7,6 +7,8 @@ Testing settings for LedgerSG API.
 - Synchronous Celery
 """
 
+import os
+
 from decouple import config
 
 from .base import *
@@ -33,11 +35,23 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
 # CI generates a per-run value; local dev uses the documented defaults).
 # P13/B-7 copy-on-write: rebind a fresh DATABASES structure instead of
 # mutating base's dicts in place (the P10 crash class).
+#
+# P62/BE-C1: DB_NAME reads the ENVIRONMENT ONLY (os.environ.get), never
+# decouple — decouple's AutoConfig walks up from config/settings/ and stops
+# at the FIRST .env, and the documented dev apps/backend/.env carries
+# DB_NAME=ledgersg_dev, which silently retargeted the suite (and pytest's
+# no-flag default test-DB creation) at the DEV database: a bare `pytest`
+# dropped ledgersg_dev and migrated an empty shell in its place (proven by
+# execution twice, session 144). CI sets DB_NAME in the environment
+# (ci.yml: test_ledgersg_dev) — honored identically by the env-only read;
+# locally the default test_ledgersg_dev applies regardless of any .env.
+# The other DB_* credentials keep the decouple read (env vars win first,
+# and the .env values match the documented defaults).
 DATABASES = {
     **DATABASES,
     "default": {
         **DATABASES["default"],
-        "NAME": config("DB_NAME", default="test_ledgersg_dev"),
+        "NAME": os.environ.get("DB_NAME", "test_ledgersg_dev"),
         "USER": config("DB_USER", default="ledgersg"),
         "PASSWORD": config(
             "DB_PASSWORD", default="ledgersg_secret_to_change"
@@ -48,7 +62,7 @@ DATABASES = {
         # cannot create tables for managed=False models — the schema is loaded
         # via psql in CI/docs, so the test DB must be the schema-loaded one).
         "TEST": {
-            "NAME": config("DB_NAME", default="test_ledgersg_dev"),
+            "NAME": os.environ.get("DB_NAME", "test_ledgersg_dev"),
         },
     },
 }
