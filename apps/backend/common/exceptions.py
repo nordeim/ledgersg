@@ -13,8 +13,16 @@ from rest_framework.views import exception_handler
 logger = logging.getLogger(__name__)
 
 
-class LedgerSGException(Exception):
-    """Base exception for all LedgerSG errors."""
+class LedgerSGException(Exception):  # noqa: N818 — P61 decision: KEEP the name
+    """Base exception for all LedgerSG errors.
+
+    The P61 decision on the registered N818 finding (rename to
+    *Error suffix): the name is the project's own public exception
+    vocabulary — every API guide example, every `except` clause and
+    every test asserts `LedgerSGException` (18 usages). A rename is
+    18-file churn with zero behavioral value; the finding is closed
+    here, documented, not deferred.
+    """
 
     default_message = "An error occurred"
     default_code = "error"

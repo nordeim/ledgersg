@@ -183,6 +183,18 @@ today) now returns the creation-recognized slice — an invariant-level fix
 gated by the P48 pytest suite (the release-path entry identity: the payment's
 AR/AP recognition must equal its allocations' base total).
 
+## P61 Addendum — no API-surface change; the gate-tooling sprint (2026-11-30, session 142)
+
+**The P61 sprint touched no endpoint, request/response contract, or auth
+flow.** The diff is the mypy ratchet's no-mypy false-green fix (a gate
+tool), the scripts-tree lint register (the wrap scripts + the two probes),
+the `make lint-scripts` class set, and ONE documented `# noqa: N818` line
+in `common/exceptions.py` — the DECISION to keep the `LedgerSGException`
+name (it is this guide's own vocabulary: every example that catches a
+domain error catches `LedgerSGException`; the 18-usage rename would churn
+the guide for zero behavioral value). Every API surface documented here
+is byte-stable; CLI consumers (curl, the scripts) are unaffected.
+
 ## P59 + P60 Addendum — no API-surface change; the CI blind spot + the truth-completion (2026-11-30, sessions 138/140)
 
 **Neither the P59 nor the P60 sprint touched any endpoint, request/

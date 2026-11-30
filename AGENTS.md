@@ -2,8 +2,8 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-11-30 — P60 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P60 and the README status table for the
+Current Status (2026-11-30 — P61 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P61 and the README status table for the
 live numbers. P59 closed the mobile-nav CI blind spot — the no-backend
 route-mocked e2e spec (15 no-backend tests now gate every push; the live
 e2e:full 53/53; the standalone audit 17/17 + translate PASS) + the vitest
@@ -14,9 +14,14 @@ S110 polish 4→0 + the mypy shrink 860→859 (honestly re-pinned). P60
 caught P59's own shipped tsc regression (the unused @ts-expect-error —
 TS2578, deleted), wrote the missing P59 report, closed the tests-tree
 E501 register (76→0 — ruff E501 is 0 across the WHOLE tree), and
-completed the docs truth pass. The live gate baseline: pytest 1199P/5S ·
+completed the docs truth pass. P61 closed the ratchet's no-mypy false
+green (an interpreter with NO mypy printed "RATCHET OK — 0/859" — the
+rc=1-with-zero-findings shape is now a hard FAIL, the probe's S4) +
+the scripts E501 register to 0 + lint-scripts gating E501/S110 + the
+N818 decision (keep the name, documented noqa — ruff production 0).
+The live gate baseline: pytest 1199P/5S ·
 vitest 786/786 · tsc 0 · eslint 0 · lint-mech 0 · lint-scripts 0 ·
-lint-mypy 859/859 · ruff production 1 (the registered N818) · e2e
+lint-mypy 859/859 · ruff production 0 (the N818 decision) · e2e
 no-backend 15P/38S · e2e:full 53/53 · rls_smoke 13/13. The detailed
 sections between this header and the P0-patterns appendix are HISTORICAL
 — written 2026-03-08; treat their counts as superseded.)

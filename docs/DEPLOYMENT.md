@@ -19,7 +19,11 @@ The P58 headlines: the gate's own truths (the mypy ratchet now runs from
 ANY interpreter — `sys.executable -m mypy` — so the CI step can actually
 run on the GitHub runner, and a crashed mypy is a hard FAIL instead of a
 false-green 0; `make lint-mypy` exit 0 at 860 — the pin P59 later shrank
-honestly to **859** via the invoicing/tasks.py `list[str]` params) + the
+honestly to **859** via the invoicing/tasks.py `list[str]` params; P61
+closed the seam's last sibling: an interpreter with NO mypy prints
+"RATCHET OK — 0/859" because `python -m mypy` exits rc=1 with zero
+stdout — the fix makes the rc=1-with-zero-findings shape a hard FAIL,
+provable by scripts/p57-probe-mypy-gate.py S4) + the
 compactor's
 reversal-partner contract delivered (the pointer-following closure + the
 two-phase JE delete around `chk_reversal_consistency` + the reset gate's
@@ -357,9 +361,12 @@ host), then the live gates on the provisioned stack: e2e 46/46 ·
 rls_smoke 13/13 as `ledgersg_app` (the :8001 instance per §12.3) ·
 mobile-nav 17/17 + the translate probe PASS (the forty-eighth settlement)
 · `make lint-mechanical` green (the closed ruff classes at 0 across the
-whole tree) · `make lint-scripts` green (P59: the same closed classes
-over the repo's scripts/ tree) · ruff E501 0 across the whole tree
-(P59 production 37 + P60 tests 76) · the no-backend e2e subset 15
+whole tree) · `make lint-scripts` green (P59: the closed classes over the repo's
+scripts/ tree; P61: the set grows to E501+S110+SIM105+F541 — the
+scripts register is 0 AND gated; the wrap scripts carry file-level
+`# ruff: noqa: E501`, their long lines ARE the wrap-pair data) ·
+ruff E501 0 across the whole tree (P59 production 37 + P60 tests 76 +
+P61 scripts 27) · the no-backend e2e subset 15
 passed / 38 skipped (P59: the mobile-nav contract now gates every push)
 · build:server + the prod-CSP smoke 5/5 · the credit-note
 InvoiceNow contract live-verified (the real demo credit note queues

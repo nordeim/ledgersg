@@ -5,6 +5,18 @@
 > **Last Updated**: 2026-11-30
 > **P57 note**: the typing gate + the cross-universe cache truth: the mypy ratchet (`scripts/mypy_ratchet.py` + `make lint-mypy` + the CI step) pins the strict-mode production-scope mass at **860** (measured 898 this sprint; the config/ tree annotation-clean — the first slice; the pin may only move DOWN), with the documented `pyproject.toml` suppressions carrying the two contract-shaped classes (the un-stubbed imports; the split-settings star-import pass-through). The compactor's dashboard-cache invalidation now sweeps **both dev Redis universes** (db 0 and db 1 — the runserver convention vs the settings default) so the post-compaction mirror holds regardless of which REDIS_URL the server runs under. Zero API/schema changes.
 > **P56 note**: the cold-reload silence (the registered INFO-45-1, closed eleven sprints after its registration): the boot's cold-reload sequence is now **refresh-first** — when the session_hint evidence exists but the in-memory access token is gone (every full page reload — the token is never persisted, the zero-JWT-exposure mandate), `fetchWithAuth` pre-refreshes before firing, so `/auth/me/` carries a fresh token instead of eating a 401 (measured: 2 noisy 401s per StrictMode double-mounted boot → 0; 38 requests → 35). The `sessionKnownDead` flag (reset by `setAccessToken` AND `clearAuth`) keeps the dead-session path at exactly one refresh POST. The first production `src/` change since P44 — exactly one file, `src/lib/api-client.ts`; the tests moved with the contract (vitest 783/93 files, e2e 49). Zero production source files beyond it — see `docs/REMEDIATION_PLAN_2026-11-30_P56.md`.
+> **P61 note**: the ratchet's last false green — the no-mypy interpreter. Running the mypy
+> ratchet under an interpreter that cannot import mypy printed "RATCHET OK — 0/859" and exited 0
+> (`python -m mypy` with no module: rc=1, "No module named mypy" on stderr, ZERO stdout — the
+> P58-C2 crash guard `rc not in (0,1)` does not catch it; 0 error lines <= the pin passed). The
+> fix: an rc=1 run with ZERO ` error: ` lines is a hard FAIL (a real rc=1 from this strict
+> config ALWAYS carries findings — the pin is 859 of them) + the latent NameError (the
+> unbound `exc`) closed + the probe's S4 (the no-mypy interpreter fails loud — 4/4). Plus the
+> scripts-tree E501 register to 0 (~27 genuine lines; the wrap scripts' data pairs noqa'd),
+> `make lint-scripts` now gating E501/S110/SIM105/F541, and the N818 decision (keep
+> `LedgerSGException` — the documented noqa; **ruff production 0**). See
+> `docs/REMEDIATION_PLAN_2026-11-30_P61.md`.
+>
 > **P60 note**: the truth-completion sprint — P59's own shipped tsc regression caught (the unused
 > `@ts-expect-error` in the vitest compiled-CSS companion — Tailwind 4.2.1 DOES ship types for
 > `compile()`, so the directive was unused and `tsc --noEmit` failed TS2578; the P59 session ran
