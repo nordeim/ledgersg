@@ -193,6 +193,38 @@ def compact(org, dry_run: bool) -> int:
         print("[compactor] dashboard cache invalidated for the compacted book")
     except Exception as exc:  # the mirror refresh is best-effort, not silent
         print(f"[compactor] WARNING — dashboard cache invalidation failed: {exc}")
+    # P57/BE-P57-M2 — the CROSS-UNIVERSE sweep. The invalidation above
+    # deletes from THIS process's configured cache (the settings' default
+    # REDIS_URL db 1 when the spawn env carries no REDIS_URL) while the
+    # dev stack's runserver convention starts with REDIS_URL db 0 — the
+    # delete then lands in a universe the server never reads, and the
+    # p53's post-compaction mirror assertion reads a stale drift-era
+    # entry for its whole 5-minute TTL (deterministically reproduced on
+    # the fresh-empty-Redis host; the recovered hosts of the earlier
+    # sessions passed only by TTL timing luck). Sweep BOTH dev universes
+    # with the raw key Django's RedisCache formats (":1:" + key, the
+    # default version prefix) so the invalidation lands regardless of
+    # which REDIS_URL convention the server runs under.
+    try:
+        import redis as redis_lib
+
+        raw_key = f":1:dashboard:{org.id}"
+        for db_num in (0, 1):
+            try:
+                client = redis_lib.Redis(
+                    host="127.0.0.1", port=6379, db=db_num, socket_connect_timeout=2
+                )
+                deleted = client.delete(raw_key)
+                print(
+                    f"[compactor] raw dashboard-cache key deleted in redis db {db_num}: {deleted}"
+                )
+            except Exception as exc:  # per-universe, best-effort, logged
+                print(f"[compactor] redis db {db_num} unreachable — skipped ({exc})")
+    except ImportError:
+        print(
+            "[compactor] WARNING — redis-py unavailable: the raw cross-universe "
+            "dashboard-cache sweep skipped (the configured-universe delete above ran)"
+        )
     print(
         f"[compactor] deleted: {deleted_docs} documents (+lines), "
         f"{deleted_payments} payments (+allocations), {deleted_entries} journal entries (+lines)"

@@ -11,10 +11,11 @@ from contextlib import suppress
 from django.conf import settings
 from django.contrib import admin
 from django.db import connection
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.urls import include, path
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
 
 logger = logging.getLogger("ledgersg")
 
@@ -39,7 +40,7 @@ else:
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
-def health_check(request):
+def health_check(request: Request) -> HttpResponse:
     """
     Health check endpoint.
 
@@ -77,7 +78,7 @@ def health_check(request):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
-def api_root(request):
+def api_root(request: Request) -> HttpResponse:
     """
     API root endpoint.
 
@@ -158,4 +159,3 @@ urlpatterns = debug_urlpatterns + [
 # network); production and testing boot with it OFF.
 if getattr(settings, "ENABLE_ADMIN", False):
     urlpatterns.append(path("admin/", admin.site.urls))
-

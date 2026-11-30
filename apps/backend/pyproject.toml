@@ -133,6 +133,35 @@ show_error_codes = true
 [tool.django-stubs]
 django_settings_module = "config.settings.development"
 
+# P57/BE-M1 — the mypy ratchet's documented suppressions (each contract's
+# single documented place, exactly like the ruff per-file-ignores block
+# above):
+[[tool.mypy.overrides]]
+# 1. The un-stubbed third-party imports (the standard stubs-missing
+#    practice: decouple, celery, debug_toolbar ship no py.typed marker).
+module = ["decouple", "celery", "celery.signals", "debug_toolbar"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# 1b. celery ships no stubs, so @app.task / @setup_logging.connect are
+#     Any-typed decorators — strict mode's untyped-decorator fires on
+#     exactly these two; suppressed for this one file.
+module = "config.celery"
+disable_error_code = ["untyped-decorator"]
+
+[[tool.mypy.overrides]]
+# 2. The split-settings star-import contract (P30/BE-P30-H1):
+#    config/settings/*.py derive from `from .base import *` — the star
+#    import is the mechanism that flows EVERY base setting (and every
+#    FUTURE base addition) into the derived modules. mypy cannot follow
+#    a star import, so the name-defined findings it reports there are
+#    contract-shaped, not defects (the same rationale that keeps
+#    F403/F405 suppressed for these files in ruff); the index/dict-item
+#    artifacts are the decouple-typed values flowing through the same
+#    pass-through. Suppressed HERE and only here.
+module = "config.settings.*"
+disable_error_code = ["name-defined", "index", "dict-item"]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

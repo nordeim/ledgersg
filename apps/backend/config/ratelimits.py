@@ -21,19 +21,20 @@ budget moves.
 """
 
 from django.conf import settings
+from django.http import HttpRequest
 
 
-def login_ip(group, request) -> str:
+def login_ip(group: str, request: HttpRequest) -> str:
     """Per-IP login rate (settings knob; default 10/minute)."""
     return settings.LOGIN_RATELIMIT_IP
 
 
-def login_user(group, request) -> str:
+def login_user(group: str, request: HttpRequest) -> str:
     """Per-user (or IP fallback) login rate (settings knob; default 30/minute)."""
     return settings.LOGIN_RATELIMIT_USER
 
 
-def refresh_ip(group, request) -> str:
+def refresh_ip(group: str, request: HttpRequest) -> str:
     """Per-IP refresh rate (P6/E-1 settings knob; default 20/minute).
 
     The refresh decorator referenced a hardcoded literal, so the full
@@ -44,7 +45,7 @@ def refresh_ip(group, request) -> str:
     return settings.REFRESH_RATELIMIT_IP
 
 
-def register_ip(group, request) -> str:
+def register_ip(group: str, request: HttpRequest) -> str:
     """Per-IP register rate (P11 live-gate settings knob; default 5/hour).
 
     Same class as the refresh knob: the register decorator carried a

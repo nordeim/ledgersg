@@ -14,6 +14,7 @@ help:
 	@echo "  make lint-mechanical - Ruff gate: closed classes at 0, whole tree (P30+P31)"
 	@echo "  make format       - Run ruff formatter"
 	@echo "  make typecheck    - Run mypy"
+	@echo "  make lint-mypy    - Mypy ratchet gate: the shrink-only pin (P57/BE-M1)"
 	@echo "  make migrate      - Run Django migrations"
 	@echo "  make shell        - Django shell with IPython"
 	@echo "  make celery       - Start Celery worker"
@@ -62,6 +63,15 @@ format-check:
 
 typecheck:
 	mypy apps common config
+
+# P57/BE-M1 — the mypy ratchet: the shrink-only gate over the PRODUCTION
+# scope (apps common config, /tests/ excluded — the two-tree convention).
+# The pin lives in scripts/.mypy_baseline (repo root); the count may NEVER
+# grow — a shrink sprint re-pins DOWNWARD via --update-baseline.
+# `make typecheck` above stays the developer-facing full-strict report;
+# this target is the GATE (exit 0 at <= pin, exit 1 on any regression).
+lint-mypy:
+	python3 ../../scripts/mypy_ratchet.py
 
 # Database
 # P11/M-13: the SQL-First architecture forbids migrations — the schema is

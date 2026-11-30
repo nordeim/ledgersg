@@ -6,7 +6,7 @@ Auto-discovers tasks from all apps/ modules.
 
 import os
 
-from celery import Celery
+from celery import Celery, Task
 from celery.signals import setup_logging
 
 # Set the default Django settings module
@@ -23,13 +23,13 @@ app.autodiscover_tasks()
 
 
 @app.task(bind=True, ignore_result=True)
-def debug_task(self):
+def debug_task(self: Task) -> None:
     """Debug task to verify Celery is working."""
     print(f"Request: {self.request!r}")
 
 
 @setup_logging.connect
-def config_loggers(*args, **kwargs):
+def config_loggers(*args: object, **kwargs: object) -> None:
     """Configure logging for Celery workers."""
     from logging.config import dictConfig
 
