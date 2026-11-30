@@ -183,6 +183,21 @@ today) now returns the creation-recognized slice — an invariant-level fix
 gated by the P48 pytest suite (the release-path entry identity: the payment's
 AR/AP recognition must equal its allocations' base total).
 
+## P59 + P60 Addendum — no API-surface change; the CI blind spot + the truth-completion (2026-11-30, sessions 138/140)
+
+**Neither the P59 nor the P60 sprint touched any endpoint, request/
+response contract, or auth flow.** P59's changes are test-tree + tooling
+(the no-backend `e2e/mobile-nav-ci.spec.ts` — route-mocked auth, not a
+backend change; the vitest compiled-CSS companion; `make lint-scripts`;
+the E501 line-wraps; the S110 debug-log polish — the fail-closed
+postures unchanged, pytest 1199P/5S). P60's are one frontend test-file
+line (the unused `@ts-expect-error` deletion), tests-tree line-wrapping,
+and docs. Every API surface documented here is byte-stable; CLI
+consumers (curl, the scripts) are unaffected. The one consumer-visible
+truth worth recording: **the CI e2e set now runs the mobile-nav contract
+on every push** (15 no-backend tests; the live `e2e:full` is 53 specs) —
+nothing about the API changed, but the regression net is wider.
+
 ## P57 Addendum — no API-surface change; the typing gate + the tooling-side cache fix (2026-11-30, session 132)
 
 **The P57 sprint touched no endpoint, no request/response contract, and

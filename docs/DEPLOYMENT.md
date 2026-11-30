@@ -18,7 +18,9 @@ canonical 12/0/aged 1417.00 — every documented count reproduced exactly.
 The P58 headlines: the gate's own truths (the mypy ratchet now runs from
 ANY interpreter — `sys.executable -m mypy` — so the CI step can actually
 run on the GitHub runner, and a crashed mypy is a hard FAIL instead of a
-false-green 0; `make lint-mypy` exit 0 at 860) + the compactor's
+false-green 0; `make lint-mypy` exit 0 at 860 — the pin P59 later shrank
+honestly to **859** via the invoicing/tasks.py `list[str]` params) + the
+compactor's
 reversal-partner contract delivered (the pointer-following closure + the
 two-phase JE delete around `chk_reversal_consistency` + the reset gate's
 new journal-entry assertions) + the GC's blast-radius guards + the ruff
@@ -38,7 +40,8 @@ databases, the roles AND the demo substrate intact), then Redis
 reinstalled rootless per §5, the venv + node_modules + chromium-1208
 rebuilt, the stack up, the substrate reset. The P57 headlines: the mypy
 ratchet (the register's standing precondition — the shrink-only pin at
-860 over the production scope, `make lint-mypy` + the CI step) and the
+860 [P59: 859] over the production scope, `make lint-mypy` + the CI
+step) and the
 compactor's cross-universe dashboard-cache sweep (the invalidation now
 lands in BOTH dev Redis dbs — the settings default db 1 and the
 runserver convention db 0 — so the post-compaction mirror holds). The
@@ -352,9 +355,13 @@ command depends on)**, the §9 web tree + `npm install` + the substrate
 bootstrap script run — every step walked and re-verified on a fresh
 host), then the live gates on the provisioned stack: e2e 46/46 ·
 rls_smoke 13/13 as `ledgersg_app` (the :8001 instance per §12.3) ·
-mobile-nav 17/17 + the translate probe PASS (the forty-fifth settlement)
+mobile-nav 17/17 + the translate probe PASS (the forty-eighth settlement)
 · `make lint-mechanical` green (the closed ruff classes at 0 across the
-whole tree) · build:server + the prod-CSP smoke 5/5 · the credit-note
+whole tree) · `make lint-scripts` green (P59: the same closed classes
+over the repo's scripts/ tree) · ruff E501 0 across the whole tree
+(P59 production 37 + P60 tests 76) · the no-backend e2e subset 15
+passed / 38 skipped (P59: the mobile-nav contract now gates every push)
+· build:server + the prod-CSP smoke 5/5 · the credit-note
 InvoiceNow contract live-verified (the real demo credit note queues
 200/QUEUED with a pollable transmission log). The prior revision
 (session 72 / P37) re-verified the guide against the then-current
