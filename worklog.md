@@ -1,5 +1,91 @@
 # LedgerSG — Worklog
 
+## 2026-11-30 — Session 142 / P61 — The Ratchet's Last False Green (The No-Mypy Interpreter + The Scripts Register to Zero)
+
+**Base:** `a3365cab` (main — post-P60, the user's session-log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-11-30_P61.md` · **Commits:**
+`611419dd` (plan) → `d0226b88` (the ratchet fix + the scripts batch) →
+`0ac27730` (the N818 decision + the docs batch) → the final pushes.
+
+### The environment (the THIRD full recycle since P49)
+
+The sandbox took the repo, the venv, node_modules and Redis; the PG
+data dir + the PG 17 binaries + the deb cache survived. Rebuilt: the
+clone @a3365cab → the §3 repair (the runtime subdirs INCLUDING the
+nested pg_logical/snapshots — the checkpoint died on the missing
+subdirectory) → Redis 7.0.15 (redis-server is a SYMLINK into
+redis-tools; both debs + liblzf1 needed) → the venv → npm ci → the
+daemonised stack. Baseline reproduced exactly: 1199P/5S · mech 0 ·
+scripts 0 · mypy 859/859 · ruff 1 (N818) · vitest 786/786 (94) ·
+tsc 0 · eslint 0 · mobile-nav 17/17 + translate PASS · rls 13/13 ·
+e2e:full 53/53.
+
+### The audit headline: the ratchet's no-mypy false green — proven by execution
+
+`/usr/bin/python3 scripts/mypy_ratchet.py` (an interpreter with NO
+mypy) printed **"RATCHET OK — 0/859"** and exited 0. `python -m mypy`
+with no module exits rc=1 with "No module named mypy" on stderr and
+NOTHING on stdout; the P58-C2 crash guard (`rc not in (0,1)`) does
+not catch it, so 0 error lines <= the pin passed — the exact P58-C2
+defect class (a gate passing while measuring nothing) one seam
+deeper, and the MORE LIKELY CI shape (a skipped dev-extras install).
+Plus the latent NameError: the handler's `raise SystemExit(1) from
+exc` referenced an unbound `exc`.
+
+### The fixes (TDD, RED-first)
+
+- **P61-C1** the ratchet: an rc=1 run with ZERO ` error: ` lines is
+  a hard FAIL (a real rc=1 from this strict config ALWAYS carries
+  findings — the pin itself is 859 of them), stderr surfaced; the
+  `except FileNotFoundError as exc` binding. RED: the /usr/bin/python3
+  probe OK-at-0 on the base tree; GREEN: exit 1 with the loud
+  message; the healthy venv run 859/859 unchanged. **The probe gains
+  S4** (the no-mypy interpreter fails loud) — p57 probe 4/4.
+- **P61-M2** the scripts-tree E501 register CLOSED: the ~27 genuine
+  lines hand-wrapped (`scripts/p61_wrap_e501_scripts.py` — exact
+  string pairs bottom-up; the first comma-boundary attempt broke an
+  f-string and was REVERTED, the lesson encoded in the docstring);
+  the three wrap scripts carry file-level `# ruff: noqa: E501`
+  (their long lines ARE the wrap-pair data, 101/128 of the findings);
+  the compactor's best-effort close → contextlib.suppress; the p57
+  probe's placeholder-less f-string de-f'd (and an f-prefix RESTORED
+  where my first edit wrongly dropped one — the interpolation bug
+  caught by re-reading the diff). Every touched script's own probe
+  re-run green: rls 13/13 · p57 4/4 · p58 5/5 · reset RESET OK.
+- **P61-CFG** `make lint-scripts` now selects
+  E501+S110+SIM105+F541 — the scripts/ closed set is 0 AND GATED.
+- **P61-M3** the N818 DECISION: keep `LedgerSGException` (the
+  project's public exception vocabulary, 18 usages); the documented
+  `# noqa: N818` closes the finding — **ruff production 0** (the
+  common suite 31/31, the full pytest 1199P/0F/5S re-proven).
+
+### The mobile-nav verdict (the standing concern)
+
+Working as expected, no TailwindCSS v4 bug — re-proven live on the
+rebuilt stack: the 17/17 audit + the translate probe PASS + the
+CI-shape proof (15P/38S with the backend STOPPED).
+
+### The gate (post-change)
+
+pytest 1199P/0F/5S · lint-mech 0 · lint-scripts 0 (now incl.
+E501/S110/SIM105/F541) · lint-mypy 859/859 (venv) + the no-mypy
+FAIL-loud · ruff production **0** · ruff tests E501 0 · vitest
+786/786 · tsc 0 · eslint 0 · the no-backend CI shape 15P/38S ·
+e2e:full 53/53 · rls 13/13 · mobile-nav 17/17 + translate PASS ·
+substrate-reset RESET OK · 8 screenshots (440-447) · the .env.example
+zero-drift re-verify (backend 18 keys = the 17 config() reads +
+CORS_ALLOWED_ORIGINS + the documented optional; web
+NEXT_PUBLIC_API_URL + NEXT_OUTPUT_MODE, both read by next.config.ts).
+
+**Deferred:** the S603/S606/E702/S108 dev-tooling shapes (intentional,
+annotated) · INFO-48-1/48-2 (the schema/product decisions) · the
+audit-log RLS surface (DDL) · the standing P21-P60 carry-forward
+register otherwise unchanged.
+
+---
+
+# LedgerSG — Worklog
+
 ## 2026-11-30 — Session 140 / P60 — The P59 Truths (The tsc Regression My Own Sprint Shipped + The Truth-Completion Sprint)
 
 **Base:** `01fae1a1` (main — post-P59, the user's session-log commit) ·
