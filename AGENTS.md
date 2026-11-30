@@ -2,13 +2,46 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-11-30 — P56 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P56 and the README status table for the
+Current Status (2026-11-30 — P57 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P57 and the README status table for the
 live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 128 / P56 —
+Current truth (all gates executed and green, session 132 / P57 —
+the FULLY-RESET host path walked live: the sandbox lost the
+clone, the venv, node_modules, Redis AND the PG binaries, but
+the PG DATA directory survived — repaired (12 emptyable
+runtime subdirectories recreated, the stale postmaster.pid
+removed, the WAL replay clean: the databases, the roles AND
+the demo substrate intact), Redis reinstalled rootless per
+DEPLOYMENT §5, the venv + node_modules + chromium-1208
+rebuilt, the stack up, the substrate reset to the canonical
+12/0/1417.00. TWO findings: (1) the mypy gate — the register's
+standing precondition closed with a real artifact (measured
+1894 full-tree / 898 production-scope; the shrink-only
+ratchet scripts/mypy_ratchet.py pinning 898 -> 860 after the
+config/ slice [the urls.py/ratelimits.py/celery.py
+annotations + the documented pyproject suppressions: the
+un-stubbed imports, the split-settings star-import contract,
+celery's untyped decorators]; make lint-mypy + the ci.yml
+step; the probe 3/3 — S2 the regression-catch proven by
+execution: an injected type error flips the gate, the cleanup
+restores it); (2) the E2E-P57-M2 discovery — the compactor's
+dashboard-cache invalidation was a cross-universe no-op (the
+CACHES default db 1 vs the dev stack's runserver REDIS_URL
+db 0): the p53's post-compaction mirror read a stale
+drift-era entry (deterministic on the fresh-empty-Redis
+host, 3 reproductions — the earlier sessions' passes were
+TTL timing luck); fixed by the compactor's raw
+cross-universe sweep (the :1:dashboard:{org} key in BOTH db
+0 and db 1); the serial probe sequence green end-to-end.
+Full matrix exact: 1199P · 783/783 + the coverage ratchet ·
+49/49 e2e ALONE · ruff 148/73 · lint-mech 0 · lint-mypy 860
+· rls 13/13 · mobile-nav 17/17 + translate PASS · CSP 5/5 ·
+the P46-P56 probes re-PASS · the P57 probe 3/3 ·
+.env.example zero-drift) —
+carries forward the P56 cold-reload-silence truth (session 128 —
 the cold-reload silence: the registered INFO-45-1, closed eleven
 sprints after its registration. The FIRST production src/ change
 since P44, exactly one file (src/lib/api-client.ts): when the
@@ -476,7 +509,14 @@ survives; S2 the post-logout anonymous reload: 0 refresh POSTs — the
 no-overreach guard], src/lib/api-client.ts's evidence-gated
 pre-refresh + the sessionKnownDead flag [reset by setAccessToken AND
 clearAuth], the new unit spec + the new e2e test [the counts:
-vitest 783, e2e 49])
+vitest 783, e2e 49]; session 132 / P57: the mypy ratchet + the
+compactor's cross-universe sweep pinned by scripts/p57-probe-mypy-
+gate.py [S1 the ratchet passes at the pin (898 -> 860); S2 the
+regression-catch proven by execution (an injected type error flips
+the gate, the cleanup restores it); S3 the config/ slice stands]
++ the p53's post-compaction mirror [dashboard SGD 1,417.00 = the
+aged 1417.00 — deterministic after the compactor's raw sweep of the
+:1:dashboard:{org} key in BOTH dev Redis dbs])
 at design time; P26 +2 the credit-notes journey, P41 +1 the
 converted-link journey — both self-stocked through the public API);
 CI runs the always-green 11
@@ -2907,6 +2947,40 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-30 P57 Sprint — New Patterns & Lessons (session 132)
+
+### A Gate That Cannot Fail Is Not a Gate
+
+The register carried "the mypy-gate conversation" for 20+ sprints while
+the tooling sat installed and configured. The conversation resolved
+only when someone RAN it, MEASURED the mass (1894 full-tree / 898
+production-scope), and turned it into a policy: a shrink-only ratchet
+with a pinned count and a CI step. Three lessons from the build:
+
+1. **Prove the gate fails before trusting it passes.** The probe's S2
+   injects a deliberate type error and asserts the ratchet EXITS 1
+   naming the growth, then removes it and asserts the pass returns.
+   A gate verified only by its green state is a rubber stamp — the
+   first proof of any ratchet is its teeth, not its smile.
+
+2. **A cache invalidation must name the reader's universe, not the
+   writer's.** The compactor's dashboard-cache delete ran through the
+   Django cache of ITS OWN process (the settings' default Redis db 1)
+   while the server cached in db 0 (the runserver's REDIS_URL
+   convention) — a cross-universe no-op that the recovered hosts
+   masked for ten sprints by TTL timing luck. The fresh-empty-Redis
+   host exposed it deterministically. The fix sweeps BOTH universes
+   with the raw key. The class: any cross-process invalidation must
+   be verified against the READER's connection, not assumed from the
+   writer's.
+
+3. **The fresh host is the audit's best friend.** A fully-recycled
+   sandbox (empty caches, empty Redis, repaired-but-surviving data)
+   is a state the standing gates have never seen — and latent
+   timing-dependent defects surface exactly there. The recovered-host
+   path verifies persistence; the fresh-host path verifies
+   cold-start correctness. Both belong in the rotation.
 
 ## 2026-11-30 P56 Sprint — New Patterns & Lessons (session 128)
 

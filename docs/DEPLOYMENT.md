@@ -6,7 +6,23 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
-(2026-11-30, session 128 / P56) was re-verified on a RECOVERED sandbox
+(2026-11-30, session 132 / P57) was re-verified on a FULLY-RESET sandbox
+— the recycle lost the clone, the venv, node_modules, Redis AND the PG
+binaries, but the PG data directory SURVIVED and was REPAIRED (the new
+§3 sub-path: 12 emptyable runtime subdirectories recreated
+[pg_notify, pg_serial, pg_snapshots, pg_twophase, pg_stat,
+pg_stat_tmp, pg_replslot, pg_logical/snapshots, pg_logical/mappings,
+pg_tblspc, pg_commit_ts, pg_dynshmem, the pg_multixact pair], the stale
+postmaster.pid removed, `pg_ctl start` → the WAL replay clean — the
+databases, the roles AND the demo substrate intact), then Redis
+reinstalled rootless per §5, the venv + node_modules + chromium-1208
+rebuilt, the stack up, the substrate reset. The P57 headlines: the mypy
+ratchet (the register's standing precondition — the shrink-only pin at
+860 over the production scope, `make lint-mypy` + the CI step) and the
+compactor's cross-universe dashboard-cache sweep (the invalidation now
+lands in BOTH dev Redis dbs — the settings default db 1 and the
+runserver convention db 0 — so the post-compaction mirror holds). The
+prior revision (2026-11-30, session 128 / P56) was re-verified on a RECOVERED sandbox
 again (the recycle kept everything; the stack answered before any
 rebuild), then the P56 headline landed — the cold-reload silence (the
 registered INFO-45-1, closed eleven sprints after its registration):

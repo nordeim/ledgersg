@@ -1,5 +1,107 @@
 # LedgerSG — Worklog
 
+## 2026-11-30 — Session 132 / P57 — The Mypy Gate + The Cross-Universe Cache Fix (The Register's Standing Precondition Closed)
+
+**Base:** `bedb0758` (main — post-P56 + the session-131 log) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-11-30_P57.md` · **Report:**
+`docs/REMEDIATION_2026-11-30_P57_REPORT.md` · **Session log:**
+`docs/session_132.md`
+
+### The environment (FULLY-RESET — and the PG repair, a new documented path)
+
+The recycle took EVERYTHING this time (the clone, the venv,
+node_modules, Redis, the PG binaries) — but the PG **data directory
+survived** and was damaged only in its emptyable runtime dirs: 12
+recreated (incl. `pg_logical/mappings`, which the first start surfaced),
+the stale `postmaster.pid` removed, the WAL replay clean — **the
+databases, the roles AND the demo substrate intact** (25u/25o/21doc/9pay
+→ `make substrate-reset` → the canonical 12/0/1417.00). Redis
+reinstalled rootless per DEPLOYMENT §5; the venv (django 6.0.10) +
+node_modules + chromium-1208 rebuilt; the stack up (:8000, :8001 as
+`ledgersg_app`, :3000). Baseline: backend **1199P/0F/5S** · vitest
+**783/783 (93 files)** · e2e:full **48→49/49 ALONE** (the P56 count) ·
+tsc 0 · eslint 0E/0W · ruff 148/73 · rls 13/13 · mobile-nav 17/17.
+
+### The audit (Mode C) — the tooling nobody ran
+
+**BE-P57-M1: the mypy gate.** mypy 1.19.1 + strict mode + the
+django/drf plugins were installed and configured ALL ALONG (the
+Makefile's own `typecheck` target) — but never run to a policy:
+`make typecheck` exits 1 at **1894 errors / 122 files** (full tree),
+**898 / 79 files** on the production scope. The register carried "the
+mypy-gate conversation" for 20+ sprints. The spot-audit of the
+suspicious classes (name-defined/operator/attr-defined): typed-dict
+and star-import inference artifacts — no live defects (the register's
+stance confirmed).
+
+**The TDD-shaped gate:** the RED = the gate's own regression-catch (a
+deliberately injected type error MUST flip the ratchet to FAIL — a
+gate that cannot fail is not a gate; proven, then removed); the GREEN
+= the ratchet passing at the pin + the config/ slice at zero. The
+ratchet (`scripts/mypy_ratchet.py`): exit 0 at ≤ baseline, exit 1
+naming the growth, `--update-baseline` for shrink commits ONLY. The
+CI step added; `make lint-mypy` added. The first slice: config/
+annotation-clean — the urls.py DRF view signatures (Request →
+HttpResponse), the ratelimits.py callables, the celery.py task
+signatures, the documented pyproject suppressions (the un-stubbed
+imports; the split-settings star-import contract — the ruff
+per-file-ignores story's analog; celery's untyped decorators). **The
+pin: 898 → 860.** The probe `scripts/p57-probe-mypy-gate.py` **3/3**.
+The full pytest suite re-run green (the annotations are
+signature-only). The first version of the urls.py annotations was
+wrong (Response for JsonResponse) — the ratchet run caught it; the
+import-order fix by ruff's own `--fix`.
+
+### The mid-sprint discovery — the fresh host's gift
+
+**E2E-P57-M2: the compactor's dashboard-cache invalidation was a
+CROSS-UNIVERSE NO-OP.** The serial probe run failed at the p53 (its
+post-compaction mirror: aged 1417.00 ✓ vs dashboard 2,528.80 ✗) and
+the p55 — deterministically, 3 reproductions. The root cause (proven
+live): the CACHES default is `redis://localhost:6379/1` while the dev
+stack's runserver convention runs `REDIS_URL=.../0`; the compactor's
+spawn env carries no REDIS_URL → the invalidation deleted from **db 1,
+a universe the server never reads** — the drift-era entry (TTL 300s)
+survived into the verification read. **The recovered hosts of the
+earlier sessions passed only by TTL timing luck.** Fixed in
+`scripts/compact_demo_substrate.py`: the raw cross-universe sweep
+(redis-py deleting the `:1:dashboard:{org}` key in BOTH db 0 and db 1
+after the configured-universe delete). The exact failing sequence now
+green end-to-end (the p53's mirror: dashboard SGD 1,417.00). Also
+registered: INFO-P57-2 (the p46-after-compaction sequence sensitivity
+— the marker-reuse contract needs a marker-carrying substrate; the
+canonical order is the e2e first, then the probes).
+
+### The full matrix on the remediated tree (the fresh-host stack)
+
+backend **1199P/0F/5S** · vitest **783/783 (93 files)** + the coverage
+ratchet green · e2e:full **49/49, run ALONE** on the reset substrate ·
+tsc 0 · eslint 0E/0W · `make lint-mechanical` exit 0 · **`make
+lint-mypy` exit 0 at 860** · ruff **148/73** exact · rls_smoke 13/13 ·
+mobile-nav **17/17 (the eighty-second + eighty-third settlements)** +
+the translate probe PASS · the P46-P56 probes re-PASS · **the P57
+probe 3/3** · build:server + prod-CSP 5/5 · npm audit 0 · 8
+pixel-verified screenshots (408-415, on the reset canonical state).
+
+### The docs truth pass
+
+README (the P57 milestone + the Overall row P0–P57), CLAUDE 2.57.0 →
+2.58.0, AGENTS (the header truths + the E2E bullet's pin + the P57
+lesson: **a gate that cannot fail is not a gate; a cache invalidation
+must name the reader's universe, not the writer's; the fresh host is
+the audit's best friend**), SKILL 2.43.0 → 2.44.0, PAD 3.46.0 → 3.47.0
+(the typing-gate note), DEPLOYMENT (the P57 revision note + **the new
+§3 PG-repair sub-path** — this session's own recovery story), the API
+guide (the P57 Addendum — **no version bump**: zero API surface
+changes), ci.yml (the mypy-ratchet step + the header note), the
+`.env.example` re-verification note (zero drift), the worklog + the
+session-132 log + this sprint's plan + report.
+
+**Suggested next:** the ruff UP batch (now unblocked — sprint-by-sprint
+under the mypy ratchet), INFO-48-1, INFO-48-2, or the tests/-tree E501×73.
+
+---
+
 ## 2026-11-30 — Session 128 / P56 — The Cold-Reload Silence (The INFO-45-1 Closed, Eleven Sprints After Its Registration)
 
 **Base:** `449b5f39` (main — post-P55 + the session-127 log) ·
