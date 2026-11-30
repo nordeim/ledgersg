@@ -6,6 +6,19 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker). This revision
+(2026-11-30, session 128 / P56) was re-verified on a RECOVERED sandbox
+again (the recycle kept everything; the stack answered before any
+rebuild), then the P56 headline landed — the cold-reload silence (the
+registered INFO-45-1, closed eleven sprints after its registration):
+the web client now PRE-REFRESHES on a cold reload when the session_hint
+cookie says a session exists but the in-memory access token is gone
+(the token is never persisted — the zero-JWT-exposure mandate), so the
+boot's first authenticated call carries a fresh token instead of eating
+a 401 (measured: 2 noisy 401s per dev boot → 0; 38 requests → 35). The
+first production frontend change since P44 — exactly one file
+(apps/web/src/lib/api-client.ts); the frontend suite 783/783 (93 files
+— the count moved for the first time since P49) and the live e2e 49/49
+(the new "the cold reload is silent" test). The prior revision
 (2026-11-30, session 124 / P55) was re-verified on a RECOVERED sandbox
 again (the recycle kept everything; the stack answered before any
 rebuild) and then — the P55 headline — the substrate-reset entry point

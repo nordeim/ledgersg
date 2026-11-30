@@ -1,5 +1,95 @@
 # LedgerSG — Worklog
 
+## 2026-11-30 — Session 128 / P56 — The Cold-Reload Silence (The INFO-45-1 Closed, Eleven Sprints After Its Registration)
+
+**Base:** `449b5f39` (main — post-P55 + the session-127 log) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-11-30_P56.md` · **Report:**
+`docs/REMEDIATION_2026-11-30_P56_REPORT.md` · **Session log:**
+`docs/session_128.md`
+
+### The environment (RECOVERED again) and the baseline (exact)
+
+The recycle kept everything; the stack answered health checks before
+any rebuild; `git pull` brought in `449b5f39` (the user's session-127
+log). Baseline: backend **1199P/0F/5S** · vitest **779/779 (92 files)**
+· e2e:full **48/48 (alone)** · tsc 0 · eslint 0E/0W · ruff 148/73 exact
+· lint-mechanical 0 · npm audit 0 · rls_smoke 13/13 · mobile-nav
+**17/17 (the eightieth settlement)** + the translate probe PASS.
+
+### The audit (Mode C) — the register's oldest standing frontend line
+
+**E2E-P56-M1 (Medium — the registered INFO-45-1, closed eleven sprints
+after its P45 registration): the cold-reload `/auth/me/` 401→refresh→
+retry console noise.** Measured concretely this session (the probe's
+RED run: a real UI login, then a FULL reload): **2 noisy 401s on
+`/auth/me/`** on a live session (React StrictMode's dev double-mount
+fires the boot effect twice; both calls fire anonymous), 1 refresh
+POST, 38 requests, the session surviving. The mechanism read from
+source: the access token is in-memory ONLY (the zero-JWT-exposure
+mandate), so every cold reload boots with no token; `checkSession`'s
+first call fires ANONYMOUS, eats the 401, refreshes through the
+HttpOnly cookie (the session_hint evidence gate — P4/E-1), and
+retries. The P45-era verdict ("the documented design") was right about
+the REACTIVE fallback but wrong to let it carry the boot case: the
+client KNOWS (the cookie evidence) that the request will 401.
+
+### The TDD cycle (one state-leak lesson)
+
+RED: the probe `scripts/p56-probe-cold-reload-silence.js` (S1 FAIL —
+the 2 noisy 401s listed by URL; S2 the anonymous-reload guard, green
+on the base tree by design) + the new unit spec
+`api-client-cold-reload-prerefresh.test.ts` (3/4 red — the pre-refresh
+contract absent; the anonymous-guard scenario green). GREEN: exactly
+ONE production file, `src/lib/api-client.ts` — in `fetchWithAuth`,
+when `hasSessionEvidence()` and no in-memory token, **PRE-REFRESH
+first** (the same single-flight promise); a failed pre-refresh sets
+`sessionKnownDead` so the 401 recovery takes the failure path WITHOUT
+a second refresh POST (the request still fires — the login/register
+surfaces must never bounce a re-login). **After: 0 noisy 401s, 35
+requests where 38, one round trip saved per 401.**
+
+The first version reset the flag only in `setAccessToken` — the unit
+suite caught the leak (a prior spec's dead-session flag poisoned the
+next spec's pre-refresh: module-level auth state is cross-test state):
+`clearAuth()` resets it too. Two mechanism-pinned specs re-pinned to
+the new contract (the cold-reload 3-call sequence → 2). The new e2e
+test "the cold reload is silent" in `session.spec.ts` (the P4/E-1
+file's own continuation) — **the counts moved for the first time since
+P49: vitest 779 → 783 (92 → 93 files), e2e 48 → 49**.
+
+### The full matrix on the remediated tree (the serial order honored)
+
+backend **1199P/0F/5S (unchanged — zero backend files)** · vitest
+**783/783 (93 files)** + the coverage ratchet green · e2e:full
+**49/49, run ALONE** on the reset substrate (`make substrate-reset`
+first) · tsc 0 (it caught a type slip in my own spec — fixed) ·
+eslint 0E/0W · rls_smoke 13/13 · mobile-nav 17/17 (the eighty-first
+settlement) + the translate probe PASS · the P46-P55 probes re-PASS ·
+**the P56 probe 2/2** · ruff 148/73 exact · lint-mechanical 0 · npm
+audit 0 · build:server + prod-CSP 5/5 · 8 pixel-verified screenshots
+(400-407, on the reset canonical state).
+
+### The docs truth pass
+
+README (the P56 milestone + the Overall row P0–P56 + the counts
+783/93/49), CLAUDE 2.56.0 → 2.57.0, AGENTS (the header truths + the
+E2E bullet's pin + the P56 lesson: **ask before you fire — a reactive
+fallback is not a boot strategy; a failure flag must describe the
+session, not the request; every proactive path needs its
+no-overreach twin**), SKILL 2.42.0 → 2.43.0, PAD 3.45.0 → 3.46.0 (the
+auth-flow note), DEPLOYMENT (the P56 revision note), the API guide
+(the P56 Addendum — **no version bump**: the wire sequence
+GET→401→refresh→retry becomes refresh→GET, same endpoints, same
+shapes), ci.yml (the header note + a STALE "40 specs" reference the
+truth pass caught → 49), the `.env.example` re-verification note (the
+P56 surface reads no configuration at all), the worklog + the
+session-128 log + this sprint's plan + report.
+
+**Suggested next:** INFO-48-1, INFO-48-2, the standing ruff UP batch
+(its mypy-gate precondition), or INFO-52-1's response-size trade.
+
+---
+
 ## 2026-11-30 — Session 124 / P55 — The Substrate-Reset Entry Point (The Trilogy Composed, the INFO-54-1 Closed)
 
 **Base:** `f0bc3397` (main — post-P54 + the session-123 log) ·

@@ -2,13 +2,41 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-11-30 — P55 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P55 and the README status table for the
+Current Status (2026-11-30 — P56 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P56 and the README status table for the
 live numbers. The detailed sections between this header and the P0-patterns
 appendix are HISTORICAL — written 2026-03-08; treat their counts as
 superseded.)
 
-Current truth (all gates executed and green, session 124 / P55 —
+Current truth (all gates executed and green, session 128 / P56 —
+the cold-reload silence: the registered INFO-45-1, closed eleven
+sprints after its registration. The FIRST production src/ change
+since P44, exactly one file (src/lib/api-client.ts): when the
+session_hint evidence exists but the in-memory access token is
+gone (every cold reload — the token is NEVER persisted, the
+zero-JWT-exposure mandate), fetchWithAuth PRE-REFRESHES first
+instead of firing the request anonymous and eating the 401 —
+MEASURED before the fix: 2 noisy 401s on /auth/me/ per StrictMode
+double-mounted boot; after: 0 noisy 401s, 35 requests where 38,
+one round trip saved per 401. A failed pre-refresh sets the
+sessionKnownDead flag (reset by setAccessToken AND clearAuth —
+module-level auth state is cross-test state) so the 401 recovery
+takes the failure path without a second refresh POST (exactly one
+attempt per dead-session reload); the request still fires so the
+login/register surfaces never bounce a re-login. The counts moved
+for the first time since P49: vitest 779 -> 783 (92 -> 93 files:
+the new api-client-cold-reload-prerefresh.test.ts, 4 scenarios) +
+the two mechanism-pinned specs re-pinned (3 calls -> 2); e2e
+48 -> 49 (the new 'the cold reload is silent' test in
+session.spec.ts). The standing gate
+scripts/p56-probe-cold-reload-silence.js: S1 the silence (0 noisy
+401s + the session survives), S2 the anonymous-reload guard
+(post-logout: zero refresh POSTs — keeps the fix from
+over-reaching into the P4/E-1 flood). Full matrix exact: 1199P ·
+783/783 · 49/49 · ruff 148/73 · rls 13/13 · mobile-nav 17/17 +
+translate PASS · CSP 5/5 · the P46-P55 probes re-PASS ·
+.env.example zero-drift) —
+carries forward the P55 substrate-reset truth (session 124 —
 the substrate-reset entry point; ZERO production source files in
 the diff [the changes are the repo's FIRST root Makefile, the new
 reset script, the new probe, the capture/verify scripts, and the
@@ -441,7 +469,14 @@ reset_substrate.py + the repo's first root Makefile [`make
 substrate-reset` / `make substrate-reset-full`, the latter idempotent
 over its own recovery]; the functional proof by contract shape: the
 p53 probe's compacted-substrate journeys, NOT the p46 no-growth
-probe))
+probe; session 128 / P56: the cold-reload silence — the
+pre-flight-refresh boot pinned by scripts/p56-probe-cold-reload-
+silence.js [S1 a live session's reload: 0 noisy 401s + the session
+survives; S2 the post-logout anonymous reload: 0 refresh POSTs — the
+no-overreach guard], src/lib/api-client.ts's evidence-gated
+pre-refresh + the sessionKnownDead flag [reset by setAccessToken AND
+clearAuth], the new unit spec + the new e2e test [the counts:
+vitest 783, e2e 49])
 at design time; P26 +2 the credit-notes journey, P41 +1 the
 converted-link journey — both self-stocked through the public API);
 CI runs the always-green 11
@@ -2872,6 +2907,48 @@ exception is real: before the response arrives (loading, guards,
 error states) the route noun is the ONLY truth available — the
 costume stays route-keyed there by design; the seam is the query
 result, not the mount.
+
+## 2026-11-30 P56 Sprint — New Patterns & Lessons (session 128)
+
+### Ask Before You Fire: The Evidence-Gated Pre-Emptive Refresh
+
+The registered INFO-45-1 sat in the register for eleven sprints as
+"console noise — the documented design". The honest closure came from
+asking a different question: **not "how do we silence the 401?" but
+"why does the client fire a request it already knows it cannot
+authenticate?"** The client KNOWS (the session_hint cookie says a
+session exists; the in-memory token is absent) that the request will
+401 — firing it anyway to discover what it already knows is the
+defect, and the noise is only its symptom. Fix the cause: **refresh
+FIRST, then fire.**
+
+Three lessons from the build:
+
+1. **A reactive fallback is not a boot strategy.** The 401-then-refresh
+   design was correct for the mid-flight expiry (the token going stale
+   mid-session — unknowable in advance), and it was silently carrying
+   the boot case too (the cold reload — fully knowable in advance).
+   Distinguish the two: the knowable case gets a proactive path; the
+   unknowable one keeps the reactive one. Both share the same
+   single-flight refresh.
+
+2. **A failure flag must describe the session, not the request.** The
+   sessionKnownDead flag (a failed pre-refresh → the 401 path skips a
+   second refresh POST) resets in setAccessToken AND clearAuth — the
+   two "the session state changed" calls. The first version reset only
+   in setAccessToken and the unit suite caught the leak: a prior
+   spec's dead-session flag poisoned the next spec's cold-reload
+   pre-refresh. Module-level auth state is cross-test state — its
+   reset points must match the state's own lifecycle, or the suite
+   becomes a flaky lottery.
+
+3. **The guard scenario belongs in the probe from day one.** S2 of the
+   probe (the post-logout anonymous reload fires ZERO refresh POSTs)
+   passes on the base tree by design — it exists to keep the FIX from
+   over-reaching (a pre-refresh without the evidence gate would flood
+   the refresh endpoint's rate limit — the exact P4/E-1 concern the
+   original refinement solved). Every proactive path needs its
+   "prove you did not overreach" twin.
 
 ## 2026-11-30 P55 Sprint — New Patterns & Lessons (session 124)
 
