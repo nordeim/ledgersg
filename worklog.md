@@ -1,5 +1,84 @@
 # LedgerSG — Worklog
 
+## 2026-11-30 — Session 138 / P59 — The CI Blind Spot (The Mobile-Nav Contract That Never Ran in CI + The Mechanical Debt Register)
+
+**Base:** `520430a5` (main — post-P58) · **Plan:**
+`docs/REMEDIATION_PLAN_2026-11-30_P59.md` · **Commits:** `70c7d194`
+(plan) → `a088f442` (code) → `54486660` (screenshots + the mypy
+re-pin 860→859)
+
+### The environment (recycled again; PG data survived)
+
+The sandbox recycle took the repo, Redis, venv and node_modules (the PG
+data dir survived — restarted with the §3 repair path). The stack
+rebuilt; every baseline gate reproduced the exact P58 numbers BEFORE
+any change: 1199P/5S · vitest 783/783 · e2e:full 49/49 · tsc 0 ·
+eslint 0 · lint-mech 0 · lint-mypy 860/860 · ruff 42/73 · rls 13/13 ·
+mobile-nav 17/17 + translate PASS · the P58 probe 5/5.
+
+### The audit finding (the headline): the nav contract was structurally absent from CI
+
+`mobile-nav.spec.ts` skips without E2E_API_URL (it logs in through the
+real backend); CI's e2e subset runs the 11 no-backend files only — so
+the Tailwind v4 drawer contract (the user's standing concern) never ran
+on a push. The vitest P23 suite asserts class TOKENS, not compiled CSS;
+the compiled truth lived only in the backend-gated probes. A Tailwind
+upgrade or globals.css refactor could silently break the drawer in CI
+(the Trap 5(b) dead-config class).
+
+### The fixes (TDD, all RED-first)
+
+- **FE-P59-M1** `e2e/mobile-nav-ci.spec.ts` (4 tests): route-mocked
+  auth (the faithful login/me/organisations fixtures + the session_hint
+  cookie + the real dashboard-metrics shape), login through the REAL
+  UI with NO backend, then the compiled-CSS nav contract at 375/1280.
+  CI proof: **15 passed / 38 skipped with the backend STOPPED** (was
+  11); the live e2e:full **53/53** (a clean superset). Two lessons in
+  the route-mocking: registration order is LIFO (the catch-all must be
+  registered FIRST), and a parenthesized mock token value breaks the
+  auth flow.
+- **FE-P59-M2** the vitest compiled-CSS companion (3 tests): the REAL
+  globals.css + the Shell's REAL class list through the REAL Tailwind
+  v4 `compile()` engine — asserting the emitted
+  `transition-property: transform,translate,visibility`, the standalone
+  `translate` property (not v3's transform matrix), the md: variants.
+  RED-proven (dropping `translate` fails it). jsdom cannot apply the
+  stylesheet, so the engine output IS the compiled truth.
+- **BE-P59-M2** `make lint-scripts` + the CI step: scripts/ joins the
+  lint gates (the P58 L-batch survived because nothing linted scripts/
+  — INFO-P58-1 closed). 43 mechanical findings → 0 (39 auto + 4 hand:
+  the B904 raise-from pair, the GC's dead counter now feeding the
+  DELETED line truthfully, rls_smoke's dead local). Every touched
+  script's own probe re-run green.
+- **BE-P59-M3** the E501 production batch: 37 lines wrapped across 19
+  files (`scripts/p59_wrap_e501.py` carries the exact pairs) —
+  production E501 **37 → 0** (tests-tree 73 stay registered). The
+  wrap exposed `invoicing/tasks.py`'s missing `list[str]` params —
+  the mypy count SHRANK: **RATCHET OK 859/860**, honestly re-pinned.
+- **BE-P59-M4** the S110 polish: the four silent swallows now log
+  their root cause at debug; the fail-closed postures unchanged
+  (pytest 1199P/5S re-proven).
+
+### The full matrix on the remediated tree
+
+pytest **1199P/0F/5S** · vitest **786/786** (783 + the 3 companion) ·
+e2e:full **53/53 ALONE** · the no-backend CI shape **15P/38S** · tsc 0
+· eslint 0 · lint-mech 0 · **lint-scripts 0 (new)** · lint-mypy
+**859/859** (re-pinned) · ruff production **2** (N818×1 + the
+tests-tree trio registered) / tests 73 · rls 13/13 · mobile-nav 17/17
++ translate PASS · the P46-P58 probes re-PASS · `make substrate-reset`
+RESET OK · 8 screenshots (424-431, on the reset canonical state).
+
+**Deferred:** the tests-tree E501×73 (the next mechanical sprint) ·
+N818 (18 usages, rename churn) · scripts/ E501×27 + the S603/S606
+subprocess shapes (intentional dev tooling) · INFO-48-1/48-2 (the
+schema/product decisions) · the audit-log RLS surface (DDL) · the
+standing P21-P58 register unchanged.
+
+---
+
+# LedgerSG — Worklog
+
 ## 2026-11-30 — Session 136 / P58 — The Gate's Own Truths (The Ratchet That Could Not Run + The Compactor's Orphaned Reversals)
 
 **Base:** `64f75c09` (main — post-P57 + the session-135 log + the P58 plan) ·
