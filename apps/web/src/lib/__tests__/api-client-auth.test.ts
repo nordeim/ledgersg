@@ -238,24 +238,19 @@ describe("Token Refresh - Issue #1", () => {
       // The cross-reload regression test: after a full page reload the
       // api-client holds NO access token. The backend's session_hint
       // marker cookie (set at login, JS-readable) is the evidence that a
-      // session exists — the first request 401s, the client attempts the
-      // refresh POST (the browser replays the HttpOnly refresh cookie via
-      // credentials:"include") and retries with the new token. The pre-P4
-      // guard (`response.status === 401 && accessToken`) never fired in
-      // this state — every reload dropped the session.
+      // session exists — P56/FE-M1 re-pinned: the client PRE-REFRESHES
+      // through the cookie FIRST (the single-flight POST), then sends the
+      // request with the fresh token — the pre-P56 flow (the first
+      // request anonymous → 401 → refresh → retry, 3 calls) paid a failed
+      // round trip and a red 401 line per cold reload (the INFO-45-1
+      // console-noise class).
       const newToken = "cold-reload-token-42";
 
       // The realistic post-login browser state: the hint cookie is present.
       document.cookie = "session_hint=1; path=/";
       try {
         const responses = [
-          // First request: 401 with NO in-memory token
-          {
-            status: 401,
-            ok: false,
-            json: vi.fn().mockResolvedValue({ detail: "Unauthorized" }),
-          },
-          // Refresh POST (cookie-based, no body): success
+          // Pre-flight refresh POST (cookie-based, no body): success
           {
             ok: true,
             json: vi.fn().mockResolvedValue({
@@ -265,7 +260,7 @@ describe("Token Refresh - Issue #1", () => {
               },
             }),
           },
-          // Retry: success
+          // The request, WITH the fresh token: success
           {
             ok: true,
             json: vi.fn().mockResolvedValue({ data: "recovered" }),
@@ -286,12 +281,12 @@ describe("Token Refresh - Issue #1", () => {
 
         const result = await api.get("/cold-reload-endpoint/");
 
-        // must attempt refresh then retry (3 calls total)
-        expect(fetchCalls.length).toBe(3);
+        // pre-refresh FIRST, then the request with the token (2 calls)
+        expect(fetchCalls.length).toBe(2);
+        expect(fetchCalls[0][0]).toContain("/api/v1/auth/refresh/");
         expect(fetchCalls[0][1]).toBe("no-auth");
-        expect(fetchCalls[1][0]).toContain("/api/v1/auth/refresh/");
-        expect(fetchCalls[1][1]).toBe("no-auth");
-        expect(fetchCalls[2][1]).toBe(`Bearer ${newToken}`);
+        expect(fetchCalls[1][0]).toContain("/cold-reload-endpoint/");
+        expect(fetchCalls[1][1]).toBe(`Bearer ${newToken}`);
         expect(result).toEqual({ data: "recovered" });
       } finally {
         document.cookie =
@@ -398,16 +393,14 @@ describe("Token Refresh - Issue #1", () => {
       expect(window.location.href).toBe("");
     });
 
-    it("a 401 WITH the hint cookie (cold reload, no in-memory token) still refreshes and retries", async () => {
+    it("a 401 WITH the hint cookie (cold reload, no in-memory token) pre-refreshes first, then sends the request with the token (P56 re-pin)", async () => {
       const newToken = "hint-gated-token";
       setHintCookie();
 
+      // P56/FE-M1: the pre-flight refresh replaces the anonymous fire —
+      // was [401, refresh, retry-with-token] (3 calls), now
+      // [refresh, request-with-token] (2 calls, no 401).
       const responses = [
-        {
-          status: 401,
-          ok: false,
-          json: vi.fn().mockResolvedValue({ detail: "Unauthorized" }),
-        },
         {
           ok: true,
           json: vi.fn().mockResolvedValue({
@@ -427,9 +420,9 @@ describe("Token Refresh - Issue #1", () => {
 
       const result = await api.get("/hint-gated-endpoint/");
 
-      expect(fetchCalls.length).toBe(3);
-      expect(fetchCalls[1][0]).toContain("/api/v1/auth/refresh/");
-      expect(fetchCalls[2][1]).toBe(`Bearer ${newToken}`);
+      expect(fetchCalls.length).toBe(2);
+      expect(fetchCalls[0][0]).toContain("/api/v1/auth/refresh/");
+      expect(fetchCalls[1][1]).toBe(`Bearer ${newToken}`);
       expect(result).toEqual({ data: "recovered" });
     });
 

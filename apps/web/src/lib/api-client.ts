@@ -39,8 +39,17 @@ export class ApiError extends Error {
 // Token management
 let accessToken: string | null = null;
 
+// P56/FE-M1: set when a pre-flight refresh failed (the session is known
+// dead) so the 401 recovery path does not fire a SECOND refresh POST
+// against the same dead cookie — exactly one attempt per dead-session
+// reload (the P4/E-1 no-pointless-refresh principle). Reset the moment
+// a fresh token arrives (login / register / a successful refresh).
+let sessionKnownDead = false;
+
 export function setAccessToken(token: string | null) {
   accessToken = token;
+  // A fresh token is a fresh session — re-arm the pre-flight refresh.
+  sessionKnownDead = false;
 }
 
 export function getAccessToken(): string | null {
@@ -49,6 +58,9 @@ export function getAccessToken(): string | null {
 
 export function clearAuth() {
   accessToken = null;
+  // The session state is gone — its cookie-health flag goes with it
+  // (P56/FE-M1: the flag only ever describes the CURRENT session).
+  sessionKnownDead = false;
 }
 
 // The backend's non-secret session-evidence marker, set alongside the
@@ -95,6 +107,28 @@ async function fetchWithAuth(
     ...(options.headers as Record<string, string>),
   };
 
+  // P56/FE-M1 (the INFO-45-1 closure, eleven sprints after its P45
+  // registration): on a cold reload the in-memory access token is gone
+  // (it is NEVER persisted — the zero-JWT-exposure mandate) while the
+  // session_hint evidence says a session exists. Refresh FIRST instead
+  // of firing the request anonymous and eating the 401 — the measured
+  // cold-reload cost was 2 noisy 401s on /auth/me/ per StrictMode
+  // double-mounted boot (the first call anonymous, the refresh, the
+  // retry: a failed round trip each). The pre-flight rides the SAME
+  // single-flight promise as the 401 path, so concurrent boot calls
+  // share ONE refresh.
+  if (!accessToken && hasSessionEvidence() && !sessionKnownDead) {
+    const preRefreshed = await tryRefreshToken();
+    if (!preRefreshed) {
+      // The session is dead. The request below still fires — the
+      // login/register endpoints are anonymous-capable and must not
+      // bounce a re-login behind the refresh failure (P10/H-2's
+      // self-serve loop). The flag routes its 401 straight to the
+      // failure path without a second refresh POST.
+      sessionKnownDead = true;
+    }
+  }
+
   // Add auth header if token exists
   if (accessToken) {
     headers["Authorization"] = `Bearer ${accessToken}`;
@@ -117,7 +151,10 @@ async function fetchWithAuth(
   // tryRefreshToken is a plain fetch (not fetchWithAuth), so there is no
   // retry loop.
   if (response.status === 401 && hasSessionEvidence()) {
-    const refreshed = await tryRefreshToken();
+    // P56/FE-M1: a pre-flight refresh that already failed means the
+    // session is known dead — take the failure path directly, without
+    // a second refresh POST against the same dead cookie.
+    const refreshed = sessionKnownDead ? false : await tryRefreshToken();
     if (refreshed) {
       // Retry the original request with new token
       headers["Authorization"] = `Bearer ${accessToken}`;
