@@ -86,8 +86,7 @@ class BankAccountService:
             opening_balance_date=data.get("opening_balance_date"),
         )
 
-        AuditEventLog.objects.create(
-            org_id=org_id,
+        AuditEventLog.emit(
             user_id=user_id,
             action="CREATE",
             entity_schema="banking",
@@ -233,8 +232,7 @@ class BankAccountService:
         if changed_fields:
             bank_account.save(update_fields=changed_fields)
 
-        AuditEventLog.objects.create(
-            org_id=org_id,
+        AuditEventLog.emit(
             user_id=user_id,
             action="UPDATE",
             entity_schema="banking",
@@ -288,8 +286,7 @@ class BankAccountService:
         # P21/BE-M1: scoped write under the row lock.
         bank_account.save(update_fields=["is_active", "is_default"])
 
-        AuditEventLog.objects.create(
-            org_id=org_id,
+        AuditEventLog.emit(
             user_id=user_id,
             action="UPDATE",
             entity_schema="banking",
@@ -345,8 +342,7 @@ class BankAccountService:
         # concurrently-committed opening_balance edits.
         bank_account.save(update_fields=["is_default"])
 
-        AuditEventLog.objects.create(
-            org_id=org_id,
+        AuditEventLog.emit(
             user_id=user_id,
             action="UPDATE",
             entity_schema="banking",

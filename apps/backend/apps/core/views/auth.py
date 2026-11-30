@@ -77,67 +77,27 @@ def _emit_auth_audit(user, action: str, request: Request) -> None:
     org-independent auth events (org_id is the user's default org when
     one exists, NULL for pre-org logins).
 
-    P64/BE-M1: the schema's INSERT policy is now org-scoped
-    (v1.2.3 §18 — the WITH CHECK (TRUE) forgery surface closed). The
-    auth flow is NOT org-scoped (no TenantContextMiddleware context),
-    so an org-attributed row would fail the scoped check AND the ORM's
-    INSERT ... RETURNING read would fail the SELECT policy — silently,
-    behind the except below. The fix mirrors the middleware's own
-    contract: set the tenant context around the insert when the user
-    has a default org (the pre-org shape — no membership, NULL org —
-    passes the policies' NULL branches as-is and needs no context).
+    P65/BE-M1: the emission goes through audit.append_event — the
+    SECURITY DEFINER writer (schema §19, v1.2.4) that DERIVES the org
+    from the acting user's default membership (NULL for the pre-org
+    shape). Direct INSERT into audit.event_log is policy-denied for the
+    runtime role; the P64 SET LOCAL tenant-context dance is no longer
+    needed — the function derives the org itself.
     """
-    from django.db import connection, transaction
+    from apps.core.models import AuditEventLog
 
-    from apps.core.models import AuditEventLog, UserOrganisation
-
-    membership = UserOrganisation.objects.filter(
-        user=user, is_default=True
-    ).select_related("org").first()
-
-    org = membership.org if membership else None
     try:
-        if org is None:
-            # The pre-org shape: org_id NULL with no tenant context —
-            # the policies' NULL branches exist for exactly this row.
-            AuditEventLog.objects.create(
-                org=None,
-                user=user,
-                action=action,
-                entity_schema="core",
-                entity_table="app_user",
-                entity_id=user.id,
-                new_data={"email": user.email},
-                ip_address=request.META.get("REMOTE_ADDR") or None,
-                user_agent=(request.META.get("HTTP_USER_AGENT") or "")[:500],
-                request_path=request.path[:500],
-            )
-        else:
-            # The default-org shape: speak the tenant context for the
-            # insert + the ORM's RETURNING read (the middleware's own
-            # SET LOCAL pattern, scoped to this emission).
-            with transaction.atomic():
-                with connection.cursor() as cursor:
-                    cursor.execute(
-                        "SET LOCAL app.current_org_id = %s", [str(org.id)]
-                    )
-                AuditEventLog.objects.create(
-                    org=org,
-                    user=user,
-                    action=action,
-                    entity_schema="core",
-                    entity_table="app_user",
-                    entity_id=user.id,
-                    new_data={"email": user.email},
-                    ip_address=request.META.get("REMOTE_ADDR") or None,
-                    user_agent=(request.META.get("HTTP_USER_AGENT") or "")[:500],
-                    request_path=request.path[:500],
-                )
-                # Restore the empty context: the emission must not leak
-                # the org into the rest of the request's transaction
-                # (SET LOCAL persists to the transaction's end).
-                with connection.cursor() as cursor:
-                    cursor.execute("SET LOCAL app.current_org_id = ''")
+        AuditEventLog.emit(
+            user_id=user.id,
+            action=action,
+            entity_schema="core",
+            entity_table="app_user",
+            entity_id=user.id,
+            new_data={"email": user.email},
+            ip_address=request.META.get("REMOTE_ADDR") or None,
+            user_agent=(request.META.get("HTTP_USER_AGENT") or "")[:500],
+            request_path=request.path[:500],
+        )
     except Exception:
         # Audit emission must not break the auth flow — but losing the row
         # is a real defect, so log it (the L-04 discipline).

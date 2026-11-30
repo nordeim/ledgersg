@@ -768,8 +768,7 @@ class PaymentService:
                 source_id=payment.id,
             )
 
-        AuditEventLog.objects.create(
-            org_id=org_id,
+        AuditEventLog.emit(
             user_id=user_id,
             action="UPDATE",
             entity_schema="banking",
@@ -1040,13 +1039,18 @@ class PaymentService:
             )
 
         # Audit log
-        AuditEventLog.objects.create(
-            org_id=org_id,
+        # The allocation row is already deleted — the org is derived from
+        # the locked payment (the org_source anchor: a LIVE whitelisted
+        # row whose own org is the ground truth).
+        AuditEventLog.emit(
             user_id=user_id,
             action="DELETE",  # Using DELETE since UNALLOCATE is not in check constraint
             entity_schema="banking",
             entity_table="payment_allocation",
             entity_id=allocation_id,
+            org_source_schema="banking",
+            org_source_table="payment",
+            org_source_id=payment.id,
             old_data={
                 "payment_id": str(payment.id),
                 "document_id": str(document.id),

@@ -54,13 +54,19 @@ class TestFrameworkTablesGateP18:
             "CREATE TABLE IF NOT EXISTS public.django_admin_log" in section
         ), "§15c must create public.django_admin_log (admin LogEntry writes)"
 
-    def test_schema_version_bumped_to_v1_2_3(self, schema_sql):
-        """The version header must reflect the §18 audit-policy scoping
-        (the upgrade ladder in DEPLOYMENT.md §13 keys off it). P64/BE-M1
-        moved v1.2.2 → v1.2.3; the pin moves with it."""
-        assert "Version:    1.2.3" in schema_sql, (
-            "the schema header must carry v1.2.3 after the §18 audit-policy "
-            "scoping (P64/BE-M1)"
+    def test_schema_version_bumped_to_v1_2_4(self, schema_sql):
+        """The version header must reflect the §19 SECURITY DEFINER writer
+        (the upgrade ladder in DEPLOYMENT.md §13 keys off it). P65/BE-M1
+        moved v1.2.3 → v1.2.4; the pin moves with it (P64/BE-M1 had moved
+        v1.2.2 → v1.2.3 — the ladder's own history)."""
+        assert "Version:    1.2.4" in schema_sql, (
+            "the schema header must carry v1.2.4 after the §19 SECURITY "
+            "DEFINER writer (P65/BE-M1)"
+        )
+
+    def test_v1_2_4_changelog_entry_exists(self, schema_sql):
+        assert "v1.2.4 (2026-12-01)" in schema_sql, (
+            "the VERSION CHANGELOG must document the v1.2.4 §19 closure"
         )
 
     def test_v1_2_3_changelog_entry_exists(self, schema_sql):

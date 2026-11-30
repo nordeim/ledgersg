@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.3                                                        ║
+-- ║   Version:    1.2.4                                                        ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -3786,9 +3786,219 @@ CREATE POLICY rls_insert_event_log ON audit.event_log
 
 
 -- ============================================================================
+-- §19  AUDIT SECURITY-DEFINER WRITER (v1.2.4 — P65/BE-M1 remediation,
+-- 2026-12-01)
+-- ============================================================================
+-- The write-surface closure, completing §18. Two app-role-reachable shapes
+-- remained open under the scoped INSERT policy (both executed live in
+-- session 150): (a) the NULL-org noise forgery — a direct INSERT with
+-- org_id NULL and an arbitrary action/entity/payload landed under the NULL
+-- branch (row id 716, then cleaned); (b) the context-setting bypass —
+-- set_config('app.current_org_id', X) followed by an INSERT whose org_id
+-- matches X landed (the §18 policy's own scoped branch, satisfied by a
+-- SELF-SET context: the ground truth the policy compares against is
+-- caller-controllable).
+--
+-- The full closure (registered since P64): SECURITY DEFINER-only writers.
+-- audit.append_event is the ONLY INSERT path for the runtime role, and the
+-- org is DERIVED from non-forgeable ground truth — never a parameter, never
+-- the context:
+--   • the entity-bearing shape (the 9 banking emission sites): the org is
+--     DERIVED from a live whitelisted row — the audited entity itself
+--     (the default; exactly what the log_change trigger reads from
+--     NEW.org_id), or an explicit org-source ANCHOR for the two shapes
+--     whose entity is not a live row: the import-batch emission
+--     (entity_id is the virtual batch id; the anchor is the bank_account
+--     the import targeted) and the unallocate DELETE emission (the
+--     allocation row is already deleted; the anchor is the locked
+--     payment). The org-source row is whitelisted (banking.bank_account,
+--     banking.payment, banking.payment_allocation, banking.bank_transaction
+--     — the four tables the emission sites write about;
+--     format('%I.%I') is applied only after the pair passes the
+--     whitelist, so the dynamic SQL is bounded) and must exist.
+--   • the auth shape (core.app_user — the _emit_auth_audit sites): the org
+--     is the user's DEFAULT membership (NULL for the pre-org shape, the
+--     P11/M-8 contract); the shape is constrained to LOGIN/LOGOUT with
+--     entity_id = the acting user and user_id NOT NULL.
+-- With the org derived from a live subject row, an audit row's org
+-- attribution can no longer be FALSE. The honest residual: a compromised
+-- app role can still fabricate EVENTS about subjects it can name (the DB
+-- layer cannot witness what the app layer did) — the fabrication is
+-- bounded to the subject's own org and the CHECK vocabulary. That is the
+-- strongest DB-layer-closable statement.
+--
+-- The INSERT policy is DROPPED: with RLS FORCE and no INSERT policy,
+-- direct INSERT by any non-superuser role is denied. The SELECT policy
+-- stays byte-identical (§18's form — the read side is unchanged). The
+-- SECURITY DEFINER trigger (audit.log_change, owned by the schema-loading
+-- SUPERUSER) keeps its own path, unaffected — the P64 verification.
+--
+-- This block is IDEMPOTENT (the §15c/§16/§17/§18 precedent): CREATE OR
+-- REPLACE FUNCTION + DROP POLICY IF EXISTS — safe to apply to any v1.2.3
+-- database in place, and a no-op re-run on a fresh load (the §17f form
+-- creates the INSERT policy, §18 scopes it, §19 drops it and creates the
+-- writer; the end state is identical on both paths). The standing gate:
+-- apps/backend/tests/security/test_audit_log_secdef_writers_p65.py.
+--
+-- Verification (run manually after applying):
+--   SELECT policyname FROM pg_policies
+--     WHERE schemaname='audit' AND tablename='event_log' AND cmd='INSERT';
+--   -- expected: 0 rows (no INSERT policy — the definer path is the only write)
+--   SELECT p.proconfig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+--     WHERE n.nspname='audit' AND p.proname='append_event';
+--   -- expected: {search_path=pg_catalog, audit, public} (the log_change pin)
+
+DROP POLICY IF EXISTS rls_insert_event_log ON audit.event_log;
+
+CREATE OR REPLACE FUNCTION audit.append_event(
+    p_user_id       uuid,
+    p_action        text,
+    p_entity_schema text,
+    p_entity_table  text,
+    p_entity_id     uuid,
+    p_org_source_schema text DEFAULT NULL,
+    p_org_source_table  text DEFAULT NULL,
+    p_org_source_id      uuid  DEFAULT NULL,
+    p_old_data      jsonb DEFAULT NULL,
+    p_new_data      jsonb DEFAULT NULL,
+    p_ip_address    inet  DEFAULT NULL,
+    p_user_agent    text  DEFAULT NULL,
+    p_request_path  text  DEFAULT NULL
+) RETURNS bigint
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, audit, public   -- the log_change discipline (M-6a):
+                                                -- never resolve through the caller's path
+AS $$
+DECLARE
+    v_org_id uuid;
+    v_id     bigint;
+    v_src_schema text;
+    v_src_table  text;
+    v_src_id     uuid;
+BEGIN
+    IF p_entity_schema = 'core' AND p_entity_table = 'app_user' THEN
+        -- The auth shape: LOGIN/LOGOUT only; entity_id = the acting user;
+        -- the org is the user's DEFAULT membership (NULL pre-org). The
+        -- auth shape never carries an org-source anchor (its ground
+        -- truth is the membership itself) and always carries the actor
+        -- (the P11 emission contract).
+        IF p_user_id IS NULL THEN
+            RAISE EXCEPTION 'audit append: the auth shape requires the acting user'
+                USING ERRCODE = '42501';
+        END IF;
+        IF p_action NOT IN ('LOGIN', 'LOGOUT') THEN
+            RAISE EXCEPTION 'audit append: the core.app_user shape is the LOGIN/LOGOUT auth row only'
+                USING ERRCODE = '42501';
+        END IF;
+        IF p_entity_id IS DISTINCT FROM p_user_id THEN
+            RAISE EXCEPTION 'audit append: the auth shape audits the acting user (entity_id = user_id)'
+                USING ERRCODE = '42501';
+        END IF;
+        IF p_org_source_table IS NOT NULL OR p_org_source_id IS NOT NULL THEN
+            RAISE EXCEPTION 'audit append: the auth shape takes no org-source anchor'
+                USING ERRCODE = '42501';
+        END IF;
+        SELECT uo.org_id INTO v_org_id
+        FROM core.user_organisation uo
+        WHERE uo.user_id = p_user_id AND uo.is_default
+        LIMIT 1;
+    ELSE
+        -- The entity-bearing shape: the org is DERIVED from a live
+        -- whitelisted row — the audited entity itself (the default; the
+        -- log_change trigger's own ground truth), or an explicit
+        -- org-source anchor for the two legitimate shapes whose entity
+        -- is not a live row: the import-batch emission (entity_id is the
+        -- virtual batch id; the anchor is the bank_account the import
+        -- targeted) and the unallocate DELETE emission (the allocation
+        -- row is already deleted; the anchor is the locked payment). In
+        -- every case the org comes from a real row the caller did not
+        -- fabricate — the attribution is always TRUE to a live subject.
+        IF p_org_source_table IS NOT NULL OR p_org_source_id IS NOT NULL THEN
+            IF p_org_source_schema IS NULL OR p_org_source_table IS NULL
+               OR p_org_source_id IS NULL THEN
+                RAISE EXCEPTION 'audit append: the org-source anchor needs schema, table and id'
+                    USING ERRCODE = '42501';
+            END IF;
+            v_src_schema := p_org_source_schema;
+            v_src_table  := p_org_source_table;
+            v_src_id     := p_org_source_id;
+        ELSE
+            v_src_schema := p_entity_schema;
+            v_src_table  := p_entity_table;
+            v_src_id     := p_entity_id;
+        END IF;
+        IF (v_src_schema, v_src_table) NOT IN (
+            ('banking', 'bank_account'),
+            ('banking', 'payment'),
+            ('banking', 'payment_allocation'),
+            ('banking', 'bank_transaction')
+        ) THEN
+            RAISE EXCEPTION 'audit append: %.% is not an emission-whitelisted table',
+                v_src_schema, v_src_table
+                USING ERRCODE = '42501';
+        END IF;
+        EXECUTE format('SELECT org_id FROM %I.%I WHERE id = $1', v_src_schema, v_src_table)
+        INTO v_org_id
+        USING v_src_id;
+        IF v_org_id IS NULL THEN
+            RAISE EXCEPTION 'audit append: unknown org-source %.% %',
+                v_src_schema, v_src_table, v_src_id
+                USING ERRCODE = '42501';
+        END IF;
+    END IF;
+
+    INSERT INTO audit.event_log (
+        org_id, user_id, action, entity_schema, entity_table, entity_id,
+        old_data, new_data, ip_address, user_agent, request_path
+    ) VALUES (
+        v_org_id, p_user_id, p_action, p_entity_schema, p_entity_table,
+        p_entity_id, p_old_data, p_new_data,
+        p_ip_address, left(p_user_agent, 500), left(p_request_path, 500)
+    )
+    RETURNING id INTO v_id;
+    RETURN v_id;
+END;
+$$;
+
+COMMENT ON FUNCTION audit.append_event IS $doc$
+The SECURITY DEFINER-only writer for audit.event_log (v1.2.4 §19): the org
+is DERIVED from a live whitelisted subject row — the entity row's own
+org (or, for the import-batch and post-delete shapes, the explicit
+bank_account/payment anchor), the acting user's default membership for
+the LOGIN/LOGOUT auth shape — never a caller-supplied parameter, never
+the tenant context. Direct INSERT by non-superuser roles is policy-denied
+(no INSERT policy); this function is the only write path for the runtime
+role, alongside the audit.log_change trigger.
+$doc$;
+
+-- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.4 (2026-12-01) — §19: the audit-log SECURITY DEFINER writer (P65/BE-M1)
+-- ---------------------------------------------------------------------------
+-- The write-surface closure, completing §18's scoping. Two app-role-reachable
+-- shapes remained open under the scoped INSERT policy (both proven live in
+-- session 150): the NULL-org noise forgery (a direct INSERT with arbitrary
+-- action/entity/payload, org_id NULL — row id 716) and the context-setting
+-- bypass (set_config('app.current_org_id', X) + a matching INSERT — the
+-- policy's ground truth is caller-controllable). The full closure the
+-- register carried since P64: audit.append_event (SECURITY DEFINER, the
+-- log_change discipline) is the ONLY INSERT path, with the org DERIVED from
+-- the audited subject — the entity row's own org for the whitelisted banking
+-- tables, the acting user's default membership for the LOGIN/LOGOUT auth
+-- shape — never a parameter, never the context. The INSERT policy is
+-- DROPPED (direct INSERT by any non-superuser role is denied); the SELECT
+-- policy stays byte-identical; the trigger path is unaffected. The Python
+-- emission layer migrates to AuditEventLog.emit (the typed helper — the
+-- 11 ORM sites drop the org_id argument; _emit_auth_audit sheds the P64
+-- SET LOCAL machinery). Standing gate:
+-- tests/security/test_audit_log_secdef_writers_p65.py (the P64 gate's
+-- inverted scenarios updated in place — it now rejects strictly more).
+--
+-- Applied as §19 (idempotent; a v1.2.3 host applies §19 in place).
+--
 -- v1.2.3 (2026-12-01) — §18: the audit-log INSERT policy scoping (P64/BE-M1)
 -- ---------------------------------------------------------------------------
 -- The INSERT forgery surface closed (registered P16, proven live session 148):
@@ -3887,5 +4097,5 @@ CREATE POLICY rls_insert_event_log ON audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.3 — PostgreSQL 16 Database Initialization                  ║
+-- ║  LedgerSG v1.2.4 — PostgreSQL 16 Database Initialization                  ║
 -- ╚══════════════════════════════════════════════════════════════════════════════╝

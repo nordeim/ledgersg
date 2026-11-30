@@ -4,8 +4,14 @@ AuditEventLog model for LedgerSG.
 Maps to audit.event_log table.
 """
 
+import logging
+import typing
+import uuid
+
 from django.contrib.postgres.fields import ArrayField
-from django.db import models
+from django.db import connection, models
+
+logger = logging.getLogger(__name__)
 
 
 class AuditEventLog(models.Model):
@@ -56,6 +62,87 @@ class AuditEventLog(models.Model):
     request_path = models.CharField(max_length=500, blank=True, db_column="request_path")
 
     created_at = models.DateTimeField(auto_now_add=True, db_column="created_at")
+
+    # P65/BE-M1: the SECURITY DEFINER writer. Direct INSERT into
+    # audit.event_log is policy-denied for the runtime role (schema §19,
+    # v1.2.4): the only write path is audit.append_event, which DERIVES the
+    # org from a live whitelisted subject row — the audited entity itself
+    # (or its org_source anchor for the import-batch / post-delete shapes),
+    # the acting user's default membership for the LOGIN/LOGOUT auth
+    # shape. This helper is the typed call every emission site uses; the
+    # org is never a free parameter and no tenant-context dance is needed.
+    @classmethod
+    def emit(
+        cls,
+        *,
+        user_id: uuid.UUID | None,
+        action: str,
+        entity_schema: str,
+        entity_table: str,
+        entity_id: uuid.UUID | None,
+        org_source_schema: str | None = None,
+        org_source_table: str | None = None,
+        org_source_id: uuid.UUID | None = None,
+        old_data: dict[str, typing.Any] | None = None,
+        new_data: dict[str, typing.Any] | None = None,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+        request_path: str | None = None,
+    ) -> int | None:
+        """Append one audit row through the SECURITY DEFINER writer.
+
+        The org is derived inside audit.append_event — from the audited
+        entity row itself, or (only for the import-batch and post-delete
+        shapes) from the explicit org_source anchor: a LIVE whitelisted
+        row (the import's bank_account, the unallocate's locked payment)
+        whose own org is the ground truth.
+
+        Returns the landed row's id (or None — never raises into the
+        caller's flow: emission failures are logged, matching the
+        _emit_auth_audit contract the sites already honor).
+        """
+        import json
+
+        params = [
+            str(user_id) if user_id is not None else None,
+            action,
+            entity_schema,
+            entity_table,
+            str(entity_id) if entity_id is not None else None,
+            org_source_schema,
+            org_source_table,
+            str(org_source_id) if org_source_id is not None else None,
+            json.dumps(old_data) if old_data is not None else None,
+            json.dumps(new_data) if new_data is not None else None,
+            str(ip_address) if ip_address is not None else None,
+            user_agent,
+            request_path,
+        ]
+        try:
+            with connection.cursor() as cursor:
+                # every parameter is cast explicitly: psycopg sends the
+                # un-cast text params as `unknown`, which fails Postgres'
+                # function-signature resolution (proven live — the
+                # emission silently died behind the except below).
+                cursor.execute(
+                    "SELECT audit.append_event("
+                    "%s::uuid, %s::text, %s::text, %s::text, %s::uuid, "
+                    "%s::text, %s::text, %s::uuid, "
+                    "%s::jsonb, %s::jsonb, %s::inet, %s::text, %s::text)",
+                    params,
+                )
+                row = cursor.fetchone()
+                return row[0] if row else None
+        except Exception:
+            logger.warning(
+                "audit emission failed for %s on %s.%s %s",
+                action,
+                entity_schema,
+                entity_table,
+                entity_id,
+                exc_info=True,
+            )
+            return None
 
     class Meta:
         managed = False

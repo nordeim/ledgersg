@@ -298,13 +298,18 @@ class ReconciliationService:
                 errors.append(f"Row {row_num}: {str(e)}")
                 skipped += 1
 
-        AuditEventLog.objects.create(
-            org_id=org_id,
+        # The batch id is a virtual identifier — the org is derived from
+        # the bank account the import targeted (the org_source anchor: a
+        # LIVE whitelisted row whose own org is the ground truth).
+        AuditEventLog.emit(
             user_id=user_id,
             action="IMPORT",
             entity_schema="banking",
             entity_table="bank_transaction",
             entity_id=batch_id,
+            org_source_schema="banking",
+            org_source_table="bank_account",
+            org_source_id=bank_account.id,
             new_data={
                 "bank_account_id": str(bank_account_id),
                 "imported": imported,
@@ -400,8 +405,7 @@ class ReconciliationService:
         payment.is_reconciled = True
         payment.save()
 
-        AuditEventLog.objects.create(
-            org_id=org_id,
+        AuditEventLog.emit(
             user_id=user_id,
             action="RECONCILE",
             entity_schema="banking",
@@ -475,8 +479,7 @@ class ReconciliationService:
             matched_payment.is_reconciled = False
             matched_payment.save(update_fields=["is_reconciled"])
 
-        AuditEventLog.objects.create(
-            org_id=org_id,
+        AuditEventLog.emit(
             user_id=user_id,
             action="DELETE",
             entity_schema="banking",

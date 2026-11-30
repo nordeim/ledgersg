@@ -74,28 +74,36 @@ export default defineConfig({
         // statements/functions/branches/lines — the P28 follow-up: the
         // per-glob tiers had sat at their P20 values since they were set)
         "src/lib/**": {
-          lines: 75,
-          functions: 54,
-          branches: 78,
-          statements: 73,
+          // P65/CFG-M1: raised at the engine-measured floor (the probe-run
+          // actuals: lines 77.35 / functions 57.14 / branches 80.11 /
+          // statements 75.6 — the json-based aggregation follow-up the
+          // P64 register carried; floor(measured), never lowered)
+          lines: 77,
+          functions: 57,
+          branches: 80,
+          statements: 75,
         },
         // P18/CFG-L2: the hooks tier floor (P18-measured 52.81/47.34/
         // 36.15; P29/CFG-M2 raised at the measured floor 55.89/47.34/
         // 51.16/55.63 — the branches tier sat 15 points below the truth,
         // the widest rubber stamp in the config)
         "src/hooks/**": {
-          lines: 55,
-          functions: 47,
+          // P65/CFG-M1: raised at the engine-measured floor (57.83/49.76/
+          // 51.14/58.04 — the probe-run actuals)
+          lines: 57,
+          functions: 49,
           branches: 51,
-          statements: 55,
+          statements: 58,
         },
         // P20/FE-M5: the app tier floor (P20-measured 74/65/72/74;
         // P29/CFG-M2 raised at the measured floor 75.51/65.67/73.21/76.30)
         "src/app/**": {
-          lines: 76,
-          functions: 65,
-          branches: 73,
-          statements: 75,
+          // P65/CFG-M1: raised at the engine-measured floor (77.1/66.66/
+          // 74.7/76.14 — the probe-run actuals)
+          lines: 77,
+          functions: 66,
+          branches: 74,
+          statements: 76,
         },
         // P20/FE-M5: the components tier floor (P20-measured 83/75/69/84;
         // P29/CFG-M2 raised at the measured floor 83.28/76.24/69.27/84.34)

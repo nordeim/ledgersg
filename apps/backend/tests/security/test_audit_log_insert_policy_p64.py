@@ -22,11 +22,16 @@ bypasses RLS and is unaffected. The coordinated emission fix
 (_emit_auth_audit) sets the org context for the default-org LOGIN/LOGOUT
 rows (the one legitimate no-context writer).
 
-The residual (registered, not gate-covered): NULL-org rows with no
-tenant context remain insertable by the app role — indistinguishable at
-the DB layer from the legitimate pre-org LOGIN shape; the full closure
-(SECURITY DEFINER-only writers for every emission site) stays on the
-deferred register.
+P65/BE-M1 (v1.2.4, the §19 block): the closure went further — the
+SECURITY DEFINER writer (audit.append_event) is now the ONLY INSERT
+path (the org DERIVED from the audited subject, never a parameter), and
+the INSERT policy is DROPPED. This gate's scenarios were updated to the
+stronger truth: direct INSERT is denied for EVERY shape now (the NULL-org
+row below and the context-scoped row both join the forged row in
+rejection — the gate rejects strictly more than it did at P64). The
+write-path proofs live in the P65 gate
+(test_audit_log_secdef_writers_p65.py); this file keeps the behavior
+floor + the emission regression.
 """
 
 import uuid
@@ -60,30 +65,37 @@ def _pg_policies_for_event_log() -> dict[str, str]:
 
 
 class TestAuditInsertPolicyShape:
-    def test_insert_policy_is_scoped_not_true(self):
-        """(S1) The INSERT policy must carry the scoped WITH CHECK.
+    def test_insert_policy_is_gone_not_true(self):
+        """(S1) The INSERT policy must NOT exist — the definer path is the
+        only write (the §19 closure, v1.2.4).
 
-        RED on the base tree: with_check reads `true` — the app role can
-        insert any row. GREEN post-fix: the check constrains org_id to
-        the tenant context (with the documented NULL-org pre-login
-        branch).
+        RED on the v1.2.2 base: with_check read `true` (any row). The P64
+        form (§18) scoped it; the P65 form (§19) drops it entirely — RLS
+        FORCE + the absence of a policy denies every direct INSERT for
+        the runtime role.
         """
         policies = _pg_policies_for_event_log()
-        wc = policies.get("rls_insert_event_log:INSERT", "<missing>")
-        assert wc != "true", (
-            "audit.event_log's INSERT policy is WITH CHECK (TRUE) — the "
-            "runtime role can fabricate audit history for ANY org (the "
-            "P64 finding, proven live as ledgersg_app). Apply the §18 "
-            "block (schema v1.2.3)."
+        insert_policies = [
+            k.split(":")[0] for k in policies if k.endswith(":INSERT")
+        ]
+        assert insert_policies == [], (
+            "audit.event_log must carry NO INSERT policy — the SECURITY "
+            "DEFINER writer (audit.append_event, schema §19) is the only "
+            f"INSERT path; found: {insert_policies!r}"
         )
-        # pg_policies renders the function WITHOUT the schema prefix
-        # (current_org_id(), not core.current_org_id())
-        assert "current_org_id()" in wc, (
-            f"the INSERT WITH CHECK must be org-scoped; got: {wc!r}"
-        )
-        assert "org_id IS NULL" in wc, (
-            "the check must keep the pre-org LOGIN shape (org_id NULL "
-            f"with no tenant context — the P11/M-8 contract); got: {wc!r}"
+        # The SELECT policy keeps §18's byte-identical form (the read
+        # side is unchanged by §19) — its USING clause carries the
+        # scoping + the NULL branch.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT qual FROM pg_policies WHERE schemaname = 'audit' "
+                "AND tablename = 'event_log' "
+                "AND policyname = 'rls_select_event_log'"
+            )
+            row = cursor.fetchone()
+        sel = row[0] if row else ""
+        assert "current_org_id()" in (sel or ""), (
+            f"the SELECT policy keeps the scoped form; got: {sel!r}"
         )
 
 
@@ -133,54 +145,59 @@ class TestAuditInsertPolicyBehavior:
         finally:
             conn.close()
 
-    def test_null_org_no_context_insert_still_lands(self):
-        """(S3a) the pre-org LOGIN shape is preserved.
+    def test_null_org_no_context_insert_rejected(self):
+        """(S3a) the pre-org LOGIN shape is no longer insertable DIRECTLY.
 
-        org_id NULL with no tenant context is the P11/M-8 pre-org login
-        row — the policy's NULL branch exists for exactly this shape.
-        The row is inserted inside the connection's own transaction and
-        the transaction is rolled back: the WITH CHECK passing at INSERT
-        time is the assertion, the rollback guarantees no residue (the
-        app role could not DELETE its own row — the delete policy is
-        deny-all by design).
+        At P64 this row landed (the policy's NULL branch existed for
+        exactly the P11/M-8 shape). The P65 closure (§19) moves the
+        emission to audit.append_event — which derives the org from the
+        acting user's default membership and lands the identical row —
+        so the DIRECT shape is now rejected like every other direct
+        INSERT. The landed-row regression lives in S4 below.
         """
         conn = self._connect_as_app()
         try:
             entity = str(uuid.uuid4())
-            cur = conn.execute(
-                "INSERT INTO audit.event_log "
-                "(org_id, action, entity_schema, entity_table, entity_id) "
-                "VALUES (NULL, 'LOGIN', 'core', 'app_user', %s) RETURNING id",
-                (entity,),
+            with pytest.raises(InsufficientPrivilege) as excinfo, conn.transaction():
+                conn.execute(
+                    "INSERT INTO audit.event_log "
+                    "(org_id, action, entity_schema, entity_table, entity_id) "
+                    "VALUES (NULL, 'LOGIN', 'core', 'app_user', %s) RETURNING id",
+                    (entity,),
+                )
+            assert "row-level security" in str(excinfo.value).lower(), (
+                f"expected the RLS rejection, got: {excinfo.value}"
             )
-            row_id = cur.fetchone()[0]
-            conn.rollback()
-            assert row_id is not None, "the NULL-org row must land"
         finally:
             conn.close()
 
-    def test_context_scoped_insert_lands(self):
-        """(S3b) the org-scoped emission path still works.
+    def test_context_scoped_insert_rejected(self):
+        """(S3b) the context-scoped direct INSERT is rejected — the
+        context-setting bypass, closed.
 
-        With app.current_org_id set (the middleware's own set_config
-        contract), an org-matching row lands.
+        At P64 this row landed: set_config('app.current_org_id', X) + an
+        INSERT whose org_id matches X satisfied the scoped branch — but
+        the ground truth the policy compared against was caller-
+        controllable (the P65 finding: the bypass, proven live). With
+        no INSERT policy there is no branch to satisfy; the legitimate
+        emission now derives its org inside audit.append_event.
         """
         conn = self._connect_as_app()
         try:
             org = str(uuid.uuid4())
-            cur = conn.execute(
-                "SELECT set_config('app.current_org_id', %s, true)", (org,)
+            with pytest.raises(InsufficientPrivilege) as excinfo, conn.transaction():
+                conn.execute(
+                    "SELECT set_config('app.current_org_id', %s, true)", (org,)
+                )
+                conn.execute(
+                    "INSERT INTO audit.event_log "
+                    "(org_id, action, entity_schema, entity_table, entity_id) "
+                    "VALUES (%s, 'LOGIN', 'core', 'app_user', %s) RETURNING id",
+                    (org, str(uuid.uuid4())),
+                )
+            assert "row-level security" in str(excinfo.value).lower(), (
+                f"expected the RLS rejection, got: {excinfo.value}"
             )
-            cur.fetchone()
-            cur = conn.execute(
-                "INSERT INTO audit.event_log "
-                "(org_id, action, entity_schema, entity_table, entity_id) "
-                "VALUES (%s, 'LOGIN', 'core', 'app_user', %s) RETURNING id",
-                (org, str(uuid.uuid4())),
-            )
-            row_id = cur.fetchone()[0]
-            conn.rollback()
-            assert row_id is not None, "the scoped row must land"
         finally:
             conn.close()
 
