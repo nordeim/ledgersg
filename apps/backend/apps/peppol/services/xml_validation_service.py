@@ -12,6 +12,7 @@ is the single source of truth for the policy — the configuration gate
 asserts the constant.
 """
 
+import logging
 from typing import Any  # noqa: UP006 — Dict matches the codebase idiom
 
 from lxml import etree, isoschematron
@@ -60,9 +61,13 @@ class XMLValidationService:
                 self.INVOICE_SCHEMA_PATH, self._hardened_parser()
             )
             self._invoice_schema = etree.XMLSchema(schema_doc)
-        except Exception:
-            # Schema loading failed
-            pass
+        except Exception as exc:
+            # Schema loading failed — the fail-closed posture at
+            # _validate_xsd reports the ABSENCE; this debug line carries
+            # the root cause (P59/BE-P59-M4: no silent swallow).
+            logging.getLogger(__name__).debug(
+                "invoice XSD schema load failed: %s", exc
+            )
 
         # Load CreditNote schema
         try:
@@ -70,9 +75,12 @@ class XMLValidationService:
                 self.CREDIT_NOTE_SCHEMA_PATH, self._hardened_parser()
             )
             self._credit_note_schema = etree.XMLSchema(schema_doc)
-        except Exception:
-            # Schema loading failed
-            pass
+        except Exception as exc:
+            # Schema loading failed — same posture as the invoice schema
+            # above (fail-closed one level up, root cause here).
+            logging.getLogger(__name__).debug(
+                "credit-note XSD schema load failed: %s", exc
+            )
 
         # Load the Schematron business-rule schema (P35/BE-P35-H1(b))
         try:

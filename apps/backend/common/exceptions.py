@@ -4,9 +4,13 @@ Custom exception hierarchy for LedgerSG.
 Provides structured error handling and API responses.
 """
 
+import logging
+
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
+
+logger = logging.getLogger(__name__)
 
 
 class LedgerSGException(Exception):
@@ -209,8 +213,10 @@ def custom_exception_handler(exc, context):
 
         if transaction.get_connection().in_atomic_block:
             transaction.set_rollback(True)
-    except Exception:  # pragma: no cover — no DB connection (e.g. pure unit use)
-        pass
+    except Exception as exc:  # pragma: no cover — no DB connection (e.g. pure unit use)
+        logging.getLogger(__name__).debug(
+            "set_rollback skipped (no DB connection in scope): %s", exc
+        )
 
     return Response(
         {

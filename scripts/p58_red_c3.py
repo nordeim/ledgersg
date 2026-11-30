@@ -56,10 +56,20 @@ def mint_p47_drift():
     same shape the p47 probe mints via the API): a payment with an
     unallocated slice, then a void — which reverses the creation entry
     (original.is_reversed=True + a REVERSAL partner)."""
-    from django.utils import timezone
-    from apps.banking.services.payment_service import PaymentService
-    from apps.core.models import Account, AppUser, BankAccount, Contact, InvoiceDocument, Payment, TaxCode, UserOrganisation
     from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.banking.services.payment_service import PaymentService
+    from apps.core.models import (
+        Account,
+        AppUser,
+        BankAccount,
+        Contact,
+        InvoiceDocument,
+        TaxCode,
+        UserOrganisation,
+    )
 
     demo = AppUser.objects.filter(email="demo@ledgersg.sg").first()
     org = UserOrganisation.objects.filter(user=demo).first().org

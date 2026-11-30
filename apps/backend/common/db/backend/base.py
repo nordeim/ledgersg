@@ -46,7 +46,8 @@ class DatabaseWrapper(base.DatabaseWrapper):
                 for schema in schemas:
                     cursor.execute(f'CREATE SCHEMA IF NOT EXISTS {schema}')
                 cursor.execute(
-                    "GRANT USAGE ON SCHEMA core, coa, gst, journal, invoicing, banking, audit TO PUBLIC"
+                    "GRANT USAGE ON SCHEMA "
+                    "core, coa, gst, journal, invoicing, banking, audit TO PUBLIC"
                 )
             conn.commit()
             conn.close()

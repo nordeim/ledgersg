@@ -684,7 +684,9 @@ class InvoiceSendView(APIView):
         serializer.is_valid(raise_exception=True)
 
         result = DocumentService.send_email(
-            org_id=UUID(str(org_id)), document_id=UUID(str(document_id)), email_data=serializer.validated_data
+            org_id=UUID(str(org_id)),
+            document_id=UUID(str(document_id)),
+            email_data=serializer.validated_data,
         )
 
         return Response(result, status=status.HTTP_200_OK)

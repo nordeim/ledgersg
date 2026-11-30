@@ -7,7 +7,8 @@ from django.test.runner import DiscoverRunner
 
 
 class SchemaTestRunner(DiscoverRunner):
-    """Test runner that creates PostgreSQL schemas and loads the full SQL schema before running tests."""
+    """Test runner that creates PostgreSQL schemas and loads the full
+    SQL schema before running tests."""
 
     def setup_databases(self, **kwargs):
         """Set up test databases with schema creation and table loading."""
@@ -18,11 +19,14 @@ class SchemaTestRunner(DiscoverRunner):
                 for schema in schemas:
                     cursor.execute(f'CREATE SCHEMA IF NOT EXISTS {schema}')
                 cursor.execute(
-                    "GRANT USAGE ON SCHEMA core, coa, gst, journal, invoicing, banking, audit TO PUBLIC"
+                    "GRANT USAGE ON SCHEMA "
+                    "core, coa, gst, journal, invoicing, banking, audit TO PUBLIC"
                 )
 
                 # Load the full SQL schema
-                schema_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'database_schema.sql')
+                schema_path = os.path.join(
+                    os.path.dirname(os.path.dirname(__file__)), 'database_schema.sql'
+                )
                 if os.path.exists(schema_path):
                     with open(schema_path) as f:
                         sql = f.read()

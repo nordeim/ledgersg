@@ -96,7 +96,11 @@ class OrganisationCreateSerializer(serializers.Serializer):
         if data.get("gst_registered"):
             if not data.get("gst_reg_number"):
                 raise serializers.ValidationError(
-                    {"gst_reg_number": "GST registration number is required when GST is registered."}
+                    {
+                        "gst_reg_number": (
+                            "GST registration number is required when GST is registered."
+                        )
+                    }
                 )
             if not data.get("gst_reg_date"):
                 raise serializers.ValidationError(
@@ -349,7 +353,11 @@ class OrganisationSettingsSerializer(serializers.Serializer):
         if effective.get("gst_registered"):
             if not effective.get("gst_reg_number"):
                 raise serializers.ValidationError(
-                    {"gst_reg_number": "GST registration number is required when GST is registered."}
+                    {
+                        "gst_reg_number": (
+                            "GST registration number is required when GST is registered."
+                        )
+                    }
                 )
             if not effective.get("gst_reg_date"):
                 raise serializers.ValidationError(

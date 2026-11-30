@@ -7,6 +7,7 @@ Usage: daemonize.py <name> <logfile> <cwd> <command...>
 import os
 import sys
 
+
 def main():
     name, logfile, cwd = sys.argv[1], sys.argv[2], sys.argv[3]
     cmd = sys.argv[4:]

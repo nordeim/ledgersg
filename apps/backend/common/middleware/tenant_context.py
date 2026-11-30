@@ -207,9 +207,10 @@ class TenantContextMiddleware:
                 access_token = AccessToken(token)
                 user_id = access_token["user_id"]
                 return User.objects.get(id=user_id)
-            except Exception:
-                # Invalid token - let the view handle it
-                pass
+            except Exception as exc:
+                # Invalid token - let the view handle it (the 401 path);
+                # the debug line makes the rejection reason visible.
+                logger.debug("tenant_context: token rejected: %s", exc)
 
         return None
 

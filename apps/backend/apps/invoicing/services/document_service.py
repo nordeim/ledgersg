@@ -324,7 +324,8 @@ class DocumentService:
 
         if document.status != "DRAFT":
             raise ValidationError(
-                f"Cannot update document in status '{document.status}'. Only DRAFT documents can be modified."
+                f"Cannot update document in status '{document.status}'. "
+                "Only DRAFT documents can be modified."
             )
 
         allowed_fields = ["due_date", "reference", "notes"]
@@ -429,7 +430,9 @@ class DocumentService:
                 )
 
             gst_result = GSTCalculationService.calculate_line_gst(
-                amount=amount, rate=tax_code.rate or Decimal("0.00"), is_bcrs_deposit=is_bcrs_deposit
+                amount=amount,
+                rate=tax_code.rate or Decimal("0.00"),
+                is_bcrs_deposit=is_bcrs_deposit,
             )
 
             # Calculate line amounts (P5/H-5): the stored subtotal is the SAME
@@ -902,7 +905,9 @@ class DocumentService:
         document.save()
 
     @staticmethod
-    def _post_journal_entry(org_id: UUID, document: InvoiceDocument, user_id: UUID | None = None) -> None:
+    def _post_journal_entry(
+        org_id: UUID, document: InvoiceDocument, user_id: UUID | None = None
+    ) -> None:
         """
         Post journal entry for approved document.
 
@@ -915,7 +920,9 @@ class DocumentService:
         JournalService.post_invoice(org_id, document, user_id)
 
     @staticmethod
-    def _reverse_journal_entry(org_id: UUID, document: InvoiceDocument, user_id: UUID | None = None) -> None:
+    def _reverse_journal_entry(
+        org_id: UUID, document: InvoiceDocument, user_id: UUID | None = None
+    ) -> None:
         """
         Reverse journal entry for voided document.
 

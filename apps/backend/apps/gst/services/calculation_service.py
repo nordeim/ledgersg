@@ -271,7 +271,8 @@ class GSTCalculationService:
                 tc.f5_tax_box,
                 tc.is_claimable,
                 tc.is_reverse_charge,
-                CASE WHEN d.document_type::text LIKE 'PURCHASE%%' THEN 'PURCHASE' ELSE 'SALES' END AS side,
+                CASE WHEN d.document_type::text LIKE 'PURCHASE%%'
+                     THEN 'PURCHASE' ELSE 'SALES' END AS side,
                 CASE WHEN d.document_type::text LIKE '%%CREDIT_NOTE' THEN -1 ELSE 1 END AS sign,
                 SUM(dl.line_amount) AS total_amount,
                 SUM(dl.gst_amount) AS total_gst

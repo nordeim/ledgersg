@@ -61,6 +61,7 @@ django.setup()
 logging.disable(logging.CRITICAL)
 
 from django.db import transaction  # noqa: E402
+
 from apps.core.models import (  # noqa: E402
     AppUser,
     InvoiceDocument,
@@ -74,8 +75,9 @@ PROBE_EMAIL_SUFFIX = "@ledgersg.example.sg"
 def probe_users_qs(min_age_days: float = 0):
     qs = AppUser.objects.filter(email__iendswith=PROBE_EMAIL_SUFFIX)
     if min_age_days:
-        from django.utils import timezone
         from datetime import timedelta
+
+        from django.utils import timezone
 
         cutoff = timezone.now() - timedelta(days=min_age_days)
         qs = qs.filter(created_at__lt=cutoff)
@@ -248,7 +250,7 @@ def main() -> int:
         f"{remaining_docs} documents / {remaining_jes} journal entries"
     )
     print(
-        f"DELETED {len(users)} users {len(org_ids)} orgs {docs} documents {jes} journal-entries"
+        f"DELETED {len(users)} users {len(org_ids)} orgs {docs} documents {deleted_entries} journal-entries"
     )
     return 0
 

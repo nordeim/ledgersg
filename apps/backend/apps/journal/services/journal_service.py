@@ -384,7 +384,11 @@ class JournalService:
         Returns:
             Created JournalEntry instance
         """
-        is_purchase = invoice.document_type in ("PURCHASE_INVOICE", "PURCHASE_CREDIT_NOTE", "PURCHASE_DEBIT_NOTE")
+        is_purchase = invoice.document_type in (
+            "PURCHASE_INVOICE",
+            "PURCHASE_CREDIT_NOTE",
+            "PURCHASE_DEBIT_NOTE",
+        )
 
         # P11/C-1: credit notes post REVERSED entries — a sales credit note
         # reduces what the customer owes (Cr AR, Dr revenue, Dr GST-output);

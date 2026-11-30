@@ -6,7 +6,6 @@ or near-blank page scores ~0).
 """
 import struct
 import sys
-import zlib
 from pathlib import Path
 
 OUT = Path("/home/z/my-project/ledgersg/docs/screenshots")

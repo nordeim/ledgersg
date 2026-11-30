@@ -19,7 +19,12 @@ logger = logging.getLogger(__name__)
 
 @shared_task(bind=True, max_retries=3)
 def send_invoice_email_task(
-    self, org_id: str, document_id: str, recipients: list, cc: list | None = None, bcc: list | None = None
+    self,
+    org_id: str,
+    document_id: str,
+    recipients: list[str],
+    cc: list[str] | None = None,
+    bcc: list[str] | None = None,
 ):
     """
     Background task to generate the PDF and email the document.

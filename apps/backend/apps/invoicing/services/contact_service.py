@@ -150,7 +150,13 @@ class ContactService:
                 raise ValidationError(f"Invalid Peppol ID format: {peppol_id}")
 
         # Determine contact type
-        contact_type = "BOTH" if is_customer and is_supplier else "CUSTOMER" if is_customer else "SUPPLIER"
+        contact_type = (
+            "BOTH"
+            if is_customer and is_supplier
+            else "CUSTOMER"
+            if is_customer
+            else "SUPPLIER"
+        )
 
         # P6/F-6: assign default AR/AP control accounts at creation so the
         # payment journal entry never depends on a fallback resolution.
@@ -212,7 +218,11 @@ class ContactService:
                 if new_uen and not ContactService._validate_uen(new_uen):
                     raise ValidationError(f"Invalid UEN format: {new_uen}")
 
-                if Contact.objects.filter(org_id=org_id, uen=new_uen).exclude(id=contact_id).exists():
+                if (
+                    Contact.objects.filter(org_id=org_id, uen=new_uen)
+                    .exclude(id=contact_id)
+                    .exists()
+                ):
                     raise DuplicateResource(f"Contact with UEN '{new_uen}' already exists.")
 
                 updates["uen"] = new_uen
@@ -232,7 +242,13 @@ class ContactService:
         # Recalculate contact type
         is_customer = updates.get("is_customer", contact.is_customer)
         is_supplier = updates.get("is_supplier", contact.is_supplier)
-        contact.contact_type = "BOTH" if is_customer and is_supplier else "CUSTOMER" if is_customer else "SUPPLIER"
+        contact.contact_type = (
+            "BOTH"
+            if is_customer and is_supplier
+            else "CUSTOMER"
+            if is_customer
+            else "SUPPLIER"
+        )
 
         contact.save()
         return contact

@@ -29,8 +29,12 @@ ACCOUNT_TYPE_GROUPS = {
     "ASSET_OTHER": {"code_prefix": "18", "category": "ASSET", "bs_section": "other_assets"},
 
     # Liabilities (2xxx)
-    "LIABILITY_CURRENT": {"code_prefix": "2", "category": "LIABILITY", "bs_section": "current_liabilities"},
-    "LIABILITY_LONG_TERM": {"code_prefix": "23", "category": "LIABILITY", "bs_section": "non_current_liabilities"},
+    "LIABILITY_CURRENT": {
+        "code_prefix": "2", "category": "LIABILITY", "bs_section": "current_liabilities",
+    },
+    "LIABILITY_LONG_TERM": {
+        "code_prefix": "23", "category": "LIABILITY", "bs_section": "non_current_liabilities",
+    },
 
     # Equity (3xxx)
     "EQUITY": {"code_prefix": "3", "category": "EQUITY", "bs_section": "equity"},
@@ -43,8 +47,12 @@ ACCOUNT_TYPE_GROUPS = {
     "COS": {"code_prefix": "5", "category": "EXPENSE", "pl_section": "cost_of_sales"},
 
     # Expenses (6xxx-7xxx)
-    "EXPENSE_ADMIN": {"code_prefix": "6", "category": "EXPENSE", "pl_section": "operating_expenses"},
-    "EXPENSE_SELLING": {"code_prefix": "65", "category": "EXPENSE", "pl_section": "operating_expenses"},
+    "EXPENSE_ADMIN": {
+        "code_prefix": "6", "category": "EXPENSE", "pl_section": "operating_expenses",
+    },
+    "EXPENSE_SELLING": {
+        "code_prefix": "65", "category": "EXPENSE", "pl_section": "operating_expenses",
+    },
     "EXPENSE_OTHER": {"code_prefix": "68", "category": "EXPENSE", "pl_section": "other_expenses"},
 
     # Tax (8xxx)
@@ -328,10 +336,13 @@ class AccountService:
                     raise DuplicateResource(f"Account with code '{new_code}' already exists.")
 
                 # Validate code prefix matches account type
-                expected_prefix = ACCOUNT_TYPE_GROUPS.get(account.account_type, {}).get("code_prefix", "")
+                expected_prefix = ACCOUNT_TYPE_GROUPS.get(
+                    account.account_type, {}
+                ).get("code_prefix", "")
                 if expected_prefix and not new_code.startswith(expected_prefix):
                     raise ValidationError(
-                        f"Account code must start with '{expected_prefix}' for type {account.account_type}."
+                        f"Account code must start with '{expected_prefix}' "
+                        f"for type {account.account_type}."
                     )
             updates["code"] = new_code
 
@@ -441,7 +452,9 @@ class AccountService:
             return balance
 
     @staticmethod
-    def get_account_hierarchy(org_id: UUID, account_type: str | None = None) -> list[dict[str, Any]]:
+    def get_account_hierarchy(
+        org_id: UUID, account_type: str | None = None
+    ) -> list[dict[str, Any]]:
         """
         Get account hierarchy tree.
 

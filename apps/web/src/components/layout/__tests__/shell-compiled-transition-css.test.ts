@@ -1,0 +1,171 @@
+/**
+ * P59/FE-P59-M2: the compiled-CSS companion — the drawer-slide
+ * transition contract at the ENGINE level.
+ *
+ * The P23 vitest suite (shell-drawer-transition.test.tsx) asserts the
+ * aside's CLASS TOKENS (`transition-[transform,translate,visibility]`,
+ * `-translate-x-full`) — necessary but not sufficient: a Tailwind v4
+ * upgrade, a globals.css refactor, or a PostCSS config change can keep
+ * the token while the COMPILED output loses `translate` from
+ * transition-property (the exact Trap 5(b) dead-config shape in
+ * docs/Tailwind-V4-Validation-Report.md: every functional probe green,
+ * the 300ms slide a snap). The compiled truth previously lived only in
+ * the backend-gated browser probes (the standalone audit script + the
+ * E2E_API_URL-gated spec).
+ *
+ * This companion closes the gap in the unit tier: it feeds the REAL
+ * globals.css (the app's @theme + its @import "tailwindcss") plus the
+ * Shell's REAL class list through the REAL Tailwind v4 `compile()`
+ * engine, then asserts the emitted CSS:
+ *   1. `.transition-\[transform\,translate\,visibility\]` exists (the
+ *      arbitrary-value utility compiled — a typo in the token or a
+ *      broken arbitrary-value pipeline emits nothing);
+ *   2. its `transition-property` is exactly `transform,translate,
+ *      visibility` (v4 emits the standalone `translate` property for
+ *      translate-x-* — the property the drawer's slide interpolates);
+ *   3. `.-translate-x-full` emits `translate: calc(...)` or the
+ *      equivalent — the STANDALONE translate property, NOT
+ *      `transform: translateX(...)` (the v3 shape that would deaden a
+ *      transform-only transition list);
+ *   4. the `md:translate-x-0` variant restores `translate: 0` at the
+ *      desktop band, and `invisible md:visible` carries the discrete
+ *      visibility property the P13/H-2 trap requires.
+ *
+ * jsdom cannot apply the compiled stylesheet, so the engine-output
+ * assertion IS the compiled truth — same engine, same input, same
+ * output the browser receives.
+ */
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+// @ts-expect-error — tailwindcss ships no exported types for compile()
+import { compile } from "tailwindcss";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+// src/components/layout/__tests__ -> apps/web (FOUR levels up:
+// __tests__ -> layout -> components -> src -> web)
+const WEB_ROOT = join(HERE, "..", "..", "..", "..");
+const GLOBALS_CSS = readFileSync(
+  join(WEB_ROOT, "src", "app", "globals.css"),
+  "utf-8"
+);
+
+/** The Shell aside's REAL class list (src/components/layout/shell.tsx —
+ * the base + the transition list + the closed-drawer state). Kept in
+ * sync by the token assertions of shell-drawer-transition.test.tsx; if
+ * that suite fails after a class change, update both. */
+const ASIDE_CLOSED_CLASSES = [
+  "fixed md:sticky top-0 h-screen w-64 bg-carbon border-r border-border z-50",
+  "transition-[transform,translate,visibility] duration-300 ease-in-out",
+  "-translate-x-full md:translate-x-0 invisible md:visible",
+];
+
+const ASIDE_OPEN_CLASSES = ASIDE_CLOSED_CLASSES.slice(0, 2).concat([
+  "translate-x-0",
+]);
+
+async function compileCss(candidateClasses: string[]): Promise<string> {
+  // compile() returns a promise-like whose .build() emits the CSS for
+  // the candidate set against the loaded theme/base. `@import`
+  // resolution needs an explicit loader — globals.css imports
+  // "tailwindcss" (the package's index.css) and "tw-animate-css".
+  // build() takes an ARRAY of candidates (a single joined string is
+  // treated as one candidate and emits nothing — found by this test's
+  // first run).
+  const compiler = await compile(GLOBALS_CSS, {
+    // resolve bare imports (tailwindcss, tw-animate-css) against
+    // node_modules, and relative ones against the globals.css directory
+    loadStylesheet: async (id: string, base: string) => {
+      const candidates = [
+        join(base, id),
+        join(WEB_ROOT, "node_modules", id),
+        join(WEB_ROOT, "node_modules", id, "index.css"),
+        // package-style entries (tw-animate-css ships dist/tw-animate.css)
+        join(WEB_ROOT, "node_modules", id, "dist", "tw-animate.css"),
+      ];
+      for (const c of candidates) {
+        try {
+          return {
+            content: readFileSync(c, "utf-8"),
+            base: dirname(c),
+            path: c,
+          };
+        } catch {
+          /* try the next candidate */
+        }
+      }
+      throw new Error(`loadStylesheet: cannot resolve ${id} from ${base}`);
+    },
+  });
+  return compiler.build(
+    ASIDE_CLOSED_CLASSES.concat(candidateClasses).join(" ").split(/\s+/)
+  );
+}
+
+function ruleFor(css: string, selector: string): string | null {
+  // find `.selector{...}` (the escaped arbitrary-value selector needs
+  // regex-escaped matching)
+  const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const m = css.match(new RegExp(`${esc}\\s*\\{([^}]*)\\}`));
+  return m ? m[1] : null;
+}
+
+describe("Shell drawer transition — the COMPILED Tailwind v4 contract (P59/FE-P59-M2)", () => {
+  it("the arbitrary-value transition utility compiles with transform, translate AND visibility", async () => {
+    const css = await compileCss(ASIDE_OPEN_CLASSES);
+
+    // (1) the utility EXISTS in the engine output
+    const transitionRule = ruleFor(
+      css,
+      ".transition-\\[transform\\,translate\\,visibility\\]"
+    );
+    expect(transitionRule).not.toBeNull();
+
+    // (2) THE compiled truth: the transition list carries translate —
+    // a transform-only emission is the Trap 5(b) dead-config shape.
+    expect(transitionRule).toMatch(
+      /transition-property:\s*transform,\s*translate,\s*visibility/
+    );
+
+    // (3) the duration pairs with the list: duration-300 emits BOTH the
+    // var and a concrete 300ms (a 0s emission means nothing interpolates)
+    const durationRule = ruleFor(css, ".duration-300");
+    expect(durationRule).not.toBeNull();
+    expect(durationRule).toContain("transition-duration: 300ms");
+  });
+
+  it("-translate-x-full emits the STANDALONE translate property (the v4 shape, not v3's transform matrix)", async () => {
+    const css = await compileCss([]);
+    const closedRule = ruleFor(css, ".-translate-x-full");
+    expect(closedRule).not.toBeNull();
+    // v4: the standalone `translate` property driven by the --tw-translate
+    // vars. The v3 shape was `transform: translateX(...)`; if that ever
+    // returns, the transition list's `transform` arm covers it, but the
+    // `translate` arm would be dead — this assertion catches the drift.
+    expect(closedRule).toContain("--tw-translate-x: -100%");
+    expect(closedRule).toMatch(/translate:\s*var\(--tw-translate-x\)/);
+    expect(closedRule).not.toMatch(/transform:\s*translateX/);
+  });
+
+  it("the closed-drawer visibility trap and the md: variants compile", async () => {
+    const css = await compileCss([]);
+    // invisible (below md): visibility:hidden — the off-screen
+    // focusables leave the tab order (P13/H-2)
+    const invisibleRule = ruleFor(css, ".invisible");
+    expect(invisibleRule).not.toBeNull();
+    expect(invisibleRule).toContain("visibility: hidden");
+
+    // md:visible — the desktop band restores visibility
+    const mdVisible = ruleFor(css, ".md\\:visible");
+    expect(mdVisible).not.toBeNull();
+    expect(mdVisible).toContain("visibility: visible");
+    expect(mdVisible).toContain("@media (width >= 48rem)");
+
+    // md:translate-x-0 — the desktop band un-translates (0 = no offset)
+    const mdTranslate = ruleFor(css, ".md\\:translate-x-0");
+    expect(mdTranslate).not.toBeNull();
+    expect(mdTranslate).toContain("translate: var(--tw-translate-x)");
+    expect(mdTranslate).toMatch(/--tw-translate-x:\s*calc\(var\(--spacing\)\s*\*\s*0\)/);
+  });
+});

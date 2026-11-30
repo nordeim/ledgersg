@@ -24,11 +24,9 @@ script can run repeatedly against the same stack.
 """
 
 import argparse
-import json
 import sys
 import uuid
 from datetime import date
-from decimal import Decimal
 
 import requests
 
@@ -193,7 +191,8 @@ def main():
     if not step("create bank account", r.status_code == 201 and bank, f"status={r.status_code} {r.text[:150] if r.status_code != 201 else ''}"):
         return 1
 
-    doc_total = Decimal("109.00")
+    # the document total is asserted by the receive-payment response
+    # itself (the P25 contract) — the local was dead since that change
     r = s.post(
         f"{api}/{org_id}/banking/payments/receive/",
         json={

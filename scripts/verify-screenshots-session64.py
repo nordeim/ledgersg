@@ -2,10 +2,11 @@
 """Non-blank pixel verification for the session-64 captures (the repo
 convention: per-image grayscale variance must exceed 30 — a blank/near-
 blank capture fails)."""
-import sys
 import glob
 import struct
+import sys
 import zlib
+
 
 def png_grayscale_variance(path):
     with open(path, "rb") as f:

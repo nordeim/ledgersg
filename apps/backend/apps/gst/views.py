@@ -454,7 +454,9 @@ class GSTReturnAmendView(APIView):
         serializer.is_valid(raise_exception=True)
 
         gst_return = GSTReturnService.amend_return(
-            org_id=org_id, return_id=UUID(str(return_id)), reason=serializer.validated_data["reason"]
+            org_id=org_id,
+            return_id=UUID(str(return_id)),
+            reason=serializer.validated_data["reason"],
         )
 
         return Response(

@@ -182,7 +182,9 @@ class TaxCodeService:
         """
         from django.db.models import Q
         try:
-            return TaxCode.objects.get(Q(id=tax_code_id) & (Q(org_id=org_id) | Q(org_id__isnull=True)))
+            return TaxCode.objects.get(
+                Q(id=tax_code_id) & (Q(org_id=org_id) | Q(org_id__isnull=True))
+            )
         except TaxCode.DoesNotExist as exc:
             raise ResourceNotFound(f"Tax code {tax_code_id} not found") from exc
 

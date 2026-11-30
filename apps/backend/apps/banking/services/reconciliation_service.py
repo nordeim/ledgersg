@@ -236,7 +236,10 @@ class ReconciliationService:
 
                 reference = row_lower.get("reference", "").strip()
                 external_id = (
-                    row_lower.get("external_id") or row_lower.get("txn_id") or row_lower.get("reference_number") or ""
+                    row_lower.get("external_id")
+                    or row_lower.get("txn_id")
+                    or row_lower.get("reference_number")
+                    or ""
                 )
 
                 existing = BankTransaction.objects.filter(

@@ -111,6 +111,22 @@ jobs:
           ruff check --select W291,W293,I001,F401,F403,F405,B904,F841,F811,F402,E741,A001,N806,N802,B007,B009,B017,B905,C408,SIM103,SIM105,SIM108,SIM110,SIM117,SIM118,SIM300,UP015,UP017,S608,E402,S105,S106,S108 apps common config tests
           echo "✅ Mechanical lint gate passed (0 findings in the closed classes)"
 
+      - name: 🔧 Scripts Mechanical Lint (P59/BE-P59-M2 — the tooling tree joins the gate)
+        working-directory: ./apps/backend
+        run: |
+          echo "🔧 Running the scripts/ mechanical gate..."
+          # P59/BE-P59-M2: the scripts/ tree (the probes + the substrate
+          # trilogy + the ratchets) sat OUTSIDE every lint gate — ruff
+          # covered apps/common/config/tests, mypy covered
+          # apps/common/config — which is exactly how the P58 L-batch
+          # (unused imports, dead counters) survived unnoticed
+          # (INFO-P58-1). The same closed-class selector as the
+          # mechanical gate, scoped to the repo's scripts/ dir. The
+          # non-mechanical remainder (E501x27, S603/S606 subprocess
+          # shapes intentional in dev tooling) stays registered.
+          make lint-scripts
+          echo "✅ Scripts mechanical lint gate passed"
+
       - name: 🔒 Mypy Ratchet Gate (P57/BE-M1 — the shrink-only pin over the production scope)
         working-directory: ./apps/backend
         env:

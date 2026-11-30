@@ -49,7 +49,9 @@ urlpatterns = [
         name="document-status",
     ),
     path(
-        "documents/<uuid:document_id>/lines/", InvoiceLineAddView.as_view(), name="document-line-add"
+        "documents/<uuid:document_id>/lines/",
+        InvoiceLineAddView.as_view(),
+        name="document-line-add",
     ),
     path(
         "documents/<uuid:document_id>/lines/<uuid:line_id>/",

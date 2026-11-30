@@ -457,7 +457,10 @@ class DashboardService:
                     "id": f"gst_filing_{org_id}",
                     "severity": "MEDIUM",
                     "title": "GST Filing Approaching",
-                    "message": f"GST filing due in {days_remaining} days ({filing_due_date.strftime('%d %b %Y')}).",
+                    "message": (
+                        f"GST filing due in {days_remaining} days "
+                        f"({filing_due_date.strftime('%d %b %Y')})."
+                    ),
                     "action_required": "Prepare and submit GST return.",
                 }
             )

@@ -12,6 +12,7 @@ help:
 	@echo "  make test-cov     - Run tests with coverage"
 	@echo "  make lint         - Run ruff linter (full report)"
 	@echo "  make lint-mechanical - Ruff gate: closed classes at 0, whole tree (P30+P31)"
+	@echo "  make lint-scripts    - Ruff gate: the same closed classes over scripts/ (P59)"
 	@echo "  make format       - Run ruff formatter"
 	@echo "  make typecheck    - Run mypy"
 	@echo "  make lint-mypy    - Mypy ratchet gate: the shrink-only pin (P57/BE-M1)"
@@ -54,6 +55,18 @@ lint:
 
 lint-mechanical:
 	ruff check --select W291,W293,I001,F401,F403,F405,B904,F841,F811,F402,E741,A001,N806,N802,B007,B009,B017,B905,C408,SIM103,SIM105,SIM108,SIM110,SIM117,SIM118,SIM300,UP015,UP017,S608,E402,S105,S106,S108 apps common config tests
+
+# P59/BE-P59-M2 — the scripts/ tree joins the mechanical gate. The P58
+# L-batch survived precisely because NOTHING linted scripts/ (INFO-P58-1:
+# ruff covered apps/common/config/tests, mypy covered apps/common/config
+# — the probes and substrate tools sat outside both). Same closed-class
+# selector as lint-mechanical, scoped to ../../scripts (the repo's
+# tooling tree, evaluated from the backend dir where ruff's venv lives).
+# The NON-mechanical remainder stays REGISTERED, not fixed: E501x27
+# (line-wrapping churn), S603/S606 (subprocess shapes — intentional in
+# dev tooling), S108/S110/SIM105/F541/E702 (case-by-case).
+lint-scripts:
+	ruff check --select W291,W293,I001,F401,F403,F405,B904,F841,F811,F402,E741 ../../scripts
 
 format:
 	ruff format .

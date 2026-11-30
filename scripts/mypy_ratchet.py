@@ -76,7 +76,7 @@ def run_mypy() -> tuple[int, list[str]]:
             "RATCHET FAIL — mypy is not importable by this interpreter "
             f"({sys.executable}); install the dev extras (pip install -e '.[dev]')"
         )
-        raise SystemExit(1)
+        raise SystemExit(1) from exc
     if proc.returncode not in (0, 1):
         # 0 = clean, 1 = findings reported, anything else = mypy itself
         # failed (bad config, plugin crash). stdout carries no findings
@@ -102,7 +102,7 @@ def read_baseline() -> int:
             f"RATCHET FAIL — the pin file {BASELINE_FILE} is unreadable "
             f"({exc}); re-pin it with --update-baseline after verifying the tree"
         )
-        raise SystemExit(1)
+        raise SystemExit(1) from exc
 
 
 def write_baseline(count: int) -> None:
