@@ -1,5 +1,95 @@
 # LedgerSG — Worklog
 
+## 2026-11-30 — Session 144 / P62 — The Bare-Pytest Dev-DB Destruction (The .env DB_NAME Leak + The Guard That Lived Only in the Makefile)
+
+**Base:** `f2b9a308` (main — post-P61, the user's session-log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-11-30_P62.md` · **Commits:**
+the plan → the fix batch (T1+T2+the probe) → the docs batch → the
+report + the session-144 log + the screenshots 448-455.
+
+### The environment (the FOURTH and deepest full recycle since P49)
+
+The sandbox took the repo, the venv, node_modules, Redis AND the PG
+data dir + binaries + the deb cache (only the Playwright browser cache
+survived — at build 1200; this tree's playwright pins 1208, so
+`npx playwright install chromium` re-ran). Rebuilt from nothing:
+`docs/setup_pg_z.sh` (a fresh initdb — no §3 repair applicable), the
+roles/databases + the schema load into BOTH DBs (30/47), Redis 7.0.15
+(the three-deb path), the venv, npm ci, the daemonised
+:8000/:8001-as-ledgersg_app/:3000 stack, `make substrate-reset-full`
+RESET OK. Every P61 baseline number reproduced exactly BEFORE any
+change: 1199P/5S · mech 0 · scripts 0 · mypy 859/859 + no-mypy FAIL-loud
+· ruff 0/0 · vitest 786/786 · tsc 0 · eslint 0 · e2e:full 53/53 ·
+CI-shape 15P/38S backend-stopped · rls 13/13 · mobile-nav 17/17 +
+translate PASS.
+
+### The audit headline: a bare `pytest` destroyed the dev database — the incident IS the finding
+
+The session's own first pytest invocation ran BARE (no
+`--reuse-db --no-migrations`): **7 failed, 189 passed, 1022 errors**,
+`ledgersg_dev` dropped from 30 tables to 2 (django_migrations +
+django_content_type migrated into `core`), every auth endpoint 500ing,
+the substrate bootstrap failing "no token". Three seams: (1) **the
+leak** — `config/settings/testing.py` read `DB_NAME` through decouple,
+whose AutoConfig walk stops at the dev `.env` (`DB_NAME=ledgersg_dev`),
+so `TEST.NAME` resolved to the DEV database (proven live:
+`{'NAME': 'ledgersg_dev'}`); (2) **the drop** — pytest-django's default
+create_test_db on `TEST.NAME`; (3) **the migration run** — no
+`--no-migrations` meant an empty shell got the framework tables only.
+The same leak means the local suite had silently run against
+ledgersg_dev for 60+ sessions (green only because the dev DB carries
+the same schema) while the docs said test_ledgersg_dev (the CI truth).
+The first red run was misattributed to a concurrent substrate reset
+before the settings-resolution probe isolated the real cause — the
+lesson recorded in AGENTS.md's P62 patterns.
+
+### The fixes (TDD, RED-first)
+
+- **P62-C1/T1** the root cause: `testing.py` reads `DB_NAME` from the
+  ENVIRONMENT only (`os.environ.get`, both `NAME` and `TEST.NAME`) —
+  the CI env-var contract honored identically (the probe's S2
+  control), the `.env` walk can no longer retarget the suite.
+- **P62-C1/T2** the guard where the footgun fires: `pytest.ini`
+  `addopts` carry `--reuse-db --no-migrations` — bare `pytest` ==
+  `make test`; `--create-db` is the explicit fresh-DB path after a
+  schema change (documented in the ini comment).
+- **The probe** `scripts/p62-probe-test-db-contract.py` — RED (S1 the
+  leak resolves `ledgersg_dev`; S3 no addopts guard; S2/S4 controls
+  green) → GREEN **5/5**. The purpose-proof by execution: a BARE
+  targeted `pytest` run post-fix leaves ledgersg_dev untouched (38
+  tables + the substrate before = after) and the suite runs against
+  test_ledgersg_dev — 1199P/0F/5S via `make test` with NO env vars
+  (the documented contract, now true locally and in CI).
+- **P62-M2** DEPLOYMENT §6's venv prerequisite documented (hit live:
+  `python3 -m venv` needs ensurepip; the apt path + the two verified
+  rootless workarounds — a pip-carrying interpreter, or uv).
+- **P62-M3** the docs truth batch: DEPLOYMENT §4/§7, the backend +
+  root `.env.example` notes (the P62 re-verification entry; the
+  P58-P61 entries verified-but-unlogged — noted, the convention
+  resumes), README (Overall P0-P62 + the P62 section), CLAUDE 2.60.0,
+  AGENTS (the header + the P62 patterns section + §6's invocation
+  guidance), SKILL project_state, PAD 3.49.0, ci.yml 1.2.4, the API
+  guide's P62 addendum.
+
+### Final gate (all executed on the remediated tree)
+
+pytest **1199P/0F/5S** (make test, no env vars — against
+test_ledgersg_dev) · p62 probe **5/5** · mech 0 · scripts 0 · mypy
+**859/859** + no-mypy FAIL-loud · ruff production 0 · ruff tests E501
+0 · vitest **786/786 (94 files)** · tsc 0 · eslint 0 · build:server
+green + **prod-CSP 5/5** · e2e:full **53/53** · CI-shape **15P/38S**
+backend-stopped · rls **13/13** as ledgersg_app · mobile-nav **17/17**
++ translate PASS · substrate-reset RESET OK (12/0/1417.00) · 8
+screenshots (448-455) DOM-truth asserted + pixel-verified · the
+`.env.example` zero-drift sweep (backend 18 keys; web 2).
+
+### Deferred (registered, not dropped)
+
+INFO-48-1 (the persisted-recognition-state schema addition) + INFO-48-2
+(the currency-allocation model) — their own migration-weight sprint;
+the audit-log RLS `WITH CHECK (TRUE)` DDL surface; the standing
+P21-P61 register otherwise unchanged.
+
 ## 2026-11-30 — Session 142 / P61 — The Ratchet's Last False Green (The No-Mypy Interpreter + The Scripts Register to Zero)
 
 **Base:** `a3365cab` (main — post-P60, the user's session-log commit) ·
