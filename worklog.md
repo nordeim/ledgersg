@@ -1,5 +1,77 @@
 # LedgerSG — Worklog
 
+## 2026-11-30 — Session 140 / P60 — The P59 Truths (The tsc Regression My Own Sprint Shipped + The Truth-Completion Sprint)
+
+**Base:** `01fae1a1` (main — post-P59, the user's session-log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-11-30_P60.md` · **Commits:**
+`39b789b3` (tsc fix + plan) → `c40791de` (the tests E501 batch + the
+P59 report) → `0f9d61ea` (the docs truth batch) → the final pushes.
+
+### The environment (the survived-workspace path)
+
+The workspace SURVIVED this time (repo, PG, venv, node_modules
+intact; only Redis restarted). Baseline reproduced: 1199P/5S · mech 0
+· scripts 0 · mypy 859/859 · ruff 4/73 · vitest 786/786 (94 files) ·
+mobile-nav 17/17 + translate PASS · rls 13/13 · e2e:full 53/53 —
+every P59 number exact.
+
+### The audit headline: P59 shipped a tsc regression
+
+`npx tsc --noEmit` FAILED on the pulled tree (TS2578): the P59 vitest
+companion carried `// @ts-expect-error — tailwindcss ships no exported
+types for compile()` — a FALSE premise (Tailwind 4.2.1 ships the
+types), so the directive was UNUSED. The P59 session ran vitest +
+eslint on the new file but never re-ran the tsc gate after the diff —
+the CI frontend job would have failed on the next push. **The lesson
+(the P16 story at the local level): re-run EVERY gate after a diff,
+not only the adjacent ones.** Fix: delete the directive. RED: tsc
+exit 1 (proven pre-fix); GREEN: tsc 0 + the companion 3/3 + eslint 0.
+
+### The fixes
+
+- **P60-C1** the tsc fix (one line — the headline above).
+- **P60-T2** `docs/REMEDIATION_2026-11-30_P59_REPORT.md` — the
+  artifact the P59 session's time budget could not write, recording
+  the sprint's fixes AND its own shipped regression honestly (a
+  report that hides its sprint's defect is a false report).
+- **P60-T3 (BE-P60-M3)** the tests-tree E501 register CLOSED:
+  76 lines across 15 files — `ruff format --line-length 100` cleared
+  59; the 17 string-literal remainder hand-wrapped
+  (`scripts/p60_wrap_e501_tests.py` — the two XML fixtures get the
+  long namespace attribute onto its own line, same XML semantics).
+  **ruff E501 is now 0 across the WHOLE tree** (production 37 by
+  P59 + tests 76 by P60). Verified: pytest 1199P/0F/5S (the XML
+  fixtures still validate — the schema gates are part of the suite),
+  mech 0, mypy 859/859, ruff production 1 (the registered N818 only).
+- **P60-T4/T5** the docs truth batch: README (the Overall line
+  P0–P60 + the full P59/P60 sprint sections), CLAUDE/AGENTS (the
+  status lines), ledgersg_SKILL.md (project_state) + the PAD (the
+  note chain), ci.yml (the e2e header 11→15 + the backend banner +
+  the ruff register comment + the version line — YAML re-validated),
+  DEPLOYMENT (the mypy 859 annotations + the gates line: lint-scripts,
+  E501 0, the 15-test no-backend e2e), the API guide (the P59+P60
+  addendum — no API-surface change).
+
+### The gate (post-change)
+
+pytest 1199P/0F/5S · lint-mech 0 · lint-scripts 0 · lint-mypy
+859/859 · ruff production 1 (N818) / tests 0 E501 · vitest 786/786 ·
+tsc 0 · eslint 0 · the no-backend CI shape **15P/38S with the backend
+STOPPED** · e2e:full 53/53 · rls 13/13 · mobile-nav 17/17 + translate
+PASS · substrate-reset RESET OK · 8 screenshots (432-439) · the
+.env.example zero-drift re-verify (backend 18 keys = the 13 config()
+reads + the documented optionals; web NEXT_PUBLIC_API_URL).
+
+**Deferred:** N818 (18 usages — the standing rename-churn deferral) ·
+the scripts/ non-mechanical remainder (E501×27, S603/S606 —
+intentional dev-tooling shapes) · INFO-48-1/48-2 (the schema/product
+decisions) · the audit-log RLS surface (DDL) · the standing
+P21-P59 carry-forward register otherwise unchanged.
+
+---
+
+# LedgerSG — Worklog
+
 ## 2026-11-30 — Session 138 / P59 — The CI Blind Spot (The Mobile-Nav Contract That Never Ran in CI + The Mechanical Debt Register)
 
 **Base:** `520430a5` (main — post-P58) · **Plan:**

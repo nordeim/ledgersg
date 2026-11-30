@@ -1,0 +1,13 @@
+# Session 140 — the P60 sprint (the polished log)
+
+**The environment:** the SURVIVED-workspace path (repo, PG, venv, node_modules intact; only Redis restarted — the first session since P49 not to rebuild). Baseline reproduced exactly: 1199P/5S · mech 0 · scripts 0 · mypy 859/859 · ruff 4/73 · vitest 786/786 (94 files) · mobile-nav 17/17 + translate PASS · rls 13/13 · e2e:full 53/53.
+
+**The audit (Mode C — the P59 artifacts themselves):** the headline found in minutes — `npx tsc --noEmit` FAILED on the pulled tree (TS2578: an unused `@ts-expect-error` in the P59 vitest companion; the premise "tailwindcss ships no types for compile()" is false on Tailwind 4.2.1). The P59 session ran vitest + eslint on the new file but never re-ran tsc after the diff — the CI frontend job would have failed on the next push. Plus the register: the P59 report file missing, the tests-tree E501 (73 in tests/ + 3 in apps/*/tests), the docs version story two sprints behind (README at P58, CLAUDE/AGENTS at P57, the ci.yml e2e comment at "11 specs"), DEPLOYMENT's gate list missing lint-scripts, the API guide's addendum convention gap.
+
+**The execution (TDD):** the tsc fix (RED: exit 1 proven pre-fix; GREEN: 0 + the companion 3/3 + eslint 0) → the P59 report written (recording the regression honestly) → the tests-tree E501 batch (ruff format cleared 59; the 17 string literals hand-wrapped via scripts/p60_wrap_e501_tests.py — three iterations on the wrap script's own nested-quote syntax, then 17/17 applied; the two XML fixtures wrapped by splitting the namespace attribute onto its own line; verified by pytest 1199P/5S with the schema gates green) → the docs truth batch (seven files: README, CLAUDE, AGENTS, ledgersg_SKILL.md, the PAD, ci.yml [YAML re-validated], DEPLOYMENT, the API guide).
+
+**The verdict:** the mobile-nav verdict stands — working as expected, no TailwindCSS v4 bug (17/17 + translate PASS re-proven live this session, and the two-tier CI contract from P59 holds: the CI-shape run with the backend STOPPED passes 15/38-skipped).
+
+**The gate (post-change):** pytest 1199P/0F/5S · lint-mech 0 · lint-scripts 0 · lint-mypy 859/859 · ruff production 1 (the registered N818) / tests 0 E501 · vitest 786/786 · tsc 0 · eslint 0 · the no-backend CI shape 15P/38S (backend STOPPED) · e2e:full 53/53 · rls 13/13 · mobile-nav 17/17 + translate PASS · substrate-reset RESET OK · 8 screenshots (432-439 on the reset canonical state).
+
+**Suggested next:** the N818 rename decision (18 usages — a mechanical sprint with a public-API story to tell), INFO-48-1/48-2 (the schema/product decisions), or the audit-log RLS DDL.
