@@ -1,5 +1,87 @@
 # LedgerSG — Worklog
 
+## 2026-11-30 — Session 146 / P63 — The Gates That Never Ran in CI + The Installer's Partial-Survival Hole
+
+**Base:** `93b35980` (main — post-P62, the user's session-log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-11-30_P63.md` · **Commits:**
+the plan → the fix batch (the ci.yml step + the probes + the setup
+guard) → the docs batch → the report + the session-146 log + the
+screenshots 456-463.
+
+### The environment (the FIFTH recycle — a SHALLOWER class)
+
+Only the repo (and its venv/node_modules) was taken; the PG data dir
++ root + the deb cache SURVIVED. The recovery walked BOTH documented
+§3 shapes back-to-back: the data-dir repair (pg_notify missing after
+the WAL-recovered boot — the P39 mkdir path, worked exactly) AND a
+NEW partial-root shape (the setup script skipped re-extraction because
+initdb survived, then died at pg_ctl start on the missing
+usr/share/postgresql/17/timezonesets — recovered by a manual
+re-extraction, then FIXED for good as P63-M2). The schema, roles and
+substrate survived intact — no initdb, no schema reload. Rebuilt: the
+clone @93b35980 → Redis 7.0.15 → the venv → npm ci → chromium 1208 →
+the stack. Every P62 baseline number reproduced exactly BEFORE any
+change: 1199P/5S · p62 probe 5/5 · mech 0 · scripts 0 · mypy 859/859
++ no-mypy FAIL-loud · ruff 0/0 · vitest 786/786 · tsc 0 · eslint 0 ·
+e2e:full 53/53 · CI-shape 15P/38S · rls 13/13 · mobile-nav 17/17 +
+translate PASS · RESET OK (12/0/1417.00).
+
+### The audit findings (both from the session's own live experience)
+
+- **P63-M1** the P62 gate that never ran in CI: the p62 probe (the
+  test-DB contract pin — "the standing probe" per its own report and
+  DEPLOYMENT §7) was referenced by ci.yml's version comment but
+  executed by NO CI job (verified by a real YAML walk: 8
+  backend-tests steps, none run it) — the exact P59 class again. Plus
+  a dead double-set in the probe itself (development set then
+  immediately overwritten with testing).
+- **P63-M2** the installer's partial-survival hole (proven live):
+  setup_pg_z.sh's extraction guard checked only the initdb binary —
+  the recycle kept initdb but dropped the share tree → the script
+  skipped the idempotent re-extraction → pg_ctl start died on
+  timezonesets (16:06:52, this session's own log).
+
+### The fixes (TDD, RED-first)
+
+- **T1** the ci.yml backend-tests job RUNS the p62 probe after the
+  install step (no database needed; the exact local invocation shape;
+  version 1.2.5) + the probe's dead line cleaned. The new wiring probe
+  scripts/p63-probe-gate-wiring.py — RED 1/4 (the YAML-parse control
+  green; S2 no step runs the probe; S3 the setup guard share-side
+  blind; S4 §3 lacks the note) → GREEN **4/4**; the p62 probe
+  re-proven **5/5 in the CI shape**.
+- **T2** the setup guard requires BOTH sides (the initdb binary AND
+  the timezonesets share sentinel — re-extraction is idempotent) +
+  DEPLOYMENT §3's partial-root recovery note (the two shapes compose:
+  re-run the script, then the P39 mkdir repair if the data-dir shape
+  follows). GREEN by staged simulation: the sentinel moved aside →
+  the fixed script re-extracts → "[pg] ready" → the full stop/start
+  cycle green, both databases intact. (The simulation's first pass
+  caught its own path bug — `export A=… B=$A` expands $A before
+  setting it, so the stop never ran; completed with an explicit
+  second pass.)
+
+### Final gate (all executed on the remediated tree)
+
+pytest **1199P/0F/5S** · the p62 probe **5/5** (CI shape) · the p63
+probe **4/4** · mech 0 · scripts 0 · mypy **859/859** + no-mypy
+FAIL-loud · ruff production 0 · ruff tests E501 0 · vitest
+**786/786 (94 files)** · tsc 0 · eslint 0 · build:server green +
+**prod-CSP 5/5** · e2e:full **53/53** · CI-shape **15P/38S**
+backend-stopped · rls **13/13** as ledgersg_app · mobile-nav **17/17**
++ translate PASS (the standing concern: NO TailwindCSS v4 bug —
+re-proven twice this session) · RESET OK (12/0/1417.00) · 8
+screenshots (456-463) DOM-truth asserted + pixel-verified · the
+`.env.example` zero-drift sweep (backend 18 keys; web 2 live
+variables; the P63 entry logged).
+
+### Deferred (registered, not dropped)
+
+INFO-48-1 (the persisted-recognition-state schema addition) + INFO-48-2
+(the currency-allocation model) — their own migration-weight sprint;
+the audit-log RLS `WITH CHECK (TRUE)` DDL surface; the standing
+P21-P62 register otherwise unchanged.
+
 ## 2026-11-30 — Session 144 / P62 — The Bare-Pytest Dev-DB Destruction (The .env DB_NAME Leak + The Guard That Lived Only in the Makefile)
 
 **Base:** `f2b9a308` (main — post-P61, the user's session-log commit) ·
