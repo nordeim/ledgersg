@@ -183,6 +183,26 @@ today) now returns the creation-recognized slice — an invariant-level fix
 gated by the P48 pytest suite (the release-path entry identity: the payment's
 AR/AP recognition must equal its allocations' base total).
 
+## P67 Addendum — no API-surface change; the last-dead-skip remediation sprint (2026-12-01, session 154)
+
+**The P67 sprint touched no endpoint, request/response contract, auth
+flow, or schema.** The remediation is TEST-LAYER ONLY: the suite's last
+remaining skip — the registered H-08 send_invoicenow deferral — was a
+VACUOUS test (a docstring plus a sole unconditional `pytest.skip`,
+zero assertions) whose premise ("send_invoicenow returns fabricated
+success until wired to TransmissionService") had been stale since
+P5/C-2 wired the real transmission pipeline the same day the deferral
+was registered. The test body is now written to this guide's own
+documented contract and executes on every run: **the send-invoicenow
+queueing behavior (`POST /api/v1/{org_id}/documents/{document_id}/send-invoicenow/`
+→ the real Celery task queued · the response's `transmission_log_id`
+belongs to a real `PeppolTransmissionLog` row at `status: "PENDING"` ·
+`"status": "QUEUED"`) is now pinned by an executing test**
+(`tests/integration/test_invoice_operations.py::test_invoicenow_queuing`).
+For CLI operators nothing changes — the send-invoicenow section of this
+guide described the real behavior all along (re-validated live this
+session by the probe that preceded the fix).
+
 ## P66 Addendum — no API-surface change; the dead-rate-limit-matrix remediation sprint (2026-12-01, session 152)
 
 **The P66 sprint touched no endpoint, request/response contract, auth

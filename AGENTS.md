@@ -2,9 +2,33 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-01 — P66 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P65 and the README status table for the
-live numbers. P66 closed the dead rate-limit security matrix — run on a
+Current Status (2026-12-01 — P67 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P66 and the README status table for the
+live numbers. P67 closed the LAST dead skip and moved the suite to ZERO
+SKIPS — run on a FULL-SURVIVAL recycle (the lightest class ever: the
+repo, PG, Redis, the venv, node_modules AND the entire daemonised stack
+[:8000, :8001, :3000] all survived; the substrate was reset to canonical
+and every P66 baseline number reproduced exactly BEFORE any change). M1
+(the headline, proven live): the suite's only remaining skip — the
+registered H-08 send_invoicenow deferral — was a VACUOUS test (a
+docstring plus a sole unconditional pytest.skip, ZERO assertions) over
+functionality shipped in P5/C-2 the same day the deferral was registered
+(the real PeppolTransmissionLog row + the Celery task + the real log id).
+The test body is now written to its documented contract (queue the real
+task · return the real transmission log id · the log row at PENDING) and
+the standing gate tests/security/test_no_vacuous_skips_p67.py (an AST
+walk: no test function may be a docstring + a sole unconditional
+pytest.skip call; the sanctioned shapes proven tolerated by the gate's
+own self-tests) pins the class — RED 1-finding → GREEN 6/6; the suite
+1229P/1S → 1236P/0S, two consecutive runs. M2: the audit-log read-side
+review concluded with live evidence (a self-set tenant context as
+ledgersg_app exposes any org's rows — the caller-settable-GUC ground
+truth every tenant table carries; registered as the reviewed
+architectural limit). M3: the corpus truth pass (DEPLOYMENT §7/§16, the
+API guide P67 addendum, the .env.example P67 entry, the screenshots
+488–495). No production code, no schema change — the remediation is
+test-layer only. The prior sprint's story follows. P66 closed the dead
+rate-limit security matrix — run on a
 SHALLOW recycle: the repo, PG [binaries + data + socket], Redis, the
 venv, node_modules AND the :3000 web server all survived; only the two
 daemonised backends died and were re-daemonised, and every P65 baseline

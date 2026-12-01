@@ -368,13 +368,19 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-01 P66): 1229 passed, 0 failed, 1 skipped
-# (+10 on P65: the 4 never-executing rate-limit/contract tests now run
+# expected (post-2026-12-01 P67): 1236 passed, 0 failed, 0 skipped
+# — the ZERO-SKIP suite: every collected test executes (P67 closed the
+# last dead skip, the H-08 vacuous deferral: a test whose whole body was
+# a docstring + pytest.skip over a feature shipped in P5/C-2; its real
+# body now runs + the 6-test no-vacuous-skips standing gate
+# tests/security/test_no_vacuous_skips_p67.py [an AST walk: no test
+# function may be a docstring + a sole unconditional pytest.skip call])
+# (+7 on P66: the 4 never-executing rate-limit/contract tests now run
 #  [the register 5/hour + login 10/min 429s + the DRF user throttle 5/min,
 #  the DRF import-time class-attribute binding fixed via the double
 #  monkeypatch, the stale-skipped trial-balance contract] + the 6-test
-#  no-dead-skips standing gate; at P65 the count was 1219/5 skipped; the
-#  only remaining skip is the registered H-08 send_invoicenow deferral)
+#  no-dead-skips standing gate; at P66 the count was 1229/1 skipped —
+#  that skip was the now-closed H-08 deferral)
 # (+11 the P65 SECURITY-DEFINER-writer gates [the §19 definer path, the
 #  closed direct-INSERT shapes, the guards] + the version-gate pin move
 #  v1.2.3 -> v1.2.4; at P64 the count was 1207 = 1199 + the 7 audit-policy
@@ -1152,6 +1158,40 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      before "Step-by-step overview". P64 moved them here VERBATIM;
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
+
+
+This revision
+(2026-12-01, session 154 / P67) was verified on a FULL-SURVIVAL-recycle
+sandbox (the lightest class ever: the repo, PG, Redis, the venv,
+node_modules AND the entire daemonised stack [:8000, :8001, :3000] all
+survived — nothing needed re-daemonisation; the substrate was reset to
+canonical and every P66 baseline number reproduced exactly BEFORE any
+change). The P67 remediation is TEST-LAYER ONLY — no production code,
+no schema change (the §19 v1.2.4 surface is untouched; this deployment
+guide's §1–§15 flow is byte-identical): the suite's LAST remaining skip
+— the registered H-08 send_invoicenow deferral — was a VACUOUS test
+(a docstring plus a sole unconditional `pytest.skip`, zero assertions)
+over functionality shipped the same day the deferral was registered
+(P5/C-2 wired the real transmission pipeline: the PeppolTransmissionLog
+row + the Celery task + the real log id). The test body is now written
+to its documented contract (queue the real task, return the real log
+id, the log row at PENDING) and the suite moves 1229P/1S → **1236P/0S
+— the ZERO-SKIP suite** (§7 updated). The new standing gate
+`tests/security/test_no_vacuous_skips_p67.py` pins the class-level
+lesson: no test function may be a docstring + a sole unconditional
+`pytest.skip(...)` call (a test that can never assert anything — the
+sanctioned shapes, proven by the gate's own self-tests, are skipif, the
+conditional runtime skip with assertions after the guard, and a runtime
+skip in a body that also pins contract). The read-side audit-log review
+(the register's suggested next) concluded this session with live
+evidence: a self-set tenant context as `ledgersg_app` exposes any
+org's rows (audit/documents/journal alike) — the caller-settable-GUC
+ground truth every tenant table's SELECT policy carries; registered as
+the reviewed architectural limit (no API endpoint reads audit.event_log
+— re-verified; a DB-layer closure would need per-table SECURITY
+DEFINER read functions, a migration-weight change with no current
+consumer). No API/frontend/schema/config changes. The §1–§15 path and
+all commands in this guide are unchanged.
 
 
 This revision

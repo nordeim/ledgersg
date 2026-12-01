@@ -1,8 +1,26 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.53.0
+> **Version**: 3.54.0
 > **Last Updated**: 2026-12-01
+> **P67 note**: the last dead skip closed — the suite reaches ZERO SKIPS. Test-layer only, no production
+> code, no schema change (the v1.2.4 §19 surface is untouched). The suite's ONLY remaining skip — the
+> registered H-08 send_invoicenow deferral — was a VACUOUS test (a docstring plus a sole unconditional
+> `pytest.skip`, ZERO assertions) over functionality shipped in P5/C-2 the same day the deferral was
+> registered (`DocumentService.send_invoicenow` creates the real `PeppolTransmissionLog` row, queues the
+> real Celery task and returns the real log id — proven by a probe executed BEFORE the plan was written).
+> The test body is now written to its documented contract (queue the real task · return the real
+> transmission log id · the log row at PENDING) and the new standing gate
+> `tests/security/test_no_vacuous_skips_p67.py` (an AST walk: no test function may be a docstring + a
+> sole unconditional `pytest.skip` call; the sanctioned shapes proven tolerated by the gate's own
+> self-tests) pins the class — RED 1-finding → GREEN 6/6. The suite moves **1229P/1S → 1236P/0S**, two
+> consecutive runs. The audit-log read-side review (the register's suggested next) concluded with live
+> evidence: a self-set tenant context as `ledgersg_app` exposes any org's rows (1,333 audit rows · 27
+> documents · 18 journal entries measured under a rolled-back probe) — the caller-settable-GUC ground
+> truth every tenant table's SELECT policy carries; registered as the reviewed architectural limit (no
+> API endpoint reads `audit.event_log`; a DB-layer closure would need per-table SECURITY DEFINER read
+> functions — a migration-weight change with no current consumer). Zero API/frontend/schema changes.
+> See `docs/REMEDIATION_PLAN_2026-12-01_P67.md`.
 > **P66 note**: the dead rate-limit security matrix — test-layer only, no production code, no schema
 > change (the v1.2.4 §19 surface is untouched). The suite's `5 skipped` hid 4 never-executing tests
 > (all dead-skipped since their writing, every defect proven live in session 152): the register 5/hour
