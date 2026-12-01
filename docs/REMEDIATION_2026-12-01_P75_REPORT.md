@@ -59,4 +59,4 @@ pytest **1279P/0F/0S × 2** (the backend tree untouched — the inertness proof)
 - **The mobile-nav verdict: proven by execution** (the 17/17 audit + the translate probe + the e2e specs + the CI shape — the twelfth consecutive sprint, re-proven POST-change).
 - **The CI-pipeline status: proven by execution** (the P74 pushes' conclusions read live from GitHub's actions page — the badge-free, rate-limit-proof path).
 - **The remediation: proven by execution** (the full matrix re-measured on the remediated tree; two consecutive backend + web runs).
-- **The after-push CI run: to be verified** (the standing closure step — the actions-page read after the push; recorded in the session log's closure section).
+- **The after-push CI run: verified** (the run for `e68311d7` COMPLETED/SUCCESS, read live from GitHub's actions page — the rate-limit-proof path; recorded in the session log's closure section). The P72 CI-health closure holds through P75.
