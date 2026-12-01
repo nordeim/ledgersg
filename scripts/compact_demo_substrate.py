@@ -81,6 +81,7 @@ from django.db import transaction  # noqa: E402
 from apps.core.models import (  # noqa: E402
     AppUser,
     BankTransaction,
+    Contact,
     InvoiceDocument,
     JournalEntry,
     Payment,
@@ -145,6 +146,36 @@ def collect_fodder(org):
     stray_bank_accounts = BankAccount.objects.filter(org=org).exclude(
         id__in=canonical_bank_accounts.values("id")
     )
+    # P76/TOOLING-P76-M2: the STRAY CONTACTS join the collection. The
+    # demo org's canonical contact set is the bootstrap's "Demo Trading
+    # Pte Ltd" plus the e2e journeys' three documented marker contacts
+    # ("E2E Picked Customer" [p10's picker helper], "E2E-P41-CONVERTED"
+    # [quotes], "E2E-P45-ORIGINAL" [credit notes] — each find-or-create,
+    # idempotent across runs). Every OTHER "E2E"-prefixed contact is a
+    # stray mint (a deleted spec's marker, a manual test row — verified
+    # live: a stray "E2E-STRAY" survived every RESET OK uncounted; the
+    # pre-P76 compactor never touched invoicing.contact). The RESTRICT
+    # web is respected: InvoiceDocument.contact and Payment.contact are
+    # both RESTRICT, so ONLY contacts no document or payment references
+    # are collectable — the marker contacts keep their rows while the
+    # journeys' fodder docs still reference them (the p10 picker's
+    # "E2E Picked Customer" and the void "E2E-P45-ORIGINAL" references
+    # fall with the docs in this same atomic block, freeing later runs
+    # to collect them when nothing references them). The name-prefix
+    # signature discipline is the same as the fodder docs': only
+    # "E2E"-prefixed rows are collectable, never a real book's contacts.
+    canonical_contacts = Contact.objects.filter(
+        org=org,
+        name__in=[
+            "Demo Trading Pte Ltd",
+            "E2E Picked Customer",
+            "E2E-P41-CONVERTED",
+            "E2E-P45-ORIGINAL",
+        ],
+    )
+    stray_contacts = Contact.objects.filter(org=org, name__istartswith="E2E").exclude(
+        id__in=canonical_contacts.values("id")
+    )
     je_ids = set()
     for p in payments:
         if p.journal_entry_id:
@@ -177,6 +208,7 @@ def collect_fodder(org):
         payments,
         bank_txns,
         stray_bank_accounts,
+        stray_contacts,
         JournalEntry.objects.filter(org=org, id__in=je_ids),
     )
 
@@ -201,7 +233,7 @@ def models_q_for_partners(ids):
 
 
 def compact(org, dry_run: bool) -> int:
-    docs, payments, bank_txns, stray_bank_accounts, entries = collect_fodder(org)
+    docs, payments, bank_txns, stray_bank_accounts, stray_contacts, entries = collect_fodder(org)
     allocations = PaymentAllocation.objects.filter(payment__in=payments)
     lines = sum(d.lines.count() for d in docs)
     print(
@@ -209,6 +241,7 @@ def compact(org, dry_run: bool) -> int:
         f"{payments.count()} payments ({allocations.count()} allocations) · "
         f"{bank_txns.count()} bank transactions · "
         f"{stray_bank_accounts.count()} stray bank accounts · "
+        f"{stray_contacts.count()} stray contacts · "
         f"{entries.count()} journal entries"
     )
     for d in docs.order_by("document_number"):
@@ -257,6 +290,13 @@ def compact(org, dry_run: bool) -> int:
         #     related_document/journal_entry SET_NULL on the survivors
         #     (none of the canonical rows reference fodder)
         deleted_docs, _ = docs.delete()
+        # (2b) the STRAY contacts (P76/TOOLING-P76-M2) — AFTER the docs
+        #      and payments (their contact FKs are RESTRICT; the
+        #      referencing rows are gone by now, so the stray set's own
+        #      no-reference filter sees the post-delete world). The
+        #      canonical contacts (the bootstrap's row + the three e2e
+        #      markers) are excluded by the collection.
+        deleted_stray_contacts, _ = stray_contacts.delete()
         # (3) the collected journal entries, in TWO PHASES
         #     (P58/BE-P58-C3 — the GC's proven dance): phase 1 deletes
         #     the sources (is_reversed=true) while their partners still
@@ -358,6 +398,7 @@ def compact(org, dry_run: bool) -> int:
         deleted_payments,
         deleted_bank_txns,
         deleted_stray_accounts,
+        deleted_stray_contacts,
         deleted_entries,
     )
     return 0
@@ -428,6 +469,7 @@ def _final_report(
     deleted_payments,
     deleted_bank_txns,
     deleted_stray_accounts,
+    deleted_stray_contacts,
     deleted_entries,
 ) -> None:
     """The after-state report (the canonical contract) — kept as its own
@@ -443,12 +485,14 @@ def _final_report(
     remaining_payments = Payment.objects.filter(org=org).count()
     remaining_bank_txns = BankTransaction.objects.filter(org=org).count()
     remaining_bank_accounts = BankAccount.objects.filter(org=org).count()
+    remaining_contacts = Contact.objects.filter(org=org).count()
     remaining_jes = JournalEntry.objects.filter(org=org).count()
     print(
         f"[compactor] deleted: {deleted_docs} documents (+lines), "
         f"{deleted_payments} payments (+allocations), "
         f"{deleted_bank_txns} bank transactions, "
         f"{deleted_stray_accounts} stray bank accounts, "
+        f"{deleted_stray_contacts} stray contacts, "
         f"{deleted_entries} journal entries (+lines)"
     )
     print(
@@ -456,6 +500,7 @@ def _final_report(
         f"({', '.join(remaining)}) · {remaining_payments} payments "
         f"· {remaining_bank_txns} bank transactions "
         f"· {remaining_bank_accounts} bank account(s) "
+        f"· {remaining_contacts} contact(s) "
         f"· {remaining_jes} journal entries"
     )
 

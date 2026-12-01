@@ -1,8 +1,17 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.62.0
+> **Version**: 3.63.0
 > **Last Updated**: 2026-12-01
+> **P76 note**: the e2e mint-convention pass (no behavior change, no
+> API-surface change, no schema change, no backend source change, no
+> web source change — the sprint's diffs: the p10 e2e SPEC's mint
+> address + the GC's third collection criterion [the e2e-p10- prefix +
+> @ledgersg.sg pair] + the compactor's stray-contact collection + the
+> reset gate's canonical-contact assertion + the p55 probe's tolerant
+> regex; the backend suite 1279P/0S x2 and the web suite 795/795 x2
+> unchanged — the inertness proofs).
+
 > **P75 note**: the scratch-substrate completeness pass (no behavior
 > change, no API-surface change, no schema change, no backend source
 > change, no web source change — the sprint is scripts/-tooling only:

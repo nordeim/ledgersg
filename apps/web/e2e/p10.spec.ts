@@ -118,7 +118,18 @@ test.describe("Self-serve loop (P10/H-2 + P9 org-creation, live)", () => {
 
     await page.goto("/register");
     await page.getByLabel(/full name/i).fill("E2E P10 Register");
-    await page.getByLabel(/^email/i).fill(`e2e-p10-${stamp}@ledgersg.sg`);
+    // P76/E2E-P76-M1: the mint carries the PROBE CONVENTION DOMAIN
+    // (@ledgersg.example.sg), so the run's scratch universe (user, org,
+    // COA, sequences) is collected by `make substrate-reset`'s GC step
+    // by construction. Pre-P76 this minted e2e-p10-<stamp>@ledgersg.sg —
+    // the DEMO user's domain, invisible to the GC's two signatures
+    // (the convention suffix + the rls_smoke legacy pair), so every
+    // e2e:full run left a permanent ~125-row org in the dev DB while
+    // the reset printed "probe set 0/0" (verified live: FOUR E2E P10
+    // orgs stood at the P76 session start). The register endpoint has
+    // no domain restriction (EmailField + uniqueness only) — the
+    // journey is unchanged; only the mint's address moves.
+    await page.getByLabel(/^email/i).fill(`e2e-p10-${stamp}@ledgersg.example.sg`);
     await page.getByLabel(/^password/i).fill("p10-e2e-password");
     await page.getByLabel(/confirm password/i).fill("p10-e2e-password");
     await page.getByRole("button", { name: /create account/i }).click();

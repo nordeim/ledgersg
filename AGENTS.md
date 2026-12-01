@@ -2,6 +2,48 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-01 — P76 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P75 and the README status table for the
+live numbers. P76 was the E2E MINT-CONVENTION pass. The audit ran on a
+survived host (the sandbox kept the repo at eb4070e6 + PG running with
+both databases + all four roles + the §4-exact schema [30 tables · 47
+NUMERIC(19,4)], Redis, the venv, node_modules, chromium, and the live
+stack on :8000/:3000 — the first fully-survived verification); a
+mid-session recycle re-cloned the repo and the sprint was re-executed
+deterministically with the same findings, every gate re-measured on
+the re-built host. Every P75 baseline number reproduced exactly BEFORE
+any change — ZERO matrix drift. The findings + remediation:
+(1) P76-M1 — the p10 e2e spec's self-serve register mint was INVISIBLE
+to the GC (it minted e2e-p10-<stamp>@ledgersg.sg — the DEMO user's
+domain — while the GC collects only @ledgersg.example.sg +
+rls_smoke_*@example.com; verified live: FOUR accumulated "E2E P10
+Org" universes, each ~125 rows, stood through every
+make substrate-reset while the RESET OK line printed "probe set 0
+users / 0 orgs" — false in fact). Fixed on both faces: the spec's
+mint now carries the probe convention domain (GC-collectable by
+construction; the register endpoint has no domain restriction — the
+journey unchanged) + the GC gained a THIRD criterion for the
+accumulated universes (the e2e-p10- prefix + @ledgersg.sg pair — never
+the bare domain, the demo account's own). GREEN: all four universes
+collected; the remediated spec's fresh mint collected by the post-e2e
+reset. (2) P76-M2 — the canonical CONTACT world: the reset gate never
+looked at invoicing.contact and the compactor had no contact
+collection (executed RED: a stray "E2E-STRAY" contact survived every
+RESET OK uncounted). The fix: the compactor collects every
+"E2E"-prefixed contact no document or payment references
+(RESTRICT-aware) + the gate asserts the canonical four (the
+bootstrap's "Demo Trading Pte Ltd" + the three e2e markers) + the
+RESET OK line names the count (4 contact(s)); the p55 probe's regex
+tolerates every historical shape. (3) the standing verdicts:
+mobile-nav 17/17 + translate PASS — the THIRTEENTH consecutive
+sprint, NO TailwindCSS v4 bug (re-proven POST-change); the vitest +
+playwright suites present + CI-wired (no gap, the fifth confirmation);
+the CI pipeline GREEN on all three P75-era pushes (actions-page
+read); the .env.example sweep holds (re-executed live); npm audit 0 +
+pip-audit 0; the schema drift zero (99 policies); backend 1279P/0S
+UNCHANGED x2 + web 795/795 UNCHANGED x2 — the inertness proofs;
+e2e:full 53/53 from the remediated canonical reset.)
+
 Current Status (2026-12-01 — P75 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P74 and the README status table for the
 live numbers. P75 was the SCRATCH-SUBSTRATE COMPLETENESS pass, run on a

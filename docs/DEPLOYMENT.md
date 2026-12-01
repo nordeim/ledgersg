@@ -616,6 +616,30 @@ bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 #   transactions · 1 bank account(s) · probe set 0 users / 0 orgs ·
 #   aged 1417.00
 #
+# P76/TOOLING-P76-M1+M2 — the e2e mint-convention pass:
+# (1) the p10 e2e spec's self-serve register mint now carries the
+#     PROBE CONVENTION DOMAIN (e2e-p10-<stamp>@ledgersg.example.sg),
+#     so every e2e:full run's scratch universe (user + org + COA +
+#     sequences, ~125 rows) is GC-collectable by construction (the
+#     register endpoint has no domain restriction — the journey is
+#     unchanged). Pre-P76 it minted @ledgersg.sg (the DEMO user's
+#     domain, invisible to the GC) and FOUR accumulated orgs stood
+#     through every RESET OK while the line printed "probe set 0/0"
+#     (verified live); the GC also gained the e2e-p10--prefix +
+#     @ledgersg.sg pair as its THIRD criterion for those accumulated
+#     universes (never the bare domain — a real user may hold it);
+# (2) the canonical CONTACT world: the demo org carries exactly the
+#     bootstrap's "Demo Trading Pte Ltd" + the e2e journeys' three
+#     marker contacts (find-or-create, idempotent); the compactor
+#     collects every other "E2E"-prefixed contact no document or
+#     payment references (RESTRICT-aware), and the gate asserts the
+#     set (pre-P76 a stray "E2E-STRAY" contact survived every RESET OK
+#     uncounted — verified live);
+# (3) the RESET OK line names the contact world too:
+#   RESET OK — canonical 12 documents · 0 payments · 0 bank
+#   transactions · 1 bank account(s) · 4 contact(s) · probe set
+#   0 users / 0 orgs · aged 1417.00
+#
 # P54/E2E-P54-M1 — the probe-org GC: the standing-gate probes (p50/p51/
 # p52) mint per-run scratch users+orgs (self-signed
 # @ledgersg.example.sg); they accumulate — collect them with
@@ -1227,6 +1251,43 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
 
+
+This revision
+(2026-12-01, session 172 / P76) was verified on a SURVIVED host at
+audit time (the sandbox kept the repo at eb4070e6 + PG running with
+both databases + all four roles + the §4-exact schema, Redis, the
+venv, node_modules, chromium, and the live stack — the first
+fully-survived verification; the substrate reset to canonical ran
+BEFORE any audit line; a mid-session recycle then re-cloned the repo
+and the sprint was re-executed deterministically with the same
+findings — every number below re-measured on the re-built host) and
+every P75 baseline number reproduced exactly BEFORE any change
+(backend 1279P/0S ×2 · vitest 795/795 (97 files) ×2 · tsc 0 · eslint 0
+· the coverage ratchet exit 0 · build:server green + the prod-CSP
+smoke 5/5 · e2e:full 53/53 from a TRUE canonical reset · the CI shape
+15P/38S · rls_smoke 13/13 · mobile-nav 17/17 + the translate probe
+PASS — the THIRTEENTH consecutive sprint · mypy 823/823 · npm audit 0
++ pip-audit 0 · the .env.example sweep holds · the schema drift zero
+[99 policies]) — ZERO matrix drift; the sprint's finding was on the
+E2E MINT surface (the audit seam this sprint, the session-170
+"suggested next"). The P76 remediation is the E2E MINT-CONVENTION
+pass — no behavior change, no API-surface change, no schema change,
+no backend source change, no web source change (the one web diff is
+an e2e SPEC file's mint address + comment): (1) the p10 e2e spec's
+register mint moved to the probe convention domain (e2e-p10-<stamp>@
+ledgersg.example.sg — GC-collectable by construction; the register
+endpoint has no domain restriction, the journey unchanged) + the GC
+gained the e2e-p10--prefix + @ledgersg.sg pair as its THIRD criterion
+for the FOUR accumulated pre-P76 universes (verified live: they stood
+through every RESET OK while the line printed "probe set 0/0" —
+collected this session); (2) the canonical CONTACT world: the
+compactor collects every other "E2E"-prefixed contact nothing
+references (RESTRICT-aware) + the reset gate asserts the set + the
+RESET OK line names it (4 contact(s)); the p55 probe's RESET-OK regex
+tolerates every historical shape. The RESET OK contract:
+RESET OK — canonical 12 documents · 0 payments · 0 bank transactions ·
+1 bank account(s) · 4 contact(s) · probe set 0 users / 0 orgs ·
+aged 1417.00.
 
 This revision
 (2026-12-01, session 170 / P75) was verified on a FULL-RECYCLE fresh

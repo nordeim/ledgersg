@@ -87,11 +87,32 @@ PROBE_EMAIL_SUFFIX = "@ledgersg.example.sg"
 RLS_SMOKE_PREFIX = "rls_smoke_"
 RLS_SMOKE_LEGACY_DOMAIN = "@example.com"
 
+# P76/TOOLING-P76-M1 — the THIRD collection criterion: the p10 e2e
+# spec's accumulated pre-P76 universes. The spec (the live-gated
+# self-serve journey, apps/web/e2e/p10.spec.ts) registered its scratch
+# users as e2e-p10-<stamp>@ledgersg.sg — the DEMO user's own domain,
+# which the suffix criterion can never safely collect broadly (a REAL
+# user may legitimately hold @ledgersg.sg — it is the demo account's
+# domain). The pair is the spec's own unique signature: the e2e-p10-
+# PREFIX (a 13-digit-stamp local part; no human signs up that way) AND
+# the @ledgersg.sg domain (the pre-P76 mint shape). The spec itself now
+# mints under the probe convention domain (its P76 fix), so this
+# criterion exists to collect the ACCUMULATED pre-P76 universes —
+# verified live: FOUR "E2E P10 Org" rows (99-row COAs + sequences +
+# roles each, minted by the P75/P76 sessions' own e2e:full runs) stood
+# through every make substrate-reset while the RESET OK line printed
+# "probe set 0 users / 0 orgs" — false in fact.
+E2E_P10_PREFIX = "e2e-p10-"
+E2E_P10_LEGACY_DOMAIN = "@ledgersg.sg"
+
 
 def probe_users_qs(min_age_days: float = 0):
     # P75/TOOLING-P75-M1: the UNION of the two probe signatures — the
     # convention domain AND the rls_smoke's legacy prefix+domain pair
     # (the accumulated pre-P75 universes; see RLS_SMOKE_PREFIX above).
+    # P76/TOOLING-P76-M1: the UNION gains the p10 e2e spec's legacy
+    # prefix+domain pair (the accumulated pre-P76 universes; see
+    # E2E_P10_PREFIX above) — three signatures, one probe set.
     from django.db.models import Q
 
     qs = AppUser.objects.filter(
@@ -99,6 +120,10 @@ def probe_users_qs(min_age_days: float = 0):
         | Q(
             email__istartswith=RLS_SMOKE_PREFIX,
             email__iendswith=RLS_SMOKE_LEGACY_DOMAIN,
+        )
+        | Q(
+            email__istartswith=E2E_P10_PREFIX,
+            email__iendswith=E2E_P10_LEGACY_DOMAIN,
         )
     )
     if min_age_days:

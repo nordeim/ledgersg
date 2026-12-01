@@ -123,11 +123,13 @@ function assertResetOutput(stdout) {
   // (the canonical story carries no cash side — 0 after a true reset).
   // P75/TOOLING-P75-M2: it gained the bank-ACCOUNT segment too (the
   // canonical world carries exactly 1 — the bootstrap-minted "Demo
-  // Operating"). The pattern tolerates BOTH the pre-P74 shape (no bank
-  // segments at all) and the P74-only shape (transactions but no
-  // accounts) so the probe can parse every historical output contract.
+  // Operating"). P76/TOOLING-P76-M2: it gained the CONTACT segment
+  // (the canonical world carries exactly 4 — the bootstrap's row + the
+  // three e2e markers). The pattern tolerates EVERY historical shape
+  // (pre-P74 bare · P74 transactions · P75 accounts · P76 contacts)
+  // so the probe can parse every historical output contract.
   const m = (stdout || "").match(
-    /RESET OK — canonical (\d+) documents · (\d+) payments · (?:\d+ bank transactions · )?(?:\d+ bank account\(s\) · )?probe set (\d+) users \/ (\d+) orgs · aged ([\d.]+)/
+    /RESET OK — canonical (\d+) documents · (\d+) payments · (?:\d+ bank transactions · )?(?:\d+ bank account\(s\) · )?(?:\d+ contact\(s\) · )?probe set (\d+) users \/ (\d+) orgs · aged ([\d.]+)/
   );
   if (!m) return null;
   return { docs: +m[1], payments: +m[2], users: +m[3], orgs: +m[4], aged: m[5] };

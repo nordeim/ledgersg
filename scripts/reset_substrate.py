@@ -230,10 +230,46 @@ def main() -> int:
                 "(canonical: exactly 1, named 'Demo Operating')"
             )
 
+        # P76/TOOLING-P76-M2 — the CANONICAL CONTACT assertion: the
+        # demo org's contact set is the bootstrap's "Demo Trading Pte
+        # Ltd" plus the e2e journeys' three documented marker contacts
+        # (each find-or-create, idempotent across runs — the documented
+        # post-e2e state, not drift). The pre-P76 gate never looked at
+        # invoicing.contact — the same blindness class as the P74
+        # bank-transaction assertion: the reset printed RESET OK while
+        # a stray "E2E-STRAY" contact stood uncounted (verified live).
+        # The compactor's P76 collection keeps only the canonical set.
+        from apps.core.models import Contact as _Contact
+
+        CANONICAL_CONTACTS = [
+            "Demo Trading Pte Ltd",
+            "E2E Picked Customer",
+            "E2E-P41-CONVERTED",
+            "E2E-P45-ORIGINAL",
+        ]
+        demo_contacts = _Contact.objects.filter(org=org)
+        stray_contact_names = sorted(
+            demo_contacts.exclude(name__in=CANONICAL_CONTACTS).values_list(
+                "name", flat=True
+            )[:5]
+        )
+        if stray_contact_names:
+            problems.append(
+                f"the canonical contact world is wrong: stray contacts "
+                f"{stray_contact_names} survive (canonical: "
+                f"{len(CANONICAL_CONTACTS)} — the bootstrap's row + the "
+                "three e2e markers)"
+            )
+
     # the probe set (P75/TOOLING-P75-M3: the SAME union as the GC — the
     # convention domain AND the rls_smoke's legacy prefix+domain pair,
     # so "probe set 0/0" is true in fact; the pre-P75 single-suffix
-    # query printed 0/0 while a probe-minted org stood in the DB)
+    # query printed 0/0 while a probe-minted org stood in the DB).
+    # P76/TOOLING-P76-M1: the union gains the p10 e2e spec's legacy
+    # prefix+domain pair — the SAME three signatures as the GC (the
+    # spec now mints under the convention domain; this counts the
+    # accumulated pre-P76 universes. Verified live: FOUR "E2E P10 Org"
+    # rows stood through every RESET OK while the line printed 0/0).
     from django.db.models import Q as _Q
 
     probe_users = AppUser.objects.filter(
@@ -241,6 +277,10 @@ def main() -> int:
         | _Q(
             email__istartswith="rls_smoke_",
             email__iendswith="@example.com",
+        )
+        | _Q(
+            email__istartswith="e2e-p10-",
+            email__iendswith="@ledgersg.sg",
         )
     )
     probe_orgs = set(
@@ -269,10 +309,19 @@ def main() -> int:
     bank_accounts_count = (
         _BA.objects.filter(org=org).count() if demo and org is not None else 0
     )
+    # P76: the contact segment — 4 on the canonical world (the
+    # bootstrap's "Demo Trading Pte Ltd" + the three e2e markers; the
+    # gate asserts the set above)
+    from apps.core.models import Contact as _ContactCount
+
+    contacts_count = (
+        _ContactCount.objects.filter(org=org).count() if demo and org is not None else 0
+    )
     print(
         f"RESET OK — canonical {docs_count} documents · 0 payments · "
         f"{bank_txns_count} bank transactions · "
         f"{bank_accounts_count} bank account(s) · "
+        f"{contacts_count} contact(s) · "
         f"probe set {probe_users.count()} users / {len(probe_orgs)} orgs · "
         f"aged {CANONICAL_NETTED:.2f}"
     )

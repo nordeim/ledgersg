@@ -1,5 +1,120 @@
 # LedgerSG — Worklog
 
+## 2026-12-01 — Session 172 / P76 — The E2E Mint-Convention Pass (the p10 Self-Serve Spec's GC-Invisible Register Mint Closed + the GC's Third Criterion + the Canonical Contact World)
+
+**Base:** `eb4070e6` (main — post-P75, the user's session-171 log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-01_P76.md` · **Report:**
+`docs/REMEDIATION_2026-12-01_P76_REPORT.md` · **Session log:**
+`docs/session_172.md`
+
+### The environment (a survived host for the audit; a mid-session recycle; the deterministic re-execution)
+
+The audit ran on a SURVIVED host — the sandbox kept the repo at
+`eb4070e6` + PG running (both databases + all four roles + the
+§4-exact schema: 30 domain tables · 47 NUMERIC(19,4) · 99 policies),
+Redis (:6379, PONG), the backend venv, node_modules, playwright
+chromium, and the live stack on :8000/:3000 — the first
+fully-survived verification. Every P75 baseline number reproduced
+exactly BEFORE any change — ZERO matrix drift (backend 1279P/0S ×2 ·
+vitest 795/795 (97 files) ×2 + coverage exit 0 · tsc 0 · eslint 0 ·
+build:server + prod-CSP 5/5 · e2e:full 53/53 from a TRUE canonical
+reset [one spec failed under concurrent-suite CPU load — green in
+isolation + on the quiet re-run] · the CI shape 15P/38S · rls_smoke
+13/13 · mobile-nav 17/17 + translate PASS — the THIRTEENTH
+consecutive sprint · mypy 823/823 · npm audit 0 + pip-audit 0 · all
+standing probes PASS · the .env.example sweep holds · the CI pipeline
+GREEN on all three P75-era pushes — the actions-page read). A
+mid-session sandbox recycle then wiped the repo before the push (the
+first local commit was lost; the push had not run, so the remote
+stood at eb4070e6); the sprint was re-executed deterministically from
+the session record on a re-built host (PG re-initdb'd after the
+documented partial-survival class — a PG_VERSION-only survival that
+fools the installer's idempotence guard; the role + both databases +
+the schema re-created [§4's counts exact], Redis re-installed
+rootless, the backend venv re-created via the pip-carrying
+python3.12, node_modules + chromium re-installed, the substrate
+re-bootstrapped + reset to canonical), every gate re-measured on the
+re-built host before the push.
+
+### The findings, all from the session's own live probes + executed REDs
+
+**P76-M1 (the headline): the p10 e2e spec's self-serve register mint
+was INVISIBLE to the GC.** It minted `e2e-p10-<stamp>@ledgersg.sg`
+(the DEMO user's domain) while the GC collects only
+@ledgersg.example.sg + rls_smoke_*@example.com — verified live: FOUR
+accumulated "E2E P10 Org" universes (each ~125 rows: user + org +
+99-row COA + fiscal year + 11 sequences + role + membership; two
+minted by the P75 session's own e2e runs) stood through every
+`make substrate-reset` while the RESET OK line printed "probe set
+0 users / 0 orgs" (false in fact; the session-170 "suggested next"
+register item, investigated to its root). Fixed on both faces: the
+spec's mint now carries the probe convention domain (GC-collectable
+by construction; the register endpoint has no domain restriction —
+the journey unchanged) + the GC gained a THIRD criterion for the
+accumulated universes (the e2e-p10- prefix + @ledgersg.sg pair — never
+the bare domain, the demo account's own). GREEN: all four universes
+collected (532 rows incl. cascades, post-state 0/0); the reset's
+probe-set query gained the same union; the remediated spec's fresh
+mint — from the post-fix e2e:full run — was collected by the
+post-e2e reset; the contract re-proven end-to-end on the re-built
+host.
+
+**P76-M2: the canonical CONTACT world.** The reset gate never looked
+at invoicing.contact and the compactor had no contact collection
+(executed RED on both hosts: a stray "E2E-STRAY" contact minted
+through the public API survived the pre-fix RESET OK uncounted). The
+fix (RESTRICT-aware — both InvoiceDocument.contact and
+Payment.contact are RESTRICT FKs): the compactor collects every
+"E2E"-prefixed contact no document or payment references (riding
+after the docs/payments delete inside the same atomic block) + the
+gate asserts the canonical four (the bootstrap's "Demo Trading Pte
+Ltd" + the three e2e markers) + the RESET OK line names the count +
+the p55 probe's regex tolerates every historical shape. GREEN (the
+re-built host's own run): the stray minted 201 → collected (1 stray
+contact deleted) → RESET OK names the count; p53/p54/p55 re-PASS.
+
+**Three environment lessons recorded:** (1) the installer's
+idempotence guard can be fooled by a PG_VERSION-only data-dir
+survival — check pg_notify too, or wipe the data dir when the server
+refuses to start; (2) the dev role's password has two conventions in
+the tree (the dev settings' `ledgersg` vs the scripts'
+`ledgersg_secret_to_change`) — on a fresh host, set the role to the
+scripts' convention AND give the backend its .env (the DEPLOYMENT §6
+path); (3) (carried) the §12.3 rls_smoke rotates the app-role
+password — restore the placeholder before the pytest gates.
+
+### The gate (post-change, the full matrix on the remediated tree)
+
+pytest 1279P/0F/0S ×2 (the backend tree untouched — the inertness
+proof) · the p62/p63/p72f3 probes 5/5 · 4/4 · 5/5 · lint-mech 0 ·
+lint-scripts 0 (incl. the new scripts/env_example_sweep.py) · mypy
+823/823 · vitest 795/795 (97 files) ×2 + the coverage ratchet exit 0 ·
+tsc 0 · eslint 0 · build:server green + the prod-CSP smoke 5/5 ·
+e2e:full 53/53 from the remediated canonical reset + the post-e2e
+reset collecting the run's fresh mint · the CI shape 15P/38S ·
+rls_smoke 13/13 · mobile-nav 17/17 + the translate probe PASS (the
+THIRTEENTH consecutive sprint, re-proven POST-change — NO TailwindCSS
+v4 bug) · the p46 (two-run contract)/p47/p48/p53/p54/p55/p58/p71
+probes PASS · RESET OK (12 documents · 0 payments · 0 bank
+transactions · 1 bank account(s) · the canonical contact set · probe
+set 0/0 · aged 1417.00 — the full canonical world named, the e2e-p10
+class counted) · 8 screenshots (560-567) DOM-truth asserted +
+pixel-verified · the .env.example sweep holds (the P76 entry; the
+sweep institutionalized as a script) · npm audit 0 + --omit=dev 0 +
+pip-audit 0 · the docs batch (README P76 milestone + rows ·
+DEPLOYMENT §9/§16 · the API guide P76 addendum [the contacts list
+carrying exactly the canonical set — live-verified] · CLAUDE 2.74.0 /
+AGENTS / SKILL 2.58.0 / PAD 3.63.0).
+
+### The carry-forward
+
+No Argon2 wiring, no outdated-package upgrades, INFO-48-1/48-2, the
+read-side limit, the cross-spawn 8 + Node floor decision, the pytest
+9.x pin, the banking spec's "E2E Operating" reuse decision — the
+standing register unchanged. The GC-convention sweep is COMPLETE:
+every tool that mints scratch state now mints under a GC-visible
+signature (the rls_smoke closed by P75, the p10 spec by P76).
+
 ## 2026-12-01 — Session 170 / P75 — The Scratch-Substrate Completeness Pass (the rls_smoke's GC-Invisible Mint Domain Closed + the GC's Explicit Delete Order + the Compactor's Bank-Account Collection + the Canonical "Demo Operating" Account)
 
 **Base:** `b2b62f96` (main — post-P74, the user's session-169 log commit) ·
