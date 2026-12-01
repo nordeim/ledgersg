@@ -1,19 +1,15 @@
-"""Django app configuration for common module."""
+"""Django app configuration for common module.
+
+P71: the scaffold-era schema-creation signal handler + its wiring are
+deleted — dead wiring under the SQL-First posture (migrations are never
+run; the schema is the shipped ``database_schema.sql``, loaded via psql
+per docs/DEPLOYMENT.md §4; pytest runs under ``--no-migrations``). The
+handler never fired under any documented flow, and its SQL carried
+``GRANT USAGE ... TO PUBLIC`` grants the RLS design never makes. Pinned
+by the standing gate ``tests/security/test_no_dead_migrations_p71.py``.
+"""
 
 from django.apps import AppConfig
-from django.db.models.signals import pre_migrate
-
-
-def create_schemas(sender, **kwargs):
-    """Create PostgreSQL schemas before migrations run."""
-    from django.db import connection
-    with connection.cursor() as cursor:
-        schemas = ['core', 'coa', 'gst', 'journal', 'invoicing', 'banking', 'audit']
-        for schema in schemas:
-            cursor.execute(f'CREATE SCHEMA IF NOT EXISTS {schema}')
-        cursor.execute(
-            "GRANT USAGE ON SCHEMA core, coa, gst, journal, invoicing, banking, audit TO PUBLIC"
-        )
 
 
 class CommonConfig(AppConfig):
@@ -22,7 +18,3 @@ class CommonConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'common'
     verbose_name = 'Common'
-
-    def ready(self):
-        """Connect signals when app is ready."""
-        pre_migrate.connect(create_schemas, sender=self)
