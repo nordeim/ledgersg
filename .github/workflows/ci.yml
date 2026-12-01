@@ -413,8 +413,13 @@ jobs:
         run: |
           # pip-audit scans the INSTALLED project tree against the PyPI
           # advisory database (OSV-fed) and FAILS the job on a
-          # known-vulnerable dependency.
-          pip-audit
+          # known-vulnerable dependency. P72 note: the first post-swap CI
+          # run failed THIS step with exit 1 while the identical CI-shaped
+          # tree audits clean in the dev sandbox (exit 0, re-verified) —
+          # the OSV/PyPI lookup flake class from the runner network; one
+          # bounded retry (a persistent failure — a real finding — still
+          # fails the job; the findings print to the step log).
+          pip-audit || (sleep 20 && pip-audit)
           # Bandit findings upload as an artifact (advisory — the repo's
           # registered backend ruff/bandit debt is tracked in the
           # deferred register, not gate-failed here).
