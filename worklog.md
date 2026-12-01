@@ -1,5 +1,113 @@
 # LedgerSG — Worklog
 
+## 2026-12-01 — Session 162 / P71 — The Dependency-Health + Dead-Migration-Surface Pass (the pytest Advisory PYSEC-2026-1845 Closed In-Range, the Dead Migration Surface Deleted RED-first + the Migration-Surface Standing Gate, and the URL/Route-Table Walk Closed Empty)
+
+**Base:** `c0552f92` (main — post-P70, the user's session-161 log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-01_P71.md` · **Report:**
+`docs/REMEDIATION_2026-12-01_P71_REPORT.md` · **Session log:**
+`docs/session_162.md`
+
+### The environment (a FULL-RECYCLE fresh host — the deepest since P64)
+
+The sandbox was wiped to `download/` + `upload/` only: the repo
+re-cloned, rootless PG 17 re-installed via `docs/setup_pg_z.sh` (the
+`ledgersg` role + both databases re-created + `database_schema.sql`
+re-loaded), Redis re-installed rootless, the backend venv re-created,
+node_modules + playwright chromium re-installed, the substrate
+bootstrapped + reset to canonical (`make substrate-reset --full` →
+RESET OK, canonical 12/0/1417.00). Every P70 baseline number
+reproduced exactly BEFORE any change (pytest 1257P/0S ×2 · vitest
+786/786 ×2 · e2e:full 53/53 · the CI shape 15P/38S · rls_smoke 13/13 ·
+mobile-nav 17/17 + translate PASS · mypy 825/825 · npm audit 0 · the
+schema drift re-check zero · the `.env.example` sweep holds) — ZERO
+matrix drift this sprint (the two findings are the fresh audit's own,
+not drift).
+
+### The audit (Mode C) — the findings, all from the session's own live probes
+
+**P71-M1: the pytest advisory PYSEC-2026-1845 (CVE-2026-57845,
+CVSS 6.8 — the `/tmp/pytest-of-{user}` local-access pattern), closed
+in-range.** The sprint's NEW audit lane — pip-audit, the Python-side
+analog of the P70 npm-audit walk — found 2 known vulnerabilities in 1
+package: `pytest==9.0.2`, the dev-group exact pin (never shipped in
+production; a local-access vector). Fixed by the pin edit:
+`pyproject.toml` `pytest==9.0.2 → 9.0.3` (the patched release in the
+same 9.0.x line — 9.0.3 is the advisory's own recorded fix version).
+RED→GREEN: pip-audit 2 findings → 0; the inertness proof: the suite ×2
+moved by the new gate's own 13 tests only.
+
+**P71-M2 (the headline): the dead migration surface — the P70 report's
+own suggested-next class, closed RED-first.** The tree's LAST
+migrations directory — `common/migrations/` (the `0001_create_schemas.py`
+Django migration never executed by any documented flow + its
+`GRANT USAGE ... TO PUBLIC` posture-inconsistent artifact; the
+`0009_fiscal_period_label.sql` orphan note duplicating columns already
+in the shipped `database_schema.sql`) plus the `pre_migrate` signal
+handler + wiring in `common/apps.py` (the scaffold-era schema-creation
+pretense — the event never fires; migrations are never run) — all
+deleted, zero references repo-wide (verified live). The NEW
+**no-dead-migrations standing gate**
+`tests/security/test_no_dead_migrations_p71.py` (no LOCAL app may ship
+a `migrations/` directory; no LOCAL app-config may register a
+pre/post-migrate handler; synthetic-only self-tests) — RED the register
+(`common` + `common:pre_migrate`) → GREEN 13/13. The sprint's own first
+gate draft tripped the self-contamination lesson live (the replacement
+apps.py docstring named the signal — the walk flagged it immediately;
+rewritten before commit).
+
+**The URL/route-table seam — walked + closed EMPTY with evidence**
+(the suggested-next's other class): `scripts/p71-probe-url-table.py`
+(committed, lint-clean) enumerated 85/85 leaf routes through Django's
+own resolver: every routed view is alive by construction (the
+dead-view class was closed by the P69 gate), and the route NAMES are
+the deliberate documentation convention — zero `reverse()` consumers
+by design (the frontend consumes literal paths through `api-client.ts`).
+A URL name is one-argument metadata, not a dead def: not the deletion
+class.
+
+### The measured matrix (post-change, the remediated tree)
+
+pytest **1270P/0F/0S** (two consecutive runs; +13 the gate, the
+deletions remove zero tests) · **the mypy ratchet re-pinned DOWNWARD
+825 → 823** (the dead signal handler carried 2 errors) · vitest
+**786/786 (95 files)** + the coverage ratchet exit 0 · tsc 0 · eslint
+0 · build:server green · e2e:full **53/53** · the CI shape 15P/38S ·
+rls_smoke **13/13 as `ledgersg_app`** · **mobile-nav 17/17 + the
+translate probe PASS (the EIGHTH consecutive sprint — NO TailwindCSS
+v4 bug)** · the p62/p63/p46 probes re-PASS · npm audit 0 +
+`--omit=dev` 0 · **pip-audit 0** · the schema-vs-live drift re-check
+**zero drift (99 policies, re-run post-remediation)** · RESET OK
+(12/0/1417.00) · the screenshots (520-527) DOM-truth asserted +
+pixel-verified · `manage.py check` 0 errors beyond the documented W001.
+
+### The docs batch
+
+The README badge **2096 → 2106 = 1270 + 786 + 53** recomputed + the
+Backend/Frontend/Overall rows + the P71 milestone section + the stale
+P68-era expected-count line brought to the live number · DEPLOYMENT
+§7 (1257 → 1270 with the P71 genealogy) + §16 (the P71 revision walk,
+prepended) · the API guide P71 addendum (no API-surface change; the
+surfaces re-validated live: 12 documents · aged 1417.0000 · dashboard
+SGD 1,417.00 · 4 contacts · 0 payments) · the corpus headers (CLAUDE
+2.69.0 / AGENTS status prepend / SKILL 2.53.0 / PAD 3.58.0) · the
+`.env.example` P71 entry (no new env var; the sweep holds) · the
+capture/verify scripts (`scripts/capture-screenshots-session162.js` +
+`scripts/verify-screenshots-session162.py`).
+
+**Suggested next:** the standing register — INFO-48-1/48-2 (the
+migration-weight product decisions), the read-side architectural limit
+(registered P67), the outdated-package register (deliberate
+conservatism; the pip-audit lane now walked — 0 known advisories
+post-fix), the cross-spawn 8 major + the CI Node floor (the joint
+decision when the runner moves), and the pytest 9.1/9.2 major pin
+decision. The dead-code register is now closed to the depth of the
+service, contract, symbol, settings and migration seams — with the
+URL/route table walked empty with evidence, no un-walked seam remains
+in the register's own naming; the next natural audit surface is the
+two not-yet-institutionalised lanes themselves: pip-audit as a CI step
+(today a per-sprint walk) and the outdated-package register's formal
+sweep.
+
 ## 2026-12-01 — Session 160 / P70 — The Gate-Health Pass (the Standing Matrix's Own Drift — the E501 in the Shipped P69 Gate File, the New cross-spawn Critical Advisory, and the Dead Settings Keys)
 
 **Base:** `24676a4f` (main — post-P69, the user's session-159 log commit) ·

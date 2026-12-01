@@ -183,6 +183,34 @@ today) now returns the creation-recognized slice — an invariant-level fix
 gated by the P48 pytest suite (the release-path entry identity: the payment's
 AR/AP recognition must equal its allocations' base total).
 
+## P71 Addendum — no API-surface change; the dependency-health + dead-migration-surface deletion sprint (2026-12-01, session 162)
+
+**The P71 sprint touched no endpoint, request/response contract, auth
+flow, or schema.** The remediation is DEPENDENCY-HEALTH + DELETION: the
+pytest advisory PYSEC-2026-1845 (CVE-2026-57845, a local-access
+`/tmp/pytest-of-{user}` pattern; CVSS 6.8) closed in-range on the
+dev-group pin (`pyproject.toml` `pytest==9.0.2 → 9.0.3`, the patched
+release in the same 9.0.x line — the pip-audit walk's first finding,
+its RED→GREEN proof pip-audit 2 findings → 0; a devDependency never
+shipped in the production image), and the dead migration surface
+deleted: `common/migrations/` — the tree's last migrations directory
+(its `0001_create_schemas.py` never executed by any documented flow —
+this guide's environment bootstraps via `psql -f database_schema.sql`
+and the pytest path runs `--no-migrations`; its SQL carried `GRANT
+USAGE ... TO PUBLIC` grants the RLS design never makes) plus the
+`pre_migrate` signal handler + wiring in `common/apps.py` (the event
+never fires — migrations are never run). **No HTTP surface this guide
+documents existed through any deleted item** (nothing ever imported or
+executed the register — zero references repo-wide, verified live). For
+CLI operators nothing changes. One new standing gate pins the
+migration surface (the walk
+`tests/security/test_no_dead_migrations_p71.py` — no LOCAL app may
+ship a `migrations/` directory; no LOCAL app-config may register a
+pre/post-migrate handler). This guide's surfaces were re-validated
+live this session (the login → organisations → documents list → aged AR
+→ dashboard metrics → contacts → payments walk, byte-stable against
+the documented contracts).
+
 ## P70 Addendum — no API-surface change; the gate-health + dead-settings deletion sprint (2026-12-01, session 160)
 
 **The P70 sprint touched no endpoint, request/response contract, auth

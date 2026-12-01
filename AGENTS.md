@@ -2,6 +2,40 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-01 — P71 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P70 and the README status table for the
+live numbers. P71 was the DEPENDENCY-HEALTH + DEAD-MIGRATION-SURFACE pass,
+run on a FULL-RECYCLE fresh host — the sandbox was wiped to download/ +
+upload/ only: the repo re-cloned, rootless PG 17 re-installed via
+docs/setup_pg_z.sh, both databases re-created with database_schema.sql
+re-loaded, Redis re-installed rootless, the venv + node_modules +
+playwright chromium re-created, the substrate bootstrapped + reset to
+canonical (RESET OK 12/0/1417.00) — and every P70 baseline number
+reproduced exactly BEFORE any change, ZERO matrix drift this sprint. The
+remediation: the pytest advisory PYSEC-2026-1845 [CVE-2026-57845,
+CVSS 6.8 — the /tmp/pytest-of-{user} local-access pattern; a dev-group
+pin, never shipped in production] closed in-range [pyproject.toml
+pytest==9.0.2 → 9.0.3, the patched release in the same 9.0.x line —
+the pip-audit walk's FIRST finding, its audit lane opened this sprint
+as the Python-side analog of the P70 npm-audit walk; RED 2 findings →
+GREEN 0; the inertness proof the suite ×2], and the dead MIGRATION
+surface deleted (the P70 report's own suggested-next class):
+common/migrations/ — the tree's last migrations directory (its
+0001_create_schemas.py never executed by any documented flow, its SQL
+carrying GRANT USAGE TO PUBLIC — a posture-inconsistent artifact; the
+0009_fiscal_period_label.sql orphan duplicating columns already in the
+shipped schema) + the pre_migrate signal handler + wiring in
+common/apps.py (the scaffold-era schema-creation pretense — the event
+never fires) + the NEW no-dead-migrations standing gate
+tests/security/test_no_dead_migrations_p71.py (RED the register →
+GREEN 13/13). The URL/route-table seam walked + closed EMPTY with
+evidence (scripts/p71-probe-url-table.py: 85/85 routes; the names are
+the deliberate documentation convention, zero reverse() consumers by
+design). The suite 1257P/0S → 1270P/0S (+13 the gate, two consecutive
+runs); the mypy ratchet re-pinned DOWNWARD 825 → 823; the mobile-nav
+verdict holds for the EIGHTH consecutive sprint — NO TailwindCSS v4
+bug; npm audit 0 + pip-audit 0; the schema drift re-check zero.)
+
 Current Status (2026-12-01 — P70 remediated; see the sprint-patterns sections
 at the bottom of this file for P0–P69 and the README status table for the
 live numbers. P70 was the GATE-HEALTH pass — the standing matrix's own

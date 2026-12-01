@@ -1,8 +1,34 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.57.0
+> **Version**: 3.58.0
 > **Last Updated**: 2026-12-01
+> **P71 note**: the dependency-health + dead-migration-surface pass (no behavior
+> change, no API-surface change, no schema change — the v1.2.4 §19 surface is
+> untouched): the pytest advisory PYSEC-2026-1845 (CVE-2026-57845, CVSS 6.8 — the
+> /tmp/pytest-of-{user} local-access pattern; a dev-group pin, never shipped in
+> production) closed in-range (pyproject.toml pytest==9.0.2 → 9.0.3 — the pip-audit
+> walk's first finding, its audit lane opened this sprint as the Python-side analog
+> of the P70 npm-audit walk; RED 2 findings → GREEN 0; the inertness proof the suite
+> ×2 consecutive runs), and the dead MIGRATION surface — the P70 report's own
+> suggested-next class — closed RED-first: common/migrations/ (the tree's last
+> migrations directory: the 0001_create_schemas.py Django migration never executed
+> by any documented flow — its SQL carried GRANT USAGE TO PUBLIC, a
+> posture-inconsistent artifact; the 0009_fiscal_period_label.sql orphan note
+> duplicating columns already in the shipped database_schema.sql) DELETED + the
+> pre_migrate signal handler + wiring in common/apps.py DELETED (the event never
+> fires — migrations are never run; the documented mechanism is psql -f
+> database_schema.sql per the Developer Handbook) + the NEW no-dead-migrations
+> standing gate tests/security/test_no_dead_migrations_p71.py (no LOCAL app may
+> ship a migrations/ directory + no LOCAL app-config may register a
+> pre/post-migrate handler — RED the register → GREEN 13/13). The URL/route-table
+> seam walked + closed EMPTY with evidence (scripts/p71-probe-url-table.py —
+> 85/85 routes enumerated; every routed view alive by construction; the names the
+> deliberate documentation convention, zero reverse() consumers by design). The
+> suite 1257P/0S → 1270P/0S (+13 the gate, two consecutive runs); the mypy ratchet
+> re-pinned DOWNWARD 825 → 823; vitest 786/786 unchanged; npm audit 0 + pip-audit
+> 0; the schema-vs-live drift re-check zero drift; the mobile-nav verdict holds for
+> the EIGHTH consecutive sprint.
 > **P70 note**: the gate-health pass — the standing matrix's own drift closed (no behavior
 > change, no API-surface change, no schema change — the v1.2.4 §19 surface is untouched):
 > the shipped P69 gate file's E501 line wrapped to the tests-tree floor (the ruff gate

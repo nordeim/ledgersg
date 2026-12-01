@@ -368,13 +368,25 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-01 P70): 1257 passed, 0 failed, 0 skipped
+# expected (post-2026-12-01 P71): 1270 passed, 0 failed, 0 skipped
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
 # over a feature shipped in P5/C-2; its real body now runs + the 6-test
 # no-vacuous-skips standing gate
 # tests/security/test_no_vacuous_skips_p67.py [an AST walk: no test
 # function may be a docstring + a sole unconditional pytest.skip call])
+# (P71: +13 the no-dead-migrations standing gate
+# tests/security/test_no_dead_migrations_p71.py [the SQL-First posture's
+# own seam: no LOCAL app may ship a migrations/ directory, no LOCAL
+# app-config may register a pre/post-migrate signal handler — the
+# migration machinery is retired; the schema is THIS repo's
+# database_schema.sql loaded in §4; the P70 report's suggested-next
+# class, closed RED-first: the register (common/migrations/ + the
+# pre-migrate wiring in common/apps.py) deleted with it]; the
+# deletions remove zero tests; at P70 the count was 1257; the same
+# sprint closed the pytest advisory PYSEC-2026-1845 in-range on the
+# dev-group pin [9.0.2 -> 9.0.3 — the pip-audit walk's first finding,
+# proven inert: the suite moved by the gate's own 13 tests only])
 # (P70: +10 the no-dead-settings-keys standing gate
 # tests/security/test_no_dead_contract_classes_p70_settings.py [a
 # reference walk over the config/settings seam: no non-contract settings
@@ -1179,6 +1191,43 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
 
+
+This revision
+(2026-12-01, session 162 / P71) was verified on a FULL-RECYCLE fresh
+host (the sandbox was wiped to download/ + upload/ only — the repo
+re-cloned, rootless PG 17 re-installed via docs/setup_pg_z.sh, the
+ledgersg role + both databases re-created with database_schema.sql
+re-loaded, Redis re-installed rootless, the backend venv re-created,
+node_modules + playwright chromium re-installed, the substrate
+bootstrapped + reset to canonical [make substrate-reset --full → RESET
+OK, 12/0/1417.00] and every P70 baseline number reproduced exactly
+BEFORE any change — ZERO matrix drift this sprint). The P71 remediation
+is DEPENDENCY-HEALTH + DELETION — no behavior change, no API-surface
+change, no schema change (the §19 v1.2.4 surface is untouched; this
+guide's §1–§15 flow is byte-identical): the pytest advisory
+PYSEC-2026-1845 (CVE-2026-57845, CVSS 6.8 — the /tmp/pytest-of-{user}
+local-access pattern; a dev-group dependency, never shipped) closed
+in-range on the pinned dev dependency (pyproject.toml pytest==9.0.2 →
+9.0.3, the patched release in the same 9.0.x line — the pip-audit walk's
+first finding, its RED→GREEN proof pip-audit 2 findings → 0, the
+inertness proof the full suite ×2), and the dead MIGRATION surface
+deleted (the P70 report's own suggested-next class): common/migrations/
+— the tree's last migrations directory, never executed by ANY documented
+flow (this guide's §4 loads the schema via psql; pytest runs
+--no-migrations) — plus the pre_migrate signal handler + wiring in
+common/apps.py (the scaffold-era schema-creation pretense; its SQL
+carried GRANT USAGE ... TO PUBLIC grants the RLS design never makes) +
+the NEW no-dead-migrations standing gate
+tests/security/test_no_dead_migrations_p71.py (RED the register → GREEN
+13/13); the URL/route-table seam walked + closed EMPTY with evidence
+(scripts/p71-probe-url-table.py — 85/85 routes enumerated; the names are
+the deliberate documentation convention, zero reverse() consumers by
+design). The suite 1257P/0S → 1270P/0S (+13 the gate; the deletions
+remove zero tests; two consecutive runs); the mypy ratchet re-pinned
+DOWNWARD 825 → 823 (the dead register carried 2 errors); the mobile-nav
+verdict holds for the EIGHTH consecutive sprint — NO TailwindCSS v4 bug.
+§7's expected count is the only step-level edit (1257 → 1270 with the
+P71 genealogy).
 
 This revision
 (2026-12-01, session 160 / P70) was verified on a FULL-SURVIVAL-recycle
