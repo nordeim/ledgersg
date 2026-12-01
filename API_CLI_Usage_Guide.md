@@ -183,6 +183,33 @@ today) now returns the creation-recognized slice — an invariant-level fix
 gated by the P48 pytest suite (the release-path entry identity: the payment's
 AR/AP recognition must equal its allocations' base total).
 
+## P70 Addendum — no API-surface change; the gate-health + dead-settings deletion sprint (2026-12-01, session 160)
+
+**The P70 sprint touched no endpoint, request/response contract, auth
+flow, or schema.** The remediation is GATE-HEALTH + DELETION: four
+zero-reader settings assignments deleted from `config/settings` (the
+scaffold-era decimal/financial trio `MONEY_PRECISION` /
+`DISPLAY_PRECISION` / `DEFAULT_CURRENCY` — never read by any code, the
+live precision handling is the documented `money()` convention and the
+per-document currency carried since the P33 currency-truth closure; and
+the no-op `MIGRATE` flag in the testing settings — never read by any
+code or framework, the real test-path migrations block has always been
+the pytest.ini `--no-migrations` addopt), the P69 gate file's over-long
+line wrapped to the tests-tree E501 floor (the standing gate repaired,
+not suppressed), and the cross-spawn dev-dependency patch bump
+(7.0.6 → 7.1.2, the patched release inside eslint's existing semver
+range — a devDependency chain with zero production-bundle exposure,
+verified via `npm audit --omit=dev` → 0 both before and after). **No
+HTTP surface this guide documents existed through any deleted item**
+(the settings keys were read by nothing; the dependency bump is
+dev-tooling only). For CLI operators nothing changes. One new standing
+gate pins the settings tier (the reference walk
+`tests/security/test_no_dead_contract_classes_p70_settings.py` — no
+non-contract settings key may be zero-referenced). This guide's
+surfaces were re-validated live this session (the login → organisations
+→ documents list → aged AR → dashboard metrics → contacts → payments
+walk, byte-stable against the documented contracts).
+
 ## P69 Addendum — no API-surface change; the dead-contract-layer deletion sprint (2026-12-01, session 158)
 
 **The P69 sprint touched no endpoint, request/response contract, auth

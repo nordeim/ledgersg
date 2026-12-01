@@ -1,8 +1,29 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.56.0
+> **Version**: 3.57.0
 > **Last Updated**: 2026-12-01
+> **P70 note**: the gate-health pass — the standing matrix's own drift closed (no behavior
+> change, no API-surface change, no schema change — the v1.2.4 §19 surface is untouched):
+> the shipped P69 gate file's E501 line wrapped to the tests-tree floor (the ruff gate
+> repaired RED 1 → GREEN 0, not suppressed; the P69 gate re-run 9/9 unchanged), the new
+> cross-spawn critical advisory (GHSA-ghv9-86vm-4v8m) closed in-range on the dev-only
+> eslint chain (cross-spawn 7.0.6 → 7.1.2 via npm audit fix — the patched release inside
+> eslint's semver spec, no override forcing, no engine-floor conflict; prod exposure
+> verified 0 via npm audit --omit=dev; the bump proven inert across the web gates), and
+> the dead SETTINGS tier — the P69 report's own suggested-next seam — closed RED-first:
+> four zero-reader module-level assignments in config/settings DELETED (the scaffold-era
+> MONEY_PRECISION/DISPLAY_PRECISION/DEFAULT_CURRENCY decimal/financial trio + the no-op
+> MIGRATE flag whose real mechanism was always the pytest.ini --no-migrations addopt;
+> the misleading pytest.ini narrative corrected with it) + the NEW settings-tier standing
+> gate tests/security/test_no_dead_contract_classes_p70_settings.py (the reference walk
+> over config/settings with the Django/Celery/CORS/ratelimit/DRF framework-contract skip
+> set — RED the 4-key register → GREEN 0; the walk caught the 3 scaffold-era keys the
+> session's first hand-probe had missed — the gate's walk is the authoritative register).
+> The suite 1247P/0S → 1257P/0S (+10 the gate, two consecutive runs); vitest 786/786
+> unchanged; the e2e fixture surface closed empty with evidence; npm audit 0; the
+> schema-vs-live drift re-check zero drift; the mobile-nav verdict holds for the SEVENTH
+> consecutive sprint.
 > **P69 note**: the dead contract layer closed — the seams the P68 gate never walked: 27
 > zero-reference defs DELETED (every one proven dead by the session's own live reference
 > sweeps; no behavior change, no API-surface change, no schema change — the v1.2.4 §19

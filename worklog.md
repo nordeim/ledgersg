@@ -1,5 +1,140 @@
 # LedgerSG — Worklog
 
+## 2026-12-01 — Session 160 / P70 — The Gate-Health Pass (the Standing Matrix's Own Drift — the E501 in the Shipped P69 Gate File, the New cross-spawn Critical Advisory, and the Dead Settings Keys)
+
+**Base:** `24676a4f` (main — post-P69, the user's session-159 log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-01_P70.md` · **Report:**
+`docs/REMEDIATION_2026-12-01_P70_REPORT.md` · **Session log:**
+`docs/session_160.md`
+
+### The environment (a FULL-SURVIVAL recycle again)
+
+The repo, PG (binaries + data + socket), Redis, the backend venv,
+node_modules AND the dev stack (:3000 web + both daemonised backends)
+all SURVIVED. The substrate was reset to canonical and every P69
+baseline number reproduced exactly BEFORE any change (pytest 1247P/0S ·
+the probes · the lint gates · mypy 825/825 · vitest 786/786 (95 files)
+at the P65 ratchet · tsc/eslint 0 · build + prod-CSP 5/5 · e2e:full
+53/53 · CI-shape 15P/38S · rls_smoke 13/13 · mobile-nav 17/17 +
+translate PASS · RESET OK 12/0/1417.00) — with two matrix drifts
+standing as the sprint's own findings, each reproduced before any
+change: the shipped P69 gate file's E501 line (103 > 100) and the new
+cross-spawn critical advisory on the dev-only eslint chain. The
+schema-vs-live drift re-check re-run: zero drift (99 policies
+byte-identical + the full pg_dump surfaces identical after normalising
+the random restrict/unrestrict tokens).
+
+### The audit (Mode C) — the findings, all from the session's own live probes
+
+**P70-M1 (the headline): the standing matrix's own drift — the
+shipped P69 gate file violates the E501 gate it ships under.**
+`tests/security/test_no_dead_contract_classes_p69.py:115` was 103
+characters — the P69 sprint shipped its own new gate with a line over
+the tests tree's 100-column ruff E501 floor; the documented "ruff tests
+E501 0" did not hold on the pushed tree. The irony is the point: the
+gate file that enforces the dead-code register was itself the live
+violation of the mechanical register — the exact class a re-walked
+matrix catches.
+
+**P70-M2: the cross-spawn critical advisory (GHSA-ghv9-86vm-4v8m),
+closed in-range.** The dev-only chain `eslint@9.39.3 → cross-spawn@7.0.6`;
+the exposure honestly bounded live (`npm audit --omit=dev` → 0 — the
+production bundle is clean; the advisory's vector is Windows-only).
+Fixed via the package manager's own `npm audit fix`: cross-spawn
+7.0.6 → 7.1.2, the patched release INSIDE eslint's `^7.0.6` semver
+range (no override forcing, no engine-floor conflict — the cross-spawn 8
+major requires Node ≥ 22.13, incompatible with the web CI's Node 20
+runner; deliberately not taken). 3 lockfile lines; proven inert across
+the full web matrix.
+
+**P70-M3: the dead settings tier — 4 zero-reader keys + the NEW
+settings-tier standing gate (the P69 suggested-next seam, closed
+RED-first).** `MIGRATE = False` (testing.py — a no-op assignment; the
+real test-path migrations block has always been the pytest.ini
+`--no-migrations` addopt) + the scaffold-era "DECIMAL / FINANCIAL
+SETTINGS" trio in base.py (`MONEY_PRECISION`, `DISPLAY_PRECISION`,
+`DEFAULT_CURRENCY` — never read by any code; the live precision
+handling is the documented `money()` convention; the currency is
+per-document since the P33 currency-truth closure); the misleading
+pytest.ini narrative corrected with the deletions. The NEW gate
+`tests/security/test_no_dead_contract_classes_p70_settings.py` (the
+reference walk over the settings seam with the framework-contract skip
+set; synthetic-only self-tests; the gate file itself within the
+100-column floor — M1's lesson from birth) — RED the 4-key register →
+GREEN 10/10; the walk caught the scaffold-era trio the session's first
+hand-probe had missed in its truncated output (the gate's walk is the
+authoritative register — the P69 lesson again).
+
+**The standing concerns re-proven:** the mobile-nav verdict (SEVENTH
+consecutive sprint: NO TailwindCSS v4 bug — 17/17 + the translate
+probe PASS + e2e:full 53/53 + the CI-shape 15P/38S); the vitest +
+playwright suites validated present and CI-wired (no gap); the e2e
+fixture surface closed EMPTY with evidence (14 self-contained specs,
+zero fixtures); the `.env.example` zero-drift sweep holds; the
+p46/p62/p63 probes re-PASS.
+
+### The sprint (TDD, RED-first in three gates)
+
+**RED (M1):** the standing ruff E501 gate itself — RED on the pushed
+tree (1 error at the P69 gate file's line 115). **GREEN:** the
+surgical wrap (the condition hoisted to a local — the logical
+expression byte-identical); ruff tests E501 → 0; the P69 gate re-run
+9/9 unchanged through the wrap.
+
+**RED (M2):** `npm audit` — 1 critical. **GREEN:** the in-range patch
+(7.1.2 via npm audit fix; the 3-line lockfile diff); npm audit → 0 +
+--omit=dev → 0; the full inertness matrix re-run on the bumped tree
+(eslint 0 · tsc 0 · vitest 786/786 · the coverage ratchet exit 0 ·
+build:server green · prod-CSP 5/5 · e2e:full 53/53 · the CI-shape
+15P/38S).
+
+**RED (M3):** the NEW settings-tier standing gate — RED on the base
+tree: the four-key register, FAILED for exactly the right reason (the
+gate caught the scaffold-era trio the hand-probe missed). **GREEN:**
+the pure-removal deletions (the testing key + the base.py section
+block + the pytest.ini narrative corrected); the gate GREEN 10/10; the
+suite **1247P/0S → 1257P/0S** (+10 the gate; the deletions remove zero
+tests; two consecutive runs).
+
+### The full gate on the remediated tree
+
+backend **1257P/0F/0S** (two consecutive runs) · the p62 probe **5/5**
+· the p63 probe **4/4** · the no-dead-service-methods gate (in-suite) ·
+the no-dead-contract-classes gate **9/9** (in-suite) · **the
+no-dead-settings-keys gate 10/10 (NEW)** · `make lint-mechanical` 0 ·
+`make lint-scripts` 0 · `make lint-mypy` **825/825** · ruff production
+0 · **ruff tests E501 0 (repaired from 1)** · vitest **786/786 (95
+files)** + `test:coverage` exit 0 at the P65 floors · tsc 0 · eslint 0
+· `npm run build:server` green + **prod-CSP 5/5** · e2e:full **53/53**
+· the no-backend CI shape **15P/38S** · rls_smoke **13/13 as
+`ledgersg_app`** · **mobile-nav 17/17 + the translate probe PASS** (the
+SEVENTH consecutive sprint — the standing concern: NO TailwindCSS v4
+bug) · `make substrate-reset` **RESET OK (canonical 12/0/1417.00)** ·
+8 screenshots (512–519) DOM-truth asserted + pixel-verified · the
+`.env.example` zero-drift sweep (the P70 entry — the deletions add NO
+environment variable) · **npm audit 0 (repaired from 1 critical) +
+`npm audit --omit=dev` 0** · the p46 marker-reuse probe re-PASS · the
+schema-vs-live drift re-check **zero drift (99 policies)** ·
+`manage.py check` 0 errors beyond the pre-existing documented W001.
+The docs batch: the README badge **2096 = 1257 + 786 + 53** recomputed
++ the Frontend/Backend rows + the P70 milestone section · DEPLOYMENT
+§7 (1257) + §16 (the P70 walk) · the API guide P70 addendum (no
+API-surface change; the surfaces re-validated live: login →
+organisations → documents → aged → dashboard → contacts → payments,
+byte-stable) · the corpus headers (CLAUDE 2.68.0 / AGENTS / SKILL
+2.52.0 / PAD 3.57.0).
+
+### Carry-forward
+
+INFO-48-1/48-2 (the migration-weight product decisions) · the
+read-side architectural limit (registered with evidence) · the
+inherent app-witness residual · the outdated-package register (Django
+6.0.10 → 6.1.3 etc. — deliberate conservatism) · the cross-spawn 8
+major + the CI Node floor (a joint decision when the runner moves) ·
+the P24 dormant pagination classes + the Celery scaffold + the 64
+export-only web symbols (the documented keeps) · the standing P21–P69
+register otherwise unchanged.
+
 ## 2026-12-01 — Session 158 / P69 — The Dead Contract Layer (Never-Routed Serializers, Never-Applied Permissions, Never-Raised Exceptions, Dead Model Members, the Flat-Service Seam Hole — and the Web Dead-Export Mirror)
 
 **Base:** `c5ff5bfd` (main — post-P68, the user's session-157 log commit) ·

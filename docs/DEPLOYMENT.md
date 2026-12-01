@@ -368,13 +368,19 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-01 P69): 1247 passed, 0 failed, 0 skipped
+# expected (post-2026-12-01 P70): 1257 passed, 0 failed, 0 skipped
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
 # over a feature shipped in P5/C-2; its real body now runs + the 6-test
 # no-vacuous-skips standing gate
 # tests/security/test_no_vacuous_skips_p67.py [an AST walk: no test
 # function may be a docstring + a sole unconditional pytest.skip call])
+# (P70: +10 the no-dead-settings-keys standing gate
+# tests/security/test_no_dead_contract_classes_p70_settings.py [a
+# reference walk over the config/settings seam: no non-contract settings
+# key may be zero-referenced — the 4-key dead register deleted with it
+# {the scaffold-era decimal/financial trio + the no-op migrations flag}];
+# the deletions remove zero tests; at P69 the count was 1247)
 # (P69: +9 the no-dead-contract-classes standing gate
 # tests/security/test_no_dead_contract_classes_p69.py [a reference walk
 # over the serializer/permission/exception/model/flat-service/middleware
@@ -1173,6 +1179,38 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
 
+
+This revision
+(2026-12-01, session 160 / P70) was verified on a FULL-SURVIVAL-recycle
+sandbox (the repo, PG, Redis, the venv, node_modules and the daemonised
+dev stack [web :3000 + both backends] all survived; the substrate was
+reset to canonical and every P69 baseline number reproduced exactly
+BEFORE any change — with two matrix drifts themselves the sprint's
+findings: the shipped P69 gate file carried an E501 line over the
+tests-tree floor, and a new cross-spawn critical advisory had landed on
+the dev-only eslint chain). The P70 remediation is GATE-HEALTH + DELETION
+— no behavior change, no API-surface change, no schema change (the §19
+v1.2.4 surface is untouched; this guide's §1–§15 flow is byte-identical):
+the dead SETTINGS tier closed (the P69 report's own suggested-next seam —
+four zero-reader module-level assignments in config/settings deleted
+[the scaffold-era decimal/financial trio MONEY_PRECISION /
+DISPLAY_PRECISION / DEFAULT_CURRENCY, and the no-op MIGRATE flag whose
+real mechanism was always the pytest.ini --no-migrations addopt], the
+pytest.ini narrative corrected with it), the P69 gate file's E501 line
+wrapped to the floor (the standing ruff tests E501 gate repaired: 1 →
+0), and the cross-spawn critical advisory closed in-range
+(package-lock 7.0.6 → 7.1.2 via npm audit fix — the patched release
+inside eslint's semver spec, no override forcing, no engine-floor
+conflict; prod exposure was verified 0 via npm audit --omit=dev both
+before and after). One new standing gate pins the settings tier:
+tests/security/test_no_dead_contract_classes_p70_settings.py (a
+reference walk over config/settings with the Django/Celery/CORS/
+ratelimit/DRF contract keys the skip set — RED the 4-key register →
+GREEN 0). The suite moves 1247P/0S → 1257P/0S (+10 the gate; the
+deletions remove zero tests); vitest 786/786 and e2e 53/53 unchanged
+(the dev-dep bump proven inert); the schema-vs-live drift re-check
+zero drift; npm audit 0 (repaired). §7's expected count updated with
+the P70 genealogy.
 
 This revision
 (2026-12-01, session 158 / P69) was verified on a FULL-SURVIVAL-recycle

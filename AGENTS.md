@@ -2,6 +2,40 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-01 — P70 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P69 and the README status table for the
+live numbers. P70 was the GATE-HEALTH pass — the standing matrix's own
+drift closed, run on a FULL-SURVIVAL recycle (the repo, PG, Redis, the
+venv, node_modules AND the daemonised dev stack [:3000 + both backends]
+all survived; the substrate reset to canonical and every P69 baseline
+number reproduced exactly BEFORE any change — with two matrix drifts
+themselves the sprint's findings: the shipped P69 gate file carried an
+E501 line over the tests-tree floor, and a new cross-spawn critical
+advisory had landed on the dev-only eslint chain). The remediation: the
+E501 line wrapped (the ruff gate repaired RED 1 → GREEN 0, not
+suppressed; the P69 gate re-run 9/9 unchanged), the cross-spawn
+advisory closed IN-RANGE (npm audit fix: 7.0.6 → 7.1.2, the patched
+release inside eslint's semver spec — no override forcing, no
+engine-floor conflict; prod exposure verified 0 via npm audit
+--omit=dev; the bump proven inert: eslint 0 · tsc 0 · vitest 786/786 ·
+build + prod-CSP 5/5 · e2e 53/53), and the dead SETTINGS tier closed
+(the P69 report's own suggested-next seam): four zero-reader keys
+deleted (the scaffold-era MONEY_PRECISION/DISPLAY_PRECISION/
+DEFAULT_CURRENCY trio + the no-op MIGRATE flag whose real mechanism was
+always the pytest.ini --no-migrations addopt; the misleading
+pytest.ini narrative corrected with it) + the NEW settings-tier
+standing gate tests/security/test_no_dead_contract_classes_p70_settings.py
+(the reference walk over config/settings with the framework-contract
+skip set — RED the 4-key register → GREEN 0; the walk caught the 3
+scaffold-era keys the session's first hand-probe had missed in its
+truncated output — the gate's walk is the authoritative register, the
+P69 lesson again). The suite 1247P/0S → 1257P/0S (+10 the gate, two
+consecutive runs); the mypy ratchet 825/825; the mobile-nav verdict
+holds for the SEVENTH consecutive sprint — NO TailwindCSS v4 bug
+(17/17 + the translate probe + e2e 53/53 + the CI shape 15P/38S); the
+e2e fixture surface closed EMPTY with evidence; the schema-vs-live
+drift re-check zero drift; npm audit 0.)
+
 Current Status (2026-12-01 — P69 remediated; see the sprint-patterns sections
 at the bottom of this file for P0–P68 and the README status table for the
 live numbers. P69 closed the DEAD CONTRACT LAYER — the seams the P68 gate
