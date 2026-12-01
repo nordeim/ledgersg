@@ -9,7 +9,6 @@ from decimal import Decimal
 import pytest
 
 from common.decimal_utils import (
-    Money,
     calculate_gst,
     calculate_percentage,
     display_money,
@@ -152,45 +151,3 @@ class TestExtractGSTFromInclusive:
         assert net == Decimal("10.0000")
         assert gst == Decimal("0.9000")
 
-
-class TestMoneyClass:
-    """Tests for the Money convenience class."""
-
-    def test_creation(self):
-        m = Money("100.00")
-        assert m.value == Decimal("100.0000")
-
-    def test_addition(self):
-        m1 = Money("100.00")
-        m2 = Money("50.00")
-        result = m1 + m2
-        assert result.value == Decimal("150.0000")
-
-    def test_subtraction(self):
-        m1 = Money("100.00")
-        m2 = Money("30.00")
-        result = m1 - m2
-        assert result.value == Decimal("70.0000")
-
-    def test_multiplication(self):
-        m = Money("100.00")
-        result = m * Decimal("0.09")
-        assert result.value == Decimal("9.0000")
-
-    def test_division(self):
-        m = Money("100.00")
-        result = m / Decimal("4")
-        assert result.value == Decimal("25.0000")
-
-    def test_comparison(self):
-        m1 = Money("100.00")
-        m2 = Money("100.00")
-        m3 = Money("50.00")
-
-        assert m1 == m2
-        assert m1 > m3
-        assert m3 < m1
-
-    def test_to_display(self):
-        m = Money("100.5")
-        assert m.to_display() == "100.50"

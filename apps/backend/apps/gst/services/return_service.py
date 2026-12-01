@@ -13,7 +13,6 @@ box5_total_taxable_purchases, box6_output_tax, box7_input_tax_claimable).
 from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any
 from uuid import UUID
 
 from django.db import transaction
@@ -521,44 +520,6 @@ class GSTReturnService:
             "extension (see docs/REMEDIATION_PLAN_2026-11-21.md, deferred "
             "debt register)."
         )
-
-    @staticmethod
-    def get_f5_json(org_id: UUID, return_id: UUID) -> dict[str, Any]:
-        """
-        Get F5 form data as JSON for API response.
-        """
-        gst_return = GSTReturnService.get_return(org_id, return_id)
-
-        return {
-            "id": str(gst_return.id),
-            "return_type": gst_return.return_type,
-            "period_start": gst_return.period_start.isoformat(),
-            "period_end": gst_return.period_end.isoformat(),
-            "filing_due_date": gst_return.filing_due_date.isoformat(),
-            "status": gst_return.status,
-            "boxes": {
-                "box1_std_rated_supplies": str(gst_return.box1_std_rated_supplies),
-                "box2_zero_rated_supplies": str(gst_return.box2_zero_rated_supplies),
-                "box3_exempt_supplies": str(gst_return.box3_exempt_supplies),
-                "box4_total_supplies": str(gst_return.box4_total_supplies),
-                "box5_total_taxable_purchases": str(gst_return.box5_total_taxable_purchases),
-                "box6_output_tax": str(gst_return.box6_output_tax),
-                "box7_input_tax_claimable": str(gst_return.box7_input_tax_claimable),
-                "box8_net_gst": str(gst_return.box8_net_gst),
-                "box9_imports_under_schemes": str(gst_return.box9_imports_under_schemes),
-                "box10_tourist_refund": str(gst_return.box10_tourist_refund),
-                "box11_bad_debt_relief": str(gst_return.box11_bad_debt_relief),
-                "box12_pre_reg_input_tax": str(gst_return.box12_pre_reg_input_tax),
-                "box13_total_revenue": str(gst_return.box13_total_revenue),
-                "box14_reverse_charge_supplies": str(gst_return.box14_reverse_charge_supplies),
-                "box15_electronic_marketplace": str(gst_return.box15_electronic_marketplace),
-            },
-            "filing": {
-                "filed_at": gst_return.filed_at.isoformat() if gst_return.filed_at else None,
-                "filed_by": str(gst_return.filed_by_id) if gst_return.filed_by_id else None,
-                "iras_confirmation": gst_return.iras_confirmation or None,
-            },
-        }
 
     @staticmethod
     def get_upcoming_deadlines(

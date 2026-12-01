@@ -40,9 +40,6 @@ dependencies = [
     # Rate limiting (SEC-002) — settings import django_ratelimit (A-6)
     "django-ratelimit>=4.1,<5",
 
-    # Decimal / Financial
-    "py-moneyed==3.0",               # Currency-aware Decimal
-
     # Serialization / Validation
     "pydantic==2.12.5",                  # Internal validation
 

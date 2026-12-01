@@ -507,15 +507,3 @@ class TransmissionService:
         }
         return code_map.get(error_code, "500")
 
-    # Methods for testing - allow injection of mock services
-    def _get_mapping_service(self) -> XMLMappingService:
-        """Get XML mapping service (allows mocking in tests)."""
-        return self.mapping_service
-
-    def _get_generator_service(self) -> XMLGeneratorService:
-        """Get XML generator service (allows mocking in tests)."""
-        return self.generator_service
-
-    def _get_validation_service(self) -> XMLValidationService:
-        """Get XML validation service (allows mocking in tests)."""
-        return self.validation_service

@@ -336,58 +336,6 @@ class TaxCodeService:
         return tax_code
 
     @staticmethod
-    def validate_tax_code_for_invoice(
-        org_id: UUID,
-        tax_code_id: UUID,
-        amount: Decimal,
-        is_bcrs_deposit: bool = False
-    ) -> dict[str, Any]:
-        """
-        Validate tax code for an invoice line.
-        """
-        tax_code = TaxCodeService.get_tax_code(org_id, tax_code_id)
-
-        if not tax_code.is_active:
-            raise ValidationError(f"Tax code '{tax_code.code}' is not active.")
-
-        if is_bcrs_deposit:
-            return {
-                "valid": True,
-                "tax_code": tax_code.code,
-                "rate": Decimal("0.0000"),
-                "gst_amount": Decimal("0.0000"),
-                "total_amount": amount,
-            }
-
-        if tax_code.rate is not None and tax_code.is_gst_charged:
-            gst_amount = (amount * tax_code.rate).quantize(Decimal("0.0001"))
-            total_amount = amount + gst_amount
-        else:
-            gst_amount = Decimal("0.0000")
-            total_amount = amount
-
-        return {
-            "valid": True,
-            "tax_code": tax_code.code,
-            "rate": tax_code.rate,
-            "gst_amount": gst_amount,
-            "total_amount": total_amount,
-            "f5_supply_box": tax_code.f5_supply_box,
-            "f5_purchase_box": tax_code.f5_purchase_box,
-            "f5_tax_box": tax_code.f5_tax_box,
-        }
-
-    @staticmethod
-    def get_current_gst_rate(org_id: UUID, as_of_date: date | None = None) -> Decimal:
-        """
-        Get current GST rate (SR code).
-        """
-        sr_code = TaxCodeService.get_tax_code_by_code(org_id, "SR")
-        if sr_code and sr_code.rate is not None:
-            return sr_code.rate
-        return Decimal("0.0900")
-
-    @staticmethod
     def seed_default_tax_codes(org_id: UUID) -> list[TaxCode]:
         """
         Seed default IRAS tax codes for a new organisation.
