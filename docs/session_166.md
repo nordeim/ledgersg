@@ -17,3 +17,8 @@
 **Two invocation lessons re-learned live (for the next sprint):** the p62 probe must run with a clean `DB_NAME` environment (an exported dev-DB name leaks into its S1 contract check — an invocation artifact, not drift); the p46 marker-reuse probe must run on a substrate where the markers exist (a fresh canonical reset carries no markers by design — the first post-reset journey run mints them, the second proves the reuse; both runs together ARE the contract).
 
 **Suggested next:** the standing register — the Argon2-wiring product decision (the P72 suggested-next), the outdated-package register's per-package decisions (18 pip + 14 npm, formally swept), INFO-48-1/48-2, the read-side limit, the cross-spawn 8 + Node floor joint decision, the pytest 9.x major pin. The dead-surface register is now closed to the depth of BOTH stacks' scaffold artifacts (backend: settings + migrations + manifest; web: exports + manifest + public assets); the next natural audit surfaces: the per-session scripts families (documented keeps — an archival product decision) and the CI workflow's own step-level drift register (the version comment).
+
+
+## The after-push CI verification (the standing closure step — closed)
+
+The push `f4f68ac0` carried run **46671578354: ALL FIVE JOBS GREEN** (Backend Tests · Frontend Tests · E2E Tests · Security Scan · CI Summary — the run's head_sha verified against the pushed commit, read live from the public GitHub API). The fourth consecutive all-green run on main (`053f3cbf` → `8afa8dc9` → `19e730fe` → `f4f68ac0`) — the P72 CI-health closure holding stable through the P73 push, and the P73 push itself green end-to-end (the two new web gates ran in the Frontend Tests job: vitest 795/795 in CI).

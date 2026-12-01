@@ -64,4 +64,4 @@ pytest **1279P/0F/0S** (two consecutive runs — the backend tree untouched by t
 - **The mobile-nav verdict: proven by execution** (the 17/17 audit + the translate probe + the e2e specs + the CI shape — the tenth consecutive sprint, on the remediated tree).
 - **The CI-pipeline status: proven by execution** (the three latest runs' conclusions read live from the public GitHub API).
 - **The remediation: proven by execution** (the gates RED → GREEN; the full matrix re-measured on the remediated tree; two consecutive backend + web runs).
-- **The after-push CI run: Verified-after-push** (the new run's conclusion read from the public GitHub API after the push — the P72 loop's standing closure step).
+- **The after-push CI run: VERIFIED** — run **46671578354** (head_sha `f4f68ac0`, the pushed P73 commit): **ALL FIVE JOBS GREEN** (Backend Tests · Frontend Tests · E2E Tests · Security Scan · CI Summary), read live from the public GitHub API after the push — the fourth consecutive all-green run on main (053f3cbf → 8afa8dc9 → 19e730fe → f4f68ac0); the P72 loop's standing closure step, closed.

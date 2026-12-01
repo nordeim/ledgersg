@@ -127,6 +127,10 @@ API-surface change) · the corpus headers (CLAUDE 2.70.0 → 2.71.0 /
 AGENTS status prepend / SKILL 2.54.0 → 2.55.0 / PAD 3.59.0 → 3.60.0) ·
 the `.env.example` P73 entry.
 
+### The after-push CI verification (closed)
+
+The push `f4f68ac0` carried run **46671578354: ALL FIVE JOBS GREEN** (Backend · Frontend · E2E · Security Scan · CI Summary — head_sha verified, read live from the public GitHub API). The fourth consecutive all-green run on main — the P72 closure stable through the P73 push; the two new web gates green in CI (vitest 795/795 in the Frontend Tests job).
+
 ### Suggested next
 
 The standing register — the Argon2-wiring product decision (the P72
