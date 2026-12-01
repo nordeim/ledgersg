@@ -368,7 +368,13 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-01 P65): 1219 passed, 0 failed, 5 skipped
+# expected (post-2026-12-01 P66): 1229 passed, 0 failed, 1 skipped
+# (+10 on P65: the 4 never-executing rate-limit/contract tests now run
+#  [the register 5/hour + login 10/min 429s + the DRF user throttle 5/min,
+#  the DRF import-time class-attribute binding fixed via the double
+#  monkeypatch, the stale-skipped trial-balance contract] + the 6-test
+#  no-dead-skips standing gate; at P65 the count was 1219/5 skipped; the
+#  only remaining skip is the registered H-08 send_invoicenow deferral)
 # (+11 the P65 SECURITY-DEFINER-writer gates [the §19 definer path, the
 #  closed direct-INSERT shapes, the guards] + the version-gate pin move
 #  v1.2.3 -> v1.2.4; at P64 the count was 1207 = 1199 + the 7 audit-policy
@@ -769,6 +775,10 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" \
 #    - a rate-limited request returns the 429 contract (not a raw 403):
 #      burst past a limit -> 429 {"error":{"code":"rate_limit_exceeded",
 #      "details":{"retry_after":60}}} with a Retry-After header
+#      (P66: these live checks are now also pinned by EXECUTING tests —
+#      tests/security/test_rate_limiting.py::TestAuthRateLimiting proves
+#      the register 5/hour and login 10/min 429s against the cache
+#      backend, running wherever Redis is live, CI's redis:7 included)
 #    - the fiscal-period open endpoint (P10/M-8):
 #      POST /api/v1/$ORG_ID/fiscal-periods/{period_id}/open/ -> 200 (manager)
 #    - the GST F5 review route (P10/H-3):
@@ -1143,6 +1153,30 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
 
+
+This revision
+(2026-12-01, session 152 / P66) was verified on a SHALLOW-recycle
+sandbox (the repo, PG, Redis, the venv, node_modules and even the :3000
+web server all SURVIVED; only the two daemonised backends died and were
+re-daemonised). The P66 remediation is TEST-LAYER ONLY — no production
+code, no schema change (the §19 v1.2.4 surface is untouched; this
+deployment guide's §1–§15 flow is byte-identical): the four
+never-executing tests (three rate-limit security tests + one
+stale-skipped contract test, all dead-skipped since their writing) now
+run and pass — the suite count moves 1219P/5S → **1229P/1S** (§7
+updated; the only remaining skip is the registered H-08 deferral), and
+the new standing gate `tests/security/test_no_dead_skips_p66.py`
+pins the class-level lesson (no unconditional `@pytest.mark.skip` may
+land again — the sanctioned shapes are `skipif` and the runtime
+`pytest.skip(...)`). The rate-limit live checks in the P10 spot-check
+block (§9) are now pinned by executing tests
+(`tests/security/test_rate_limiting.py::TestAuthRateLimiting` +
+`TestGlobalThrottling` — the register 5/hour and login 10/min 429s and
+the DRF user throttle 5/minute, all executing wherever the cache
+backend is live, including CI's redis:7 service). Every P65 baseline
+number reproduced exactly before any change, and the full gate matrix
+re-measured green after (the screenshots 480–487 re-captured on the
+reset canonical substrate).
 
 This revision
 (2026-12-01, session 150 / P65) was re-verified on a SHALLOW-recycle

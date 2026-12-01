@@ -1,8 +1,27 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.52.0
+> **Version**: 3.53.0
 > **Last Updated**: 2026-12-01
+> **P66 note**: the dead rate-limit security matrix — test-layer only, no production code, no schema
+> change (the v1.2.4 §19 surface is untouched). The suite's `5 skipped` hid 4 never-executing tests
+> (all dead-skipped since their writing, every defect proven live in session 152): the register 5/hour
+> and login 10/min rate-limit tests were hard-skipped "Requires Redis" while Redis is the testing
+> cache backend itself AND the CI redis:7 service — both PASS once actually run; the DRF
+> banking-throttle test was NEVER-runnable (a nonexistent URL, a pre-constraint-era BankAccount
+> payload, and the never-could-pass root cause: DRF binds BOTH `throttle_classes` [views.py:111]
+> and `THROTTLE_RATES` [throttling.py] as IMPORT-TIME class attributes, so
+> `override_settings(REST_FRAMEWORK=...)` can never rebind them — the fix monkeypatches BOTH via
+> pytest.MonkeyPatch + flushes the counters, which persist in the shared Redis db1 with TTL = the
+> window, measured 3586s for the register 5/hour key); the trial-balance contract test carried a
+> STALE skip (its documented `coa.account_balance` view dependency was retired in P0/A-3; the
+> body passes unchanged). Standing gate `tests/security/test_no_dead_skips_p66.py` (the AST walk:
+> no unconditional `@pytest.mark.skip` may land again — RED 4-finding → GREEN 6/6). The suite
+> moves 1219P/5S → 1229P/1S (the only remaining skip is the registered H-08 deferral), two
+> consecutive runs — the cross-run isolation proof. M2: the registered auth-provider-session flake
+> closed (the six `waitFor` calls moved to the file's own `{timeout: 3000}` convention).
+> M3: the corpus truth pass + the screenshots 480–487. Zero API/frontend/schema changes. See
+> `docs/REMEDIATION_PLAN_2026-12-01_P66.md`.
 > **P65 note**: the audit-log write surface FULLY closed — the schema v1.2.4 §19 SECURITY DEFINER writer.
 > Two app-role-reachable shapes remained open under the v1.2.3 §18 scoping (both proven live as
 > ledgersg_app, session 150): the NULL-org noise forgery (a direct INSERT with an arbitrary

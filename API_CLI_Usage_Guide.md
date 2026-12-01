@@ -183,6 +183,37 @@ today) now returns the creation-recognized slice — an invariant-level fix
 gated by the P48 pytest suite (the release-path entry identity: the payment's
 AR/AP recognition must equal its allocations' base total).
 
+## P66 Addendum — no API-surface change; the dead-rate-limit-matrix remediation sprint (2026-12-01, session 152)
+
+**The P66 sprint touched no endpoint, request/response contract, auth
+flow, or schema.** The remediation is TEST-LAYER ONLY: the four
+never-executing tests (the three rate-limit security tests + the
+stale-skipped trial-balance contract test — all dead-skipped since
+their writing) now run and pass. For CLI operators the behavioral
+truth worth recording: **the rate-limit 429 contracts this guide
+documents are now pinned by executing tests** — the register 5/hour
+(`POST /api/v1/auth/register/` burst past 5 → 429) and the login
+10/min-per-IP (`POST /api/v1/auth/login/` burst past 10 → 429) 429s are
+proven by `tests/security/test_rate_limiting.py::TestAuthRateLimiting`
+wherever the cache backend is live (the sandbox Redis and CI's redis:7
+service both run them), and the DRF user-throttle shape
+(`throttle_user` counters in the shared cache) is proven by
+`TestGlobalThrottling`. One operational note for anyone running the
+suite twice inside an hour: the rate-limit counters persist in Redis
+with TTL = the window (the register window is 5/hour → 3600s); the
+tests isolate themselves by flushing the `*ratelimit*` / `*throttle*`
+keys first — a manual double-run without that flush would see the
+second run's early requests 429.
+
+**Re-validated live this session (the shallow-recycle host):** the
+health endpoint (`{"status": "healthy", "database": "connected",
+"version": "1.0.0"}`), the login envelope (`{user, tokens}`), the
+429 contract shape (`{"error":{"code": "rate_limit_exceeded", ...}}`
+with the Retry-After header — the P10 handler, re-proven by the now-
+executing tests). The trial-balance endpoint's `{results, count}`
+envelope — the previously-stale-skipped contract test — now executes
+on every run.
+
 ## P65 Addendum — no API-surface change; the audit-log SECURITY DEFINER writer sprint (2026-12-01, session 150)
 
 **The P65 sprint touched no endpoint, request/response contract, or auth

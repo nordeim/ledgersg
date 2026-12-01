@@ -2,13 +2,42 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-01 — P65 remediated; see the sprint-patterns sections
+Current Status (2026-12-01 — P66 remediated; see the sprint-patterns sections
 at the bottom of this file for P0–P65 and the README status table for the
-live numbers. P65 closed the audit-log write surface FULLY (the schema
-v1.2.4 §19 SECURITY DEFINER writer — run on a SHALLOW recycle: the repo,
-PG [binaries + data + socket], Redis, the venv and node_modules all
-survived; the stack re-daemonised and every P64 baseline number
-reproduced exactly BEFORE any change). M1: two app-role-reachable shapes
+live numbers. P66 closed the dead rate-limit security matrix — run on a
+SHALLOW recycle: the repo, PG [binaries + data + socket], Redis, the
+venv, node_modules AND the :3000 web server all survived; only the two
+daemonised backends died and were re-daemonised, and every P65 baseline
+number reproduced exactly BEFORE any change. M1 (the headline, every
+defect PROVEN LIVE): the suite's "5 skipped" hid 4 dead tests — the
+register 5/hour and login 10/min rate-limit tests (hard-skipped
+"Requires Redis" while Redis is the testing cache backend itself AND
+the CI redis:7 service; both PASS once actually run); the DRF
+banking-throttle test (never-runnable as written: a nonexistent URL, a
+pre-constraint-era BankAccount payload, and the never-could-pass root
+cause — DRF binds BOTH throttle_classes [views.py:111] and THROTTLE_RATES
+[throttling.py] as IMPORT-TIME class attributes, so
+override_settings[REST_FRAMEWORK] can never rebind them; the fix
+monkeypatches BOTH + flushes the counters [the rate-limit keys persist in
+the shared Redis db1 with TTL = the window — measured 3586s for the
+register 5/hour key]); and a STALE skip on the trial-balance contract
+test (its documented coa.account_balance view dependency was retired in
+P0/A-3; passes unchanged). The standing gate tests/security/
+test_no_dead_skips_p66.py (an AST walk: no unconditional
+@pytest.mark.skip may land again; skipif + runtime pytest.skip are the
+sanctioned shapes) — RED 4-finding → GREEN 6/6, CI-wired the day it is
+born; the suite moves 1219P/5S → 1229P/1S, two consecutive runs. M2:
+the registered auth-provider-session flake closed (the waitFor calls
+moved to the file's own {timeout: 3000} convention). M3: the corpus
+truth pass (DEPLOYMENT §7/§9/§16, the API guide P66 addendum, the
+.env.example P66 zero-drift entry, the screenshots 480–487 re-captured
+on the reset canonical substrate). No production code, no schema change
+— the remediation is test-layer only; the §19 v1.2.4 surface is
+untouched. The prior sprint's story follows. P65 closed the audit-log
+write surface FULLY (the schema v1.2.4 §19 SECURITY DEFINER writer — run
+on a SHALLOW recycle: the repo, PG [binaries + data + socket], Redis,
+the venv and node_modules all survived; the stack re-daemonised and
+every P64 baseline number reproduced exactly BEFORE any change). M1: two app-role-reachable shapes
 remained open under the §18 scoping, both PROVEN LIVE — the NULL-org
 noise forgery (a direct INSERT with arbitrary action/entity/payload
 landed as row id 716) and the context-setting bypass (set_config +
