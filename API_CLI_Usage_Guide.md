@@ -183,6 +183,31 @@ today) now returns the creation-recognized slice — an invariant-level fix
 gated by the P48 pytest suite (the release-path entry identity: the payment's
 AR/AP recognition must equal its allocations' base total).
 
+## P68 Addendum — no API-surface change; the dead-seam deletion sprint (2026-12-01, session 156)
+
+**The P68 sprint touched no endpoint, request/response contract, auth
+flow, or schema.** The remediation is DELETION-ONLY — the P0 audit's
+L-06 dead-code register closed: 8 zero-reference service-layer methods
+(GSTCalculationService.calculate_tax_inclusive_gst +
+validate_gst_precision, GSTReturnService.get_f5_json,
+TaxCodeService.validate_tax_code_for_invoice + get_current_gst_rate,
+the three private TransmissionService _get_*_service helpers), the
+test-only `Money` class in common/decimal_utils.py, the never-imported
+`py-moneyed==3.0` backend dependency, the never-imported `next-themes`
+web dependency, and the never-rendered `match-suggestions.tsx` banking
+component. **None of the deleted service methods was ever routed to a
+view** (get_f5_json was the P0 L-06 item itself — API-shaped, never
+served; the live GST paths speak calculate_line_gst /
+calculate_document_gst, the Quick Reference Card pair unchanged), so no
+HTTP surface this guide documents existed through them. For CLI
+operators nothing changes. Two new standing gates pin the class (the
+backend whole-tree reference walk
+`tests/security/test_no_dead_service_methods_p68.py` + the web
+import-graph reachability walk `src/__tests__/orphan-graph.test.ts`).
+This guide's surfaces were re-validated live this session (the login →
+organisations → documents list → aged AR → dashboard metrics walk,
+byte-stable against the documented contracts).
+
 ## P67 Addendum — no API-surface change; the last-dead-skip remediation sprint (2026-12-01, session 154)
 
 **The P67 sprint touched no endpoint, request/response contract, auth

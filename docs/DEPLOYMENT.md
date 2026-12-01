@@ -368,13 +368,20 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-01 P67): 1236 passed, 0 failed, 0 skipped
-# — the ZERO-SKIP suite: every collected test executes (P67 closed the
-# last dead skip, the H-08 vacuous deferral: a test whose whole body was
-# a docstring + pytest.skip over a feature shipped in P5/C-2; its real
-# body now runs + the 6-test no-vacuous-skips standing gate
+# expected (post-2026-12-01 P68): 1238 passed, 0 failed, 0 skipped
+# — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
+# vacuous deferral: a test whose whole body was a docstring + pytest.skip
+# over a feature shipped in P5/C-2; its real body now runs + the 6-test
+# no-vacuous-skips standing gate
 # tests/security/test_no_vacuous_skips_p67.py [an AST walk: no test
 # function may be a docstring + a sole unconditional pytest.skip call])
+# (P68: +9 the no-dead-service-methods standing gate
+# tests/security/test_no_dead_service_methods_p68.py [a reference walk:
+# no service-layer def may be zero-referenced across the whole tree] −
+# 7 the TestMoneyClass tests deleted WITH the dead `Money` class [the
+# P0/L-06 residue — 8 zero-reference service methods, the class, the
+# py-moneyed + next-themes never-imported deps, the never-rendered
+# match-suggestions component]; at P67 the count was 1236)
 # (+7 on P66: the 4 never-executing rate-limit/contract tests now run
 #  [the register 5/hour + login 10/min 429s + the DRF user throttle 5/min,
 #  the DRF import-time class-attribute binding fixed via the double
@@ -1158,6 +1165,40 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      before "Step-by-step overview". P64 moved them here VERBATIM;
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
+
+
+This revision
+(2026-12-01, session 156 / P68) was verified on a FULL-SURVIVAL-recycle
+sandbox (the repo, PG, Redis, the venv, node_modules and the :3000 web
+server survived; only the two daemonised backends were re-daemonised;
+the substrate was reset to canonical and every P67 baseline number
+reproduced exactly BEFORE any change). The P68 remediation is
+DELETION-ONLY — no behavior change of any kind, no API-surface change,
+no schema change (the §19 v1.2.4 surface is untouched; this deployment
+guide's §1–§15 flow is byte-identical): the sprint closed the P0
+audit's L-06 register, dead code standing since 2026-11-21 — 8
+zero-reference service methods (GSTCalculationService.calculate_tax_
+inclusive_gst + validate_gst_precision, GSTReturnService.get_f5_json,
+TaxCodeService.validate_tax_code_for_invoice + get_current_gst_rate,
+the three private TransmissionService _get_*_service helpers), the
+test-only `Money` class in common/decimal_utils.py (+ its 7 tests),
+the never-imported `py-moneyed==3.0` dependency (pyproject.toml), the
+never-imported `next-themes` dependency (apps/web), and the
+never-rendered `match-suggestions.tsx` component (+ its test). Two new
+standing gates pin the class: tests/security/test_no_dead_service_
+methods_p68.py (backend, a whole-tree reference walk) and
+apps/web/src/__tests__/orphan-graph.test.ts (web, an import-graph
+reachability walk from the Next.js entry surface, dynamic imports
+resolved). The suite moves 1236P/0S → 1238P/0S (−7 Money tests +9 the
+backend gate); vitest 786 → 783 (−6 the component's tests +3 the web
+gate); the mypy ratchet re-pinned DOWNWARD 859 → 849 (the deletions
+shrink the count — the shrink-only ratchet's documented convention);
+the vitest src/app/** coverage floor re-measured at the shrunk surface
+(lines 77 → 76, statements 76 → 75: the dead component's test-exercised
+lines left the tier's denominator). A fresh schema-vs-live drift check
+(scratch DB loaded from database_schema.sql, all 99 RLS policies + the
+full pg_dump surface compared byte-identical) was added to the audit
+register as evidence the SQL-First contract holds.
 
 
 This revision

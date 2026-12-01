@@ -2,9 +2,54 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-01 — P67 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P66 and the README status table for the
-live numbers. P67 closed the LAST dead skip and moved the suite to ZERO
+Current Status (2026-12-01 — P68 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P67 and the README status table for the
+live numbers. P68 closed the DEAD SEAM — the P0 audit's L-06 register
+("Delete; one money type only"), 47 sprints standing, on BOTH stacks, run on
+a FULL-SURVIVAL recycle (the repo, PG, Redis, the venv, node_modules and
+the :3000 web server survived; only the two daemonised backends were
+re-daemonised; the substrate reset to canonical and every P67 baseline
+number reproduced exactly BEFORE any change). M1 (the headline, every
+deletion PROVEN DEAD by the session's own live reference sweeps): 8
+zero-reference service-layer methods
+(GSTCalculationService.calculate_tax_inclusive_gst +
+validate_gst_precision, GSTReturnService.get_f5_json — the P0 L-06 item
+itself, de-phantomed in P0 and kept dead ever since,
+TaxCodeService.validate_tax_code_for_invoice + get_current_gst_rate, the
+three private TransmissionService _get_*_service helpers), the test-only
+Money class in common/decimal_utils.py (+ its 7 tests), the never-imported
+py-moneyed==3.0 backend dependency (pyproject.toml), the never-imported
+next-themes web dependency (apps/web), and the never-rendered
+match-suggestions.tsx banking component (+ its test — its only importer
+was its own test file; no backend payment-match endpoint exists). Two NEW
+standing gates pin the class, both RED-first:
+tests/security/test_no_dead_service_methods_p68.py (a whole-tree reference
+walk: no service-layer def may be zero-referenced — RED 8 findings →
+GREEN 0) and apps/web/src/__tests__/orphan-graph.test.ts (an import-graph
+reachability walk from the Next.js entry surface, dynamic imports
+resolved — RED 1 finding → GREEN 0). The suite 1236P/0S → 1238P/0S
+(−7 the Money tests +9 the backend gate), two consecutive runs; vitest
+786 → 783 (−6 the component's tests +3 the web gate); the mypy ratchet
+re-pinned DOWNWARD 859 → 849 (the shrink-only ratchet's documented
+convention); the coverage src/app/** floor re-measured at the shrunk
+surface (77→76 lines, 76→75 statements — the dead component's
+test-exercised lines left the tier's denominator, floor(measured)). M2:
+the standing audits re-walked — the mobile-nav verdict holds for the
+FIFTH consecutive sprint (NO TailwindCSS v4 bug: 17/17 + the translate
+probe PASS + e2e:full 53/53 + the CI-shape 15P/38S), the vitest/playwright
+suites validated present and CI-wired (no gap), the schema-vs-live drift
+check NEW this session (a scratch DB loaded from the shipped
+database_schema.sql: all 99 RLS policies byte-identical + the full
+pg_dump schema-only surfaces identical — the SQL-First contract holds),
+the tautology + web-vacuous sweeps 0 findings, npm audit 0, the p46
+marker-reuse probe re-PASS. M3: the corpus truth pass (the README badge
+2074 = 1238 + 783 + 53 recomputed honestly + the Test Suite Breakdown
+brought to the live numbers, DEPLOYMENT §7/§16, the API guide P68
+addendum [no API-surface change — none of the deleted methods was ever
+routed], the .env.example P68 zero-drift entry, the screenshots 496–503).
+The remediation is DELETION-ONLY — no behavior change of any kind, no
+schema change; the §19 v1.2.4 surface is untouched. The prior sprint's
+story follows. P67 closed the LAST dead skip and moved the suite to ZERO
 SKIPS — run on a FULL-SURVIVAL recycle (the lightest class ever: the
 repo, PG, Redis, the venv, node_modules AND the entire daemonised stack
 [:8000, :8001, :3000] all survived; the substrate was reset to canonical

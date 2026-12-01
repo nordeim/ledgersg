@@ -1,5 +1,117 @@
 # LedgerSG — Worklog
 
+## 2026-12-01 — Session 156 / P68 — The Dead Seam (the P0/L-06 Residue Closed on Both Stacks)
+
+**Base:** `cd3f854d` (main — post-P67, the user's session-155 log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-01_P68.md` · **Report:**
+`docs/REMEDIATION_2026-12-01_P68_REPORT.md` · **Session log:**
+`docs/session_156.md`
+
+### The environment (a FULL-SURVIVAL recycle again)
+
+The repo, PG (binaries + data + socket), Redis, the backend venv,
+node_modules and the :3000 web server all SURVIVED; only the two
+daemonised backends needed re-daemonisation (:8000 as `ledgersg`, :8001
+as `ledgersg_app` via the double-fork daemonizer). The substrate was
+reset to canonical and every P67 baseline number reproduced exactly
+BEFORE any change (pytest 1236P/0S · the probes · the lint gates ·
+mypy 859/859 · vitest 786/786 at the P65 ratchet · tsc/eslint 0 ·
+build + prod-CSP 5/5 · e2e:full 53/53 · CI-shape 15P/38S · rls_smoke
+13/13 · mobile-nav 17/17 + translate PASS · RESET OK 12/0/1417.00). A
+NEW audit dimension: the schema-vs-live drift check — a scratch DB
+loaded from the shipped `database_schema.sql` compared against the live
+dev DB: **all 99 RLS policies byte-identical + the full pg_dump
+schema-only surfaces identical** (the SQL-First contract holds).
+
+### The audit (Mode C) — the findings, all from the session's own live reference sweeps
+
+**P68-M1 (the headline): the dead seam — the P0 audit's L-06 register,
+47 sprints standing, on BOTH stacks.** Eight zero-reference service-layer
+methods (`GSTCalculationService.calculate_tax_inclusive_gst` +
+`validate_gst_precision`, `GSTReturnService.get_f5_json` — the P0 L-06
+item itself, de-phantomed in P0 and kept dead ever since,
+`TaxCodeService.validate_tax_code_for_invoice` +
+`get_current_gst_rate`, the three private
+`TransmissionService._get_mapping_service`/`_get_generator_service`/
+`_get_validation_service` helpers); the test-only `Money` class in
+`common/decimal_utils.py` (~78 lines, exercised only by its own 7 unit
+tests — the documented convention is `money()`); the never-imported
+`py-moneyed==3.0` backend dependency; the never-imported `next-themes`
+web dependency; and the never-rendered `match-suggestions.tsx` banking
+component (+ its 130-line test — its only importer was its own test file;
+no backend payment-match endpoint exists; landed in the pre-P0 scaffold
+commit "banking components", 2026-03-06). The P0 audit's disposition
+for exactly this set: "**Delete; one money type only**" — never executed
+until this sprint.
+
+**P68-M2: the standing audits all re-walked** — the mobile-nav verdict
+(fifth consecutive sprint: NO TailwindCSS v4 bug — 17/17 + the translate
+probe PASS + e2e:full 53/53 + the CI-shape 15P/38S); the vitest +
+playwright suites validated present and CI-wired (no gap); the
+suite-health extensions (a tautology sweep over the backend tree + a
+vacuous-shape sweep over the web suites): 0 findings; npm audit 0; the
+p46 marker-reuse probe re-PASS.
+
+**P68-M3:** the docs batch — the corpus truth pass (the README Test
+Suite Breakdown brought to the live numbers: 1238/783/53 — the badge
+**2074 = 1238 + 783 + 53** recomputed honestly) + DEPLOYMENT §7/§16 +
+the API guide P68 addendum (no API-surface change — none of the deleted
+methods was ever routed; the guide's surfaces re-validated live) + the
+`.env.example` P68 zero-drift entry + the screenshots 496–503.
+
+### The sprint (TDD, RED-first on BOTH stacks)
+
+**RED (backend):** the new standing gate
+`tests/security/test_no_dead_service_methods_p68.py` — an AST walk of
+the service seam + a whole-tree token/reference count; a def whose
+name appears ONLY at its own def site(s) is dead and flagged. The
+counting is deliberately conservative (tokens anywhere count as
+references — the gate can never false-flag). Its self-tests use
+SYNTHETIC names only (the self-contamination lesson: a gate fixture
+naming a real dead method would mask exactly that method). RED on the
+base tree: **exactly the 8 dead methods flagged**.
+
+**RED (web):** the new standing vitest gate
+`src/__tests__/orphan-graph.test.ts` — the import-graph reachability
+walk (relative + `@/`-alias + dynamic `import()` resolution; seeded
+from the Next.js entry surface — the app-router files + `proxy.ts`).
+RED on the base tree: **the one orphan, `match-suggestions.tsx`**.
+
+**GREEN:** the deletions (8 methods + the `Money` class + its 7 tests +
+`py-moneyed` from pyproject [uninstalled] + `next-themes` via
+`npm uninstall` + the component + its test — pure-removal diffs),
+every gate re-measured: the suite **1236P/0S → 1238P/0S** (two
+consecutive runs); vitest **786 → 783** (94 files); the mypy ratchet
+**re-pinned DOWNWARD 859 → 849** (the shrink-only ratchet's documented
+convention); the coverage `src/app/**` floor **re-measured at the
+shrunk surface** (lines 77 → 76, statements 76 → 75 — the dead
+component's covered lines left the tier's denominator; floor(measured),
+the P65 convention; `test:coverage` exit 0).
+
+### The full gate on the remediated tree
+
+backend **1238P/0F/0S** (two consecutive runs) · the p62 probe **5/5**
+· the p63 probe **4/4** · the no-dead-service-methods gate **9/9**
+(NEW) · `make lint-mechanical` 0 · `make lint-scripts` 0 · `make
+lint-mypy` **849/849** · ruff production 0 · ruff tests E501 0 ·
+vitest **783/783 (94 files)** + `test:coverage` exit 0 at the
+re-pinned floors · tsc 0 · eslint 0 · `npm run build:server` green +
+**prod-CSP 5/5** · e2e:full **53/53** · the no-backend CI shape
+**15P/38S** · rls_smoke **13/13 as `ledgersg_app`** · **mobile-nav
+17/17 + the translate probe PASS** (the FIFTH consecutive sprint — the
+standing concern: NO TailwindCSS v4 bug) · `make substrate-reset`
+**RESET OK (canonical 12/0/1417.00)** · 8 screenshots (496–503)
+DOM-truth asserted + pixel-verified · the `.env.example` zero-drift
+sweep · npm audit 0.
+
+### Carry-forward
+
+INFO-48-1/48-2 (the migration-weight product decisions) · the
+read-side architectural limit (registered with evidence) · the
+inherent app-witness residual · the outdated-package register (Django
+6.0.10 → 6.1.3 etc. — deliberate conservatism) · the standing P21–P67
+register otherwise unchanged.
+
 ## 2026-12-01 — Session 154 / P67 — The Last Dead Skip (the H-08 Vacuous Deferral — the Zero-Skip Suite)
 
 **Base:** `861bd152` (main — post-P66, the user's session-log commit) ·

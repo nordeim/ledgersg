@@ -1,8 +1,24 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.54.0
+> **Version**: 3.55.0
 > **Last Updated**: 2026-12-01
+> **P68 note**: the dead seam closed — the P0 audit's L-06 dead-code register executed after 47
+> sprints, on BOTH stacks, DELETION-ONLY (no behavior change, no API-surface change, no schema
+> change; the v1.2.4 §19 surface is untouched): 8 zero-reference service-layer methods
+> (`GSTCalculationService.calculate_tax_inclusive_gst` + `validate_gst_precision`,
+> `GSTReturnService.get_f5_json`, `TaxCodeService.validate_tax_code_for_invoice` +
+> `get_current_gst_rate`, the three private `TransmissionService._get_*_service` helpers), the
+> test-only `Money` class in `common/decimal_utils.py` (+ its 7 tests), the never-imported
+> `py-moneyed==3.0` + `next-themes` dependencies, and the never-rendered `match-suggestions.tsx`
+> banking component (+ its test). Two new standing gates pin the class:
+> `tests/security/test_no_dead_service_methods_p68.py` (the whole-tree reference walk) +
+> `src/__tests__/orphan-graph.test.ts` (the import-graph reachability walk). The suite
+> 1236P/0S → 1238P/0S; vitest 786 → 783; the mypy ratchet re-pinned DOWNWARD 859 → 849; the
+> coverage src/app/** floor re-measured at the shrunk surface. The mobile-nav verdict holds for
+> the FIFTH consecutive sprint (NO TailwindCSS v4 bug); the schema-vs-live drift check (new):
+> all 99 RLS policies + the pg_dump surface byte-identical against a fresh schema load.
+>
 > **P67 note**: the last dead skip closed — the suite reaches ZERO SKIPS. Test-layer only, no production
 > code, no schema change (the v1.2.4 §19 surface is untouched). The suite's ONLY remaining skip — the
 > registered H-08 send_invoicenow deferral — was a VACUOUS test (a docstring plus a sole unconditional
