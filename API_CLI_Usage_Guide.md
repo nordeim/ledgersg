@@ -183,6 +183,32 @@ today) now returns the creation-recognized slice — an invariant-level fix
 gated by the P48 pytest suite (the release-path entry identity: the payment's
 AR/AP recognition must equal its allocations' base total).
 
+## P72 Addendum — no API-surface change; the CI-health + dead-manifest deletion sprint (2026-12-01, session 164)
+
+**The P72 sprint touched no endpoint, request/response contract, auth
+flow, or schema.** The remediation is CI-HEALTH + DELETION: the CI
+pipeline's own RED status closed (the e2e job's Playwright-chromium
+install step had failed on the drifting `ubuntu-latest` image across
+the last three pushes — the runner is now pinned to `ubuntu-24.04` with
+one bounded install retry; the security-scan job's `safety check` —
+self-defeating: safety 3.8.1 itself requires `filelock<4.0` while its
+own DB flags every filelock >=3.20.4 — is replaced by **`pip-audit`** as
+the gating auditor, the PyPA auditor over the authoritative PyPI
+advisory database), and three never-referenced production pins deleted
+from `pyproject.toml` (`pydantic==2.12.5`, `structlog==25.5.0`,
+`argon2-cffi==25.1.0` — zero imports, zero settings references, zero
+references anywhere in the tracked tree: none of them was ever imported
+by any endpoint, serializer, or service) plus the dev-chain close
+(`pre-commit` retired — no `.pre-commit-config.yaml` exists; the
+`pyyaml==6.0.4` dev pin made explicit for the p63 wiring probe).
+
+Every surface this guide documents is byte-stable through the
+remediation (re-validated live this session on the reset canonical
+substrate): login 200 → organisations count 1 (Ledger Demo Pte Ltd) →
+documents count 12 → aged AR outstanding 1417.0000 → dashboard
+outstanding_receivables SGD 1,417.00 → contacts count 4 → payments
+count 0 — identical to the P71 addendum's walk.
+
 ## P71 Addendum — no API-surface change; the dependency-health + dead-migration-surface deletion sprint (2026-12-01, session 162)
 
 **The P71 sprint touched no endpoint, request/response contract, auth

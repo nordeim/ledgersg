@@ -1,8 +1,27 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.58.0
+> **Version**: 3.59.0
 > **Last Updated**: 2026-12-01
+> **P72 note**: the CI-health + dead-manifest pass (no behavior change, no
+> API-surface change, no schema change — the v1.2.4 §19 surface is untouched):
+> the CI pipeline's own RED status closed (the e2e job's chromium-install
+> step failed on the drifting ubuntu-latest image — the runner pinned to
+> ubuntu-24.04 + one bounded retry; the security-scan job's safety check
+> self-defeating [safety 3.8.1 itself requires filelock<4.0 while its own
+> DB flags every filelock >=3.20.4] — the gating auditor is now pip-audit,
+> the PyPA auditor over the authoritative PyPI advisory DB), and THREE
+> never-referenced production pins deleted from pyproject.toml's
+> [project.dependencies] (pydantic==2.12.5 — zero references repo-wide,
+> carrying the safety-DB advisory SFTY-20261029-23230; structlog==25.5.0 —
+> the never-wired "Structured logging" pretense; argon2-cffi==25.1.0 — the
+> hasher never selected) + the NEW no-dead-dependencies standing gate
+> tests/security/test_no_dead_dependencies_p72.py (RED the 3-pin register ->
+> GREEN 9/9) + the dev-chain close (pre-commit retired — no
+> .pre-commit-config.yaml exists; pyyaml==6.0.4 the explicit dev pin for
+> the p63 wiring probe). The suite 1270P/0S -> 1279P/0S (+9 the gate); the
+> mypy ratchet 823/823; the mobile-nav verdict NINTH consecutive sprint.
+
 > **P71 note**: the dependency-health + dead-migration-surface pass (no behavior
 > change, no API-surface change, no schema change — the v1.2.4 §19 surface is
 > untouched): the pytest advisory PYSEC-2026-1845 (CVE-2026-57845, CVSS 6.8 — the

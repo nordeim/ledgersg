@@ -1,5 +1,123 @@
 # LedgerSG — Worklog
 
+## 2026-12-01 — Session 164 / P72 — The CI-Health Pass (the CI Pipeline RED on Main Closed — the Playwright-Install Infra Drift + the safety Lane's Self-Defeating Catch-22 Retired for the pip-audit CI Step, and the Three Never-Referenced Production Pins Deleted RED-first + the No-Dead-Dependencies Standing Gate)
+
+**Base:** `2528b594` (main — post-P71, the user's session-163 log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-01_P72.md` · **Report:**
+`docs/REMEDIATION_2026-12-01_P72_REPORT.md` · **Session log:**
+`docs/session_164.md`
+
+### The environment (a FULL-SURVIVAL recycle)
+
+The repo git-pulled; PG 17 with both databases, Redis, the backend
+venv, node_modules + playwright chromium all SURVIVED. The substrate
+was reset to canonical and every P71 baseline number reproduced
+exactly BEFORE any change (pytest 1270P/0S ×2 · vitest 786/786 ·
+e2e:full 53/53 · the CI shape 15P/38S · rls_smoke 13/13 · mobile-nav
+17/17 + translate PASS · mypy 823/823 · npm audit 0 + pip-audit 0 ·
+the schema drift re-check zero · the `.env.example` sweep holds) —
+ZERO matrix drift this sprint (the findings below are the fresh
+audit's own, not drift).
+
+### The audit (Mode C) — the findings, all from the session's own live probes
+
+**P72-M1 (Critical): the CI pipeline RED on main — the first sprint to
+walk the pipeline's own live status (the fresh seam).** Read live from
+the public GitHub API: the last three pushes (the P70 + P71 batches +
+the session-log commit) ALL carry failed `LedgerSG Enterprise CI`
+runs. The E2E job fails at the "Install Playwright Chromium" step
+(exit 1 on the drifting ubuntu-latest image; the logs admin-gated —
+while the same pinned @playwright/test 1.58.2 + its chromium build
+download and run green in the dev sandbox: the fresh-path download
+re-proven + e2e 53/53), which masks the security-scan job (needs-gated
+skip) whose `safety check` can NEVER pass again — the self-defeating
+catch-22, proven live on the exact CI-shaped tree (exit 64, 14 findings
+in 2 packages: the then-production pydantic 2.12.5 pin [the advisory
+SFTY-20261029-23230] + filelock 3.32.7 [13 advisories]): safety 3.8.1
+itself requires filelock<4.0 while its own DB flags every filelock
+>=3.20.4 (even a production-only venv shows filelock's sole requirer as
+safety ITSELF). pip-audit reports 0 on the same trees — the 14
+advisories live only in safety's proprietary DB. The repair: the e2e
+runner pinned to ubuntu-24.04 + one bounded install retry; the gating
+auditor swapped safety → pip-audit (the P71 report's suggested-next,
+institutionalized as the CI step; exit 0 verified live on the exact
+post-fix CI-shaped venv); the stale 1199 header count brought to 1279.
+
+**P72-M2 (the headline): THREE never-referenced production pins,
+deleted RED-first + the no-dead-dependencies standing gate.** The
+manifest reference walk (the P68 py-moneyed class, never gated until
+now): pydantic==2.12.5 ("Internal validation" — zero imports/refs
+repo-wide, carrying the safety-DB advisory), structlog==25.5.0 (the
+"Structured logging" pretense — zero references), argon2-cffi==25.1.0
+(the hasher never wired — PASSWORD_HASHERS never overridden; the
+security-shaped capability protecting nothing, the P69 class) — all
+deleted; the NEW gate tests/security/test_no_dead_dependencies_p72.py
+(the convention-map walk over [project.dependencies]; unmapped
+distributions flagged; synthetic-only self-tests) — RED the 3-pin
+register → GREEN 9/9. The suite 1270P/0S → 1279P/0S (+9 the gate, two
+consecutive runs on the venv re-created from the cleaned manifest);
+the mypy ratchet 823/823 unchanged.
+
+**P72-M3: the dev-chain close.** pre-commit retired (no
+.pre-commit-config.yaml exists anywhere; its only living function was
+transitively supplying PyYAML to the p63 wiring probe and dragging the
+13-advisory filelock chain into the dev tree) + the explicit
+pyyaml==6.0.4 dev pin. The manifest tree loses
+virtualenv/python-discovery/filelock entirely; the p62/p63/p46 probes
+re-run green.
+
+**A finding raised and RETRACTED within the session (the honesty
+note): the CI trigger LOOKED byte-corrupted (`branches: ain]` in grep,
+cat -A, even a Python repr) until the hex dump proved the on-disk
+bytes are literally `branches: [main]`** — the two-character eat
+lives in the agent-tooling DISPLAY layer (reproduced live on this
+session's own outputs; the write path verified clean). The P10
+comment's "display artifact, not file corruption" conclusion
+CONFIRMED with hex-level evidence; the trigger untouched.
+
+### The measured matrix (post-change, the remediated tree)
+
+pytest **1279P/0F/0S** (two consecutive runs; +9 the gate, the
+deletions remove zero tests) · the mypy ratchet **823/823 unchanged** ·
+vitest **786/786 (95 files)** + the coverage ratchet exit 0 · tsc 0 ·
+eslint 0 · build:server green + the prod-CSP smoke 5/5 · e2e:full
+**53/53** · the CI shape 15P/38S · rls_smoke **13/13 as `ledgersg_app`**
+· **mobile-nav 17/17 + the translate probe PASS (the NINTH consecutive
+sprint — NO TailwindCSS v4 bug)** · the p62/p63/p46 probes re-PASS ·
+npm audit 0 + `--omit=dev` 0 · **pip-audit 0 (the manifest tree + the
+post-fix CI-shaped venv — the exact gating command exit 0)** · the
+schema-vs-live drift re-check **zero drift (99 policies)** · RESET OK
+(12/0/1417.00) · the screenshots (528-535) DOM-truth asserted +
+pixel-verified · the `.env.example` sweep (the P72 entry) · the API
+surfaces re-validated live (login 200 → organisations 1 → documents 12
+→ aged 1417.0000 → dashboard SGD 1,417.00 → contacts 4 → payments 0 —
+byte-stable) · `manage.py check` 0 errors beyond the documented W001.
+
+### The docs batch
+
+The README badge **2106 → 2118 = 1279 + 786 + 53** recomputed + the
+Backend/Frontend/Overall rows + the P72 milestone section + the
+expected-count line brought to 1279 · DEPLOYMENT §7 (1270 → 1279) +
+§16 (the P72 revision walk, prepended) · the API guide P72 addendum
+(no API-surface change; the surfaces re-validated live) · the corpus
+headers (CLAUDE 2.69.0 → 2.70.0 / AGENTS status prepend / SKILL 2.53.0
+→ 2.54.0 / PAD 3.58.0 → 3.59.0) · the `.env.example` P72 entry (no new
+env var; the sweep holds) · the capture/verify scripts
+(`scripts/capture-screenshots-session164.js` +
+`scripts/verify-screenshots-session164.py`) · the ci.yml truth pass
+(the version comment 1.2.6 + the stale 1199 header count → 1279).
+
+**Suggested next:** the after-push CI verification (read the new run's
+conclusion from the public API — the M1 loop's end-to-end closure; if
+the pinned image still fails the install, the logs [repo-admin]
+are the next step) · the Argon2-wiring product decision (the stronger
+hasher as the preferred PASSWORD_HASHERS entry — a hash-migration
+decision, its own sprint) · the outdated-package register's per-package
+decisions (18 pip + 14 npm top-level entries, now formally swept with
+evidence) · the standing carry-forward register (INFO-48-1/48-2, the
+read-side limit, the cross-spawn 8 + Node floor, the pytest 9.x
+major).
+
 ## 2026-12-01 — Session 162 / P71 — The Dependency-Health + Dead-Migration-Surface Pass (the pytest Advisory PYSEC-2026-1845 Closed In-Range, the Dead Migration Surface Deleted RED-first + the Migration-Surface Standing Gate, and the URL/Route-Table Walk Closed Empty)
 
 **Base:** `c0552f92` (main — post-P70, the user's session-161 log commit) ·

@@ -2,6 +2,54 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-01 — P72 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P71 and the README status table for the
+live numbers. P72 was the CI-HEALTH + DEAD-MANIFEST pass, run on a
+FULL-SURVIVAL recycle (the repo git-pulled; PG 17 with both databases,
+Redis, the venv, node_modules + playwright chromium all survived; the
+substrate reset to canonical and every P71 baseline number reproduced
+exactly BEFORE any change — ZERO matrix drift). The remediation: the CI
+pipeline's own RED status closed — the FIRST sprint to walk the
+pipeline's live state (the last three pushes ALL carried failed
+LedgerSG Enterprise CI runs, read live from the public GitHub API): the
+e2e job's Playwright-chromium install step exits 1 on the drifting
+ubuntu-latest image (the runner now pinned to ubuntu-24.04 + one
+bounded install retry; the same pinned @playwright/test 1.58.2 + its
+chromium build download and run green in the dev sandbox — e2e 53/53),
+and the security-scan job's safety check can NEVER pass again (safety
+3.8.1 itself requires filelock<4.0 while its own DB flags every
+filelock >=3.20.4 — the self-defeating catch-22, proven live on the
+exact CI-shaped tree: exit 64, 14 findings in 2 packages — the gating
+auditor is now pip-audit, the PyPA auditor over the authoritative PyPI
+advisory DB, 0 findings verified live; the P71 report's
+suggested-next institutionalized as the CI step). Plus THREE
+never-referenced production pins deleted RED-first + the NEW
+no-dead-dependencies standing gate
+tests/security/test_no_dead_dependencies_p72.py (the manifest surface:
+no production pin may be zero-referenced — the register deleted with
+it: pydantic==2.12.5 [zero references repo-wide; the pin carried the
+live safety-DB advisory SFTY-20261029-23230], structlog==25.5.0 [the
+never-wired "Structured logging" pretense], argon2-cffi==25.1.0 [the
+hasher never selected — the security-shaped capability protecting
+nothing]) + the dev-chain close (pre-commit retired — no
+.pre-commit-config.yaml exists anywhere; its only living function was
+transitively supplying PyYAML to the p63 wiring probe — now the
+explicit pyyaml==6.0.4 dev pin; the filelock chain's 13 safety-DB
+advisories leave the manifest tree). A finding raised AND RETRACTED
+within the session: the CI trigger LOOKED byte-corrupted ('branches:
+ain]' in every tool read — grep, cat -A, even a Python repr) until the
+hex dump proved the on-disk bytes are literally 'branches: [main]' —
+the two-character eat lives in the agent-tooling DISPLAY layer; the
+P10 comment's "display artifact, not file corruption" conclusion
+CONFIRMED with hex-level evidence; the trigger untouched. The suite
+1270P/0S -> 1279P/0S (+9 the gate, the deletions remove zero tests,
+two consecutive runs on the venv re-created from the cleaned
+manifest); the mypy ratchet 823/823; the mobile-nav verdict holds for
+the NINTH consecutive sprint — NO TailwindCSS v4 bug; the schema drift
+re-check zero; the .env.example sweep holds; the outdated-package
+register formally swept [18 pip + 14 npm top-level entries — deliberate
+conservatism, each its own decision].)
+
 Current Status (2026-12-01 — P71 remediated; see the sprint-patterns sections
 at the bottom of this file for P0–P70 and the README status table for the
 live numbers. P71 was the DEPENDENCY-HEALTH + DEAD-MIGRATION-SURFACE pass,

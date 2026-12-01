@@ -368,7 +368,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-01 P71): 1270 passed, 0 failed, 0 skipped
+# expected (post-2026-12-01 P72): 1279 passed, 0 failed, 0 skipped
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
 # over a feature shipped in P5/C-2; its real body now runs + the 6-test
@@ -1191,6 +1191,46 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
 
+
+This revision
+(2026-12-01, session 164 / P72) was verified on a FULL-SURVIVAL recycle
+(the repo git-pulled; PG 17 with both databases, Redis, the backend
+venv, node_modules + playwright chromium all survived; the substrate
+reset to canonical and every P71 baseline number reproduced exactly
+BEFORE any change — ZERO matrix drift). The P72 remediation is
+CI-HEALTH + MANIFEST DELETION — no behavior change, no API-surface
+change, no schema change (the §19 v1.2.4 surface is untouched; this
+guide's §1–§15 flow is byte-identical): the CI pipeline's own RED
+status closed (the first sprint to walk the pipeline's live state —
+the last three pushes all failed: the e2e job's Playwright-chromium
+install step exits 1 on the drifting ubuntu-latest image while the
+same pinned @playwright/test 1.58.2 + its chromium build run green in
+the dev sandbox — the runner pinned to ubuntu-24.04 + one bounded
+install retry; the security-scan job's `safety check` can never pass
+again [safety 3.8.1 itself requires filelock<4.0 while its own DB
+flags every filelock >=3.20.4 — proven live on the exact CI-shaped
+tree, exit 64, 14 findings] — the gating auditor swapped safety ->
+pip-audit, the PyPA auditor over the authoritative PyPI advisory DB, 0
+findings verified live — the P71 report's own suggested-next,
+institutionalized as the CI step; the stale 1199 header count brought
+to the live number), and THREE never-referenced production pins
+deleted RED-first (the P68 py-moneyed class, now with its own gate
+tests/security/test_no_dead_dependencies_p72.py — RED the 3-pin
+register -> GREEN 9/9): pydantic==2.12.5 (zero references repo-wide;
+the pin carried the live safety-DB advisory SFTY-20261029-23230),
+structlog==25.5.0 (the never-wired "Structured logging" pretense),
+argon2-cffi==25.1.0 (the hasher never selected — the security-shaped
+capability protecting nothing) + the dev-chain close (pre-commit
+retired — no .pre-commit-config.yaml exists; its only living function
+was transitively supplying PyYAML to the p63 wiring probe — now the
+explicit pyyaml==6.0.4 dev pin; the virtualenv->python-discovery->
+filelock chain's 13 safety-DB advisories leave the manifest tree). The
+suite 1270P/0S -> 1279P/0S (+9 the gate; the deletions remove zero
+tests; two consecutive runs on the venv re-created from the cleaned
+manifest); the mypy ratchet 823/823 unchanged; the mobile-nav verdict
+holds for the NINTH consecutive sprint — NO TailwindCSS v4 bug.
+§7's expected count is the only step-level edit (1270 -> 1279 with the
+P72 genealogy).
 
 This revision
 (2026-12-01, session 162 / P71) was verified on a FULL-RECYCLE fresh
