@@ -50,31 +50,6 @@ class ImmutabilityError(LedgerSGException):
     default_code = "immutable_record"
     status_code = status.HTTP_409_CONFLICT
 
-
-class UnbalancedEntryError(LedgerSGException):
-    """Journal entry debits != credits."""
-
-    default_message = "Journal entry is not balanced"
-    default_code = "unbalanced_entry"
-    status_code = status.HTTP_400_BAD_REQUEST
-
-
-class PeriodClosedError(LedgerSGException):
-    """Posting to a closed fiscal period."""
-
-    default_message = "Cannot post to a closed fiscal period"
-    default_code = "period_closed"
-    status_code = status.HTTP_400_BAD_REQUEST
-
-
-class GSTCalculationError(LedgerSGException):
-    """Tax computation failure."""
-
-    default_message = "GST calculation failed"
-    default_code = "gst_calculation_error"
-    status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
-
-
 class PeppolTransmissionError(LedgerSGException):
     """InvoiceNow transmission failure."""
 
@@ -113,15 +88,6 @@ class DuplicateResource(LedgerSGException):
     default_message = "Resource already exists"
     default_code = "duplicate_resource"
     status_code = status.HTTP_409_CONFLICT
-
-
-class InsufficientFunds(LedgerSGException):
-    """Account has insufficient funds for the operation."""
-
-    default_message = "Insufficient funds"
-    default_code = "insufficient_funds"
-    status_code = status.HTTP_400_BAD_REQUEST
-
 
 class RateLimitExceeded(LedgerSGException):
     """Rate limit exceeded for the request."""

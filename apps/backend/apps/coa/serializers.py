@@ -137,36 +137,3 @@ class AccountUpdateSerializer(serializers.Serializer):
             if not value.isdigit():
                 raise serializers.ValidationError("Account code must be numeric.")
         return value
-
-
-class AccountHierarchySerializer(serializers.Serializer):
-    """Serializer for account hierarchy tree."""
-
-    id = serializers.CharField()
-    code = serializers.CharField()
-    name = serializers.CharField()
-    account_type = serializers.CharField()
-    is_system = serializers.BooleanField()
-    description = serializers.CharField(allow_blank=True)
-    children = serializers.ListField(child=serializers.DictField(), required=False)
-
-
-class TrialBalanceSerializer(serializers.Serializer):
-    """Serializer for trial balance entries."""
-
-    id = serializers.UUIDField()
-    code = serializers.CharField()
-    name = serializers.CharField()
-    account_type = serializers.CharField()
-    total_debit = serializers.DecimalField(max_digits=15, decimal_places=4)
-    total_credit = serializers.DecimalField(max_digits=15, decimal_places=4)
-    balance = serializers.DecimalField(max_digits=15, decimal_places=4)
-
-
-class AccountTypeSerializer(serializers.Serializer):
-    """Serializer for account type information."""
-
-    key = serializers.CharField()
-    name = serializers.CharField()
-    code_prefix = serializers.CharField()
-    category = serializers.CharField()

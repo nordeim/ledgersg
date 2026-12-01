@@ -272,12 +272,12 @@ class Organisation(BaseModel):
     def __str__(self) -> str:
         return self.name
 
-    @property
+
     def is_gst_registered(self) -> bool:
         """Check if org is GST registered with valid registration."""
         return self.gst_registered and bool(self.gst_reg_number)
 
-    @property
+
     def current_fiscal_year(self):
         """Get the current open fiscal year."""
         from .fiscal_year import FiscalYear
@@ -290,16 +290,3 @@ class Organisation(BaseModel):
             .order_by("start_date")
             .first()
         )
-
-    @property
-    def gst_filing_periods_per_year(self) -> int:
-        """Return number of GST filing periods per year."""
-        mapping = {
-            "MONTHLY": 12,
-            "monthly": 12,
-            "QUARTERLY": 4,
-            "quarterly": 4,
-            "SEMI_ANNUAL": 2,
-            "semi_annual": 2,
-        }
-        return mapping.get(self.gst_filing_frequency, 4)

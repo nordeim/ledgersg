@@ -65,20 +65,6 @@ class CanManageOrg(HasOrgPermission):
     """Can modify organisation settings."""
 
     permission_field = "can_manage_org"
-
-
-class CanManageUsers(HasOrgPermission):
-    """Can invite and manage users."""
-
-    permission_field = "can_manage_users"
-
-
-class CanManageCoA(HasOrgPermission):
-    """Can modify Chart of Accounts."""
-
-    permission_field = "can_manage_coa"
-
-
 class CanCreateInvoices(HasOrgPermission):
     """Can create and edit draft invoices."""
 
@@ -119,21 +105,6 @@ class CanViewReports(HasOrgPermission):
     """Can view financial reports."""
 
     permission_field = "can_view_reports"
-
-
-class CanExportData(HasOrgPermission):
-    """Can export data (CSV, Excel, PDF)."""
-
-    permission_field = "can_export_data"
-
-
-class ReadOnly(permissions.BasePermission):
-    """Only allow read operations."""
-
-    def has_permission(self, request, view):
-        return request.method in permissions.SAFE_METHODS
-
-
 class IsAuthenticatedOrOptions(permissions.BasePermission):
     """
     Allow OPTIONS requests (CORS preflight) without authentication.

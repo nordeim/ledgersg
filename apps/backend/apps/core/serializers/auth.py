@@ -36,14 +36,6 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True)
 
 
-class TokenResponseSerializer(serializers.Serializer):
-    """Serializer for token response."""
-
-    access = serializers.CharField()
-    refresh = serializers.CharField()
-    access_expires = serializers.DateTimeField()
-
-
 class UserSerializer(serializers.ModelSerializer):
     """Serializer for user (read-only)."""
 

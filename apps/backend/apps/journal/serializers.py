@@ -194,51 +194,8 @@ class JournalEntryCreateSerializer(serializers.Serializer):
         return data
 
 
-class JournalEntryUpdateSerializer(serializers.Serializer):
-    """Serializer for updating journal entries (DRAFT only)."""
-
-    narration = serializers.CharField(max_length=500, required=False)
-
-
 class ReversalCreateSerializer(serializers.Serializer):
     """Serializer for creating reversal entries."""
 
     reversal_date = serializers.DateField()
     reason = serializers.CharField(max_length=500)
-
-
-class TrialBalanceEntrySerializer(serializers.Serializer):
-    """Serializer for trial balance entries."""
-
-    account_id = serializers.CharField()
-    account_code = serializers.CharField()
-    account_name = serializers.CharField()
-    account_type = serializers.CharField()
-    total_debits = serializers.CharField()
-    total_credits = serializers.CharField()
-    balance = serializers.CharField()
-
-
-class TrialBalanceSerializer(serializers.Serializer):
-    """Serializer for trial balance."""
-
-    entries = TrialBalanceEntrySerializer(many=True)
-    totals = serializers.DictField()
-    is_balanced = serializers.BooleanField()
-
-
-class AccountBalanceSerializer(serializers.Serializer):
-    """Serializer for account balance."""
-
-    account_id = serializers.CharField()
-    account_code = serializers.CharField()
-    account_name = serializers.CharField()
-    balance = serializers.CharField()
-    as_of_date = serializers.DateField(required=False)
-
-
-class EntryTypeSerializer(serializers.Serializer):
-    """Serializer for entry type information."""
-
-    code = serializers.CharField()
-    name = serializers.CharField()

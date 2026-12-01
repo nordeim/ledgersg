@@ -160,8 +160,3 @@ class InvoiceDocument(TenantModel):
     class Meta:
         managed = False
         db_table = 'invoicing"."document'
-
-    def generate_sequence(self) -> str:
-        """Generate sequence number using DocumentService."""
-        from apps.invoicing.services import DocumentService
-        return DocumentService._get_next_document_number(self.org_id, self.document_type)

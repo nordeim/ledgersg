@@ -107,38 +107,3 @@ class ImmutableModel(BaseModel):
 # variant fell through the DRF handler as a 500, breaking the typed-exception
 # contract; nothing imported it, so it is replaced outright.
 from common.exceptions import ImmutabilityError  # noqa: E402
-
-
-class SequenceModel(BaseModel):
-    """
-    Abstract model for tables with auto-numbering sequences.
-
-    Provides a hook for sequence generation before save.
-    """
-
-    sequence_number = models.CharField(
-        max_length=50,
-        db_column="sequence_number",
-        editable=False,
-        blank=True,
-    )
-
-    class Meta:
-        abstract = True
-        managed = False
-
-    def generate_sequence(self) -> str:
-        """
-        Generate the sequence number for this record.
-
-        Subclasses should override this method.
-        """
-        raise NotImplementedError("Subclasses must implement generate_sequence()")
-
-    def save(self, **kwargs):
-        """
-        Generate sequence number before saving if not set.
-        """
-        if not self.sequence_number:
-            self.sequence_number = self.generate_sequence()
-        super().save(**kwargs)

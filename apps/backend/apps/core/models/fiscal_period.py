@@ -67,8 +67,3 @@ class FiscalPeriod(TenantModel):
 
     def __str__(self) -> str:
         return f"{self.label} ({self.org.name})"
-
-    @property
-    def is_locked(self) -> bool:
-        """Check if period is locked."""
-        return not self.is_open

@@ -149,22 +149,6 @@ class AccountService:
             raise ResourceNotFound(f"Account {account_id} not found") from exc
 
     @staticmethod
-    def get_account_by_code(org_id: UUID, code: str) -> Account | None:
-        """
-        Get account by code.
-
-        Args:
-            org_id: Organisation ID
-            code: Account code
-
-        Returns:
-            Account instance or None
-        """
-        try:
-            return Account.objects.get(org_id=org_id, code=code)
-        except Account.DoesNotExist:
-            return None
-
     @staticmethod
     def create_account(
         org_id: UUID,

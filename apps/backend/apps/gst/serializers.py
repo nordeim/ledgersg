@@ -155,17 +155,6 @@ class GSTCalculationRequestSerializer(serializers.Serializer):
         return data
 
 
-class GSTCalculationResponseSerializer(serializers.Serializer):
-    """Serializer for GST calculation response."""
-
-    net_amount = serializers.CharField()
-    gst_amount = serializers.CharField()
-    total_amount = serializers.CharField()
-    rate = serializers.CharField()
-    is_bcrs_exempt = serializers.BooleanField()
-    tax_code = serializers.CharField(required=False)
-
-
 class LineGSTCalculationSerializer(serializers.Serializer):
     """Serializer for line item GST calculation."""
 
@@ -183,13 +172,6 @@ class DocumentGSTCalculationSerializer(serializers.Serializer):
         max_digits=5, decimal_places=4,
         required=False, default=Decimal("0.09")
     )
-
-
-class DocumentGSTSummarySerializer(serializers.Serializer):
-    """Serializer for document GST summary."""
-
-    lines = serializers.ListField(child=serializers.DictField())
-    summary = serializers.DictField()
 
 
 class GSTReturnListSerializer(serializers.ModelSerializer):
@@ -294,23 +276,3 @@ class GSTReturnPaymentSerializer(serializers.Serializer):
     payment_date = serializers.DateField()
     payment_amount = serializers.DecimalField(max_digits=15, decimal_places=2)
     payment_reference = serializers.CharField(max_length=100)
-
-
-class F5BoxDataSerializer(serializers.Serializer):
-    """Serializer for F5 box data."""
-
-    box1_standard_rated_supplies = serializers.CharField()
-    box2_zero_rated_supplies = serializers.CharField()
-    box3_exempt_supplies = serializers.CharField()
-    box4_total_supplies = serializers.CharField()
-    box5_output_tax = serializers.CharField()
-    box6_taxable_purchases = serializers.CharField()
-    box7_input_tax = serializers.CharField()
-    box8_net_gst = serializers.CharField()
-    box9_goods_imported = serializers.CharField(required=False)
-    box10_gst_imports_mg_igds = serializers.CharField(required=False)
-    box11_service_imports = serializers.CharField(required=False)
-    box12_output_tax_reverse_charge = serializers.CharField(required=False)
-    box13_revenue = serializers.CharField()
-    box14_exempt_supplies = serializers.CharField()
-    box15_indicator = serializers.CharField(required=False)

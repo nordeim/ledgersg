@@ -68,10 +68,6 @@ class UserOrganisation(BaseModel):
         return f"{self.user.email} - {self.org.name}"
 
     @property
-    def is_pending(self) -> bool:
-        """Check if invitation is pending acceptance."""
-        return self.accepted_at is None
-
     @property
     def is_active(self) -> bool:
         """Check if membership is active (accepted)."""

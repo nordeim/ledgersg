@@ -31,19 +31,11 @@ logger = logging.getLogger(__name__)
 _current_org_id: contextvars.ContextVar[uuid.UUID | None] = contextvars.ContextVar(
     "current_org_id", default=None
 )
-_current_user_id: contextvars.ContextVar[uuid.UUID | None] = contextvars.ContextVar(
-    "current_user_id", default=None
-)
 
 
 def get_current_org_id() -> uuid.UUID | None:
     """Get the current organization ID from context."""
     return _current_org_id.get()
-
-
-def get_current_user_id() -> uuid.UUID | None:
-    """Get the current user ID from context."""
-    return _current_user_id.get()
 
 
 class TenantContextMiddleware:
@@ -126,7 +118,6 @@ class TenantContextMiddleware:
         #
         # Set contextvars for application-level access
         _current_org_id.set(org_id)
-        _current_user_id.set(request.user.id)
 
         with transaction.atomic():
             with connection.cursor() as cursor:

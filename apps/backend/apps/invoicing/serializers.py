@@ -322,16 +322,6 @@ class QuoteConversionSerializer(serializers.Serializer):
 
     quote_id = serializers.UUIDField()
 
-
-class DocumentSummarySerializer(serializers.Serializer):
-    """Serializer for document status summary."""
-
-    by_status = serializers.DictField(child=serializers.IntegerField())
-    by_type = serializers.DictField(child=serializers.IntegerField())
-    total_outstanding = serializers.DecimalField(max_digits=15, decimal_places=2)
-    overdue_count = serializers.IntegerField()
-
-
 class RecipientListField(serializers.ListField):
     """Email list that also accepts a single bare string (normalized to a
     one-element list — P7/F-6: the email task requires a list; a string

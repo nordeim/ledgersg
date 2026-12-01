@@ -98,16 +98,3 @@ class AppUser(AbstractBaseUser, BaseModel):
 
     def __str__(self) -> str:
         return self.email
-
-    def get_organisations(self):
-        """Get all organisations the user belongs to."""
-        return Organisation.objects.filter(
-            userorganisation__user=self,
-            userorganisation__accepted_at__isnull=False,
-        )
-
-
-# Import here to avoid circular dependency
-from .organisation import (  # noqa: E402 — deliberate end-of-file import (Django circular-avoidance)
-    Organisation,  # noqa: E402 — the deliberate end-of-file import (Django circular-avoidance)
-)
