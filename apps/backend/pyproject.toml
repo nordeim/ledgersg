@@ -40,9 +40,6 @@ dependencies = [
     # Rate limiting (SEC-002) — settings import django_ratelimit (A-6)
     "django-ratelimit>=4.1,<5",
 
-    # Serialization / Validation
-    "pydantic==2.12.5",                  # Internal validation
-
     # PDF Generation
     "weasyprint==70.0",
 
@@ -53,9 +50,7 @@ dependencies = [
     "python-decouple==3.8",
     "whitenoise==6.11.0",
     "gunicorn==25.1.0",
-    "structlog==25.5.0",                      # Structured logging
     "sentry-sdk[django]==2.53.0",
-    "argon2-cffi==25.1.0",
     "requests>=2.32,<3",                      # Storecove AP adapter HTTP client
 ]
 
@@ -73,10 +68,15 @@ dev = [
     "mypy==1.19.1",
     "django-stubs==5.2.9",
     "djangorestframework-stubs==3.16.8",
-    "pre-commit==4.5.1",
     "ipython==9.10.0",
     "django-debug-toolbar==6.2.0",
     "django-extensions==4.1",
+    "pyyaml==6.0.4",                         # P72: the p63 wiring probe's real
+                                            # dependency, made explicit (it
+                                            # read ci.yml as YAML through the
+                                            # pre-commit transitive before;
+                                            # pre-commit itself retired — no
+                                            # .pre-commit-config.yaml exists)
 ]
 
 [project.scripts]
