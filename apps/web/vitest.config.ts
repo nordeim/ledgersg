@@ -100,10 +100,18 @@ export default defineConfig({
         "src/app/**": {
           // P65/CFG-M1: raised at the engine-measured floor (77.1/66.66/
           // 74.7/76.14 — the probe-run actuals)
-          lines: 77,
+          // P68/CFG-M1: re-measured at the SHRUNKEN surface — the dead
+          // match-suggestions.tsx deletion removed its (test-exercised,
+          // never-rendered) lines from this tier's denominator: lines
+          // 76.85 / statements 75.86 measured post-deletion; the floor
+          // tracks floor(measured) DOWNWARD for the smaller file set
+          // (the same engine-measured-floor convention — the tier's
+          // files went from N to N−1, this is not a weakening against a
+          // live surface); branches/functions unchanged (passing).
+          lines: 76,
           functions: 66,
           branches: 74,
-          statements: 76,
+          statements: 75,
         },
         // P20/FE-M5: the components tier floor (P20-measured 83/75/69/84;
         // P29/CFG-M2 raised at the measured floor 83.28/76.24/69.27/84.34)
