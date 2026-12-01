@@ -167,6 +167,14 @@ the gate and fixed before commit — the shipped-gate lesson, third
 time) · the ci.yml edited regions byte-verified by Python reads · the
 workflow version comment 1.2.6 → 1.2.7.
 
+**The closure VERIFIED after the push:** the follow-up-3 push
+(`053f3cbf`) carried run **#292 (id 46651681113) — ALL FIVE JOBS
+GREEN** (Backend · Frontend · E2E · **Security Scan** · CI Summary —
+read live from the public GitHub API, the run's head_sha verified): the
+first all-green `LedgerSG Enterprise CI` run in the entire 28-run red
+register (#264–#291). The P72-M1 "pipeline RED on main" finding is
+closed end-to-end.
+
 ## 2026-12-01 — Session 162 / P71 — The Dependency-Health + Dead-Migration-Surface Pass (the pytest Advisory PYSEC-2026-1845 Closed In-Range, the Dead Migration Surface Deleted RED-first + the Migration-Surface Standing Gate, and the URL/Route-Table Walk Closed Empty)
 
 **Base:** `c0552f92` (main — post-P70, the user's session-161 log commit) ·
