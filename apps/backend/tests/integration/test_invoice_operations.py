@@ -80,8 +80,13 @@ class TestInvoiceOperationsBusinessLogic:
 
     @pytest.mark.django_db
     def test_approve_creates_journal_entries(
-        self, test_user, test_organisation, test_accounts, test_tax_codes,
-        test_fiscal_period, period_invoice_with_lines,
+        self,
+        test_user,
+        test_organisation,
+        test_accounts,
+        test_tax_codes,
+        test_fiscal_period,
+        period_invoice_with_lines,
     ):
         """
         When an invoice is approved:
@@ -106,8 +111,13 @@ class TestInvoiceOperationsBusinessLogic:
 
     @pytest.mark.django_db
     def test_void_creates_reversal_entries(
-        self, test_user, test_organisation, test_accounts, test_tax_codes,
-        test_fiscal_period, period_invoice_with_lines,
+        self,
+        test_user,
+        test_organisation,
+        test_accounts,
+        test_tax_codes,
+        test_fiscal_period,
+        period_invoice_with_lines,
     ):
         """
         When an invoice is voided:
@@ -142,8 +152,13 @@ class TestInvoiceOperationsBusinessLogic:
 
     @pytest.mark.django_db
     def test_void_partially_paid_invoice_allowed(
-        self, test_user, test_organisation, test_accounts, test_tax_codes,
-        test_fiscal_period, period_invoice_with_lines,
+        self,
+        test_user,
+        test_organisation,
+        test_accounts,
+        test_tax_codes,
+        test_fiscal_period,
+        period_invoice_with_lines,
     ):
         """
         A PARTIALLY_PAID (enum-correct) invoice must be voidable — the old
@@ -164,7 +179,11 @@ class TestInvoiceOperationsBusinessLogic:
 
     @pytest.mark.django_db
     def test_draft_invoice_voids_as_a_pure_status_retirement(
-        self, test_user, test_organisation, test_fiscal_period, period_invoice_with_lines,
+        self,
+        test_user,
+        test_organisation,
+        test_fiscal_period,
+        period_invoice_with_lines,
     ):
         """P8/G-3: DRAFT→VOID is advertised by STATUS_TRANSITIONS and is how
         a wrong draft is retired — the void succeeds with no journal side
@@ -195,7 +214,7 @@ class TestInvoiceOperationsBusinessLogic:
         response = auth_client.get(url)
 
         assert response.status_code == 200
-        assert response['Content-Type'] == "application/pdf"
+        assert response["Content-Type"] == "application/pdf"
         assert response.getvalue().startswith(b"%PDF")
 
     @pytest.mark.django_db
@@ -206,6 +225,7 @@ class TestInvoiceOperationsBusinessLogic:
         - Return a success message indicating the task is queued
         """
         from unittest.mock import patch
+
         org_id = test_organisation.id
         # P18/BE-L5: only APPROVED (or settled) invoices may be emailed —
         # the emailed PDF is a rendered TAX INVOICE (IRAS labelling is
@@ -215,39 +235,76 @@ class TestInvoiceOperationsBusinessLogic:
         invoice_id = test_invoice.id
 
         url = f"/api/v1/{org_id}/invoicing/documents/{invoice_id}/send/"
-        data = {
-            "to": ["customer@example.com"],
-            "message": "Please find your invoice attached."
-        }
+        data = {"to": ["customer@example.com"], "message": "Please find your invoice attached."}
 
         with patch("apps.invoicing.tasks.send_invoice_email_task.delay") as mock_delay:
-            response = auth_client.post(url, data=data, format='json')
+            response = auth_client.post(url, data=data, format="json")
 
             assert response.status_code == 200
-            assert "Invoice email has been queued for sending" in response.data['message']
-            assert response.data['sent'] is True
+            assert "Invoice email has been queued for sending" in response.data["message"]
+            assert response.data["sent"] is True
             mock_delay.assert_called_once()
 
-    def test_invoicenow_queuing(self):
+    @pytest.mark.django_db
+    def test_invoicenow_queuing(self, test_organisation):
         """
-        InvoiceNow sending should:
-        - Queue the invoice for transmission
-        - Return transmission log ID
-        - Set status to PENDING
+        When an invoice is queued for InvoiceNow transmission:
+        - The real Celery task must be queued
+        - The response must return the real transmission log ID
+        - The log row must exist at status PENDING
 
-        Deferred: requires wiring send_invoicenow to the real
-        TransmissionService (audit H-08, see docs/REMEDIATION_PLAN_2026-11-21.md
-        deferred debt register).
+        P67: this test was a VACUOUS skip for 40+ sprints — the H-08
+        deferral ("send_invoicenow returns fabricated success until
+        wired to TransmissionService") had been stale since P5/C-2
+        wired the real transmission pipeline (the PeppolTransmissionLog
+        row + the Celery task + the real log id) the same day the
+        deferral was registered; the test body was simply never
+        written. The standing gate tests/security/
+        test_no_vacuous_skips_p67.py pins the class.
         """
-        pytest.skip(
-            "H-08 deferred: send_invoicenow returns fabricated success "
-            "until wired to TransmissionService"
+        from unittest.mock import Mock, patch
+
+        from apps.invoicing.services.document_service import DocumentService
+        from apps.peppol.models import (
+            OrganisationPeppolSettings,
+            PeppolTransmissionLog,
         )
+        from tests.conftest import create_test_contact, create_test_invoice
+
+        contact = create_test_contact(test_organisation, peppol_id="0195:SG-UUID:demo-recipient")
+        invoice = create_test_invoice(test_organisation, contact, status="APPROVED")
+        OrganisationPeppolSettings.objects.create(
+            org=test_organisation,
+            access_point_provider="storecove",
+            access_point_api_url="https://api.storecove.example",
+            access_point_api_key="test-key",
+            access_point_client_id="test-client",
+            is_active=True,
+        )
+
+        with patch("apps.peppol.tasks.transmit_peppol_invoice_task.delay") as mock_delay:
+            mock_delay.return_value = Mock(id="task-123")
+            result = DocumentService.send_invoicenow(test_organisation.id, invoice.id, user=None)
+
+        # Queue the invoice for transmission (the real task, not a stub)
+        assert mock_delay.called, "the real Celery task must be queued"
+        # Return the real transmission log ID (not a fabricated uuid4)
+        log = PeppolTransmissionLog.objects.get(id=result["transmission_log_id"])
+        assert log.document_id == invoice.id
+        assert log.org_id == test_organisation.id
+        # The log row exists at status PENDING (the queued state)
+        assert log.status == "PENDING"
+        assert result["status"] == "QUEUED"
 
     @pytest.mark.django_db
     def test_status_transitions(
-        self, test_user, test_organisation, test_accounts, test_tax_codes,
-        test_fiscal_period, period_invoice_with_lines,
+        self,
+        test_user,
+        test_organisation,
+        test_accounts,
+        test_tax_codes,
+        test_fiscal_period,
+        period_invoice_with_lines,
     ):
         """
         Status transitions should be enforced:
@@ -265,9 +322,7 @@ class TestInvoiceOperationsBusinessLogic:
         assert document.status == "APPROVED"
 
         with _pytest.raises(Exception, match="[Cc]annot approve"):
-            DocumentService.approve_document(
-                test_organisation.id, document.id, test_user
-            )
+            DocumentService.approve_document(test_organisation.id, document.id, test_user)
 
         voided = DocumentService.void_document(
             test_organisation.id, document.id, test_user, "Wrong customer"
