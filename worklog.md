@@ -1,5 +1,111 @@
 # LedgerSG — Worklog
 
+## 2026-12-01 — Session 152 / P66 — The Dead Rate-Limit Security Matrix (4 Never-Executing Tests, 3 Never-Runnable As Written)
+
+**Base:** `94b87e1f` (main — post-P65, the user's session-log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-01_P66.md` · **Report:**
+`docs/REMEDIATION_2026-12-01_P66_REPORT.md` · **Session log:**
+`docs/session_152.md`
+
+### The environment (the lightest recycle class yet)
+
+The repo, PG (binaries + data + socket), Redis, the backend venv,
+node_modules AND the :3000 web server all SURVIVED; only the two
+daemonised backends died. The recovery was their re-daemonisation
+(:8000, :8001 as `ledgersg_app` via the double-fork daemonizer) + the
+substrate reset — every P65 baseline number reproduced exactly BEFORE
+any change (pytest 1219P/5S · the probes · the lint gates · mypy
+859/859 · vitest 786/786 at the P65 ratchet · tsc/eslint 0 · build +
+prod-CSP 5/5 · e2e:full 53/53 · CI-shape 15P/38S · rls_smoke 13/13 ·
+mobile-nav 17/17 + translate PASS · RESET OK 12/0/1417.00).
+
+### The audit (Mode C) — the findings, all from the session's own live probes
+
+**P66-M1 (High — the headline): the dead rate-limit security matrix.**
+The suite's `5 skipped` hid 4 never-executing tests (3 never-runnable
+as written), every defect proven live: **(a)** the register 5/hour and
+**(b)** login 10/min rate-limit tests were hard-skipped "Requires
+Redis running" — while Redis is the testing cache backend itself AND
+the CI redis:7 service; both PASS once actually run (the 429s fired
+live through their own override_settings). **(c)** the DRF
+banking-throttle test was never-runnable: a nonexistent URL
+(404 live), a pre-constraint-era BankAccount payload (both
+IntegrityErrors executed), the never-could-pass root cause — DRF binds
+BOTH `throttle_classes` (views.py:111) and `THROTTLE_RATES`
+(throttling.py) as IMPORT-TIME class attributes, so
+`override_settings(REST_FRAMEWORK=...)` can never rebind them (with
+the override alone, all 6 requests return 200 — no throttle fires) —
+and no counter isolation (the rate-limit keys persist in the shared
+Redis db1 with TTL = the window, measured 3586s on the register
+5/hour key; the key shapes `:1:ratelimit<md5>` / `:1:throttle_user_<id>`
+demand UNanchored flush globs). Plus the atrophied local test_org
+fixture (never exercised; violates the current chk_gst_consistency
+constraint). **(d)** a STALE skip on the trial-balance contract test
+(its documented coa.account_balance view dependency was retired in
+P0/A-3; passes unchanged). **P66-M2 (Low):** the registered
+auth-provider-session flake — the six later waitFor calls at the 1s
+default (the file's own convention is {timeout: 3000}).
+**P66-M3:** the docs batch + the honest badge arithmetic (the README
+Frontend row carried the stale P23/P25-era counts 779/48; corrected to
+the live 786/53 — the badge computed truthfully end-to-end for the
+first time: 2068 = 1229 + 786 + 53).
+
+### The sprint (TDD)
+
+**RED**: the new standing gate `tests/security/
+test_no_dead_skips_p66.py` — an AST walk of the tests tree asserting NO
+unconditional `@pytest.mark.skip` may land again (the sanctioned
+shapes — skipif + runtime pytest.skip — proven tolerated by the gate's
+own self-tests) — found **the 4 dead skips** on the base tree.
+
+**GREEN — the four tests remediated**: the register/login tests to the
+conditional `requires_redis` skipif (the cache-backend ping — runs
+wherever Redis is live, CI's redis:7 included) + the counter flush +
+unique emails; the throttle test rewritten on the proven design (the
+double monkeypatch of BOTH import-time class attributes + the real URL
++ the conftest fixtures + the constraint-true payload + the flush; the
+atrophied local fixtures retired); the stale trial-balance skip removed
+with the P0/A-3 provenance note. The suite **1219P/5S → 1229P/1S, two
+consecutive runs** (the cross-run isolation proof — the register
+counter's 3600s TTL would otherwise have 429'd run 2's first request).
+The only remaining skip is the registered H-08 deferral (the sanctioned
+runtime shape).
+
+**T2**: the six waitFors moved to the file's own {timeout: 3000}
+convention — the registered flake closed.
+
+**T3**: the docs batch — DEPLOYMENT §7 (1229P/1S + the genealogy) +
+§9 (the 429 checks now pinned by executing tests) + §16 (the revision
+entry), the API guide P66 addendum (no API-surface change; the
+counter-persistence operational note), the `.env.example` P66
+zero-drift entry (backend 18 keys, web 2 live variables — zero drift),
+the corpus truth pass (README/CLAUDE/AGENTS/SKILL/PAD + the honest
+badge arithmetic), the screenshots 480-487 on the reset canonical
+substrate.
+
+### Final gate (all verified, executed)
+
+pytest **1229P/0F/1S** (two consecutive runs) · the p62 probe 5/5 ·
+the p63 probe 4/4 · the no-dead-skips gate **6/6** (NEW) · lint-mech 0
+· lint-scripts 0 · mypy 859/859 · ruff production 0 · ruff tests E501
+0 · vitest **786/786 (94 files)** + `test:coverage` exit 0 at the P65
+per-glob ratchet (two consecutive runs) · tsc 0 · eslint 0 ·
+build:server + **prod-CSP 5/5** · e2e:full **53/53** · the CI shape
+**15P/38S** · rls_smoke **13/13** · **mobile-nav 17/17 + the translate
+probe PASS** · RESET OK (12/0/1417.00) · 8 DOM-verified +
+pixel-verified screenshots (480-487, the standing surfaces) · the
+`.env.example` sweep: zero drift.
+
+### Deferred (registered, not dropped)
+
+INFO-48-1/48-2 (the migration-weight schema/product decisions, their
+own sprint) · the inherent app-witness residual (the P65 honest
+limit) · the registered H-08 send_invoicenow deferral (the suite's
+only remaining skip, the sanctioned runtime shape) · the standing
+P21–P65 carry-forward register otherwise unchanged.
+
+---
+
 ## 2026-12-01 — Session 150 / P65 — The Audit-Log SECURITY DEFINER Writer (The Full Closure of the Write Surface)
 
 **Base:** `7c550bc9` (main — post-P64, the user's session-log commit) ·
