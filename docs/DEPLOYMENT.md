@@ -546,7 +546,10 @@ Frontend gates (run before every push):
 
 ```bash
 npm run typecheck           # 0 errors
-npm test                    # 779 vitest tests (92 files, on vitest 4.1.12)
+npm test                    # 795 vitest tests (97 files, on vitest 4.1.12;
+                            #  post-2026-12-01 P73: +9 the two new web standing
+                            #  gates — no-dead-public-assets 4 + the web
+                            #  no-dead-dependencies 5)
 npm run test:coverage       # green at the honest measured-floor ratchet
 npm run build:server        # the only build mode
 npm run test:e2e            # green without a backend (gated specs skip)
@@ -1191,6 +1194,40 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
 
+
+This revision
+(2026-12-01, session 166 / P73) was verified on a FULL-RECYCLE fresh
+host (the deepest class — the sandbox was wiped to `download/` +
+`upload/` only: the repo re-cloned at `19e730fe`, rootless PG 17
+re-installed via `docs/setup_pg_z.sh`, the `ledgersg` role + both
+databases re-created + `database_schema.sql` re-loaded [§4's counts
+re-verified exact: 30 domain tables · 47 NUMERIC(19,4) columns · 0
+audit INSERT policies], Redis re-installed rootless, the backend venv
+re-created, node_modules + playwright chromium-1208 re-installed) — so
+the §1–§11 path ran end-to-end from nothing AGAIN, the third
+full-recycle verification of the guide's own story, and every P72
+baseline number reproduced exactly BEFORE any change (backend 1279P/0S
+×2 · vitest 786/786 (95 files) · e2e:full 53/53 · the CI shape
+15P/38S · rls_smoke 13/13 · mobile-nav 17/17 + the translate probe
+PASS — the TENTH consecutive sprint · mypy 823/823 · npm audit 0 +
+pip-audit 0 · the schema drift re-check zero · the `.env.example`
+sweep holds). The P73 findings + remediation: the five create-next-app
+scaffold SVGs in `apps/web/public/` (zero references repo-wide — the
+web-side scaffold-artifact register, the P70/P71 class) deleted
+RED-first + the NEW no-dead-public-assets standing gate
+`apps/web/src/__tests__/no-dead-public-assets.test.ts` (RED the
+5-file register → GREEN 4/4; the public/ folder leaves the tree — the
+build + prod-CSP 5/5 + e2e 53/53 all green without it); the web
+manifest's own no-dead-dependencies standing gate
+`apps/web/src/__tests__/no-dead-dependencies.test.ts` (the P69
+hand-walk institutionalized — 39/39 alive, the machinery proven by the
+synthetic-manifest self-tests + a live injection drill: a fake dep
+flagged, then reverted byte-identical); and this guide's own §9 truth
+pass (the frontend-gates line had sat four sprints stale at 779/92 —
+the live count 786/95 at the sprint's start, 795/97 after the gates).
+The backend tree is UNTOUCHED by the sprint (the suite 1279P/0S
+unchanged ×2). The CI pipeline GREEN and STABLE on all three post-P72
+pushes (read live from the public GitHub API).
 
 This revision
 (2026-12-01, session 164 / P72) was verified on a FULL-SURVIVAL recycle

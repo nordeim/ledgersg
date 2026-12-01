@@ -1,5 +1,152 @@
 # LedgerSG — Worklog
 
+## 2026-12-01 — Session 166 / P73 — The Web Dead-Surface Pass (the Five create-next-app Scaffold SVGs Deleted RED-first + the No-Dead-Public-Assets Standing Gate, the Web Manifest's Own No-Dead-Dependencies Gate Institutionalizing the P69 Hand-Walk, and the DEPLOYMENT §9 Truth Pass)
+
+**Base:** `19e730fe` (main — post-P72, the user's session-165 log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-01_P73.md` · **Report:**
+`docs/REMEDIATION_2026-12-01_P73_REPORT.md` · **Session log:**
+`docs/session_166.md`
+
+### The environment (a FULL-RECYCLE fresh host)
+
+The sandbox was wiped to `download/` + `upload/` only: the repo
+re-cloned at `19e730fe`, rootless PG 17 re-installed via
+`docs/setup_pg_z.sh`, the `ledgersg` role + both databases re-created
+with `database_schema.sql` re-loaded (§4's counts exact: 30 domain
+tables · 47 NUMERIC(19,4) · 0 audit INSERT policies), Redis
+re-installed rootless (:6379, PONG), the backend venv re-created
+(`/home/z/.venv/bin/python3.12 -m venv` + `pip install -e ".[dev]"`,
+`manage.py check` 0 errors beyond the documented W001), node_modules +
+playwright chromium-1208 re-installed, the substrate bootstrapped via
+`make substrate-reset-full` (the servers in-command — the sandbox reaps
+background daemons between commands) and reset to canonical (RESET OK
+12/0/1417.00). Every P72 baseline number reproduced exactly BEFORE any
+change (backend 1270→1279P/0S ×2 at the pulled tree · the p62 probe 5/5
+· the p63 probe 4/4 · the p72f3 probe 5/5 · lint-mechanical 0 ·
+lint-scripts 0 · mypy 823/823 · vitest 786/786 (95 files) + coverage
+exit 0 · tsc 0 · eslint 0 · build:server green + prod-CSP 5/5 ·
+e2e:full 53/53 (the chunks 11+7+13+16+6) · the CI shape 15P/38S ·
+rls_smoke 13/13 · mobile-nav 17/17 + translate PASS (the TENTH
+consecutive sprint) · the p46 probe PASS · npm audit 0 + --omit=dev 0 +
+pip-audit 0 · the schema drift re-check zero (99 policies + the full
+pg_dump surface identical after token normalisation) · the
+`.env.example` sweep holds · the CI pipeline GREEN live on all three
+post-P72 pushes, read from the public GitHub API) — ZERO matrix drift
+this sprint (the findings below are the fresh audit's own, not drift).
+
+### The audit (Mode C) — the findings, all from the session's own live probes
+
+**P73-M1 (the headline): the web static-asset surface — never walked by
+any gate — carried exactly the five create-next-app scaffold SVGs.**
+`apps/web/public/{file,globe,next,vercel,window}.svg`: zero references
+anywhere in the tracked tree (the exhaustive walk — src imports/JSX/CSS
+url(), the e2e specs, every config file, the docs corpus; no `/public`
+path reference in any source; the app's real icon ships at
+`src/app/favicon.ico`, the App Router convention). The web-side
+scaffold-artifact register (the P70 settings trio / P71 migrations
+class). Deleted RED-first: the NEW standing gate
+`apps/web/src/__tests__/no-dead-public-assets.test.ts` — RED the
+5-file register for exactly the right reason → GREEN 4/4 after the
+deletions. The public/ folder leaves the tree entirely (Next.js does
+not require it); the inertness proof: build:server green + the
+prod-CSP smoke 5/5 + e2e:full 53/53 all WITHOUT it.
+
+**P73-M2: the web dependency manifest — 39/39 alive (this session's
+live walk) but UNGATED since P69's hand-walk — institutionalized.** The
+P72 no-dead-dependencies gate covers only the backend
+`[project.dependencies]`; the web package.json (23 + 16 entries) was
+hand-walked once in P69 and never gated. The NEW standing gate
+`apps/web/src/__tests__/no-dead-dependencies.test.ts`: the convention
+map (the script-invoked tooling [typescript/tsc, vitest, eslint, next,
+@playwright/test], the vitest coverage-provider convention, the
+@types/X companion rule, the Node-runtime type root) + the
+import/config corpus walk; the machinery proven by the
+synthetic-manifest self-tests AND a live injection drill (a fake dep
+injected into package.json → the gate flagged it RED → reverted
+byte-identical, git diff empty).
+
+**P73-M3 (Low): the DEPLOYMENT §9 truth pass.** The live
+frontend-gates instruction line had sat four sprints stale (779/92 —
+the live count moved to 786/95 at P69; the line was last touched at
+P23). Brought to the measured truth (795/97 after the gates). The whole
+§1–§11 fresh-host path re-verified end-to-end this session — the
+guide's own story executed from nothing (the third full-recycle
+verification).
+
+**The standing concerns re-proven (no action needed):** mobile-nav
+working as expected, NO TailwindCSS v4 bug — the TENTH consecutive
+sprint, four independent evidence classes (the 17/17 standalone audit
+incl. the v4 space-y trap check · the translate probe PASS [the slide
+interpolates, transitionProperty carries `translate`, Escape closes] ·
+the e2e mobile-nav specs inside the 53/53 · the CI shape 15P/38S); the
+stack re-verified at the nextjs16-tailwind4 floor (Tailwind 4.2.1 /
+Next 16.4.6 / React 19.2.3); the vitest + playwright suites PRESENT +
+CI-wired (no gap — adding parallel suites would be duplication); the CI
+pipeline GREEN and STABLE on the three post-P72 pushes; the schema
+drift zero; npm audit 0 + pip-audit 0; the README badge 2118 = 1279 +
+786 + 53 current at the sprint's start.
+
+**Two invocation lessons re-learned live (recorded for the next
+sprint):** the p62 probe must run with a clean DB_NAME environment (an
+exported DB_NAME=ledgersg_dev leaks into its S1 contract check — my
+invocation, not drift); the p46 marker-reuse probe must run on a
+substrate where the markers exist (a fresh canonical reset carries no
+markers by design — the first post-reset journey run mints them, the
+second proves the reuse; both runs together ARE the contract).
+
+### The gate (post-change, the full matrix on the remediated tree)
+
+pytest **1279P/0F/0S × 2** (the backend tree untouched by the sprint —
+the inertness proof) · the p62 probe 5/5 · the p63 probe 4/4 · the
+p72f3 probe 5/5 · all seven standing in-suite gates (no-dead-skips ·
+no-vacuous-skips · no-dead-service-methods · no-dead-contract-classes
+9/9 · no-dead-settings-keys 10/10 · no-dead-migrations 13/13 ·
+no-dead-dependencies 9/9) · lint-mechanical 0 · lint-scripts 0 · mypy
+823/823 · ruff production 0 · ruff tests E501 0 · vitest **795/795 (97
+files — +9 the two NEW web gates: no-dead-public-assets 4 +
+no-dead-dependencies 5)** × 2 consecutive runs + the coverage ratchet
+exit 0 · tsc 0 · eslint 0 · build:server green + the prod-CSP smoke
+5/5 (WITHOUT the public/ folder) · e2e:full **53/53** (18+19+16 in the
+ordered chunks, on the remediated tree) · the no-backend CI shape
+15P/38S · rls_smoke **13/13 as `ledgersg_app`** · **mobile-nav 17/17 +
+the translate probe PASS (the TENTH consecutive sprint)** · the p46
+marker-reuse probe re-PASS · `make substrate-reset` RESET OK
+(12/0/1417.00) · 8 screenshots (536-543) DOM-truth asserted +
+pixel-verified on the reset canonical substrate + the capture/verify
+scripts · the `.env.example` zero-drift sweep (the P73 entry) · npm
+audit 0 + `--omit=dev` 0 · pip-audit 0 · the schema-vs-live drift
+re-check **zero (99 policies byte-identical + the full pg_dump
+surfaces identical after token normalisation)** · `manage.py check` 0
+errors beyond the documented W001 · the API surfaces re-validated live
+(login 200 → organisations 1). The docs batch: the README badge **2127
+= 1279 + 795 + 53** recomputed + the Frontend row (v0.4.0) + the
+Overall row (P0–P73) + the P73 milestone section + the Frontend Test
+Execution line (795/97) · DEPLOYMENT §9 (the truth pass) + §16 (the
+P73 revision entry, prepended) · the API guide P73 addendum (no
+API-surface change) · the corpus headers (CLAUDE 2.70.0 → 2.71.0 /
+AGENTS status prepend / SKILL 2.54.0 → 2.55.0 / PAD 3.59.0 → 3.60.0) ·
+the `.env.example` P73 entry.
+
+### Suggested next
+
+The standing register — the Argon2-wiring product decision (the P72
+suggested-next: the stronger hasher as the preferred PASSWORD_HASHERS
+entry, a hash-migration decision, its own sprint) · the
+outdated-package register's per-package decisions (18 pip + 14 npm
+top-level entries, formally swept with evidence) · INFO-48-1/48-2 (the
+migration-weight product decisions) · the read-side architectural
+limit (registered P67 — a candidate only if a consumer materialises) ·
+the cross-spawn 8 major + the CI Node floor (the joint decision when
+the runner moves) · the pytest 9.1/9.2 major pin decision. The
+dead-surface register is now closed to the depth of BOTH stacks'
+scaffold artifacts (backend: settings + migrations + manifest; web:
+exports + manifest + public assets); the next natural audit surfaces:
+the per-session scripts families (the documented historical keeps — a
+product decision if ever to archive them) and the CI workflow's own
+step-level drift (the version comment is the register).
+
+---
+
 ## 2026-12-01 — Session 164 / P72 — The CI-Health Pass (the CI Pipeline RED on Main Closed — the Playwright-Install Infra Drift + the safety Lane's Self-Defeating Catch-22 Retired for the pip-audit CI Step, and the Three Never-Referenced Production Pins Deleted RED-first + the No-Dead-Dependencies Standing Gate)
 
 **Base:** `2528b594` (main — post-P71, the user's session-163 log commit) ·

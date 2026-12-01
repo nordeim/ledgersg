@@ -2,6 +2,44 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-01 — P73 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P72 and the README status table for the
+live numbers. P73 was the WEB DEAD-SURFACE pass, run on a FULL-RECYCLE
+fresh host (the sandbox was wiped to download/ + upload/ only: the repo
+re-cloned, rootless PG 17 re-installed via docs/setup_pg_z.sh, both
+databases re-created with database_schema.sql re-loaded, Redis re-installed
+rootless, the venv + node_modules + playwright chromium re-created, the
+substrate bootstrapped + reset to canonical — RESET OK 12/0/1417.00 — and
+every P72 baseline number reproduced exactly BEFORE any change, ZERO matrix
+drift). The remediation: the FIVE create-next-app scaffold SVGs in
+apps/web/public/ (file.svg, globe.svg, next.svg, vercel.svg, window.svg —
+zero references anywhere in the tracked tree: no src import, no JSX, no CSS
+url(), no e2e reference, no config entry, no docs mention; the app's real
+icon ships at src/app/favicon.ico, the App Router convention) deleted
+RED-first + the NEW no-dead-public-assets standing gate
+apps/web/src/__tests__/no-dead-public-assets.test.ts (the static-asset
+seam no prior gate walked — the P68/P69 gates walk src/, the P72 gate
+walks the backend manifest; RED the 5-file register -> GREEN 4/4; the
+public/ folder leaves the tree entirely — the build + the prod-CSP smoke
+5/5 + e2e:full 53/53 all green without it) + the web manifest's own
+no-dead-dependencies standing gate
+apps/web/src/__tests__/no-dead-dependencies.test.ts (the P69 hand-walk
+institutionalized: 39/39 alive this session, the convention map + the
+synthetic-manifest self-tests + a live injection drill — a fake dep
+flagged RED, then reverted byte-identical) + the DEPLOYMENT §9 truth pass
+(the frontend-gates line had sat four sprints stale at 779/92 — brought
+to the measured 795/97 after the gates). The suite: backend 1279P/0S
+UNCHANGED x2 (the sprint touches no backend file — the inertness proof);
+vitest 786/786 (95 files) -> 795/795 (97 files) (+9 the two gates, two
+consecutive runs + the coverage ratchet exit 0); the mypy ratchet 823/823
+unchanged; the mobile-nav verdict holds for the TENTH consecutive sprint
+— NO TailwindCSS v4 bug (the 17/17 standalone audit incl. the v4 space-y
+trap check + the translate probe PASS + the e2e mobile-nav specs + the CI
+shape 15P/38S); the CI pipeline GREEN and STABLE on all three post-P72
+pushes (read live from the public GitHub API — the P72 closure holding);
+the schema drift re-check zero (99 policies); the .env.example sweep
+holds; npm audit 0 + --omit=dev 0 + pip-audit 0.)
+
 Current Status (2026-12-01 — P72 remediated; see the sprint-patterns sections
 at the bottom of this file for P0–P71 and the README status table for the
 live numbers. P72 was the CI-HEALTH + DEAD-MANIFEST pass, run on a

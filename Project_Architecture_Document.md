@@ -1,8 +1,21 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.59.0
+> **Version**: 3.60.0
 > **Last Updated**: 2026-12-01
+> **P73 note**: the web dead-surface pass (no behavior change, no
+> API-surface change, no schema change, no backend source change — the
+> backend tree is untouched by the sprint, 1279P/0S x2 the inertness
+> proof): the five create-next-app scaffold SVGs in apps/web/public/
+> (zero references repo-wide) deleted RED-first + the no-dead-public-
+> assets standing gate src/__tests__/no-dead-public-assets.test.ts
+> (the public/ folder leaves the tree — the build + the prod-CSP smoke
+> + e2e:full all green without it); the web manifest's own
+> no-dead-dependencies standing gate (the P69 hand-walk
+> institutionalized — the frontend §numbered sections' test-count
+> lines brought to the measured 795/97 with it); vitest 786 (95 files)
+> -> 795 (97 files), the coverage ratchet exit 0.
+
 > **P72 note**: the CI-health + dead-manifest pass (no behavior change, no
 > API-surface change, no schema change — the v1.2.4 §19 surface is untouched):
 > the CI pipeline's own RED status closed (the e2e job's chromium-install
