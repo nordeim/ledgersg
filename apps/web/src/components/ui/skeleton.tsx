@@ -93,28 +93,6 @@ export function SkeletonCard({
   );
 }
 
-/**
- * Skeleton Stat - Metric card placeholder
- */
-export function SkeletonStat({ className }: { className?: string }) {
-  return (
-    <div
-      className={cn(
-        "border border-border/50 bg-carbon/30 p-6",
-        className
-      )}
-    >
-      {/* Label */}
-      <Skeleton variant="text" className="w-24 h-4 mb-2" />
-
-      {/* Value */}
-      <Skeleton variant="text" className="w-32 h-10 mb-2" />
-
-      {/* Change indicator */}
-      <Skeleton variant="text" className="w-16 h-3" />
-    </div>
-  );
-}
 
 /**
  * Skeleton Table - Table placeholder
@@ -184,35 +162,6 @@ export function SkeletonForm({
 
       {/* Submit button */}
       <Skeleton className="w-32 h-10" />
-    </div>
-  );
-}
-
-/**
- * Skeleton List - List items placeholder
- */
-export function SkeletonList({
-  items = 5,
-  className,
-}: {
-  items?: number;
-  className?: string;
-}) {
-  return (
-    <div className={cn("space-y-3", className)}>
-      {Array.from({ length: items }).map((_, i) => (
-        <div
-          key={`item-${i}`}
-          className="flex items-center gap-4 p-4 border border-border/50 bg-carbon/30"
-        >
-          <Skeleton variant="circle" className="w-10 h-10" />
-          <div className="flex-1 space-y-2">
-            <Skeleton variant="text" className="w-1/3 h-4" />
-            <Skeleton variant="text" className="w-1/2 h-3" />
-          </div>
-          <Skeleton className="w-20 h-8" />
-        </div>
-      ))}
     </div>
   );
 }

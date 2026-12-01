@@ -13,7 +13,6 @@ import { uenRegex } from "./uen";
 
 // PayNow Types (Singapore-specific)
 export const PAYNOW_TYPES = ["UEN", "MOBILE", "NRIC"] as const;
-export type PayNowType = (typeof PAYNOW_TYPES)[number];
 
 /**
  * Bank Account Schema (Read - from API)
@@ -174,12 +173,6 @@ export function createEmptyBankAccountInput(): BankAccountInput {
   };
 }
 
-/**
- * Helper: Format bank account for display
- */
-export function formatBankAccountName(account: BankAccount): string {
-  return `${account.bank_name} - ${account.account_number}`;
-}
 
 /**
  * Helper: Format opening balance for display (2dp)

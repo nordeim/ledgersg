@@ -30,21 +30,6 @@ export function formatCurrency(value: number | string, decimals: number = 2): st
   }).format(num);
 }
 
-/**
- * Format a number with thousand separators
- * @param value - Number or string to format
- * @param decimals - Number of decimal places (default: 0)
- * @returns Formatted number string
- */
-export function formatNumber(value: number | string, decimals: number = 0): string {
-  const num = typeof value === "string" ? parseFloat(value) : value;
-  if (isNaN(num)) return "0";
-
-  return new Intl.NumberFormat("en-SG", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(num);
-}
 
 /**
  * Format a date string
@@ -91,24 +76,4 @@ export function debounce<T extends (...args: unknown[]) => unknown>(
     clearTimeout(timeoutId);
     timeoutId = setTimeout(() => fn(...args), delay);
   };
-}
-
-/**
- * Truncate text with ellipsis
- * @param text - Text to truncate
- * @param maxLength - Maximum length
- * @returns Truncated text
- */
-export function truncateText(text: string, maxLength: number): string {
-  if (text.length <= maxLength) return text;
-  return `${text.substring(0, maxLength)}...`;
-}
-
-/**
- * Sleep/delay utility
- * @param ms - Milliseconds to sleep
- * @returns Promise that resolves after the delay
- */
-export function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

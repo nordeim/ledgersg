@@ -121,7 +121,6 @@ export type Customer = z.infer<typeof customerSchema>;
 // Input types - these represent the form input state (before defaults are applied)
 export type InvoiceInput = z.input<typeof invoiceSchema>;
 export type InvoiceLineInput = z.input<typeof invoiceLineSchema>;
-export type CustomerInput = z.input<typeof customerSchema>;
 
 /*
  * DEFAULT VALUES FACTORY

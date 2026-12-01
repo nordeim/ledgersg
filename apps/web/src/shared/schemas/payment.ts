@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 // P21/FE-M3: the shared local-today helper (was the UTC day).
-import { localTodayISO } from "../format";
 
 /**
  * LEDGERSG PAYMENT SCHEMA
@@ -14,7 +13,6 @@ import { localTodayISO } from "../format";
 
 // Payment Types
 export const PAYMENT_TYPES = ["RECEIVED", "MADE"] as const;
-export type PaymentType = (typeof PAYMENT_TYPES)[number];
 
 // Payment Methods (shared with Bank Account)
 export const PAYMENT_METHODS = [
@@ -26,7 +24,6 @@ export const PAYMENT_METHODS = [
   "GIRO",
   "OTHER",
 ] as const;
-export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 /**
  * Payment Schema (Read - from API)
@@ -210,62 +207,4 @@ export interface PaymentAllocationEntry {
   document_id: string;
   allocated_amount: string;
 }
-export type PaymentAllocationInput = z.infer<typeof paymentAllocationInputSchema>;
 export type PaymentVoidInput = z.infer<typeof paymentVoidInputSchema>;
-
-/**
- * Factory: Create empty receive payment input with defaults
- */
-export function createEmptyReceivePaymentInput(): PaymentReceiveInput {
-  return {
-    contact_id: "",
-    bank_account_id: "",
-    payment_date: localTodayISO(),
-    amount: "0.0000",
-    currency: "SGD",
-    exchange_rate: "1.000000",
-    payment_method: "BANK_TRANSFER",
-  };
-}
-
-/**
- * Factory: Create empty make payment input with defaults
- */
-export function createEmptyMakePaymentInput(): PaymentMakeInput {
-  return {
-    contact_id: "",
-    bank_account_id: "",
-    payment_date: localTodayISO(),
-    amount: "0.0000",
-    currency: "SGD",
-    exchange_rate: "1.000000",
-    payment_method: "BANK_TRANSFER",
-  };
-}
-
-/**
- * Helper: Format payment amount for display (2dp)
- */
-export function formatPaymentAmount(amount: string): string {
-  const num = parseFloat(amount);
-  return num.toLocaleString("en-SG", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
-/**
- * Helper: Get payment method display name
- */
-export function getPaymentMethodDisplay(method: PaymentMethod): string {
-  const displayNames: Record<PaymentMethod, string> = {
-    BANK_TRANSFER: "Bank Transfer",
-    CHEQUE: "Cheque",
-    CASH: "Cash",
-    PAYNOW: "PayNow",
-    CREDIT_CARD: "Credit Card",
-    GIRO: "GIRO",
-    OTHER: "Other",
-  };
-  return displayNames[method];
-}
