@@ -1,8 +1,18 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.60.0
+> **Version**: 3.61.0
 > **Last Updated**: 2026-12-01
+> **P74 note**: the e2e run-stability pass (no behavior change, no
+> API-surface change, no schema change, no backend source change — the
+> backend tree is untouched by the sprint, 1279P/0S x2 the inertness
+> proof): the banking statement-import e2e spec's strict-mode locator
+> scoped to the section-header CTA (the twin-button empty-transactions
+> state can never collide again; e2e:full 53/53 from a TRUE canonical
+> reset) + the substrate compactor's bank-transaction collection gap
+> closed (the reset gate asserts bank transactions = 0; the RESET OK
+> line names the count).
+
 > **P73 note**: the web dead-surface pass (no behavior change, no
 > API-surface change, no schema change, no backend source change — the
 > backend tree is untouched by the sprint, 1279P/0S x2 the inertness

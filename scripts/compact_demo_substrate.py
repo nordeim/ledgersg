@@ -80,6 +80,7 @@ from django.db import transaction  # noqa: E402
 
 from apps.core.models import (  # noqa: E402
     AppUser,
+    BankTransaction,
     InvoiceDocument,
     JournalEntry,
     Payment,
@@ -108,11 +109,23 @@ def resolve_org(email: str):
 
 
 def collect_fodder(org):
-    """The signature-based deletion sets (documents, payments, journal entries)."""
+    """The signature-based deletion sets (documents, payments, bank
+    transactions, journal entries)."""
     docs = InvoiceDocument.objects.filter(
         org=org, lines__description__istartswith="e2e"
     ).distinct()
     payments = Payment.objects.filter(org=org)
+    # P74/E2E-P74-M2: the imported statements join the collection. The
+    # canonical story carries no cash side, and the statement-import e2e
+    # spec mints a row per run — pre-P74 the compactor never collected
+    # banking.bank_transaction, so every imported statement survived the
+    # reset while the gate printed RESET OK (the truthful-empty
+    # transactions surface never came back; the session-168 capture run
+    # caught it waiting on transactions-empty after a RESET OK). ALL the
+    # org's imported statements go — the canonical book is the product
+    # decision the P53 compaction already made for payments (the demo
+    # book's cash side is e2e-minted, never canonical).
+    bank_txns = BankTransaction.objects.filter(org=org)
     je_ids = set()
     for p in payments:
         if p.journal_entry_id:
@@ -140,7 +153,12 @@ def collect_fodder(org):
             break
         je_ids.update(new)
         frontier = new
-    return docs, payments, JournalEntry.objects.filter(org=org, id__in=je_ids)
+    return (
+        docs,
+        payments,
+        bank_txns,
+        JournalEntry.objects.filter(org=org, id__in=je_ids),
+    )
 
 
 def models_q_for_partners(ids):
@@ -163,12 +181,13 @@ def models_q_for_partners(ids):
 
 
 def compact(org, dry_run: bool) -> int:
-    docs, payments, entries = collect_fodder(org)
+    docs, payments, bank_txns, entries = collect_fodder(org)
     allocations = PaymentAllocation.objects.filter(payment__in=payments)
     lines = sum(d.lines.count() for d in docs)
     print(
         f"[compactor] org {org.name}: {docs.count()} fodder documents ({lines} lines) · "
         f"{payments.count()} payments ({allocations.count()} allocations) · "
+        f"{bank_txns.count()} bank transactions · "
         f"{entries.count()} journal entries"
     )
     for d in docs.order_by("document_number"):
@@ -196,8 +215,14 @@ def compact(org, dry_run: bool) -> int:
     ]
 
     with transaction.atomic():
-        # (1) payments first — their allocations CASCADE, the bank
-        #     transactions' matched_payment SET_NULLs, and no document
+        # (0) bank transactions FIRST (P74/E2E-P74-M2) — their
+        #     matched_payment FK is ON DELETE SET NULL, so deleting them
+        #     before the payments also spares the payment delete the
+        #     SET_NULL rewrite; deleting payments first would work too
+        #     (the FK nulls out either way), but this order keeps the
+        #     cash-side reset in one place.
+        deleted_bank_txns, _ = bank_txns.delete()
+        # (1) payments — their allocations CASCADE, and no document
         #     falls while an allocation still points at it (RESTRICT)
         deleted_payments, _ = payments.delete()
         # (2) the fodder documents — their lines CASCADE,
@@ -299,7 +324,9 @@ def compact(org, dry_run: bool) -> int:
     # ORM deletes bypass those invalidations just the same.
     sweep_cache_keys(org)
     # the after-state (the canonical contract)
-    _final_report(org, deleted_docs, deleted_payments, deleted_entries)
+    _final_report(
+        org, deleted_docs, deleted_payments, deleted_bank_txns, deleted_entries
+    )
     return 0
 
 
@@ -362,7 +389,9 @@ def sweep_cache_keys(org) -> None:
                         client.close()
 
 
-def _final_report(org, deleted_docs, deleted_payments, deleted_entries) -> None:
+def _final_report(
+    org, deleted_docs, deleted_payments, deleted_bank_txns, deleted_entries
+) -> None:
     """The after-state report (the canonical contract) — kept as its own
     helper so compact() reads as: collect -> delete -> recompute -> sweep
     -> report."""
@@ -372,14 +401,18 @@ def _final_report(org, deleted_docs, deleted_payments, deleted_entries) -> None:
         .values_list("document_number", flat=True)
     )
     remaining_payments = Payment.objects.filter(org=org).count()
+    remaining_bank_txns = BankTransaction.objects.filter(org=org).count()
     remaining_jes = JournalEntry.objects.filter(org=org).count()
     print(
         f"[compactor] deleted: {deleted_docs} documents (+lines), "
-        f"{deleted_payments} payments (+allocations), {deleted_entries} journal entries (+lines)"
+        f"{deleted_payments} payments (+allocations), "
+        f"{deleted_bank_txns} bank transactions, "
+        f"{deleted_entries} journal entries (+lines)"
     )
     print(
         f"[compactor] canonical state: {len(remaining)} documents "
         f"({', '.join(remaining)}) · {remaining_payments} payments "
+        f"· {remaining_bank_txns} bank transactions "
         f"· {remaining_jes} journal entries"
     )
 

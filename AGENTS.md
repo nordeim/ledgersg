@@ -2,6 +2,42 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-01 — P74 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P73 and the README status table for the
+live numbers. P74 was the E2E RUN-STABILITY pass, run on a FULL-RECYCLE
+fresh host (the sandbox wiped to download/ + upload/ only: the repo
+re-cloned at 20304685, rootless PG 17 re-installed via docs/setup_pg_z.sh,
+both databases re-created with database_schema.sql re-loaded, Redis
+re-installed rootless, the venv + node_modules + playwright chromium
+re-created, the substrate bootstrapped + reset to canonical — RESET OK
+12/0/1417.00 — and every P73 baseline number reproduced exactly BEFORE any
+change, ONE drift: the sprint's own finding). The remediation: the banking
+statement-import e2e spec's strict-mode locator was substrate-state-
+UNSTABLE — its bare role locator resolves to TWO "Import Statement"
+buttons whenever the transactions list is empty (the section-header CTA +
+the empty-state card's own button, the intentional twin-button UI three
+unit-test suites document); executed live as e2e:full 52/53 on the
+freshly-reset canonical substrate (the strict-mode violation + its DOM
+snapshot; every prior live run sat on an already-populated list — the
+P51 run-stability class). The fix: the click scoped to the header CTA
+(the "Bank Transactions" heading region — one button on EVERY substrate
+state; never .first()), GREEN on the SAME substrate + the full e2e:full
+53/53. The second finding (surfaced by the sprint's own screenshot
+capture): the substrate compactor never collected BANK TRANSACTIONS —
+imported statements survived every make substrate-reset while the gate
+printed RESET OK (verified live: 2 rows through a RESET OK; the P58
+journal-blindness class, now on the cash side). Fixed RED-first: the
+reset gate's verification asserts bank transactions = 0 + the RESET OK
+line names the count (RESET OK 12/0/0-bank-transactions/1417.00); the
+compactor collects + deletes the org's imported statements; the p55
+probe's output regex parses both shapes. The proofs: the p53/p55/p46
+probes PASS, lint-scripts 0, the backend suite 1279P/0S UNCHANGED x2
+(the inertness proof — the sprint touches no backend file), vitest
+795/795 + tsc/eslint 0 unchanged, the mobile-nav verdict holds for the
+ELEVENTH consecutive sprint — NO TailwindCSS v4 bug, the CI pipeline
+GREEN on all four post-P72 pushes, the schema drift re-check zero, the
+.env.example sweep holds, npm audit 0 + pip-audit 0.)
+
 Current Status (2026-12-01 — P73 remediated; see the sprint-patterns sections
 at the bottom of this file for P0–P72 and the README status table for the
 live numbers. P73 was the WEB DEAD-SURFACE pass, run on a FULL-RECYCLE

@@ -287,7 +287,21 @@ test("statement import sends real multipart and matches reconcile (P9/B-1, B-2, 
   const runId = Date.now().toString(36);
 
   await page.getByRole("tab", { name: /transactions/i }).click();
-  await page.getByRole("button", { name: /import statement/i }).click();
+  // P74/E2E-P74-M1: scope the click to the SECTION HEADER CTA — the
+  // page carries a SECOND "Import Statement" button inside the
+  // transactions empty-state card (transaction-list.tsx renders its own
+  // whenever data.count === 0), so the bare role locator resolves to 2
+  // elements on a zero-transactions substrate and fails strict mode
+  // before any assertion (the P51 run-stability class: every prior live
+  // run sat on an already-populated list and never saw the empty state).
+  // The header CTA renders on EVERY substrate state — pin the scope
+  // (never .first(): that would silently click the empty-state button
+  // on a populated list).
+  await page
+    .getByRole("heading", { name: "Bank Transactions" })
+    .locator("..")
+    .getByRole("button", { name: /import statement/i })
+    .click();
 
   // The import form overlay (scoped — the transaction filters carry a
   // bank-account combobox of their own).

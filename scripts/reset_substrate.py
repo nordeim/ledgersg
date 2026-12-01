@@ -112,6 +112,7 @@ def main() -> int:
 
     from apps.core.models import (  # noqa: E402
         AppUser,
+        BankTransaction,
         InvoiceDocument,
         JournalEntry,
         Payment,
@@ -189,6 +190,21 @@ def main() -> int:
                 f"{stale_paid} canonical documents carry a non-zero "
                 "amount_paid (canonical 0)"
             )
+        # P74/E2E-P74-M2 — the BANK-TRANSACTION assertion: the canonical
+        # story carries no cash side, and the statement-import e2e spec
+        # mints rows per run ("Payment received - E2E Statement …"). The
+        # pre-P74 gate never looked at banking.bank_transaction — the exact
+        # blindness class of the P58 journal assertion above: the reset
+        # printed RESET OK while imported statements survived, so the
+        # transactions surface never returned to its truthful-empty state
+        # (surfaced live by the session-168 capture run waiting on
+        # transactions-empty after a RESET OK).
+        bank_txns = BankTransaction.objects.filter(org=org).count()
+        if bank_txns != 0:
+            problems.append(
+                f"{bank_txns} bank transactions survive (canonical 0 — "
+                "the compactor's imported-statement collection)"
+            )
 
     # the probe set
     probe_users = AppUser.objects.filter(email__iendswith=PROBE_EMAIL_SUFFIX)
@@ -208,8 +224,12 @@ def main() -> int:
         return 1
 
     docs_count = 12
+    bank_txns_count = BankTransaction.objects.filter(
+        org=org
+    ).count() if demo and org is not None else 0
     print(
         f"RESET OK — canonical {docs_count} documents · 0 payments · "
+        f"{bank_txns_count} bank transactions · "
         f"probe set {probe_users.count()} users / {len(probe_orgs)} orgs · "
         f"aged {CANONICAL_NETTED:.2f}"
     )

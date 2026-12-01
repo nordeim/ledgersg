@@ -589,6 +589,15 @@ bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 # compacted-substrate journeys; the final reset). The two sibling
 # tools (below) remain individually invocable.
 #
+# P74/E2E-P74-M2 — the reset's canonical world now includes the CASH
+# side: the compactor collects the demo org's imported bank
+# transactions (the statement-import e2e spec mints a row per run;
+# pre-P74 they survived every reset while the gate printed RESET OK),
+# the verification asserts bank transactions = 0, and the RESET OK
+# line names it:
+#   RESET OK — canonical 12 documents · 0 payments · 0 bank
+#   transactions · probe set 0 users / 0 orgs · aged 1417.00
+#
 # P54/E2E-P54-M1 — the probe-org GC: the standing-gate probes (p50/p51/
 # p52) mint per-run scratch users+orgs (self-signed
 # @ledgersg.example.sg); they accumulate — collect them with
@@ -1194,6 +1203,46 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
 
+
+This revision
+(2026-12-01, session 168 / P74) was verified on a FULL-RECYCLE fresh
+host (the sandbox was wiped to download/ + upload/ only: the repo
+re-cloned at 20304685, rootless PG 17 re-installed via
+docs/setup_pg_z.sh, the ledgersg role + both databases re-created +
+database_schema.sql re-loaded [§4's counts re-verified exact: 30
+domain tables · 47 NUMERIC(19,4) · 0 audit INSERT policies], Redis
+re-installed rootless, the backend venv re-created, node_modules +
+playwright chromium re-installed) — so the §1–§11 path ran end-to-end
+from nothing AGAIN, the fourth full-recycle verification of the
+guide's own story, and every P73 baseline number reproduced exactly
+BEFORE any change (backend 1279P/0S ×2 · vitest 795/795 (97 files) ·
+tsc 0 · eslint 0 · the coverage ratchet exit 0 · build:server green +
+the prod-CSP smoke 5/5 · the CI shape 15P/38S · rls_smoke 13/13 ·
+mobile-nav 17/17 + the translate probe PASS — the ELEVENTH
+consecutive sprint · mypy 823/823 · npm audit 0 + pip-audit 0 · the
+schema drift re-check zero · the .env.example sweep holds) — with ONE
+drift, the sprint's own finding: the e2e:full run failed 52/53 on
+the freshly-reset substrate (the banking statement-import spec's
+strict-mode violation — its bare role locator resolves to TWO "Import
+Statement" buttons whenever the transactions list is empty: the
+section-header CTA + the empty-state card's own button). The P74
+remediation is E2E RUN-STABILITY — no behavior change, no
+API-surface change, no schema change, no backend source change: the
+spec's click scoped to the header CTA (the "Bank Transactions"
+heading region — one button on EVERY substrate state), and — the
+second finding the sprint's own screenshot capture surfaced — the
+substrate compactor's BANK-TRANSACTION collection gap closed (the
+pre-P74 compactor collected documents/payments/journal entries but
+never banking.bank_transaction, so imported statements survived every
+`make substrate-reset` while the gate printed RESET OK; the
+verification now asserts bank transactions = 0 and the RESET OK line
+names the count — §9's P74 note). The proofs: the remediated spec
+green on the SAME empty substrate (the RED run's state), the FULL
+e2e:full 53/53 from a TRUE canonical reset (the M1+M2 interaction),
+the p53/p55/p46 probes PASS, lint-scripts 0, the backend suite
+1279P/0S unchanged ×2 (the inertness proof — the sprint touches no
+backend file). The CI pipeline GREEN on all four post-P72 pushes
+(read live from the public GitHub API).
 
 This revision
 (2026-12-01, session 166 / P73) was verified on a FULL-RECYCLE fresh

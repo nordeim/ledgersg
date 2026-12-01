@@ -1,5 +1,104 @@
 # LedgerSG — Worklog
 
+## 2026-12-01 — Session 168 / P74 — The E2E Run-Stability Pass (the Banking Statement-Import Spec's Substrate-State Strict-Mode Flake Closed + the Substrate Compactor's Bank-Transaction Collection Gap Closed)
+
+**Base:** `20304685` (main — post-P73, the user's session-167 log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-01_P74.md` · **Report:**
+`docs/REMEDIATION_2026-12-01_P74_REPORT.md` · **Session log:**
+`docs/session_168.md`
+
+### The environment (a FULL-RECYCLE fresh host)
+
+The sandbox was wiped to `download/` + `upload/` only: the repo
+re-cloned at `20304685`, rootless PG 17 re-installed via
+`docs/setup_pg_z.sh`, the `ledgersg` role + both databases re-created
+with `database_schema.sql` re-loaded (§4's counts exact: 30 domain
+tables · 47 NUMERIC(19,4) · 0 audit INSERT policies), Redis
+re-installed rootless (:6379, PONG), the backend venv re-created
+(`/home/z/.venv/bin/python3.12 -m venv` + `pip install -e ".[dev]"`,
+`manage.py check` 0 errors beyond the documented W001), node_modules +
+playwright chromium re-installed, the substrate bootstrapped via the
+§9 bootstrap script + reset to canonical. Every P73 baseline number
+reproduced exactly BEFORE any change — ONE drift, the sprint's own
+finding (backend 1279P/0S ×2 · the p62 probe 5/5 · the p63 probe 4/4 ·
+the p72f3 probe 5/5 · lint-mechanical 0 · lint-scripts 0 · mypy
+823/823 · vitest 795/795 (97 files) + coverage exit 0 · tsc 0 ·
+eslint 0 · build:server green + prod-CSP 5/5 · e2e:full 52/53 — the
+finding · the CI shape 15P/38S · rls_smoke 13/13 · mobile-nav 17/17 +
+the translate probe PASS — the ELEVENTH consecutive sprint · npm audit
+0 + --omit=dev 0 + pip-audit 0 · the schema drift re-check zero (100
+policy rows + table + column surfaces) · the .env.example sweep holds
+· the CI pipeline GREEN live on all four post-P72 pushes).
+
+### The findings, both from the session's own live runs
+
+**P74-M1 (the headline): the banking statement-import e2e spec was
+substrate-state-UNSTABLE.** Its bare role locator resolves to TWO
+"Import Statement" buttons whenever the transactions list is empty —
+the section-header CTA + the empty-state card's own button (the
+intentional twin-button UI three unit-test suites document). Executed
+live: e2e:full 52/53 on the freshly-reset canonical substrate (the
+strict-mode violation + Playwright's DOM snapshot; the two earlier
+banking specs create a bank account and a payment but NO bank
+transaction — the reconcile-import service is the only
+banking.bank_transaction creator — so the empty state renders on any
+clean substrate; every prior live run sat on an already-populated
+list — the P51 run-stability class). The fix: the click scoped to the
+header CTA (the "Bank Transactions" heading region — one button on
+EVERY substrate state; never .first(), which would silently click the
+empty-state button on a populated list). GREEN on the SAME substrate
+(3/3) + the full e2e:full 53/53.
+
+**P74-M2 (surfaced by the sprint's own screenshot capture): the
+substrate compactor never collected BANK TRANSACTIONS.** Imported
+statements survived every `make substrate-reset` while the gate
+printed RESET OK (verified live: 2 rows through a RESET OK — the P58
+journal-blindness class, now on the cash side; the direct M1
+interaction: every post-reset e2e run started on a NON-empty
+transactions substrate, masking the twin-button empty state twice
+over). Fixed RED-first: the reset gate's verification asserts bank
+transactions = 0 + the RESET OK line names the count (RESET OK
+12/0/0-bank-transactions/1417.00); the compactor collects + deletes
+the org's imported statements (the canonical story carries no cash
+side — the same product decision P53 made for payments); the p55
+probe's output regex parses both shapes. RED: "VERIFY FAIL — 2 bank
+transactions survive" on the live state. GREEN: RESET OK with the 0
+count, `banking.bank_transaction` = 0 verified live; the p53/p55/p46
+probes PASS; the FULL e2e:full 53/53 from a TRUE canonical reset (the
+M1+M2 interaction proven together).
+
+### The gate (post-change, the full matrix on the remediated tree)
+
+pytest 1279P/0F/0S ×2 (the backend tree untouched — the inertness
+proof) · the p62/p63/p72f3 probes 5/5 · 4/4 · 5/5 · lint-mech 0 ·
+lint-scripts 0 (incl. the edited substrate scripts) · mypy 823/823 ·
+vitest 795/795 (97 files) ×2 + the coverage ratchet exit 0 · tsc 0 ·
+eslint 0 · build:server green + the prod-CSP smoke 5/5 · e2e:full
+53/53 from a TRUE canonical reset · the CI shape 15P/38S · rls_smoke
+13/13 · mobile-nav 17/17 + the translate probe PASS (the ELEVENTH
+consecutive sprint — NO TailwindCSS v4 bug; the stack at the floor:
+Tailwind 4.2.1 / Next 16.4.6 / React 19.2.3) · the p53/p55/p46
+probes PASS · RESET OK (12/0/0 bank transactions/1417.00) · 8
+screenshots (544-551) DOM-truth asserted + pixel-verified (incl. the
+new twin-button transactions surface — the Import-button count
+asserted == 2 at capture) · the .env.example sweep holds (the P74
+entry logged) · npm audit 0 + --omit=dev 0 · pip-audit 0 · the schema
+drift re-check zero (100 policy rows) · manage.py check clean beyond
+W001 · the docs batch (README badge 2127 re-verified + the rows + the
+P74 milestone · DEPLOYMENT §9 + §16 · the API guide P74 addendum ·
+CLAUDE 2.72.0 / AGENTS / SKILL 2.56.0 / PAD 3.61.0 · .env.example).
+
+### The carry-forward
+
+No Argon2 wiring, no outdated-package upgrades, INFO-48-1/48-2, the
+read-side limit, the cross-spawn 8 + Node floor decision, the pytest
+9.x pin — the standing register unchanged. NEWLY registered this
+sprint: the demo org's bank ACCOUNTS accumulate across e2e runs (the
+compactor's collection is deliberately statement-only; a future
+sprint may choose to collect the e2e-prefixed accounts — a product
+decision). The next natural audit surface: the strict-mode locator
+sweep across every e2e spec's bare role locators.
+
 ## 2026-12-01 — Session 166 / P73 — The Web Dead-Surface Pass (the Five create-next-app Scaffold SVGs Deleted RED-first + the No-Dead-Public-Assets Standing Gate, the Web Manifest's Own No-Dead-Dependencies Gate Institutionalizing the P69 Hand-Walk, and the DEPLOYMENT §9 Truth Pass)
 
 **Base:** `19e730fe` (main — post-P72, the user's session-165 log commit) ·

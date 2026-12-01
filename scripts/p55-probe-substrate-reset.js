@@ -119,8 +119,12 @@ async function demoState() {
 }
 
 function assertResetOutput(stdout) {
+  // P74/E2E-P74-M2: the RESET OK line gained the bank-transaction count
+  // (the canonical story carries no cash side — 0 after a true reset).
+  // The pattern tolerates the pre-P74 shape (no bank segment) so the
+  // probe can parse BOTH the old and the new output contracts.
   const m = (stdout || "").match(
-    /RESET OK — canonical (\d+) documents · (\d+) payments · probe set (\d+) users \/ (\d+) orgs · aged ([\d.]+)/
+    /RESET OK — canonical (\d+) documents · (\d+) payments · (?:\d+ bank transactions · )?probe set (\d+) users \/ (\d+) orgs · aged ([\d.]+)/
   );
   if (!m) return null;
   return { docs: +m[1], payments: +m[2], users: +m[3], orgs: +m[4], aged: m[5] };
