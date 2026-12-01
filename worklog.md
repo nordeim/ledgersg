@@ -1,5 +1,109 @@
 # LedgerSG — Worklog
 
+## 2026-12-01 — Session 154 / P67 — The Last Dead Skip (the H-08 Vacuous Deferral — the Zero-Skip Suite)
+
+**Base:** `861bd152` (main — post-P66, the user's session-log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-01_P67.md` · **Report:**
+`docs/REMEDIATION_2026-12-01_P67_REPORT.md` · **Session log:**
+`docs/session_154.md`
+
+### The environment (a FULL-SURVIVAL recycle — the lightest class ever)
+
+The repo, PG (binaries + data + socket), Redis, the backend venv,
+node_modules AND the entire daemonised stack (:8000, :8001, :3000) all
+SURVIVED — nothing needed re-daemonisation. The substrate was reset to
+canonical and every P66 baseline number reproduced exactly BEFORE any
+change (pytest 1229P/1S · the probes · the lint gates · mypy 859/859 ·
+vitest 786/786 at the P65 ratchet · tsc/eslint 0 · build + prod-CSP
+5/5 · e2e:full 53/53 · CI-shape 15P/38S · rls_smoke 13/13 · mobile-nav
+17/17 + translate PASS · RESET OK 12/0/1417.00).
+
+### The audit (Mode C) — the findings, all from the session's own live probes
+
+**P67-M1 (the headline): the H-08 vacuous deferral.** The suite's ONLY
+remaining skip — described in every P6x report as "the registered H-08
+send_invoicenow deferral (the sanctioned shape)" — was a test whose
+entire body was a docstring plus a sole unconditional `pytest.skip`
+(ZERO assertions, ZERO conditionals: even unskipped it would have
+tested nothing — a distinct, worse class than the P66 dead skips, whose
+bodies carried real assertions). The skip's own text ("send_invoicenow
+returns fabricated success until wired to TransmissionService") was
+stale by 40+ sprints: P5/C-2 wired the real transmission pipeline (the
+PeppolTransmissionLog row at PENDING + the Celery task + the real log
+id) THE SAME DAY the P0 audit registered the H-08 deferral. A fresh AST
+sweep of the whole tests tree for exactly this shape found ONE instance.
+**Proven by execution:** a probe test with the H-08 documented contract
+(queue the real task · return the real log id · the log row at PENDING)
+PASSED before the plan was written.
+
+**P67-M2: the audit-log read-side review — concluded with live
+evidence** (the register's suggested next). A self-set tenant context as
+`ledgersg_app` exposes any org's rows (1,333 audit rows · 27 documents ·
+18 journal entries measured under a rolled-back probe; 0 rows without
+the context — RLS holds) — the caller-settable-GUC ground truth every
+tenant table's SELECT policy carries. Registered as the reviewed
+architectural limit: no API endpoint reads audit.event_log (re-verified
+— only emission writes); a DB-layer closure would need per-table
+SECURITY DEFINER read functions (migration-weight, no current consumer).
+The write side stays fully closed (P64/P65).
+
+**P67-M3:** the docs batch — the corpus truth pass (the README badge
+**2075 = 1236 + 786 + 53** recomputed truthfully; the Backend/Overall
+rows; the P67 milestone section) + DEPLOYMENT §7/§16 + the API guide
+P67 addendum + the `.env.example` P67 zero-drift entry + the screenshots
+488–495.
+
+### The sprint (TDD)
+
+**RED**: the new standing gate `tests/security/test_no_vacuous_skips_
+p67.py` — an AST walk of the tests tree asserting NO test function's
+body may be a docstring plus a sole unconditional `pytest.skip(...)`
+call (the sanctioned shapes — skipif, the conditional runtime skip with
+assertions after the guard — proven tolerated by the gate's own
+parametrized self-tests; the vacuous shape proven flagged) — found the
+H-08 vacuous test on the base tree.
+
+**GREEN — the H-08 test body written to its documented contract**: the
+real Celery task queued, the response's transmission_log_id belonging to
+a real PeppolTransmissionLog row (document_id + org_id + status PENDING),
+the QUEUED response — with the P5/C-2 provenance note in the docstring.
+The suite **1229P/1S → 1236P/0S — the ZERO-SKIP suite**, two
+consecutive runs (1229 + 1 the H-08 test + 6 the gate's own tests).
+
+**T2**: the read-side review recorded with the live numbers (the
+report's M2 section).
+
+**T3**: the docs batch — DEPLOYMENT §7 (1236P/0S + the genealogy) +
+§16 (the revision entry), the API guide P67 addendum (no API-surface
+change; the send-invoicenow contract now pinned by an executing test),
+the `.env.example` P67 entry + the zero-drift sweep, the corpus truth
+pass (README/CLAUDE/AGENTS/SKILL/PAD), the screenshots 488–495
+(DOM-truth asserted + pixel-verified) + the capture/verify scripts.
+
+### The full gate on the remediated tree
+
+backend **1236P/0F/0S** (two consecutive runs) · the p62 probe **5/5**
+· the p63 probe **4/4** · the no-vacuous-skips gate **6/6** (NEW) ·
+`make lint-mechanical` 0 · `make lint-scripts` 0 · `make lint-mypy`
+**859/859** · ruff production 0 · ruff tests E501 0 · vitest
+**786/786 (94 files)** + `test:coverage` exit 0 at the P65 per-glob
+ratchet · tsc 0 · eslint 0 · `npm run build:server` green + **prod-CSP
+5/5** · e2e:full **53/53** · the no-backend CI shape **15P/38S** ·
+rls_smoke **13/13 as `ledgersg_app`** · **mobile-nav 17/17 + the
+translate probe PASS** (the FOURTH consecutive sprint — the standing
+concern: NO TailwindCSS v4 bug) · `make substrate-reset` **RESET OK
+(canonical 12/0/1417.00)** · 8 screenshots (488–495) DOM-truth
+asserted + pixel-verified · the `.env.example` zero-drift sweep · npm
+audit 0.
+
+### Carry-forward
+
+INFO-48-1/48-2 (the migration-weight product decisions) · the
+read-side architectural limit (now registered with evidence) · the
+inherent app-witness residual · the outdated-package register (Django
+6.0.10 → 6.1.3 etc. — deliberate conservatism) · the standing P21–P66
+register otherwise unchanged.
+
 ## 2026-12-01 — Session 152 / P66 — The Dead Rate-Limit Security Matrix (4 Never-Executing Tests, 3 Never-Runnable As Written)
 
 **Base:** `94b87e1f` (main — post-P65, the user's session-log commit) ·
