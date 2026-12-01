@@ -368,13 +368,20 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-01 P68): 1238 passed, 0 failed, 0 skipped
+# expected (post-2026-12-01 P69): 1247 passed, 0 failed, 0 skipped
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
 # over a feature shipped in P5/C-2; its real body now runs + the 6-test
 # no-vacuous-skips standing gate
 # tests/security/test_no_vacuous_skips_p67.py [an AST walk: no test
 # function may be a docstring + a sole unconditional pytest.skip call])
+# (P69: +9 the no-dead-contract-classes standing gate
+# tests/security/test_no_dead_contract_classes_p69.py [a reference walk
+# over the serializer/permission/exception/model/flat-service/middleware
+# seams: no contract-layer def may be zero-referenced — the 27-name
+# register deleted with it, the P68 gate's flat-service-module hole
+# closed]; the deletions remove zero tests [all 27 were never referenced
+# by any test]; at P68 the count was 1238)
 # (P68: +9 the no-dead-service-methods standing gate
 # tests/security/test_no_dead_service_methods_p68.py [a reference walk:
 # no service-layer def may be zero-referenced across the whole tree] −
@@ -1166,6 +1173,38 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
 
+
+This revision
+(2026-12-01, session 158 / P69) was verified on a FULL-SURVIVAL-recycle
+sandbox (the repo, PG, Redis, the venv, node_modules and the daemonised
+dev stack [web :3000 + both backends] all survived; the substrate was
+reset to canonical and every P68 baseline number reproduced exactly
+BEFORE any change). The P69 remediation is DELETION-ONLY — no behavior
+change of any kind, no API-surface change, no schema change (the §19
+v1.2.4 surface is untouched; this deployment guide's §1–§15 flow is
+byte-identical): the sprint closed the dead CONTRACT layer the P68
+gate never walked — 27 zero-reference defs deleted (12 never-routed
+DRF serializer classes + the TrialBalanceEntrySerializer cascade, 4
+never-applied permission classes [security-shaped capability protecting
+nothing], 4 never-raised exception classes, 6 dead model members [the
+abstract SequenceModel no concrete model inherits, the model methods/
+properties no consumer calls, the system-role definitions dict
+duplicated inline by the live role-creation path], the flat-service
+method in the single apps/coa/services.py module the P68 gate's
+directory-only glob never walked, and the never-read contextvar getter
++ its dead store). Two new standing gates pin the class:
+tests/security/test_no_dead_contract_classes_p69.py (backend, the
+whole-tree reference walk over the contract seams, the P68 gate's
+flat-module hole closed) and apps/web/src/__tests__/dead-exports.test.ts
+(web, the symbol tier under the file tier: no fully-dead exported
+symbol — 28 web dead exports deleted incl. the cascades). The suite
+moves 1238P/0S → 1247P/0S (+9 the backend gate; the deletions remove
+zero tests — none of the 27 was ever referenced by any test); vitest
+783 → 786 (+3 the web gate; two consecutive runs); the mypy ratchet
+re-pinned DOWNWARD 849 → 825 (the shrink-only ratchet's documented
+convention); the schema-vs-live drift re-check re-run (99 RLS policies
++ the full pg_dump surface, identical — zero drift). §7's expected
+count updated with the P69 genealogy.
 
 This revision
 (2026-12-01, session 156 / P68) was verified on a FULL-SURVIVAL-recycle

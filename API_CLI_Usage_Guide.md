@@ -183,6 +183,35 @@ today) now returns the creation-recognized slice — an invariant-level fix
 gated by the P48 pytest suite (the release-path entry identity: the payment's
 AR/AP recognition must equal its allocations' base total).
 
+## P69 Addendum — no API-surface change; the dead-contract-layer deletion sprint (2026-12-01, session 158)
+
+**The P69 sprint touched no endpoint, request/response contract, auth
+flow, or schema.** The remediation is DELETION-ONLY — the dead contract
+layer the P68 gate never walked: 27 zero-reference defs deleted (12
+never-routed DRF serializer classes + the TrialBalanceEntrySerializer
+cascade, 4 never-applied permission classes, 4 never-raised exception
+classes, 6 dead model members — the abstract `SequenceModel` no concrete
+model inherits, `AppUser.get_organisations`, `Role.get_system_roles`,
+the `is_locked`/`is_pending`/`gst_filing_periods_per_year` properties,
+`InvoiceDocument.generate_sequence` — the flat-service
+`AccountService.get_account_by_code`, and the never-read
+`get_current_user_id` contextvar getter + its dead store), plus the 28
+fully-dead web exported symbols. **None of the deleted serializer
+classes was ever routed to a view** (the trial-balance/aged/dashboard
+responses this guide documents are built by the live serializers and
+the services' dict returns — the deleted wrappers were never in the
+HTTP path), and the deleted permission classes were never applied by
+any view (the live `permission_classes` wiring is unchanged on every
+documented endpoint), so no HTTP surface this guide documents existed
+through any deleted item. For CLI operators nothing changes. Two new
+standing gates pin the class (the backend contract-seam reference walk
+`tests/security/test_no_dead_contract_classes_p69.py` — which also
+closes the P68 gate's flat-service-module hole — and the web
+symbol-tier walk `src/__tests__/dead-exports.test.ts`). This guide's
+surfaces were re-validated live this session (the login → organisations
+→ documents list → aged AR → dashboard metrics → contacts → payments
+walk, byte-stable against the documented contracts).
+
 ## P68 Addendum — no API-surface change; the dead-seam deletion sprint (2026-12-01, session 156)
 
 **The P68 sprint touched no endpoint, request/response contract, auth

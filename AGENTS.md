@@ -2,9 +2,66 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-01 — P68 remediated; see the sprint-patterns sections
-at the bottom of this file for P0–P67 and the README status table for the
-live numbers. P68 closed the DEAD SEAM — the P0 audit's L-06 register
+Current Status (2026-12-01 — P69 remediated; see the sprint-patterns sections
+at the bottom of this file for P0–P68 and the README status table for the
+live numbers. P69 closed the DEAD CONTRACT LAYER — the seams the P68 gate
+never walked, run on a FULL-SURVIVAL recycle (the repo, PG, Redis, the
+venv, node_modules AND the daemonised dev stack [:3000 + both backends]
+all survived; the substrate reset to canonical and every P68 baseline
+number reproduced exactly BEFORE any change). M1 (the headline, every
+deletion PROVEN DEAD by the session's own live reference sweeps): 27
+zero-reference defs on the contract seams — 12 never-routed DRF
+serializer classes (GSTCalculationResponseSerializer,
+DocumentGSTSummarySerializer, F5BoxDataSerializer, DocumentSummarySerializer,
+JournalEntryUpdateSerializer, the two same-named TrialBalanceSerializers
+[journal + coa] + the TrialBalanceEntrySerializer cascade,
+AccountBalanceSerializer, EntryTypeSerializer, AccountHierarchySerializer,
+AccountTypeSerializer, TokenResponseSerializer), 4 never-applied
+permission classes (CanManageUsers, CanManageCoA, CanExportData, ReadOnly
+— security-shaped capability protecting nothing), 4 never-raised
+exception classes (UnbalancedEntryError, PeriodClosedError,
+GSTCalculationError, InsufficientFunds), 6 dead model members (the
+abstract SequenceModel no concrete model inherits, AppUser.get_organisations,
+Role.get_system_roles — its OWNER/MANAGER/VIEWER dict duplicated inline
+by the live _assign_owner_role, FiscalPeriod.is_locked,
+UserOrganisation.is_pending, Organisation.gst_filing_periods_per_year,
+the InvoiceDocument.generate_sequence cascade), the flat-service
+AccountService.get_account_by_code (in apps/coa/services.py — the
+single-file service module the P68 gate's directory-only glob never
+walked: the seam hole), and the never-read get_current_user_id
+contextvar getter + its dead store. Two NEW standing gates pin the
+class, both RED-first: tests/security/test_no_dead_contract_classes_p69.py
+(the whole-tree reference walk over the serializer/permission/exception/
+model/flat-service/middleware seams — RED the 27-name register → GREEN
+0; the convention skips grow by the DRF get_*/validate_* naming
+dispatch, the Django manager convention and the DRF permission pair,
+each verified live) and src/__tests__/dead-exports.test.ts (the web
+SYMBOL tier under the P68 file tier — no fully-dead exported symbol;
+RED 24 findings → GREEN 0; the Next.js convention exports — metadata
+et al — the explicit skip set). M2 (the web mirror): 28 fully-dead
+exported symbols deleted (the runtime helpers formatNumber/truncateText/
+sleep/formatBankAccountName/formatTransactionAmount/Date/formatPaymentAmount/
+getPaymentMethodDisplay, the never-called factories, the dead type
+aliases, SkeletonStat/SkeletonList, the format.ts pair + the barrel
+re-export + the PaymentMethod/bankTransactionInputSchema cascades);
+the 64 export-only symbols (the shadcn vendored surface + the hooks'
+file-local interfaces) are the kept convention. The suite 1238P/0S →
+1247P/0S (+9 the backend gate — the deletions remove zero tests); vitest
+783 → 786 (+3 the web gate, two consecutive runs); the mypy ratchet
+re-pinned DOWNWARD 849 → 825. M2: the standing audits re-walked — the
+mobile-nav verdict holds for the SIXTH consecutive sprint (NO TailwindCSS
+v4 bug: 17/17 + the translate probe PASS + e2e 53/53 + the CI-shape
+15P/38S), the vitest/playwright suites validated present and CI-wired
+(no gap), the schema-vs-live drift re-check re-run (99 RLS policies +
+the full pg_dump surface, identical), npm audit 0, the p46 marker-reuse
+probe re-PASS. M3: the corpus truth pass (the README badge 2086 = 1247
++ 786 + 53 recomputed honestly, DEPLOYMENT §7/§16, the API guide P69
+addendum [no API-surface change — the deleted serializers were never
+routed; the guide's surfaces re-validated live], the .env.example P69
+zero-drift entry, the screenshots 504–511). The remediation is
+DELETION-ONLY — no behavior change, no API-surface change, no schema
+change (the §19 v1.2.4 surface is untouched). The prior sprint's story
+follows. P68 closed the DEAD SEAM — the P0 audit's L-06 register
 ("Delete; one money type only"), 47 sprints standing, on BOTH stacks, run on
 a FULL-SURVIVAL recycle (the repo, PG, Redis, the venv, node_modules and
 the :3000 web server survived; only the two daemonised backends were

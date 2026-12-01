@@ -1,5 +1,150 @@
 # LedgerSG — Worklog
 
+## 2026-12-01 — Session 158 / P69 — The Dead Contract Layer (Never-Routed Serializers, Never-Applied Permissions, Never-Raised Exceptions, Dead Model Members, the Flat-Service Seam Hole — and the Web Dead-Export Mirror)
+
+**Base:** `c5ff5bfd` (main — post-P68, the user's session-157 log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-01_P69.md` · **Report:**
+`docs/REMEDIATION_2026-12-01_P69_REPORT.md` · **Session log:**
+`docs/session_158.md`
+
+### The environment (a FULL-SURVIVAL recycle again)
+
+The repo, PG (binaries + data + socket), Redis, the backend venv,
+node_modules AND the dev stack (:3000 web + both daemonised backends)
+all SURVIVED; only the re-daemonisations after the backend-gated
+CI-shape run. The substrate was reset to canonical and every P68
+baseline number reproduced exactly BEFORE any change (pytest 1238P/0S ·
+the probes · the lint gates · mypy 849/849 · vitest 783/783 (94 files)
+at the P65 ratchet · tsc/eslint 0 · build + prod-CSP 5/5 · e2e:full
+53/53 · CI-shape 15P/38S · rls_smoke 13/13 · mobile-nav 17/17 +
+translate PASS · RESET OK 12/0/1417.00). The schema-vs-live drift
+re-check re-run: **zero drift** (99 RLS policies byte-identical + the
+full pg_dump surfaces identical after normalising pg_dump's random
+`\restrict` token and the owner-role artifact).
+
+### The audit (Mode C) — the findings, all from the session's own live reference sweeps
+
+**P69-M1 (the headline): the dead contract layer — 27 zero-reference
+names (28 def sites + 2 masked cascades) on the seams the P68 gate
+never walked** (the P68 gate walks services+tasks only). Twelve
+never-routed DRF serializer classes (13 sites — the two same-named
+`TrialBalanceSerializer` siblings, both dead) + the masked
+`TrialBalanceEntrySerializer` cascade (gst `GSTCalculationResponseSerializer`
+/ `DocumentGSTSummarySerializer` / `F5BoxDataSerializer`, invoicing
+`DocumentSummarySerializer`, journal `JournalEntryUpdateSerializer` /
+`TrialBalanceSerializer` / `AccountBalanceSerializer` /
+`EntryTypeSerializer`, coa `AccountHierarchySerializer` /
+`TrialBalanceSerializer` / `AccountTypeSerializer`, core
+`TokenResponseSerializer` — the trial-balance views serialize the coa
+service's dict returns, the auth response is built inline by the view);
+four never-applied permission classes (`CanManageUsers`, `CanManageCoA`,
+`CanExportData`, `ReadOnly` — security-shaped capability protecting
+nothing: the live pattern imports every applied permission); four
+never-raised exception classes (`UnbalancedEntryError`,
+`PeriodClosedError`, `GSTCalculationError`, `InsufficientFunds` — the
+handler dispatches on the `LedgerSGException` base only); six dead model
+members (the abstract `SequenceModel` no concrete model inherits + the
+`InvoiceDocument.generate_sequence` cascade — the P0 audit's own
+duplicate-abstraction note; `AppUser.get_organisations`;
+`Role.get_system_roles` — its OWNER/MANAGER/VIEWER dict duplicated
+inline by the live `_assign_owner_role`; and the three dead properties
+`FiscalPeriod.is_locked` / `UserOrganisation.is_pending` /
+`Organisation.gst_filing_periods_per_year` — surfaced by the gate's own
+RED run after the first hand-probe missed them); the flat-service
+`AccountService.get_account_by_code` in the single `apps/coa/services.py`
+module the P68 gate's directory-only glob never walked (**the seam
+hole**); and the never-read `get_current_user_id` contextvar getter +
+its never-read var + its dead store (the live user-identity mechanism is
+the RLS GUC `SET LOCAL app.current_user_id`).
+
+**P69-M2 (the mirror): the web dead-export seam — 28 fully-dead
+exported symbols deleted.** The plan's 23 (the skeleton pair
+`SkeletonStat`/`SkeletonList`, the `utils.ts` trio, the dead type
+aliases/factories across bank-account/bank-transaction/dashboard/invoice/payment)
++ the format.ts pair `formatMoneyWithCurrency`/`parseMoney` the gate
+caught at RED (their only other occurrence was the schemas-barrel
+re-export — both occurrences export sites) + the three post-deletion
+cascades (`bankTransactionInputSchema` + `BankTransactionInput`,
+`PaymentMethod` — orphaned the moment their only consumers were deleted);
+`sleep` planned but masked in the gate's RED by its own docstring — the
+one false negative, deleted manually with the grep proof. The 64
+export-only symbols (the shadcn vendored surface, the hooks' interfaces)
+kept — the documented convention.
+
+**The standing concerns re-proven:** the mobile-nav verdict (SIXTH
+consecutive sprint: NO TailwindCSS v4 bug — 17/17 + the translate probe
+PASS + e2e:full 53/53 + the CI-shape 15P/38S); the vitest + playwright
+suites validated present and CI-wired (no gap); npm audit 0; the
+p46/p62/p63 probes re-PASS.
+
+### The sprint (TDD, RED-first on BOTH stacks)
+
+**RED (backend):** the new standing gate
+`tests/security/test_no_dead_contract_classes_p69.py` — the P68 gate's
+own algorithm extended to the contract seams (serializers, permissions,
+exceptions, models, middleware) + the flat `apps/*/services.py` modules
+(the hole closed); the tolerance set grown exactly by the
+framework-dispatch conventions verified live (the DRF `get_*`/
+`validate_*` naming dispatch, the Django manager convention, the DRF
+permission pair); self-tests SYNTHETIC-only (the self-contamination
+lesson encoded a second time — the first docstring draft named real dead
+defs and masked real findings). RED on the base tree: **the 27-name/
+28-site register, FAILED for exactly the right reason.**
+
+**RED (web):** the new standing vitest gate
+`src/__tests__/dead-exports.test.ts` — the SYMBOL tier under the P68
+orphan-graph gate's FILE tier: every exported symbol from every non-test
+`src/**` file, whole-corpus token count over all of src + e2e; a symbol
+whose token count ≤ its export-site count is fully dead and flagged; the
+Next.js convention exports (`metadata` et al) the explicit skip set.
+RED on the base tree: **the 24-name register.**
+
+**GREEN:** the deletions — backend 16 files / **371 deletions + 2
+insertions** (pure-removal diffs; the tenant_context closure taken with
+the getter), web 9 files / **310 deletions + 1 insertion** (surgical;
+one greedy-regex over-deletion in bank-transaction.ts caught by the diff
+review, restored and redone precisely) — every gate re-measured: the
+suite **1238P/0S → 1247P/0S** (+9 the backend gate; the deletions
+remove zero tests; two consecutive runs); vitest **783 → 786 (95
+files)** (+3 the web gate; two consecutive runs); the mypy ratchet
+**re-pinned DOWNWARD 849 → 825** (the shrink-only ratchet's documented
+convention); the coverage ratchet exit 0 at the standing P65 floors.
+
+### The full gate on the remediated tree
+
+backend **1247P/0F/0S** (two consecutive runs) · the p62 probe **5/5**
+· the p63 probe **4/4** · the no-dead-service-methods gate (in-suite) ·
+the no-dead-contract-classes gate **9/9** (NEW) · `make lint-mechanical`
+0 · `make lint-scripts` 0 · `make lint-mypy` **825/825** (re-pinned
+DOWNWARD) · ruff production 0 · ruff tests E501 0 · vitest **786/786
+(95 files, the NEW dead-exports gate 3/3)** + `test:coverage` exit 0 at
+the P65 floors · tsc 0 · eslint 0 · `npm run build:server` green +
+**prod-CSP 5/5** · e2e:full **53/53** · the no-backend CI shape
+**15P/38S** · rls_smoke **13/13 as `ledgersg_app`** · **mobile-nav
+17/17 + the translate probe PASS** (the SIXTH consecutive sprint — the
+standing concern: NO TailwindCSS v4 bug) · `make substrate-reset` **RESET
+OK (canonical 12/0/1417.00)** · 8 screenshots (504–511) DOM-truth
+asserted + pixel-verified · the `.env.example` zero-drift sweep (the P69
+entry — all 17 live reads ⊆ the template) · npm audit 0 · the
+schema-vs-live drift re-check **zero drift (99 policies)** ·
+`manage.py check` 0 errors. The docs batch: the README badge **2086 =
+1247 + 786 + 53** recomputed + the Frontend/Backend rows + the P69
+milestone section · DEPLOYMENT §7 (1247) + §16 (the P69 walk) · the API
+guide P69 addendum (no API-surface change; the surfaces re-validated
+live: login → organisations → documents → aged → dashboard → contacts →
+payments, byte-stable) · the corpus headers (CLAUDE 2.67.0 / AGENTS /
+SKILL 2.51.0 / PAD 3.56.0).
+
+### Carry-forward
+
+INFO-48-1/48-2 (the migration-weight product decisions) · the
+read-side architectural limit (registered with evidence) · the
+inherent app-witness residual · the outdated-package register (Django
+6.0.10 → 6.1.3 etc. — deliberate conservatism) · the P24 dormant
+pagination classes + the Celery scaffold + the 64 export-only web
+symbols (the documented keeps) · the standing P21–P68 register otherwise
+unchanged.
+
 ## 2026-12-01 — Session 156 / P68 — The Dead Seam (the P0/L-06 Residue Closed on Both Stacks)
 
 **Base:** `cd3f854d` (main — post-P67, the user's session-155 log commit) ·

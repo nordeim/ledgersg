@@ -1,8 +1,28 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.55.0
+> **Version**: 3.56.0
 > **Last Updated**: 2026-12-01
+> **P69 note**: the dead contract layer closed — the seams the P68 gate never walked: 27
+> zero-reference defs DELETED (every one proven dead by the session's own live reference
+> sweeps; no behavior change, no API-surface change, no schema change — the v1.2.4 §19
+> surface is untouched): 12 never-routed DRF serializer classes (+ the TrialBalanceEntrySerializer
+> cascade), 4 never-applied permission classes, 4 never-raised exception classes, 6 dead model
+> members (the abstract SequenceModel no concrete model inherits, AppUser.get_organisations,
+> Role.get_system_roles, the is_locked/is_pending/gst_filing_periods_per_year properties, the
+> InvoiceDocument.generate_sequence cascade), the flat-service AccountService.get_account_by_code
+> (in the single apps/coa/services.py module the P68 gate's directory-only glob never walked —
+> the seam hole), and the never-read get_current_user_id contextvar getter + its dead store.
+> The web mirror: 28 fully-dead exported symbols deleted (the dead helpers/factories/type
+> aliases + SkeletonStat/SkeletonList + the format.ts pair + the barrel re-export + the
+> PaymentMethod/bankTransactionInputSchema cascades). Two new standing gates pin the class:
+> tests/security/test_no_dead_contract_classes_p69.py (the whole-tree reference walk over the
+> contract seams — the P68 gate's flat-module hole closed) + src/__tests__/dead-exports.test.ts
+> (the web symbol tier under the P68 file tier). The suite 1238P/0S → 1247P/0S; vitest
+> 783 → 786; the mypy ratchet re-pinned DOWNWARD 849 → 825. The mobile-nav verdict holds for
+> the SIXTH consecutive sprint (NO TailwindCSS v4 bug); the schema-vs-live drift re-check
+> re-run: all 99 RLS policies + the pg_dump surface identical.
+>
 > **P68 note**: the dead seam closed — the P0 audit's L-06 dead-code register executed after 47
 > sprints, on BOTH stacks, DELETION-ONLY (no behavior change, no API-surface change, no schema
 > change; the v1.2.4 §19 surface is untouched): 8 zero-reference service-layer methods
