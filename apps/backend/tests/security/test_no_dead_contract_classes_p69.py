@@ -112,7 +112,8 @@ def _collect_defs(tree: ast.AST, serializer_module: bool) -> list[str]:
                 name = child.name
                 if not (name.startswith("__") and name.endswith("__")):
                     skip = name in CONVENTION_SKIP
-                    if serializer_module and (name.startswith("get_") or name.startswith("validate_")):
+                    drf_dispatch = name.startswith("get_") or name.startswith("validate_")
+                    if serializer_module and drf_dispatch:
                         skip = True
                     # collect: classes only at module level (depth 0);
                     # functions at module level or as methods of a

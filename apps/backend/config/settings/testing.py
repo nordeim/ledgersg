@@ -66,8 +66,6 @@ DATABASES = {
         },
     },
 }
-# Prevent Django from running migrations
-MIGRATE = False
 
 # =============================================================================
 # PASSWORD HASHING (Fast for tests)

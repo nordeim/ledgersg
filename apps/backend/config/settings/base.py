@@ -417,17 +417,6 @@ CONTENT_SECURITY_POLICY_REPORT_ONLY = {
 # See CONTENT_SECURITY_POLICY_REPORT_ONLY above
 
 # =============================================================================
-# DECIMAL / FINANCIAL SETTINGS
-# =============================================================================
-
-# Money precision: 4 decimal places for internal calculations
-MONEY_PRECISION = 4
-DISPLAY_PRECISION = 2
-
-# Default currency for Singapore
-DEFAULT_CURRENCY = "SGD"
-
-# =============================================================================
 # LOGGING
 # =============================================================================
 
