@@ -1,0 +1,62 @@
+# LedgerSG — Remediation Report P75: The Scratch-Substrate Completeness Pass (the rls_smoke's GC-Invisible Mint Domain Closed + the GC's Explicit Delete Order + the Compactor's Bank-Account Collection + the Canonical "Demo Operating" Account)
+
+**Date executed:** 2026-12-01 (session 170) · **Report:** this file, written the same session
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-01_P75.md` · **Base:** `b2b62f96` (main — post-P74, the user's session-169 log commit)
+**Sandbox path:** a FULL-RECYCLE fresh host (the repo re-cloned at `b2b62f96`; the PG binaries survived the recycle but the data dir was partially wiped — the documented partial-survival class, re-initdb'd via `docs/setup_pg_z.sh` with the role + both databases re-created + `database_schema.sql` re-loaded [§4's counts exact]; Redis re-installed rootless, the backend venv + node_modules + playwright chromium re-created, the substrate bootstrapped + reset to canonical) — and every P74 baseline number reproduced exactly BEFORE any change — **ZERO matrix drift** (the findings below are the fresh audit's own, all on the substrate-tooling surface): backend 1279P/0S ×2 · vitest 795/795 (97 files) + coverage exit 0 · tsc 0 · eslint 0 · build + prod-CSP 5/5 · e2e:full 53/53 from a TRUE canonical reset · the CI shape 15P/38S · rls_smoke 13/13 · mobile-nav 17/17 + translate PASS (the TWELFTH consecutive sprint) · mypy 823/823 · npm audit 0 + pip-audit 0 · the p62/p63/p72f3 probes 5/5 · 4/4 · 5/5 · the `.env.example` sweep holds · the CI pipeline GREEN live on all three P74 pushes (read from GitHub's actions page — **the P74 closure read completed**: runs for `db8a3ed6`/`a70214ed`/`b2b62f96` all SUCCESS).
+
+---
+
+## 1. The executed remediation (every finding proven live by this session's own runs + executed RED proofs; all gates re-run after)
+
+### P75-M1 (the headline): the rls_smoke's scratch universe was INVISIBLE to the GC — the mint domain fix + the GC's second criterion + the GC's explicit delete order
+
+`scripts/rls_smoke.py` (the DEPLOYMENT §12.3 runtime-role verification tool, run at least once per sprint) registered its scratch users as `rls_smoke_{run}@example.com` — while the GC (`scripts/gc_probe_orgs.py`) collects only `@ledgersg.example.sg` users. **Verified live: an "RLS Smoke Org" (user + org + contact + bank account + payment + F5) survived every `make substrate-reset` forever, while the RESET OK line printed "probe set 0 users / 0 orgs" — false in fact.** The P54-era tool predates the GC's convention and was never re-examined when the convention crystallized — the P58/P74 blindness family, now at the mint-domain layer.
+
+**The fix (both faces):** (a) the rls_smoke mints under the probe convention domain — `rls_smoke_{run}@ledgersg.example.sg` — so every future run's universe is GC-collectable by construction; (b) the GC's collection gains a SECOND criterion for the accumulated pre-P75 universes: the `rls_smoke_` PREFIX + `@example.com` domain pair (never the bare domain — a real user may legitimately register `@example.com`; the prefix is the tool's own unique signature).
+
+**The fix's own bug hunt (three attempts, each a live lesson):** the first collection attempt hit **`ProtectedError`** — BankAccount's `gl_account` FK is PROTECT and the collector refuses to reorder across the PROTECT edge within the same org-delete bulk; the second hit **`RestrictedError`** — `Payment.bank_account` is RESTRICT. **The GC's docstring had promised "payments before contacts, bank accounts before accounts" since P54 — the code never did it.** The delete order is now explicit: payments → bank accounts → memberships → roles → the org cascade. **GREEN: the standing universe collected (1 user, 1 org, 165 rows incl. cascades, post-state 0/0); the fresh post-fix rls_smoke run (13/13 green) minted under the convention domain and was collected cleanly by a follow-up GC run.**
+
+### P75-M2: the p47/p48 probes' bank-account dependency was satisfied only by UN-RESET e2e mints — the canonical "Demo Operating" account + the compactor's bank-account collection
+
+The p47/p48 probes read `bankAccounts.results[0].id` with no existence check — and the canonical book carried NO bank account (the bootstrap minted none). **The probes only ever worked because the banking e2e spec's un-collected mint survived the reset: an undocumented cross-tool dependency on un-reset state** (the P74-registered bank-account accumulation, investigated to its root). **Executed RED: on a bank-account-free canonical substrate, p47 exits 1 and p48 exits 1** (both "Cannot read properties of undefined (reading 'id')").
+
+**The fix (three coordinated halves):** (a) **the bootstrap's NEW step 3b** mints (create-or-reuse, the same idempotence as every substrate row) the canonical **"Demo Operating"** account on the seeded 1100 bank GL — the canonical story now carries its cash side explicitly, and the probes' dependency is DOCUMENTED CANONICAL STATE; (b) **the compactor collects every NON-canonical bank account** in the demo org (the e2e specs' per-run "E2E Operating <runId>" mints, the P44-era "E2E-P44-BANK" stray — collected in the same atomic block, after the payments delete [their RESTRICT FK] and before the docs/journals); (c) **the reset gate asserts the canonical bank-account world**: exactly ONE account, named "Demo Operating" (the same assertion shape as the documents/payments/bank-transactions checks) + the RESET OK line names the count. **GREEN: p47 PASS + p48 PASS on the canonical state (the executed REDs gone green); the post-e2e reset returns exactly the canonical world** (`RESET OK — canonical 12 documents · 0 payments · 0 bank transactions · 1 bank account(s) · probe set 0 users / 0 orgs · aged 1417.00`); the bootstrap re-run is idempotent (reuse, not duplicate).
+
+### P75-M3: the reset gate's probe-set query gained the same union as the GC
+
+The reset's verification counted probe users/orgs by the SAME single-suffix criterion — so the M1 finding made its printed claim false too. The query now carries the same union (the convention domain OR the `rls_smoke_`-prefix pair), and "probe set 0 users / 0 orgs" is true in fact. The p55 probe's RESET-OK regex already tolerates the new bank-account segment (the P74 tolerant-regex precedent extended once more — it parses every historical output shape).
+
+### The stability proofs (the full matrix on the remediated tree)
+
+**e2e:full 53/53 from the remediated canonical reset** (the statement-import spec's twin-button path + the bank-account dialog spec's per-run mint, all through the remediated substrate cycle) · the post-e2e reset returns exactly the canonical world (the stray mints collected, "Demo Operating" surviving) · the p53 compaction probe PASS · the p55 reset probe PASS · the p46 marker-reuse probe PASS (the two-run contract) · the p47/p48 probes PASS on the canonical state · rls_smoke 13/13 (on the new mint domain) + its mint collected by the GC · `make lint-scripts` 0 + `make lint-mechanical` 0 (the edited scripts) · the mypy ratchet 823/823 unchanged · **the backend suite 1279P/0S ×2 UNCHANGED + the web suite 795/795 (97 files) ×2 UNCHANGED — the inertness proofs (the sprint touches no production file)** · tsc 0 · eslint 0 · coverage exit 0 · build:server green + the prod-CSP smoke 5/5 · the CI shape 15P/38S · **mobile-nav 17/17 + the translate probe PASS — the TWELFTH consecutive sprint, re-proven POST-change on the remediated tree** · npm audit 0 + `--omit=dev` 0 + pip-audit 0.
+
+### P75-M4: the corpus truth pass + the docs batch
+
+- **README:** the badge 2127 re-verified (unchanged); the Frontend row's P75 note; the Overall row brought to **P0–P75**; the new P75 milestone section.
+- **DEPLOYMENT.md:** §9's substrate-reset block gains the P75 note (the full canonical world named in the RESET OK line; the GC's rls_smoke class + explicit delete order); §12.3's rls_smoke note (the new mint domain — the run universe is GC-collectable); §16's revision entry (the P75 walk prepended).
+- **API_CLI_Usage_Guide.md:** the P75 addendum — no API-surface change; the live surfaces re-validated (login 200 → organisations 1 → **the bank-accounts list carrying the canonical "Demo Operating"**).
+- **`.env.example`:** the zero-drift sweep re-verified + the P75 entry (no new environment variable).
+- **The corpus headers:** CLAUDE.md 2.72.0 → 2.73.0 + the status line (the P74 story preserved); AGENTS.md's P75 status block prepended; `ledgersg_SKILL.md` 2.56.0 → 2.57.0 + the P75 project_state; PAD 3.61.0 → 3.62.0 + the P75 note.
+- **The screenshots:** 8 captures on the remediated canonical substrate (`docs/screenshots/552-559_*_session170.png` — the standing surfaces + **the banking accounts tab carrying the canonical "Demo Operating" account (the P75 surface)**, the mobile-nav drawer open), each DOM-truth asserted before capture + pixel-verified (1280×800 / 375×667, non-blank, unique md5) + the capture/verify scripts under `scripts/`.
+
+## 2. The P75 gate (measured on the remediated tree, every number executed)
+
+pytest **1279P/0F/0S × 2** (the backend tree untouched — the inertness proof) · the p62 probe **5/5** · the p63 probe **4/4** · the p72f3 probe **5/5** · `make lint-mechanical` 0 · `make lint-scripts` 0 (incl. the edited substrate scripts) · `make lint-mypy` **823/823 (unchanged)** · vitest **795/795 (97 files) × 2** + `test:coverage` exit 0 · tsc 0 · eslint 0 · `build:server` green + the prod-CSP smoke **5/5** · **e2e:full 53/53 from the remediated canonical reset** · the no-backend CI shape **15P/38S** · rls_smoke **13/13 as `ledgersg_app`** (on the new mint domain, its universe GC-collected after) · **mobile-nav 17/17 + the translate probe PASS (the TWELFTH consecutive sprint — the standing concern: NO TailwindCSS v4 bug)** · the p46/p47/p48/p53/p55 probes PASS · RESET OK (**canonical 12 documents · 0 payments · 0 bank transactions · 1 bank account(s) · probe set 0 users / 0 orgs · aged 1417.00 — the full canonical world named**) · 8 screenshots (552–559) DOM-truth asserted + pixel-verified · the `.env.example` zero-drift sweep (the P75 entry logged) · **npm audit 0 + `npm audit --omit=dev` 0 · pip-audit 0** · `manage.py check` 0 errors beyond the documented W001 · **the after-push CI verification (the actions-page read — the rate-limit-proof path proven this session)**.
+
+## 3. What P75 deliberately did not do (the carry-forward)
+
+- **No Argon2 wiring** (the standing product decision — the hash-migration-on-next-login story).
+- **No outdated-package upgrades** (the register stands — each move its own decision).
+- INFO-48-1 + INFO-48-2 (the migration-weight product decisions) — carried. The read-side architectural limit (registered P67) — unchanged. The cross-spawn 8 major + the CI Node floor — the joint decision carried. The pytest 9.1/9.2 major pin decision — carried.
+- The e2e specs' per-run "E2E Operating" mints are now COLLECTED (M2) but still minted per run — a future product decision may switch the banking spec to reuse the canonical account (a spec-shape change; not this sprint's scope).
+- **The bank-account register note from P74 is CLOSED** (the P74 report §3's "newly registered" item — collected + canonical this sprint).
+
+## 4. Confidence labels
+
+- **The M1 finding: proven by execution** (the surviving universe verified by psql through a RESET OK; the GC's RED → the three-attempt delete-order hunt → the GREEN collection; the fresh mint collected cleanly).
+- **The M2 finding: proven by execution** (the p47/p48 RED exits on the bank-account-free substrate; the bootstrap mint + the compactor collection + the gate assertion → GREEN; the post-e2e reset returning exactly the canonical world).
+- **The M3 finding: proven by execution** (the false 0/0 claim reproduced; the union query in place; the p55 probe parsing every output shape).
+- **The mobile-nav verdict: proven by execution** (the 17/17 audit + the translate probe + the e2e specs + the CI shape — the twelfth consecutive sprint, re-proven POST-change).
+- **The CI-pipeline status: proven by execution** (the P74 pushes' conclusions read live from GitHub's actions page — the badge-free, rate-limit-proof path).
+- **The remediation: proven by execution** (the full matrix re-measured on the remediated tree; two consecutive backend + web runs).
+- **The after-push CI run: to be verified** (the standing closure step — the actions-page read after the push; recorded in the session log's closure section).

@@ -205,9 +205,44 @@ def main() -> int:
                 f"{bank_txns} bank transactions survive (canonical 0 — "
                 "the compactor's imported-statement collection)"
             )
+        # P75/TOOLING-P75-M2 — the CANONICAL BANK-ACCOUNT assertion: the
+        # canonical story carries exactly ONE bank account, the
+        # bootstrap-minted "Demo Operating" (the p47/p48 probes'
+        # documented dependency). The pre-P75 gate never looked at
+        # banking.bank_account — the same blindness class as the P74
+        # bank-transaction assertion: the reset printed RESET OK while
+        # the e2e specs' per-run "E2E Operating <runId>" strays
+        # accumulated forever (verified live: strays survived every
+        # reset). The compactor's P75 collection keeps only the
+        # canonical account.
+        from apps.core.models import BankAccount as _BankAccount
 
-    # the probe set
-    probe_users = AppUser.objects.filter(email__iendswith=PROBE_EMAIL_SUFFIX)
+        demo_bank_accounts = _BankAccount.objects.filter(org=org)
+        if demo_bank_accounts.count() != 1 or not demo_bank_accounts.filter(
+            account_name="Demo Operating"
+        ).exists():
+            names = list(
+                demo_bank_accounts.values_list("account_name", flat=True)[:5]
+            )
+            problems.append(
+                f"the canonical bank-account world is wrong: "
+                f"{demo_bank_accounts.count()} accounts {names} "
+                "(canonical: exactly 1, named 'Demo Operating')"
+            )
+
+    # the probe set (P75/TOOLING-P75-M3: the SAME union as the GC — the
+    # convention domain AND the rls_smoke's legacy prefix+domain pair,
+    # so "probe set 0/0" is true in fact; the pre-P75 single-suffix
+    # query printed 0/0 while a probe-minted org stood in the DB)
+    from django.db.models import Q as _Q
+
+    probe_users = AppUser.objects.filter(
+        _Q(email__iendswith=PROBE_EMAIL_SUFFIX)
+        | _Q(
+            email__istartswith="rls_smoke_",
+            email__iendswith="@example.com",
+        )
+    )
     probe_orgs = set(
         UserOrganisation.objects.filter(user__in=probe_users).values_list("org_id", flat=True)
     )
@@ -224,12 +259,20 @@ def main() -> int:
         return 1
 
     docs_count = 12
-    bank_txns_count = BankTransaction.objects.filter(
-        org=org
-    ).count() if demo and org is not None else 0
+    bank_txns_count = (
+        BankTransaction.objects.filter(org=org).count() if demo and org is not None else 0
+    )
+    # P75: the bank-account segment — 1 on the canonical world (the
+    # bootstrap-minted "Demo Operating"; the gate asserts it above)
+    from apps.core.models import BankAccount as _BA
+
+    bank_accounts_count = (
+        _BA.objects.filter(org=org).count() if demo and org is not None else 0
+    )
     print(
         f"RESET OK — canonical {docs_count} documents · 0 payments · "
         f"{bank_txns_count} bank transactions · "
+        f"{bank_accounts_count} bank account(s) · "
         f"probe set {probe_users.count()} users / {len(probe_orgs)} orgs · "
         f"aged {CANONICAL_NETTED:.2f}"
     )

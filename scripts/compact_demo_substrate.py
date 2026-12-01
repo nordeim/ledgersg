@@ -110,7 +110,7 @@ def resolve_org(email: str):
 
 def collect_fodder(org):
     """The signature-based deletion sets (documents, payments, bank
-    transactions, journal entries)."""
+    transactions, non-canonical bank accounts, journal entries)."""
     docs = InvoiceDocument.objects.filter(
         org=org, lines__description__istartswith="e2e"
     ).distinct()
@@ -126,6 +126,25 @@ def collect_fodder(org):
     # decision the P53 compaction already made for payments (the demo
     # book's cash side is e2e-minted, never canonical).
     bank_txns = BankTransaction.objects.filter(org=org)
+    # P75/TOOLING-P75-M2: the NON-canonical bank accounts join the
+    # collection. The canonical story carries exactly ONE — the
+    # bootstrap-minted "Demo Operating" on the 1100 GL (the P75 fix: the
+    # p47/p48 probes' bank-account dependency, previously satisfied only
+    # by un-reset e2e mints, is now DOCUMENTED CANONICAL STATE). Every
+    # other account in the demo org is a stray mint (the banking e2e
+    # spec's per-run "E2E Operating <runId>", the P44-era "E2E-P44-BANK",
+    # any manual test account) — pre-P75 they accumulated forever (the
+    # P74-registered gap, executed live: strays survived every RESET OK).
+    # The FK order is the collector's own: payments fall first in the
+    # delete phase (their bank_account RESTRICT), then the accounts.
+    from apps.core.models import BankAccount
+
+    canonical_bank_accounts = BankAccount.objects.filter(
+        org=org, account_name="Demo Operating"
+    )
+    stray_bank_accounts = BankAccount.objects.filter(org=org).exclude(
+        id__in=canonical_bank_accounts.values("id")
+    )
     je_ids = set()
     for p in payments:
         if p.journal_entry_id:
@@ -157,6 +176,7 @@ def collect_fodder(org):
         docs,
         payments,
         bank_txns,
+        stray_bank_accounts,
         JournalEntry.objects.filter(org=org, id__in=je_ids),
     )
 
@@ -181,13 +201,14 @@ def models_q_for_partners(ids):
 
 
 def compact(org, dry_run: bool) -> int:
-    docs, payments, bank_txns, entries = collect_fodder(org)
+    docs, payments, bank_txns, stray_bank_accounts, entries = collect_fodder(org)
     allocations = PaymentAllocation.objects.filter(payment__in=payments)
     lines = sum(d.lines.count() for d in docs)
     print(
         f"[compactor] org {org.name}: {docs.count()} fodder documents ({lines} lines) · "
         f"{payments.count()} payments ({allocations.count()} allocations) · "
         f"{bank_txns.count()} bank transactions · "
+        f"{stray_bank_accounts.count()} stray bank accounts · "
         f"{entries.count()} journal entries"
     )
     for d in docs.order_by("document_number"):
@@ -225,6 +246,13 @@ def compact(org, dry_run: bool) -> int:
         # (1) payments — their allocations CASCADE, and no document
         #     falls while an allocation still points at it (RESTRICT)
         deleted_payments, _ = payments.delete()
+        # (1b) the STRAY bank accounts (P75/TOOLING-P75-M2) — AFTER the
+        #     payments (their bank_account FK is RESTRICT; the payments
+        #     are gone) and BEFORE anything that might touch the GL
+        #     accounts (their gl_account FK is PROTECT but points at
+        #     seeded CoA rows that are never collected). The canonical
+        #     "Demo Operating" account is excluded by the collection.
+        deleted_stray_accounts, _ = stray_bank_accounts.delete()
         # (2) the fodder documents — their lines CASCADE,
         #     related_document/journal_entry SET_NULL on the survivors
         #     (none of the canonical rows reference fodder)
@@ -325,7 +353,12 @@ def compact(org, dry_run: bool) -> int:
     sweep_cache_keys(org)
     # the after-state (the canonical contract)
     _final_report(
-        org, deleted_docs, deleted_payments, deleted_bank_txns, deleted_entries
+        org,
+        deleted_docs,
+        deleted_payments,
+        deleted_bank_txns,
+        deleted_stray_accounts,
+        deleted_entries,
     )
     return 0
 
@@ -390,11 +423,18 @@ def sweep_cache_keys(org) -> None:
 
 
 def _final_report(
-    org, deleted_docs, deleted_payments, deleted_bank_txns, deleted_entries
+    org,
+    deleted_docs,
+    deleted_payments,
+    deleted_bank_txns,
+    deleted_stray_accounts,
+    deleted_entries,
 ) -> None:
     """The after-state report (the canonical contract) — kept as its own
     helper so compact() reads as: collect -> delete -> recompute -> sweep
     -> report."""
+    from apps.core.models import BankAccount
+
     remaining = list(
         InvoiceDocument.objects.filter(org=org)
         .order_by("document_number")
@@ -402,17 +442,20 @@ def _final_report(
     )
     remaining_payments = Payment.objects.filter(org=org).count()
     remaining_bank_txns = BankTransaction.objects.filter(org=org).count()
+    remaining_bank_accounts = BankAccount.objects.filter(org=org).count()
     remaining_jes = JournalEntry.objects.filter(org=org).count()
     print(
         f"[compactor] deleted: {deleted_docs} documents (+lines), "
         f"{deleted_payments} payments (+allocations), "
         f"{deleted_bank_txns} bank transactions, "
+        f"{deleted_stray_accounts} stray bank accounts, "
         f"{deleted_entries} journal entries (+lines)"
     )
     print(
         f"[compactor] canonical state: {len(remaining)} documents "
         f"({', '.join(remaining)}) · {remaining_payments} payments "
         f"· {remaining_bank_txns} bank transactions "
+        f"· {remaining_bank_accounts} bank account(s) "
         f"· {remaining_jes} journal entries"
     )
 

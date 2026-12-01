@@ -594,9 +594,27 @@ bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 # transactions (the statement-import e2e spec mints a row per run;
 # pre-P74 they survived every reset while the gate printed RESET OK),
 # the verification asserts bank transactions = 0, and the RESET OK
-# line names it:
+# line names it.
+#
+# P75/TOOLING-P75-M1+M2 — the scratch-substrate COMPLETENESS pass:
+# (1) the canonical world now carries exactly ONE bank account — the
+#     bootstrap's step 3b mints (create-or-reuse) the canonical "Demo
+#     Operating" on the 1100 GL, the p47/p48 probes' bank-account
+#     dependency is documented canonical state (pre-P75 it was
+#     satisfied only by un-reset e2e mints), and the compactor
+#     collects every NON-canonical account in the demo org;
+# (2) the rls_smoke (§12.3) now mints under the probe convention
+#     domain @ledgersg.example.sg, so its whole scratch universe is
+#     GC-collectable (the pre-P75 @example.com mints accumulated
+#     forever — verified live: an "RLS Smoke Org" survived every
+#     reset); the GC also collects the accumulated pre-P75 universes
+#     (the rls_smoke_-prefix criterion) and its delete order is now
+#     explicit: payments -> bank accounts -> org cascade (the
+#     RESTRICT/PROTECT web, hit live);
+# (3) the RESET OK line names the full canonical world:
 #   RESET OK — canonical 12 documents · 0 payments · 0 bank
-#   transactions · probe set 0 users / 0 orgs · aged 1417.00
+#   transactions · 1 bank account(s) · probe set 0 users / 0 orgs ·
+#   aged 1417.00
 #
 # P54/E2E-P54-M1 — the probe-org GC: the standing-gate probes (p50/p51/
 # p52) mint per-run scratch users+orgs (self-signed
@@ -1060,6 +1078,12 @@ python ../../scripts/rls_smoke.py --base http://127.0.0.1:8001
 # (201 — the C-1 regression) → contact → invoice → approve (journal posts
 # under RLS) → bank account → payment+allocation → F5 compute
 #
+# P75/TOOLING-P75-M1 — the smoke mints its scratch user under the probe
+# convention domain (@ledgersg.example.sg), so the whole run universe
+# (user, org, contact, bank account) is collected by
+# `make substrate-reset`'s GC step (pre-P75 it minted @example.com —
+# invisible to the GC and accumulating forever on a dev host).
+#
 # P64/BE-M1 — while you are on the app role, close the loop on the audit
 # policy too: the smoke's own login audit rows + the §18 scoped policies.
 # A live login through the :8001 instance must land its LOGIN audit row
@@ -1203,6 +1227,50 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
 
+
+This revision
+(2026-12-01, session 170 / P75) was verified on a FULL-RECYCLE fresh
+host (the sandbox wiped to download/ + upload/ only: the repo
+re-cloned at b2b62f96, the PG binaries survived but the data dir was
+partially wiped — the documented partial-survival class, re-initdb'd
+via docs/setup_pg_z.sh; the ledgersg role + both databases re-created +
+database_schema.sql re-loaded [§4's counts re-verified exact], Redis
+re-installed rootless, the backend venv re-created, node_modules +
+playwright chromium re-installed) — so the §1–§11 path ran end-to-end
+from nothing AGAIN, the fifth full-recycle verification of the guide's
+own story, and every P74 baseline number reproduced exactly BEFORE any
+change (backend 1279P/0S ×2 · vitest 795/795 (97 files) · tsc 0 ·
+eslint 0 · the coverage ratchet exit 0 · build:server green + the
+prod-CSP smoke 5/5 · e2e:full 53/53 from a TRUE canonical reset · the
+CI shape 15P/38S · rls_smoke 13/13 · mobile-nav 17/17 + the translate
+probe PASS — the TWELFTH consecutive sprint · mypy 823/823 · npm audit
+0 + pip-audit 0 · the .env.example sweep holds) — ZERO matrix drift;
+the sprint's findings were all on the SUBSTRATE-TOOLING surface (the
+audit seam this sprint). The P75 remediation is the SCRATCH-SUBSTRATE
+COMPLETENESS pass — no behavior change, no API-surface change, no
+schema change, no backend source change, no web source change: (1) the
+rls_smoke's mint moved to the probe convention domain + the GC gained
+the rls_smoke_-prefix criterion for the accumulated pre-P75 universes
++ the GC's delete order is now explicit (payments -> bank accounts ->
+org cascade — the RESTRICT/PROTECT web, hit live on the first
+collection attempt); (2) the bootstrap's NEW step 3b mints the
+canonical "Demo Operating" bank account (the p47/p48 probes'
+bank-account dependency is DOCUMENTED CANONICAL STATE, previously
+satisfied only by un-reset e2e mints — executed RED: both probes exit
+1 on a bank-account-free substrate) + the compactor collects every
+non-canonical bank account + the reset gate asserts exactly one
+canonical account; (3) the reset's probe-set query gained the same
+union as the GC (the "probe set 0/0" claim true in fact). The proofs:
+the GC collected the standing rls_smoke universe (165 rows incl.
+cascades), p47/p48 GREEN on the canonical state, e2e:full 53/53 from
+the remediated reset with the post-run reset returning exactly the
+canonical world (RESET OK — 12 documents · 0 payments · 0 bank
+transactions · 1 bank account(s) · probe set 0/0 · aged 1417.00), the
+p53/p55/p46 probes PASS, the backend suite 1279P/0S unchanged ×2 + the
+web suite 795/795 unchanged ×2 (the inertness proofs — the sprint
+touches no production file). The CI pipeline GREEN on all three P74
+pushes (verified live from GitHub's actions page — the P74 closure
+read completed this session).
 
 This revision
 (2026-12-01, session 168 / P74) was verified on a FULL-RECYCLE fresh

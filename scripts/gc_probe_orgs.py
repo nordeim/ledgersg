@@ -73,9 +73,34 @@ from apps.core.models import (  # noqa: E402
 
 PROBE_EMAIL_SUFFIX = "@ledgersg.example.sg"
 
+# P75/TOOLING-P75-M1 — the SECOND collection criterion: the rls_smoke's
+# historical mints. The pre-P75 rls_smoke registered its users as
+# rls_smoke_<hex>@example.com — a domain the suffix criterion can never
+# safely collect broadly (a REAL user may legitimately register
+# @example.com), so the pair is the tool's own unique signature: the
+# rls_smoke_ PREFIX (no human signs up as rls_smoke_<8-hex>@example.com)
+# AND the @example.com domain (the pre-P75 mint shape). The rls_smoke
+# itself now mints under the probe convention domain (its P75 fix), so
+# this criterion exists to collect the ACCUMULATED pre-P75 universes —
+# verified live: a "RLS Smoke Org" survived every make substrate-reset
+# while the RESET OK line printed "probe set 0/0" (false in fact).
+RLS_SMOKE_PREFIX = "rls_smoke_"
+RLS_SMOKE_LEGACY_DOMAIN = "@example.com"
+
 
 def probe_users_qs(min_age_days: float = 0):
-    qs = AppUser.objects.filter(email__iendswith=PROBE_EMAIL_SUFFIX)
+    # P75/TOOLING-P75-M1: the UNION of the two probe signatures — the
+    # convention domain AND the rls_smoke's legacy prefix+domain pair
+    # (the accumulated pre-P75 universes; see RLS_SMOKE_PREFIX above).
+    from django.db.models import Q
+
+    qs = AppUser.objects.filter(
+        Q(email__iendswith=PROBE_EMAIL_SUFFIX)
+        | Q(
+            email__istartswith=RLS_SMOKE_PREFIX,
+            email__iendswith=RLS_SMOKE_LEGACY_DOMAIN,
+        )
+    )
     if min_age_days:
         from datetime import timedelta
 
@@ -231,7 +256,28 @@ def main() -> int:
             # while a Role references it) — so the memberships fall first,
             # then the org's roles, then the org itself (whose cascade
             # takes every other org-scoped row in the collector's
-            # dependency order)
+            # dependency order).
+            #
+            # P75/TOOLING-P75-M1b — the BankAccount PROTECT face, hit live
+            # on the first rls_smoke-universe collection: BankAccount's
+            # org CASCADE puts it in the org-delete batch, but its
+            # gl_account FK is PROTECT and points at an Account in the
+            # SAME batch — the collector's can-fast-delete check refuses
+            # to reorder across the PROTECT edge when the referencing row
+            # arrives in the same bulk (ProtectedError: "Cannot delete
+            # some instances of Organisation ... 'Account.org'" — the
+            # org delete can never complete while a bank account still
+            # holds its GL account). And Payment.bank_account is
+            # RESTRICT — the payments must fall BEFORE the bank accounts
+            # (RestrictedError, hit live on the second attempt). The
+            # docstring always promised "payments before contacts, bank
+            # accounts before accounts"; the code never did it. The full
+            # explicit order: payments -> bank accounts -> memberships ->
+            # roles -> the org cascade.
+            from apps.core.models import BankAccount, Payment
+
+            Payment.objects.filter(org__in=orgs).delete()
+            BankAccount.objects.filter(org__in=orgs).delete()
             UserOrganisation.objects.filter(org__in=orgs).delete()
             Role.objects.filter(org__in=orgs).delete()
             deleted_org_rows, _ = orgs.delete()

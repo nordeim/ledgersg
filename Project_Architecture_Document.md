@@ -1,8 +1,17 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.61.0
+> **Version**: 3.62.0
 > **Last Updated**: 2026-12-01
+> **P75 note**: the scratch-substrate completeness pass (no behavior
+> change, no API-surface change, no schema change, no backend source
+> change, no web source change — the sprint is scripts/-tooling only:
+> the rls_smoke's mint domain, the GC's collection criterion + explicit
+> delete order, the bootstrap's canonical "Demo Operating" bank account
+> [step 3b], the compactor's non-canonical bank-account collection, the
+> reset gate's canonical-world assertions; the backend suite 1279P/0S x2
+> and the web suite 795/795 x2 unchanged — the inertness proofs).
+
 > **P74 note**: the e2e run-stability pass (no behavior change, no
 > API-surface change, no schema change, no backend source change — the
 > backend tree is untouched by the sprint, 1279P/0S x2 the inertness

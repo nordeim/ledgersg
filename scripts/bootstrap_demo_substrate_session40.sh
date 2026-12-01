@@ -80,6 +80,38 @@ if [ -z "$PATCH_ID" ] || [ "$PATCH_ID" = "None" ]; then
 fi
 echo "[substrate] step 3 — contact OK ($CONTACT_ID)"
 
+# ---- Step 3b: the canonical bank account (P75/TOOLING-P75-M2) -----------
+# The canonical story carries exactly ONE bank account — "Demo Operating"
+# on the seeded 1100 bank GL. Pre-P75 the demo org carried NONE: the
+# p47/p48 probes' bank-account dependency (bankAccounts.results[0]) was
+# satisfied only by un-reset e2e mints (an undocumented cross-tool
+# dependency on un-reset state — executed RED: with the canonical
+# bank-account-free state both probes exit 1). The compactor's P75 fix
+# collects every NON-"Demo Operating" account; this step makes the
+# canonical one (create-or-reuse, the same idempotence as every other
+# substrate row).
+BANK_GL_ID=$(jsonget "$(curl -s "$API/accounts/?is_bank=true" -H "Authorization: Bearer $TOKEN")" \
+  'next((a["id"] for a in (d.get("results") or [])), "")')
+if [ -z "$BANK_GL_ID" ] || [ "$BANK_GL_ID" = "None" ]; then
+  echo "FAIL: no bank GL account (is_bank=true) — the CoA seed is incomplete"
+  exit 1
+fi
+BANK_LIST_JSON=$(curl -s "$API/banking/bank-accounts/?is_active=true" -H "Authorization: Bearer $TOKEN")
+DEMO_BANK_ID=$(jsonget "$BANK_LIST_JSON" \
+  'next((a["id"] for a in (d.get("results") or []) if a.get("account_name")=="Demo Operating"), "")')
+if [ -z "$DEMO_BANK_ID" ] || [ "$DEMO_BANK_ID" = "None" ]; then
+  BANK_BODY=$(curl -s -X POST "$API/banking/bank-accounts/" "${AUTH[@]}" \
+    -d "{\"account_name\":\"Demo Operating\",\"bank_name\":\"Development Bank\",\"account_number\":\"0011-223344\",\"currency\":\"SGD\",\"gl_account\":\"$BANK_GL_ID\"}")
+  DEMO_BANK_ID=$(jsonget "$BANK_BODY" 'd.get("id","")')
+  if [ -z "$DEMO_BANK_ID" ] || [ "$DEMO_BANK_ID" = "None" ]; then
+    echo "FAIL: the canonical bank-account creation was rejected — $BANK_BODY"
+    exit 1
+  fi
+  echo "[substrate] step 3b — bank account OK ($DEMO_BANK_ID, created)"
+else
+  echo "[substrate] step 3b — bank account OK (reused: Demo Operating)"
+fi
+
 # ---- Step 4: one invoice + one credit note, both APPROVED (journal posted)
 REVENUE_ID=$(jsonget "$(curl -s "$API/accounts/?is_active=true" -H "Authorization: Bearer $TOKEN")" \
   'next((a["id"] for a in (d.get("results") or []) if a["code"]=="4100" and a["account_type"]=="REVENUE"), "")')

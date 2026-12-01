@@ -1,5 +1,111 @@
 # LedgerSG — Worklog
 
+## 2026-12-01 — Session 170 / P75 — The Scratch-Substrate Completeness Pass (the rls_smoke's GC-Invisible Mint Domain Closed + the GC's Explicit Delete Order + the Compactor's Bank-Account Collection + the Canonical "Demo Operating" Account)
+
+**Base:** `b2b62f96` (main — post-P74, the user's session-169 log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-01_P75.md` · **Report:**
+`docs/REMEDIATION_2026-12-01_P75_REPORT.md` · **Session log:**
+`docs/session_170.md`
+
+### The environment (a FULL-RECYCLE fresh host)
+
+The sandbox was wiped to `download/` + `upload/` only: the repo
+re-cloned at `b2b62f96`; the PG binaries survived but the data dir was
+partially wiped (the documented partial-survival class — `FATAL:
+could not open directory "pg_notify"`), re-initdb'd via
+`docs/setup_pg_z.sh` with the `ledgersg` role + both databases
+re-created + `database_schema.sql` re-loaded (§4's counts exact: 30
+domain tables · 47 NUMERIC(19,4)); Redis re-installed rootless
+(:6379, PONG); the backend venv re-created (`manage.py check` 0
+errors beyond the documented W001); node_modules + playwright
+chromium re-installed; the substrate bootstrapped + reset to
+canonical. Every P74 baseline number reproduced exactly BEFORE any
+change — ZERO matrix drift (backend 1279P/0S ×2 · the p62 probe 5/5 ·
+the p63 probe 4/4 · the p72f3 probe 5/5 · lint-mechanical 0 ·
+lint-scripts 0 · mypy 823/823 · vitest 795/795 (97 files) + coverage
+exit 0 · tsc 0 · eslint 0 · build:server green + prod-CSP 5/5 ·
+e2e:full 53/53 from a TRUE canonical reset · the CI shape 15P/38S ·
+rls_smoke 13/13 · mobile-nav 17/17 + the translate probe PASS — the
+TWELFTH consecutive sprint · npm audit 0 + --omit=dev 0 + pip-audit 0
+· the .env.example sweep holds · the CI pipeline GREEN live on all
+three P74 pushes — the P74 closure read COMPLETED via GitHub's
+actions HTML page, the rate-limit-proof path: the sandbox's egress IP
+is rate-limited on the public API, but the actions page carries the
+run conclusions; all three P74 runs SUCCESS).
+
+### The findings, all from the session's own live probes + executed REDs
+
+**P75-M1 (the headline): the rls_smoke's scratch universe was
+INVISIBLE to the GC.** It minted `rls_smoke_{run}@example.com` while
+the GC collects only `@ledgersg.example.sg` — verified live: an "RLS
+Smoke Org" (user + org + contact + bank account + payment + F5)
+survived every `make substrate-reset` forever while the RESET OK line
+printed "probe set 0 users / 0 orgs" (false in fact; the P58/P74
+blindness family at the mint-domain layer). Fixed on both faces: the
+mint moved to the probe convention domain + the GC gained the
+`rls_smoke_`-prefix criterion for the accumulated pre-P75 universes
+(never the bare @example.com domain — a real user may legitimately
+hold it). The fix surfaced a GC delete-order bug (the docstring
+promised "payments before contacts, bank accounts before accounts"
+since P54 — the code never did it): the first collection attempt hit
+ProtectedError (BankAccount's PROTECT gl_account FK), the second
+RestrictedError (Payment's RESTRICT bank_account FK); the order is
+now explicit: payments → bank accounts → memberships → roles → the
+org cascade. GREEN: the standing universe collected (165 rows incl.
+cascades, post-state 0/0); the fresh post-fix rls_smoke run (13/13)
+minted under the convention domain and was collected cleanly.
+
+**P75-M2: the p47/p48 probes' bank-account dependency was satisfied
+only by UN-RESET e2e mints.** Both probes read
+`bankAccounts.results[0].id` with no existence check; the canonical
+book carried NO bank account (executed RED: both exit 1 on a
+bank-account-free canonical substrate). The fix: the bootstrap's NEW
+step 3b mints (create-or-reuse) the canonical "Demo Operating"
+account on the 1100 GL + the compactor collects every NON-canonical
+bank account in the demo org (the e2e specs' per-run mints + the
+P44-era stray) + the reset gate asserts exactly ONE canonical
+account. GREEN: p47/p48 PASS on the canonical state; e2e:full 53/53
+from the remediated reset; the post-e2e reset returns exactly the
+canonical world (RESET OK — 12 documents · 0 payments · 0 bank
+transactions · 1 bank account(s) · probe set 0/0 · aged 1417.00).
+
+**P75-M3: the reset gate's probe-set query gained the same union as
+the GC** — "probe set 0/0" true in fact; the p55 probe's RESET-OK
+regex parses every historical output shape (the P74 tolerant-regex
+precedent extended).
+
+### The gate (post-change, the full matrix on the remediated tree)
+
+pytest 1279P/0F/0S ×2 (the backend tree untouched — the inertness
+proof) · the p62/p63/p72f3 probes 5/5 · 4/4 · 5/5 · lint-mech 0 ·
+lint-scripts 0 · mypy 823/823 · vitest 795/795 (97 files) ×2 + the
+coverage ratchet exit 0 · tsc 0 · eslint 0 · build:server green + the
+prod-CSP smoke 5/5 · e2e:full 53/53 from the remediated canonical
+reset · the CI shape 15P/38S · rls_smoke 13/13 (new domain) ·
+mobile-nav 17/17 + the translate probe PASS (the TWELFTH consecutive
+sprint, re-proven POST-change — NO TailwindCSS v4 bug; the stack at
+the floor: Tailwind 4.2.1 / Next 16.4.6 / React 19.2.3) · the
+p46/p47/p48/p53/p55 probes PASS · RESET OK (12/0/0 bank
+transactions/1 bank account/1417.00 — the full canonical world named)
+· 8 screenshots (552-559) DOM-truth asserted + pixel-verified (incl.
+the new canonical bank-account surface) · the .env.example sweep
+holds (the P75 entry logged) · npm audit 0 + --omit=dev 0 ·
+pip-audit 0 · the docs batch (README badge 2127 re-verified + the
+rows + the P75 milestone · DEPLOYMENT §9/§12.3/§16 · the API guide
+P75 addendum [the bank-accounts list carrying the canonical account —
+live-verified] · CLAUDE 2.73.0 / AGENTS / SKILL 2.57.0 / PAD 3.62.0 ·
+.env.example).
+
+### The carry-forward
+
+No Argon2 wiring, no outdated-package upgrades, INFO-48-1/48-2, the
+read-side limit, the cross-spawn 8 + Node floor decision, the pytest
+9.x pin — the standing register unchanged. The P74-registered
+bank-account item is CLOSED this sprint (collected + canonical).
+Newly registered: the e2e banking spec's per-run "E2E Operating"
+mint is now collected but still minted per run — a future product
+decision may switch it to reuse the canonical account.
+
 ## 2026-12-01 — Session 168 / P74 — The E2E Run-Stability Pass (the Banking Statement-Import Spec's Substrate-State Strict-Mode Flake Closed + the Substrate Compactor's Bank-Transaction Collection Gap Closed)
 
 **Base:** `20304685` (main — post-P73, the user's session-167 log commit) ·

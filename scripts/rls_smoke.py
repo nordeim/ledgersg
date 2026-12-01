@@ -21,6 +21,14 @@ invoice → approve → payment receive/allocate → F5 compute — every step
 
 Deterministic idempotency: each run mints a unique email/uen, so the
 script can run repeatedly against the same stack.
+
+P75/TOOLING-P75-M1: the mint domain is the PROBE convention
+(@ledgersg.example.sg) so every run's scratch universe — the user, the
+org, the contact, the bank account — is GC-collectable by construction
+(scripts/gc_probe_orgs.py collects that domain; the pre-P75
+@example.com mint was invisible to the GC and accumulated forever —
+verified live: a "RLS Smoke Org" survived every make substrate-reset
+while the RESET OK line printed "probe set 0/0").
 """
 
 import argparse
@@ -55,7 +63,9 @@ def main():
         return 1
 
     # 1. register (public route, NULL tenant context)
-    email = f"rls_smoke_{run}@example.com"
+    # P75/TOOLING-P75-M1: the probe-convention domain — GC-collectable
+    # (the pre-P75 @example.com mint was invisible to the GC)
+    email = f"rls_smoke_{run}@ledgersg.example.sg"
     r = s.post(
         f"{api}/auth/register/",
         json={"full_name": "RLS Smoke", "email": email, "password": f"smoke-{run}-pass12"},

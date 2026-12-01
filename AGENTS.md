@@ -2,6 +2,60 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-01 — P75 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P74 and the README status table for the
+live numbers. P75 was the SCRATCH-SUBSTRATE COMPLETENESS pass, run on a
+FULL-RECYCLE fresh host (the sandbox wiped to download/ + upload/ only:
+the repo re-cloned at b2b62f96, the PG binaries survived but the data
+dir was partially wiped — the documented partial-survival class,
+re-initdb'd via docs/setup_pg_z.sh; the ledgersg role + both databases
+re-created + database_schema.sql re-loaded, Redis re-installed rootless,
+the venv + node_modules + playwright chromium re-created, the substrate
+bootstrapped + reset to canonical) and every P74 baseline number
+reproduced exactly BEFORE any change — ZERO matrix drift; the findings
+were all on the substrate-tooling surface. The findings + remediation:
+(1) P75-M1 — the rls_smoke's scratch universe was INVISIBLE to the GC
+(it minted rls_smoke_<hex>@example.com while the GC collects only
+@ledgersg.example.sg; verified live: an "RLS Smoke Org" survived every
+make substrate-reset forever while the RESET OK line printed "probe
+set 0 users / 0 orgs" — false in fact). Fixed on both faces: the
+rls_smoke now mints under the probe convention domain + the GC gained
+a second criterion for the accumulated pre-P75 universes (the
+rls_smoke_ prefix + @example.com domain pair — never the bare domain,
+which a real user may legitimately hold). The fix also surfaced and
+closed a GC delete-order bug: the first collection attempt hit
+ProtectedError (BankAccount's PROTECT gl_account FK), the second
+RestrictedError (Payment's RESTRICT bank_account FK) — the docstring
+always promised "payments before contacts, bank accounts before
+accounts" but the code never did it; the order is now explicit
+(payments -> bank accounts -> org cascade). GREEN: the standing
+universe collected (165 rows incl. cascades, post-state 0/0); the
+fresh post-fix mint collected cleanly too. (2) P75-M2 — the p47/p48
+probes' bank-account dependency (bankAccounts.results[0].id, no
+existence check) was satisfied only by un-reset e2e mints; the
+canonical book carried NO bank account (executed RED: both probes
+exit 1 on a bank-account-free canonical substrate). The fix: the
+bootstrap's NEW step 3b mints (create-or-reuse) the canonical "Demo
+Operating" account on the 1100 GL + the compactor collects every
+non-canonical bank account in the demo org + the reset gate asserts
+exactly ONE canonical account. GREEN: p47/p48 PASS on the canonical
+state; e2e:full 53/53 from the remediated reset with the post-run
+reset returning exactly the canonical world (RESET OK — canonical 12
+documents · 0 payments · 0 bank transactions · 1 bank account(s) ·
+probe set 0 users / 0 orgs · aged 1417.00). (3) P75-M3 — the reset
+gate's probe-set query gained the same union as the GC (the "probe set
+0/0" claim true in fact). The proofs: backend 1279P/0S UNCHANGED x2 +
+vitest 795/795 (97 files) UNCHANGED x2 (the inertness proofs — the
+sprint touches no production file), tsc/eslint 0, the coverage ratchet
+exit 0, build:server green + the prod-CSP smoke 5/5, the CI shape
+15P/38S, rls_smoke 13/13 (on the new mint domain), the
+p46/p47/p48/p53/p55 probes PASS, lint-mech 0 + lint-scripts 0, mypy
+823/823, the mobile-nav verdict holds for the TWELFTH consecutive
+sprint — NO TailwindCSS v4 bug (re-proven POST-change), the CI
+pipeline GREEN on all three P74 pushes (read live from GitHub's
+actions page — the P74 closure read completed), npm audit 0 +
+pip-audit 0, the .env.example sweep holds.)
+
 Current Status (2026-12-01 — P74 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P73 and the README status table for the
 live numbers. P74 was the E2E RUN-STABILITY pass, run on a FULL-RECYCLE
