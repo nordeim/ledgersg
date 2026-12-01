@@ -118,6 +118,55 @@ evidence) · the standing carry-forward register (INFO-48-1/48-2, the
 read-side limit, the cross-spawn 8 + Node floor, the pytest 9.x
 major).
 
+### The follow-ups 1-3 (the post-push CI loop — closed at the ROOT CAUSE)
+
+The "suggested next" above executed across the session's pushes: the
+**after-push verification** (the runs' conclusions read live from the
+public GitHub API) showed the backend/frontend/e2e jobs GREEN from the
+first post-P72 push (the ubuntu-24.04 runner pin + the bounded retry
+closed the chromium-install class — verified by run #290's own jobs
+table) but the security-scan job's pip-audit step **still failing
+deterministically on all three post-push runs (#289/#290/#291)**. The
+loop:
+
+**Follow-up 1** (run #289's failure classified as the network-flake
+class): one bounded retry `pip-audit || (sleep 20 && pip-audit)` —
+run #290 still failed. **Follow-up 2** (the tool-version theory): the
+audit tools exact-pinned `pip-audit==2.10.1 bandit==1.9.4` — run #291
+STILL failed. **The lesson both follow-ups encode:** the finding was
+never in the repo's tree.
+
+**Follow-up 3 — the root cause, proven this session:** the job had NO
+setup-python and NO venv, so `pip-audit` ran in ENVIRONMENT mode over
+the runner's SYSTEM python — and environment mode audits EVERY
+installed distribution, including the pip/setuptools/wheel trio the
+ubuntu image bakes into that python at image-build time. The evidence
+chain: (1) the exact CI install command re-built fresh from real
+PyPI audits **0 findings / exit 0** on both python 3.12 AND 3.13 (the
+repo's 121-package tree is clean); (2) the PyPI per-version advisory
+API probed directly: the image-baked trio's era versions ALL carry
+live advisories today (`setuptools <=80.0.0`, `wheel <=0.45.1`, `pip
+<=26.1` — only the current releases are clean), so the gate was
+failing on packages the repo never asked for; (3) the `--upgrade pip`
+line fixes only pip itself — setuptools/wheel stay image-baked and
+stay flagged. **The fix:** the audit scope is now exactly the repo's
+tree — `actions/setup-python@v5` (3.12, the suite's own version) +
+the runner pinned to `ubuntu-24.04` (the e2e job's precedent) + the
+install AND audit routed through a FRESH `.audit-venv` (a 3.12 venv
+seeds only pip, upgraded to the current clean release first — the
+image-baked trio never enters the audit). **RED-first:** the new
+`scripts/p72f3-probe-ci-audit-scope.py` (the p63 wiring-probe idiom —
+a REAL YAML walk) ran **RED 2/5** on the pre-fix workflow → **GREEN
+5/5** after (S1 the YAML control, S2 the pinned setup-python, S3 the
+venv-mediated install+audit, S4 the pinned runner, S5 the tooling
+discipline regression-guarded). The new CI steps rehearsed locally
+byte-exact: the venv install + `pip-audit` **exit 0** + `bandit`
+report written (692KB valid JSON). The gates re-run: p63 probe 4/4 ·
+lint-mechanical 0 · lint-scripts 0 (the new probe's own F541 caught by
+the gate and fixed before commit — the shipped-gate lesson, third
+time) · the ci.yml edited regions byte-verified by Python reads · the
+workflow version comment 1.2.6 → 1.2.7.
+
 ## 2026-12-01 — Session 162 / P71 — The Dependency-Health + Dead-Migration-Surface Pass (the pytest Advisory PYSEC-2026-1845 Closed In-Range, the Dead Migration Surface Deleted RED-first + the Migration-Surface Standing Gate, and the URL/Route-Table Walk Closed Empty)
 
 **Base:** `c0552f92` (main — post-P70, the user's session-161 log commit) ·

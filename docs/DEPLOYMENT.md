@@ -1230,7 +1230,19 @@ tests; two consecutive runs on the venv re-created from the cleaned
 manifest); the mypy ratchet 823/823 unchanged; the mobile-nav verdict
 holds for the NINTH consecutive sprint — NO TailwindCSS v4 bug.
 §7's expected count is the only step-level edit (1270 -> 1279 with the
-P72 genealogy).
+P72 genealogy). The post-push follow-up loop closed the security-scan
+job's pip-audit step at its ROOT CAUSE (three pushes' runs read live:
+the audit ran on the runner's SYSTEM python — pip-audit's environment
+mode audits every installed distribution, and the ubuntu image bakes
+its own pip/setuptools/wheel there [all image-era versions carry live
+advisories; the repo's own tree audits 0, re-proven on both python
+3.12 and 3.13] — so the gate failed on packages the repo never asked
+for): the job now runs actions/setup-python@v5 with 3.12 + the runner
+pinned to ubuntu-24.04 + the install AND audit routed through a fresh
+.audit-venv (the audited scope is exactly the project tree + the
+pinned tooling), guarded RED-first by
+scripts/p72f3-probe-ci-audit-scope.py (5/5; the ci.yml version
+comment 1.2.7).
 
 This revision
 (2026-12-01, session 162 / P71) was verified on a FULL-RECYCLE fresh
