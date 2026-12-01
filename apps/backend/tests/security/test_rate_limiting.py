@@ -2,92 +2,78 @@
 Test rate limiting for authentication and banking endpoints.
 
 SEC-002 Remediation: Security tests for rate limit enforcement.
+
+P66: the three behavioral tests in this module were hard-skipped since
+their writing ("Requires Redis running") and NEVER executed — while Redis
+is the testing cache backend itself (`config/settings/testing.py:84` →
+redis://localhost:6379/1, up in the sandbox and as the ci.yml redis:7
+service). The register/login bodies pass unchanged once run; the DRF
+throttle test needed its four latent defects fixed (the wrong URL shape,
+the pre-constraint BankAccount payload, the DRF import-time
+class-attribute binding that `override_settings(REST_FRAMEWORK=...)`
+cannot rebind, and the counter isolation). The standing gate
+`tests/security/test_no_dead_skips_p66.py` now pins the class-level
+lesson: no unconditional @pytest.mark.skip may land again.
 """
 
 import uuid
 
 import pytest
-from django.contrib.auth.hashers import make_password
+from django.core.cache import cache
 from django.test import override_settings
 from rest_framework import status
-from rest_framework.test import APIClient
+from rest_framework.throttling import UserRateThrottle
 
-from apps.core.models import AppUser, BankAccount, Organisation, Role, UserOrganisation
+from apps.banking.views import BankAccountListView
+from apps.core.models import BankAccount
 
 pytestmark = pytest.mark.django_db
 
 
-@pytest.fixture
-def api_client():
-    """Unauthenticated API client."""
-    return APIClient()
+def _redis_cache_client():
+    """The raw Redis client behind the default (testing) cache, or None."""
+    try:
+        return cache._cache.get_client(write=False)  # type: ignore[attr-defined]
+    except AttributeError:
+        return None
 
 
-@pytest.fixture
-def test_user():
-    """Create and return a test user."""
-    user_id = uuid.uuid4()
-    user = AppUser.objects.create(
-        id=user_id,
-        email=f"ratelimit_test_{user_id.hex[:8]}@example.com",
-        full_name="Rate Limit Test User",
-        is_active=True,
-    )
-    user.password = make_password("testpassword123")
-    user.save()
-    return user
+def _redis_cache_available() -> bool:
+    """P66: skip only when Redis is actually unreachable (CI runs it)."""
+    client = _redis_cache_client()
+    if client is None:
+        return False
+    try:
+        return bool(client.ping())
+    except Exception:
+        return False
 
 
-@pytest.fixture
-def authenticated_client(test_user):
-    """Authenticated API client."""
-    client = APIClient()
-    client.force_authenticate(user=test_user)
-    return client, test_user
+# The Redis key shapes (measured live, P66): django-ratelimit writes
+# `:<db>:ratelimit<md5>` (NO separator after the prefix) and DRF throttling
+# writes `:<db>:throttle_user_<id>` — the globs must be UNanchored (a
+# `ratelimit:*` pattern misses the `:1:` db prefix; caught live).
+_RATE_KEY_PATTERNS = ("*ratelimit*", "*throttle*")
 
 
-@pytest.fixture
-def test_org(test_user):
-    """Test organisation."""
-    org_id = uuid.uuid4()
-    org = Organisation.objects.create(
-        id=org_id,
-        name="Rate Limit Test Org",
-        legal_name="Rate Limit Test Org Pte Ltd",
-        uen="RLTEST01",
-        entity_type="PRIVATE_LIMITED",
-        gst_registered=True,
-        gst_reg_number="M12345678",
-        is_active=True,
-    )
+def _flush_rate_limit_keys():
+    """Isolate the counters: the register window is 5/hour with TTL=3600s —
+    residue from a previous run would 429 request 1 of the next run."""
+    client = _redis_cache_client()
+    if client is None:
+        return
+    for pattern in _RATE_KEY_PATTERNS:
+        keys = client.keys(pattern)
+        if keys:
+            client.delete(*keys)
 
-    owner_role = Role.objects.create(
-        org=org,
-        name="Owner",
-        description="Full access",
-        can_manage_org=True,
-        can_manage_users=True,
-        can_manage_coa=True,
-        can_create_invoices=True,
-        can_approve_invoices=True,
-        can_void_invoices=True,
-        can_create_journals=True,
-        can_manage_banking=True,
-        can_file_gst=True,
-        can_view_reports=True,
-        can_export_data=True,
-        is_system=True,
-    )
 
-    UserOrganisation.objects.create(
-        user=test_user,
-        org=org,
-        role=owner_role,
-        is_default=True,
-        accepted_at="2026-01-01T00:00:00Z",
-    )
-
-    return org
+# P66: the conditional shape — the sanctioned skipif (runs wherever the
+# cache backend is live, skips only on genuine unreachability).
+requires_redis = pytest.mark.skipif(
+    not _redis_cache_available(),
+    reason="Redis unreachable — the rate-limit counters need the cache backend",
+)
 
 
 class TestRateLimitConfiguration:
@@ -203,16 +189,22 @@ class TestRateLimitException:
 
 
 class TestAuthRateLimiting:
-    """Test rate limiting on authentication endpoints."""
+    """Test rate limiting on authentication endpoints (P66: executing).
 
-    @pytest.mark.skip(reason="Requires Redis running - integration test")
+    django-ratelimit consults settings.RATELIMIT_ENABLE at request time
+    (django_ratelimit/core.py:166), so the override_settings below is
+    effective — these bodies PASS once the counters are isolated.
+    """
+
+    @requires_redis
     @override_settings(RATELIMIT_ENABLE=True)
     def test_register_rate_limit_5_per_hour(self, api_client):
         """Registration is limited to 5 per hour per IP."""
+        _flush_rate_limit_keys()
         url = "/api/v1/auth/register/"
 
         payload = {
-            "email": "test@example.com",
+            "email": f"ratelimit_{uuid.uuid4().hex[:8]}@example.com",
             "password": "SecurePass123!",
             "full_name": "Test User",
         }
@@ -227,10 +219,11 @@ class TestAuthRateLimiting:
             else:
                 assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
 
-    @pytest.mark.skip(reason="Requires Redis running - integration test")
+    @requires_redis
     @override_settings(RATELIMIT_ENABLE=True)
     def test_login_rate_limit_10_per_minute(self, api_client):
         """Login is limited to 10 per minute per IP."""
+        _flush_rate_limit_keys()
         url = "/api/v1/auth/login/"
 
         payload = {
@@ -250,33 +243,43 @@ class TestAuthRateLimiting:
 
 
 class TestGlobalThrottling:
-    """Test DRF global throttling on banking endpoints."""
+    """Test DRF throttling on banking endpoints (P66: executing).
 
-    @pytest.mark.skip(reason="Requires Redis running - integration test")
-    @override_settings(
-        REST_FRAMEWORK={
-            "DEFAULT_THROTTLE_CLASSES": [
-                "rest_framework.throttling.UserRateThrottle",
-            ],
-            "DEFAULT_THROTTLE_RATES": {"user": "5/minute"},
-        }
-    )
-    def test_banking_endpoints_throttled(self, authenticated_client, test_org):
-        """Banking endpoints are subject to global throttling."""
-        client, user = authenticated_client
+    The never-could-pass root cause: DRF binds BOTH throttle_classes
+    (rest_framework/views.py:111) and THROTTLE_RATES (throttling.py, read
+    by SimpleRateThrottle.get_rate) as IMPORT-TIME class attributes — the
+    historical @override_settings(REST_FRAMEWORK={...}) shape reloads
+    api_settings but cannot rebind them. The fix patches BOTH class
+    attributes directly (pytest.MonkeyPatch auto-restores them).
+    """
+
+    @requires_redis
+    def test_banking_endpoints_throttled(
+        self, monkeypatch, auth_client, test_organisation, test_accounts
+    ):
+        """Banking endpoints are subject to user throttling (5/minute)."""
+        _flush_rate_limit_keys()
+        monkeypatch.setattr(
+            BankAccountListView, "throttle_classes", [UserRateThrottle]
+        )
+        monkeypatch.setattr(
+            UserRateThrottle, "THROTTLE_RATES", {"user": "5/minute"}
+        )
 
         BankAccount.objects.create(
-            org=test_org,
+            org=test_organisation,
+            gl_account=test_accounts["1200"],
             bank_name="Test Bank",
             account_name="Test Account",
             account_number="1234567890",
             currency="SGD",
+            paynow_type=None,
             is_active=True,
         )
-        url = f"/api/v1/orgs/{test_org.id}/banking/accounts/"
+        url = f"/api/v1/{test_organisation.id}/banking/bank-accounts/"
 
         for i in range(6):
-            response = client.get(url)
+            response = auth_client.get(url)
             if i < 5:
                 assert response.status_code in [
                     status.HTTP_200_OK,

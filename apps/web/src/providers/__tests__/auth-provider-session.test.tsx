@@ -183,22 +183,34 @@ describe("switchOrg persists the choice (P10/M-3)", () => {
     );
 
     // Wait for checkSession to resolve the org list.
-    await waitFor(() => {
-      expect(document.body.textContent).toContain(orgA);
-    });
+    // P66: the explicit timeout — the file's own convention on the
+    // mount-time checks; the 1s default was the registered flake's
+    // margin under coverage instrumentation load (P65's observation).
+    await waitFor(
+      () => {
+        expect(document.body.textContent).toContain(orgA);
+      },
+      { timeout: 3000 }
+    );
 
     holder.switch?.(orgB);
 
-    await waitFor(() => {
-      expect(postMock).toHaveBeenCalledWith(
-        expect.stringContaining("set-default-org"),
-        expect.objectContaining({ org_id: orgB })
-      );
-    });
+    await waitFor(
+      () => {
+        expect(postMock).toHaveBeenCalledWith(
+          expect.stringContaining("set-default-org"),
+          expect.objectContaining({ org_id: orgB })
+        );
+      },
+      { timeout: 3000 }
+    );
     // The local state switches immediately too.
-    await waitFor(() => {
-      expect(document.body.textContent).toContain(orgB);
-    });
+    await waitFor(
+      () => {
+        expect(document.body.textContent).toContain(orgB);
+      },
+      { timeout: 3000 }
+    );
   });
 
   it("a failed persistence POST keeps the local switch (fire-and-forget)", async () => {
@@ -227,15 +239,21 @@ describe("switchOrg persists the choice (P10/M-3)", () => {
       </AuthProvider>
     );
 
-    await waitFor(() => {
-      expect(document.body.textContent).toContain(orgA);
-    });
+    await waitFor(
+      () => {
+        expect(document.body.textContent).toContain(orgA);
+      },
+      { timeout: 3000 }
+    );
 
     holder.switch?.(orgB);
 
-    await waitFor(() => {
-      expect(document.body.textContent).toContain(orgB);
-    });
+    await waitFor(
+      () => {
+        expect(document.body.textContent).toContain(orgB);
+      },
+      { timeout: 3000 }
+    );
     expect(push).not.toHaveBeenCalled();
   });
 });
@@ -287,11 +305,14 @@ describe("selectOrgById selects without list state (P16/FE-H2)", () => {
 
     // The selection fires the persistence POST with the new org id —
     // the exact call the stale switchOrg guard skipped.
-    await waitFor(() => {
-      expect(postMock).toHaveBeenCalledWith(
-        expect.stringContaining("set-default-org"),
-        expect.objectContaining({ org_id: freshOrgId })
-      );
-    });
+    await waitFor(
+      () => {
+        expect(postMock).toHaveBeenCalledWith(
+          expect.stringContaining("set-default-org"),
+          expect.objectContaining({ org_id: freshOrgId })
+        );
+      },
+      { timeout: 3000 }
+    );
   });
 });

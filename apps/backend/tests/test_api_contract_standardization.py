@@ -41,9 +41,15 @@ class TestAPIContractStandardization:
         assert "count" in response.data
         assert isinstance(response.data["results"], list)
 
-    @pytest.mark.skip(reason="Requires coa.account_balance view not present in test DB")
     def test_trial_balance_contract(self, auth_client, test_organisation):
-        """GET /api/v1/{org_id}/accounts/trial-balance/ - Should use 'results' and 'count'."""
+        """GET /api/v1/{org_id}/accounts/trial-balance/ - Should use 'results' and 'count'.
+
+        P66: the historical hard skip ("Requires coa.account_balance view
+        not present in test DB") was STALE — the phantom-view dependency
+        was retired in P0/A-3 (AccountService.get_trial_balance aggregates
+        journal.line ⋈ journal.entry directly); the body passes unchanged
+        once executed (proven live this session).
+        """
         response = auth_client.get(f"/api/v1/{test_organisation.id}/accounts/trial-balance/")
         assert response.status_code == status.HTTP_200_OK
         assert "results" in response.data
