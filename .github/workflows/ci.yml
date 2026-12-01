@@ -406,7 +406,14 @@ jobs:
           # PyPI advisory DB — takes the gating seat (the P71
           # suggested-next, institutionalized as the CI step).
           python -m pip install --upgrade pip
-          pip install -e ".[dev]" pip-audit bandit
+          # P72 follow-up 2: the audit tools PINNED to the versions proven
+          # green (the CI's unpinned resolution can move past the sandbox's;
+          # the pinned tree — exactly the one audited — carries ZERO
+          # advisories per OSV's live batch API, all 121 packages). The
+          # per-sprint pip-audit walk bumps the pin when a newer release
+          # lands (the repo's exact-pin discipline, applied to the CI
+          # tooling).
+          pip install -e ".[dev]" pip-audit==2.10.1 bandit==1.9.4
 
       - name: 🔍 Backend Security Check
         working-directory: ./apps/backend
