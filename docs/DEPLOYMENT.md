@@ -616,6 +616,24 @@ bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 #   transactions · 1 bank account(s) · probe set 0 users / 0 orgs ·
 #   aged 1417.00
 #
+# P77/TOOLING-P77-M1 — the canonical-profile pass:
+# (1) the CANONICAL CONTACT PROFILE is now part of the reset's
+#     contract: the bootstrap's documented "truthful profile" mint
+#     (uen 519234567K · gst_reg_number M9123456X · peppol_id
+#     0195:519234567K · email billing@demotrading.example.sg · blank
+#     phone/address/postal) is RESTORED by the compactor on every
+#     reset and ASSERTED by the gate. The p11 e2e helper
+#     unconditionally PATCHes its own round-trip vector over the same
+#     row on every run (the edit-dialog prefill surface under test —
+#     the spec's PATCH stays BY DESIGN); pre-P77 the reset left p11's
+#     values standing while the gate asserted the contact NAME SET
+#     only — RESET OK printed while the row carried uen T08LL1234A
+#     (verified live — false in fact on the profile surface);
+# (2) the reset heals what it can and the gate catches what it can't:
+#     a drifted profile is restored BEFORE the assertion runs, so
+#     RESET OK implies the canonical profile (psql-verified through
+#     the p11-mutate → reset-restore round trip).
+#
 # P76/TOOLING-P76-M1+M2 — the e2e mint-convention pass:
 # (1) the p10 e2e spec's self-serve register mint now carries the
 #     PROBE CONVENTION DOMAIN (e2e-p10-<stamp>@ledgersg.example.sg),
@@ -1251,6 +1269,52 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
 
+
+This revision
+(2026-12-02, session 174 / P77) was verified on a FULL-RECYCLE fresh
+host (the sandbox wiped the repo + PG's data dir [the documented
+partial-survival class: pg_notify missing under a surviving PG_VERSION
+— the installer's idempotence guard fooled; wiped + re-initdb'd via
+docs/setup_pg_z.sh] + Redis + the venv + node_modules; the repo
+re-cloned at f8cddeb, the ledgersg role + both databases re-created +
+database_schema.sql re-loaded [§4's counts exact: 30 tables · 99
+policies], Redis re-installed rootless, the backend venv re-created
+via the pip-carrying python3.12 + .env from the template [the
+documented two-convention alignment: the role's password set to the
+scripts' ledgersg_secret_to_change AND the backend given its .env so
+both agree], node_modules + chromium re-installed, the substrate
+bootstrapped + reset to canonical) and every P76 baseline number
+reproduced exactly BEFORE any change (backend 1279P/0S ×2 · vitest
+795/795 (97 files) ×2 · tsc 0 · eslint 0 · mypy 823/823 · build:server
+green + the prod-CSP smoke 5/5 · the CI shape 15P/38S · rls_smoke
+13/13 · mobile-nav 17/17 + the translate probe PASS — the FOURTEENTH
+consecutive sprint · the p46 [two-run contract]/p47/p48/p53/p54/p55/
+p58/p62/p63/p72f3 probes PASS · npm audit 0 + --omit=dev 0 + pip-audit
+0 · the .env.example sweep holds · the CI pipeline GREEN live on all
+three P76-era pushes [6378f979/4912216d/f8cddeb — the actions-page
+read]) — ZERO matrix drift; the sprint's finding was on the
+CANONICAL-CONTACT PROFILE surface (the P76-M2 follow-on, one level
+deeper: the gate asserted the contact NAME SET — but never the FIELDS
+on the canonical row). The P77 remediation is the CANONICAL-PROFILE
+pass — no behavior change, no API-surface change, no schema change,
+no backend source change, no web source change, no e2e spec change:
+(1) TWO MINTERS DISAGREED on the canonical contact's profile — the
+bootstrap's documented "truthful profile" (P50/TOOLING-P50-M4+M5: uen
+519234567K · gst_reg_number M9123456X · peppol_id 0195:519234567K)
+vs the p11 e2e helper's UNCONDITIONAL PATCH of its own round-trip
+vector over the same row (uen T08LL1234A et al — executed RED: RESET
+OK printed while the row carried p11's values); (2) the fix rides the
+P75 "Demo Operating" precedent in the RESET layer (the spec's PATCH
+is the surface under test and stays BY DESIGN): the compactor
+RESTORES the bootstrap's mint on every reset (idempotent; the
+non-minted fields phone/address_line_1/postal_code reset to blank,
+the bootstrap's own shape) + the gate ASSERTS the canonical profile
+(a VERIFY FAIL names the drifted fields); the round trip is
+psql-verified (p11 mutates → the reset restores → RESET OK); the
+reset heals what it can, the gate catches what it can't. The RESET OK
+contract is unchanged in shape (12/0/0/1 bank account/the canonical
+contact set/probe set 0/0/1417.00) — but its "canonical world" claim
+is now true in fact on the profile surface too.
 
 This revision
 (2026-12-01, session 172 / P76) was verified on a SURVIVED host at

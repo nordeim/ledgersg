@@ -2,6 +2,43 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-02 — P77 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P76 and the README status table for the
+live numbers. P77 was the CANONICAL-PROFILE pass. The sprint ran on a
+FULL-RECYCLE fresh host (the repo re-cloned at f8cddeb; PG re-initdb'd
+after the documented partial-survival class — pg_notify missing under a
+surviving PG_VERSION; the ledgersg role + both databases + the schema
+re-created [§4's counts exact: 30 tables · 99 policies]; Redis
+re-installed rootless; the venv + node_modules + chromium rebuilt; the
+substrate bootstrapped + reset to canonical) and every P76 baseline
+number reproduced exactly BEFORE any change — ZERO matrix drift. The
+finding + remediation: TWO MINTERS DISAGREED on the canonical
+contact's profile — the bootstrap's documented "truthful profile"
+(P50: uen 519234567K · gst_reg_number M9123456X · peppol_id
+0195:519234567K · email billing@demotrading.example.sg) vs the p11
+e2e helper's UNCONDITIONAL PATCH of its own round-trip vector over
+the same row (uen T08LL1234A et al — the edit-dialog prefill surface
+under test, staying BY DESIGN). The pre-P77 reset gate asserted the
+contact NAME SET only: executed RED — RESET OK printed (exit 0) while
+the canonical row carried p11's mutated profile, the "canonical
+world" claim false in fact on the profile surface. The fix rides the
+P75 "Demo Operating" precedent in the RESET layer: the compactor
+RESTORES the bootstrap's mint on every reset (idempotent; the
+non-minted phone/address/postal fields reset to blank, the
+bootstrap's own shape) + the gate ASSERTS the canonical profile (a
+VERIFY FAIL names the drifted fields). GREEN: the p11-mutate →
+reset-restore round trip psql-verified; a hand-mutated profile is
+healed by the restore before the assertion runs — the reset heals
+what it can, the gate catches what it can't. The standing verdicts:
+mobile-nav 17/17 + translate PASS — the FOURTEENTH consecutive
+sprint, NO TailwindCSS v4 bug (re-proven POST-change); the vitest +
+playwright suites present + CI-wired (no gap, the sixth
+confirmation); the CI pipeline GREEN on all three P76-era pushes
+(actions-page read); backend 1279P/0S UNCHANGED x2 + web 795/795
+UNCHANGED x2 — the inertness proofs; e2e:full 53/53 from the
+remediated canonical reset + the post-e2e reset restoring the
+canonical profile.)
+
 Current Status (2026-12-01 — P76 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P75 and the README status table for the
 live numbers. P76 was the E2E MINT-CONVENTION pass. The audit ran on a

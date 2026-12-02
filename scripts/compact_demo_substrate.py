@@ -297,6 +297,53 @@ def compact(org, dry_run: bool) -> int:
         #      canonical contacts (the bootstrap's row + the three e2e
         #      markers) are excluded by the collection.
         deleted_stray_contacts, _ = stray_contacts.delete()
+        # (2c) the CANONICAL PROFILE restore (P77/TOOLING-P77-M1). The
+        #      bootstrap mints the canonical contact's documented
+        #      "truthful profile" (P50/TOOLING-P50-M4+M5: uen 519234567K
+        #      · gst_reg_number M9123456X · peppol_id 0195:519234567K ·
+        #      email billing@demotrading.example.sg), and the p11 e2e
+        #      helper UNCONDITIONALLY PATCHes its own round-trip vector
+        #      over the same row on every run (uen T08LL1234A et al —
+        #      the edit-dialog prefill surface under test; the spec's
+        #      PATCH stays BY DESIGN). Pre-P77 the reset left p11's
+        #      values standing on the canonical row while the gate
+        #      asserted the NAME SET only — the "canonical world" claim
+        #      was false in fact on the profile surface (verified live:
+        #      RESET OK printed while the row carried T08LL1234A). The
+        #      restore rides the P75 "Demo Operating" precedent: the
+        #      bootstrap's mint IS the canonical state; the reset
+        #      restores it. Idempotent: an already-canonical row is a
+        #      no-op. The fields the bootstrap does NOT mint (phone,
+        #      address_line_1, postal_code — p11's additions) reset to
+        #      the model's blank default, the bootstrap's own shape.
+        #      (The row resolves HERE, in compact()'s scope — the
+        #      collection's canonical_contacts lives in collect_fodder.)
+        canonical_row = Contact.objects.filter(
+            org=org, name="Demo Trading Pte Ltd"
+        ).first()
+        if canonical_row is not None:
+            restored_profile = {
+                "uen": "519234567K",
+                "gst_reg_number": "M9123456X",
+                "peppol_id": "0195:519234567K",
+                "email": "billing@demotrading.example.sg",
+                "phone": "",
+                "address_line_1": "",
+                "postal_code": "",
+            }
+            profile_drift = {
+                f: getattr(canonical_row, f)
+                for f, v in restored_profile.items()
+                if getattr(canonical_row, f) != v
+            }
+            if profile_drift:
+                for f, v in restored_profile.items():
+                    setattr(canonical_row, f, v)
+                canonical_row.save(update_fields=list(restored_profile))
+                print(
+                    f"[compactor] canonical profile restored "
+                    f"(drifted fields: {sorted(profile_drift)})"
+                )
         # (3) the collected journal entries, in TWO PHASES
         #     (P58/BE-P58-C3 — the GC's proven dance): phase 1 deletes
         #     the sources (is_reversed=true) while their partners still

@@ -261,6 +261,45 @@ def main() -> int:
                 "three e2e markers)"
             )
 
+        # P77/TOOLING-P77-M1 — the CANONICAL PROFILE assertion: the
+        # canonical contact's FIELD VALUES must equal the bootstrap's
+        # documented "truthful profile" mint (P50/TOOLING-P50-M4+M5).
+        # The p11 e2e helper unconditionally PATCHes its own round-trip
+        # vector over the row on every run (the edit-dialog prefill
+        # surface under test — the spec's PATCH stays BY DESIGN), and
+        # the pre-P77 gate asserted the NAME SET only: RESET OK printed
+        # while the row carried p11's uen T08LL1234A instead of the
+        # bootstrap's 519234567K (verified live — false in fact on the
+        # profile surface). The compactor's P77 restore brings the row
+        # back to the bootstrap's shape; this assertion keeps the gate
+        # honest about it. The non-minted fields (phone/address/postal
+        # — p11's additions) must be blank, the bootstrap's own shape.
+        canonical_row = demo_contacts.filter(name="Demo Trading Pte Ltd").first()
+        if canonical_row is not None:
+            CANONICAL_PROFILE = {
+                "uen": "519234567K",
+                "gst_reg_number": "M9123456X",
+                "peppol_id": "0195:519234567K",
+                "email": "billing@demotrading.example.sg",
+                "phone": "",
+                "address_line_1": "",
+                "postal_code": "",
+            }
+            profile_drift = {
+                f: getattr(canonical_row, f)
+                for f, v in CANONICAL_PROFILE.items()
+                if getattr(canonical_row, f) != v
+            }
+            if profile_drift:
+                problems.append(
+                    f"the canonical contact's profile is drifted: "
+                    f"{profile_drift} (canonical: the bootstrap's mint "
+                    "— uen 519234567K · gst_reg_number M9123456X · "
+                    "peppol_id 0195:519234567K · email "
+                    "billing@demotrading.example.sg · blank phone/"
+                    "address/postal; the compactor's P77 restore)"
+                )
+
     # the probe set (P75/TOOLING-P75-M3: the SAME union as the GC — the
     # convention domain AND the rls_smoke's legacy prefix+domain pair,
     # so "probe set 0/0" is true in fact; the pre-P75 single-suffix

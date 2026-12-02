@@ -1,5 +1,93 @@
 # LedgerSG — Worklog
 
+## 2026-12-02 — Session 174 / P77 — The Canonical-Profile Pass (the p11 Spec's Unconditional Profile PATCH Over the Canonical Contact Closed + the Reset's Profile Restore + the Gate's Profile Assertion)
+
+**Base:** `f8cddeb` (main — post-P76, the user's session-173 log commits) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-02_P77.md` · **Report:**
+`docs/REMEDIATION_2026-12-02_P77_REPORT.md` · **Session log:**
+`docs/session_174.md`
+
+### The environment (a FULL-RECYCLE fresh host — the third recycle class in a row)
+
+The rebuild rode the documented path end to end: the repo re-cloned
+at `f8cddeb`; PG re-initdb'd via `docs/setup_pg_z.sh` after the
+documented partial-survival class (`pg_notify` missing under a
+surviving `PG_VERSION` — the installer's idempotence guard fooled;
+the stale data dir wiped for a true fresh initdb); the `ledgersg`
+role + both databases re-created + the schema re-loaded (§4's counts
+exact: 30 tables · 99 policies); Redis re-installed rootless (PONG);
+the backend venv re-created via the pip-carrying python3.12 + `.env`
+from the template (the documented two-convention alignment); node_
+modules + chromium re-installed; the stack started; the substrate
+bootstrapped + reset to canonical. The CI closure read verified all
+three P76-era pushes GREEN live (the actions-page path). Every P76
+baseline number reproduced exactly BEFORE any change — ZERO drift
+(backend 1279P/0S ×2 · vitest 795/795 ×2 · tsc/eslint 0 · mypy
+823/823 · build + prod-CSP 5/5 · the CI shape 15P/38S · rls_smoke
+13/13 · mobile-nav 17/17 + translate PASS — the FOURTEENTH
+consecutive sprint · all standing probes PASS · audits 0).
+
+### The finding, from the session's own live probes + executed REDs
+
+The census of the demo org's unnamed surfaces walked the P76-M2
+follow-on to its root: **TWO MINTERS DISAGREE on the canonical
+contact's profile.** The bootstrap mints the documented "truthful
+profile" (P50: uen `519234567K` · gst_reg_number `M9123456X` ·
+peppol_id `0195:519234567K` · email `billing@demotrading.example.sg`),
+while the p11 e2e helper (`p11.spec.ts:115-129`) UNCONDITIONALLY
+PATCHes its own round-trip vector over the same row on every run
+(uen `T08LL1234A` et al — the edit-dialog prefill surface under
+test). **Executed RED, twice:** after a live p11 run the row carried
+p11's values, and `reset_substrate.py` printed RESET OK (exit 0)
+while they stood — the P76 gate asserts the contact NAME SET only,
+so the "canonical world" claim was false in fact on the profile
+surface.
+
+### The remediation (the P75 "Demo Operating" precedent, in the RESET layer — the spec's PATCH stays BY DESIGN)
+
+T1 — the compactor's RESTORE (step 2c: the seven profile fields
+restored to the bootstrap's shape; idempotent; prints the healed
+fields). T2 — the gate's ASSERTION (a VERIFY FAIL names the drifted
+fields). T3 — the GREEN proofs: the first remediated reset healed all
+seven drifted fields → RESET OK; **the round trip in the real flow**
+(p11 re-run → the row carries `T08LL1234A` → the reset → the row
+carries `519234567K` → RESET OK, psql at every step); **the gate's
+teeth both ways** (a hand-mutated uen healed by the restore before
+the assertion — the reset heals what it can, the gate catches what
+it can't). The p53/p54/p55 probes re-PASS; lint-scripts 0.
+
+### The gate (post-change, the full matrix on the remediated tree)
+
+pytest 1279P/0F/0S ×2 (the backend tree untouched) · the p62/p63/
+p72f3 probes 5/5 · 4/4 · 5/5 · lint-mech 0 · lint-scripts 0 · mypy
+823/823 · vitest 795/795 (97 files) ×2 · tsc 0 · eslint 0 ·
+build:server green + the prod-CSP smoke 5/5 · **e2e:full 53/53 from
+the remediated canonical reset + the post-e2e reset restoring the
+canonical profile (psql-verified)** · the CI shape 15P/38S ·
+rls_smoke 13/13 · mobile-nav 17/17 + the translate probe PASS (the
+FOURTEENTH consecutive sprint, re-proven POST-change — NO TailwindCSS
+v4 bug) · the p46/p47/p48/p53/p54/p55/p58/p71 probes PASS · RESET OK
+(12 documents · 0 payments · 0 bank transactions · 1 bank account(s)
+· the canonical contact set with the PROFILE restored and asserted ·
+probe set 0/0 · aged 1417.00) · 8 screenshots (568-575) DOM-truth
+asserted + pixel-verified · the `.env.example` sweep holds (the P77
+entry) · npm audit 0 + pip-audit 0 · the docs batch (README P77
+milestone + the Overall row to P0–P77 · DEPLOYMENT §9/§16 · the API
+guide P77 addendum · CLAUDE 2.75.0 / AGENTS / SKILL 2.59.0 / PAD
+3.64.0).
+
+### The carry-forward
+
+No p11 spec change (the PATCH is the surface under test), no Argon2
+wiring, no outdated-package upgrades, INFO-48-1/48-2, the read-side
+limit, the cross-spawn 8 + Node floor decision, the pytest 9.x pin,
+the banking spec's "E2E Operating" reuse decision — the standing
+register unchanged. The canonical-contact surface is now closed at
+every level (existence P76 · names P76 · fields P77). The next
+natural audit seam: the OTHER canonical rows' field-level contracts
+(the "Demo Operating" bank account's own fields), or the standing
+product decisions.
+
 ## 2026-12-01 — Session 172 / P76 — The E2E Mint-Convention Pass (the p10 Self-Serve Spec's GC-Invisible Register Mint Closed + the GC's Third Criterion + the Canonical Contact World)
 
 **Base:** `eb4070e6` (main — post-P75, the user's session-171 log commit) ·
