@@ -2,6 +2,53 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-02 — P79 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P78 and the README status table for the
+live numbers. P79 was the DEAD-TEST-RUNNER pass. The sprint ran on a
+REBUILT host — the sandbox recycled mid-session (the repo, the PG data
+[P39 partial-survival shape], Redis, the venv and node_modules all gone;
+chromium + the PG deb cache survived) and the full documented §3-§7
+recovery was re-walked (schema into BOTH DBs [30 tables · 99 policies],
+Redis built from source, the venv + node_modules + the matching chromium
+reinstalled, the stack up, the substrate bootstrapped canonical) — every
+P78 baseline number reproduced exactly BEFORE any change: ZERO drift
+(backend 1279P/0S x2 · vitest 795/795 x2 · tsc/eslint 0 · mypy 823/823 ·
+build + prod-CSP 5/5 · the CI shape 15P/38S · rls_smoke 13/13 ·
+mobile-nav 17/17 + translate PASS — the SIXTEENTH consecutive sprint ·
+all standing probes PASS · audits 0). The finding + remediation: the
+TEST-INFRASTRUCTURE surface (audited via the recovery walk itself —
+the session re-derived the §4/§7 bootstrap, then examined the
+ALTERNATIVE path the corpus promises): common/test_runner.py's
+SchemaTestRunner, wired by TEST_RUNNER in config/settings/testing.py
+and documented in AGENTS.md's test section as a working "Alternative"
+to pytest, had ZERO live consumers (pytest never instantiates it —
+conftest's django_db_setup is `pass`; CI never invokes manage.py test)
+and was BROKEN BY CONSTRUCTION: its setup_databases loaded the schema,
+THEN super() tried to re-create the same test database — the
+DuplicateDatabase destroy prompt (executed RED: EOFError exit 1 on any
+real DB test), and a "yes" at the prompt DROPPED the
+§4-pre-initialised DB empty AFTER the runner's own load (the
+load-then-drop ordering wrong by construction). The P71 dead-code
+class, missed by the P71 sweep. The fix: the pure-removal + gate
+pattern — the runner file + the TEST_RUNNER key + the AGENTS.md
+"Alternative" block deleted (no replacement runner built; pytest is
+the single documented path, per DEPLOYMENT §7), and the standing gate
+tests/security/test_no_dead_test_runner_p79.py (the P71 AST-walk
+shape) pins the closure: no LOCAL module may subclass Django's test
+runners, no settings module may assign TEST_RUNNER. The suite 1279 →
+1281 (+2 the gate's tests); the mypy ratchet shrinks 823 → 822/823
+(the runner carried 1 error — the never-grows rule holds with +1
+headroom). The §4 fresh-host path itself was validated by the recovery
+walk (the session's three detours — a wrongly-named test DB, a custom
+app-role password vs the documented CHANGE_ME_IN_PRODUCTION default,
+a LOG_DIR override vs the documented default — were deviations FROM
+the docs, repaired BY the docs: the validation). The standing
+verdicts: mobile-nav 17/17 + translate PASS — the SIXTEENTH
+consecutive sprint, NO TailwindCSS v4 bug (re-proven POST-change);
+the vitest + playwright suites present + CI-wired (no gap, the eighth
+confirmation); the web suite 795/795 UNCHANGED x2 — the inertness
+proof; e2e:full 53/53 from the canonical reset.)
+
 Current Status (2026-12-02 — P78 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P77 and the README status table for the
 live numbers. P78 was the AUDIT-ORPHAN pass. The sprint ran on a SURVIVED
@@ -1693,10 +1740,17 @@ pytest --reuse-db --no-migrations apps/core/tests/test_csp_headers.py
 - `--reuse-db`: Don't recreate database (use pre-initialized DB with schema already loaded)
 - `--no-migrations`: Skip Django migrations (schema already loaded via `database_schema.sql`)
 
-**Alternative:** Use the custom test runner configured in `testing.py`:
-```python
-TEST_RUNNER = "common.test_runner.SchemaTestRunner"
-```
+**P79 note — there is NO alternative runner.** Pre-P79 this section pointed
+at the custom test runner configured in `testing.py`
+(`TEST_RUNNER = "common.test_runner.SchemaTestRunner"`) as an "Alternative" —
+that runner had zero live consumers and was broken by construction (its
+`setup_databases` loaded the schema, then `super()` tried to re-create the
+same database: the `DuplicateDatabase` prompt — `EOFError` under CI — on any
+real DB test, and a "yes" at the prompt DROPPED the pre-initialised test DB
+empty after the load). P79 deleted the module, the settings key and this
+block; `manage.py test` is not this repo's runner (DEPLOYMENT §7) — pytest
+with the flags above is the single documented path, pinned by the standing
+gate `tests/security/test_no_dead_test_runner_p79.py`.
 
 #### Frontend Test Troubleshooting (TanStack Query v5)
 

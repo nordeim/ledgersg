@@ -616,6 +616,21 @@ bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 #   transactions · 1 bank account(s) · probe set 0 users / 0 orgs ·
 #   aged 1417.00
 #
+# P79/SEC — the dead-test-runner deletion (no §9 behavior change; the
+#   note lives here because the §7 "manage.py test is NOT this repo's
+#   runner" line is its contract): common/test_runner.py's
+#   SchemaTestRunner + the TEST_RUNNER key in config/settings/testing.py
+#   are DELETED. The runner had zero live consumers (pytest never
+#   instantiates it — conftest's django_db_setup is `pass`) and was
+#   broken by construction: it loaded the schema, then super() tried
+#   to re-create the same test DB (the DuplicateDatabase destroy
+#   prompt — EOFError under CI; a "yes" DROPPED the pre-initialised
+#   DB empty after the load). The standing gate
+#   tests/security/test_no_dead_test_runner_p79.py pins the closure
+#   (no runner subclass under the backend tree, no TEST_RUNNER
+#   assignment in any settings module). The §7 path is unchanged:
+#   pytest with the §7 export block is the single runner.
+#
 # P78/TOOLING-P78-M1 — the audit-orphan pass:
 # (1) the AUDIT TRAIL is written by DB TRIGGERS (audit.log_change()
 #     on 8 org-scoped tables), not the ORM — and the GC's Django
@@ -1296,6 +1311,49 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
 
+
+This revision
+(2026-12-02, session 177 / P79) was verified on a REBUILT host (the
+sandbox recycled mid-session: repo gone, PG data in the P39
+partial-survival shape, Redis/venv/node_modules gone — chromium + the
+PG deb cache survived; the full documented recovery re-walked: §3
+roles/databases, §4 schema into BOTH DBs [30 tables · 99 policies],
+§5 Redis built from source, §6 the venv, the web node_modules + the
+matching chromium; the stack up, the substrate bootstrapped canonical)
+and every P78 baseline number reproduced exactly BEFORE any change —
+ZERO matrix drift (backend 1279P/0S ×2 · vitest 795/795 (97 files) ×2
+· tsc 0 · eslint 0 · mypy 823/823 · build:server green + the prod-CSP
+smoke 5/5 · the CI shape 15P/38S · rls_smoke 13/13 · mobile-nav 17/17
++ the translate probe PASS — the SIXTEENTH consecutive sprint · the
+p47/p48/p53/p54/p55/p58/p62/p63/p72f3 probes PASS · npm audit 0 +
+--omit=dev 0 + pip-audit 0 · the .env.example sweep holds). The
+sprint's finding was on the TEST-INFRASTRUCTURE surface (the recovery
+walk itself — the session re-derived the §4/§7 bootstrap and then
+audited the ALTERNATIVE path the docs promise): common/test_runner.py's
+SchemaTestRunner, wired by TEST_RUNNER in config/settings/testing.py
+and documented in AGENTS.md as a working "Alternative" to pytest, had
+ZERO live consumers (pytest never instantiates it — conftest's
+django_db_setup is `pass`) and was BROKEN BY CONSTRUCTION — it loaded
+the schema, then super() tried to re-create the same test DB (the
+DuplicateDatabase destroy prompt — executed RED: EOFError exit 1 on
+any real DB test; a "yes" at the prompt DROPPED the §4-pre-initialised
+DB empty AFTER the runner's own load). The P71 dead-code class (the
+scaffold-era pretense that PRESENTS as schema behavior), missed by the
+P71 sweep. The P79 remediation is the pure-removal + gate pattern:
+the runner file + the TEST_RUNNER key + the AGENTS.md "Alternative"
+block deleted (no replacement runner — pytest is the single path, per
+§7); the standing gate
+tests/security/test_no_dead_test_runner_p79.py (the P71 AST-walk
+shape: no LOCAL module may subclass Django's test runners, no
+settings module may assign TEST_RUNNER) pins the closure — the suite
+moves 1279 → 1281 (+2 the gate's own tests); the mypy ratchet shrinks
+823 → 822/823 (the runner carried 1 error; the never-grows rule
+holds with +1 headroom). The §4 fresh-host path itself was validated
+by the recovery walk (the session's three detours — a wrongly-named
+test DB, a custom app-role password vs the documented
+CHANGE_ME_IN_PRODUCTION default [the DEPLOYMENT.md:440 note], a
+LOG_DIR override vs the documented default — were deviations FROM
+the docs, repaired BY the docs: the validation).
 
 This revision
 (2026-12-02, session 176 / P78) was verified on a SURVIVED host (the

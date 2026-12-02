@@ -1,8 +1,16 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.65.0
+> **Version**: 3.66.0
 > **Last Updated**: 2026-12-01
+> **P79 note**: the dead-test-runner deletion (no behavior change, no
+> API-surface change, no schema change, no web source change — the
+> sprint's diffs: common/test_runner.py deleted + the TEST_RUNNER key
+> in config/settings/testing.py + the AGENTS.md "Alternative" block +
+> the new standing gate tests/security/test_no_dead_test_runner_p79.py;
+> the backend suite 1279 → 1281 [+2 the gate], the web suite unchanged
+> — the inertness proof).
+
 > **P78 note**: the audit-orphan pass (no behavior change, no
 > API-surface change, no schema change, no backend source change, no
 > web source change, no e2e spec change — the sprint's diffs: the

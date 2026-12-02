@@ -1,5 +1,104 @@
 # LedgerSG — Worklog
 
+## 2026-12-02 — Session 177 / P79 — The Dead-Test-Runner Pass (the SchemaTestRunner Broken by Construction + Documented as a Working Alternative — Deleted with a Standing Gate)
+
+**Base:** `352839d1` (main — post-P78, the user's session-177 log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-02_P79.md` · **Report:**
+`docs/REMEDIATION_2026-12-02_P79_REPORT.md` · **Session log:**
+`docs/session_178.md`
+
+### The environment (a REBUILT host — the sandbox recycled mid-session)
+
+The repo, the PG data (P39 partial-survival shape), Redis, the venv and
+node_modules all gone; chromium + the PG deb cache survived. The full
+documented §3–§7 recovery re-walked: PG re-initdb'd via
+`docs/setup_pg_z.sh`, the ledgersg roles + both databases created,
+`database_schema.sql` loaded into BOTH (30 tables · 99 policies), Redis
+7.2.5 built from source (PONG), the venv reinstalled (django 6.0.10 ·
+pytest 9.0.3), node_modules + the matching chromium-1208 reinstalled,
+the stack up (backend 200 · web 307), the substrate bootstrapped
+canonical. The recovery's three detours — a wrongly-named `ledgersg_test`
+DB vs the documented `test_ledgersg_dev`; a custom `ledgersg_app`
+password vs the documented `CHANGE_ME_IN_PRODUCTION` default (the
+DEPLOYMENT.md:440 note); a `LOG_DIR` override vs the documented default
+(the `test_production_boot_p11` gate) — were deviations FROM the docs,
+repaired BY the docs. After the corrections: **the baseline reproduced
+every P78 number exactly — ZERO drift** (backend 1279P/0S ×2 · vitest
+795/795 ×2 · tsc/eslint 0 · mypy 823/823 · build + prod-CSP 5/5 · the
+CI shape 15P/38S · rls_smoke 13/13 · mobile-nav 17/17 + translate PASS
+— the SIXTEENTH consecutive sprint · the probes PASS · audits 0).
+
+### The finding, from the session's own live probes + executed REDs
+
+The recovery walk itself became the audit seam — the ALTERNATIVE
+test-runner path the corpus promises: **`common/test_runner.py`'s
+`SchemaTestRunner` (wired by `TEST_RUNNER` in
+`config/settings/testing.py`, documented in AGENTS.md as a working
+"Alternative" to pytest) had ZERO live consumers and was broken by
+construction.** Its `setup_databases` loaded the schema, THEN `super()`
+tried to re-create the same test database — the `DuplicateDatabase`
+destroy prompt (**executed RED: `manage.py test` on a real DB test
+exits 1, `EOFError` under no stdin**), and a "yes" at the prompt DROPS
+the §4-pre-initialised DB empty AFTER the runner's own load (the
+`--noinput` probe demonstrated the drop-empty outcome live). pytest
+never instantiates it (conftest's `django_db_setup` is `pass`); CI
+never invokes `manage.py test`; the P71 dead-code sweep closed the
+migrations surface but missed the runner — the same class (scaffold-era
+pretense that PRESENTS as schema behavior while the real mechanism
+lives elsewhere).
+
+### The remediation (the P71 pure-removal + gate pattern)
+
+The runner file (37 lines) + the `TEST_RUNNER` key + the AGENTS.md
+"Alternative" block deleted (no replacement runner — pytest is the
+single documented path, per DEPLOYMENT §7); the standing gate
+`tests/security/test_no_dead_test_runner_p79.py` (the P71 AST-walk
+shape) pins the closure: no LOCAL module may subclass Django's test
+runners, no settings module may assign `TEST_RUNNER`. **GREEN:** the
+gate 2/2; the suite **1279 → 1281** (+2); the mypy ratchet **shrinks
+823 → 822/823** (the runner carried exactly 1 error); the settings
+gates 36P; ruff 0. Mid-sprint diagnosis documented: the initial full-
+suite re-run's 4F/1045E traced NOT to the remediation but to the
+session's own `--noinput` RED probe leaving `django_content_type` in
+Django's native 4-column shape (the §15c `IF NOT EXISTS` then skipped;
+the `TransactionTestCase` reseed hit `null value in column "name"`) —
+the CI-faithful state (drop + reload per §4) restored 4/4 and 1281×2;
+the §15c 3-column shape is correct for Django 6.0.10 (CI-green + the
+local proof), the hazard only bites a host that ran the disclaimed
+`manage.py test` migrate path.
+
+### The gate (post-change, the full matrix on the remediated tree)
+
+pytest 1281P/0F/0S ×2 · the p62/p63/p72f3 probes 5/5 · 4/4 · 5/5 · the
+settings gates 36P · ruff 0 · mypy 822/823 · vitest 795/795 (97 files)
+×2 · tsc 0 · eslint 0 · build:server green + the prod-CSP smoke 5/5 ·
+**e2e:full 53/53 from the canonical reset + the post-e2e RESET OK (12
+documents · 0 payments · 0 bank transactions · 1 bank account(s) · 4
+contact(s) · probe set 0/0 · audit orphan(s) 0 · aged 1417.00)** · the
+CI shape 15P/38S · rls_smoke 13/13 · mobile-nav 17/17 + the translate
+probe PASS (the SIXTEENTH consecutive sprint, re-proven POST-change —
+NO TailwindCSS v4 bug) · the p47/p48/p53/p54/p55/p58 probes PASS · 8
+screenshots (584-591) DOM-truth asserted + pixel-verified · the
+`.env.example` sweep holds (the P79 entry) · npm audit 0 + pip-audit 0
+· the docs batch (AGENTS.md single-runner note + status · DEPLOYMENT
+§9/§16 · the README P79 milestone + the Overall row to P0–P79 · the
+API guide P79 addendum · CLAUDE 2.77.0 / SKILL 2.61.0 / PAD 3.66.0).
+
+### The carry-forward
+
+No replacement runner (a second working runner would recreate the
+two-runners problem) · no `TEST_RUNNER` removal from the P70 gate's
+`DJANGO_CORE_CONTRACT` set (a whitelist of MAY-assign names, not a
+must-assign register) · no conftest `django_db_setup` change (the P62
+lesson) · the standing register unchanged (the Argon2 wiring, the
+outdated-package decisions, INFO-48-1/48-2, the read-side limit, the
+cross-spawn 8 + Node floor, the pytest 9.x pin, the banking spec's
+"E2E Operating" reuse decision). The dead-code family is now closed
+across the service (P68/P69), contract, settings (P70), migrations
+(P71) and runner (P79) surfaces. The next natural seam: the
+`manage.py` command surface (a census of which management commands are
+live vs scaffold-era), or the standing product decisions.
+
 ## 2026-12-02 — Session 176 / P78 — The Audit-Orphan Pass (the GC's Trigger-Written Audit Rows Escape Every Collection + the Gate's Blindness to the Audit Surface Closed)
 
 **Base:** `3ad2cf6d` (main — post-P77, the user's session-175 log commit) ·

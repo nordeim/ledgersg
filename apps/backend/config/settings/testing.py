@@ -151,11 +151,21 @@ CSRF_COOKIE_SECURE = False
 
 SENTRY_DSN = None
 
-# =============================================================================
-# TEST RUNNER
-# =============================================================================
-
-TEST_RUNNER = "common.test_runner.SchemaTestRunner"
+# P79/SEC — the TEST RUNNER surface is CLOSED (the dead-runner deletion).
+# Pre-P79 this module set TEST_RUNNER = "common.test_runner.SchemaTestRunner"
+# — a runner with ZERO live consumers (pytest — the repo's only documented
+# runner, DEPLOYMENT §7 — never instantiates it: conftest's session-scoped
+# django_db_setup is `pass`, so pytest-django reuses the §4-pre-initialised
+# test DB) that was BROKEN BY CONSTRUCTION: its setup_databases loaded the
+# schema, then super() tried to re-create the same database — the
+# DuplicateDatabase prompt (EOFError under CI) on any real DB test, and a
+# "yes" at the prompt DROPPED the pre-initialised DB empty AFTER the load.
+# AGENTS.md documented it as a working "Alternative" — the path a fresh
+# agent would land on. Deleted with its module; the standing gate
+# tests/security/test_no_dead_test_runner_p79.py pins the closure (no
+# runner subclass, no TEST_RUNNER assignment). Django's default
+# DiscoverRunner applies if anyone drives `manage.py test` — which
+# DEPLOYMENT §7 already says is not this repo's runner.
 
 # Synchronous Celery
 CELERY_TASK_ALWAYS_EAGER = True

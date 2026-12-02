@@ -1,9 +1,26 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.76.0
+> **Version**: 2.77.0
 > **Last Updated**: 2026-12-01
-> **Status**: P78 Remediated 🟢 (the P78 headline — the AUDIT-ORPHAN
+> **Status**: P79 Remediated 🟢 (the P79 headline — the DEAD-TEST-RUNNER
+> pass: common/test_runner.py's SchemaTestRunner, wired by TEST_RUNNER in
+> config/settings/testing.py and documented in AGENTS.md as a working
+> "Alternative" to pytest, had ZERO live consumers [pytest never
+> instantiates it — conftest's django_db_setup is `pass`] and was BROKEN
+> BY CONSTRUCTION — it loaded the schema, then super() tried to re-create
+> the same test DB: the DuplicateDatabase destroy prompt [executed RED:
+> EOFError exit 1 on any real DB test], and a "yes" at the prompt
+> DROPPED the §4-pre-initialised DB empty AFTER the runner's own load;
+> the P71 dead-code class, missed by the P71 sweep; DELETED with its
+> settings key + the AGENTS.md block, and pinned by the standing gate
+> tests/security/test_no_dead_test_runner_p79.py [no runner subclass, no
+> TEST_RUNNER assignment] — the suite 1279 → 1281 [+2 the gate], the
+> mypy ratchet shrinks 823 → 822/823 [the runner carried 1 error]; zero
+> production files touched — the web suite 795/795 x2 unchanged
+> [inertness]; e2e:full 53/53; the mobile-nav verdict holds for the
+> SIXTEENTH consecutive sprint — NO TailwindCSS v4 bug)
+> **The P78 story (the prior sprint, preserved):** the AUDIT-ORPHAN
 > pass: the GC's own TRIGGER-WRITTEN audit rows escaped every
 > collection — the audit trail is written by DB triggers
 > [audit.log_change() on 8 org-scoped tables], the Django collector
