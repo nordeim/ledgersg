@@ -2,6 +2,43 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-02 — P78 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P77 and the README status table for the
+live numbers. P78 was the AUDIT-ORPHAN pass. The sprint ran on a SURVIVED
+host (the first non-recycled host in four sessions: PG running with its
+data intact [30 tables · 99 policies], Redis PONG, the venv +
+node_modules + chromium intact, the stack up, the substrate canonical)
+and every P77 baseline number reproduced exactly BEFORE any change —
+ZERO matrix drift. The finding + remediation: the GC's own
+TRIGGER-WRITTEN audit rows escaped every collection — the audit trail
+is written by DB triggers (audit.log_change() on 8 org-scoped
+tables), the Django collector plans its audit-row cascade BEFORE the
+triggers write the collection's own DELETE records, and the table
+carries no FK by design (the append-only trail's independence) — so
+the escapees accumulated forever (executed RED: a fresh p52
+universe's collection RAISED the orphan count 2005 → 2670; the
+measured standing pile: 4000 rows = 72% of the table), while the
+GC's docstring claimed "audit rows" collected — false in fact. The
+fix (all tooling-layer): the GC's post-delete SWEEP (every dead-org
+event_log row — its own escapees + the accumulated pile; the demo
+org's canonical history untouched; GREEN: 4000 collected → 0, the
+demo org's 1045 rows retained) + the gate's zero-orphan ASSERTION +
+the RESET OK "audit orphan(s) 0" segment + the --gate-only FAIL-path
+proof flag (planted orphan → exit 1 naming the problem; the sweep
+then heals it — the reset heals what it can, the gate catches what
+it can't) + the p55 regex parsing the new AND every historical shape
+(one word-order bug in the first draft caught by the probe itself).
+The examined-but-no-finding surfaces: the user-orphan class ZERO;
+the bank-account field-level and org-settings surfaces carry no
+mutator. The standing verdicts: mobile-nav 17/17 + translate PASS —
+the FIFTEENTH consecutive sprint, NO TailwindCSS v4 bug (re-proven
+POST-change); the vitest + playwright suites present + CI-wired (no
+gap, the seventh confirmation); the CI pipeline GREEN on 75ef0b08
+(actions-page read); backend 1279P/0S UNCHANGED x2 + web 795/795
+UNCHANGED x2 — the inertness proofs; e2e:full 53/53 from the
+remediated canonical reset + the post-e2e reset leaving 0 audit
+orphans.)
+
 Current Status (2026-12-02 — P77 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P76 and the README status table for the
 live numbers. P77 was the CANONICAL-PROFILE pass. The sprint ran on a

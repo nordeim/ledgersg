@@ -1,8 +1,17 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.64.0
+> **Version**: 3.65.0
 > **Last Updated**: 2026-12-01
+> **P78 note**: the audit-orphan pass (no behavior change, no
+> API-surface change, no schema change, no backend source change, no
+> web source change, no e2e spec change — the sprint's diffs: the
+> GC's post-delete audit-orphan SWEEP + the reset gate's orphan
+> ASSERTION + the RESET OK audit-orphan segment + the --gate-only
+> FAIL-path proof flag + the p55 regex segment; the backend suite
+> 1279P/0S x2 and the web suite 795/795 x2 unchanged — the inertness
+> proofs).
+
 > **P77 note**: the canonical-profile pass (no behavior change, no
 > API-surface change, no schema change, no backend source change, no
 > web source change, no e2e spec change — the sprint's diffs: the

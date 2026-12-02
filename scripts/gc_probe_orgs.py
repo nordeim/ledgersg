@@ -315,12 +315,49 @@ def main() -> int:
                     'ALTER TABLE "journal"."line" ENABLE TRIGGER trg_journal_line_immutable'
                 )
 
+        # P78/TOOLING-P78-M1 — the AUDIT-ORPHAN sweep. The audit trail is
+        # written by DB triggers (audit.log_change() on 8 org-scoped
+        # tables), NOT by the ORM — and the collector plans its
+        # audit-row cascade from the rows that exist BEFORE the deletes
+        # run, while the triggers write NEW rows (the DELETE-action
+        # records of the collected rows themselves) DURING the delete
+        # transaction — after the plan is fixed. Those fresh rows
+        # survive every collection (the table carries no FK to
+        # organisation by design — the append-only trail's independence)
+        # and accumulate forever: measured on a worked host, 2670 of
+        # 3715 rows (72% of the table) referenced dead orgs, and the
+        # pre-P78 GC was a net PRODUCER of orphans on every run (the
+        # executed RED: a fresh p52 universe's collection RAISED the
+        # orphan count 2005 -> 2670). The sweep deletes every
+        # event_log row whose org references a dead organisation —
+        # both this collection's own trigger-written escapees AND the
+        # accumulated pre-P78 pile (the P75/P76 collect-the-accumulated
+        # precedent). The demo org's own rows never match (its org
+        # lives) — the append-only canonical history is untouched.
+        from apps.core.models.audit_event_log import AuditEventLog
+
+        live_org_ids = list(
+            Organisation.objects.values_list("id", flat=True)
+        )
+        orphan_audit = AuditEventLog.objects.exclude(
+            org_id__in=live_org_ids
+        )
+        # org_id is nullable (LOGIN/LOGOUT rows for pre-org logins) —
+        # NULL rows reference no org and are history, not orphans.
+        orphan_audit = orphan_audit.filter(org_id__isnull=False)
+        swept_audit_rows, _ = orphan_audit.delete()
+
     # the post-state (the collection contract)
     remaining_users, remaining_orgs, remaining_docs, remaining_jes = collect_targets(0)
     print(
         f"[gc] deleted: {len(users)} users ({deleted_user_rows} rows incl. cascades), "
         f"{len(org_ids)} orgs ({deleted_org_rows} rows incl. cascades)"
     )
+    if swept_audit_rows:
+        print(
+            f"[gc] audit-orphan sweep: {swept_audit_rows} trigger-written "
+            "event_log rows collected (dead-org references)"
+        )
     print(
         f"[gc] post-state: {remaining_users} probe users / {remaining_orgs} probe orgs / "
         f"{remaining_docs} documents / {remaining_jes} journal entries"

@@ -616,6 +616,33 @@ bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 #   transactions · 1 bank account(s) · probe set 0 users / 0 orgs ·
 #   aged 1417.00
 #
+# P78/TOOLING-P78-M1 — the audit-orphan pass:
+# (1) the AUDIT TRAIL is written by DB TRIGGERS (audit.log_change()
+#     on 8 org-scoped tables), not the ORM — and the GC's Django
+#     collector plans its audit-row cascade from the rows that exist
+#     BEFORE the deletes run, while the triggers write NEW rows (the
+#     DELETE-action records of the collected rows themselves) DURING
+#     the delete transaction, after the plan is fixed. Those fresh
+#     rows escaped EVERY collection (the table carries no FK to
+#     organisation by design — the append-only trail's independence)
+#     and accumulated forever: measured on a worked host, 4000 rows
+#     (72% of the table) referenced dead orgs, and the pre-P78 GC
+#     was a net PRODUCER of orphans on every run. The GC now sweeps
+#     every dead-org event_log row AFTER its deletes (both its own
+#     escapees and the accumulated pre-P78 pile) and prints the
+#     swept count; the demo org's own rows never match (its org
+#     lives) — the canonical history is untouched;
+# (2) the reset gate ASSERTS zero audit orphans (a VERIFY FAIL names
+#     the count) and the RESET OK line gained the segment:
+#   RESET OK — canonical 12 documents · 0 payments · 0 bank
+#   transactions · 1 bank account(s) · 4 contact(s) · probe set 0
+#   users / 0 orgs · audit orphan(s) 0 · aged 1417.00
+#   (the p55 probe's regex parses this AND every historical shape);
+# (3) the new --gate-only flag runs ONLY the verification block
+#     (skipping the GC/compactor subprocesses) — the FAIL-path proof
+#     tool: plant a drift, run it, see the gate refuse (no state is
+#     mutated). A gate that can never fail is no gate.
+#
 # P77/TOOLING-P77-M1 — the canonical-profile pass:
 # (1) the CANONICAL CONTACT PROFILE is now part of the reset's
 #     contract: the bootstrap's documented "truthful profile" mint
@@ -1269,6 +1296,49 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
 
+
+This revision
+(2026-12-02, session 176 / P78) was verified on a SURVIVED host (the
+first non-recycled host in four sessions: PG running with its data
+intact [30 tables · 99 policies], Redis PONG, the venv + node_modules
++ chromium intact, the stack up, the substrate canonical) and every
+P77 baseline number reproduced exactly BEFORE any change — ZERO
+matrix drift (backend 1279P/0S ×2 · vitest 795/795 (97 files) ×2 ·
+tsc 0 · eslint 0 · mypy 823/823 · build:server green + the prod-CSP
+smoke 5/5 · the CI shape 15P/38S · rls_smoke 13/13 · mobile-nav 17/17
++ the translate probe PASS — the FIFTEENTH consecutive sprint · the
+p46 [two-run contract]/p47/p48/p53/p54/p55/p58/p62/p63/p72f3 probes
+PASS · npm audit 0 + --omit=dev 0 + pip-audit 0 · the .env.example
+sweep holds · the CI pipeline GREEN live on 75ef0b08). The sprint's
+finding was on the AUDIT TRAIL's collection contract (the P77
+report's carry-forward, examined at the collected-orgs level): the
+GC's own TRIGGER-WRITTEN audit rows escape every collection — the
+audit trail is written by DB triggers (audit.log_change()), the
+Django collector plans its audit-row cascade BEFORE the triggers
+write the collection's own DELETE records, and the table carries no
+FK by design — so the escapees accumulated forever (executed RED: a
+fresh p52 universe's collection RAISED the orphan count 2005 → 2670;
+measured standing pile: 4000 rows = 72% of the table), while the
+GC's docstring claimed "audit rows" collected — false in fact. The
+P78 remediation is the AUDIT-ORPHAN pass — no schema change, no
+backend source change, no web source change, no e2e spec change:
+(1) the GC gained the post-delete SWEEP (every dead-org event_log
+row — its own escapees + the accumulated pre-P78 pile; the demo
+org's own canonical history untouched; the post-state prints the
+swept count — GREEN: 4000 collected → 0 orphans, the demo org's
+1045 rows retained); (2) the reset gate ASSERTS zero audit orphans
+(a VERIFY FAIL names the count) + the RESET OK line gained the
+"audit orphan(s) 0" segment (the P74/P75/P76/P77 output-contract
+convention); (3) the new --gate-only flag runs only the verification
+block — the FAIL-path proof tool (planted orphan → exit 1 naming the
+problem; the full reset's sweep then heals it — the reset heals what
+it can, the gate catches what it can't); (4) the p55 probe's regex
+gained the optional segment (parsing every historical shape — one
+word-order bug in the first draft caught and fixed by the probe
+itself, the TDD loop working as designed). The user-orphan class
+measured ZERO (no separate sweep warranted); the bank-account
+field-level and org-settings surfaces carry no mutator (no finding —
+the theoretical-only class, documented as examined).
 
 This revision
 (2026-12-02, session 174 / P77) was verified on a FULL-RECYCLE fresh

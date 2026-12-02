@@ -75,6 +75,16 @@ def main() -> int:
             "path; a no-op reuse on a healthy book)"
         ),
     )
+    parser.add_argument(
+        "--gate-only", action="store_true",
+        help=(
+            "run ONLY the verification block (skip the GC/compactor "
+            "subprocesses) — the P78 FAIL-path proof tool: a gate that "
+            "can never fail is no gate, so the assertion's FAIL side is "
+            "proven by planting a drift and running this flag (no state "
+            "is mutated)"
+        ),
+    )
     args = parser.parse_args()
 
     # ---- 0. the full path's bootstrap (idempotent, against the live stack)
@@ -82,11 +92,12 @@ def main() -> int:
         base = os.environ.get("BASE_URL", "http://127.0.0.1:8000")
         run_tool(["bash", BOOTSTRAP, base], "the bootstrap (the §9 recovery path, reuse-or-create)")
 
-    # ---- 1. the GC (the probe set -> 0)
-    run_tool([sys.executable, GC], "the GC")
+    if not args.gate_only:
+        # ---- 1. the GC (the probe set -> 0)
+        run_tool([sys.executable, GC], "the GC")
 
-    # ---- 2. the compactor (the demo book -> the canonical 12 + 0 payments)
-    run_tool([sys.executable, COMPACTOR], "the compactor")
+        # ---- 2. the compactor (the demo book -> the canonical 12 + 0 payments)
+        run_tool([sys.executable, COMPACTOR], "the compactor")
 
     # ---- 3. the VERIFICATION (the reset is a gate, not just an action)
     sys.path.insert(0, os.path.join(REPO, "apps", "backend"))
@@ -331,6 +342,32 @@ def main() -> int:
             f"/ {len(probe_orgs)} orgs"
         )
 
+    # P78/TOOLING-P78-M1 — the AUDIT-ORPHAN assertion: zero event_log
+    # rows may reference a dead organisation. The audit trail is
+    # written by DB triggers (not the ORM), and the GC's collector
+    # plans its audit-row cascade BEFORE the triggers write the
+    # collection's own DELETE records — so those rows escaped every
+    # collection until the GC's P78 sweep (measured on a worked host:
+    # 4000 accumulated orphans, 72% of the table; the pre-P78 gate
+    # printed RESET OK while they stood — the same blindness class as
+    # every prior accumulation closure). The demo org's own rows
+    # never match (its org lives) — the canonical history stays.
+    from apps.core.models import Organisation as _OrgForAudit
+    from apps.core.models.audit_event_log import AuditEventLog
+
+    _live_org_ids = list(_OrgForAudit.objects.values_list("id", flat=True))
+    audit_orphans_count = (
+        AuditEventLog.objects.filter(org_id__isnull=False)
+        .exclude(org_id__in=_live_org_ids)
+        .count()
+    )
+    if audit_orphans_count != 0:
+        problems.append(
+            f"{audit_orphans_count} audit event_log rows reference dead "
+            "organisations (canonical 0 — the GC's P78 trigger-written "
+            "sweep)"
+        )
+
     if problems:
         for p in problems:
             print(f"[reset] VERIFY FAIL — {p}")
@@ -356,12 +393,15 @@ def main() -> int:
     contacts_count = (
         _ContactCount.objects.filter(org=org).count() if demo and org is not None else 0
     )
+    # P78: the audit-orphan segment — 0 on the canonical world (the GC's
+    # P78 sweep; the gate asserts it above)
     print(
         f"RESET OK — canonical {docs_count} documents · 0 payments · "
         f"{bank_txns_count} bank transactions · "
         f"{bank_accounts_count} bank account(s) · "
         f"{contacts_count} contact(s) · "
         f"probe set {probe_users.count()} users / {len(probe_orgs)} orgs · "
+        f"audit orphan(s) {audit_orphans_count} · "
         f"aged {CANONICAL_NETTED:.2f}"
     )
     return 0

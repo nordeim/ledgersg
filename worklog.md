@@ -1,5 +1,90 @@
 # LedgerSG — Worklog
 
+## 2026-12-02 — Session 176 / P78 — The Audit-Orphan Pass (the GC's Trigger-Written Audit Rows Escape Every Collection + the Gate's Blindness to the Audit Surface Closed)
+
+**Base:** `3ad2cf6d` (main — post-P77, the user's session-175 log commit) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-02_P78.md` · **Report:**
+`docs/REMEDIATION_2026-12-02_P78_REPORT.md` · **Session log:**
+`docs/session_176.md`
+
+### The environment (a SURVIVED host — the first non-recycled host in four sessions)
+
+PG running with its data intact (30 tables · 99 policies verified);
+Redis PONG; the venv + node_modules + chromium intact; the stack up;
+the substrate canonical. The CI closure read verified the P77 push
+`75ef0b08` COMPLETED + SUCCESS live (the actions-page path). Every
+P77 baseline number reproduced exactly BEFORE any change — ZERO drift
+(backend 1279P/0S ×2 · vitest 795/795 ×2 · tsc/eslint 0 · mypy
+823/823 · build + prod-CSP 5/5 · the CI shape 15P/38S · rls_smoke
+13/13 · mobile-nav 17/17 + translate PASS — the FIFTEENTH consecutive
+sprint · all standing probes PASS · audits 0).
+
+### The finding, from the session's own live probes + executed REDs
+
+The P77 report's "suggested next" candidates were examined first (the
+bank-account field-level surface: no mutator — theoretical blindness
+only; the org-settings surface: the settings spec is read-only — no
+finding). The seam then widened to the audit trail: **the GC's own
+TRIGGER-WRITTEN audit rows escape every collection.** The trail is
+written by DB triggers (`audit.log_change()` on 8 org-scoped tables),
+not the ORM; the GC's Django collector plans its audit-row cascade
+BEFORE the triggers write the collection's own DELETE records; the
+table carries no FK by design — so the escapees accumulate forever:
+**measured standing pile 2670 rows = 72% of the table** (4000 with
+the session's own activity). **Executed RED:** a fresh p52 universe
+minted through the live API, the GC run — and the orphan count went
+UP (2005 → 2670): the GC was a net PRODUCER of orphans on every run,
+while its own docstring claimed "audit rows" collected — false in
+fact — and RESET OK printed over the pile.
+
+### The remediation (the P74–P77 accumulation-closure family, all tooling-layer)
+
+T1 — the GC's post-delete SWEEP (every dead-org `event_log` row: its
+own escapees + the accumulated pile; NULL-org history never matched;
+the post-state prints the swept count). T2 — the gate's ASSERTION +
+the RESET OK `audit orphan(s) 0` segment + the `--gate-only`
+FAIL-path proof flag. T3 — the p55 regex's optional segment (parsing
+every historical shape). **The proofs, all executed:** the sweep's
+first run collected the 4000-row pile → 0 (the demo org's own 1045
+canonical-history rows retained); the planted-orphan → `--gate-only`
+exit 1 naming the problem → the full reset's sweep heals it → RESET
+OK; the p55 round trip — one word-order bug in the first regex draft
+caught by the probe itself on its first re-run and fixed (the TDD
+loop working as designed). p53/p54 re-PASS; ruff 0.
+
+### The gate (post-change, the full matrix on the remediated tree)
+
+pytest 1279P/0F/0S ×2 (the backend tree untouched) · the p62/p63/
+p72f3 probes 5/5 · 4/4 · 5/5 · lint-mech 0 · lint-scripts 0 · mypy
+823/823 · vitest 795/795 (97 files) ×2 · tsc 0 · eslint 0 ·
+build:server green + the prod-CSP smoke 5/5 · **e2e:full 53/53 from
+the remediated canonical reset + the post-e2e reset sweeping the
+run's own 1 trigger-written orphan → RESET OK with audit orphan(s)
+0** · the CI shape 15P/38S · rls_smoke 13/13 · mobile-nav 17/17 + the
+translate probe PASS (the FIFTEENTH consecutive sprint, re-proven
+POST-change — NO TailwindCSS v4 bug) · the p46/p47/p48/p53/p54/p55/
+p58/p71 probes PASS · RESET OK (12 documents · 0 payments · 0 bank
+transactions · 1 bank account(s) · 4 contact(s) · probe set 0/0 ·
+audit orphan(s) 0 · aged 1417.00) · 8 screenshots (576-583)
+DOM-truth asserted + pixel-verified · the `.env.example` sweep holds
+(the P78 entry) · npm audit 0 + pip-audit 0 · the docs batch (README
+P78 milestone + the Overall row to P0–P78 · DEPLOYMENT §9/§16 · the
+API guide P78 addendum · CLAUDE 2.76.0 / AGENTS / SKILL 2.60.0 / PAD
+3.65.0).
+
+### The carry-forward
+
+No FK on `audit.event_log` (the append-only design), no sweep of the
+demo org's own rows (the canonical history), no p52 mint-behavior
+change (the probe mints through the real API by design), the standing
+register unchanged (the Argon2 wiring, the outdated-package
+decisions, INFO-48-1/48-2, the read-side limit, the cross-spawn 8 +
+Node floor, the pytest 9.x pin, the banking spec's "E2E Operating"
+reuse decision). The audit surface is now closed at every level. The
+next natural seam: a one-probe census of the other trigger-written
+surfaces for the same collector-vs-trigger race, or the standing
+product decisions.
+
 ## 2026-12-02 — Session 174 / P77 — The Canonical-Profile Pass (the p11 Spec's Unconditional Profile PATCH Over the Canonical Contact Closed + the Reset's Profile Restore + the Gate's Profile Assertion)
 
 **Base:** `f8cddeb` (main — post-P76, the user's session-173 log commits) ·
