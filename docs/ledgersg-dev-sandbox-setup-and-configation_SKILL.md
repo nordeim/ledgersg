@@ -10,6 +10,7 @@ read_when:
   - Bumping the corpus-truth manifest after a suite-count change (the P84 gate)
   - Diagnosing a date-dependent test failure (the 16:00–24:00 UTC window)
   - Diagnosing membership-cache/Redis key-prefix behavior (the P85 seam)
+  - Capturing/verifying sprint screenshots (the P86 canonical pair)
 allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*), Bash(pg_ctl:*), Bash(make:*), Bash(npm install:*), Bash(npm run dev:*), Bash(npx playwright:*), Bash(python3 -m venv:*), Bash(.venv/bin/pip:*), Bash(.venv/bin/python:*), Bash(node scripts/*:*), Bash(curl:*), Bash(tar:*), Bash(make -j*:*), Bash(redis-server:*)
 ---
 
@@ -321,6 +322,7 @@ pkill -f "runserver 127.0.0.1:8001"
 | `test_sweep_iterates_every_org` (the P83 overdue test) fails between 16:00 UTC and midnight UTC | the date-line window: fixtures on `date.today()` (UTC+8) vs the task's UTC filter (P84, fixed) | already fixed in-tree — if it fails again, the `_today()` derivation was reverted; never reintroduce `date.today()` |
 | `test_no_status_corpus_drift_p84` fails after a suite-count change | the manifest was not bumped with the surfaces | edit `scripts/status_manifest.json` AND the six surfaces together (backend row, README intro/badge/comment, CLAUDE/PAD rows, this file's §7 note) |
 | membership tests fail on a non-Redis cache backend | the SCAN walk needs the Redis backend's raw client | run with the standard `CACHES` (redis://localhost:6379/1); the sweep degrades to the TTL bound otherwise (logged, not raised) |
+| screenshots needed for a new sprint | the per-session capture scripts were consolidated (P86) | `node scripts/capture-screenshots-session.js <session>` then `python3 scripts/verify-screenshots-session.py <session>` — the 8 standing surfaces, numbering derived from the session argument (192 -> 640-647) |
 
 ## 9b. The P84 additions (the corpus gate + the date-line doctrine)
 
@@ -354,6 +356,16 @@ Two invariants this runbook now assumes:
    `cache._cache.get_client(key, write=True)` (a plain `redis.Redis`).
    If the tests sweep keys, they need the standard Redis backend (the
    runbook's §4 Redis build provides it).
+4. **The canonical capture convention** (the P86 addition): the
+   per-session screenshot scripts (one pair per sprint since ~P17) were
+   consolidated into ONE arg-driven pair —
+   `node scripts/capture-screenshots-session.js <session>` +
+   `python3 scripts/verify-screenshots-session.py <session>`. The 8
+   surface names are stable; the numbering derives from the session
+   argument. A fresh session runs the pair with its own number; the
+   substrate compactor (`scripts/compact_demo_substrate.py`) runs FIRST
+   (the captures assert the canonical state). The last two sprint pairs
+   (188/190) were kept as historical templates.
 
 ## 10. Why this file exists
 

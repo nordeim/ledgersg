@@ -110,3 +110,69 @@ describe("InvoiceLineRow", () => {
     );
   });
 });
+
+// ── P86/F-12: the BCRS per-line toggle (RED-first batch) ─────────────────────
+//
+// The audit finding: is_bcrs_deposit is fully supported API-side (the GST
+// engine, the serializers, the F5 exclusion, the Peppol mapping) and the
+// plumbing reaches this row (the memo passes it to calculateLineGST) — but
+// there was NO UI affordance: zero BCRS references in the form or the row's
+// rendered JSX. These tests pin the affordance: an accessible per-line
+// checkbox that drives the exemption and carries through the form state.
+describe("InvoiceLineRow — BCRS deposit toggle (P86/F-12)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("renders an accessible BCRS deposit checkbox for each line", () => {
+    renderLineRow();
+    // the real <input type="checkbox"> + label contract (keyboard-operable)
+    expect(screen.getByRole("checkbox", { name: /BCRS deposit/i })).toBeVisible();
+  });
+
+  it("defaults unchecked and computes GST normally for an SR line", async () => {
+    renderLineRow();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Line 1 description"), "Consulting");
+    await user.clear(screen.getByLabelText("Line 1 quantity"));
+    await user.type(screen.getByLabelText("Line 1 quantity"), "1");
+    await user.clear(screen.getByLabelText("Line 1 unit price"));
+    await user.type(screen.getByLabelText("Line 1 unit price"), "100");
+
+    await waitFor(
+      () => expect(screen.getByLabelText("Line 1 total").textContent).toBe("108.00"),
+      { timeout: 3000 }
+    );
+    expect(screen.getByRole("checkbox", { name: /BCRS deposit/i })).not.toBeChecked();
+  });
+
+  it("checking the toggle makes the line GST-exempt (total 100.00, not 108.00)", async () => {
+    renderLineRow();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Line 1 description"), "Renovation deposit");
+    await user.clear(screen.getByLabelText("Line 1 quantity"));
+    await user.type(screen.getByLabelText("Line 1 quantity"), "1");
+    await user.clear(screen.getByLabelText("Line 1 unit price"));
+    await user.type(screen.getByLabelText("Line 1 unit price"), "100");
+
+    await waitFor(
+      () => expect(screen.getByLabelText("Line 1 total").textContent).toBe("108.00"),
+      { timeout: 3000 }
+    );
+
+    // the toggle: check it → the BCRS exemption zeroes the GST slice
+    await user.click(screen.getByRole("checkbox", { name: /BCRS deposit/i }));
+
+    await waitFor(
+      () => expect(screen.getByLabelText("Line 1 total").textContent).toBe("100.00"),
+      { timeout: 3000 }
+    );
+    expect(screen.getByRole("checkbox", { name: /BCRS deposit/i })).toBeChecked();
+  });
+
+  it("describes the BCRS deposit semantics via an accessible hint", () => {
+    renderLineRow();
+    // the hint explains the statutory treatment (GST-exempt by law)
+    expect(screen.getByText(/GST-exempt/i)).toBeVisible();
+  });
+});

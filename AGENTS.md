@@ -2,6 +2,57 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-03 — P86 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P85 and the README status table for the
+live numbers. P86 was the BCRS UI AFFORDANCE pass — audit report 2's F-12 +
+the F-13 hygiene register's safe subset, re-verified live this session
+[F-12: is_bcrs_deposit fully supported API-side [the model, the
+serializers, the GST engine's statutory exemption, the F5 exclusion, the
+quote conversion, the Peppol mapping] and the plumbing reached the row
+[the schema default + calculateLineGST + the memo deps] but ZERO UI
+affordance — the flag only reachable by API clients; F-11 audited first
+and found already-fixed [the README Quick Start sequences role/DB
+creation before the schema load]; F-13 re-measured: docker/'s 13
+numbered HF dockerfile variants, 112 per-session capture scripts]. The
+sprint ran on the SURVIVED host (the repo, PG 17 with data, Redis, the
+venv, node_modules + chromium-1208 all intact; the stack up: backend 200
+· web 307) with the full P85 baseline reproduced BEFORE any change
+[pytest 1333/1333 · vitest 795/795 · tsc/eslint 0 · mypy 630/823 ·
+mobile-nav 17/17 + translate PASS first-run · the p83 probe 9/9 — no
+live defect; the twenty-third consecutive no-Tailwind-bug verdict
+held]. The executed remediation (TDD RED-first): (1) the per-line BCRS
+deposit toggle [invoice-line-row.tsx — an accessible real checkbox +
+label + the GST-exempt hint in the tax-code column; checking it drives
+the engine's EXISTING exemption — the live preview drops the tax slice
+(109.00 -> 100.00 at SR 9%), reversible; zero engine/form changes —
+the plumbing was already wired]; (2) the 4-test vitest batch RED-first
+[the accessible render, the unchecked default + normal GST, the checked
+exemption, the hint] + the 3-spec e2e file [the accessible render +
+the statutory exemption round-trip + the keyboard-operable Space
+toggle — all against the live stack, the invoices.spec.ts navigation
+doctrine]; (3) the docker/ prune [the 13 numbered
+hugging_face_space_dockerfile_* variants deleted — grep-zero-references
+first, the real 5 kept: Dockerfile, entrypoint.sh, run_tests.sh,
+HF_docker_config.md, TROUBLESHOOT_HF_Space.md]; (4) the capture-script
+consolidation [112 per-session scripts pruned; the last 2 sprint pairs
+kept as templates; the ONE canonical arg-driven
+scripts/capture-screenshots-session.js +
+scripts/verify-screenshots-session.py pair — proven live by this
+sprint's own 640-647 set, DOM-truth asserted + pixel-verified]; (5)
+the git-lfs / archive-branch / skills-submodule items REGISTERED as
+the standing F-13 remainder with the third-rail rationale [a history
+rewrite on a live public main with 86+ pushed sprints — not executed].
+The gate: backend 1333P/0F/0S unchanged [no backend byte] · vitest
+799/799 [795 + the 4 toggle tests] · tsc 0 · eslint 0 · mypy 630/823 ·
+e2e:full 56/56 [53 + the 3 BCRS specs] · mobile-nav 17/17 + translate
+[re-proven POST-change — the TWENTY-THIRD consecutive sprint, NO
+TailwindCSS v4 bug] · the corpus-truth gate 4/4 [the manifest +
+the six surfaces moved together: 1333 · 799 · 56 = 15+41 · badge
+2188] · 8 screenshots (640-647) pixel-verified · the .env.example
+sweep holds [eighteenth consecutive]. The P87 register: the SECURITY
+DEFINER read functions [the SQL sprint] + the invite/revoke endpoints
+[the product feature] + the standing F-13 remainder [lfs/archive/
+submodule — the third-rail class].)
 Current Status (2026-12-03 — P85 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P84 and the README status table for the
 live numbers. P85 was the MEMBERSHIP-CACHE INVALIDATION pass — audit

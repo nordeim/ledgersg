@@ -1372,6 +1372,29 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
 
 
 This revision
+(2026-12-03, session 191/192 / P86) was verified on a SURVIVED host
+again (the repo, PG 17 with its data, Redis, the venv, node_modules +
+chromium-1208 all intact; the stack up: backend :8000 health 200, web
+:3000). The P86 sprint (audit report 2's F-12 — the BCRS UI affordance —
+plus the F-13 hygiene register's safe subset): the per-line BCRS deposit
+toggle in the invoice form (an accessible checkbox driving the GST
+engine's existing statutory exemption, live-previewed and reversible; the
+form now sends is_bcrs_deposit the way API clients always could), the
+docker/ prune (13 zero-referenced HuggingFace dockerfile variants deleted;
+the real 5 kept), and the capture-script consolidation (112 per-session
+scripts pruned; the canonical arg-driven
+scripts/capture-screenshots-session.js pair is the new convention — the
+screenshots in this repo's docs/screenshots/ from 640 on are its output).
+This document's own §7 expected-output comment is one of the
+corpus-truth gate's six pinned surfaces (moved with the manifest this
+sprint, per the P84 doctrine). The gate after the change: backend
+**1333P/0F/0S** (unchanged — no backend byte) · vitest **799/799** ·
+tsc 0 · eslint 0 · mypy 630/823 · **e2e:full 56/56** · mobile-nav 17/17
++ translate · the probes PASS · 8 screenshots (640-647) pixel-verified
+via the canonical script.
+
+
+This revision
 (2026-12-03, session 189/190 / P85) was verified on a SURVIVED host
 again (the repo, PG 17 with its data, Redis, the venv, node_modules +
 chromium-1208 all intact; the stack up: backend :8000 health 200, web

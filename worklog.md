@@ -1,5 +1,31 @@
 # LedgerSG — Worklog
 
+## 2026-12-03 — Session 191/192 / P86 — The BCRS UI Affordance (F-12 Closed) + The Hygiene Register's Safe Subset (F-13) + F-11 Verified Already-Fixed
+
+**Base:** `c54bbb86` (main) · **Plan:** `docs/REMEDIATION_PLAN_2026-12-03_P86.md` ·
+**Report:** `docs/REMEDIATION_2026-12-03_P86_REPORT.md` · **Session log:** `docs/session_192.md`
+
+Audit report 2's F-12 closed RED-first (frontend-only — no backend byte, pytest 1333 ×2 unchanged as the
+inertness proof): the per-line BCRS deposit toggle in invoice-line-row.tsx [an accessible real checkbox +
+label + the GST-exempt hint; checking it drives the GST engine's EXISTING statutory exemption — the live
+preview drops the tax slice, 109.00 → 100.00 at SR 9%, reversible; the flag was previously only reachable
+by API clients — the CLI guide's own -bcrs flag] + the 4-test vitest batch [795 → 799] + the 3-spec e2e
+file against the live stack [53 → 56; 15 always + 41 backend-gated]. The F-13 safe subset: docker/'s 13
+zero-referenced HuggingFace dockerfile variants deleted [grep-first, the real 5 kept] + the 112
+per-session capture scripts consolidated into the canonical arg-driven pair
+[scripts/capture-screenshots-session.js + verify-screenshots-session.py — proven live by this sprint's own
+640-647 set, DOM-truth asserted + pixel-verified, the md5s byte-identical to the 190 set]. F-11 audited
+first and found ALREADY FIXED [the README Quick Start sequences role/DB creation — the verification
+recorded]. The lfs/archive-branch/skills-submodule items REGISTERED as the standing F-13 remainder with
+the third-rail rationale [a history rewrite on a live public main]. The gate: pytest 1333 ×2 · vitest
+799/799 · tsc/eslint 0 · mypy 630/823 · e2e:full 56/56 · mobile-nav 17/17 + translate — the TWENTY-THIRD
+consecutive sprint, NO TailwindCSS v4 bug [re-proven POST-change] · the corpus-truth gate 4/4 [the
+manifest + the six surfaces: 1333 · 799 · 56 = 15+41 · badge 2188 — the gate caught the PAD row I
+missed, exactly its job] · the probes PASS · the .env.example sweep holds [eighteenth]. The sandbox
+runbook skill updated with the canonical-capture doctrine. Deferred: P87+ — the SECURITY DEFINER read
+functions [the SQL sprint] + the invite/revoke endpoints [the product feature] + the standing F-13
+remainder [the third-rail class].
+
 ## 2026-12-03 — Session 189/190 / P85 — The Membership-Cache Invalidation Pass (The B-9 Revocation Window Closed by Construction) + The Claim-Precision Remainder
 
 **Base:** `6f31f2e5` (main) · **Plan:** `docs/REMEDIATION_PLAN_2026-12-03_P85.md` ·

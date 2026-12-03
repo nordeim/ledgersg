@@ -244,6 +244,39 @@ export function InvoiceLineRow({
             ))}
           </SelectContent>
         </Select>
+        {/* P86/F-12: the per-line BCRS deposit toggle — the missing UI
+            affordance for the fully-supported API-side flag. Checking it
+            marks the line as a construction-security deposit: the GST
+            engine's existing exemption zeroes the tax slice. */}
+        <div className="mt-1 flex items-center gap-1.5">
+          <input
+            type="checkbox"
+            id={`line-${index + 1}-bcrs`}
+            className={cn(
+              "h-4 w-4 rounded-sm border-border bg-surface",
+              "accent-accent-primary cursor-pointer",
+              "focus-visible:outline-none focus-visible:ring-2",
+              "focus-visible:ring-accent-primary/50"
+            )}
+            checked={Boolean(line.is_bcrs_deposit)}
+            onChange={(e) =>
+              setValue(`lines.${index}.is_bcrs_deposit`, e.target.checked)
+            }
+          />
+          <label
+            htmlFor={`line-${index + 1}-bcrs`}
+            className="text-xs text-text-muted cursor-pointer select-none"
+            title="Building and Construction Industry Security of Payment deposit — GST-exempt by law"
+          >
+            BCRS deposit
+          </label>
+        </div>
+        <p
+          id={`line-${index + 1}-bcrs-hint`}
+          className="text-[10px] leading-tight text-text-muted mt-0.5"
+        >
+          GST-exempt
+        </p>
       </div>
 
       {/* Line Total (Read-only, computed) */}

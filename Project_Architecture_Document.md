@@ -1,8 +1,29 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.72.0
+> **Version**: 3.73.0
 > **Last Updated**: 2026-12-03
+> **P86 note**: the BCRS UI-affordance + hygiene pass (audit report 2's
+> F-12 + F-13's safe subset, re-verified live): the per-line BCRS
+> deposit toggle [invoice-line-row.tsx — an accessible real checkbox +
+> the GST-exempt hint; checking it drives the engine's existing
+> statutory exemption in the live preview, reversible; RED-first: 4
+> vitest tests + a 3-spec e2e file against the live stack incl. the
+> keyboard-operable Space toggle] closes the gap between the
+> fully-supported API-side flag [the model, the serializers, the GST
+> engine, the F5 exclusion, the quote conversion, the Peppol mapping]
+> and the form [the plumbing reached the row but no toggle existed];
+> the F-13 safe subset: docker/'s 13 numbered
+> hugging_face_space_dockerfile_* variants deleted [grep-zero-references
+> first; the real 5 kept] + 112 per-session capture scripts pruned
+> [the last 2 sprint pairs kept as templates + the canonical arg-driven
+> capture/verify pair proven live by this sprint's 640-647 set]; F-11
+> verified already-fixed [the Quick Start sequences role/DB creation];
+> the lfs/archive-branch/submodule items registered as the standing
+> remainder [a history rewrite on a live public main — the third
+> rail]. vitest 795 -> 799; e2e 53 -> 56 [15 always + 41 gated]; the
+> backend suite 1333 unchanged [no backend byte]; the badge 2188.
+
 > **P85 note**: the membership-cache-invalidation pass (audit report 2's
 > F-07 cache seam + the F-08/09 claim-precision remainder): the library
 > seam common/membership_cache.py [verify_membership — the middleware's
@@ -470,7 +491,7 @@
 ### Key Metrics (P57, 2026-11-30)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **2,181 Tests Passing** | 1333 Backend + 795 Frontend unit + 53 e2e (15 always + 38 backend-gated; 48/48 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block) + the 13-step runtime-role smoke |
+| **Test Coverage** | **2,188 Tests Passing** | 1333 Backend + 799 Frontend unit + 56 e2e (15 always + 41 backend-gated; 48/48 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 29 Tables + 1 View (+2 token-blacklist), Row-Level Security Enforced |
