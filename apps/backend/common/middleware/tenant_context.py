@@ -19,7 +19,6 @@ import logging
 import uuid
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.db import connection, transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 
@@ -209,38 +208,20 @@ class TenantContextMiddleware:
         """
         Verify that the user belongs to the organization.
 
-        Uses cache to minimize database queries.
+        Delegates to common.membership_cache (the P85 seam): the cache
+        dance + the invalidation surfaces live in ONE library — the
+        middleware is a consumer, and future membership-management
+        surfaces (revoke / role change / org deactivation) call the
+        invalidate trio instead of re-implementing the cache dance.
         """
         # Superadmins can access any org
         if getattr(user, "is_superadmin", False):
             return True
 
-        # Check cache first
-        cache_key = f"user_org:{user.id}:{org_id}"
-        cached = cache.get(cache_key)
-        if cached is not None:
-            return cached
+        from common.membership_cache import verify_membership
 
-        # Query database
         try:
-            from apps.core.models import UserOrganisation
-
-            is_member = UserOrganisation.objects.filter(
-                user=user,
-                org_id=org_id,
-                accepted_at__isnull=False,  # Must have accepted invitation
-            ).exists()
-
-            # Cache for 5 minutes — POSITIVE lookups only (P17/BE-M4
-            # interim): a cached False denies a member who just accepted
-            # an invite for up to the TTL (there is no invalidation
-            # surface yet — the full design rides the deferred register).
-            # The removal-side window (a cached True after revocation)
-            # stays registered as the B-9 deferral.
-            if is_member:
-                cache.set(cache_key, True, 300)
-
-            return is_member
+            return verify_membership(user.id, org_id)
         except Exception:
             # If we can't verify, deny access (fail secure)
             return False

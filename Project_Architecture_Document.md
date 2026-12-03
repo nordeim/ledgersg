@@ -1,8 +1,30 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.71.0
+> **Version**: 3.72.0
 > **Last Updated**: 2026-12-03
+> **P85 note**: the membership-cache-invalidation pass (audit report 2's
+> F-07 cache seam + the F-08/09 claim-precision remainder): the library
+> seam common/membership_cache.py [verify_membership — the middleware's
+> own dance lifted out, positive-only caching preserved] + the
+> invalidation trio [invalidate / invalidate_user / invalidate_org —
+> the B-9 revocation window closed by construction: the future
+> membership-management surfaces call the trio instead of
+> re-discovering the cache dance; the Redis SCAN walk is
+> prefix-normalized against Django's :1: version+db key prefix]; the
+> org-creation site carries the seam [a grant also invalidates —
+> belt-and-braces]; the middleware delegates. The claims reworded:
+> the README multi-tenancy row scoped to its real semantics [RLS
+> defends against app query bugs; the app role is trusted — the
+> registered architectural limit], the §5 JWT wording [above], the
+> pyproject classifier kept at 5 - Production/Stable [the honest one:
+> the suite green + the audit's closed register + the SQL-first
+> production path; the audit had flagged the mismatch when the
+> classifier read 4 - Beta]. The SECURITY DEFINER read functions stay
+> registered for a later SQL sprint [P67's own long-term scoping —
+> building them now, with no revoke surface to defend against, is
+> speculative surface area]. +5 backend tests [1328 → 1333].
+
 > **P84 note**: the corpus-truth pass (audit report 2's F-06 closed:
 > the standing corpus-truth gate — tests/security/
 > test_no_status_corpus_drift_p84.py [4 tests, RED on the stale
@@ -448,7 +470,7 @@
 ### Key Metrics (P57, 2026-11-30)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **2,176 Tests Passing** | 1328 Backend + 795 Frontend unit + 53 e2e (15 always + 38 backend-gated; 48/48 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block) + the 13-step runtime-role smoke |
+| **Test Coverage** | **2,181 Tests Passing** | 1333 Backend + 795 Frontend unit + 53 e2e (15 always + 38 backend-gated; 48/48 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 29 Tables + 1 View (+2 token-blacklist), Row-Level Security Enforced |
@@ -494,8 +516,16 @@ These mandates are non-negotiable. They define the "Soul" of the system.
 3. **Application**: JWT Validation.
 4. **Database**: Row-Level Security (RLS) policies.
 
-### 5. Zero JWT Exposure
-* **The Rule**: Browser JavaScript must NEVER have access to JWT tokens.
+### 5. JWT Handling (the precise invariant)
+* **The Rule** (P85/F-09 rewording — the audit's claim-precision fix): **no
+  persistent token storage; the refresh token is never handled by JavaScript.**
+  The access token lives in the api-client module's memory by design
+  (ephemeral, lost on reload — the trade for never persisting it);
+  login/refresh response bodies carry the token pair because API clients
+  (the CLI, integrations) need it — browser JS receives it transiently and
+  never stores it. The earlier "Browser JavaScript must NEVER have access
+  to JWT tokens" wording overstated the invariant the implementation
+  actually provides.
 * **Implementation** (P4-verified):
   * Access token held in **api-client module memory only** — never localStorage/sessionStorage — and attached as `Authorization: Bearer <token>`
   * Refresh token set by the backend as an **HttpOnly cookie** (`Path=/api/v1/auth/`, SameSite=Lax, Secure=!DEBUG) — login/register set it, refresh rotates it (with blacklist), logout/change-password expire it

@@ -2,6 +2,55 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-03 — P85 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P84 and the README status table for the
+live numbers. P85 was the MEMBERSHIP-CACHE INVALIDATION pass — audit
+report 2's F-07 cache seam, re-verified live this session [the
+tenant-context middleware cached POSITIVE membership 300s with NO
+invalidation surface anywhere in the tree — the registered B-9
+revocation window: a revoked member keeping access up to the TTL;
+the mutation-site census: the only production UserOrganisation writes
+are the org-creation create and the default-flag update — there is
+no invite/revoke/role-change surface yet, which is exactly why the
+finding sat registered]. The sprint ran on the SURVIVED host (the
+repo, PG 17 with data, Redis, the venv, node_modules + chromium-1208
+all intact; the stack up: backend 200 · web 307) with the full P84
+baseline reproduced BEFORE any change [pytest 1328/1328 · vitest
+795/795 · tsc/eslint 0 · mypy 631/823 · mobile-nav 17/17 + translate
+PASS first-run · the p83 probe 9/9 — no live defect this time; the
+twenty-second consecutive no-Tailwind-bug sprint held]. The executed
+remediation (TDD RED-first): (1) the library seam
+common/membership_cache.py [verify_membership — the middleware's own
+cache dance lifted out, the P17 positive-only caching preserved;
+verify: the fail-open-on-Redis-down doctrine] + the invalidation trio
+[invalidate / invalidate_user / invalidate_org — the 5-test RED-first
+batch pins the cached-True-survives-delete window as the pre-fix
+behavior then the fixed contract; the Redis SCAN walk is
+prefix-normalized against Django's :1: version+db key prefix, probed
+live: the raw client sits at cache._cache.get_client(key, write=True)
+and scan_iter is the non-blocking walk]; (2) the middleware delegates
+to the seam [byte-equal behavior; its inline cache dance and the
+unused cache import retired]; (3) the org-creation site carries the
+seam [a grant also invalidates — belt-and-braces, every future
+membership mutation copies the line]; (4) the F-07 doc seam closed
+[the README multi-tenancy row scoped: RLS defends against app query
+bugs, the app role itself is trusted — the registered architectural
+limit]; (5) the F-09 claim reworded [the PAD §5 wording now states
+the true invariant — no persistent token storage; the refresh token
+never handled by JS — instead of the overbroad NEVER-access wording];
+the classifier kept at 5 - Production/Stable with the rationale
+documented; the SECURITY DEFINER read functions stay registered for a
+later SQL sprint [no revoke surface to defend against yet — building
+them now is speculative surface area]. The gate: pytest 1333P/0F/0S
+[1328 + the batch's 5] · vitest 795/795 (inertness) · tsc/eslint/ruff
+0 · mypy 631/823 · e2e:full 53/53 · mobile-nav 17/17 + translate ·
+the probes PASS · the corpus-truth gate 4/4 [the manifest + the six
+surfaces moved together — the P84 doctrine enforced by its own gate]
+· 8 screenshots (632-639) pixel-verified · npm audit 0 + pip-audit 0
+· the .env.example sweep holds. The P86 register: the BCRS UI
+affordance + the Quick Start/archive/LFS/skills-submodule hygiene
+[F-11/12/13]; the SECURITY DEFINER read functions ride a later SQL
+sprint.)
 Current Status (2026-12-03 — P84 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P83 and the README status table for the
 live numbers. P84 was the CORPUS-TRUTH pass — audit report 2's F-06

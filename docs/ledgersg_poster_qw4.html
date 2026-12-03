@@ -140,7 +140,7 @@ footer a{color:var(--green);text-decoration:none}
 
 <div class="wrap">
   <div class="stats">
-    <div class="stat reveal"><div class="num" data-n="2176">0</div><small>tests passing · P84</small></div>
+    <div class="stat reveal"><div class="num" data-n="2181">0</div><small>tests passing · P85</small></div>
     <div class="stat reveal"><div class="num" data-n="99">0</div><small>RLS policies live</small></div>
     <div class="stat reveal"><div class="num" data-n="30">0</div><small>domain tables · 7 schemas</small></div>
     <div class="stat reveal"><div class="num" data-n="80">0</div><small>remediation sprints</small></div>
@@ -189,9 +189,11 @@ footer a{color:var(--green);text-decoration:none}
     <li><strong>BCRS line toggle</strong> in the invoice form — the backend already supports it.</li>
     <li>Illuminated Carbon design system · Tailwind v4 · TanStack Query v5 · Zod v4.</li>
     <li>Vitest + Playwright gates · WCAG AA tokens · server-side pagination patterns.</li></ul></div>
-  <div class="lane-panel"><h3>Infra / CI · P84 shipped</h3><ul>
+  <div class="lane-panel"><h3>Infra / CI · P85</h3><ul>
     <li><strong>Live e2e in CI — SHIPPED P83</strong> — the e2e-live lane: PG + Redis services, schema load, substrate bootstrap, the full 53-test suite, E2E_API_URL + --workers=1.</li>
     <li><strong>Corpus truth — SHIPPED P84</strong> — the standing gate pins every status surface to scripts/status_manifest.json; a count drift without a bump fails the suite.</li>
+    <li><strong>Cache seam — SHIPPED P85</strong> — membership invalidation on the Redis cache; the middleware delegates to the library.</li>
+    <li><strong>Membership revocation window — CLOSED P85</strong> — the invalidation trio on the cache seam; a revoked member's access ends with the call, not the TTL.</li>
     <li>Rootless PostgreSQL tooling · Redis-from-source runbooks · systemd/nginx production path.</li></ul></div>
   <div class="lane-panel"><h3>Security · P85</h3><ul>
     <li><strong>Membership-cache invalidation</strong> on revoke/role change (the 5-minute window).</li>
@@ -232,7 +234,7 @@ const lines=[
 ['p','$ make substrate-reset-full'],['ok','[substrate] bootstrap idempotent — demo book canonical'],
 ['ok','RESET OK — 12 documents · 0 payments · 1 bank account · 4 contacts · audit orphans 0'],
 ['p','$ npm run test:e2e:full'],['ok','53 passed (53) — live backend + UI'],['p','$ pytest -q'],
-['ok','1328 passed, 0 skipped — the ZERO-SKIP suite'],['oc','agent@ledgersg:~$ ready for your first RED test █']];
+['ok','1333 passed, 0 skipped — the ZERO-SKIP suite'],['oc','agent@ledgersg:~$ ready for your first RED test █']];
 const term=document.getElementById('term');let li=0;
 function typeLine(){if(li>=lines.length){const c=document.createElement('span');c.className='cursor';term.lastChild.appendChild(c);return}
 const [cls,txt]=lines[li],d=document.createElement('div');d.className=cls;term.appendChild(d);let ci=0;

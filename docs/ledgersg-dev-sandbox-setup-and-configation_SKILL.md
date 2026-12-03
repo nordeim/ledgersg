@@ -9,6 +9,7 @@ read_when:
   - Diagnosing why the baseline matrix is red on a rebuilt host
   - Bumping the corpus-truth manifest after a suite-count change (the P84 gate)
   - Diagnosing a date-dependent test failure (the 16:00–24:00 UTC window)
+  - Diagnosing membership-cache/Redis key-prefix behavior (the P85 seam)
 allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*), Bash(pg_ctl:*), Bash(make:*), Bash(npm install:*), Bash(npm run dev:*), Bash(npx playwright:*), Bash(python3 -m venv:*), Bash(.venv/bin/pip:*), Bash(.venv/bin/python:*), Bash(node scripts/*:*), Bash(curl:*), Bash(tar:*), Bash(make -j*:*), Bash(redis-server:*)
 ---
 
@@ -319,6 +320,7 @@ pkill -f "runserver 127.0.0.1:8001"
 | setup script says running but connect fails | stale `pg/data` half-alive | stop, `rm -rf pg/data`, re-run `docs/setup_pg_z.sh` |
 | `test_sweep_iterates_every_org` (the P83 overdue test) fails between 16:00 UTC and midnight UTC | the date-line window: fixtures on `date.today()` (UTC+8) vs the task's UTC filter (P84, fixed) | already fixed in-tree — if it fails again, the `_today()` derivation was reverted; never reintroduce `date.today()` |
 | `test_no_status_corpus_drift_p84` fails after a suite-count change | the manifest was not bumped with the surfaces | edit `scripts/status_manifest.json` AND the six surfaces together (backend row, README intro/badge/comment, CLAUDE/PAD rows, this file's §7 note) |
+| membership tests fail on a non-Redis cache backend | the SCAN walk needs the Redis backend's raw client | run with the standard `CACHES` (redis://localhost:6379/1); the sweep degrades to the TTL bound otherwise (logged, not raised) |
 
 ## 9b. The P84 additions (the corpus gate + the date-line doctrine)
 
@@ -343,6 +345,15 @@ Two invariants this runbook now assumes:
    without any code change. The sandbox clock is Singapore-aligned —
    the window is EIGHT hours wide every single day; a suite green at
    09:00 may be red at 01:00.
+3. **The membership-cache seam** (the P85 addition): the middleware's
+   membership cache now lives in `common/membership_cache.py` with the
+   invalidation trio. Two environment truths probed live this session:
+   Django's RedisCache stores keys with its own `:1:` version+db prefix
+   (a raw SCAN must match the prefixed shape — the seam's `_scan_keys`
+   handles it by normalizing), and the raw client sits at
+   `cache._cache.get_client(key, write=True)` (a plain `redis.Redis`).
+   If the tests sweep keys, they need the standard Redis backend (the
+   runbook's §4 Redis build provides it).
 
 ## 10. Why this file exists
 

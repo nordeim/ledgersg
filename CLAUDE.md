@@ -1,9 +1,36 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.82.0
+> **Version**: 2.83.0
 > **Last Updated**: 2026-12-03
-> **Status**: P84 Remediated 🟢 (the P84 headline — the CORPUS-TRUTH pass,
+> **Status**: P85 Remediated 🟢 (the P85 headline — the MEMBERSHIP-CACHE
+> INVALIDATION pass, audit report 2's F-07 cache seam [re-verified live
+> this session: the tenant-context middleware cached POSITIVE membership
+> 300s with NO invalidation surface anywhere — the registered B-9
+> revocation window, a revoked member keeping access up to the TTL;
+> verified: the only production UserOrganisation mutations are the
+> org-creation create and the default-flag update; there is no
+> invite/revoke/role-change surface yet — the audit's invalidation fix
+> had nothing to hook]: the library seam common/membership_cache.py
+> [verify_membership — the middleware's own dance lifted out, the
+> positive-only caching preserved] + the invalidation trio [invalidate /
+> invalidate_user / invalidate_org — RED-first: the 5-test batch pins
+> the cached-True-survives-delete defect as the pre-fix behavior, then
+> the fixed contract; the Redis SCAN walk is prefix-normalized against
+> Django's :1: version+db key prefix — probed live] + the org-creation
+> site carries the seam [a grant also invalidates — belt-and-braces] +
+> the middleware delegates; the F-07 doc seam closed: the README
+> multi-tenancy row scoped to its real semantics [RLS defends against
+> app query bugs; the app role itself is trusted — the registered
+> architectural limit]; the F-09 claim reworded: the PAD §5 wording
+> now states the true invariant [no persistent token storage; the
+> refresh token never handled by JS] instead of the overbroad "Browser
+> JavaScript must NEVER have access to JWT tokens"; the pyproject
+> classifier kept at 5 - Production/Stable [the honest one, the
+> rationale documented]; the SECURITY DEFINER read functions stay
+> registered for a later SQL sprint [building them now, with no revoke
+> surface to defend against, is speculative surface area]. The suite
+> 1328 → 1333 [+5]. The P84 headline (the prior sprint, preserved): the CORPUS-TRUTH pass,
 > audit report 2's F-06 [re-verified across the corpus this session:
 > the status bodies had drifted behind the headers — README 2,096 vs
 > the live 2,176; the 1270/1279 backend rows vs the live 1,328; the
@@ -185,7 +212,7 @@
 | **Security** | v1.3.0 | ✅ P0 Hardened + P4 Cookie Auth + P7 API gates | Token rotation+blacklist, SECRET_KEY gate, ratelimit default-on (settings-driven login knobs), HttpOnly refresh cookie + `session_hint` evidence gate, per-status document permissions, manager-gated settings PATCHes |
 | **API Contracts** | v1.3.0 | ✅ Standardized | {results, count} lists; auth contract aligned to tests 2026-11-21; error envelope {error:{code,message,details}} active in DRF (P7/F-19); the additive `?limit=&offset=` pagination with next/previous + total-count (P24) |
 
-### Latest Milestone: P84 Sprint — The Corpus-Truth Pass (The Standing Gate That Pins Every Status Surface) ✅ — 2026-12-03 (session 187/188)
+### Latest Milestone: P85 Sprint — The Membership-Cache Invalidation Pass (The B-9 Revocation Window Closed by Construction) ✅ — 2026-12-03 (session 189/190)
 
 The header block above carries the canonical current state (P82's FX
 posting-basis pass, the 1320-test suite, the 631/823 mypy ratchet);

@@ -398,8 +398,8 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-03 P84): 1328 passed, 0 failed, 0 skipped
-# (1324 + the corpus-truth gate's own 4; the P84 standing gate pins the docs to scripts/status_manifest.json)
+# expected (post-2026-12-03 P85): 1333 passed, 0 failed, 0 skipped
+# (1328 + the membership-cache batch's 5; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
 # over a feature shipped in P5/C-2; its real body now runs + the 6-test
@@ -1369,6 +1369,29 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      before "Step-by-step overview". P64 moved them here VERBATIM;
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
+
+
+This revision
+(2026-12-03, session 189/190 / P85) was verified on a SURVIVED host
+again (the repo, PG 17 with its data, Redis, the venv, node_modules +
+chromium-1208 all intact; the stack up: backend :8000 health 200, web
+:3000). The P85 sprint (audit report 2's F-07 cache seam + the
+F-08/09 claim-precision remainder): the membership-cache library seam
+`common/membership_cache.py` (verify_membership — the middleware's own
+dance lifted out, positive-only caching preserved) + the invalidation
+trio (invalidate / invalidate_user / invalidate_org — the registered
+B-9 revocation window closed by construction; the Redis SCAN walk
+prefix-normalized against Django's `:1:` version+db key prefix), the
+middleware delegating, the org-creation site carrying the seam, the
+README/PAD claims scoped to their real semantics (the multi-tenancy row:
+RLS defends against app query bugs; the §5 JWT invariant stated
+precisely — no persistent token storage, refresh never handled by JS).
+This document's own §7 expected-output comment is one of the
+corpus-truth gate's six pinned surfaces (moved with the manifest this
+sprint, per the P84 doctrine). The gate after the change: backend
+**1333P/0F/0S** · vitest 795/795 (inertness) · tsc 0 · eslint 0 ·
+mypy 631/823 · e2e:full 53/53 · mobile-nav 17/17 + translate · the
+probes PASS · 8 screenshots (632-639) pixel-verified.
 
 
 This revision

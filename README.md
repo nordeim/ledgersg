@@ -1,6 +1,6 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-2176%20passing%20(backend%201328%20%C2%B7%20web%20795%20%C2%B7%20e2e%2053)-success)]()
+[![Tests](https://img.shields.io/badge/tests-2181%20passing%20(backend%201333%20%C2%B7%20web%20795%20%C2%B7%20e2e%2053)-success)]()
 [![Security](https://img.shields.io/badge/security-audit%20findings%20closed-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
 [![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()
@@ -61,7 +61,7 @@ SQL-First • Service-Oriented • RLS-Enforced • Illuminated Carbon UI • IR
 | IRAS Compliance | ✅ Native (GST F5, InvoiceNow, BCRS) | ⚠️ Add-ons required |
 | Database Security | ✅ PostgreSQL RLS at schema level | ⚠️ Application-layer only |
 | Financial Precision | ✅ NUMERIC(19,4), no floats | ⚠️ Often uses floats |
-| Multi-Tenancy | ✅ Database-enforced isolation | ⚠️ Shared tables |
+| Multi-Tenancy | ✅ Database-enforced isolation (RLS at the SQL layer — defends against app query bugs; the app role itself is trusted, the registered architectural limit) | ⚠️ Shared tables |
 | Audit Trail | ✅ Immutable 5-year retention | ⚠️ Configurable |
 | UI Design | ✅ Distinctive "Illuminated Carbon" | ❌ Generic templates |
 
@@ -976,13 +976,13 @@ Source: the independent audit (`docs/ledgersg-audit-report.md`, every Critical/H
 
 ## 🧪 Test Suites & Execution
 
-LedgerSG employs comprehensive testing across multiple layers with **2,176 tests passing** (1328 backend + 795 frontend unit + 53 e2e: 15 always + 38 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
+LedgerSG employs comprehensive testing across multiple layers with **2,181 tests passing** (1333 backend + 795 frontend unit + 53 e2e: 15 always + 38 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
 
 ### Test Suite Breakdown
 
 | Suite | Count | Framework | Coverage | Status |
 |-------|-------|-----------|----------|--------|
-| **Backend Suite** | 1328 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
+| **Backend Suite** | 1333 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
 | **Frontend Unit Tests** | 795 passing (97 files) | Vitest + RTL | Components, hooks, pages, providers | ✅ 100% pass |
 | **Frontend Typecheck** | 0 errors | tsc --noEmit | All src + e2e + configs | ✅ Green |
 | **Frontend Coverage Gate** | thresholds at the measured floor | vitest --coverage | The honest ratchet (P10/M-13: the old 85% thresholds had never passed) | ✅ Green |
@@ -1009,8 +1009,8 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # 3. Run tests with reuse flags (ALWAYS these two)
 pytest --reuse-db --no-migrations -v
 
-# Expected output (post-2026-12-03 P84): 1328 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
-# (1324 + the corpus-truth gate's own 4; bump scripts/status_manifest.json WITH any suite change)
+# Expected output (post-2026-12-03 P85): 1333 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
+# (1328 + the membership-cache batch's 5; bump scripts/status_manifest.json WITH any suite change)
 # (unchanged by P73 — the web dead-surface sprint touches no backend file)
 ```
 

@@ -1,5 +1,32 @@
 # LedgerSG — Worklog
 
+## 2026-12-03 — Session 189/190 / P85 — The Membership-Cache Invalidation Pass (The B-9 Revocation Window Closed by Construction) + The Claim-Precision Remainder
+
+**Base:** `6f31f2e5` (main) · **Plan:** `docs/REMEDIATION_PLAN_2026-12-03_P85.md` ·
+**Report:** `docs/REMEDIATION_2026-12-03_P85_REPORT.md` · **Session log:** `docs/session_190.md`
+
+Audit report 2's F-07 cache seam closed RED-first (+5 tests, 1328 → 1333): the library seam
+common/membership_cache.py [verify_membership — the middleware's own dance lifted out, the P17
+positive-only caching preserved, fail-open on Redis down] + the invalidation trio [invalidate /
+invalidate_user / invalidate_org — idempotent; the registered B-9 revocation window closes by
+construction: future membership-management surfaces call the trio instead of re-discovering the
+cache dance]; the middleware delegates [byte-equal behavior]; the org-creation site carries the
+seam [a grant also invalidates — belt-and-braces]. The live engineering discovery: Django's
+RedisCache prefixes keys with `:1:` (the version+db prefix) — the SCAN walk normalizes it away
+[scan_iter via cache._cache.get_client(key, write=True), never KEYS; non-Redis backends degrade
+to the TTL bound, logged]. The claims reworded (F-07 doc seam + F-08/09): the README
+multi-tenancy row scoped to RLS-defends-against-app-query-bugs [the app role trusted — the
+registered architectural limit]; the PAD §5 JWT invariant stated precisely [no persistent
+token storage; the refresh token never handled by JS]; the classifier kept at 5 with the
+rationale. The gate: pytest 1333P ×2 · vitest 795/795 (inertness) · tsc/eslint/ruff 0 · mypy
+630/823 — the ratchet SHRANK · e2e:full 53/53 · mobile-nav 17/17 + translate — the
+TWENTY-SECOND consecutive sprint, NO TailwindCSS v4 bug · the corpus-truth gate 4/4 [the
+manifest + the six surfaces moved together] · the probes PASS · 8 screenshots (632-639)
+pixel-verified · audits 0 · the .env.example sweep holds. The sandbox runbook skill updated
+with the session's own experience (the `:1:` prefix + the raw-client path). Deferred: P86 —
+the BCRS UI + the hygiene register; the SECURITY DEFINER read functions ride a later SQL
+sprint (no revoke surface to defend against yet).
+
 ## 2026-12-03 — Session 187/188 / P84 — The Corpus-Truth Pass (The Standing Gate That Pins Every Status Surface) + The Date-Line Test-Stability Defect (found live)
 
 **Base:** `6d788d9e` (main) · **Plan:** `docs/REMEDIATION_PLAN_2026-12-03_P84.md` ·

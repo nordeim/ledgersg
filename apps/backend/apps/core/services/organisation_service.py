@@ -293,6 +293,16 @@ def _assign_owner_role(org: Organisation, user: AppUser) -> None:
         accepted_at=timezone.now(),
     )
 
+    # P85/F-07: the membership-cache seam — the new membership is a
+    # GRANT (a positive cache entry for it cannot exist yet), but the
+    # invalidation call is placed here so every membership mutation in
+    # this service carries the seam by construction: the future revoke/
+    # role-change surfaces copy this line rather than re-discovering
+    # the cache dance (the B-9 window the audit registered).
+    from common.membership_cache import invalidate
+
+    invalidate(user.id, org.id)
+
 
 # Fields the service layer may update (mirrors the PATCH view's allowlist;
 # regulatory fields like gst_registered/gst_reg_number belong to
