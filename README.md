@@ -1,6 +1,6 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-2150%20passing%20(backend%201302%20%C2%B7%20web%20795%20%C2%B7%20e2e%2053)-success)]()
+[![Tests](https://img.shields.io/badge/tests-2168%20passing%20(backend%201320%20%C2%B7%20web%20795%20%C2%B7%20e2e%2053)-success)]()
 [![Security](https://img.shields.io/badge/security-100%25-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
 [![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()
@@ -1825,7 +1825,7 @@ LedgerSG provides comprehensive documentation for different audiences:
 
 - [ ] Analytics: Dashboard analytics tracking (page views, feature usage)
 - [ ] Advanced Reports: Custom report builder
-- [ ] Multi-Currency: Enhanced FX support
+- [ ] Multi-Currency: Enhanced FX support (P82 closed the posting basis: rate resolution from core.exchange_rate, base_* threading, realized gain/loss; period-end revaluation remains the roadmap item)
 - [ ] Data Export: Dashboard CSV/PDF export
 - [ ] 2FA/MFA: Two-factor authentication support
 - [ ] Bank Feed Integration: Direct bank API connections

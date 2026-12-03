@@ -1,8 +1,19 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.68.0
+> **Version**: 3.69.0
 > **Last Updated**: 2026-12-01
+> **P82 note**: the FX posting-basis pass (the rate-resolution
+> service — core.exchange_rate's first consumer; the document/
+> line base_* stamping at posting; the journal lines' currency/
+> rate/base columns now written — entries balance in both
+> dimensions; the payment seam's realized gain/loss into the
+> seeded 7500/8100 FX accounts, recognized only against POSTED
+> documents; SGD inertness byte-identical; fail-closed on a
+> missing rate: a typed 400 naming the currency and date;
+> +14 backend tests [1306 → 1320]; the exception base typed —
+> the mypy ratchet shrank 819 → 631).
+
 > **P81 note**: the Storecove contract-truth pass (the AP adapter's
 > payload rewritten to the real DocumentSubmission contract; the
 > transmission lifecycle's premature DELIVERED closed [TRANSMITTING

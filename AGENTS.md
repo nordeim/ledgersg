@@ -2,6 +2,54 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-03 — P82 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P81 and the README status table for the
+live numbers. P82 was the FX POSTING-BASIS pass — the P81 deferred
+register's first item [audit report 2's F-04, re-verified at every seam
+this session: journal lines carried no currency/rate/base columns; the
+document/line base_* columns defaulted 0 and were never written; the
+core.exchange_rate table had ZERO service consumers; payments hardcoded
+fx_gain_loss=0]. The sprint ran on the recycled host (the repo, Redis,
+the venv, chromium-1208 and paramiko taken; PG's deb cache + root +
+data survived but the data was the stale foreign-lineage shape — wiped
++ re-initdb'd per the P63 doctrine) — and every P81 baseline number
+reproduced exactly BEFORE any change (1306P x2 · 795/795 x2 · tsc/
+eslint 0 · mypy 819/823 · mobile-nav 17/17 + translate — the
+NINETEENTH consecutive sprint · NO TailwindCSS v4 bug). The executed
+remediation (all TDD RED-first, +14 tests): (1) the rate-resolution
+service [apps/core/services/exchange_rate_service.py — the rate
+table's FIRST consumer: SGD=1.0 by definition, the latest
+at-or-before row per the IRAS consistent-source doctrine, org-scoped,
+FAIL-CLOSED: a missing rate raises a typed ValidationError naming the
+currency and date — never the silent 1.0 that mixed currencies in the
+TB]; (2) the document seam [post_invoice resolves the rate at the
+document date, stamps the document's exchange_rate + base_subtotal/
+base_total_gst/base_total_amount + every line's base_* amounts, and
+threads currency+rate through all six posting-line shapes]; (3) the
+create_entry seam [optional per-line currency/exchange_rate — absent
+defaults SGD/1.0, every pre-P82 caller byte-compatible; base_debit/
+base_credit = money(amount x rate); the entry BALANCES IN BOTH
+DIMENSIONS — the double-entry invariant now verified in the base
+basis too]; (4) the payment seam [the realized difference: the AR leg
+settles at the invoice's BOOKED base, the cash leg at the payment
+rate — the difference lands in fx_gain_loss + posts to the seeded
+7500 FX Gain / 8100 FX Loss accounts (resolved by code, fail-closed
+if the chart lacks them); recognition runs ONLY against POSTED
+documents — an unposted document has no booked basis (the P48 test
+suite's semantics preserved, 26/26 GREEN); SGD x SGD is byte-identical
+inertness]. BONUS (found by the mypy ratchet): typing the exception
+base's constructors eliminated the no-untyped-call class tree-wide —
+the ratchet SHRANK 819 → 631 (a 192-error shrink). The gate:
+pytest 1320P/0F/0S x2 · vitest 795/795 x2 (inertness — zero web
+source change) · tsc/eslint/ruff 0 · mypy 631/823 · build:server
+green + prod-CSP 5/5 · e2e:full 53/53 + the deterministic RESET OK ·
+the p47/p48/p53/p54/p55/p58/p62/p63 probes PASS · mobile-nav 17/17 +
+translate — the NINETEENTH consecutive sprint, NO TailwindCSS v4 bug
+(re-proven POST-change) · 8 screenshots (608-615) pixel-verified ·
+npm audit 0 + pip-audit 0 · the .env.example sweep holds. Period-end
+revaluation of open FX positions remains the roadmap item (the plan's
+documented non-goal).)
+
 Current Status (2026-12-03 — P81 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P80 and the README status table for the
 live numbers. P81 was the STORECOVE CONTRACT-TRUTH pass — the execution

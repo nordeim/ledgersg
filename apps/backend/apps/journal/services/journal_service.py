@@ -316,6 +316,17 @@ class JournalService:
                 if debit == 0 and credit == 0:
                     raise ValidationError("Line must have either debit or credit amount.")
 
+                # P82 (audit F-04): the FX posting basis threads through
+                # the line dicts — currency defaults to SGD and the rate
+                # to 1.0 (every pre-P82 caller's shape is byte-compatible),
+                # and the base columns are the money()-rounded product
+                # (the P16/L1 HALF_UP discipline). A foreign-currency
+                # entry now balances in BOTH dimensions.
+                line_currency = line_data.get("currency", "SGD")
+                line_rate = money(line_data.get("exchange_rate", 1))
+                base_debit = money(debit * line_rate)
+                base_credit = money(credit * line_rate)
+
                 JournalLine.objects.create(
                     entry=journal_entry,
                     org_id=org_id,
@@ -324,6 +335,10 @@ class JournalService:
                     debit=debit,
                     credit=credit,
                     line_number=line_number,
+                    currency=line_currency,
+                    exchange_rate=line_rate,
+                    base_debit=base_debit,
+                    base_credit=base_credit,
                 )
 
             # P20/BE-M5 + P21/BE-M3: the account_balance cache (5-min TTL,
@@ -404,6 +419,19 @@ class JournalService:
         else:
             main_account = JournalService._get_ar_account(org_id)
 
+        # P82 (audit report 2's F-04): the FX posting basis. The rate is
+        # resolved ONCE at the document date (the IRAS consistent-source
+        # doctrine) — SGD is 1.0 by definition; a foreign currency with
+        # no resolvable rate fails CLOSED (a typed ValidationError
+        # naming the currency and date; never the pre-P82 silent 1.0
+        # that mixed currencies in the trial balance).
+        from apps.core.services.exchange_rate_service import ExchangeRateService
+
+        doc_currency = invoice.currency or "SGD"
+        doc_rate = ExchangeRateService.resolve_rate(
+            org_id, doc_currency, invoice.issue_date
+        )
+
         lines = []
         expense_revenue_accounts = {}
         gst_amount = Decimal("0.00")
@@ -429,6 +457,8 @@ class JournalService:
                 "debit": total_with_gst if is_credit_note else Decimal("0.00"),
                 "credit": Decimal("0.00") if is_credit_note else total_with_gst,
                 "description": f"AP for {invoice.document_number}",
+                "currency": doc_currency,
+                "exchange_rate": doc_rate,
             })
         else:
             # Asset increases (Debit) — unless it is a sales credit
@@ -438,6 +468,8 @@ class JournalService:
                 "debit": Decimal("0.00") if is_credit_note else total_with_gst,
                 "credit": total_with_gst if is_credit_note else Decimal("0.00"),
                 "description": f"AR for {invoice.document_number}",
+                "currency": doc_currency,
+                "exchange_rate": doc_rate,
             })
 
         # Expense/Revenue lines
@@ -450,6 +482,8 @@ class JournalService:
                     "debit": Decimal("0.00") if is_credit_note else amount,
                     "credit": amount if is_credit_note else Decimal("0.00"),
                     "description": f"Expense for {invoice.document_number}",
+                    "currency": doc_currency,
+                    "exchange_rate": doc_rate,
                 })
             else:
                 # Revenue increases (Credit) — a sales credit note
@@ -459,6 +493,8 @@ class JournalService:
                     "debit": amount if is_credit_note else Decimal("0.00"),
                     "credit": Decimal("0.00") if is_credit_note else amount,
                     "description": f"Revenue for {invoice.document_number}",
+                    "currency": doc_currency,
+                    "exchange_rate": doc_rate,
                 })
 
         # Tax lines
@@ -472,6 +508,8 @@ class JournalService:
                     "debit": Decimal("0.00") if is_credit_note else gst_amount,
                     "credit": gst_amount if is_credit_note else Decimal("0.00"),
                     "description": f"GST Input for {invoice.document_number}",
+                    "currency": doc_currency,
+                    "exchange_rate": doc_rate,
                 })
             else:
                 # Output tax (Liability increases - Credit); a sales credit
@@ -482,6 +520,8 @@ class JournalService:
                     "debit": gst_amount if is_credit_note else Decimal("0.00"),
                     "credit": Decimal("0.00") if is_credit_note else gst_amount,
                     "description": f"GST Output for {invoice.document_number}",
+                    "currency": doc_currency,
+                    "exchange_rate": doc_rate,
                 })
 
         # Determine source_type
@@ -496,6 +536,34 @@ class JournalService:
             source_id=invoice.id,
             user_id=user_id,
         )
+
+        # P82 (audit F-04): stamp the document's own FX posting basis —
+        # the resolved rate + the base_* reporting columns (pre-P82:
+        # DEFAULT 0, never written by this path). The line-level
+        # base_* amounts are stamped on the document's lines too, so
+        # the subledger carries the same basis as the journal.
+        invoice.exchange_rate = doc_rate
+        invoice.base_subtotal = money(
+            (invoice.total_excl or Decimal("0.00")) * doc_rate
+        )
+        invoice.base_total_gst = money(
+            (invoice.gst_total or Decimal("0.00")) * doc_rate
+        )
+        invoice.base_total_amount = money(
+            (invoice.total_incl or Decimal("0.00")) * doc_rate
+        )
+        for doc_line in invoice.lines.all():
+            if hasattr(doc_line, "base_line_amount"):
+                doc_line.base_line_amount = money(doc_line.line_amount * doc_rate)
+            if hasattr(doc_line, "base_gst_amount"):
+                doc_line.base_gst_amount = money(
+                    (doc_line.gst_amount or Decimal("0.00")) * doc_rate
+                )
+            if hasattr(doc_line, "base_total_amount"):
+                doc_line.base_total_amount = money(
+                    (doc_line.total_amount or Decimal("0.00")) * doc_rate
+                )
+            doc_line.save()
 
         invoice.journal_entry = journal_entry
         invoice.save()

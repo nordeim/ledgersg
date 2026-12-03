@@ -28,7 +28,16 @@ class LedgerSGException(Exception):  # noqa: N818 — P61 decision: KEEP the nam
     default_code = "error"
     status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
 
-    def __init__(self, message=None, code=None, details=None):
+    # P82: the constructors are typed — the untyped signature made
+    # every `raise LedgerSGException(...)` across the tree an
+    # untyped call (the no-untyped-call class, baseline'd in dozens
+    # of files). Typing the base types every subclass site at once.
+    def __init__(
+        self,
+        message: str | None = None,
+        code: str | None = None,
+        details: dict | None = None,
+    ) -> None:
         self.message = message or self.default_message
         self.code = code or self.default_code
         self.details = details or {}

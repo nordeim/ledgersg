@@ -247,6 +247,12 @@ def test_accounts(test_organisation) -> dict:
         ("4000", "Sales Revenue", "REVENUE"),
         ("5000", "Cost of Sales", "COS"),
         ("6100", "Rent Expense", "EXPENSE_ADMIN"),
+        # P82: the FX recognition accounts — the real seed chart carries
+        # these (7500 Foreign Exchange Gain / 8100 Foreign Exchange
+        # Loss, verified live); the fixture mirror was missing them and
+        # the P82 realized-FX posting resolves them by code.
+        ("7500", "Foreign Exchange Gain", "OTHER_INCOME"),
+        ("8100", "Foreign Exchange Loss", "OTHER_EXPENSE"),
     ]
 
     for code, name, account_type in account_data:

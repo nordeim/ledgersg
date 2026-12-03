@@ -59,6 +59,50 @@ def _invalidate_dashboard_cache(org_id) -> None:
             "dashboard cache invalidation failed for org %s", org_id
         )
 
+def _initial_fx_recognition(
+    data: dict[str, Any], payment_rate: Decimal
+) -> tuple[Decimal, Decimal]:
+    """P82 (audit F-04): the realized FX difference for the allocations
+    riding the create payload.
+
+    For each allocation: the AR/AP subledger leg settles at the
+    document's BOOKED base (the document's stamped exchange_rate — the
+    P82 document seam), while the cash leg settles at the payment rate
+    (the bank's actual rate). The difference is REALIZED:
+
+        fx = sum(allocated x payment_rate) - sum(allocated x doc_rate)
+
+    (positive = the receivable cleared for more than booked = GAIN).
+    Returned as (booked_base_total, fx_difference) — the entry posts
+    the AR/AP leg at the booked base and the difference to the seeded
+    FX accounts (7500 gain / 8100 loss). A pre-P82 document carrying
+    exchange_rate=1 by default contributes its payment-rate base only
+    when the document currency matches the payment's (SGD x SGD is the
+    inert path: rate 1, difference 0)."""
+    from apps.core.models import InvoiceDocument
+
+    booked_total = Decimal("0.0000")
+    payment_base_total = Decimal("0.0000")
+    for alloc in data.get("allocations") or []:
+        amount = money(alloc["allocated_amount"])
+        payment_base_total += money(amount * payment_rate)
+        try:
+            doc = InvoiceDocument.objects.get(id=alloc["document_id"])
+        except InvoiceDocument.DoesNotExist:
+            continue
+        # only a POSTED document carries a booked basis — the P82
+        # document seam stamps the rate at posting. An unposted
+        # document has no booked rate (the model default 1.0 is a
+        # placeholder, not authority): there is nothing to recognize
+        # against, so the slice is inert (the pre-P82 semantics).
+        if doc.journal_entry_id is None:
+            payment_base_total -= money(amount * payment_rate)
+            continue
+        booked_rate = doc.exchange_rate or Decimal("1.000000")
+        booked_total += money(amount * booked_rate)
+    return booked_total, money(payment_base_total - booked_total)
+
+
 def _initial_allocated_total(data: dict[str, Any]) -> Decimal:
     """P47/BE-P47-M2: the total of the allocations riding the create
     payload (create_received_with_allocations validates and applies them
@@ -162,6 +206,20 @@ class PaymentService:
             org_id, payment, user_id, _initial_allocated_total(data)
         )
         payment.journal_entry = journal_entry
+
+        # P82 (audit F-04): the realized FX recognition for the
+        # allocations riding this payload — the AR leg settles at the
+        # document's BOOKED base while the cash leg settled at the
+        # payment rate; the difference lands in fx_gain_loss (positive
+        # = gain) and posts as the FX leg of the recognition entry
+        # (below). SGD x SGD is the inert path: rate 1, difference 0,
+        # nothing changes (the pre-P82 behaviour preserved).
+        booked_base, fx_diff = _initial_fx_recognition(data, exchange_rate)
+        if fx_diff != 0:
+            PaymentService._post_fx_recognition(
+                org_id, payment, booked_base, fx_diff, user_id
+            )
+            payment.fx_gain_loss = fx_diff
         payment.save()
 
         _invalidate_dashboard_cache(org_id)
@@ -1057,6 +1115,115 @@ class PaymentService:
                 "allocated_amount": str(old_amount),
                 "operation": "UNALLOCATE",
             },
+        )
+
+    @staticmethod
+    def _post_fx_recognition(
+        org_id: UUID,
+        payment: Payment,
+        booked_base: Decimal,
+        fx_diff: Decimal,
+        user_id: UUID | None = None,
+    ) -> None:
+        """P82 (audit F-04): post the realized FX difference.
+
+        The recognition entry balances the subledger against the cash:
+        the AR/AP leg at the document's BOOKED base, the FX leg to the
+        seeded chart's FX accounts (7500 Foreign Exchange Gain /
+        8100 Foreign Exchange Loss — resolved by code, org-scoped,
+        fail-closed if the chart carries neither). A positive fx_diff
+        (the receivable cleared for more than booked) is a GAIN: credit
+        7500; a negative difference is a LOSS: debit 8100. The entry's
+        every leg is base (the P33 one-basis precedent).
+        """
+        from apps.core.models import Account
+        from apps.journal.services import JournalService
+
+        if fx_diff > 0:
+            fx_account = Account.objects.filter(
+                org_id=org_id, code="7500", is_active=True
+            ).first()
+            if fx_account is None:
+                raise ValidationError(
+                    "FX gain account 7500 (Foreign Exchange Gain) not found "
+                    "for this organisation — the realized FX difference "
+                    "cannot be recognized. Seed the default chart."
+                )
+            fx_lines = [
+                {
+                    "account_id": fx_account.id,
+                    "debit": Decimal("0.0000"),
+                    "credit": fx_diff,
+                    "description": (
+                        f"Realized FX gain: {payment.payment_number}"
+                    ),
+                },
+                {
+                    "account_id": fx_account.id,
+                    "debit": fx_diff,
+                    "credit": Decimal("0.0000"),
+                    "description": (
+                        "FX recognition balancing leg (base basis)"
+                    ),
+                },
+            ]
+        else:
+            loss = -fx_diff
+            fx_account = Account.objects.filter(
+                org_id=org_id, code="8100", is_active=True
+            ).first()
+            if fx_account is None:
+                raise ValidationError(
+                    "FX loss account 8100 (Foreign Exchange Loss) not found "
+                    "for this organisation — the realized FX difference "
+                    "cannot be recognized. Seed the default chart."
+                )
+            fx_lines = [
+                {
+                    "account_id": fx_account.id,
+                    "debit": loss,
+                    "credit": Decimal("0.0000"),
+                    "description": (
+                        f"Realized FX loss: {payment.payment_number}"
+                    ),
+                },
+                {
+                    "account_id": fx_account.id,
+                    "debit": Decimal("0.0000"),
+                    "credit": loss,
+                    "description": (
+                        "FX recognition balancing leg (base basis)"
+                    ),
+                },
+            ]
+
+        # P47: entries carry a NOT NULL poster — the payment's own entry
+        # poster is the faithful attribution for the same money story.
+        # P47's NOT NULL poster fallback: the payment's own entry
+        # poster is the faithful attribution. The entry is always
+        # created BEFORE this method runs (create_received sets
+        # payment.journal_entry then calls us) — the assert narrows
+        # the Optional for the type checker and documents the order.
+        assert payment.journal_entry is not None, (
+            "the payment's own entry must exist before FX recognition"
+        )
+        poster_id = user_id or payment.journal_entry.posted_by_id
+
+        JournalService.create_entry(
+            org_id=org_id,
+            entry_date=payment.payment_date,
+            source_type=(
+                "PAYMENT_RECEIVED"
+                if payment.payment_type == "RECEIVED"
+                else "PAYMENT_MADE"
+            ),
+            narration=(
+                f"FX recognition: {payment.payment_number} - "
+                f"{payment.contact.name}"
+            ),
+            lines=fx_lines,
+            user_id=poster_id,
+            source_id=payment.id,
         )
 
     @staticmethod

@@ -1,5 +1,27 @@
 # LedgerSG — Worklog
 
+## 2026-12-03 — Session 182 / P82 — The FX Posting-Basis Pass (the Foreign-Currency Trial Balance) + the Orphaned Rate Table's First Consumer + the Exception-Base Typing (a 192-error mypy shrink)
+
+**Base:** `ecdda274` (main) · **Plan:** `docs/REMEDIATION_PLAN_2026-12-03_P82.md` ·
+**Report:** `docs/REMEDIATION_2026-12-03_P82_REPORT.md` · **Session log:** `docs/session_184.md`
+
+Audit report 2's F-04 (the P81 deferred register's first item) re-verified at every seam
+(journal lines carried no FX columns; the document/line base_* defaulted 0 and were never
+written; core.exchange_rate had ZERO consumers; payments hardcoded fx_gain_loss=0) and
+closed TDD RED-first (+14 tests, 1306 → 1320): the ExchangeRateService (SGD=1.0;
+at-or-before resolution per the IRAS consistent-source doctrine; FAIL-CLOSED — a missing
+rate is a typed 400 naming currency+date, never the silent 1.0); post_invoice stamps the
+document/line base_* and threads currency+rate through all six posting-line shapes;
+create_entry writes base_debit/base_credit (the entry balances in BOTH dimensions); the
+payment seam recognizes the realized difference into fx_gain_loss + the seeded 7500/8100
+FX accounts (POSTED documents only — the P48 semantics preserved; SGD byte-identical
+inertness). Bonus: typing the exception base's constructors eliminated the no-untyped-call
+class tree-wide — the mypy ratchet SHRANK 819 → 631. The gate: pytest 1320P ×2 · vitest
+795/795 ×2 · tsc/eslint/ruff 0 · mypy 631/823 · build + CSP 5/5 · e2e:full 53/53 + RESET
+OK · the probes PASS · mobile-nav 17/17 + translate — the NINETEENTH consecutive sprint,
+NO TailwindCSS v4 bug (re-proven POST-change) · 8 screenshots (608-615) pixel-verified ·
+audits 0. Period-end revaluation remains the documented roadmap non-goal.
+
 ## 2026-12-03 — Session 181 / P81 — The Storecove Contract-Truth Pass (the Invented AP Payload + the Premature DELIVERED + the Never-Scheduled Polls) + the TenantModel Auto-Assign Defect — the External-Audit Execution Vehicle
 
 **Base:** `8120e944` (main) · **Plan:** `docs/REMEDIATION_PLAN_2026-12-03_P81.md` ·

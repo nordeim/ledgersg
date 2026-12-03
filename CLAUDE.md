@@ -1,9 +1,29 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.79.0
+> **Version**: 2.80.0
 > **Last Updated**: 2026-12-01
-> **Status**: P81 Remediated 🟢 (the P81 headline — the STORECOVE
+> **Status**: P82 Remediated 🟢 (the P82 headline — the FX POSTING-BASIS
+> pass, the P81 deferred register's first item [audit report 2's F-04,
+> re-verified at every seam this session]: the orphaned core.exchange_rate
+> table's FIRST consumer [apps/core/services/exchange_rate_service.py —
+> SGD=1.0 by definition, the latest at-or-before row per the IRAS
+> consistent-source doctrine, FAIL-CLOSED on a missing rate: a typed 400
+> naming currency+date, never the silent 1.0 that mixed currencies in the
+> trial balance]; post_invoice resolves the rate at the document date and
+> stamps the document's exchange_rate + base_* totals + every line's
+> base_* amounts; every journal line now carries currency/exchange_rate/
+> base_debit/base_credit and the entry BALANCES IN BOTH DIMENSIONS; the
+> payment seam recognizes the REALIZED difference [the AR leg settles at
+> the invoice's booked base, the cash leg at the payment rate — the
+> difference lands in fx_gain_loss + posts to the seeded 7500 FX Gain /
+> 8100 FX Loss accounts; recognition only against POSTED documents — an
+> unposted document has no booked basis, the P48 semantics preserved];
+> SGD x SGD is byte-identical inertness; the suite 1306 → 1320 [+14];
+> BONUS: typing the exception base constructors shrank the mypy ratchet
+> 819 → 631 [a 192-error tree-wide shrink — the no-untyped-call class
+> eliminated at its root]. The P81 story (the prior sprint, preserved):
+> the STORECOVE
 > CONTRACT-TRUTH pass, the execution vehicle for the two external audit
 > reports: the adapter's invented payload [type/format/content/encoding +
 > recipient/sender — none of it in Storecove's OpenAPI v2.0.1] rewritten
