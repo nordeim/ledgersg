@@ -1,5 +1,28 @@
 # LedgerSG — Worklog
 
+## 2026-12-03 — Session 185/186 / P83 — The Live-E2E-in-CI Pass (The Full 53-Spec Contract Gating Every Push) + The Overdue Sweep's Own Unit Contract + The Claim-Precision Register
+
+**Base:** `6ae7a575` (main) · **Plan:** `docs/REMEDIATION_PLAN_2026-12-03_P83.md` ·
+**Report:** `docs/REMEDIATION_2026-12-03_P83_REPORT.md` · **Session log:** `docs/session_186.md`
+
+Audit report 2's F-05 re-verified against ci.yml (the e2e job ran the no-backend subset
+only — 15P/38S — while the 53-spec live suite never ran on any push) and closed RED-first
+(+4 tests, 1320 → 1324): the e2e-live CI lane (PG 16 + Redis 7 services, the SQL-First
+schema into ledgersg_dev, the framework-table migrate, the Django backend on :8000 with
+a health readiness wait, the canonical bootstrap substrate, E2E_API_URL + --workers=1 —
+wired into the ci-summary needs; the no-backend subset stays the fast lane); the standing
+probe scripts/p83-probe-ci-live-e2e.py (9/9, the p63/p72f3 REAL-YAML-walk idiom); the
+F-10 residue closed (mark_overdue_documents_task's own 4-test unit contract — the task
+was shipped P81 with zero direct tests); the claim-precision register (the security
+badge scoped to the closed findings register, the WCAG bullet AA, the Quick Start
+host-agnostic verification, the roadmap E2E/CI-CD check-offs, the CLAUDE.md
+status-table + Latest-Milestone drift). The gate: pytest 1324P · vitest 795/795
+(inertness) · tsc/eslint/ruff 0 · mypy 631/823 · e2e:full 53/53 · the p47/p48/p53/p54/
+p55/p58/p62/p63/p72f3/p83 probes PASS · mobile-nav 17/17 + translate — the TWENTIETH
+consecutive sprint, NO TailwindCSS v4 bug (re-proven POST-change) · 8 screenshots
+(616-623) pixel-verified · audits 0 · the .env.example sweep holds. The P84 register:
+the standing corpus-truth gate (the generated status block pinned across the 8 docs).
+
 ## 2026-12-03 — Session 182 / P82 — The FX Posting-Basis Pass (the Foreign-Currency Trial Balance) + the Orphaned Rate Table's First Consumer + the Exception-Base Typing (a 192-error mypy shrink)
 
 **Base:** `ecdda274` (main) · **Plan:** `docs/REMEDIATION_PLAN_2026-12-03_P82.md` ·

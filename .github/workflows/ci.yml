@@ -337,10 +337,10 @@ jobs:
   # REAL UI with no backend, then asserts the compiled Tailwind v4 nav
   # contract: the translate transition, the visibility trap, the
   # overlay, Escape, the desktop band). The user's standing mobile-nav
-  # concern now gates every push. The live suite (e2e:full, 53 specs)
-  # stays a local/dev-stack
-  # gate: it mutates shared backend state and needs Django + Redis + the
-  # demo substrate.
+  # concern now gates every push. P83/CFG-P83: the live suite (e2e:full,
+  # 53 specs) now runs in the e2e-live job below — this job stays the
+  # FAST LANE (the audit's own instruction: keep the no-backend subset
+  # as the fast lane).
   # ============================================================================
   e2e-tests:
     name: E2E Tests (Playwright / no-backend subset)
@@ -380,7 +380,7 @@ jobs:
         run: |
           echo "🧪 Running the no-backend e2e subset (webServer self-boots)..."
           # No E2E_API_URL: the backend-gated specs skip with documented
-          # reasons; the 11 no-backend specs must all pass.
+          # reasons; the 15 no-backend specs must all pass (the P59 growth; P83 corrects the stale 11).
           npx playwright test
           echo "✅ E2E subset passed"
 
@@ -389,6 +389,174 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
+          path: apps/web/playwright-report/
+          retention-days: 7
+
+  # ============================================================================
+  # E2E LIVE SUITE (P83/CFG-P83 — audit report 2's F-05): the full 53-spec
+  # contract against a REAL backend. The no-backend subset above stays the
+  # fast lane; this job owns the API<->UI contract the audit found was only
+  # ever checked on dev hosts: PG 16 + Redis 7 service containers (the
+  # backend-tests job's own shape), the SQL-First schema loaded into
+  # ledgersg_dev, the framework tables migrated, the Django dev server on
+  # :8000, the canonical demo substrate (the P20 first-run-green bootstrap),
+  # and the serial live contract (E2E_API_URL + --workers=1 — the
+  # playwright.config.ts own P16/FE-M4 enforcement, restated at the
+  # invocation so the lane is self-describing). The e2e-tests job's own
+  # comment block (which said the live suite "stays a local/dev-stack
+  # gate") is superseded by this lane — the P83 remediation itself.
+  # ============================================================================
+  e2e-live:
+    name: E2E Live Suite (Playwright / full backend)
+    # P72/M1-A + P83: the pinned runner (the moving ubuntu-latest image is
+    # where the chromium-install step failed three pushes running).
+    runs-on: ubuntu-24.04
+    needs: [e2e-tests]
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ledgersg
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          POSTGRES_DB: ledgersg_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      POSTGRES_USER: ledgersg
+      POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+      POSTGRES_DB: ledgersg_dev
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      E2E_API_URL: http://127.0.0.1:8000
+
+    steps:
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 🟢 Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: "apps/web/package-lock.json"
+
+      - name: 🐍 Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 📦 Install Backend Dependencies
+        working-directory: ./apps/backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: 🗄️ Load the SQL-First Schema into ledgersg_dev
+        env:
+          PGPASSWORD: ${{ env.POSTGRES_PASSWORD }}
+        run: |
+          echo "🔄 Loading database_schema.sql into ledgersg_dev..."
+          for i in {1..10}; do
+            if pg_isready -h ${{ env.POSTGRES_HOST }} -U ${{ env.POSTGRES_USER }}; then
+              echo "✅ PostgreSQL is ready"
+              break
+            fi
+            echo "⏳ Waiting for PostgreSQL... (attempt $i/10)"
+            sleep 2
+          done
+          psql -h ${{ env.POSTGRES_HOST }} -U ${{ env.POSTGRES_USER }} -d ledgersg_dev \
+            -f apps/backend/database_schema.sql
+          echo "✅ Schema loaded"
+
+      - name: ⚙️ Prepare the Backend Runtime Environment
+        working-directory: ./apps/backend
+        run: |
+          # The dev-settings contract (the §6/§9 dev path): the .env file
+          # the settings read via python-decouple, DB_HOST pointed at the
+          # service container. LOG_DIR must be a writable path on the
+          # runner (the documented default /var/log/ledgersg does not
+          # exist on a CI host — a writable tmpdir honors the settings'
+          # own fallback contract).
+          sed -e 's/^DB_HOST=localhost/DB_HOST=127.0.0.1/' \
+              -e 's|^LOG_DIR=.*|LOG_DIR=/tmp/ledgersg-logs|' .env.example > .env
+          mkdir -p /tmp/ledgersg-logs logs
+          echo "✅ .env prepared (DB_HOST=127.0.0.1, LOG_DIR writable)"
+
+      - name: 🚀 Migrate Framework Tables + Boot the Backend
+        working-directory: ./apps/backend
+        run: |
+          # The §9 dev-boot sequence: migrate the framework tables
+          # (django_content_type etc. — CREATE TABLE IF NOT EXISTS,
+          # idempotent over the loaded schema), then boot the dev server
+          # in the background and wait for the health endpoint.
+          python manage.py migrate --noinput
+          nohup python manage.py runserver 127.0.0.1:8000 --noreload \
+            > /tmp/backend.log 2>&1 &
+          echo "⏳ Waiting for the backend health endpoint..."
+          for i in {1..30}; do
+            if curl -s -m 5 http://127.0.0.1:8000/api/v1/health/ | grep -q healthy; then
+              echo "✅ Backend healthy on :8000"
+              break
+            fi
+            sleep 2
+          done
+          curl -s -m 5 http://127.0.0.1:8000/api/v1/health/ | grep healthy \
+            || (echo "❌ backend never became healthy"; tail -30 /tmp/backend.log; exit 1)
+
+      - name: 🌱 Bootstrap the Demo Substrate
+        run: |
+          # The e2e contract's own first-run-green bootstrap (P20's fix,
+          # re-proven by every dev-stack run): register the demo user,
+          # the org, the contact, the bank account, the documents, the
+          # pagination fodder and the F5 return — idempotent.
+          bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
+          echo "✅ Substrate bootstrapped (the first e2e:full run has its data)"
+
+      - name: 📦 Install Frontend Dependencies
+        working-directory: ./apps/web
+        run: npm ci
+
+      - name: 🎭 Install Playwright Chromium
+        working-directory: ./apps/web
+        run: |
+          # The e2e-tests job's own bounded-retry shape (P72/M1-A).
+          npx playwright install --with-deps chromium || \
+            (sleep 20 && npx playwright install --with-deps chromium)
+
+      - name: 🧪 Run the LIVE E2E Suite (53 specs, serial)
+        working-directory: ./apps/web
+        env:
+          E2E_API_URL: http://127.0.0.1:8000
+        run: |
+          echo "🧪 Running the live e2e suite against the real backend..."
+          # E2E_API_URL (the npm script's own value) restated at the step
+          # level so the lane is self-describing; --workers=1 restates the
+          # config's own serial contract (P16/FE-M4) at the invocation.
+          npx playwright test --workers=1
+          echo "✅ Live e2e suite passed (53/53)"
+
+      - name: 📤 Upload Live Playwright Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-live
           path: apps/web/playwright-report/
           retention-days: 7
 
@@ -403,7 +571,7 @@ jobs:
     # below: the venv. The pin is belt-and-braces determinism for the one
     # job whose gate reads the runner's own environment.
     runs-on: ubuntu-24.04
-    needs: [backend-tests, frontend-tests, e2e-tests]
+    needs: [backend-tests, frontend-tests, e2e-tests, e2e-live]
 
     steps:
       - name: 📥 Checkout Repository
@@ -502,7 +670,7 @@ jobs:
   ci-summary:
     name: CI Summary
     runs-on: ubuntu-latest
-    needs: [backend-tests, frontend-tests, e2e-tests, security-scan]
+    needs: [backend-tests, frontend-tests, e2e-tests, e2e-live, security-scan]
     if: always()
 
     steps:
@@ -515,17 +683,18 @@ jobs:
           echo "Backend Tests: ${{ needs.backend-tests.result == 'success' && '✅ PASSED' || '❌ FAILED' }}"
           echo "Frontend Tests: ${{ needs.frontend-tests.result == 'success' && '✅ PASSED' || '❌ FAILED' }}"
           echo "E2E Tests: ${{ needs.e2e-tests.result == 'success' && '✅ PASSED' || '❌ FAILED' }}"
+          echo "E2E Live Suite: ${{ needs.e2e-live.result == 'success' && '✅ PASSED' || '❌ FAILED' }}"
           echo "Security Scan: ${{ needs.security-scan.result == 'success' && '✅ PASSED' || '❌ FAILED' }}"
           echo ""
-          echo "Overall Status: ${{ (needs.backend-tests.result == 'success' && needs.frontend-tests.result == 'success' && needs.e2e-tests.result == 'success' && needs.security-scan.result == 'success') && '✅ ALL CHECKS PASSED' || '❌ SOME CHECKS FAILED' }}"
+          echo "Overall Status: ${{ (needs.backend-tests.result == 'success' && needs.frontend-tests.result == 'success' && needs.e2e-tests.result == 'success' && needs.e2e-live.result == 'success' && needs.security-scan.result == 'success') && '✅ ALL CHECKS PASSED' || '❌ SOME CHECKS FAILED' }}"
           echo "========================================"
 
       - name: ✅ Mark as Success
-        if: needs.backend-tests.result == 'success' && needs.frontend-tests.result == 'success' && needs.e2e-tests.result == 'success' && needs.security-scan.result == 'success'
+        if: needs.backend-tests.result == 'success' && needs.frontend-tests.result == 'success' && needs.e2e-tests.result == 'success' && needs.e2e-live.result == 'success' && needs.security-scan.result == 'success'
         run: echo "All critical tests passed!"
 
       - name: ❌ Mark as Failed
-        if: needs.backend-tests.result != 'success' || needs.frontend-tests.result != 'success' || needs.e2e-tests.result != 'success' || needs.security-scan.result != 'success'
+        if: needs.backend-tests.result != 'success' || needs.frontend-tests.result != 'success' || needs.e2e-tests.result != 'success' || needs.e2e-live.result != 'success' || needs.security-scan.result != 'success'
         run: |
           echo "Some tests failed. Please review the logs above."
           exit 1

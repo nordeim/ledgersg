@@ -1,8 +1,27 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.69.0
-> **Last Updated**: 2026-12-01
+> **Version**: 3.70.0
+> **Last Updated**: 2026-12-03
+> **P83 note**: the live-e2e-in-CI pass (audit report 2's F-05
+> closed: the new e2e-live CI lane owns the full live stack — PG 16
+> + Redis 7 service containers, the SQL-First schema into
+> ledgersg_dev, the framework-table migrate, the Django backend on
+> :8000 with a health-endpoint readiness wait, the canonical
+> bootstrap substrate, E2E_API_URL at the test-step env + the
+> --workers=1 serial contract restated at the invocation — wired
+> into the ci-summary needs so the lane gates the pipeline's
+> overall status; the no-backend subset stays the fast lane;
+> guarded by scripts/p83-probe-ci-live-e2e.py [9/9, the
+> p63/p72f3 REAL-YAML-walk idiom]; the F-10 residue closed —
+> mark_overdue_documents_task's own 4-test unit batch [past-due
+> flips OVERDUE, future-dated stays, DRAFT untouched, the org
+> iteration + the {"marked": n} shape]; the claim-precision
+> register [the security badge scoped to the closed findings
+> register, the WCAG bullet AA, the Quick Start's host-agnostic
+> verification, the roadmap E2E/CI-CD items checked off]; +4
+> backend tests [1320 → 1324]).
+
 > **P82 note**: the FX posting-basis pass (the rate-resolution
 > service — core.exchange_rate's first consumer; the document/
 > line base_* stamping at posting; the journal lines' currency/

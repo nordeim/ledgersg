@@ -2,6 +2,47 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-03 — P83 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P82 and the README status table for the
+live numbers. P83 was the LIVE-E2E-IN-CI pass — audit report 2's F-05
+[re-verified against ci.yml this session: the e2e job ran the no-backend
+subset only — 15P/38S — while the 53-spec live suite never ran on any
+push; an API<->UI contract regression would ship GREEN from CI]. The
+sprint ran on a fully-rebuilt host (the repo re-cloned; PG 17 rootless
+re-installed via docs/setup_pg_z.sh — 30 tables · 99 policies into BOTH
+DBs, zero errors; Redis rebuilt from source [PONG]; the venv +
+node_modules + chromium-1208 reinstalled; the dev stack up: backend 200
+· web 307) and every P82 baseline number reproduced exactly BEFORE any
+change (pytest 1320 · vitest 795/795 · tsc/eslint 0 · mypy 631/823 ·
+e2e:full 53/53 · mobile-nav 17/17 + the translate probe PASS — the
+TWENTIETH consecutive sprint, NO TailwindCSS v4 bug). The executed
+remediation (all RED-first): (1) the e2e-live CI lane [PG 16 + Redis 7
+service containers — the backend-tests job's own shape; the SQL-First
+schema into ledgersg_dev; the framework-table migrate; the Django
+backend on :8000 with a health-endpoint readiness wait; the canonical
+bootstrap substrate; E2E_API_URL at the step env + --workers=1 — the
+serial contract restated at the invocation; wired into the ci-summary
+needs so the lane gates the pipeline's overall status; the no-backend
+subset stays the fast lane — the audit's own instruction]; (2) the
+standing probe [scripts/p83-probe-ci-live-e2e.py — 9/9, the p63/p72f3
+REAL-YAML-walk idiom: services, schema, migrate, backend, substrate,
+E2E_API_URL, workers, the summary lane]; (3) the F-10 residue
+[mark_overdue_documents_task itself had ZERO direct tests — 4 new tests:
+past-due APPROVED flips OVERDUE, future-dated stays, DRAFT untouched,
+the org iteration + the {"marked": n} return shape]; (4) the
+claim-precision register [the security badge scoped to the closed
+findings register, the WCAG bullet AA, the Quick Start's host-agnostic
+verification, the roadmap E2E/CI-CD items checked off, the CLAUDE.md
+status-table + Latest-Milestone drift]. The gate: pytest 1324P/0F/0S ·
+vitest 795/795 (inertness — zero web source change) · tsc/eslint/ruff 0
+· mypy 631/823 · e2e:full 53/53 · mobile-nav 17/17 + translate · the
+p47/p48/p53/p54/p55/p58/p62/p63/p72f3/p83 probes PASS · 8 screenshots
+(616-623) pixel-verified · npm audit 0 + pip-audit 0 · the .env.example
+sweep holds. The P84 register: the corpus-truth standing gate [every
+test-count line/badge pinned to the measured suite — the generated
+status block injected into all 8 docs]; P85: the membership-cache
+invalidation + claim precision remainder; P86: the BCRS UI affordance
++ the Quick Start/archive/LFS hygiene.)
 Current Status (2026-12-03 — P82 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P81 and the README status table for the
 live numbers. P82 was the FX POSTING-BASIS pass — the P81 deferred

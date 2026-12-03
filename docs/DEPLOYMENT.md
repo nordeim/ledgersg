@@ -898,6 +898,14 @@ the wiring spec `tests/peppol/test_celery_app_wiring_p38.py` fails first.)
 
 ## 11. End-to-end verification checklist
 
+> **P83 note — the same checklist now runs in CI on every push:** the
+> new `e2e-live` lane in `.github/workflows/ci.yml` reproduces this
+> section's stack shape (services, schema, migrate, health wait,
+> substrate) and runs the full 53-spec live e2e suite
+> (`E2E_API_URL=http://127.0.0.1:8000 npx playwright test
+> --workers=1`, from `apps/web`). The local walk below remains the
+> operator's own verification of a fresh-host deployment.
+
 ```bash
 # 1. Backend health
 curl http://127.0.0.1:8000/api/v1/health/
@@ -1360,6 +1368,46 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      before "Step-by-step overview". P64 moved them here VERBATIM;
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
+
+
+This revision
+(2026-12-03, session 185/186 / P83) was verified on a FULLY-REBUILT
+host (the sandbox recycle took the repo — re-cloned; PG 17 rootless
+re-installed via §3's own script with the §3 role/DB steps re-walked
+[30 tables · 99 policies into BOTH databases, zero errors]; Redis
+rebuilt from source [PONG]; the venv + node_modules + chromium-1208
+reinstalled; the §6–§9 dev stack up [backend :8000 health 200, web
+:3000]; the canonical substrate bootstrapped) and every P82 baseline
+number reproduced exactly BEFORE any change — ZERO matrix drift
+(backend 1320P ×2 · vitest 795/795 ×2 · tsc 0 · eslint 0 · mypy
+631/823 · e2e:full 53/53 · the p47/p48/p53/p54/p55/p58/p62/p63/p72f3
+probes PASS · mobile-nav 17/17 + the translate probe PASS — the
+TWENTIETH consecutive sprint, NO TailwindCSS v4 bug · the
+.env.example sweep holds). The P83 sprint itself is CI + test
+infrastructure (audit report 2's F-05, closed): the new **e2e-live CI
+lane** in `.github/workflows/ci.yml` — the full 53-spec live suite
+against a REAL stack on every push (PG 16 + Redis 7 service containers,
+the SQL-First schema into `ledgersg_dev`, the framework-table migrate,
+the Django backend on :8000 with a health-endpoint readiness wait, the
+canonical bootstrap substrate, `E2E_API_URL` at the test-step env +
+`--workers=1`) — wired into the `ci-summary` needs so the lane gates
+the pipeline's overall status; the no-backend subset job stays the fast
+lane. Guarded by `scripts/p83-probe-ci-live-e2e.py` (9/9, the
+p63/p72f3 REAL-YAML-walk idiom). The F-10 residue closed: the
+overdue-marking sweep (`mark_overdue_documents_task`) — shipped P81,
+seeded by `scripts/seed_beat_tasks.py` — had ZERO direct tests; the
+P83 batch (4 tests) pins its own contract. The claim-precision doc
+register: the security badge scoped to the closed findings register,
+the WCAG bullet AA, the Quick Start's host-agnostic verification, the
+roadmap E2E/CI-CD items checked off, the CLAUDE.md status-table +
+Latest-Milestone drift. The gate after the change: backend
+**1324P/0F/0S** (1320 + 4) · vitest 795/795 (inertness) · tsc 0 ·
+eslint 0 · mypy 631/823 · e2e:full 53/53 · mobile-nav 17/17 +
+translate · the probes PASS (the new p83 among them). The §1–§11 path
+itself was re-walked as part of the rebuild (the validation), and the
+CI lane's own steps (the .env-from-template preparation, the migrate,
+the health wait, the substrate bootstrap) were validated against the
+same live stack.
 
 
 This revision

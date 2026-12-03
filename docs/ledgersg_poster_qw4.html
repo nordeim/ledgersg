@@ -140,7 +140,7 @@ footer a{color:var(--green);text-decoration:none}
 
 <div class="wrap">
   <div class="stats">
-    <div class="stat reveal"><div class="num" data-n="2134">0</div><small>tests passing · P81</small></div>
+    <div class="stat reveal"><div class="num" data-n="2172">0</div><small>tests passing · P83</small></div>
     <div class="stat reveal"><div class="num" data-n="99">0</div><small>RLS policies live</small></div>
     <div class="stat reveal"><div class="num" data-n="30">0</div><small>domain tables · 7 schemas</small></div>
     <div class="stat reveal"><div class="num" data-n="80">0</div><small>remediation sprints</small></div>
@@ -181,7 +181,7 @@ footer a{color:var(--green);text-decoration:none}
     <button class="lane-btn" data-l="3">SECURITY</button>
     <button class="lane-btn" data-l="4">DOCS / DX</button>
   </div>
-  <div class="lane-panel on"><h3>Backend · P81/P82</h3><ul>
+  <div class="lane-panel on"><h3>Backend · P82/P83</h3><ul>
     <li><strong>Storecove contract truth</strong> — rewrite the AP payload to the real v2 DocumentSubmission schema; lifecycle TRANSMITTING→DELIVERED; idempotency keys.</li>
     <li><strong>Document FX posting basis</strong> — base-currency threading or a fail-closed guard; realized FX gain/loss.</li>
     <li>Python 3.12/3.13 · Django 6 · DRF · pytest TDD · Decimal-only money.</li></ul></div>
@@ -189,10 +189,10 @@ footer a{color:var(--green);text-decoration:none}
     <li><strong>BCRS line toggle</strong> in the invoice form — the backend already supports it.</li>
     <li>Illuminated Carbon design system · Tailwind v4 · TanStack Query v5 · Zod v4.</li>
     <li>Vitest + Playwright gates · WCAG AA tokens · server-side pagination patterns.</li></ul></div>
-  <div class="lane-panel"><h3>Infra / CI · P83</h3><ul>
-    <li><strong>Live e2e in CI</strong> — PG + Redis services, schema load, substrate bootstrap, the full 53-test suite.</li>
-    <li>Rootless PostgreSQL tooling · Redis-from-source runbooks · systemd/nginx production path.</li>
-    <li>The services pattern already exists in backend-tests — extend it.</li></ul></div>
+  <div class="lane-panel"><h3>Infra / CI · P83 shipped</h3><ul>
+    <li><strong>Live e2e in CI — SHIPPED</strong> — the e2e-live lane: PG + Redis services, schema load, substrate bootstrap, the full 53-test suite, E2E_API_URL + --workers=1.</li>
+    <li>Next: the P84 corpus-truth gate — every test-count line pinned to the measured suite.</li>
+    <li>Rootless PostgreSQL tooling · Redis-from-source runbooks · systemd/nginx production path.</li></ul></div>
   <div class="lane-panel"><h3>Security · P85</h3><ul>
     <li><strong>Membership-cache invalidation</strong> on revoke/role change (the 5-minute window).</li>
     <li>RLS read-side hardening (SECURITY DEFINER read functions) · claim-precision pass.</li>
@@ -232,7 +232,7 @@ const lines=[
 ['p','$ make substrate-reset-full'],['ok','[substrate] bootstrap idempotent — demo book canonical'],
 ['ok','RESET OK — 12 documents · 0 payments · 1 bank account · 4 contacts · audit orphans 0'],
 ['p','$ npm run test:e2e:full'],['ok','53 passed (53) — live backend + UI'],['p','$ pytest -q'],
-['ok','1286 passed, 0 skipped — the ZERO-SKIP suite'],['oc','agent@ledgersg:~$ ready for your first RED test █']];
+['ok','1324 passed, 0 skipped — the ZERO-SKIP suite'],['oc','agent@ledgersg:~$ ready for your first RED test █']];
 const term=document.getElementById('term');let li=0;
 function typeLine(){if(li>=lines.length){const c=document.createElement('span');c.className='cursor';term.lastChild.appendChild(c);return}
 const [cls,txt]=lines[li],d=document.createElement('div');d.className=cls;term.appendChild(d);let ci=0;

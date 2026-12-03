@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<!-- P82 (2026-12-03): the FX posting-basis pass — the orphaned core.exchange_rate table's first consumer; every foreign-currency posting now carries a truthful SGD basis; the mypy ratchet shrank 819→631 -->
+<!-- P83 (2026-12-03): the live-e2e-in-CI pass — the full 53-spec live suite now gates every push (the e2e-live lane: PG+Redis services, the SQL-First schema, the Django backend, the bootstrap substrate); the overdue-sweep's own unit contract; 1324 backend tests -->
 <title>LedgerSG — Accounting built for the AI-first era</title>
 <style>
   :root {
@@ -191,10 +191,10 @@
       <a class="btn" href="#contribute">Contribute</a>
     </div>
     <div class="stats" role="list">
-      <div class="stat" role="listitem"><b>29</b><span>domain tables</span></div>
+      <div class="stat" role="listitem"><b>30</b><span>domain tables</span></div>
       <div class="stat" role="listitem"><b>7</b><span>PostgreSQL schemas</span></div>
       <div class="stat" role="listitem"><b>90+</b><span>API endpoints</span></div>
-      <div class="stat" role="listitem"><b>1286</b><span>backend tests · zero skips</span></div>
+      <div class="stat" role="listitem"><b>1324</b><span>backend tests · zero skips</span></div>
     </div>
   </div>
 </header>
