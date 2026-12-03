@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LedgerSG — Deep Codebase Audit</title>
+<style>
+  :root {
+    --bg: #0b0b0d;
+    --panel: #141416;
+    --panel-2: #1b1b1f;
+    --ink: #f4efe6;
+    --muted: #a9a29a;
+    --amber: #e8a33d;
+    --amber-2: #f6c97a;
+    --red: #e05a4e;
+    --green: #6fbf8b;
+    --line: rgba(244, 239, 230, 0.12);
+    --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  .grain {
+    pointer-events: none;
+    position: fixed; inset: 0; z-index: 50;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+  }
+  .deck { position: relative; height: 100vh; height: 100dvh; }
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: clamp(28px, 6vw, 88px) clamp(24px, 7vw, 112px) 96px;
+    opacity: 0; visibility: hidden;
+    transform: translateY(14px);
+    transition: opacity .35s ease, transform .35s ease, visibility .35s;
+    overflow-y: auto;
+  }
+  .slide.active { opacity: 1; visibility: visible; transform: none; }
+  .slide h1, .slide h2, .slide h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.02em; margin: 0 0 0.5em; }
+  .slide h1 { font-size: clamp(38px, 6vw, 76px); line-height: 1.02; }
+  .slide h2 { font-size: clamp(28px, 3.6vw, 46px); line-height: 1.08; }
+  .slide h3 { font-size: clamp(19px, 2vw, 26px); }
+  .slide p, .slide li { font-size: clamp(15px, 1.35vw, 19px); line-height: 1.55; color: var(--ink); }
+  .muted { color: var(--muted); }
+  .kicker {
+    font-family: var(--mono); font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--amber); margin-bottom: 18px;
+  }
+  .rule { height: 1px; background: var(--line); margin: 22px 0; }
+  .grid { display: grid; gap: 16px; }
+  .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 820px) {
+    .grid.two, .grid.three, .grid.four { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 18px 18px 16px;
+  }
+  .card h3 { margin-bottom: 6px; }
+  .card p { font-size: 14px; margin: 0; color: var(--muted); }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted);
+  }
+  .badge.high { color: #ffb4ab; border-color: rgba(224, 90, 78, 0.45); background: rgba(224, 90, 78, 0.10); }
+  .badge.med { color: var(--amber-2); border-color: rgba(232, 163, 61, 0.45); background: rgba(232, 163, 61, 0.10); }
+  .badge.low { color: #9fd9b2; border-color: rgba(111, 191, 139, 0.40); background: rgba(111, 191, 139, 0.08); }
+  .badge.info { color: #b9c6ff; border-color: rgba(160, 176, 255, 0.35); background: rgba(160, 176, 255, 0.08); }
+  .stat { font-family: var(--serif); font-size: clamp(34px, 5vw, 58px); line-height: 1; color: var(--amber); }
+  .stat-label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 8px; }
+  .lede { max-width: 60ch; }
+  .mono { font-family: var(--mono); font-size: 0.92em; }
+  code, pre {
+    font-family: var(--mono); font-size: 13px;
+    background: #09090a; border: 1px solid var(--line); border-radius: 8px;
+    color: #e7e1d6;
+  }
+  code { padding: 2px 5px; }
+  pre { padding: 14px 16px; overflow-x: auto; line-height: 1.5; }
+  .finding-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .finding-head h2 { margin-bottom: 4px; }
+  .finding-meta { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .kv { display: grid; grid-template-columns: 140px 1fr; gap: 8px 16px; font-size: 14px; }
+  .kv dt { color: var(--muted); font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; padding-top: 3px; }
+  .kv dd { margin: 0; }
+  .callout { border-left: 3px solid var(--amber); padding: 10px 0 10px 16px; color: var(--muted); }
+  .callout strong { color: var(--ink); }
+  .table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .table th, .table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .table th { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+  .table td.num { font-family: var(--mono); color: var(--amber); white-space: nowrap; }
+  .title-mark { width: 64px; height: 4px; background: var(--amber); margin-bottom: 22px; }
+  .footer-note { position: absolute; left: clamp(24px, 7vw, 112px); bottom: 28px; font-family: var(--mono); font-size: 10.5px; color: #6f6a64; letter-spacing: 0.06em; }
+  /* chrome */
+  .chrome {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px clamp(16px, 4vw, 40px);
+    background: linear-gradient(to top, rgba(11,11,13,.96), rgba(11,11,13,.55));
+    border-top: 1px solid var(--line);
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--muted);
+  }
+  .progress { flex: 1; height: 3px; background: rgba(244,239,230,.12); border-radius: 999px; overflow: hidden; }
+  .progress > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--amber), var(--amber-2)); transition: width .35s ease; }
+  .nav-btn {
+    appearance: none; background: transparent; color: var(--ink);
+    border: 1px solid var(--line); border-radius: 8px;
+    width: 34px; height: 30px; cursor: pointer; font-size: 14px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .nav-btn:hover, .nav-btn:focus-visible { border-color: var(--amber); color: var(--amber); outline: none; }
+  .nav-btn:disabled { opacity: .3; cursor: not-allowed; }
+  .counter { min-width: 56px; text-align: center; color: var(--amber-2); }
+  @media (prefers-reduced-motion: reduce) {
+    .slide { transition: none; }
+    .progress > i { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<main class="deck" id="deck" aria-roledescription="carousel" aria-label="LedgerSG audit slideshow">
+
+  <!-- 1 -->
+  <section class="slide active" aria-label="Title">
+    <div class="title-mark"></div>
+    <p class="kicker">Deep codebase review · 2026-12-03</p>
+    <h1>LedgerSG<br><span style="color:var(--amber)">Audit</span></h1>
+    <p class="lede muted" style="margin-top:18px">A documentation-and-code-inspection audit of the SQL-first, RLS-enforced accounting platform for Singapore SMBs.</p>
+    <div class="rule"></div>
+    <p class="mono muted">Commit reviewed: main · Mode C · 0 Critical · 2 High · 5 Medium</p>
+    <div class="footer-note">Use ← → or Space · Home / End to jump</div>
+  </section>
+
+  <!-- 2 -->
+  <section class="slide" aria-label="Scope and confidence">
+    <p class="kicker">Scope &amp; confidence</p>
+    <h2>What this audit did — and did not do</h2>
+    <div class="grid two" style="margin-top:22px">
+      <div class="card">
+        <h3>Read in full</h3>
+        <p>README · AGENTS · CLAUDE · PAD · SKILL · API/CLI guide · DEPLOYMENT · sandbox runbook</p>
+      </div>
+      <div class="card">
+        <h3>Sampled in code</h3>
+        <p>Models · settings · middleware · schema · package manifests · adapter and service references</p>
+      </div>
+      <div class="card">
+        <h3>Not executed</h3>
+        <p>pytest · vitest · tsc · eslint · ruff · mypy · Playwright · build · manage.py check · RLS smoke</p>
+      </div>
+      <div class="card">
+        <h3>Confidence labels</h3>
+        <p>Verified by inspection · Reasoned · Assumed · Unverifiable. No claim of “works” without execution.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="slide" aria-label="Executive summary">
+    <p class="kicker">Executive summary</p>
+    <h2>The narrative has outrun the evidence</h2>
+    <div class="grid four" style="margin-top:26px">
+      <div><div class="stat">0</div><div class="stat-label">Critical</div></div>
+      <div><div class="stat">2</div><div class="stat-label">High</div></div>
+      <div><div class="stat">5</div><div class="stat-label">Medium</div></div>
+      <div><div class="stat">8</div><div class="stat-label">Low / Info</div></div>
+    </div>
+    <div class="rule"></div>
+    <p class="lede">The most material issues are not missing features. They are <strong>claims stronger than the artefacts</strong>, plus a few <strong>model/settings defects that contradict the documented architecture</strong>.</p>
+  </section>
+
+  <!-- 4 -->
+  <section class="slide" aria-label="Architecture strengths">
+    <p class="kicker">Architecture</p>
+    <h2>What the architecture gets right</h2>
+    <div class="grid two" style="margin-top:20px">
+      <div class="card"><h3>SQL-first schema</h3><p>DDL is the source of truth; RLS, triggers, and SECURITY DEFINER functions carry security-critical behaviour.</p></div>
+      <div class="card"><h3>RLS at the database</h3><p>Session-variable-driven isolation means a missing WHERE does not automatically become a cross-tenant leak.</p></div>
+      <div class="card"><h3>Service layer</h3><p>Business logic in services; thin views; posting-basis and FX corrections are testable without HTTP.</p></div>
+      <div class="card"><h3>Standing gates</h3><p>No-dead-contracts, no-dead-settings, no-dead-migrations, no-vacuous-skips, no-dead-dependencies.</p></div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section class="slide" aria-label="Architecture risks">
+    <p class="kicker">Architecture risks</p>
+    <h2>Where the design is fragile</h2>
+    <table class="table" style="margin-top:18px">
+      <thead><tr><th>Risk</th><th>Why it matters</th><th>Severity</th></tr></thead>
+      <tbody>
+        <tr><td>Model/DB drift</td><td>Unmanaged models can silently diverge from DDL: blank, null, defaults, on_delete.</td><td class="num">High</td></tr>
+        <tr><td>Docs as a second truth</td><td>Five documents carry overlapping status narratives with different numbers.</td><td class="num">Medium</td></tr>
+        <tr><td>Claim inflation</td><td>“100% secure”, “WCAG AAA”, “all gates green” are stronger than the evidence.</td><td class="num">Medium</td></tr>
+        <tr><td>Narrative overload</td><td>Sprint history dominates onboarding; current status is buried.</td><td class="num">Medium</td></tr>
+        <tr><td>Bus factor</td><td>Single-maintainer concentration in a financial system.</td><td class="num">Info</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 6 -->
+  <section class="slide" aria-label="Claim matrix">
+    <p class="kicker">Claim verification</p>
+    <h2>Public claims vs. observed evidence</h2>
+    <table class="table" style="margin-top:16px">
+      <thead><tr><th>Claim</th><th>Source</th><th>Result</th><th>Confidence</th></tr></thead>
+      <tbody>
+        <tr><td>2127 tests passing</td><td>README badge</td><td>Conflicts with 1279 / 1286</td><td>Verified by inspection</td></tr>
+        <tr><td>Schema v1.2.4</td><td>README / SQL header</td><td>DEPLOYMENT says v1.2.3; backend README v1.0.1</td><td>Verified by inspection</td></tr>
+        <tr><td>NUMERIC(19,4)</td><td>README</td><td>Backend README says NUMERIC(10,4)</td><td>Verified by inspection</td></tr>
+        <tr><td>100% secure</td><td>Repo description</td><td>Production CSP is report-only</td><td>Reasoned</td></tr>
+        <tr><td>WCAG AAA</td><td>README</td><td>Only axe-clean login flow evidenced</td><td>Reasoned</td></tr>
+        <tr><td>Immutable 5-year retention</td><td>README</td><td>Audit model declares CASCADE</td><td>Reasoned</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 7 -->
+  <section class="slide" aria-label="Finding H-01">
+    <div class="finding-head">
+      <div><p class="kicker">High · H-01</p><h2>Tenant auto-assignment is broken</h2></div>
+      <span class="badge high">High</span>
+    </div>
+    <p class="finding-meta">apps/backend/common/models.py · TenantModel.save() · Reasoned</p>
+    <div class="rule"></div>
+    <pre><code>def save(self, **kwargs):
+    if not self.org:          # raises if org_id is unset
+        org_id = get_current_org_id()
+        if org_id:
+            self.org_id = org_id
+    super().save(**kwargs)</code></pre>
+    <dl class="kv" style="margin-top:18px">
+      <dt>Impact</dt><dd>Paths relying on automatic tenant assignment fail instead of populating org_id. Service paths that always pass org are unaffected, which is why the suite may not catch it.</dd>
+      <dt>Fix</dt><dd>Guard on <code>self.org_id</code>, not the descriptor. Add a regression test that sets tenant context and asserts org_id is populated.</dd>
+    </dl>
+  </section>
+
+  <!-- 8 -->
+  <section class="slide" aria-label="Finding H-02">
+    <div class="finding-head">
+      <div><p class="kicker">High · H-02</p><h2>Audit trail contradicts its own contract</h2></div>
+      <span class="badge high">High</span>
+    </div>
+    <p class="finding-meta">AuditEventLog · documented “no FK by design” · Reasoned</p>
+    <div class="rule"></div>
+    <p>The documentation says the audit table carries no FK and the trail is immutable with 5-year retention. The model declares <code>on_delete=models.CASCADE</code>.</p>
+    <div class="callout"><strong>Why it matters:</strong> Django’s collector may plan deletion of audit rows when an organisation is deleted. The P78 orphan sweep mitigates the symptom, not the model-level cascade.</div>
+    <dl class="kv" style="margin-top:16px">
+      <dt>Fix</dt><dd>Use <code>DO_NOTHING</code> or a plain UUID field, or add a <code>pre_delete</code> guard that refuses org deletion while audit rows exist. Add a test that asserts the table has no FK.</dd>
+    </dl>
+  </section>
+
+  <!-- 9 -->
+  <section class="slide" aria-label="Finding M-01">
+    <div class="finding-head">
+      <div><p class="kicker">Medium · M-01</p><h2>Contact type: model permits blank, DB forbids it</h2></div>
+      <span class="badge med">Medium</span>
+    </div>
+    <p class="finding-meta">Contact model · contact_contact_type_check · Reasoned</p>
+    <div class="rule"></div>
+    <p>The P80 narrative confirms the DB constraint forbids blank even though the model’s CharField does not. A contact created without <code>contact_type</code> raises an IntegrityError at the database rather than a typed 400.</p>
+    <dl class="kv" style="margin-top:16px">
+      <dt>Fix</dt><dd>Set a default, or require the field in the serializer, and add a test that posts without <code>contact_type</code> and asserts a typed 400.</dd>
+    </dl>
+  </section>
+
+  <!-- 10 -->
+  <section class="slide" aria-label="Finding M-02">
+    <div class="finding-head">
+      <div><p class="kicker">Medium · M-02</p><h2>Production CSP is report-only</h2></div>
+      <span class="badge med">Medium</span>
+    </div>
+    <p class="finding-meta">config/settings/base.py · config/settings/production.py · Verified</p>
+    <div class="rule"></div>
+    <p>Base settings configure <code>CONTENT_SECURITY_POLICY_REPORT_ONLY</code>; <code>CONTENT_SECURITY_POLICY</code> is <code>None</code>. Production does not override this, despite README “prod-CSP” language.</p>
+    <dl class="kv" style="margin-top:16px">
+      <dt>Fix</dt><dd>Either enforce CSP in production and document the rollout, or relabel the claim as “report-only”. Add a settings test that asserts the intended posture.</dd>
+    </dl>
+  </section>
+
+  <!-- 11 -->
+  <section class="slide" aria-label="Documentation drift">
+    <p class="kicker">Documentation drift</p>
+    <h2>Three numbers, three versions, one repo</h2>
+    <table class="table" style="margin-top:18px">
+      <thead><tr><th>Artefact</th><th>Claim A</th><th>Claim B</th><th>Severity</th></tr></thead>
+      <tbody>
+        <tr><td>Test count</td><td>README badge: 2127</td><td>README backend: 1279 · AGENTS/CLAUDE: 1286</td><td class="num">Medium</td></tr>
+        <tr><td>Schema version</td><td>SQL header: v1.2.4</td><td>DEPLOYMENT: v1.2.3 · backend README: v1.0.1</td><td class="num">Medium</td></tr>
+        <tr><td>Money precision</td><td>README: NUMERIC(19,4)</td><td>backend README: NUMERIC(10,4)</td><td class="num">Medium</td></tr>
+        <tr><td>Frontend version</td><td>README: v0.4.0</td><td>package.json: 0.1.0</td><td class="num">Low</td></tr>
+        <tr><td>Project status</td><td>README: production-grade</td><td>pyproject: Beta classifier</td><td class="num">Low</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 12 -->
+  <section class="slide" aria-label="Feature gaps">
+    <p class="kicker">Feature gap analysis</p>
+    <h2>Claimed complete — evidence not found</h2>
+    <table class="table" style="margin-top:18px">
+      <thead><tr><th>Feature</th><th>Claim</th><th>Evidence found</th><th>Risk</th></tr></thead>
+      <tbody>
+        <tr><td>BCRS deposit handling</td><td>✅ Complete</td><td>No BCRS-specific schema/service/test in sample</td><td class="num">Medium</td></tr>
+        <tr><td>5-year retention</td><td>✅ Complete</td><td>No retention job found; audit model CASCADE</td><td class="num">High</td></tr>
+        <tr><td>InvoiceNow real transmission</td><td>✅ Real path</td><td>Adapter exists; sandbox credentials required</td><td class="num">Medium</td></tr>
+        <tr><td>AI-agent automation</td><td>Core mission</td><td>API + CLI guide; no dedicated agent interface</td><td class="num">Medium</td></tr>
+        <tr><td>WCAG AAA</td><td>✅ Success</td><td>Only axe-clean login flow evidenced</td><td class="num">Medium</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 13 -->
+  <section class="slide" aria-label="Strengths">
+    <p class="kicker">What to preserve</p>
+    <h2>Genuine strengths</h2>
+    <div class="grid two" style="margin-top:20px">
+      <div class="card"><h3>Deterministic money</h3><p>NUMERIC(19,4) and Decimal; posting-basis and FX corrections are documented and gate-pinned.</p></div>
+      <div class="card"><h3>RLS defence-in-depth</h3><p>Scoped audit policies; SECURITY DEFINER writer; trigger-written audit rows.</p></div>
+      <div class="card"><h3>Typed error contracts</h3><p>B904 chaining; 400 sweep; immutable-record 409; typed envelopes.</p></div>
+      <div class="card"><h3>Real Peppol/PINT-SG work</h3><p>Schematron rules, credit-note references, currencyID threading, validation layer.</p></div>
+    </div>
+  </section>
+
+  <!-- 14 -->
+  <section class="slide" aria-label="Recommendations">
+    <p class="kicker">Recommendations</p>
+    <h2>30 / 60 / 90</h2>
+    <div class="grid three" style="margin-top:22px">
+      <div class="card"><h3>30 days</h3><p>Fix TenantModel.save; align audit FK; align contact_type; make CSP explicit; reconcile counts and versions.</p></div>
+      <div class="card"><h3>60 days</h3><p>CI-derived badge; move sprint history; update backend/frontend READMEs; search BCRS/retention/agent gaps; model/DB drift gate.</p></div>
+      <div class="card"><h3>90 days</h3><p>Agent contract tests; WCAG evidence page; production readiness checklist; bus-factor plan; publish executed gate evidence.</p></div>
+    </div>
+  </section>
+
+  <!-- 15 -->
+  <section class="slide" aria-label="Verification ledger">
+    <p class="kicker">Verification ledger</p>
+    <h2>What was and was not run</h2>
+    <table class="table" style="margin-top:16px">
+      <thead><tr><th>Check</th><th>Run?</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>pytest / vitest / Playwright</td><td>No</td><td>Unverifiable in this environment</td></tr>
+        <tr><td>tsc / eslint / ruff / mypy</td><td>No</td><td>Unverifiable</td></tr>
+        <tr><td>build:server / manage.py check</td><td>No</td><td>Unverifiable</td></tr>
+        <tr><td>Document drift comparison</td><td>Yes</td><td>Drift confirmed</td></tr>
+        <tr><td>Production CSP inspection</td><td>Yes</td><td>Report-only confirmed</td></tr>
+        <tr><td>TenantModel.save inspection</td><td>Yes</td><td>Defect reasoned</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 16 -->
+  <section class="slide" aria-label="Roadmap">
+    <p class="kicker">Roadmap</p>
+    <h2>From claim-led to evidence-led</h2>
+    <div class="rule"></div>
+    <div class="grid two">
+      <div class="card"><h3>Now</h3><p>Fix the two High findings; make the docs stop contradicting themselves.</p></div>
+      <div class="card"><h3>Next</h3><p>Add model/DB drift and docs-drift gates so the classes cannot recur.</p></div>
+      <div class="card"><h3>Later</h3><p>Publish executed gate evidence and an agent-facing contract.</p></div>
+      <div class="card"><h3>Always</h3><p>Keep the honest remediation culture — it is the repo’s best asset.</p></div>
+    </div>
+  </section>
+
+  <!-- 17 -->
+  <section class="slide" aria-label="Appendix">
+    <p class="kicker">Appendix</p>
+    <h2>File map (sampled)</h2>
+    <pre><code>README.md · AGENTS.md · CLAUDE.md
+Project_Architecture_Document.md
+API_CLI_Usage_Guide.md · ledgersg_SKILL.md
+docs/DEPLOYMENT.md
+docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md
+apps/backend/common/models.py
+apps/backend/config/settings/base.py
+apps/backend/config/settings/production.py
+apps/web/package.json
+apps/backend/README.md
+database_schema.sql (header)</code></pre>
+    <p class="muted" style="margin-top:16px">Full findings, evidence, and commands: <span class="mono">AUDIT_REPORT_LEDGERSG.md</span></p>
+  </section>
+
+</main>
+
+<div class="chrome" role="group" aria-label="Slideshow controls">
+  <button class="nav-btn" id="prev" aria-label="Previous slide">←</button>
+  <button class="nav-btn" id="next" aria-label="Next slide">→</button>
+  <span class="counter" id="counter" aria-live="polite">1 / 17</span>
+  <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+  <span class="mono" style="color:#6f6a64">LEDGERSG AUDIT</span>
+</div>
+
+<script>
+(function () {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const total = slides.length;
+  const counter = document.getElementById('counter');
+  const bar = document.getElementById('bar');
+  const prev = document.getElementById('prev');
+  const next = document.getElementById('next');
+  let index = 0;
+
+  function render() {
+    slides.forEach((s, i) => {
+      s.classList.toggle('active', i === index);
+      s.setAttribute('aria-hidden', i === index ? 'false' : 'true');
+    });
+    counter.textContent = (index + 1) + ' / ' + total;
+    bar.style.width = ((index + 1) / total * 100) + '%';
+    prev.disabled = index === 0;
+    next.disabled = index === total - 1;
+    document.title = 'LedgerSG Audit — ' + (index + 1) + '/' + total;
+  }
+
+  function go(n) {
+    index = Math.max(0, Math.min(total - 1, n));
+    render();
+  }
+
+  prev.addEventListener('click', () => go(index - 1));
+  next.addEventListener('click', () => go(index + 1));
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+      e.preventDefault(); go(index + 1);
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      e.preventDefault(); go(index - 1);
+    } else if (e.key === 'Home') {
+      e.preventDefault(); go(0);
+    } else if (e.key === 'End') {
+      e.preventDefault(); go(total - 1);
+    }
+  });
+
+  // Touch swipe
+  let startX = null;
+  document.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (startX === null) return;
+    const dx = e.changedTouches[0].clientX - startX;
+    if (Math.abs(dx) > 50) go(index + (dx < 0 ? 1 : -1));
+    startX = null;
+  }, { passive: true });
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LedgerSG — Codebase Audit · 2026-12-03 · main@78a7c2c</title>
+<style>
+:root{--void:#050505;--carbon:#121212;--surface:#1A1A1A;--border:#2A2A2A;
+--green:#00E585;--neon:#00FF94;--ochre:#D4A373;--alert:#FF3333;--warn:#FFB347;--info:#4A90D9;
+--t1:#FFF;--t2:#A0A0A0;--t3:#8A8A8A;--mono:"JetBrains Mono","Fira Code",ui-monospace,monospace;
+--disp:"Space Grotesk",system-ui,sans-serif;--body:"Inter",system-ui,sans-serif}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:var(--void);color:var(--t1);font-family:var(--body);overflow:hidden}
+#deck{height:100%;position:relative}
+.slide{position:absolute;inset:0;display:none;flex-direction:column;padding:56px 72px 84px;
+overflow-y:auto;background:
+radial-gradient(1200px 500px at 85% -10%,rgba(0,229,133,.06),transparent 60%),
+linear-gradient(180deg,var(--void),var(--carbon))}
+.slide.active{display:flex;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.22em;color:var(--green);text-transform:uppercase;margin-bottom:14px}
+h1{font-family:var(--disp);font-size:52px;line-height:1.05;font-weight:700}
+h2{font-family:var(--disp);font-size:34px;margin-bottom:18px;font-weight:700}
+h3{font-family:var(--disp);font-size:19px;margin:14px 0 8px;color:var(--neon)}
+p,li{font-size:15.5px;line-height:1.6;color:var(--t2)}
+strong{color:var(--t1)} em{color:var(--ochre);font-style:normal}
+code{font-family:var(--mono);font-size:13px;background:var(--surface);border:1px solid var(--border);padding:1px 6px;border-radius:3px;color:var(--neon)}
+.grid{display:grid;gap:14px;margin-top:18px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:18px}
+.card:hover{border-color:var(--green)}
+.card h4{font-family:var(--disp);font-size:16px;margin-bottom:8px}
+.card p{font-size:13.5px}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:3px 9px;border-radius:2px;margin-right:6px;letter-spacing:.08em}
+.hi{background:rgba(255,51,51,.15);color:var(--alert);border:1px solid var(--alert)}
+.me{background:rgba(255,179,71,.12);color:var(--warn);border:1px solid var(--warn)}
+.lo{background:rgba(74,144,217,.12);color:var(--info);border:1px solid var(--info)}
+.ok{background:rgba(0,229,133,.12);color:var(--green);border:1px solid var(--green)}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13.5px}
+th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--t3);text-align:left;padding:9px 10px;border-bottom:1px solid var(--border)}
+td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--t2);vertical-align:top}
+td:first-child{font-family:var(--mono);color:var(--t1);white-space:nowrap}
+pre{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--green);
+border-radius:4px;padding:14px 16px;font-family:var(--mono);font-size:12.5px;line-height:1.55;
+color:var(--t2);overflow-x:auto;margin-top:12px;white-space:pre}
+pre.bad{border-left-color:var(--alert)} pre .g{color:var(--neon)} pre .r{color:var(--alert)} pre .o{color:var(--ochre)}
+.big{font-family:var(--disp);font-size:44px;font-weight:700;color:var(--neon);font-variant-numeric:slashed-zero}
+.stat small{display:block;font-family:var(--mono);font-size:11px;color:var(--t3);letter-spacing:.14em;text-transform:uppercase;margin-top:4px}
+#bar{position:fixed;left:0;bottom:0;height:3px;background:var(--green);width:0;z-index:50;transition:width .3s}
+#hud{position:fixed;bottom:14px;left:72px;right:72px;display:flex;justify-content:space-between;align-items:center;z-index:40;font-family:var(--mono);font-size:12px;color:var(--t3)}
+#hud button{background:var(--surface);border:1px solid var(--border);color:var(--t2);font-family:var(--mono);
+font-size:12px;padding:7px 14px;border-radius:3px;cursor:pointer;margin-left:8px}
+#hud button:hover{border-color:var(--green);color:var(--neon)}
+#overview{position:fixed;inset:0;background:rgba(5,5,5,.97);z-index:60;display:none;padding:48px;overflow-y:auto}
+#overview.open{display:block}
+#ovgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px}
+.ov{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:14px;cursor:pointer}
+.ov:hover{border-color:var(--green)} .ov b{font-family:var(--mono);color:var(--green);font-size:11px}
+.ov span{display:block;font-size:13px;margin-top:6px;color:var(--t1)}
+.flow{display:flex;align-items:stretch;gap:0;margin-top:20px;flex-wrap:wrap}
+.fnode{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:12px 16px;font-family:var(--mono);font-size:12.5px;color:var(--t1)}
+.farrow{display:flex;align-items:center;padding:0 10px;color:var(--green);font-size:18px}
+ul{padding-left:20px;margin-top:8px} li{margin-bottom:6px}
+.foot{margin-top:auto;padding-top:18px;font-family:var(--mono);font-size:11px;color:var(--t3)}
+@media(max-width:900px){.slide{padding:32px 22px 80px}.g2,.g3,.g4{grid-template-columns:1fr}h1{font-size:34px}h2{font-size:26px}#ovgrid{grid-template-columns:1fr 1fr}#hud{left:22px;right:22px}}
+</style>
+</head>
+<body>
+<div id="deck">
+
+<section class="slide active">
+<div class="kicker">Codebase Review &amp; Audit · Audit Mode</div>
+<h1>LedgerSG<br><span style="color:var(--green)">Deep-Dive Audit Report</span></h1>
+<p style="margin-top:18px;max-width:760px">Production-grade IRAS-2026 accounting for Singapore SMBs — audited against its own stated goals, at the latest commit.</p>
+<div class="grid g4" style="margin-top:34px">
+<div class="card stat"><div class="big">78a7c2c</div><small>main · 2026-12-03</small></div>
+<div class="card stat"><div class="big">16</div><small>findings</small></div>
+<div class="card stat"><div class="big">3·5·6·2</div><small>high · med · low · info</small></div>
+<div class="card stat"><div class="big">8+25</div><small>docs + source files verified</small></div>
+</div>
+<div class="foot">STATIC SOURCE VERIFICATION + EXTERNAL SPEC CROSS-CHECK · NO RUNTIME EXECUTION · ←/→ NAVIGATE · O OVERVIEW · F FULLSCREEN</div>
+</section>
+
+<section class="slide">
+<div class="kicker">01 · Executive Verdict</div>
+<h2>Strong core. Unfinished edge. Drifting corpus.</h2>
+<div class="grid g3">
+<div class="card"><span class="tag ok">HELD UP</span><h4>Accounting core (SGD)</h4><p>SQL-first schema v1.2.4, RLS+FORCE, NUMERIC(19,4), reversed credit-note posting, fail-closed control accounts, BCRS GST/F5 exclusion, 22 standing security gates, real CI with PG16+Redis7.</p></div>
+<div class="card"><span class="tag hi">NOT READY</span><h4>InvoiceNow AP boundary</h4><p>The Storecove adapter's payload cannot succeed against the real Storecove v2 API (spec-verified). "DELIVERED" is stamped on acceptance; nothing polls real delivery. Credit notes declared "Invoice".</p></div>
+<div class="card"><span class="tag me">DRIFT</span><h4>Docs &amp; claims</h4><p>Five different backend test counts across the corpus; WCAG AAA badge vs AA design tokens; "100% security" vs a registered RLS trust-boundary limit and a 5-minute revocation window.</p></div>
+</div>
+<h3>Bottom line</h3>
+<p>Trust it for <strong>SGD double-entry books, GST F5 preparation and audit trail</strong>. Do <em>not</em> yet rely on it for live Peppol delivery or foreign-currency ledgers. The engineering culture (RED-first gates, ratchets, honest registers) is genuinely excellent — point it at the AP adapter, the FX seam, and the docs corpus next.</p>
+</section>
+
+<section class="slide">
+<div class="kicker">02 · Method</div>
+<h2>Six-phase, evidence-first</h2>
+<div class="flow">
+<div class="fnode">ANALYZE<br><span style="color:var(--t3)">tree · 5,173 blobs</span></div><div class="farrow">→</div>
+<div class="fnode">PLAN<br><span style="color:var(--t3)">8 docs · claim matrix</span></div><div class="farrow">→</div>
+<div class="fnode">VALIDATE<br><span style="color:var(--t3)">25+ source files</span></div><div class="farrow">→</div>
+<div class="fnode">IMPLEMENT<br><span style="color:var(--t3)">3 deliverables</span></div><div class="farrow">→</div>
+<div class="fnode">VERIFY<br><span style="color:var(--t3)">per-finding evidence</span></div><div class="farrow">→</div>
+<div class="fnode">DELIVER</div>
+</div>
+<div class="grid g2">
+<div class="card"><h4>Evidence classes</h4><ul>
+<li><strong>VERIFIED</strong> — read directly in source at 78a7c2c</li>
+<li><strong>SPEC-VERIFIED</strong> — cross-checked against Storecove OpenAPI v2.0.1 + an independent v2 client</li>
+<li><strong>REGISTERED</strong> — the repo's own docs admit the limit</li>
+<li><strong>UNVERIFIED-RUNTIME</strong> — needs live credentials/host; labeled per finding</li></ul></div>
+<div class="card"><h4>What was read</h4><p>AGENTS · CLAUDE · README · PAD · SKILL · API guide · DEPLOYMENT · sandbox runbook — plus settings, tenant middleware, schema SQL, Peppol pipeline, GST/journal/payment/invoicing services, auth views, api-client, ci.yml, pyproject/package.json, docker-compose, substrate tooling, mypy baseline.</p></div>
+</div>
+</section>
+
+<section class="slide">
+<div class="kicker">03 · Architecture (validated)</div>
+<h2>SQL-First · Service-Oriented · RLS-Enforced</h2>
+<div class="flow">
+<div class="fnode">Next.js 16<br>React 19 · TanStack v5</div><div class="farrow">→</div>
+<div class="fnode">DRF views<br><span style="color:var(--t3)">thin controllers</span></div><div class="farrow">→</div>
+<div class="fnode">Tenant middleware<br><span style="color:var(--t3)">SET LOCAL GUC</span></div><div class="farrow">→</div>
+<div class="fnode">Service layer<br><span style="color:var(--t3)">atomic business rules</span></div><div class="farrow">→</div>
+<div class="fnode">PostgreSQL 16/17<br><span style="color:var(--t3)">7 schemas · RLS FORCE</span></div>
+</div>
+<div class="grid g3">
+<div class="card"><h4>Database</h4><p><code>database_schema.sql</code> v1.2.4 is the sole authority. 30 domain tables, 130 <code>NUMERIC(19,4)</code> columns, ~99 live RLS policies, audit triggers + <code>audit.append_event</code> SECURITY DEFINER writer. Models <code>managed=False</code>; migrations forbidden by gate.</p></div>
+<div class="card"><h4>Auth &amp; async</h4><p>Access token in module memory; refresh as HttpOnly cookie + <code>session_hint</code> evidence gate; single-flight refresh-first client. Celery wired in <code>config/__init__</code> (P38); beat = DatabaseScheduler.</p></div>
+<div class="card"><h4>Quality gates</h4><p>pytest 1286P/0S · vitest 795/97 · e2e 53 (local). Mechanical-lint, mypy (pin 823), coverage ratchets; pip-audit in fresh venv; 22 <code>tests/security</code> standing gates; substrate-reset trilogy.</p></div>
+</div>
+</section>
+
+<section class="slide">
+<div class="kicker">04 · What held up</div>
+<h2>Claims verified true in source</h2>
+<table>
+<tr><th>Claim</th><th>Evidence</th></tr>
+<tr><td>SQL-first, no migrations</td><td>schema v1.2.4; P71 no-dead-migrations gate; <code>common/migrations</code> absent</td></tr>
+<tr><td>No floats, ≥S$1M capacity</td><td>130 NUMERIC(19,4) columns; <code>money()</code> HALF_UP 4dp</td></tr>
+<tr><td>Credit notes reverse entries</td><td><code>journal_service.post_invoice</code> direction flip by document type</td></tr>
+<tr><td>BCRS deposits out of GST/F5</td><td><code>is_bcrs_deposit</code> threaded line → GST calc → F5; schema IRAS comment</td></tr>
+<tr><td>HttpOnly refresh + evidence gate</td><td><code>_refresh_cookie.py</code>; api-client single-flight <code>tryRefreshToken</code></td></tr>
+<tr><td>Production settings boot</td><td>SECRET_KEY gate · builtin Redis cache · LOG_DIR knob · copy-on-write</td></tr>
+<tr><td>CI runs the real suite</td><td>backend-tests: PG16 + Redis7 services + schema init + pytest + ratchets</td></tr>
+<tr><td>Scoped pip-audit (P72f3)</td><td>setup-python 3.12 + fresh <code>.audit-venv</code> + exact-pinned tools</td></tr>
+<tr><td>AGPL-3.0 + root requirements retired</td><td>LICENSE tracked; root file is a comment-only pointer</td></tr>
+</table>
+</section>
+
+<section class="slide">
+<div class="kicker">05 · Finding F-01 · HIGH · SPEC-VERIFIED</div>
+<h2>The Storecove payload cannot work against the real API</h2>
+<div class="grid g2">
+<div class="card"><h4 style="color:var(--alert)">What the adapter sends</h4>
+<pre class="bad">{
+  "document": {
+    "type": <span class="r">"Invoice"</span>, "format": "UBL",
+    "content": <span class="r">&lt;raw XML, not base64&gt;</span>,
+    "encoding": "UTF-8"
+  },
+  <span class="r">"recipient"</span>: {"scheme":"0195","id":…},
+  <span class="r">"sender"</span>: {"client_id": …}
+}</pre></div>
+<div class="card"><h4 style="color:var(--green)">What Storecove v2 requires</h4>
+<pre>{
+  "document": {
+    <span class="g">"documentType"</span>: "invoice",
+    <span class="g">"rawDocumentData"</span>: {"document": <span class="g">&lt;base64&gt;</span>}
+  },
+  <span class="g">"legalEntityId"</span>: …  <span class="o">// mandatory</span>,
+  <span class="g">"routing"</span>: {"eIdentifiers":[{"scheme","id"}]},
+  "idempotencyGuid": …  <span class="o">// dup → 422</span>
+}</pre></div>
+</div>
+<p style="margin-top:14px"><strong>Masking:</strong> every test mocks HTTP; the demo org has no Peppol settings; no live-AP test exists. README's own roadmap lists <em>"Finalize Peppol XML transmission logic (Phase 5)"</em> as OPEN while the feature table says <em>"✅ Complete (Phases 1-4)"</em>. Runtime failure inferred from the published spec — high confidence, labeled UNVERIFIED-RUNTIME.</p>
+</section>
+
+<section class="slide">
+<div class="kicker">06 · Findings F-02 / F-03 · HIGH</div>
+<h2>Delivery lifecycle &amp; the credit-note costume</h2>
+<div class="grid g2">
+<div class="card"><span class="tag hi">F-02</span><h4>Premature DELIVERED</h4>
+<p><code>TransmissionResult.success()</code> sets <code>DELIVERED</code>; the log is stamped on HTTP 201 — <strong>AP acceptance ≠ network delivery</strong>. <code>check_transmission_status_task</code> exists but nothing schedules it: beat uses DatabaseScheduler and no PeriodicTask is seeded anywhere. Recipient-side REJECTED never lands; the IRAS 5-year "delivery evidence" claim is overstated.</p></div>
+<div class="card"><span class="tag hi">F-03</span><h4>Credit notes declared "Invoice"</h4>
+<p><code>_prepare_payload</code> hardcodes <code>"type":"Invoice"</code> and scheme <code>0195</code> for <strong>every</strong> document — including SALES_CREDIT_NOTE. The P34/P38 type-truth class survives at the adapter seam: perfect PINT-SG CreditNote XML inside an Invoice-shaped submission.</p></div>
+</div>
+<h3>Fix shape (P81)</h3>
+<p>Acceptance → <code>TRANSMITTING</code>; poll/webhook → <code>DELIVERED</code>; seed PeriodicTasks (status poll, cleanup, overdue); type-aware <code>documentType</code>; scheme parsed from the full peppol_id; <code>idempotencyGuid = log.id</code> kills the retry-duplicate hazard.</p>
+</section>
+
+<section class="slide">
+<div class="kicker">07 · Finding F-04 · MEDIUM</div>
+<h2>Foreign-currency documents post unconverted</h2>
+<pre class="bad">post_invoice():  posts line.line_amount / invoice.total_incl  <span class="r">// document currency, no FX</span>
+journal_service: <span class="r">0</span> references to currency / exchange_rate
+document_line.base_* columns: DEFAULT 0, <span class="r">never written</span>
+payment_service: fx_gain_loss = <span class="r">Decimal("0.0000")</span>  <span class="r">// hardcoded; user-supplied rate</span>
+revaluation:     <span class="r">absent</span></pre>
+<p style="margin-top:14px">A USD invoice in an SGD org mixes currencies inside the trial balance / P&amp;L / BS. ISO-4217 validation and Peppol currency threading make non-SGD documents first-class — so this is a <strong>correctness hazard</strong>, not merely the roadmap's "Enhanced FX support".</p>
+<h3>Fix shape (P82)</h3>
+<p>Either gate documents to the org's <code>base_currency</code> until FX lands (fail-closed, cheap, honest), or thread <code>base_*</code> amounts + a rate source + realized FX gain/loss + period-end revaluation. Payments already convert (P48) — documents are the remaining seam.</p>
+</section>
+
+<section class="slide">
+<div class="kicker">08 · Finding F-05 · MEDIUM</div>
+<h2>CI never runs the live 53-test e2e</h2>
+<div class="grid g2">
+<div class="card"><h4>What CI runs</h4><p><code>e2e-tests</code> job: <code>npx playwright test</code> with <strong>no</strong> <code>E2E_API_URL</code> → the 15 no-backend tests pass, 38 backend-gated tests skip ("CI shape 15P/38S"). The full <code>test:e2e:full</code> (53) is local-only. A stale comment still says "11 no-backend specs".</p></div>
+<div class="card"><h4>Why it matters</h4><p>API↔UI contract regressions — the exact class P5–P13 kept finding live — are only caught on dev hosts. The README roadmap acknowledges the gap ("E2E Automation … into CI/CD", unchecked).</p></div>
+</div>
+<h3>Fix shape (P83)</h3>
+<p>A CI job with PG + Redis services → schema load → substrate bootstrap → <code>E2E_API_URL</code> → <code>--workers=1</code>. Keep the no-backend subset as the fast lane. The backend job already proves the services pattern works.</p>
+</section>
+
+<section class="slide">
+<div class="kicker">09 · Finding F-06 · MEDIUM</div>
+<h2>Systemic doc drift — headers current, bodies stale</h2>
+<table>
+<tr><th>Location</th><th>Says</th><th>P80 reality</th></tr>
+<tr><td>README badge</td><td>2127 passing</td><td rowspan="6" style="color:var(--neon);font-family:var(--mono)">1286 + 795 + 53<br>= 2134</td></tr>
+<tr><td>README "Test Suites" intro</td><td>2,096 (1257+786+53)</td></tr>
+<tr><td>README Backend Suite row</td><td>1270 passing</td></tr>
+<tr><td>README expected-output comment</td><td>1279 passed</td></tr>
+<tr><td>CLAUDE.md status table</td><td>1199 tests · "Latest: P40"</td></tr>
+<tr><td>PAD / SKILL / DEPLOYMENT §7</td><td>1199/5S · 779/92 · 1279</td></tr>
+</table>
+<p style="margin-top:14px">The repo's own doctrine — truth gates, the P69 badge recomputation, the P80 runbook gate — is applied to the <em>sandbox runbook only</em>. Sprint notes get appended at the top; the bodies never move. <strong>Fix (P84):</strong> one generated status block injected into all 8 docs + a standing corpus-truth gate.</p>
+</section>
+
+<section class="slide">
+<div class="kicker">10 · Findings F-07 / F-08 · MEDIUM</div>
+<h2>Trust boundary &amp; claim precision</h2>
+<div class="grid g2">
+<div class="card"><span class="tag me">F-07</span><h4>RLS is app-set, not caller-proof</h4>
+<p><code>core.current_org_id()</code> reads a <strong>caller-settable GUC</strong>. P67 registers that a self-set context under <code>ledgersg_app</code> exposes any org's rows. The membership cache holds positives 300s — a revoked member keeps access up to <strong>5 minutes</strong> (registered B-9). "Database-enforced isolation ✅ vs application-layer only ⚠️" overstates the boundary.</p></div>
+<div class="card"><span class="tag me">F-08</span><h4>AAA · 100% · Production Ready</h4>
+<p>README badge <strong>WCAG AAA</strong> vs <code>globals.css</code>: <em>"Compliance: WCAG AA (&gt;= 4.5:1)"</em>. "security-100%" is unfalsifiable. pyproject classifier: <code>Development Status :: 4 - Beta</code>. mypy ratchet tolerates <strong>823</strong> strict errors; ruff 148/73 registered debt. Honest registers exist — surface them in the README and scope the badges.</p></div>
+</div>
+</section>
+
+<section class="slide">
+<div class="kicker">11 · Low / Info findings</div>
+<h2>The remaining register</h2>
+<div class="grid g2">
+<div class="card"><span class="tag lo">F-09</span><h4>Zero-JWT wording</h4><p>PAD: "JS must NEVER have access to JWTs" — yet the access token lives in JS memory by design and login/refresh bodies carry the pair. Reword; optionally omit refresh from the body for cookie clients.</p></div>
+<div class="card"><span class="tag lo">F-10</span><h4>OVERDUE unreachable</h4><p>Transitions define OVERDUE→[PAID,VOID] but nothing enters OVERDUE (no task, no APPROVED→OVERDUE edge). Dead state-machine branch.</p></div>
+<div class="card"><span class="tag lo">F-11</span><h4>Quick Start fails fresh</h4><p><code>psql -U ledgersg</code> before role/DB creation; schema needs superuser; Redis install omitted. DEPLOYMENT + runbook are correct — sequence the README through them.</p></div>
+<div class="card"><span class="tag lo">F-12</span><h4>BCRS: API-only</h4><p><code>is_bcrs_deposit</code> fully wired backend-side; <code>invoice-form.tsx</code> has zero BCRS affordance. "Complete" is backend-complete.</p></div>
+<div class="card"><span class="tag lo">F-13</span><h4>Repo bloat</h4><p>599 PNGs · 624 SKILL.md files · 440 docs MDs · 97 root MDs · 13 HF-dockerfile variants. GitHub language reads "HTML". Archive branch + LFS + skills submodule.</p></div>
+<div class="card"><span class="tag lo">F-14/16 · INFO F-15</span><h4>Stale roadmap · versions · weak probes</h4><p>DB-init roadmap item done-but-unchecked; web 0.1.0 vs "v0.4.0"; <code>authenticate()</code> treats 404 as success; no idempotency key on retries.</p></div>
+</div>
+</section>
+
+<section class="slide">
+<div class="kicker">12 · Recommendations</div>
+<h2>Six sprints, RED-first — the repo's own doctrine</h2>
+<table>
+<tr><th>Sprint</th><th>Target</th><th>Gate shape</th></tr>
+<tr><td>P81</td><td>Storecove contract truth (F-01/02/03/15)</td><td>spec-pinned payload tests · lifecycle assertions · seeded beat tasks · optional live test-env probe</td></tr>
+<tr><td>P82</td><td>Document FX basis (F-04)</td><td>base-currency guard OR base_* threading + realized FX + revaluation gates</td></tr>
+<tr><td>P83</td><td>Live e2e in CI (F-05)</td><td>services job: schema → bootstrap → E2E_API_URL → 53/53</td></tr>
+<tr><td>P84</td><td>Corpus truth gate (F-06/14/16)</td><td>generated status block; standing gate pins every count line/badge</td></tr>
+<tr><td>P85</td><td>Claim precision + revocation + OVERDUE (F-07/08/09/10)</td><td>AA badge · scoped security claim · cache invalidation · overdue task or removal</td></tr>
+<tr><td>P86</td><td>Hygiene (F-11/12/13)</td><td>Quick Start sequence · BCRS UI toggle + gates · archive/LFS/submodule</td></tr>
+</table>
+</section>
+
+<section class="slide">
+<div class="kicker">13 · Reproduce</div>
+<h2>Verify every finding yourself</h2>
+<pre>git clone https://github.com/nordeim/ledgersg.git &amp;&amp; cd ledgersg &amp;&amp; git checkout 78a7c2c
+
+<span class="g"># F-01/03 — the payload seam</span>
+grep -n "_prepare_payload" -A 25 apps/backend/apps/peppol/services/ap_storecove_adapter.py
+<span class="g"># F-02 — acceptance stamped DELIVERED</span>
+grep -n "DELIVERED" apps/backend/apps/peppol/services/ap_adapter_base.py
+<span class="g"># F-04 — zero FX in the posting engine</span>
+grep -cn "base_currency\|exchange_rate" apps/backend/apps/journal/services/journal_service.py
+<span class="g"># F-06 — the drift register</span>
+grep -n "2127\|2,096\|1270 passing\|1279 passed" README.md
+<span class="g"># F-08 — AA vs AAA, and the typing pin</span>
+grep -n "WCAG" apps/web/src/app/globals.css README.md | head
+cat scripts/.mypy_baseline   <span class="o"># 823</span>
+<span class="g"># F-05 — no live e2e in CI</span>
+grep -n "E2E_API_URL" .github/workflows/ci.yml</pre>
+<div class="foot">LIMITS: STATIC ANALYSIS + SPEC VERIFICATION ONLY · NO LIVE STORECOVE CREDENTIALS · NO RUNTIME HOST · COUNTS CITED ARE THE REPO'S OWN P80 CLAIMS CROSS-CHECKED AGAINST DOC BODIES</div>
+</section>
+
+<section class="slide">
+<div class="kicker">14 · Closing</div>
+<h2>A codebase worth contributing to</h2>
+<p style="max-width:780px">80 remediation sprints, standing AST-walk gates, ratchets that only shrink, honest debt registers, a substrate-reset trilogy — this is a rare, disciplined engineering culture. The gaps found are <strong>bounded and fixable</strong>, and each maps to a clean RED-first sprint.</p>
+<div class="grid g3">
+<div class="card"><h4 style="color:var(--green)">Backend devs</h4><p>Own P81/P82: the Storecove contract + FX posting basis. Financial-code TDD at its finest.</p></div>
+<div class="card"><h4 style="color:var(--green)">Infra / CI</h4><p>Own P83: the live-e2e CI job. The services pattern already exists in backend-tests.</p></div>
+<div class="card"><h4 style="color:var(--green)">Docs / DX</h4><p>Own P84–P86: corpus truth gate, Quick Start, BCRS UI, repo hygiene.</p></div>
+</div>
+<p style="margin-top:22px;font-family:var(--mono);font-size:13px;color:var(--neon)">github.com/nordeim/ledgersg · AGPL-3.0 · audit baseline main@78a7c2c</p>
+</section>
+
+</div>
+<div id="bar"></div>
+<div id="hud"><span id="pos">1 / 14</span><span>
+<button onclick="prev()">← PREV</button><button onclick="next()">NEXT →</button>
+<button onclick="toggleOv()">OVERVIEW (O)</button><button onclick="fs()">FULLSCREEN (F)</button></span></div>
+<div id="overview"><div class="kicker">Slide overview — click to jump</div><div id="ovgrid"></div></div>
+<script>
+const slides=[...document.querySelectorAll('.slide')];let i=0;
+const titles=["Title & scope","Executive verdict","Method","Architecture","What held up","F-01 Storecove payload","F-02/03 lifecycle & type","F-04 FX posting","F-05 CI e2e gap","F-06 doc drift","F-07/08 trust & claims","Low/Info register","Recommendations","Reproduce & closing"];
+function show(n){i=Math.max(0,Math.min(slides.length-1,n));slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+document.getElementById('pos').textContent=(i+1)+' / '+slides.length;
+document.getElementById('bar').style.width=((i+1)/slides.length*100)+'%';}
+function next(){show(i+1)}function prev(){show(i-1)}
+function toggleOv(){document.getElementById('overview').classList.toggle('open')}
+function fs(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+const og=document.getElementById('ovgrid');
+titles.forEach((t,k)=>{const d=document.createElement('div');d.className='ov';d.innerHTML='<b>'+String(k+1).padStart(2,'0')+'</b><span>'+t+'</span>';d.onclick=()=>{show(k);toggleOv()};og.appendChild(d)});
+document.addEventListener('keydown',e=>{
+if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' ')next();
+else if(e.key==='ArrowLeft'||e.key==='PageUp')prev();
+else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1);
+else if(e.key.toLowerCase()==='o')toggleOv();
+else if(e.key.toLowerCase()==='f')fs();
+else if(e.key==='Escape')document.getElementById('overview').classList.remove('open');});
+let tx=null;
+document.addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
+document.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx;if(dx<-50)next();if(dx>50)prev();tx=null},{passive:true});
+document.getElementById('deck').addEventListener('click',e=>{if(e.target.closest('button,a,.card,pre,table'))return;const x=e.clientX/innerWidth;if(x>0.66)next();else if(x<0.15)prev()});
+show(0);
+</script>
+</body>
+</html>

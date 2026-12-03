@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LedgerSG — Accounting built for the AI-first era · Join us</title>
+<style>
+:root{--void:#050505;--carbon:#121212;--surface:#1A1A1A;--border:#2A2A2A;
+--green:#00E585;--neon:#00FF94;--ochre:#D4A373;--alert:#FF3333;--warn:#FFB347;--info:#4A90D9;
+--t1:#FFF;--t2:#A0A0A0;--t3:#8A8A8A;--mono:"JetBrains Mono","Fira Code",ui-monospace,monospace;
+--disp:"Space Grotesk",system-ui,sans-serif;--body:"Inter",system-ui,sans-serif}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--void);color:var(--t1);font-family:var(--body);overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+background:radial-gradient(900px 420px at 80% -5%,rgba(0,229,133,.09),transparent 60%),
+radial-gradient(700px 380px at 5% 100%,rgba(212,163,115,.05),transparent 60%)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px;position:relative;z-index:1}
+.mono{font-family:var(--mono)}
+/* ---------- HERO ---------- */
+header{padding:72px 0 40px;position:relative}
+.badge-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:26px}
+.pill{font-family:var(--mono);font-size:11px;letter-spacing:.14em;padding:5px 12px;border:1px solid var(--border);border-radius:2px;color:var(--t2);background:var(--surface)}
+.pill.g{color:var(--neon);border-color:rgba(0,229,133,.4)}
+.pill.o{color:var(--ochre);border-color:rgba(212,163,115,.4)}
+h1{font-family:var(--disp);font-size:clamp(44px,7vw,84px);line-height:.98;font-weight:700;letter-spacing:-.02em}
+h1 .neon{color:var(--green);text-shadow:0 0 34px rgba(0,229,133,.35)}
+.tagline{margin-top:20px;font-size:clamp(16px,2.2vw,21px);color:var(--t2);max-width:720px;line-height:1.55}
+.tagline strong{color:var(--t1)}
+.hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:36px;align-items:start;margin-top:36px}
+/* animated ledger */
+.ledger{background:var(--carbon);border:1px solid var(--border);border-radius:4px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.ledger-head{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--t3);letter-spacing:.14em}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--neon);display:inline-block;margin-right:8px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(0,255,148,.5)}50%{opacity:.6;box-shadow:0 0 0 7px rgba(0,255,148,0)}}
+.lrow{display:grid;grid-template-columns:86px 1fr 110px 110px;gap:8px;padding:10px 16px;border-bottom:1px solid rgba(42,42,42,.5);font-family:var(--mono);font-size:12.5px;font-variant-numeric:slashed-zero;opacity:0;transform:translateY(10px);animation:cascade .5s ease forwards}
+.lrow span:first-child{color:var(--t3)} .lrow .acct{color:var(--t2)}
+.lrow .dr{color:var(--neon);text-align:right} .lrow .cr{color:var(--ochre);text-align:right}
+.lrow:nth-child(2){animation-delay:.15s}.lrow:nth-child(3){animation-delay:.3s}.lrow:nth-child(4){animation-delay:.45s}
+.lrow:nth-child(5){animation-delay:.6s}.lrow:nth-child(6){animation-delay:.75s}.lrow:nth-child(7){animation-delay:.9s}
+@keyframes cascade{to{opacity:1;transform:none}}
+.lfoot{padding:12px 16px;font-family:var(--mono);font-size:12px;color:var(--green);display:flex;justify-content:space-between}
+/* CTA */
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.btn{font-family:var(--mono);font-size:13px;letter-spacing:.1em;padding:14px 24px;border-radius:3px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px;transition:.2s;border:1px solid var(--green)}
+.btn.solid{background:var(--green);color:#04140C;font-weight:700}
+.btn.solid:hover{background:var(--neon);box-shadow:0 0 30px rgba(0,229,133,.4);transform:translateY(-2px)}
+.btn.ghost{background:transparent;color:var(--green)}
+.btn.ghost:hover{background:rgba(0,229,133,.08);transform:translateY(-2px)}
+.clone{margin-top:18px;display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:12px 16px;font-family:var(--mono);font-size:12.5px;color:var(--t2);max-width:560px}
+.clone code{color:var(--neon);flex:1;overflow-x:auto;white-space:nowrap}
+.clone button{background:none;border:1px solid var(--border);color:var(--t2);font-family:var(--mono);font-size:11px;padding:6px 12px;border-radius:2px;cursor:pointer}
+.clone button:hover{border-color:var(--green);color:var(--neon)}
+/* ---------- STATS ---------- */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:56px 0}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:24px 20px;transition:.25s}
+.stat:hover{border-color:var(--green);transform:translateY(-4px)}
+.stat .num{font-family:var(--disp);font-size:42px;font-weight:700;color:var(--neon);font-variant-numeric:slashed-zero}
+.stat small{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--t3);margin-top:6px}
+/* ---------- SECTIONS ---------- */
+section{padding:44px 0}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.24em;color:var(--green);text-transform:uppercase;margin-bottom:12px}
+h2{font-family:var(--disp);font-size:clamp(28px,4vw,42px);font-weight:700;margin-bottom:8px}
+.sub{color:var(--t2);font-size:15.5px;max-width:700px;line-height:1.6}
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:28px}
+.fcard{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:22px;position:relative;transition:.25s;overflow:hidden}
+.fcard::after{content:"";position:absolute;left:0;top:0;width:3px;height:0;background:var(--green);transition:.3s}
+.fcard:hover{transform:translateY(-5px);border-color:rgba(0,229,133,.5)}
+.fcard:hover::after{height:100%}
+.fcard .ico{font-size:22px;margin-bottom:12px;display:block}
+.fcard h3{font-family:var(--disp);font-size:17px;margin-bottom:8px}
+.fcard p{font-size:13.5px;color:var(--t2);line-height:1.55}
+.fcard .tag{position:absolute;top:16px;right:16px;font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--t3);border:1px solid var(--border);padding:3px 7px;border-radius:2px}
+.fcard .tag.live{color:var(--neon);border-color:rgba(0,229,133,.4)}
+.fcard .tag.wip{color:var(--warn);border-color:rgba(255,179,71,.4)}
+/* terminal */
+.term{background:#0A0A0A;border:1px solid var(--border);border-radius:4px;margin-top:28px;overflow:hidden}
+.term-head{padding:10px 16px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--t3);display:flex;gap:8px;align-items:center}
+.term-body{padding:18px 20px;font-family:var(--mono);font-size:13px;line-height:1.8;color:var(--t2);min-height:190px}
+.term-body .p{color:var(--green)} .term-body .ok{color:var(--neon)} .term-body .oc{color:var(--ochre)}
+.cursor{display:inline-block;width:8px;height:15px;background:var(--neon);vertical-align:-2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+/* lanes */
+.lanes{display:flex;gap:8px;margin-top:26px;flex-wrap:wrap}
+.lane-btn{font-family:var(--mono);font-size:12px;letter-spacing:.1em;padding:10px 18px;background:var(--surface);border:1px solid var(--border);color:var(--t2);border-radius:3px;cursor:pointer;transition:.2s}
+.lane-btn.on{background:rgba(0,229,133,.1);border-color:var(--green);color:var(--neon)}
+.lane-panel{display:none;margin-top:18px;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--green);border-radius:4px;padding:24px;animation:cascade .35s ease}
+.lane-panel.on{display:block}
+.lane-panel h3{font-family:var(--disp);font-size:19px;margin-bottom:10px;color:var(--neon)}
+.lane-panel ul{padding-left:20px;margin-top:8px}
+.lane-panel li{font-size:14px;color:var(--t2);line-height:1.7;margin-bottom:4px}
+.lane-panel li strong{color:var(--t1)}
+/* honesty + footer */
+.honest{margin:40px 0;background:rgba(212,163,115,.06);border:1px solid rgba(212,163,115,.35);border-radius:4px;padding:20px 24px}
+.honest h3{font-family:var(--disp);font-size:16px;color:var(--ochre);margin-bottom:8px}
+.honest p{font-size:13.5px;color:var(--t2);line-height:1.65}
+footer{border-top:1px solid var(--border);padding:36px 0 60px;margin-top:20px}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
+footer p{font-family:var(--mono);font-size:12px;color:var(--t3)}
+footer a{color:var(--green);text-decoration:none}
+.reveal{opacity:0;transform:translateY(24px);transition:.6s ease}
+.reveal.vis{opacity:1;transform:none}
+@media(max-width:900px){.hero-grid,.features,.stats{grid-template-columns:1fr 1fr}}
+@media(max-width:620px){.hero-grid,.features,.stats{grid-template-columns:1fr}.lrow{grid-template-columns:70px 1fr 90px 90px;font-size:11px}}
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <div class="badge-row">
+    <span class="pill g">AGPL-3.0 · OPEN SOURCE</span><span class="pill">DJANGO 6 + DRF</span>
+    <span class="pill">NEXT.JS 16 · REACT 19</span><span class="pill">POSTGRESQL RLS</span>
+    <span class="pill o">SINGAPORE · IRAS 2026</span>
+  </div>
+  <h1>Accounting that<br><span class="neon">agents can trust.</span></h1>
+  <p class="tagline"><strong>LedgerSG</strong> is a SQL-first, double-entry accounting platform for Singapore SMBs — GST F5, InvoiceNow/Peppol, BCRS deposits and an immutable audit trail, wrapped in the <strong>Illuminated Carbon</strong> neo-brutalist UI. Built for human clicks <em>and</em> AI-agent automation.</p>
+  <div class="hero-grid">
+    <div>
+      <div class="cta">
+        <a class="btn solid" href="https://github.com/nordeim/ledgersg" target="_blank" rel="noopener">★ STAR &amp; CONTRIBUTE</a>
+        <a class="btn ghost" href="https://github.com/nordeim/ledgersg/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">TRY THE SANDBOX →</a>
+      </div>
+      <div class="clone"><span class="mono" style="color:var(--t3)">$</span>
+        <code id="clonecmd">git clone https://github.com/nordeim/ledgersg.git</code>
+        <button onclick="copyClone(this)">COPY</button></div>
+      <p class="mono" style="font-size:11px;color:var(--t3);margin-top:14px;letter-spacing:.08em">80 REMEDIATION SPRINTS · RED→GREEN→REFACTOR · STANDING TRUTH GATES</p>
+    </div>
+    <div class="ledger" aria-label="Animated double-entry ledger">
+      <div class="ledger-head"><span><span class="dot"></span>LIVE LEDGER · DEMO BOOK</span><span>NUMERIC(19,4)</span></div>
+      <div class="lrow"><span>INV-00001</span><span class="acct">1200 · Accounts Receivable</span><span class="dr">2,725.00</span><span class="cr">—</span></div>
+      <div class="lrow"><span>INV-00001</span><span class="acct">4000 · Revenue</span><span class="dr">—</span><span class="cr">2,500.00</span></div>
+      <div class="lrow"><span>INV-00001</span><span class="acct">2600 · GST Output</span><span class="dr">—</span><span class="cr">225.00</span></div>
+      <div class="lrow"><span>CN-00001</span><span class="acct">1200 · AR (reversed)</span><span class="dr">—</span><span class="cr">272.50</span></div>
+      <div class="lrow"><span>CN-00001</span><span class="acct">4000 · Revenue (reversed)</span><span class="dr">250.00</span><span class="cr">—</span></div>
+      <div class="lrow"><span>CN-00001</span><span class="acct">2600 · GST Output (rev.)</span><span class="dr">22.50</span><span class="cr">—</span></div>
+      <div class="lfoot"><span>✓ BALANCED · DEBITS = CREDITS</span><span>RLS · TENANT-SCOPED</span></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="stats">
+    <div class="stat reveal"><div class="num" data-n="2134">0</div><small>tests passing · P80</small></div>
+    <div class="stat reveal"><div class="num" data-n="99">0</div><small>RLS policies live</small></div>
+    <div class="stat reveal"><div class="num" data-n="30">0</div><small>domain tables · 7 schemas</small></div>
+    <div class="stat reveal"><div class="num" data-n="80">0</div><small>remediation sprints</small></div>
+  </div>
+</div>
+
+<section class="wrap reveal">
+  <div class="kicker">Why LedgerSG</div>
+  <h2>Financial truth, enforced at every layer.</h2>
+  <p class="sub">No floats. No ORM migrations. No mock data. The database is the contract — and every claim is pinned by a gate that can fail.</p>
+  <div class="features">
+    <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">⚖️</span><h3>Double-entry integrity</h3><p>Balanced debits/credits enforced by DB triggers; credit notes post reversed entries; NUMERIC(19,4) everywhere — above the S$1M GST threshold.</p></div>
+    <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">🧾</span><h3>GST F5 lifecycle</h3><p>Periods → compute → review → file → amend, with the IRAS 2dp quantum, credit-note netting and an evidence trail for every override.</p></div>
+    <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">🥤</span><h3>BCRS-ready</h3><p>S$0.10 container deposits flagged per line, excluded from GST and F5 — the Apr-2026 scheme handled the way IRAS describes it.</p></div>
+    <div class="fcard"><span class="tag wip">PHASE 5 WIP</span><span class="ico">🌐</span><h3>InvoiceNow / Peppol</h3><p>PINT-SG UBL generation, XSD + Schematron business rules (BR-SG / BR-CO), credit-note BillingReference. The Access-Point adapter is the next sprint — come own it.</p></div>
+    <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">🛡️</span><h3>RLS multi-tenancy</h3><p>Every tenant table under FORCE row-level security; a SECURITY DEFINER audit writer; HttpOnly-cookie auth with zero persistent token storage.</p></div>
+    <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">🤖</span><h3>Agent-first surface</h3><p>A documented CLI/API guide, an engineering SKILL file, a sandbox runbook with its own truth gate, and a one-command substrate reset. Agents are first-class users.</p></div>
+  </div>
+</section>
+
+<section class="wrap reveal">
+  <div class="kicker">Built for agents</div>
+  <h2>Your AI contributor boots in one command.</h2>
+  <div class="term">
+    <div class="term-head"><span class="dot"></span>ledgersg · sandbox</div>
+    <div class="term-body" id="term"></div>
+  </div>
+</section>
+
+<section class="wrap reveal">
+  <div class="kicker">Join the build</div>
+  <h2>Pick your lane. Every lane has a gate.</h2>
+  <p class="sub">The audit mapped six clean RED-first sprints. Choose the one that matches your craft — the standing gates will keep you honest.</p>
+  <div class="lanes">
+    <button class="lane-btn on" data-l="0">BACKEND</button>
+    <button class="lane-btn" data-l="1">FRONTEND</button>
+    <button class="lane-btn" data-l="2">INFRA / CI</button>
+    <button class="lane-btn" data-l="3">SECURITY</button>
+    <button class="lane-btn" data-l="4">DOCS / DX</button>
+  </div>
+  <div class="lane-panel on"><h3>Backend · P81/P82</h3><ul>
+    <li><strong>Storecove contract truth</strong> — rewrite the AP payload to the real v2 DocumentSubmission schema; lifecycle TRANSMITTING→DELIVERED; idempotency keys.</li>
+    <li><strong>Document FX posting basis</strong> — base-currency threading or a fail-closed guard; realized FX gain/loss.</li>
+    <li>Python 3.12/3.13 · Django 6 · DRF · pytest TDD · Decimal-only money.</li></ul></div>
+  <div class="lane-panel"><h3>Frontend · React 19 / Next 16</h3><ul>
+    <li><strong>BCRS line toggle</strong> in the invoice form — the backend already supports it.</li>
+    <li>Illuminated Carbon design system · Tailwind v4 · TanStack Query v5 · Zod v4.</li>
+    <li>Vitest + Playwright gates · WCAG AA tokens · server-side pagination patterns.</li></ul></div>
+  <div class="lane-panel"><h3>Infra / CI · P83</h3><ul>
+    <li><strong>Live e2e in CI</strong> — PG + Redis services, schema load, substrate bootstrap, the full 53-test suite.</li>
+    <li>Rootless PostgreSQL tooling · Redis-from-source runbooks · systemd/nginx production path.</li>
+    <li>The services pattern already exists in backend-tests — extend it.</li></ul></div>
+  <div class="lane-panel"><h3>Security · P85</h3><ul>
+    <li><strong>Membership-cache invalidation</strong> on revoke/role change (the 5-minute window).</li>
+    <li>RLS read-side hardening (SECURITY DEFINER read functions) · claim-precision pass.</li>
+    <li>22 standing security gates · AST-walk ratchets · pip-audit/bandit/npm-audit lanes.</li></ul></div>
+  <div class="lane-panel"><h3>Docs / DX · P84/P86</h3><ul>
+    <li><strong>Corpus truth gate</strong> — one generated status block pinned across all 8 governing docs.</li>
+    <li>Quick Start fresh-host sequencing · repo hygiene (archive/LFS/skills submodule).</li>
+    <li>Agent-Skills-spec runbooks — the P80 sandbox skill is the template.</li></ul></div>
+</section>
+
+<div class="wrap">
+  <div class="honest reveal">
+    <h3>⚠ Honest by design</h3>
+    <p>This poster follows the repo's own doctrine: claims carry evidence. The independent 2026-12-03 audit (baseline <span class="mono">main@78a7c2c</span>) verified the accounting core, and flagged the InvoiceNow Access-Point adapter (Phase 5), foreign-currency document posting, and documentation drift as the next work. "InvoiceNow-ready" means the UBL/validation pipeline is real; live AP delivery is the sprint we're recruiting for. Read the full audit in the repo — then help us close it.</p>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <p>LEDGERSG · AGPL-3.0 · <a href="https://github.com/nordeim/ledgersg" target="_blank" rel="noopener">github.com/nordeim/ledgersg</a></p>
+    <p>SQL-FIRST · SERVICE-ORIENTED · RLS-ENFORCED · <span style="color:var(--green)">ILLUMINATED CARBON</span></p>
+  </div>
+</footer>
+
+<script>
+function copyClone(b){navigator.clipboard.writeText(document.getElementById('clonecmd').textContent).then(()=>{b.textContent='COPIED ✓';b.style.color='var(--neon)';setTimeout(()=>{b.textContent='COPY';b.style.color=''},1600)})}
+/* counters */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.classList.add('vis');
+const n=e.target.querySelector('.num');if(n&&!n.dataset.done){n.dataset.done=1;const T=+n.dataset.n,t0=performance.now();
+(function tick(t){const p=Math.min(1,(t-t0)/1200);n.textContent=Math.round(T*(1-Math.pow(1-p,3))).toLocaleString();if(p<1)requestAnimationFrame(tick)})(t0)}io.unobserve(e.target)}),{threshold:.3});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+/* lanes */
+const btns=[...document.querySelectorAll('.lane-btn')],panels=[...document.querySelectorAll('.lane-panel')];
+btns.forEach(b=>b.onclick=()=>{btns.forEach(x=>x.classList.remove('on'));panels.forEach(x=>x.classList.remove('on'));b.classList.add('on');panels[+b.dataset.l].classList.add('on')});
+/* typing terminal */
+const lines=[
+['p','$ make substrate-reset-full'],['ok','[substrate] bootstrap idempotent — demo book canonical'],
+['ok','RESET OK — 12 documents · 0 payments · 1 bank account · 4 contacts · audit orphans 0'],
+['p','$ npm run test:e2e:full'],['ok','53 passed (53) — live backend + UI'],['p','$ pytest -q'],
+['ok','1286 passed, 0 skipped — the ZERO-SKIP suite'],['oc','agent@ledgersg:~$ ready for your first RED test █']];
+const term=document.getElementById('term');let li=0;
+function typeLine(){if(li>=lines.length){const c=document.createElement('span');c.className='cursor';term.lastChild.appendChild(c);return}
+const [cls,txt]=lines[li],d=document.createElement('div');d.className=cls;term.appendChild(d);let ci=0;
+(function ch(){d.textContent=txt.slice(0,++ci);if(ci<txt.length)setTimeout(ch,14);else{li++;setTimeout(typeLine,260)}})()}
+const tio=new IntersectionObserver(es=>{if(es[0].isIntersecting){typeLine();tio.disconnect()}},{threshold:.3});
+tio.observe(term);
+</script>
+</body>
+</html>

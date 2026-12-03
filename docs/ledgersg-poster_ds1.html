@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LedgerSG — Accounting built for the AI-first era</title>
+<style>
+  :root {
+    --bg: #0a0a0c;
+    --bg-2: #101014;
+    --ink: #f6f1e7;
+    --muted: #a8a097;
+    --amber: #e8a33d;
+    --amber-2: #ffcf86;
+    --line: rgba(246, 241, 231, 0.13);
+    --panel: rgba(246, 241, 231, 0.045);
+    --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--sans); -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  .grain {
+    pointer-events: none; position: fixed; inset: 0; z-index: 99; opacity: .04;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.7'/%3E%3C/svg%3E");
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 56px); }
+  .kicker {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .2em;
+    text-transform: uppercase; color: var(--amber);
+  }
+  h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.02em; margin: 0; }
+  p { line-height: 1.6; color: var(--muted); }
+  .hero {
+    min-height: 92vh; display: flex; align-items: center;
+    position: relative; overflow: hidden;
+    border-bottom: 1px solid var(--line);
+  }
+  .hero::before {
+    content: ""; position: absolute; inset: -20%;
+    background:
+      radial-gradient(60% 50% at 20% 20%, rgba(232,163,61,.17), transparent 60%),
+      radial-gradient(50% 40% at 85% 70%, rgba(255,207,134,.08), transparent 60%),
+      linear-gradient(160deg, #0d0d10, #08080a);
+    z-index: -2;
+  }
+  .hero::after {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 80px 80px;
+    mask-image: radial-gradient(70% 60% at 50% 45%, #000 20%, transparent 75%);
+    opacity: .35;
+  }
+  .hero-inner { padding: 96px 0 80px; }
+  .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+  .pill {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase;
+    padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted);
+  }
+  .pill.hot { color: var(--amber-2); border-color: rgba(232,163,61,.5); }
+  h1 {
+    font-size: clamp(44px, 8.6vw, 108px); line-height: .96; max-width: 13ch;
+  }
+  h1 em { font-style: normal; color: var(--amber); }
+  .hero p.lede { font-size: clamp(17px, 2vw, 22px); max-width: 56ch; margin: 26px 0 0; }
+  .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+    padding: 12px 18px; border-radius: 8px; border: 1px solid var(--line);
+    color: var(--ink); text-decoration: none; background: transparent; cursor: pointer;
+  }
+  .btn.primary { background: var(--amber); color: #1a1206; border-color: var(--amber); font-weight: 600; }
+  .btn.primary:hover { background: var(--amber-2); }
+  .btn:focus-visible { outline: 2px solid var(--amber-2); outline-offset: 2px; }
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+    background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+    margin-top: 56px;
+  }
+  .stat { background: var(--bg-2); padding: 20px 18px; }
+  .stat b { display: block; font-family: var(--serif); font-size: clamp(28px, 3.4vw, 42px); color: var(--amber); font-weight: 600; line-height: 1; }
+  .stat span { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 8px; }
+  section { padding: clamp(64px, 9vw, 112px) 0; border-bottom: 1px solid var(--line); }
+  .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 42px; }
+  h2 { font-size: clamp(30px, 4.4vw, 54px); line-height: 1.04; max-width: 16ch; }
+  .section-head p { max-width: 42ch; margin: 0; }
+  .pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .pillar {
+    border: 1px solid var(--line); border-radius: 16px; padding: 26px 22px;
+    background: linear-gradient(160deg, rgba(246,241,231,.05), rgba(246,241,231,.015));
+    transition: transform .3s ease, border-color .3s ease;
+  }
+  .pillar:hover { transform: translateY(-4px); border-color: rgba(232,163,61,.45); }
+  .pillar .num { font-family: var(--mono); font-size: 11px; color: var(--amber); letter-spacing: .14em; }
+  .pillar h3 { font-size: 24px; margin: 14px 0 10px; }
+  .pillar p { font-size: 14px; margin: 0; }
+  .arch { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; align-items: stretch; }
+  .node {
+    border: 1px solid var(--line); border-radius: 12px; padding: 18px 14px; background: var(--bg-2);
+    position: relative; min-height: 120px; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .node .tag { font-family: var(--mono); font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--amber); }
+  .node b { font-family: var(--serif); font-size: 18px; font-weight: 600; line-height: 1.15; }
+  .node small { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+  .node:not(:last-child)::after {
+    content: "→"; position: absolute; right: -11px; top: 50%; transform: translateY(-50%);
+    color: var(--amber); font-size: 14px; z-index: 2; background: var(--bg); padding: 2px;
+  }
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .feature {
+    border: 1px solid var(--line); border-radius: 12px; padding: 20px 18px; background: var(--panel);
+    transition: border-color .3s ease, background .3s ease;
+  }
+  .feature:hover { border-color: rgba(232,163,61,.4); background: rgba(232,163,61,.04); }
+  .feature h3 { font-size: 19px; margin-bottom: 6px; }
+  .feature p { font-size: 13px; margin: 0; }
+  .agents { display: grid; grid-template-columns: 1.1fr .9fr; gap: 32px; align-items: center; }
+  .agents h2 { margin-bottom: 16px; }
+  .agents ul { margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+  .agents li { display: flex; gap: 10px; font-size: 14px; color: var(--ink); }
+  .agents li::before { content: "◆"; color: var(--amber); font-size: 10px; margin-top: 5px; }
+  .terminal {
+    border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #08080a;
+    box-shadow: 0 30px 80px rgba(0,0,0,.5);
+  }
+  .terminal-bar {
+    display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line);
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #3a3a3e; }
+  .dot:nth-child(1){ background:#e05a4e; } .dot:nth-child(2){ background:#e8a33d; } .dot:nth-child(3){ background:#6fbf8b; }
+  .terminal pre { margin: 0; padding: 18px; font-family: var(--mono); font-size: 12.5px; line-height: 1.65; color: #e7e1d6; overflow-x: auto; }
+  .terminal .prompt { color: var(--amber); }
+  .terminal .comment { color: #6f6a64; }
+  .copy-row { display: flex; gap: 8px; margin-top: 12px; }
+  .copy-row code { flex: 1; font-family: var(--mono); font-size: 11.5px; padding: 10px 12px; background: #08080a; border: 1px solid var(--line); border-radius: 8px; color: var(--amber-2); overflow-x: auto; white-space: nowrap; }
+  .cta {
+    text-align: center; padding: clamp(70px, 10vw, 130px) 0;
+    background: radial-gradient(60% 80% at 50% 20%, rgba(232,163,61,.14), transparent 65%);
+  }
+  .cta h2 { margin: 0 auto 18px; max-width: 18ch; }
+  .cta p { max-width: 52ch; margin: 0 auto 30px; }
+  .footer {
+    padding: 30px 0 46px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; color: #6f6a64; text-transform: uppercase;
+  }
+  .footer a { color: var(--muted); text-decoration: none; }
+  .footer a:hover { color: var(--amber); }
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (max-width: 900px) {
+    .pillars, .features { grid-template-columns: 1fr 1fr; }
+    .arch { grid-template-columns: 1fr 1fr; }
+    .node:not(:last-child)::after { display: none; }
+    .agents { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 620px) {
+    .pillars, .features, .arch { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .reveal { transition: none; opacity: 1; transform: none; }
+    .pillar:hover { transform: none; }
+  }
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="hero">
+  <div class="wrap hero-inner">
+    <div class="badge-row">
+      <span class="pill hot">Open source · AGPL-3.0</span>
+      <span class="pill">SQL-first</span>
+      <span class="pill">RLS-enforced</span>
+      <span class="pill">IRAS 2026</span>
+      <span class="pill">Singapore-built</span>
+    </div>
+    <h1>Accounting built for the <em>AI-first</em> era.</h1>
+    <p class="lede">LedgerSG is a double-entry accounting platform for Singapore SMBs. Database-enforced multi-tenancy. Deterministic money. GST F5, InvoiceNow and Peppol-native workflows. Built for agents, not just clicks.</p>
+    <div class="hero-cta">
+      <a class="btn primary" href="https://github.com/nordeim/ledgersg" target="_blank" rel="noopener">View on GitHub ↗</a>
+      <a class="btn" href="#architecture">See the architecture</a>
+      <a class="btn" href="#contribute">Contribute</a>
+    </div>
+    <div class="stats" role="list">
+      <div class="stat" role="listitem"><b>29</b><span>domain tables</span></div>
+      <div class="stat" role="listitem"><b>7</b><span>PostgreSQL schemas</span></div>
+      <div class="stat" role="listitem"><b>90+</b><span>API endpoints</span></div>
+      <div class="stat" role="listitem"><b>1286</b><span>backend tests · zero skips</span></div>
+    </div>
+  </div>
+</header>
+
+<section id="why">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <h2>Why LedgerSG is different</h2>
+      <p>Most accounting tools treat compliance and security as add-ons. LedgerSG treats them as schema-level properties.</p>
+    </div>
+    <div class="pillars">
+      <article class="pillar reveal">
+        <div class="num">01 / ISOLATION</div>
+        <h3>Database-enforced multi-tenancy</h3>
+        <p>PostgreSQL Row-Level Security on every tenant table. A missing WHERE clause does not become a cross-tenant leak.</p>
+      </article>
+      <article class="pillar reveal">
+        <div class="num">02 / PRECISION</div>
+        <h3>Deterministic money</h3>
+        <p>NUMERIC(19,4) and Decimal everywhere. No floats. Posting-basis and FX corrections are documented and gate-pinned.</p>
+      </article>
+      <article class="pillar reveal">
+        <div class="num">03 / COMPLIANCE</div>
+        <h3>IRAS-native workflows</h3>
+        <p>GST F5 lifecycle, InvoiceNow / Peppol PINT-SG, credit-note netting, and statutory-record locks in the core model.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="architecture">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <h2>One database. Two apps. Real seams.</h2>
+      <p>Next.js web → Django REST API → PostgreSQL with RLS → Celery / Redis → Peppol Access Point. The schema is the source of truth; Django migrations are disabled.</p>
+    </div>
+    <div class="arch reveal" role="img" aria-label="Architecture diagram: Next.js web to Django REST API to PostgreSQL with RLS to Celery and Redis to Peppol access point">
+      <div class="node"><span class="tag">Frontend</span><b>Next.js 16</b><small>App Router · TanStack Query · Radix UI</small></div>
+      <div class="node"><span class="tag">API</span><b>Django REST</b><small>JWT · typed errors · service layer</small></div>
+      <div class="node"><span class="tag">Data</span><b>PostgreSQL 16+</b><small>RLS · triggers · audit writer · NUMERIC(19,4)</small></div>
+      <div class="node"><span class="tag">Async</span><b>Celery + Redis</b><small>Email · transmission · retention jobs</small></div>
+      <div class="node"><span class="tag">Network</span><b>Peppol AP</b><small>PINT-SG · Schematron · transmission log</small></div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <h2>Compliance, without the ceremony</h2>
+      <p>From GST F5 to InvoiceNow, the workflows your accountant already knows — with an API your agents can drive.</p>
+    </div>
+    <div class="features">
+      <article class="feature reveal"><h3>GST F5 lifecycle</h3><p>Auto-generation, review, filing state, and statutory locks with box-level labels.</p></article>
+      <article class="feature reveal"><h3>InvoiceNow / Peppol</h3><p>PINT-SG XML, Schematron validation, credit-note references, and transmission status.</p></article>
+      <article class="feature reveal"><h3>Double-entry ledger</h3><p>Balanced debits and credits enforced at the database level, with immutable journal entries.</p></article>
+      <article class="feature reveal"><h3>Banking & reconciliation</h3><p>Bank accounts, statement import, allocation, reconciliation, and corrections.</p></article>
+      <article class="feature reveal"><h3>Immutable audit trail</h3><p>Before/after values, user, timestamp, IP. Trigger-written, SECURITY DEFINER, scoped policies.</p></article>
+      <article class="feature reveal"><h3>Reports that net correctly</h3><p>Aged AR/AP, dashboards, and GST reports that net approved credit notes per document.</p></article>
+    </div>
+  </div>
+</section>
+
+<section id="agents">
+  <div class="wrap agents">
+    <div class="reveal">
+      <p class="kicker">Built for agents</p>
+      <h2>APIs your agents can reason about.</h2>
+      <p>Typed error envelopes. Additive pagination contracts. Deterministic money. A CLI guide written for AI agents and advanced users. No hidden browser-only workflows.</p>
+      <ul>
+        <li>Machine-readable <code>{results, count}</code> list envelopes</li>
+        <li>Typed 400s and conflict envelopes, not generic 500s</li>
+        <li>Idempotent posting paths and concurrency guards</li>
+        <li>Explicit tenant scoping and session-variable RLS</li>
+      </ul>
+    </div>
+    <div class="reveal">
+      <div class="terminal">
+        <div class="terminal-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+        <pre><code><span class="comment"># Clone the repo</span>
+<span class="prompt">$</span> git clone https://github.com/nordeim/ledgersg.git
+<span class="prompt">$</span> cd ledgersg
+
+<span class="comment"># Read the agent brief</span>
+<span class="prompt">$</span> less CLAUDE.md
+<span class="prompt">$</span> less API_CLI_Usage_Guide.md
+
+<span class="comment"># Run the sandbox</span>
+<span class="prompt">$</span> docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md</code></pre>
+      </div>
+      <div class="copy-row">
+        <code id="clone">git clone https://github.com/nordeim/ledgersg.git</code>
+        <button class="btn" id="copy" type="button">Copy</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="contribute" class="cta">
+  <div class="wrap reveal">
+    <p class="kicker">Open source · AGPL-3.0</p>
+    <h2>Bring your hardest accounting edge case.</h2>
+    <p>LedgerSG is built in the open. Whether you work on GST, Peppol, RLS, or the UI — there is a seam that needs you.</p>
+    <div class="hero-cta" style="justify-content:center">
+      <a class="btn primary" href="https://github.com/nordeim/ledgersg" target="_blank" rel="noopener">Contribute on GitHub ↗</a>
+      <a class="btn" href="https://github.com/nordeim/ledgersg/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">Read the deployment guide</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap footer">
+    <span>LedgerSG · Singapore-built · AGPL-3.0</span>
+    <span><a href="https://github.com/nordeim/ledgersg">github.com/nordeim/ledgersg</a></span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  const items = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window)) {
+    items.forEach(el => el.classList.add('in'));
+    return;
+  }
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('in');
+        io.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12 });
+  items.forEach(el => io.observe(el));
+
+  const copyBtn = document.getElementById('copy');
+  const clone = document.getElementById('clone');
+  if (copyBtn && clone) {
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(clone.textContent);
+        copyBtn.textContent = 'Copied';
+        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1600);
+      } catch (e) {
+        copyBtn.textContent = 'Select & copy';
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>
