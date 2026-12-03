@@ -398,7 +398,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-03 P85): 1333 passed, 0 failed, 0 skipped
+# expected (post-2026-12-04 P87): 1367 passed, 0 failed, 0 skipped
 # (1328 + the membership-cache batch's 5; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1369,6 +1369,38 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      before "Step-by-step overview". P64 moved them here VERBATIM;
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
+
+
+This revision
+(2026-12-04, session 193/194 / P87) was verified on a FULLY-REBUILT
+host — the environment this guide's own §2–§9 walk describes, executed
+verbatim (git clone → rootless PG 17 via docs/setup_pg_z.sh → the role +
+BOTH databases → the SQL-First schema [30 tables · 99 policies, zero
+errors] → Redis built from source [PONG] → the backend venv → the web
+node_modules + the matching chromium-1208 → both dev servers → the
+canonical substrate), so the guide itself is re-validated end-to-end on
+a fresh host every rebuild. The P87 sprint (the P86 deferred register's
+first item): the membership-management endpoints — the org-scoped
+members surface (GET roster / POST invite / PATCH role / DELETE revoke,
+`can_manage_users`-gated) + the member's own non-org-scoped
+auth-surface invitations pair (GET my pending / POST accept — the
+verified constraint: a PENDING member cannot reach org-scoped routes),
+every mutation carrying the P85 invalidation seam — the B-9 window (a
+revoked member keeping access up to the 300s cache TTL) now closes AT
+the revoke site. Plus the two audit finds that rode along: the
+`UserOrganisation.is_active` double-`@property` fix (any read was a
+TypeError; zero consumers pre-P87 — the new MembershipSerializer
+consumes it) and the P86 BCRS toggle's `aria-describedby` hint wiring.
+This document's own §7 expected-output comment is one of the
+corpus-truth gate's six pinned surfaces (moved with the manifest this
+sprint, per the P84 doctrine: 1367 · 800 · 56 · badge 2223). The gate
+after the change: backend **1367P/0F/0S ×2** (1333 + the 34-test P87
+batch) · vitest **800/800** (799 + the hint-association spec) ·
+tsc 0 · eslint 0 · mypy 630/823 (the ratchet held — the new files typed
+clean) · **e2e:full 56/56** · mobile-nav 17/17 + translate (re-proven
+POST-change — the twenty-fourth consecutive sprint, NO TailwindCSS v4
+bug) · the probes PASS · 8 screenshots (656-663) pixel-verified via the
+canonical script.
 
 
 This revision

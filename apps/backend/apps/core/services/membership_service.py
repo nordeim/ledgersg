@@ -1,0 +1,252 @@
+"""P87/CORE — the membership-management service (the invite/accept/
+revoke/role-change surface — the P85 deferred register's first item).
+
+The P87 context: the P85 seam (``common.membership_cache``'s
+invalidation trio) has had ZERO real consumers since P85 — the only
+production ``UserOrganisation`` writes were the org-creation create and
+the ``is_default`` flag update, so the B-9 window (a revoked member
+keeping access up to the 300s TTL) could not be closed by construction:
+no revoke surface existed. This module is that surface. Every mutation
+carries the invalidation seam — the B-9 window closes at the revoke
+site itself.
+
+The invite model (documented): grant an EXISTING user access — the
+lookup is by email and raises typed ``user_not_found`` for unknown
+addresses. Email-token invitations for unregistered users (delivery,
+tokens, expiry) are a registered future product feature, not this
+sprint's surface.
+
+The design constraint (verified live, P87): org-scoped routes require
+ACCEPTED membership — the middleware delegates to
+``verify_membership`` (``accepted_at__isnull=False``), so the ACCEPT
+endpoint must live on the non-org-scoped auth surface, never under
+``api/v1/{org_id}/`` (a pending member cannot reach an org-scoped URL).
+
+Guards (each pinned by the P87 test batch):
+- an org can never strand itself ownerless: revoking or re-rolling the
+  LAST accepted Owner raises ``last_owner``;
+- only the invited member may accept their own invitation;
+- a role must belong to the org (or be a system role) — a foreign
+  org's role is rejected;
+- a duplicate membership (accepted OR pending) is a 409.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING
+
+from django.db import transaction
+from django.utils import timezone
+
+from apps.core.models import AppUser, Organisation, Role, UserOrganisation
+from common.exceptions import (
+    DuplicateResource,
+    PermissionDenied,
+    ResourceNotFound,
+    ValidationError,
+)
+from common.membership_cache import invalidate
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+    from django.db.models import QuerySet
+
+logger = logging.getLogger(__name__)
+
+
+def _load_membership(membership_id: UUID | str, org: Organisation) -> UserOrganisation:
+    """Fetch a membership scoped to the org (404 typed on a miss).
+
+    ``membership_id`` is a URL kwarg (str) from the views or a UUID
+    from service callers; the DB lookup adapts both."""
+    try:
+        return UserOrganisation.objects.select_related("user", "role", "org").get(
+            id=membership_id, org=org
+        )
+    except UserOrganisation.DoesNotExist as exc:
+        raise ResourceNotFound(
+            f"Membership {membership_id} not found in this organisation"
+        ) from exc
+
+
+def _load_role(role_id: UUID, org: Organisation) -> Role:
+    """Fetch a role valid for THIS org (the org's own, or a system role)."""
+    try:
+        role = Role.objects.get(id=role_id)
+    except Role.DoesNotExist as exc:
+        raise ResourceNotFound(f"Role {role_id} not found") from exc
+    if role.org_id != org.id and role.org_id is not None:
+        raise ValidationError(
+            "Role does not belong to this organisation", code="role_not_in_org"
+        )
+    return role
+
+
+def _is_owner_role(role: Role | None) -> bool:
+    """The Owner shape the last-Owner guard defends: the org-scoped
+    system Owner role created at org creation (name Owner with
+    can_manage_users)."""
+    return role is not None and role.name == "Owner" and bool(role.can_manage_users)
+
+
+def _other_accepted_owners_exist(
+    org: Organisation, excluding_membership: UserOrganisation
+) -> bool:
+    owner_ids = (
+        Role.objects.filter(
+            # the org's own Owner role OR a system Owner role (org NULL)
+            org=org,
+            name="Owner",
+            can_manage_users=True,
+        )
+        .values_list("id", flat=True)
+    )
+    return (
+        UserOrganisation.objects.filter(
+            org=org,
+            role_id__in=list(owner_ids),
+            accepted_at__isnull=False,
+        )
+        .exclude(id=excluding_membership.id)
+        .exists()
+    )
+
+
+def list_members(org: Organisation) -> QuerySet[UserOrganisation]:
+    """The org's membership roster (accepted first, then pending, by email)."""
+    return (
+        UserOrganisation.objects.filter(org=org)
+        .select_related("user", "role")
+        .order_by("accepted_at", "user__email")  # NULLS LAST default in PG ASC
+    )
+
+
+@transaction.atomic
+def invite_member(
+    org: Organisation, invited_by: AppUser, email: str, role_id: UUID
+) -> UserOrganisation:
+    """Create a PENDING membership (accepted_at NULL) for an existing user.
+
+    Raises:
+        ResourceNotFound: no user with that email (typed ``user_not_found``).
+        DuplicateResource: a membership (accepted OR pending) exists.
+        ValidationError: the role belongs to another org.
+    """
+    try:
+        user = AppUser.objects.get(email__iexact=email)
+    except AppUser.DoesNotExist as exc:
+        raise ResourceNotFound(f"No user with email {email}", code="user_not_found") from exc
+
+    if UserOrganisation.objects.filter(user=user, org=org).exists():
+        raise DuplicateResource(f"{email} is already a member of this organisation")
+
+    role = _load_role(role_id, org)
+
+    membership = UserOrganisation.objects.create(
+        user=user,
+        org=org,
+        role=role,
+        is_default=False,
+        invited_by=invited_by.id,
+        invited_at=timezone.now(),
+        accepted_at=None,
+    )
+
+    # the P85 seam at every membership mutation (the org-creation
+    # precedent: a grant also invalidates — belt-and-braces; a pending
+    # member's key cannot hold a cached True, but the convention keeps
+    # every mutation on one seam).
+    invalidate(user.id, org.id)
+    logger.info(
+        "membership_invite: org=%s user=%s invited_by=%s role=%s",
+        org.id, user.id, invited_by.id, role.id,
+    )
+    return membership
+
+
+@transaction.atomic
+def accept_membership(membership: UserOrganisation, user: AppUser) -> UserOrganisation:
+    """The invited member accepts their own invitation (idempotent).
+
+    Raises:
+        PermissionDenied: the acting user is not the invited member.
+    """
+    if membership.user_id != user.id:
+        raise PermissionDenied("Only the invited member can accept this invitation")
+
+    if membership.accepted_at is None:
+        membership.accepted_at = timezone.now()
+        membership.save(update_fields=["accepted_at", "updated_at"])
+        # the accept transition: a negative was never cached (positive-only
+        # caching), but the seam carries this mutation like every other.
+        invalidate(user.id, membership.org_id)
+        logger.info(
+            "membership_accept: org=%s user=%s", membership.org_id, user.id
+        )
+    return membership
+
+
+@transaction.atomic
+def revoke_membership(org: Organisation, membership: UserOrganisation) -> None:
+    """Revoke a membership (or withdraw a pending invitation).
+
+    THE B-9 closer: the cached True dies at the revoke site — the next
+    lookup is a DB re-read that returns False.
+
+    Raises:
+        ValidationError: revoking the LAST accepted Owner (the org would
+            strand itself ownerless).
+        ResourceNotFound: the membership does not belong to this org.
+    """
+    membership = _load_membership(membership.id, org)
+
+    if (
+        membership.accepted_at is not None
+        and _is_owner_role(membership.role)
+        and not _other_accepted_owners_exist(org, membership)
+    ):
+        raise ValidationError(
+            "Cannot revoke the last owner of the organisation", code="last_owner"
+        )
+
+    membership.delete()
+    invalidate(membership.user_id, org.id)  # the B-9 window closes HERE
+    logger.info(
+        "membership_revoke: org=%s user=%s", org.id, membership.user_id
+    )
+
+
+@transaction.atomic
+def change_member_role(
+    org: Organisation, membership: UserOrganisation, new_role_id: UUID
+) -> UserOrganisation:
+    """Change a member's role (carries the invalidation seam).
+
+    Raises:
+        ValidationError: moving the LAST accepted Owner off the Owner
+            role; or the new role belongs to another org.
+        ResourceNotFound: membership/role not found.
+    """
+    membership = _load_membership(membership.id, org)
+    role = _load_role(new_role_id, org)
+
+    if (
+        membership.accepted_at is not None
+        and _is_owner_role(membership.role)
+        and not _is_owner_role(role)
+        and not _other_accepted_owners_exist(org, membership)
+    ):
+        raise ValidationError(
+            "Cannot change the last owner's role", code="last_owner"
+        )
+
+    membership.role = role
+    membership.save(update_fields=["role_id", "updated_at"])
+    invalidate(membership.user_id, org.id)
+    logger.info(
+        "membership_role_change: org=%s user=%s role=%s",
+        org.id, membership.user_id, role.id,
+    )
+    return membership

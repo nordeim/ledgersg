@@ -5,6 +5,8 @@ Serializers for Organisation, FiscalYear, FiscalPeriod, Role, and UserOrganisati
 """
 
 
+from typing import Any
+
 from rest_framework import serializers
 
 from apps.core.models import (
@@ -407,3 +409,43 @@ class OrganisationUpdateSerializer(serializers.Serializer):
         unnormalized values and dodged the case-sensitive duplicate
         pre-check in the view."""
         return _normalize_uen_fields(data)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# P87/CORE — the membership-management surface (invite/accept/revoke/role)
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+class MembershipSerializer(serializers.ModelSerializer[UserOrganisation]):
+    """The org roster row (P87): a membership with its member, role, and
+    invitation state — ``is_active`` reads the model's property (the
+    P87/F-14 fix: the doubled @property made any read a TypeError)."""
+
+    user_email = serializers.CharField(source="user.email", read_only=True)
+    user_full_name = serializers.CharField(source="user.full_name", read_only=True)
+    role = RoleSerializer(read_only=True)
+    is_active = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = UserOrganisation
+        fields = [
+            "id", "user_email", "user_full_name", "role",
+            "is_default", "invited_at", "invited_by", "accepted_at",
+            "is_active", "created_at",
+        ]
+        read_only_fields = ["id", "created_at"]
+
+
+class InviteMemberSerializer(serializers.Serializer[dict[str, Any]]):
+    """The invite payload: an EXISTING user's email + a role id (the P87
+    invite model — email-token invites for unregistered users are the
+    registered future feature, documented in the plan + the API guide)."""
+
+    email = serializers.EmailField(required=True)
+    role_id = serializers.UUIDField(required=True)
+
+
+class ChangeMemberRoleSerializer(serializers.Serializer[dict[str, Any]]):
+    """The role-change payload (P87)."""
+
+    role_id = serializers.UUIDField(required=True)

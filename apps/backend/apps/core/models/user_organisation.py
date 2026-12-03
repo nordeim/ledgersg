@@ -67,13 +67,15 @@ class UserOrganisation(BaseModel):
     def __str__(self) -> str:
         return f"{self.user.email} - {self.org.name}"
 
-    @property
+    # P87/F-14: the doubled @property (a fresh-session audit find — any
+    # instance access raised TypeError, latent because the property had
+    # zero consumers; the new MembershipSerializer consumes it).
     @property
     def is_active(self) -> bool:
         """Check if membership is active (accepted)."""
         return self.accepted_at is not None
 
-    def accept(self):
+    def accept(self) -> None:
         """Mark invitation as accepted."""
         from django.utils import timezone
         self.accepted_at = timezone.now()

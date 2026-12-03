@@ -2,6 +2,62 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-04 — P87 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P86 and the README status table for the
+live numbers. P87 was the MEMBERSHIP-MANAGEMENT ENDPOINTS pass — the P86
+deferred register's first item, re-verified live this session [the P85
+mutation-site census still held: the only production UserOrganisation
+writes were the org-creation create and the is_default flag update —
+the invalidation trio had ZERO real consumers, so the registered B-9
+window (a revoked member keeping access up to the 300s cache TTL)
+could not be closed by construction: no revoke surface existed]: the
+service seam apps/core/services/membership_service.py [invite_member —
+an existing user by email, a PENDING membership with invited_by
+recorded, the typed guards user_not_found/already_member/
+role_not_in_org; accept_membership — only the invited member,
+idempotent; revoke_membership — the last-Owner guard, THE B-9 closer:
+the cached-True dies at the revoke site; change_member_role — the
+same guards; EVERY mutation carries the P85 invalidate seam] + the
+six endpoints [the org-scoped members surface: GET roster incl.
+pending / POST invite / PATCH role / DELETE revoke — can_manage_users
+gated via the NEW CanManageUsers permission class, the Role model's
+own flag finally consumed; the member's own NON-org-scoped auth-surface
+pair: GET api/v1/auth/invitations/ + POST auth/invitations/{id}/
+accept/ — the verified design constraint: a PENDING member cannot
+reach org-scoped routes, so accept must live on the auth namespace] +
+the MembershipSerializer; the two audit finds that rode along (both
+Verified live this session): the UserOrganisation.is_active doubled
+@property [any read raised TypeError; zero consumers pre-P87 — dead
+code on exactly this sprint's surface; the new serializer consumes the
+fixed property] + the P86 BCRS toggle's aria-describedby hint wiring
+[the P86 plan's own spec, now GREEN]. The sprint ran on a FULLY-REBUILT
+host (git clone → rootless PG 17 via setup_pg_z.sh → role + BOTH
+databases → the SQL-First schema [30 tables · 99 policies, zero errors]
+→ Redis built from source [PONG] → the venv → node_modules +
+chromium-1208 → both dev servers → the canonical substrate) with the
+full P86 baseline reproduced BEFORE any change [pytest 1333/1333 ·
+vitest 799/799 · tsc/eslint 0 · e2e:full 56/56 · mobile-nav 17/17 +
+translate PASS first-run · mypy 630/823 · the p83 probe 9/9 · the env
+sweep zero-drift — no live defect]. The 34-test batch RED-first [17
+service-contract + 14 endpoint incl. the live B-9 round-trip: invite →
+accept → the org-scoped gate ADMITS the member → revoke → the next
+lookup is the DB's truth + 3 is_active property tests]. The gate:
+backend 1333P → 1367P/0F/0S ×2 · vitest 799 → 800/800 [the
+hint-association spec] · tsc 0 · eslint 0 · mypy 630/823 [the ratchet
+HELD — the new files typed clean, zero net growth; the QuerySet/serializer
+generics typed] · e2e:full 56/56 unchanged [no browser surface this
+sprint — the members UI is the registered P88 item] · mobile-nav 17/17
++ translate [re-proven POST-change — the TWENTY-FOURTH consecutive
+sprint, NO TailwindCSS v4 bug] · the corpus-truth gate 4/4 [the manifest
++ the six surfaces moved together: 1367 · 800 · 56 = 15+41 · badge
+2223] · the probes PASS · 8 screenshots (656-663) pixel-verified via
+the canonical script · the .env.example sweep holds [zero drift — no
+new env vars]. The P88 register: the members-management UI [the
+frontend surface] + the email-token invitations for unregistered
+users + the SECURITY DEFINER read functions [the SQL sprint — now
+motivated by the membership surface] + the standing F-13 remainder
+[lfs/archive/submodule — the third-rail class].)
+
 Current Status (2026-12-03 — P86 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P85 and the README status table for the
 live numbers. P86 was the BCRS UI AFFORDANCE pass — audit report 2's F-12 +

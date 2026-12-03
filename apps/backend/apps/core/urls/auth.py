@@ -4,7 +4,7 @@ Auth URL configuration.
 
 from django.urls import path
 
-from apps.core.views import auth
+from apps.core.views import auth, members
 
 urlpatterns = [
     path("register/", auth.register_view, name="auth-register"),
@@ -17,4 +17,13 @@ urlpatterns = [
     # Registered in the ACTIVE url package — it existed only in the
     # shadowed apps/core/urls.py module, so the endpoint 404'd (NEW-3).
     path("set-default-org/", auth.set_default_org_view, name="auth-set-default-org"),
+    # P87 — the member's own invitation surface (NON-org-scoped by the
+    # verified constraint: a pending member cannot reach org-scoped
+    # routes, so accept must live here)
+    path("invitations/", members.my_invitations_view, name="auth-invitations"),
+    path(
+        "invitations/<uuid:membership_id>/accept/",
+        members.accept_invitation_view,
+        name="auth-invitation-accept",
+    ),
 ]

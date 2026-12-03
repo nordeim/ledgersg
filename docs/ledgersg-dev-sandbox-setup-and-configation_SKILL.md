@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (1281P/0F/0S), web vitest (795/795), the Playwright e2e
+backend pytest (1367P/0F/0S), web vitest (800/800), the Playwright e2e
 (53/53), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -243,8 +243,11 @@ API (the same book the e2e suite and the probes expect):
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
 .venv/bin/python manage.py migrate --noinput
-nohup .venv/bin/python manage.py runserver 127.0.0.1:8000 --noreload \
-  > /tmp/backend.log 2>&1 & disown
+# P87 lesson: a bare `nohup ... & disown` does NOT survive between
+# agent tool calls on this sandbox class (the process group is reaped);
+# the repo's own double-fork daemonizer is the working pattern:
+python3 /home/z/my-project/ledgersg/scripts/daemonize.py backend /tmp/backend.log \
+  "$PWD" .venv/bin/python manage.py runserver 127.0.0.1:8000 --noreload
 sleep 7
 curl -s -o /dev/null -w "%{http_code}\n" -m 5 \
   -X POST http://127.0.0.1:8000/api/v1/auth/login/ \
@@ -261,7 +264,8 @@ curl -s -o /dev/null -w "%{http_code}\n" -m 5 \
   -d '{"email":"demo@ledgersg.sg","password":"demo1234pass"}'   # 200
 
 cd apps/web
-nohup npm run dev > /tmp/web.log 2>&1 & disown
+python3 /home/z/my-project/ledgersg/scripts/daemonize.py web /tmp/web.log \
+  "$PWD" npm run dev
 sleep 14
 curl -s -o /dev/null -w "%{http_code}\n" -m 8 http://127.0.0.1:3000/  # 307
 ```
@@ -276,10 +280,10 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 1281 passed, 0 failed, 0 skipped
+.venv/bin/python -m pytest -q        # 1367 passed, 0 failed, 0 skipped (post-P87)
 
 cd ../web
-npx vitest run                       # 795 passed (97 files)
+npx vitest run                       # 800 passed (97 files) (post-P87)
 npx tsc --noEmit && npx eslint .     # 0 / 0
 
 cd /home/z/my-project/ledgersg
@@ -319,6 +323,7 @@ pkill -f "runserver 127.0.0.1:8001"
 | `database "test_ledgersg_dev" already exists` prompt on `manage.py test` | that runner is not this repo's (P79 deleted it) | use `pytest` only, per DEPLOYMENT §7 |
 | p53/p54/p55 probe FAIL that passes on re-run | probe raced a concurrent suite | re-run sequentially; never overlap with suites |
 | setup script says running but connect fails | stale `pg/data` half-alive | stop, `rm -rf pg/data`, re-run `docs/setup_pg_z.sh` |
+| dev servers died between tool calls (curl 000 / connection refused) | a bare `nohup ... & disown` is reaped with the tool call's process group on the full-wipe host class (P87's live lesson) | start both via `python3 scripts/daemonize.py <name> <log> <cwd> <cmd...>` — the double-fork + setsid survives; pg_ctl/redis-server daemons were never affected |
 | `test_sweep_iterates_every_org` (the P83 overdue test) fails between 16:00 UTC and midnight UTC | the date-line window: fixtures on `date.today()` (UTC+8) vs the task's UTC filter (P84, fixed) | already fixed in-tree — if it fails again, the `_today()` derivation was reverted; never reintroduce `date.today()` |
 | `test_no_status_corpus_drift_p84` fails after a suite-count change | the manifest was not bumped with the surfaces | edit `scripts/status_manifest.json` AND the six surfaces together (backend row, README intro/badge/comment, CLAUDE/PAD rows, this file's §7 note) |
 | membership tests fail on a non-Redis cache backend | the SCAN walk needs the Redis backend's raw client | run with the standard `CACHES` (redis://localhost:6379/1); the sweep degrades to the TTL bound otherwise (logged, not raised) |

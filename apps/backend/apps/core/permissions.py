@@ -95,6 +95,13 @@ class CanManageBanking(HasOrgPermission):
     permission_field = "can_manage_banking"
 
 
+class CanManageUsers(HasOrgPermission):
+    """Can invite and manage members (P87 — the membership-management
+    surface; the Role model's own flag finally has its consumer)."""
+
+    permission_field = "can_manage_users"
+
+
 class CanFileGST(HasOrgPermission):
     """Can file GST returns."""
 

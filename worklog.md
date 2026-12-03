@@ -1,6 +1,80 @@
 # LedgerSG — Worklog
 
-## 2026-12-03 — Session 191/192 / P86 — The BCRS UI Affordance (F-12 Closed) + The Hygiene Register's Safe Subset (F-13) + F-11 Verified Already-Fixed
+## 2026-12-04 — Session 193/194 / P87 — The Membership-Management Endpoints (the B-9 Window Closed at the Revoke Site) + the On-Surface Model Hygiene + the BCRS Hint Wiring
+
+**The environment (the FULLY-WIPED host — the rebuild that validates the
+runbook):** nothing survived; the rebuild followed
+`docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md`'s own sequence
+verbatim (git clone → PG 17 via setup_pg_z.sh → role + BOTH databases →
+the schema [30 tables · 99 policies, zero errors] → Redis from source
+[PONG] → the venv → node_modules + chromium-1208 → the .env files →
+both dev servers → the substrate) and every P86 baseline number
+reproduced exactly BEFORE any change (pytest 1333 · vitest 799 ·
+e2e:full 56/56 · mobile-nav 17/17 + translate first-run · mypy 630 ·
+the p83 probe 9/9 · the env sweep zero-drift). **The session's own
+lesson:** a bare `nohup ... & disown` is reaped between agent tool
+calls on this host class — the dev servers died mid-session (curl 000);
+the repo's own double-fork daemonizer `scripts/daemonize.py` survives
+(written at P13 for exactly this) and is now the runbook's §7 doctrine
++ a troubleshooting row.
+
+**P87-M1 — the membership-management surface (the deferred register's
+first item, TDD RED-first):** `apps/core/services/membership_service.py`
+— `invite_member` (an existing user by email__iexact; a PENDING
+membership with `invited_by`; the typed guards user_not_found /
+already_member / role_not_in_org), `accept_membership` (only the
+invited member, idempotent), **`revoke_membership` — THE B-9 closer:
+the last-Owner guard, and the cached-True dies at the revoke site**
+(the P85 invalidation trio's first REAL consumer), `change_member_role`
+(the same guards) — every mutation carrying the invalidate seam. The
+six endpoints: the org-scoped members surface (GET roster incl.
+pending / POST invite / PATCH role / DELETE revoke —
+`can_manage_users`-gated via the NEW `CanManageUsers` permission class,
+the Role model's own flag finally consumed) + the member's own
+NON-org-scoped auth pair (`GET /api/v1/auth/invitations/` + `POST
+.../accept/` — the verified constraint: a PENDING member cannot reach
+org-scoped routes). The MembershipSerializer. The 34-test batch
+RED-first (17 service + 14 endpoint incl. **the live B-9 round-trip:
+invite → accept → the org gate ADMITS → revoke → the next lookup is
+the DB's truth** + 3 property tests).
+
+**P87-M2 — the two audit finds (both Verified live this session):** the
+`UserOrganisation.is_active` doubled `@property` (any read raised
+TypeError — executed RED; zero consumers pre-P87, dead code sitting on
+the sprint's own surface; the new serializer consumes the fixed
+property) + the P86 BCRS toggle's `aria-describedby` wiring (the P86
+plan's own spec, never implemented — now `toHaveAccessibleDescription`
+GREEN).
+
+**The gate (all executed):** pytest **1367P/0F/0S ×2** · vitest
+**800/800** (97 files) · tsc 0 · eslint 0 · ruff 0 on touched files ·
+mypy **630/823 — the ratchet HELD** (the new files typed clean after
+the signature/annotation/generic pass; zero net growth) · **e2e:full
+56/56** (unchanged — the members UI is the registered P88 item) ·
+mobile-nav 17/17 + translate — the TWENTY-FOURTH consecutive sprint, NO
+TailwindCSS v4 bug (re-proven POST-change) · the corpus-truth gate 4/4
+(**1367 · 800 · 56 = 15+41 · badge 2223** — the manifest + the six
+surfaces moved together) · the p83 probe 9/9 · the runbook truth gate
+5/5 · the env sweep zero drift · npm audit 0 · pip-audit 0 · 8
+screenshots (656-663) pixel-verified via the canonical pair.
+
+**The docs batch:** CLAUDE 2.85.0 / SKILL 2.69.0 / PAD 3.74.0 / AGENTS
+P87 status, the README P87 milestone + corpus surfaces, the API guide
+3.21.0 + the P87 addendum (the six endpoints + the CLI journey),
+DEPLOYMENT §16 (the fresh-host re-validation), both posters, the
+sandbox-setup runbook (the daemonize doctrine), worklog + session_194
++ the P87 plan/report.
+
+**Deferred (the P88 register):** the members-management UI (the
+frontend surface — the API seam + contracts shipped this sprint); the
+email-token invitations for unregistered users; the SECURITY DEFINER
+read functions (the SQL sprint — now motivated by the membership
+surface); the N+1 perf batch (the sweep's registered notes: the
+payment-void recompute, the dashboard cash-position, the invoicing
+status counts); the standing F-13 remainder (lfs/archive/submodule —
+the third-rail class).
+
+ The BCRS UI Affordance (F-12 Closed) + The Hygiene Register's Safe Subset (F-13) + F-11 Verified Already-Fixed
 
 **Base:** `c54bbb86` (main) · **Plan:** `docs/REMEDIATION_PLAN_2026-12-03_P86.md` ·
 **Report:** `docs/REMEDIATION_2026-12-03_P86_REPORT.md` · **Session log:** `docs/session_192.md`

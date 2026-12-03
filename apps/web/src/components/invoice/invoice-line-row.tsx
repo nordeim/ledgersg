@@ -252,6 +252,7 @@ export function InvoiceLineRow({
           <input
             type="checkbox"
             id={`line-${index + 1}-bcrs`}
+            aria-describedby={`line-${index + 1}-bcrs-hint`}
             className={cn(
               "h-4 w-4 rounded-sm border-border bg-surface",
               "accent-accent-primary cursor-pointer",

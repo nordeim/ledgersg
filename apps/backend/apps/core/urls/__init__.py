@@ -12,6 +12,10 @@ from apps.core.views.fiscal import (
     FiscalPeriodOpenView,
     FiscalYearCloseView,
 )
+from apps.core.views.members import (
+    MemberDetailView,
+    MemberListCreateView,
+)
 from apps.core.views.organisations import (
     FiscalYearListView,
     GSTRegistrationView,
@@ -65,4 +69,12 @@ org_scoped_urlpatterns = [
     path("summary/", OrganisationSummaryView.as_view(), name="org-summary"),
     # Organisation settings - mounted at api/v1/{org_id}/settings/
     path("settings/", OrganisationSettingsView.as_view(), name="org-settings"),
+    # P87 — the membership-management surface: the roster + invite,
+    # role change + revoke (can_manage_users-gated in the views)
+    path("members/", MemberListCreateView.as_view(), name="org-members"),
+    path(
+        "members/<uuid:membership_id>/",
+        MemberDetailView.as_view(),
+        name="org-member-detail",
+    ),
 ]

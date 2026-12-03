@@ -1,6 +1,6 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-2188%20passing%20(backend%201333%20%C2%B7%20web%20799%20%C2%B7%20e2e%2056)-success)]()
+[![Tests](https://img.shields.io/badge/tests-2223%20passing%20(backend%201367%20%C2%B7%20web%20800%20%C2%B7%20e2e%2056)-success)]()
 [![Security](https://img.shields.io/badge/security-audit%20findings%20closed-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
 [![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()
@@ -113,7 +113,17 @@ SQL-First • Service-Oriented • RLS-Enforced • Illuminated Carbon UI • IR
 
 ### Latest Milestone
 
-#### 🎉 P80 Sprint: The Canonical-Contact Backfill Pass (the RESET-OK Line's Own Contract Broken on Pre-E2E Hosts + the Sandbox-Setup Runbook Deliverable + Its Standing Truth Gate) — 2026-12-03 (session 179)
+#### 🎉 P87 Sprint: The Membership-Management Endpoints (invite / accept / revoke / role-change — the P85 Invalidation Seam's First Real Consumers + the B-9 Window Closed at the Revoke Site) — 2026-12-04 (session 193/194)
+
+Source: `docs/REMEDIATION_PLAN_2026-12-04_P87.md` (validated against the codebase before execution; the primary finding re-verified live — the P85 mutation-site census still held). This sprint ran on a **FULLY-REBUILT host** (the sandbox wiped: git clone → rootless PG 17 via `docs/setup_pg_z.sh` → the role + BOTH databases → the SQL-First schema [30 tables · 99 policies, zero errors] → Redis built from source [PONG] → the backend venv → node_modules + the matching chromium-1208 → both dev servers via the repo's own `scripts/daemonize.py` [the P87 environment lesson: a bare `nohup ... & disown` is reaped between tool calls on this host class; the double-fork daemonizer survives] → the canonical substrate) and every P86 baseline number reproduced exactly before any change — ZERO drift.
+
+- ✅ **P87-M1 (the headline): the invite/revoke membership-management surface — the deferred register's own first item.** The P85 seam (`common/membership_cache.py`'s invalidation trio) had ZERO real consumers (the only production `UserOrganisation` writes were the org-creation create and the `is_default` flag update), so the registered B-9 window (a revoked member keeping access up to the 300s cache TTL) could not be closed by construction — no revoke surface existed. **The deliverable:** `apps/core/services/membership_service.py` (invite_member — an existing user by email, a PENDING membership with `invited_by` recorded, the typed guards `user_not_found`/`already_member`/`role_not_in_org`; accept_membership — only the invited member, idempotent; **revoke_membership — the last-Owner guard, THE B-9 closer: the cached-True dies at the revoke site**; change_member_role — the same guards) + **six endpoints** (the org-scoped members surface — GET roster incl. pending / POST invite / PATCH role / DELETE revoke, `can_manage_users`-gated via the NEW `CanManageUsers` permission class, the Role model's own flag finally consumed; the member's own NON-org-scoped pair — `GET /api/v1/auth/invitations/` + `POST .../accept/`, the verified design constraint: a PENDING member cannot reach org-scoped routes, so accept lives on the auth namespace) + the `MembershipSerializer` (the roster row with the invitation state).
+- ✅ **P87-M2 (the audit finds that rode along, both Verified live):** the `UserOrganisation.is_active` **doubled `@property`** (any instance read raised `TypeError: 'property' object is not callable` — executed RED; zero consumers pre-P87, dead code sitting exactly on this sprint's surface; the new serializer consumes the fixed property) and the **P86 BCRS toggle's `aria-describedby` hint wiring** (the P86 plan's own spec, never implemented — the checkbox now carries the accessible description, `toHaveAccessibleDescription` GREEN).
+- ✅ **The 34-test batch RED-first**: 17 service-contract tests (the guards, the idempotence, the invalidation seam at every mutation) + 14 endpoint tests (incl. **the live B-9 round-trip: invite → accept → the org-scoped gate ADMITS the member → revoke → the next lookup is the DB's truth**) + 3 property tests (the `is_active` fix).
+- ✅ **The standing verdicts re-settled**: mobile nav working as expected, **no TailwindCSS v4 bug — the TWENTY-FOURTH consecutive sprint** (17/17 audit + translate probe, re-proven POST-change); the vitest + playwright suites present + CI-wired (the tenth confirmation); the `.env.example` sweep holds (zero drift — no new env vars); npm audit 0 + pip-audit 0.
+- ✅ **The gate (post-change)**: backend **1367P/0F/0S × 2** (1333 + 34) · vitest **800/800 (97 files)** · tsc 0 · eslint 0 · ruff 0 on touched files · mypy **630/823 (the ratchet HELD — the new files typed clean, zero net growth)** · **e2e:full 56/56** · mobile-nav 17/17 + translate · the corpus-truth gate 4/4 (**1367 · 800 · 56 = 15+41 · badge 2223**) · the probes PASS · 8 screenshots (656-663) pixel-verified via the canonical script.
+
+ The Canonical-Contact Backfill Pass (the RESET-OK Line's Own Contract Broken on Pre-E2E Hosts + the Sandbox-Setup Runbook Deliverable + Its Standing Truth Gate) — 2026-12-03 (session 179)
 
 Source: `docs/REMEDIATION_PLAN_2026-12-03_P80.md` (validated against the codebase before execution; the finding proven live by the session's own reset runs). This sprint ran on a FULLY-WIPED host (the third full rebuild in five sessions: the repo, the PG data, Redis, the venv, node_modules, the ssh shim and paramiko all gone; the PG deb cache, the extracted PG root and chromium-1200 survived) — and **the rebuild took ZERO detours** (the P79-era deviations — the DB name, the app-role password, the LOG_DIR override — avoided by following the documented conventions). Every P79 baseline number reproduced exactly before any change — ZERO drift.
 
@@ -976,13 +986,13 @@ Source: the independent audit (`docs/ledgersg-audit-report.md`, every Critical/H
 
 ## 🧪 Test Suites & Execution
 
-LedgerSG employs comprehensive testing across multiple layers with **2,188 tests passing** (1333 backend + 799 frontend unit + 56 e2e: 15 always + 41 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
+LedgerSG employs comprehensive testing across multiple layers with **2,223 tests passing** (1367 backend + 800 frontend unit + 56 e2e: 15 always + 41 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
 
 ### Test Suite Breakdown
 
 | Suite | Count | Framework | Coverage | Status |
 |-------|-------|-----------|----------|--------|
-| **Backend Suite** | 1333 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
+| **Backend Suite** | 1367 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
 | **Frontend Unit Tests** | 795 passing (97 files) | Vitest + RTL | Components, hooks, pages, providers | ✅ 100% pass |
 | **Frontend Typecheck** | 0 errors | tsc --noEmit | All src + e2e + configs | ✅ Green |
 | **Frontend Coverage Gate** | thresholds at the measured floor | vitest --coverage | The honest ratchet (P10/M-13: the old 85% thresholds had never passed) | ✅ Green |
@@ -1009,7 +1019,7 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # 3. Run tests with reuse flags (ALWAYS these two)
 pytest --reuse-db --no-migrations -v
 
-# Expected output (post-2026-12-03 P85): 1333 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
+# Expected output (post-2026-12-04 P87): 1367 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
 # (1328 + the membership-cache batch's 5; bump scripts/status_manifest.json WITH any suite change)
 # (unchanged by P73 — the web dead-surface sprint touches no backend file)
 ```

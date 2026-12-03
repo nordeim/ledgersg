@@ -175,4 +175,15 @@ describe("InvoiceLineRow — BCRS deposit toggle (P86/F-12)", () => {
     // the hint explains the statutory treatment (GST-exempt by law)
     expect(screen.getByText(/GST-exempt/i)).toBeVisible();
   });
+
+  // ── P87/F-15: the hint must be PROGRAMMATICALLY associated ──────────────
+  // The P86 plan's own spec ("aria-describedby the hint") was never wired:
+  // the hint paragraph carries an id that nothing references. The
+  // accessible-description contract is what a screen reader actually reads
+  // — text presence alone (the P86 assertion) is not the association.
+  it("associates the GST-exempt hint with the checkbox (aria-describedby)", () => {
+    renderLineRow();
+    const checkbox = screen.getByRole("checkbox", { name: /BCRS deposit/i });
+    expect(checkbox).toHaveAccessibleDescription(/GST-exempt/i);
+  });
 });
