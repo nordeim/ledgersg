@@ -250,7 +250,41 @@ def main() -> int:
         # bank-transaction assertion: the reset printed RESET OK while
         # a stray "E2E-STRAY" contact stood uncounted (verified live).
         # The compactor's P76 collection keeps only the canonical set.
+        #
+        # P80/TOOLING-P80-M1 — the canonical-MARKER BACKFILL: the gate
+        # asserted the set one-sidedly (strays rejected, missing
+        # markers ignored), so on a host that never ran e2e (the
+        # documented §4→§7 sequence + bootstrap — the markers are
+        # minted by the e2e specs' own beforeAll) RESET OK printed
+        # "3 contact(s)" against its own documented contract line
+        # ("names the full canonical world … 4 contact(s)", the P76
+        # closure's wording) — the line is host-state-dependent where
+        # the contract says it names a canonical world. The fix is the
+        # markers' own doctrine: find-or-create the three missing
+        # marker rows exactly as the specs do (name + is_customer, the
+        # specs' beforeAll then REUSES the rows) BEFORE counting, so
+        # the RESET OK line is deterministic on every host state.
         from apps.core.models import Contact as _Contact
+
+        MARKER_CONTACTS = [
+            # (p10's picker helper, quotes' converted marker, credit
+            # notes' original marker — each spec's own payload shape;
+            # contact_type mirrors what the API layer sets: the DB's
+            # contact_contact_type_check forbids a blank value even
+            # though the model's CharField does not)
+            ("E2E Picked Customer", "CUSTOMER"),
+            ("E2E-P41-CONVERTED", "CUSTOMER"),
+            ("E2E-P45-ORIGINAL", "CUSTOMER"),
+        ]
+        for marker_name, marker_type in MARKER_CONTACTS:
+            _Contact.objects.get_or_create(
+                org=org,
+                name=marker_name,
+                defaults={
+                    "contact_type": marker_type,
+                    "is_customer": True,
+                },
+            )
 
         CANONICAL_CONTACTS = [
             "Demo Trading Pte Ltd",

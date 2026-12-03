@@ -28,6 +28,17 @@ history is preserved verbatim; the guide now leads the document).
 
 ## Step-by-step overview
 
+> **The fast path for sandbox rebuilds:** if you are rebuilding a
+> recycled dev sandbox (not deploying to a fresh production host), the
+> condensed, deviation-proofed version of §2–§9 — with the three
+> conventions that cost previous sessions real time (the
+> `test_ledgersg_dev` DB name · the `ledgersg_app` /
+> `CHANGE_ME_IN_PRODUCTION` password · the `LOG_DIR` default) and the
+> troubleshooting table for every observed failure shape — is
+> `docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md` (written
+> and validated end-to-end on a fully-wiped sandbox, P80). This
+> document remains the authoritative full guide.
+
 | Step | Section | What you end up with |
 |---|---|---|
 | 0 | §1 | Prerequisites checked |
@@ -615,6 +626,26 @@ bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 #   RESET OK — canonical 12 documents · 0 payments · 0 bank
 #   transactions · 1 bank account(s) · probe set 0 users / 0 orgs ·
 #   aged 1417.00
+#
+# P80/TOOLING-P80-M1 — the canonical-marker BACKFILL (the RESET-OK
+#   line made deterministic on every host state): pre-P80 the reset
+#   gate asserted the canonical contact set ONE-SIDEDLY (strays
+#   rejected, missing markers ignored) — and since the three e2e
+#   marker contacts ("E2E Picked Customer" [p10], "E2E-P41-CONVERTED"
+#   [quotes], "E2E-P45-ORIGINAL" [credit notes]) are minted by the
+#   e2e specs' own beforeAll, a host that never ran e2e (the §4→§7
+#   sequence + bootstrap, NO e2e — a legitimate state) printed
+#   RESET OK with "3 contact(s)" against the documented contract line
+#   (4) — executed RED on the P80 session's own rebuilt host. The fix
+#   is the markers' own doctrine: the reset gate find-or-creates the
+#   missing marker rows BEFORE counting (name + contact_type=CUSTOMER
+#   + is_customer — the API layer's own shape; the DB's
+#   contact_contact_type_check forbids blank even though the model's
+#   CharField does not), so the RESET OK line is byte-identical on
+#   every host state and the specs' beforeAll REUSES the rows
+#   (e2e:full 53/53 re-proven post-fix). The stray-contact, profile
+#   and every other assertion is unchanged; the compactor's canonical
+#   set already tolerates both states.
 #
 # P79/SEC — the dead-test-runner deletion (no §9 behavior change; the
 #   note lives here because the §7 "manage.py test is NOT this repo's
@@ -1311,6 +1342,50 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
 
+
+This revision
+(2026-12-03, session 179 / P80) was verified on a FULLY-WIPED host
+(the recycle took the repo, the PG data, Redis, the venv, node_modules,
+the ssh shim and paramiko; only the PG deb cache, the extracted PG root
+and chromium-1200 survived — the third full rebuild in five sessions)
+and every P79 baseline number reproduced exactly BEFORE any change —
+ZERO matrix drift (backend 1281P/0S ×2 · vitest 795/795 (97 files) ×2
+· tsc 0 · eslint 0 · mypy 822/823 · build:server green + the prod-CSP
+smoke 5/5 · the CI shape 15P/38S · rls_smoke 13/13 · mobile-nav 17/17
++ the translate probe PASS — the SEVENTEENTH consecutive sprint · the
+p47/p48/p53/p54/p55/p58/p62/p63/p72f3 probes PASS · npm audit 0 +
+--omit=dev 0 + pip-audit 0 · the .env.example sweep holds). The
+rebuild itself took ZERO detours (the P79-era deviations — the DB
+name, the app-role password, the LOG_DIR override — avoided by
+following the documented conventions), which became the session's
+deliverable: the validated rebuild sequence is now the runbook
+`docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md` (the
+Agent-Skills-spec-compliant fast path for sandbox rebuilds: the §0
+conventions, the recycle-survival survey, PG/Redis/venv/chromium, the
+readiness gate, the troubleshooting table), pinned to the codebase by
+the standing truth gate
+`tests/security/test_sandbox_runbook_truth_p80.py` (5 tests: the
+test-DB name, the app-role password line, LOG_DIR, every named entry
+point, the suite-count floor — TDD-proven: the §0 line broken →
+RED → restored → GREEN). The sprint's finding was on the RESET-OK
+contract surface (the session's own §7-order reset ran BEFORE any
+e2e): the line's documented contract ("names the full canonical
+world … 4 contact(s)") was broken on pre-e2e hosts — the three e2e
+marker contacts are minted by the specs' own beforeAll, and the
+reset gate asserted the set one-sidedly (strays rejected, missing
+markers ignored), so the fresh host printed RESET OK with "3
+contact(s)" (executed RED). The P80 fix: the reset gate
+find-or-creates the missing canonical marker rows before counting
+(the markers' own doctrine — name + contact_type=CUSTOMER +
+is_customer; the DB's contact_contact_type_check forbids blank, the
+model's CharField does not — a live constraint the first draft hit),
+making the RESET OK line byte-identical on every host state; the
+specs' beforeAll reuses the rows (e2e:full 53/53 re-proven post-fix;
+the p53/p54/p55 trilogy PASS; idempotence proven over repeated
+resets). The suite moves 1281 → 1286 (+5 the truth gate's tests);
+ruff 0; the web suite 795/795 unchanged (the inertness proof); no
+schema change, no API-surface change, no web source change, no new
+env var.
 
 This revision
 (2026-12-02, session 177 / P79) was verified on a REBUILT host (the

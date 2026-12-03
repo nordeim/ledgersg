@@ -1,8 +1,17 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.66.0
+> **Version**: 3.67.0
 > **Last Updated**: 2026-12-01
+> **P80 note**: the canonical-marker backfill (a scripts-gate change
+> only — scripts/reset_substrate.py find-or-creates the three e2e
+> marker contacts before counting, making the RESET-OK line
+> deterministic on every host state; plus the docs/ runbook skill
+> file + the tests/security/test_sandbox_runbook_truth_p80.py truth
+> gate; no schema change, no API-surface change, no web source
+> change, no new env var; the backend suite 1281 → 1286 [+5 the
+> gate], the web suite unchanged — the inertness proof).
+
 > **P79 note**: the dead-test-runner deletion (no behavior change, no
 > API-surface change, no schema change, no web source change — the
 > sprint's diffs: common/test_runner.py deleted + the TEST_RUNNER key

@@ -1,9 +1,29 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.77.0
+> **Version**: 2.78.0
 > **Last Updated**: 2026-12-01
-> **Status**: P79 Remediated 🟢 (the P79 headline — the DEAD-TEST-RUNNER
+> **Status**: P80 Remediated 🟢 (the P80 headline — the CANONICAL-CONTACT
+> BACKFILL pass: the RESET-OK line's own documented contract — "names the
+> full canonical world … 4 contact(s)" — was broken on pre-e2e hosts [the
+> three e2e marker contacts are minted by the specs' beforeAll; the reset
+> gate asserted the set one-sidedly: strays rejected, missing markers
+> ignored; executed RED: the fresh host printed "3 contact(s)"]; the fix
+> is the markers' own doctrine — the reset gate find-or-creates the
+> missing marker rows before counting [name + contact_type=CUSTOMER +
+> is_customer; the DB's contact_contact_type_check forbids blank, the
+> model's CharField does not — a live constraint the first draft hit],
+> making the line byte-identical on every host state; e2e:full 53/53
+> re-proven; the trilogy probes PASS; PLUS the session's deliverable:
+> the sandbox-setup runbook skill file
+> docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md [the
+> validated rebuild path, Agent-Skills-spec compliant] pinned by the
+> standing truth gate test_sandbox_runbook_truth_p80.py [5 tests: the
+> DB name, the app-role password, LOG_DIR, the entry points, the
+> suite-count floor — TDD-proven RED-first]; the suite 1281 → 1286;
+> the web suite 795/795 unchanged [inertness]; the mobile-nav verdict
+> holds for the SEVENTEENTH consecutive sprint — NO TailwindCSS v4 bug)
+> **The P79 story (the prior sprint, preserved):** the DEAD-TEST-RUNNER
 > pass: common/test_runner.py's SchemaTestRunner, wired by TEST_RUNNER in
 > config/settings/testing.py and documented in AGENTS.md as a working
 > "Alternative" to pytest, had ZERO live consumers [pytest never

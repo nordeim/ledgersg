@@ -2,6 +2,56 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-03 — P80 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P79 and the README status table for the
+live numbers. P80 was the CANONICAL-CONTACT BACKFILL pass + the
+sandbox-runbook deliverable. The sprint ran on a FULLY-WIPED host —
+the recycle took the repo, the PG data, Redis, the venv, node_modules,
+the ssh shim and paramiko (only the PG deb cache, the extracted PG
+root and chromium-1200 survived; the third full rebuild in five
+sessions) — and the rebuild took ZERO detours (the P79-era deviations
+avoided by following the documented conventions), every P79 baseline
+number reproduced exactly BEFORE any change: ZERO drift (backend
+1281P/0S x2 · vitest 795/795 x2 · tsc/eslint 0 · mypy 822/823 ·
+build + prod-CSP 5/5 · the CI shape 15P/38S · rls_smoke 13/13 ·
+mobile-nav 17/17 + translate PASS — the SEVENTEENTH consecutive
+sprint · all standing probes PASS · audits 0). The finding: the
+RESET-OK line's documented contract ("names the full canonical world
+… 4 contact(s)") was broken on pre-e2e hosts — the three e2e marker
+contacts are minted by the specs' own beforeAll and the reset gate
+asserted the set one-sidedly (strays rejected, missing markers
+ignored), so the fresh host printed "3 contact(s)" (executed RED on
+the session's own rebuilt host, running the documented §7 order —
+reset BEFORE any e2e). The fix: the reset gate find-or-creates the
+missing canonical marker rows before counting (the markers' own
+doctrine: name + contact_type=CUSTOMER + is_customer — the DB's
+contact_contact_type_check forbids blank even though the model's
+CharField does not, a live constraint the first draft hit), making
+the RESET OK line byte-identical on every host state; the specs'
+beforeAll reuses the rows (e2e:full 53/53 re-proven; the p53/p54/p55
+trilogy PASS; idempotence proven). The deliverable: the validated
+rebuild sequence is now the runbook skill file
+docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md (the §0
+conventions, the recycle-survival survey, PG/Redis/venv/chromium, the
+.env files, the dev servers + the substrate bootstrap, the readiness
+gate, the troubleshooting table) — pinned to the codebase by the
+standing truth gate tests/security/test_sandbox_runbook_truth_p80.py
+(5 tests: the test-DB name, the app-role password line, LOG_DIR,
+every named entry point, the suite-count floor — TDD-proven: the §0
+line broken → RED → restored → GREEN). The suite moves 1281 → 1286
+(+5); the web suite 795/795 unchanged (the inertness proof); ruff 0;
+no schema change, no API-surface change, no web source change, no new
+env var. The examined-but-no-finding surfaces, honestly: the p53 S2
+transient did NOT reproduce under three structured attempts
+(unreproducible; recorded in the runbook's §0 as the
+probe/suite-overlap rule); the management-command seam closed EMPTY
+(zero custom commands); the skills-catalog seam internally consistent
+(343+7+22+9=381 — and the runbook lives in docs/, not skills/). The
+standing verdicts: mobile-nav 17/17 + translate PASS — the
+SEVENTEENTH consecutive sprint, NO TailwindCSS v4 bug (re-proven
+POST-change); the vitest + playwright suites present + CI-wired (the
+ninth confirmation).)
+
 Current Status (2026-12-02 — P79 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P78 and the README status table for the
 live numbers. P79 was the DEAD-TEST-RUNNER pass. The sprint ran on a

@@ -1,5 +1,94 @@
 # LedgerSG — Worklog
 
+## 2026-12-03 — Session 179 / P80 — The Canonical-Contact Backfill Pass (the RESET-OK Line's Own Contract Broken on Pre-E2E Hosts + the Sandbox-Setup Runbook Deliverable + Its Standing Truth Gate)
+
+**Base:** `05bbe5c3` (main — post-P79 + the session-179 log commits) ·
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-03_P80.md` · **Report:**
+`docs/REMEDIATION_2026-12-03_P80_REPORT.md` · **Session log:**
+`docs/session_180.md`
+
+### The environment (a FULLY-WIPED host — the third full rebuild in five sessions)
+
+The recycle took the repo, the PG data, Redis, the venv, node_modules,
+the ssh shim and paramiko; only the PG deb cache, the extracted PG
+root and chromium-1200 survived. The rebuild followed the documented
+§3–§7 path with **ZERO detours** (the P79-era deviations — the DB
+name, the app-role password, the LOG_DIR override — avoided by
+following the conventions): PG via `setup_pg_z.sh` (30 tables · 99
+policies into BOTH DBs, first attempt), Redis 7.2.5 from source
+(PONG), the venv, node_modules + the matching chromium-1208, the
+`.env` files verbatim, the stack up, the substrate canonical. The
+baseline reproduced every P79 number — ZERO drift (1281P/0S ×2 ·
+795/795 ×2 · tsc/eslint 0 · mypy 822/823 · build + CSP 5/5 · the CI
+shape 15P/38S · rls_smoke 13/13 · mobile-nav 17/17 + translate — the
+SEVENTEENTH consecutive sprint · the probes PASS · audits 0). One
+transient honestly handled: the p53 first-run S2 FAIL (overlapping
+the pytest background run) — the sequential re-run PASSED and three
+structured reproduction attempts could not reproduce it; recorded as
+the probe/suite-overlap rule, not manufactured into a finding.
+
+### The finding, executed RED
+
+Running the documented §7 order (reset BEFORE any e2e), the reset
+printed `RESET OK — … 3 contact(s)` against its own documented
+contract ("names the full canonical world … 4 contact(s)"). The three
+e2e marker contacts are minted by the specs' own `beforeAll`, and the
+reset gate asserted the canonical contact set ONE-SIDEDLY (strays
+rejected, missing markers ignored) — the P74/P76/P77 blindness class.
+e2e:full 53/53 → the same reset printed `4` — the line was
+host-state-dependent where its contract says it names a canonical
+world.
+
+### The remediation (TDD) + the deliverable
+
+The reset gate find-or-creates the missing marker rows BEFORE counting
+(the markers' own doctrine: `contact_type=CUSTOMER` + `is_customer`
+— the DB's `contact_contact_type_check` forbids blank even though the
+model's CharField does not, a live constraint the first draft hit).
+GREEN executed on BOTH host states (the markers-deleted simulation
+mints and prints 4; the post-e2e reset prints the identical line;
+idempotence over repeated resets; e2e:full 53/53 re-proven; the
+trilogy probes PASS). The brief's centerpiece deliverable:
+`docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md` — the
+validated rebuild path as an Agent-Skills-spec-compliant skill file
+(§0 the eight conventions · the recycle-survival survey · PG/Redis/
+venv/chromium/.env/servers · the readiness gate · the nine-shape
+troubleshooting table) + the standing truth gate
+`tests/security/test_sandbox_runbook_truth_p80.py` (5 tests pinning
+the runbook's constants to the codebase: the test-DB name, the
+app-role password line, LOG_DIR, the entry points, the suite-count
+floor — TDD-proven: GREEN → §0 broken → RED → restored → GREEN; the
+gate itself was RED twice in development, the path bug and the
+password-regex grab, each fixed).
+
+### The gate (post-change, the full matrix on the remediated tree)
+
+pytest 1286P/0F/0S ×2 (1281 + 5) · the p62/p63/p72f3 probes 5/5 ·
+4/4 · 5/5 · ruff 0 · mypy 822/823 · vitest 795/795 ×2 (the
+inertness proof) · tsc 0 · eslint 0 · build:server green + the
+prod-CSP smoke 5/5 · **e2e:full 53/53 + the deterministic RESET OK
+(12 documents · 0 payments · 0 bank transactions · 1 bank account(s)
+· 4 contact(s) · probe set 0/0 · audit orphan(s) 0 · aged 1417.00)**
+· the CI shape 15P/38S · rls_smoke 13/13 · mobile-nav 17/17 + the
+translate probe PASS (the SEVENTEENTH consecutive sprint, re-proven
+POST-change — NO TailwindCSS v4 bug) · 8 screenshots (592-599)
+DOM-truth asserted + pixel-verified · the `.env.example` sweep holds
+(the P80 entry) · npm audit 0 + pip-audit 0 · the docs batch (the
+README P80 milestone + the Overall row to P0–P80 · DEPLOYMENT §9/§16
++ the overview pointer · the API guide P80 addendum · CLAUDE 2.78.0 /
+SKILL 2.62.0 / PAD 3.67.0 · AGENTS.md's P80 status).
+
+### The carry-forward
+
+No compactor-scope change (its canonical-set filter already tolerates
+both states) · no e2e spec change (the beforeAll reuses the rows) ·
+no web source change (795/795 unchanged) · no schema change, no
+API-surface change, no new env var · the standing register unchanged.
+The reset-gate's assertion family is now symmetric on contacts; the
+next natural seam: the same missing-side assertion on the DOCUMENT
+set (is a missing INV-0000x caught, or only extra ones?), or a make
+target wrapping the runbook's readiness gate.
+
 ## 2026-12-02 — Session 177 / P79 — The Dead-Test-Runner Pass (the SchemaTestRunner Broken by Construction + Documented as a Working Alternative — Deleted with a Standing Gate)
 
 **Base:** `352839d1` (main — post-P78, the user's session-177 log commit) ·
