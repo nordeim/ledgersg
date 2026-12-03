@@ -1,5 +1,34 @@
 # LedgerSG — Worklog
 
+## 2026-12-03 — Session 187/188 / P84 — The Corpus-Truth Pass (The Standing Gate That Pins Every Status Surface) + The Date-Line Test-Stability Defect (found live)
+
+**Base:** `6d788d9e` (main) · **Plan:** `docs/REMEDIATION_PLAN_2026-12-03_P84.md` ·
+**Report:** `docs/REMEDIATION_2026-12-03_P84_REPORT.md` · **Session log:** `docs/session_188.md`
+
+The fresh-session baseline re-run on the SURVIVED host caught a live defect BEFORE any
+change (the doctrine's own detector): pytest 1 failed / 1323 passed — the P83
+overdue-sweep test's date-line window defect [the fixtures used date.today()
+(server-local UTC+8) while the task filters timezone.now().date() (UTC); between
+16:00 UTC and midnight UTC the two disagree — the test passed at P83 time only
+because that run happened inside the agreement window; fixed by deriving every
+fixture date from the task's own clock — the suite is date-line-independent at any
+hour]. Audit report 2's F-06 then closed RED-first (+4 tests, 1324 → 1328): the
+standing corpus-truth gate [tests/security/test_no_status_corpus_drift_p84.py — the
+six-surface walk + the manifest self-consistency + the stale-marker guard + the
+generator render] + the single source [scripts/status_manifest.json: backend 1328 ·
+web 795 · e2e 53 = 15+38 · badge 2176] + the generator [scripts/status_block.py];
+the six status surfaces corrected [the README intro/backend-row/frontend-row/
+expected-comment/badge, the CLAUDE frontend row, the PAD Test Coverage row,
+DEPLOYMENT §7's comment] — a future suite-count change without a manifest bump now
+FAILS the suite; the historical changelog lines stay verbatim by doctrine. The gate:
+pytest 1328P ×2 · vitest 795/795 (inertness) · tsc/eslint/ruff 0 · mypy 631/823 ·
+e2e:full 53/53 · 10/10 probes PASS · mobile-nav 17/17 + translate — the TWENTY-FIRST
+consecutive sprint, NO TailwindCSS v4 bug (first-run PASS) · 8 screenshots (624-631)
+pixel-verified · audits 0 · the .env.example sweep holds. The sandbox runbook skill
+updated with the session's own experience (the four observed recycle shapes + the
+§9b corpus/date-line doctrine). The P85 register: the membership-cache
+invalidation + the claim-precision remainder.
+
 ## 2026-12-03 — Session 185/186 / P83 — The Live-E2E-in-CI Pass (The Full 53-Spec Contract Gating Every Push) + The Overdue Sweep's Own Unit Contract + The Claim-Precision Register
 
 **Base:** `6ae7a575` (main) · **Plan:** `docs/REMEDIATION_PLAN_2026-12-03_P83.md` ·

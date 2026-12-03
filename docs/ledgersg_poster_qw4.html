@@ -140,7 +140,7 @@ footer a{color:var(--green);text-decoration:none}
 
 <div class="wrap">
   <div class="stats">
-    <div class="stat reveal"><div class="num" data-n="2172">0</div><small>tests passing · P83</small></div>
+    <div class="stat reveal"><div class="num" data-n="2176">0</div><small>tests passing · P84</small></div>
     <div class="stat reveal"><div class="num" data-n="99">0</div><small>RLS policies live</small></div>
     <div class="stat reveal"><div class="num" data-n="30">0</div><small>domain tables · 7 schemas</small></div>
     <div class="stat reveal"><div class="num" data-n="80">0</div><small>remediation sprints</small></div>
@@ -189,17 +189,17 @@ footer a{color:var(--green);text-decoration:none}
     <li><strong>BCRS line toggle</strong> in the invoice form — the backend already supports it.</li>
     <li>Illuminated Carbon design system · Tailwind v4 · TanStack Query v5 · Zod v4.</li>
     <li>Vitest + Playwright gates · WCAG AA tokens · server-side pagination patterns.</li></ul></div>
-  <div class="lane-panel"><h3>Infra / CI · P83 shipped</h3><ul>
-    <li><strong>Live e2e in CI — SHIPPED</strong> — the e2e-live lane: PG + Redis services, schema load, substrate bootstrap, the full 53-test suite, E2E_API_URL + --workers=1.</li>
-    <li>Next: the P84 corpus-truth gate — every test-count line pinned to the measured suite.</li>
+  <div class="lane-panel"><h3>Infra / CI · P84 shipped</h3><ul>
+    <li><strong>Live e2e in CI — SHIPPED P83</strong> — the e2e-live lane: PG + Redis services, schema load, substrate bootstrap, the full 53-test suite, E2E_API_URL + --workers=1.</li>
+    <li><strong>Corpus truth — SHIPPED P84</strong> — the standing gate pins every status surface to scripts/status_manifest.json; a count drift without a bump fails the suite.</li>
     <li>Rootless PostgreSQL tooling · Redis-from-source runbooks · systemd/nginx production path.</li></ul></div>
   <div class="lane-panel"><h3>Security · P85</h3><ul>
     <li><strong>Membership-cache invalidation</strong> on revoke/role change (the 5-minute window).</li>
     <li>RLS read-side hardening (SECURITY DEFINER read functions) · claim-precision pass.</li>
     <li>22 standing security gates · AST-walk ratchets · pip-audit/bandit/npm-audit lanes.</li></ul></div>
-  <div class="lane-panel"><h3>Docs / DX · P84/P86</h3><ul>
-    <li><strong>Corpus truth gate</strong> — one generated status block pinned across all 8 governing docs.</li>
-    <li>Quick Start fresh-host sequencing · repo hygiene (archive/LFS/skills submodule).</li>
+  <div class="lane-panel"><h3>Docs / DX · P84 shipped</h3><ul>
+    <li><strong>Corpus truth gate — SHIPPED</strong> — scripts/status_manifest.json + the standing gate: every test-count surface pinned, drift fails the suite.</li>
+    <li>Next: repo hygiene (archive/LFS/skills submodule) — the P86 register.</li>
     <li>Agent-Skills-spec runbooks — the P81 sandbox skill is the template.</li></ul></div>
 </section>
 
@@ -232,7 +232,7 @@ const lines=[
 ['p','$ make substrate-reset-full'],['ok','[substrate] bootstrap idempotent — demo book canonical'],
 ['ok','RESET OK — 12 documents · 0 payments · 1 bank account · 4 contacts · audit orphans 0'],
 ['p','$ npm run test:e2e:full'],['ok','53 passed (53) — live backend + UI'],['p','$ pytest -q'],
-['ok','1324 passed, 0 skipped — the ZERO-SKIP suite'],['oc','agent@ledgersg:~$ ready for your first RED test █']];
+['ok','1328 passed, 0 skipped — the ZERO-SKIP suite'],['oc','agent@ledgersg:~$ ready for your first RED test █']];
 const term=document.getElementById('term');let li=0;
 function typeLine(){if(li>=lines.length){const c=document.createElement('span');c.className='cursor';term.lastChild.appendChild(c);return}
 const [cls,txt]=lines[li],d=document.createElement('div');d.className=cls;term.appendChild(d);let ci=0;

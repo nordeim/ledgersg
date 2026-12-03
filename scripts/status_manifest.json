@@ -1,0 +1,10 @@
+{
+  "backend": 1328,
+  "web_unit": 795,
+  "e2e": 53,
+  "e2e_always": 15,
+  "e2e_gated": 38,
+  "badge_total": 2176,
+  "generated_at": "2026-12-03",
+  "note": "P84 corpus-truth manifest \u2014 the single source of truth for every status surface. Bump backend/web_unit/e2e together when a sprint moves a suite count (and recompute badge_total = backend + web_unit + e2e); the standing gate tests/security/test_no_status_corpus_drift_p84.py pins the six status surfaces + the README badge to these numbers, so a drift without a bump fails the suite."
+}

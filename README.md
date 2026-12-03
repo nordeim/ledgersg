@@ -1,6 +1,6 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-2172%20passing%20(backend%201324%20%C2%B7%20web%20795%20%C2%B7%20e2e%2053)-success)]()
+[![Tests](https://img.shields.io/badge/tests-2176%20passing%20(backend%201328%20%C2%B7%20web%20795%20%C2%B7%20e2e%2053)-success)]()
 [![Security](https://img.shields.io/badge/security-audit%20findings%20closed-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
 [![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()
@@ -976,14 +976,14 @@ Source: the independent audit (`docs/ledgersg-audit-report.md`, every Critical/H
 
 ## 🧪 Test Suites & Execution
 
-LedgerSG employs comprehensive testing across multiple layers with **2,096 tests passing** (1257 backend + 786 frontend unit + 53 e2e: 15 always + 38 backend-gated).
+LedgerSG employs comprehensive testing across multiple layers with **2,176 tests passing** (1328 backend + 795 frontend unit + 53 e2e: 15 always + 38 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
 
 ### Test Suite Breakdown
 
 | Suite | Count | Framework | Coverage | Status |
 |-------|-------|-----------|----------|--------|
-| **Backend Suite** | 1270 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
-| **Frontend Unit Tests** | 786 passing (95 files) | Vitest + RTL | Components, hooks, pages, providers | ✅ 100% pass |
+| **Backend Suite** | 1328 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
+| **Frontend Unit Tests** | 795 passing (97 files) | Vitest + RTL | Components, hooks, pages, providers | ✅ 100% pass |
 | **Frontend Typecheck** | 0 errors | tsc --noEmit | All src + e2e + configs | ✅ Green |
 | **Frontend Coverage Gate** | thresholds at the measured floor | vitest --coverage | The honest ratchet (P10/M-13: the old 85% thresholds had never passed) | ✅ Green |
 | **E2E Specs** | 53 specs (15 always + 38 backend-gated) | Playwright | Auth, navigation, register self-serve loop, contacts, invoice picker, banking workflow, ledger, quotes, reports, session, settings, invoices, P11 accounting truth (F5 boxes, contacts round-trip, dashboard GST), P12 mobile-nav overlay contract (Escape/auto-close/desktop), P13 mobile-nav a11y (closed-drawer visibility, X hit-target, axe scan), P23 the drawer-slide transition contract, P24 the ledger pagination controls, P26 the invoices pagination (self-stocked fodder), P40 the credit-notes journey, P41 the converted-link journey (+ the P43 wrong-route block + the P44 URL-prefill guard block with the self-sufficient bank account), P45 the credit-note creation journey (the CTA → the form → the money truth → the cap-hygiene void, self-stocked against the E2E-P45-ORIGINAL marker invoice), P46 the copy-lines pre-fill block (the marker bootstrap shared + the equality boundary asserted live, no substrate added) | ✅ 53/53 live-green (re-proven on the first run of a fresh DB — the P25 substrate top-up + the P26 self-sufficient fodder spec + the P49 fresh-host substrate truth: the wiped-and-rebootstrapped database through the exact §2→§11 path) |
@@ -1009,7 +1009,8 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # 3. Run tests with reuse flags (ALWAYS these two)
 pytest --reuse-db --no-migrations -v
 
-# Expected output (post-2026-12-01 P73): 1279 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
+# Expected output (post-2026-12-03 P84): 1328 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
+# (1324 + the corpus-truth gate's own 4; bump scripts/status_manifest.json WITH any suite change)
 # (unchanged by P73 — the web dead-surface sprint touches no backend file)
 ```
 

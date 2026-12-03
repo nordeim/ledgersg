@@ -7,6 +7,8 @@ read_when:
   - Setting up rootless PostgreSQL 17 + Redis for this repo
   - Bootstrapping the demo substrate for e2e runs
   - Diagnosing why the baseline matrix is red on a rebuilt host
+  - Bumping the corpus-truth manifest after a suite-count change (the P84 gate)
+  - Diagnosing a date-dependent test failure (the 16:00–24:00 UTC window)
 allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*), Bash(pg_ctl:*), Bash(make:*), Bash(npm install:*), Bash(npm run dev:*), Bash(npx playwright:*), Bash(python3 -m venv:*), Bash(.venv/bin/pip:*), Bash(.venv/bin/python:*), Bash(node scripts/*:*), Bash(curl:*), Bash(tar:*), Bash(make -j*:*), Bash(redis-server:*)
 ---
 
@@ -75,16 +77,23 @@ ls /home/z/my-project/ledgersg/apps/web/node_modules # node_modules
 ls /home/z/.cache/ms-playwright/                     # chromium builds
 ```
 
-The three observed recycle shapes (all walked live, sessions 76–179):
+The four observed recycle shapes (all walked live, sessions 76–188):
 
-- **Full survival** (the best case): PG running with data, Redis PONG,
-  venv + node_modules + chromium intact — go straight to §7.
+- **Full survival** (the best case — the P84 session's shape): PG
+  running with data, Redis PONG, venv + node_modules + chromium intact,
+  the stack still up — go straight to §7, then run the §8 readiness
+  gate BEFORE touching anything (the P84 session's own lesson: the
+  survived host is where a time-dependent test defect surfaces — the
+  P83 overdue-sweep test passed at its authoring hour and failed on
+  the survived host hours later; the baseline re-run is the detector).
 - **PG partial survival** (the P39 shape): the deb cache and extracted
   root survive but `pg/data` lost its empty housekeeping subdirs
   (`pg_notify` etc.) or holds a stale cluster — re-run the setup script
   (§2); it re-extracts idempotently and re-initdbs as needed.
-- **Full wipe** (this session's shape): everything gone — run every
-  section below.
+- **Full wipe**: everything gone — run every section below.
+- (The historical third shape — repo-only loss with services alive —
+  folds into full survival: `git pull` when the local repo exists, or
+  re-clone per below.)
 
 If the repo itself is gone, re-clone it first (the remote is the source
 of truth; local uncommitted work does not survive):
@@ -308,6 +317,32 @@ pkill -f "runserver 127.0.0.1:8001"
 | `database "test_ledgersg_dev" already exists` prompt on `manage.py test` | that runner is not this repo's (P79 deleted it) | use `pytest` only, per DEPLOYMENT §7 |
 | p53/p54/p55 probe FAIL that passes on re-run | probe raced a concurrent suite | re-run sequentially; never overlap with suites |
 | setup script says running but connect fails | stale `pg/data` half-alive | stop, `rm -rf pg/data`, re-run `docs/setup_pg_z.sh` |
+| `test_sweep_iterates_every_org` (the P83 overdue test) fails between 16:00 UTC and midnight UTC | the date-line window: fixtures on `date.today()` (UTC+8) vs the task's UTC filter (P84, fixed) | already fixed in-tree — if it fails again, the `_today()` derivation was reverted; never reintroduce `date.today()` |
+| `test_no_status_corpus_drift_p84` fails after a suite-count change | the manifest was not bumped with the surfaces | edit `scripts/status_manifest.json` AND the six surfaces together (backend row, README intro/badge/comment, CLAUDE/PAD rows, this file's §7 note) |
+
+## 9b. The P84 additions (the corpus gate + the date-line doctrine)
+
+Two invariants this runbook now assumes:
+
+1. **The corpus-truth gate** (`tests/security/test_no_status_corpus_drift_p84.py`)
+   pins six status surfaces + the README badge to
+   `scripts/status_manifest.json`. After ANY sprint that moves a suite
+   count: bump the manifest (backend / web_unit / e2e — recompute
+   badge_total) AND update the six surfaces in the SAME commit, or the
+   suite goes RED with the named stale surfaces. The generator:
+   `python3 scripts/status_block.py` prints the canonical line to
+   paste. The §8 readiness numbers below therefore move WITH the
+   manifest — this file intentionally does not hard-code them beyond
+   the §7 note.
+2. **The date-line doctrine** (the P84 lesson, general): any test
+   that compares a calendar date against a task's UTC filter must
+   derive its dates from `timezone.now().date()` — the task's own
+   clock — never `date.today()` (server-local). Between 16:00 UTC and
+   midnight UTC (00:00–08:00 Singapore) the two disagree, and a test
+   written inside the agreement window will fail on a later run
+   without any code change. The sandbox clock is Singapore-aligned —
+   the window is EIGHT hours wide every single day; a suite green at
+   09:00 may be red at 01:00.
 
 ## 10. Why this file exists
 

@@ -2,6 +2,49 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-03 — P84 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P83 and the README status table for the
+live numbers. P84 was the CORPUS-TRUTH pass — audit report 2's F-06
+[re-verified across the corpus this session: the status bodies had
+drifted behind the headers — README 2,096 vs the live 2,176; the
+1270/1279 backend rows vs the live 1,328; the 779/48 frontend row vs
+the live 795/53; the PAD 2,026 table vs the live 2,176]. The sprint
+ran on the SURVIVED host (the repo, PG 17 with its data [30-table
+fresh-load shape + the documented test-runtime accumulation], Redis,
+the venv, node_modules + chromium-1208 all intact; the stack up:
+backend 200 · web 307) and the fresh-session baseline re-run caught a
+REAL DEFECT before any change was made: the P83 overdue-sweep test
+FAILED (1 failed, 1323 passed) — the date-line window bug [the
+fixtures used date.today() — server-local UTC+8 — while the task
+filters timezone.now().date() — UTC; between 16:00 UTC and midnight
+UTC the two disagree, so the test's truth depended on the wall-clock
+hour; it passed at P83 time only because that run happened inside the
+agreement window]. Fixed: every fixture date now derives from _today()
+— timezone.now().date(), the task's own clock — the suite is
+date-line-independent at any hour. The executed remediation (RED-first
+where the target was the drift): (1) the standing corpus-truth gate
+[tests/security/test_no_status_corpus_drift_p84.py — 4 tests: the
+six-surface walk + the manifest self-consistency + the stale-marker
+guard + the generator render; RED while the surfaces carried 2,096/
+1270/1279/779-48/2,026 → GREEN after the corrections]; (2) the single
+source [scripts/status_manifest.json — backend 1328 · web 795 · e2e
+53 = 15+38 · badge 2176] + the generator [scripts/status_block.py];
+(3) the six status surfaces corrected [the README test-suite intro +
+backend row + frontend-unit row + expected-output comment + badge, the
+CLAUDE frontend row, the PAD Test Coverage row, DEPLOYMENT §7's
+comment — the historical changelog lines carry their era's numbers
+VERBATIM by doctrine, deliberately outside the walk]. The gate: pytest
+1328P/0F/0S (1324 + the gate's own 4; the date-line fix re-proven
+inside the FULL suite run — the exact context where the defect first
+surfaced) · vitest 795/795 (inertness — zero web source change) ·
+tsc/eslint/ruff 0 · mypy 631/823 · e2e:full 53/53 · mobile-nav 17/17 +
+translate — the TWENTY-FIRST consecutive sprint, NO TailwindCSS v4
+bug · the p47/p48/p53/p54/p55/p58/p62/p63/p72f3/p83/p84 probes PASS ·
+8 screenshots (624-631) pixel-verified · npm audit 0 + pip-audit 0 ·
+the .env.example sweep holds. The P85 register: the membership-cache
+invalidation + the RLS trust-boundary claim rewording + the SECURITY
+DEFINER read functions [F-07/08/09]; P86: the BCRS UI affordance + the
+Quick Start/archive/LFS hygiene [F-11/12/13].)
 Current Status (2026-12-03 — P83 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P82 and the README status table for the
 live numbers. P83 was the LIVE-E2E-IN-CI pass — audit report 2's F-05

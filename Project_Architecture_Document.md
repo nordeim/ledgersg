@@ -1,8 +1,27 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.70.0
+> **Version**: 3.71.0
 > **Last Updated**: 2026-12-03
+> **P84 note**: the corpus-truth pass (audit report 2's F-06 closed:
+> the standing corpus-truth gate — tests/security/
+> test_no_status_corpus_drift_p84.py [4 tests, RED on the stale
+> surfaces → GREEN after the corrections] + scripts/
+> status_manifest.json [the single source: backend 1328 · web 795 ·
+> e2e 53 = 15+38 · badge 2176] + scripts/status_block.py [the
+> generator] — the six CURRENT-status surfaces [the README test-suite
+> intro + backend row + expected-output comment + badge, the CLAUDE
+> frontend row, this PAD's Test Coverage row, DEPLOYMENT §7's comment]
+> are PINNED to the manifest; a future suite-count change without a
+> manifest bump fails the suite — the "headers current, bodies stale"
+> drift class is structurally impossible; the historical changelog
+> lines carry their era's numbers verbatim by doctrine, deliberately
+> outside the walk; the sprint's live finding: the P83 overdue-sweep
+> test's date-line window defect [date.today() = server-local UTC+8
+> vs the task's timezone.now().date() = UTC — disagreeing between
+> 16:00 UTC and midnight; the fixtures now derive from the task's own
+> clock, date-line-independent]; +4 backend tests [1324 → 1328]).
+
 > **P83 note**: the live-e2e-in-CI pass (audit report 2's F-05
 > closed: the new e2e-live CI lane owns the full live stack — PG 16
 > + Redis 7 service containers, the SQL-First schema into
@@ -429,7 +448,7 @@
 ### Key Metrics (P57, 2026-11-30)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **2,026 Tests Passing** | 1199 Backend + 779 Frontend unit + 48 e2e (11 always + 37 backend-gated; 48/48 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block) + the 13-step runtime-role smoke |
+| **Test Coverage** | **2,176 Tests Passing** | 1328 Backend + 795 Frontend unit + 53 e2e (15 always + 38 backend-gated; 48/48 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 29 Tables + 1 View (+2 token-blacklist), Row-Level Security Enforced |

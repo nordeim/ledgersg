@@ -398,7 +398,8 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-01 P72): 1279 passed, 0 failed, 0 skipped
+# expected (post-2026-12-03 P84): 1328 passed, 0 failed, 0 skipped
+# (1324 + the corpus-truth gate's own 4; the P84 standing gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
 # over a feature shipped in P5/C-2; its real body now runs + the 6-test
@@ -1368,6 +1369,35 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      before "Step-by-step overview". P64 moved them here VERBATIM;
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
+
+
+This revision
+(2026-12-03, session 187/188 / P84) was verified on a SURVIVED host
+(the repo, PG 17 with its data, Redis, the venv, node_modules +
+chromium-1208 all intact; the stack up: backend :8000 health 200, web
+:3000 — the §1–§11 path stood already-verified from the P83 rebuild,
+and the §7 suite run this session re-proved it: pytest
+**1328P/0F/0S** [the fresh-session baseline first caught the P83
+overdue-sweep test's date-line window defect — date.today() is
+server-local UTC+8, the sweep filters timezone.now().date() UTC, and
+between 16:00 UTC and midnight UTC they disagree; fixed by deriving
+every fixture date from the task's own clock; the full-suite re-run is
+the exact context where the defect first surfaced] · vitest 795/795 ·
+tsc 0 · eslint 0 · mypy 631/823 · e2e:full 53/53 · mobile-nav 17/17 +
+the translate probe PASS — the TWENTY-FIRST consecutive sprint, NO
+TailwindCSS v4 bug · the .env.example sweep holds). The P84 sprint
+itself (audit report 2's F-06, closed): the standing corpus-truth gate
+`tests/security/test_no_status_corpus_drift_p84.py` (4 tests, RED
+while the six status surfaces carried 2,096/1270/1279/779-48/2,026 →
+GREEN after the corrections) + `scripts/status_manifest.json` (the
+single source: backend 1328 · web 795 · e2e 53 = 15+38 · badge 2176) +
+`scripts/status_block.py` (the generator) — this document's own §7
+expected-output comment is one of the six pinned surfaces; the §16
+revision history below carries its era's numbers verbatim by doctrine.
+The gate after the change: backend **1328P/0F/0S** · vitest 795/795
+(inertness) · tsc 0 · eslint 0 · mypy 631/823 · e2e:full 53/53 ·
+mobile-nav 17/17 + translate · the probes PASS · 8 screenshots
+(624-631) pixel-verified.
 
 
 This revision

@@ -33,6 +33,26 @@ from tests.conftest import create_test_contact, create_test_invoice
 pytestmark = pytest.mark.django_db
 
 
+def _today() -> date:
+    """The task's own clock: the UTC calendar date the sweep filters by.
+
+    P84 (the date-line independence doctrine): the sweep filters
+    ``due_date__lt=timezone.now().date()`` — the UTC calendar date —
+    while ``date.today()`` is the SERVER-LOCAL date (UTC+8 under the
+    repo's Asia/Singapore TIME_ZONE). Between 16:00 UTC and midnight
+    UTC the two disagree, so a fixture computed with ``date.today()``
+    can claim a document is "past due" that the task's own UTC filter
+    says is due TODAY — the exact date-line flakiness the P83 suite
+    shipped with (it passed at authoring time because that run happened
+    inside the window where both dates agree). Every date in this suite
+    is derived from the SAME clock the task filters with, so the
+    suite's truth is date-line-independent at any hour.
+    """
+    from django.utils import timezone
+
+    return timezone.now().date()
+
+
 class TestMarkOverdueDocumentsTask:
     """The F-10 producer's own contract (the P83 unit batch)."""
 
@@ -45,7 +65,7 @@ class TestMarkOverdueDocumentsTask:
             test_organisation,
             contact,
             status="APPROVED",
-            due_date=date.today() - timedelta(days=5),
+            due_date=_today() - timedelta(days=5),
         )
 
         result = mark_overdue_documents_task()
@@ -68,7 +88,7 @@ class TestMarkOverdueDocumentsTask:
             test_organisation,
             contact,
             status="APPROVED",
-            due_date=date.today() + timedelta(days=30),
+            due_date=_today() + timedelta(days=30),
         )
 
         result = mark_overdue_documents_task()
@@ -92,7 +112,7 @@ class TestMarkOverdueDocumentsTask:
             test_organisation,
             contact,
             status="DRAFT",
-            due_date=date.today() - timedelta(days=5),
+            due_date=_today() - timedelta(days=5),
         )
 
         result = mark_overdue_documents_task()
@@ -139,13 +159,13 @@ class TestMarkOverdueDocumentsTask:
             test_organisation,
             contact1,
             status="APPROVED",
-            due_date=date.today() - timedelta(days=3),
+            due_date=_today() - timedelta(days=3),
         )
         inv2 = create_test_invoice(
             org2,
             contact2,
             status="APPROVED",
-            due_date=date.today() - timedelta(days=1),
+            due_date=_today() - timedelta(days=1),
         )
 
         result = mark_overdue_documents_task()
