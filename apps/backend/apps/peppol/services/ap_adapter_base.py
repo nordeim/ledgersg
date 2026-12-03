@@ -50,7 +50,10 @@ class TransmissionResult:
 
     @classmethod
     def success(
-        cls, message_id: str, raw_response: dict[str, Any] | None = None
+        cls,
+        message_id: str,
+        raw_response: dict[str, Any] | None = None,
+        status: TransmissionStatus = TransmissionStatus.DELIVERED,
     ) -> "TransmissionResult":
         """
         Factory method for successful transmission results.
@@ -58,14 +61,18 @@ class TransmissionResult:
         Args:
             message_id: The Peppol message ID from AP
             raw_response: Raw API response data
+            status: the truthful state — P81 (audit F-02): an HTTP 201
+                is AP ACCEPTANCE, not network delivery; the adapter
+                passes TRANSMITTING on 201 and DELIVERED only from a
+                status check that confirmed delivery.
 
         Returns:
-            TransmissionResult with success=True, status=DELIVERED
+            TransmissionResult with success=True and the given status
         """
         return cls(
             success=True,
             message_id=message_id,
-            status=TransmissionStatus.DELIVERED,
+            status=status,
             error_code=None,
             error_message=None,
             raw_response=raw_response,
@@ -114,7 +121,9 @@ class APAdapterBase(ABC):
                 # Implementation...
                 pass
 
-            def send_invoice(self, xml_payload: str, peppol_id: str) -> TransmissionResult:
+            def send_invoice(
+                self, xml_payload: str, peppol_id: str, document_type: str = "INVOICE"
+            ) -> TransmissionResult:
                 # Implementation...
                 pass
 
@@ -141,7 +150,9 @@ class APAdapterBase(ABC):
         pass
 
     @abstractmethod
-    def send_invoice(self, xml_payload: str, peppol_id: str) -> TransmissionResult:
+    def send_invoice(
+        self, xml_payload: str, peppol_id: str, document_type: str = "INVOICE"
+    ) -> TransmissionResult:
         """
         Send invoice XML to Peppol network via AP provider.
 
@@ -151,6 +162,9 @@ class APAdapterBase(ABC):
         Args:
             xml_payload: Complete UBL 2.1 XML invoice as string
             peppol_id: Recipient's Peppol participant ID
+            document_type: the document's type ("INVOICE" or
+                "SALES_CREDIT_NOTE" — P81: adapters declare the
+                documentType truthfully at the AP boundary)
 
         Returns:
             TransmissionResult with status and message_id (if successful)

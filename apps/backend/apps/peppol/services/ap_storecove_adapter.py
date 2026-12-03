@@ -12,6 +12,7 @@ API Documentation:
   - GET /document_submissions/{id} - Check status
 """
 
+import base64
 from typing import Any
 
 import requests
@@ -51,17 +52,36 @@ class StorecoveAdapter(APAdapterBase):
                 print(f"Message ID: {result.message_id}")
     """
 
-    def __init__(self, api_key: str, client_id: str, base_url: str = "https://api.storecove.com"):
+    def __init__(
+        self,
+        api_key: str,
+        legal_entity_id: int | str,
+        base_url: str = "https://api.storecove.com",
+        idempotency_guid: str | None = None,
+        client_id: str | None = None,
+    ):
         """
         Initialize Storecove adapter with credentials.
 
         Args:
             api_key: Storecove API key
-            client_id: Storecove client ID
+            legal_entity_id: Storecove legal entity ID (the real
+                DocumentSubmission contract's mandatory legalEntityId —
+                P81 replaced the invented sender.client_id with it)
             base_url: Storecove API base URL (defaults to production)
+            idempotency_guid: the PeppolTransmissionLog id — sent as
+                idempotencyGuid so a Celery retry after a TIMEOUT
+                resubmits the same guid (the AP returns 422 duplicate
+                instead of double-delivering a real invoice)
+            client_id: retained for backward compatibility (unused by
+                the real contract; the pre-P81 construction shape)
         """
         self.api_key = api_key
-        self.client_id = client_id
+        self.legal_entity_id = legal_entity_id
+        self.idempotency_guid = idempotency_guid
+        # P81: kept for the pre-P81 call sites' signature compatibility
+        # (transmission_service constructs with keyword args); not sent.
+        self.client_id = client_id or ""
         self.base_url = base_url.rstrip("/")  # Remove trailing slash
         self.session = requests.Session()
 
@@ -89,25 +109,26 @@ class StorecoveAdapter(APAdapterBase):
             # Using a health check or status endpoint if available
             response = self.session.get(f"{self.base_url}/api/v2/", timeout=10)
 
-            # 200 or 404 means the API is reachable and auth worked
-            # (404 is expected if root endpoint doesn't exist)
             if response.status_code == 200:
                 return True
-            elif response.status_code == 404:
-                # API is reachable, auth likely valid
-                return True
+            # P81 (audit F-15): 404 is NOT authentication — a
+            # misconfigured base URL reports as unreachable, not as
+            # "auth likely valid" (the pre-P81 read masked wrong URLs).
             elif response.status_code == 401:
                 # Authentication failed
                 return False
             else:
-                # Other errors - API might be down
+                # 404 (wrong base URL), 5xx (API down), anything else:
+                # the probe could not validate the credentials.
                 return False
 
         except requests.exceptions.RequestException:
             # Network errors or timeouts
             return False
 
-    def send_invoice(self, xml_payload: str, peppol_id: str) -> TransmissionResult:
+    def send_invoice(
+        self, xml_payload: str, peppol_id: str, document_type: str = "INVOICE"
+    ) -> TransmissionResult:
         """
         Send invoice XML to Peppol network via Storecove API.
 
@@ -125,8 +146,10 @@ class StorecoveAdapter(APAdapterBase):
             No exceptions raised - all errors returned in TransmissionResult
         """
         try:
-            # Prepare Storecove API payload
-            payload = self._prepare_payload(xml_payload, peppol_id)
+            # Prepare Storecove API payload (P81: the document type
+            # threads through so a credit note is declared CreditNote
+            # at the AP boundary — audit F-03)
+            payload = self._prepare_payload(xml_payload, peppol_id, document_type)
 
             # Send to Storecove
             response = self.session.post(
@@ -201,35 +224,71 @@ class StorecoveAdapter(APAdapterBase):
         except requests.exceptions.RequestException:
             return False
 
-    def _prepare_payload(self, xml_payload: str, peppol_id: str) -> dict[str, Any]:
+    def _prepare_payload(
+        self,
+        xml_payload: str,
+        peppol_id: str,
+        document_type: str = "INVOICE",
+    ) -> dict[str, Any]:
         """
-        Prepare Storecove API payload.
+        Prepare the Storecove DocumentSubmission payload.
 
-        Formats the XML payload according to Storecove API specification.
-        Storecove accepts JSON with embedded XML.
+        P81 (audit report 2's F-01, spec-verified against Storecove's
+        OpenAPI v2.0.1): the real POST /api/v2/document_submissions
+        contract is DocumentSubmission — document.sendableDocument
+        (documentType + base64 rawDocumentData), a mandatory
+        legalEntityId, routing.eIdentifiers, and the retry-safe
+        idempotencyGuid. The pre-P81 payload (type/format/content/
+        encoding + top-level recipient/sender) was an invented contract:
+        every real transmission would have been 400/422 at the AP, and
+        the mock-HTTP tests never caught it.
 
         Args:
-            xml_payload: UBL 2.1 XML invoice
-            peppol_id: Recipient Peppol participant ID
+            xml_payload: UBL 2.1 XML invoice or credit note
+            peppol_id: Recipient's full Peppol participant ID
+                (e.g. "0195:202312345A" — the scheme is parsed, not
+                hardcoded; a "0088:..." EAN id routes with 0088)
+            document_type: the document's type ("INVOICE" or
+                "SALES_CREDIT_NOTE" — the InvoiceDocument.type_code
+                vocabulary). A credit note is declared CreditNote at
+                the AP boundary (audit F-03: the pre-P81 adapter
+                hardcoded "Invoice" for ALL documents).
 
         Returns:
-            Dictionary ready for JSON serialization
+            Dictionary ready for JSON serialization — the real
+            DocumentSubmission shape.
         """
-        return {
+        # parse scheme:participant from the full peppol id
+        if ":" in peppol_id:
+            scheme, participant = peppol_id.split(":", 1)
+        else:
+            scheme, participant = "0195", peppol_id
+
+        document_type_ap = (
+            "CreditNote" if document_type == "SALES_CREDIT_NOTE" else "Invoice"
+        )
+
+        payload: dict[str, Any] = {
             "document": {
-                "type": "Invoice",
-                "format": "UBL",
-                "content": xml_payload,
-                "encoding": "UTF-8",
+                "documentType": document_type_ap,
+                "rawDocumentData": {
+                    # the real contract: base64-encoded XML
+                    "document": base64.b64encode(xml_payload.encode("utf-8")).decode(
+                        "ascii"
+                    )
+                },
             },
-            "recipient": {
-                "scheme": "0195",  # Peppol party ID scheme
-                "id": peppol_id.replace("0195:", "")
-                if peppol_id.startswith("0195:")
-                else peppol_id,
+            # mandatory in the real contract (unless receiveGuid)
+            "legalEntityId": self.legal_entity_id,
+            "routing": {
+                "eIdentifiers": [{"scheme": scheme, "id": participant}]
             },
-            "sender": {"client_id": self.client_id},
         }
+        # retry-safe: a Celery retry resubmits the same guid → the AP
+        # returns 422 duplicate instead of double-delivering
+        if self.idempotency_guid:
+            payload["idempotencyGuid"] = self.idempotency_guid
+        return payload
 
     def _parse_send_response(self, response: requests.Response) -> TransmissionResult:
         """
@@ -247,9 +306,16 @@ class StorecoveAdapter(APAdapterBase):
             data = {}
 
         if response.status_code == 201:
-            # Success - document accepted
+            # Success - document accepted by the AP. P81 (audit F-02):
+            # 201 is AP ACCEPTANCE, not network delivery — the log goes
+            # TRANSMITTING here and DELIVERED only when a status check
+            # confirms it (the pre-P81 code wrote DELIVERED on 201).
             message_id = data.get("id") or data.get("message_id")
-            return TransmissionResult.success(message_id=message_id, raw_response=data)
+            return TransmissionResult.success(
+                message_id=message_id,
+                raw_response=data,
+                status=TransmissionStatus.TRANSMITTING,
+            )
         elif response.status_code == 400:
             # Bad request - validation error
             error_msg = data.get("message", "Invalid request")

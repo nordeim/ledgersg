@@ -10,7 +10,7 @@ authors = [
 ]
 
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Financial and Insurance Industry",
     "License :: OSI Approved :: GNU Affero General Public License v3",
     "Programming Language :: Python :: 3",
@@ -140,10 +140,14 @@ module = ["decouple", "celery", "celery.signals", "debug_toolbar"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-# 1b. celery ships no stubs, so @app.task / @setup_logging.connect are
-#     Any-typed decorators — strict mode's untyped-decorator fires on
-#     exactly these two; suppressed for this one file.
-module = "config.celery"
+# 1b. celery ships no stubs, so @app.task / @setup_logging.connect /
+#     @shared_task are Any-typed decorators — strict mode's
+#     untyped-decorator fires on exactly these; suppressed for the two
+#     files that carry them (config.celery's app task + the peppol
+#     shared_tasks — P81 extended 1b to apps.peppol.tasks when the two
+#     new housekeeping tasks hit the same class; the honest shrink
+#     removed the four pre-existing baseline'd instances with them).
+module = ["config.celery", "apps.peppol.tasks"]
 disable_error_code = ["untyped-decorator"]
 
 [[tool.mypy.overrides]]

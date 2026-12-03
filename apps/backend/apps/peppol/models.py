@@ -189,6 +189,15 @@ class OrganisationPeppolSettings(models.Model):
         blank=True,
         help_text="AP provider client ID",
     )
+    access_point_legal_entity_id = models.CharField(
+        db_column="access_point_legal_entity_id",
+        max_length=100,
+        blank=True,
+        help_text=(
+            "AP provider legal entity ID (the Storecove legalEntityId — "
+            "P81: the real DocumentSubmission contract's mandatory field)"
+        ),
+    )
 
     # Transmission Settings
     auto_transmit = models.BooleanField(

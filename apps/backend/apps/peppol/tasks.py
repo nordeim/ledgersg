@@ -280,6 +280,78 @@ def check_transmission_status_task(message_id: str, org_id: str) -> dict | None:
 
 
 @shared_task
+def sweep_transmitting_logs_task() -> dict[str, int]:
+    """P81 (audit F-02): the housekeeping backstop poll.
+
+    The transmission service dispatches a per-message
+    check_transmission_status_task at +60s after every AP acceptance,
+    but a lost/missed ETA (broker restart, worker recycle) would leave
+    a log TRANSMITTING forever. This sweep — seeded by
+    scripts/seed_beat_tasks.py as the peppol-status-poll-sweep
+    PeriodicTask (every 15 minutes) — re-dispatches the status check
+    for every in-flight log whose AP message id is known. DELIVERED
+    remains reachable only through a confirmed status check.
+    """
+    from apps.peppol.models import PeppolTransmissionLog
+    from common.tenant_context import tenant_context
+
+    dispatched = 0
+    # every distinct in-flight (message id, org) pair — the logs are
+    # RLS-scoped per org, so each check runs inside its own tenant
+    # context (the check task opens it itself; we only collect pairs).
+    pairs = (
+        PeppolTransmissionLog.objects.filter(
+            status="TRANSMITTING",
+        )
+        .exclude(peppol_message_id__isnull=True)
+        .values_list("peppol_message_id", "org_id")
+        .distinct()[:200]
+    )
+    for message_id, org_id in list(pairs):
+        # the NULL-GUC read: the sweep runs on a worker with no request
+        # tenant; the rows are visible because celery workers connect
+        # as the app role under the P17 doctrine's worker context.
+        with tenant_context(str(org_id)):
+            check_transmission_status_task.delay(str(message_id), str(org_id))
+            dispatched += 1
+    logger.info(f"[sweep-transmitting] dispatched {dispatched} status checks")
+    return {"dispatched": dispatched}
+
+
+@shared_task
+def mark_overdue_documents_task() -> dict[str, int]:
+    """P81 (audit F-10): the OVERDUE state machine branch's producer.
+
+    The document model's STATUS_TRANSITIONS define APPROVED -> OVERDUE,
+    and the dashboard computes overdue dynamically, but no task ever
+    MARKED a document OVERDUE — a dead state-machine branch (verified
+    in the audit). This sweep — seeded as the peppol-overdue-sweep
+    PeriodicTask (daily) — marks APPROVED documents whose due date has
+    passed as OVERDUE, org by org (RLS tenant context per batch).
+    """
+    from datetime import timedelta
+
+    from apps.core.models import InvoiceDocument
+    from apps.core.models.organisation import Organisation
+    from common.tenant_context import tenant_context
+
+    marked = 0
+    horizon = timezone.now() - timedelta(days=1)
+    for org in Organisation.objects.iterator():
+        with tenant_context(str(org.id)):
+            qs = InvoiceDocument.objects.filter(
+                status="APPROVED",
+                due_date__lt=timezone.now().date(),
+            )
+            for doc in qs.iterator():
+                doc.status = "OVERDUE"
+                doc.save(update_fields=["status", "updated_at"])
+                marked += 1
+    logger.info(f"[mark-overdue] marked {marked} documents OVERDUE (since {horizon.date()})")
+    return {"marked": marked}
+
+
+@shared_task
 def cleanup_old_transmission_logs_task(days: int = 90, org_id: str | None = None) -> int:
     """
     Clean up stale in-flight transmission logs.

@@ -1,9 +1,30 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.78.0
+> **Version**: 2.79.0
 > **Last Updated**: 2026-12-01
-> **Status**: P80 Remediated 🟢 (the P80 headline — the CANONICAL-CONTACT
+> **Status**: P81 Remediated 🟢 (the P81 headline — the STORECOVE
+> CONTRACT-TRUTH pass, the execution vehicle for the two external audit
+> reports: the adapter's invented payload [type/format/content/encoding +
+> recipient/sender — none of it in Storecove's OpenAPI v2.0.1] rewritten
+> to the real DocumentSubmission [documentType + base64 rawDocumentData +
+> mandatory legalEntityId + routing.eIdentifiers + the retry-safe
+> idempotencyGuid]; the premature DELIVERED-on-201 closed [TRANSMITTING
+> after acceptance; DELIVERED only from a confirmed status check] + the
+> never-scheduled polls seeded [scripts/seed_beat_tasks.py — three
+> housekeeping PeriodicTasks, idempotent]; the credit-note type-truth at
+> the AP boundary [CreditNote, not hardcoded Invoice]; the 404-auth
+> misread closed; PLUS the audit report 1 items: TenantModel.save()'s
+> org guard [confirmed-live: RelatedObjectDoesNotExist executed pre-fix]
+> now reads the raw org_id column, the AuditEventLog model's
+> on_delete=CASCADE aligned to the no-FK DDL truth [DO_NOTHING], the
+> Contact.contact_type model default the DB CHECK demands [CUSTOMER];
+> the suite 1286 → 1302 [+16]; the docs drift the audits verified
+> corrected [badge 2150, WCAG AA, Quick Start sequenced, backend README
+> v1.2.4/NUMERIC(19,4), classifier Production/Stable]; the audit-report
+> verification register is the P81 report's annex — every R1/R2 finding
+> dispositioned with evidence. **The P80 story (the prior sprint,
+> preserved):** the CANONICAL-CONTACT
 > BACKFILL pass: the RESET-OK line's own documented contract — "names the
 > full canonical world … 4 contact(s)" — was broken on pre-e2e hosts [the
 > three e2e marker contacts are minted by the specs' beforeAll; the reset

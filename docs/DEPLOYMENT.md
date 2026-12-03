@@ -352,6 +352,25 @@ export LD_LIBRARY_PATH=~/redis/root/usr/lib/x86_64-linux-gnu
 (`liblzf1` is required by the extracted redis binaries. A system
 `redis-server` or a managed Redis is equally fine — point `REDIS_URL` at it.)
 
+### 6b. Seed the Peppol housekeeping beat tasks (P81 — once, after §6)
+
+The repo's Celery beat uses django-celery-beat's DatabaseScheduler,
+which schedules NOTHING until `PeriodicTask` rows exist. P81 ships the
+documented seeder (idempotent — safe on every bootstrap):
+
+```bash
+cd apps/backend
+.venv/bin/python ../../scripts/seed_beat_tasks.py
+# → [seed-beat] created: peppol-status-poll-sweep   (every 15 min)
+# → [seed-beat] created: peppol-transmission-cleanup (daily, 90-day)
+# → [seed-beat] created: peppol-overdue-sweep        (daily)
+```
+
+Without it: the delivery-status backstop poll never runs, the 90-day
+transmission-log cleanup never runs, and no document is ever MARKED
+overdue (the state machine's OVERDUE branch — the pre-P81 gaps the
+external audit verified).
+
 ## 6. Backend install
 
 ```bash

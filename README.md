@@ -1,9 +1,9 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-2127%20passing-success)]()
+[![Tests](https://img.shields.io/badge/tests-2150%20passing%20(backend%201302%20%C2%B7%20web%20795%20%C2%B7%20e2e%2053)-success)]()
 [![Security](https://img.shields.io/badge/security-100%25-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
-[![WCAG](https://img.shields.io/badge/WCAG-AAA-success)]()
+[![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()
 [![Django](https://img.shields.io/badge/Django-6.0.10-092E20)]()
 [![Next.js](https://img.shields.io/badge/Next.js-16.4.6-000000)]()
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-336791)]()
@@ -121,7 +121,7 @@ Source: `docs/REMEDIATION_PLAN_2026-12-03_P80.md` (validated against the codebas
 - ✅ **P80-M2 (the deliverable): the sandbox-setup runbook skill file** — `docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md` (Agent-Skills-spec compliant: name 42 chars, description 624 ≤ 1024, no reserved words) — the validated rebuild path: the §0 conventions (the eight deviations that cost previous sessions real time), the recycle-survival survey, PG via the repo's own `setup_pg_z.sh`, the roles/databases/schema (30 tables · 99 policies), Redis 7.2.5 from source, the venv/node_modules/chromium trio (chromium AFTER npm install — the version-match trap), the `.env` files verbatim, the dev servers + the substrate bootstrap, the 10-minute readiness gate, and the troubleshooting table (nine observed failure shapes with one-line fixes). **Plus the standing truth gate** `tests/security/test_sandbox_runbook_truth_p80.py` (5 tests) that pins the runbook's constants to the codebase — the test-DB name (`test_ledgersg_dev` ← `config/settings/testing.py`), the app-role password (← the RLS test's direct psycopg connect, line-anchored), `LOG_DIR` (← `.env.example`), every named entry point (← the tree), and the documented suite count as a floor — **TDD-proven: GREEN 5/5 → the §0 line broken → RED → restored → GREEN 5/5**. A runbook whose constants silently drift is worse than no runbook; the gate makes the drift loud.
 - ✅ **The examined-but-no-finding surfaces, documented honestly:** the p53 S2 transient (this session's first-run FAIL, clean sequential re-run PASS) did NOT reproduce under three structured attempts (cold dev server + wiped `.next`; tsc load; pre-started mid-run vitest) — classified as an unreproducible transient and recorded in the runbook's §0 (probes run sequentially, never overlapping suites), not manufactured into a finding. The management-command seam (the P79 report's suggested-next): closed EMPTY (zero custom commands). The skills-catalog seam: internally consistent (343+7+22+9=381), and the runbook lives in `docs/`, not `skills/`.
 - ✅ **The standing verdicts re-settled**: mobile nav working as expected, **no TailwindCSS v4 bug — the SEVENTEENTH consecutive sprint** (17/17 audit + translate probe + the 53/53's mobile-nav specs + the CI shape 15P/38S); the vitest + playwright suites present + CI-wired (ninth confirmation); the `.env.example` sweep holds; npm audit 0 + pip-audit 0.
-- ✅ **The gate (post-change)**: backend **1286P/0F/0S × 2** (1281 + the 5 truth-gate tests) · vitest **795/795 (97 files) × 2** (the inertness proof) · tsc 0 · eslint 0 · ruff 0 · mypy 822/823 · `build:server` green + the prod-CSP smoke 5/5 · **e2e:full 53/53 + the deterministic RESET OK (12 documents · 0 payments · 0 bank transactions · 1 bank account(s) · 4 contact(s) · probe set 0/0 · audit orphan(s) 0 · aged 1417.00)** · the CI shape 15P/38S · rls_smoke 13/13 · the p53/p54/p55 trilogy + the p47/p48/p58 probes PASS · 8 screenshots (592-599) DOM-truth asserted + pixel-verified · npm audit 0 + pip-audit 0.
+- ✅ **The gate (post-change)**: backend **1286P/0F/0S × 2** (1281 + the 5 truth-gate tests) · vitest **795/795 (97 files) × 2** (the inertness proof) · tsc 0 · eslint 0 · ruff 0 · mypy 822/823 · `build:server` green + the prod-CSP smoke (report-only posture in production settings — enforcement is a documented operator decision) 5/5 · **e2e:full 53/53 + the deterministic RESET OK (12 documents · 0 payments · 0 bank transactions · 1 bank account(s) · 4 contact(s) · probe set 0/0 · audit orphan(s) 0 · aged 1417.00)** · the CI shape 15P/38S · rls_smoke 13/13 · the p53/p54/p55 trilogy + the p47/p48/p58 probes PASS · 8 screenshots (592-599) DOM-truth asserted + pixel-verified · npm audit 0 + pip-audit 0.
 
 #### 🎉 P79 Sprint: The Dead-Test-Runner Pass (the SchemaTestRunner Broken by Construction + Documented as a Working Alternative — Deleted with a Standing Gate) — 2026-12-02 (session 177)
 
@@ -1360,9 +1360,19 @@ pip install -e ".[dev]"
 # Copy the environment template (variables actually read by the settings)
 cp .env.example .env
 
-# Load database schema (MANDATORY for unmanaged models)
+# Create the role + BOTH databases + load the SQL schema (MANDATORY
+# for the unmanaged models — the schema's own DO blocks need a
+# superuser; see docs/DEPLOYMENT.md §3–§4 for the full verified path,
+# or docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md for the
+# condensed sandbox-rebuild runbook)
+export PGPASSWORD=postgres
+psql -h 127.0.0.1 -U postgres -d postgres -c \
+  "CREATE ROLE ledgersg LOGIN PASSWORD 'ledgersg_secret_to_change' SUPERUSER;"
+psql -h 127.0.0.1 -U postgres -d postgres -c "CREATE DATABASE ledgersg_dev OWNER ledgersg;"
+psql -h 127.0.0.1 -U postgres -d postgres -c "CREATE DATABASE test_ledgersg_dev OWNER ledgersg;"
 export PGPASSWORD=ledgersg_secret_to_change
-psql -h localhost -U ledgersg -d ledgersg_dev -f database_schema.sql
+psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -f database_schema.sql
+psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 
 # Start backend server
 python manage.py runserver

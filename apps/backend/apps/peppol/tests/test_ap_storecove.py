@@ -23,7 +23,7 @@ class TestStorecoveAdapter:
         from apps.peppol.services.ap_storecove_adapter import StorecoveAdapter
 
         adapter = StorecoveAdapter(
-            api_key="test-api-key", client_id="test-client-id", base_url="https://api.storecove.com"
+            api_key="test-api-key", legal_entity_id=12345, client_id="test-client-id", base_url="https://api.storecove.com"
         )
 
         assert adapter.api_key == "test-api-key"
@@ -44,7 +44,7 @@ class TestStorecoveAdapter:
         mock_session_class.return_value = mock_session
 
         adapter = StorecoveAdapter(
-            api_key="valid-key", client_id="client-123", base_url="https://api.storecove.com"
+            api_key="valid-key", legal_entity_id=12345, client_id="client-123", base_url="https://api.storecove.com"
         )
 
         result = adapter.authenticate()
@@ -64,7 +64,7 @@ class TestStorecoveAdapter:
         mock_session_class.return_value = mock_session
 
         adapter = StorecoveAdapter(
-            api_key="invalid-key", client_id="client-123", base_url="https://api.storecove.com"
+            api_key="invalid-key", legal_entity_id=12345, client_id="client-123", base_url="https://api.storecove.com"
         )
 
         result = adapter.authenticate()
@@ -90,7 +90,7 @@ class TestStorecoveAdapter:
         mock_session_class.return_value = mock_session
 
         adapter = StorecoveAdapter(
-            api_key="valid-key", client_id="client-123", base_url="https://api.storecove.com"
+            api_key="valid-key", legal_entity_id=12345, client_id="client-123", base_url="https://api.storecove.com"
         )
 
         xml_payload = '<?xml version="1.0"?><Invoice>...</Invoice>'
@@ -100,7 +100,9 @@ class TestStorecoveAdapter:
 
         assert result.success is True
         assert result.message_id == "msg-abc-123"
-        assert result.status == TransmissionStatus.DELIVERED
+        # P81 (audit F-02): 201 = AP acceptance — TRANSMITTING, not
+        # DELIVERED (DELIVERED only from a confirmed status check)
+        assert result.status == TransmissionStatus.TRANSMITTING
         assert result.error_code is None
 
     @patch("apps.peppol.services.ap_storecove_adapter.requests.Session")
@@ -121,7 +123,7 @@ class TestStorecoveAdapter:
         mock_session_class.return_value = mock_session
 
         adapter = StorecoveAdapter(
-            api_key="valid-key", client_id="client-123", base_url="https://api.storecove.com"
+            api_key="valid-key", legal_entity_id=12345, client_id="client-123", base_url="https://api.storecove.com"
         )
 
         xml_payload = '<?xml version="1.0"?><Invoice>...</Invoice>'
@@ -153,7 +155,7 @@ class TestStorecoveAdapter:
         mock_session_class.return_value = mock_session
 
         adapter = StorecoveAdapter(
-            api_key="valid-key", client_id="client-123", base_url="https://api.storecove.com"
+            api_key="valid-key", legal_entity_id=12345, client_id="client-123", base_url="https://api.storecove.com"
         )
 
         result = adapter.check_status("msg-abc-123")
@@ -174,7 +176,7 @@ class TestStorecoveAdapter:
         mock_session_class.return_value = mock_session
 
         adapter = StorecoveAdapter(
-            api_key="valid-key", client_id="client-123", base_url="https://api.storecove.com"
+            api_key="valid-key", legal_entity_id=12345, client_id="client-123", base_url="https://api.storecove.com"
         )
 
         result = adapter.validate_connection()

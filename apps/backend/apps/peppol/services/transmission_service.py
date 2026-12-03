@@ -299,8 +299,11 @@ class TransmissionService:
                 status=self._get_status_for_error("MISSING_PEPPOL_ID"),
             )
 
-        # Step 6: Send to AP
-        result = adapter.send_invoice(xml_payload, recipient_peppol_id)
+        # Step 6: Send to AP (P81: the document type threads through so
+        # a credit note is declared CreditNote at the AP boundary)
+        result = adapter.send_invoice(
+            xml_payload, recipient_peppol_id, invoice.document_type
+        )
 
         return result
 
@@ -315,9 +318,27 @@ class TransmissionService:
             result: TransmissionResult from AP adapter
         """
         if result.success:
-            log.status = "DELIVERED"
+            # P81 (audit F-02): a successful AP call is ACCEPTANCE —
+            # the adapter now returns TRANSMITTING on 201 (DELIVERED
+            # only from a confirmed status check). The log carries the
+            # adapter's truthful status instead of writing DELIVERED
+            # on acceptance (the pre-P81 premature-DELIVERED).
+            log.status = result.status.value
             log.peppol_message_id = result.message_id
             log.response_code = "201"
+            # P81 (audit F-02): schedule the delivery-status poll —
+            # the check_transmission_status_task existed but nothing
+            # ever enqueued it, so a recipient-side REJECTED/FAILED
+            # verdict could never land (the poll task re-enqueues
+            # itself on a backoff while the message is still in
+            # flight, so a single ETA +60s dispatch is enough here).
+            if result.message_id:
+                from apps.peppol.tasks import check_transmission_status_task
+
+                check_transmission_status_task.apply_async(
+                    args=[str(result.message_id), str(log.org_id)],
+                    countdown=60,
+                )
             # P21/BE-M4: stamp the evidence column the void/unallocate
             # restore reads ("SENT" if document.invoicenow_sent_at else
             # "APPROVED" — the P16/L2 design). Nothing ever wrote it, so
@@ -367,10 +388,16 @@ class TransmissionService:
         provider = settings.access_point_provider.lower()
 
         if provider == "storecove":
+            # P81: the real DocumentSubmission contract needs the
+            # legalEntityId (mandatory) and benefits from the
+            # retry-safe idempotencyGuid — the adapter is constructed
+            # with both (the pre-P81 shape sent the invented
+            # sender.client_id instead).
             return StorecoveAdapter(
                 api_key=settings.access_point_api_key,
-                client_id=settings.access_point_client_id,
+                legal_entity_id=settings.access_point_legal_entity_id,
                 base_url=settings.access_point_api_url,
+                client_id=settings.access_point_client_id,
             )
         else:
             raise ValueError(

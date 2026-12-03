@@ -2,6 +2,56 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-03 — P81 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P80 and the README status table for the
+live numbers. P81 was the STORECOVE CONTRACT-TRUTH pass — the execution
+vehicle for the two external audit reports the user added this session
+(docs/AUDIT_REPORT_LEDGERSG_2026-12-03_1.md and _2.md; every finding
+verified against the source before execution — the verification register
+is the P81 report's annex). The sprint ran on the recycled host (the
+repo, Redis, the venv, node_modules, chromium-1208 and paramiko taken;
+the PG deb cache + extracted root + the ssh shim survived; the PG data
+was the stale pg_notify-missing shape — wiped + re-initdb'd per the P63
+doctrine) — and every P80 baseline number reproduced exactly BEFORE any
+change (1286P/0S x2 · 795/795 x2 · tsc/eslint 0 · mypy 822/823 ·
+mobile-nav 17/17 + translate — the EIGHTEENTH consecutive sprint ·
+NO TailwindCSS v4 bug). The executed findings: (1) the Storecove
+adapter's payload was an INVENTED contract (type/format/content/
+encoding + recipient/sender — none of it in Storecove's OpenAPI
+v2.0.1 DocumentSubmission) — rewritten to the real shape
+[documentType type-aware, base64 rawDocumentData, the mandatory
+legalEntityId threaded from a new settings column
+access_point_legal_entity_id, routing.eIdentifiers parsed from the full
+peppol_id, the retry-safe idempotencyGuid] — 11 contract tests RED
+against the old shape, GREEN on the rewrite; (2) the premature
+DELIVERED-on-201 closed [TRANSMITTING after AP acceptance; DELIVERED
+only from a confirmed status check] + the never-scheduled polls seeded
+[the service dispatches check_transmission_status_task +60s after
+every acceptance; scripts/seed_beat_tasks.py idempotently seeds the
+three housekeeping PeriodicTasks — the status-poll sweep, the 90-day
+cleanup, the OVERDUE marker (the F-10 dead state-machine branch's
+producer — two new tasks)]; (3) the 404-as-auth misread closed
+(F-15); (4) the audit report 1's H-01 — CONFIRMED-LIVE this session
+(a Contact saved with a current-org context raised
+RelatedObjectDoesNotExist — executed RED) — TenantModel.save() now
+guards on the raw org_id column; (5) the AuditEventLog model's
+on_delete=CASCADE aligned to the no-FK DDL truth (DO_NOTHING) +
+the Contact.contact_type model default the DB CHECK demands
+(CUSTOMER — the P80 live IntegrityError's last unguarded path). The
+docs drift the audits verified, corrected: the README badge (2150 =
+1302+795+53, the measured P81 counts), the WCAG badge (AA — the
+token-verified level), the security badge scoped, the Quick Start
+sequenced through §3/§4 + the runbook pointer, the backend README
+(schema v1.2.4 + NUMERIC(19,4)), the pyproject classifier
+(Production/Stable), the BCRS wording (API-side), the roadmap tick.
+The deferred findings (recorded honestly in the plan §1): F-04 FX
+posting → P82; F-05 live e2e in CI → P83; F-06's standing
+corpus-truth gate → P84; F-07/F-08's engineering halves + F-10's
+remaining bits → P85; F-11/12/13 hygiene → P86. The suite moves
+1286 → 1302 (+16); the web suite 795/795 unchanged is the inertness
+proof; the mobile-nav verdict holds for the EIGHTEENTH consecutive
+sprint — NO TailwindCSS v4 bug (re-proven POST-change).)
+
 Current Status (2026-12-03 — P80 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P79 and the README status table for the
 live numbers. P80 was the CANONICAL-CONTACT BACKFILL pass + the

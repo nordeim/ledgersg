@@ -1237,6 +1237,7 @@ CREATE TABLE IF NOT EXISTS gst.organisation_peppol_settings (
     access_point_api_key VARCHAR(255), -- Plaintext at rest (M-7c honesty fix;
                                        -- envelope encryption is the registered P16 item)
     access_point_client_id VARCHAR(100),
+    access_point_legal_entity_id VARCHAR(100), -- P81: the Storecove legalEntityId (DocumentSubmission's mandatory field)
     
     -- Transmission Settings
     auto_transmit BOOLEAN NOT NULL DEFAULT FALSE,
@@ -1253,6 +1254,12 @@ CREATE TABLE IF NOT EXISTS gst.organisation_peppol_settings (
 );
 
 COMMENT ON TABLE gst.organisation_peppol_settings IS 'Peppol/InvoiceNow configuration per organisation. One row per org.';
+
+-- P81: the legalEntityId column (the real Storecove DocumentSubmission
+-- contract's mandatory field). Additive, idempotent — safe on a reload
+-- over a pre-P81 table (the CREATE TABLE IF NOT EXISTS above skips it).
+ALTER TABLE gst.organisation_peppol_settings
+ADD COLUMN IF NOT EXISTS access_point_legal_entity_id VARCHAR(100);
 
 -- Performance indexes
 CREATE INDEX IF NOT EXISTS idx_peppol_settings_org 

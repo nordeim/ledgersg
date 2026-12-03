@@ -21,7 +21,12 @@ class Contact(TenantModel):
     contact_type = models.CharField(
         max_length=10, blank=True,
         db_column="contact_type",
-        choices=CONTACT_TYPES
+        choices=CONTACT_TYPES,
+        # P81 (audit M-01): the DB's contact_contact_type_check forbids
+        # blank (P80 hit it live) — the model default emits a value the
+        # CHECK accepts on the raw-save path (the API layer already
+        # requires it).
+        default="CUSTOMER",
     )
     name = models.CharField(max_length=255, db_column="name")
     company_name = models.CharField(

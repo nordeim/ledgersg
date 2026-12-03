@@ -37,8 +37,14 @@ class AuditEventLog(models.Model):
     id = models.BigAutoField(primary_key=True, db_column="id")
     # P11/M-8: nullable — LOGIN/LOGOUT rows for users with no organisation
     # yet (pre-org logins) have no org context.
+    # P81 (audit report 1's H-02): on_delete=DO_NOTHING — the DB table
+    # (schema §audit.event_log) carries NO foreign key by design (the
+    # immutability doctrine: the trail survives the org); the pre-P81
+    # ORM-level CASCADE declared a deletion path the DDL never
+    # sanctioned (a Django collector would plan audit-row deletions
+    # the documented design forbids).
     org = models.ForeignKey(
-        "Organisation", null=True, blank=True, on_delete=models.CASCADE,
+        "Organisation", null=True, blank=True, on_delete=models.DO_NOTHING,
         db_column="org_id",
     )
     user = models.ForeignKey(

@@ -1,5 +1,35 @@
 # LedgerSG — Worklog
 
+## 2026-12-03 — Session 181 / P81 — The Storecove Contract-Truth Pass (the Invented AP Payload + the Premature DELIVERED + the Never-Scheduled Polls) + the TenantModel Auto-Assign Defect — the External-Audit Execution Vehicle
+
+**Base:** `8120e944` (main) · **Plan:** `docs/REMEDIATION_PLAN_2026-12-03_P81.md` ·
+**Report:** `docs/REMEDIATION_2026-12-03_P81_REPORT.md` · **Session log:** `docs/session_182.md`
+
+The two external audit reports (added by the user) were validated finding-by-finding
+against the source (the register is the report's §1 — H-01 confirmed-live by
+execution; F-01/02/03/15 verified and executed; F-04/05 deferred to P82/P83 per the
+reports' own sequence; no finding wrong). The executed fixes, all TDD RED-first:
+the Storecove payload rewritten to the real DocumentSubmission contract (base64
+rawDocumentData · type-aware documentType · the mandatory legalEntityId via the
+new additive column gst.organisation_peppol_settings.access_point_legal_entity_id ·
+routing.eIdentifiers parsed from the full peppol_id · the retry-safe
+idempotencyGuid — 11 contract tests); the premature DELIVERED-on-201 closed
+(TRANSMITTING after acceptance; the poll dispatched +60s + the seeded 15-min
+sweep via scripts/seed_beat_tasks.py — three housekeeping PeriodicTasks, two new
+tasks written); the 404-as-auth misread closed; the TenantModel org-guard defect
+fixed (the confirmed-live H-01); the AuditEventLog on_delete + Contact.contact_type
+model/DDL alignments. Bonus finding fixed live: the P68 gate's own REPO_ROOT
+resolved to apps/ — its "repo scripts" corpus never scanned scripts/. The gate:
+pytest 1306P ×2 · vitest 795/795 ×2 (inertness) · tsc/eslint/ruff 0 · mypy
+819/823 (the ratchet SHRANK) · build + CSP 5/5 · e2e:full 53/53 + the
+deterministic RESET OK · the probes PASS · mobile-nav 17/17 + translate — the
+EIGHTEENTH consecutive sprint, NO TailwindCSS v4 bug (re-proven POST-change) ·
+8 screenshots (600-607) pixel-verified · audits 0. The docs batch: the README
+badge (2150) + WCAG AA + the scoped claims + the Quick Start + the backend
+README + the classifier + CLAUDE 2.79.0 / SKILL 2.63.0 / PAD 3.68.0 / AGENTS
+status + the API guide P81 addendum + DEPLOYMENT §6b + the posters + the
+`.env.example` P81 entry.
+
 ## 2026-12-03 — Session 179 / P80 — The Canonical-Contact Backfill Pass (the RESET-OK Line's Own Contract Broken on Pre-E2E Hosts + the Sandbox-Setup Runbook Deliverable + Its Standing Truth Gate)
 
 **Base:** `05bbe5c3` (main — post-P79 + the session-179 log commits) ·

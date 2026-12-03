@@ -1,8 +1,21 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.67.0
+> **Version**: 3.68.0
 > **Last Updated**: 2026-12-01
+> **P81 note**: the Storecove contract-truth pass (the AP adapter's
+> payload rewritten to the real DocumentSubmission contract; the
+> transmission lifecycle's premature DELIVERED closed [TRANSMITTING
+> after 201-acceptance, DELIVERED only from a confirmed poll — the
+> poll now dispatched +60s after every acceptance and swept every
+> 15m by the seeded beat task]; the new column
+> gst.organisation_peppol_settings.access_point_legal_entity_id
+> [SQL-first, additive]; the TenantModel org-guard fix [the
+> confirmed-live H-01]; the audit-model on_delete + contact-type
+> model defaults aligned to the DDL; scripts/seed_beat_tasks.py;
+> +16 backend tests [1286 → 1302]; no API-surface change beyond the
+> Peppol payload's truthful shape).
+
 > **P80 note**: the canonical-marker backfill (a scripts-gate change
 > only — scripts/reset_substrate.py find-or-creates the three e2e
 > marker contacts before counting, making the RESET-OK line

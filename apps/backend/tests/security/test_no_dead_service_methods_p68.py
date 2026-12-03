@@ -35,7 +35,12 @@ from pathlib import Path
 import pytest
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
-REPO_ROOT = Path(__file__).resolve().parents[3]
+# P81: parents[3] is apps/ (backend's parent), NOT the repo root — the
+# gate's "repo scripts" corpus pointed at a nonexistent apps/scripts/
+# and so NEVER actually scanned scripts/ (found live this session: the
+# two P81 housekeeping tasks, referenced only by
+# scripts/seed_beat_tasks.py, were flagged dead). One more level up.
+REPO_ROOT = Path(__file__).resolve().parents[4]
 
 # The reference corpus: the whole backend tree + the repo scripts.
 CORPUS_ROOTS = [BACKEND_ROOT / "apps", BACKEND_ROOT / "common", BACKEND_ROOT / "config",
