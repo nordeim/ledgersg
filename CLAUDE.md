@@ -1,9 +1,70 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.87.0
+> **Version**: 2.88.0
 > **Last Updated**: 2026-12-04
-> **Status**: P89 Remediated 🟢 (the P89 headline — the EMAIL-TOKEN INVITATIONS
+> **Status**: P90 Remediated 🟢 (the P90 headline — THE E2E
+> ROW-SCOPING HARDENING + the dead-var/scaffold/docs-truth HYGIENE
+> BATCH: the full-sprint audit's own four finds, all in the
+> test/scaffold/docs trees, ZERO product-code changes — the honest shape
+> for an audit that found the register honest. The e2e row-scoping
+> defect class in e2e/email-invitations.spec.ts [the P89 session's own
+> live full-run observation — 62/63 with the revoked-token spec failing
+> order-dependently — reproduced deterministically this session with a
+> seeded decoy invitation: the unscoped getByText(/no account yet/i)
+> strict-mode collision ("resolved to 2 elements", one row per pending
+> invitation — any leftover Emailed row from a failed earlier run trips
+> it) + the first-row find((i) => i.id) grab that can withdraw the
+> WRONG invitation (its own stays unrevoked, the claim goes green, the
+> typed-error alert never appears); the fix, per the P74/P47
+> run-stability doctrine made structural: every row assertion scoped to
+> THIS invitation's row (table.getByRole("row", { name: RegExp(email)
+> }), the withdraw CTA scoped to the row) + the API-side find keyed by
+> the invitation's email (the serializer exposes it); GREEN proven with
+> the decoy STILL PRESENT — 3/3, cruft-insensitivity live] + the
+> dead-var closure [the P88/P89 e2e tree's 4 eslint warnings → 0:
+> members.spec.ts orgId + its ownerToken cascade, context, memberToken;
+> email-invitations.spec.ts emailField — the P69 no-dead-code doctrine's
+> e2e-tree extension; behavior-freedom proven live (members.spec 4/4,
+> eslint 0/0, tsc 0)] + the backend scaffold ruff drift [conftest.py
+> I001 + manage.py W293 x2 → ruff 0 TREE-WIDE (3 findings → 0, all
+> cosmetic --fix, the P30 whole-tree posture restored); inertness
+> proven by the full pytest re-run] + the docs-truth batch [DEPLOYMENT
+> §9's stale "795 vitest tests (97 files)" corrected to the live
+> 845/101 (the corpus gate pins §7, not §9 — the blind spot noted, the
+> count fixed, no new pin per the P84 doctrine); the sandbox runbook's
+> §9 gains TWO rows: the NON-DESTRUCTIVE PG recovery (the P39-class
+> half-alive pg/data — the recycle drops the empty housekeeping subdirs
+> while BOTH live databases stay intact; recreate pg_notify/
+> pg_logical/snapshots/… and restart — walked live this session, both
+> DBs recovered at the full P89 state, zero data loss; §2's rm -rf is
+> for the genuinely-stale cluster only) + the e2e row-scoping
+> convention for future spec authors]. The environment: the
+> SURVIVING-DATA recovery path (the recycle wiped the repo/venv/
+> node_modules; PG data survived half-alive — recovered non-destructively
+> per the new runbook row; Redis + the venv + node_modules +
+> chromium-1208 rebuilt per DEPLOYMENT §2-§11; every P89 baseline
+> reproduced BEFORE any change: pytest 1405 x2 · vitest 845/845 ·
+> e2e:full 63/63 · tsc 0 · eslint 0E/4W · ruff 3 · mypy 596/823 · the
+> p83 probe 9/9 · the env sweep zero-drift). No API-surface change; no
+> schema change (v1.2.5 stands); NO suite-count change — the corpus
+> manifest does not move (the P84 doctrine's exact no-change case:
+> 1405 · 845 · 63 = 15+48 · badge 2313). The gate after the change:
+> pytest 1405P/0F/0S x2 [unchanged — the scaffold fix inert] · vitest
+> 845/845 [unchanged] · tsc 0 · eslint 0/0 [4 warnings → 0] · ruff 0
+> tree-wide [3 → 0] · mypy 596/823 [the ratchet holds] · e2e:full 63/63
+> [unchanged] · mobile-nav 17/17 + translate re-proven POST-change [the
+> TWENTY-SEVENTH consecutive sprint, NO TailwindCSS v4 bug] · the
+> corpus-truth gate 4/4 · the p83 probe 9/9 · the env sweep zero drift
+> [no new keys — no code path reads a new env var] · npm audit 0 +
+> pip-audit 0 · 8 screenshots (704-711) pixel-verified via the
+> canonical pair. The P91 register: the SECURITY DEFINER read functions
+> [still honestly unmotivated — re-verified for the FIFTH consecutive
+> sprint: every audit.event_log reference is an .emit writer; no
+> endpoint reads the audit log; all membership reads are org-scoped
+> RLS reads] + the standing F-13 remainder [lfs/archive/submodule — the
+> third-rail class].)
+> **Status (prior)**: P89 Remediated 🟢 (the P89 headline — the EMAIL-TOKEN INVITATIONS
 > for unregistered users [the P87 invite model's registered boundary, closed:
 > an unregistered email invited to an organisation now receives a
 > single-use claim link by email instead of the typed user_not_found

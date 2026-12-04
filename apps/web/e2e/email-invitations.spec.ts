@@ -123,14 +123,21 @@ test.describe("Email-token invitations (P89)", () => {
     await page.getByRole("button", { name: /send invitation/i }).click();
 
     // the Emailed row renders (the dispatch SUCCEEDED for the
-    // unregistered email — the old user_not_found contract is retired)
+    // unregistered email — the old user_not_found contract is retired).
+    // Every assertion is scoped to THIS invitation's row: the table
+    // renders one row per pending invitation, and any leftover Emailed
+    // row (a failed earlier run) must not collide under strict mode
+    // (the P74 run-stability doctrine).
     const table = page.getByRole("table", { name: /organisation members/i });
     await expect(table.getByText(email)).toBeVisible({ timeout: 20000 });
-    await expect(table.getByText(/emailed/i).first()).toBeVisible();
-    await expect(table.getByText(/no account yet/i)).toBeVisible();
+    const row = table.getByRole("row", {
+      name: new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"),
+    });
+    await expect(row.getByText(/emailed/i)).toBeVisible();
+    await expect(row.getByText(/no account yet/i)).toBeVisible();
 
     // withdraw it — the row is gone
-    await page.getByRole("button", { name: /^withdraw invitation$/i }).click();
+    await row.getByRole("button", { name: /^withdraw invitation$/i }).click();
     await expect(page.getByRole("dialog", { name: /withdraw invitation/i })).toBeVisible();
     await page
       .getByRole("dialog", { name: /withdraw invitation/i })
@@ -166,7 +173,6 @@ test.describe("Email-token invitations (P89)", () => {
 
     // the recipient's journey: the link → the prefilled register page
     await page.goto(link);
-    const emailField = page.getByLabel(/^email$/i) as unknown as import("@playwright/test").Locator;
     await expect(page.getByLabel(/^email$/i)).toHaveValue(inviteeEmail, { timeout: 15000 });
     await expect(page.getByText(/accept the invitation/i)).toBeVisible();
 
@@ -225,10 +231,14 @@ test.describe("Email-token invitations (P89)", () => {
       headers: { Authorization: `Bearer ${ownerToken}` },
     });
     const rosterBody = (await roster.json()) as {
-      pending_invitations: Array<{ id: string }>;
+      pending_invitations: Array<{ id: string; email: string }>;
     };
+    // keyed by THIS test's email — the first pending invitation in the
+    // array is not necessarily this one (any leftover invitation from
+    // an earlier run sorts anywhere; withdrawing the wrong row would
+    // leave this test's own unrevoked and flip the claim green)
     const invitationId = rosterBody.pending_invitations.find(
-      (i) => i.id
+      (i) => i.email === email
     )?.id;
     test.expect(invitationId).toBeTruthy();
     const withdraw = await page.request.delete(

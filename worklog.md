@@ -1,5 +1,78 @@
 # LedgerSG — Worklog
 
+## 2026-12-04 — Session 199/200 / P90 — The E2e Row-Scoping Hardening + The Dead-Var/Scaffold/Docs-Truth Hygiene Batch
+
+**The environment (the SURVIVING-DATA recovery path):** the recycle wiped
+the repo tree, the venv and node_modules, but the PG data directory
+survived in the P39-class half-alive shape (the empty housekeeping
+subdirs lost). The non-destructive repair — recreate the missing EMPTY
+dirs (`pg_notify`…`pg_twophase` + `pg_logical/snapshots` +
+`pg_logical/mappings`), restart, let WAL recovery finish — recovered
+BOTH live databases intact (`ledgersg_dev` at the full P89 state: 45
+tables/103 policies, Django framework tables included;
+`test_ledgersg_dev` 39 tables), zero data loss, no schema reload. The
+stack rebuilt per DEPLOYMENT §2-§11 (Redis from source, the venv,
+node_modules, chromium-1208). The full P89 baseline reproduced BEFORE
+any change (pytest 1405 ×2 · vitest 845/845 · e2e:full 63/63 · tsc 0 ·
+eslint 0E/4W · ruff 3 · mypy 596/823 · the p83 probe 9/9 · the env
+sweep zero-drift) — no live defect; the audit's four finds were all in
+the test/scaffold/docs trees, ZERO product-code changes.
+
+**P90-T1 — the e2e row-scoping hardening (TDD RED-first, the headline):**
+the P89 session's own live full-run observation (the revoked-token spec
+failing order-dependently at 62/63) reproduced DETERMINISTICALLY with a
+seeded decoy invitation in the demo org — the unscoped
+`getByText(/no account yet/i)` strict-mode collision (`resolved to 2
+elements`) — then fixed per the P74/P47 run-stability doctrine made
+structural: every row assertion scoped to the row carrying the test's
+OWN email (`table.getByRole("row", { name: RegExp(email) })`), the
+withdraw CTA scoped to the row, the API-side invitation find keyed by
+the invitation's `email` (the serializer exposes it). GREEN proven with
+the decoy STILL PRESENT (3/3, cruft-insensitivity live), then the decoy
++ a RED-run leftover withdrawn (the substrate self-cleaning doctrine),
+then a clean-substrate 3/3.
+
+**P90-T2 — the dead-var closure:** the P88/P89 e2e tree's 4 eslint
+warnings → 0 (members.spec's `orgId` + the `ownerToken` cascade +
+`context` + `memberToken`; email-invitations' `emailField`) — behavior
+freedom proven live (members.spec 4/4, eslint 0/0, tsc 0; the P69
+no-dead-code doctrine's e2e-tree extension).
+
+**P90-T3 — the backend scaffold ruff drift:** conftest.py I001 +
+manage.py W293 ×2 → **ruff 0 tree-wide** (all cosmetic --fix; the diff
+verified line-by-line; inertness proven by the POST-change pytest 1405
+×2).
+
+**P90-T4 — the docs-truth batch:** DEPLOYMENT §9's stale
+`795 vitest tests (97 files)` corrected to the live 845/101 (the corpus
+gate's §9 blind spot noted — the count fixed, no new pin per the P84
+doctrine); the sandbox runbook's §9 gained TWO rows (the
+NON-DESTRUCTIVE PG recovery — walked live this session, zero data loss;
+and the e2e row-scoping convention for future spec authors); the
+standing sprint docs batch (CLAUDE 2.88.0 / AGENTS P90 status / README
+P90 milestone / the API guide 3.24.0 addendum [the honest statement: NO
+API-surface change] / both posters / this worklog / session_199 +
+session_200 / the `.env.example` sweep re-verification — zero drift,
+no new keys).
+
+**The gate (post-change):** pytest **1405P/0F/0S ×2** (unchanged) ·
+vitest **845/845** (unchanged) · tsc 0 · **eslint 0/0 (4W → 0)** ·
+**ruff 0 tree-wide (3 → 0)** · mypy **596/823** (the ratchet holds) ·
+e2e:full **63/63** (unchanged) · mobile-nav 17/17 + translate (the
+TWENTY-SEVENTH consecutive sprint, no TailwindCSS v4 bug) · the
+corpus-truth gate 4/4 (**the manifest does NOT move** — no
+suite-count change, the P84 doctrine's exact no-change case: 1405 ·
+845 · 63 · badge 2313) · the p83 probe 9/9 · the env sweep zero drift
+· npm audit 0 + pip-audit 0 · 8 screenshots (704-711) pixel-verified
+via the canonical pair.
+
+**The P91 register:** the SECURITY DEFINER read functions (still
+honestly unmotivated — re-verified for the FIFTH consecutive sprint:
+every audit.event_log reference is an .emit writer; no endpoint reads
+the audit log) + the standing F-13 remainder (lfs/archive/submodule —
+the third-rail class).
+
+
 ## 2026-12-04 — Session 197/198 / P89 — The Email-Token Invitations for Unregistered Users + The N+1 Perf Batch
 
 **The environment (the surviving host):** PG 17, Redis, both dev servers,

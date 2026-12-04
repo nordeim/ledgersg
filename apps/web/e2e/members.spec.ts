@@ -122,9 +122,6 @@ test.describe("Members management (P88)", () => {
   });
 
   test("the invite → pending row → withdraw round-trip (self-cleaning)", async ({ page }) => {
-    const ownerToken = await apiLoginToken(page);
-    const orgId = await defaultOrgId(page, ownerToken);
-
     // register a fresh user via the API (the register surface — the
     // p10 register-precedent: user rows only)
     const suffix = Date.now();
@@ -166,7 +163,7 @@ test.describe("Members management (P88)", () => {
     await expect(table.getByText(memberEmail)).not.toBeVisible({ timeout: 20000 });
   });
 
-  test("the invited user's journey: the dashboard card → accept → the switcher lists the org → the viewer's roster is read-only", async ({ page, context }) => {
+  test("the invited user's journey: the dashboard card → accept → the switcher lists the org → the viewer's roster is read-only", async ({ page }) => {
     const ownerToken = await apiLoginToken(page);
     const orgId = await defaultOrgId(page, ownerToken);
 
@@ -183,11 +180,6 @@ test.describe("Members management (P88)", () => {
       },
     });
     test.expect(register.ok()).toBeTruthy();
-
-    const loginResponse = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
-      data: { email: memberEmail, password: memberPassword },
-    });
-    const memberToken = ((await loginResponse.json()) as LoginResponse).tokens.access;
 
     // the Viewer system role (the roles list is the P88 seam — exercise it)
     const rolesResponse = await page.request.get(`${apiUrl}/api/v1/${orgId}/roles/`, {

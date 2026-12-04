@@ -578,10 +578,10 @@ Frontend gates (run before every push):
 
 ```bash
 npm run typecheck           # 0 errors
-npm test                    # 795 vitest tests (97 files, on vitest 4.1.12;
-                            #  post-2026-12-01 P73: +9 the two new web standing
-                            #  gates — no-dead-public-assets 4 + the web
-                            #  no-dead-dependencies 5)
+npm test                    # 845 vitest tests (101 files, on vitest 4.1.12;
+                            #  post-2026-12-04 P89: +14 the email-invitation
+                            #  hooks/card/register-claim batches; post-P90:
+                            #  the e2e row-scoping hardening keeps the count)
 npm run test:coverage       # green at the honest measured-floor ratchet
 npm run build:server        # the only build mode
 npm run test:e2e            # green without a backend (gated specs skip)
@@ -1455,6 +1455,52 @@ manifest per the P84 doctrine) · the probes PASS · 8 screenshots
 (688-695) pixel-verified · npm audit 0 + pip-audit 0. The P90 register:
 the SECURITY DEFINER read functions (still honestly unmotivated — no
 endpoint reads audit.event_log) + the standing F-13 remainder.
+
+This revision
+(2026-12-04, session 199/200 / P90) was verified on the
+SURVIVING-DATA recovery path — the sandbox recycle wiped the repo tree,
+the venv and node_modules but the PG data directory survived in the
+P39-class half-alive shape (the empty housekeeping subdirs lost:
+`pg_notify`/`pg_logical/snapshots`/…); the non-destructive repair
+(recreate the missing EMPTY dirs, restart, let WAL recovery finish)
+recovered BOTH live databases intact — `ledgersg_dev` at the full P89
+state (45 tables / 103 policies, the Django framework tables included)
+and `test_ledgersg_dev` (39 tables), zero data loss, no schema reload
+needed — and the §2-§11 stack (Redis rebuilt from source, the venv,
+node_modules, chromium-1208) stood back up per this guide's own walk.
+Every P89 baseline number reproduced exactly BEFORE any change (pytest
+1405 ×2 · vitest 845 · e2e:full 63/63 · tsc 0 · eslint 0 errors ·
+mypy 596 · the p83 probe 9/9 · the env sweep zero-drift). The P90
+sprint (the full-sprint audit's own four finds — all in the
+test/scaffold/docs trees, ZERO product-code changes, the honest shape
+for the audit's findings): the e2e ROW-SCOPING hardening
+(`e2e/email-invitations.spec.ts` — the P89 session's own live
+observation, reproduced deterministically this session with a seeded
+decoy invitation: the unscoped `getByText(/no account yet/i)`
+strict-mode violation + the first-row `find((i) => i.id)` grab that can
+withdraw the WRONG invitation; every assertion now scoped to THIS
+invitation's row, the withdraw keyed by the invitation's `email` —
+cruft-insensitivity proven live with the decoy present, the P74
+doctrine) + the dead-var closure (the P88/P89 e2e tree's 4 eslint
+warnings → 0: `orgId`+`ownerToken` cascade, `context`, `memberToken`,
+`emailField`) + the backend scaffold ruff drift (conftest.py I001 +
+manage.py W293 ×2 → tree-wide 0, purely cosmetic) + the docs-truth
+batch (this §9's stale `795 vitest tests (97 files)` corrected to the
+live 845/101; the sandbox runbook's §9 gains the non-destructive
+recovery row). No API-surface change; no schema change (v1.2.5 stands);
+no suite-count change — the corpus manifest does NOT move (1405 · 845 ·
+63 · badge 2313, the P84 doctrine's exact no-change case). The gate
+after the change: backend **1405P/0F/0S ×2** (unchanged — the scaffold
+fix proven inert) · vitest **845/845** (unchanged) · tsc 0 ·
+**eslint 0/0 (4 warnings → 0)** · **ruff 0 tree-wide (3 → 0)** · mypy
+596/823 (the ratchet holds) · **e2e:full 63/63** (unchanged) ·
+mobile-nav 17/17 + translate (re-proven POST-change — the
+TWENTY-SEVENTH consecutive sprint, no TailwindCSS v4 bug) · the corpus
+gate 4/4 · the p83 probe 9/9 · the env sweep zero drift · npm audit 0
++ pip-audit 0 · 8 screenshots (704-711) pixel-verified via the
+canonical pair. The P91 register: the SECURITY DEFINER read functions
+(still honestly unmotivated — re-verified again this session) + the
+standing F-13 remainder (lfs/archive/submodule — the third-rail class).
 
 This revision
 (2026-12-04, session 193/194 / P87) was verified on a FULLY-REBUILT

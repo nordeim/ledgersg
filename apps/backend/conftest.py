@@ -2,8 +2,9 @@
 Pytest configuration and fixtures for LedgerSG.
 """
 
-import pytest
 from decimal import Decimal
+
+import pytest
 
 
 @pytest.fixture

@@ -2,6 +2,56 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-04 — P90 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P89 and the README status table for the
+live numbers. P90 was THE E2E ROW-SCOPING HARDENING + the HYGIENE BATCH —
+the full-sprint audit's own four finds, all in the test/scaffold/docs
+trees, ZERO product-code changes: the e2e row-scoping defect class in
+email-invitations.spec.ts [the P89 session's own live full-run
+observation — the revoked-token spec failing order-dependently at
+62/63 — reproduced DETERMINISTICALLY this session with a seeded decoy
+invitation: the unscoped getByText(/no account yet/i) strict-mode
+collision (one row per pending invitation; any leftover Emailed row
+from a failed earlier run trips it) + the first-row find((i) => i.id)
+grab that can withdraw the WRONG invitation; the fix — every assertion
+scoped to the row carrying the test's OWN email + the withdraw keyed
+by the invitation's email; GREEN proven with the decoy STILL present,
+the P74/P47 run-stability doctrine made structural] + the dead-var
+closure [the P88/P89 e2e tree's 4 eslint warnings → 0 — members.spec's
+orgId + the ownerToken cascade, context, memberToken;
+email-invitations' emailField; the P69 no-dead-code doctrine's e2e
+extension, behavior-freedom proven live] + the backend scaffold ruff
+drift [conftest.py I001 + manage.py W293 ×2 → ruff 0 TREE-WIDE, all
+cosmetic, inertness proven by the full pytest re-run] + the docs-truth
+batch [DEPLOYMENT §9's stale vitest count corrected to the live
+845/101; the sandbox runbook's §9 gains the NON-DESTRUCTIVE PG
+recovery row — the P39-class half-alive pg/data with both databases
+fully intact, recreated-empty-dirs + restart, walked live this session
+with zero data loss — and the e2e row-scoping convention row for
+future spec authors]. The environment: the SURVIVING-DATA recovery
+path — the recycle kept the PG data (recovered non-destructively,
+both DBs at the full P89 state: 45 tables/103 policies dev, 39 test)
+while wiping the repo/venv/node_modules; the stack rebuilt per
+DEPLOYMENT §2-§11 and every P89 baseline number reproduced BEFORE any
+change (pytest 1405 ×2 · vitest 845 · e2e:full 63/63 · tsc 0 ·
+eslint 0E/4W · mypy 596 · the p83 probe 9/9 · the env sweep
+zero-drift) — no live defect. No API-surface change; no schema change
+(v1.2.5 stands); NO suite-count change — the corpus manifest does not
+move (1405 · 845 · 63 = 15+48 · badge 2313, the P84 doctrine's exact
+no-change case). The gate: pytest 1405P/0F/0S ×2 [unchanged] · vitest
+845/845 [unchanged] · tsc 0 · eslint 0/0 [4W → 0] · ruff 0 tree-wide
+[3 → 0] · mypy 596/823 [the ratchet holds] · e2e:full 63/63
+[unchanged] · mobile-nav 17/17 + translate re-proven POST-change [the
+TWENTY-SEVENTH consecutive sprint, NO TailwindCSS v4 bug] · the
+corpus-truth gate 4/4 · the p83 probe 9/9 · the env sweep zero drift ·
+npm audit 0 + pip-audit 0 · 8 screenshots (704-711) pixel-verified
+via the canonical pair. The P91 register: the SECURITY DEFINER read
+functions [still honestly unmotivated — re-verified for the FIFTH
+consecutive sprint: no endpoint reads audit.event_log; all membership
+reads are org-scoped RLS reads; the P85 rationale holds] + the
+standing F-13 remainder [lfs/archive/submodule — the third-rail
+class].
+
 Current Status (2026-12-04 — P89 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P88 and the README status table for the
 live numbers. P89 was the EMAIL-TOKEN INVITATIONS pass (the P87 invite
