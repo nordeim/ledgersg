@@ -1,5 +1,92 @@
 # LedgerSG — Worklog
 
+## 2026-12-04 — Session 207/208 / P94 — The Contained Backend Stack, Completed (Worker + Beat, the Anchors, the Restart Policies, the Agent Ergonomics)
+
+**The environment (the SURVIVING-STACK re-entry):** PG 17, Redis, both
+dev servers, both databases at the full P93 state. Every P93 baseline
+number reproduced BEFORE any change: pytest **1418 ×2** (87.89s + the
+run-2) · vitest **845/845 (101 files)** · tsc 0 · eslint **0/0** · ruff
+**0 tree-wide** · mypy **596/823** · mobile-nav **17/17** · the env
+sweep **zero drift** · the p83 probe **9/9** — no live product defect.
+
+**The audit's headline (the improvement brief over the P93 Docker
+surfaces): the contained stack was half-configured.** (1) The compose
+shipped HALF the documented celery serving pair — the worker only —
+while `CELERY_BEAT_SCHEDULER` pins the DatabaseScheduler
+(config/settings/base.py:295) and DEPLOYMENT §10 documents worker +
+beat; (2) the api/celery env blocks were line-identical duplicates (a
+third would have arrived with beat); (3) no restart policy on any
+service (a crash or host reboot left the stack down); (4) the
+orchestrator taught three workflows it could not command (the down -v
+re-provision footgun, the psql-into-the-container path, and hardcoded
+smoke credentials). The ninth register sweep: the SECURITY DEFINER read
+functions still honestly unmotivated; F-13 third-rail untouched.
+
+**P94-T1 — the completion (TDD RED-first):** the NEW standing gate
+`tests/security/test_docker_backend_stack_p94.py` (5 tests) — **RED
+5/5** → the fixes:
+- `docker-compose.yml`: the **beat** service (the DatabaseScheduler
+  inherited, never overridden — the gate forbids a `--scheduler`
+  override; depends_on db healthy); the **`x-backend-env`** YAML anchor
+  (the env defined once — pinned statically: no literal credential
+  lines in the service blocks, the parsed env resolves to the full
+  contract for api/celery/beat); **`restart: unless-stopped`** on all
+  five services.
+- `tests/check_docker_health.py`: `ledgersg_beat` joins the sweep (5
+  containers + the API HTTP check; the five-service self-test fixtures
+  — **self-test PASS**).
+- `backend_api_service_docker.sh` v2.1.0: **`reinit`** (down -v + up
+  --wait — the footgun made deliberate), **`db [database]`** (the psql
+  exec into ledgersg_db), **`SMOKE_EMAIL`/`SMOKE_PASSWORD`** env
+  overrides with the canonical defaults (the hardcoded body literal
+  gone).
+- `docker-initdb/02-test-db.sh`: the schema-file **guard** (the missing
+  mount fails fast with a clear message) + the progress echoes (the
+  both-database landing visible in `docker compose logs db`).
+- The P93 gate's `CONTAINED_SERVICES` gains beat (the living-contract
+  convention); its version assertion generalizes to the v2.x
+  provenance pattern.
+→ **GREEN: the P94 gate 5/5 AND the P93 gate 5/5** (197 in the
+security tree). Three gate-side iterations on the way (the `[ ! -f`
+needle, the version-pattern generalization, the ruff import/E501/F541
+fixes) — each fixed and re-proven.
+
+**P94-T2 — the corpus manifest MOVES:** backend **1418 → 1423** (the
+P94 gate's 5 tests), badge **2326 → 2331** (NOTE: the plan's 2328
+figure was an arithmetic slip — the manifest's own badge_total
+computes 1423+845+63 = 2331; the corpus gate caught the drift
+immediately — the doctrine works); the six pinned surfaces moved in
+the same commit.
+
+**P94-T3 — the docs batch:** DEPLOYMENT's route block updated (five
+services, the serving pair, reinit/db, the smoke env-credential note,
+the anchor + restart-policy notes) + §16's P94 entry; the runbook's §8
+post-P94 numbers; CLAUDE 2.92.0; AGENTS P94 block; README's Docker
+section (five services, reinit/db rows, the anchor/restart note) + the
+P94 milestone row; the API guide 3.28.0 + the P94 addendum (the honest
+statement: NO API-surface change); both posters (1423/2331/94 + the
+P94 lines); session_208; the `.env.example` sweep re-verification —
+zero drift (SMOKE_EMAIL/SMOKE_PASSWORD are orchestrator-side runtime
+overrides, not code-read variables — the compose/env template
+untouched).
+
+**The gate (post-change):** pytest **1423P/0F/0S ×2** · vitest
+**845/845 (101 files)** (unchanged) · tsc 0 · eslint 0/0 · ruff 0
+tree-wide · mypy **596/823** (the ratchet holds) · e2e:full **63/63**
+(unchanged) · mobile-nav **17/17** + translate re-proven POST-change
+(the THIRTY-FIRST consecutive sprint, NO TailwindCSS v4 bug) · the
+corpus-truth gate 4/4 · the P94 gate 5/5 · the P93 gate 5/5 · the
+brief gate 4/4 · the schema-doc gate 4/4 · the runbook truth gate 5/5 ·
+the p83 probe 9/9 · the env sweep zero drift · npm audit 0 + pip-audit
+0 · 8 screenshots (768-775) pixel-verified via the canonical pair.
+
+**The P95 register (handed forward):** the SECURITY DEFINER read
+functions (still honestly unmotivated — the ninth consecutive
+re-verification) + the standing F-13 remainder (lfs/archive/submodule
+— the third-rail class) + the live Docker build-and-boot proof on a
+daemon-equipped host (the static/stack-gate verification is the
+current ceiling).
+
 ## 2026-12-04 — Session 205/206 / P93 — The Contained Backend Stack (the Docker Path Made Whole)
 
 **The environment (the SURVIVING-STACK re-entry):** PG 17, Redis, both

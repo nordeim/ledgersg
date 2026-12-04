@@ -18,6 +18,7 @@ health check additionally carries a ``--self-test`` mode: pure logic
 against a fake docker client, runnable — and asserted here — everywhere.
 """
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -32,7 +33,9 @@ HEALTH_CHECK = BACKEND / "tests" / "check_docker_health.py"
 ORCHESTRATOR = BACKEND / "backend_api_service_docker.sh"
 SCHEMA = BACKEND / "database_schema.sql"
 
-CONTAINED_SERVICES = {"db", "redis", "api", "celery"}
+# P94 (the living-contract convention): beat joined the contained stack —
+# the serving pair is complete; the P94 gate pins the new contracts.
+CONTAINED_SERVICES = {"db", "redis", "api", "celery", "beat"}
 
 
 def _load_compose():
@@ -209,7 +212,10 @@ class TestDockerBackendStackP93:
             "the bare-metal /opt/venv mechanism must be gone"
         )
         assert "nohup" not in code, "the bare-metal nohup/PID model must be gone"
-        assert "2.0.0" in text, "the header must carry the v2.0.0 rewrite provenance"
+        assert re.search(r"2\.\d+\.\d+", text) is not None, (
+            "the header must carry the v2.x rewrite provenance (the P93 "
+            "rewrite; P94 bumped the version — the living-contract convention)"
+        )
 
 
 def re_user_before(text: str) -> bool:

@@ -1,9 +1,55 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.91.0
+> **Version**: 2.92.0
 > **Last Updated**: 2026-12-04
-> **Status**: P93 Remediated 🟢 (the P93 headline — THE CONTAINED
+> **Status**: P94 Remediated 🟢 (the P94 headline — THE CONTAINED BACKEND
+> STACK, COMPLETED: the celery serving pair joined [the beat scheduler —
+> the DatabaseScheduler is PINNED by CELERY_BEAT_SCHEDULER in the
+> settings and DEPLOYMENT §10 documents worker + beat as the serving
+> pair; the P93 compose shipped the worker only, half the documented
+> shape], the env anchor deduplication [the P93 api/celery env blocks
+> were line-identical copies — x-backend-env now defines them ONCE,
+> pinned statically: the raw service blocks carry no literal credential
+> lines AND the parsed env resolves to the full contract], restart
+> policies [restart: unless-stopped on every service — a crash or host
+> reboot no longer leaves the stack down, a deliberate down still
+> sticks], and the orchestrator's agent ergonomics [reinit — the down -v
+> footgun made deliberate — and db — the psql exec the docs teach — and
+> SMOKE_EMAIL/SMOKE_PASSWORD env-overridable credentials], on the
+> SURVIVING-STACK re-entry [every P93 baseline number reproduced BEFORE
+> any change: pytest 1418 x2 · vitest 845/845 · tsc 0 · eslint 0/0 ·
+> ruff 0 tree-wide · mypy 596/823 · the p83 probe 9/9 · the env sweep
+> zero-drift · mobile-nav 17/17 — no live product defect; NO Docker
+> daemon in the sandbox — the P93 honesty continues]. The fixes (TDD
+> RED-first — the NEW standing gate
+> tests/security/test_docker_backend_stack_p94.py [5 tests]; the P93
+> gate's service-set constant moves with the truth — the
+> living-contract convention): the compose gains the beat service [the
+> DatabaseScheduler inherited, never overridden], the x-backend-env
+> anchor, restart: unless-stopped ×5; the health check sweeps
+> ledgersg_beat [5 containers + the API HTTP check; the self-test's
+> five-service fixtures]; the orchestrator v2.1.0 gains reinit/db +
+> env-driven smoke credentials; the initdb bootstrap guards the schema
+> file [the missing mount fails fast] and echoes the both-database
+> landing. The orchestrator v2.1.0 agent path: up / health / smoke /
+> db test_ledgersg_dev / reinit / down. The corpus manifest MOVES
+> [backend 1418 → 1423, badge 2326 → 2331 — the P94 gate's 5 tests;
+> NOTE: the plan's 2328 figure was an arithmetic slip, the manifest's
+> own badge_total computes 2331]. No API-surface change; no schema
+> change [v1.2.5 stands]. The gate after the change: pytest
+> 1423P/0F/0S x2 · vitest 845/845 · tsc 0 · eslint 0/0 · ruff 0
+> tree-wide · mypy 596/823 · e2e:full 63/63 · mobile-nav 17/17 +
+> translate [the THIRTY-FIRST consecutive sprint, NO TailwindCSS v4
+> bug] · the corpus gate 4/4 · the P94 gate 5/5 · the P93 gate 5/5 ·
+> the brief gate 4/4 · the schema-doc gate 4/4 · the p83 probe 9/9 ·
+> the env sweep zero drift · npm audit 0 + pip-audit 0 · 8 screenshots
+> (768-775) pixel-verified. The P95 register: the SECURITY DEFINER
+> read functions [still honestly unmotivated — the ninth consecutive
+> re-verification] + the standing F-13 remainder [lfs/archive/
+> submodule — the third-rail class] + the live Docker build-and-boot
+> proof on a daemon-equipped host.)
+> **Status (prior)**: P93 Remediated 🟢 (the P93 headline — THE CONTAINED
 > BACKEND STACK: the Docker path made whole per the user's
 > containerization brief [PostgreSQL + BOTH dev databases + Redis + the
 > API + celery, the frontend excluded, agent-facing orchestration], on

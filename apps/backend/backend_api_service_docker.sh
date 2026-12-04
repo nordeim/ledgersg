@@ -5,13 +5,17 @@
 # ============================================================================
 # Purpose : boot, verify and manage the CONTAINED backend environment —
 #           PostgreSQL (ledgersg_dev + test_ledgersg_dev) + Redis + the
-#           Django API + the celery worker, per apps/backend/docker-compose.yml
-#           — for AI agents and operators that interact with the API
-#           directly (the frontend apps/web is deliberately excluded).
-# Version : 2.0.0 (P93 rewrite — the v1.0.0 file managed a bare-metal
-#           /opt/venv service without invoking docker once; the rewrite
-#           wraps `docker compose` end-to-end. The non-Docker serving
-#           path remains docs/DEPLOYMENT.md §12.1 systemd/gunicorn.)
+#           Django API + the celery serving pair (worker + beat, P94),
+#           per apps/backend/docker-compose.yml — for AI agents and
+#           operators that interact with the API directly (the frontend
+#           apps/web is deliberately excluded).
+# Version : 2.1.0 (P94 — the P93 rewrite made this file the compose
+#           wrapper it was named to be [the v1.0.0 file managed a
+#           bare-metal /opt/venv service without invoking docker once];
+#           P94 adds reinit [the down -v footgun made deliberate], db
+#           [the psql exec the docs teach], and env-overridable smoke
+#           credentials. The non-Docker serving path remains
+#           docs/DEPLOYMENT.md §12.1 systemd/gunicorn.)
 # Last Updated: 2026-12-04
 # ============================================================================
 
@@ -27,10 +31,14 @@ COMPOSE_FILE="$SCRIPT_DIR/docker-compose.yml"
 HEALTH_CHECK="$SCRIPT_DIR/tests/check_docker_health.py"
 API_URL="http://127.0.0.1:8000/api/v1/health/"
 SMOKE_LOGIN_URL="http://127.0.0.1:8000/api/v1/auth/login/"
-# The canonical demo credentials (the bootstrap substrate; see
-# scripts/bootstrap_demo_substrate.py). The smoke test is decisive:
-# a 401 here means the substrate is not seeded inside the container.
-SMOKE_LOGIN_BODY='{"email":"demo@ledgersg.sg","password":"demo1234pass"}'
+# P94: the smoke credentials are ENV-OVERRIDABLE with the canonical demo
+# defaults (the bootstrap substrate; see scripts/bootstrap_demo_substrate.py)
+# — a container stack seeded with different credentials needs no script
+# edit. The smoke test is decisive: a 401 here means the substrate is
+# not seeded (or the override is wrong).
+SMOKE_EMAIL="${SMOKE_EMAIL:-demo@ledgersg.sg}"
+SMOKE_PASSWORD="${SMOKE_PASSWORD:-demo1234pass}"
+SMOKE_LOGIN_BODY="$(printf '{"email":"%s","password":"%s"}' "$SMOKE_EMAIL" "$SMOKE_PASSWORD")"
 
 # Colors for output
 RED='\033[0;31m'
@@ -89,7 +97,29 @@ stack_down() {
     require_daemon
     log_header "STOPPING THE CONTAINED BACKEND STACK"
     compose_cmd down
-    log_success "the stack is down (volumes kept — re-init requires: docker compose down -v)"
+    log_success "the stack is down (volumes kept — a full re-provision is: $SCRIPT_NAME reinit)"
+}
+
+# P94: the documented re-provision footgun (down -v destroys the data
+# volumes and the initdb hook re-lands the schema on the next boot) made
+# DELIBERATE — one named command instead of a raw compose invocation an
+# agent must know to type.
+stack_reinit() {
+    require_daemon
+    log_header "RE-PROVISIONING THE CONTAINED BACKEND STACK (down -v + up)"
+    log_warning "this DESTROYS the postgres_data/redis_data volumes — the initdb hook re-lands the schema on boot"
+    compose_cmd down -v
+    compose_cmd up -d --wait
+    log_success "the stack is re-provisioned from database_schema.sql (both dev databases)"
+    log_info "Verify with: $SCRIPT_NAME health ; $SCRIPT_NAME smoke"
+}
+
+# P94: the database interaction path the docs teach, as a command.
+stack_db() {
+    require_daemon
+    local database="${1:-ledgersg_dev}"
+    log_info "psql into ledgersg_db — database: $database (Ctrl-D to exit)"
+    docker exec -it ledgersg_db psql -U ledgersg -d "$database"
 }
 
 stack_restart() {
@@ -153,19 +183,21 @@ run_smoke() {
 
 show_help() {
     cat << EOF
-LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.0.0
+LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.1.0
 
 USAGE:
     $SCRIPT_NAME [COMMAND]
 
 COMMANDS:
-    up                Boot the stack (db + redis + api + celery), --wait for health
+    up                Boot the stack (db + redis + api + celery worker + beat), --wait for health
     down              Stop the stack (volumes kept)
+    reinit            DESTROY the volumes and re-provision from database_schema.sql (down -v + up --wait)
+    db [DATABASE]     psql into ledgersg_db (default: ledgersg_dev; test_ledgersg_dev for the suite's DB)
     restart           Restart the services
     status            docker compose ps + the health check
     logs [SVC] [N]    Tail logs (default: all services, 50 lines)
-    health            tests/check_docker_health.py — all four services (exit 0/1/2)
-    smoke             health 200 + a demo-credential login roundtrip
+    health            tests/check_docker_health.py — all five services (exit 0/1/2)
+    smoke             health 200 + a login roundtrip (SMOKE_EMAIL/SMOKE_PASSWORD override the demo credentials)
     help              This help message
 
 CONTAINED SERVICES (frontend apps/web excluded — run it natively per DEPLOYMENT.md §9):
@@ -174,6 +206,7 @@ CONTAINED SERVICES (frontend apps/web excluded — run it natively per DEPLOYMEN
     redis   redis:7-alpine       cache + the celery queue
     api     built Dockerfile     Django on :8000 (manage.py check first — never migrate)
     celery  built Dockerfile     the task worker
+    beat    built Dockerfile     the DatabaseScheduler (the serving pair's other half, P94)
 
 EXIT CONTRACT (health/smoke):
     0 ok · 1 failed · 2 skipped (no docker daemon — not a failure, not a pass)
@@ -182,6 +215,8 @@ EXAMPLES (the AI-agent path):
     $SCRIPT_NAME up
     $SCRIPT_NAME health && $SCRIPT_NAME smoke
     $SCRIPT_NAME logs api 100
+    $SCRIPT_NAME db test_ledgersg_dev        # inspect the suite's database
+    $SCRIPT_NAME reinit                      # re-provision from the schema (DESTROYS data)
     $SCRIPT_NAME down
 
 FILES:
@@ -199,6 +234,8 @@ EOF
 case "${1:-}" in
     up)      stack_up ;;
     down)    stack_down ;;
+    reinit)  stack_reinit ;;
+    db)      shift; stack_db "${1:-}" ;;
     restart) stack_restart ;;
     status)  stack_status ;;
     logs)    stack_logs "${2:-}" "${3:-50}" ;;

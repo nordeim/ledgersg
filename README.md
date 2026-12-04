@@ -1,6 +1,6 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-2326%20passing%20(backend%201418%20%C2%B7%20web%20845%20%C2%B7%20e2e%2063)-success)]()
+[![Tests](https://img.shields.io/badge/tests-2331%20passing%20(backend%201423%20%C2%B7%20web%20845%20%C2%B7%20e2e%2063)-success)]()
 [![Security](https://img.shields.io/badge/security-audit%20findings%20closed-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
 [![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()
@@ -112,6 +112,19 @@ SQL-First • Service-Oriented • RLS-Enforced • Illuminated Carbon UI • IR
 | **Overall** | — | 🟢 **P0–P80 Remediated; all gates green (the zero-skip suite + the dead-seam + dead-contract + dead-settings + dead-migrations + dead-dependencies + dead-public-assets + dead-test-runner closures + the canonical-marker-backfill + sandbox-runbook-truth closures + the e2e run-stability + scratch-substrate-completeness + e2e mint-convention + canonical-profile + audit-orphan closures)** | See `docs/REMEDIATION_2026-11-21_REPORT.md`, `_P1…_P9_REPORT.md`, `docs/REMEDIATION_2026-11-22_P10_REPORT.md`, `docs/REMEDIATION_2026-11-23_P11_REPORT.md`, `docs/REMEDIATION_2026-11-23_P12_REPORT.md`, `docs/REMEDIATION_2026-11-24_P13_REPORT.md` and `docs/ledgersg-audit-report.md` |
 
 ### Latest Milestone
+
+#### 🎉 P94 Sprint: The Contained Backend Stack, Completed (Worker + Beat, the Anchors, the Restart Policies, the Agent Ergonomics) — 2026-12-04 (session 207/208)
+
+Source: `docs/REMEDIATION_PLAN_2026-12-04_P94.md` (validated against the codebase before execution — the four P93 surfaces re-audited, the RED preconditions verified, TDD RED-first). This sprint ran on the **surviving-stack path** with every P93 baseline number reproduced before any change — ZERO drift (pytest 1418 ×2 · vitest 845 · tsc 0 · eslint 0/0 · ruff 0 · mypy 596 · the p83 probe 9/9 · the env sweep zero-drift · mobile-nav 17/17) — no live product defect. NO Docker daemon exists in the authoring sandbox: the P93 honesty continues.
+
+- ✅ **P94-M1 (the headline): the celery serving pair completed.** `CELERY_BEAT_SCHEDULER` pins the DatabaseScheduler and DEPLOYMENT §10 documents worker + beat — the P93 compose shipped the worker only. The compose gains the **beat** service (the scheduler inherited, never overridden; depends_on db healthy) — the contained stack now matches the documented deployment shape.
+- ✅ **P94-M2: the env defined ONCE.** The P93 api/celery env blocks were line-identical copies (a third would have arrived with beat). The `x-backend-env` YAML anchor carries them; the P94 gate pins the deduplication statically (no literal credential lines in the service blocks) AND proves the anchor resolves (the parsed env carries the full contract for all three services).
+- ✅ **P94-M3: restart policies.** `restart: unless-stopped` on every service — a crash or host reboot no longer leaves the stack down; a deliberate `down` still sticks.
+- ✅ **P94-M4: the orchestrator's agent ergonomics.** `backend_api_service_docker.sh` v2.1.0: `reinit` (the down -v re-provision footgun made deliberate — one named command), `db [database]` (the psql exec into ledgersg_db the docs teach), and `SMOKE_EMAIL`/`SMOKE_PASSWORD` env overrides with the canonical demo defaults (no hardcoded credential literal).
+- ✅ **P94-M5: the initdb guard.** `docker-initdb/02-test-db.sh` fails fast with a clear message when the schema file is not mounted, and echoes the both-database landing (visible in `docker compose logs db`).
+- ✅ **P94-M6: the standing P94 gate** (`test_docker_backend_stack_p94.py` — 5 tests RED-first; the P93 gate's service-set constant moves with the truth — the living-contract convention). The corpus manifest MOVES (backend **1418 → 1423**, badge **2326 → 2331**; the six surfaces in the same commit).
+- ✅ **The register (the ninth sweep):** the SECURITY DEFINER read functions still honestly unmotivated; F-13 third-rail untouched; the live Docker build-and-boot proof registered for a daemon-equipped host.
+- ✅ **The gate (post-change)**: backend **1423P/0F/0S ×2** · vitest **845/845 (101 files)** (unchanged) · tsc 0 · eslint 0/0 · ruff 0 tree-wide · mypy **596/823** (the ratchet holds) · **e2e:full 63/63** (unchanged) · mobile-nav 17/17 + translate (the THIRTY-FIRST consecutive sprint, no TailwindCSS v4 bug) · the corpus-truth gate 4/4 (**1423 · 845 · 63 = 15+48 · badge 2331**) · the P94 gate 5/5 · the P93 gate 5/5 · the brief gate 4/4 · the schema-doc gate 4/4 · the p83 probe 9/9 · the env sweep zero drift · npm audit 0 + pip-audit 0 · 8 screenshots (768-775) pixel-verified via the canonical pair.
 
 #### 🎉 P93 Sprint: The Contained Backend Stack (the Docker Path Made Whole) — 2026-12-04 (session 205/206)
 
@@ -1050,13 +1063,13 @@ Source: the independent audit (`docs/ledgersg-audit-report.md`, every Critical/H
 
 ## 🧪 Test Suites & Execution
 
-LedgerSG employs comprehensive testing across multiple layers with **2,326 tests passing** (1418 backend + 845 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
+LedgerSG employs comprehensive testing across multiple layers with **2,331 tests passing** (1423 backend + 845 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
 
 ### Test Suite Breakdown
 
 | Suite | Count | Framework | Coverage | Status |
 |-------|-------|-----------|----------|--------|
-| **Backend Suite** | 1418 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
+| **Backend Suite** | 1423 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
 | **Frontend Unit Tests** | 795 passing (97 files) | Vitest + RTL | Components, hooks, pages, providers | ✅ 100% pass |
 | **Frontend Typecheck** | 0 errors | tsc --noEmit | All src + e2e + configs | ✅ Green |
 | **Frontend Coverage Gate** | thresholds at the measured floor | vitest --coverage | The honest ratchet (P10/M-13: the old 85% thresholds had never passed) | ✅ Green |
@@ -1083,7 +1096,7 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # 3. Run tests with reuse flags (ALWAYS these two)
 pytest --reuse-db --no-migrations -v
 
-# Expected output (post-2026-12-04 P93): 1418 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
+# Expected output (post-2026-12-04 P94): 1423 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
 # (1328 + the membership-cache batch's 5; bump scripts/status_manifest.json WITH any suite change)
 # (unchanged by P73 — the web dead-surface sprint touches no backend file)
 ```
@@ -1684,17 +1697,23 @@ that interact with the API directly — no frontend needed:
 ```bash
 cd apps/backend                            # the compose file lives here, not at the repo root
 ./backend_api_service_docker.sh up         # docker compose up -d --wait (boots + waits for health)
-./backend_api_service_docker.sh health     # all four services; exit 0 healthy / 1 unhealthy / 2 skipped (no daemon)
-./backend_api_service_docker.sh smoke      # health 200 + a demo-credential login roundtrip
+./backend_api_service_docker.sh health     # all five services; exit 0 healthy / 1 unhealthy / 2 skipped (no daemon)
+./backend_api_service_docker.sh smoke      # health 200 + a login roundtrip (SMOKE_EMAIL/SMOKE_PASSWORD override the demo credentials)
 ./backend_api_service_docker.sh logs api 100
-./backend_api_service_docker.sh down       # volumes kept (re-init after a schema change: down -v)
+./backend_api_service_docker.sh db test_ledgersg_dev   # psql into the container (default: ledgersg_dev)
+./backend_api_service_docker.sh reinit     # DESTROY the volumes + re-provision from the schema (deliberate, named)
+./backend_api_service_docker.sh down       # volumes kept (re-provision is: reinit)
 ```
 
 - **The health check** (`tests/check_docker_health.py`) sweeps the db +
-  redis + api + celery containers AND the API's own `/api/v1/health/`;
-  its `--self-test` mode runs the pure logic anywhere. The standing
-  stack gate (`tests/security/test_docker_backend_stack_p93.py`) pins
-  all four Docker surfaces to the repo's contracts.
+  redis + api + celery worker + beat containers AND the API's own
+  `/api/v1/health/`; its `--self-test` mode runs the pure logic
+  anywhere. The standing stack gates (`test_docker_backend_stack_p93.py`
+  + `test_docker_backend_stack_p94.py`) pin all the Docker surfaces to
+  the repo's contracts — including the serving pair (worker + beat, the
+  DatabaseScheduler inherited from `CELERY_BEAT_SCHEDULER`), the
+  `x-backend-env` anchor (the env defined once, never duplicated), and
+  the `restart: unless-stopped` policies on every service.
 - **The first boot** provisions both databases: `database_schema.sql`
   into `ledgersg_dev` (initdb), then `docker-initdb/02-test-db.sh`
   creates `test_ledgersg_dev` and loads the SAME schema — the pytest

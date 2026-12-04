@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""P93 backend-stack health check — all four contained services.
+"""P94 backend-stack health check — every contained service.
 
 Verifies the full Docker backend environment ``docker-compose.yml``
 boots: the ``ledgersg_db`` PostgreSQL container, the ``ledgersg_redis``
 container, the ``ledgersg_api`` HTTP endpoint (the real
-``/api/v1/health/`` contract from config/urls.py) and the
-``ledgersg_celery`` worker. Runs standalone
+``/api/v1/health/`` contract from config/urls.py), the
+``ledgersg_celery`` worker and — since P94 — the ``ledgersg_beat``
+scheduler (the serving pair's other half; the DatabaseScheduler is
+pinned by CELERY_BEAT_SCHEDULER in the settings). Runs standalone
 (``python tests/check_docker_health.py``) or through the orchestration
 script's ``health`` subcommand.
 
-Exit contract (deliberate — see docs/REMEDIATION_PLAN_2026-12-04_P93.md):
+Exit contract (deliberate — see docs/REMEDIATION_PLAN_2026-12-04_P94.md):
 
 * ``0``  — every service checked and healthy;
 * ``1``  — at least one service checked and UNHEALTHY;
@@ -42,6 +44,7 @@ DB_CONTAINER = "ledgersg_db"
 REDIS_CONTAINER = "ledgersg_redis"
 API_CONTAINER = "ledgersg_api"
 CELERY_CONTAINER = "ledgersg_celery"
+BEAT_CONTAINER = "ledgersg_beat"  # P94: the serving pair's other half
 
 
 @dataclass
@@ -124,13 +127,20 @@ def check_stack(client=None, api_url: str = API_URL) -> StackReport:
     is SKIP and the exit is 2 (never a partial verdict)."""
     report = StackReport()
     if client is None:
-        for name in (DB_CONTAINER, REDIS_CONTAINER, API_CONTAINER, CELERY_CONTAINER):
+        for name in (
+            DB_CONTAINER,
+            REDIS_CONTAINER,
+            API_CONTAINER,
+            CELERY_CONTAINER,
+            BEAT_CONTAINER,
+        ):
             report.results.append(CheckResult(name, None, "skipped — no docker client"))
         return report
     report.results.append(_container_state(client, DB_CONTAINER))
     report.results.append(_container_state(client, REDIS_CONTAINER))
     report.results.append(_container_state(client, API_CONTAINER))
     report.results.append(_container_state(client, CELERY_CONTAINER))
+    report.results.append(_container_state(client, BEAT_CONTAINER))
     report.results.append(_api_health(api_url))
     return report
 
@@ -172,6 +182,7 @@ def self_test() -> bool:
             REDIS_CONTAINER: FakeContainer("running", "healthy"),
             API_CONTAINER: FakeContainer("running", None),
             CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
         }
     )
     report = check_stack(healthy, api_url="http://127.0.0.1:9")  # :9 closed
@@ -207,7 +218,7 @@ def self_test() -> bool:
     if report.exit_code() != EXIT_UNHEALTHY:
         print("self-test FAIL: missing containers must map to exit 1")
         return False
-    print("self-test PASS — the four-service sweep, the exit mapping and "
+    print("self-test PASS — the five-service sweep, the exit mapping and "
           "the daemonless skip all behave")
     return True
 

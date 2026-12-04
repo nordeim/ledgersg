@@ -1,8 +1,24 @@
+# P94: the shared backend environment lives ONCE (a YAML anchor) — the
+# P93 api/celery blocks were line-identical copies and a third would
+# have arrived with beat. The anchor resolves at parse time; the P94
+# stack gate asserts the resolved contract AND the deduplication.
+x-backend-env: &backend-env
+  DEBUG: "true"
+  SECRET_KEY: "django-insecure-development-key-change-in-production"
+  DB_NAME: ledgersg_dev
+  DB_USER: ledgersg
+  DB_PASSWORD: ledgersg_secret_to_change
+  DB_HOST: db
+  DB_PORT: "5432"
+  REDIS_URL: "redis://redis:6379/0"
+  DJANGO_SETTINGS_MODULE: config.settings.development
+
 services:
   # PostgreSQL 16 Database
   db:
     image: postgres:16-alpine
     container_name: ledgersg_db
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ledgersg_dev
       POSTGRES_USER: ledgersg
@@ -33,6 +49,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: ledgersg_redis
+    restart: unless-stopped
     ports:
       - "6379:6379"
     volumes:
@@ -49,16 +66,9 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: ledgersg_api
+    restart: unless-stopped
     environment:
-      DEBUG: "true"
-      SECRET_KEY: "django-insecure-development-key-change-in-production"
-      DB_NAME: ledgersg_dev
-      DB_USER: ledgersg
-      DB_PASSWORD: ledgersg_secret_to_change
-      DB_HOST: db
-      DB_PORT: "5432"
-      REDIS_URL: "redis://redis:6379/0"
-      DJANGO_SETTINGS_MODULE: config.settings.development
+      <<: *backend-env
     ports:
       - "8000:8000"
     volumes:
@@ -81,16 +91,9 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: ledgersg_celery
+    restart: unless-stopped
     environment:
-      DEBUG: "true"
-      SECRET_KEY: "django-insecure-development-key-change-in-production"
-      DB_NAME: ledgersg_dev
-      DB_USER: ledgersg
-      DB_PASSWORD: ledgersg_secret_to_change
-      DB_HOST: db
-      DB_PORT: "5432"
-      REDIS_URL: "redis://redis:6379/0"
-      DJANGO_SETTINGS_MODULE: config.settings.development
+      <<: *backend-env
     volumes:
       - .:/app
     depends_on:
@@ -100,6 +103,26 @@ services:
         condition: service_healthy
     command: >
       sh -c "celery -A config worker -l info"
+
+  # Celery Beat Scheduler (P94: the serving pair's other half — the
+  # DatabaseScheduler is pinned by CELERY_BEAT_SCHEDULER in the settings
+  # and is inherited here, never overridden; DEPLOYMENT §10 documents
+  # worker + beat as the deployment shape).
+  beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ledgersg_beat
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c "celery -A config beat -l info"
 
 volumes:
   postgres_data:

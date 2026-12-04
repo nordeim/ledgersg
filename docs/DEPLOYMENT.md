@@ -400,7 +400,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-04 P93): 1418 passed, 0 failed, 0 skipped
+# expected (post-2026-12-04 P94): 1423 passed, 0 failed, 0 skipped
 # (1328 + the membership-cache batch's 5; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1273,19 +1273,30 @@ email tasks unwired and rely on the UI/Peppol channels.
 `apps/backend/backend_api_service_docker.sh` ship the CONTAINED backend
 environment — PostgreSQL (BOTH dev databases: `ledgersg_dev` AND
 `test_ledgersg_dev`, the P62 both-databases doctrine; the SQL-First
-schema loads via the initdb hook), Redis, the Django API and the celery
-worker — with the frontend `apps/web` deliberately excluded (run it
-natively per §9). The orchestration script is the agent-facing entry:
+schema loads via the initdb hook), Redis, the Django API and the FULL
+celery serving pair (worker + beat — P94 completed the pair; the
+DatabaseScheduler is pinned by `CELERY_BEAT_SCHEDULER` and inherited,
+never overridden) — with the frontend `apps/web` deliberately excluded
+(run it natively per §9). The orchestration script is the agent-facing
+entry:
 
 ```bash
 cd apps/backend                            # the compose file lives here, not at the repo root
 ./backend_api_service_docker.sh up         # boots + waits for the healthchecks
-./backend_api_service_docker.sh health     # all four services (exit 0 healthy / 1 unhealthy / 2 skipped — no daemon)
-./backend_api_service_docker.sh smoke      # health 200 + a demo-credential login roundtrip
+./backend_api_service_docker.sh health     # all five services (exit 0 healthy / 1 unhealthy / 2 skipped — no daemon)
+./backend_api_service_docker.sh smoke      # health 200 + a login roundtrip (SMOKE_EMAIL/SMOKE_PASSWORD override the demo credentials)
 ./backend_api_service_docker.sh logs api 100
 ./backend_api_service_docker.sh status     # compose ps + health
-./backend_api_service_docker.sh down       # volumes kept (re-init: down -v)
+./backend_api_service_docker.sh db test_ledgersg_dev   # psql into the container (default: ledgersg_dev)
+./backend_api_service_docker.sh reinit     # DESTROY the volumes + re-provision from the schema (deliberate, named)
+./backend_api_service_docker.sh down       # volumes kept (re-provision is: reinit)
 ```
+
+Every service carries `restart: unless-stopped` (P94) — a crash or a
+host reboot no longer leaves the stack down; a deliberate `down` sticks.
+The backend env is defined ONCE via the `x-backend-env` YAML anchor
+(P94) — the api/celery/beat blocks cannot drift apart (the P94 stack
+gate pins both the deduplication and the resolved contract).
 
 - **Both dev databases**: the first boot loads `database_schema.sql` into
   `ledgersg_dev` (the initdb hook) and then `docker-initdb/02-test-db.sh`
@@ -1588,6 +1599,51 @@ pixel-verified via the canonical pair. The P92 register: the SECURITY
 DEFINER read functions (still honestly unmotivated — the sixth
 consecutive re-verification) + the standing F-13 remainder
 (lfs/archive/submodule — the third-rail class).
+
+This revision
+(2026-12-04, session 207/208 / P94) was verified on the SURVIVING-STACK
+path (PG/Redis/both dev servers up, both databases at the full P93
+state; every P93 baseline number reproduced BEFORE any change: pytest
+1418 ×2 · vitest 845/845 · tsc 0 · eslint 0/0 · ruff 0 tree-wide · mypy
+596/823 · the p83 probe 9/9 · the env sweep zero-drift · mobile-nav
+17/17 — no live product defect; NO Docker daemon in the sandbox — the
+P93 honesty continues). The P94 sprint (THE CONTAINED BACKEND STACK,
+COMPLETED — the improvement brief over the P93 Docker surfaces): the
+P93 stack shipped HALF the documented celery serving pair (the worker
+only, while CELERY_BEAT_SCHEDULER pins the DatabaseScheduler and §10
+documents worker + beat), duplicated the env blocks line-identically,
+carried no restart policies, and the orchestrator taught three
+workflows it could not command. The fixes (TDD RED-first — the NEW
+standing gate `tests/security/test_docker_backend_stack_p94.py`, 5
+tests; the P93 gate's service-set constant moves with the truth — the
+living-contract convention): the compose gains the beat service (the
+DatabaseScheduler inherited, never overridden), the `x-backend-env`
+anchor (pinned statically: no literal credential lines in the service
+blocks; the parsed env resolves to the full contract for
+api/celery/beat), `restart: unless-stopped` on all five services; the
+health check sweeps ledgersg_beat (5 containers + the API HTTP check;
+the five-service self-test fixtures); the orchestrator v2.1.0 gains
+reinit (down -v + up --wait), db (the psql exec), and
+SMOKE_EMAIL/SMOKE_PASSWORD env overrides; the initdb bootstrap guards
+the schema file and echoes the both-database landing. The corpus
+manifest MOVES (backend 1418 → **1423**, badge 2326 → **2331** — the
+P94 gate's 5 tests; the plan's 2328 figure was an arithmetic slip, the
+manifest's own badge_total computes 2331; the six surfaces in the same
+commit). No API-surface change; no schema change (v1.2.5 stands). The
+gate after the change: pytest **1423P/0F/0S ×2** · vitest **845/845**
+[unchanged] · tsc 0 · eslint 0/0 · ruff 0 tree-wide · mypy 596/823 [the
+ratchet holds] · **e2e:full 63/63** [unchanged] · mobile-nav 17/17 +
+translate re-proven POST-change (the THIRTY-FIRST consecutive sprint,
+no TailwindCSS v4 bug) · the corpus gate 4/4 · the P94 gate 5/5 · the
+P93 gate 5/5 · the brief gate 4/4 · the schema-doc gate 4/4 · the
+runbook truth gate 5/5 · the p83 probe 9/9 · the env sweep zero drift ·
+npm audit 0 + pip-audit 0 · 8 screenshots (768-775) pixel-verified via
+the canonical pair. The P95 register: the SECURITY DEFINER read
+functions (still honestly unmotivated — the ninth consecutive
+re-verification) + the standing F-13 remainder (lfs/archive/submodule —
+the third-rail class) + the live Docker build-and-boot proof on a
+daemon-equipped host (the static/stack-gate verification is the current
+ceiling).
 
 This revision
 (2026-12-04, session 205/206 / P93) was verified on the SURVIVING-STACK

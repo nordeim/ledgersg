@@ -2,6 +2,54 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-04 — P94 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P93 and the README status table for the
+live numbers. P94 was THE CONTAINED BACKEND STACK, COMPLETED — the
+improvement brief over the P93 Docker surfaces, on the SURVIVING-STACK
+re-entry (every P93 baseline number reproduced BEFORE any change — pytest
+1418 x2 · vitest 845/845 · tsc 0 · eslint 0/0 · ruff 0 tree-wide · mypy
+596/823 · the p83 probe 9/9 · the env sweep zero-drift · mobile-nav
+17/17 — no live product defect; NO Docker daemon in the sandbox — the
+P93 honesty continues): (1) the compose shipped HALF the documented
+celery serving pair — the worker only — while CELERY_BEAT_SCHEDULER
+pins the DatabaseScheduler and DEPLOYMENT §10 documents worker + beat;
+(2) the api/celery env blocks were line-identical duplicates; (3) no
+restart policy on any service; (4) the orchestrator taught three
+workflows it could not command (the down -v re-provision footgun, the
+psql-into-the-container path, and hardcoded smoke credentials). The
+fixes (TDD RED-first — the NEW standing gate
+tests/security/test_docker_backend_stack_p94.py, 5 tests; the P93
+gate's service-set constant moves with the truth — the living-contract
+convention): the compose gains the beat service (the DatabaseScheduler
+inherited, never overridden — the gate forbids a --scheduler override),
+the x-backend-env anchor (pinned statically: the raw service blocks
+carry no literal credential lines AND the parsed env resolves to the
+full contract for api/celery/beat), restart: unless-stopped on all five
+services; the health check sweeps ledgersg_beat (5 containers + the
+API HTTP check; the five-service self-test fixtures); the orchestrator
+v2.1.0 gains reinit (down -v + up --wait — the footgun made deliberate)
+and db (the psql exec into ledgersg_db, database argument) and
+SMOKE_EMAIL/SMOKE_PASSWORD env overrides with the canonical defaults;
+the initdb bootstrap guards the schema file (the missing mount fails
+fast) and echoes the both-database landing. The agent path: up / health
+/ smoke / db test_ledgersg_dev / reinit / down. The corpus manifest
+MOVES (backend 1418 → 1423, badge 2326 → 2331 — the P94 gate's 5 tests;
+the plan's 2328 was an arithmetic slip, the manifest computes 2331; the
+six surfaces in the same commit). No API-surface change; no schema
+change (v1.2.5 stands). The gate: pytest 1423P/0F/0S x2 · vitest
+845/845 [unchanged] · tsc 0 · eslint 0/0 · ruff 0 tree-wide · mypy
+596/823 [the ratchet holds] · e2e:full 63/63 [unchanged] · mobile-nav
+17/17 + translate re-proven POST-change [the THIRTY-FIRST consecutive
+sprint, NO TailwindCSS v4 bug] · the corpus gate 4/4 · the P94 gate
+5/5 · the P93 gate 5/5 · the brief gate 4/4 · the schema-doc gate 4/4 ·
+the runbook truth gate 5/5 · the p83 probe 9/9 · the env sweep zero
+drift · npm audit 0 + pip-audit 0 · 8 screenshots (768-775)
+pixel-verified via the canonical pair. The P95 register: the SECURITY
+DEFINER read functions [still honestly unmotivated — the ninth
+consecutive re-verification] + the standing F-13 remainder
+[lfs/archive/submodule — the third-rail class] + the live Docker
+build-and-boot proof on a daemon-equipped host.
+
 Current Status (2026-12-04 — P93 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P92 and the README status table for the
 live numbers. P93 was THE CONTAINED BACKEND STACK — the Docker path made
