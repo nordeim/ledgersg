@@ -250,7 +250,8 @@ ever ran `manage.py migrate` historically carries extra legacy rows in
 ```bash
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
-# 30
+# 31 (30 product tables + the 1 domain view — the P91 gate derives this
+# from the schema file; the §4 prose above states the same count)
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.columns WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND data_type='numeric' AND numeric_precision=19 AND numeric_scale=4;"
 # 47
@@ -399,7 +400,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-04 P89): 1405 passed, 0 failed, 0 skipped
+# expected (post-2026-12-04 P91): 1409 passed, 0 failed, 0 skipped
 # (1328 + the membership-cache batch's 5; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1304,6 +1305,11 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #   v1.2.3   → apply §19 (the SECURITY DEFINER writer + the INSERT policy
 #              drop, v1.2.4 — the full write-surface closure; the emission
 #              layer calls audit.append_event through AuditEventLog.emit)
+#   v1.2.4   → apply §20 (the email-token invitations, v1.2.5 —
+#              core.email_invitation + the partial unique index + the
+#              §17b RLS policy set; idempotent — safe to re-run on any
+#              post-§17 host; P91 closed the ladder row the P89 sprint
+#              never added)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
@@ -1501,6 +1507,55 @@ gate 4/4 · the p83 probe 9/9 · the env sweep zero drift · npm audit 0
 canonical pair. The P91 register: the SECURITY DEFINER read functions
 (still honestly unmotivated — re-verified again this session) + the
 standing F-13 remainder (lfs/archive/submodule — the third-rail class).
+
+This revision
+(2026-12-04, session 201/202 / P91) was verified on a FULL-WIPE host
+(every layer rebuilt per §2-§11 — PG 17 via docs/setup_pg_z.sh, the
+roles + both databases + the SQL-First schema [measured live: 31
+objects / 103 policies in the seven domain schemas on a fresh v1.2.5
+load, exactly what §4's prose states], Redis 7.2.5 from source +PONG,
+the venv, node_modules, chromium-1208, both dev servers, the canonical
+bootstrap substrate) and every P90 baseline number reproduced BEFORE
+any change (pytest 1405 ×2 · vitest 845/845 · e2e:full 63/63 · tsc 0 ·
+eslint 0/0 · ruff 0 tree-wide · mypy 596/823 · the p83 probe 9/9 · the
+env sweep zero-drift) — no live product defect. The P91 sprint (the
+SCHEMA-VERSION LADDER REPAIR — the P89 sprint added §20 and stamped
+the changelog + banner v1.2.5 but never moved the P65 version-gate
+pin, so the header box stayed at "Version: 1.2.4", the pin test
+asserted 1.2.4 itself, and §13's upgrade ladder stopped at v1.2.4: a
+production host following §13 verbatim had NO documented path to the
+email_invitation table): the version-gate test rewritten to DERIVE the
+expected header version from the schema file's own changelog (the
+drift class made structurally impossible — RED first, the header
+fixed to 1.2.5, GREEN) + §13's ladder gains the v1.2.4 → §20 (v1.2.5)
+row + §4's verify comment corrected to the true fresh-load count (31
+— the prose already said 31, the code-block comment said 30) + the
+sandbox runbook's stale 30-tables/99-policies pair corrected to the
+live 31-objects/103-policies + the runbook's sequential-probe row
+extended with the translate probe (the P91 session's own live race
+observation) + the NEW standing gate
+`tests/security/test_no_schema_doc_drift_p91.py` (4 tests, RED-first:
+the schema-count surfaces pinned to DERIVED numbers — the table/view
+counts from the schema file's own CREATE statements, the policy count
+from the live pg_policies, the ladder row from the changelog's latest
+version — the P84 corpus-truth doctrine applied to the schema-count
+class). The corpus manifest MOVES this sprint (the first movement
+since P89): backend 1405 → **1409** (the new gate's 4 tests), badge
+2313 → **2317**, the six surfaces moved in the same commit per the
+P84 doctrine. No API-surface change; the schema change is
+truth-restoring only (the header now agrees with the changelog +
+banner; no SQL bytes changed). The gate after the change: backend
+**1409P/0F/0S ×2** · vitest **845/845** (unchanged) · tsc 0 · eslint
+0/0 · ruff 0 tree-wide · mypy 596/823 (the ratchet holds) ·
+**e2e:full 63/63** (unchanged) · mobile-nav 17/17 + translate
+re-proven POST-change (the TWENTY-EIGHTH consecutive sprint, no
+TailwindCSS v4 bug) · the corpus gate 4/4 (the manifest moved WITH
+the surfaces) · the schema-doc gate 4/4 · the p83 probe 9/9 · the env
+sweep zero drift · npm audit 0 + pip-audit 0 · 8 screenshots (720-727)
+pixel-verified via the canonical pair. The P92 register: the SECURITY
+DEFINER read functions (still honestly unmotivated — the sixth
+consecutive re-verification) + the standing F-13 remainder
+(lfs/archive/submodule — the third-rail class).
 
 This revision
 (2026-12-04, session 193/194 / P87) was verified on a FULLY-REBUILT

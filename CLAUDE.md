@@ -1,9 +1,66 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.88.0
+> **Version**: 2.89.0
 > **Last Updated**: 2026-12-04
-> **Status**: P90 Remediated 🟢 (the P90 headline — THE E2E
+> **Status**: P91 Remediated 🟢 (the P91 headline — THE SCHEMA-VERSION
+> LADDER REPAIR, a genuine product-truth defect the last five sprints
+> walked past, found live on the P91 session's FULL-WIPE rebuild: the P89
+> sprint added the schema §20 block and stamped the changelog + banner
+> v1.2.5 but never moved the P65 version-gate pin — so the schema file's
+> header box stayed at "Version: 1.2.4", the version-gate test
+> (test_schema_gates_p18.py) ASSERTED 1.2.4 itself [the gate was
+> structurally preventing the header from catching up with the changelog
+> — green while the ladder was broken], and DEPLOYMENT §13's upgrade
+> ladder stopped at v1.2.4: a production host following §13 verbatim had
+> NO documented path to the core.email_invitation table [the P89
+> invitations feature would 500 on the first invite after upgrade]. The
+> fix, TDD RED-first: the version-gate test rewritten to DERIVE the
+> expected header version from the file's own changelog [the drift class
+> made structurally impossible — the P82 fix-at-source precedent]; RED
+> proven (header 1.2.4 vs changelog v1.2.5), the header fixed to 1.2.5,
+> GREEN 7/7; §13's ladder gains the v1.2.4 → §20 (v1.2.5) row] + THE
+> SCHEMA-DOC-TRUTH STANDING GATE [tests/security/test_no_schema_doc_drift_p91.py
+> — 4 tests RED-first, the P84 corpus-truth doctrine applied to the
+> schema-count class: DEPLOYMENT §4's verify comment pinned to the DERIVED
+> fresh-load count [the prose said 31, the code-block comment said 30 —
+> measured live: 31 on a schema-load-only host], §13's ladder pinned to
+> the changelog's latest version, the sandbox runbook's §3 verify
+> comments + §0 convention 6 pinned to the live counts [the stale
+> 30-tables/99-policies pair → the measured 31 objects / 103 policies —
+> the P89 §17b policy set had aged the 99 by one sprint], the policy
+> count read LIVE from pg_policies] + the runbook's sequential-probe row
+> extended with the translate probe [the P91 session's own live race
+> observation: the mid-flight interpolation check FAILED under a
+> concurrent pytest+vitest load, PASSED sequential with mid-flight 7 —
+> the documented shape, one probe the row didn't name]. The environment:
+> the FULL-WIPE rebuild (every layer from §2-§11: PG 17 via
+> setup_pg_z.sh, roles + both databases + the schema [measured live: 31
+> objects / 103 policies on a fresh v1.2.5 load], Redis 7.2.5 +PONG, the
+> venv, node_modules, chromium-1208, both dev servers, the canonical
+> bootstrap substrate); every P90 baseline number reproduced BEFORE any
+> change (pytest 1405 x2 · vitest 845/845 · e2e:full 63/63 · tsc 0 ·
+> eslint 0/0 · ruff 0 tree-wide · mypy 596/823 · the p83 probe 9/9 · the
+> env sweep zero-drift) — no live product defect. No API-surface change;
+> the schema change is truth-restoring only (the header now agrees with
+> the changelog + banner; no SQL bytes moved). The corpus manifest MOVES
+> this sprint (the first movement since P89): backend 1405 → 1409 [the
+> new gate's 4 tests] · badge 2313 → 2317, the six surfaces moved in the
+> same commit (the P84 doctrine at a suite-count change). The gate after
+> the change: pytest 1409P/0F/0S x2 · vitest 845/845 [unchanged] · tsc 0
+> · eslint 0/0 · ruff 0 tree-wide · mypy 596/823 [the ratchet holds] ·
+> e2e:full 63/63 [unchanged] · mobile-nav 17/17 + translate re-proven
+> POST-change [the TWENTY-EIGHTH consecutive sprint, NO TailwindCSS v4
+> bug] · the corpus gate 4/4 [the manifest moved WITH the surfaces] ·
+> the schema-doc gate 4/4 · the p83 probe 9/9 · the env sweep zero drift
+> · npm audit 0 + pip-audit 0 · 8 screenshots (720-727) pixel-verified
+> via the canonical pair. The P92 register: the SECURITY DEFINER read
+> functions [still honestly unmotivated — re-verified for the SIXTH
+> consecutive sprint: every audit.event_log reference is an .emit
+> writer; no endpoint reads the audit log; all membership reads are
+> org-scoped RLS reads] + the standing F-13 remainder
+> [lfs/archive/submodule — the third-rail class].)
+> **Status (prior)**: P90 Remediated 🟢 (the P90 headline — THE E2E
 > ROW-SCOPING HARDENING + the dead-var/scaffold/docs-truth HYGIENE
 > BATCH: the full-sprint audit's own four finds, all in the
 > test/scaffold/docs trees, ZERO product-code changes — the honest shape

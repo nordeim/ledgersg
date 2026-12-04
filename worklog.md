@@ -1,5 +1,97 @@
 # LedgerSG — Worklog
 
+## 2026-12-04 — Session 201/202 / P91 — The Schema-Version Ladder Repair + The Schema-Doc-Truth Standing Gate
+
+**The environment (the FULL-WIPE rebuild):** every layer rebuilt per
+DEPLOYMENT §2-§11 on a fresh clone — PG 17 via `docs/setup_pg_z.sh`
+(rootless, the deb cache re-extracted), the roles + BOTH databases + the
+SQL-First schema (measured live on the fresh v1.2.5 load: **31 objects /
+103 policies** in the seven domain schemas — exactly what §4's prose
+states), Redis 7.2.5 built from source (+PONG), the backend venv,
+node_modules, chromium-1208 matching `@playwright/test` 1.58.2, both dev
+servers via `scripts/daemonize.py`, the canonical bootstrap substrate.
+Every P90 baseline number reproduced BEFORE any change: pytest **1405
+×2** (94.4s + 109.9s) · vitest **845/845 (101 files)** · e2e:full
+**63/63 (5.5m)** · tsc 0 · eslint **0/0** · ruff **0 tree-wide** · mypy
+**596/823** · the p83 probe **9/9** · the env sweep **zero-drift** ·
+npm audit 0 + pip-audit 0 — no live product defect.
+
+**The audit's headline (a genuine product-truth defect five sprints
+walked past): the broken schema-version ladder.** The P89 sprint added
+the §20 block and stamped the changelog + banner **v1.2.5** but never
+moved the P65 version-gate pin: the schema file's header box stayed at
+`Version:    1.2.4`, the version-gate test
+(`tests/security/test_schema_gates_p18.py:57`) **asserted 1.2.4
+itself** — the gate was structurally preventing the header from
+catching up with the changelog (the suite green while the ladder was
+broken) — and DEPLOYMENT §13's upgrade ladder stopped at
+`v1.2.3 → §19 (v1.2.4)`: a production host following §13 verbatim had
+**no documented path** to the `core.email_invitation` table (the P89
+invitations feature would 500 on the first invite after upgrade).
+
+**P91-T1 — the version-gate repair (TDD RED-first, the headline):**
+`test_schema_version_bumped_to_v1_2_4` rewritten IN PLACE as
+`test_schema_version_header_matches_latest_changelog` — it derives the
+LATEST `vX.Y.Z (date)` entry from the file's own VERSION CHANGELOG and
+asserts the header carries it (derived, not pinned — the next schema
+sprint cannot miss the move again; the P82 fix-at-source precedent).
+**RED proven** on the current tree (header 1.2.4 vs changelog v1.2.5,
+the message naming both), the header box fixed to **1.2.5**, **GREEN
+7/7** — the schema file's three version surfaces agree for the first
+time since P89. No SQL bytes changed (truth-restoring only).
+
+**P91-T2 — the schema-doc-truth standing gate (RED-first):** new
+`tests/security/test_no_schema_doc_drift_p91.py` — 4 tests applying the
+P84 corpus-truth doctrine to the schema-count class, all numbers
+DERIVED (the table/view counts from the schema file's own CREATE
+statements; the policy count read LIVE from `pg_policies`; the ladder
+row from the changelog's latest version): DEPLOYMENT §4's verify
+comment (the prose said 31, the code-block comment said 30 — measured
+live: 31), §13's ladder reaching the latest version, the sandbox
+runbook's §3 comments + §0 convention 6 (the stale 30-tables/99-policies
+pair → the measured 31 objects / 103 policies). **RED 4/4 → the doc
+fixes → GREEN 4/4.**
+
+**P91-T3 — the runbook race-row extension:** §9's sequential-probe row
+now names the translate probe — the session's own live observation
+(the mid-flight interpolation check FAILED under the concurrent
+baseline suites, PASSED sequential with mid-flight 7; the open
+contract, the transition-property contract and the Escape close all
+green) — the documented race shape, one probe the row didn't name.
+
+**P91-T4 — the corpus manifest MOVES (the first movement since P89):**
+backend **1405 → 1409** (the new gate's 4 tests), badge **2313 →
+2317**; `scripts/status_manifest.json` + the six pinned surfaces moved
+in the same commit (the README intro/badge/comment/Backend-Suite row,
+the PAD Test-Coverage row, DEPLOYMENT §7's comment — the corpus gate
+green).
+
+**P91-T5 — the docs batch:** DEPLOYMENT §13's ladder row + §4's
+comment + §16's P91 entry; the sandbox runbook's §0/§3/§8/§9 (the
+post-P91 readiness numbers + the race row); CLAUDE 2.89.0; AGENTS P91
+status block; README P91 milestone row; the API guide 3.25.0 + the P91
+addendum (the honest statement: NO API-surface change; the §13 ladder
+note for deployment administrators); both posters (1409/2317/91 + the
+P91 lines); session_202; the `.env.example` sweep re-verification —
+zero drift, no new keys.
+
+**The gate (post-change):** pytest **1409P/0F/0S ×2** · vitest
+**845/845** (unchanged) · tsc 0 · eslint 0/0 · ruff 0 tree-wide · mypy
+**596/823** (the ratchet holds) · e2e:full **63/63** (unchanged) ·
+mobile-nav **17/17** + translate re-proven POST-change (the
+TWENTY-EIGHTH consecutive sprint, NO TailwindCSS v4 bug) · the
+corpus-truth gate 4/4 (the manifest moved WITH the surfaces) · the
+schema-doc gate 4/4 · the runbook truth gate 5/5 · the p83 probe 9/9 ·
+the env sweep zero drift · npm audit 0 + pip-audit 0 · 8 screenshots
+(720-727) pixel-verified via the canonical pair.
+
+**The P92 register (handed forward):** the SECURITY DEFINER read
+functions (still honestly unmotivated — the sixth consecutive
+re-verification: every `audit.event_log` reference is an `.emit`
+writer; no endpoint reads the audit log; all membership reads are
+org-scoped RLS reads) + the standing F-13 remainder (lfs/archive/
+submodule — the third-rail class).
+
 ## 2026-12-04 — Session 199/200 / P90 — The E2e Row-Scoping Hardening + The Dead-Var/Scaffold/Docs-Truth Hygiene Batch
 
 **The environment (the SURVIVING-DATA recovery path):** the recycle wiped

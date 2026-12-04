@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (1405P/0F/0S), web vitest (845/845), the Playwright e2e
+backend pytest (1409P/0F/0S), web vitest (845/845), the Playwright e2e
 (63/63), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -49,7 +49,8 @@ first — they are the mistakes that repeat.
 5. **`pytest --create-db` wipes the test DB** — after any `--create-db`,
    reload `database_schema.sql` into `test_ledgersg_dev` (documented in
    pytest.ini's own comment).
-6. **The schema count is 30 tables / 99 policies** in the seven domain
+6. **The schema count is 30 product tables + 1 domain view (the §3
+   information_schema query prints 31) / 103 policies** in the seven domain
    schemas (`core,coa,gst,journal,invoicing,banking,audit`). Verify after
    every load; a lower count means the load hit the wrong database or a
    later DROP landed between your load and the suite run.
@@ -150,9 +151,9 @@ psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # the verification (DEPLOYMENT §4's own numbers):
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
-# 30
+# 31 (30 product tables + the 1 domain view — P91)
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -tAc "SELECT count(*) FROM pg_policies;"
-# 99
+# 103 (the P89 §17b policy set included — P91)
 ```
 
 The schema file's §15 provisions `ledgersg_app` itself with the
@@ -280,16 +281,16 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 1405 passed, 0 failed, 0 skipped (post-P89)
+.venv/bin/python -m pytest -q        # 1409 passed, 0 failed, 0 skipped (post-P91)
 
 cd ../web
-npx vitest run                       # 845 passed (101 files) (post-P89)
+npx vitest run                       # 845 passed (101 files) (post-P91)
 npx tsc --noEmit && npx eslint .     # 0 / 0
 
 cd /home/z/my-project/ledgersg
 node scripts/mobile-nav-audit.js     # 17/17 passed
 node scripts/translate-probe-session53.js   # PROBE PASS
-apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # 596/823 OK (post-P89)
+apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # 596/823 OK (post-P91)
 apps/backend/.venv/bin/python scripts/env_example_sweep.py  # zero drift
 ```
 
@@ -321,7 +322,7 @@ pkill -f "runserver 127.0.0.1:8001"
 | `Executable doesn't exist ... chromium_headless_shell-1208` | cached chromium older than `@playwright/test` | `npx playwright install chromium` (after `npm install`) |
 | backend 500s with `tenant_context_error` | Redis not running | §4 start + PING check |
 | `database "test_ledgersg_dev" already exists` prompt on `manage.py test` | that runner is not this repo's (P79 deleted it) | use `pytest` only, per DEPLOYMENT §7 |
-| p53/p54/p55 probe FAIL that passes on re-run | probe raced a concurrent suite | re-run sequentially; never overlap with suites |
+| p53/p54/p55 probe FAIL that passes on re-run | probe raced a concurrent suite | re-run sequentially; never overlap with suites — and the SAME shape applies to `scripts/translate-probe-session53.js` (observed live at P91: the mid-flight interpolation check failed under a concurrent pytest+vitest load, PASSed sequential with mid-flight 7) |
 | setup script says running but connect fails | stale `pg/data` half-alive | stop, `rm -rf pg/data`, re-run `docs/setup_pg_z.sh` |
 | dev servers died between tool calls (curl 000 / connection refused) | a bare `nohup ... & disown` is reaped with the tool call's process group on the full-wipe host class (P87's live lesson) | start both via `python3 scripts/daemonize.py <name> <log> <cwd> <cmd...>` — the double-fork + setsid survives; pg_ctl/redis-server daemons were never affected |
 | `test_sweep_iterates_every_org` (the P83 overdue test) fails between 16:00 UTC and midnight UTC | the date-line window: fixtures on `date.today()` (UTC+8) vs the task's UTC filter (P84, fixed) | already fixed in-tree — if it fails again, the `_today()` derivation was reverted; never reintroduce `date.today()` |

@@ -1,6 +1,6 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-2313%20passing%20(backend%201405%20%C2%B7%20web%20845%20%C2%B7%20e2e%2063)-success)]()
+[![Tests](https://img.shields.io/badge/tests-2317%20passing%20(backend%201409%20%C2%B7%20web%20845%20%C2%B7%20e2e%2063)-success)]()
 [![Security](https://img.shields.io/badge/security-audit%20findings%20closed-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
 [![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()
@@ -112,6 +112,16 @@ SQL-First • Service-Oriented • RLS-Enforced • Illuminated Carbon UI • IR
 | **Overall** | — | 🟢 **P0–P80 Remediated; all gates green (the zero-skip suite + the dead-seam + dead-contract + dead-settings + dead-migrations + dead-dependencies + dead-public-assets + dead-test-runner closures + the canonical-marker-backfill + sandbox-runbook-truth closures + the e2e run-stability + scratch-substrate-completeness + e2e mint-convention + canonical-profile + audit-orphan closures)** | See `docs/REMEDIATION_2026-11-21_REPORT.md`, `_P1…_P9_REPORT.md`, `docs/REMEDIATION_2026-11-22_P10_REPORT.md`, `docs/REMEDIATION_2026-11-23_P11_REPORT.md`, `docs/REMEDIATION_2026-11-23_P12_REPORT.md`, `docs/REMEDIATION_2026-11-24_P13_REPORT.md` and `docs/ledgersg-audit-report.md` |
 
 ### Latest Milestone
+
+#### 🎉 P91 Sprint: The Schema-Version Ladder Repair (the P89 Version-Gate Move That Never Happened) + the Schema-Doc-Truth Standing Gate — 2026-12-04 (session 201/202)
+
+Source: `docs/REMEDIATION_PLAN_2026-12-04_P91.md` (validated against the codebase before execution — every finding verified live, RED proven). This sprint ran on a **FULL-WIPE rebuild** (every layer from DEPLOYMENT §2-§11: PG 17 via `setup_pg_z.sh`, roles + both databases + the schema [measured live: 31 objects / 103 policies on a fresh v1.2.5 load], Redis 7.2.5 from source, the venv, node_modules, chromium-1208, both dev servers, the canonical bootstrap substrate) with every P90 baseline number reproduced before any change — ZERO drift (pytest 1405 ×2 · vitest 845 · e2e:full 63/63 · tsc 0 · eslint 0/0 · ruff 0 · mypy 596 · the p83 probe 9/9 · the env sweep zero-drift) — no live product defect.
+
+- ✅ **P91-M1 (the headline): the schema-version ladder repair.** The P89 sprint added the schema §20 block and stamped the changelog + banner **v1.2.5** but never moved the P65 version-gate pin — the header box stayed at `Version: 1.2.4`, the version-gate test **asserted 1.2.4 itself** (the gate was structurally preventing the header from catching up with the changelog — the suite green while the ladder was broken), and DEPLOYMENT §13's upgrade ladder stopped at v1.2.4: a production host following §13 verbatim had **no documented path** to the `core.email_invitation` table (the P89 invitations feature would 500 on the first invite after upgrade). The fix, TDD RED-first: the version-gate test rewritten to **derive** the expected header version from the file's own changelog (the drift class made structurally impossible — the P82 fix-at-source precedent); RED proven (header 1.2.4 vs changelog v1.2.5), the header fixed to **1.2.5**, GREEN 7/7; §13's ladder gains the `v1.2.4 → apply §20 (v1.2.5)` row.
+- ✅ **P91-M2: the schema-doc-truth standing gate.** `tests/security/test_no_schema_doc_drift_p91.py` — 4 tests RED-first, the P84 corpus-truth doctrine applied to the schema-count class: DEPLOYMENT §4's verify comment pinned to the DERIVED fresh-load count (the prose said 31, the code-block comment said 30; measured live: 31), §13's ladder pinned to the changelog's latest version, the sandbox runbook's §3 verify comments + §0 convention 6 pinned to the live counts (the stale **30-tables/99-policies** pair → the measured **31 objects / 103 policies** — the P89 §17b policy set had aged the 99 by one sprint), the policy count read LIVE from `pg_policies`.
+- ✅ **P91-M3: the runbook race-row extension.** The sequential-probe row gains the translate probe — the session's own live observation (the mid-flight interpolation check FAILED under a concurrent pytest+vitest load, PASSED sequential with mid-flight 7): the documented race shape, one probe the row didn't name.
+- ✅ **P91-M4: the corpus manifest MOVES** (the first movement since P89): backend **1405 → 1409** (the new gate's 4 tests), badge **2313 → 2317**, the six surfaces moved in the same commit per the P84 doctrine; the standing docs batch (CLAUDE 2.89.0 / AGENTS P91 status / the API guide 3.25.0 addendum [the honest statement: NO API-surface change] / both posters / DEPLOYMENT §16's P91 entry / worklog / session_202 / the `.env.example` sweep re-verification — zero drift).
+- ✅ **The gate (post-change)**: backend **1409P/0F/0S ×2** · vitest **845/845 (101 files)** (unchanged) · tsc 0 · eslint 0/0 · ruff 0 tree-wide · mypy **596/823** (the ratchet holds) · **e2e:full 63/63** (unchanged) · mobile-nav 17/17 + translate (the TWENTY-EIGHTH consecutive sprint, no TailwindCSS v4 bug) · the corpus-truth gate 4/4 (**1409 · 845 · 63 = 15+48 · badge 2317 — the manifest moved WITH the surfaces**) · the schema-doc gate 4/4 · the p83 probe 9/9 · the env sweep zero drift · npm audit 0 + pip-audit 0 · 8 screenshots (720-727) pixel-verified via the canonical pair.
 
 #### 🎉 P90 Sprint: The E2e Row-Scoping Hardening (the P89 Spec Family's Latent Order-Dependence, Reproduced Deterministically with a Seeded Decoy) + the Dead-Var/Scaffold-Drift/Docs-Truth Hygiene Batch — 2026-12-04 (session 199/200)
 
@@ -1018,13 +1028,13 @@ Source: the independent audit (`docs/ledgersg-audit-report.md`, every Critical/H
 
 ## 🧪 Test Suites & Execution
 
-LedgerSG employs comprehensive testing across multiple layers with **2,313 tests passing** (1405 backend + 845 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
+LedgerSG employs comprehensive testing across multiple layers with **2,317 tests passing** (1409 backend + 845 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
 
 ### Test Suite Breakdown
 
 | Suite | Count | Framework | Coverage | Status |
 |-------|-------|-----------|----------|--------|
-| **Backend Suite** | 1405 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
+| **Backend Suite** | 1409 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
 | **Frontend Unit Tests** | 795 passing (97 files) | Vitest + RTL | Components, hooks, pages, providers | ✅ 100% pass |
 | **Frontend Typecheck** | 0 errors | tsc --noEmit | All src + e2e + configs | ✅ Green |
 | **Frontend Coverage Gate** | thresholds at the measured floor | vitest --coverage | The honest ratchet (P10/M-13: the old 85% thresholds had never passed) | ✅ Green |
@@ -1051,7 +1061,7 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # 3. Run tests with reuse flags (ALWAYS these two)
 pytest --reuse-db --no-migrations -v
 
-# Expected output (post-2026-12-04 P89): 1405 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
+# Expected output (post-2026-12-04 P91): 1409 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
 # (1328 + the membership-cache batch's 5; bump scripts/status_manifest.json WITH any suite change)
 # (unchanged by P73 — the web dead-surface sprint touches no backend file)
 ```

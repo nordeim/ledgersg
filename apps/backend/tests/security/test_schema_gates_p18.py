@@ -54,14 +54,29 @@ class TestFrameworkTablesGateP18:
             "CREATE TABLE IF NOT EXISTS public.django_admin_log" in section
         ), "§15c must create public.django_admin_log (admin LogEntry writes)"
 
-    def test_schema_version_bumped_to_v1_2_4(self, schema_sql):
-        """The version header must reflect the §19 SECURITY DEFINER writer
-        (the upgrade ladder in DEPLOYMENT.md §13 keys off it). P65/BE-M1
-        moved v1.2.3 → v1.2.4; the pin moves with it (P64/BE-M1 had moved
-        v1.2.2 → v1.2.3 — the ladder's own history)."""
-        assert "Version:    1.2.4" in schema_sql, (
-            "the schema header must carry v1.2.4 after the §19 SECURITY "
-            "DEFINER writer (P65/BE-M1)"
+    def test_schema_version_header_matches_latest_changelog(self, schema_sql):
+        """The header box must carry the VERSION CHANGELOG's LATEST entry —
+        derived from the file's own changelog, never a hardcoded pin.
+
+        The P89 sprint added §20 and stamped the changelog + banner v1.2.5
+        but never moved the P65 header pin, so the header stayed at
+        "Version:    1.2.4" while the changelog and DEPLOYMENT.md's ladder
+        claimed v1.2.5 — the ladder hosts read. The old gate pinned 1.2.4
+        itself, so the suite stayed green while the version ladder was
+        broken. Deriving the expected version from the changelog makes the
+        drift class structurally impossible: the next schema sprint that
+        adds a versioned block without bumping the header fails HERE."""
+        import re
+
+        versions = re.findall(
+            r"^-- v(\d+\.\d+\.\d+) \(\d{4}-\d{2}-\d{2}\)", schema_sql, re.M
+        )
+        assert versions, "the VERSION CHANGELOG must carry dated vX.Y.Z rows"
+        latest = max(versions, key=lambda v: tuple(int(p) for p in v.split(".")))
+        assert f"Version:    {latest}" in schema_sql, (
+            f"the schema header must carry the changelog's latest version "
+            f"{latest} (the DEPLOYMENT.md §13 upgrade ladder keys off it) — "
+            f"the header and the changelog disagree"
         )
 
     def test_v1_2_4_changelog_entry_exists(self, schema_sql):
