@@ -398,7 +398,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-04 P87): 1367 passed, 0 failed, 0 skipped
+# expected (post-2026-12-04 P88): 1376 passed, 0 failed, 0 skipped
 # (1328 + the membership-cache batch's 5; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1370,6 +1370,41 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in). -->
 
+
+This revision
+(2026-12-04, session 195/196 / P88) was verified on the
+SURVIVING-environment path — the §2–§9 stack (PG 17, Redis, both dev
+servers, the venv, node_modules) still stood after the sandbox recycle
+and every P87 baseline number reproduced exactly before any change
+(pytest 1367 · vitest 800 · e2e:full 56/56 · mobile-nav 17/17 +
+translate · mypy 630 · the p83 probe 9/9 · the env sweep zero-drift),
+so the guide's own verification loop ran unchanged. The P88 sprint (the
+P87 register's first item): the members-management UI — the P87 six
+endpoints' first frontend consumer (the Settings Members card with the
+roster + the can_manage_users-gated invite/role-change/revoke controls;
+the dashboard InvitationsCard — the invited member's accept surface)
++ the NEW roles list endpoint (GET /api/v1/{org_id}/roles/ — the UI's
+dropdown data source) + the sprint's live find: the tenant contextvar
+leak (TenantContextMiddleware set _current_org_id and never reset it;
+TenantModel.save() auto-fills org_id from the contextvar — a tenant
+row saved with org unset after ANY org-scoped request inherited the
+PREVIOUS request's org, a cross-tenant corruption vector; fixed with
+the token/finally reset) + the auth-provider fix (refreshOrganisations
+selects the default/first org for an org-less user — the
+accept-invitation journey previously left currentOrg null). This
+document's own §7 expected-output comment is one of the
+corpus-truth gate's six pinned surfaces (moved with the manifest this
+sprint, per the P84 doctrine: 1376 · 831 · 60 · badge 2267). The gate
+after the change: backend **1376P/0F/0S ×2** (1367 + the 9-test P88
+batch) · vitest **831/831** (800 + the members-UI batch) · tsc 0 ·
+eslint 0 · mypy 630/823 (the ratchet held — the new files typed
+clean) · **e2e:full 60/60** (56 + the 4-spec members round-trips) ·
+mobile-nav 17/17 + translate (re-proven POST-change — the TWENTY-FIFTH
+consecutive sprint, no TailwindCSS v4 bug) · the corpus gate 4/4 · the
+probes PASS · 8 screenshots (672-679) pixel-verified · npm audit 0 +
+pip-audit 0. The P89 register: the email-token invitations for
+unregistered users + the SECURITY DEFINER read functions + the N+1
+perf batch + the standing F-13 remainder.
 
 This revision
 (2026-12-04, session 193/194 / P87) was verified on a FULLY-REBUILT

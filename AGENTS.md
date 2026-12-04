@@ -2,6 +2,55 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-04 — P88 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P87 and the README status table for the
+live numbers. P88 was the MEMBERS-MANAGEMENT UI pass — the P87
+register's first item, the P87 six endpoints' first frontend consumer,
+plus the roles list endpoint (the API seam the UI's role dropdowns
+needed — no roles surface existed) and THE SPRINT'S LIVE FIND: the
+tenant contextvar leak (TenantContextMiddleware set _current_org_id
+and never reset it; TenantModel.save() auto-fills org_id from the
+contextvar — a tenant row saved with org unset after ANY org-scoped
+request inherited the PREVIOUS request's org, a cross-tenant
+corruption vector, first observed live as the P88 system-role FK
+violation; fixed with the token/finally reset, RED-first pinned by
+tests/middleware/test_tenant_context_leak_p88.py). The frontend
+surface: apps/web/src/hooks/use-members.ts (useMembers / useRoles /
+useInviteMember / useChangeMemberRole / useRevokeMember + the
+auth-surface pair useMyInvitations / useAcceptInvitation — the accept
+refreshes the org list so the switcher picks the org up) + the
+api-client members/roles/invitations endpoint seams + the Settings
+Members card (settings/components/members-card.tsx — the roster
+table with Active/Pending states; the can_manage_users-gated invite
+form with the typed errors inline [user_not_found / already_member /
+role_not_in_org], the role-change dialog, the revoke/withdraw confirm)
++ the dashboard InvitationsCard (dashboard/components/
+invitations-card.tsx — the invited member's accept surface on BOTH
+dashboard branches; a PENDING member cannot reach org-scoped routes)
++ the auth-provider fix (refreshOrganisations selects the
+default/first org for an org-less user — the accept journey
+previously left currentOrg null). The backend surface: the RoleListView
+(GET /api/v1/{org_id}/roles/ — the org's own roles + the system
+roles, the {results, count} envelope) + the contextvar-leak fix. The
+e2e members.spec.ts (4 live round-trips: the roster, the typed
+user_not_found error, the invite->pending->withdraw self-cleaning
+round-trip, and the invited user's journey — the dashboard card ->
+accept -> the switcher lists the org -> the Viewer's read-only
+roster; register/invite/membership surfaces only, the p10 doctrine).
+The gate: backend 1367 -> 1376P/0F/0S x2, vitest 800 -> 831/831
+[100 files], e2e 56 -> 60 [15 always + 45 backend-gated], tsc 0,
+eslint 0, ruff 0 on touched files, mypy 630/823 [the ratchet HELD —
+the new files typed clean, zero net growth], mobile-nav 17/17 +
+translate re-proven POST-change [the TWENTY-FIFTH consecutive sprint,
+NO TailwindCSS v4 bug], the corpus-truth gate 4/4 [1376 · 831 · 60
+= 15+45 · badge 2267], the p83 probe 9/9, the env sweep zero drift,
+npm audit 0 + pip-audit 0, 8 screenshots (672-679) pixel-verified
+via the canonical pair. The P89 register: the email-token
+invitations for unregistered users + the SECURITY DEFINER read
+functions [the SQL sprint] + the N+1 perf batch [the sweep's
+registered notes] + the standing F-13 remainder [lfs/archive/
+submodule — the third-rail class].
+
 Current Status (2026-12-04 — P87 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P86 and the README status table for the
 live numbers. P87 was the MEMBERSHIP-MANAGEMENT ENDPOINTS pass — the P86

@@ -66,4 +66,38 @@ describe("Invoice API Endpoints - Phase 1 Alignment", () => {
       expect(endpoints.auth.me).toBe("/api/v1/auth/me/");
     });
   });
+
+  // P88 — the membership-management surface (the P87 endpoints' first
+  // frontend consumer) + the roles list + the auth-surface invitations.
+  describe("Members Endpoints (P88)", () => {
+    const orgId = "org-88";
+    const membershipId = "mem-88";
+
+    it("should have correct members list endpoint path", () => {
+      expect(endpoints.members.list(orgId)).toBe(
+        `/api/v1/${orgId}/members/`
+      );
+    });
+
+    it("should have correct member detail endpoint path", () => {
+      expect(endpoints.members.detail(orgId, membershipId)).toBe(
+        `/api/v1/${orgId}/members/${membershipId}/`
+      );
+    });
+
+    it("should have correct roles list endpoint path", () => {
+      expect(endpoints.roles.list(orgId)).toBe(`/api/v1/${orgId}/roles/`);
+    });
+
+    it("should have correct invitations list endpoint path", () => {
+      expect(endpoints.invitations.list).toBe("/api/v1/auth/invitations/");
+    });
+
+    it("should have correct invitation accept endpoint path", () => {
+      const invitationId = "inv-88";
+      expect(endpoints.invitations.accept(invitationId)).toBe(
+        `/api/v1/auth/invitations/${invitationId}/accept/`
+      );
+    });
+  });
 });

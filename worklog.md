@@ -1,5 +1,80 @@
 # LedgerSG — Worklog
 
+## 2026-12-04 — Session 195/196 / P88 — The Members-Management UI (the P87 Endpoints' First Frontend Consumer) + the Roles List Endpoint + the Tenant-Contextvar Leak Fix
+
+**The environment (the SURVIVING host — the first observed recycle where
+the whole stack stood):** PG 17, Redis, both dev servers, the venv and
+node_modules all survived the sandbox recycle; the readiness walk
+verified each layer (PG 24 core tables · 99 policies, Redis +PONG,
+backend 401, web 307) before use. **The session's environment lesson:**
+a raw bash `/dev/tcp` port probe is reverse-shell-shaped and the host
+policy blocks it — the whole tool session 403'd after one probe; probe
+ports with a plain client or a tiny Python socket instead. The runbook's
+§9 troubleshooting table now teaches it.
+
+**P88-M1 — the members-management UI (the deferred register's first
+item, TDD RED-first):** `apps/web/src/hooks/use-members.ts` (the
+org-scoped quintet useMembers/useRoles/useInviteMember/
+useChangeMemberRole/useRevokeMember + the auth-surface pair
+useMyInvitations/useAcceptInvitation — the accept refreshes the org
+list) + the api-client members/roles/invitations seams + the Settings
+**Members card** (the roster table with Active/Pending states; the
+can_manage_users-gated invite form with the typed errors inline
+[user_not_found / already_member / role_not_in_org], the role-change
+dialog, the revoke/withdraw confirm) + the dashboard **InvitationsCard**
+(the invited member's accept surface on BOTH dashboard branches — a
+PENDING member cannot reach org-scoped routes) + **the auth-provider
+fix** (refreshOrganisations selects the default/first org for an
+org-less user — the accept journey previously left currentOrg null).
+The 31-test vitest batch RED-first (9 hooks + 12 members-card + 5
+invitations-card + 5 endpoint rows).
+
+**P88-M2 — the roles list endpoint (the missing API seam):**
+`GET /api/v1/{org_id}/roles/` — the RoleListView (the org's own roles +
+the system roles in one Q filter, the {results, count} envelope, every
+accepted member may read). The 6-test batch RED-first.
+
+**P88-M3 — THE SPRINT'S LIVE FIND (the tenant contextvar leak,
+discovered by the roles test batch, Verified):**
+TenantContextMiddleware set `_current_org_id` and NEVER reset it — the
+contextvar leaked past the request into the executing context, and
+TenantModel.save() auto-fills org_id from it: a tenant row saved with
+org unset after ANY org-scoped request inherited the PREVIOUS request's
+org (a cross-tenant corruption vector; first observed as the P88
+system-role FK violation). Fixed with the token/finally reset;
+RED-first pinned by the 3-test leak batch; the 45-test
+middleware/membership re-run proved no regression.
+
+**The e2e (4 live round-trips, backend-gated):** the roster renders; the
+typed user_not_found error surfaces inline (zero writes); the invite →
+pending row → withdraw self-cleaning round-trip; the invited user's
+journey — the dashboard card → accept → the switcher lists the org →
+the Viewer's read-only roster (the p10 register/invite doctrine — no
+financial rows).
+
+**The gate (all executed):** pytest **1376P/0F/0S ×2** (1367 + 9) ·
+vitest **831/831** (100 files) · tsc 0 · eslint 0 · ruff 0 on touched
+files · mypy **630/823 — the ratchet HELD** · **e2e:full 60/60** (56 +
+4; 15 + 45) · mobile-nav 17/17 + translate — the TWENTY-FIFTH
+consecutive sprint, NO TailwindCSS v4 bug (re-proven POST-change) · the
+corpus-truth gate 4/4 (**1376 · 831 · 60 · badge 2267**) · the p83
+probe 9/9 · the env sweep zero drift (the twentieth) · npm audit 0 +
+pip-audit 0 · 8 screenshots (672-679) pixel-verified via the canonical
+pair (the substrate compactor run first — 29 drifted documents reset to
+the canonical 12).
+
+**The docs batch:** the four governing headers (CLAUDE 2.86.0 / SKILL
+2.70.0 / PAD 3.75.0 / AGENTS P88 status), the README P88 milestone +
+corpus surfaces + badge, the API guide 3.22.0 + the P88 addendum, both
+posters, the sandbox-setup runbook (the /dev/tcp lesson + the P88
+counts), the .env.example twentieth re-verification, session_196 + the
+P88 report.
+
+**The P89 register:** the email-token invitations for unregistered
+users + the SECURITY DEFINER read functions [the SQL sprint] + the N+1
+perf batch + the standing F-13 remainder [lfs/archive/submodule — the
+third-rail class].
+
 ## 2026-12-04 — Session 193/194 / P87 — The Membership-Management Endpoints (the B-9 Window Closed at the Revoke Site) + the On-Surface Model Hygiene + the BCRS Hint Wiring
 
 **The environment (the FULLY-WIPED host — the rebuild that validates the

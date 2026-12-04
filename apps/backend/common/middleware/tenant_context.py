@@ -116,26 +116,47 @@ class TenantContextMiddleware:
         # branch above for why the transaction must open here).
         #
         # Set contextvars for application-level access
-        _current_org_id.set(org_id)
+        # P88/F-E: the token/finally reset — the contextvar MUST restore
+        # its pre-request value when the request ends. The bare set()
+        # leaked the org id past the request (the executing context is
+        # reused for the NEXT request), and TenantModel.save() auto-fills
+        # org_id from the contextvar — a tenant row saved with org unset
+        # after any org-scoped request inherited the PREVIOUS request's
+        # org (a cross-tenant corruption vector; first observed live in
+        # the P88 roles-endpoint batch).
+        token = _current_org_id.set(org_id)
 
-        with transaction.atomic():
-            with connection.cursor() as cursor:
-                cursor.execute("SET LOCAL app.current_org_id = %s", [str(org_id)])
-                cursor.execute("SET LOCAL app.current_user_id = %s", [str(request.user.id)])
-                logger.debug(f"RLS context set: org_id={org_id}, user_id={request.user.id}")
+        try:
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SET LOCAL app.current_org_id = %s", [str(org_id)]
+                    )
+                    cursor.execute(
+                        "SET LOCAL app.current_user_id = %s",
+                        [str(request.user.id)],
+                    )
+                    logger.debug(
+                        f"RLS context set: org_id={org_id}, "
+                        f"user_id={request.user.id}"
+                    )
 
-            # Attach to request for view convenience
-            request.org_id = org_id
-            request.org_role = org_role
+                # Attach to request for view convenience
+                request.org_id = org_id
+                request.org_role = org_role
 
-            # Proceed with the request INSIDE the same transaction so
-            # every view query sees the RLS session variables. Any
-            # exception propagates and rolls the whole request back
-            # (C-04 discipline: never swallow).
-            response = self.get_response(request)
+                # Proceed with the request INSIDE the same transaction so
+                # every view query sees the RLS session variables. Any
+                # exception propagates and rolls the whole request back
+                # (C-04 discipline: never swallow).
+                response = self.get_response(request)
 
-            logger.debug(f"Request completed successfully: {response.status_code}")
-            return response
+                logger.debug(
+                    f"Request completed successfully: {response.status_code}"
+                )
+                return response
+        finally:
+            _current_org_id.reset(token)
 
     def _is_org_scoped(self, path: str) -> bool:
         """

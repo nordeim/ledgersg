@@ -187,6 +187,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const orgsData = await fetchOrganisations();
       setOrganisations(orgsData);
+      // P88/T4: an org-less user who GAINS an org (the accept-invitation
+      // journey) lands with an active org — the same is_default/first
+      // semantics as login/register. A user with a current org is
+      // never re-selected (their context is not yanked).
+      setCurrentOrgId((prev) => {
+        if (prev) return prev;
+        return (
+          orgsData.find((uo) => uo.is_default)?.org.id ??
+            (orgsData.length > 0 ? orgsData[0].org.id : null)
+        );
+      });
     } catch {
       // Transport failures keep the last known list; the session path
       // handles auth expiry.

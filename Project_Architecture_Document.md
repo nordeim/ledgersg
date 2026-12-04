@@ -1,9 +1,37 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.74.0
+> **Version**: 3.75.0
 > **Last Updated**: 2026-12-04
-> **P86 note**: the BCRS UI-affordance + hygiene pass (audit report 2's
+> **P88 note**: the members-management UI pass (the P87 register's first
+> item, the P87 six endpoints' first frontend consumer, plus one NEW
+> API seam and one LIVE security find): the Settings Members card
+> [members-card.tsx — the roster table with Active/Pending states; the
+> can_manage_users-gated invite form (the typed backend errors surface
+> inline: user_not_found / already_member / role_not_in_org) +
+> role-change dialog + revoke/withdraw confirm] + the dashboard
+> InvitationsCard [invitations-card.tsx — the invited member's accept
+> surface on BOTH dashboard branches; a PENDING member cannot reach
+> org-scoped routes, so this is the only place their invite can land;
+> accepting refreshes the org list] + use-members.ts hooks + the
+> api-client members/roles/invitations seams + the auth-provider fix
+> [refreshOrganisations selects the default/first org for an org-less
+> user — the accept journey previously left currentOrg null] + the NEW
+> roles list endpoint [GET /api/v1/{org_id}/roles/ — the org's own
+> roles + the system roles; the invite/role-change dropdowns' data
+> source] + THE SPRINT'S LIVE FIND: the tenant contextvar leak
+> [TenantContextMiddleware set _current_org_id and NEVER reset it —
+> the contextvar leaked past request end into the executing context,
+> and TenantModel.save() auto-fills org_id from it: a tenant row
+> saved with org unset after ANY org-scoped request inherited the
+> PREVIOUS request's org — a cross-tenant corruption vector, first
+> observed live as the P88 system-role FK violation; fixed with the
+> token/finally contextvar reset, RED-first pinned] + the e2e
+> members.spec.ts [4 live round-trips incl. the invited user's
+> journey and the Viewer's read-only roster]; backend 1367 -> 1376,
+> vitest 800 -> 831, e2e 56 -> 60 [15 + 45]; the corpus gate 4/4
+> [1376 · 831 · 60 · badge 2267].
+> **P86 note (prior)**: the BCRS UI-affordance + hygiene pass (audit report 2's
 > F-12 + F-13's safe subset, re-verified live): the per-line BCRS
 > deposit toggle [invoice-line-row.tsx — an accessible real checkbox +
 > the GST-exempt hint; checking it drives the engine's existing
@@ -491,7 +519,7 @@
 ### Key Metrics (P57, 2026-11-30)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **2,223 Tests Passing** | 1367 Backend + 800 Frontend unit + 56 e2e (15 always + 41 backend-gated; 48/48 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block) + the 13-step runtime-role smoke |
+| **Test Coverage** | **2,267 Tests Passing** | 1376 Backend + 831 Frontend unit + 60 e2e (15 always + 45 backend-gated; 48/48 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 29 Tables + 1 View (+2 token-blacklist), Row-Level Security Enforced |

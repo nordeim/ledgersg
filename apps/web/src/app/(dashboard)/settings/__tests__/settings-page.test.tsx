@@ -36,6 +36,33 @@ vi.mock("@/providers/auth-provider", () => ({
 
 vi.mock("@/hooks/use-organisation");
 
+// P88/T3: the members card — benign stubs, the same reason (the
+// org-settings assertions above stay focused).
+vi.mock("@/hooks/use-members", () => ({
+  useMembers: vi.fn().mockReturnValue({
+    data: { results: [], count: 0 },
+    isLoading: false,
+    isError: false,
+  }),
+  useRoles: vi.fn().mockReturnValue({
+    data: { results: [], count: 0 },
+    isLoading: false,
+    isError: false,
+  }),
+  useInviteMember: vi.fn().mockReturnValue({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+  useChangeMemberRole: vi.fn().mockReturnValue({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+  useRevokeMember: vi.fn().mockReturnValue({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+}));
+
 // P10/M-8: the settings page renders the fiscal card — benign stubs so
 // the org-settings assertions above stay focused.
 vi.mock("@/hooks/use-fiscal", () => ({

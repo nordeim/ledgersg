@@ -31,12 +31,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
-from apps.core.models import AppUser, UserOrganisation
+from apps.core.models import AppUser, Organisation, Role, UserOrganisation
 from apps.core.permissions import CanManageUsers, IsOrgMember
 from apps.core.serializers import (
     ChangeMemberRoleSerializer,
     InviteMemberSerializer,
     MembershipSerializer,
+    RoleSerializer,
 )
 from apps.core.services import membership_service
 from common.views import wrap_response
@@ -54,7 +55,6 @@ class MemberListCreateView(APIView):
     @wrap_response
     def get(self, request: Request, org_id: str) -> Response:
         """The roster (accepted first, then pending, by email)."""
-        from apps.core.models import Organisation
 
         org = Organisation.objects.get(id=org_id)
         memberships = membership_service.list_members(org)
@@ -81,7 +81,6 @@ class MemberListCreateView(APIView):
         payload = InviteMemberSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
 
-        from apps.core.models import Organisation
 
         inviter = request.user if isinstance(request.user, AppUser) else None
         if inviter is None:  # pragma: no cover — IsAuthenticated upstream
@@ -120,7 +119,6 @@ class MemberDetailView(APIView):
         payload = ChangeMemberRoleSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
 
-        from apps.core.models import Organisation
 
         org = Organisation.objects.get(id=org_id)
         membership = membership_service._load_membership(membership_id, org)
@@ -144,7 +142,6 @@ class MemberDetailView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        from apps.core.models import Organisation
 
         org = Organisation.objects.get(id=org_id)
         membership = membership_service._load_membership(membership_id, org)
@@ -231,3 +228,31 @@ def accept_invitation_view(request: Request, membership_id: str) -> Response:
             },
         }
     )
+
+
+class RoleListView(APIView):
+    """P88/CORE — the roles list (the invite form + the role-change
+    dropdown's data source; the members UI's missing API seam).
+
+    GET /api/v1/{org_id}/roles/ — the org's own roles + the system roles
+    (``org_id IS NULL``), read-only for every ACCEPTED member (the roster
+    posture: visibility is not admin-gated — the management gating stays
+    on the mutations). The scoping mirrors the P87 service's own role
+    guard: ``org=org OR org__isnull=True``.
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember]
+
+    @wrap_response
+    def get(self, request: Request, org_id: str) -> Response:
+        from django.db.models import Q
+
+        roles = Role.objects.filter(
+            Q(org_id__isnull=True) | Q(org_id=org_id)
+        ).order_by("name")
+        serializer = RoleSerializer(roles, many=True)
+        # P21/BE-M6: the list-envelope unification — {results, count}
+        return Response(
+            {"results": serializer.data, "count": len(serializer.data)}
+        )

@@ -426,6 +426,26 @@ export const endpoints = {
     gst: (id: string) => `/api/v1/${id}/gst/`,
   },
 
+  // Members (P88 — the membership-management surface, the P87 endpoints'
+  // first frontend consumer)
+  members: {
+    list: (orgId: string) => `/api/v1/${orgId}/members/`,
+    detail: (orgId: string, membershipId: string) =>
+      `/api/v1/${orgId}/members/${membershipId}/`,
+  },
+
+  // Roles (P88 — the invite form + the role-change dropdown's data source)
+  roles: {
+    list: (orgId: string) => `/api/v1/${orgId}/roles/`,
+  },
+
+  // Invitations (P88 — the member's own NON-org-scoped auth surface; a
+  // PENDING member cannot reach org-scoped routes, so accept lives here)
+  invitations: {
+    list: "/api/v1/auth/invitations/",
+    accept: (id: string) => `/api/v1/auth/invitations/${id}/accept/`,
+  },
+
   // Invoices (org-scoped) - Aligned with backend: /invoicing/documents/
   invoices: (orgId: string) => ({
     list: `/api/v1/${orgId}/invoicing/documents/`,

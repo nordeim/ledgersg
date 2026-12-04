@@ -13,6 +13,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { DashboardActions } from "./dashboard-actions";
 import { GSTChartWrapper } from "./gst-chart-wrapper";
+import { InvitationsCard } from "./components/invitations-card";
 import { useAuth } from "@/providers/auth-provider";
 import { useDashboardMetrics } from "@/hooks/use-dashboard";
 
@@ -46,21 +47,27 @@ export function DashboardClient() {
 
   if (!orgId) {
     return (
-      <div className="flex items-center justify-center h-[60vh]">
-        <div className="text-center">
-          <AlertTriangle className="h-12 w-12 text-warning mx-auto mb-4" />
-          <h2 className="text-xl font-semibold text-text-primary mb-2">
-            No Organisation Selected
-          </h2>
-          <p className="text-text-secondary mb-6">
-            You don&apos;t have any organisations yet. Create one to get started.
-          </p>
-          <Link
-            href="/settings/organisations/new"
-            className="inline-flex items-center px-6 py-3 bg-accent-primary text-void rounded-sm hover:bg-accent-primary-dim transition-colors font-medium"
-          >
-            Create Organisation
-          </Link>
+      <div className="space-y-6">
+        {/* P88/T4: a pending-only member lands here — their invitation
+            arrives on this org-less branch (accepting makes the org
+            appear in the switcher). */}
+        <InvitationsCard />
+        <div className="flex items-center justify-center h-[60vh]">
+          <div className="text-center">
+            <AlertTriangle className="h-12 w-12 text-warning mx-auto mb-4" />
+            <h2 className="text-xl font-semibold text-text-primary mb-2">
+              No Organisation Selected
+            </h2>
+            <p className="text-text-secondary mb-6">
+              You don&apos;t have any organisations yet. Create one to get started.
+            </p>
+            <Link
+              href="/settings/organisations/new"
+              className="inline-flex items-center px-6 py-3 bg-accent-primary text-void rounded-sm hover:bg-accent-primary-dim transition-colors font-medium"
+            >
+              Create Organisation
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -99,6 +106,10 @@ export function DashboardClient() {
 
   return (
     <div className="space-y-6">
+      {/* P88/T4: an already-orged user may still have pending invites
+          elsewhere — the card is silent when there are none. */}
+      <InvitationsCard />
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>

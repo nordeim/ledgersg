@@ -15,6 +15,7 @@ from apps.core.views.fiscal import (
 from apps.core.views.members import (
     MemberDetailView,
     MemberListCreateView,
+    RoleListView,
 )
 from apps.core.views.organisations import (
     FiscalYearListView,
@@ -72,6 +73,8 @@ org_scoped_urlpatterns = [
     # P87 — the membership-management surface: the roster + invite,
     # role change + revoke (can_manage_users-gated in the views)
     path("members/", MemberListCreateView.as_view(), name="org-members"),
+    # P88 — the roles list (the members UI's invite/role-change data source)
+    path("roles/", RoleListView.as_view(), name="org-roles"),
     path(
         "members/<uuid:membership_id>/",
         MemberDetailView.as_view(),

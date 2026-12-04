@@ -1,0 +1,279 @@
+/**
+ * P88/T3 — the Settings "Members" card (the P87 endpoints' first
+ * frontend consumer): the roster table, the permission-gated invite
+ * form + role-change + revoke controls, and the explicit
+ * loading/error/empty states.
+ */
+
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MembersCard } from "../components/members-card";
+import type { MembershipRow } from "@/hooks/use-members";
+
+const { __testHasPermission, __mocks } = vi.hoisted(() => ({
+  __testHasPermission: vi.fn(() => true),
+  __mocks: {
+    invite: vi.fn(),
+    changeRole: vi.fn(),
+    revoke: vi.fn(),
+    membersQuery: vi.fn(),
+    rolesQuery: vi.fn(),
+  },
+}));
+
+vi.mock("@/providers/auth-provider", () => ({
+  useAuth: () => ({ hasPermission: __testHasPermission }),
+}));
+
+vi.mock("@/hooks/use-members", () => ({
+  useMembers: () => __mocks.membersQuery(),
+  useRoles: () => __mocks.rolesQuery(),
+  useInviteMember: () => ({
+    mutateAsync: __mocks.invite,
+    isPending: false,
+  }),
+  useChangeMemberRole: () => ({
+    mutateAsync: __mocks.changeRole,
+    isPending: false,
+  }),
+  useRevokeMember: () => ({
+    mutateAsync: __mocks.revoke,
+    isPending: false,
+  }),
+}));
+
+const ORG_ID = "11111111-1111-4111-8111-111111111111";
+
+const OWNER_ROW: MembershipRow = {
+  id: "22222222-2222-4222-8222-222222222222",
+  user_email: "demo@ledgersg.sg",
+  user_full_name: "Demo Owner",
+  role: { id: "r1", name: "Owner", description: "", can_manage_users: true },
+  is_default: true,
+  invited_at: "2026-11-01T00:00:00Z",
+  invited_by: null,
+  accepted_at: "2026-11-01T00:00:00Z",
+  is_active: true,
+  created_at: "2026-11-01T00:00:00Z",
+};
+
+const PENDING_ROW: MembershipRow = {
+  ...OWNER_ROW,
+  id: "33333333-3333-4333-8333-333333333333",
+  user_email: "invitee@example.com",
+  user_full_name: "Pending Invitee",
+  role: { id: "r2", name: "Viewer", description: "", can_manage_users: false },
+  is_default: false,
+  accepted_at: null,
+  is_active: false,
+};
+
+const ROLES = {
+  results: [
+    {
+      id: "r1",
+      name: "Owner",
+      description: "",
+      can_manage_org: true,
+      can_manage_users: true,
+      can_manage_coa: true,
+      can_create_invoices: true,
+      can_approve_invoices: true,
+      can_void_invoices: true,
+      can_create_journals: true,
+      can_manage_banking: true,
+      can_file_gst: true,
+      can_view_reports: true,
+      can_export_data: true,
+      is_system: false,
+      created_at: "2026-11-01T00:00:00Z",
+      updated_at: "2026-11-01T00:00:00Z",
+    },
+    {
+      id: "r2",
+      name: "Viewer",
+      description: "",
+      can_manage_org: false,
+      can_manage_users: false,
+      can_manage_coa: false,
+      can_create_invoices: false,
+      can_approve_invoices: false,
+      can_void_invoices: false,
+      can_create_journals: false,
+      can_manage_banking: false,
+      can_file_gst: false,
+      can_view_reports: true,
+      can_export_data: false,
+      is_system: true,
+      created_at: "2026-11-01T00:00:00Z",
+      updated_at: "2026-11-01T00:00:00Z",
+    },
+  ],
+  count: 2,
+};
+
+function setRoster(rows: MembershipRow[], opts: Record<string, unknown> = {}) {
+  __mocks.membersQuery.mockReturnValue({
+    data: { results: rows, count: rows.length },
+    isLoading: false,
+    isError: false,
+    ...opts,
+  });
+  __mocks.rolesQuery.mockReturnValue({
+    data: ROLES,
+    isLoading: false,
+    isError: false,
+  });
+}
+
+function renderCard() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MembersCard orgId={ORG_ID} />
+    </QueryClientProvider>
+  );
+}
+
+describe("MembersCard (P88/T3)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    __testHasPermission.mockReturnValue(true);
+  });
+
+  it("renders the roster table with the caption, headers, and rows", () => {
+    setRoster([OWNER_ROW, PENDING_ROW]);
+    renderCard();
+
+    expect(screen.getByRole("table", { name: /organisation members/i })).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: /organisation members/i });
+    for (const header of ["Email", "Name", "Role", "State"]) {
+      expect(within(table).getByRole("columnheader", { name: header })).toBeInTheDocument();
+    }
+    expect(within(table).getByText(OWNER_ROW.user_email)).toBeInTheDocument();
+    expect(within(table).getByText(OWNER_ROW.user_full_name)).toBeInTheDocument();
+  });
+
+  it("renders the Active state for an accepted membership and Pending for an unaccepted one", () => {
+    setRoster([OWNER_ROW, PENDING_ROW]);
+    renderCard();
+
+    const table = screen.getByRole("table", { name: /organisation members/i });
+    expect(within(table).getAllByText(/active/i).length).toBeGreaterThanOrEqual(1);
+    expect(within(table).getAllByText(/pending/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("hides every management control when the user cannot manage users", () => {
+    __testHasPermission.mockReturnValue(false);
+    setRoster([OWNER_ROW]);
+    renderCard();
+
+    expect(screen.queryByRole("button", { name: /send invitation/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^remove$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /change role/i })).not.toBeInTheDocument();
+  });
+
+  it("shows the invite form when the user can manage users", () => {
+    setRoster([OWNER_ROW]);
+    renderCard();
+
+    expect(screen.getByLabelText(/invitee email/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/role to assign/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /send invitation/i })).toBeInTheDocument();
+  });
+
+  it("the invite happy path calls mutateAsync with the email and role id", async () => {
+    const user = userEvent.setup();
+    setRoster([OWNER_ROW]);
+    renderCard();
+
+    await user.type(screen.getByLabelText(/invitee email/i), "new.member@example.com");
+    await user.selectOptions(screen.getByLabelText(/role to assign/i), "r2");
+    await user.click(screen.getByRole("button", { name: /send invitation/i }));
+
+    expect(__mocks.invite).toHaveBeenCalledWith({
+      email: "new.member@example.com",
+      role_id: "r2",
+    });
+  });
+
+  it("the typed invite error surfaces inline (the 404 user_not_found contract)", async () => {
+    const user = userEvent.setup();
+    __mocks.invite.mockRejectedValueOnce(
+      Object.assign(new Error("No user with that email exists."), { status: 404 })
+    );
+    setRoster([OWNER_ROW]);
+    renderCard();
+
+    await user.type(screen.getByLabelText(/invitee email/i), "ghost@example.com");
+    await user.selectOptions(screen.getByLabelText(/role to assign/i), "r2");
+    await user.click(screen.getByRole("button", { name: /send invitation/i }));
+
+    expect(await screen.findByText(/no user with that email exists/i)).toBeInTheDocument();
+  });
+
+  it("the role-change flow opens the dialog, picks the role, and applies", async () => {
+    const user = userEvent.setup();
+    setRoster([OWNER_ROW]);
+    renderCard();
+
+    await user.click(screen.getAllByRole("button", { name: /change role/i })[0]);
+    const dialog = screen.getByRole("dialog", { name: /change role/i });
+    await user.selectOptions(within(dialog).getByLabelText(/new role/i), "r2");
+    await user.click(within(dialog).getByRole("button", { name: /save role/i }));
+
+    expect(__mocks.changeRole).toHaveBeenCalledWith({
+      membershipId: OWNER_ROW.id,
+      roleId: "r2",
+    });
+  });
+
+  it("the revoke flow opens the confirm dialog and removes the member", async () => {
+    const user = userEvent.setup();
+    setRoster([PENDING_ROW]);
+    renderCard();
+
+    // a pending membership's affordance is "Withdraw" (an active one reads "Remove")
+    await user.click(screen.getAllByRole("button", { name: /^withdraw$/i })[0]);
+    const dialog = screen.getByRole("dialog", { name: /remove member/i });
+    expect(within(dialog).getByText(PENDING_ROW.user_email)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: /^remove member$/i }));
+
+    expect(__mocks.revoke).toHaveBeenCalledWith(PENDING_ROW.id);
+  });
+
+  it("renders a loading state while the roster loads", () => {
+    setRoster([], { data: undefined, isLoading: true });
+    renderCard();
+
+    expect(screen.getByText(/loading members/i)).toBeInTheDocument();
+  });
+
+  it("renders an error state when the roster fails to load", () => {
+    setRoster([], { data: undefined, isLoading: false, isError: true });
+    renderCard();
+
+    expect(screen.getByText(/could not load the members/i)).toBeInTheDocument();
+  });
+
+  it("renders the empty roster state", () => {
+    setRoster([]);
+    renderCard();
+
+    expect(screen.getByText(/no members yet/i)).toBeInTheDocument();
+  });
+
+  it("the role dropdown is fed from the roles query (every role option)", () => {
+    setRoster([OWNER_ROW]);
+    renderCard();
+
+    const select = screen.getByLabelText(/role to assign/i) as HTMLSelectElement;
+    const options = Array.from(select.options).map((o) => o.textContent ?? "");
+    expect(options).toContain("Owner");
+    expect(options).toContain("Viewer");
+  });
+});

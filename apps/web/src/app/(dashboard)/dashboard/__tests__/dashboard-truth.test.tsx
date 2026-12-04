@@ -36,6 +36,19 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
 }));
 
+// P88/T4: the dashboard renders the InvitationsCard — benign stubs so
+// the metrics assertions above stay focused.
+vi.mock("@/hooks/use-members", () => ({
+  useMyInvitations: vi.fn().mockReturnValue({
+    data: { results: [], count: 0 },
+    isLoading: false,
+  }),
+  useAcceptInvitation: vi.fn().mockReturnValue({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+}));
+
 vi.mock("../dashboard-actions", () => ({
   DashboardActions: () => <div data-testid="dashboard-actions" />,
 }));

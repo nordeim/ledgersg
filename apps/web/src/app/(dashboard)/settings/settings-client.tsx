@@ -12,6 +12,7 @@ import { optionalUenSchema } from "@/shared/schemas/uen";
 import { FiscalCard } from "./components/fiscal-card";
 import { ChangePasswordCard } from "./components/change-password-card";
 import { InvoiceNowSettingsCard } from "./components/invoicenow-settings-card";
+import { MembersCard } from "./components/members-card";
 import {
   useOrganisation,
   useUpdateOrganisation,
@@ -216,6 +217,11 @@ export function SettingsClient() {
           </Button>
         </CardContent>
       </Card>
+
+      {/* P88/T3: the members-management card — the P87 endpoints' first
+          frontend consumer (roster + permission-gated invite / role-change /
+          revoke controls). */}
+      <MembersCard orgId={currentOrg.id} />
 
       {/* GST Registration */}
       <Card className="border-border bg-carbon rounded-sm">
