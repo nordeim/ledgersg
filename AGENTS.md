@@ -2,6 +2,51 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-04 — P92 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P91 and the README status table for the
+live numbers. P92 was THE STALE-BRIEF MISLEADING-LANDING CLOSURE — the
+corpus gate's allowlist never covered the stale half of the class, found
+live on the SURVIVING-STACK re-entry (PG/Redis/both dev servers/venv/
+node_modules/chromium-1208 all up, both databases at the full P91 state;
+every P91 baseline number reproduced BEFORE any change — pytest 1409 x2 ·
+vitest 845/845 · e2e:full 63/63 · tsc 0 · eslint 0/0 · ruff 0 tree-wide ·
+mypy 596/823 · the p83 probe 9/9 · the env sweep zero-drift · mobile-nav
+17/17 — no live product defect): the repo-root brief family presented
+March-2026 state as CURRENT — AGENT_BRIEF.md (v2.4.0, 2026-03-15: "321
+tests / 94 API endpoints / 714+ tests"), ACCOMPLISHMENTS.md (the same
+vintage: "Frontend v0.1.2 — 321 Tests / Database v1.0.3 — 30 Tables"),
+apps/backend/BACKEND_STATUS.md (2026-02-25: "Phase 1 - Core Module (In
+Progress)") — and the README's Documentation Map actively directed
+"Coding agents, AI assistants" and "Project managers, stakeholders" to
+them, the PAD directory tree labelling them "Progress Tracker"/
+"Developer Guidelines" with no historical marker: any agent landing
+there read numbers off by thousands (321 vs 845 web tests; 714+ vs 2321;
+"Phase 1" vs P92-remediated). The fix per the P64 mark-never-rewrite
+doctrine: dated ARCHIVED banners on all four files (the brief pair + the
+backend status + the never-executed AGENT_BRIEF_UPDATE_PLAN) each
+pointing at the live surfaces (CLAUDE.md + the README status table +
+scripts/status_manifest.json), history preserved verbatim — no other
+line changed — plus the README map rows/tree lines and the PAD tree
+annotated "(historical snapshot (2026-03)" / "(ARCHIVED 2026-03)", all
+pinned by the NEW standing gate tests/security/test_no_misleading_briefs_p92.py
+(4 tests RED-first: the banners AND the map annotations — either half
+regressing fails the suite naming the drift). The corpus manifest MOVES
+again (backend 1409 → 1413, badge 2317 → 2321 — the new gate's 4 tests;
+the six surfaces in the same commit). No API-surface change; no schema
+change (v1.2.5 stands). The gate: pytest 1413P/0F/0S x2 · vitest
+845/845 [unchanged] · tsc 0 · eslint 0/0 · ruff 0 tree-wide · mypy
+596/823 [the ratchet holds] · e2e:full 63/63 [unchanged] · mobile-nav
+17/17 + translate re-proven POST-change [the TWENTY-NINTH consecutive
+sprint, NO TailwindCSS v4 bug] · the corpus gate 4/4 · the brief gate
+4/4 · the schema-doc gate 4/4 · the runbook truth gate 5/5 · the p83
+probe 9/9 · the env sweep zero drift · npm audit 0 + pip-audit 0 · 8
+screenshots (736-743) pixel-verified via the canonical pair. The P93
+register: the SECURITY DEFINER read functions [still honestly
+unmotivated — re-verified for the SEVENTH consecutive sprint: no
+endpoint reads audit.event_log; all membership reads are org-scoped
+RLS reads; the P85 rationale holds] + the standing F-13 remainder
+[lfs/archive/submodule — the third-rail class].
+
 Current Status (2026-12-04 — P91 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P90 and the README status table for the
 live numbers. P91 was THE SCHEMA-VERSION LADDER REPAIR — a genuine

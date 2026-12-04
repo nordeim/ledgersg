@@ -1,6 +1,6 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-2317%20passing%20(backend%201409%20%C2%B7%20web%20845%20%C2%B7%20e2e%2063)-success)]()
+[![Tests](https://img.shields.io/badge/tests-2321%20passing%20(backend%201413%20%C2%B7%20web%20845%20%C2%B7%20e2e%2063)-success)]()
 [![Security](https://img.shields.io/badge/security-audit%20findings%20closed-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
 [![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()
@@ -112,6 +112,16 @@ SQL-First • Service-Oriented • RLS-Enforced • Illuminated Carbon UI • IR
 | **Overall** | — | 🟢 **P0–P80 Remediated; all gates green (the zero-skip suite + the dead-seam + dead-contract + dead-settings + dead-migrations + dead-dependencies + dead-public-assets + dead-test-runner closures + the canonical-marker-backfill + sandbox-runbook-truth closures + the e2e run-stability + scratch-substrate-completeness + e2e mint-convention + canonical-profile + audit-orphan closures)** | See `docs/REMEDIATION_2026-11-21_REPORT.md`, `_P1…_P9_REPORT.md`, `docs/REMEDIATION_2026-11-22_P10_REPORT.md`, `docs/REMEDIATION_2026-11-23_P11_REPORT.md`, `docs/REMEDIATION_2026-11-23_P12_REPORT.md`, `docs/REMEDIATION_2026-11-24_P13_REPORT.md` and `docs/ledgersg-audit-report.md` |
 
 ### Latest Milestone
+
+#### 🎉 P92 Sprint: The Stale-Brief Misleading-Landing Closure (the March-2026 Brief Family Presented as Current) — 2026-12-04 (session 203/204)
+
+Source: `docs/REMEDIATION_PLAN_2026-12-04_P92.md` (validated against the codebase before execution — both findings verified live, RED proven). This sprint ran on the **surviving-stack path** (PG/Redis/both dev servers/venv/node_modules/chromium-1208 all up, both databases at the full P91 state) with every P91 baseline number reproduced before any change — ZERO drift (pytest 1409 ×2 · vitest 845 · e2e:full 63/63 · tsc 0 · eslint 0/0 · ruff 0 · mypy 596 · the p83 probe 9/9 · the env sweep zero-drift) — no live product defect.
+
+- ✅ **P92-M1 (the headline): the stale-brief misleading-landing closure.** The repo-root brief family presented March-2026 state as CURRENT — `AGENT_BRIEF.md` (v2.4.0, 2026-03-15: "321 tests / 94 API endpoints / 714+ tests"), `ACCOMPLISHMENTS.md` (the same vintage: "Frontend v0.1.2 — 321 Tests / Database v1.0.3 — 30 Tables"), `apps/backend/BACKEND_STATUS.md` (2026-02-25: "Phase 1 - Core Module (In Progress)") — and the README's Documentation Map actively directed "Coding agents, AI assistants" and "Project managers, stakeholders" to them, the PAD directory tree labelling them "Progress Tracker"/"Developer Guidelines" with no historical marker: any agent landing there read numbers off by thousands. The fix per the P64 **mark-never-rewrite** doctrine: dated ARCHIVED banners on all four files (the brief pair + the backend status + the never-executed `AGENT_BRIEF_UPDATE_PLAN`) each pointing at the live surfaces (CLAUDE.md + the README status table + `scripts/status_manifest.json`), history preserved verbatim — no other line changed — plus the README map rows/tree lines and the PAD tree annotated "(historical snapshot (2026-03)" / "(ARCHIVED 2026-03)".
+- ✅ **P92-M2: the new standing gate.** `tests/security/test_no_misleading_briefs_p92.py` — 4 tests RED-first pinning BOTH halves (the banners AND the map annotations): a future brief that sheds its banner — or a map row that re-claims currency — fails the suite naming the drift. The P84 corpus-truth doctrine's stale half, closed structurally.
+- ✅ **P92-M3: the corpus manifest MOVES again.** Backend **1409 → 1413** (the new gate's 4 tests), badge **2317 → 2321**; the six pinned surfaces moved in the same commit per the P84 doctrine.
+- ✅ **The register (the seventh sweep):** the SECURITY DEFINER read functions still honestly unmotivated (no endpoint reads `audit.event_log`; all membership reads are org-scoped RLS reads); F-13 third-rail untouched.
+- ✅ **The gate (post-change)**: backend **1413P/0F/0S ×2** · vitest **845/845 (101 files)** (unchanged) · tsc 0 · eslint 0/0 · ruff 0 tree-wide · mypy **596/823** (the ratchet holds) · **e2e:full 63/63** (unchanged) · mobile-nav 17/17 + translate (the TWENTY-NINTH consecutive sprint, no TailwindCSS v4 bug) · the corpus-truth gate 4/4 (**1413 · 845 · 63 = 15+48 · badge 2321**) · the brief gate 4/4 · the schema-doc gate 4/4 · the p83 probe 9/9 · the env sweep zero drift · npm audit 0 + pip-audit 0 · 8 screenshots (736-743) pixel-verified via the canonical pair.
 
 #### 🎉 P91 Sprint: The Schema-Version Ladder Repair (the P89 Version-Gate Move That Never Happened) + the Schema-Doc-Truth Standing Gate — 2026-12-04 (session 201/202)
 
@@ -1028,13 +1038,13 @@ Source: the independent audit (`docs/ledgersg-audit-report.md`, every Critical/H
 
 ## 🧪 Test Suites & Execution
 
-LedgerSG employs comprehensive testing across multiple layers with **2,317 tests passing** (1409 backend + 845 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
+LedgerSG employs comprehensive testing across multiple layers with **2,321 tests passing** (1413 backend + 845 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
 
 ### Test Suite Breakdown
 
 | Suite | Count | Framework | Coverage | Status |
 |-------|-------|-----------|----------|--------|
-| **Backend Suite** | 1409 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
+| **Backend Suite** | 1413 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
 | **Frontend Unit Tests** | 795 passing (97 files) | Vitest + RTL | Components, hooks, pages, providers | ✅ 100% pass |
 | **Frontend Typecheck** | 0 errors | tsc --noEmit | All src + e2e + configs | ✅ Green |
 | **Frontend Coverage Gate** | thresholds at the measured floor | vitest --coverage | The honest ratchet (P10/M-13: the old 85% thresholds had never passed) | ✅ Green |
@@ -1061,7 +1071,7 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # 3. Run tests with reuse flags (ALWAYS these two)
 pytest --reuse-db --no-migrations -v
 
-# Expected output (post-2026-12-04 P91): 1409 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
+# Expected output (post-2026-12-04 P92): 1413 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
 # (1328 + the membership-cache batch's 5; bump scripts/status_manifest.json WITH any suite change)
 # (unchanged by P73 — the web dead-surface sprint touches no backend file)
 ```
@@ -1319,8 +1329,8 @@ Ledger-SG/
 ├── 📄 API_CLI_Usage_Guide.md            # Complete API Reference
 ├── 📄 API_workflow_examples_and_tips_guide.md  # API Workflow Examples
 ├── 📄 UUID_PATTERNS_GUIDE.md              # UUID Handling Guide
-├── 📄 AGENT_BRIEF.md                    # Developer Guidelines
-├── 📄 ACCOMPLISHMENTS.md                # Project Milestones
+├── 📄 AGENT_BRIEF.md                    # Developer Guidelines (ARCHIVED 2026-03)
+├── 📄 ACCOMPLISHMENTS.md                # Project Milestones (ARCHIVED 2026-03)
 │
 └── 📄 README.md                        # This File
 ```
@@ -1846,8 +1856,8 @@ LedgerSG provides comprehensive documentation for different audiences:
 | [API_CLI_Usage_Guide.md](API_CLI_Usage_Guide.md) | Direct API interaction via CLI, curl examples, error handling | AI agents, backend developers, DevOps |
 | [API_workflow_examples_and_tips_guide.md](API_workflow_examples_and_tips_guide.md) | Step-by-step API workflows | Accountants, AI Agents |
 | [CLAUDE.md](CLAUDE.md) | Developer briefing, code patterns, critical files | Developers working on features |
-| [AGENT_BRIEF.md](AGENT_BRIEF.md) | Agent guidelines, architecture details | Coding agents, AI assistants |
-| [ACCOMPLISHMENTS.md](ACCOMPLISHMENTS.md) | Feature completion log, milestones, changelog | Project managers, stakeholders |
+| [AGENT_BRIEF.md](AGENT_BRIEF.md) | Agent guidelines, architecture details (historical snapshot (2026-03) — see CLAUDE.md for the live briefing) | Coding agents, AI assistants |
+| [ACCOMPLISHMENTS.md](ACCOMPLISHMENTS.md) | Feature completion log, milestones, changelog (historical snapshot (2026-03) — see CLAUDE.md for the live briefing) | Project managers, stakeholders |
 | [docs/COMPREHENSIVE_SECURITY_n_QUALITY_AUDIT_REPORT.md](docs/COMPREHENSIVE_SECURITY_n_QUALITY_AUDIT_REPORT.md) | Security audit report, findings, remediation | Security team, auditors |
 | [PYTEST_FIX_VALIDATION_REPORT.md](PYTEST_FIX_VALIDATION_REPORT.md) | pytest configuration fix details | Backend developers |
 | [E2E_TESTING_EXPERIENCE_REPORT.md](E2E_TESTING_EXPERIENCE_REPORT.md) | Complete E2E testing guide, lessons learned, best practices | QA, developers, AI agents |

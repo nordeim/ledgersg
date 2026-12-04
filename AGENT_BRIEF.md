@@ -1,3 +1,9 @@
+> **[ARCHIVED SNAPSHOT — 2026-03-15]** This document preserves the project's state
+> as of March 2026 and is **NOT current**. The live briefing is [CLAUDE.md](CLAUDE.md);
+> the live status surfaces are the README.md status table and
+> `scripts/status_manifest.json` (the corpus gate pins them). Kept verbatim for
+> history — mark, never rewrite (the P64 doctrine). Archived at P92 (2026-12-04).
+
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers

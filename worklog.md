@@ -1,5 +1,73 @@
 # LedgerSG — Worklog
 
+## 2026-12-04 — Session 203/204 / P92 — The Stale-Brief Misleading-Landing Closure
+
+**The environment (the SURVIVING-STACK re-entry):** the whole stack came
+back up intact — PG 17, Redis, both dev servers, the venv, node_modules,
+chromium-1208, both databases at the full P91 state (39 objects / 103
+policies on the schema-loaded test DB; the substrate present). Every P91
+baseline number reproduced BEFORE any change: pytest **1409 ×2**
+(92.75s + 123.19s) · vitest **845/845 (101 files)** · e2e:full **63/63
+(5.2m)** · tsc 0 · eslint **0/0** · ruff **0 tree-wide** · mypy
+**596/823** · the p83 probe **9/9** · the env sweep **zero-drift** ·
+mobile-nav **17/17** · npm audit 0 + pip-audit 0 — no live product
+defect.
+
+**The audit's headline (the corpus gate's stale half): the stale-brief
+misleading-landing class.** The repo-root brief family presented
+March-2026 state as CURRENT — `AGENT_BRIEF.md` (v2.4.0, 2026-03-15:
+"321 tests / 94 API endpoints / 714+ tests"), `ACCOMPLISHMENTS.md`
+(the same vintage: "Frontend v0.1.2 — 321 Tests / Database v1.0.3 — 30
+Tables"), `apps/backend/BACKEND_STATUS.md` (2026-02-25: "Phase 1 -
+Core Module (In Progress)") — and the README's Documentation Map
+actively directed "Coding agents, AI assistants" and "Project
+managers, stakeholders" to them, the PAD directory tree labelling them
+"Progress Tracker"/"Developer Guidelines" with no historical marker:
+any agent landing there read numbers off by thousands (321 vs 845 web
+tests; 714+ vs 2321; "Phase 1" vs P92-remediated). Plus
+`AGENT_BRIEF_UPDATE_PLAN.md` (2026-03-09) — a plan whose goal was never
+executed, doubling the misleading surface.
+
+**P92-T1 — the closure (TDD RED-first):** the P64 mark-never-rewrite
+doctrine applied — dated ARCHIVED banners on all four files (the brief
+pair 2026-03-15; the backend status 2026-02-25; the plan 2026-03-09)
+each pointing at the live surfaces (CLAUDE.md + the README status table
++ scripts/status_manifest.json), history preserved verbatim (no other
+line changed); the README map rows + repo-tree lines and the PAD tree
+annotated "(historical snapshot (2026-03)" / "(ARCHIVED 2026-03)"; the
+NEW standing gate `tests/security/test_no_misleading_briefs_p92.py`
+(4 tests) pinning BOTH halves — **RED 4/4** (no banners, no
+annotations) → the fixes → **GREEN 4/4**; either half regressing fails
+the suite naming the drift.
+
+**P92-T2 — the corpus manifest MOVES again:** backend **1409 → 1413**
+(the new gate's 4 tests), badge **2317 → 2321**; the six pinned
+surfaces moved in the same commit (the corpus gate 4/4 green).
+
+**P92-T3 — the docs batch:** DEPLOYMENT §16's P92 entry; the runbook's
+§8 post-P92 numbers; CLAUDE 2.90.0; AGENTS P92 status block; README P92
+milestone row + the map annotations; the API guide 3.26.0 + the P92
+addendum (the honest statement: NO API-surface change); both posters
+(1413/2321/92 + the P92 lines); session_204; the `.env.example` sweep
+re-verification — zero drift, no new keys.
+
+**The gate (post-change):** pytest **1413P/0F/0S ×2** · vitest
+**845/845** (unchanged) · tsc 0 · eslint 0/0 · ruff 0 tree-wide · mypy
+**596/823** (the ratchet holds) · e2e:full **63/63** (unchanged) ·
+mobile-nav **17/17** + translate re-proven POST-change (the
+TWENTY-NINTH consecutive sprint, NO TailwindCSS v4 bug) · the
+corpus-truth gate 4/4 · the brief gate 4/4 · the schema-doc gate 4/4 ·
+the runbook truth gate 5/5 · the p83 probe 9/9 · the env sweep zero
+drift · npm audit 0 + pip-audit 0 · 8 screenshots (736-743)
+pixel-verified via the canonical pair.
+
+**The P93 register (handed forward):** the SECURITY DEFINER read
+functions (still honestly unmotivated — the seventh consecutive
+re-verification: every `audit.event_log` reference is an `.emit`
+writer; no endpoint reads the audit log; all membership reads are
+org-scoped RLS reads) + the standing F-13 remainder (lfs/archive/
+submodule — the third-rail class).
+
 ## 2026-12-04 — Session 201/202 / P91 — The Schema-Version Ladder Repair + The Schema-Doc-Truth Standing Gate
 
 **The environment (the FULL-WIPE rebuild):** every layer rebuilt per

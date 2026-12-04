@@ -1,3 +1,9 @@
+> **[ARCHIVED SNAPSHOT — 2026-02-25]** This document preserves the backend's state
+> as of February 2026 and is **NOT current**. The live briefing is the repo-root
+> [CLAUDE.md](../../CLAUDE.md); the live status surfaces are the README.md status
+> table and `scripts/status_manifest.json`. Kept verbatim for history — mark,
+> never rewrite (the P64 doctrine). Archived at P92 (2026-12-04).
+
 # LedgerSG Backend — Current Status
 
 ## Overview

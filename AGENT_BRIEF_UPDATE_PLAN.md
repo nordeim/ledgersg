@@ -1,3 +1,9 @@
+> **[ARCHIVED PLAN — 2026-03-09]** This plan's goal (updating AGENT_BRIEF.md for the
+> InvoiceNow/Peppol phases) was never executed — the project moved on. The live
+> briefing is [CLAUDE.md](CLAUDE.md); the live status surfaces are the README.md
+> status table and `scripts/status_manifest.json`. Kept verbatim for history (the
+> P64 doctrine). Archived at P92 (2026-12-04).
+
 # AGENT_BRIEF.md Update Plan: InvoiceNow/Peppol Phase 3-4
 
 ## Goal
