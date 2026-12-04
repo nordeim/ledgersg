@@ -208,6 +208,19 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "core.AppUser"
 
 # =============================================================================
+# EMAIL + THE P89 EMAIL-TOKEN INVITATIONS
+# =============================================================================
+
+# The transactional sender (the console backend in dev/test — the sandbox
+# has no SMTP; production wires the real backend per docs/DEPLOYMENT.md).
+DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@ledgersg.sg")
+
+# P89: the web origin the email-token invitation claim links point at
+# (/register?email=…&token=… — the single-use capability delivered by
+# email; consumed by apps/core/services/email_invitation_service.py).
+INVITATION_WEB_URL = config("INVITATION_WEB_URL", default="http://localhost:3000")
+
+# =============================================================================
 # DJANGO REST FRAMEWORK
 # =============================================================================
 

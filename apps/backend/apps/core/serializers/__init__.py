@@ -10,6 +10,8 @@ from .auth import (
 )
 from .organisation import (
     ChangeMemberRoleSerializer,
+    ClaimEmailInvitationSerializer,
+    EmailInvitationSerializer,
     FiscalPeriodSerializer,
     FiscalYearSerializer,
     GSTRegistrationSerializer,
@@ -41,4 +43,7 @@ __all__ = [
     "MembershipSerializer",
     "InviteMemberSerializer",
     "ChangeMemberRoleSerializer",
+    # P89 — the email-token invitation surface
+    "EmailInvitationSerializer",
+    "ClaimEmailInvitationSerializer",
 ]

@@ -341,40 +341,36 @@ class DashboardService:
         Calculate cash position across all bank accounts.
 
         Formula: opening_balance + sum(reconciled payments received) - sum(reconciled payments made)
+
+        P89/N+1: three org-wide aggregates — the openings once, the
+        received once, the made once — never two SUMs PER bank account
+        (the P87 sweep's registered note, closed at the seam; the gates:
+        tests/integration/test_n1_batch_query_counts_p89.py). The
+        semantics are byte-identical to the per-account walk: active
+        accounts' openings, non-voided payments only.
         """
         org_uuid = UUID(org_id) if isinstance(org_id, str) else org_id
 
-        # Get all active bank accounts
-        bank_accounts = BankAccount.objects.filter(
+        opening_total = BankAccount.objects.filter(
             org_id=org_uuid,
             is_active=True,
-        )
+        ).aggregate(total=Sum("opening_balance"))["total"] or Decimal("0.0000")
 
-        total = Decimal("0.0000")
+        received_total = Payment.objects.filter(
+            bank_account__org_id=org_uuid,
+            bank_account__is_active=True,
+            payment_type="RECEIVED",
+            is_voided=False,
+        ).aggregate(total=Sum("base_amount"))["total"] or Decimal("0.0000")
 
-        for account in bank_accounts:
-            # Add opening balance
-            total += account.opening_balance
+        made_total = Payment.objects.filter(
+            bank_account__org_id=org_uuid,
+            bank_account__is_active=True,
+            payment_type="MADE",
+            is_voided=False,
+        ).aggregate(total=Sum("base_amount"))["total"] or Decimal("0.0000")
 
-            # Add payments received (even if not reconciled, for visibility)
-            received = Payment.objects.filter(
-                bank_account=account,
-                payment_type="RECEIVED",
-                is_voided=False,
-            ).aggregate(total=Sum("base_amount"))
-
-            total += received.get("total") or Decimal("0.0000")
-
-            # Subtract payments made
-            made = Payment.objects.filter(
-                bank_account=account,
-                payment_type="MADE",
-                is_voided=False,
-            ).aggregate(total=Sum("base_amount"))
-
-            total -= made.get("total") or Decimal("0.0000")
-
-        return money(total)
+        return money(opening_total + received_total - made_total)
 
     def query_gst_threshold_status(self, org_id: str) -> dict:
         """Check GST registration threshold status (12-month rolling revenue)."""

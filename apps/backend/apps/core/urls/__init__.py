@@ -13,6 +13,7 @@ from apps.core.views.fiscal import (
     FiscalYearCloseView,
 )
 from apps.core.views.members import (
+    EmailInvitationWithdrawView,
     MemberDetailView,
     MemberListCreateView,
     RoleListView,
@@ -75,6 +76,15 @@ org_scoped_urlpatterns = [
     path("members/", MemberListCreateView.as_view(), name="org-members"),
     # P88 — the roles list (the members UI's invite/role-change data source)
     path("roles/", RoleListView.as_view(), name="org-roles"),
+    # P89 — withdraw an outstanding email-token invitation (gated in the
+    # view; must sit ABOVE the members/<uuid>/ detail pattern — "invitations"
+    # does not match the UUID converter, so there is no overlap, but the
+    # explicit order documents the intent)
+    path(
+        "members/invitations/<uuid:invitation_id>/",
+        EmailInvitationWithdrawView.as_view(),
+        name="org-email-invitation-withdraw",
+    ),
     path(
         "members/<uuid:membership_id>/",
         MemberDetailView.as_view(),

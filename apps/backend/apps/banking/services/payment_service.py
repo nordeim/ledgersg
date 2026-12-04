@@ -12,7 +12,7 @@ from typing import Any
 from uuid import UUID
 
 from django.db import connection, transaction
-from django.db.models import QuerySet
+from django.db.models import QuerySet, Sum
 from django.utils import timezone
 
 from apps.core.models import (
@@ -523,14 +523,19 @@ class PaymentService:
                 )
             )
         PaymentAllocation.objects.filter(payment=payment).delete()
-        for document in affected_documents:
-            remaining = sum(
-                (
-                    a.allocated_amount
-                    for a in PaymentAllocation.objects.filter(document=document)
-                ),
-                Decimal("0"),
+        # P89/N+1: the recompute SUM runs ONCE, grouped by document — never
+        # one PaymentAllocation SUM per document (the P29 doctrine at the
+        # void seam; the gates: tests/integration/test_n1_batch_query_counts_p89.py)
+        totals_by_doc: dict = dict(
+            PaymentAllocation.objects.filter(
+                document_id__in=[document.id for document in affected_documents]
             )
+            .values("document_id")
+            .annotate(total=Sum("allocated_amount"))
+            .values_list("document_id", "total")
+        )
+        for document in affected_documents:
+            remaining = totals_by_doc.get(document.id) or Decimal("0")
             document.amount_paid = remaining
             if remaining <= 0:
                 # P16/L2: restore the pre-payment lifecycle status where

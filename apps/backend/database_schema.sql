@@ -3979,9 +3979,125 @@ the tenant context. Direct INSERT by non-superuser roles is policy-denied
 role, alongside the audit.log_change trigger.
 $doc$;
 
+
+-- ============================================================================
+-- §20  EMAIL-TOKEN INVITATIONS (v1.2.5 — P89 remediation, 2026-12-04)
+-- ============================================================================
+-- The P87 invite model's registered boundary, closed: invite_member
+-- resolved the email to an EXISTING core.app_user and raised typed
+-- user_not_found otherwise — a manager inviting a colleague without a
+-- LedgerSG account received an error instead of an invitation. P89 ships
+-- the email-token flow: an unregistered email gets a core.email_invitation
+-- row (the capability token stored as sha256 hex — the raw token is
+-- delivered by email ONLY, never returned to the inviter), a 7-day expiry,
+-- and a single-use claim. The claim lives on the AUTH namespace
+-- (/api/v1/auth/email-invitations/claim/ — the P87 accept-surface
+-- constraint: the claimer has no org context), and requires BOTH the
+-- token (proof the email was received — registration carries no email
+-- verification, so email-match alone would be claimable by a squatter)
+-- AND the authenticated user's email matching the invitation's email.
+-- The claim creates core.user_organisation in the ACCEPTED state (the
+-- token IS the acceptance proof) and carries the P85 membership-cache
+-- invalidation (the grant site, the org-creation precedent).
+--
+-- Policy shape (the §17b user_organisation precedent): the SELECT policy
+-- allows the NULL-context pre-position read (the auth namespace reads its
+-- rows without an org context; the application layer's email binding
+-- remains the gate there) OR the org-scoped read; the write policies are
+-- org-scoped. One outstanding invitation per (org, email): the PARTIAL
+-- unique index over unclaimed, unrevoked rows — after a claim or a
+-- withdraw, a fresh invitation may be sent.
+--
+-- This block is IDEMPOTENT (the §15c/§16/§17/§18/§19 precedent): CREATE
+-- TABLE IF NOT EXISTS + DROP POLICY IF EXISTS — safe to apply to any
+-- v1.2.4 database in place, and a no-op re-run on a fresh load. The
+-- standing gates: apps/backend/tests/core/test_email_invitations_p89.py
+-- + tests/core/test_email_invitation_endpoints_p89.py.
+
+CREATE TABLE IF NOT EXISTS core.email_invitation (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id          UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
+    email           VARCHAR(254) NOT NULL,                -- stored lowercased (the claim match is case-insensitive)
+    role_id         UUID NOT NULL REFERENCES core.role(id) ON DELETE RESTRICT,
+    token_hash      CHAR(64) NOT NULL UNIQUE,             -- sha256 hex of the single-use token
+    invited_by      UUID REFERENCES core.app_user(id),
+    invited_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at      TIMESTAMPTZ NOT NULL,                 -- invite time + 7 days (the service constant)
+    accepted_at     TIMESTAMPTZ,
+    accepted_by     UUID REFERENCES core.app_user(id),
+    revoked_at      TIMESTAMPTZ,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- one outstanding invitation per (org, email) while unclaimed + unrevoked;
+-- a claimed or withdrawn invitation frees the pair for a fresh invite
+CREATE UNIQUE INDEX IF NOT EXISTS uq_email_invitation_outstanding
+    ON core.email_invitation(org_id, email)
+    WHERE accepted_at IS NULL AND revoked_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_email_invitation_email
+    ON core.email_invitation(email);
+
+COMMENT ON TABLE core.email_invitation
+    IS 'Email-token invitations for unregistered users (P89): the capability row — the sha256 token hash, the 7-day expiry, the single-use claim creating an accepted core.user_organisation on the auth namespace.';
+
+-- §17-pattern RLS: enable + force (idempotent)
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'core' AND c.relname = 'email_invitation'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE core.email_invitation ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE core.email_invitation FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§20: RLS enabled on core.email_invitation';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_email_invitation ON core.email_invitation;
+DROP POLICY IF EXISTS rls_insert_email_invitation ON core.email_invitation;
+DROP POLICY IF EXISTS rls_update_email_invitation ON core.email_invitation;
+DROP POLICY IF EXISTS rls_delete_email_invitation ON core.email_invitation;
+
+CREATE POLICY rls_select_email_invitation ON core.email_invitation
+    FOR SELECT USING (
+        core.current_org_id() IS NULL       -- the pre-context auth-namespace claim read
+        OR org_id = core.current_org_id()
+    );
+CREATE POLICY rls_insert_email_invitation ON core.email_invitation
+    FOR INSERT WITH CHECK (org_id = core.current_org_id());
+CREATE POLICY rls_update_email_invitation ON core.email_invitation
+    FOR UPDATE USING (org_id = core.current_org_id())
+    WITH CHECK (org_id = core.current_org_id());
+CREATE POLICY rls_delete_email_invitation ON core.email_invitation
+    FOR DELETE USING (org_id = core.current_org_id());
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.5 (2026-12-04) — §20: the email-token invitations (P89)
+-- ---------------------------------------------------------------------------
+-- The P87 invite model's registered boundary closed: core.email_invitation
+-- (org_id, email, role_id, token_hash UNIQUE, invited_by, invited_at,
+-- expires_at, accepted_at/accepted_by, revoked_at) + the partial unique
+-- index keeping ONE outstanding invitation per (org, email) + the §17b
+-- RLS policy set (the NULL-context SELECT branch for the auth-namespace
+-- claim read; org-scoped writes). The invite endpoint dispatches: an
+-- existing user takes the P87 membership path unchanged; an unregistered
+-- email takes the email-token path (201 with the discriminated payload —
+-- the raw token never returned to the inviter, delivered by email via the
+-- console backend in dev). The claim endpoint (the auth namespace, the
+-- P87 accept-surface constraint) requires the token AND the email match,
+-- and creates the accepted membership carrying the P85 invalidation seam.
+-- Standing gates: tests/core/test_email_invitations_p89.py (the service
+-- contracts) + tests/core/test_email_invitation_endpoints_p89.py.
+--
+-- Applied as §20 (idempotent; a v1.2.4 host applies §20 in place).
 
 -- v1.2.4 (2026-12-01) — §19: the audit-log SECURITY DEFINER writer (P65/BE-M1)
 -- ---------------------------------------------------------------------------
@@ -4104,5 +4220,5 @@ $doc$;
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.4 — PostgreSQL 16 Database Initialization                  ║
+-- ║  LedgerSG v1.2.5 — PostgreSQL 16 Database Initialization                  ║
 -- ╚══════════════════════════════════════════════════════════════════════════════╝

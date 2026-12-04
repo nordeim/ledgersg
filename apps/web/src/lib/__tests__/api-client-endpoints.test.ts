@@ -99,5 +99,21 @@ describe("Invoice API Endpoints - Phase 1 Alignment", () => {
         `/api/v1/auth/invitations/${invitationId}/accept/`
       );
     });
+
+    // P89 — the email-token invitation surface: the withdraw seam (the
+    // roster's Emailed rows) + the claim seam (the recipient's
+    // registration journey)
+    it("should have correct email-invitation withdraw endpoint path", () => {
+      const invitationId = "eminv-89";
+      expect(endpoints.members.invitation(orgId, invitationId)).toBe(
+        `/api/v1/${orgId}/members/invitations/${invitationId}/`
+      );
+    });
+
+    it("should have correct email-invitation claim endpoint path", () => {
+      expect(endpoints.invitations.claim).toBe(
+        "/api/v1/auth/email-invitations/claim/"
+      );
+    });
   });
 });

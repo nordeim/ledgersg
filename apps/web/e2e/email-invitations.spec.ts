@@ -1,0 +1,254 @@
+import { test, expect } from "@playwright/test";
+import * as fs from "fs";
+
+/**
+ * LEDGERSG EMAIL-TOKEN INVITATION TESTS (P89)
+ *
+ * The P87 invite model's registered boundary, closed: an UNREGISTERED
+ * email invited to an organisation receives a single-use claim link by
+ * email (the console backend in dev — the real delivery channel) instead
+ * of the typed user_not_found rejection.
+ *
+ * - the invite-unregistered row: invite via the UI → the Emailed row
+ *   renders → withdraw via the UI → gone (zero membership rows)
+ * - the full claim journey: invite via the API → the token read from the
+ *   delivered email (the dev-server log) → the link's register page →
+ *   register → the claim fires → the switcher lists the org → the roster
+ *   shows the new ACTIVE member (cleanup: revoke via the API)
+ * - the revoked-token path: withdraw the invitation, then claim with the
+ *   emailed token → the typed error surfaces on the register page
+ *
+ * Repo e2e rule (the p10/bcrs doctrine): no financial rows are written;
+ * the register + invite + claim endpoints ARE the surfaces under test;
+ * the membership is revoked in cleanup so the substrate stays compact.
+ */
+
+const apiUrl = process.env.E2E_API_URL;
+
+test.skip(!apiUrl, "requires E2E_API_URL (live backend) — run via npm run test:e2e:full");
+
+/** The console EmailBackend's delivery channel: the dev server's stdout
+ * log (the canonical daemonize location — /tmp/backend.log). The token is
+ * read from the REAL delivered email, never from any API response. */
+const backendLog = process.env.E2E_BACKEND_LOG ?? "/tmp/backend.log";
+
+interface LoginResponse {
+  tokens: { access: string };
+}
+
+async function apiLoginToken(page: import("@playwright/test").Page): Promise<string> {
+  const response = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
+    data: {
+      email: process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
+      password: process.env.E2E_DEMO_PASSWORD ?? "demo1234pass",
+    },
+  });
+  test.expect(response.ok()).toBeTruthy();
+  const body = (await response.json()) as LoginResponse;
+  return body.tokens.access;
+}
+
+async function defaultOrgId(page: import("@playwright/test").Page, token: string): Promise<string> {
+  const response = await page.request.get(`${apiUrl}/api/v1/auth/organisations/`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  test.expect(response.ok()).toBeTruthy();
+  const orgs = (await response.json()) as {
+    results: Array<{ org: { id: string } }>;
+  };
+  test.expect(orgs.results[0]?.org.id).toBeTruthy();
+  return orgs.results[0].org.id;
+}
+
+async function viewerRoleId(page: import("@playwright/test").Page, token: string, orgId: string): Promise<string> {
+  const response = await page.request.get(`${apiUrl}/api/v1/${orgId}/roles/`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  test.expect(response.ok()).toBeTruthy();
+  const roles = (await response.json()) as {
+    results: Array<{ id: string; name: string }>;
+  };
+  const viewer = roles.results.find((r) => r.name === "Viewer");
+  test.expect(viewer).toBeTruthy();
+  return viewer!.id;
+}
+
+/** The single-use claim token, read from the DELIVERED email (the dev
+ * server's console-backend log — the real channel; the token never
+ * appears in any API response). */
+function tokenFromLog(email: string): string {
+  const raw = fs.readFileSync(backendLog, "utf-8");
+  // the console backend prints the email as QUOTED-PRINTABLE MIME: "=" is
+  // encoded "=3D" and long lines carry soft breaks "=/n" - normalise both
+  // so the claim link matches plainly (the token alphabet carries no "=",
+  // so the normalisation cannot corrupt it)
+  const log = raw.replace(/=3D/g, "=").replace(/=\r?\n/g, "");
+  const escaped = email.replace(/[.*+?^${}()|[\]\\]/g, (m) => `\\${m}`);
+  // the LATEST delivered invitation email for this address
+  const matches = [
+    ...log.matchAll(new RegExp(`register\\?email=${escaped}&token=([A-Za-z0-9_-]{20,})`, "g")),
+  ];
+  test.expect(matches.length, `no delivered invitation email for ${email} in ${backendLog}`).toBeGreaterThan(0);
+  return matches[matches.length - 1][1];
+}
+
+async function uiLogin(page: import("@playwright/test").Page, email: string, password: string) {
+  await page.goto("/login");
+  await page.locator("input[type='email']").fill(email);
+  await page.locator("input[type='password']").fill(password);
+  await page.getByRole("button", { name: /sign in/i }).click();
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 20000 });
+}
+
+async function openSettings(page: import("@playwright/test").Page) {
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: /settings/i })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("heading", { name: /^members$/i })).toBeVisible({ timeout: 20000 });
+}
+
+test.describe("Email-token invitations (P89)", () => {
+  test("the invite-unregistered row: Emailed state, withdraw, gone (zero memberships)", async ({ page }) => {
+    await uiLogin(
+      page,
+      process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
+      process.env.E2E_DEMO_PASSWORD ?? "demo1234pass"
+    );
+    await openSettings(page);
+
+    const suffix = Date.now();
+    const email = `p89-ghost-${suffix}@example.com`;
+    await page.getByLabel(/invitee email/i).fill(email);
+    const roleSelect = page.getByLabel(/role to assign/i);
+    await roleSelect.selectOption({ label: "Viewer" });
+    await page.getByRole("button", { name: /send invitation/i }).click();
+
+    // the Emailed row renders (the dispatch SUCCEEDED for the
+    // unregistered email — the old user_not_found contract is retired)
+    const table = page.getByRole("table", { name: /organisation members/i });
+    await expect(table.getByText(email)).toBeVisible({ timeout: 20000 });
+    await expect(table.getByText(/emailed/i).first()).toBeVisible();
+    await expect(table.getByText(/no account yet/i)).toBeVisible();
+
+    // withdraw it — the row is gone
+    await page.getByRole("button", { name: /^withdraw invitation$/i }).click();
+    await expect(page.getByRole("dialog", { name: /withdraw invitation/i })).toBeVisible();
+    await page
+      .getByRole("dialog", { name: /withdraw invitation/i })
+      .getByRole("button", { name: /^withdraw invitation$/i })
+      .click();
+    await expect(table.getByText(email)).not.toBeVisible({ timeout: 20000 });
+  });
+
+  test("the full claim journey: invite by API → the emailed link → register → claim → the switcher lists the org", async ({ page }) => {
+    const ownerToken = await apiLoginToken(page);
+    const orgId = await defaultOrgId(page, ownerToken);
+    const roleId = await viewerRoleId(page, ownerToken, orgId);
+
+    const suffix = Date.now();
+    const inviteeEmail = `p89-claimer-${suffix}@example.com`;
+    const inviteePassword = "E2eClaimer!2026x";
+
+    // the invite via the API (the dispatch — the UI path is pinned above)
+    const invite = await page.request.post(`${apiUrl}/api/v1/${orgId}/members/`, {
+      headers: { Authorization: `Bearer ${ownerToken}` },
+      data: { email: inviteeEmail, role_id: roleId },
+    });
+    test.expect(invite.ok()).toBeTruthy();
+    const inviteBody = (await invite.json()) as { kind: string; expires_at: string };
+    test.expect(inviteBody.kind).toBe("email_invitation");
+    // the raw token is NEVER in the API response — it exists only in the
+    // delivered email
+    test.expect(JSON.stringify(inviteBody)).not.toContain("token");
+
+    // the delivered link (the real channel — the dev server's log)
+    const token = tokenFromLog(inviteeEmail);
+    const link = `/register?email=${encodeURIComponent(inviteeEmail)}&token=${token}`;
+
+    // the recipient's journey: the link → the prefilled register page
+    await page.goto(link);
+    const emailField = page.getByLabel(/^email$/i) as unknown as import("@playwright/test").Locator;
+    await expect(page.getByLabel(/^email$/i)).toHaveValue(inviteeEmail, { timeout: 15000 });
+    await expect(page.getByText(/accept the invitation/i)).toBeVisible();
+
+    // register — the claim fires after the account is created
+    await page.getByLabel(/full name/i).fill("P89 E2E Claimer");
+    await page.locator("input[id='password']").fill(inviteePassword);
+    await page.getByLabel(/confirm password/i).fill(inviteePassword);
+    await page.getByRole("button", { name: /create account/i }).click();
+
+    // the claimed org appears in the switcher (the claim's org refresh)
+    await expect(page.getByRole("button", { name: /switch organisation/i })).toContainText(
+      /demo/i,
+      { timeout: 20000 }
+    );
+
+    // the roster shows the new ACTIVE member
+    await page.goto("/settings");
+    await expect(page.getByRole("heading", { name: /^members$/i })).toBeVisible({ timeout: 20000 });
+    const table = page.getByRole("table", { name: /organisation members/i });
+    await expect(table.getByText(inviteeEmail)).toBeVisible({ timeout: 20000 });
+
+    // cleanup: revoke the membership via the API (the substrate stays compact)
+    const roster = await page.request.get(`${apiUrl}/api/v1/${orgId}/members/`, {
+      headers: { Authorization: `Bearer ${ownerToken}` },
+    });
+    const rosterBody = (await roster.json()) as {
+      results: Array<{ id: string; user_email: string }>;
+    };
+    const membership = rosterBody.results.find((m) => m.user_email === inviteeEmail);
+    if (membership) {
+      const revoke = await page.request.delete(
+        `${apiUrl}/api/v1/${orgId}/members/${membership.id}/`,
+        { headers: { Authorization: `Bearer ${ownerToken}` } }
+      );
+      test.expect(revoke.status()).toBe(204);
+    }
+  });
+
+  test("the revoked-token path: withdraw then claim → the typed error surfaces on the register page", async ({ page }) => {
+    const ownerToken = await apiLoginToken(page);
+    const orgId = await defaultOrgId(page, ownerToken);
+    const roleId = await viewerRoleId(page, ownerToken, orgId);
+
+    const suffix = Date.now();
+    const email = `p89-revoked-${suffix}@example.com`;
+
+    const invite = await page.request.post(`${apiUrl}/api/v1/${orgId}/members/`, {
+      headers: { Authorization: `Bearer ${ownerToken}` },
+      data: { email, role_id: roleId },
+    });
+    test.expect(invite.ok()).toBeTruthy();
+
+    // withdraw it FIRST (the inviter changes their mind before the
+    // recipient registers)
+    const roster = await page.request.get(`${apiUrl}/api/v1/${orgId}/members/`, {
+      headers: { Authorization: `Bearer ${ownerToken}` },
+    });
+    const rosterBody = (await roster.json()) as {
+      pending_invitations: Array<{ id: string }>;
+    };
+    const invitationId = rosterBody.pending_invitations.find(
+      (i) => i.id
+    )?.id;
+    test.expect(invitationId).toBeTruthy();
+    const withdraw = await page.request.delete(
+      `${apiUrl}/api/v1/${orgId}/members/invitations/${invitationId}/`,
+      { headers: { Authorization: `Bearer ${ownerToken}` } }
+    );
+    test.expect(withdraw.status()).toBe(204);
+
+    // the recipient (already holding the emailed link) registers and the
+    // claim fails with the typed error — surfaced inline
+    const token = tokenFromLog(email);
+    await page.goto(`/register?email=${encodeURIComponent(email)}&token=${token}`);
+    await expect(page.getByLabel(/^email$/i)).toHaveValue(email, { timeout: 15000 });
+    await page.getByLabel(/full name/i).fill("P89 E2E Revoked");
+    await page.locator("input[id='password']").fill("E2eRevoked!2026x");
+    await page.getByLabel(/confirm password/i).fill("E2eRevoked!2026x");
+    await page.getByRole("button", { name: /create account/i }).click();
+
+    await expect(
+      page.getByRole("alert").filter({ hasText: /withdrawn/i }).first()
+    ).toBeVisible({ timeout: 20000 });
+  });
+});

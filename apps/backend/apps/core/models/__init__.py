@@ -12,6 +12,7 @@ from .bank_transaction import BankTransaction
 from .contact import Contact
 from .currency import Currency
 from .document_sequence import DocumentSequence
+from .email_invitation import EmailInvitation
 from .exchange_rate import ExchangeRate
 from .fiscal_period import FiscalPeriod
 from .fiscal_year import FiscalYear
@@ -33,6 +34,7 @@ __all__ = [
     "Organisation",
     "Role",
     "UserOrganisation",
+    "EmailInvitation",
     "FiscalYear",
     "FiscalPeriod",
     "TaxCode",

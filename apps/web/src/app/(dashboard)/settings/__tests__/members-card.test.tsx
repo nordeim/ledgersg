@@ -18,6 +18,7 @@ const { __testHasPermission, __mocks } = vi.hoisted(() => ({
     invite: vi.fn(),
     changeRole: vi.fn(),
     revoke: vi.fn(),
+    withdrawInvitation: vi.fn(),
     membersQuery: vi.fn(),
     rolesQuery: vi.fn(),
   },
@@ -40,6 +41,10 @@ vi.mock("@/hooks/use-members", () => ({
   }),
   useRevokeMember: () => ({
     mutateAsync: __mocks.revoke,
+    isPending: false,
+  }),
+  useWithdrawInvitation: () => ({
+    mutateAsync: __mocks.withdrawInvitation,
     isPending: false,
   }),
 }));
@@ -114,9 +119,27 @@ const ROLES = {
   count: 2,
 };
 
-function setRoster(rows: MembershipRow[], opts: Record<string, unknown> = {}) {
+const EMAIL_INVITATION_ROW = {
+  id: "44444444-4444-4444-8444-444444444444",
+  email: "p89-newcomer@example.com",
+  role: { id: "r2", name: "Viewer", description: "", can_manage_users: false },
+  invited_at: "2026-12-04T00:00:00Z",
+  invited_by: "55555555-5555-4555-8555-555555555555",
+  expires_at: "2026-12-11T00:00:00Z",
+  created_at: "2026-12-04T00:00:00Z",
+};
+
+function setRoster(
+  rows: MembershipRow[],
+  opts: Record<string, unknown> = {},
+  pendingInvitations: unknown[] = []
+) {
   __mocks.membersQuery.mockReturnValue({
-    data: { results: rows, count: rows.length },
+    data: {
+      results: rows,
+      count: rows.length,
+      pending_invitations: pendingInvitations,
+    },
     isLoading: false,
     isError: false,
     ...opts,
@@ -201,10 +224,13 @@ describe("MembersCard (P88/T3)", () => {
     });
   });
 
-  it("the typed invite error surfaces inline (the 404 user_not_found contract)", async () => {
+  it("the typed invite error surfaces inline (the 409 already-invited contract)", async () => {
     const user = userEvent.setup();
     __mocks.invite.mockRejectedValueOnce(
-      Object.assign(new Error("No user with that email exists."), { status: 404 })
+      Object.assign(
+        new Error("An invitation for new.member@example.com is already outstanding for this organisation."),
+        { status: 409 }
+      )
     );
     setRoster([OWNER_ROW]);
     renderCard();
@@ -213,7 +239,7 @@ describe("MembersCard (P88/T3)", () => {
     await user.selectOptions(screen.getByLabelText(/role to assign/i), "r2");
     await user.click(screen.getByRole("button", { name: /send invitation/i }));
 
-    expect(await screen.findByText(/no user with that email exists/i)).toBeInTheDocument();
+    expect(await screen.findByText(/already outstanding/i)).toBeInTheDocument();
   });
 
   it("the role-change flow opens the dialog, picks the role, and applies", async () => {
@@ -275,5 +301,62 @@ describe("MembersCard (P88/T3)", () => {
     const options = Array.from(select.options).map((o) => o.textContent ?? "");
     expect(options).toContain("Owner");
     expect(options).toContain("Viewer");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// P89 — the email-token invitation rows (the roster's Emailed surface)
+// ---------------------------------------------------------------------------
+
+describe("MembersCard (P89 — the emailed invitations)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    __testHasPermission.mockReturnValue(true);
+  });
+
+  it("renders the outstanding email invitation row with its email, role, and Emailed state", () => {
+    setRoster([OWNER_ROW], {}, [EMAIL_INVITATION_ROW]);
+    renderCard();
+
+    const table = screen.getByRole("table", { name: /organisation members/i });
+    expect(within(table).getByText("p89-newcomer@example.com")).toBeInTheDocument();
+    expect(within(table).getByText(/emailed/i)).toBeInTheDocument();
+    expect(within(table).getByText(/expires 2026-12-11/i)).toBeInTheDocument();
+  });
+
+  it("renders NO invitation rows when the envelope carries none (zero noise)", () => {
+    setRoster([OWNER_ROW]);
+    renderCard();
+
+    const table = screen.getByRole("table", { name: /organisation members/i });
+    expect(within(table).queryByText(/emailed/i)).not.toBeInTheDocument();
+  });
+
+  it("the withdraw flow opens the confirm dialog and withdraws the invitation", async () => {
+    const user = userEvent.setup();
+    setRoster([OWNER_ROW], {}, [EMAIL_INVITATION_ROW]);
+    renderCard();
+
+    await user.click(
+      screen.getByRole("button", { name: /^withdraw invitation$/i })
+    );
+    expect(
+      screen.getByRole("dialog", { name: /withdraw invitation/i })
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^withdraw invitation$/i }));
+
+    expect(__mocks.withdrawInvitation).toHaveBeenCalledWith(
+      EMAIL_INVITATION_ROW.id
+    );
+  });
+
+  it("hides the withdraw affordance when the user cannot manage users", () => {
+    __testHasPermission.mockReturnValue(false);
+    setRoster([OWNER_ROW], {}, [EMAIL_INVITATION_ROW]);
+    renderCard();
+
+    expect(
+      screen.queryByRole("button", { name: /^withdraw invitation$/i })
+    ).not.toBeInTheDocument();
   });
 });

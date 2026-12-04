@@ -84,7 +84,7 @@ test.describe("Members management (P88)", () => {
     await expect(table.getByText(/active/i).first()).toBeVisible();
   });
 
-  test("inviting an unregistered email surfaces the typed user_not_found error inline (zero writes)", async ({ page }) => {
+  test("inviting an unregistered email now SENDS the email-token invitation (the P89 dispatch — zero membership writes)", async ({ page }) => {
     await uiLogin(
       page,
       process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
@@ -92,16 +92,33 @@ test.describe("Members management (P88)", () => {
     );
     await openSettings(page);
 
-    await page.getByLabel(/invitee email/i).fill("p88-ghost@example.com");
+    // the P88 typed user_not_found contract is RETIRED by the P89
+    // dispatch: an unregistered email now SUCCEEDS — the Emailed row
+    // renders (the token delivered by email, never returned to the
+    // inviter). The full claim journey + the withdraw round-trip are
+    // pinned by e2e/email-invitations.spec.ts.
+    await page.getByLabel(/invitee email/i).fill("p89-members-ghost@example.com");
     const roleSelect = page.getByLabel(/role to assign/i);
-    await roleSelect.selectOption({ label: "Owner" });
+    await roleSelect.selectOption({ label: "Viewer" });
     await page.getByRole("button", { name: /send invitation/i }).click();
 
-    // the typed backend error surfaces inline (scoped: the Next route
-    // announcer also carries role=alert)
-    await expect(
-      page.getByRole("alert").filter({ hasText: /no user/i }).first()
-    ).toBeVisible({ timeout: 20000 });
+    const table = page.getByRole("table", { name: /organisation members/i });
+    await expect(table.getByText("p89-members-ghost@example.com")).toBeVisible({
+      timeout: 20000,
+    });
+    await expect(table.getByText(/emailed/i).first()).toBeVisible();
+
+    // self-clean: withdraw the emailed invitation (the substrate stays
+    // compact — zero membership rows were ever written)
+    await page.getByRole("button", { name: /^withdraw invitation$/i }).click();
+    await expect(page.getByRole("dialog", { name: /withdraw invitation/i })).toBeVisible();
+    await page
+      .getByRole("dialog", { name: /withdraw invitation/i })
+      .getByRole("button", { name: /^withdraw invitation$/i })
+      .click();
+    await expect(table.getByText("p89-members-ghost@example.com")).not.toBeVisible({
+      timeout: 20000,
+    });
   });
 
   test("the invite → pending row → withdraw round-trip (self-cleaning)", async ({ page }) => {

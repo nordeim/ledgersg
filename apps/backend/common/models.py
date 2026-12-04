@@ -6,6 +6,7 @@ in primary keys, timestamps, and multi-tenancy.
 """
 
 import uuid
+from typing import Any
 
 from django.db import models
 
@@ -67,7 +68,7 @@ class TenantModel(BaseModel):
         abstract = True
         managed = False
 
-    def save(self, **kwargs):
+    def save(self, **kwargs: Any) -> None:
         """
         Override save to automatically set org_id from context if not set.
 

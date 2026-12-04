@@ -21,6 +21,8 @@ import {
   useInviteMember,
   useChangeMemberRole,
   useRevokeMember,
+  useWithdrawInvitation,
+  type EmailInvitationRow,
   type MembershipRow,
 } from "@/hooks/use-members";
 
@@ -30,6 +32,13 @@ import {
  * (accepted + pending); the invite / role-change / revoke controls are
  * gated on can_manage_users (the Role model's own flag, consumed by the
  * backend's CanManageUsers class — the same gate server-side).
+ *
+ * P89 — the email-token invitations: the roster table also carries the
+ * org's outstanding EMAIL invitations (the envelope's
+ * pending_invitations — rows with the Emailed state and the 7-day
+ * expiry) with the can_manage_users-gated Withdraw affordance. The
+ * typed user_not_found inline error is retired by the backend dispatch
+ * (an unregistered email now SUCCEEDS — the invitation is sent).
  */
 
 const selectClasses =
@@ -44,8 +53,10 @@ export function MembersCard({ orgId }: { orgId: string }) {
   const inviteMember = useInviteMember(orgId);
   const changeRole = useChangeMemberRole(orgId);
   const revokeMember = useRevokeMember(orgId);
+  const withdrawInvitation = useWithdrawInvitation(orgId);
 
   const members = data?.results ?? [];
+  const emailInvitations = data?.pending_invitations ?? [];
   const roles = rolesData?.results ?? [];
 
   // the invite form (email + role), the role-change dialog's target +
@@ -56,6 +67,7 @@ export function MembersCard({ orgId }: { orgId: string }) {
   const [roleTarget, setRoleTarget] = useState<MembershipRow | null>(null);
   const [rolePick, setRolePick] = useState("");
   const [revokeTarget, setRevokeTarget] = useState<MembershipRow | null>(null);
+  const [withdrawTarget, setWithdrawTarget] = useState<EmailInvitationRow | null>(null);
 
   const handleInvite = async () => {
     setInviteError(null);
@@ -68,8 +80,9 @@ export function MembersCard({ orgId }: { orgId: string }) {
       setInviteEmail("");
       setInviteRoleId("");
     } catch (error) {
-      // the typed backend errors surface inline (user_not_found /
-      // already_member / role_not_in_org)
+      // the typed backend errors surface inline (already_member /
+      // invitation_already_sent / role_not_in_org — user_not_found is
+      // retired by the P89 dispatch: an unregistered email SUCCEEDS now)
       setInviteError(
         error instanceof Error ? error.message : "Could not send the invitation."
       );
@@ -95,6 +108,15 @@ export function MembersCard({ orgId }: { orgId: string }) {
       await revokeMember.mutateAsync(revokeTarget.id);
     } finally {
       setRevokeTarget(null);
+    }
+  };
+
+  const handleWithdraw = async () => {
+    if (!withdrawTarget) return;
+    try {
+      await withdrawInvitation.mutateAsync(withdrawTarget.id);
+    } finally {
+      setWithdrawTarget(null);
     }
   };
 
@@ -215,6 +237,47 @@ export function MembersCard({ orgId }: { orgId: string }) {
                             disabled={revokeMember.isPending}
                           >
                             {row.is_active ? "Remove" : "Withdraw"}
+                          </Button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+                {/* P89 — the org's outstanding EMAIL invitations: rows with
+                    the Emailed state (no account exists yet — the token
+                    was delivered to the invitee's inbox) */}
+                {emailInvitations.map((invitation) => (
+                  <tr
+                    key={`email-${invitation.id}`}
+                    className="hover:bg-surface/50 transition-colors"
+                  >
+                    <td className="px-4 py-3 text-text-primary">
+                      {invitation.email}
+                    </td>
+                    <td className="px-4 py-3 text-text-secondary">
+                      No account yet
+                    </td>
+                    <td className="px-4 py-3 text-text-primary">
+                      {invitation.role.name}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge variant="outline" className="text-text-secondary">
+                        Emailed
+                      </Badge>
+                    </td>
+                    {canManage && (
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-text-secondary">
+                            expires {invitation.expires_at.slice(0, 10)}
+                          </span>
+                          <Button
+                            variant="outline"
+                            className="rounded-sm border-border text-alert hover:text-alert hover:bg-alert/10"
+                            onClick={() => setWithdrawTarget(invitation)}
+                            disabled={withdrawInvitation.isPending}
+                          >
+                            Withdraw invitation
                           </Button>
                         </div>
                       </td>
@@ -378,6 +441,45 @@ export function MembersCard({ orgId }: { orgId: string }) {
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
               Remove member
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* P89 — the email-invitation withdraw confirm dialog */}
+      <Dialog open={withdrawTarget !== null} onOpenChange={(open) => !open && setWithdrawTarget(null)}>
+        <DialogContent className="border-border bg-carbon">
+          <DialogHeader>
+            <DialogTitle className="font-display text-lg text-text-primary">
+              Withdraw invitation
+            </DialogTitle>
+            <DialogDescription className="text-text-secondary">
+              {withdrawTarget ? (
+                <>
+                  This withdraws the emailed invitation for{" "}
+                  <span className="text-text-primary">{withdrawTarget.email}</span>.
+                  The registration link they received stops working immediately.
+                </>
+              ) : null}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              className="rounded-sm border-border"
+              onClick={() => setWithdrawTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="rounded-sm bg-alert text-void hover:bg-alert/90"
+              onClick={() => void handleWithdraw()}
+              disabled={withdrawInvitation.isPending}
+            >
+              {withdrawInvitation.isPending && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              Withdraw invitation
             </Button>
           </DialogFooter>
         </DialogContent>

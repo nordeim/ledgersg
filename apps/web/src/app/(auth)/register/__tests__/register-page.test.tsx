@@ -22,11 +22,24 @@ vi.mock("@/providers/auth-provider", () => ({
 
 const pushMock = vi.fn();
 
+vi.mock("@/hooks/use-members", () => ({
+  // P89: the claim mutation (no invite token in these tests — inert)
+  useClaimInvitation: vi.fn().mockReturnValue({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: pushMock,
     replace: vi.fn(),
     prefetch: vi.fn(),
+  }),
+  // P89: the register form reads the invite link's ?email=&token= params
+  // (the email-token claim journey — register-claim.test.tsx covers it)
+  useSearchParams: () => ({
+    get: () => null,
   }),
 }));
 

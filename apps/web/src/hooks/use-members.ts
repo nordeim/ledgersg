@@ -6,6 +6,12 @@
  * role-change / revoke) and the member's own auth-surface invitations
  * pair (the P87 design constraint: a PENDING member cannot reach
  * org-scoped routes, so accept lives on the auth namespace).
+ *
+ * P89: the email-token invitation surface — the roster envelope's
+ * pending_invitations array, the withdraw mutation, and the claim pair
+ * (the token from the delivered email, claimed by the registered
+ * recipient — the claim refreshes the org list so the switcher picks
+ * the org up).
  */
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -62,9 +68,46 @@ export interface InvitationRow {
   invited_by: string | null;
 }
 
+/** P89: the outstanding email-token invitation row (the roster envelope's
+ * pending_invitations array — an unregistered email the inviter invited). */
+export interface EmailInvitationRow {
+  id: string;
+  email: string;
+  role: { id: string; name: string; description: string; can_manage_users: boolean };
+  invited_at: string;
+  invited_by: string | null;
+  expires_at: string;
+  created_at: string;
+}
+
+/** P89: the discriminated invite outcome — the P87 membership row for an
+ * existing user, the email-invitation summary for an unregistered email
+ * (the raw token is NEVER here: it is delivered by email only). */
+export type InviteOutcome =
+  | MembershipRow
+  | {
+      kind: "email_invitation";
+      email: string;
+      role: { id: string; name: string };
+      invited_by: string | null;
+      invited_at: string;
+      expires_at: string;
+    };
+
+/** P89: the invite-dispatch discriminator (a type predicate — the union's
+ * MembershipRow arm carries no `kind` key, so the `in`-operator narrowing
+ * cannot exclude it in the else branch on its own). */
+function isEmailInvitation(
+  outcome: InviteOutcome
+): outcome is Extract<InviteOutcome, { kind: "email_invitation" }> {
+  return (outcome as { kind?: string }).kind === "email_invitation";
+}
+
 interface ListEnvelope<T> {
   results: T[];
   count: number;
+  /** P89: the org's outstanding email-token invitations (additive). */
+  pending_invitations?: EmailInvitationRow[];
 }
 
 export function useMembers(orgId: string | null | undefined) {
@@ -103,18 +146,28 @@ export function useInviteMember(orgId: string) {
 
   return useMutation({
     mutationFn: async (input: InviteMemberInput) => {
-      const response = await api.post<MembershipRow>(
+      // P89: the dispatch's discriminated outcome — the P87 membership
+      // row OR the email-token invitation summary for an unregistered email
+      const response = await api.post<InviteOutcome>(
         endpoints.members.list(orgId),
         input
       );
       return response;
     },
-    onSuccess: (membership) => {
-      toast({
-        title: "Invitation sent",
-        description: `${membership.user_email} was invited as ${membership.role.name}. They can accept it from their dashboard.`,
-        variant: "success",
-      });
+    onSuccess: (outcome) => {
+      if (isEmailInvitation(outcome)) {
+        toast({
+          title: "Invitation email sent",
+          description: `${outcome.email} has no account yet — they received a single-use registration link by email (expires ${new Date(outcome.expires_at).toLocaleDateString()}).`,
+          variant: "success",
+        });
+      } else {
+        toast({
+          title: "Invitation sent",
+          description: `${outcome.user_email} was invited as ${outcome.role.name}. They can accept it from their dashboard.`,
+          variant: "success",
+        });
+      }
       queryClient.invalidateQueries({ queryKey: [orgId, "members"] });
     },
     onError: (error: Error) => {
@@ -198,6 +251,68 @@ export function useMyInvitations() {
       return response;
     },
     enabled: !!user,
+  });
+}
+
+/** P89: withdraw an outstanding email-token invitation (the inviter's
+ * affordance — the roster's Emailed rows). */
+export function useWithdrawInvitation(orgId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (invitationId: string) => {
+      await api.delete(endpoints.members.invitation(orgId, invitationId));
+    },
+    onSuccess: () => {
+      toast({
+        title: "Invitation withdrawn",
+        description: "The emailed invitation was withdrawn — its link no longer works.",
+        variant: "warning",
+      });
+      queryClient.invalidateQueries({ queryKey: [orgId, "members"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Could not withdraw the invitation",
+        description: error.message || "An error occurred while withdrawing.",
+        variant: "error",
+      });
+    },
+  });
+}
+
+/** P89: claim an email-token invitation — the recipient's registration
+ * journey. The token comes from the delivered email; the claim creates
+ * the ACCEPTED membership, so the org list is refreshed (the switcher
+ * picks the org up without a reload — the P88 accept convention). */
+export function useClaimInvitation() {
+  const queryClient = useQueryClient();
+  const { refreshOrganisations } = useAuth();
+
+  return useMutation({
+    mutationFn: async (token: string) => {
+      const response = await api.post<{
+        message: string;
+        membership: { id: string; org: { id: string; name: string } };
+      }>(endpoints.invitations.claim, { token });
+      return response;
+    },
+    onSuccess: (result) => {
+      toast({
+        title: "Invitation accepted",
+        description: `You can now access ${result.membership.org.name}.`,
+        variant: "success",
+      });
+      refreshOrganisations();
+      queryClient.invalidateQueries({ queryKey: ["invitations"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Could not accept the invitation",
+        description: error.message || "An error occurred while accepting.",
+        variant: "error",
+      });
+    },
   });
 }
 

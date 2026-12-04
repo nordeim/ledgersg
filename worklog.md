@@ -1,5 +1,68 @@
 # LedgerSG — Worklog
 
+## 2026-12-04 — Session 197/198 / P89 — The Email-Token Invitations for Unregistered Users + The N+1 Perf Batch
+
+**The environment (the surviving host):** PG 17, Redis, both dev servers,
+the venv and node_modules all stood through the recycle; the readiness
+walk verified each layer before use. The full P88 baseline reproduced
+BEFORE any change (pytest 1376 ×2 · vitest 831 · e2e:full 60/60 · mypy
+630 · the p83 probe 9/9 · the env sweep zero-drift) — no live defect.
+
+**P89-M1 — the email-token invitations (the register's primary item,
+TDD RED-first):** `database_schema.sql` §20 (v1.2.5) — `core.email_invitation`
+[the sha256 token-hash capability row, the +7-day expiry, the partial
+unique index keeping ONE outstanding invitation per (org, email), the
+§17b RLS policy set] applied idempotently to both live databases + the
+`EmailInvitation` unmanaged mirror + the service
+`apps/core/services/email_invitation_service.py` [invite_unregistered
+(the delivery — the console backend in dev, the claim link carrying the
+single-use token) / claim (BOTH the token AND the email match — the
+identity binding; creates the ACCEPTED membership with the P85
+invalidation seam) / withdraw / list_outstanding] + the endpoints [the
+members POST DISPATCH — an existing user takes the P87 path
+byte-identical, an unregistered email takes the email-token path (the
+typed user_not_found code retired by design); the envelope's
+pending_invitations; the withdraw DELETE; the claim POST on the auth
+namespace] + the frontend [the Members card's Emailed rows + the gated
+Withdraw flow; the register page's invite-link claim journey (the claim
+after registration; a typed failure surfaces inline and the page STAYS)].
+The 27-test backend batch + the 14-test frontend batch RED-first.
+
+**P89-M2 — the N+1 perf batch (the P87 sweep's registered notes, RED-first
+query-count gates):** the payment-void recompute (one grouped allocation
+aggregate — was 4 walks on a 3-document void), the dashboard
+cash-position (three org-wide aggregates — was 6 walks on 3 accounts),
+the invoicing status counts (grouped values()+annotate + the DB-side
+outstanding Sum — was 18 document SELECTs). Every closure carries the
+byte-identical response/value counter-pin.
+
+**The e2e (3 backend-gated specs):** the invite-unregistered row →
+withdraw; the FULL claim journey (the token read from the DELIVERED
+email — the dev server's console-backend log, the real channel) → the
+link → register → claim → the switcher lists the org; the revoked-token
+typed error on the register page. Two live finds on the way: the
+quoted-printable MIME mangling the token regex in the log, and the
+claim-failure routing unmounting the error Alert (the page now STAYS).
+
+**The gate (all executed):** pytest **1405P/0F/0S ×2** (1376 + 30) ·
+vitest **845/845** (101 files) · tsc 0 · eslint 0 · ruff 0 on touched
+files · mypy **596/823 — THE RATCHET SHRANK** (the TenantModel.save
+annotation at the source) · **e2e:full 63/63** (15 + 48) · mobile-nav
+17/17 + translate — the TWENTY-SIXTH consecutive sprint, NO TailwindCSS
+v4 bug (re-proven POST-change) · the corpus-truth gate 4/4 (**1405 ·
+845 · 63 · badge 2313**) · the p83 probe 9/9 · the env sweep zero drift
+(two deliberate new keys: DEFAULT_FROM_EMAIL + INVITATION_WEB_URL) ·
+npm audit 0 + pip-audit 0 · 8 screenshots (688-695) pixel-verified via
+the canonical pair.
+
+**The docs batch:** the four governing headers (CLAUDE 2.87.0 / SKILL
+2.71.0 / PAD 3.76.0 / AGENTS P89 status), the README P89 milestone +
+corpus surfaces + badge, the API guide 3.23.0 + the P89 addendum,
+DEPLOYMENT §16 P89 revision, both posters, the sandbox-setup runbook
+(the email-token e2e's log-reading convention + the transport-mangling
+lesson), the .env.example P89 re-verification, session_198 + the P89
+report + this entry.
+
 ## 2026-12-04 — Session 195/196 / P88 — The Members-Management UI (the P87 Endpoints' First Frontend Consumer) + the Roles List Endpoint + the Tenant-Contextvar Leak Fix
 
 **The environment (the SURVIVING host — the first observed recycle where

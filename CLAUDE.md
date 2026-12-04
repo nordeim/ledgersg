@@ -1,9 +1,109 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.86.0
+> **Version**: 2.87.0
 > **Last Updated**: 2026-12-04
-> **Status**: P88 Remediated 🟢 (the P88 headline — the MEMBERS-MANAGEMENT UI,
+> **Status**: P89 Remediated 🟢 (the P89 headline — the EMAIL-TOKEN INVITATIONS
+> for unregistered users [the P87 invite model's registered boundary, closed:
+> an unregistered email invited to an organisation now receives a
+> single-use claim link by email instead of the typed user_not_found
+> rejection] + THE N+1 PERF BATCH [the P87 sweep's registered notes: the
+> payment-void recompute, the dashboard cash-position, the invoicing
+> status counts — all three closed at the service/view seam with
+> RED-first query-count gates, the P29 doctrine]): the schema §20
+> (database_schema.sql v1.2.5 — core.email_invitation [org_id, email
+> lowercased, role_id, token_hash CHAR(64) UNIQUE — the sha256 of the
+> single-use capability, the raw token DELIVERED BY EMAIL ONLY, never
+> returned to the inviter; invited_by, invited_at, expires_at (+7
+> days), accepted_at/accepted_by, revoked_at] + the partial unique
+> index [ONE outstanding invitation per (org, email) while unclaimed +
+> unrevoked — a claim or a withdraw frees the pair] + the §17b RLS
+> policy set [the NULL-context SELECT branch for the auth-namespace
+> claim read; org-scoped writes], applied idempotently to both live
+> databases) + the model apps/core/models/email_invitation.py
+> (managed=False, the unmanaged-mirror discipline; the schema
+> conformance gate picks it up) + the service
+> apps/core/services/email_invitation_service.py [invite_unregistered —
+> the registered-email guard (the caller's dispatch contract), the
+> outstanding-duplicate guard (typed invitation_already_sent), the
+> email delivery (the console backend in dev — render_to_string +
+> the claim link {INVITATION_WEB_URL}/register?email=…&token=…, the
+> NEW env knob); claim — the hash lookup + the typed guards
+> (invitation_not_found / invitation_revoked / invitation_expired /
+> invitation_already_claimed / email_mismatch / already_member) — the
+> security model: the claim requires BOTH the token (proof the email
+> was received — registration carries no email verification, so
+> email-match alone would be claimable by a squatter) AND the
+> authenticated user's email matching the invitation's email (the
+> identity binding — a leaked link cannot be claimed into a different
+> account); the claim creates the UserOrganisation in the ACCEPTED
+> state (the token IS the acceptance proof) carrying the P85
+> invalidation seam at the grant site; withdraw — revoked_at, the
+> inviter's affordance; list_outstanding] + the endpoints [POST
+> /api/v1/{org_id}/members/ — THE DISPATCH: an existing user's email
+> takes the P87 membership path byte-identical; an unregistered email
+> takes the email-token path (201 with the discriminated payload —
+> kind=email_invitation; the typed user_not_found code is retired by
+> design); GET members/ — the roster envelope gains pending_invitations
+> (additive; count stays the membership count); DELETE
+> members/invitations/{id}/ — the withdraw surface
+> (can_manage_users-gated); POST /api/v1/auth/email-invitations/claim/
+> — the claimer's auth-namespace surface (the P87 accept-surface
+> constraint: the claimer has no accepted membership yet)] + the N+1
+> batch [payment_service.void_payment — the per-document allocation
+> SUM replaced by ONE grouped aggregate AFTER the allocation delete
+> (the P14/H-1 truth preserved); dashboard_service.calculate_cash_on_hand —
+> the per-account 2-aggregate loop replaced by three org-wide
+> aggregates (openings/received/made — the active-account + non-voided
+> semantics byte-identical); invoicing DocumentSummaryView — the
+> per-enum-value COUNT loops replaced by two grouped values()+annotate
+> queries + the outstanding SUM pushed into aggregate() (the
+> Python-side row-materialisation walk retired) + total_count derived
+> from the grouped status counts] + the query-count gates
+> tests/integration/test_n1_batch_query_counts_p89.py [3 gates,
+> RED-first — the multiplication proven live on the base code: 4
+> payment_allocation SELECTs on a 3-document void, 6 payment SELECTs on
+> 3 bank accounts, 18 invoicing.document SELECTs on the summary; GREEN
+> after the fixes: ≤2 / ≤2 / ≤5] + the frontend surface [the
+> use-members.ts additions: EmailInvitationRow + the envelope's
+> pending_invitations + useWithdrawInvitation + useClaimInvitation
+> (the claim refreshes the org list — the P88 accept convention) + the
+> invite's discriminated onSuccess toast; the api-client
+> members.invitation + invitations.claim seams; the Members card's
+> Emailed rows (the email, the role, the expiry, the No-account-yet
+> name, the can_manage_users-gated Withdraw invitation flow with the
+> confirm dialog); the register page's invite-link claim journey —
+> /register?email=…&token=… prefills the email, the claim fires after
+> the registration, the claimed org lands in the switcher, a typed
+> claim failure surfaces inline + falls back to the org-creation route;
+> the P10/L-7 Suspense boundary on the useSearchParams call] + the e2e
+> e2e/email-invitations.spec.ts [3 backend-gated specs: the
+> invite-unregistered row -> withdraw; the FULL claim journey — invite
+> by API -> the token read from the DELIVERED email (the dev server's
+> console-backend log, the real channel, quoted-printable-normalised) ->
+> the link -> register -> claim -> the switcher lists the org -> the
+> roster shows the ACTIVE member; the revoked-token path -> the typed
+> error surfaces on the register page; the members.spec.ts
+> typed-user_not_found test REPLACED by the dispatch contract]; the
+> 27-test backend batch + 12-test frontend batch RED-first; backend
+> 1376 -> 1405 [14 service + 13 endpoint - the retired P87 404 test],
+> vitest 831 -> 845 [the hooks batch + the card batch + the
+> register-claim batch + the endpoint rows], e2e 60 -> 63 [15 + 48];
+> the gate: pytest 1405P x2 · vitest 845/845 (101 files) · tsc 0 ·
+> eslint 0 · ruff 0 on touched files · mypy 596/823 [THE RATCHET SHRANK
+> 630 -> 596 — the TenantModel.save **kwargs annotation at the source
+> retired 30+ no-untyped-call findings tree-wide, the P82 fix-at-source
+> precedent] · e2e:full 63/63 · mobile-nav 17/17 + translate re-proven
+> POST-change [the TWENTY-SIXTH consecutive sprint, NO TailwindCSS v4
+> bug] · the corpus-truth gate 4/4 [1405 · 845 · 63 = 15+48 · badge
+> 2313] · the p83 probe 9/9 · the env sweep zero drift [one deliberate
+> new pair: DEFAULT_FROM_EMAIL + INVITATION_WEB_URL, both templated] ·
+> npm audit 0 + pip-audit 0. The P90 register: the SECURITY DEFINER
+> read functions [still honestly unmotivated — no endpoint reads
+> audit.event_log; all membership reads are org-scoped RLS reads; the
+> P85 rationale holds] + the standing F-13 remainder
+> [lfs/archive/submodule — the third-rail class].)
+> **Status (prior)**: P88 Remediated 🟢 (the P88 headline — the MEMBERS-MANAGEMENT UI,
 > the P87 register's first item: the P87 six endpoints' first frontend
 > consumer, plus the ROLES LIST endpoint [the API seam the UI's
 > role-dropdowns needed — no roles surface existed; the dev substrate
@@ -322,7 +422,7 @@
 
 | Component | Version | Status | Key Metrics |
 |-----------|---------|--------|-------------|
-| **Frontend** | v0.3.9 | ✅ Ready | 16 pages, 831 unit + 60 e2e tests (15 always + 45 backend-gated; the live suite 60P/0F green incl. the fresh-DB first-run proof — re-proven P26 with the self-stocked fodder spec + the P40 credit-notes journey + the P41 converted-link journey), typecheck clean, whole-tree eslint 0 errors, axe-clean login flow, cross-reload session persistence, real invoices list/detail + ledger + settings pages, working void dialog + real error messages + PDF/InvoiceNow actions, real reports + quotes pages, organisation creation + full payment workflow + truthful dashboard (P5–P9), registration + contacts + the contact-picker invoice form + the GST F5 lifecycle + bank edit/deactivate + fiscal open + change password + InvoiceNow settings (P10), the truthful edit-dialog prefill + F5 box labels + dashboard GST/chart/prefix truth + permission-gated row actions + dev-only CSP unsafe (P11), the server-side paginated ledger (P24), the pagination a11y/truth hardening (P25), the frontend pagination wiring on every list surface (P26), the pagination state-machine truth (P27), the send-affordance truth (the email Send button's type + status gates + the type-true toast + the Quote-To label) (P42), the route-is-not-the-type truth (the response-derived document-detail branch) (P43), the visible-list-is-the-allocator truth (the receive-payment form's URL-prefill allocation guard) (P44), the follow-through truth (the credit-note creation UI — the Issue-credit-note CTA, the locked-contact form, the remaining-creditable display, and the additive related_document_id filter) (P45), the green-gate-over-a-broken-state truth (the e2e marker-reuse contract fixed + provable by its own probe; the marker lookups keyed on a field the documents list never returns) + the credit-line pre-copy (the opt-in Copy-lines button, the normalized mapping, the disabled-after-copy contract) (P46) |
+| **Frontend** | v0.3.9 | ✅ Ready | 16 pages, 845 unit + 63 e2e tests (15 always + 48 backend-gated; the live suite 63P/0F green incl. the fresh-DB first-run proof — re-proven P26 with the self-stocked fodder spec + the P40 credit-notes journey + the P41 converted-link journey), typecheck clean, whole-tree eslint 0 errors, axe-clean login flow, cross-reload session persistence, real invoices list/detail + ledger + settings pages, working void dialog + real error messages + PDF/InvoiceNow actions, real reports + quotes pages, organisation creation + full payment workflow + truthful dashboard (P5–P9), registration + contacts + the contact-picker invoice form + the GST F5 lifecycle + bank edit/deactivate + fiscal open + change password + InvoiceNow settings (P10), the truthful edit-dialog prefill + F5 box labels + dashboard GST/chart/prefix truth + permission-gated row actions + dev-only CSP unsafe (P11), the server-side paginated ledger (P24), the pagination a11y/truth hardening (P25), the frontend pagination wiring on every list surface (P26), the pagination state-machine truth (P27), the send-affordance truth (the email Send button's type + status gates + the type-true toast + the Quote-To label) (P42), the route-is-not-the-type truth (the response-derived document-detail branch) (P43), the visible-list-is-the-allocator truth (the receive-payment form's URL-prefill allocation guard) (P44), the follow-through truth (the credit-note creation UI — the Issue-credit-note CTA, the locked-contact form, the remaining-creditable display, and the additive related_document_id filter) (P45), the green-gate-over-a-broken-state truth (the e2e marker-reuse contract fixed + provable by its own probe; the marker lookups keyed on a field the documents list never returns) + the credit-line pre-copy (the opt-in Copy-lines button, the normalized mapping, the disabled-after-copy contract) (P46) |
 | **Backend** | v0.7.2 | ✅ Suite Fully Green | 90+ endpoints, **1324 tests passing, 0 failed, 0 skipped** (P82's 1320 + the P83 overdue-sweep batch; the count's canonical statement lives in the header block above — the corpus-truth gate that pins every count line to the measured suite is the P84 registered item), HttpOnly refresh-cookie auth, real InvoiceNow + accounting truth (credit notes post reversed entries and net in F5 — P11/C-1), per-status transition permissions + active custom exception handler, real financial reports + aged AR/AP + quote lifecycle + the P9 banking/onboarding contracts (P5–P9), GST F5 review/amend + fiscal-period open + UEN 400s + the 429 rate-limit contract (P10), production settings that boot (builtin cache + LOG_DIR) + typed org-settings PATCH + UUID routing 404s + audit-trail context (P11); the exception-handler rollback + IRAS 2dp GST quantum + typed ImmutabilityError + InvoiceNow 404s + reversal atomicity + timezone-aware dates + copy-on-write settings (P13), the server-side list pagination on every core list surface (P24), the pagination contract hardening — the int8 offset cap + the offset-requires-limit 400s + the transactions test coverage (P25), the Peppol transmission-log pagination contract (P26), the SQL-level push-down for the service-driven lists (P28), the detail-view N+1 closure (P29), the B904 exception-chaining closure — 62 from-exc + 4 from-None, byte-identical responses, __cause__ gates (P31), the dead-code/shadow/suppress closure (the 3 dead service-seam bindings, the F402 status shadow, the journal renames, the SIM105 suppressions; production ruff 211 → 148) + the tests-tree residual closure (the conftest fixture placement + the mechanical remainder; tests 158 → 73) + the extended closed-class ratchet (P32), the currency-truth closure (P33), the credit-note Peppol truth (the full PINT-SG credit note + the type-aware validator dispatch + the three-namespace XSD restructure — the validation layer now real for both paths) + the ISO-4217 currency-input vocabulary (P34), the Peppol business-rule truth (the Schematron layer wired above the now-real XSD — the BR-SG-06 amount-currencyID consistency rule, the fail-closed load posture) + the transmission failure-path truth (the shape-tolerant error join — VALIDATION_ERROR with the real messages, never an INTERNAL_ERROR TypeError) (P35), the Peppol arithmetic truth (the BR-CO calculation rules wired into the Schematron layer with the per-line rounding-sound bound — a document whose totals disagree with its own lines no longer validates clean) + the tax-currency truth (the TaxCurrencyCode hardcode retired — omitted when equal) + the Percent truth (the Decimal-formatted rate) (P36), the credit-note reference truth (the BillingReference wiring + BR-SG-07 + the PDF presentation + the cbc:Note reason note) (P37), the credit-note InvoiceNow workflow gates + the Celery web-process wiring (P38), the emailed-PDF credit-note gates + the email presentation truth (P39) |
 | **Database** | v1.2.2 | ✅ Complete | 7 schemas + token blacklist, RLS complete on every tenant table (§17, incl. the append-only audit log), 30 domain tables + §15c framework tables (incl. the ENABLE_ADMIN opt-in set), NUMERIC(19,4) money |
 | **Accounting** | v1.0.0 | ✅ Verified | 3/3 Workflows (void reversal restored 2026-11-21) |

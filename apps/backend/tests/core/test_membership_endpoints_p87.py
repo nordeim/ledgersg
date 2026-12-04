@@ -129,19 +129,13 @@ class TestInviteEndpoint:
         assert body["is_active"] is False
         assert body["invited_by"] == str(admin.id)
 
-    def test_invite_unknown_email_is_typed_404(self):
-        admin = _user(f"p87-inv404-{uuid.uuid4().hex[:8]}@example.com")
-        org, _ = _org(admin)
-        r = _client(admin).post(
-            f"/api/v1/{org.id}/members/",
-            {
-                "email": "ghost@example.com",
-                "role_id": str(Role.objects.filter(org=org).first().id),
-            },
-            format="json",
-        )
-        assert r.status_code == status.HTTP_404_NOT_FOUND
-        assert r.json()["error"]["code"] == "user_not_found"
+    # P89: test_invite_unknown_email_is_typed_404 was REPLACED — the P89
+    # invite dispatch makes the unregistered email the email-token path
+    # (201 with the discriminated payload) instead of the typed 404. The
+    # new contract is pinned by tests/core/test_email_invitation_endpoints_p89.py
+    # (TestInviteDispatch::test_unregistered_email_takes_the_email_token_path
+    # + the duplicate/gate matrix). This comment stays so the contract's
+    # history is findable.
 
     def test_invite_duplicate_is_409(self):
         admin = _user(f"p87-inv409-{uuid.uuid4().hex[:8]}@example.com")

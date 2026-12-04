@@ -1,0 +1,18 @@
+Hello,
+
+{{ inviter_name }} has invited you to join "{{ org_name }}" on LedgerSG —
+Singapore's double-entry accounting platform.
+
+You have been assigned the role: {{ role_name }}.
+
+To accept the invitation, create your account using this single-use link:
+
+{% autoescape off %}{{ claim_link }}{% endautoescape %}
+
+The link expires on {{ expires_on }}. It can only be used once, and it
+must be used with this email address ({{ email }}).
+
+If you did not expect this invitation, you can ignore this email — no
+account is created until you register.
+
+— LedgerSG

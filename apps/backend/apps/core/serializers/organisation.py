@@ -10,6 +10,7 @@ from typing import Any
 from rest_framework import serializers
 
 from apps.core.models import (
+    EmailInvitation,
     FiscalPeriod,
     FiscalYear,
     Organisation,
@@ -449,3 +450,25 @@ class ChangeMemberRoleSerializer(serializers.Serializer[dict[str, Any]]):
     """The role-change payload (P87)."""
 
     role_id = serializers.UUIDField(required=True)
+
+
+class EmailInvitationSerializer(serializers.ModelSerializer[EmailInvitation]):
+    """The outstanding email-token invitation row (P89 — the roster
+    envelope's ``pending_invitations`` array). The raw token is NEVER
+    here — it is delivered by email only."""
+
+    role = RoleSerializer(read_only=True)
+
+    class Meta:
+        model = EmailInvitation
+        fields = [
+            "id", "email", "role", "invited_at", "invited_by",
+            "expires_at", "created_at",
+        ]
+        read_only_fields = ["id", "created_at"]
+
+
+class ClaimEmailInvitationSerializer(serializers.Serializer[dict[str, Any]]):
+    """The claim payload (P89): the single-use token from the email."""
+
+    token = serializers.CharField(required=True, min_length=16)

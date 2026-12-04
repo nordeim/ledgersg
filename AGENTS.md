@@ -2,6 +2,48 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-04 — P89 remediated; see the sprint-patterns sections
+at the bottom of this file for P0-P88 and the README status table for the
+live numbers. P89 was the EMAIL-TOKEN INVITATIONS pass (the P87 invite
+model's registered boundary, closed: an unregistered email invited to an
+organisation now receives a single-use claim link by email — the sha256
+token-hash capability row, a 7-day expiry, the claim on the auth
+namespace requiring BOTH the token AND the authenticated user's email
+match, creating the ACCEPTED membership with the P85 invalidation seam;
+the members POST dispatch: an existing user's email takes the P87
+membership path byte-identical, an unregistered email takes the
+email-token path — the typed user_not_found code retired by design)
+PLUS THE N+1 PERF BATCH (the P87 sweep's registered notes: the
+payment-void recompute [one grouped allocation aggregate, never one SUM
+per document], the dashboard cash-position [three org-wide aggregates,
+never two per bank account], the invoicing status counts [grouped
+values()+annotate counts + the DB-side outstanding Sum — 18 document
+SELECTs became ≤5]; each pinned by a RED-first query-count gate). The
+schema: database_schema.sql §20 v1.2.5 — core.email_invitation + the
+partial unique index (ONE outstanding invitation per (org, email)) +
+the §17b RLS policy set, applied idempotently to both live databases.
+The frontend: the Members card's Emailed rows with the gated Withdraw
+flow + the register page's invite-link claim journey (/register?email=…
+&token=… — the claim fires after registration; a typed failure surfaces
+inline + falls back to the org-creation route). The e2e:
+email-invitations.spec.ts (3 backend-gated specs incl. the FULL claim
+journey — the token read from the DELIVERED email, the dev server's
+console-backend log, the real channel). The gate: backend 1376 -> 1405P
+x2 (14 service + 13 endpoint tests — the retired P87 404 test), vitest
+800 -> 845/845 [101 files], e2e 60 -> 63 [15 + 48], tsc 0, eslint 0,
+ruff 0 on touched files, mypy 596/823 [THE RATCHET SHRANK 630 -> 596 —
+the TenantModel.save **kwargs annotation at the source retired 30+
+no-untyped-call findings tree-wide, the P82 fix-at-source precedent],
+mobile-nav 17/17 + translate re-proven POST-change [the TWENTY-SIXTH
+consecutive sprint, NO TailwindCSS v4 bug], the corpus-truth gate 4/4
+[1405 · 845 · 63 · badge 2313], the p83 probe 9/9, the env sweep zero
+drift [two deliberate new keys: DEFAULT_FROM_EMAIL + INVITATION_WEB_URL,
+both templated], npm audit 0 + pip-audit 0. The P90 register: the
+SECURITY DEFINER read functions [still honestly unmotivated — no
+endpoint reads audit.event_log; all membership reads are org-scoped RLS
+reads; the P85 rationale holds] + the standing F-13 remainder
+[lfs/archive/submodule — the third-rail class].
+
 Current Status (2026-12-04 — P88 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P87 and the README status table for the
 live numbers. P88 was the MEMBERS-MANAGEMENT UI pass — the P87

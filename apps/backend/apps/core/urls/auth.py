@@ -26,4 +26,13 @@ urlpatterns = [
         members.accept_invitation_view,
         name="auth-invitation-accept",
     ),
+    # P89 — the email-token claim (the auth-namespace surface: the claimer
+    # has no accepted membership yet — the same constraint as the P87
+    # accept; the token comes from the delivered email and is bound to
+    # the authenticated user's email)
+    path(
+        "email-invitations/claim/",
+        members.claim_email_invitation_view,
+        name="auth-email-invitation-claim",
+    ),
 ]

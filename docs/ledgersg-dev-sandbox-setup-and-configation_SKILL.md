@@ -18,8 +18,8 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (1376P/0F/0S), web vitest (831/831), the Playwright e2e
-(60/60), the probes, and the screenshot captures. Every step below was
+backend pytest (1405P/0F/0S), web vitest (845/845), the Playwright e2e
+(63/63), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
 first — they are the mistakes that repeat.
@@ -280,16 +280,16 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 1376 passed, 0 failed, 0 skipped (post-P88)
+.venv/bin/python -m pytest -q        # 1405 passed, 0 failed, 0 skipped (post-P89)
 
 cd ../web
-npx vitest run                       # 831 passed (100 files) (post-P88)
+npx vitest run                       # 845 passed (101 files) (post-P89)
 npx tsc --noEmit && npx eslint .     # 0 / 0
 
 cd /home/z/my-project/ledgersg
 node scripts/mobile-nav-audit.js     # 17/17 passed
 node scripts/translate-probe-session53.js   # PROBE PASS
-apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # 630/823 OK (post-P88)
+apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # 596/823 OK (post-P89)
 apps/backend/.venv/bin/python scripts/env_example_sweep.py  # zero drift
 ```
 
@@ -328,7 +328,9 @@ pkill -f "runserver 127.0.0.1:8001"
 | `test_no_status_corpus_drift_p84` fails after a suite-count change | the manifest was not bumped with the surfaces | edit `scripts/status_manifest.json` AND the six surfaces together (backend row, README intro/badge/comment, CLAUDE/PAD rows, this file's §7 note) |
 | membership tests fail on a non-Redis cache backend | the SCAN walk needs the Redis backend's raw client | run with the standard `CACHES` (redis://localhost:6379/1); the sweep degrades to the TTL bound otherwise (logged, not raised) |
 | a raw bash `/dev/tcp` port probe (redis/pg connectivity check) breaks the agent session — the host policy blocks the pattern (observed P88; the whole tool session 403'd after one probe) | reverse-shell-shaped commands are denied | probe ports with a plain client (`redis-cli ping`, `psql -c 'SELECT 1'`) or a tiny Python `socket.create_connection` — never bash `/dev/tcp` |
-| screenshots needed for a new sprint | the per-session capture scripts were consolidated (P86) | `node scripts/capture-screenshots-session.js <session>` then `python3 scripts/verify-screenshots-session.py <session>` — the 8 standing surfaces, numbering derived from the session argument (192 -> 640-647) |
+| screenshots needed for a new sprint | the per-session capture scripts were consolidated (P86) | `node scripts/capture-screenshots-session.js <session>` then `python3 scripts/verify-screenshots-session.py <session>` — the 8 standing surfaces, numbering derived from the session argument (192 -> 640-647; 198 -> 688-695) |
+| the P89 e2e claim journey needs the email-token | the console EmailBackend writes the delivered email to the dev server's stdout log (the real channel — the token exists NOWHERE else) | the spec reads `E2E_BACKEND_LOG` (default `/tmp/backend.log`, the canonical daemonize location) and normalises the quoted-printable MIME (`=3D` for `=`, `=\n` soft breaks) before extracting the link — the convention for any future email-token e2e |
+| a heredoc or tool-transport string silently loses `[m` (e.g. `matches[matches` became `matchesatches`, P89) | the host's command transport mangles the literal `[m` sequence in both input and output display | verify suspicious text with `python3 -c "open(...).read()"` probes (constructed needles, no literal `[m`), or use the file-edit tools; the file on disk is usually CORRECT — only the display lies |
 
 ## 9b. The P84 additions (the corpus gate + the date-line doctrine)
 

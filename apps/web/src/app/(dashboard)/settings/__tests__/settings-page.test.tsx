@@ -61,6 +61,11 @@ vi.mock("@/hooks/use-members", () => ({
     mutateAsync: vi.fn(),
     isPending: false,
   }),
+  // P89 — the Members card's email-invitation withdraw (benign stub)
+  useWithdrawInvitation: vi.fn().mockReturnValue({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
 }));
 
 // P10/M-8: the settings page renders the fiscal card — benign stubs so

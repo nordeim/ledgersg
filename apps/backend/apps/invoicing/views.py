@@ -508,38 +508,47 @@ class DocumentSummaryView(APIView):
 
     @wrap_response
     def get(self, request, org_id: str) -> Response:
-        """Get document summary."""
+        """Get document summary.
 
-        # Get counts by status
-        # P32/BE-P32-H1: the loop variable was named `status`, shadowing
-        # the module-level `from rest_framework import status` — harmless
-        # today (no status-module use after the loop) but a live trap for
-        # any future `status.HTTP_xxx` added to this method.
-        status_counts = {}
-        for status_value, _ in InvoiceDocument.STATUS_CHOICES:
-            count = InvoiceDocument.objects.filter(
-                org_id=org_id, status=status_value
-            ).count()
-            if count > 0:
-                status_counts[status_value] = count
+        P89/N+1: the status/type counts arrive via TWO grouped queries and
+        the outstanding total via ONE aggregate — never one COUNT per
+        enum value plus a Python-side SUM over a materialised queryset
+        (the P87 sweep's registered note; the gates:
+        tests/integration/test_n1_batch_query_counts_p89.py). The
+        response bytes are byte-identical (the existing summary suite
+        pins them).
+        """
+        from django.db.models import Count, Sum
 
-        # Get counts by type (A-2: the model vocabulary is DOCUMENT_TYPES —
-        # the previous DOCUMENT_TYPE_CHOICES reference was a phantom attribute)
-        type_counts = {}
-        for doc_type, _ in InvoiceDocument.DOCUMENT_TYPES:
-            count = InvoiceDocument.objects.filter(org_id=org_id, document_type=doc_type).count()
-            if count > 0:
-                type_counts[doc_type] = count
+        # Counts by status: one grouped query over the org's documents
+        status_counts = {
+            row["status"]: row["count"]
+            for row in InvoiceDocument.objects.filter(org_id=org_id)
+            .values("status")
+            .annotate(count=Count("id"))
+            if row["count"] > 0
+        }
+
+        # Counts by type (A-2: the model vocabulary is DOCUMENT_TYPES)
+        type_counts = {
+            row["document_type"]: row["count"]
+            for row in InvoiceDocument.objects.filter(org_id=org_id)
+            .values("document_type")
+            .annotate(count=Count("id"))
+            if row["count"] > 0
+        }
 
         # Get total outstanding (A-2: enum-correct, post-approval,
         # not-fully-paid statuses — PAID_PARTIAL was an invalid literal that
         # matched nothing; total is not a field, the GST-inclusive total is)
         outstanding_statuses = ["APPROVED", "SENT", "PARTIALLY_PAID", "OVERDUE"]
-        outstanding = InvoiceDocument.objects.filter(
-            org_id=org_id, status__in=outstanding_statuses
-        )
-        total_outstanding = sum(
-            (doc.total_incl for doc in outstanding), Decimal("0.00")
+        # P89/N+1: the SUM runs in the database — the Python-side walk
+        # materialised every outstanding row just to add one column
+        total_outstanding = (
+            InvoiceDocument.objects.filter(
+                org_id=org_id, status__in=outstanding_statuses
+            ).aggregate(total=Sum("total_incl"))["total"]
+            or Decimal("0.00")
         )
 
         # Get overdue count
@@ -551,7 +560,9 @@ class DocumentSummaryView(APIView):
 
         return Response(
             {
-                "total_count": InvoiceDocument.objects.filter(org_id=org_id).count(),
+                # P89/N+1: derived from the grouped status counts (every
+                # row carries a status) — no extra total-COUNT query
+                "total_count": sum(status_counts.values()),
                 "by_status": status_counts,
                 "by_type": type_counts,
                 "total_outstanding": str(total_outstanding.quantize(Decimal("0.01"))),

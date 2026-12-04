@@ -1,9 +1,39 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.75.0
+> **Version**: 3.76.0
 > **Last Updated**: 2026-12-04
-> **P88 note**: the members-management UI pass (the P87 register's first
+> **P89 note**: the email-token invitations pass (the P87 invite model's
+> registered boundary, closed) + the N+1 perf batch (the P87 sweep's
+> registered notes): schema §20 (v1.2.5) — core.email_invitation
+> [the sha256 token-hash capability row, +7-day expiry, the partial
+> unique index keeping ONE outstanding invitation per (org, email),
+> the §17b RLS policy set] + the EmailInvitation unmanaged mirror +
+> email_invitation_service.py [invite_unregistered / claim / withdraw /
+> list_outstanding — the claim's security model: BOTH the token (proof
+> the email was received — no email verification exists on registration)
+> AND the authenticated user's email match (the identity binding); the
+> claim creates the ACCEPTED membership carrying the P85 invalidation
+> seam] + the endpoints [the members POST dispatch (existing user ->
+> the P87 path byte-identical; unregistered email -> the discriminated
+> 201; user_not_found retired by design), the roster envelope's
+> pending_invitations, the withdraw surface, the auth-namespace claim
+> endpoint] + the N+1 closures [the payment-void recompute — ONE
+> grouped allocation aggregate; the cash-position — three org-wide
+> aggregates; the DocumentSummaryView — grouped counts + the DB-side
+> outstanding SUM; each with a RED-first query-count gate: 4/6/18
+> walks -> ≤2/≤2/≤5] + the frontend [the use-members withdrawals +
+> claim hooks, the Members card's Emailed rows + the Withdraw flow,
+> the register page's invite-link claim journey (the claim fires after
+> registration; a typed failure surfaces inline + falls back to the
+> org-creation route)] + the e2e email-invitations.spec.ts [the full
+> claim journey reads the token from the DELIVERED email — the console
+> backend's log, the real channel]; backend 1376 -> 1405, vitest
+> 831 -> 845, e2e 60 -> 63 [15 + 48]; the mypy ratchet SHRANK
+> 630 -> 596 (the TenantModel.save annotation at the source); the
+> corpus gate 4/4 [1405 · 845 · 63 · badge 2313]; two deliberate new
+> env knobs (DEFAULT_FROM_EMAIL + INVITATION_WEB_URL, both templated).
+> **P88 note (prior)**: the members-management UI pass (the P87 register's first
 > item, the P87 six endpoints' first frontend consumer, plus one NEW
 > API seam and one LIVE security find): the Settings Members card
 > [members-card.tsx — the roster table with Active/Pending states; the
@@ -519,7 +549,7 @@
 ### Key Metrics (P57, 2026-11-30)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **2,267 Tests Passing** | 1376 Backend + 831 Frontend unit + 60 e2e (15 always + 45 backend-gated; 48/48 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block) + the 13-step runtime-role smoke |
+| **Test Coverage** | **2,313 Tests Passing** | 1405 Backend + 845 Frontend unit + 63 e2e (15 always + 48 backend-gated; 48/48 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 29 Tables + 1 View (+2 token-blacklist), Row-Level Security Enforced |

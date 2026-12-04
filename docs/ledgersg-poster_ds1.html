@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<!-- P88 (2026-12-04): the members-management UI — the P87 endpoints' first frontend consumer (the Settings Members card + the dashboard InvitationsCard) + the roles list endpoint + the tenant-contextvar leak fix; 1376 backend · 831 web · 60 e2e -->
+<!-- P89 (2026-12-04): the email-token invitations for unregistered users (the single-use claim link, the register-page claim journey, the Emailed roster rows) + the N+1 perf batch (the payment-void recompute, the cash-position, the summary counts); 1405 backend · 845 web · 63 e2e -->
 <!-- P87 (2026-12-04): the membership-management endpoints — invite/accept/revoke/role-change with the last-Owner guard and the P85 invalidation seam's first real consumers (the B-9 window closed at the revoke site); the is_active double-@property fix + the BCRS hint wiring; 1367 backend · 800 web · 56 e2e -->
 <!-- P86 (2026-12-03): the BCRS UI-affordance pass — the per-line deposit toggle (an accessible checkbox driving the statutory exemption); the hygiene prune (docker variants + script consolidation); 1333 backend · 799 web · 56 e2e -->
 <title>LedgerSG — Accounting built for the AI-first era</title>
@@ -193,10 +193,10 @@
       <a class="btn" href="#contribute">Contribute</a>
     </div>
     <div class="stats" role="list">
-      <div class="stat" role="listitem"><b>30</b><span>domain tables</span></div>
+      <div class="stat" role="listitem"><b>31</b><span>domain tables</span></div>
       <div class="stat" role="listitem"><b>7</b><span>PostgreSQL schemas</span></div>
       <div class="stat" role="listitem"><b>96+</b><span>API endpoints</span></div>
-      <div class="stat" role="listitem"><b>1376</b><span>backend tests · zero skips</span></div>
+      <div class="stat" role="listitem"><b>1405</b><span>backend tests · zero skips</span></div>
     </div>
   </div>
 </header>

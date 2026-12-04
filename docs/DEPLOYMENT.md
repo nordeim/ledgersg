@@ -239,10 +239,11 @@ psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev     -f database_schema.sql
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 ```
 
-Verify (a fresh v1.2.4 load carries 29 domain tables + 1 view in the
-seven domain schemas this query counts = 30; the token-blacklist (§15b)
+Verify (a fresh v1.2.5 load carries 30 domain tables + 1 view in the
+seven domain schemas this query counts = 31 (the P89 §20
+core.email_invitation is the 30th table); the token-blacklist (§15b)
 and Django framework tables (§15c) live in `public` and are NOT counted
-here — the count is 30 on any schema-load-only host. A database that
+here — the count is 31 on any schema-load-only host. A database that
 ever ran `manage.py migrate` historically carries extra legacy rows in
 `core` and counts higher; only the 30 are required. Money at 19,4):
 
@@ -398,7 +399,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-04 P88): 1376 passed, 0 failed, 0 skipped
+# expected (post-2026-12-04 P89): 1405 passed, 0 failed, 0 skipped
 # (1328 + the membership-cache batch's 5; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1405,6 +1406,55 @@ probes PASS · 8 screenshots (672-679) pixel-verified · npm audit 0 +
 pip-audit 0. The P89 register: the email-token invitations for
 unregistered users + the SECURITY DEFINER read functions + the N+1
 perf batch + the standing F-13 remainder.
+
+This revision
+(2026-12-04, session 197/198 / P89) was verified on the surviving-host
+path (the whole stack stood through the recycle; every P88 baseline
+number reproduced exactly before any change — pytest 1376 ×2 · vitest
+831 · e2e:full 60/60 · mobile-nav 17/17 + translate · mypy 630 · the
+p83 probe 9/9 · the env sweep zero-drift). The P89 sprint (the register
+item): the EMAIL-TOKEN INVITATIONS for unregistered users — the schema
+§20 (v1.2.5): core.email_invitation [the sha256 token-hash capability
+row, the +7-day expiry, the partial unique index (ONE outstanding
+invitation per (org, email)), the §17b RLS policy set] applied to both
+live databases idempotently; the service
+(apps/core/services/email_invitation_service.py: invite_unregistered /
+claim / withdraw / list_outstanding — the claim requires BOTH the
+token AND the authenticated user's email match, and creates the
+ACCEPTED membership carrying the P85 invalidation seam); the endpoints
+(the members POST DISPATCH — an existing user's email takes the P87
+membership path byte-identical, an unregistered email takes the
+email-token path [the typed user_not_found code is retired by design];
+the roster envelope's pending_invitations; the withdraw DELETE
+members/invitations/{id}/; the claim POST auth/email-invitations/
+claim/); the two NEW env knobs (DEFAULT_FROM_EMAIL +
+INVITATION_WEB_URL — the transactional sender + the claim link's web
+origin; both templated in .env.example). PLUS the N+1 perf batch (the
+P87 sweep's registered notes, RED-first query-count gates): the
+payment-void recompute (one grouped allocation aggregate), the dashboard
+cash-position (three org-wide aggregates), the invoicing status counts
+(grouped values()+annotate + the DB-side outstanding Sum) — 4/6/18
+documented walks became ≤2/≤2/≤5 with byte-identical responses. The
+fresh-host walk's §2-§11 path is unchanged except the schema version
+(v1.2.5 — the §20 block is idempotent; a v1.2.4 host applies §20 in
+place) and the two new env knobs (both defaulted; the console email
+backend needs no SMTP in dev — production wires real SMTP per §10).
+The gate after the change: backend **1405P/0F/0S ×2** (1376 + the
+30-test P89 batch — the retired P87 404 test) · vitest **845/845**
+(831 + the hooks/card/register-claim batches) · tsc 0 · eslint 0 ·
+mypy **596/823 (the ratchet SHRANK 630 → 596 — the
+TenantModel.save **kwargs annotation at the source retired 30+
+no-untyped-call findings tree-wide)** · **e2e:full 63/63** (60 + the
+3-spec email-invitations round-trips — the claim journey reads the
+token from the DELIVERED email, the dev server's console-backend log) ·
+mobile-nav 17/17 + translate (re-proven POST-change — the
+TWENTY-SIXTH consecutive sprint, no TailwindCSS v4 bug) · the corpus
+gate 4/4 (1405 · 845 · 63 · badge 2313 — this document's own §7
+expected-output comment is one of the pinned surfaces, moved with the
+manifest per the P84 doctrine) · the probes PASS · 8 screenshots
+(688-695) pixel-verified · npm audit 0 + pip-audit 0. The P90 register:
+the SECURITY DEFINER read functions (still honestly unmotivated — no
+endpoint reads audit.event_log) + the standing F-13 remainder.
 
 This revision
 (2026-12-04, session 193/194 / P87) was verified on a FULLY-REBUILT

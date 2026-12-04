@@ -19,6 +19,8 @@ import {
   useRevokeMember,
   useMyInvitations,
   useAcceptInvitation,
+  useWithdrawInvitation,
+  useClaimInvitation,
 } from "@/hooks/use-members";
 import { api } from "@/lib/api-client";
 
@@ -33,6 +35,8 @@ vi.mock("@/lib/api-client", () => ({
     members: {
       list: (orgId: string) => `/api/v1/${orgId}/members/`,
       detail: (orgId: string, id: string) => `/api/v1/${orgId}/members/${id}/`,
+      invitation: (orgId: string, id: string) =>
+        `/api/v1/${orgId}/members/invitations/${id}/`,
     },
     roles: {
       list: (orgId: string) => `/api/v1/${orgId}/roles/`,
@@ -40,6 +44,7 @@ vi.mock("@/lib/api-client", () => ({
     invitations: {
       list: "/api/v1/auth/invitations/",
       accept: (id: string) => `/api/v1/auth/invitations/${id}/accept/`,
+      claim: "/api/v1/auth/email-invitations/claim/",
     },
   },
 }));
@@ -286,5 +291,117 @@ describe("useAcceptInvitation", () => {
       `/api/v1/auth/invitations/${INVITATION.id}/accept/`
     );
     expect(__testRefreshOrganisations).toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// P89 — the email-token invitation surface (RED suite: the discriminated
+// invite outcome, the withdraw mutation, the claim mutation with the
+// org-list refresh)
+// ---------------------------------------------------------------------------
+
+const EMAIL_INVITATION = {
+  kind: "email_invitation" as const,
+  email: "p89-newcomer@example.com",
+  role: { id: ROLE.id, name: ROLE.name },
+  invited_by: "44444444-4444-4444-8444-444444444444",
+  invited_at: "2026-12-04T00:00:00Z",
+  expires_at: "2026-12-11T00:00:00Z",
+};
+
+describe("useInviteMember (P89 email-token dispatch)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("toasts the email-invitation outcome when the dispatch returns kind=email_invitation", async () => {
+    const { toast } = await import("@/hooks/use-toast");
+    vi.mocked(api.post).mockResolvedValue(EMAIL_INVITATION);
+    const { result } = renderHook(() => useInviteMember(ORG_ID), {
+      wrapper: createWrapper(),
+    });
+    await act(async () => {
+      await result.current.mutateAsync({
+        email: "p89-newcomer@example.com",
+        role_id: ROLE.id,
+      });
+    });
+    expect(api.post).toHaveBeenCalledWith(
+      `/api/v1/${ORG_ID}/members/`,
+      { email: "p89-newcomer@example.com", role_id: ROLE.id }
+    );
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variant: "success",
+        description: expect.stringContaining("p89-newcomer@example.com"),
+      })
+    );
+  });
+});
+
+describe("useWithdrawInvitation (P89)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.delete).mockResolvedValue(undefined as never);
+  });
+
+  it("deletes the invitation URL and invalidates the members roster", async () => {
+    const { result } = renderHook(() => useWithdrawInvitation(ORG_ID), {
+      wrapper: createWrapper(),
+    });
+    await act(async () => {
+      await result.current.mutateAsync("55555555-5555-4555-8555-555555555555");
+    });
+    expect(api.delete).toHaveBeenCalledWith(
+      `/api/v1/${ORG_ID}/members/invitations/55555555-5555-4555-8555-555555555555/`
+    );
+  });
+});
+
+describe("useClaimInvitation (P89)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.post).mockResolvedValue({
+      message: "Invitation accepted — welcome to the organisation",
+      membership: {
+        id: MEMBER.id,
+        org: { id: ORG_ID, name: "Claimed Org" },
+        role: { id: ROLE.id, name: ROLE.name },
+        accepted_at: "2026-12-04T00:00:00Z",
+      },
+    });
+  });
+
+  it("posts the token to the claim URL and refreshes the auth org list (the switcher picks up the org)", async () => {
+    const { result } = renderHook(() => useClaimInvitation(), {
+      wrapper: createWrapper(),
+    });
+    await act(async () => {
+      await result.current.mutateAsync("a-token-from-the-email");
+    });
+    expect(api.post).toHaveBeenCalledWith(
+      "/api/v1/auth/email-invitations/claim/",
+      { token: "a-token-from-the-email" }
+    );
+    expect(__testRefreshOrganisations).toHaveBeenCalled();
+  });
+
+  it("propagates the typed ApiError (expired/revoked/mismatch) to the caller", async () => {
+    const apiError = Object.assign(new Error("This invitation has expired."), {
+      status: 400,
+    });
+    vi.mocked(api.post).mockRejectedValueOnce(apiError);
+    const { result } = renderHook(() => useClaimInvitation(), {
+      wrapper: createWrapper(),
+    });
+    let caught: unknown = null;
+    await act(async () => {
+      try {
+        await result.current.mutateAsync("expired-token");
+      } catch (e) {
+        caught = e;
+      }
+    });
+    expect(caught).toBe(apiError);
   });
 });

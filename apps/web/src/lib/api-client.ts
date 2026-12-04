@@ -427,11 +427,14 @@ export const endpoints = {
   },
 
   // Members (P88 — the membership-management surface, the P87 endpoints'
-  // first frontend consumer)
+  // first frontend consumer; P89 adds the email-token invitation withdraw)
   members: {
     list: (orgId: string) => `/api/v1/${orgId}/members/`,
     detail: (orgId: string, membershipId: string) =>
       `/api/v1/${orgId}/members/${membershipId}/`,
+    // P89 — withdraw an outstanding email-token invitation
+    invitation: (orgId: string, invitationId: string) =>
+      `/api/v1/${orgId}/members/invitations/${invitationId}/`,
   },
 
   // Roles (P88 — the invite form + the role-change dropdown's data source)
@@ -440,10 +443,13 @@ export const endpoints = {
   },
 
   // Invitations (P88 — the member's own NON-org-scoped auth surface; a
-  // PENDING member cannot reach org-scoped routes, so accept lives here)
+  // PENDING member cannot reach org-scoped routes, so accept lives here;
+  // P89 adds the email-token claim — the token from the delivered email,
+  // claimed by the registered recipient)
   invitations: {
     list: "/api/v1/auth/invitations/",
     accept: (id: string) => `/api/v1/auth/invitations/${id}/accept/`,
+    claim: "/api/v1/auth/email-invitations/claim/",
   },
 
   // Invoices (org-scoped) - Aligned with backend: /invoicing/documents/
