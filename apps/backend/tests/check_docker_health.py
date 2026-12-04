@@ -1,29 +1,255 @@
+#!/usr/bin/env python3
+"""P93 backend-stack health check — all four contained services.
+
+Verifies the full Docker backend environment ``docker-compose.yml``
+boots: the ``ledgersg_db`` PostgreSQL container, the ``ledgersg_redis``
+container, the ``ledgersg_api`` HTTP endpoint (the real
+``/api/v1/health/`` contract from config/urls.py) and the
+``ledgersg_celery`` worker. Runs standalone
+(``python tests/check_docker_health.py``) or through the orchestration
+script's ``health`` subcommand.
+
+Exit contract (deliberate — see docs/REMEDIATION_PLAN_2026-12-04_P93.md):
+
+* ``0``  — every service checked and healthy;
+* ``1``  — at least one service checked and UNHEALTHY;
+* ``2``  — SKIPPED: no docker SDK or no daemon (a daemonless sandbox or
+  CI lane is NOT a failure — but it is not a pass either; a caller must
+  be able to distinguish "all green" from "could not check").
+
+``--self-test`` runs the pure logic against a fake docker client and a
+stubbed HTTP layer — no daemon, no network, deterministic everywhere;
+the P93 stack gate (tests/security/test_docker_backend_stack_p93.py)
+asserts it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
 import sys
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
 
-import docker
+EXIT_OK = 0
+EXIT_UNHEALTHY = 1
+EXIT_SKIPPED = 2
 
-# pip install psycopg2-binary
+API_URL = os.environ.get("DOCKER_HEALTH_API_URL", "http://127.0.0.1:8000/api/v1/health/")
 
-def check_postgres_health(container_name="ledgersg_db"):
-    client = docker.from_env()
+DB_CONTAINER = "ledgersg_db"
+REDIS_CONTAINER = "ledgersg_redis"
+API_CONTAINER = "ledgersg_api"
+CELERY_CONTAINER = "ledgersg_celery"
+
+
+@dataclass
+class CheckResult:
+    """One service's verdict; skipped services are not failures."""
+
+    name: str
+    ok: bool | None  # None = skipped (not checkable in this environment)
+    detail: str = ""
+
+
+@dataclass
+class StackReport:
+    results: list[CheckResult] = field(default_factory=list)
+
+    @property
+    def skipped(self) -> bool:
+        return all(r.ok is None for r in self.results)
+
+    @property
+    def healthy(self) -> bool:
+        return all(r.ok is True for r in self.results) and not self.skipped
+
+    def exit_code(self) -> int:
+        if self.skipped:
+            return EXIT_SKIPPED
+        if all(r.ok is True for r in self.results):
+            return EXIT_OK
+        return EXIT_UNHEALTHY
+
+
+def _docker_client():
+    """A live client, or None when the SDK/daemon is absent (SKIP, never
+    a traceback — the P93 exit contract)."""
     try:
-        container = client.containers.get(container_name)
-        # Access the State/Health/Status attribute
-        health = container.attrs.get("State", {}).get("Health", {}).get("Status", "no healthcheck")
-        status = container.status  # e.g., 'running'
+        import docker
+    except ImportError:
+        return None
+    try:
+        return docker.from_env()
+    except Exception:
+        return None
 
-        print(f"Container: {container_name}")
-        print(f"Status:    {status}")
-        print(f"Health:    {health}")
 
-        return health == "healthy"
-    except docker.errors.NotFound:
-        print(f"Error: Container '{container_name}' not found.")
+def _container_state(client, name: str) -> CheckResult:
+    """Container running + docker health status (Compose healthcheck)."""
+    try:
+        container = client.containers.get(name)
+    except Exception as exc:
+        return CheckResult(name, False, f"not found ({exc.__class__.__name__})")
+    attrs = container.attrs.get("State", {})
+    health = attrs.get("Health", {}).get("Status", "no healthcheck")
+    status = getattr(container, "status", attrs.get("Status", "unknown"))
+    ok = status == "running" and health in ("healthy", "no healthcheck")
+    return CheckResult(name, ok, f"status={status} health={health}")
+
+
+def _api_health(url: str = API_URL) -> CheckResult:
+    """The API's own /api/v1/health/ (DB ping included) over HTTP."""
+    name = f"{API_CONTAINER} http {url}"
+    if not url.lower().startswith(("http://", "https://")):
+        # S310: only real web schemes are permitted — no file:/custom.
+        return CheckResult(name, False, f"refused scheme: {url!r}")
+    try:
+        with urllib.request.urlopen(url, timeout=10) as resp:  # noqa: S310 — scheme-checked above
+            body = resp.read(256).decode(errors="replace")
+            if resp.status == 200:
+                return CheckResult(name, True, f"200 {body[:60]!r}")
+            return CheckResult(name, False, f"HTTP {resp.status}")
+    except urllib.error.HTTPError as exc:
+        return CheckResult(name, False, f"HTTP {exc.code}")
+    except Exception as exc:
+        return CheckResult(name, False, f"{exc.__class__.__name__}: {exc}")
+
+
+def check_stack(client=None, api_url: str = API_URL) -> StackReport:
+    """The full sweep. client=None (no SDK/daemon) means EVERY check is
+    skipped — including the api probe: a daemonless environment cannot
+    meaningfully report on the docker-managed stack, so the whole report
+    is SKIP and the exit is 2 (never a partial verdict)."""
+    report = StackReport()
+    if client is None:
+        for name in (DB_CONTAINER, REDIS_CONTAINER, API_CONTAINER, CELERY_CONTAINER):
+            report.results.append(CheckResult(name, None, "skipped — no docker client"))
+        return report
+    report.results.append(_container_state(client, DB_CONTAINER))
+    report.results.append(_container_state(client, REDIS_CONTAINER))
+    report.results.append(_container_state(client, API_CONTAINER))
+    report.results.append(_container_state(client, CELERY_CONTAINER))
+    report.results.append(_api_health(api_url))
+    return report
+
+
+class _FakeAttrs(dict):
+    """dict with attribute access — mimics docker's Container.attrs."""
+
+
+class FakeContainer:
+    def __init__(self, status: str, health: str | None):
+        state: dict = {"Status": status}
+        if health is not None:
+            state["Health"] = {"Status": health}
+        self.attrs = {"State": state}
+        self.status = status
+
+
+class FakeContainers:
+    def __init__(self, containers: dict[str, FakeContainer]):
+        self._containers = containers
+
+    def get(self, name: str) -> FakeContainer:
+        if name not in self._containers:
+            raise KeyError(name)
+        return self._containers[name]
+
+
+class FakeClient:
+    def __init__(self, containers: dict[str, FakeContainer]):
+        self.containers = FakeContainers(containers)
+
+
+def self_test() -> bool:
+    """Pure logic, no daemon, no network: the fake-client walk, the
+    exit-code mapping, and the daemonless-skip shape."""
+    healthy = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer("running", "healthy"),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(healthy, api_url="http://127.0.0.1:9")  # :9 closed
+    # the api HTTP check against a closed port must be a False, not a raise
+    if not any(r.ok is False for r in report.results):
+        print("self-test FAIL: the api check must mark a closed port unhealthy")
+        return False
+    if report.exit_code() != EXIT_UNHEALTHY:
+        print("self-test FAIL: healthy containers + failed api must map to exit 1")
         return False
 
-if __name__ == "__main__":
-    if check_postgres_health():
-        sys.exit(0)
-    else:
-        sys.exit(1)
+    class _NoDaemon:
+        def containers(self):  # pragma: no cover — never reached
+            raise RuntimeError("no daemon")
 
+    report = check_stack(None, api_url="http://127.0.0.1:9")
+    if report.exit_code() != EXIT_SKIPPED or not report.skipped:
+        print("self-test FAIL: a daemonless run must SKIP (exit 2)")
+        return False
+
+    broken = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer("exited", "unhealthy"),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+        }
+    )
+    report = check_stack(broken, api_url="http://127.0.0.1:9")
+    if report.exit_code() != EXIT_UNHEALTHY:
+        print("self-test FAIL: an unhealthy db must map to exit 1")
+        return False
+    missing = FakeClient({})
+    report = check_stack(missing, api_url="http://127.0.0.1:9")
+    if report.exit_code() != EXIT_UNHEALTHY:
+        print("self-test FAIL: missing containers must map to exit 1")
+        return False
+    print("self-test PASS — the four-service sweep, the exit mapping and "
+          "the daemonless skip all behave")
+    return True
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--self-test",
+        action="store_true",
+        help="run the pure-logic self-test (no daemon, no network) and exit",
+    )
+    parser.add_argument(
+        "--api-url",
+        default=API_URL,
+        help="the API health endpoint (default: the compose-published :8000)",
+    )
+    args = parser.parse_args(argv)
+
+    if args.self_test:
+        return EXIT_OK if self_test() else EXIT_UNHEALTHY
+
+    client = _docker_client()
+    if client is None:
+        print(
+            "SKIP — no docker SDK or daemon available; the contained stack "
+            "cannot be checked here (exit 2 is the designed SKIP, not a failure)"
+        )
+        return EXIT_SKIPPED
+
+    report = check_stack(client, api_url=args.api_url)
+    for result in report.results:
+        mark = {True: "OK  ", False: "FAIL", None: "SKIP"}[result.ok]
+        print(f"[{mark}] {result.name}: {result.detail}")
+    code = report.exit_code()
+    verdict = {
+        EXIT_OK: "HEALTHY",
+        EXIT_UNHEALTHY: "UNHEALTHY",
+        EXIT_SKIPPED: "SKIPPED",
+    }.get(code, "UNKNOWN")
+    print(f"stack {verdict} — exit {code}")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,5 +1,88 @@
 # LedgerSG — Worklog
 
+## 2026-12-04 — Session 205/206 / P93 — The Contained Backend Stack (the Docker Path Made Whole)
+
+**The environment (the SURVIVING-STACK re-entry):** PG 17, Redis, both
+dev servers, both databases at the full P92 state. Every P92 baseline
+number reproduced BEFORE any change: pytest **1413 ×2** (92.56s +
+105.43s) · vitest exit 0 (845 expected; the tail cut the count line —
+the POST-change run captured it in full) · e2e:full **63/63 (4.7m)** ·
+tsc 0 · eslint **0/0** · ruff **0 tree-wide** · mypy **596/823** ·
+mobile-nav **17/17** — no live product defect.
+
+**The audit's headline (the user's containerization brief): the four
+Docker surfaces were one-quarter built.** `docker-compose.yml`
+provisioned ONE database (the pytest suite's `test_ledgersg_dev` had
+nowhere to live — the P62 both-databases doctrine broken on the
+container path); `tests/check_docker_health.py` was a 29-line
+single-service stub that died with a traceback without a daemon;
+`backend_api_service_docker.sh` (v1.0.0, 2026-02-27) managed a
+BARE-METAL `/opt/venv` service without invoking docker once; the docs
+named the route but left it unusable end-to-end (AGENTS/CLAUDE with
+ZERO docker-compose mentions; README still offering the HF kitchen-
+sink as first-class). No Docker daemon exists in the sandbox — the
+P11 honesty applies, updated to the P93 verification shape.
+
+**P93-T1 — the closure (TDD RED-first):** the NEW standing gate
+`tests/security/test_docker_backend_stack_p93.py` (5 tests) — RED 4/5
+(the compose's service-set/env contract already passed; the real RED:
+no test-db bootstrap, no .dockerignore, the stub health check, the
+non-Docker script) → the fixes:
+- `docker-initdb/02-test-db.sh` (NEW): creates `test_ledgersg_dev`
+  when absent and loads the SAME `database_schema.sql` into it; the
+  compose mounts it after the schema file.
+- `.dockerignore` (NEW): the venv/caches/secrets stay out of the build
+  context (`COPY . /app` no longer ships them).
+- `tests/check_docker_health.py` REWRITTEN: the full four-service sweep
+  (db + redis + api + celery containers AND the API's `/api/v1/health/`
+  over HTTP), the designed exit contract 0/1/2 (2 = daemonless SKIP,
+  never a traceback), and a `--self-test` mode (pure logic against a
+  fake docker client) — **self-test PASS, daemonless exit 2 verified
+  live**.
+- `backend_api_service_docker.sh` REWRITTEN to v2.0.0 (the compose
+  wrapper it was named to be): up (`docker compose up -d --wait`) /
+  down / restart / status / logs / health / smoke (health + the demo-
+  credential login roundtrip) / help; paths script-relative; no
+  /opt/venv/nohup mechanisms. **Daemonless exit 2 + help verified
+  live.**
+→ **GREEN 5/5** (192 in the security tree).
+
+**P93-T2 — the corpus manifest MOVES:** backend **1413 → 1418** (the
+stack gate's 5 tests), badge **2321 → 2326**; the six pinned surfaces
+moved in the same commit (the corpus gate 4/4 green).
+
+**P93-T3 — the docs batch:** DEPLOYMENT's Docker-route block expanded
+to the full walkthrough (the subcommand table, the both-databases
+note, the health-check exit contract, the agent interaction path, the
+honest static-validation statement) + §16's P93 entry; the runbook's
+§8 post-P93 numbers + the §9 daemonless-Docker validation row; CLAUDE
+2.91.0 (the P93 status + THE CONTAINER PATH pointer — the first
+CLAUDE.md mention); AGENTS P93 block; README's Docker section
+rewritten (the contained path first, the HF kitchen-sink demoted to
+its honest status) + the P93 milestone row; the API guide 3.27.0 + the
+P93 addendum (the honest statement: NO API-surface change; the same
+endpoints at the same :8000 paths inside the container); both posters
+(1418/2326/93 + the P93 lines); session_206; the `.env.example` sweep
+re-verification — zero drift (the compose is self-contained, no new
+code-read variables).
+
+**The gate (post-change):** pytest **1418P/0F/0S ×2** · vitest
+**845/845 (101 files)** (unchanged) · tsc 0 · eslint 0/0 · ruff 0
+tree-wide · mypy **596/823** (the ratchet holds) · e2e:full **63/63**
+(unchanged) · mobile-nav **17/17** + translate re-proven POST-change
+(the THIRTIETH consecutive sprint, NO TailwindCSS v4 bug) · the
+corpus-truth gate 4/4 · the stack gate 5/5 · the brief gate 4/4 · the
+schema-doc gate 4/4 · the runbook truth gate 5/5 · the p83 probe 9/9 ·
+the env sweep zero drift · npm audit 0 + pip-audit 0 · 8 screenshots
+(752-759) pixel-verified via the canonical pair.
+
+**The P94 register (handed forward):** the SECURITY DEFINER read
+functions (still honestly unmotivated — the eighth consecutive
+re-verification) + the standing F-13 remainder (lfs/archive/submodule
+— the third-rail class) + the live Docker build-and-boot proof on a
+daemon-equipped host (the stack gate's static verification is the
+current ceiling).
+
 ## 2026-12-04 — Session 203/204 / P92 — The Stale-Brief Misleading-Landing Closure
 
 **The environment (the SURVIVING-STACK re-entry):** the whole stack came

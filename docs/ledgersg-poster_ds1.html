@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P93 (2026-12-04): the contained backend stack (the Docker path made whole: PostgreSQL + BOTH dev databases + Redis + API + celery, the compose test-db bootstrap, the four-service health check with the 0/1/2 exit contract, the v2.0.0 compose-orchestrator script, the stack gate); no API bytes; 1418 backend · 845 web · 63 e2e — badge 2326 -->
 <!-- P92 (2026-12-04): the stale-brief misleading-landing closure (the March-2026 brief family archived behind dated banners pointing at the live surfaces; the README/PAD maps annotated; the brief gate pins both halves); no API bytes; 1413 backend · 845 web · 63 e2e — badge 2321 -->
 <!-- P91 (2026-12-04): the schema-version ladder repair (the P89 version-gate move that never happened — the header now says v1.2.5, the gate derives instead of pins, DEPLOYMENT §13's ladder reaches §20) + the schema-doc-truth standing gate (the schema-count surfaces pinned to the derived/live numbers); no API bytes; 1409 backend · 845 web · 63 e2e — badge 2317 -->
 <!-- P90 (2026-12-04): the e2e row-scoping hardening (the spec family's latent order-dependence, reproduced deterministically then fixed GREEN with the decoy present) + the hygiene batch (the dead-var closure, the scaffold ruff zero, the docs-truth pass); no product-code change; 1405 backend · 845 web · 63 e2e — the corpus unchanged -->
@@ -199,7 +200,7 @@
       <div class="stat" role="listitem"><b>31</b><span>domain tables</span></div>
       <div class="stat" role="listitem"><b>7</b><span>PostgreSQL schemas</span></div>
       <div class="stat" role="listitem"><b>96+</b><span>API endpoints</span></div>
-      <div class="stat" role="listitem"><b>1413</b><span>backend tests · zero skips</span></div>
+      <div class="stat" role="listitem"><b>1418</b><span>backend tests · zero skips</span></div>
     </div>
   </div>
 </header>

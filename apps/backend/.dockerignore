@@ -1,0 +1,21 @@
+# P93: the build context must not ship the virtualenv, the caches or
+# the secrets into the image (Dockerfile does `COPY . /app`).
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+.env
+.env.*
+!.env.example
+media/
+staticfiles/
+logs/
+*.log
+.envrc
+.DS_Store

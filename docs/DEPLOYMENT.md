@@ -400,7 +400,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-04 P92): 1413 passed, 0 failed, 0 skipped
+# expected (post-2026-12-04 P93): 1418 passed, 0 failed, 0 skipped
 # (1328 + the membership-cache batch's 5; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1267,24 +1267,56 @@ Django's default SMTP backend with no host. Configure an SMTP relay via
 (extend `config/settings/production.py` when you wire them) — or leave
 email tasks unwired and rely on the UI/Peppol channels.
 
-### Optional: the Docker route
+### Optional: the Docker route (the contained backend stack — P93)
 
-`apps/backend/Dockerfile` (backend) and `apps/backend/docker-compose.yml`
-(backend + PostgreSQL + Redis) ship a container path fixed in P11 (H-6/H-7:
-pinned installs, the gunicorn CMD so the container serves instead of
-sleeping, compose credentials wired, and the removed-at-boot migrate step —
-migrations are permanently disabled in this codebase, the schema loads via
-`database_schema.sql`).
+`apps/backend/Dockerfile` + `apps/backend/docker-compose.yml` +
+`apps/backend/backend_api_service_docker.sh` ship the CONTAINED backend
+environment — PostgreSQL (BOTH dev databases: `ledgersg_dev` AND
+`test_ledgersg_dev`, the P62 both-databases doctrine; the SQL-First
+schema loads via the initdb hook), Redis, the Django API and the celery
+worker — with the frontend `apps/web` deliberately excluded (run it
+natively per §9). The orchestration script is the agent-facing entry:
 
 ```bash
-cd apps/backend              # the compose file lives here, not at the repo root
-docker compose up -d          # backend on :8000 + postgres + redis
+cd apps/backend                            # the compose file lives here, not at the repo root
+./backend_api_service_docker.sh up         # boots + waits for the healthchecks
+./backend_api_service_docker.sh health     # all four services (exit 0 healthy / 1 unhealthy / 2 skipped — no daemon)
+./backend_api_service_docker.sh smoke      # health 200 + a demo-credential login roundtrip
+./backend_api_service_docker.sh logs api 100
+./backend_api_service_docker.sh status     # compose ps + health
+./backend_api_service_docker.sh down       # volumes kept (re-init: down -v)
 ```
 
-**Validated statically, not built in this environment** — the Dockerfile
-and compose YAML were linted against the repo's own contracts (entrypoint,
-env wiring, service dependencies) but no image was built or booted here.
-The §1–§9 native path above is the fully verified one.
+- **Both dev databases**: the first boot loads `database_schema.sql` into
+  `ledgersg_dev` (the initdb hook) and then `docker-initdb/02-test-db.sh`
+  creates `test_ledgersg_dev` and loads the SAME schema file into it — the
+  pytest suite runs inside the container path unchanged
+  (`DB_NAME=test_ledgersg_dev`; §6 step 4). Like every initdb script, this
+  runs only on an EMPTY data volume — re-provisioning after a schema change
+  requires `down -v`.
+- **The health check** (`tests/check_docker_health.py`, the `health`
+  subcommand): db + redis + api + celery containers AND the API's own
+  `/api/v1/health/` over HTTP. Exit 0 healthy · 1 unhealthy · **2 SKIPPED
+  (no docker SDK/daemon — a designed skip, never a traceback)**; the
+  `--self-test` mode runs the pure logic anywhere (the P93 stack gate
+  `tests/security/test_docker_backend_stack_p93.py` asserts it).
+- **The agent interaction path**: `up` → `health && smoke` → then plain
+  HTTP against `http://127.0.0.1:8000/api/v1/` (see
+  `API_CLI_Usage_Guide.md`) or direct `psql` into the `ledgersg_db`
+  container (`docker exec -it ledgersg_db psql -U ledgersg -d ledgersg_dev`).
+- **The dev role model**: the container matches §3's documented dev model
+  (app role `ledgersg`, the schema §15 owner/app pair stays the
+  production path per §12.3).
+
+**Validated statically, not built in this environment** — no Docker
+daemon exists in the authoring sandbox (the P11 precedent). The
+verification is the standing stack gate
+(`tests/security/test_docker_backend_stack_p93.py`: the service set, the
+both-database bootstrap, the Dockerfile/.dockerignore contracts, the
+health check's self-test, the orchestrator's compose wrapping +
+`bash -n`), plus the compose/Dockerfile contract linting P11 established.
+Building and booting the image on a Docker host remains the registered
+follow-up. The §1–§9 native path above is the fully verified one.
 
 ## 13. Updating an existing deployment
 
@@ -1556,6 +1588,60 @@ pixel-verified via the canonical pair. The P92 register: the SECURITY
 DEFINER read functions (still honestly unmotivated — the sixth
 consecutive re-verification) + the standing F-13 remainder
 (lfs/archive/submodule — the third-rail class).
+
+This revision
+(2026-12-04, session 205/206 / P93) was verified on the SURVIVING-STACK
+path (PG/Redis/both dev servers up, both databases at the full P92
+state; every P92 baseline number reproduced BEFORE any change: pytest
+1413 ×2 · vitest 845/845 · e2e:full 63/63 · tsc 0 · eslint 0/0 · ruff 0
+tree-wide · mypy 596/823 · the p83 probe 9/9 · the env sweep
+zero-drift · mobile-nav 17/17 — no live product defect). The P93
+sprint (THE CONTAINED BACKEND STACK — the Docker path made whole, per
+the user's containerization brief; no Docker daemon in the authoring
+sandbox, so the verification is the standing static/stack gate — the
+P11 honesty, updated): the four Docker surfaces were one-quarter built
+— docker-compose.yml provisioned ONE database (the pytest suite's
+test_ledgersg_dev had nowhere to live, the P62 both-databases doctrine
+broken on the container path), tests/check_docker_health.py was a
+29-line single-service stub that died with a traceback without a
+daemon, backend_api_service_docker.sh (v1.0.0, 2026-02-27) managed a
+BARE-METAL /opt/venv service without invoking docker once, and the
+docs named the route but left it unusable end-to-end (DEPLOYMENT's
+four-line block; README still offering the HF kitchen-sink as
+first-class; AGENTS/CLAUDE with ZERO docker-compose mentions). The
+fixes (TDD RED-first — the NEW standing gate
+`tests/security/test_docker_backend_stack_p93.py`, 5 tests): the
+compose mounts `docker-initdb/02-test-db.sh` (NEW) which creates
+test_ledgersg_dev when absent and loads the SAME database_schema.sql
+into it; the NEW `.dockerignore` keeps the build context free of the
+venv/caches/secrets; the health check is a FULL four-service sweep (db
++ redis + api + celery containers AND the API's /api/v1/health/ over
+HTTP) with the designed exit contract 0/1/2 (2 = daemonless SKIP,
+never a traceback) and a `--self-test` mode (pure logic against a fake
+docker client) the gate asserts; the orchestrator is REWRITTEN to the
+compose wrapper it was named to be (v2.0.0: up/down/restart/status/
+logs/health/smoke/help — `up` runs `docker compose up -d --wait`,
+`health` delegates to the health check, `smoke` adds the demo-
+credential login roundtrip; exit 2 daemonless, no /opt/venv/nohup
+mechanisms). The docs: this block expanded to the full walkthrough,
+README's Docker section rewritten (the contained path first, the HF
+artifact demoted to its honest status), AGENTS/CLAUDE carry the path.
+The corpus manifest MOVES (backend 1413 → **1418**, badge 2321 →
+**2326** — the stack gate's 5 tests; the six surfaces in the same
+commit). No API-surface change; no schema change (v1.2.5 stands). The
+gate after the change: pytest **1418P/0F/0S ×2** · vitest **845/845**
+[unchanged] · tsc 0 · eslint 0/0 · ruff 0 tree-wide · mypy 596/823
+[the ratchet holds] · **e2e:full 63/63** [unchanged] · mobile-nav
+17/17 + translate re-proven POST-change (the THIRTIETH consecutive
+sprint, no TailwindCSS v4 bug) · the corpus gate 4/4 · the stack gate
+5/5 · the brief gate 4/4 · the schema-doc gate 4/4 · the runbook truth
+gate 5/5 · the p83 probe 9/9 · the env sweep zero drift · npm audit 0
++ pip-audit 0 · 8 screenshots (752-759) pixel-verified via the
+canonical pair. The P94 register: the SECURITY DEFINER read functions
+(still honestly unmotivated — the eighth consecutive re-verification)
++ the standing F-13 remainder (lfs/archive/submodule — the third-rail
+class) + the live Docker build-and-boot proof on a daemon-equipped
+host (the stack gate's static verification is the current ceiling).
 
 This revision
 (2026-12-04, session 203/204 / P92) was verified on the SURVIVING-STACK

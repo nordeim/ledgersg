@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (1413P/0F/0S), web vitest (845/845), the Playwright e2e
+backend pytest (1418P/0F/0S), web vitest (845/845), the Playwright e2e
 (63/63), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -281,16 +281,16 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 1413 passed, 0 failed, 0 skipped (post-P92)
+.venv/bin/python -m pytest -q        # 1418 passed, 0 failed, 0 skipped (post-P93)
 
 cd ../web
-npx vitest run                       # 845 passed (101 files) (post-P92)
+npx vitest run                       # 845 passed (101 files) (post-P93)
 npx tsc --noEmit && npx eslint .     # 0 / 0
 
 cd /home/z/my-project/ledgersg
 node scripts/mobile-nav-audit.js     # 17/17 passed
 node scripts/translate-probe-session53.js   # PROBE PASS
-apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # 596/823 OK (post-P92)
+apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # 596/823 OK (post-P93)
 apps/backend/.venv/bin/python scripts/env_example_sweep.py  # zero drift
 ```
 
@@ -332,6 +332,7 @@ pkill -f "runserver 127.0.0.1:8001"
 | PG refuses to start after a recycle that kept `pg/data` — `could not open directory "pg_notify"` (or `pg_serial`, `pg_snapshots`, `pg_stat_tmp`, `pg_replslot`, `pg_tblspc`, `pg_twophase`), then after those are recreated the end-of-recovery checkpoint dies on `could not open directory "pg_logical/snapshots"` | the P39-class half-alive data dir: the recycle drops the EMPTY housekeeping subdirs while BOTH live databases remain fully intact in `base/` | the NON-DESTRUCTIVE repair (P90, walked live): `cd pg/data && rm -f postmaster.pid && mkdir -p pg_notify pg_serial pg_snapshots pg_stat_tmp pg_replslot pg_tblspc pg_twophase pg_logical/snapshots pg_logical/mappings pg_commit_ts pg_multixact/offsets pg_multixact/members` then `pg_ctl start` — WAL recovery finishes on its own; verify with the §3 counts (both DBs, tables + policies) BEFORE considering §2's destructive path. Only a genuinely STALE cluster (corruption, wrong PG_VERSION) takes §2's `rm -rf pg/data` — the surviving-data shape never needs it |
 | screenshots needed for a new sprint | the per-session capture scripts were consolidated (P86) | `node scripts/capture-screenshots-session.js <session>` then `python3 scripts/verify-screenshots-session.py <session>` — the 8 standing surfaces, numbering derived from the session argument (192 -> 640-647; 198 -> 688-695) |
 | the P89 e2e claim journey needs the email-token | the console EmailBackend writes the delivered email to the dev server's stdout log (the real channel — the token exists NOWHERE else) | the spec reads `E2E_BACKEND_LOG` (default `/tmp/backend.log`, the canonical daemonize location) and normalises the quoted-printable MIME (`=3D` for `=`, `=\n` soft breaks) before extracting the link — the convention for any future email-token e2e |
+| a Docker-facing sprint needs verification but the sandbox has no daemon (`docker`/`podman` absent, no socket) | the P11/P93 constraint: containers cannot be built or booted here | verify STATICALLY — the standing stack gate (`tests/security/test_docker_backend_stack_p93.py`: the compose service set, the both-database bootstrap, the Dockerfile/.dockerignore contracts, the health check's `--self-test`, the orchestrator's compose wrapping + `bash -n`), plus the health check's designed exit-2 SKIP in a daemonless environment (a designed skip, never a traceback — callers distinguish "all green" from "could not check"); the live build-and-boot proof stays registered for a daemon-equipped host |
 | a heredoc or tool-transport string silently loses `[m` (e.g. `matches[matches` became `matchesatches`, P89) | the host's command transport mangles the literal `[m` sequence in both input and output display | verify suspicious text with `python3 -c "open(...).read()"` probes (constructed needles, no literal `[m`), or use the file-edit tools; the file on disk is usually CORRECT — only the display lies |
 | an e2e spec passes standalone but fails in the full run — `strict mode violation: … resolved to 2 elements` on a table/list assertion, or a test withdrawing/asserting the WRONG row | the spec's locators/grabs are UNSCOPED: a bare `getByText(/…/)` over a table that renders one row per entity collides with any leftover row (a failed earlier run's un-cleaned fixture), and a `find((i) => i.id)` first-row grab is order-dependent (the P89 session's live find; reproduced deterministically with a seeded decoy at P90) | scope EVERY row assertion to the row carrying the test's OWN identity (`table.getByRole("row", { name: new RegExp(escapedEmail, "i") })`) and key API-side finds by the row's own field (`find((i) => i.email === email)`) — never `.first()` suppression, never the first-element grab (the P74/P47 run-stability doctrine, made structural at P90) |
 

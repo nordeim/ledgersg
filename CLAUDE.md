@@ -1,9 +1,55 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.90.0
+> **Version**: 2.91.0
 > **Last Updated**: 2026-12-04
-> **Status**: P92 Remediated 🟢 (the P92 headline — THE STALE-BRIEF
+> **Status**: P93 Remediated 🟢 (the P93 headline — THE CONTAINED
+> BACKEND STACK: the Docker path made whole per the user's
+> containerization brief [PostgreSQL + BOTH dev databases + Redis + the
+> API + celery, the frontend excluded, agent-facing orchestration], on
+> the SURVIVING-STACK re-entry [every P92 baseline number reproduced
+> BEFORE any change: pytest 1413 x2 · vitest 845/845 · e2e:full 63/63 ·
+> tsc 0 · eslint 0/0 · ruff 0 tree-wide · mypy 596/823 · the p83 probe
+> 9/9 · the env sweep zero-drift · mobile-nav 17/17 — no live product
+> defect; NO Docker daemon in the sandbox, so the verification is the
+> standing static/stack gate — the P11 honesty, updated]: the four
+> Docker surfaces were one-quarter built — the compose provisioned ONE
+> database [test_ledgersg_dev had nowhere to live, the P62
+> both-databases doctrine broken on the container path],
+> tests/check_docker_health.py was a 29-line single-service stub dying
+> with a traceback without a daemon, backend_api_service_docker.sh
+> [v1.0.0, 2026-02-27] managed a bare-metal /opt/venv service without
+> invoking docker once, and the docs named the route but left it
+> unusable end-to-end [AGENTS/CLAUDE with ZERO docker-compose
+> mentions]). The fixes (TDD RED-first — the NEW standing gate
+> tests/security/test_docker_backend_stack_p93.py [5 tests]): the
+> compose mounts docker-initdb/02-test-db.sh [NEW] creating
+> test_ledgersg_dev and loading the SAME database_schema.sql into it;
+> the NEW .dockerignore keeps the build context clean; the health
+> check is a FULL four-service sweep with the designed exit contract
+> 0/1/2 [2 = daemonless SKIP, never a traceback] and a --self-test
+> mode the gate asserts; the orchestrator is REWRITTEN to the compose
+> wrapper it was named to be [v2.0.0: up/down/restart/status/logs/
+> health/smoke/help — up runs `docker compose up -d --wait`, smoke
+> adds the demo-credential login roundtrip]. THE CONTAINER PATH, for
+> agents: `cd apps/backend && ./backend_api_service_docker.sh up &&
+> ./backend_api_service_docker.sh health && ./backend_api_service_
+> docker.sh smoke` — then plain HTTP against :8000 (the API guide) or
+> psql into ledgersg_db; the frontend runs natively per DEPLOYMENT §9.
+> The corpus manifest MOVES [backend 1413 → 1418, badge 2321 → 2326].
+> No API-surface change; no schema change [v1.2.5 stands]. The gate
+> after the change: pytest 1418P/0F/0S x2 · vitest 845/845 · tsc 0 ·
+> eslint 0/0 · ruff 0 tree-wide · mypy 596/823 · e2e:full 63/63 ·
+> mobile-nav 17/17 + translate [the THIRTIETH consecutive sprint, NO
+> TailwindCSS v4 bug] · the corpus gate 4/4 · the stack gate 5/5 · the
+> brief gate 4/4 · the schema-doc gate 4/4 · the p83 probe 9/9 · the
+> env sweep zero drift · npm audit 0 + pip-audit 0 · 8 screenshots
+> (752-759) pixel-verified. The P94 register: the SECURITY DEFINER
+> read functions [still honestly unmotivated — the eighth consecutive
+> re-verification] + the standing F-13 remainder [lfs/archive/
+> submodule — the third-rail class] + the live Docker build-and-boot
+> proof on a daemon-equipped host.)
+> **Status (prior)**: P92 Remediated 🟢 (the P92 headline — THE STALE-BRIEF
 > MISLEADING-LANDING CLOSURE, the corpus gate's allowlist never covered
 > the stale half of the class, found live on the SURVIVING-STACK
 > re-entry [PG/Redis/both dev servers/venv/node_modules/chromium-1208
