@@ -158,3 +158,29 @@ The P98 sprint is complete and pushed to `main` on GitHub (verified remote ref =
 6. **Full gate matrix green**: pytest 1526 ×2 · e2e:full 63/63 · ruff 0 · mypy flat · rls_smoke 13/13 · prod-CSP 5/5. All docs aligned (DEPLOYMENT, API guide 3.32.0, posters, sandbox skill, worklog).
 
 **Suggested next steps**: the registered forward items (A11 F5 Boxes 16–21, A14 account security, A18 number-at-approval, M-03 PDPA) are queued in the P98 report for the next sprint; on any daemon-equipped host, run `./backend_api_service_docker.sh up && seed && smoke` to exercise the live Docker proof this sandbox couldn't.
+
+The workspace exists with the repo already cloned. Let me check the current state — git status, worklog, and what was done in the previous session.
+The repo is at the P98 documentation batch commit. The user's message references `docs/session_217.md` — let me check what exists and what state the previous session left things in.
+远程仓库有一个本地仓库尚未包含的新提交。让我执行 `git pull`（这是要求的第一步）并检查一下新内容。
+The previous session pushed `session_217.md` — that's the record of the prior conversation's work. Let me read it thoroughly to understand exactly where things stand.
+上一会话已完成完整的 P98 冲刺并已推送。session_217.md 记录了所有内容：环境重建、审计验证、移动端导航验证（17/17，无 Tailwind v4 bug）、M-02/M-04 golden-test 修复（3个真实的会计缺陷）、Docker 全栈方案、完整门矩阵、文档对齐，以及通过 SSH wrapper 进行的最终已验证推送。
+
+由于此延续会话必须确认完成情况，而非信任日志本身，让我对照磁盘和远程上的实际仓库状态，验证每一项声称的交付成果。
+8 张截图（832–839）均已存在并被追踪，包括 `839_mobile_nav_open_session216.png`。让我来验证一下 Docker 编排器的改进以及文档对齐声明。
+所有文档页面已验证。我来检查一下 `corpus manifest` 的位置和最终的 `remote sync` 状态。
+一切检查无误。让我进行最后的内容验证——即 P98 修复报告和计划。
+每项交付物均已对照仓库和远程仓库进行了验证。任务已完成——以下是验证结论：
+
+**LedgerSG P98 冲刺阶段——已完成并推送（已验证：本地 HEAD `1abffb5f` == `origin/main` `1abffb5f`，工作树干净）。**
+
+本次验证确认，上一会话的所有交付物均已包含在 GitHub 的 main 分支中：
+
+1. **审计 + 修复 (TDD RED-first)**——金测批次（M-02 财政结账合同 + M-04 外汇兑换总账账簿）发现了 **三个真实的会计缺陷**，现已修复并由 9 个新测试锁定：已实现汇兑损益在 P&L 中净额为零（错误的结转科目）、`create_made` 未确认外汇，以及试算平衡表汇总了交易货币列而非 base 列。
+2. **移动端导航**——在三个视口下均达到 17/17，且通过了 translate 探测；已确认 **无 TailwindCSS v4 错误**。Vitest (845/845) 和 Playwright/e2e (63/63) 套件已验证呈绿色通过状态。
+3. **Docker 后端技术栈开箱即用**——针对 AI agent 的 `up && seed && smoke` 路径：`seed`/`manage` 编排命令、API 组合健康检查、环境驱动的 `POSTGRES_TEST_DB`、双数据库健康探测——并由一个新的 6 项测试静态网关进行锁定。
+4. **完整网关矩阵呈绿色通过**——pytest **1526P/0F/0S ×2**，ruff 0，mypy 基准持平，零环境漂移，语料库标识 2434。
+5. **文档已对齐**——P98 修复计划 + 报告、session_216/217 日志、worklog 条目、DEPLOYMENT.md、API guide 3.32.0、两份海报、dev-sandbox 技能、`.env.example` 以及截图 832–839（全部通过像素验证，已提交）。
+
+SSH 密钥在推送后已在上一会话中销毁；无需进一步操作。
+
+**建议的后续步骤**：下一个冲刺的已注册后续事项为 **A11**（F5 Boxes 16–21）、**A14**（科目安全性）、**A18**（审批时编号）和 **M-03**（PDPA）——已在 P98 报告中排入队列。在配备了守护进程的主机上，运行 `./backend_api_service_docker.sh up && seed && smoke` 以执行此沙箱无法验证的实时 Docker 构建与启动证明。
