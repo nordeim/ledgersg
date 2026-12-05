@@ -20,7 +20,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 # CORE SETTINGS
 # =============================================================================
 
-SECRET_KEY = config("SECRET_KEY", default="django-insecure-change-in-production")
+# P96/M-01 (audit): NO insecure default — the base profile requires
+# SECRET_KEY from the environment (django-environ raises
+# ImproperlyConfigured without it); the dev/testing profiles set their
+# own explicit, clearly-labelled throwaway keys; production/service
+# already reject weak keys at their own gates.
+SECRET_KEY = config("SECRET_KEY")
 
 DEBUG = config("DEBUG", default=False, cast=bool)
 

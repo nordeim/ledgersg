@@ -1,10 +1,10 @@
 {
-  "backend": 1467,
+  "backend": 1496,
   "web_unit": 845,
   "e2e": 63,
   "e2e_always": 15,
   "e2e_gated": 48,
-  "badge_total": 2375,
+  "badge_total": 2404,
   "generated_at": "2026-12-05",
-  "note": "P84/P95 corpus-truth manifest \u2014 the single source of truth for every status surface. Bump backend/web_unit/e2e together when a sprint moves a suite count (and recompute badge_total = backend + web_unit + e2e); the standing gate tests/security/test_no_status_corpus_drift_p84.py pins the six status surfaces + the README badge to these numbers, so a drift without a bump fails the suite. P93 moved backend 1413 -> 1418; P94 moved 1418 -> 1423; P95 moved 1423 -> 1467 (the least-privilege stack gate + the audit-remediation suite: F5 base-currency, PINT-SG identity, RLS fail-closed, the superuser boot guard, the FX pair, journal-header immutability, the dereg guard)."
+  "note": "P84/P95 corpus-truth manifest — the single source of truth for every status surface. Bump backend/web_unit/e2e together when a sprint moves a suite count (and recompute badge_total = backend + web_unit + e2e); the standing gate tests/security/test_no_status_corpus_drift_p84.py pins the six status surfaces + the README badge to these numbers, so a drift without a bump fails the suite. P93 moved backend 1413 -> 1418; P94 moved 1418 -> 1423; P95 moved 1423 -> 1467; P96 moved 1467 -> 1496 (the resolve_rate seam, the exact balance + the 6990 rounding line, the actor-hierarchy guards, the membership audit trail, the PDF per-line rate, the settings hygiene trio, the sequence concurrency proof)."
 }

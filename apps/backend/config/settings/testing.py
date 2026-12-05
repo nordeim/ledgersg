@@ -23,6 +23,10 @@ from .base import DATABASES
 
 DEBUG = False
 
+# P96/M-01: base no longer carries a SECRET_KEY default — the testing
+# profile sets its own explicit, clearly-labelled throwaway key.
+SECRET_KEY = "django-insecure-testing-only-throwaway-key-00000000000001"  # noqa: S105 — the intentional test-only throwaway, documented
+
 # Allow testserver for Django test client
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
 
@@ -135,7 +139,14 @@ LOGGING = {
 # CORS (Testing)
 # =============================================================================
 
-CORS_ALLOW_ALL_ORIGINS = True
+# P96/L-02 (audit): the testing profile never allows ALL origins — an
+# explicit loopback list serves the e2e origin instead (a mis-booted
+# host inherits the closed posture, not the open one).
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
 
 # =============================================================================
 # SECURITY (Testing - Disabled)

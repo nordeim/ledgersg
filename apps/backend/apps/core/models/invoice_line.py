@@ -87,6 +87,17 @@ class InvoiceLine(BaseModel):
         default=False, db_column="is_bcrs_deposit"
     )
 
+    @property
+    def tax_rate_pct(self) -> str:
+        """P96/A16 — the per-line rate as a display percentage for the
+        tax-invoice PDF (GST (General) Regulations Reg 11: a mixed-rate
+        invoice must show WHICH supplies carry WHICH treatment).
+        ``0.09`` renders ``9``; a zero-rated line renders ``0``."""
+        from decimal import Decimal
+
+        rate = self.tax_rate or Decimal("0")
+        return str((rate * 100).quantize(Decimal("1")))
+
     class Meta:
         managed = False
         db_table = 'invoicing"."document_line'

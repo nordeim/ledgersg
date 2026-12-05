@@ -277,16 +277,47 @@ class GSTCalculateDocumentView(APIView):
 
     @wrap_response
     def post(self, request, org_id: str) -> Response:
-        """Calculate GST for a document."""
+        """Calculate GST for a document.
+
+        P96/A10 (audit H-01): a line that names its ``tax_code_id``
+        resolves its rate SERVER-SIDE from the row in force on
+        ``issue_date`` (default today) — the dated row is the only rate
+        source. A client-sent ``rate`` that disagrees with the resolved
+        rate is rejected (400): a stale snapshot must never be accepted
+        silently. Lines without a code keep the explicit-rate /
+        default-rate contract (pure-arithmetic previews).
+        """
         serializer = DocumentGSTCalculationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         data = serializer.validated_data
 
+        # org_id arrives as UUID (URL kwarg) — never re-wrap
+        org_uuid = org_id if isinstance(org_id, UUID) else UUID(str(org_id))
+        issue_date = data.get("issue_date") or date_type.today()
         default_rate = Decimal(str(data.get("default_rate", "0.09")))
 
+        resolved_lines = []
+        for line in data["lines"]:
+            tax_code_id = line.get("tax_code_id")
+            if not tax_code_id:
+                resolved_lines.append(line)
+                continue
+            resolved_rate = TaxCodeService.resolve_rate(
+                org_uuid, tax_code_id, issue_date
+            )
+            client_rate = line.get("rate")
+            if client_rate is not None and client_rate != resolved_rate:
+                raise ValidationError(
+                    f"Line rate {client_rate} disagrees with the rate in force "
+                    f"for the line's tax code on {issue_date.isoformat()} "
+                    f"({resolved_rate}) — the dated row is the only rate source.",
+                    code="rate_mismatch",
+                )
+            resolved_lines.append({**line, "rate": resolved_rate})
+
         result = GSTCalculationService.calculate_document_gst(
-            lines=data["lines"], default_rate=default_rate
+            lines=resolved_lines, default_rate=default_rate
         )
 
         return Response(result)

@@ -400,7 +400,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-05 P95): 1467 passed, 0 failed, 0 skipped
+# expected (post-2026-12-05 P95): 1496 passed, 0 failed, 0 skipped
 # (1328 + the membership-cache batch's 5; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1390,6 +1390,14 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              immutability + the reversal-pair transition [A08], and
 #              core.organisation.gst_dereg_date [A12] — every block is
 #              idempotent; the policies are DROP+CREATE)
+#   v1.2.6   → apply v1.2.7 (P96 — the exact-balance/audit-trail set:
+#              journal.validate_balance's tolerance is GONE [A17 —
+#              v_diff <> 0 raises; deploy create_entry with it: the
+#              6990 FX rounding line ships in the same release; schema +
+#              code ship together] and audit.append_event's emission
+#              whitelist gains core.user_organisation +
+#              core.email_invitation [A13 — the membership audit trail;
+#              both are CREATE OR REPLACE, safe to re-run])
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
@@ -1456,6 +1464,20 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      before "Step-by-step overview". P64 moved them here VERBATIM;
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in).
+
+**P96 (2026-12-05) — the historical-rate truth + the exact balance +
+the privilege seam.** Schema **v1.2.7**: `journal.validate_balance` goes
+EXACT (A17 — the 0.0001 tolerance is gone; deploy `create_entry` with
+it: the 6990 FX rounding line ships in the same release) and
+`audit.append_event`'s emission whitelist gains
+`core.user_organisation` + `core.email_invitation` (A13 — the
+membership audit trail). Code: the `resolve_rate(code, date)` seam
+(A10/H-01 — the dated tax-code row is the only rate source), the
+actor-hierarchy guards (A09), the PDF per-line rate (A16), the
+settings hygiene trio (M-01/L-02/L-05 — base carries NO SECRET_KEY
+default; the fresh-host §1–§11 path is otherwise unchanged and was
+re-walked on a surviving-environment restart this session). The §7
+expected count is **1496**.
 
 **P95 (2026-12-05) — the least-privilege stack + the statutory-currency
 truth.** The Docker route (§12) now serves as `ledgersg_app` (A05:

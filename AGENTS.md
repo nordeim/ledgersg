@@ -2,9 +2,35 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-05 — P95 remediated; see the sprint-patterns
-sections at the bottom of this file for P0-P94 and the README status
-table for the live numbers. P95 was THE LEAST-PRIVILEGE STACK + THE
+Current Status (2026-12-05 — P96 remediated; see the sprint-patterns
+sections at the bottom of this file for P0-P95 and the README status
+table for the live numbers. P96 was THE HISTORICAL-RATE TRUTH + THE
+EXACT BALANCE + THE PRIVILEGE SEAM — the 2026-12-05 independent
+audits' registered-forward findings, TDD RED-first [backend
+**1496**P/0F/0S ×2 · vitest 845/845 · tsc 0 · eslint 0/0 · ruff 0
+tree-wide · mypy ratchet 597/823 flat · mobile-nav 17/17 + translate —
+the THIRTY-FOURTH consecutive sprint, no TailwindCSS v4 bug]: the
+``resolve_rate(code, date)`` seam (A10/H-01 — the dated tax-code row is
+the ONLY rate source; the gst calculate endpoint resolves
+code-carrying lines server-side, a client rate disagreeing with the
+resolution is 400 rate_mismatch, an out-of-force code is 400
+tax_code_not_effective; the credit-note cap estimator routes through
+the same seam), the EXACT journal balance (A17 — schema v1.2.7 drops
+validate_balance's 0.0001 tolerance; the FX conversion residue posts
+as an explicit rounding line on 6990 Rounding Difference; the
+deliberately-unbalanced entry the old tolerance waved through now
+raises), the actor-hierarchy guards (A09 — only an Owner assigns or
+revokes the Owner role; nobody assigns above their own rank; nobody
+changes a member who outranks them), the membership audit trail
+(A13 — invite/accept/revoke/role-change land in the immutable log via
+the SECURITY DEFINER writer; schema v1.2.7 whitelists
+core.user_organisation + core.email_invitation for the org
+derivation), the per-line GST rate on the tax-invoice PDF (A16 —
+``SR (9%)`` / ``ZR (0%)``, Reg 11 mixed-rate evidence), the settings
+hygiene trio (M-01/L-02/L-05 — base carries NO SECRET_KEY default, the
+testing CORS is an explicit localhost list, the dev ALLOWED_HOSTS
+wildcard is gone), and the document-sequence concurrency proof (M-05
+— 8 threads x 25 allocations, 200 unique contiguous numbers). P95 was THE LEAST-PRIVILEGE STACK + THE
 STATUTORY-CURRENCY TRUTH — the 2026-12-05 independent audits' validated
 findings, TDD RED-first [the P95 gate RED 5/5 → GREEN; backend
 **1467**P/0F/0S ×2 · vitest 845/845 · tsc 0 · eslint 0/0 · ruff 0 ·

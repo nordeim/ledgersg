@@ -162,6 +162,11 @@ class LineGSTCalculationSerializer(serializers.Serializer):
     amount = serializers.DecimalField(max_digits=15, decimal_places=4)
     rate = serializers.DecimalField(max_digits=5, decimal_places=4, required=False)
     is_bcrs_deposit = serializers.BooleanField(default=False)
+    # P96/A10: the server-side resolution path — a line that names its
+    # tax code resolves the rate from the DATED row (the document's
+    # issue_date); a client-sent rate that disagrees with the resolved
+    # rate is rejected (never a silent stale snapshot).
+    tax_code_id = serializers.UUIDField(required=False)
 
 
 class DocumentGSTCalculationSerializer(serializers.Serializer):
@@ -172,6 +177,9 @@ class DocumentGSTCalculationSerializer(serializers.Serializer):
         max_digits=5, decimal_places=4,
         required=False, default=Decimal("0.09")
     )
+    # P96/A10: the date the document is (or will be) issued — the rate
+    # resolution basis. Absent means TODAY (the preview's natural date).
+    issue_date = serializers.DateField(required=False)
 
 
 class GSTReturnListSerializer(serializers.ModelSerializer):

@@ -222,12 +222,14 @@ class JournalService:
         total_debits = sum_money(line.get("debit", 0) for line in lines)
         total_credits = sum_money(line.get("credit", 0) for line in lines)
 
-        # P13/B-13: the service tolerance must match the DB trigger's
-        # 0.0001 (database_schema.sql journal trg_journal_line_balance).
-        # The old 0.001 let a 0.0002..0.001 imbalance pass here and fail
-        # at COMMIT with an unhandled database error (500) instead of this
-        # typed 400.
-        if abs(total_debits - total_credits) > Decimal("0.0001"):
+        # P96/A17 (schema v1.2.7): the balance contract is EXACT. The
+        # pre-P96 tolerance (0.0001, matching the old DB trigger) waved
+        # real imbalances through (the audit's probe P7 committed a
+        # 100.0001/100.0000 entry); the new contract: the DOCUMENT
+        # currency must balance EXACTLY here (a typed 400), and any
+        # BASE-currency FX conversion residue is absorbed by an explicit
+        # rounding line on 6990 (below) — never by a tolerance.
+        if total_debits != total_credits:
             raise ValidationError(f"Debits ({total_debits}) must equal credits ({total_credits}).")
 
         if not fiscal_period_id:
@@ -280,6 +282,13 @@ class JournalService:
                 posted_at=timezone.now(),
                 reversal_of_entry_id=reversal_of_id,
             )
+
+            # P96/A17: the base-currency accumulators — the per-line 4-dp
+            # money() conversion of foreign-currency lines can leave the
+            # base sums off the exact balance by up to n x 0.00005; the
+            # residue posts as the explicit rounding line after the loop.
+            sum_base_debit = Decimal("0")
+            sum_base_credit = Decimal("0")
 
             for line_number, line_data in enumerate(lines, start=1):
                 account_id = line_data.get("account_id")
@@ -349,6 +358,58 @@ class JournalService:
                     exchange_rate=line_rate,
                     base_debit=base_debit,
                     base_credit=base_credit,
+                )
+                # P96/A17: accumulate the base sums — the FX conversion
+                # residue after the loop posts as the explicit rounding
+                # line (the exact-balance contract's visible half).
+                sum_base_debit += base_debit
+                sum_base_credit += base_credit
+
+            # P96/A17 (schema v1.2.7): the FX rounding line. The exact
+            # base balance is closed by ONE visible line on the seeded
+            # 6990 Rounding Difference account — posted in the org's base
+            # currency at rate 1, described as the entry's FX rounding.
+            # The pre-P96 trigger waved <= 0.0001 through silently and
+            # REJECTED bigger residues at COMMIT (the audit's simulation:
+            # max 0.0003 on multi-line FX postings); the residue is now
+            # real, auditable posting data instead of a fudge factor.
+            fx_residual = sum_base_debit - sum_base_credit
+            if fx_residual != 0:
+                rounding_account = JournalService._resolve_control_account(
+                    org_id,
+                    code="6990",
+                    names=("Rounding Difference",),
+                    label="FX Rounding Difference",
+                    hint="The organisation's chart is missing the 6990 "
+                    "Rounding Difference control account — re-run the CoA "
+                    "seed (core.seed_default_chart_of_accounts).",
+                )
+                from apps.core.models import Organisation
+
+                base_currency = (
+                    Organisation.objects.filter(id=org_id)
+                    .values_list("base_currency", flat=True)
+                    .first()
+                    or "SGD"
+                )
+                residual = abs(fx_residual)
+                if fx_residual > 0:
+                    # debits heavy -> the balancing line is a CREDIT
+                    rounding_debit, rounding_credit = Decimal("0"), residual
+                else:
+                    rounding_debit, rounding_credit = residual, Decimal("0")
+                JournalLine.objects.create(
+                    entry=journal_entry,
+                    org_id=org_id,
+                    account=rounding_account,
+                    description=f"FX rounding for {journal_entry.entry_number}",
+                    debit=rounding_debit,
+                    credit=rounding_credit,
+                    line_number=len(lines) + 1,
+                    currency=base_currency,
+                    exchange_rate=Decimal("1.000000"),
+                    base_debit=rounding_debit,
+                    base_credit=rounding_credit,
                 )
 
             # P20/BE-M5 + P21/BE-M3: the account_balance cache (5-min TTL,

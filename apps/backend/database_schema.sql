@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.6                                                        ║
+-- ║   Version:    1.2.7                                                        ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1755,8 +1755,15 @@ BEGIN
 
     v_diff := ABS(v_total_debit - v_total_credit);
 
-    -- Allow a tiny rounding tolerance of 0.0001 (1/10th of a cent)
-    IF v_diff > 0.0001 THEN
+    -- P96/A17 (v1.2.7): the balance contract is EXACT. The pre-v1.2.7
+    -- 0.0001 tolerance waved real imbalances through (the independent
+    -- audit's probe P7 committed a 100.0001/100.0000 entry) while
+    -- multi-line FX conversions could STILL exceed it (per-line 4-dp
+    -- money() rounding leaves up to n x 0.00005 of residue). The
+    -- service layer (create_entry) now posts the FX conversion residue
+    -- as an explicit rounding line on 6990 Rounding Difference — the
+    -- trigger accepts nothing but exact equality on either side.
+    IF v_diff <> 0 THEN
         RAISE EXCEPTION 'Journal entry % is UNBALANCED. Debit=%, Credit=%, Diff=%',
             p_entry_id, v_total_debit, v_total_credit, v_diff;
     END IF;
@@ -4099,7 +4106,15 @@ BEGIN
             ('banking', 'bank_account'),
             ('banking', 'payment'),
             ('banking', 'payment_allocation'),
-            ('banking', 'bank_transaction')
+            ('banking', 'bank_transaction'),
+            -- P96/A13 (v1.2.7): the membership mutations join the
+            -- service-level emission surface — the audited row IS the
+            -- org-bearing entity (core.user_organisation carries
+            -- org_id), so the org derivation stays a live whitelisted
+            -- row the caller did not fabricate. The email-invitation
+            -- grant emits on its own org-bearing row the same way.
+            ('core', 'user_organisation'),
+            ('core', 'email_invitation')
         ) THEN
             RAISE EXCEPTION 'audit append: %.% is not an emission-whitelisted table',
                 v_src_schema, v_src_table
@@ -4240,6 +4255,22 @@ CREATE POLICY rls_delete_email_invitation ON core.email_invitation
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.7 (2026-12-05) — the P96 exact-balance/audit-trail set
+-- ---------------------------------------------------------------------------
+-- §10d: journal.validate_balance goes EXACT (v_diff <> 0 raises) — the
+-- 0.0001 tolerance waved real imbalances through (audit A17's probe P7
+-- committed a 100.0001/100.0000 entry) while multi-line FX conversions
+-- could exceed it at COMMIT (per-line 4-dp money() rounding, up to
+-- n x 0.00005 residue); the service layer posts the FX conversion
+-- residue as an explicit rounding line on 6990 Rounding Difference
+-- (two implementations, one truth — create_entry's typed pre-check and
+-- the trigger both demand exact equality).
+-- audit.append_event: the emission whitelist gains core.user_organisation
+-- and core.email_invitation — the P96 membership audit trail (audit A13):
+-- invite/accept/revoke/role-change (and the email-invitation grant/claim)
+-- emit through the SECURITY DEFINER writer, the audited rows themselves
+-- carrying org_id.
+--
 -- v1.2.6 (2026-12-05) — the P95 statutory-currency/least-privilege set
 -- ---------------------------------------------------------------------------
 -- §15c: the django_celery_beat tables (the P94 beat container's

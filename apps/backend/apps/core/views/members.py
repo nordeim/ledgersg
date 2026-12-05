@@ -111,6 +111,12 @@ class MemberListCreateView(APIView):
         org = Organisation.objects.get(id=org_id)
         email = payload.validated_data["email"]
 
+        # P96/A09: the actor's own membership carries the rank the
+        # service-layer hierarchy guards read.
+        actor = UserOrganisation.objects.select_related("role").get(
+            user=inviter, org=org
+        )
+
         # the P89 dispatch: a registered email takes the P87 membership
         # path; an unregistered email takes the email-token path
         if AppUser.objects.filter(email__iexact=email).exists():
@@ -119,6 +125,7 @@ class MemberListCreateView(APIView):
                 invited_by=inviter,
                 email=email,
                 role_id=payload.validated_data["role_id"],
+                actor=actor,
             )
             return Response(
                 MembershipSerializer(membership).data,
@@ -130,6 +137,7 @@ class MemberListCreateView(APIView):
             invited_by=inviter,
             email=email,
             role_id=payload.validated_data["role_id"],
+            actor=actor,
         )
         return Response(
             {
@@ -169,10 +177,18 @@ class MemberDetailView(APIView):
 
         org = Organisation.objects.get(id=org_id)
         membership = membership_service._load_membership(membership_id, org)
+        # P96/A09: the actor's membership for the hierarchy guards
+        # (narrowed: request.user is AppUser under IsAuthenticated).
+        actor_user = request.user if isinstance(request.user, AppUser) else None
+        assert actor_user is not None  # noqa: S101 — the IsAuthenticated gate upstream
+        actor = UserOrganisation.objects.select_related("role").get(
+            user=actor_user, org=org
+        )
         updated = membership_service.change_member_role(
             org=org,
             membership=membership,
             new_role_id=payload.validated_data["role_id"],
+            actor=actor,
         )
         return Response(MembershipSerializer(updated).data)
 
@@ -192,7 +208,16 @@ class MemberDetailView(APIView):
 
         org = Organisation.objects.get(id=org_id)
         membership = membership_service._load_membership(membership_id, org)
-        membership_service.revoke_membership(org=org, membership=membership)
+        # P96/A09: the actor's membership for the hierarchy guards
+        # (narrowed: request.user is AppUser under IsAuthenticated).
+        actor_user = request.user if isinstance(request.user, AppUser) else None
+        assert actor_user is not None  # noqa: S101 — the IsAuthenticated gate upstream
+        actor = UserOrganisation.objects.select_related("role").get(
+            user=actor_user, org=org
+        )
+        membership_service.revoke_membership(
+            org=org, membership=membership, actor=actor
+        )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

@@ -253,6 +253,10 @@ def test_accounts(test_organisation) -> dict:
         # the P82 realized-FX posting resolves them by code.
         ("7500", "Foreign Exchange Gain", "OTHER_INCOME"),
         ("8100", "Foreign Exchange Loss", "OTHER_EXPENSE"),
+        # P96/A17: the rounding control account — the real seed chart
+        # carries 6990 Rounding Difference (verified live); the FX
+        # conversion residue posts there as an explicit line.
+        ("6990", "Rounding Difference", "OTHER_EXPENSE"),
     ]
 
     for code, name, account_type in account_data:

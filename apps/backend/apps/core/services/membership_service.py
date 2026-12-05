@@ -34,12 +34,18 @@ Guards (each pinned by the P87 test batch):
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from django.db import transaction
 from django.utils import timezone
 
-from apps.core.models import AppUser, Organisation, Role, UserOrganisation
+from apps.core.models import (
+    AppUser,
+    AuditEventLog,
+    Organisation,
+    Role,
+    UserOrganisation,
+)
 from common.exceptions import (
     DuplicateResource,
     PermissionDenied,
@@ -114,6 +120,75 @@ def _other_accepted_owners_exist(
     )
 
 
+def _role_rank(role: Role | None) -> int:
+    """P96/A09 — the privilege ladder for the actor-hierarchy guards.
+
+    Owner (the org's Owner role shape) = 3; any role carrying
+    ``can_manage_users`` (the Admin shape) = 2; everything else = 1.
+    Derived from the seeded role shapes — no schema column needed.
+    """
+    if _is_owner_role(role):
+        return 3
+    if role is not None and role.can_manage_users:
+        return 2
+    return 1
+
+
+def _ensure_actor_may_assign_role(
+    actor: UserOrganisation, role: Role
+) -> None:
+    """P96/A09 — only an Owner touches the Owner role, and nobody
+    assigns a role above their own rank (the audit's hostile-takeover
+    scenario: an Admin self-promoting to Owner)."""
+    if _is_owner_role(role) and not _is_owner_role(actor.role):
+        raise ValidationError(
+            "Only an Owner may assign or revoke the Owner role.",
+            code="role_hierarchy",
+        )
+    if _role_rank(role) > _role_rank(actor.role):
+        raise ValidationError(
+            "You may only assign roles at or below your own "
+            f"({actor.role.name if actor.role else 'member'}).",
+            code="role_hierarchy",
+        )
+
+
+def _ensure_actor_may_act_on(
+    actor: UserOrganisation, target: UserOrganisation
+) -> None:
+    """P96/A09 — nobody changes or revokes a member who outranks them."""
+    if _role_rank(target.role) > _role_rank(actor.role):
+        raise ValidationError(
+            "You may not change or revoke a member who outranks you "
+            f"({target.role.name if target.role else 'member'}).",
+            code="role_hierarchy",
+        )
+
+
+def _emit_membership_audit(
+    *,
+    action: str,
+    user_id: UUID | None,
+    membership: UserOrganisation,
+    old_data: dict[str, Any] | None = None,
+    new_data: dict[str, Any] | None = None,
+) -> None:
+    """P96/A13 — the membership audit trail: every privileged membership
+    mutation lands in the immutable log through the SECURITY DEFINER
+    writer (entity core.user_organisation — the audited row itself
+    carries org_id, the v1.2.7 emission-whitelist entry). Never raises
+    into the caller's flow (the helper's own contract)."""
+    AuditEventLog.emit(
+        user_id=user_id,
+        action=action,
+        entity_schema="core",
+        entity_table="user_organisation",
+        entity_id=membership.id,
+        old_data=old_data,
+        new_data=new_data,
+    )
+
+
 def list_members(org: Organisation) -> QuerySet[UserOrganisation]:
     """The org's membership roster (accepted first, then pending, by email)."""
     return (
@@ -125,14 +200,20 @@ def list_members(org: Organisation) -> QuerySet[UserOrganisation]:
 
 @transaction.atomic
 def invite_member(
-    org: Organisation, invited_by: AppUser, email: str, role_id: UUID
+    org: Organisation,
+    invited_by: AppUser,
+    email: str,
+    role_id: UUID,
+    actor: UserOrganisation | None = None,
 ) -> UserOrganisation:
     """Create a PENDING membership (accepted_at NULL) for an existing user.
 
     Raises:
         ResourceNotFound: no user with that email (typed ``user_not_found``).
         DuplicateResource: a membership (accepted OR pending) exists.
-        ValidationError: the role belongs to another org.
+        ValidationError: the role belongs to another org; or the actor
+            may not assign that role (P96/A09 — only an Owner assigns
+            the Owner role; nobody assigns above their own rank).
     """
     try:
         user = AppUser.objects.get(email__iexact=email)
@@ -143,6 +224,12 @@ def invite_member(
         raise DuplicateResource(f"{email} is already a member of this organisation")
 
     role = _load_role(role_id, org)
+
+    # P96/A09: the actor-hierarchy guard — the pre-P96 shape received no
+    # actor at all, so an Admin could grant the Owner role (the audit's
+    # hostile-takeover scenario).
+    if actor is not None:
+        _ensure_actor_may_assign_role(actor, role)
 
     membership = UserOrganisation.objects.create(
         user=user,
@@ -159,6 +246,18 @@ def invite_member(
     # member's key cannot hold a cached True, but the convention keeps
     # every mutation on one seam).
     invalidate(user.id, org.id)
+    # P96/A13: the privileged grant lands in the immutable audit log.
+    _emit_membership_audit(
+        action="CREATE",
+        user_id=invited_by.id,
+        membership=membership,
+        new_data={
+            "role": role.name,
+            "role_id": str(role.id),
+            "email": user.email,
+            "status": "pending",
+        },
+    )
     logger.info(
         "membership_invite: org=%s user=%s invited_by=%s role=%s",
         org.id, user.id, invited_by.id, role.id,
@@ -182,6 +281,14 @@ def accept_membership(membership: UserOrganisation, user: AppUser) -> UserOrgani
         # the accept transition: a negative was never cached (positive-only
         # caching), but the seam carries this mutation like every other.
         invalidate(user.id, membership.org_id)
+        # P96/A13: the acceptance lands in the immutable audit log (the
+        # member is the actor of their own accept).
+        _emit_membership_audit(
+            action="UPDATE",
+            user_id=user.id,
+            membership=membership,
+            new_data={"status": "accepted"},
+        )
         logger.info(
             "membership_accept: org=%s user=%s", membership.org_id, user.id
         )
@@ -189,7 +296,11 @@ def accept_membership(membership: UserOrganisation, user: AppUser) -> UserOrgani
 
 
 @transaction.atomic
-def revoke_membership(org: Organisation, membership: UserOrganisation) -> None:
+def revoke_membership(
+    org: Organisation,
+    membership: UserOrganisation,
+    actor: UserOrganisation | None = None,
+) -> None:
     """Revoke a membership (or withdraw a pending invitation).
 
     THE B-9 closer: the cached True dies at the revoke site — the next
@@ -197,10 +308,16 @@ def revoke_membership(org: Organisation, membership: UserOrganisation) -> None:
 
     Raises:
         ValidationError: revoking the LAST accepted Owner (the org would
-            strand itself ownerless).
+            strand itself ownerless); or the actor may not touch this
+            member (P96/A09 — nobody revokes a member who outranks
+            them; only an Owner revokes an Owner).
         ResourceNotFound: the membership does not belong to this org.
     """
     membership = _load_membership(membership.id, org)
+
+    # P96/A09: the actor-hierarchy guard.
+    if actor is not None:
+        _ensure_actor_may_act_on(actor, membership)
 
     if (
         membership.accepted_at is not None
@@ -211,6 +328,19 @@ def revoke_membership(org: Organisation, membership: UserOrganisation) -> None:
             "Cannot revoke the last owner of the organisation", code="last_owner"
         )
 
+    # P96/A13: the revoke emission precedes the delete INSIDE this atomic
+    # block — the org derivation reads the still-live row, and a failed
+    # delete rolls the emission back with everything else (the SECURITY
+    # DEFINER INSERT joins the caller's transaction).
+    _emit_membership_audit(
+        action="DELETE",
+        user_id=actor.user_id if actor is not None else None,
+        membership=membership,
+        old_data={
+            "role": membership.role.name if membership.role else None,
+            "status": "accepted" if membership.accepted_at else "pending",
+        },
+    )
     membership.delete()
     invalidate(membership.user_id, org.id)  # the B-9 window closes HERE
     logger.info(
@@ -220,17 +350,29 @@ def revoke_membership(org: Organisation, membership: UserOrganisation) -> None:
 
 @transaction.atomic
 def change_member_role(
-    org: Organisation, membership: UserOrganisation, new_role_id: UUID
+    org: Organisation,
+    membership: UserOrganisation,
+    new_role_id: UUID,
+    actor: UserOrganisation | None = None,
 ) -> UserOrganisation:
     """Change a member's role (carries the invalidation seam).
 
     Raises:
         ValidationError: moving the LAST accepted Owner off the Owner
-            role; or the new role belongs to another org.
+            role; the new role belongs to another org; or the actor may
+            not make this change (P96/A09 — only an Owner assigns the
+            Owner role, nobody assigns above their own rank, nobody
+            changes a member who outranks them).
         ResourceNotFound: membership/role not found.
     """
     membership = _load_membership(membership.id, org)
     role = _load_role(new_role_id, org)
+
+    # P96/A09: the actor-hierarchy guards (both directions — the target
+    # outranking the actor, and the new role outranking the actor).
+    if actor is not None:
+        _ensure_actor_may_act_on(actor, membership)
+        _ensure_actor_may_assign_role(actor, role)
 
     if (
         membership.accepted_at is not None
@@ -242,9 +384,19 @@ def change_member_role(
             "Cannot change the last owner's role", code="last_owner"
         )
 
+    old_role_name = membership.role.name if membership.role else None
     membership.role = role
     membership.save(update_fields=["role_id", "updated_at"])
     invalidate(membership.user_id, org.id)
+    # P96/A13: the privileged role change lands in the immutable audit
+    # log with BOTH roles (the evidence of what was granted).
+    _emit_membership_audit(
+        action="UPDATE",
+        user_id=actor.user_id if actor is not None else None,
+        membership=membership,
+        old_data={"role": old_role_name},
+        new_data={"role": role.name},
+    )
     logger.info(
         "membership_role_change: org=%s user=%s role=%s",
         org.id, membership.user_id, role.id,

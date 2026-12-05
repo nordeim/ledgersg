@@ -285,6 +285,7 @@ class DocumentService:
                     contact_id=contact_id,
                     lines=lines or [],
                     related_document_id=related_document_id,
+                    issue_date=issue_date,
                 )
             # Create document
             document = InvoiceDocument.objects.create(
@@ -770,6 +771,7 @@ class DocumentService:
         contact_id: UUID,
         lines: list[dict[str, Any]],
         related_document_id: UUID | None,
+        issue_date: date | None = None,
     ) -> None:
         """P14/H-4 — a credit note corrects a specific original invoice.
 
@@ -843,9 +845,15 @@ class DocumentService:
                 tax_code_id = line_data.get("tax_code_id")
                 rate = Decimal("0")
                 if tax_code_id:
-                    tax_code = TaxCode.objects.filter(id=tax_code_id).first()
-                    if tax_code and tax_code.rate:
-                        rate = tax_code.rate
+                    # P96/A10 (audit H-01): the estimator's rate comes from
+                    # the SAME (code, date) seam the line stamping uses —
+                    # the pre-P96 shape read whatever rate row the client's
+                    # id carried, with no is_effective check, so a stale
+                    # row mis-estimated the cap (the dated row is the only
+                    # rate source; an out-of-force code raises here).
+                    rate = TaxCodeService.resolve_rate(
+                        org_id, tax_code_id, issue_date or timezone.localdate()
+                    )
                 this_total += line_amount * (Decimal("1") + rate)
 
             if already_credited + this_total > (original.total_incl or Decimal("0")):

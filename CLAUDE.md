@@ -1,9 +1,28 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.93.0
+> **Version**: 2.94.0
 > **Last Updated**: 2026-12-05
-> **Status**: P95 Remediated 🟢 (the P94 headline — THE CONTAINED BACKEND
+> **Status**: P96 Remediated 🟢 (the P96 headline — THE HISTORICAL-RATE
+> TRUTH + THE EXACT BALANCE + THE PRIVILEGE SEAM: the
+> ``resolve_rate(code, date)`` seam [the dated tax-code row is the only
+> rate source — the gst calculate endpoint resolves code-carrying lines
+> server-side, fail-closed on mismatch/ineffective; audit A10/H-01],
+> the EXACT journal balance [schema v1.2.7 — validate_balance's 0.0001
+> tolerance is GONE; the FX conversion residue posts as an explicit
+> rounding line on 6990 Rounding Difference; audit A17], the
+> actor-hierarchy guards on the membership mutations [only an Owner
+> assigns/revokes the Owner role, nobody assigns above their own rank;
+> audit A09], the membership audit trail [every invite/accept/revoke/
+> role-change lands in the immutable log — schema v1.2.7 whitelists
+> core.user_organisation for the org derivation; audit A13], the
+> per-line GST rate on the tax-invoice PDF [Reg 11; audit A16], the
+> settings hygiene trio [base carries NO SECRET_KEY default; testing
+> CORS is an explicit localhost list; the dev ALLOWED_HOSTS wildcard
+> is gone — audits M-01/L-02/L-05], and the document-sequence
+> concurrency proof [M-05]: backend **1496** · web 845 · e2e:full 63/63
+> — the THIRTY-FOURTH consecutive sprint with mobile-nav 17/17 +
+> translate, no TailwindCSS v4 bug). Prior — P95 Remediated 🟢 (the P94 headline — THE CONTAINED BACKEND
 > STACK, COMPLETED: the celery serving pair joined [the beat scheduler —
 > the DatabaseScheduler is PINNED by CELERY_BEAT_SCHEDULER in the
 > settings and DEPLOYMENT §10 documents worker + beat as the serving

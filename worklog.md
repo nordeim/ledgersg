@@ -7928,3 +7928,32 @@ SELECT tradeoff; H-05b models; the TanStack incompatibility; the
 membership-cache window; the P20-era FE-M2/M3 designs; CI hardening
 (the mypy gate); the version-story reconciliation — the P21–P43
 deferred registers carry forward unchanged.
+
+## 2026-12-05 — P96 (session 211/212): the historical-rate truth + the exact balance + the privilege seam
+
+The surviving-environment restart (baseline reproduced first: pytest 1467 ·
+vitest 845 · e2e 63/63 · mobile-nav 17/17 + translate · rls_smoke 13/13 ·
+mypy ratchet 597 · env sweep zero drift). The P95 register re-audited in
+code, then executed TDD RED-first (23 RED → GREEN; 29 new tests across 7
+files): the `resolve_rate(code, date)` seam (A10/H-01 — the gst
+calculate/document endpoint resolves code-carrying lines server-side, 400
+rate_mismatch / 400 tax_code_not_effective; the credit-note estimator
+aligned); the EXACT journal balance (A17 — schema **v1.2.7**: the 0.0001
+tolerance is gone, the FX conversion residue posts as the explicit **6990
+Rounding Difference** line, the audit's probe-P7 imbalance now raises);
+the actor-hierarchy guards (A09 — only an Owner touches the Owner role,
+nobody assigns above their rank, nobody acts on a member who outranks
+them); the membership audit trail (A13 — every mutation lands in the
+immutable log; the v1.2.7 emission whitelist gains core.user_organisation
++ core.email_invitation); the PDF per-line rate (A16 — `SR (9%)`, Reg
+11); the settings hygiene trio (M-01/L-02/L-05 — no SECRET_KEY default,
+explicit localhost CORS, no dev hosts wildcard); the sequence concurrency
+proof (M-05 — refuted as a defect: the function was already atomic;
+pinned by the stress test). Final gate: **pytest 1496P/0F/0S ×2** ·
+vitest 845 · e2e:full 63/63 · ruff 0 tree-wide · mypy ratchet 597 FLAT ·
+mobile-nav 17/17 + translate (34th consecutive) · rls_smoke 13/13 ·
+screenshots 792-799 pixel-verified · the corpus manifest 1467 → 1496,
+badge 2375 → 2404. Registered forward: the P95 register + the ruff
+format sweep (213 files, pre-existing). Plan:
+docs/REMEDIATION_PLAN_2026-12-05_P96.md; report:
+docs/REMEDIATION_2026-12-05_P96_REPORT.md.

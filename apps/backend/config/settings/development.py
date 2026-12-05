@@ -21,11 +21,19 @@ from .base import DATABASES, INSTALLED_APPS, LOGGING, MIDDLEWARE, SIMPLE_JWT
 
 DEBUG = True
 
+# P96/M-01: base no longer carries a SECRET_KEY default — the dev profile
+# sets its own explicit, clearly-labelled throwaway key (the production
+# gate would reject it; it never leaves this profile).
+SECRET_KEY = "django-insecure-development-only-throwaway-key-0000000001"  # noqa: S105 — the intentional dev-only throwaway, documented
+
 # =============================================================================
 # ALLOWED HOSTS
 # =============================================================================
 
-ALLOWED_HOSTS = ["localhost", "127.0.0.1", "*"]
+# P96/L-05 (audit): the wildcard is gone — the explicit loopback pair is
+# the whole list (dev binds to loopback; a mis-booted host no longer
+# inherits "*").
+ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
 # =============================================================================
 # EMAIL BACKEND

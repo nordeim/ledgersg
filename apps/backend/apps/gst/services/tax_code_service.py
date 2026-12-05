@@ -201,6 +201,28 @@ class TaxCodeService:
         return from_start and to_end
 
     @staticmethod
+    def resolve_rate(org_id: UUID, tax_code_id: UUID, on_date: date) -> Decimal:
+        """P96/A10 (audit H-01): the ``(code, date) -> rate`` seam.
+
+        The dated row is the ONLY rate source: the row named by
+        ``tax_code_id`` must be in force on ``on_date`` or the call FAILS
+        CLOSED (a wrong rate is worse than an error — the B-3/H-04
+        doctrine). This mirrors ``gst.calculate``'s SQL semantics
+        (effective-window lookup, newest row wins) so the Python and SQL
+        rate resolutions can never diverge — two implementations, one
+        truth.
+        """
+        tax_code = TaxCodeService.get_tax_code(org_id, tax_code_id)
+        if not TaxCodeService.is_effective(tax_code, on_date):
+            raise ValidationError(
+                f"Tax code {tax_code.code} is not effective on "
+                f"{on_date.isoformat()} — no rate is in force on that date; "
+                "use the rate row in force on the document date.",
+                code="tax_code_not_effective",
+            )
+        return tax_code.rate or Decimal("0.00")
+
+    @staticmethod
     def get_tax_code_by_code(
         org_id: UUID, code: str, as_of: date | None = None
     ) -> TaxCode | None:

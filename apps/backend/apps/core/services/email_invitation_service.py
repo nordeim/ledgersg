@@ -33,8 +33,16 @@ from django.db import transaction
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from apps.core.models import AppUser, EmailInvitation, UserOrganisation
-from apps.core.services.membership_service import _load_role
+from apps.core.models import (
+    AppUser,
+    AuditEventLog,
+    EmailInvitation,
+    UserOrganisation,
+)
+from apps.core.services.membership_service import (
+    _ensure_actor_may_assign_role,
+    _load_role,
+)
 from common.exceptions import (
     DuplicateResource,
     PermissionDenied,
@@ -129,14 +137,19 @@ def list_outstanding(org: Organisation) -> QuerySet[EmailInvitation]:
 
 @transaction.atomic
 def invite_unregistered(
-    org: Organisation, invited_by: AppUser, email: str, role_id: UUID
+    org: Organisation,
+    invited_by: AppUser,
+    email: str,
+    role_id: UUID,
+    actor: UserOrganisation | None = None,
 ) -> EmailInvitation:
     """Create an email-token invitation for an UNREGISTERED email.
 
     Raises:
         ValidationError: the email belongs to an existing user (the
             caller's dispatch contract — registered emails take the P87
-            membership path) or the role belongs to another org.
+            membership path), the role belongs to another org, or the
+            actor may not assign that role (P96/A09).
         DuplicateResource: an outstanding invitation exists for the pair.
     """
     if AppUser.objects.filter(email__iexact=email).exists():
@@ -159,6 +172,11 @@ def invite_unregistered(
 
     role = _load_role(role_id, org)
 
+    # P96/A09: the dispatch path carries the same actor-hierarchy guard
+    # as the membership invite (the email grant reaches the same roles).
+    if actor is not None:
+        _ensure_actor_may_assign_role(actor, role)
+
     token = secrets.token_urlsafe(32)
     invitation = EmailInvitation.objects.create(
         org=org,
@@ -167,6 +185,17 @@ def invite_unregistered(
         token_hash=_hash_token(token),
         invited_by=invited_by.id,
         expires_at=timezone.now() + timedelta(days=INVITATION_EXPIRY_DAYS),
+    )
+
+    # P96/A13: the email grant lands in the immutable audit log (entity
+    # core.email_invitation — the audited row carries org_id).
+    AuditEventLog.emit(
+        user_id=invited_by.id,
+        action="CREATE",
+        entity_schema="core",
+        entity_table="email_invitation",
+        entity_id=invitation.id,
+        new_data={"email": normalised, "role": role.name},
     )
 
     # delivery: the raw token exists ONLY in this email — never in any
@@ -247,6 +276,16 @@ def claim(token: str, user: AppUser) -> UserOrganisation:
     # the P85 seam at the grant site (the org-creation precedent): the
     # claim is a membership mutation, the cache key dies with it
     invalidate(user.id, org.id)
+    # P96/A13: the claim's membership lands in the immutable audit log
+    # (the same core.user_organisation shape the invite path emits).
+    AuditEventLog.emit(
+        user_id=user.id,
+        action="CREATE",
+        entity_schema="core",
+        entity_table="user_organisation",
+        entity_id=membership.id,
+        new_data={"role": invitation.role.name, "status": "accepted"},
+    )
     logger.info(
         "email_invitation_claim: org=%s user=%s invitation=%s",
         org.id, user.id, invitation.id,
