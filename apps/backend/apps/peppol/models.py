@@ -5,6 +5,7 @@ Maps to gst schema tables for Peppol transmission tracking.
 SQL-First Architecture: managed = False
 """
 
+from typing import Any
 import uuid
 
 from django.db import models
@@ -247,3 +248,14 @@ class OrganisationPeppolSettings(models.Model):
             and self.access_point_api_url
             and self.access_point_api_key
         )
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """P97/A15 (audit report 2's H-02): the AP key is SEALED at
+        every write — a plaintext credential never lands in the row (an
+        already-sealed value passes through idempotently; the envelope
+        refuses to run without AP_ENCRYPTION_KEY — fail closed)."""
+        from common.ap_crypto import is_sealed, seal
+
+        if self.access_point_api_key and not is_sealed(self.access_point_api_key):
+            self.access_point_api_key = seal(self.access_point_api_key)
+        super().save(*args, **kwargs)

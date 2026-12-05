@@ -400,7 +400,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-05 P95): 1496 passed, 0 failed, 0 skipped
+# expected (post-2026-12-05 P95): 1511 passed, 0 failed, 0 skipped
 # (1328 + the membership-cache batch's 5; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1464,6 +1464,17 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      before "Step-by-step overview". P64 moved them here VERBATIM;
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in).
+
+**P97 (2026-12-05) — the egress seam + the registered format
+sweep.** No schema change (v1.2.7 carries forward). Code: the
+AP-secret envelope + the AP URL allow-list (A15/H-02 — set
+`AP_ENCRYPTION_KEY` [a Fernet key: `python -c "from
+cryptography.fernet import Fernet;
+print(Fernet.generate_key().decode())"`] and, optionally,
+`AP_URL_ALLOWLIST` in the environment; `.env.example` documents both),
+the CSV import dedupe + the duplicates report (H-03), the CSP
+enforcing flip for production (A20), and the `ruff format` sweep as
+its own mechanical commit. The §7 expected count is **1511**.
 
 **P96 (2026-12-05) — the historical-rate truth + the exact balance +
 the privilege seam.** Schema **v1.2.7**: `journal.validate_balance` goes

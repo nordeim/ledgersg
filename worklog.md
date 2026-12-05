@@ -7957,3 +7957,28 @@ badge 2375 → 2404. Registered forward: the P95 register + the ruff
 format sweep (213 files, pre-existing). Plan:
 docs/REMEDIATION_PLAN_2026-12-05_P96.md; report:
 docs/REMEDIATION_2026-12-05_P96_REPORT.md.
+
+## 2026-12-05 — P97 (session 213/214): the egress seam + the registered format sweep
+
+The surviving-environment restart (baseline reproduced first: pytest 1496 ·
+vitest 845). The register executed TDD RED-first (10 RED → GREEN; 15 new
+tests across 3 files): the registered `ruff format` sweep as its OWN
+mechanical commit (220 files, `make format-check` 213 → 0, the suite re-run
+green proving neutrality); the AP-secret ENVELOPE (A15/H-02 —
+`common/ap_crypto.py`'s Fernet seal/unseal with the legacy plaintext
+passthrough; the key seals at every write and unseals at the egress moment;
+`cryptography==51.0.1` mapped in the dependency convention) + the
+`AP_URL_ALLOWLIST` egress allow-list (a stored wrong or hostile URL is
+refused at the adapter construction — fail closed); the CSV import DEDUPE
+(H-03's remainder — the row identity is account/date/amount/reference with
+the description fallback, every skipped duplicate REPORTED in the new
+`duplicates[]` envelope field); the CSP ENFORCING flip (A20 — production
+enforces the report-only directive set). Final gate: pytest **1511P/0F/0S
+×2** · vitest 845 · e2e:full 63/63 · ruff 0 tree-wide · format-check 0 ·
+mypy ratchet 595 FLAT · mobile-nav 17/17 + translate (35th consecutive) ·
+rls_smoke 13/13 · screenshots 800-807 pixel-verified · the corpus manifest
+1496 → 1511, badge 2404 → 2419. Registered forward: the M-02/M-04
+golden-test batch, A11, A14, A18, M-03, M-06/07/08, L-04, F-13, the
+SECURITY DEFINER read functions, the live Docker proof. Plan:
+docs/REMEDIATION_PLAN_2026-12-05_P97.md; report:
+docs/REMEDIATION_2026-12-05_P97_REPORT.md.

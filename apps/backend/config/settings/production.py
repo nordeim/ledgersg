@@ -16,7 +16,17 @@ from .base import *
 
 # Explicit re-binding of the star-imported structure overridden below
 # (copy-on-write, P13/B-7).
-from .base import DATABASES
+# P97/A20: the CSP ENFORCES in production (the report-only era is
+# over — the audit's A20 flip). The same directive set the base
+# profile ships in report-only mode, now enforced on every served
+# HTML surface (the API's JSON responses carry the headers too,
+# harmlessly).
+from .base import (
+    CONTENT_SECURITY_POLICY_REPORT_ONLY,  # noqa: F401
+    DATABASES,
+)
+
+CONTENT_SECURITY_POLICY: dict[str, dict[str, list[str]]] = CONTENT_SECURITY_POLICY_REPORT_ONLY
 
 # =============================================================================
 # SECURITY SETTINGS

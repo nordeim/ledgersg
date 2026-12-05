@@ -27,6 +27,19 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 # already reject weak keys at their own gates.
 SECRET_KEY = config("SECRET_KEY")
 
+# P97/A15 (audit report 2's H-02): the AP-secret envelope + the egress
+# allow-list. AP_ENCRYPTION_KEY is the Fernet key sealing
+# access_point_api_key at write (the dev/testing profiles set labelled
+# throwaways; production takes it from the environment — never a repo
+# literal); AP_URL_ALLOWLIST is the only set of hosts the transmission
+# egress will ever contact (the documented Access Point endpoints).
+AP_ENCRYPTION_KEY = config("AP_ENCRYPTION_KEY", default="")
+AP_URL_ALLOWLIST = config(
+    "AP_URL_ALLOWLIST",
+    default="api.storecove.com,api-sandbox.storecove.com",
+    cast=Csv(),
+)
+
 DEBUG = config("DEBUG", default=False, cast=bool)
 
 ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv())

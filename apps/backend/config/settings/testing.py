@@ -27,6 +27,10 @@ DEBUG = False
 # profile sets its own explicit, clearly-labelled throwaway key.
 SECRET_KEY = "django-insecure-testing-only-throwaway-key-00000000000001"  # noqa: S105 — the intentional test-only throwaway, documented
 
+# P97/A15: the AP-secret envelope key (a labelled throwaway for the test
+# profile).
+AP_ENCRYPTION_KEY = "dGVzdC1vbmx5LXRocm93YXdheS1hcC1rZXktMDAwMDA="  # noqa: S105 — the intentional test-only throwaway, documented
+
 # Allow testserver for Django test client
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
 

@@ -85,6 +85,9 @@ CONVENTION_TOKENS: dict[str, tuple[str, ...]] = {
     # async / queue
     "celery": ("celery",),
     "django-celery-beat": ("django_celery_beat",),
+    # P97/A15: the AP-secret envelope — common/ap_crypto.py imports
+    # cryptography.fernet (verified; the sealed AP credential seam).
+    "cryptography": ("cryptography",),
     "redis": ("redis",),
     "django-ratelimit": ("django_ratelimit",),
     # serialization / validation / PDF / XML

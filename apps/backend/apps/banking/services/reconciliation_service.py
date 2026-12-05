@@ -137,6 +137,9 @@ class ReconciliationService:
         imported = 0
         skipped = 0
         errors = []
+        # P97/H-03: the skipped-duplicate rows, reported per row (never
+        # a silent import)
+        duplicates: list[str] = []
 
         # P16/BE-L4: read the bytes ONCE, then try both encodings — the
         # pre-P16 fallback re-read() the already-consumed stream, got b""
@@ -239,14 +242,32 @@ class ReconciliationService:
                     or ""
                 )
 
-                existing = BankTransaction.objects.filter(
-                    bank_account=bank_account,
-                    transaction_date=transaction_date_parsed,
-                    amount=amount,
-                    description=description[:500],
-                ).first()
+                # P97/H-03 (the audit's remainder): the row identity is
+                # (account, date, amount, REFERENCE) — the bank's own
+                # reference is the reliable identity (the pre-P97 shape
+                # deduped on the free-text DESCRIPTION, wrongly skipping
+                # same-day same-amount rows with DISTINCT references and
+                # wrongly importing the same transaction re-exported with
+                # an edited narrative). A reference-less export falls back
+                # to the description (the P-precedent); every skipped
+                # duplicate is REPORTED, never silently absorbed.
+                dedupe_filter: dict[str, object] = {
+                    "bank_account": bank_account,
+                    "transaction_date": transaction_date_parsed,
+                    "amount": amount,
+                }
+                if reference:
+                    dedupe_filter["reference"] = reference[:100]
+                else:
+                    dedupe_filter["description"] = description[:500]
+                existing = BankTransaction.objects.filter(**dedupe_filter).first()
 
                 if existing:
+                    duplicates.append(
+                        f"Row {row_num}: duplicate of transaction {existing.id} "
+                        f"({transaction_date} {amount} "
+                        f"{reference or description[:30]})"
+                    )
                     skipped += 1
                     continue
 
@@ -318,6 +339,7 @@ class ReconciliationService:
         return {
             "imported": imported,
             "skipped": skipped,
+            "duplicates": duplicates[:20],
             "errors": errors[:20],
             "batch_id": str(batch_id),
         }

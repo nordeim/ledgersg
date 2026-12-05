@@ -31,7 +31,7 @@ def _configure_peppol(org, auto_transmit=False):
     return OrganisationPeppolSettings.objects.create(
         org=org,
         access_point_provider="storecove",
-        access_point_api_url="https://api.storecove.example",
+        access_point_api_url="https://api.storecove.com",
         access_point_api_key="test-key",
         access_point_client_id="test-client",
         auto_transmit=auto_transmit,

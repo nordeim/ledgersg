@@ -2,9 +2,28 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-05 — P96 remediated; see the sprint-patterns
-sections at the bottom of this file for P0-P95 and the README status
-table for the live numbers. P96 was THE HISTORICAL-RATE TRUTH + THE
+Current Status (2026-12-05 — P97 remediated; see the sprint-patterns
+sections at the bottom of this file for P0-P96 and the README status
+table for the live numbers. P97 was THE EGRESS SEAM + THE REGISTERED
+FORMAT SWEEP — the 2026-12-05 audits' remaining findings, TDD
+RED-first [the registered `ruff format` sweep landed as its OWN
+mechanical commit `b0314e10` — 220 files, `make format-check` 213 ->
+0, the full suite re-run green proving neutrality; backend
+**1511**P/0F/0S ×2 · vitest 845/845 · ruff 0 tree-wide · mypy
+ratchet 595/823 flat · `make format-check` 0 · mobile-nav 17/17 +
+translate — the THIRTY-FIFTH consecutive sprint, no TailwindCSS v4
+bug]: the AP-secret ENVELOPE (A15/H-02 — access_point_api_key is
+SEALED at every write via a Fernet envelope [enc:-prefixed, the
+legacy plaintext passthrough], UNSEALED at the egress moment; the
+cryptography pin joins the dependency convention map) + the
+AP_URL_ALLOWLIST (the transmission egress only ever contacts the
+documented Access Point hosts — fail closed, the SSRF surface shut),
+the CSV import DEDUPE (H-03's remainder — the row identity is
+[account, date, amount, REFERENCE] with the description fallback
+for reference-less exports; every skipped duplicate is REPORTED,
+never silently absorbed), and the CSP ENFORCING flip (A20 — the
+production profile enforces the same directive set base ships
+report-only). P96 was THE HISTORICAL-RATE TRUTH + THE
 EXACT BALANCE + THE PRIVILEGE SEAM — the 2026-12-05 independent
 audits' registered-forward findings, TDD RED-first [backend
 **1496**P/0F/0S ×2 · vitest 845/845 · tsc 0 · eslint 0/0 · ruff 0

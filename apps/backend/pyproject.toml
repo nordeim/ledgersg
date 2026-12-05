@@ -36,6 +36,9 @@ dependencies = [
     # django-celery-beat 2.9.0 supports Django 6 (2.8.1 pins Django<6 and
     # downgrades the venv); settings import django_celery_beat (A-6)
     "django-celery-beat==2.9.0",
+    # P97/A15: the AP-secret envelope (Fernet) — report-2 audit H-02's
+    # at-rest encryption seam.
+    "cryptography==51.0.1",
     "redis==6.4.0",
     # Rate limiting (SEC-002) — settings import django_ratelimit (A-6)
     "django-ratelimit>=4.1,<5",

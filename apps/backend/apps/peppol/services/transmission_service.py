@@ -383,10 +383,36 @@ class TransmissionService:
             # retry-safe idempotencyGuid — the adapter is constructed
             # with both (the pre-P81 shape sent the invented
             # sender.client_id instead).
+            # P97/A15+H-02: the egress seam — the stored key UNSEALS here
+            # (the envelope's read side; legacy plaintext passes through)
+            # and the endpoint's host must be on the AP_URL_ALLOWLIST
+            # (fail closed: the transmission egress only ever contacts
+            # the documented Access Point hosts — the SSRF surface stays
+            # shut even if a stored URL is wrong or hostile).
+            from urllib.parse import urlparse
+
+            from django.conf import settings as django_settings
+
+            from common.ap_crypto import unseal
+
+            base_url = settings.access_point_api_url or "https://api.storecove.com"
+            host = (urlparse(base_url).hostname or "").lower()
+            allowlist = [
+                h.strip().lower()
+                for h in getattr(django_settings, "AP_URL_ALLOWLIST", [])
+                if h and h.strip()
+            ]
+            if not allowlist or host not in allowlist:
+                raise ValueError(
+                    f"The Access Point endpoint {base_url} is not on the "
+                    "AP_URL_ALLOWLIST (the allowed hosts: "
+                    f"{', '.join(allowlist) or '(none set)'}). The egress is "
+                    "refused — only the documented AP hosts are contactable."
+                )
             return StorecoveAdapter(
-                api_key=settings.access_point_api_key,
+                api_key=unseal(settings.access_point_api_key),
                 legal_entity_id=settings.access_point_legal_entity_id,
-                base_url=settings.access_point_api_url,
+                base_url=base_url,
                 client_id=settings.access_point_client_id,
             )
         else:

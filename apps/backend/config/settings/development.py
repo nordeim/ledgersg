@@ -26,6 +26,10 @@ DEBUG = True
 # gate would reject it; it never leaves this profile).
 SECRET_KEY = "django-insecure-development-only-throwaway-key-0000000001"  # noqa: S105 — the intentional dev-only throwaway, documented
 
+# P97/A15: the AP-secret envelope key (a labelled throwaway for the dev
+# profile — production takes it from the environment).
+AP_ENCRYPTION_KEY = "ZGV2LW9ubHktdGhyb3dhd2F5LWFwLWtleS0wMDAwMDA="  # noqa: S105 — the intentional dev-only throwaway, documented
+
 # =============================================================================
 # ALLOWED HOSTS
 # =============================================================================

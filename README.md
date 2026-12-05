@@ -1,6 +1,6 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-2404%20passing%20(backend%201496%20%C2%B7%20web%20845%20%C2%B7%20e2e%2063)-success)]()
+[![Tests](https://img.shields.io/badge/tests-2419%20passing%20(backend%201511%20%C2%B7%20web%20845%20%C2%B7%20e2e%2063)-success)]()
 [![Security](https://img.shields.io/badge/security-audit%20findings%20closed-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
 [![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()
@@ -122,6 +122,12 @@ Source: `docs/REMEDIATION_PLAN_2026-12-04_P94.md` (validated against the codebas
 - ✅ **P94-M3: restart policies.** `restart: unless-stopped` on every service — a crash or host reboot no longer leaves the stack down; a deliberate `down` still sticks.
 - ✅ **P94-M4: the orchestrator's agent ergonomics.** `backend_api_service_docker.sh` v2.1.0: `reinit` (the down -v re-provision footgun made deliberate — one named command), `db [database]` (the psql exec into ledgersg_db the docs teach), and `SMOKE_EMAIL`/`SMOKE_PASSWORD` env overrides with the canonical demo defaults (no hardcoded credential literal).
 - ✅ **P94-M5: the initdb guard.** `docker-initdb/02-test-db.sh` fails fast with a clear message when the schema file is not mounted, and echoes the both-database landing (visible in `docker compose logs db`).
+- ✅ **P97-M6: the P97 suite + the manifest move.** 15 new tests across 3 files (TDD RED-first — the AP egress seam, the import dedupe, the CSP enforcing flip) + the registered `ruff format` sweep as its own mechanical commit. The corpus manifest MOVES (backend **1496 → 1511**, badge **2404 → 2419**; the six surfaces in the same batch; `make format-check` **213 → 0**).
+- ✅ **P97-M5: the CSP enforcing flip (A20).** The production profile ENFORCES the same directive set base ships report-only (`CONTENT_SECURITY_POLICY` — the report-only era is over); dev/testing keep the migration posture; the `prod-csp-smoke.js` gate stands.
+- ✅ **P97-M4: the import dedupe (H-03's remainder).** The CSV row identity is (account, date, amount, **reference**) — the bank's own reference (the pre-P97 description key wrongly skipped same-day same-amount rows with distinct references and wrongly imported re-exports with edited narratives); reference-less exports keep the description fallback; every skipped duplicate is REPORTED (`duplicates[]`), never silently absorbed.
+- ✅ **P97-M3: the AP URL allow-list (H-02's egress half).** The transmission egress only ever contacts the documented Access Point hosts (`AP_URL_ALLOWLIST`, settings-driven) — a stored wrong or hostile URL is refused at the adapter construction (fail closed).
+- ✅ **P97-M2: the AP-secret envelope (A15).** `access_point_api_key` is SEALED at every write (a Fernet envelope, `enc:`-prefixed — the schema's own "should be encrypted at application level" comment finally honored) and UNSEALED at the egress moment; legacy plaintext rows keep transmitting (the passthrough); a rotated key fails closed. `cryptography==51.0.1` joins the pins (mapped in the no-dead-dependencies convention).
+- ✅ **P97-M1 (the registered mechanical batch): the `ruff format` sweep.** 220 files at line-length 100 as its OWN commit (`b0314e10`) — never mixed with semantic work (the P96 register's own rule); the full suite re-run green proving neutrality; `make format-check` goes 213-pending → 0.
 - ✅ **P96-M7: the P96 suite + the manifest move.** 29 new tests across 7 files (TDD RED-first — the resolve_rate seam, the exact balance + the rounding line, the role hierarchy, the membership audit trail, the PDF line rate, the settings hygiene, the sequence concurrency proof). The corpus manifest MOVES (backend **1467 → 1496**, badge **2375 → 2404**; the six surfaces in the same commit).
 - ✅ **P96-M6: the settings hygiene trio (M-01/L-02/L-05).** Base settings carry NO SECRET_KEY default (fail fast; the dev/testing profiles set their own explicit throwaway keys); the testing CORS is an explicit localhost origin list (never allow-all); the dev ALLOWED_HOSTS wildcard is gone.
 - ✅ **P96-M5: the document-sequence concurrency proof (M-05).** `core.get_next_document_number` was traced as ALREADY atomic (SELECT … FOR UPDATE + the increment in one plpgsql call); the new stress test PINS it — 8 threads × 25 allocations produce 200 unique, contiguous numbers.
@@ -1077,13 +1083,13 @@ Source: the independent audit (`docs/ledgersg-audit-report.md`, every Critical/H
 
 ## 🧪 Test Suites & Execution
 
-LedgerSG employs comprehensive testing across multiple layers with **2,404 tests passing** (1496 backend + 845 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
+LedgerSG employs comprehensive testing across multiple layers with **2,419 tests passing** (1511 backend + 845 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
 
 ### Test Suite Breakdown
 
 | Suite | Count | Framework | Coverage | Status |
 |-------|-------|-----------|----------|--------|
-| **Backend Suite** | 1496 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
+| **Backend Suite** | 1511 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
 | **Frontend Unit Tests** | 795 passing (97 files) | Vitest + RTL | Components, hooks, pages, providers | ✅ 100% pass |
 | **Frontend Typecheck** | 0 errors | tsc --noEmit | All src + e2e + configs | ✅ Green |
 | **Frontend Coverage Gate** | thresholds at the measured floor | vitest --coverage | The honest ratchet (P10/M-13: the old 85% thresholds had never passed) | ✅ Green |
@@ -1110,7 +1116,7 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # 3. Run tests with reuse flags (ALWAYS these two)
 pytest --reuse-db --no-migrations -v
 
-# Expected output (post-2026-12-05 P95): 1496 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
+# Expected output (post-2026-12-05 P95): 1511 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
 # (1328 + the membership-cache batch's 5; bump scripts/status_manifest.json WITH any suite change)
 # (unchanged by P73 — the web dead-surface sprint touches no backend file)
 ```

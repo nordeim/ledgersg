@@ -3,7 +3,21 @@
 > **Single Source of Truth** for coding agents and human developers
 > **Version**: 2.94.0
 > **Last Updated**: 2026-12-05
-> **Status**: P96 Remediated 🟢 (the P96 headline — THE HISTORICAL-RATE
+> **Status**: P97 Remediated 🟢 (the P97 headline — THE EGRESS SEAM + THE
+> REGISTERED FORMAT SWEEP: the AP-secret envelope [A15/H-02 — the
+> per-org Access Point key is Fernet-sealed at write, unsealed at the
+> egress moment; the legacy plaintext passthrough keeps existing rows
+> transmitting] + the AP_URL_ALLOWLIST [the transmission egress
+> contacts only the documented AP hosts — fail closed], the CSV
+> import dedupe [H-03's remainder — the identity is
+> account/date/amount/reference with the description fallback, every
+> skipped duplicate reported], the CSP enforcing flip [A20 —
+> production enforces the report-only directive set], and the
+> registered `ruff format` sweep [its own mechanical commit:
+> 220 files, format-check 213 -> 0, the suite re-run green]:
+> backend **1511** · web 845 · e2e:full 63/63 — the THIRTY-FIFTH
+> consecutive sprint with mobile-nav 17/17 + translate, no
+> TailwindCSS v4 bug). Prior — P96 Remediated 🟢 (the P96 headline — THE HISTORICAL-RATE
 > TRUTH + THE EXACT BALANCE + THE PRIVILEGE SEAM: the
 > ``resolve_rate(code, date)`` seam [the dated tax-code row is the only
 > rate source — the gst calculate endpoint resolves code-carrying lines
