@@ -416,10 +416,16 @@ class AccountService:
         if cached is not None:
             return Decimal(cached)
 
+        # P98/M-04: the sums are the BASE-currency columns — the schema's
+        # own contract ("Amounts in BASE currency (SGD) — for reporting");
+        # the pre-P98 sums of `debit`/`credit` mixed TRANSACTION-currency
+        # amounts on foreign-currency entries (a USD line's debit is USD,
+        # not SGD). SGD-only books are byte-identical (rate 1 ⇒ base ==
+        # transaction per line).
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT COALESCE(SUM(l.debit), 0), COALESCE(SUM(l.credit), 0)
+                SELECT COALESCE(SUM(l.base_debit), 0), COALESCE(SUM(l.base_credit), 0)
                 FROM journal.line l
                 JOIN journal.entry e ON e.id = l.entry_id
                 WHERE e.org_id = %s AND l.account_id = %s
@@ -525,9 +531,9 @@ class AccountService:
                     a.code,
                     a.name,
                     a.account_type::text AS account_type,
-                    COALESCE(SUM(l.debit), 0)  AS total_debit,
-                    COALESCE(SUM(l.credit), 0) AS total_credit,
-                    COALESCE(SUM(l.debit) - SUM(l.credit), 0) AS balance
+                    COALESCE(SUM(l.base_debit), 0)  AS total_debit,
+                    COALESCE(SUM(l.base_credit), 0) AS total_credit,
+                    COALESCE(SUM(l.base_debit) - SUM(l.base_credit), 0) AS balance
                 FROM coa.account a
                 LEFT JOIN journal.line l
                     ON l.account_id = a.id

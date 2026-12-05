@@ -16,6 +16,7 @@ from django.db.models import QuerySet, Sum
 from django.utils import timezone
 
 from apps.core.models import (
+    Account,
     AuditEventLog,
     BankAccount,
     Contact,
@@ -280,6 +281,23 @@ class PaymentService:
             org_id, payment, user_id, _initial_allocated_total(data)
         )
         payment.journal_entry = journal_entry
+
+        # P98/M-04: the MADE twin's recognition — pre-P98 `create_made`
+        # hardcoded `fx_gain_loss=0.0000` and never called the recognizer
+        # (the AP settlement's realized difference vanished). The same
+        # `_initial_fx_recognition` seam as `create_received`, the same
+        # recognition entry, the AP control account as the balancing leg.
+        # The SIGN is inverted here: `_initial_fx_recognition` computes
+        # `payment_base - booked_base` (the RECEIVED convention, where
+        # collecting more than booked is a gain); for a MADE payment the
+        # SAME positive number is a LOSS (paying more base than booked
+        # costs more). `fx_gain_loss` stays "positive = gain" for both
+        # twins: the MADE field is booked_base - payment_base.
+        booked_base, fx_diff = _initial_fx_recognition(data, exchange_rate)
+        if fx_diff != 0:
+            fx_diff = -fx_diff
+            PaymentService._post_fx_recognition(org_id, payment, booked_base, fx_diff, user_id)
+            payment.fx_gain_loss = fx_diff
         payment.save()
 
         _invalidate_dashboard_cache(org_id)
@@ -1073,19 +1091,33 @@ class PaymentService:
         fx_diff: Decimal,
         user_id: UUID | None = None,
     ) -> None:
-        """P82 (audit F-04): post the realized FX difference.
+        """P82 (audit F-04) + P98/M-04: post the realized FX difference.
 
-        The recognition entry balances the subledger against the cash:
-        the AR/AP leg at the document's BOOKED base, the FX leg to the
-        seeded chart's FX accounts (7500 Foreign Exchange Gain /
-        8100 Foreign Exchange Loss — resolved by code, org-scoped,
-        fail-closed if the chart carries neither). A positive fx_diff
-        (the receivable cleared for more than booked) is a GAIN: credit
-        7500; a negative difference is a LOSS: debit 8100. The entry's
-        every leg is base (the P33 one-basis precedent).
+        The recognition entry restores the CONTROL account the
+        settlement over/under-shot (AR for a RECEIVED payment, AP for a
+        MADE one — the payment entry clears it at the PAYMENT rate while
+        the document was booked at its own) and carries the realized
+        difference to the seeded chart's FX P&L accounts (7500 Foreign
+        Exchange Gain / 8100 Foreign Exchange Loss — resolved by code,
+        org-scoped, fail-closed if the chart carries neither).
+
+        P98/M-04's RED discovery: the pre-P98 shape posted the balancing
+        leg on the FX ACCOUNT itself (``Dr 7500 x / Cr 7500 x`` — the P&L
+        impact netted to zero and the residual stood on the control
+        account as a phantom credit/debit). The golden book now pinned
+        by ``tests/invariants/test_fx_gl_golden_p98.py``: the control
+        account nets to zero, the FX account carries exactly the
+        realized difference, and the whole trial balance ties in base.
+
+        A positive fx_diff (the receivable cleared for more than
+        booked / the payable cleared for less) is a GAIN: credit 7500;
+        a negative difference is a LOSS: debit 8100. The entry's every
+        leg is base (the P33 one-basis precedent).
         """
         from apps.core.models import Account
         from apps.journal.services import JournalService
+
+        control_account = PaymentService._recognition_control_account(payment)
 
         if fx_diff > 0:
             fx_account = Account.objects.filter(org_id=org_id, code="7500", is_active=True).first()
@@ -1097,16 +1129,19 @@ class PaymentService:
                 )
             fx_lines = [
                 {
+                    "account_id": control_account.id,
+                    "debit": fx_diff,
+                    "credit": Decimal("0.0000"),
+                    "description": (
+                        f"FX recognition control leg: {payment.payment_number} "
+                        f"(booked base {booked_base})"
+                    ),
+                },
+                {
                     "account_id": fx_account.id,
                     "debit": Decimal("0.0000"),
                     "credit": fx_diff,
                     "description": (f"Realized FX gain: {payment.payment_number}"),
-                },
-                {
-                    "account_id": fx_account.id,
-                    "debit": fx_diff,
-                    "credit": Decimal("0.0000"),
-                    "description": ("FX recognition balancing leg (base basis)"),
                 },
             ]
         else:
@@ -1126,10 +1161,13 @@ class PaymentService:
                     "description": (f"Realized FX loss: {payment.payment_number}"),
                 },
                 {
-                    "account_id": fx_account.id,
+                    "account_id": control_account.id,
                     "debit": Decimal("0.0000"),
                     "credit": loss,
-                    "description": ("FX recognition balancing leg (base basis)"),
+                    "description": (
+                        f"FX recognition control leg: {payment.payment_number} "
+                        f"(booked base {booked_base})"
+                    ),
                 },
             ]
 
@@ -1310,6 +1348,26 @@ class PaymentService:
             user_id=user_id,
             source_id=payment.id,
         )
+
+    @staticmethod
+    def _recognition_control_account(payment: Payment) -> Account:
+        """P98/M-04: the control account the FX recognition's balancing
+        leg restores — AR (1200) for a RECEIVED payment, AP (2100) for a
+        MADE one. Mirrors `_create_payment_journal_entry`'s own
+        resolution (the contact's account first, the exact control
+        account fail-closed second) so the recognition leg lands on the
+        SAME account the payment entry cleared."""
+        from apps.journal.services import JournalService
+
+        if payment.payment_type == "MADE":
+            account = payment.contact.payable_account
+            if not account:
+                account = JournalService._get_ap_account(payment.org_id)
+            return account
+        account = payment.contact.receivable_account
+        if not account:
+            account = JournalService._get_ar_account(payment.org_id)
+        return account
 
     @staticmethod
     def _get_deposits_account(org_id: UUID):

@@ -798,13 +798,19 @@ class JournalService:
         # H-01: same FK fix as get_account_balance (`entry`, not
         # `journal_entry`; no `is_posted` predicate). Single grouped query
         # instead of one query per account (N+1 fix).
+        # P98/M-04: the sums are the BASE-currency columns — the schema's
+        # own contract ("Amounts in BASE currency (SGD) — for reporting");
+        # the pre-P98 sums of `debit`/`credit` mixed TRANSACTION-currency
+        # amounts once foreign-currency entries rode the book while the
+        # report was labelled in the org's base currency. SGD-only books
+        # are byte-identical (rate 1 ⇒ base == transaction per line).
         lines = JournalLine.objects.filter(entry__org_id=org_id).select_related("account")
 
         if date_to:
             lines = lines.filter(entry__entry_date__lte=date_to)
 
         totals = lines.values("account").annotate(
-            total_debits=Sum("debit"), total_credits=Sum("credit")
+            total_debits=Sum("base_debit"), total_credits=Sum("base_credit")
         )
 
         totals_by_account = {row["account"]: row for row in totals}
