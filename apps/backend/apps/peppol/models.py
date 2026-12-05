@@ -5,8 +5,8 @@ Maps to gst schema tables for Peppol transmission tracking.
 SQL-First Architecture: managed = False
 """
 
-from typing import Any
 import uuid
+from typing import Any
 
 from django.db import models
 
