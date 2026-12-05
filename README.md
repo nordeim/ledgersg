@@ -1,6 +1,6 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-2434%20passing%20(backend%201526%20%C2%B7%20web%20845%20%C2%B7%20e2e%2063)-success)]()
+[![Tests](https://img.shields.io/badge/tests-2448%20passing%20(backend%201536%20%C2%B7%20web%20849%20%C2%B7%20e2e%2063)-success)]()
 [![Security](https://img.shields.io/badge/security-audit%20findings%20closed-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
 [![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()
@@ -112,6 +112,15 @@ SQL-First • Service-Oriented • RLS-Enforced • Illuminated Carbon UI • IR
 | **Overall** | — | 🟢 **P0–P80 Remediated; all gates green (the zero-skip suite + the dead-seam + dead-contract + dead-settings + dead-migrations + dead-dependencies + dead-public-assets + dead-test-runner closures + the canonical-marker-backfill + sandbox-runbook-truth closures + the e2e run-stability + scratch-substrate-completeness + e2e mint-convention + canonical-profile + audit-orphan closures)** | See `docs/REMEDIATION_2026-11-21_REPORT.md`, `_P1…_P9_REPORT.md`, `docs/REMEDIATION_2026-11-22_P10_REPORT.md`, `docs/REMEDIATION_2026-11-23_P11_REPORT.md`, `docs/REMEDIATION_2026-11-23_P12_REPORT.md`, `docs/REMEDIATION_2026-11-24_P13_REPORT.md` and `docs/ledgersg-audit-report.md` |
 
 ### Latest Milestone
+
+#### 🎉 P99 Sprint: The F5 Completion Batch (A11 — the Boxes 16–21 + the Whole-Dollar Filing Presentation; L-04 — the Per-Run E2E Credentials) — 2026-12-06 (session 218/219)
+
+Source: `docs/REMEDIATION_PLAN_2026-12-06_P99.md` (validated against the codebase before execution — the register items re-verified in code, the statutory box semantics corroborated against the IRAS myTax F5 help surface + the ABSS/NetSuite/Xero box tables, TDD RED-first). This sprint ran on the **surviving-stack re-entry** (PG 17, Redis, both dev servers, the venv, node_modules — the demo substrate reloaded after the recycle; pytest 1526 ×2 reproduced exactly before any change).
+
+- ✅ **P99-M1 (the headline): the current IRAS F5 form's Boxes 16–21 — schema v1.2.8.** `gst.return` gains six typed columns (the LVG pair 16/17, the derived pair 18=box8 / 20=box18+box19, the manual deferred-import pair 19/21), the status-gated CHECKs `chk_box18_net`/`chk_box20_total` beside the box4/box8 pair, the existing-database ALTER path, and the `gst.compute_f5_return` INSERT extended to write the derived pair. The compute/filing contracts: `generate_f5` WRITES box18/box20 (leaving them at the column default violates the CHECKs at COMPUTED); `file_return` recomputes them after any box19 override; the four manual boxes (16/17/19/21) join the H-12 filing allow-list — the A11 evidence capture — while the derived pair stays filer-unsettable (400 invalid box name). The serializer's `boxes` payload carries all 21 keys (ADDITIVE) plus the NEW `filing_amounts` — the whole-dollar FILING presentation (the IRAS F7-concession practice: non-tax value boxes 1,2,3,5,13,14,15,16,17,21 drop cents toward zero; tax boxes keep exact figures). The web reports panel renders the full 21-box form. Pinned RED-first by `tests/invariants/test_f5_boxes_16_21_p99.py` (10 tests: the schema shape, the compute contract, the SQL function's INSERT, the CHECK bite, the filing path with evidence, the allow-list refusal, the 21-key payload, the whole-dollar edges).
+- ✅ **P99-M2: L-04 closed — the per-run E2E credentials.** `npm run test:e2e:full` runs through the runner (`apps/web/scripts/e2e-full-runner.mjs`): a per-run email/password/UEN minted (never written anywhere), the §9 substrate bootstrapped under them (a fresh user + org + full data per run — the org-UEN collision the runner's unique-UEN mint solves), the suite run serially, and the session's refresh token BLACKLISTED at teardown (`auth/logout/`). The specs' hardcoded demo fallback is RETIRED through the `e2e/creds.ts` seam — a missing pair is a visible error, never a silent demo login; the vitest trio pins the seam.
+- ✅ **The gate (post-change)**: backend **1536P/0F/0S ×2** (1526 + 10) · vitest **849/849 (102 files)** (845 + 4) · tsc 0 · eslint 0/0 · ruff 0 tree-wide · `make lint-mechanical` 0 · `make format-check` 0 (the P98 Docker-gate file's pre-existing drift found and fixed) · mypy ratchet **595/823 flat** (the +1 the new serializer method introduced — the missing type parameter — fixed in-sprint) · **e2e:full 63/63 under the per-run generated credentials** · mobile-nav 17/17 + translate (the THIRTY-SEVENTH consecutive sprint, no TailwindCSS v4 bug) · rls_smoke 13/13 as `ledgersg_app` · the corpus-truth gate 4/4 (**1536 · 849 · 63 = 15+48 · badge 2448**) · the env sweep zero drift · build:server + prod-CSP 5/5 · 8 screenshots (848-855) pixel-verified.
+- ✅ **The substrate's false-OK class closed**: step 5's count guard now COMPUTES a pre-existing DRAFT return (the interrupted-run residue the P50 comment itself names — "F5 return OK" over an uncomputed substrate) instead of skipping it.
 
 #### 🎉 P94 Sprint: The Contained Backend Stack, Completed (Worker + Beat, the Anchors, the Restart Policies, the Agent Ergonomics) — 2026-12-04 (session 207/208)
 
@@ -1083,13 +1092,13 @@ Source: the independent audit (`docs/ledgersg-audit-report.md`, every Critical/H
 
 ## 🧪 Test Suites & Execution
 
-LedgerSG employs comprehensive testing across multiple layers with **2,434 tests passing** (1526 backend + 845 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
+LedgerSG employs comprehensive testing across multiple layers with **2,448 tests passing** (1536 backend + 849 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
 
 ### Test Suite Breakdown
 
 | Suite | Count | Framework | Coverage | Status |
 |-------|-------|-----------|----------|--------|
-| **Backend Suite** | 1526 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
+| **Backend Suite** | 1536 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
 | **Frontend Unit Tests** | 845 passing (101 files) | Vitest + RTL | Components, hooks, pages, providers | ✅ 100% pass |
 | **Frontend Typecheck** | 0 errors | tsc --noEmit | All src + e2e + configs | ✅ Green |
 | **Frontend Coverage Gate** | thresholds at the measured floor | vitest --coverage | The honest ratchet (P10/M-13: the old 85% thresholds had never passed) | ✅ Green |
@@ -1116,7 +1125,7 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # 3. Run tests with reuse flags (ALWAYS these two)
 pytest --reuse-db --no-migrations -v
 
-# Expected output (post-2026-12-06 P98): 1526 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
+# Expected output (post-2026-12-06 P99): 1536 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
 # (1520 + the golden-test batch's 9 + the Docker ergonomics gate's 6; bump scripts/status_manifest.json WITH any suite change)
 # (unchanged by P73 — the web dead-surface sprint touches no backend file)
 ```
@@ -1670,7 +1679,7 @@ root `.env.example` is a combined index of both). **There is no
 
 | Requirement | Status | Implementation |
 |-------------|--------|----------------|
-| GST F5 Return (15 boxes) | ✅ Complete | `gst.return` table with all boxes |
+| GST F5 Return (21 boxes — the current IRAS form) | ✅ Complete | `gst.return` table with all boxes (Boxes 16–21 landed in v1.2.8/P99) |
 | Tax Invoice Labeling | ✅ Complete | `is_tax_invoice`, `tax_invoice_label` |
 | 5-Year Record Retention | ✅ Complete | `audit.event_log` append-only |
 | InvoiceNow/Peppol | ✅ Complete | `peppol_transmission_log`, `invoicenow_status` |

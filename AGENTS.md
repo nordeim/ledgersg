@@ -2,9 +2,30 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-06 — P98 remediated; see the sprint-patterns
-sections at the bottom of this file for P0-P97 and the README status
-table for the live numbers. P98 was THE GOLDEN-TEST BATCH — the audits'
+Current Status (2026-12-06 — P99 remediated; see the sprint-patterns
+sections at the bottom of this file for P0-P98 and the README status
+table for the live numbers. P99 was THE F5 COMPLETION BATCH — the
+audits' A11/L-04 register, TDD RED-first [schema v1.2.8: the current
+IRAS F5 form's Boxes 16-21 land as typed gst.return columns — the LVG
+pair (16 the redeliverer/marketplace value, 17 the own-supply value),
+the DERIVED pair (18 = box8 restated, 20 = box18 + box19), and the
+manual deferred-import pair (19/21) — plus the status-gated CHECKs
+chk_box18_net/chk_box20_total beside the box4/box8 pair, the SQL
+function's INSERT extended to write the derived pair, the
+compute/filing contracts (generate_f5 WRITES box18/box20, file_return
+recomputes them after any box19 override, the four manual boxes join
+the H-12 allow-list), the serializer's all-21-boxes payload + the
+filing_amounts whole-dollar presentation (the IRAS F7-concession
+practice — non-tax value boxes drop cents toward zero at filing), and
+the web panel's full 21-box form; and the L-04 per-run E2E
+CREDENTIALS — the runner mints a fresh email/password/UEN per run,
+bootstraps the substrate under it, and blacklists the refresh token at
+teardown, the specs' hardcoded demo fallback RETIRED through the
+e2e/creds.ts seam]: backend **1536**P/0F/0S ×2 · vitest 849/849 ·
+ruff 0 tree-wide · `make lint-mechanical` 0 · `make format-check` 0 ·
+mypy ratchet 595/823 flat · mobile-nav 17/17 +
+translate — the THIRTY-SEVENTH consecutive sprint, no TailwindCSS v4
+bug). Prior — P98 (THE GOLDEN-TEST BATCH — the audits'
 M-02/M-04 register, TDD RED-first [the fiscal-close CONTRACT published
 and pinned — close posts NO journal, the flag-flip hard lock, the books
 carry forward, the trial balance identical across the boundary; the

@@ -140,10 +140,10 @@ footer a{color:var(--green);text-decoration:none}
 
 <div class="wrap">
   <div class="stats">
-    <div class="stat reveal"><div class="num" data-n="2434">0</div><small>tests passing · P98</small></div>
+    <div class="stat reveal"><div class="num" data-n="2448">0</div><small>tests passing · P99</small></div>
     <div class="stat reveal"><div class="num" data-n="99">0</div><small>RLS policies live</small></div>
     <div class="stat reveal"><div class="num" data-n="31">0</div><small>domain tables · 7 schemas</small></div>
-    <div class="stat reveal"><div class="num" data-n="98">0</div><small>remediation sprints</small></div>
+    <div class="stat reveal"><div class="num" data-n="99">0</div><small>remediation sprints</small></div>
   </div>
 </div>
 
@@ -153,7 +153,7 @@ footer a{color:var(--green);text-decoration:none}
   <p class="sub">No floats. No ORM migrations. No mock data. The database is the contract — and every claim is pinned by a gate that can fail.</p>
   <div class="features">
     <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">⚖️</span><h3>Double-entry integrity</h3><p>Balanced debits/credits enforced by DB triggers; credit notes post reversed entries; NUMERIC(19,4) everywhere — above the S$1M GST threshold.</p></div>
-    <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">🧾</span><h3>GST F5 lifecycle</h3><p>Periods → compute → review → file → amend, with the IRAS 2dp quantum, credit-note netting and an evidence trail for every override.</p></div>
+    <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">🧾</span><h3>GST F5 — all 21 boxes</h3><p>Periods → compute → review → file → amend, with the IRAS 2dp quantum, credit-note netting and an evidence trail for every override. P99 completes the current IRAS form: Boxes 16–21 land as typed columns (the LVG pair, the deferred-import pair — captured at filing with evidence), the derived 18/20 pair is DB-enforced beside box4/box8, and the payload carries a whole-dollar filing presentation (IRAS practice: value boxes drop cents, never round).</p></div>
     <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">🥤</span><h3>BCRS-ready</h3><p>S$0.10 container deposits flagged per line, excluded from GST and F5 — the Apr-2026 scheme handled the way IRAS describes it.</p></div>
     <div class="fcard"><span class="tag wip">PHASE 5 WIP</span><span class="ico">🌐</span><h3>InvoiceNow / Peppol</h3><p>PINT-SG UBL generation, XSD + Schematron business rules (BR-SG / BR-CO), credit-note BillingReference. The Access-Point adapter is the next sprint — come own it.</p></div>
     <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">🛡️</span><h3>RLS multi-tenancy</h3><p>Every tenant table under FORCE row-level security; a SECURITY DEFINER audit writer; HttpOnly-cookie auth with zero persistent token storage.</p></div>

@@ -8027,3 +8027,65 @@ Registered forward: A11, A14, A18, M-03, M-06/07/08, L-04, F-13, the
 SECURITY DEFINER read functions, the live Docker proof. Plan:
 docs/REMEDIATION_PLAN_2026-12-06_P98.md; report:
 docs/REMEDIATION_2026-12-06_P98_REPORT.md.
+
+## 2026-12-06 — Session 218/219 / P99 — The F5 Completion Batch (A11: Boxes 16–21 + the Whole-Dollar Filing Presentation) + L-04 (the Per-Run E2E Credentials)
+
+**The environment (the SURVIVING-STACK re-entry):** PG 17 (31 domain
+objects / 103 policies — the documented state), Redis, both dev servers, the
+venv, node_modules — the demo substrate reloaded after the recycle. Every P98
+baseline number reproduced first: pytest **1526P/0F/0S ×2** · the P98 seams
+spot-verified in code (the recognition control leg, the MADE twin, the
+base-column reads, seed/manage).
+
+**The audit:** A11 CONFIRMED at every layer (the schema stops at box15 —
+the DDL, the model, the serializer, the SQL function's 15-box INSERT, the
+web panel's 10 labels; the whole-dollar filing presentation absent), L-04
+CONFIRMED (fourteen spec files' hardcoded demo fallback). A18's blast radius
+VALIDATED (the e2e pins `QT-\d+`/`INV-\d+` at draft — a deliberate
+user-visible contract change deserving its own sprint) — registered forward
+with A14, M-03, M-06/07/08, F-13. The statutory box semantics corroborated
+across the IRAS myTax F5 help surface + the ABSS/NetSuite/Xero box tables
+(fetched this session — no box label invented from memory).
+
+**P99-T1..T4 (TDD RED-first — 9 RED → GREEN):** schema **v1.2.8** (the six
+box16-21 columns — the LVG pair 16/17, the DERIVED pair 18=box8 /
+20=box18+box19, the manual deferred-import pair 19/21 — plus the
+status-gated CHECKs chk_box18_net/chk_box20_total, the existing-database
+ALTER block, the compute_f5_return INSERT extended [a 15-box INSERT violates
+the new CHECKs at COMPUTED], the header + changelog bump; both databases
+re-loaded per the full-wipe convention); the compute/filing contracts
+(generate_f5 WRITES the derived pair, file_return recomputes it after any
+box19 override, the four manual boxes join the H-12 allow-list — derived
+boxes stay filer-unsettable); the serializer's all-21-boxes payload (ADDITIVE)
++ the NEW filing_amounts whole-dollar presentation (IRAS practice: value
+boxes drop cents toward zero; tax boxes exact); the web panel's full 21-box
+form. **L-04 closed:** the e2e:full runner mints the per-run
+email/password/UEN, bootstraps the substrate under it, runs the suite, and
+blacklists the refresh token at teardown; the specs' demo fallback RETIRED
+through the e2e/creds.ts seam (a missing pair is a visible error); the
+substrate's false-OK class closed (a pre-existing DRAFT return is COMPUTED on
+re-run — the P50 comment's own named class, found live at the capture's F5
+surface).
+
+**The gate (POST-change):** pytest **1536P/0F/0S ×2** · vitest **849/849
+(102 files)** · **e2e:full 63/63 under the per-run generated credentials**
+· ruff 0 · lint-mechanical 0 · format-check 0 (the P98 Docker-gate file's
+pre-existing drift found + fixed) · mypy ratchet 595 FLAT · mobile-nav 17/17 +
+translate (37th consecutive, no TailwindCSS v4 bug) · rls_smoke 13/13 ·
+build:server + prod-csp 5/5 · the corpus manifest 1526 → 1536, web 845 →
+849, badge 2434 → 2448 (the six surfaces in the same batch) · the schema
+gates (the v1.2.8 header + the DEPLOYMENT §13 ladder step) · env sweep zero
+drift · screenshots 848-855 pixel-verified. Docs: the P99 plan + report +
+session_218, the README/AGENTS/CLAUDE/PAD status surfaces + the P99
+milestone, DEPLOYMENT (the per-run e2e runner story + the §11 spec-count
+truth + the v1.2.8 ladder row), the API guide 3.33.0 + the P99 addendum (the
+21-box payload + filing_amounts + the allow-list moves), both posters (the
+2448/99 counters + the all-21-boxes F5 card + the P99 history line), the
+dev-sandbox skill (the §8 readiness numbers + the e2e runner/backend-log/
+UEN-collision/DRAFT-return/daemonize lessons), `.env.example` re-verified
+zero drift (the P99 entry; E2E_DEMO_UEN documented in the web template as a
+run-generated, never-stored knob). Registered forward: A14, A18 (the
+validated blast radius), M-03, M-06/07/08, F-13, the SECURITY DEFINER read
+functions, the live Docker proof. Plan:
+docs/REMEDIATION_PLAN_2026-12-06_P99.md; report:
+docs/REMEDIATION_2026-12-06_P99_REPORT.md.
