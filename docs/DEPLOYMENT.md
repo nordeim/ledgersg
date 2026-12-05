@@ -400,8 +400,8 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-05 P95): 1511 passed, 0 failed, 0 skipped
-# (1328 + the membership-cache batch's 5; the corpus-truth gate pins the docs to scripts/status_manifest.json)
+# expected (post-2026-12-06 P98): 1526 passed, 0 failed, 0 skipped
+# (1520 + the golden-test batch's 9 + the Docker gate's 6; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
 # over a feature shipped in P5/C-2; its real body now runs + the 6-test

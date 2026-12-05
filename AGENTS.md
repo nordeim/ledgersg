@@ -2,9 +2,29 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-05 — P97 remediated; see the sprint-patterns
-sections at the bottom of this file for P0-P96 and the README status
-table for the live numbers. P97 was THE EGRESS SEAM + THE REGISTERED
+Current Status (2026-12-06 — P98 remediated; see the sprint-patterns
+sections at the bottom of this file for P0-P97 and the README status
+table for the live numbers. P98 was THE GOLDEN-TEST BATCH — the audits'
+M-02/M-04 register, TDD RED-first [the fiscal-close CONTRACT published
+and pinned — close posts NO journal, the flag-flip hard lock, the books
+carry forward, the trial balance identical across the boundary; the
+FX-to-GL golden book — the AR/AP control nets to zero, 7500/8100 carry
+exactly the realized difference, the whole trial balance ties in BASE
+currency; the RED run exposed THREE real defects, all fixed — the
+recognition entry's balancing leg moved from the FX account ITSELF to
+the AR/AP CONTROL account (the P&L impact previously netted to zero),
+create_made now recognizes FX (the MADE twin previously hardcoded
+fx_gain_loss=0.0000, with the inverted sign — paying more base than
+booked is a LOSS), and the trial-balance/account-balance reads switched
+to the schema's own base_debit/base_credit "for reporting" columns (an
+FX book's trial balance previously mixed transaction currencies while
+labelled in the base currency); the sprint's own mechanical opener
+closed the lint-mechanical RED at HEAD — the P97 semantic commit's
+import-sort miss]: backend
+**1526**P/0F/0S ×2 · vitest 845/845 · ruff 0 tree-wide · mypy
+ratchet 595/823 flat · mobile-nav 17/17 +
+translate — the THIRTY-SIXTH consecutive sprint, no TailwindCSS v4
+bug). Prior — P97 (THE EGRESS SEAM + THE REGISTERED
 FORMAT SWEEP — the 2026-12-05 audits' remaining findings, TDD
 RED-first [the registered `ruff format` sweep landed as its OWN
 mechanical commit `b0314e10` — 220 files, `make format-check` 213 ->

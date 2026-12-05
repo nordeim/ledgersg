@@ -1,6 +1,6 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-2419%20passing%20(backend%201511%20%C2%B7%20web%20845%20%C2%B7%20e2e%2063)-success)]()
+[![Tests](https://img.shields.io/badge/tests-2434%20passing%20(backend%201526%20%C2%B7%20web%20845%20%C2%B7%20e2e%2063)-success)]()
 [![Security](https://img.shields.io/badge/security-audit%20findings%20closed-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
 [![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()
@@ -1083,17 +1083,17 @@ Source: the independent audit (`docs/ledgersg-audit-report.md`, every Critical/H
 
 ## 🧪 Test Suites & Execution
 
-LedgerSG employs comprehensive testing across multiple layers with **2,419 tests passing** (1511 backend + 845 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
+LedgerSG employs comprehensive testing across multiple layers with **2,434 tests passing** (1526 backend + 845 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
 
 ### Test Suite Breakdown
 
 | Suite | Count | Framework | Coverage | Status |
 |-------|-------|-----------|----------|--------|
-| **Backend Suite** | 1511 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
-| **Frontend Unit Tests** | 795 passing (97 files) | Vitest + RTL | Components, hooks, pages, providers | ✅ 100% pass |
+| **Backend Suite** | 1526 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
+| **Frontend Unit Tests** | 845 passing (101 files) | Vitest + RTL | Components, hooks, pages, providers | ✅ 100% pass |
 | **Frontend Typecheck** | 0 errors | tsc --noEmit | All src + e2e + configs | ✅ Green |
 | **Frontend Coverage Gate** | thresholds at the measured floor | vitest --coverage | The honest ratchet (P10/M-13: the old 85% thresholds had never passed) | ✅ Green |
-| **E2E Specs** | 53 specs (15 always + 38 backend-gated) | Playwright | Auth, navigation, register self-serve loop, contacts, invoice picker, banking workflow, ledger, quotes, reports, session, settings, invoices, P11 accounting truth (F5 boxes, contacts round-trip, dashboard GST), P12 mobile-nav overlay contract (Escape/auto-close/desktop), P13 mobile-nav a11y (closed-drawer visibility, X hit-target, axe scan), P23 the drawer-slide transition contract, P24 the ledger pagination controls, P26 the invoices pagination (self-stocked fodder), P40 the credit-notes journey, P41 the converted-link journey (+ the P43 wrong-route block + the P44 URL-prefill guard block with the self-sufficient bank account), P45 the credit-note creation journey (the CTA → the form → the money truth → the cap-hygiene void, self-stocked against the E2E-P45-ORIGINAL marker invoice), P46 the copy-lines pre-fill block (the marker bootstrap shared + the equality boundary asserted live, no substrate added) | ✅ 53/53 live-green (re-proven on the first run of a fresh DB — the P25 substrate top-up + the P26 self-sufficient fodder spec + the P49 fresh-host substrate truth: the wiped-and-rebootstrapped database through the exact §2→§11 path) |
+| **E2E Specs** | 63 specs (15 always + 48 backend-gated) | Playwright | Auth, navigation, register self-serve loop, contacts, invoice picker, banking workflow, ledger, quotes, reports, session, settings, invoices, mobile-nav (overlay + a11y + the CI contract), P11 accounting truth (F5 boxes, contacts round-trip, dashboard GST), the credit-notes journey, the converted-link journey (+ the URL-prefill guard block with the self-sufficient bank account), the credit-note creation journey, the copy-lines pre-fill block | ✅ 63/63 live-green (re-proven on the first run of a fresh DB — the P25 substrate top-up + the P26 self-sufficient fodder spec + the P49 fresh-host substrate truth: the wiped-and-rebootstrapped database through the exact §2→§11 path) |
 
 ### Backend Test Execution
 
@@ -1116,8 +1116,8 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # 3. Run tests with reuse flags (ALWAYS these two)
 pytest --reuse-db --no-migrations -v
 
-# Expected output (post-2026-12-05 P95): 1511 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
-# (1328 + the membership-cache batch's 5; bump scripts/status_manifest.json WITH any suite change)
+# Expected output (post-2026-12-06 P98): 1526 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
+# (1520 + the golden-test batch's 9 + the Docker ergonomics gate's 6; bump scripts/status_manifest.json WITH any suite change)
 # (unchanged by P73 — the web dead-surface sprint touches no backend file)
 ```
 

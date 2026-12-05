@@ -1,9 +1,31 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.94.0
-> **Last Updated**: 2026-12-05
-> **Status**: P97 Remediated 🟢 (the P97 headline — THE EGRESS SEAM + THE
+> **Version**: 2.95.0
+> **Last Updated**: 2026-12-06
+> **Status**: P98 Remediated 🟢 (the P98 headline — THE GOLDEN-TEST
+> BATCH [the audits' M-02/M-04]: the fiscal-close CONTRACT published
+> and pinned [close posts NO journal — the flag-flip hard lock; the
+> books carry forward, the trial balance identical across the
+> boundary; the lock refuses entries in the closed year], and the
+> FX-to-GL golden book [the AR/AP control nets to zero, 7500/8100
+> carry exactly the realized difference, the bank carries the settled
+> base, the whole trial balance ties in BASE currency] — and the RED
+> run's THREE real defects, fixed: the recognition entry's balancing
+> leg moved from the FX account ITSELF to the AR/AP CONTROL account
+> [the P&L impact previously netted to zero, the residual stood on the
+> control account]; `create_made` now recognizes FX [the MADE twin
+> previously hardcoded fx_gain_loss=0.0000 — with the inverted sign:
+> paying more base than booked is a LOSS]; and the trial-balance /
+> account-balance reads switched to the schema's own base_debit /
+> base_credit "for reporting" columns [an FX book's trial balance
+> previously mixed transaction-currency amounts while labelled in the
+> base currency; SGD-only books byte-identical]; the sprint's own
+> mechanical opener closed the lint-mechanical RED at HEAD [the P97
+> commit's import-sort miss]): backend **1526** · web 845 ·
+> e2e:full 63/63 — the THIRTY-SIXTH consecutive sprint with
+> mobile-nav 17/17 + translate, no TailwindCSS v4 bug). Prior — P97
+> Remediated 🟢 (the P97 headline — THE EGRESS SEAM + THE
 > REGISTERED FORMAT SWEEP: the AP-secret envelope [A15/H-02 — the
 > per-org Access Point key is Fernet-sealed at write, unsealed at the
 > egress moment; the legacy plaintext passthrough keeps existing rows

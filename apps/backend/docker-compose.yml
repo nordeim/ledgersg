@@ -114,6 +114,24 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    # P98: the API's own compose healthcheck — `up --wait` now gates on
+    # the serving process actually answering /api/v1/health/ (the DB
+    # ping included), not merely on the container running. The probe is
+    # pure python (the slim image carries no curl/wget).
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request,sys;
+          sys.exit(0 if
+          urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=5).status == 200
+          else 1)
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
     # P11/H-7: check-then-runserver — the old command ran
     # `migrate --run-syncdb`, permanently disabled in this architecture
     # (the schema loads via the db service's initdb volume above).
@@ -148,6 +166,9 @@ services:
   # provisions the django_celery_beat tables the DatabaseScheduler reads
   # at boot (the v1.2.5 omission crash-looped the beat container on a
   # fresh volume).
+  # P98: beat depends on redis too — it dispatches through the broker
+  # (the P95 shape waited only on db; a slow redis start raced beat's
+  # first dispatch cycle).
   beat:
     build:
       context: .
@@ -160,6 +181,8 @@ services:
       - .:/app
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     command: >
       sh -c "celery -A config beat -l info"

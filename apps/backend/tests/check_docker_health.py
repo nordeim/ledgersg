@@ -46,6 +46,15 @@ API_CONTAINER = "ledgersg_api"
 CELERY_CONTAINER = "ledgersg_celery"
 BEAT_CONTAINER = "ledgersg_beat"  # P94: the serving pair's other half
 
+# P98: the P62 both-databases doctrine, asserted inside the db container.
+# 31 domain objects = 30 product tables + the 1 domain view (P91).
+DOMAIN_OBJECTS_SQL = (
+    "SELECT count(*) FROM information_schema.tables "
+    "WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit')"
+)
+EXPECTED_DOMAIN_OBJECTS = 31
+BOTH_DATABASES = ("ledgersg_dev", "test_ledgersg_dev")
+
 
 @dataclass
 class CheckResult:
@@ -120,6 +129,38 @@ def _api_health(url: str = API_URL) -> CheckResult:
         return CheckResult(name, False, f"{exc.__class__.__name__}: {exc}")
 
 
+def _both_databases(client) -> CheckResult:
+    """P98: the P62 both-databases doctrine, asserted INSIDE the db
+    container — ledgersg_dev AND test_ledgersg_dev each carry the
+    SQL-First schema. A broken initdb chain (a re-init volume, a
+    half-applied bootstrap) surfaces here as an unhealthy stack instead
+    of at the first pytest run on the host."""
+    name = "both dev databases carry the SQL-First schema"
+    try:
+        container = client.containers.get(DB_CONTAINER)
+    except Exception as exc:
+        return CheckResult(name, False, f"db not found ({exc.__class__.__name__})")
+    for db_name in BOTH_DATABASES:
+        try:
+            code, out = container.exec_run(
+                ["psql", "-U", "ledgersg", "-d", db_name, "-tAc", DOMAIN_OBJECTS_SQL]
+            )
+        except Exception as exc:
+            return CheckResult(name, False, f"{db_name}: {exc.__class__.__name__}")
+        if isinstance(out, (bytes, bytearray)):
+            text = (out or b"").decode(errors="replace")
+        else:
+            text = str(out or "")
+        count = text.strip().split()[-1] if text.strip() else ""
+        if code != 0:
+            return CheckResult(name, False, f"{db_name}: psql exit {code} ({text.strip()[:60]!r})")
+        if count != str(EXPECTED_DOMAIN_OBJECTS):
+            detail = f"{db_name}: {count!r} domain objects "
+            detail += f"(expected {EXPECTED_DOMAIN_OBJECTS})"
+            return CheckResult(name, False, detail)
+    return CheckResult(name, True, f"both databases carry {EXPECTED_DOMAIN_OBJECTS} domain objects")
+
+
 def check_stack(client=None, api_url: str = API_URL) -> StackReport:
     """The full sweep. client=None (no SDK/daemon) means EVERY check is
     skipped — including the api probe: a daemonless environment cannot
@@ -141,6 +182,7 @@ def check_stack(client=None, api_url: str = API_URL) -> StackReport:
     report.results.append(_container_state(client, API_CONTAINER))
     report.results.append(_container_state(client, CELERY_CONTAINER))
     report.results.append(_container_state(client, BEAT_CONTAINER))
+    report.results.append(_both_databases(client))
     report.results.append(_api_health(api_url))
     return report
 
@@ -150,12 +192,20 @@ class _FakeAttrs(dict):
 
 
 class FakeContainer:
-    def __init__(self, status: str, health: str | None):
+    def __init__(self, status: str, health: str | None, domain_objects: str | None = None):
         state: dict = {"Status": status}
         if health is not None:
             state["Health"] = {"Status": health}
         self.attrs = {"State": state}
         self.status = status
+        self._domain_objects = domain_objects
+
+    def exec_run(self, cmd):
+        # the psql both-databases probe — the fake answers with the
+        # seeded 31 (or a broken count when the test wants a failure)
+        if self._domain_objects is None:
+            return 0, b"31\n"
+        return 0, (self._domain_objects + "\n").encode()
 
 
 class FakeContainers:
@@ -193,6 +243,24 @@ def self_test() -> bool:
     if report.exit_code() != EXIT_UNHEALTHY:
         print("self-test FAIL: healthy containers + failed api must map to exit 1")
         return False
+    # P98: the both-databases check — a healthy db answers 31 in BOTH
+    broken_db = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer("running", "healthy", domain_objects="12"),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(broken_db, api_url="http://127.0.0.1:9")
+    both = [r for r in report.results if "both dev databases" in r.name]
+    if len(both) != 1 or both[0].ok is not False or "12" not in both[0].detail:
+        print(
+            "self-test FAIL: a wrong domain-object count must fail the "
+            "both-databases check naming the count"
+        )
+        return False
 
     class _NoDaemon:
         def containers(self):  # pragma: no cover — never reached
@@ -219,8 +287,8 @@ def self_test() -> bool:
         print("self-test FAIL: missing containers must map to exit 1")
         return False
     print(
-        "self-test PASS — the five-service sweep, the exit mapping and "
-        "the daemonless skip all behave"
+        "self-test PASS — the five-service sweep, the both-databases "
+        "probe, the exit mapping and the daemonless skip all behave"
     )
     return True
 

@@ -1,10 +1,10 @@
 {
-  "backend": 1511,
+  "backend": 1526,
   "web_unit": 845,
   "e2e": 63,
   "e2e_always": 15,
   "e2e_gated": 48,
-  "badge_total": 2419,
-  "generated_at": "2026-12-05",
-  "note": "P84/P95 corpus-truth manifest — the single source of truth for every status surface. Bump backend/web_unit/e2e together when a sprint moves a suite count (and recompute badge_total = backend + web_unit + e2e); the standing gate tests/security/test_no_status_corpus_drift_p84.py pins the six status surfaces + the README badge to these numbers, so a drift without a bump fails the suite. P93 moved backend 1413 -> 1418; P94 moved 1418 -> 1423; P95 moved 1423 -> 1467; P96 moved 1467 -> 1496; P97 moved 1496 -> 1511 (the registered ruff format sweep + the AP egress seam [the envelope + the allow-list], the import dedupe, the CSP enforcing flip)."
+  "badge_total": 2434,
+  "generated_at": "2026-12-06",
+  "note": "P84/P95 corpus-truth manifest \u2014 the single source of truth for every status surface. Bump backend/web_unit/e2e together when a sprint moves a suite count (and recompute badge_total = backend + web_unit + e2e); the standing gate tests/security/test_no_status_corpus_drift_p84.py pins the six status surfaces + the README badge to these numbers, so a drift without a bump fails the suite. P93 moved backend 1413 -> 1418; P94 moved 1418 -> 1423; P95 moved 1423 -> 1467; P96 moved 1467 -> 1496; P97 moved 1496 -> 1511; P98 moved 1511 -> 1526 (the golden-test batch [the fiscal-close contract + the FX-to-GL golden book, 9] + the M-04 three-defect fix [the recognition control leg, the MADE twin, the base-column reads] + the Docker stack's AI-agent ergonomics gate [seed/manage, the api healthcheck, the both-databases probe, 6]) (the registered ruff format sweep + the AP egress seam [the envelope + the allow-list], the import dedupe, the CSP enforcing flip)."
 }

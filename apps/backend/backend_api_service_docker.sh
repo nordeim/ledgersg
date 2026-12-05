@@ -9,7 +9,7 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.2.0 (P94 — the P93 rewrite made this file the compose
+# Version : 2.3.0 (P94 — the P93 rewrite made this file the compose
 #           wrapper it was named to be [the v1.0.0 file managed a
 #           bare-metal /opt/venv service without invoking docker once];
 #           P94 adds reinit [the down -v footgun made deliberate], db
@@ -19,9 +19,14 @@
 #           bootstrap password, the redis password) into a git-ignored
 #           .docker.env and pass --env-file — the compose carries NO
 #           credential literal [A05], and the app role [ledgersg_app]
-#           serves the stack. The non-Docker serving path remains
-#           docs/DEPLOYMENT.md §12.1 systemd/gunicorn.)
-# Last Updated: 2026-12-05
+#           serves the stack. P98 adds the AI-agent ergonomics pair:
+#           `seed` [the canonical demo substrate, bootstrapped through
+#           the published API port — no host-side venv needed] and
+#           `manage` [arbitrary manage.py commands inside the api
+#           container] — the turnkey path `up && seed && smoke`. The
+#           non-Docker serving path remains docs/DEPLOYMENT.md §12.1
+#           systemd/gunicorn.)
+# Last Updated: 2026-12-06
 # ============================================================================
 
 set -euo pipefail  # Exit on error, undefined variables, and pipe failures
@@ -212,9 +217,48 @@ run_smoke() {
     log_success "login roundtrip: 200 — an agent can interact with the API end-to-end"
 }
 
+# P98: the AI-agent ergonomics pair — the substrate SEED (the canonical
+# demo book, bootstrapped through the published API port so the stack
+# needs no host-side venv) and the MANAGE pass-through (arbitrary
+# manage.py commands inside the api container). Together with up/smoke
+# these make the contained stack a turnkey backend: `up && seed &&
+# smoke` is a fully-working, data-carrying API an agent can drive with
+# or without the frontend web app.
+stack_seed() {
+    require_daemon
+    log_header "SEEDING THE CANONICAL DEMO SUBSTRATE (through the published API)"
+    local health_code
+    health_code=$(curl -s -o /dev/null -w "%{http_code}" "$API_URL" || echo "000")
+    if [[ "$health_code" != "200" ]]; then
+        log_error "health endpoint: $health_code — the stack must be up first: $SCRIPT_NAME up"
+        exit 1
+    fi
+    local bootstrap="$SCRIPT_DIR/../scripts/bootstrap_demo_substrate_session40.sh"
+    if [[ ! -f "$bootstrap" ]]; then
+        log_error "substrate bootstrap not found: $bootstrap"
+        exit 1
+    fi
+    # the bootstrap is idempotent HTTP (register-or-login, reuse-what-exists)
+    # and honours E2E_DEMO_EMAIL/E2E_DEMO_PASSWORD for non-default credentials
+    bash "$bootstrap" "http://127.0.0.1:8000"
+    log_success "the demo substrate is seeded — a login roundtrip now works:"
+    log_info "verify with: $SCRIPT_NAME smoke"
+}
+
+stack_manage() {
+    require_daemon
+    local args=("$@")
+    if [[ ${#args[@]} -eq 0 ]]; then
+        log_error "manage requires the subcommand — e.g. $SCRIPT_NAME manage 'showmigrations --list'"
+        exit 1
+    fi
+    log_info "docker exec ledgersg_api python manage.py ${args[*]}"
+    docker exec -it ledgersg_api python manage.py "${args[@]}"
+}
+
 show_help() {
     cat << EOF
-LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.1.0
+LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.3.0
 
 USAGE:
     $SCRIPT_NAME [COMMAND]
@@ -224,6 +268,9 @@ COMMANDS:
     down              Stop the stack (volumes kept)
     reinit            DESTROY the volumes and re-provision from database_schema.sql (down -v + up --wait)
     db [DATABASE]     psql into ledgersg_db (default: ledgersg_dev; test_ledgersg_dev for the suite's DB)
+    seed              Seed the canonical demo substrate through the published API (idempotent;
+                      honours E2E_DEMO_EMAIL/E2E_DEMO_PASSWORD) — the agent-ergonomics companion to up
+    manage CMD...     Run a manage.py command inside the api container (e.g. 'check', 'shell')
     restart           Restart the services
     status            docker compose ps + the health check
     logs [SVC] [N]    Tail logs (default: all services, 50 lines)
@@ -231,10 +278,15 @@ COMMANDS:
     smoke             health 200 + a login roundtrip (SMOKE_EMAIL/SMOKE_PASSWORD override the demo credentials)
     help              This help message
 
+THE AI-AGENT TURNKEY PATH (P98):
+    $SCRIPT_NAME up && $SCRIPT_NAME seed && $SCRIPT_NAME smoke
+    → a fully-working, data-carrying API on :8000 that an agent (or the
+      web frontend) can drive — no host-side venv, no node_modules.
+
 CONTAINED SERVICES (frontend apps/web excluded — run it natively per DEPLOYMENT.md §9):
     db      postgres:16-alpine   ledgersg_dev + test_ledgersg_dev (the SQL-First
                                  schema loads via the initdb hook, BOTH databases)
-    redis   redis:7-alpine       cache + the celery queue
+    redis   redis:7-alpine       cache + the celery queue (authenticated)
     api     built Dockerfile     Django on :8000 (manage.py check first — never migrate)
     celery  built Dockerfile     the task worker
     beat    built Dockerfile     the DatabaseScheduler (the serving pair's other half, P94)
@@ -244,9 +296,12 @@ EXIT CONTRACT (health/smoke):
 
 EXAMPLES (the AI-agent path):
     $SCRIPT_NAME up
+    $SCRIPT_NAME seed
     $SCRIPT_NAME health && $SCRIPT_NAME smoke
     $SCRIPT_NAME logs api 100
     $SCRIPT_NAME db test_ledgersg_dev        # inspect the suite's database
+    $SCRIPT_NAME manage 'showmigrations --list'
+    $SCRIPT_NAME manage shell               # a Django shell inside the container
     $SCRIPT_NAME reinit                      # re-provision from the schema (DESTROYS data)
     $SCRIPT_NAME down
 
@@ -254,6 +309,7 @@ FILES:
     Compose:      $COMPOSE_FILE
     Health check: $HEALTH_CHECK
     Schema init:  $SCRIPT_DIR/database_schema.sql (01) + docker-initdb/02-test-db.sh (the test DB)
+    Substrate:    $SCRIPT_DIR/../scripts/bootstrap_demo_substrate_session40.sh (the seed command)
 
 EOF
 }
@@ -267,6 +323,8 @@ case "${1:-}" in
     down)    stack_down ;;
     reinit)  stack_reinit ;;
     db)      shift; stack_db "${1:-}" ;;
+    seed)    stack_seed ;;
+    manage)  shift; stack_manage "$@" ;;
     restart) stack_restart ;;
     status)  stack_status ;;
     logs)    stack_logs "${2:-}" "${3:-50}" ;;
