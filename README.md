@@ -1716,30 +1716,41 @@ that interact with the API directly — no frontend needed:
 
 ```bash
 cd apps/backend                            # the compose file lives here, not at the repo root
-./backend_api_service_docker.sh up         # docker compose up -d --wait (boots + waits for health)
-./backend_api_service_docker.sh health     # all five services; exit 0 healthy / 1 unhealthy / 2 skipped (no daemon)
+./backend_api_service_docker.sh up         # docker compose up -d --wait (boots + waits for health; the api's OWN
+                                            #   healthcheck gates the wait on /api/v1/health/ — P98)
+./backend_api_service_docker.sh seed       # seeds the canonical demo substrate through the published API (P98 — the
+                                            #   turnkey agent path: up && seed && smoke)
+./backend_api_service_docker.sh health     # all five services + BOTH databases; exit 0 healthy / 1 unhealthy / 2 skipped (no daemon)
 ./backend_api_service_docker.sh smoke      # health 200 + a login roundtrip (SMOKE_EMAIL/SMOKE_PASSWORD override the demo credentials)
 ./backend_api_service_docker.sh logs api 100
 ./backend_api_service_docker.sh db test_ledgersg_dev   # psql into the container (default: ledgersg_dev)
+./backend_api_service_docker.sh manage 'shell'   # any manage.py command INSIDE the api container (P98)
 ./backend_api_service_docker.sh reinit     # DESTROY the volumes + re-provision from the schema (deliberate, named)
 ./backend_api_service_docker.sh down       # volumes kept (re-provision is: reinit)
 ```
 
 - **The health check** (`tests/check_docker_health.py`) sweeps the db +
   redis + api + celery worker + beat containers AND the API's own
-  `/api/v1/health/`; its `--self-test` mode runs the pure logic
-  anywhere. The standing stack gates (`test_docker_backend_stack_p93.py`
-  + `test_docker_backend_stack_p94.py`) pin all the Docker surfaces to
-  the repo's contracts — including the serving pair (worker + beat, the
-  DatabaseScheduler inherited from `CELERY_BEAT_SCHEDULER`), the
-  `x-backend-env` anchor (the env defined once, never duplicated), and
-  the `restart: unless-stopped` policies on every service.
+  `/api/v1/health/` — plus the BOTH-DATABASES probe (P98: `ledgersg_dev`
+  AND `test_ledgersg_dev` each carry the 31 SQL-First domain objects,
+  asserted inside the db container); its `--self-test` mode runs the pure
+  logic anywhere. The standing stack gates
+  (`test_docker_backend_stack_p93.py` + `test_docker_backend_stack_p94.py`
+  + `test_docker_backend_stack_p95.py` + `test_docker_backend_stack_p98.py`)
+  pin all the Docker surfaces to the repo's contracts — including the serving
+  pair (worker + beat, the DatabaseScheduler inherited from
+  `CELERY_BEAT_SCHEDULER`), the `x-backend-env` anchor (the env defined
+  once, never duplicated), the `restart: unless-stopped` policies on every
+  service, the least-privilege serving role, and the seed/manage agent
+  ergonomics.
 - **The first boot** provisions both databases: `database_schema.sql`
   into `ledgersg_dev` (initdb), then `docker-initdb/02-test-db.sh`
-  creates `test_ledgersg_dev` and loads the SAME schema — the pytest
-  suite runs inside the container path unchanged.
+  creates `test_ledgersg_dev` (env-driven `POSTGRES_TEST_DB`, default the
+  parity name) and loads the SAME schema — the pytest suite runs inside
+  the container path unchanged.
 - **Agent interaction**: plain HTTP against `http://127.0.0.1:8000/api/v1/`
-  (`API_CLI_Usage_Guide.md`) or direct SQL via
+  (`API_CLI_Usage_Guide.md`), a Django shell inside the api container
+  (`manage 'shell'`), or direct SQL via
   `docker exec -it ledgersg_db psql -U ledgersg -d ledgersg_dev`.
 - **Historical artifact** (not the documented path): the root
   `docker/Dockerfile` is the HuggingFace-Space kitchen-sink image that

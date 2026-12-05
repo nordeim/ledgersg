@@ -7982,3 +7982,48 @@ golden-test batch, A11, A14, A18, M-03, M-06/07/08, L-04, F-13, the
 SECURITY DEFINER read functions, the live Docker proof. Plan:
 docs/REMEDIATION_PLAN_2026-12-05_P97.md; report:
 docs/REMEDIATION_2026-12-05_P97_REPORT.md.
+
+## 2026-12-06 — P98 (session 216/217): the golden-test batch + the Docker agent ergonomics
+
+The full-wipe rebuild (baseline reproduced first: pytest 1511 · vitest 845 ·
+mobile-nav 17/17 + translate · env sweep zero drift · mypy ratchet 595). The
+sprint opened with a BASELINE DEVIATION: `make lint-mechanical` was RED at HEAD
+(one I001 in apps/peppol/models.py — `git log -L` proves the P97 semantic
+commit introduced it; the format sweep runs `ruff format`, which never sorts
+imports — the sweep's blind spot). Fixed mechanically as the sprint's own
+opener commit (the gate 1 → 0, the suite re-run green the proof). The
+register's M-02/M-04 golden-test batch then executed TDD RED-first (13 RED →
+GREEN; 9 new tests across 2 files): the fiscal-close CONTRACT published and
+pinned (close posts NO journal — the flag-flip hard lock; the books carry
+forward, the trial balance identical across the boundary; the lock refuses
+entries in the closed year) + the FX-to-GL golden book — whose RED run
+exposed THREE real defects, all fixed: the recognition entry's balancing leg
+landed on the FX account ITSELF (the P&L impact netted to zero, AR left
+carrying the residual — the leg now restores the AR/AP control account),
+`create_made` never recognized FX (fx_gain_loss hardcoded 0.0000 — the MADE
+twin now recognizes with the inverted sign), and the
+trial-balance/account-balance reads summed the transaction-currency columns
+instead of the schema's base_debit/base_credit "for reporting" columns (an FX
+book's trial balance mixed USD with SGD while labelled in the base currency —
+SGD-only books byte-identical, the full suite re-run green the proof). The
+Docker agent-ergonomics batch (its own commit): the orchestrator's `seed` +
+`manage` subcommands (the turnkey `up && seed && smoke` path — the canonical
+demo substrate through the published API port), the api service's OWN compose
+healthcheck, beat's redis dependency, the env-driven POSTGRES_TEST_DB, and
+the health check's both-databases probe — pinned by the NEW standing gate
+test_docker_backend_stack_p98.py (6 tests, static; still no daemon in this
+sandbox). Final gate: pytest **1526P/0F/0S ×2** · vitest 845 · e2e:full
+**63/63** · ruff 0 tree-wide · lint-mechanical 0 · format-check 0 · mypy
+ratchet 595 FLAT · mobile-nav 17/17 + translate (36th consecutive) ·
+rls_smoke 13/13 · build:server + prod-csp 5/5 · screenshots 832-839
+pixel-verified · the corpus manifest 1511 → 1526, badge 2419 → 2434 (the six
+surfaces in the same batch). Docs: the P98 plan + report + session_216, the
+README/AGENTS/CLAUDE/PAD Docker-alternative sections, DEPLOYMENT §12/§16 (the
+turnkey agent path + the P98 revision entry), the API guide 3.32.0 + the P98
+addendum, both posters aligned, the dev-sandbox skill updated (the §5
+marker-file parallel install pattern, the §8 readiness numbers, the ruff-PATH
+and I001-at-HEAD troubleshooting rows), `.env.example` re-verified zero drift.
+Registered forward: A11, A14, A18, M-03, M-06/07/08, L-04, F-13, the
+SECURITY DEFINER read functions, the live Docker proof. Plan:
+docs/REMEDIATION_PLAN_2026-12-06_P98.md; report:
+docs/REMEDIATION_2026-12-06_P98_REPORT.md.

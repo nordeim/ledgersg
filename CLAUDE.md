@@ -22,7 +22,14 @@
 > previously mixed transaction-currency amounts while labelled in the
 > base currency; SGD-only books byte-identical]; the sprint's own
 > mechanical opener closed the lint-mechanical RED at HEAD [the P97
-> commit's import-sort miss]): backend **1526** · web 845 ·
+> commit's import-sort miss]); and the DOCKER agent-ergonomics pass
+> [the orchestrator's `seed` + `manage` subcommands — the turnkey
+> `up && seed && smoke` agent path; the api service's OWN compose
+> healthcheck so `up --wait` gates on the serving process answering;
+> beat's redis dependency; the env-driven `POSTGRES_TEST_DB`; the
+> health check's both-databases probe — pinned by the NEW standing
+> gate tests/security/test_docker_backend_stack_p98.py]): backend
+> **1526** · web 845 ·
 > e2e:full 63/63 — the THIRTY-SIXTH consecutive sprint with
 > mobile-nav 17/17 + translate, no TailwindCSS v4 bug). Prior — P97
 > Remediated 🟢 (the P97 headline — THE EGRESS SEAM + THE

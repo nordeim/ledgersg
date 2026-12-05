@@ -1267,7 +1267,7 @@ Django's default SMTP backend with no host. Configure an SMTP relay via
 (extend `config/settings/production.py` when you wire them) — or leave
 email tasks unwired and rely on the UI/Peppol channels.
 
-### Optional: the Docker route (the contained backend stack — P93/P94/P95)
+### Optional: the Docker route (the contained backend stack — P93/P94/P95/P98)
 
 `apps/backend/Dockerfile` + `apps/backend/docker-compose.yml` +
 `apps/backend/backend_api_service_docker.sh` ship the CONTAINED backend
@@ -1292,15 +1292,23 @@ orchestration script is the agent-facing entry:
 
 ```bash
 cd apps/backend                            # the compose file lives here, not at the repo root
-./backend_api_service_docker.sh up         # boots + waits for the healthchecks (mints git-ignored .docker.env first — P95)
-./backend_api_service_docker.sh health     # all five services (exit 0 healthy / 1 unhealthy / 2 skipped — no daemon)
+./backend_api_service_docker.sh up         # boots + waits for the healthchecks (mints git-ignored .docker.env first — P95;
+                                            #   the api's OWN compose healthcheck gates the wait on /api/v1/health/ — P98)
+./backend_api_service_docker.sh seed       # seeds the canonical demo substrate through the published API (P98 — idempotent HTTP,
+                                            #   no host-side venv needed; honours E2E_DEMO_EMAIL/E2E_DEMO_PASSWORD)
 ./backend_api_service_docker.sh smoke      # health 200 + a login roundtrip (SMOKE_EMAIL/SMOKE_PASSWORD override the demo credentials)
+./backend_api_service_docker.sh health     # all five services + BOTH databases (exit 0 healthy / 1 unhealthy / 2 skipped — no daemon)
 ./backend_api_service_docker.sh logs api 100
 ./backend_api_service_docker.sh status     # compose ps + health
 ./backend_api_service_docker.sh db test_ledgersg_dev   # psql into the container (default: ledgersg_dev)
+./backend_api_service_docker.sh manage 'showmigrations --list'   # any manage.py command INSIDE the api container (P98)
 ./backend_api_service_docker.sh reinit     # DESTROY the volumes + re-provision from the schema (deliberate, named)
 ./backend_api_service_docker.sh down       # volumes kept (re-provision is: reinit)
 ```
+
+**The turnkey AI-agent path (P98):** `up && seed && smoke` — a
+fully-working, data-carrying API on `:8000` that an agent (or the web
+frontend) can drive with or without any host-side tooling.
 
 Every service carries `restart: unless-stopped` (P94) — a crash or a
 host reboot no longer leaves the stack down; a deliberate `down` sticks.
@@ -1324,13 +1332,20 @@ RLS tests connect unchanged; delete the file and re-run `up` to rotate).
   requires `down -v`.
 - **The health check** (`tests/check_docker_health.py`, the `health`
   subcommand): db + redis + api + celery containers AND the API's own
-  `/api/v1/health/` over HTTP. Exit 0 healthy · 1 unhealthy · **2 SKIPPED
-  (no docker SDK/daemon — a designed skip, never a traceback)**; the
-  `--self-test` mode runs the pure logic anywhere (the P93 stack gate
-  `tests/security/test_docker_backend_stack_p93.py` asserts it).
-- **The agent interaction path**: `up` → `health && smoke` → then plain
+  `/api/v1/health/` over HTTP — and, since P98, the BOTH-DATABASES probe
+  (inside the db container: `ledgersg_dev` AND `test_ledgersg_dev` each
+  carry the 31 SQL-First domain objects — a broken initdb chain surfaces
+  as an unhealthy stack instead of at the first pytest run). Exit 0 healthy
+  · 1 unhealthy · **2 SKIPPED (no docker SDK/daemon — a designed skip,
+  never a traceback)**; the `--self-test` mode runs the pure logic
+  anywhere (the P93/P98 stack gates assert it). The api service ALSO
+  carries its own compose healthcheck (P98) — `up --wait` gates on the
+  serving process answering `/api/v1/health/`, not merely on the
+  container running — and beat waits on the redis broker like the worker.
+- **The agent interaction path**: `up` → `seed` → `health && smoke` → then plain
   HTTP against `http://127.0.0.1:8000/api/v1/` (see
-  `API_CLI_Usage_Guide.md`) or direct `psql` into the `ledgersg_db`
+  `API_CLI_Usage_Guide.md`), `manage 'shell'` for a Django shell inside the
+  container (P98), or direct `psql` into the `ledgersg_db`
   container (`docker exec -it ledgersg_db psql -U ledgersg -d ledgersg_dev`).
 - **The serving role model (P95)**: the api/celery/beat services connect
   as `ledgersg_app` (the §15 least-privilege role; `docker-initdb/03-app-role.sh`
@@ -1464,6 +1479,23 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      before "Step-by-step overview". P64 moved them here VERBATIM;
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in).
+
+**P98 (2026-12-06) — the golden-test batch + the Docker agent
+ergonomics.** No schema change (v1.2.7 carries forward). Code: the
+fiscal-close CONTRACT pinned (M-02 — close posts NO journal, the
+flag-flip hard lock; the books carry forward), the FX-to-GL golden
+book (M-04) with its THREE fixes — the recognition entry's balancing
+leg now restores the AR/AP CONTROL account (the P&L impact previously
+netted to zero), `create_made` recognizes FX (the MADE twin previously
+hardcoded `fx_gain_loss=0.0000`), and the trial-balance /
+account-balance reads now sum the schema's `base_debit`/`base_credit`
+"for reporting" columns (an FX book's trial balance previously mixed
+transaction currencies while labelled in the base currency — SGD-only
+books are byte-identical). Docker: the orchestrator's `seed` +
+`manage` subcommands (the turnkey `up && seed && smoke` agent path),
+the api service's own compose healthcheck, beat's redis dependency,
+the env-driven `POSTGRES_TEST_DB`, and the health check's
+both-databases probe. The §7 expected count is **1526**.
 
 **P97 (2026-12-05) — the egress seam + the registered format
 sweep.** No schema change (v1.2.7 carries forward). Code: the

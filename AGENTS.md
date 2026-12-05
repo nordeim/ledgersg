@@ -20,7 +20,15 @@ to the schema's own base_debit/base_credit "for reporting" columns (an
 FX book's trial balance previously mixed transaction currencies while
 labelled in the base currency); the sprint's own mechanical opener
 closed the lint-mechanical RED at HEAD — the P97 semantic commit's
-import-sort miss]: backend
+import-sort miss; and the DOCKER agent-ergonomics pass — the
+orchestrator's `seed` + `manage` subcommands (the turnkey
+`up && seed && smoke` agent path — a fully-working, data-carrying
+API with no host-side venv), the api service's OWN compose
+healthcheck (`up --wait` gates on the serving process answering
+/api/v1/health/), beat's redis dependency, the env-driven
+POSTGRES_TEST_DB, and the health check's both-databases probe (both
+dev databases carry the 31 SQL-First domain objects — pinned by the
+NEW standing gate tests/security/test_docker_backend_stack_p98.py)]: backend
 **1526**P/0F/0S ×2 · vitest 845/845 · ruff 0 tree-wide · mypy
 ratchet 595/823 flat · mobile-nav 17/17 +
 translate — the THIRTY-SIXTH consecutive sprint, no TailwindCSS v4

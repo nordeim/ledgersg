@@ -140,10 +140,10 @@ footer a{color:var(--green);text-decoration:none}
 
 <div class="wrap">
   <div class="stats">
-    <div class="stat reveal"><div class="num" data-n="2419">0</div><small>tests passing · P97</small></div>
+    <div class="stat reveal"><div class="num" data-n="2434">0</div><small>tests passing · P98</small></div>
     <div class="stat reveal"><div class="num" data-n="99">0</div><small>RLS policies live</small></div>
     <div class="stat reveal"><div class="num" data-n="31">0</div><small>domain tables · 7 schemas</small></div>
-    <div class="stat reveal"><div class="num" data-n="97">0</div><small>remediation sprints</small></div>
+    <div class="stat reveal"><div class="num" data-n="98">0</div><small>remediation sprints</small></div>
   </div>
 </div>
 
@@ -157,8 +157,9 @@ footer a{color:var(--green);text-decoration:none}
     <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">🥤</span><h3>BCRS-ready</h3><p>S$0.10 container deposits flagged per line, excluded from GST and F5 — the Apr-2026 scheme handled the way IRAS describes it.</p></div>
     <div class="fcard"><span class="tag wip">PHASE 5 WIP</span><span class="ico">🌐</span><h3>InvoiceNow / Peppol</h3><p>PINT-SG UBL generation, XSD + Schematron business rules (BR-SG / BR-CO), credit-note BillingReference. The Access-Point adapter is the next sprint — come own it.</p></div>
     <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">🛡️</span><h3>RLS multi-tenancy</h3><p>Every tenant table under FORCE row-level security; a SECURITY DEFINER audit writer; HttpOnly-cookie auth with zero persistent token storage.</p></div>
+    <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">💱</span><h3>The FX-to-GL golden truth</h3><p>P98 ties the whole two-currency book: the realized FX difference actually lands in the 7500/8100 P&amp;L accounts (the recognition leg restores the AR/AP control account to zero — pre-P98 the P&amp;L impact netted to zero on a same-account balancing leg), MADE payments recognize FX like RECEIVED ones, and the trial balance aggregates the schema's base-currency columns — an FX book's TB never mixes currencies. The fiscal close is a published flag-flip hard lock: close posts NO journal, the books carry forward.</p></div>
     <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">👥</span><h3>Membership management</h3><p>Invite, accept, revoke and role-change — API (P87) AND the full web UI (P88); P89 closes the loop: email-token invitations for unregistered users (the single-use claim link delivered by email, the 7-day expiry, the claim bound to the recipient email) + the Emailed roster rows and the register-page claim journey; P90 hardens the spec family row-scoped (the e2e run-stability made structural); P91 repairs the schema-version ladder (the header now says v1.2.5 — the gate derives, the §13 upgrade path reaches §20); P92 archives the March-era brief family behind dated banners (the maps annotate, the gate pins); P93 ships the contained Docker backend stack (both dev databases, the four-service health check, the compose orchestrator); P94 completes it (worker + beat, the env anchor, restart policies, reinit/db agent commands). P95 makes it least-privilege (app-role serving, loopback ports, authenticated Redis, env secrets, digest pins; the F5 base-currency truth; PINT-SG identity; RLS fail-closed).</p></div>
-    <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">🤖</span><h3>Agent-first surface</h3><p>A documented CLI/API guide, an engineering SKILL file, a sandbox runbook with its own truth gate, and a one-command substrate reset. Agents are first-class users.</p></div>
+    <div class="fcard"><span class="tag live">SHIPPED</span><span class="ico">🤖</span><h3>Agent-first surface</h3><p>A documented CLI/API guide, an engineering SKILL file, a sandbox runbook with its own truth gate, and a one-command substrate reset. The contained Docker backend stack is turnkey for agents: <code>up &amp;&amp; seed &amp;&amp; smoke</code> — a fully-working, data-carrying API with no host-side tooling, plus <code>manage</code> for a Django shell inside the container. Agents are first-class users.</p></div>
   </div>
 </section>
 
