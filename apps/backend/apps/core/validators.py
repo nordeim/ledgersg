@@ -28,15 +28,15 @@ onboarding decision.
 
 import re
 
-_UEN_BUSINESS = re.compile(r"^\d{8}[A-Z]$")            # 12345678A
-_UEN_LOCAL_COMPANY = re.compile(r"^\d{9}[A-Z]$")       # 202612345D
+_UEN_BUSINESS = re.compile(r"^\d{8}[A-Z]$")  # 12345678A
+_UEN_LOCAL_COMPANY = re.compile(r"^\d{9}[A-Z]$")  # 202612345D
 _UEN_OTHER_ENTITY = re.compile(r"^[TS]\d{2}[A-Z]{2}\d{4}[A-Z]$")  # T08LL1234A
 
 _UEN_PATTERNS = (_UEN_BUSINESS, _UEN_LOCAL_COMPANY, _UEN_OTHER_ENTITY)
 
 # M-form GST numbers: M + 7 digits + check letter (OECD, 9 chars) OR
 # M + 8 digits + check letter (real-world IRAS-issued, 10 chars).
-_GST_M_FORM = re.compile(r"^M\d{7,8}[A-Z]$")           # M1234567A / M90345678K
+_GST_M_FORM = re.compile(r"^M\d{7,8}[A-Z]$")  # M1234567A / M90345678K
 
 
 def validate_uen(uen: str) -> bool:

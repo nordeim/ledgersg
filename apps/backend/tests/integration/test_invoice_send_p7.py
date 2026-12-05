@@ -19,8 +19,12 @@ from apps.core.models import Contact, InvoiceDocument
 
 def _make_approved_invoice(org):
     contact = Contact.objects.create(
-        org=org, contact_type="CUSTOMER", name="Send Customer",
-        email="customer@send.example", is_customer=True, is_active=True,
+        org=org,
+        contact_type="CUSTOMER",
+        name="Send Customer",
+        email="customer@send.example",
+        is_customer=True,
+        is_active=True,
     )
     doc = InvoiceDocument.objects.create(
         org=org,

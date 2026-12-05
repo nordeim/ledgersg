@@ -120,9 +120,7 @@ def supplier(test_org, ap_account):
 class TestBankAccountCurrencyVocabulary:
     """Bank-account create must reject out-of-vocabulary currency codes."""
 
-    def test_bank_account_create_rejects_out_of_vocabulary_code(
-        self, test_org, gl_account
-    ):
+    def test_bank_account_create_rejects_out_of_vocabulary_code(self, test_org, gl_account):
         from apps.banking.serializers.bank_account import BankAccountCreateSerializer
 
         data = {
@@ -132,9 +130,7 @@ class TestBankAccountCurrencyVocabulary:
             "currency": "XYZ",
             "gl_account": str(gl_account.id),
         }
-        serializer = BankAccountCreateSerializer(
-            data=data, context={"org_id": test_org.id}
-        )
+        serializer = BankAccountCreateSerializer(data=data, context={"org_id": test_org.id})
 
         assert not serializer.is_valid(), "'XYZ' is not an ISO-4217 currency"
         assert "currency" in serializer.errors
@@ -149,9 +145,7 @@ class TestBankAccountCurrencyVocabulary:
             "currency": "usd",
             "gl_account": str(gl_account.id),
         }
-        serializer = BankAccountCreateSerializer(
-            data=data, context={"org_id": test_org.id}
-        )
+        serializer = BankAccountCreateSerializer(data=data, context={"org_id": test_org.id})
 
         assert serializer.is_valid(), serializer.errors
         assert serializer.validated_data["currency"] == "USD"
@@ -170,9 +164,7 @@ class TestPaymentCurrencyVocabulary:
             "currency": currency,
         }
 
-    def test_payment_receive_rejects_out_of_vocabulary_code(
-        self, test_org, bank_account, customer
-    ):
+    def test_payment_receive_rejects_out_of_vocabulary_code(self, test_org, bank_account, customer):
         from apps.banking.serializers.payment import PaymentReceiveSerializer
 
         serializer = PaymentReceiveSerializer(
@@ -183,9 +175,7 @@ class TestPaymentCurrencyVocabulary:
         assert not serializer.is_valid(), "'XYZ' is not an ISO-4217 currency"
         assert "currency" in serializer.errors
 
-    def test_payment_receive_accepts_valid_code(
-        self, test_org, bank_account, customer
-    ):
+    def test_payment_receive_accepts_valid_code(self, test_org, bank_account, customer):
         from apps.banking.serializers.payment import PaymentReceiveSerializer
 
         serializer = PaymentReceiveSerializer(
@@ -196,9 +186,7 @@ class TestPaymentCurrencyVocabulary:
         assert serializer.is_valid(), serializer.errors
         assert serializer.validated_data["currency"] == "USD"
 
-    def test_payment_make_rejects_out_of_vocabulary_code(
-        self, test_org, bank_account, supplier
-    ):
+    def test_payment_make_rejects_out_of_vocabulary_code(self, test_org, bank_account, supplier):
         from apps.banking.serializers.payment import PaymentMakeSerializer
 
         data = {

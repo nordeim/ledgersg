@@ -40,9 +40,7 @@ class ExchangeRateService:
     """Resolve posting rates from the org's ``core.exchange_rate`` rows."""
 
     @staticmethod
-    def resolve_rate(
-        org_id: str | UUID, currency_code: str, rate_date: date
-    ) -> Decimal:
+    def resolve_rate(org_id: str | UUID, currency_code: str, rate_date: date) -> Decimal:
         """The posting rate for ``currency_code`` on ``rate_date``.
 
         Args:

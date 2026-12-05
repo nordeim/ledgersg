@@ -48,7 +48,13 @@ FIELD_COMPAT = {
 def _domain_models():
     """All concrete models from LedgerSG's local apps."""
     local_apps = {
-        "core", "coa", "gst", "journal", "invoicing", "banking", "reporting",
+        "core",
+        "coa",
+        "gst",
+        "journal",
+        "invoicing",
+        "banking",
+        "reporting",
         "peppol",
     }
     for model in apps.get_models():
@@ -148,9 +154,7 @@ def test_every_model_column_exists_in_schema():
                     f"in the model but '{actual['data_type']}' in the schema"
                 )
             elif isinstance(field, models.DecimalField):
-                problem = _precision_drift_problem(
-                    model, field, schema, table, column, actual
-                )
+                problem = _precision_drift_problem(model, field, schema, table, column, actual)
                 if problem:
                     problems.append(problem)
 

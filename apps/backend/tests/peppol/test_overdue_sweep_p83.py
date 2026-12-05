@@ -72,12 +72,9 @@ class TestMarkOverdueDocumentsTask:
 
         invoice.refresh_from_db()
         assert invoice.status == "OVERDUE", (
-            "an APPROVED document past its due date must be marked OVERDUE "
-            f"(got {invoice.status})"
+            f"an APPROVED document past its due date must be marked OVERDUE (got {invoice.status})"
         )
-        assert result == {"marked": 1}, (
-            f"the return shape is the marked count (got {result})"
-        )
+        assert result == {"marked": 1}, f"the return shape is the marked count (got {result})"
 
     def test_future_dated_approved_document_stays_approved(self, test_organisation):
         """A document not yet due is never touched by the sweep."""
@@ -95,12 +92,9 @@ class TestMarkOverdueDocumentsTask:
 
         invoice.refresh_from_db()
         assert invoice.status == "APPROVED", (
-            "a future-dated APPROVED document must stay APPROVED "
-            f"(got {invoice.status})"
+            f"a future-dated APPROVED document must stay APPROVED (got {invoice.status})"
         )
-        assert result == {"marked": 0}, (
-            f"nothing was due to mark (got {result})"
-        )
+        assert result == {"marked": 0}, f"nothing was due to mark (got {result})"
 
     def test_past_due_draft_document_is_untouched(self, test_organisation):
         """The state machine's own guard: only APPROVED transitions to
@@ -119,8 +113,7 @@ class TestMarkOverdueDocumentsTask:
 
         draft.refresh_from_db()
         assert draft.status == "DRAFT", (
-            "a DRAFT document must never be marked OVERDUE by the sweep "
-            f"(got {draft.status})"
+            f"a DRAFT document must never be marked OVERDUE by the sweep (got {draft.status})"
         )
         assert result == {"marked": 0}
 
@@ -173,9 +166,6 @@ class TestMarkOverdueDocumentsTask:
         inv1.refresh_from_db()
         inv2.refresh_from_db()
         assert inv1.status == "OVERDUE" and inv2.status == "OVERDUE", (
-            f"both orgs' past-due documents must be marked "
-            f"(got {inv1.status} / {inv2.status})"
+            f"both orgs' past-due documents must be marked (got {inv1.status} / {inv2.status})"
         )
-        assert result == {"marked": 2}, (
-            f"the sweep's count covers every org (got {result})"
-        )
+        assert result == {"marked": 2}, f"the sweep's count covers every org (got {result})"

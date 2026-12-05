@@ -11,13 +11,13 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 
 # Precision constants
 MONEY_PLACES = Decimal("0.0001")  # 4 decimal places for internal storage
-DISPLAY_PLACES = Decimal("0.01")   # 2 decimal places for display
+DISPLAY_PLACES = Decimal("0.01")  # 2 decimal places for display
 RATE_PLACES = Decimal("0.000001")  # 6 decimal places for exchange rates
-                                        # (NUMERIC(12,6) — P95/A07: money()'s
-                                        # 4 dp truncates a 0.009123 JPY rate
-                                        # to 0.0091, diverging the GL from the
-                                        # document basis by up to S$23 per
-                                        # million)
+# (NUMERIC(12,6) — P95/A07: money()'s
+# 4 dp truncates a 0.009123 JPY rate
+# to 0.0091, diverging the GL from the
+# document basis by up to S$23 per
+# million)
 
 
 def money(value: str | int | float | Decimal) -> Decimal:
@@ -94,17 +94,14 @@ def rate(value: str | int | Decimal) -> Decimal:
     """
     if isinstance(value, float):
         raise TypeError(
-            f"Float {value} is not allowed for rate values. "
-            f"Use str or Decimal: rate('{value}')"
+            f"Float {value} is not allowed for rate values. Use str or Decimal: rate('{value}')"
         )
     try:
         converted = Decimal(str(value))
     except (InvalidOperation, ValueError) as e:
         raise ValueError(f"Cannot convert {value!r} to a rate: {e}") from None
     if not converted.is_finite():
-        raise ValueError(
-            f"Non-finite value {value!r} is not an exchange rate"
-        )
+        raise ValueError(f"Non-finite value {value!r} is not an exchange rate")
     with localcontext() as ctx:
         ctx.rounding = ROUND_HALF_UP
         ctx.traps[InvalidOperation] = True
@@ -128,9 +125,7 @@ def display_money(value: str | int | float | Decimal) -> str:
         '101.00'
     """
     if isinstance(value, float):
-        raise TypeError(
-            f"Float {value} is not allowed. Use str or Decimal."
-        )
+        raise TypeError(f"Float {value} is not allowed. Use str or Decimal.")
 
     try:
         decimal_value = Decimal(str(value))
@@ -142,9 +137,7 @@ def display_money(value: str | int | float | Decimal) -> str:
     # (money() already rejects non-finite on the write path; the
     # display twin must match).
     if not decimal_value.is_finite():
-        raise ValueError(
-            f"Non-finite value {value!r} cannot be formatted as money."
-        )
+        raise ValueError(f"Non-finite value {value!r} cannot be formatted as money.")
 
     try:
         with localcontext() as ctx:
@@ -174,8 +167,7 @@ def sum_money(values: Iterable[str | int | Decimal]) -> Decimal:
     return total.quantize(MONEY_PLACES)
 
 
-def multiply_money(a: str | int | Decimal,
-                   b: str | int | Decimal) -> Decimal:
+def multiply_money(a: str | int | Decimal, b: str | int | Decimal) -> Decimal:
     """
     Multiply two monetary values with proper precision.
 
@@ -194,8 +186,7 @@ def multiply_money(a: str | int | Decimal,
     return result.quantize(MONEY_PLACES)
 
 
-def divide_money(dividend: str | int | Decimal,
-                 divisor: str | int | Decimal) -> Decimal:
+def divide_money(dividend: str | int | Decimal, divisor: str | int | Decimal) -> Decimal:
     """
     Divide two monetary values with proper precision.
 
@@ -220,8 +211,7 @@ def divide_money(dividend: str | int | Decimal,
     return result.quantize(MONEY_PLACES)
 
 
-def calculate_percentage(base: str | int | Decimal,
-                        percentage: str | int | Decimal) -> Decimal:
+def calculate_percentage(base: str | int | Decimal, percentage: str | int | Decimal) -> Decimal:
     """
     Calculate a percentage of a base amount.
 
@@ -242,8 +232,7 @@ def calculate_percentage(base: str | int | Decimal,
     return result.quantize(MONEY_PLACES)
 
 
-def round_half_up(value: str | int | Decimal,
-                  decimal_places: int = 4) -> Decimal:
+def round_half_up(value: str | int | Decimal, decimal_places: int = 4) -> Decimal:
     """
     Round a value to specified decimal places using ROUND_HALF_UP.
 
@@ -325,4 +314,3 @@ def extract_gst_from_inclusive(inclusive_amount: str | int | Decimal) -> tuple[D
     gst = (total * GST_FRACTION).quantize(MONEY_PLACES)
     net = (total - gst).quantize(MONEY_PLACES)
     return net, gst
-

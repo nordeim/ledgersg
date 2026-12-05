@@ -49,9 +49,7 @@ def _credit_note(org, invoice):
 class TestPdfPresentation:
     """The PDF shows the reference and the CREDIT NOTE heading."""
 
-    def test_credit_note_pdf_context_carries_the_reference(
-        self, test_organisation, test_invoice
-    ):
+    def test_credit_note_pdf_context_carries_the_reference(self, test_organisation, test_invoice):
         """_get_pdf_context exposes the related document for credit notes
         (RED on the base tree: no such context entry)."""
         cn = _credit_note(test_organisation, test_invoice)
@@ -61,9 +59,7 @@ class TestPdfPresentation:
         assert related.id == test_invoice.id
         assert related.document_number == test_invoice.document_number
 
-    def test_credit_note_pdf_renders_the_reference(
-        self, test_organisation, test_invoice
-    ):
+    def test_credit_note_pdf_renders_the_reference(self, test_organisation, test_invoice):
         """The rendered HTML carries the original invoice number and its
         issue date (RED on the base tree: the template has no reference
         block)."""
@@ -73,9 +69,7 @@ class TestPdfPresentation:
         assert test_invoice.document_number in html
         assert test_invoice.issue_date.isoformat() in html
 
-    def test_credit_note_pdf_heading_is_credit_note(
-        self, test_organisation, test_invoice
-    ):
+    def test_credit_note_pdf_heading_is_credit_note(self, test_organisation, test_invoice):
         """The heading renders 'CREDIT NOTE' (RED on the base tree: the
         raw enum 'SALES_CREDIT_NOTE' leaks through)."""
         cn = _credit_note(test_organisation, test_invoice)
@@ -84,14 +78,10 @@ class TestPdfPresentation:
         assert "CREDIT NOTE" in html
         assert "SALES_CREDIT_NOTE" not in html
 
-    def test_invoice_pdf_has_no_reference_block(
-        self, test_organisation, test_invoice
-    ):
+    def test_invoice_pdf_has_no_reference_block(self, test_organisation, test_invoice):
         """The invoice PDF keeps its exact shape: no reference block, no
         heading change (the control)."""
-        context = DocumentService._get_pdf_context(
-            test_organisation.id, test_invoice.id
-        )
+        context = DocumentService._get_pdf_context(test_organisation.id, test_invoice.id)
         html = _render_html(context)
         assert "Original Invoice" not in html
         assert "SALES_INVOICE" not in html

@@ -27,16 +27,13 @@ class TestLoginLogoutAuditEmission:
 
         assert response.status_code == status.HTTP_200_OK, response.content
 
-        row = AuditEventLog.objects.filter(
-            user_id=test_user.id, action="LOGIN"
-        ).first()
+        row = AuditEventLog.objects.filter(user_id=test_user.id, action="LOGIN").first()
         assert row is not None, (
             "a successful login must emit a LOGIN audit row — LOGIN is in the "
             "event_log CHECK vocabulary but no code ever emitted it"
         )
         assert str(row.ip_address) == "127.0.0.1", (
-            f"the LOGIN row must carry the request's REMOTE_ADDR (got "
-            f"{row.ip_address})"
+            f"the LOGIN row must carry the request's REMOTE_ADDR (got {row.ip_address})"
         )
         assert row.request_path == "/api/v1/auth/login/"
         assert row.entity_id == test_user.id
@@ -52,9 +49,7 @@ class TestLoginLogoutAuditEmission:
 
         assert response.status_code == status.HTTP_200_OK, response.content
 
-        row = AuditEventLog.objects.filter(
-            user_id=test_user.id, action="LOGOUT"
-        ).first()
+        row = AuditEventLog.objects.filter(user_id=test_user.id, action="LOGOUT").first()
         assert row is not None, "logout must emit a LOGOUT audit row"
         assert str(row.ip_address) == "127.0.0.1"
 
@@ -74,9 +69,7 @@ class TestLoginLogoutAuditEmission:
         )
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
-        assert not AuditEventLog.objects.filter(
-            action="LOGIN", user_id=test_user.id
-        ).exists()
+        assert not AuditEventLog.objects.filter(action="LOGIN", user_id=test_user.id).exists()
 
 
 class TestTriggerRowsCarryRequestContext:
@@ -102,9 +95,11 @@ class TestTriggerRowsCarryRequestContext:
 
         assert response.status_code == status.HTTP_201_CREATED, response.content
 
-        row = AuditEventLog.objects.filter(
-            action="CREATE", entity_table="contact"
-        ).order_by("-created_at").first()
+        row = (
+            AuditEventLog.objects.filter(action="CREATE", entity_table="contact")
+            .order_by("-created_at")
+            .first()
+        )
         assert row is not None, "the contact CREATE must land a trigger audit row"
         assert str(row.ip_address) == "127.0.0.1", (
             f"the trigger row must read app.client_ip (got {row.ip_address})"

@@ -110,7 +110,11 @@ def org(user):
         ("PURCHASE_INVOICE", "BILL-"),
     ]:
         DocumentSequence.objects.create(
-            org=org, document_type=doc_type, prefix=prefix, next_number=1, padding=5,
+            org=org,
+            document_type=doc_type,
+            prefix=prefix,
+            next_number=1,
+            padding=5,
         )
     fy = FiscalYear.objects.create(
         org=org,
@@ -208,8 +212,7 @@ def supplier(org):
     )
 
 
-def _approved_document(org, contact, total_incl=Decimal("1090.0000"),
-                        doc_type="SALES_INVOICE"):
+def _approved_document(org, contact, total_incl=Decimal("1090.0000"), doc_type="SALES_INVOICE"):
     return InvoiceDocument.objects.create(
         org=org,
         document_type=doc_type,
@@ -218,9 +221,7 @@ def _approved_document(org, contact, total_incl=Decimal("1090.0000"),
         issue_date=date(2024, 1, 1),
         due_date=date(2024, 1, 31),
         total_excl=(total_incl / Decimal("1.09")).quantize(Decimal("0.0001")),
-        gst_total=(total_incl - total_incl / Decimal("1.09")).quantize(
-            Decimal("0.0001")
-        ),
+        gst_total=(total_incl - total_incl / Decimal("1.09")).quantize(Decimal("0.0001")),
         total_incl=total_incl,
         status="APPROVED",
     )
@@ -249,9 +250,7 @@ def _net(payment, code):
     through)."""
     debit = Decimal("0.0000")
     credit = Decimal("0.0000")
-    for line in JournalLine.objects.filter(
-        entry__in=_payment_entries(payment), account__code=code
-    ):
+    for line in JournalLine.objects.filter(entry__in=_payment_entries(payment), account__code=code):
         debit += line.debit
         credit += line.credit
     return debit - credit
@@ -260,8 +259,7 @@ def _net(payment, code):
 class TestReceivedCreationRecognitionP48:
     """M1: the partial-allocation-at-creation single-entry contract."""
 
-    def _create(self, org, bank_account, customer, user, amount,
-                allocations=None, **extra):
+    def _create(self, org, bank_account, customer, user, amount, allocations=None, **extra):
         data = {
             "contact_id": customer.id,
             "bank_account_id": bank_account.id,
@@ -285,10 +283,12 @@ class TestReceivedCreationRecognitionP48:
         +20.00)."""
         invoice = _approved_document(org, customer)
         payment = self._create(
-            org, bank_account, customer, user, Decimal("100.0000"),
-            allocations=[
-                {"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}
-            ],
+            org,
+            bank_account,
+            customer,
+            user,
+            Decimal("100.0000"),
+            allocations=[{"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}],
         )
 
         assert len(_payment_entries(payment)) == 1, (
@@ -304,18 +304,18 @@ class TestReceivedCreationRecognitionP48:
         )
         assert _net(payment, "1100") == Decimal("100.0000")
 
-    def test_fully_allocated_creation_unchanged(
-        self, org, accounts, bank_account, customer, user
-    ):
+    def test_fully_allocated_creation_unchanged(self, org, accounts, bank_account, customer, user):
         """(control — the P47 compat contract holds after the fix): a
         payment created WITH full allocations posts AR only, no deposit
         line, one entry."""
         invoice = _approved_document(org, customer)
         payment = self._create(
-            org, bank_account, customer, user, Decimal("109.0000"),
-            allocations=[
-                {"document_id": invoice.id, "allocated_amount": Decimal("109.0000")}
-            ],
+            org,
+            bank_account,
+            customer,
+            user,
+            Decimal("109.0000"),
+            allocations=[{"document_id": invoice.id, "allocated_amount": Decimal("109.0000")}],
         )
         assert len(_payment_entries(payment)) == 1
         assert _net(payment, "1200") == Decimal("-109.0000")
@@ -326,18 +326,14 @@ class TestReceivedCreationRecognitionP48:
     ):
         """(ii) M1 twin: the MADE path's own creation-allocated slice —
         one entry; AP net +40.00; 1410 net -60.00."""
-        bill = _approved_document(
-            org, supplier, doc_type="PURCHASE_INVOICE"
-        )
+        bill = _approved_document(org, supplier, doc_type="PURCHASE_INVOICE")
         data = {
             "contact_id": supplier.id,
             "bank_account_id": bank_account.id,
             "payment_date": date(2024, 1, 15),
             "amount": Decimal("100.0000"),
             "payment_method": "BANK_TRANSFER",
-            "allocations": [
-                {"document_id": bill.id, "allocated_amount": Decimal("40.0000")}
-            ],
+            "allocations": [{"document_id": bill.id, "allocated_amount": Decimal("40.0000")}],
         }
         payment = PaymentService.create_made_with_allocations(
             org_id=org.id, data=data, user_id=user.id
@@ -352,8 +348,7 @@ class TestFxBasisP48:
     """M2: the base basis on the FX paths (one basis per thread — the
     PaymentAllocation.base_allocated_amount convention)."""
 
-    def _create_fx(self, org, bank_account, customer, user, amount,
-                   rate, allocations=None):
+    def _create_fx(self, org, bank_account, customer, user, amount, rate, allocations=None):
         data = {
             "contact_id": customer.id,
             "bank_account_id": bank_account.id,
@@ -379,11 +374,13 @@ class TestFxBasisP48:
         defects stacked)."""
         invoice = _approved_document(org, customer)
         payment = self._create_fx(
-            org, bank_account, customer, user, Decimal("1000.00"),
+            org,
+            bank_account,
+            customer,
+            user,
+            Decimal("1000.00"),
             Decimal("1.350000"),
-            allocations=[
-                {"document_id": invoice.id, "allocated_amount": Decimal("600.00")}
-            ],
+            allocations=[{"document_id": invoice.id, "allocated_amount": Decimal("600.00")}],
         )
         assert payment.base_amount == Decimal("1350.0000")
 
@@ -393,61 +390,56 @@ class TestFxBasisP48:
             "(600.00 x 1.35 = 810.00), never the payment-currency total"
         )
         assert _net(payment, "2510") == Decimal("-540.0000"), (
-            "the deposit remainder must be the base-basis difference "
-            "(1,350.00 - 810.00 = 540.00)"
+            "the deposit remainder must be the base-basis difference (1,350.00 - 810.00 = 540.00)"
         )
         assert _net(payment, "1100") == Decimal("1350.0000")
 
-    def test_fx_later_allocate_clears_in_base(
-        self, org, accounts, bank_account, customer, user
-    ):
+    def test_fx_later_allocate_clears_in_base(self, org, accounts, bank_account, customer, user):
         """(iv) M2: a USD payment created unallocated, then a LATER
         400.00 USD allocation: the clearing posts the BASE 540.00 on
         both legs (today: 400.00 — the payment-currency total min'd
         against the base standing)."""
         invoice = _approved_document(org, customer)
         payment = self._create_fx(
-            org, bank_account, customer, user, Decimal("1000.00"),
+            org,
+            bank_account,
+            customer,
+            user,
+            Decimal("1000.00"),
             Decimal("1.350000"),
         )
 
         PaymentService.allocate(
             org_id=org.id,
             payment_id=payment.id,
-            allocations=[
-                {"document_id": invoice.id, "allocated_amount": Decimal("400.00")}
-            ],
+            allocations=[{"document_id": invoice.id, "allocated_amount": Decimal("400.00")}],
             user_id=user.id,
         )
 
-        clearings = [
-            e for e in _payment_entries(payment)
-            if e.id != payment.journal_entry_id
-        ]
+        clearings = [e for e in _payment_entries(payment) if e.id != payment.journal_entry_id]
         clearing_lines = {
             line.account.code: (line.debit, line.credit)
             for entry in clearings
             for line in entry.lines.select_related("account")
         }
         assert clearing_lines["2510"][0] == Decimal("540.0000"), (
-            "the clearing must post the base-basis allocated slice "
-            "(400.00 x 1.35 = 540.00)"
+            "the clearing must post the base-basis allocated slice (400.00 x 1.35 = 540.00)"
         )
         assert clearing_lines["1200"][1] == Decimal("540.0000")
 
-    def test_fx_allocation_stores_base_amount(
-        self, org, bank_account, customer, user
-    ):
+    def test_fx_allocation_stores_base_amount(self, org, bank_account, customer, user):
         """(M2 companion): the allocation row's base_allocated_amount
         is the same 810.00 the entry posts (the one-basis invariant —
         the subledger and the control leg must be able to tie)."""
         invoice = _approved_document(org, customer)
         payment = self._create_fx(
-            org, bank_account, customer, user, Decimal("1000.00"),
+            org,
+            bank_account,
+            customer,
+            user,
+            Decimal("1000.00"),
             Decimal("1.350000"),
-            allocations=[
-                {"document_id": invoice.id, "allocated_amount": Decimal("600.00")}
-            ],
+            allocations=[{"document_id": invoice.id, "allocated_amount": Decimal("600.00")}],
         )
         alloc = PaymentAllocation.objects.get(payment=payment)
         assert alloc.base_allocated_amount == Decimal("810.0000")
@@ -473,18 +465,14 @@ class TestUnallocateRecognitionP48:
             "payment_date": date(2024, 1, 15),
             "amount": Decimal("100.0000"),
             "payment_method": "BANK_TRANSFER",
-            "allocations": [
-                {"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}
-            ],
+            "allocations": [{"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}],
         }
         payment = PaymentService.create_received_with_allocations(
             org_id=org.id, data=data, user_id=user.id
         )
         allocation = PaymentAllocation.objects.get(payment=payment)
 
-        PaymentService.unallocate(
-            org_id=org.id, allocation_id=allocation.id, user_id=user.id
-        )
+        PaymentService.unallocate(org_id=org.id, allocation_id=allocation.id, user_id=user.id)
 
         assert _net(payment, "1200") == Decimal("0.0000"), (
             "releasing the creation-recognized slice must return the AR "
@@ -494,9 +482,7 @@ class TestUnallocateRecognitionP48:
         invoice.refresh_from_db()
         assert invoice.amount_paid == Decimal("0.0000")
 
-    def test_fx_unallocate_returns_base(
-        self, org, accounts, bank_account, customer, user
-    ):
+    def test_fx_unallocate_returns_base(self, org, accounts, bank_account, customer, user):
         """(vi) M3+M2: the FX twin — the return posts in the base basis
         (the released slice's 810.00 returns to 2510)."""
         invoice = _approved_document(org, customer)
@@ -508,18 +494,14 @@ class TestUnallocateRecognitionP48:
             "currency": "USD",
             "exchange_rate": Decimal("1.350000"),
             "payment_method": "BANK_TRANSFER",
-            "allocations": [
-                {"document_id": invoice.id, "allocated_amount": Decimal("600.00")}
-            ],
+            "allocations": [{"document_id": invoice.id, "allocated_amount": Decimal("600.00")}],
         }
         payment = PaymentService.create_received_with_allocations(
             org_id=org.id, data=data, user_id=user.id
         )
         allocation = PaymentAllocation.objects.get(payment=payment)
 
-        PaymentService.unallocate(
-            org_id=org.id, allocation_id=allocation.id, user_id=user.id
-        )
+        PaymentService.unallocate(org_id=org.id, allocation_id=allocation.id, user_id=user.id)
 
         assert _net(payment, "1200") == Decimal("0.0000")
         assert _net(payment, "2510") == Decimal("-1350.0000")
@@ -545,16 +527,12 @@ class TestUnallocateRecognitionP48:
         PaymentService.allocate(
             org_id=org.id,
             payment_id=payment.id,
-            allocations=[
-                {"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}
-            ],
+            allocations=[{"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}],
             user_id=user.id,
         )
         allocation = PaymentAllocation.objects.get(payment=payment)
 
-        PaymentService.unallocate(
-            org_id=org.id, allocation_id=allocation.id, user_id=user.id
-        )
+        PaymentService.unallocate(org_id=org.id, allocation_id=allocation.id, user_id=user.id)
 
         assert _net(payment, "1200") == Decimal("0.0000")
         assert _net(payment, "2510") == Decimal("-100.0000")
@@ -592,9 +570,7 @@ class TestUnallocateRecognitionP48:
             fiscal_year_id=FiscalPeriod.objects.get(
                 org=org, start_date=date(2024, 1, 1)
             ).fiscal_year_id,
-            fiscal_period=FiscalPeriod.objects.get(
-                org=org, start_date=date(2024, 1, 1)
-            ),
+            fiscal_period=FiscalPeriod.objects.get(org=org, start_date=date(2024, 1, 1)),
             entry_number=1,
             entry_date=date(2024, 1, 15),
             source_type="PAYMENT_RECEIVED",
@@ -627,17 +603,13 @@ class TestUnallocateRecognitionP48:
         PaymentService.allocate(
             org_id=org.id,
             payment_id=payment.id,
-            allocations=[
-                {"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}
-            ],
+            allocations=[{"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}],
             user_id=user.id,
         )
         assert len(_payment_entries(payment)) == 1, "no clearing for old model"
 
         allocation = PaymentAllocation.objects.get(payment=payment)
-        PaymentService.unallocate(
-            org_id=org.id, allocation_id=allocation.id, user_id=user.id
-        )
+        PaymentService.unallocate(org_id=org.id, allocation_id=allocation.id, user_id=user.id)
         assert len(_payment_entries(payment)) == 1, (
             "no return for old model — the old semantics preserved"
         )
@@ -659,18 +631,14 @@ class TestUnallocateRecognitionP48:
             "payment_date": date(2024, 1, 15),
             "amount": Decimal("109.0000"),
             "payment_method": "BANK_TRANSFER",
-            "allocations": [
-                {"document_id": invoice.id, "allocated_amount": Decimal("109.0000")}
-            ],
+            "allocations": [{"document_id": invoice.id, "allocated_amount": Decimal("109.0000")}],
         }
         payment = PaymentService.create_received_with_allocations(
             org_id=org.id, data=data, user_id=user.id
         )
         allocation = PaymentAllocation.objects.get(payment=payment)
 
-        PaymentService.unallocate(
-            org_id=org.id, allocation_id=allocation.id, user_id=user.id
-        )
+        PaymentService.unallocate(org_id=org.id, allocation_id=allocation.id, user_id=user.id)
         assert len(_payment_entries(payment)) == 1, (
             "no return for the fully-allocated-at-creation shape — "
             "indistinguishable from the old model (INFO-48-1)"
@@ -689,9 +657,7 @@ class TestUnallocateRecognitionP48:
             "payment_date": date(2024, 1, 15),
             "amount": Decimal("100.0000"),
             "payment_method": "BANK_TRANSFER",
-            "allocations": [
-                {"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}
-            ],
+            "allocations": [{"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}],
         }
         payment = PaymentService.create_received_with_allocations(
             org_id=org.id, data=data, user_id=user.id

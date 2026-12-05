@@ -76,9 +76,7 @@ class TestDockerBackendStackP93:
                 assert depends[dep].get("condition") == "service_healthy", (
                     f"{svc} must wait for {dep} via service_healthy"
                 )
-        mounts = [
-            m for m in compose["services"]["db"]["volumes"] if "01-schema.sql" in m
-        ]
+        mounts = [m for m in compose["services"]["db"]["volumes"] if "01-schema.sql" in m]
         assert mounts, "the SQL-First schema must load through the initdb hook"
         api = compose["services"]["api"]
         assert "8000:8000" in api["ports"], "the api must publish :8000"
@@ -118,9 +116,9 @@ class TestDockerBackendStackP93:
             "test database (the SQL-First single-source-of-truth doctrine)"
         )
         schema_mount = [m for m in db_mounts if "01-schema.sql" in m]
-        assert schema_mount and db_mounts.index(schema_mount[0]) < db_mounts.index(
-            bootstrap[0]
-        ), "the schema file must mount BEFORE the bootstrap script"
+        assert schema_mount and db_mounts.index(schema_mount[0]) < db_mounts.index(bootstrap[0]), (
+            "the schema file must mount BEFORE the bootstrap script"
+        )
 
     def test_dockerfile_and_dockerignore_pin_the_image_contracts(self):
         """python:3.12-slim, the editable pinned install, the build-time
@@ -150,9 +148,7 @@ class TestDockerBackendStackP93:
         for needle in (".venv", "__pycache__", "*.pyc", ".pytest_cache", ".env"):
             assert needle in ignore, f".dockerignore must exclude {needle}"
 
-    def test_health_check_covers_every_service_and_skips_without_a_daemon(
-        self, tmp_path
-    ):
+    def test_health_check_covers_every_service_and_skips_without_a_daemon(self, tmp_path):
         """The health check must cover all FOUR backend services, degrade
         to exit 2 (SKIP — never a traceback) without a daemon, and pass
         its pure-logic --self-test everywhere."""
@@ -168,14 +164,11 @@ class TestDockerBackendStackP93:
             timeout=60,
         )
         assert proc.returncode == 0, (
-            f"--self-test must pass with exit 0 — stdout:\n{proc.stdout}\n"
-            f"stderr:\n{proc.stderr}"
+            f"--self-test must pass with exit 0 — stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
         )
         text = HEALTH_CHECK.read_text()
         for needle in ("ledgersg_db", "ledgersg_redis", "ledgersg_api", "ledgersg_celery"):
-            assert needle in text, (
-                f"the health check must verify the {needle} container"
-            )
+            assert needle in text, f"the health check must verify the {needle} container"
         assert "/api/v1/health/" in text, (
             "the health check must verify the API health endpoint over HTTP"
         )
@@ -200,10 +193,7 @@ class TestDockerBackendStackP93:
         )
         for sub in ("up", "down", "restart", "status", "logs", "health", "smoke", "help"):
             assert (
-                f"{sub})" in text
-                or f"{sub}|" in text
-                or f'"{sub}"' in text
-                or f"'{sub}'" in text
+                f"{sub})" in text or f"{sub}|" in text or f'"{sub}"' in text or f"'{sub}'" in text
             ), f"the subcommand table must cover {sub}"
         assert "check_docker_health.py" in text, (
             "the health subcommand must delegate to tests/check_docker_health.py"
@@ -212,9 +202,7 @@ class TestDockerBackendStackP93:
         # header's historical provenance mention stays, it is the honest
         # rewrite note)
         code = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
-        assert "/opt/venv" not in code, (
-            "the bare-metal /opt/venv mechanism must be gone"
-        )
+        assert "/opt/venv" not in code, "the bare-metal /opt/venv mechanism must be gone"
         assert "nohup" not in code, "the bare-metal nohup/PID model must be gone"
         assert re.search(r"2\.\d+\.\d+", text) is not None, (
             "the header must carry the v2.x rewrite provenance (the P93 "
@@ -227,12 +215,8 @@ def re_user_before(text: str) -> bool:
     user_idx = next((i for i, ln in enumerate(lines) if ln.startswith("USER ")), None)
     if user_idx is None:
         return False
-    expose_idx = next(
-        (i for i, ln in enumerate(lines) if ln.startswith("EXPOSE")), len(lines)
-    )
-    cmd_idx = next(
-        (i for i, ln in enumerate(lines) if ln.startswith("CMD")), len(lines)
-    )
+    expose_idx = next((i for i, ln in enumerate(lines) if ln.startswith("EXPOSE")), len(lines))
+    cmd_idx = next((i for i, ln in enumerate(lines) if ln.startswith("CMD")), len(lines))
     return user_idx < expose_idx and user_idx < cmd_idx
 
 

@@ -65,13 +65,10 @@ def _assert_refresh_cookie_contract(response):
     attrs = _cookie_attrs(response)
     assert attrs["httponly"] is True, "refresh cookie must be HttpOnly"
     assert attrs["path"] == "/api/v1/auth/", (
-        "refresh cookie must be scoped to the auth endpoints only, got "
-        f"{attrs['path']!r}"
+        f"refresh cookie must be scoped to the auth endpoints only, got {attrs['path']!r}"
     )
     assert attrs["samesite"].lower() == "lax", f"SameSite must be Lax, got {attrs['samesite']!r}"
-    assert attrs["secure"] == (not settings.DEBUG), (
-        "Secure flag must be tied to !DEBUG"
-    )
+    assert attrs["secure"] == (not settings.DEBUG), "Secure flag must be tied to !DEBUG"
     expected_seconds = int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds())
     assert attrs["max-age"] == expected_seconds, (
         f"cookie max-age must match REFRESH_TOKEN_LIFETIME ({expected_seconds}s), "
@@ -167,9 +164,7 @@ def test_logout_with_cookie_blacklists_and_expires(api_client, test_user):
     cookie_value = login_response.cookies[COOKIE_NAME].value
 
     # logout_view is IsAuthenticated — carry the login access token
-    api_client.credentials(
-        HTTP_AUTHORIZATION=f"Bearer {login_response.data['tokens']['access']}"
-    )
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_response.data['tokens']['access']}")
     api_client.cookies[COOKIE_NAME] = cookie_value
     response = api_client.post(LOGOUT_URL, {}, format="json")
     assert response.status_code == 200
@@ -296,9 +291,7 @@ def test_refresh_success_renews_the_session_hint(api_client, test_user):
 def test_logout_deletes_the_session_hint(api_client, test_user):
     """RED: logout must expire the hint with the refresh cookie."""
     login_response = _login(api_client, test_user)
-    api_client.credentials(
-        HTTP_AUTHORIZATION=f"Bearer {login_response.data['tokens']['access']}"
-    )
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_response.data['tokens']['access']}")
     api_client.cookies[COOKIE_NAME] = login_response.cookies[COOKIE_NAME].value
 
     response = api_client.post(LOGOUT_URL, {}, format="json")
@@ -316,9 +309,7 @@ def test_logout_deletes_the_session_hint(api_client, test_user):
 def test_change_password_deletes_the_session_hint(api_client, test_user):
     """RED: password change revokes every session — the hint must die too."""
     login_response = _login(api_client, test_user)
-    api_client.credentials(
-        HTTP_AUTHORIZATION=f"Bearer {login_response.data['tokens']['access']}"
-    )
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_response.data['tokens']['access']}")
     api_client.cookies[COOKIE_NAME] = login_response.cookies[COOKIE_NAME].value
 
     response = api_client.post(

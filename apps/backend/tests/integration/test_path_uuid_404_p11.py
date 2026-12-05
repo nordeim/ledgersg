@@ -43,8 +43,12 @@ def _org_with_member():
     )
     role = Role.objects.create(org=org, name="Owner", description="o")
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=date.today(), accepted_at=date.today(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=date.today(),
+        accepted_at=date.today(),
     )
     return user, org
 
@@ -83,8 +87,6 @@ class TestGarbagePathUUIDs404:
         client = _client(user)
         missing = uuid.uuid4()
 
-        response = client.get(
-            f"/api/v1/{org.id}/invoicing/contacts/{missing}/", format="json"
-        )
+        response = client.get(f"/api/v1/{org.id}/invoicing/contacts/{missing}/", format="json")
 
         assert response.status_code == status.HTTP_404_NOT_FOUND

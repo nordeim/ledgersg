@@ -80,23 +80,24 @@ class TestSingaporeTaxCategories:
     category (never the generic S/Z/E/O/K — and RS is SRRC, not the EU
     intra-community K)."""
 
-    @pytest.mark.parametrize("code,expected", [
-        ("SR", "SR"),        # standard-rated supply
-        ("ZR", "ZR"),        # zero-rated supply
-        ("ES", "ESN33"),     # exempt supply (non-reg-33)
-        ("OS", "OS"),        # out-of-scope
-        ("TX", "SR"),        # taxable purchase (standard-rated local)
-        ("TX-E", "SR"),      # taxable purchase, input denied (still SR)
-        ("BL", "SR"),        # blocked input tax (Reg 26/27 — the charge
-                             # is standard-rated; the denial is a claim
-                             # matter, not a supply category)
-        ("ZP", "ZR"),        # zero-rated purchase
-        ("RS", "SRRC"),      # reverse charge (NOT the EU "K")
-    ])
+    @pytest.mark.parametrize(
+        "code,expected",
+        [
+            ("SR", "SR"),  # standard-rated supply
+            ("ZR", "ZR"),  # zero-rated supply
+            ("ES", "ESN33"),  # exempt supply (non-reg-33)
+            ("OS", "OS"),  # out-of-scope
+            ("TX", "SR"),  # taxable purchase (standard-rated local)
+            ("TX-E", "SR"),  # taxable purchase, input denied (still SR)
+            ("BL", "SR"),  # blocked input tax (Reg 26/27 — the charge
+            # is standard-rated; the denial is a claim
+            # matter, not a supply category)
+            ("ZP", "ZR"),  # zero-rated purchase
+            ("RS", "SRRC"),  # reverse charge (NOT the EU "K")
+        ],
+    )
     @pytest.mark.django_db
-    def test_seeded_code_maps_to_singapore_category(
-        self, pint_fixture, code, expected
-    ):
+    def test_seeded_code_maps_to_singapore_category(self, pint_fixture, code, expected):
         tc = _tax_code(pint_fixture["org"], code)
         assert XMLMappingService._get_tax_category(tc) == expected, (
             f"{code} must map to the Singapore PINT-SG category "
@@ -147,6 +148,5 @@ def test_tax_totals_carry_decimal_rates(pint_fixture):
     totals = XMLMappingService._calculate_tax_totals(invoice)
     for category in totals["tax_categories"]:
         assert isinstance(category["rate"], Decimal), (
-            f"tax-category rate must be Decimal — got "
-            f"{type(category['rate']).__name__} (audit A19)"
+            f"tax-category rate must be Decimal — got {type(category['rate']).__name__} (audit A19)"
         )

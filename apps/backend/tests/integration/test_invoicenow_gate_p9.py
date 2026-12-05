@@ -91,29 +91,21 @@ class TestInvoiceNowQuoteGate:
         )
         _auth(api_client, test_user)
 
-        url = (
-            f"/api/v1/{test_organisation.id}/invoicing/"
-            f"documents/{quote.id}/send-invoicenow/"
-        )
+        url = f"/api/v1/{test_organisation.id}/invoicing/documents/{quote.id}/send-invoicenow/"
         response = api_client.post(url)
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
         # The refusal must name the document type so the caller understands.
         assert "SALES_QUOTE" in str(response.data) or "quote" in str(response.data).lower()
 
-    def test_approved_invoice_still_transmits(
-        self, api_client, test_user, test_organisation
-    ):
+    def test_approved_invoice_still_transmits(self, api_client, test_user, test_organisation):
         """The gate must not break the legitimate flow: APPROVED SALES_INVOICE queues."""
         _peppol_settings(test_organisation)
         contact = create_test_contact(test_organisation, peppol_id="0195:SG-UUID:demo-recipient")
         invoice = create_test_invoice(test_organisation, contact, status="APPROVED")
         _auth(api_client, test_user)
 
-        url = (
-            f"/api/v1/{test_organisation.id}/invoicing/"
-            f"documents/{invoice.id}/send-invoicenow/"
-        )
+        url = f"/api/v1/{test_organisation.id}/invoicing/documents/{invoice.id}/send-invoicenow/"
         with patch("apps.peppol.tasks.transmit_peppol_invoice_task.delay") as mock_delay:
             mock_delay.return_value = Mock(id="task-123")
             response = api_client.post(url)
@@ -121,9 +113,7 @@ class TestInvoiceNowQuoteGate:
         assert response.status_code == status.HTTP_200_OK, response.data
         assert mock_delay.called, "the real Celery task must still be queued"
 
-    def test_member_without_create_invoices_gets_403(
-        self, api_client, test_organisation
-    ):
+    def test_member_without_create_invoices_gets_403(self, api_client, test_organisation):
         """View permission parity with QuoteConvertView (CanCreateInvoices)."""
         _peppol_settings(test_organisation)
         contact = create_test_contact(test_organisation, peppol_id="0195:SG-UUID:demo-recipient")
@@ -131,10 +121,7 @@ class TestInvoiceNowQuoteGate:
         member = _make_limited_member(test_organisation)
         _auth(api_client, member)
 
-        url = (
-            f"/api/v1/{test_organisation.id}/invoicing/"
-            f"documents/{invoice.id}/send-invoicenow/"
-        )
+        url = f"/api/v1/{test_organisation.id}/invoicing/documents/{invoice.id}/send-invoicenow/"
         response = api_client.post(url)
 
         assert response.status_code == status.HTTP_403_FORBIDDEN, response.data
@@ -157,15 +144,11 @@ class TestInvoiceNowMissingDocumentP13:
         from uuid import uuid4
 
         client = _auth(api_client, test_user)
-        url = (
-            f"/api/v1/{test_organisation.id}/invoicing/documents/"
-            f"{uuid4()}/send-invoicenow/"
-        )
+        url = f"/api/v1/{test_organisation.id}/invoicing/documents/{uuid4()}/send-invoicenow/"
         response = client.post(url, {}, format="json")
 
         assert response.status_code == status.HTTP_404_NOT_FOUND, (
-            "A missing document must surface the typed 404 envelope, not a 500 "
-            "(P13/B-10)."
+            "A missing document must surface the typed 404 envelope, not a 500 (P13/B-10)."
         )
         assert response.data["error"]["code"] == "not_found"
 
@@ -175,14 +158,10 @@ class TestInvoiceNowMissingDocumentP13:
         from uuid import uuid4
 
         client = _auth(api_client, test_user)
-        url = (
-            f"/api/v1/{test_organisation.id}/invoicing/documents/"
-            f"{uuid4()}/invoicenow-status/"
-        )
+        url = f"/api/v1/{test_organisation.id}/invoicing/documents/{uuid4()}/invoicenow-status/"
         response = client.get(url)
 
         assert response.status_code == status.HTTP_404_NOT_FOUND, (
-            "A missing document must surface the typed 404 envelope, not a 500 "
-            "(P13/B-10)."
+            "A missing document must surface the typed 404 envelope, not a 500 (P13/B-10)."
         )
         assert response.data["error"]["code"] == "not_found"

@@ -4,7 +4,6 @@ Organisation views for LedgerSG.
 Organisation CRUD, GST registration, fiscal year management.
 """
 
-
 from django.db import IntegrityError
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated

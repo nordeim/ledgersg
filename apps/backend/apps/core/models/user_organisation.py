@@ -78,5 +78,6 @@ class UserOrganisation(BaseModel):
     def accept(self) -> None:
         """Mark invitation as accepted."""
         from django.utils import timezone
+
         self.accepted_at = timezone.now()
         self.save()

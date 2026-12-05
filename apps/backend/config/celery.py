@@ -34,4 +34,5 @@ def config_loggers(*args: object, **kwargs: object) -> None:
     from logging.config import dictConfig
 
     from django.conf import settings
+
     dictConfig(settings.LOGGING)

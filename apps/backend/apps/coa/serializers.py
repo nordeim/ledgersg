@@ -4,7 +4,6 @@ Chart of Accounts serializers for LedgerSG.
 Serializers for Account model and related operations.
 """
 
-
 from rest_framework import serializers
 
 from apps.core.models import Account
@@ -19,9 +18,16 @@ class AccountListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Account
         fields = [
-            "id", "code", "name", "account_type",
-            "is_system", "is_active", "is_bank",
-            "parent_id", "has_children", "balance",
+            "id",
+            "code",
+            "name",
+            "account_type",
+            "is_system",
+            "is_active",
+            "is_bank",
+            "parent_id",
+            "has_children",
+            "balance",
         ]
         read_only_fields = ["id", "is_system"]
 
@@ -30,6 +36,7 @@ class AccountListSerializer(serializers.ModelSerializer):
         if self.context.get("include_balance"):
             # Import here to avoid circular import
             from .services import AccountService
+
             balance = AccountService.get_account_balance(obj.org_id, obj.id)
             return str(balance)
         return None
@@ -49,10 +56,20 @@ class AccountDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = Account
         fields = [
-            "id", "code", "name", "account_type", "description",
-            "parent", "parent_id", "children",
-            "tax_code_default", "is_bank",
-            "is_system", "is_active", "created_at", "updated_at",
+            "id",
+            "code",
+            "name",
+            "account_type",
+            "description",
+            "parent",
+            "parent_id",
+            "children",
+            "tax_code_default",
+            "is_bank",
+            "is_system",
+            "is_active",
+            "created_at",
+            "updated_at",
             "balance",
         ]
         read_only_fields = ["id", "is_system", "created_at", "updated_at", "balance"]
@@ -60,15 +77,14 @@ class AccountDetailSerializer(serializers.ModelSerializer):
     def get_balance(self, obj: Account) -> str:
         """Get account balance."""
         from .services import AccountService
+
         balance = AccountService.get_account_balance(obj.org_id, obj.id)
         return str(balance)
 
     def get_children(self, obj: Account) -> list:
         """Get child accounts."""
         children = Account.objects.filter(parent=obj, is_active=True)
-        return AccountListSerializer(
-            children, many=True, context=self.context
-        ).data
+        return AccountListSerializer(children, many=True, context=self.context).data
 
 
 class AccountCreateSerializer(serializers.Serializer):
@@ -106,6 +122,7 @@ class AccountCreateSerializer(serializers.Serializer):
     def validate_account_type(self, value: str) -> str:
         """Validate account type."""
         from .services import ACCOUNT_TYPE_GROUPS
+
         if value not in ACCOUNT_TYPE_GROUPS:
             valid_types = ", ".join(ACCOUNT_TYPE_GROUPS.keys())
             raise serializers.ValidationError(f"Invalid account type. Valid types: {valid_types}")

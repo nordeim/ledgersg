@@ -165,9 +165,7 @@ class DocumentService:
         # select_related keeps the list O(1) queries.
         # P28/BE-H1: returned LAZY — evaluate inside the request (the
         # RLS tenant context holds there).
-        return queryset.select_related("contact").order_by(
-            "-issue_date", "-document_number"
-        )
+        return queryset.select_related("contact").order_by("-issue_date", "-document_number")
 
     @staticmethod
     def get_document(org_id: UUID, document_id: UUID) -> InvoiceDocument:
@@ -199,9 +197,7 @@ class DocumentService:
                 .prefetch_related(
                     Prefetch(
                         "lines",
-                        queryset=InvoiceLine.objects.select_related(
-                            "account", "tax_code"
-                        ),
+                        queryset=InvoiceLine.objects.select_related("account", "tax_code"),
                     )
                 )
                 .get(id=document_id, org_id=org_id)
@@ -257,9 +253,7 @@ class DocumentService:
         # positive-rate output-tax code on a line is "charging GST".
         org = Organisation.objects.get(id=org_id)
         if lines:
-            DocumentService._validate_gst_registration(
-                org, issue_date, lines
-            )
+            DocumentService._validate_gst_registration(org, issue_date, lines)
 
         # Calculate due date if not provided
         if due_date is None:
@@ -405,9 +399,7 @@ class DocumentService:
             # discounted; the persisted line must match — the server is the
             # authoritative calculator). discount_amount is 4dp; the GST base is
             # the discounted net amount.
-            discount_pct = (
-                money(discount_pct) if discount_pct is not None else Decimal("0.0000")
-            )
+            discount_pct = money(discount_pct) if discount_pct is not None else Decimal("0.0000")
             if discount_pct < 0 or discount_pct > 100:
                 raise ValidationError(
                     f"discount_pct must be between 0 and 100 (got {discount_pct})."
@@ -450,17 +442,17 @@ class DocumentService:
                     org_id=org_id,
                     document=document,
                     line_number=line_number,
-                account=account,
-                description=description.strip(),
-                quantity=quantity,
-                unit_price=unit_price,
-                discount_pct=discount_pct,
-                discount_amount=discount_amount,
-                line_amount=line_amount,
-                gst_amount=gst_amount,
-                total_amount=total_amount,
-                tax_code=tax_code,
-                tax_rate=tax_code.rate or Decimal("0.00"),
+                    account=account,
+                    description=description.strip(),
+                    quantity=quantity,
+                    unit_price=unit_price,
+                    discount_pct=discount_pct,
+                    discount_amount=discount_amount,
+                    line_amount=line_amount,
+                    gst_amount=gst_amount,
+                    total_amount=total_amount,
+                    tax_code=tax_code,
+                    tax_rate=tax_code.rate or Decimal("0.00"),
                     is_bcrs_deposit=is_bcrs_deposit,
                     **kwargs,
                 )
@@ -646,17 +638,13 @@ class DocumentService:
         # both are approved). The lock + post-lock re-check mirror
         # approve_document.
         with transaction.atomic():
-            quote = InvoiceDocument.objects.select_for_update().get(
-                id=quote_id, org_id=org_id
-            )
+            quote = InvoiceDocument.objects.select_for_update().get(id=quote_id, org_id=org_id)
 
             if quote.document_type != "SALES_QUOTE":
                 raise ValidationError("Only quotes can be converted to invoices.")
 
             if quote.status not in ["DRAFT", "SENT"]:
-                raise ValidationError(
-                    f"Cannot convert quote in status '{quote.status}'."
-                )
+                raise ValidationError(f"Cannot convert quote in status '{quote.status}'.")
             # Get lines from quote
             lines = []
             for line in quote.lines.all():
@@ -755,13 +743,11 @@ class DocumentService:
             )
         if org.gst_reg_date and issue_date < org.gst_reg_date:
             raise ValidationError(
-                f"Cannot charge GST before the GST registration date "
-                f"({org.gst_reg_date})."
+                f"Cannot charge GST before the GST registration date ({org.gst_reg_date})."
             )
         if getattr(org, "gst_dereg_date", None) and issue_date > org.gst_dereg_date:
             raise ValidationError(
-                f"Cannot charge GST after the GST deregistration date "
-                f"({org.gst_dereg_date})."
+                f"Cannot charge GST after the GST deregistration date ({org.gst_dereg_date})."
             )
 
     @staticmethod
@@ -818,9 +804,7 @@ class DocumentService:
                 )
 
             if original.status == "VOID":
-                raise ValidationError(
-                    "Cannot issue a credit note against a VOID document."
-                )
+                raise ValidationError("Cannot issue a credit note against a VOID document.")
 
             # Cumulative cap: existing approved-or-better credit notes against
             # the original + this one's gross total (incl. GST).
@@ -925,6 +909,7 @@ class DocumentService:
             user_id: User ID performing the action
         """
         from apps.journal.services.journal_service import JournalService
+
         JournalService.post_invoice(org_id, document, user_id)
 
     @staticmethod
@@ -940,6 +925,7 @@ class DocumentService:
             user_id: User ID performing the action
         """
         from apps.journal.services.journal_service import JournalService
+
         JournalService.void_document_entry(org_id, document, user_id)
 
     @staticmethod
@@ -1060,9 +1046,7 @@ class DocumentService:
                     "instead, or unallocate the payments first."
                 )
             if document.status not in ["DRAFT", "SENT", "APPROVED", "OVERDUE", "PARTIALLY_PAID"]:
-                raise ValidationError(
-                    f"Cannot void document with status '{document.status}'."
-                )
+                raise ValidationError(f"Cannot void document with status '{document.status}'.")
 
             # P8/G-3: voiding must never orphan payment allocations — the
             # allocation service owns them; refuse until they are released.
@@ -1244,7 +1228,9 @@ class DocumentService:
         # eager mode keeps the synchronous contract the tests pin.
         queue_task(
             send_invoice_email_task,
-            str(org_id), str(document_id), to_emails,
+            str(org_id),
+            str(document_id),
+            to_emails,
             cc=email_data.get("cc") or [],
             bcc=email_data.get("bcc") or [],
         )
@@ -1387,12 +1373,9 @@ class DocumentService:
         # P13/B-10: typed 404 contract — same as send_invoicenow.
         document = DocumentService.get_document(org_id, document_id)
 
-        logs = (
-            PeppolTransmissionLog.objects.filter(
-                org_id=org_id, document_id=document.id
-            )
-            .order_by("-transmitted_at", "-id")
-        )
+        logs = PeppolTransmissionLog.objects.filter(
+            org_id=org_id, document_id=document.id
+        ).order_by("-transmitted_at", "-id")
 
         settings = OrganisationPeppolSettings.objects.filter(org_id=org_id).first()
         if not settings or not settings.is_configured:

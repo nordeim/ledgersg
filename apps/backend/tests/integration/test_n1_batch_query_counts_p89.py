@@ -211,9 +211,7 @@ class TestVoidRecomputeQueryCountP89:
 
     ALLOCATION = 'banking"."payment_allocation'
 
-    def test_void_recompute_is_document_count_independent(
-        self, banking_fx, test_user
-    ):
+    def test_void_recompute_is_document_count_independent(self, banking_fx, test_user):
         from apps.banking.services import PaymentService
 
         org = banking_fx["org"]
@@ -277,21 +275,28 @@ class TestCashPositionQueryCountP89:
 
     PAYMENT = 'banking"."payment'
 
-    def test_cash_position_is_account_count_independent(
-        self, test_organisation, test_user
-    ):
+    def test_cash_position_is_account_count_independent(self, test_organisation, test_user):
         from apps.core.models import Account, BankAccount, Contact, Payment
         from apps.reporting.services.dashboard_service import DashboardService
 
         org = test_organisation
         bank_gl = Account.objects.create(
-            org=org, code="1000", name="Cash at Bank",
-            account_type="ASSET", description="Cash", is_active=True,
+            org=org,
+            code="1000",
+            name="Cash at Bank",
+            account_type="ASSET",
+            description="Cash",
+            is_active=True,
         )
         contact = Contact.objects.create(
-            org=org, contact_type="CUSTOMER", name="P89 Cash Contact",
-            company_name="P89 Cash Contact", email="p89-cash@example.com",
-            is_customer=True, is_supplier=False, payment_terms_days=30,
+            org=org,
+            contact_type="CUSTOMER",
+            name="P89 Cash Contact",
+            company_name="P89 Cash Contact",
+            email="p89-cash@example.com",
+            is_customer=True,
+            is_supplier=False,
+            payment_terms_days=30,
         )
         # THREE accounts — the N that must not multiply
         accounts = [
@@ -359,9 +364,7 @@ class TestDocumentSummaryQueryCountP89:
 
     DOCUMENT = 'invoicing"."document'
 
-    def test_summary_query_count_is_bounded(
-        self, auth_client, test_organisation
-    ):
+    def test_summary_query_count_is_bounded(self, auth_client, test_organisation):
         from apps.core.models import InvoiceDocument
         from tests.conftest import create_test_contact
 

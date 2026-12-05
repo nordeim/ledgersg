@@ -21,10 +21,18 @@ class TaxCodeListSerializer(serializers.ModelSerializer):
     class Meta:
         model = TaxCode
         fields = [
-            "id", "code", "name", "rate", "rate_display",
-            "is_gst_charged", "is_active", "is_system",
-            "f5_supply_box", "f5_purchase_box", "f5_tax_box",
-            "effective_from"
+            "id",
+            "code",
+            "name",
+            "rate",
+            "rate_display",
+            "is_gst_charged",
+            "is_active",
+            "is_system",
+            "f5_supply_box",
+            "f5_purchase_box",
+            "f5_tax_box",
+            "effective_from",
         ]
         read_only_fields = ["id"]
 
@@ -47,11 +55,21 @@ class TaxCodeDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = TaxCode
         fields = [
-            "id", "code", "name", "rate", "is_gst_charged",
-            "description", "is_active", "is_system",
-            "f5_supply_box", "f5_purchase_box", "f5_tax_box",
-            "effective_from", "effective_to",
-            "created_at", "updated_at"
+            "id",
+            "code",
+            "name",
+            "rate",
+            "is_gst_charged",
+            "description",
+            "is_active",
+            "is_system",
+            "f5_supply_box",
+            "f5_purchase_box",
+            "f5_tax_box",
+            "effective_from",
+            "effective_to",
+            "created_at",
+            "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
@@ -65,10 +83,7 @@ class TaxCodeCreateSerializer(serializers.Serializer):
 
     code = serializers.CharField(max_length=10)
     name = serializers.CharField(max_length=100)
-    rate = serializers.DecimalField(
-        max_digits=5, decimal_places=4,
-        required=False, allow_null=True
-    )
+    rate = serializers.DecimalField(max_digits=5, decimal_places=4, required=False, allow_null=True)
     is_gst_charged = serializers.BooleanField()
     description = serializers.CharField(max_length=500, required=False, allow_blank=True)
     f5_supply_box = serializers.IntegerField(required=False, allow_null=True)
@@ -95,10 +110,7 @@ class TaxCodeUpdateSerializer(serializers.Serializer):
     """Serializer for updating a tax code."""
 
     name = serializers.CharField(max_length=100, required=False)
-    rate = serializers.DecimalField(
-        max_digits=5, decimal_places=4,
-        required=False, allow_null=True
-    )
+    rate = serializers.DecimalField(max_digits=5, decimal_places=4, required=False, allow_null=True)
     description = serializers.CharField(max_length=500, required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)
 
@@ -109,9 +121,7 @@ class TaxCodeUpdateSerializer(serializers.Serializer):
     def validate_rate(self, value: Decimal) -> Decimal:
         """Validate GST rate."""
         if value is not None and (value < 0 or value > 1):
-            raise serializers.ValidationError(
-                "Rate must be between 0 and 1 (e.g., 0.09 for 9%)."
-            )
+            raise serializers.ValidationError("Rate must be between 0 and 1 (e.g., 0.09 for 9%).")
         return value
 
 
@@ -136,22 +146,13 @@ class GSTCalculationRequestSerializer(serializers.Serializer):
         allow_null=True,
         help_text="Resolve the rate in force on this date (default: today).",
     )
-    rate = serializers.DecimalField(
-        max_digits=5, decimal_places=4,
-        required=False, allow_null=True
-    )
+    rate = serializers.DecimalField(max_digits=5, decimal_places=4, required=False, allow_null=True)
     is_bcrs_deposit = serializers.BooleanField(default=False)
 
     def validate(self, data):
         """Validate that either a tax code or an explicit rate is provided."""
-        if (
-            not data.get("tax_code")
-            and not data.get("tax_code_id")
-            and data.get("rate") is None
-        ):
-            raise serializers.ValidationError(
-                "Either tax_code or rate must be provided."
-            )
+        if not data.get("tax_code") and not data.get("tax_code_id") and data.get("rate") is None:
+            raise serializers.ValidationError("Either tax_code or rate must be provided.")
         return data
 
 
@@ -174,8 +175,7 @@ class DocumentGSTCalculationSerializer(serializers.Serializer):
 
     lines = LineGSTCalculationSerializer(many=True)
     default_rate = serializers.DecimalField(
-        max_digits=5, decimal_places=4,
-        required=False, default=Decimal("0.09")
+        max_digits=5, decimal_places=4, required=False, default=Decimal("0.09")
     )
     # P96/A10: the date the document is (or will be) issued — the rate
     # resolution basis. Absent means TODAY (the preview's natural date).
@@ -191,8 +191,14 @@ class GSTReturnListSerializer(serializers.ModelSerializer):
     class Meta:
         model = GSTReturn
         fields = [
-            "id", "return_type", "period_start", "period_end",
-            "filing_due_date", "status", "days_until_due", "net_gst",
+            "id",
+            "return_type",
+            "period_start",
+            "period_end",
+            "filing_due_date",
+            "status",
+            "days_until_due",
+            "net_gst",
         ]
 
     def get_days_until_due(self, obj: GSTReturn) -> int:
@@ -215,11 +221,20 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = GSTReturn
         fields = [
-            "id", "return_type", "period_start", "period_end",
-            "filing_due_date", "status", "notes",
-            "boxes", "filing",
-            "computed_at", "reviewed_at", "filed_at",
-            "created_at", "updated_at",
+            "id",
+            "return_type",
+            "period_start",
+            "period_end",
+            "filing_due_date",
+            "status",
+            "notes",
+            "boxes",
+            "filing",
+            "computed_at",
+            "reviewed_at",
+            "filed_at",
+            "created_at",
+            "updated_at",
         ]
 
     def get_boxes(self, obj: GSTReturn) -> dict:
@@ -267,9 +282,7 @@ class GSTReturnFileSerializer(serializers.Serializer):
     # P14/H-05b: REQUIRED (>= 10 chars at the service layer) whenever box
     # overrides are present — the evidence trail for filed figures that
     # diverge from the computed subledger.
-    override_reason = serializers.CharField(
-        max_length=500, required=False, allow_blank=True
-    )
+    override_reason = serializers.CharField(max_length=500, required=False, allow_blank=True)
 
 
 class GSTReturnAmendSerializer(serializers.Serializer):

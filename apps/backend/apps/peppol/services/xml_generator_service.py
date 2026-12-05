@@ -199,9 +199,7 @@ class XMLGeneratorService:
         # service-created document always carries it; the guarded emission
         # keeps hand-built payloads reference-free.
         if mapped_data.get("billing_reference"):
-            billing_reference = self._create_billing_reference(
-                mapped_data["billing_reference"]
-            )
+            billing_reference = self._create_billing_reference(mapped_data["billing_reference"])
             credit_note.append(billing_reference)
 
         # Supplier (AccountingSupplierParty)
@@ -226,9 +224,7 @@ class XMLGeneratorService:
 
         # Monetary Totals
         if mapped_data.get("monetary_totals"):
-            monetary_total = self._create_monetary_total(
-                mapped_data["monetary_totals"], currency
-            )
+            monetary_total = self._create_monetary_total(mapped_data["monetary_totals"], currency)
             credit_note.append(monetary_total)
 
         # Credit Note Lines — the UBL 2.1 CreditNoteLine (CreditedQuantity),
@@ -445,9 +441,7 @@ class XMLGeneratorService:
         document_id = etree.SubElement(document_reference, f"{{{self.NAMESPACE_CBC}}}ID")
         document_id.text = reference_data.get("id")
         if reference_data.get("issue_date"):
-            issue_date = etree.SubElement(
-                document_reference, f"{{{self.NAMESPACE_CBC}}}IssueDate"
-            )
+            issue_date = etree.SubElement(document_reference, f"{{{self.NAMESPACE_CBC}}}IssueDate")
             issue_date.text = reference_data["issue_date"]
         return reference
 

@@ -48,15 +48,20 @@ def _mapped_data(doc_type: str = "CREDIT_NOTE", currency: str = "SGD") -> dict:
         "document_type": doc_type,
         "currency": currency,
         "tax_currency": currency,
-        "supplier": {"name": "P37 Supplier Pte Ltd", "uen": "202312345A",
-                     "address": {"country": "SG"}},
-        "customer": {"name": "P37 Customer Corp", "uen": "202398765B",
-                     "address": {"country": "SG"}},
+        "supplier": {
+            "name": "P37 Supplier Pte Ltd",
+            "uen": "202312345A",
+            "address": {"country": "SG"},
+        },
+        "customer": {
+            "name": "P37 Customer Corp",
+            "uen": "202398765B",
+            "address": {"country": "SG"},
+        },
         "payment_terms": {"payment_due_date": "2026-12-28"},
         "tax_totals": {
             "tax_categories": [
-                {"category": "S", "rate": 0.09,
-                 "taxable_amount": "1000.00", "tax_amount": "90.00"}
+                {"category": "S", "rate": 0.09, "taxable_amount": "1000.00", "tax_amount": "90.00"}
             ],
             "total_tax_amount": "90.00",
         },
@@ -131,8 +136,7 @@ class TestSchematronReferencePattern:
     def test_credit_note_with_reference_passes(self):
         """The honest shape — the reference carried — validates clean."""
         mapped = _mapped_data()
-        mapped["billing_reference"] = {"id": "INV-ORIG-001",
-                                       "issue_date": "2026-11-01"}
+        mapped["billing_reference"] = {"id": "INV-ORIG-001", "issue_date": "2026-11-01"}
         result = _validate_credit_note(_generate_credit_note_xml(mapped))
         assert result["schema_errors"] == []
         assert result["schematron_errors"] == []
@@ -144,9 +148,11 @@ class TestSchematronReferencePattern:
         mapped = _mapped_data(doc_type="INVOICE")
         mapped["document_id"] = "INV-P37-001"
         result = _validate_invoice(
-            __import__("apps.peppol.services.xml_generator_service",
-                       fromlist=["XMLGeneratorService"])
-            .XMLGeneratorService().generate_invoice_xml(mapped)
+            __import__(
+                "apps.peppol.services.xml_generator_service", fromlist=["XMLGeneratorService"]
+            )
+            .XMLGeneratorService()
+            .generate_invoice_xml(mapped)
         )
         assert result["is_valid"] is True
 
@@ -160,8 +166,7 @@ class TestGeneratorEmission:
         is absent — the mapper key did not exist and the generator
         emitted nothing)."""
         mapped = _mapped_data()
-        mapped["billing_reference"] = {"id": "INV-ORIG-001",
-                                       "issue_date": "2026-11-01"}
+        mapped["billing_reference"] = {"id": "INV-ORIG-001", "issue_date": "2026-11-01"}
         root = etree.fromstring(_generate_credit_note_xml(mapped).encode("utf-8"))
         ref_id = root.find("cac:BillingReference/cac:InvoiceDocumentReference/cbc:ID", NS)
         assert ref_id is not None, "the BillingReference must be emitted"
@@ -171,12 +176,9 @@ class TestGeneratorEmission:
         """cbc:IssueDate carries the original invoice's issue date (the
         IRAS 'number AND date' requirement — both halves)."""
         mapped = _mapped_data()
-        mapped["billing_reference"] = {"id": "INV-ORIG-001",
-                                       "issue_date": "2026-11-01"}
+        mapped["billing_reference"] = {"id": "INV-ORIG-001", "issue_date": "2026-11-01"}
         root = etree.fromstring(_generate_credit_note_xml(mapped).encode("utf-8"))
-        ref_date = root.find(
-            "cac:BillingReference/cac:InvoiceDocumentReference/cbc:IssueDate", NS
-        )
+        ref_date = root.find("cac:BillingReference/cac:InvoiceDocumentReference/cbc:IssueDate", NS)
         assert ref_date is not None
         assert ref_date.text == "2026-11-01"
 
@@ -184,8 +186,7 @@ class TestGeneratorEmission:
         """The UBL 2.1 element order: BillingReference sits before
         AccountingSupplierParty (after the cbc header block)."""
         mapped = _mapped_data()
-        mapped["billing_reference"] = {"id": "INV-ORIG-001",
-                                       "issue_date": "2026-11-01"}
+        mapped["billing_reference"] = {"id": "INV-ORIG-001", "issue_date": "2026-11-01"}
         root = etree.fromstring(_generate_credit_note_xml(mapped).encode("utf-8"))
         children = list(root)
         tags = [etree.QName(c).localname for c in children]
@@ -203,8 +204,7 @@ class TestMapperTruth:
     """The mapper threads the DB's related_document into the payload."""
 
     @staticmethod
-    def _invoice_mock(document_type="SALES_CREDIT_NOTE",
-                      with_reference=True):
+    def _invoice_mock(document_type="SALES_CREDIT_NOTE", with_reference=True):
         class _Addr:
             def __init__(self, **kw):
                 self.__dict__.update(kw)
@@ -223,8 +223,17 @@ class TestMapperTruth:
             peppol_id = "0195:1234567890-UEN"
 
         class _Line:
-            def __init__(self, line_number, line_amount, gst_amount,
-                         quantity, unit_price, description, tax_code, tax_rate):
+            def __init__(
+                self,
+                line_number,
+                line_amount,
+                gst_amount,
+                quantity,
+                unit_price,
+                description,
+                tax_code,
+                tax_rate,
+            ):
                 self.line_number = line_number
                 self.line_amount = Decimal(line_amount)
                 self.gst_amount = Decimal(gst_amount)
@@ -257,8 +266,7 @@ class TestMapperTruth:
             @staticmethod
             def all():
                 return [
-                    _Line(1, "1000.00", "90.00", "10", "100.00",
-                          "P37 service", _TaxCode(), "0.09")
+                    _Line(1, "1000.00", "90.00", "10", "100.00", "P37 service", _TaxCode(), "0.09")
                 ]
 
         class _Original:
@@ -284,8 +292,7 @@ class TestMapperTruth:
         invoice = _Invoice()
         invoice.document_type = document_type
         invoice.related_document_id = (
-            uuid.UUID("12345678-1234-5678-1234-567812345678")
-            if with_reference else None
+            uuid.UUID("12345678-1234-5678-1234-567812345678") if with_reference else None
         )
         invoice.related_document = _Original() if with_reference else None
         return invoice

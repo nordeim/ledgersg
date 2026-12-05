@@ -34,10 +34,17 @@ pytestmark = pytest.mark.django_db
 
 OWNER = dict.fromkeys(
     (
-        "can_manage_org", "can_manage_users", "can_manage_coa",
-        "can_create_invoices", "can_approve_invoices", "can_void_invoices",
-        "can_create_journals", "can_manage_banking", "can_file_gst",
-        "can_view_reports", "can_export_data",
+        "can_manage_org",
+        "can_manage_users",
+        "can_manage_coa",
+        "can_create_invoices",
+        "can_approve_invoices",
+        "can_void_invoices",
+        "can_create_journals",
+        "can_manage_banking",
+        "can_file_gst",
+        "can_view_reports",
+        "can_export_data",
     ),
     True,
 )
@@ -55,12 +62,14 @@ def _org(user: AppUser, role_flags: dict = OWNER, role_name: str = "Owner"):
         base_currency="SGD",
         is_active=True,
     )
-    role = Role.objects.create(
-        org=org, name=role_name, description="P88 roles probe", **role_flags
-    )
+    role = Role.objects.create(org=org, name=role_name, description="P88 roles probe", **role_flags)
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=datetime.now(), accepted_at=datetime.now(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=datetime.now(),
+        accepted_at=datetime.now(),
     )
     return org, role
 
@@ -88,9 +97,7 @@ class TestRolesList:
         admin = _user(f"p88-roles-{uuid.uuid4().hex[:8]}@example.com")
         org, owner_role = _org(admin)
         # a system role (org IS NULL) — the kind invite_member accepts
-        system_role = Role.objects.create(
-            org=None, name="P88 System Viewer", **MEMBER_NO_MANAGE
-        )
+        system_role = Role.objects.create(org=None, name="P88 System Viewer", **MEMBER_NO_MANAGE)
         # a second org-scoped role of THIS org
         clerk = Role.objects.create(org=org, name="P88 Clerk", **MEMBER_NO_MANAGE)
         # another org's role — must NOT leak
@@ -111,12 +118,23 @@ class TestRolesList:
         # the RoleSerializer shape (the same serializer the roster rows carry)
         row = next(x for x in body["results"] if x["name"] == system_role.name)
         assert set(row.keys()) == {
-            "id", "name", "description",
-            "can_manage_org", "can_manage_users", "can_manage_coa",
-            "can_create_invoices", "can_approve_invoices",
-            "can_void_invoices", "can_create_journals",
-            "can_manage_banking", "can_file_gst", "can_view_reports",
-            "can_export_data", "is_system", "created_at", "updated_at",
+            "id",
+            "name",
+            "description",
+            "can_manage_org",
+            "can_manage_users",
+            "can_manage_coa",
+            "can_create_invoices",
+            "can_approve_invoices",
+            "can_void_invoices",
+            "can_create_journals",
+            "can_manage_banking",
+            "can_file_gst",
+            "can_view_reports",
+            "can_export_data",
+            "is_system",
+            "created_at",
+            "updated_at",
         }
         assert row["can_manage_users"] is False
         assert row["id"] == str(system_role.id)
@@ -127,12 +145,13 @@ class TestRolesList:
         admin = _user(f"p88-viewer-{uuid.uuid4().hex[:8]}@example.com")
         org, _ = _org(admin)
         viewer = _user("p88-viewer-member@example.com")
-        viewer_role = Role.objects.create(
-            org=org, name="P88 Viewer", **MEMBER_NO_MANAGE
-        )
+        viewer_role = Role.objects.create(org=org, name="P88 Viewer", **MEMBER_NO_MANAGE)
         UserOrganisation.objects.create(
-            user=viewer, org=org, role=viewer_role,
-            invited_at=datetime.now(), accepted_at=datetime.now(),
+            user=viewer,
+            org=org,
+            role=viewer_role,
+            invited_at=datetime.now(),
+            accepted_at=datetime.now(),
         )
         r = _client(viewer).get(f"/api/v1/{org.id}/roles/")
         assert r.status_code == status.HTTP_200_OK
@@ -164,8 +183,11 @@ class TestRolesList:
         org, role = _org(admin)
         pending = _user("p88-roles-pending@example.com")
         UserOrganisation.objects.create(
-            user=pending, org=org, role=role,
-            invited_at=datetime.now(), accepted_at=None,
+            user=pending,
+            org=org,
+            role=role,
+            invited_at=datetime.now(),
+            accepted_at=None,
         )
         r = _client(pending).get(f"/api/v1/{org.id}/roles/")
         assert r.status_code in (

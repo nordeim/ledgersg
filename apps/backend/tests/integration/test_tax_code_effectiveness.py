@@ -144,17 +144,13 @@ class TestListEndpointEffectiveFilter:
         assert len(sr_rows) == 1
         assert Decimal(str(sr_rows[0]["rate"])) == Decimal("0.0800")
 
-    def test_list_orders_newest_rate_first_within_code(
-        self, auth_client, test_organisation
-    ):
+    def test_list_orders_newest_rate_first_within_code(self, auth_client, test_organisation):
         _seed_sr_history(test_organisation)
 
         response = auth_client.get(f"/api/v1/{test_organisation.id}/gst/tax-codes/")
 
         assert response.status_code == status.HTTP_200_OK
-        sr_rows = [
-            row for row in response.data["results"] if row["code"] == "SR"
-        ]
+        sr_rows = [row for row in response.data["results"] if row["code"] == "SR"]
         sr_rates = [Decimal(str(row["rate"])) for row in sr_rows]
         # Contract: org-scoped rows first (newest -> oldest), then system
         # rows (newest -> oldest) — the schema seed supplies the system
@@ -166,9 +162,7 @@ class TestListEndpointEffectiveFilter:
 
 
 class TestCalculateEndpointRateResolution:
-    def test_calculates_with_rate_in_force_on_document_date(
-        self, auth_client, test_organisation
-    ):
+    def test_calculates_with_rate_in_force_on_document_date(self, auth_client, test_organisation):
         _seed_sr_history(test_organisation)
 
         response = auth_client.post(
@@ -185,9 +179,7 @@ class TestCalculateEndpointRateResolution:
         assert response.data["rate"] == "0.0800"
         assert response.data["gst_amount"] == "8.00"
 
-    def test_unknown_code_is_404_not_silent_fallback(
-        self, auth_client, test_organisation
-    ):
+    def test_unknown_code_is_404_not_silent_fallback(self, auth_client, test_organisation):
         response = auth_client.post(
             f"/api/v1/{test_organisation.id}/gst/calculate/",
             {"amount": "100.00", "tax_code": "NOPE"},
@@ -196,9 +188,7 @@ class TestCalculateEndpointRateResolution:
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
-    def test_legacy_tax_code_id_field_still_accepted(
-        self, auth_client, test_organisation
-    ):
+    def test_legacy_tax_code_id_field_still_accepted(self, auth_client, test_organisation):
         """The deprecated tax_code_id field (holding a code) keeps working."""
         _seed_sr_history(test_organisation)
 
@@ -227,9 +217,7 @@ class TestAddLineEffectiveness:
             issue_date=issue_date,
         )
 
-    def test_stale_tax_code_rejected_for_document_date(
-        self, test_organisation, test_accounts
-    ):
+    def test_stale_tax_code_rejected_for_document_date(self, test_organisation, test_accounts):
         rows = _seed_sr_history(test_organisation)
         document = self._document(test_organisation, date(2026, 11, 21))
 
@@ -244,9 +232,7 @@ class TestAddLineEffectiveness:
                 tax_code_id=rows["old"].id,
             )
 
-    def test_effective_tax_code_snapshots_its_rate(
-        self, test_organisation, test_accounts
-    ):
+    def test_effective_tax_code_snapshots_its_rate(self, test_organisation, test_accounts):
         rows = _seed_sr_history(test_organisation)
         document = self._document(test_organisation, date(2026, 11, 21))
 

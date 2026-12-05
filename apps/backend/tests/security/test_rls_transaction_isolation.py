@@ -125,8 +125,7 @@ class TestRLSTransactionScoping(TransactionTestCase):
         TenantContextMiddleware(view)(request)
 
         assert seen["org_id"] in (None, ""), (
-            "Unauthenticated requests must not leak an org context; "
-            f"got {seen['org_id']!r}"
+            f"Unauthenticated requests must not leak an org context; got {seen['org_id']!r}"
         )
 
     def test_cross_org_access_denied(self):
@@ -168,12 +167,8 @@ class TestRLSTransactionScoping(TransactionTestCase):
 
         org_b = _make_org("RLS Org C")
         self._orgs.append(org_b)
-        Contact.objects.create(
-            org=self.org, contact_type="CUSTOMER", name="Org A contact"
-        )
-        Contact.objects.create(
-            org=org_b, contact_type="CUSTOMER", name="Org B contact"
-        )
+        Contact.objects.create(org=self.org, contact_type="CUSTOMER", name="Org A contact")
+        Contact.objects.create(org=org_b, contact_type="CUSTOMER", name="Org B contact")
 
         db = settings.DATABASES["default"]
         # The schema (§15) provisions ledgersg_app with a placeholder
@@ -193,14 +188,12 @@ class TestRLSTransactionScoping(TransactionTestCase):
                 )
                 rows = conn.execute("SELECT count(*) FROM invoicing.contact").fetchone()
                 assert rows[0] == 1, (
-                    "RLS must restrict the app role to the current org's rows; "
-                    f"got {rows[0]} rows"
+                    f"RLS must restrict the app role to the current org's rows; got {rows[0]} rows"
                 )
             # Outside the transaction the setting is gone: deny-all
             rows = conn.execute("SELECT count(*) FROM invoicing.contact").fetchone()
             assert rows[0] == 0, (
-                "Without an org context the app role must see no tenant rows; "
-                f"got {rows[0]} rows"
+                f"Without an org context the app role must see no tenant rows; got {rows[0]} rows"
             )
         finally:
             conn.close()

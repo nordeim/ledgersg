@@ -120,6 +120,7 @@ def test_rls_sql_injection_protection(auth_client, test_organisation):
 
     # And the table must still exist
     from django.db import connection
+
     with connection.cursor() as cursor:
         cursor.execute("SELECT to_regclass('core.organisation')")
         assert cursor.fetchone()[0] is not None

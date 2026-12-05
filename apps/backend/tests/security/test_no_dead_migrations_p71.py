@@ -68,8 +68,7 @@ def _local_apps_from_source(source: str) -> list[str]:
         ):
             elts = getattr(node.value, "elts", [])
             return [
-                e.value for e in elts
-                if isinstance(e, ast.Constant) and isinstance(e.value, str)
+                e.value for e in elts if isinstance(e, ast.Constant) and isinstance(e.value, str)
             ]
     return []
 
@@ -87,13 +86,11 @@ def _app_module_root(app: str, backend_root: Path = BACKEND_ROOT) -> Path:
     return backend_root / Path(*app.split("."))
 
 
-def _migrations_dirs(backend_root: Path = BACKEND_ROOT,
-                     apps: list[str] | None = None) -> list[str]:
+def _migrations_dirs(backend_root: Path = BACKEND_ROOT, apps: list[str] | None = None) -> list[str]:
     """LOCAL apps that ship a migrations/ directory (any contents)."""
     apps = apps if apps is not None else _local_apps()
     return sorted(
-        app for app in apps
-        if (_app_module_root(app, backend_root) / "migrations").is_dir()
+        app for app in apps if (_app_module_root(app, backend_root) / "migrations").is_dir()
     )
 
 
@@ -102,8 +99,9 @@ def _signals_in_source(source: str, app: str) -> list[str]:
     return [f"{app}:{sig}" for sig in MIGRATION_SIGNALS if sig in source]
 
 
-def _migration_signal_wiring(backend_root: Path = BACKEND_ROOT,
-                              apps: list[str] | None = None) -> list[str]:
+def _migration_signal_wiring(
+    backend_root: Path = BACKEND_ROOT, apps: list[str] | None = None
+) -> list[str]:
     """LOCAL apps whose app-config module registers a pre/post_migrate
     signal handler (the import or the .connect wiring naming either)."""
     apps = apps if apps is not None else _local_apps()
@@ -204,9 +202,7 @@ def test_the_dir_walk_flags_only_apps_that_ship_one(
         ),
     ],
 )
-def test_the_signal_walk_flags_only_the_migration_pair(
-    source: str, expected: list[str]
-) -> None:
+def test_the_signal_walk_flags_only_the_migration_pair(source: str, expected: list[str]) -> None:
     """The signal walk flags exactly pre_migrate/post_migrate wiring in
     an app-config source (synthetic names only)."""
     assert _signals_in_source(source, "SYNTH_CFG_APP") == expected

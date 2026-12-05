@@ -25,7 +25,7 @@ class ContactService:
         is_customer: bool | None = None,
         is_supplier: bool | None = None,
         is_active: bool | None = None,
-        search: str | None = None
+        search: str | None = None,
     ) -> QuerySet[Contact]:
         """
         List contacts for an organisation.
@@ -56,10 +56,10 @@ class ContactService:
 
         if search:
             queryset = queryset.filter(
-                models.Q(name__icontains=search) |
-                models.Q(email__icontains=search) |
-                models.Q(uen__icontains=search) |
-                models.Q(company_name__icontains=search)
+                models.Q(name__icontains=search)
+                | models.Q(email__icontains=search)
+                | models.Q(uen__icontains=search)
+                | models.Q(company_name__icontains=search)
             )
 
         # P24/I1: the id tiebreaker — Postgres tie order is not stable
@@ -103,7 +103,7 @@ class ContactService:
         is_customer: bool = True,
         is_supplier: bool = False,
         payment_terms_days: int = 30,
-        **kwargs
+        **kwargs,
     ) -> Contact:
         """
         Create a new contact.
@@ -151,11 +151,7 @@ class ContactService:
 
         # Determine contact type
         contact_type = (
-            "BOTH"
-            if is_customer and is_supplier
-            else "CUSTOMER"
-            if is_customer
-            else "SUPPLIER"
+            "BOTH" if is_customer and is_supplier else "CUSTOMER" if is_customer else "SUPPLIER"
         )
 
         # P6/F-6: assign default AR/AP control accounts at creation so the
@@ -187,17 +183,13 @@ class ContactService:
             receivable_account=receivable_account,
             payable_account=payable_account,
             is_active=True,
-            **kwargs
+            **kwargs,
         )
 
         return contact
 
     @staticmethod
-    def update_contact(
-        org_id: UUID,
-        contact_id: UUID,
-        **updates
-    ) -> Contact:
+    def update_contact(org_id: UUID, contact_id: UUID, **updates) -> Contact:
         """
         Update contact fields.
 
@@ -243,11 +235,7 @@ class ContactService:
         is_customer = updates.get("is_customer", contact.is_customer)
         is_supplier = updates.get("is_supplier", contact.is_supplier)
         contact.contact_type = (
-            "BOTH"
-            if is_customer and is_supplier
-            else "CUSTOMER"
-            if is_customer
-            else "SUPPLIER"
+            "BOTH" if is_customer and is_supplier else "CUSTOMER" if is_customer else "SUPPLIER"
         )
 
         contact.save()
@@ -271,8 +259,7 @@ class ContactService:
         # value — PAID_PARTIAL matched nothing, so a contact holding a
         # partially-paid invoice could be deactivated)
         open_invoices = InvoiceDocument.objects.filter(
-            contact=contact,
-            status__in=["DRAFT", "SENT", "APPROVED", "PARTIALLY_PAID", "OVERDUE"]
+            contact=contact, status__in=["DRAFT", "SENT", "APPROVED", "PARTIALLY_PAID", "OVERDUE"]
         ).count()
 
         if open_invoices > 0:

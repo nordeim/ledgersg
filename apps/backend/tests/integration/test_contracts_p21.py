@@ -84,9 +84,7 @@ def bank_accounts_fixture(
 
 
 @pytest.fixture
-def void_fixture(
-    test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-):
+def void_fixture(test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period):
     """One approved invoice + one allocated received payment — the
     void_document surface for the cache probes."""
     from tests.conftest import create_test_contact
@@ -180,15 +178,12 @@ class TestListEnvelopeP21:
         assert "data" not in response.data
         assert response.data["count"] >= 1
         assert any(
-            row["org"]["id"] == str(test_organisation.id)
-            for row in response.data["results"]
+            row["org"]["id"] == str(test_organisation.id) for row in response.data["results"]
         )
 
     @pytest.mark.django_db
     def test_trial_balance_uses_results(self, auth_client, test_organisation):
-        response = auth_client.get(
-            f"/api/v1/{test_organisation.id}/journal-entries/trial-balance/"
-        )
+        response = auth_client.get(f"/api/v1/{test_organisation.id}/journal-entries/trial-balance/")
         assert response.status_code == status.HTTP_200_OK
         assert "results" in response.data, response.data
         assert "data" not in response.data
@@ -197,9 +192,7 @@ class TestListEnvelopeP21:
 
     @pytest.mark.django_db
     def test_entry_types_uses_results(self, auth_client, test_organisation):
-        response = auth_client.get(
-            f"/api/v1/{test_organisation.id}/journal-entries/entries/types/"
-        )
+        response = auth_client.get(f"/api/v1/{test_organisation.id}/journal-entries/entries/types/")
         assert response.status_code == status.HTTP_200_OK
         assert "results" in response.data, response.data
         assert "data" not in response.data
@@ -207,9 +200,7 @@ class TestListEnvelopeP21:
 
     @pytest.mark.django_db
     def test_iras_tax_code_info_uses_results(self, auth_client, test_organisation):
-        response = auth_client.get(
-            f"/api/v1/{test_organisation.id}/gst/tax-codes/iras-info/"
-        )
+        response = auth_client.get(f"/api/v1/{test_organisation.id}/gst/tax-codes/iras-info/")
         assert response.status_code == status.HTTP_200_OK
         assert "results" in response.data, response.data
         assert "data" not in response.data
@@ -233,14 +224,11 @@ class TestListEnvelopeP21:
 
 
 class TestBankAccountDefaultLockP21:
-
     @pytest.mark.django_db
     def test_set_default_takes_the_row_lock(self, bank_accounts_fixture):
         fx = bank_accounts_fixture
         real_sfu = BankAccount.objects.select_for_update
-        with patch.object(
-            BankAccount.objects, "select_for_update", wraps=real_sfu
-        ) as spy:
+        with patch.object(BankAccount.objects, "select_for_update", wraps=real_sfu) as spy:
             BankAccountService.set_default(fx["org"].id, fx["accounts"][1].id)
         assert spy.called, (
             "set_default must select_for_update() the org's bank-account rows — "
@@ -262,14 +250,10 @@ class TestBankAccountDefaultLockP21:
             if instance.id == target.id:
                 # T2's committed edit lands mid-T1 (T1 holds no lock
                 # pre-fix, so nothing prevents it).
-                BankAccount.objects.filter(id=instance.id).update(
-                    opening_balance=Decimal("999.00")
-                )
+                BankAccount.objects.filter(id=instance.id).update(opening_balance=Decimal("999.00"))
             return original_save(instance, *args, **kwargs)
 
-        with patch.object(
-            BankAccount, "save", side_effect=racing_save, autospec=True
-        ):
+        with patch.object(BankAccount, "save", side_effect=racing_save, autospec=True):
             BankAccountService.set_default(fx["org"].id, target.id)
 
         target.refresh_from_db()
@@ -292,14 +276,10 @@ class TestBankAccountDefaultLockP21:
         def racing_save(instance, *args, **kwargs):
             captured["update_fields"] = kwargs.get("update_fields")
             if instance.id == target.id:
-                BankAccount.objects.filter(id=instance.id).update(
-                    account_name="T2 rename"
-                )
+                BankAccount.objects.filter(id=instance.id).update(account_name="T2 rename")
             return original_save(instance, *args, **kwargs)
 
-        with patch.object(
-            BankAccount, "save", side_effect=racing_save, autospec=True
-        ):
+        with patch.object(BankAccount, "save", side_effect=racing_save, autospec=True):
             BankAccountService.update(
                 fx["org"].id,
                 target.id,
@@ -315,12 +295,8 @@ class TestBankAccountDefaultLockP21:
     def test_deactivate_takes_the_row_lock(self, bank_accounts_fixture):
         fx = bank_accounts_fixture
         real_sfu = BankAccount.objects.select_for_update
-        with patch.object(
-            BankAccount.objects, "select_for_update", wraps=real_sfu
-        ) as spy:
-            BankAccountService.deactivate(
-                fx["org"].id, fx["accounts"][1].id, user_id=fx["user"].id
-            )
+        with patch.object(BankAccount.objects, "select_for_update", wraps=real_sfu) as spy:
+            BankAccountService.deactivate(fx["org"].id, fx["accounts"][1].id, user_id=fx["user"].id)
         assert spy.called, (
             "deactivate() must select_for_update() its target — the "
             "only-active-account check + the write race the same class"
@@ -333,7 +309,6 @@ class TestBankAccountDefaultLockP21:
 
 
 class TestDashboardCacheCommitTruthP21:
-
     @pytest.mark.django_db
     def test_void_registers_dashboard_invalidation_on_commit(
         self, void_fixture, django_capture_on_commit_callbacks
@@ -368,13 +343,10 @@ class TestDashboardCacheCommitTruthP21:
         with patch.object(DashboardService, "invalidate_dashboard_cache") as spy:
             with django_capture_on_commit_callbacks(execute=False) as callbacks:
                 JournalService.create_entry(
-                    **_manual_entry_kwargs(
-                        fx, (test_accounts["1200"], test_accounts["4000"])
-                    )
+                    **_manual_entry_kwargs(fx, (test_accounts["1200"], test_accounts["4000"]))
                 )
                 assert spy.call_count == 0, (
-                    "the invalidation must not run inside the transaction "
-                    "(BE-P21-M3)"
+                    "the invalidation must not run inside the transaction (BE-P21-M3)"
                 )
             assert callbacks, (
                 "create_entry must register the dashboard invalidation on "
@@ -398,9 +370,7 @@ class TestDashboardCacheCommitTruthP21:
 
         with django_capture_on_commit_callbacks(execute=False) as callbacks:
             JournalService.create_entry(
-                **_manual_entry_kwargs(
-                    fx, (test_accounts["1200"], test_accounts["4000"])
-                )
+                **_manual_entry_kwargs(fx, (test_accounts["1200"], test_accounts["4000"]))
             )
             assert cache.get(balance_key) is not None, (
                 "the account_balance delete must wait for commit — running "
@@ -421,7 +391,6 @@ class TestDashboardCacheCommitTruthP21:
 
 
 class TestInvoicenowSentAtStampP21:
-
     @pytest.mark.django_db
     def test_delivered_transmission_stamps_the_document(self, test_organisation):
         from apps.peppol.models import PeppolTransmissionLog
@@ -471,9 +440,7 @@ class TestInvoicenowSentAtStampP21:
 def _success_result():
     from apps.peppol.services.ap_adapter_base import TransmissionResult
 
-    return TransmissionResult.success(
-        message_id=str(uuid4()), raw_response={"status": "accepted"}
-    )
+    return TransmissionResult.success(message_id=str(uuid4()), raw_response={"status": "accepted"})
 
 
 # ---------------------------------------------------------------------------
@@ -482,7 +449,6 @@ def _success_result():
 
 
 class TestValidateBalance400P21:
-
     @pytest.mark.django_db
     def test_non_numeric_amount_is_a_400(self, auth_client, test_organisation):
         response = auth_client.post(

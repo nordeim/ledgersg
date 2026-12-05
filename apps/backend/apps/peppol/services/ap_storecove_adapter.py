@@ -264,25 +264,19 @@ class StorecoveAdapter(APAdapterBase):
         else:
             scheme, participant = "0195", peppol_id
 
-        document_type_ap = (
-            "CreditNote" if document_type == "SALES_CREDIT_NOTE" else "Invoice"
-        )
+        document_type_ap = "CreditNote" if document_type == "SALES_CREDIT_NOTE" else "Invoice"
 
         payload: dict[str, Any] = {
             "document": {
                 "documentType": document_type_ap,
                 "rawDocumentData": {
                     # the real contract: base64-encoded XML
-                    "document": base64.b64encode(xml_payload.encode("utf-8")).decode(
-                        "ascii"
-                    )
+                    "document": base64.b64encode(xml_payload.encode("utf-8")).decode("ascii")
                 },
             },
             # mandatory in the real contract (unless receiveGuid)
             "legalEntityId": self.legal_entity_id,
-            "routing": {
-                "eIdentifiers": [{"scheme": scheme, "id": participant}]
-            },
+            "routing": {"eIdentifiers": [{"scheme": scheme, "id": participant}]},
         }
         # retry-safe: a Celery retry resubmits the same guid → the AP
         # returns 422 duplicate instead of double-delivering

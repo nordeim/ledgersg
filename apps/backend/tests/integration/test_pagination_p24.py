@@ -57,9 +57,7 @@ def _entry_kwargs(fx, accounts_pair, i):
 
 
 @pytest.fixture
-def pagination_fx(
-    test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-):
+def pagination_fx(test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period):
     """24 ledger lines (12 entries x 2), 5 contacts (2 sharing a name),
     3 invoices, 2 received payments — real pagination fodder."""
     fx = {
@@ -86,9 +84,7 @@ def pagination_fx(
     # 5 contacts; index 0 and 1 share the SAME name (the tiebreaker probe)
     names = ["Acme Trading", "Acme Trading", "Beta Supplies", "Gamma Pte", "Delta Traders"]
     for name in names:
-        ContactService.create_contact(
-            org_id=fx["org"].id, name=name, email="", is_customer=True
-        )
+        ContactService.create_contact(org_id=fx["org"].id, name=name, email="", is_customer=True)
 
     contact = ContactService.create_contact(
         org_id=fx["org"].id, name="Invoice Customer", email="", is_customer=True
@@ -188,9 +184,7 @@ class TestLedgerPaginationP24:
         assert "limit=10" in next_url and "offset=10" in next_url
 
     @pytest.mark.django_db
-    def test_offset_pages_forward_to_the_last_page(
-        self, auth_client, pagination_fx
-    ):
+    def test_offset_pages_forward_to_the_last_page(self, auth_client, pagination_fx):
         """limit=10&offset=20 -> the last 8 rows; next is null;
         previous carries offset=10."""
         response = auth_client.get(_ledger_url(pagination_fx) + "?limit=10&offset=20")
@@ -220,9 +214,7 @@ class TestLedgerPaginationP24:
         seen = []
         offset = 0
         while True:
-            response = auth_client.get(
-                _ledger_url(pagination_fx) + f"?limit=10&offset={offset}"
-            )
+            response = auth_client.get(_ledger_url(pagination_fx) + f"?limit=10&offset={offset}")
             page = response.data["results"]
             seen.extend(row["id"] for row in page)
             if response.data["next"] is None:
@@ -232,15 +224,11 @@ class TestLedgerPaginationP24:
         assert len(set(seen)) == 28, "pagination must not skip or duplicate rows"
 
     @pytest.mark.django_db
-    def test_next_previous_carry_the_callers_filters(
-        self, auth_client, pagination_fx
-    ):
+    def test_next_previous_carry_the_callers_filters(self, auth_client, pagination_fx):
         """The account filter survives into the next/previous URLs —
         paging within a filtered set must not widen it."""
         account_id = str(pagination_fx["accounts"]["1200"].id)
-        response = auth_client.get(
-            _ledger_url(pagination_fx) + f"?limit=5&account_id={account_id}"
-        )
+        response = auth_client.get(_ledger_url(pagination_fx) + f"?limit=5&account_id={account_id}")
         assert response.status_code == status.HTTP_200_OK
         # P47/BE-P47-M2: 14, not 16 — the 12 manual-entry 1200 lines + the
         # 2 payments' bank-side Dr 1200 lines; the unallocated payments'
@@ -296,12 +284,8 @@ class TestOtherListsPaginationP24:
     TOTALS = {"entries": 14, "documents": 3, "contacts": 6, "payments": 2}
 
     @pytest.mark.django_db
-    @pytest.mark.parametrize(
-        "surface", ["entries", "documents", "contacts", "payments"]
-    )
-    def test_limit_slices_and_counts_the_total(
-        self, auth_client, pagination_fx, surface
-    ):
+    @pytest.mark.parametrize("surface", ["entries", "documents", "contacts", "payments"])
+    def test_limit_slices_and_counts_the_total(self, auth_client, pagination_fx, surface):
         url = self.URL_BUILDERS[surface](pagination_fx)
         response = auth_client.get(url + "?limit=1")
         assert response.status_code == status.HTTP_200_OK, response.data
@@ -312,25 +296,17 @@ class TestOtherListsPaginationP24:
         assert "limit=1" in response.data["next"] and "offset=1" in response.data["next"]
 
     @pytest.mark.django_db
-    @pytest.mark.parametrize(
-        "surface", ["entries", "documents", "contacts", "payments"]
-    )
-    def test_unpaginated_envelope_is_unchanged(
-        self, auth_client, pagination_fx, surface
-    ):
+    @pytest.mark.parametrize("surface", ["entries", "documents", "contacts", "payments"])
+    def test_unpaginated_envelope_is_unchanged(self, auth_client, pagination_fx, surface):
         url = self.URL_BUILDERS[surface](pagination_fx)
         response = auth_client.get(url)
         assert response.status_code == status.HTTP_200_OK
-        assert set(response.data.keys()) == {"results", "count"}, (
-            response.data.keys()
-        )
+        assert set(response.data.keys()) == {"results", "count"}, response.data.keys()
         assert response.data["count"] == self.TOTALS[surface]
         assert len(response.data["results"]) == self.TOTALS[surface]
 
     @pytest.mark.django_db
-    @pytest.mark.parametrize(
-        "surface", ["entries", "documents", "contacts", "payments"]
-    )
+    @pytest.mark.parametrize("surface", ["entries", "documents", "contacts", "payments"])
     def test_garbage_limit_is_a_typed_400(self, auth_client, pagination_fx, surface):
         url = self.URL_BUILDERS[surface](pagination_fx)
         response = auth_client.get(url + "?limit=abc")
@@ -346,9 +322,7 @@ class TestOtherListsPaginationP24:
 
 class TestPaginationOrderingP24:
     @pytest.mark.django_db
-    def test_same_name_contacts_page_without_skip_or_dup(
-        self, auth_client, pagination_fx
-    ):
+    def test_same_name_contacts_page_without_skip_or_dup(self, auth_client, pagination_fx):
         """Two contacts share the exact same name; paging limit=1 across
         the set must carry BOTH exactly once (the `id` tiebreaker —
         without it Postgres may return the tie in either order per

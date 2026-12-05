@@ -211,9 +211,7 @@ class TestPeppolPaginationP26:
         assert parse_qs(parsed.query)["limit"] == ["2"]
 
     @pytest.mark.django_db
-    def test_next_is_an_absolute_url_carrying_the_callers_filter(
-        self, auth_client, peppol_fx
-    ):
+    def test_next_is_an_absolute_url_carrying_the_callers_filter(self, auth_client, peppol_fx):
         response = auth_client.get(_url(peppol_fx) + "?status=DELIVERED&limit=1")
         assert response.status_code == status.HTTP_200_OK, response.data
         parsed = urlparse(response.data["next"])
@@ -224,9 +222,7 @@ class TestPeppolPaginationP26:
         assert query["status"] == ["DELIVERED"]  # the filter survives paging
 
     @pytest.mark.django_db
-    def test_the_paginated_mode_still_carries_the_counters(
-        self, auth_client, peppol_fx
-    ):
+    def test_the_paginated_mode_still_carries_the_counters(self, auth_client, peppol_fx):
         response = auth_client.get(_url(peppol_fx) + "?limit=2")
         assert response.status_code == status.HTTP_200_OK, response.data
         assert response.data["pending"] == 2
@@ -234,9 +230,7 @@ class TestPeppolPaginationP26:
         assert response.data["completed"] == 2
 
     @pytest.mark.django_db
-    def test_the_paginated_mode_never_leaks_other_orgs_rows(
-        self, auth_client, peppol_fx
-    ):
+    def test_the_paginated_mode_never_leaks_other_orgs_rows(self, auth_client, peppol_fx):
         response = auth_client.get(_url(peppol_fx) + "?limit=50")
         assert response.status_code == status.HTTP_200_OK, response.data
         assert response.data["count"] == 5
@@ -254,9 +248,7 @@ class TestPeppolPaginationP26:
 
 class TestPeppolUnpaginatedContractP26:
     @pytest.mark.django_db
-    def test_no_limit_returns_the_full_envelope_with_counters(
-        self, auth_client, peppol_fx
-    ):
+    def test_no_limit_returns_the_full_envelope_with_counters(self, auth_client, peppol_fx):
         response = auth_client.get(_url(peppol_fx))
         assert response.status_code == status.HTTP_200_OK, response.data
         body = response.data
@@ -302,9 +294,7 @@ class TestPeppolPagination400sP26:
 
     @pytest.mark.django_db
     def test_huge_offset_is_a_typed_400(self, auth_client, peppol_fx):
-        response = auth_client.get(
-            _url(peppol_fx) + "?limit=1&offset=99999999999999999999"
-        )
+        response = auth_client.get(_url(peppol_fx) + "?limit=1&offset=99999999999999999999")
         assert response.status_code == status.HTTP_400_BAD_REQUEST, (
             f"the huge offset must be a 400, got {response.status_code}"
         )
@@ -345,16 +335,12 @@ class TestPeppolTiebreakerP26:
         assert len(seen) == 5
         assert len(set(seen)) == 5  # no dup
         all_ids = set(
-            PeppolTransmissionLog.objects.filter(
-                org=peppol_fx["org"]
-            ).values_list("id", flat=True)
+            PeppolTransmissionLog.objects.filter(org=peppol_fx["org"]).values_list("id", flat=True)
         )
         assert set(seen) == {str(i) for i in all_ids}  # no skip
 
     @pytest.mark.django_db
-    def test_same_tie_order_is_stable_across_identical_queries(
-        self, auth_client, peppol_fx
-    ):
+    def test_same_tie_order_is_stable_across_identical_queries(self, auth_client, peppol_fx):
         """Two identical paginated queries must return the same order —
         the pre-P26 order (-transmitted_at only) was tie-broken by
         Postgres whim, not contract."""

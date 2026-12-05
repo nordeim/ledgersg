@@ -5,6 +5,7 @@ amount_paid/amount_due per row; the list serializer stopped at
 total_incl, so a UI could not show what is left to settle without
 fetching every document's detail.
 """
+
 from datetime import date
 from decimal import Decimal
 
@@ -18,8 +19,11 @@ from apps.core.models import Contact, InvoiceDocument
 class TestListAmountsP9:
     def test_list_rows_carry_amount_paid_and_due(self, auth_client, test_organisation):
         contact = Contact.objects.create(
-            org=test_organisation, contact_type="CUSTOMER", name="Alloc Customer",
-            is_customer=True, is_active=True,
+            org=test_organisation,
+            contact_type="CUSTOMER",
+            name="Alloc Customer",
+            is_customer=True,
+            is_active=True,
         )
         InvoiceDocument.objects.create(
             org=test_organisation,

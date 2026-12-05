@@ -12,8 +12,7 @@ class AccountSubType(models.Model):
 
     id = models.SmallIntegerField(primary_key=True, db_column="id")
     account_type = models.ForeignKey(
-        "AccountType", on_delete=models.CASCADE,
-        db_column="account_type_id"
+        "AccountType", on_delete=models.CASCADE, db_column="account_type_id"
     )
     code = models.CharField(max_length=30, unique=True, db_column="code")
     name = models.CharField(max_length=80, db_column="name")

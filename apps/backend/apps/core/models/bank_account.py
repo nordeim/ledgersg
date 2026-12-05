@@ -26,15 +26,11 @@ class BankAccount(TenantModel):
     currency = models.CharField(max_length=3, default="SGD", db_column="currency")
 
     # Link to GL Account
-    gl_account = models.ForeignKey(
-        "Account", on_delete=models.PROTECT,
-        db_column="gl_account_id"
-    )
+    gl_account = models.ForeignKey("Account", on_delete=models.PROTECT, db_column="gl_account_id")
 
     # PayNow (Singapore)
     paynow_type = models.CharField(
-        max_length=10, blank=True, db_column="paynow_type",
-        choices=PAYNOW_TYPES
+        max_length=10, blank=True, db_column="paynow_type", choices=PAYNOW_TYPES
     )
     paynow_id = models.CharField(max_length=20, blank=True, db_column="paynow_id")
 
@@ -42,8 +38,7 @@ class BankAccount(TenantModel):
     is_default = models.BooleanField(default=False, db_column="is_default")
     is_active = models.BooleanField(default=True, db_column="is_active")
     opening_balance = models.DecimalField(
-        max_digits=19, decimal_places=4, default=0,
-        db_column="opening_balance"
+        max_digits=19, decimal_places=4, default=0, db_column="opening_balance"
     )
     opening_balance_date = models.DateField(null=True, blank=True, db_column="opening_balance_date")
 

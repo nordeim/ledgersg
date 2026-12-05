@@ -79,7 +79,9 @@ class TestTenantRootPoliciesFailClosedP95(TransactionTestCase):
             password="testpass123",
         )
         UserOrganisation.objects.create(
-            user=self.user, org=self.org, role=self.role,
+            user=self.user,
+            org=self.org,
+            role=self.role,
             accepted_at=timezone.now(),
         )
         self._orgs = [self.org]
@@ -96,9 +98,7 @@ class TestTenantRootPoliciesFailClosedP95(TransactionTestCase):
     def test_null_context_reads_zero_organisation_rows(self):
         conn = _connect_app_role()
         try:
-            rows = conn.execute(
-                "SELECT count(*) FROM core.organisation"
-            ).fetchone()
+            rows = conn.execute("SELECT count(*) FROM core.organisation").fetchone()
             assert rows[0] == 0, (
                 f"With NO tenant context the app role must see ZERO "
                 f"organisation rows — got {rows[0]} (audit A04: the "
@@ -110,9 +110,7 @@ class TestTenantRootPoliciesFailClosedP95(TransactionTestCase):
     def test_null_context_reads_zero_membership_rows(self):
         conn = _connect_app_role()
         try:
-            rows = conn.execute(
-                "SELECT count(*) FROM core.user_organisation"
-            ).fetchone()
+            rows = conn.execute("SELECT count(*) FROM core.user_organisation").fetchone()
             assert rows[0] == 0, (
                 f"With NO tenant context the app role must see ZERO "
                 f"membership rows — got {rows[0]} (audit A04)"
@@ -128,30 +126,23 @@ class TestTenantRootPoliciesFailClosedP95(TransactionTestCase):
                     "SELECT set_config('app.current_user_id', %s, true)",
                     [str(self.user.id)],
                 )
-                rows = conn.execute(
-                    "SELECT org_id FROM core.user_organisation"
-                ).fetchall()
+                rows = conn.execute("SELECT org_id FROM core.user_organisation").fetchall()
                 org_ids = {r[0] for r in rows}
                 assert org_ids == {self.org.id}, (
                     f"The user context must scope the membership read to "
                     f"the caller's own orgs — got {org_ids}"
                 )
                 # the org row itself is readable through the membership
-                org_rows = conn.execute(
-                    "SELECT count(*) FROM core.organisation"
-                ).fetchone()
+                org_rows = conn.execute("SELECT count(*) FROM core.organisation").fetchone()
                 assert org_rows[0] == 1, (
-                    f"The user context must see exactly their own "
-                    f"organisation — got {org_rows[0]}"
+                    f"The user context must see exactly their own organisation — got {org_rows[0]}"
                 )
                 # system roles stay visible (org_id IS NULL), org roles
                 # only through the membership
                 role_rows = conn.execute(
                     "SELECT count(*) FROM core.role WHERE org_id IS NULL"
                 ).fetchone()
-                assert role_rows[0] >= 1, (
-                    "system roles (org_id IS NULL) must stay readable"
-                )
+                assert role_rows[0] >= 1, "system roles (org_id IS NULL) must stay readable"
         finally:
             conn.close()
 
@@ -169,9 +160,7 @@ class TestTenantRootPoliciesFailClosedP95(TransactionTestCase):
                     [str(other.id)],
                 )
                 # a user with NO membership sees no org rows at all
-                rows = conn.execute(
-                    "SELECT count(*) FROM core.organisation"
-                ).fetchone()
+                rows = conn.execute("SELECT count(*) FROM core.organisation").fetchone()
                 assert rows[0] == 0, (
                     "A user context with no memberships must see ZERO "
                     "organisation rows (the membership is the read grant)"
@@ -189,15 +178,13 @@ class TestMiddlewareUserContextOrderingP95:
     def test_user_context_precedes_membership_verification(self):
         from pathlib import Path
 
-        source = Path(
-            settings.BASE_DIR / "common" / "middleware" / "tenant_context.py"
-        ).read_text()
+        source = Path(settings.BASE_DIR / "common" / "middleware" / "tenant_context.py").read_text()
         # the first AUTHENTICATED user-context SET (the parameterised
         # form that carries the caller's id — not the unauthenticated
         # branch's NULL reset) must precede the membership verification.
         call_start = source.index("def __call__")
         body = source[call_start:]
-        user_ctx = body.find('SET LOCAL app.current_user_id = %s')
+        user_ctx = body.find("SET LOCAL app.current_user_id = %s")
         membership = body.find("self._verify_org_membership(")
         assert user_ctx != -1 and membership != -1, (
             "the middleware must set the authenticated user context and "

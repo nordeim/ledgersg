@@ -19,7 +19,8 @@ class Contact(TenantModel):
         ("BOTH", "Both"),
     ]
     contact_type = models.CharField(
-        max_length=10, blank=True,
+        max_length=10,
+        blank=True,
         db_column="contact_type",
         choices=CONTACT_TYPES,
         # P81 (audit M-01): the DB's contact_contact_type_check forbids
@@ -29,10 +30,7 @@ class Contact(TenantModel):
         default="CUSTOMER",
     )
     name = models.CharField(max_length=255, db_column="name")
-    company_name = models.CharField(
-        max_length=255, blank=True,
-        db_column="company_name"
-    )
+    company_name = models.CharField(max_length=255, blank=True, db_column="company_name")
     legal_name = models.CharField(max_length=255, blank=True, db_column="legal_name")
     uen = models.CharField(max_length=20, blank=True, db_column="uen")
     gst_reg_number = models.CharField(max_length=20, blank=True, db_column="gst_reg_number")
@@ -62,21 +60,23 @@ class Contact(TenantModel):
     default_currency = models.CharField(max_length=3, default="SGD", db_column="default_currency")
     payment_terms_days = models.SmallIntegerField(default=30, db_column="payment_terms_days")
     credit_limit = models.DecimalField(
-        max_digits=19, decimal_places=4,
-        null=True, blank=True,
-        db_column="credit_limit"
+        max_digits=19, decimal_places=4, null=True, blank=True, db_column="credit_limit"
     )
     receivable_account = models.ForeignKey(
-        "Account", null=True, blank=True,
+        "Account",
+        null=True,
+        blank=True,
         on_delete=models.SET_NULL,
         db_column="receivable_account_id",
-        related_name="contact_receivable"
+        related_name="contact_receivable",
     )
     payable_account = models.ForeignKey(
-        "Account", null=True, blank=True,
+        "Account",
+        null=True,
+        blank=True,
         on_delete=models.SET_NULL,
         db_column="payable_account_id",
-        related_name="contact_payable"
+        related_name="contact_payable",
     )
 
     # InvoiceNow / Peppol

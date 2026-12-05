@@ -40,8 +40,7 @@ class TestSuggestMatchesRouteContractP18:
         route converter), not a 400 from the view helper."""
         _auth(api_client, test_user)
         url = (
-            f"/api/v1/{test_organisation.id}/banking/"
-            "bank-transactions/not-a-uuid/suggest-matches/"
+            f"/api/v1/{test_organisation.id}/banking/bank-transactions/not-a-uuid/suggest-matches/"
         )
         response = api_client.get(url)
         assert response.status_code == 404, (
@@ -61,9 +60,7 @@ class TestSendEmailStatusGateP18:
         from tests.conftest import create_test_contact, create_test_invoice
 
         contact = create_test_contact(test_organisation, is_customer=True)
-        invoice = create_test_invoice(
-            test_organisation, contact, status="VOID"
-        )
+        invoice = create_test_invoice(test_organisation, contact, status="VOID")
 
         with pytest.raises(ServiceValidationError, match="(?i)status|void"):
             DocumentService.send_email(
@@ -82,9 +79,7 @@ class TestSendEmailStatusGateP18:
         from tests.conftest import create_test_contact, create_test_invoice
 
         contact = create_test_contact(test_organisation, is_customer=True)
-        invoice = create_test_invoice(
-            test_organisation, contact, status="DRAFT"
-        )
+        invoice = create_test_invoice(test_organisation, contact, status="DRAFT")
 
         with pytest.raises(ServiceValidationError, match="(?i)status|draft"):
             DocumentService.send_email(
@@ -133,6 +128,4 @@ class TestReturnPeriodDedupP18:
             start_date=date(2025, 1, 1),
             periods=1,
         )
-        assert created == [], (
-            "the duplicate period must be skipped (no raise, no duplicate row)"
-        )
+        assert created == [], "the duplicate period must be skipped (no raise, no duplicate row)"

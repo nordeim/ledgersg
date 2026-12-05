@@ -49,19 +49,13 @@ def leak_org():
 
 @pytest.fixture
 def leak_user(leak_org):
-    role = Role.objects.create(
-        org=leak_org, name="Owner", can_manage_users=True
-    )
-    user = User.objects.create_user(
-        email="p88-leak@example.com", password="testpass123"
-    )
-    UserOrganisation.objects.create(
-        user=user, org=leak_org, role=role, accepted_at=timezone.now()
-    )
+    role = Role.objects.create(org=leak_org, name="Owner", can_manage_users=True)
+    user = User.objects.create_user(email="p88-leak@example.com", password="testpass123")
+    UserOrganisation.objects.create(user=user, org=leak_org, role=role, accepted_at=timezone.now())
     return user
 
 
-def _org_scoped_request(org) :
+def _org_scoped_request(org):
     factory = RequestFactory()
     request = factory.get(f"/api/v1/{org.id}/roles/")
     # the middleware authenticates via request.user here
@@ -86,8 +80,7 @@ class TestContextvarLeak:
         response = _run_middleware(request, leak_user)
         assert response.status_code == 200
         assert get_current_org_id() is None, (
-            "current_org_id leaked past the request: "
-            f"{get_current_org_id()}"
+            f"current_org_id leaked past the request: {get_current_org_id()}"
         )
 
     def test_tenant_row_saved_after_request_keeps_org_unset(self, leak_org, leak_user):
@@ -101,6 +94,5 @@ class TestContextvarLeak:
         system_role = Role.objects.create(name="P88 Post-Request System")
         system_role.refresh_from_db()
         assert system_role.org_id is None, (
-            "the tenant auto-fill inherited the stale org: "
-            f"{system_role.org_id}"
+            f"the tenant auto-fill inherited the stale org: {system_role.org_id}"
         )

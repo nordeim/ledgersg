@@ -60,8 +60,7 @@ class TestSuperuserBootGuardP95:
         production = _import_production(monkeypatch)
         check = getattr(production, "check_runtime_db_role", None)
         assert check is not None, (
-            "production.py must define check_runtime_db_role (the A05 "
-            "superuser boot guard)"
+            "production.py must define check_runtime_db_role (the A05 superuser boot guard)"
         )
         assert check in set(registry.registered_checks), (
             "the guard must be a registered Django system check (it must "
@@ -73,9 +72,7 @@ class TestSuperuserBootGuardP95:
         import django.db
 
         production = _import_production(monkeypatch)
-        monkeypatch.setattr(
-            django.db, "connection", _FakeConnection(privileged=True)
-        )
+        monkeypatch.setattr(django.db, "connection", _FakeConnection(privileged=True))
         errors = production.check_runtime_db_role(app_configs=None)
         assert errors, "the guard must report an error for a superuser role"
         assert errors[0].id.startswith("ledgersg."), (
@@ -87,9 +84,7 @@ class TestSuperuserBootGuardP95:
         import django.db
 
         production = _import_production(monkeypatch)
-        monkeypatch.setattr(
-            django.db, "connection", _FakeConnection(privileged=True)
-        )
+        monkeypatch.setattr(django.db, "connection", _FakeConnection(privileged=True))
         errors = production.check_runtime_db_role(app_configs=None)
         assert errors, "the guard must also fire for BYPASSRLS roles"
 
@@ -97,9 +92,7 @@ class TestSuperuserBootGuardP95:
         import django.db
 
         production = _import_production(monkeypatch)
-        monkeypatch.setattr(
-            django.db, "connection", _FakeConnection(privileged=False)
-        )
+        monkeypatch.setattr(django.db, "connection", _FakeConnection(privileged=False))
         errors = production.check_runtime_db_role(app_configs=None)
         assert errors == [], (
             "the guard must pass for the least-privilege app role "

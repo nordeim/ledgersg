@@ -15,10 +15,12 @@ def _load_production_settings(monkeypatch, secret):
     monkeypatch.setenv("SECRET_KEY", secret)
     # Clear cached modules so settings re-evaluate with the new env
     import sys
+
     for mod in list(sys.modules):
         if mod.startswith("config.settings"):
             del sys.modules[mod]
     import config.settings.production as prod
+
     importlib.reload(prod)
     return prod
 
@@ -29,9 +31,7 @@ def test_production_rejects_default_secret_key(monkeypatch):
     from django.core.exceptions import ImproperlyConfigured
 
     with pytest.raises(ImproperlyConfigured, match="SECRET_KEY"):
-        _load_production_settings(
-            monkeypatch, "django-insecure-change-in-production"
-        )
+        _load_production_settings(monkeypatch, "django-insecure-change-in-production")
 
 
 def test_production_rejects_short_secret_key(monkeypatch):
@@ -71,6 +71,7 @@ def test_rate_limiting_disabled_in_testing():
 # P6/E-1 — e2e-friendly rate budgets as settings knobs
 # =============================================================================
 
+
 def test_refresh_throttle_is_a_settings_knob():
     """RED for P6/E-1: the refresh endpoint's throttle must be a settings
     knob (base default 20/minute), not a decorator literal — the full e2e
@@ -86,8 +87,7 @@ def test_refresh_throttle_is_a_settings_knob():
     from config import ratelimits
 
     assert callable(getattr(ratelimits, "refresh_ip", None)), (
-        "config.ratelimits must expose the dotted-path callable the "
-        "refresh decorator references"
+        "config.ratelimits must expose the dotted-path callable the refresh decorator references"
     )
 
 
@@ -102,9 +102,7 @@ def test_refresh_view_uses_the_settings_knob():
     assert 'rate="config.ratelimits.refresh_ip"' in source, (
         "refresh_view must use the settings-driven dotted-path rate"
     )
-    assert 'rate="20/minute"' not in source, (
-        "the hardcoded refresh literal must be gone"
-    )
+    assert 'rate="20/minute"' not in source, "the hardcoded refresh literal must be gone"
 
 
 def test_development_raises_refresh_and_anon_budgets():
@@ -133,6 +131,7 @@ def test_base_throttle_posture_unchanged():
 # P11 live gate — the register throttle gets the same settings-knob treatment
 # =============================================================================
 
+
 def test_register_throttle_is_a_settings_knob():
     """RED for the P11 live gate: the register endpoint's throttle must be
     a settings knob (base default 5/hour), not a decorator literal — the
@@ -150,8 +149,7 @@ def test_register_throttle_is_a_settings_knob():
     from config import ratelimits
 
     assert callable(getattr(ratelimits, "register_ip", None)), (
-        "config.ratelimits must expose the dotted-path callable the "
-        "register decorator references"
+        "config.ratelimits must expose the dotted-path callable the register decorator references"
     )
 
 
@@ -166,9 +164,7 @@ def test_register_view_uses_the_settings_knob():
     assert 'rate="config.ratelimits.register_ip"' in source, (
         "register_view must use the settings-driven dotted-path rate"
     )
-    assert 'rate="5/hour"' not in source, (
-        "the hardcoded register literal must be gone"
-    )
+    assert 'rate="5/hour"' not in source, "the hardcoded register literal must be gone"
 
 
 def test_development_raises_register_budget():
@@ -231,6 +227,7 @@ def test_wrap_response_exceptions_map_to_status_codes():
 
 # ── P14/H-9: the service settings module gates its key like production ─────
 
+
 def _load_service_settings(monkeypatch, secret, hosts=None):
     """Import config.settings.service with an overridden SECRET_KEY.
 
@@ -248,8 +245,10 @@ def _load_service_settings(monkeypatch, secret, hosts=None):
         if mod.startswith("config.settings") or mod == "config":
             del sys.modules[mod]
     import config.settings.base as base
+
     importlib.reload(base)
     import config.settings.service as service
+
     importlib.reload(service)
     return service
 

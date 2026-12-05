@@ -43,16 +43,34 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = Path(__file__).resolve().parents[4]
 
 # The reference corpus: the whole backend tree + the repo scripts.
-CORPUS_ROOTS = [BACKEND_ROOT / "apps", BACKEND_ROOT / "common", BACKEND_ROOT / "config",
-                BACKEND_ROOT / "tests", REPO_ROOT / "scripts"]
+CORPUS_ROOTS = [
+    BACKEND_ROOT / "apps",
+    BACKEND_ROOT / "common",
+    BACKEND_ROOT / "config",
+    BACKEND_ROOT / "tests",
+    REPO_ROOT / "scripts",
+]
 
 DUNDER_NAMES = {"__init__", "__str__", "__repr__", "__call__", "__eq__", "__hash__"}
 # Django magic entry points a model/serializer must keep even when no
 # tree reference names them.
 FRAMEWORK_DISPATCH = {
-    "save", "delete", "clean", "clean_fields", "validate", "get_queryset",
-    "get_serializer_class", "perform_create", "perform_update", "perform_destroy",
-    "get_object", "list", "retrieve", "create", "update", "destroy",
+    "save",
+    "delete",
+    "clean",
+    "clean_fields",
+    "validate",
+    "get_queryset",
+    "get_serializer_class",
+    "perform_create",
+    "perform_update",
+    "perform_destroy",
+    "get_object",
+    "list",
+    "retrieve",
+    "create",
+    "update",
+    "destroy",
 }
 
 
@@ -119,8 +137,8 @@ def test_no_dead_service_methods_in_the_services_tree() -> None:
     [
         # a method referenced by a caller elsewhere in the corpus
         (
-            {"get_tax_code_by_code": 1},                 # def sites
-            {"get_tax_code_by_code": 2},                 # corpus tokens
+            {"get_tax_code_by_code": 1},  # def sites
+            {"get_tax_code_by_code": 2},  # corpus tokens
         ),
         # a method referenced MANY times (the live calculation path)
         (

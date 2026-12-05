@@ -259,12 +259,8 @@ class TestGlobalThrottling:
     ):
         """Banking endpoints are subject to user throttling (5/minute)."""
         _flush_rate_limit_keys()
-        monkeypatch.setattr(
-            BankAccountListView, "throttle_classes", [UserRateThrottle]
-        )
-        monkeypatch.setattr(
-            UserRateThrottle, "THROTTLE_RATES", {"user": "5/minute"}
-        )
+        monkeypatch.setattr(BankAccountListView, "throttle_classes", [UserRateThrottle])
+        monkeypatch.setattr(UserRateThrottle, "THROTTLE_RATES", {"user": "5/minute"})
 
         BankAccount.objects.create(
             org=test_organisation,

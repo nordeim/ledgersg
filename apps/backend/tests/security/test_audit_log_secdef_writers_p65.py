@@ -97,8 +97,7 @@ class TestAuditWriteSurfaceShape:
         """
         proconfig = _append_event_proconfig()
         assert proconfig is not None, (
-            "audit.append_event must exist — the SECURITY DEFINER writer "
-            "(the §19 closure)."
+            "audit.append_event must exist — the SECURITY DEFINER writer (the §19 closure)."
         )
         assert AUTH_SEARCH_PATH in (proconfig or []), (
             f"audit.append_event must pin {AUTH_SEARCH_PATH!r} "
@@ -161,9 +160,7 @@ class TestAuditWriteSurfaceBehavior:
         try:
             foreign = str(uuid.uuid4())
             with pytest.raises(InsufficientPrivilege) as excinfo, conn.transaction():
-                conn.execute(
-                    "SELECT set_config('app.current_org_id', %s, true)", (foreign,)
-                )
+                conn.execute("SELECT set_config('app.current_org_id', %s, true)", (foreign,))
                 conn.execute(
                     "INSERT INTO audit.event_log "
                     "(org_id, action, entity_schema, entity_table, entity_id) "
@@ -256,9 +253,7 @@ class TestAppendEventDefinerPath:
         """
         from apps.core.models import UserOrganisation
 
-        membership = UserOrganisation.objects.filter(
-            user=test_user, is_default=True
-        ).first()
+        membership = UserOrganisation.objects.filter(user=test_user, is_default=True).first()
         assert membership is not None, "the fixture must carry a default org"
 
         response = api_client.post(
@@ -302,11 +297,7 @@ class TestAppendEventDefinerPath:
         )
         assert response.status_code == 200, response.content
 
-        row = (
-            AuditEventLog.objects.filter(user_id=user.id, action="LOGIN")
-            .order_by("-id")
-            .first()
-        )
+        row = AuditEventLog.objects.filter(user_id=user.id, action="LOGIN").order_by("-id").first()
         assert row is not None, "the pre-org LOGIN row must land (org NULL)"
         assert row.org_id is None
 

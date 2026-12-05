@@ -25,9 +25,7 @@ class TestInvoicePdfLineRate:
         self, test_organisation, test_accounts, test_tax_codes, test_fiscal_period
     ):
         contact = create_test_contact(test_organisation)
-        invoice = create_test_invoice(
-            test_organisation, contact, issue_date=date(2024, 6, 1)
-        )
+        invoice = create_test_invoice(test_organisation, contact, issue_date=date(2024, 6, 1))
         DocumentService.add_line(
             org_id=test_organisation.id,
             document_id=invoice.id,
@@ -47,9 +45,7 @@ class TestInvoicePdfLineRate:
             tax_code_id=test_tax_codes["ZR"].id,
         )
 
-        context = DocumentService._get_pdf_context(
-            test_organisation.id, invoice.id
-        )
+        context = DocumentService._get_pdf_context(test_organisation.id, invoice.id)
         # the display-rate property (the template's source; the unit pin
         # the dead-contract gate also reads)
         sr_line = invoice.lines.order_by("line_number").first()
@@ -63,21 +59,15 @@ class TestInvoicePdfLineRate:
             "the tax-invoice line must show the code AND the rate — "
             "Reg 11 mixed-rate content (got the bare code instead)"
         )
-        assert "ZR (0%)" in rendered, (
-            "the zero-rated line must carry its treatment visibly"
-        )
+        assert "ZR (0%)" in rendered, "the zero-rated line must carry its treatment visibly"
         # the per-line GST amount column (the mixed-rate evidence)
-        assert "90.00" in rendered, (
-            "the SR line's GST amount must render per line"
-        )
+        assert "90.00" in rendered, "the SR line's GST amount must render per line"
 
     @pytest.mark.django_db
     def test_the_line_table_gains_a_gst_amount_column(self):
         from pathlib import Path
 
-        template = Path(
-            "apps/invoicing/templates/invoicing/invoice_pdf.html"
-        ).read_text()
+        template = Path("apps/invoicing/templates/invoicing/invoice_pdf.html").read_text()
         assert "gst_amount" in template, (
             "the line table must render the per-line GST amount "
             "(the Reg 11 mixed-rate evidence column)"

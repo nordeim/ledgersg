@@ -14,7 +14,6 @@ container start time can forge HS256 JWTs). ALLOWED_HOSTS comes from env
 (the hardcoded wildcard is gone).
 """
 
-
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F403 — the established settings pattern
@@ -40,9 +39,7 @@ from decouple import (  # noqa: E402 — deliberate end-of-file import (Django c
     config as _decouple_config,  # noqa: E402 — the deliberate end-of-file import (Django circular-avoidance)
 )
 
-ALLOWED_HOSTS = _decouple_config(
-    "ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv()
-)
+ALLOWED_HOSTS = _decouple_config("ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv())
 
 # =============================================================================
 # SECRET KEY GATE (P14/H-9 — the production H-06 posture)
@@ -53,7 +50,7 @@ if len(SECRET_KEY) < 50 or SECRET_KEY.startswith(_WEAK_KEY_PREFIXES):
     raise ImproperlyConfigured(
         "SECRET_KEY must be a strong (>=50 char) value in service mode — "
         "it signs HS256 JWTs. Generate one with "
-        "python -c \"import secrets;print(secrets.token_urlsafe(64))\" "
+        'python -c "import secrets;print(secrets.token_urlsafe(64))" '
         "and pass it via the SECRET_KEY environment variable."
     )
 
@@ -62,38 +59,38 @@ if len(SECRET_KEY) < 50 or SECRET_KEY.startswith(_WEAK_KEY_PREFIXES):
 # =============================================================================
 
 LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'formatters': {
-        'verbose': {
-            'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
-            'style': '{',
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "verbose": {
+            "format": "{levelname} {asctime} {module} {process:d} {thread:d} {message}",
+            "style": "{",
         },
-        'simple': {
-            'format': '{levelname} {message}',
-            'style': '{',
-        },
-    },
-    'handlers': {
-        'console': {
-            'class': 'logging.StreamHandler',
-            'formatter': 'verbose',
+        "simple": {
+            "format": "{levelname} {message}",
+            "style": "{",
         },
     },
-    'root': {
-        'handlers': ['console'],
-        'level': 'INFO',
-    },
-    'loggers': {
-        'django': {
-            'handlers': ['console'],
-            'level': 'INFO',
-            'propagate': False,
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "verbose",
         },
-        'apps': {
-            'handlers': ['console'],
-            'level': 'INFO',
-            'propagate': False,
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": "INFO",
+    },
+    "loggers": {
+        "django": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "apps": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
         },
     },
 }

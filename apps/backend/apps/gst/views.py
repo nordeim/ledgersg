@@ -4,7 +4,6 @@ GST views for LedgerSG.
 Tax code management, GST calculation, and GST return filing.
 """
 
-
 from datetime import date as date_type
 from decimal import Decimal
 from uuid import UUID
@@ -75,7 +74,6 @@ class TaxCodeListCreateView(APIView):
             except ValueError as exc:
                 raise ValidationError("effective_on must be an ISO date (YYYY-MM-DD).") from exc
 
-
         tax_codes = TaxCodeService.list_tax_codes(
             org_id=org_id,
             is_active=is_active,
@@ -96,7 +94,6 @@ class TaxCodeListCreateView(APIView):
 
         serializer = TaxCodeCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-
 
         data = serializer.validated_data
         rate = data.get("rate")
@@ -240,9 +237,7 @@ class GSTCalculateView(APIView):
                 as_of=data.get("document_date"),
             )
             if tax_code is None:
-                raise ResourceNotFound(
-                    f"Tax code '{code}' is not in force on the requested date."
-                )
+                raise ResourceNotFound(f"Tax code '{code}' is not in force on the requested date.")
             rate = tax_code.rate
         else:
             rate = Decimal(str(data.get("rate", "0.09")))
@@ -303,9 +298,7 @@ class GSTCalculateDocumentView(APIView):
             if not tax_code_id:
                 resolved_lines.append(line)
                 continue
-            resolved_rate = TaxCodeService.resolve_rate(
-                org_uuid, tax_code_id, issue_date
-            )
+            resolved_rate = TaxCodeService.resolve_rate(org_uuid, tax_code_id, issue_date)
             client_rate = line.get("rate")
             if client_rate is not None and client_rate != resolved_rate:
                 raise ValidationError(
@@ -343,7 +336,6 @@ class GSTReturnListCreateView(APIView):
 
             # P7/F-11: garbage query params are a 400, not an unhandled 500.
             year = parse_int_param(year, "year")
-
 
         returns = GSTReturnService.list_returns(org_id=org_id, status=status_filter, year=year)
 
@@ -577,9 +569,7 @@ class GSTReturnDeadlinesView(APIView):
         from common.query_params import parse_int_param
 
         # P7/F-11 + P8/G-2: garbage or negative lookaheads are a 400.
-        days = parse_int_param(
-            request.query_params.get("days", "30"), "days", min_value=0
-        )
+        days = parse_int_param(request.query_params.get("days", "30"), "days", min_value=0)
 
         deadlines = GSTReturnService.get_upcoming_deadlines(org_id=org_id, days=days)
 

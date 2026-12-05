@@ -57,39 +57,27 @@ class XMLValidationService:
         """Load XSD schemas."""
         # Load Invoice schema
         try:
-            schema_doc = etree.parse(
-                self.INVOICE_SCHEMA_PATH, self._hardened_parser()
-            )
+            schema_doc = etree.parse(self.INVOICE_SCHEMA_PATH, self._hardened_parser())
             self._invoice_schema = etree.XMLSchema(schema_doc)
         except Exception as exc:
             # Schema loading failed — the fail-closed posture at
             # _validate_xsd reports the ABSENCE; this debug line carries
             # the root cause (P59/BE-P59-M4: no silent swallow).
-            logging.getLogger(__name__).debug(
-                "invoice XSD schema load failed: %s", exc
-            )
+            logging.getLogger(__name__).debug("invoice XSD schema load failed: %s", exc)
 
         # Load CreditNote schema
         try:
-            schema_doc = etree.parse(
-                self.CREDIT_NOTE_SCHEMA_PATH, self._hardened_parser()
-            )
+            schema_doc = etree.parse(self.CREDIT_NOTE_SCHEMA_PATH, self._hardened_parser())
             self._credit_note_schema = etree.XMLSchema(schema_doc)
         except Exception as exc:
             # Schema loading failed — same posture as the invoice schema
             # above (fail-closed one level up, root cause here).
-            logging.getLogger(__name__).debug(
-                "credit-note XSD schema load failed: %s", exc
-            )
+            logging.getLogger(__name__).debug("credit-note XSD schema load failed: %s", exc)
 
         # Load the Schematron business-rule schema (P35/BE-P35-H1(b))
         try:
-            sch_doc = etree.parse(
-                self.SCHEMATRON_SCHEMA_PATH, self._hardened_parser()
-            )
-            self._schematron_schema = isoschematron.Schematron(
-                sch_doc, store_report=True
-            )
+            sch_doc = etree.parse(self.SCHEMATRON_SCHEMA_PATH, self._hardened_parser())
+            self._schematron_schema = isoschematron.Schematron(sch_doc, store_report=True)
         except Exception:
             # Load failure -> the fail-closed posture in
             # _validate_schematron reports it, never silence (the P9/S-3
@@ -107,9 +95,7 @@ class XMLValidationService:
             Tuple of (xml_doc, error) where xml_doc is None on error
         """
         try:
-            xml_doc = etree.fromstring(
-                xml_string.encode("utf-8"), self._hardened_parser()
-            )
+            xml_doc = etree.fromstring(xml_string.encode("utf-8"), self._hardened_parser())
             return xml_doc, None
         except etree.XMLSyntaxError as e:
             return None, str(e)
@@ -239,8 +225,7 @@ class XMLValidationService:
         # the XSD but fails a business rule is NOT valid — the transmission
         # must not send it.
         result["is_valid"] = (
-            len(result["schema_errors"]) == 0
-            and len(result["schematron_errors"]) == 0
+            len(result["schema_errors"]) == 0 and len(result["schematron_errors"]) == 0
         )
 
         return result
@@ -295,8 +280,7 @@ class XMLValidationService:
         result["schematron_errors"] = self._validate_schematron(xml_doc)
 
         result["is_valid"] = (
-            len(result["schema_errors"]) == 0
-            and len(result["schematron_errors"]) == 0
+            len(result["schema_errors"]) == 0 and len(result["schematron_errors"]) == 0
         )
 
         return result

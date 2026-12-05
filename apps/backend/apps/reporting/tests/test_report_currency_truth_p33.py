@@ -34,16 +34,28 @@ def _make_usd_org_user():
         gst_registered=False,
     )
     role = Role.objects.create(
-        org=org, name="Owner", description="owner",
-        can_view_reports=True, can_manage_org=True,
-        can_create_invoices=True, can_approve_invoices=True,
-        can_void_invoices=True, can_create_journals=True,
-        can_manage_banking=True, can_file_gst=True,
-        can_manage_users=True, can_manage_coa=True, can_export_data=True,
+        org=org,
+        name="Owner",
+        description="owner",
+        can_view_reports=True,
+        can_manage_org=True,
+        can_create_invoices=True,
+        can_approve_invoices=True,
+        can_void_invoices=True,
+        can_create_journals=True,
+        can_manage_banking=True,
+        can_file_gst=True,
+        can_manage_users=True,
+        can_manage_coa=True,
+        can_export_data=True,
     )
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=date.today(), accepted_at=date.today(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=date.today(),
+        accepted_at=date.today(),
     )
     return user, org
 
@@ -66,8 +78,13 @@ def _account(org, code, name, type_code):
 
     at = AccountType.objects.get(code=type_code)
     return Account.objects.create(
-        org=org, code=code, name=name, account_type=type_code,
-        account_type_ref=at, is_system=True, is_active=True,
+        org=org,
+        code=code,
+        name=name,
+        account_type=type_code,
+        account_type_ref=at,
+        is_system=True,
+        is_active=True,
     )
 
 
@@ -80,9 +97,7 @@ class TestReportCurrencyTruth:
         _account(org, "6100", "Rent Expense", "EXPENSE")
         client = _client(user)
 
-        response = client.get(
-            f"/api/v1/{org.id}/reports/financial/?report_type=trial_balance"
-        )
+        response = client.get(f"/api/v1/{org.id}/reports/financial/?report_type=trial_balance")
         assert response.status_code == 200
         assert response.data["currency"] == "USD", (
             f"trial_balance claims currency={response.data['currency']!r} "
@@ -95,9 +110,7 @@ class TestReportCurrencyTruth:
         _account(org, "6100", "Rent Expense", "EXPENSE")
         client = _client(user)
 
-        response = client.get(
-            f"/api/v1/{org.id}/reports/financial/?report_type=profit_loss"
-        )
+        response = client.get(f"/api/v1/{org.id}/reports/financial/?report_type=profit_loss")
         assert response.status_code == 200
         assert response.data["currency"] == "USD", (
             f"profit_loss claims currency={response.data['currency']!r} "
@@ -110,9 +123,7 @@ class TestReportCurrencyTruth:
         _account(org, "2100", "Accounts Payable", "LIABILITY")
         client = _client(user)
 
-        response = client.get(
-            f"/api/v1/{org.id}/reports/financial/?report_type=balance_sheet"
-        )
+        response = client.get(f"/api/v1/{org.id}/reports/financial/?report_type=balance_sheet")
         assert response.status_code == 200
         assert response.data["currency"] == "USD", (
             f"balance_sheet claims currency={response.data['currency']!r} "

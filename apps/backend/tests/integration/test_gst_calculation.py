@@ -15,12 +15,16 @@ def test_gst_standard_rated_calculation(auth_client, test_organisation, test_tax
     """Test standard-rated (9%) GST calculation."""
     url = f"/api/v1/{test_organisation.id}/gst/calculate/"
 
-    response = auth_client.post(url, {
-        "org_id": str(test_organisation.id),
-        "amount": "100.00",
-        "rate": "0.09",
-        "is_bcrs_deposit": False
-    }, format="json")
+    response = auth_client.post(
+        url,
+        {
+            "org_id": str(test_organisation.id),
+            "amount": "100.00",
+            "rate": "0.09",
+            "is_bcrs_deposit": False,
+        },
+        format="json",
+    )
 
     assert response.status_code == status.HTTP_200_OK
     assert response.data["net_amount"] == "100.00"
@@ -34,12 +38,16 @@ def test_gst_zero_rated_calculation(auth_client, test_organisation, test_tax_cod
     """Test zero-rated (0%) GST calculation."""
     url = f"/api/v1/{test_organisation.id}/gst/calculate/"
 
-    response = auth_client.post(url, {
-        "org_id": str(test_organisation.id),
-        "amount": "1000.00",
-        "rate": "0.00",
-        "is_bcrs_deposit": False
-    }, format="json")
+    response = auth_client.post(
+        url,
+        {
+            "org_id": str(test_organisation.id),
+            "amount": "1000.00",
+            "rate": "0.00",
+            "is_bcrs_deposit": False,
+        },
+        format="json",
+    )
 
     assert response.status_code == status.HTTP_200_OK
     assert response.data["net_amount"] == "1000.00"
@@ -53,12 +61,16 @@ def test_gst_bcrs_exemption(auth_client, test_organisation, test_tax_codes):
     url = f"/api/v1/{test_organisation.id}/gst/calculate/"
 
     # Even with 9% rate, BCRS should have 0 GST
-    response = auth_client.post(url, {
-        "org_id": str(test_organisation.id),
-        "amount": "0.10",  # BCRS deposit amount
-        "rate": "0.09",
-        "is_bcrs_deposit": True
-    }, format="json")
+    response = auth_client.post(
+        url,
+        {
+            "org_id": str(test_organisation.id),
+            "amount": "0.10",  # BCRS deposit amount
+            "rate": "0.09",
+            "is_bcrs_deposit": True,
+        },
+        format="json",
+    )
 
     assert response.status_code == status.HTTP_200_OK
     assert response.data["net_amount"] == "0.10"
@@ -71,33 +83,29 @@ def test_gst_document_calculation(auth_client, test_organisation, test_tax_codes
     """Test multi-line document GST calculation."""
     url = f"/api/v1/{test_organisation.id}/gst/calculate/document/"
 
-    response = auth_client.post(url, {
-        "lines": [
-            {
-                "amount": "100.00",
-                "rate": "0.09",
-                "is_bcrs_deposit": False
-            },
-            {
-                "amount": "50.00",
-                "rate": "0.09",
-                "is_bcrs_deposit": False
-            },
-            {
-                "amount": "0.10",
-                "rate": "0.09",
-                "is_bcrs_deposit": True  # BCRS exempt
-            }
-        ],
-        "default_rate": "0.09"
-    }, format="json")
+    response = auth_client.post(
+        url,
+        {
+            "lines": [
+                {"amount": "100.00", "rate": "0.09", "is_bcrs_deposit": False},
+                {"amount": "50.00", "rate": "0.09", "is_bcrs_deposit": False},
+                {
+                    "amount": "0.10",
+                    "rate": "0.09",
+                    "is_bcrs_deposit": True,  # BCRS exempt
+                },
+            ],
+            "default_rate": "0.09",
+        },
+        format="json",
+    )
 
     assert response.status_code == status.HTTP_200_OK
 
     # Verify summary
     summary = response.data["summary"]
     assert summary["total_net"] == "150.10"  # 100 + 50 + 0.10
-    assert summary["total_gst"] == "13.50"   # (100 + 50) * 0.09
+    assert summary["total_gst"] == "13.50"  # (100 + 50) * 0.09
     assert summary["total_amount"] == "163.60"  # 150.10 + 13.50
     assert summary["bcrs_exempt_total"] == "0.10"
     assert summary["taxable_amount"] == "150.00"  # Excluding BCRS
@@ -109,12 +117,16 @@ def test_gst_precision_rounding(auth_client, test_organisation, test_tax_codes):
     url = f"/api/v1/{test_organisation.id}/gst/calculate/"
 
     # Amount that produces fractional GST
-    response = auth_client.post(url, {
-        "org_id": str(test_organisation.id),
-        "amount": "33.33",  # GST = 2.9997, should round to 3.00
-        "rate": "0.09",
-        "is_bcrs_deposit": False
-    }, format="json")
+    response = auth_client.post(
+        url,
+        {
+            "org_id": str(test_organisation.id),
+            "amount": "33.33",  # GST = 2.9997, should round to 3.00
+            "rate": "0.09",
+            "is_bcrs_deposit": False,
+        },
+        format="json",
+    )
 
     assert response.status_code == status.HTTP_200_OK
     # Should round to 2 decimal places
@@ -156,13 +168,12 @@ def test_gst_iras_compliance_validation(auth_client, test_organisation):
 
     for amount, rate, expected_gst in test_cases:
         result = GSTCalculationService.calculate_line_gst(
-            amount=amount,
-            rate=rate,
-            is_bcrs_deposit=False
+            amount=amount, rate=rate, is_bcrs_deposit=False
         )
 
-        assert result["gst_amount"] == expected_gst, \
+        assert result["gst_amount"] == expected_gst, (
             f"GST for {amount} @ {rate} should be {expected_gst}, got {result['gst_amount']}"
+        )
 
 
 @pytest.mark.django_db
@@ -195,11 +206,11 @@ def test_gst_create_return_periods(auth_client, test_organisation):
     """Test creating GST return periods."""
     url = f"/api/v1/{test_organisation.id}/gst/returns/"
 
-    response = auth_client.post(url, {
-        "filing_frequency": "MONTHLY",
-        "start_date": "2024-01-01",
-        "periods": 3
-    }, format="json")
+    response = auth_client.post(
+        url,
+        {"filing_frequency": "MONTHLY", "start_date": "2024-01-01", "periods": 3},
+        format="json",
+    )
 
     assert response.status_code == status.HTTP_201_CREATED
     assert response.data["count"] == 3
@@ -239,21 +250,23 @@ def test_gst_deadlines(auth_client, test_organisation, test_fiscal_period):
 
 
 @pytest.mark.django_db
-def test_gst_subcent_base_rounds_to_cents(
-    auth_client, test_organisation, test_tax_codes
-):
+def test_gst_subcent_base_rounds_to_cents(auth_client, test_organisation, test_tax_codes):
     """
     RED for P13/B-2: a sub-cent GST base must round to 2 decimal places,
     not 3. 100.05 × 0.09 = 9.0045 → IRAS half-up at cents → 9.00.
     """
     url = f"/api/v1/{test_organisation.id}/gst/calculate/"
 
-    response = auth_client.post(url, {
-        "org_id": str(test_organisation.id),
-        "amount": "100.05",
-        "rate": "0.09",
-        "is_bcrs_deposit": False
-    }, format="json")
+    response = auth_client.post(
+        url,
+        {
+            "org_id": str(test_organisation.id),
+            "amount": "100.05",
+            "rate": "0.09",
+            "is_bcrs_deposit": False,
+        },
+        format="json",
+    )
 
     assert response.status_code == status.HTTP_200_OK
     assert response.data["gst_amount"] == "9.00", (
@@ -264,21 +277,23 @@ def test_gst_subcent_base_rounds_to_cents(
 
 
 @pytest.mark.django_db
-def test_gst_half_cent_rounds_half_up_to_cents(
-    auth_client, test_organisation, test_tax_codes
-):
+def test_gst_half_cent_rounds_half_up_to_cents(auth_client, test_organisation, test_tax_codes):
     """
     RED for P13/B-2 (companion): a exact half-cent rounds HALF-UP at the
     CENT level — 100.06 × 0.09 = 9.0054 → 9.01, never 9.005 (mil-level).
     """
     url = f"/api/v1/{test_organisation.id}/gst/calculate/"
 
-    response = auth_client.post(url, {
-        "org_id": str(test_organisation.id),
-        "amount": "100.06",
-        "rate": "0.09",
-        "is_bcrs_deposit": False
-    }, format="json")
+    response = auth_client.post(
+        url,
+        {
+            "org_id": str(test_organisation.id),
+            "amount": "100.06",
+            "rate": "0.09",
+            "is_bcrs_deposit": False,
+        },
+        format="json",
+    )
 
     assert response.status_code == status.HTTP_200_OK
     assert response.data["gst_amount"] == "9.01", (

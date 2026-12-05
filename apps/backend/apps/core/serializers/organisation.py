@@ -4,7 +4,6 @@ Organisation serializers for LedgerSG.
 Serializers for Organisation, FiscalYear, FiscalPeriod, Role, and UserOrganisation.
 """
 
-
 from typing import Any
 
 from rest_framework import serializers
@@ -38,9 +37,7 @@ def ensure_uen_available(uen, exclude_org=None):
     if exclude_org is not None:
         qs = qs.exclude(pk=exclude_org.pk)
     if qs.exists():
-        raise serializers.ValidationError(
-            {"uen": "An organisation with this UEN already exists."}
-        )
+        raise serializers.ValidationError({"uen": "An organisation with this UEN already exists."})
 
 
 class OrganisationSerializer(serializers.ModelSerializer):
@@ -51,13 +48,28 @@ class OrganisationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Organisation
         fields = [
-            "id", "name", "legal_name", "uen", "entity_type",
-            "gst_registered", "gst_reg_number", "gst_reg_date",
-            "peppol_participant_id", "invoicenow_enabled",
-            "fy_start_month", "base_currency", "is_active",
-            "address_line_1", "address_line_2", "city", "postal_code", "country",
-            "contact_email", "contact_phone",
-            "created_at", "updated_at"
+            "id",
+            "name",
+            "legal_name",
+            "uen",
+            "entity_type",
+            "gst_registered",
+            "gst_reg_number",
+            "gst_reg_date",
+            "peppol_participant_id",
+            "invoicenow_enabled",
+            "fy_start_month",
+            "base_currency",
+            "is_active",
+            "address_line_1",
+            "address_line_2",
+            "city",
+            "postal_code",
+            "country",
+            "contact_email",
+            "contact_phone",
+            "created_at",
+            "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
@@ -89,8 +101,7 @@ class OrganisationCreateSerializer(serializers.Serializer):
         normalized = normalize_currency_code(value)
         if normalized is None:
             raise serializers.ValidationError(
-                "base_currency must be an active ISO-4217 currency code "
-                "(e.g. SGD, USD, EUR)."
+                "base_currency must be an active ISO-4217 currency code (e.g. SGD, USD, EUR)."
             )
         return normalized
 
@@ -149,8 +160,6 @@ class OrganisationCreateSerializer(serializers.Serializer):
             data["gst_reg_number"] = data["gst_reg_number"].strip().upper()
         ensure_uen_available(data.get("uen"))
         return data
-
-
 
 
 def _normalize_uen_fields(data: dict) -> dict:
@@ -220,10 +229,7 @@ class FiscalYearSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = FiscalYear
-        fields = [
-            "id", "label", "start_date", "end_date",
-            "is_closed", "closed_at", "created_at"
-        ]
+        fields = ["id", "label", "start_date", "end_date", "is_closed", "closed_at", "created_at"]
         read_only_fields = ["id", "created_at", "closed_at"]
 
 
@@ -235,8 +241,14 @@ class FiscalPeriodSerializer(serializers.ModelSerializer):
     class Meta:
         model = FiscalPeriod
         fields = [
-            "id", "fiscal_year", "label", "period_number",
-            "start_date", "end_date", "is_open", "created_at"
+            "id",
+            "fiscal_year",
+            "label",
+            "period_number",
+            "start_date",
+            "end_date",
+            "is_open",
+            "created_at",
         ]
         read_only_fields = ["id", "created_at"]
 
@@ -247,12 +259,23 @@ class RoleSerializer(serializers.ModelSerializer):
     class Meta:
         model = Role
         fields = [
-            "id", "name", "description",
-            "can_manage_org", "can_manage_users", "can_manage_coa",
-            "can_create_invoices", "can_approve_invoices", "can_void_invoices",
-            "can_create_journals", "can_manage_banking",
-            "can_file_gst", "can_view_reports", "can_export_data",
-            "is_system", "created_at", "updated_at"
+            "id",
+            "name",
+            "description",
+            "can_manage_org",
+            "can_manage_users",
+            "can_manage_coa",
+            "can_create_invoices",
+            "can_approve_invoices",
+            "can_void_invoices",
+            "can_create_journals",
+            "can_manage_banking",
+            "can_file_gst",
+            "can_view_reports",
+            "can_export_data",
+            "is_system",
+            "created_at",
+            "updated_at",
         ]
         read_only_fields = ["id", "is_system", "created_at", "updated_at"]
 
@@ -267,8 +290,14 @@ class UserOrganisationSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserOrganisation
         fields = [
-            "id", "user_email", "user_full_name", "role", "role_name",
-            "is_default", "accepted_at", "created_at"
+            "id",
+            "user_email",
+            "user_full_name",
+            "role",
+            "role_name",
+            "is_default",
+            "accepted_at",
+            "created_at",
         ]
         read_only_fields = ["id", "created_at"]
 
@@ -283,8 +312,13 @@ class OrganisationMemberSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserOrganisation
         fields = [
-            "id", "user_email", "user_full_name", "role",
-            "is_default", "accepted_at", "created_at"
+            "id",
+            "user_email",
+            "user_full_name",
+            "role",
+            "is_default",
+            "accepted_at",
+            "created_at",
         ]
 
 
@@ -310,23 +344,28 @@ class OrganisationSettingsSerializer(serializers.Serializer):
     # registration is consistency-checked against the instance-merged
     # effective values (chk_gst_consistency 500s otherwise).
     GST_SCHEME_CHOICES = (
-        "standard", "cash", "margin", "STANDARD", "CASH", "MARGIN",
+        "standard",
+        "cash",
+        "margin",
+        "STANDARD",
+        "CASH",
+        "MARGIN",
     )
     GST_FILING_FREQUENCY_CHOICES = (
-        "monthly", "quarterly", "semi_annual",
-        "MONTHLY", "QUARTERLY", "SEMI_ANNUAL",
+        "monthly",
+        "quarterly",
+        "semi_annual",
+        "MONTHLY",
+        "QUARTERLY",
+        "SEMI_ANNUAL",
     )
 
-    gst_scheme = serializers.ChoiceField(
-        choices=GST_SCHEME_CHOICES, required=False
-    )
+    gst_scheme = serializers.ChoiceField(choices=GST_SCHEME_CHOICES, required=False)
     gst_filing_frequency = serializers.ChoiceField(
         choices=GST_FILING_FREQUENCY_CHOICES, required=False
     )
     # Was max_length=63 — the schema column is VARCHAR(50).
-    timezone = serializers.CharField(
-        max_length=50, required=False, allow_blank=True
-    )
+    timezone = serializers.CharField(max_length=50, required=False, allow_blank=True)
     gst_reg_date = serializers.DateField(required=False, allow_null=True)
 
     def validate(self, data):
@@ -347,9 +386,7 @@ class OrganisationSettingsSerializer(serializers.Serializer):
                 "gst_scheme": instance.gst_scheme,
                 "gst_filing_frequency": instance.gst_filing_frequency,
             }
-            effective.update(
-                {k: v for k, v in data.items() if k in effective}
-            )
+            effective.update({k: v for k, v in data.items() if k in effective})
         else:
             effective = data
 
@@ -380,9 +417,7 @@ class OrganisationUpdateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=255, required=False)
     legal_name = serializers.CharField(max_length=255, required=False, allow_blank=True)
     uen = serializers.CharField(max_length=20, required=False, allow_blank=True)
-    entity_type = serializers.ChoiceField(
-        choices=Organisation.ENTITY_TYPES, required=False
-    )
+    entity_type = serializers.ChoiceField(choices=Organisation.ENTITY_TYPES, required=False)
     address_line_1 = serializers.CharField(max_length=255, required=False, allow_blank=True)
     address_line_2 = serializers.CharField(max_length=255, required=False, allow_blank=True)
     city = serializers.CharField(max_length=100, required=False, allow_blank=True)
@@ -399,8 +434,7 @@ class OrganisationUpdateSerializer(serializers.Serializer):
         normalized = normalize_currency_code(value)
         if normalized is None:
             raise serializers.ValidationError(
-                "base_currency must be an active ISO-4217 currency code "
-                "(e.g. SGD, USD, EUR)."
+                "base_currency must be an active ISO-4217 currency code (e.g. SGD, USD, EUR)."
             )
         return normalized
 
@@ -430,9 +464,16 @@ class MembershipSerializer(serializers.ModelSerializer[UserOrganisation]):
     class Meta:
         model = UserOrganisation
         fields = [
-            "id", "user_email", "user_full_name", "role",
-            "is_default", "invited_at", "invited_by", "accepted_at",
-            "is_active", "created_at",
+            "id",
+            "user_email",
+            "user_full_name",
+            "role",
+            "is_default",
+            "invited_at",
+            "invited_by",
+            "accepted_at",
+            "is_active",
+            "created_at",
         ]
         read_only_fields = ["id", "created_at"]
 
@@ -462,8 +503,13 @@ class EmailInvitationSerializer(serializers.ModelSerializer[EmailInvitation]):
     class Meta:
         model = EmailInvitation
         fields = [
-            "id", "email", "role", "invited_at", "invited_by",
-            "expires_at", "created_at",
+            "id",
+            "email",
+            "role",
+            "invited_at",
+            "invited_by",
+            "expires_at",
+            "created_at",
         ]
         read_only_fields = ["id", "created_at"]
 

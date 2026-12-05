@@ -91,8 +91,9 @@ class TestVoidContractP8:
 
     # --- the state-machine contradictions -------------------------------
 
-    def test_overdue_can_be_voided(self, auth_client, test_organisation, test_user,
-                                   test_fiscal_period, test_accounts):
+    def test_overdue_can_be_voided(
+        self, auth_client, test_organisation, test_user, test_fiscal_period, test_accounts
+    ):
         """OVERDUE is an approved invoice past due — the advertised map lists
         OVERDUE→VOID, so both endpoints must accept it (pre-P8: NO endpoint
         could void an overdue invoice)."""

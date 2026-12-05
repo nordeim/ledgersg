@@ -14,12 +14,12 @@ class AccountType(models.Model):
     code = models.CharField(max_length=20, unique=True, db_column="code")
     name = models.CharField(max_length=50, db_column="name")
     normal_balance = models.CharField(
-        max_length=6, db_column="normal_balance",
-        choices=[("DEBIT", "Debit"), ("CREDIT", "Credit")]
+        max_length=6, db_column="normal_balance", choices=[("DEBIT", "Debit"), ("CREDIT", "Credit")]
     )
     classification = models.CharField(
-        max_length=20, db_column="classification",
-        choices=[("BALANCE_SHEET", "Balance Sheet"), ("INCOME_STATEMENT", "Income Statement")]
+        max_length=20,
+        db_column="classification",
+        choices=[("BALANCE_SHEET", "Balance Sheet"), ("INCOME_STATEMENT", "Income Statement")],
     )
     display_order = models.SmallIntegerField(db_column="display_order")
     is_debit_positive = models.BooleanField(db_column="is_debit_positive")

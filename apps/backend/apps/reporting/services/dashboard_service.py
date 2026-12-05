@@ -255,14 +255,10 @@ class DashboardService:
         )
         from apps.reporting.services.aged_service import _netting_map
 
-        netting = _netting_map(
-            org_uuid, netting_type, timezone.localdate()
-        )
+        netting = _netting_map(org_uuid, netting_type, timezone.localdate())
         total = Decimal("0.0000")
         for doc_id, total_incl, amount_paid in outstanding_rows:
-            outstanding = (total_incl or Decimal("0.0000")) - (
-                amount_paid or Decimal("0.0000")
-            )
+            outstanding = (total_incl or Decimal("0.0000")) - (amount_paid or Decimal("0.0000"))
             outstanding -= netting.get(doc_id, Decimal("0.0000"))
             if outstanding > 0:
                 total += outstanding

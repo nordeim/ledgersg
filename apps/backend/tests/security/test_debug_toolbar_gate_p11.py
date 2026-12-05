@@ -31,17 +31,12 @@ class TestDebugToolbarGate:
         crash of the documented DEBUG=true + DEBUG_TOOLBAR=false env.
         """
         settings.DEBUG = True
-        settings.INSTALLED_APPS = [
-            app for app in settings.INSTALLED_APPS if app != "debug_toolbar"
-        ]
+        settings.INSTALLED_APPS = [app for app in settings.INSTALLED_APPS if app != "debug_toolbar"]
 
         urls = _import_urls_fresh()  # today: RuntimeError
 
         # The __debug__ routes are simply absent — no crash, no routes.
-        assert not any(
-            "__debug__" in str(pattern.pattern)
-            for pattern in urls.urlpatterns
-        )
+        assert not any("__debug__" in str(pattern.pattern) for pattern in urls.urlpatterns)
 
     def test_urls_mount_when_toolbar_app_listed(self, monkeypatch):
         """With the app in INSTALLED_APPS, the __debug__ routes mount.
@@ -58,13 +53,10 @@ class TestDebugToolbarGate:
         monkeypatch.setitem(sys.modules, "debug_toolbar", stub)
         # A plain attribute shadow on the settings singleton — the URLconf
         # reads settings.INSTALLED_APPS at import time (same object).
-        monkeypatch.setattr(
-            django_settings, "INSTALLED_APPS", ["debug_toolbar"], raising=False
-        )
+        monkeypatch.setattr(django_settings, "INSTALLED_APPS", ["debug_toolbar"], raising=False)
 
         urls = _import_urls_fresh()
 
-        assert any(
-            "__debug__" in str(pattern.pattern)
-            for pattern in urls.urlpatterns
-        ), "the __debug__ routes must mount when the app is installed"
+        assert any("__debug__" in str(pattern.pattern) for pattern in urls.urlpatterns), (
+            "the __debug__ routes must mount when the app is installed"
+        )

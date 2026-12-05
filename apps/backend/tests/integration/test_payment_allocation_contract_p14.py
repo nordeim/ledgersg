@@ -42,9 +42,7 @@ def _receive(org, user, bank, contact, amount, allocations=None):
 
 class TestAllocationCapP14:
     @pytest.mark.django_db
-    def test_allocation_exceeding_amount_due_is_refused(
-        self, payment_fixture
-    ):
+    def test_allocation_exceeding_amount_due_is_refused(self, payment_fixture):
         """RED for H-1: 5000.00 allocated against a 109.00 invoice."""
         fx = payment_fixture
         with pytest.raises(ValidationError) as excinfo:

@@ -34,16 +34,28 @@ def _make_user_org():
         gst_registered=False,
     )
     role = Role.objects.create(
-        org=org, name="Owner", description="owner",
-        can_manage_coa=True, can_view_reports=True, can_manage_org=True,
-        can_create_journals=True, can_create_invoices=True,
-        can_approve_invoices=True, can_void_invoices=True,
-        can_manage_banking=True, can_file_gst=True,
-        can_manage_users=True, can_export_data=True,
+        org=org,
+        name="Owner",
+        description="owner",
+        can_manage_coa=True,
+        can_view_reports=True,
+        can_manage_org=True,
+        can_create_journals=True,
+        can_create_invoices=True,
+        can_approve_invoices=True,
+        can_void_invoices=True,
+        can_manage_banking=True,
+        can_file_gst=True,
+        can_manage_users=True,
+        can_export_data=True,
     )
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=date.today(), accepted_at=date.today(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=date.today(),
+        accepted_at=date.today(),
     )
     return user, org
 
@@ -135,20 +147,31 @@ class TestCustomAccountTypeRefP8:
         from apps.journal.services import JournalService
 
         fy = FiscalYear.objects.create(
-            org=org, label="FY2024",
-            start_date=date(2024, 1, 1), end_date=date(2024, 12, 31),
+            org=org,
+            label="FY2024",
+            start_date=date(2024, 1, 1),
+            end_date=date(2024, 12, 31),
             is_closed=False,
         )
         FiscalPeriod.objects.create(
-            org=org, fiscal_year=fy, label="Jan 2024", period_number=1,
-            start_date=date(2024, 1, 1), end_date=date(2024, 1, 31), is_open=True,
+            org=org,
+            fiscal_year=fy,
+            label="Jan 2024",
+            period_number=1,
+            start_date=date(2024, 1, 1),
+            end_date=date(2024, 1, 31),
+            is_open=True,
         )
         DocumentSequence.objects.create(
             org=org, document_type="JOURNAL_ENTRY", prefix="JE-", next_number=1
         )
         cash = Account.objects.create(
-            org=org, code="1010", name="Cash", account_type="ASSET_CURRENT",
-            is_system=True, is_active=True,
+            org=org,
+            code="1010",
+            name="Cash",
+            account_type="ASSET_CURRENT",
+            is_system=True,
+            is_active=True,
         )
         custom = Account.objects.get(id=account_id)
         JournalService.create_entry(
@@ -157,10 +180,12 @@ class TestCustomAccountTypeRefP8:
             entry_type="MANUAL",
             description="custom revenue booking",
             lines=[
-                {"account_id": cash.id, "debit": Decimal("200.0000"),
-                 "credit": Decimal("0.0000")},
-                {"account_id": custom.id, "debit": Decimal("0.0000"),
-                 "credit": Decimal("200.0000")},
+                {"account_id": cash.id, "debit": Decimal("200.0000"), "credit": Decimal("0.0000")},
+                {
+                    "account_id": custom.id,
+                    "debit": Decimal("0.0000"),
+                    "credit": Decimal("200.0000"),
+                },
             ],
             user_id=user.id,
         )
@@ -172,6 +197,6 @@ class TestCustomAccountTypeRefP8:
         assert response.status_code == status.HTTP_200_OK, response.data
         data = response.data["data"]
         assert Decimal(data["revenue_total"]) == Decimal("200.0000"), data
-        assert any(
-            line["account_code"] == "4600" for line in data["sections"]["revenue"]
-        ), data["sections"]
+        assert any(line["account_code"] == "4600" for line in data["sections"]["revenue"]), data[
+            "sections"
+        ]

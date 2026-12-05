@@ -117,6 +117,7 @@ class TaxCodeService:
         returned, newest rate first within each code (B-3/H-04).
         """
         from django.db.models import F, Q
+
         queryset = TaxCode.objects.filter(Q(org_id=org_id) | Q(org_id__isnull=True))
 
         if is_active is not None:
@@ -181,6 +182,7 @@ class TaxCodeService:
         Get tax code by ID.
         """
         from django.db.models import Q
+
         try:
             return TaxCode.objects.get(
                 Q(id=tax_code_id) & (Q(org_id=org_id) | Q(org_id__isnull=True))
@@ -223,9 +225,7 @@ class TaxCodeService:
         return tax_code.rate or Decimal("0.00")
 
     @staticmethod
-    def get_tax_code_by_code(
-        org_id: UUID, code: str, as_of: date | None = None
-    ) -> TaxCode | None:
+    def get_tax_code_by_code(org_id: UUID, code: str, as_of: date | None = None) -> TaxCode | None:
         """
         Get the tax code row in force for ``code`` on ``as_of`` (default today).
 
@@ -242,17 +242,12 @@ class TaxCodeService:
         try:
             return (
                 TaxCode.objects.filter(
-                    Q(code=code.upper())
-                    & (Q(org_id=org_id) | Q(org_id__isnull=True)),
+                    Q(code=code.upper()) & (Q(org_id=org_id) | Q(org_id__isnull=True)),
                     is_active=True,
                     deleted_at__isnull=True,
                 )
-                .filter(
-                    Q(effective_from__isnull=True) | Q(effective_from__lte=as_of)
-                )
-                .filter(
-                    Q(effective_to__isnull=True) | Q(effective_to__gte=as_of)
-                )
+                .filter(Q(effective_from__isnull=True) | Q(effective_from__lte=as_of))
+                .filter(Q(effective_to__isnull=True) | Q(effective_to__gte=as_of))
                 .order_by(F("org_id").asc(nulls_last=True), "-effective_from")
                 .first()
             )
@@ -272,7 +267,7 @@ class TaxCodeService:
         f5_tax_box: int | None = None,
         is_input: bool = False,
         is_output: bool = True,
-        **kwargs
+        **kwargs,
     ) -> TaxCode:
         """
         Create a custom tax code.
@@ -291,9 +286,7 @@ class TaxCodeService:
             raise ValidationError(f"Tax code '{code}' is reserved.")
 
         if not (is_input or is_output or code == "NA"):
-            raise ValidationError(
-                "Tax code must be an input code, an output code, or 'NA'."
-            )
+            raise ValidationError("Tax code must be an input code, an output code, or 'NA'.")
 
         if TaxCode.objects.filter(org_id=org_id, code=code).exists():
             raise DuplicateResource(f"Tax code '{code}' already exists.")
@@ -312,7 +305,7 @@ class TaxCodeService:
             is_output=is_output,
             is_active=True,
             effective_from=timezone.localdate(),
-            **kwargs
+            **kwargs,
         )
 
         return tax_code

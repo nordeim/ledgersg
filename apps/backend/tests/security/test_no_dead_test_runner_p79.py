@@ -78,8 +78,9 @@ def _runner_subclasses(files: list[Path]) -> list[str]:
             for base in node.bases:
                 name = getattr(base, "id", None) or getattr(base, "attr", None)
                 if name in RUNNER_BASE_NAMES:
-                    findings.append(f"{path.relative_to(BACKEND_ROOT)}:{node.lineno} "
-                                    f"class {node.name}({name})")
+                    findings.append(
+                        f"{path.relative_to(BACKEND_ROOT)}:{node.lineno} class {node.name}({name})"
+                    )
     return findings
 
 
@@ -92,11 +93,12 @@ def _test_runner_assignments() -> list[str]:
         except SyntaxError:  # pragma: no cover
             continue
         for node in ast.walk(tree):
-            if (isinstance(node, ast.Assign)
-                    and any(isinstance(t, ast.Name) and t.id == "TEST_RUNNER"
-                            for t in node.targets)):
-                findings.append(f"{path.relative_to(BACKEND_ROOT)}:{node.lineno} "
-                                "TEST_RUNNER assignment")
+            if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "TEST_RUNNER" for t in node.targets
+            ):
+                findings.append(
+                    f"{path.relative_to(BACKEND_ROOT)}:{node.lineno} TEST_RUNNER assignment"
+                )
     return findings
 
 
@@ -112,8 +114,7 @@ def test_no_local_module_subclasses_a_django_test_runner() -> None:
     findings = _runner_subclasses(_local_python_files())
     assert not findings, (
         "P79 regression — a LOCAL module subclasses a Django test runner "
-        "(the dead-runner class; pytest is the repo's single runner): "
-        + "; ".join(findings)
+        "(the dead-runner class; pytest is the repo's single runner): " + "; ".join(findings)
     )
 
 
@@ -127,6 +128,5 @@ def test_no_settings_module_assigns_test_runner() -> None:
     findings = _test_runner_assignments()
     assert not findings, (
         "P79 regression — a settings module assigns TEST_RUNNER (the "
-        "dead-runner wiring; `manage.py test` is not this repo's runner): "
-        + "; ".join(findings)
+        "dead-runner wiring; `manage.py test` is not this repo's runner): " + "; ".join(findings)
     )

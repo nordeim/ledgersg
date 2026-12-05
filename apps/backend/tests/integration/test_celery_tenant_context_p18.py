@@ -48,9 +48,7 @@ class TestRetryTaskTenantContextP18:
         invoice = create_test_invoice(org, contact, status="APPROVED")
         from apps.peppol.models import PeppolTransmissionLog
 
-        log = PeppolTransmissionLog.objects.create(
-            org=org, document_id=invoice.id, status="FAILED"
-        )
+        log = PeppolTransmissionLog.objects.create(org=org, document_id=invoice.id, status="FAILED")
         seen = {}
 
         class _ProbeService:
@@ -68,9 +66,7 @@ class TestRetryTaskTenantContextP18:
             "apps.peppol.services.transmission_service.TransmissionService",
             _ProbeService,
         ):
-            retry_failed_transmission_task.apply(
-                args=[str(log.id), str(org.id)]
-            ).get()
+            retry_failed_transmission_task.apply(args=[str(log.id), str(org.id)]).get()
 
         assert seen.get("org") == str(org.id), (
             "retry_failed_transmission_task must open tenant_context(org_id) "
@@ -93,9 +89,7 @@ class TestRetryTaskTenantContextP18:
 
 class TestCheckStatusTaskTenantContextP18:
     @pytest.mark.django_db
-    def test_check_status_task_opens_tenant_context(
-        self, test_organisation, test_fiscal_period
-    ):
+    def test_check_status_task_opens_tenant_context(self, test_organisation, test_fiscal_period):
         """The status-check body must run under the RLS tenant GUC — the
         log lookup itself is RLS-scoped (NULL GUC → None returned
         silently)."""
@@ -132,9 +126,7 @@ class TestCheckStatusTaskTenantContextP18:
             "apps.peppol.services.transmission_service.TransmissionService",
             _ProbeService,
         ):
-            result = check_transmission_status_task.apply(
-                args=[message_uuid, str(org.id)]
-            ).get()
+            result = check_transmission_status_task.apply(args=[message_uuid, str(org.id)]).get()
 
         assert seen.get("org") == str(org.id), (
             "check_transmission_status_task must open tenant_context(org_id) "
@@ -177,9 +169,7 @@ class TestCleanupTaskTenantContextP18:
                 seen["org"] = cursor.fetchone()[0]
             return real_filter(*args, **kwargs)
 
-        with patch.object(
-            PeppolTransmissionLog.objects, "filter", side_effect=_probe_filter
-        ):
+        with patch.object(PeppolTransmissionLog.objects, "filter", side_effect=_probe_filter):
             cleanup_old_transmission_logs_task.apply(args=[90, str(org.id)]).get()
 
         assert seen.get("org") == str(org.id), (
@@ -223,8 +213,7 @@ class TestEmailTaskPermanentFailureP18:
         ).get()
 
         assert isinstance(result, dict), (
-            "a permanent DoesNotExist must return a terminal result dict, "
-            "not raise/retry (BE-L3)"
+            "a permanent DoesNotExist must return a terminal result dict, not raise/retry (BE-L3)"
         )
         assert result.get("success") is False
 
@@ -242,16 +231,13 @@ class TestQueueTaskOnCommitP18:
         from apps.peppol.tasks import transmit_peppol_invoice_task
         from common.tenant_context import queue_task
 
-        with override_settings(CELERY_TASK_ALWAYS_EAGER=False), patch.object(
-            transmit_peppol_invoice_task, "delay"
-        ) as delay:
+        with (
+            override_settings(CELERY_TASK_ALWAYS_EAGER=False),
+            patch.object(transmit_peppol_invoice_task, "delay") as delay,
+        ):
             with django_capture_on_commit_callbacks(execute=True), transaction.atomic():
-                queue_task(
-                    transmit_peppol_invoice_task, "log-id", str(test_organisation.id)
-                )
-                assert delay.call_count == 0, (
-                    ".delay must NOT fire while the transaction is open"
-                )
+                queue_task(transmit_peppol_invoice_task, "log-id", str(test_organisation.id))
+                assert delay.call_count == 0, ".delay must NOT fire while the transaction is open"
             assert delay.call_count == 1, (
                 ".delay must fire exactly once when the transaction commits"
             )
@@ -267,14 +253,11 @@ class TestQueueTaskOnCommitP18:
         from apps.peppol.tasks import transmit_peppol_invoice_task
         from common.tenant_context import queue_task
 
-        with override_settings(CELERY_TASK_ALWAYS_EAGER=False), patch.object(
-            transmit_peppol_invoice_task, "delay"
-        ) as delay:
+        with (
+            override_settings(CELERY_TASK_ALWAYS_EAGER=False),
+            patch.object(transmit_peppol_invoice_task, "delay") as delay,
+        ):
             with django_capture_on_commit_callbacks(execute=True), transaction.atomic():
-                queue_task(
-                    transmit_peppol_invoice_task, "log-id", str(test_organisation.id)
-                )
+                queue_task(transmit_peppol_invoice_task, "log-id", str(test_organisation.id))
                 transaction.set_rollback(True)
-            assert delay.call_count == 0, (
-                ".delay must NOT fire when the transaction rolled back"
-            )
+            assert delay.call_count == 0, ".delay must NOT fire when the transaction rolled back"

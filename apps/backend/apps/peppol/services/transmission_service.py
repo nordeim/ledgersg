@@ -96,9 +96,7 @@ class TransmissionService:
         try:
             log = PeppolTransmissionLog.objects.get(id=transmission_log_id)
         except PeppolTransmissionLog.DoesNotExist as exc:
-            raise ValueError(
-                f"Transmission log {transmission_log_id} not found"
-            ) from exc
+            raise ValueError(f"Transmission log {transmission_log_id} not found") from exc
 
         try:
             invoice = InvoiceDocument.objects.get(id=log.document_id)
@@ -114,9 +112,7 @@ class TransmissionService:
         if not settings or not settings.is_configured:
             log.status = "FAILED"
             log.error_code = "NOT_CONFIGURED"
-            log.error_message = (
-                "Organisation is not configured for Peppol transmission"
-            )
+            log.error_message = "Organisation is not configured for Peppol transmission"
             log.response_at = timezone.now()
             log.save()
             raise ValueError(
@@ -250,14 +246,10 @@ class TransmissionService:
         # FAILED before reaching the access point.
         if invoice.document_type == "SALES_CREDIT_NOTE":
             xml_payload = self.generator_service.generate_credit_note_xml(ubl_data)
-            validation_result = self.validation_service.validate_credit_note_xml(
-                xml_payload
-            )
+            validation_result = self.validation_service.validate_credit_note_xml(xml_payload)
         else:
             xml_payload = self.generator_service.generate_invoice_xml(ubl_data)
-            validation_result = self.validation_service.validate_invoice_xml(
-                xml_payload
-            )
+            validation_result = self.validation_service.validate_invoice_xml(xml_payload)
 
         # Calculate hash for audit
         xml_hash = self.generator_service.calculate_xml_hash(xml_payload)
@@ -301,9 +293,7 @@ class TransmissionService:
 
         # Step 6: Send to AP (P81: the document type threads through so
         # a credit note is declared CreditNote at the AP boundary)
-        result = adapter.send_invoice(
-            xml_payload, recipient_peppol_id, invoice.document_type
-        )
+        result = adapter.send_invoice(xml_payload, recipient_peppol_id, invoice.document_type)
 
         return result
 
@@ -533,4 +523,3 @@ class TransmissionService:
             "MISSING_PEPPOL_ID": "400",
         }
         return code_map.get(error_code, "500")
-

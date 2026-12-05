@@ -196,10 +196,7 @@ def check_runtime_db_role(app_configs, **kwargs):  # noqa: ARG001 — the checks
     from django.db import connection
 
     with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT rolsuper OR rolbypassrls FROM pg_roles "
-            "WHERE rolname = current_user"
-        )
+        cursor.execute("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user")
         row = cursor.fetchone()
     if row and row[0]:
         return [

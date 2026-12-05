@@ -56,9 +56,7 @@ class TestConftestFixtureResolutionP32:
         against the conftest-resolved fixture (a 5000.00 allocation
         against the 109.00 invoice is refused — the p14 headline)."""
         fx = payment_fixture
-        payment = _receive(
-            fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("5000.00")
-        )
+        payment = _receive(fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("5000.00"))
         with pytest.raises(ValidationError):
             PaymentService.allocate(
                 org_id=fx["org"].id,

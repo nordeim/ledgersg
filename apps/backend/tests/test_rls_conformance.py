@@ -74,9 +74,7 @@ class TestRLSConformanceP14:
                 """
             )
             unprotected = {
-                (row[0], row[1])
-                for row in cursor.fetchall()
-                if row[1] not in GLOBAL_TABLES
+                (row[0], row[1]) for row in cursor.fetchall() if row[1] not in GLOBAL_TABLES
             } & tenant_tables
 
         assert not unprotected, (

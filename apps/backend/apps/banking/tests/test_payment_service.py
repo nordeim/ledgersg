@@ -327,9 +327,7 @@ class TestPaymentServiceCreateReceived:
             action="CREATE",
         ).first()
 
-        assert audit_log is not None, (
-            "the trg_audit_payment trigger must cover the INSERT"
-        )
+        assert audit_log is not None, "the trg_audit_payment trigger must cover the INSERT"
 
 
 class TestPaymentServiceCreateMade:
@@ -524,17 +522,11 @@ class TestPaymentServiceVoid:
             entity_id=payment.id,
             action="UPDATE",
         )
-        assert audit_rows.exists(), (
-            "the trg_audit_payment trigger must cover the void UPDATE"
-        )
+        assert audit_rows.exists(), "the trg_audit_payment trigger must cover the void UPDATE"
         void_rows = [
-            row
-            for row in audit_rows
-            if row.new_data and row.new_data.get("is_voided") is True
+            row for row in audit_rows if row.new_data and row.new_data.get("is_voided") is True
         ]
-        assert void_rows, (
-            "the trigger's UPDATE row must capture the voided state"
-        )
+        assert void_rows, "the trigger's UPDATE row must capture the voided state"
 
 
 class TestPaymentServiceAllocate:

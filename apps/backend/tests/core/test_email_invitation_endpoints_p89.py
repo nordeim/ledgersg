@@ -34,10 +34,17 @@ pytestmark = pytest.mark.django_db
 
 OWNER = dict.fromkeys(
     (
-        "can_manage_org", "can_manage_users", "can_manage_coa",
-        "can_create_invoices", "can_approve_invoices", "can_void_invoices",
-        "can_create_journals", "can_manage_banking", "can_file_gst",
-        "can_view_reports", "can_export_data",
+        "can_manage_org",
+        "can_manage_users",
+        "can_manage_coa",
+        "can_create_invoices",
+        "can_approve_invoices",
+        "can_void_invoices",
+        "can_create_journals",
+        "can_manage_banking",
+        "can_file_gst",
+        "can_view_reports",
+        "can_export_data",
     ),
     True,
 )
@@ -55,12 +62,14 @@ def _org(user, role_flags=OWNER, role_name="Owner"):
         base_currency="SGD",
         is_active=True,
     )
-    role = Role.objects.create(
-        org=org, name=role_name, description="P89 API probe", **role_flags
-    )
+    role = Role.objects.create(org=org, name=role_name, description="P89 API probe", **role_flags)
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=datetime.now(), accepted_at=datetime.now(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=datetime.now(),
+        accepted_at=datetime.now(),
     )
     return org, role
 
@@ -116,9 +125,7 @@ class TestInviteDispatch:
         assert body["user_email"] == invitee.email
         assert body["accepted_at"] is None
         assert body["is_active"] is False
-        assert UserOrganisation.objects.filter(
-            user=invitee, org=org, role=role
-        ).exists()
+        assert UserOrganisation.objects.filter(user=invitee, org=org, role=role).exists()
         assert not EmailInvitation.objects.filter(org=org).exists()
 
     def test_unregistered_email_takes_the_email_token_path(self):
@@ -143,9 +150,7 @@ class TestInviteDispatch:
         invitation = EmailInvitation.objects.get(org=org)
         assert invitation.accepted_at is None
         # zero membership rows — the email-token path writes no memberships
-        assert not UserOrganisation.objects.exclude(
-            user=admin
-        ).filter(org=org).exists()
+        assert not UserOrganisation.objects.exclude(user=admin).filter(org=org).exists()
 
     def test_duplicate_outstanding_invitation_is_typed_409(self):
         admin = _user(f"p89-dupe-{uuid.uuid4().hex[:8]}@example.com")
@@ -175,8 +180,12 @@ class TestInviteDispatch:
         )
         viewer = _user("p89-viewer@example.com")
         UserOrganisation.objects.create(
-            user=viewer, org=org, role=viewer_role, is_default=False,
-            invited_at=datetime.now(), accepted_at=datetime.now(),
+            user=viewer,
+            org=org,
+            role=viewer_role,
+            is_default=False,
+            invited_at=datetime.now(),
+            accepted_at=datetime.now(),
         )
 
         r = _client(viewer).post(
@@ -228,9 +237,7 @@ class TestRosterEnvelopeAndWithdraw:
         )
         invitation = EmailInvitation.objects.get(org=org)
 
-        r = client.delete(
-            f"/api/v1/{org.id}/members/invitations/{invitation.id}/"
-        )
+        r = client.delete(f"/api/v1/{org.id}/members/invitations/{invitation.id}/")
         assert r.status_code == status.HTTP_204_NO_CONTENT, r.content
         invitation.refresh_from_db()
         assert invitation.revoked_at is not None
@@ -257,9 +264,7 @@ class TestRosterEnvelopeAndWithdraw:
         invitation.accepted_at = datetime.now()
         invitation.save(update_fields=["accepted_at", "updated_at"])
 
-        r = client.delete(
-            f"/api/v1/{org.id}/members/invitations/{invitation.id}/"
-        )
+        r = client.delete(f"/api/v1/{org.id}/members/invitations/{invitation.id}/")
         assert r.status_code == status.HTTP_404_NOT_FOUND
 
     def test_withdraw_without_can_manage_users_is_403(self):
@@ -278,13 +283,15 @@ class TestRosterEnvelopeAndWithdraw:
         )
         viewer = _user("p89-wviewer@example.com")
         UserOrganisation.objects.create(
-            user=viewer, org=org, role=viewer_role, is_default=False,
-            invited_at=datetime.now(), accepted_at=datetime.now(),
+            user=viewer,
+            org=org,
+            role=viewer_role,
+            is_default=False,
+            invited_at=datetime.now(),
+            accepted_at=datetime.now(),
         )
 
-        r = _client(viewer).delete(
-            f"/api/v1/{org.id}/members/invitations/{invitation.id}/"
-        )
+        r = _client(viewer).delete(f"/api/v1/{org.id}/members/invitations/{invitation.id}/")
         assert r.status_code == status.HTTP_403_FORBIDDEN
 
 
@@ -366,8 +373,7 @@ class TestClaimEndpoint:
         token = _token_from_outbox("p89-exp@example.com")
         invitation = EmailInvitation.objects.get(org=org)
         EmailInvitation.objects.filter(id=invitation.id).update(
-            expires_at=datetime.now(tz=invitation.expires_at.tzinfo)
-            - timedelta(days=1)
+            expires_at=datetime.now(tz=invitation.expires_at.tzinfo) - timedelta(days=1)
         )
 
         recipient = _user("p89-exp@example.com")

@@ -44,9 +44,7 @@ class TestUuidRouteConvertersP19:
         self, api_client, test_user, test_organisation
     ):
         _auth(api_client, test_user)
-        response = api_client.post(
-            f"/api/v1/{test_organisation.id}/fiscal-years/not-a-uuid/close/"
-        )
+        response = api_client.post(f"/api/v1/{test_organisation.id}/fiscal-years/not-a-uuid/close/")
         assert response.status_code == 404, (
             "a malformed UUID must be a route-level 404 (the uuid converter); "
             f"got {response.status_code} (BE-M7/P19)"
@@ -60,9 +58,7 @@ class TestUuidRouteConvertersP19:
         response = api_client.post(
             f"/api/v1/{test_organisation.id}/fiscal-periods/not-a-uuid/close/"
         )
-        assert response.status_code == 404, (
-            f"got {response.status_code} (BE-M7/P19)"
-        )
+        assert response.status_code == 404, f"got {response.status_code} (BE-M7/P19)"
 
     @pytest.mark.django_db
     def test_malformed_fiscal_period_open_id_is_a_route_404(
@@ -72,33 +68,21 @@ class TestUuidRouteConvertersP19:
         response = api_client.post(
             f"/api/v1/{test_organisation.id}/fiscal-periods/not-a-uuid/open/"
         )
-        assert response.status_code == 404, (
-            f"got {response.status_code} (BE-M7/P19)"
-        )
+        assert response.status_code == 404, f"got {response.status_code} (BE-M7/P19)"
 
     @pytest.mark.django_db
-    def test_malformed_account_id_is_a_route_404(
-        self, api_client, test_user, test_organisation
-    ):
+    def test_malformed_account_id_is_a_route_404(self, api_client, test_user, test_organisation):
         _auth(api_client, test_user)
-        response = api_client.get(
-            f"/api/v1/{test_organisation.id}/accounts/not-a-uuid/"
-        )
-        assert response.status_code == 404, (
-            f"got {response.status_code} (BE-M7/P19)"
-        )
+        response = api_client.get(f"/api/v1/{test_organisation.id}/accounts/not-a-uuid/")
+        assert response.status_code == 404, f"got {response.status_code} (BE-M7/P19)"
 
     @pytest.mark.django_db
     def test_malformed_account_balance_id_is_a_route_404(
         self, api_client, test_user, test_organisation
     ):
         _auth(api_client, test_user)
-        response = api_client.get(
-            f"/api/v1/{test_organisation.id}/accounts/not-a-uuid/balance/"
-        )
-        assert response.status_code == 404, (
-            f"got {response.status_code} (BE-M7/P19)"
-        )
+        response = api_client.get(f"/api/v1/{test_organisation.id}/accounts/not-a-uuid/balance/")
+        assert response.status_code == 404, f"got {response.status_code} (BE-M7/P19)"
 
 
 class TestJournalSerializerToleranceP19:
@@ -224,7 +208,11 @@ class TestDisplayMoneyFiniteGateP19:
 class TestJournalListQueryCountP19:
     @pytest.mark.django_db
     def test_journal_list_is_not_3n_plus_one(
-        self, test_organisation, test_user, test_accounts, test_fiscal_period,
+        self,
+        test_organisation,
+        test_user,
+        test_accounts,
+        test_fiscal_period,
         django_assert_num_queries,
     ):
         """BE-M6: the journal list must prefetch its lines — 10 entries
@@ -279,9 +267,7 @@ class TestSuggestMatchesQueryCountP19:
         fx = payment_fixture
         # 8 unreconciled received payments, all contact-linked.
         for _i in range(8):
-            _receive(
-                fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("109.00")
-            )
+            _receive(fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("109.00"))
         txn = BankTransaction.objects.create(
             org=fx["org"],
             bank_account=fx["bank"],
@@ -307,9 +293,7 @@ class TestSuggestMatchesQueryCountP19:
 
 class TestCsvImportSizeCapP19:
     @pytest.mark.django_db
-    def test_oversized_csv_is_a_typed_refusal(
-        self, test_organisation, test_user, test_accounts
-    ):
+    def test_oversized_csv_is_a_typed_refusal(self, test_organisation, test_user, test_accounts):
         """X-M2: the whole-file read + decode loads the entire upload into
         memory (doubled) — an authenticated CanManageBanking user could
         OOM a worker with one oversized statement. A >5MB upload must be
@@ -363,9 +347,7 @@ class TestCsvImportSizeCapP19:
         )
         # 10001 data rows: one over the 10k ceiling.
         rows = ["transaction_date,description,amount"]
-        rows.extend(
-            f"2024-01-15,row {i},1.00" for i in range(10_001)
-        )
+        rows.extend(f"2024-01-15,row {i},1.00" for i in range(10_001))
         csv_text = "\n".join(rows) + "\n"
         with pytest.raises(ServiceValidationError, match="(?i)rows|too many|10"):
             ReconciliationService.import_csv(
@@ -376,9 +358,7 @@ class TestCsvImportSizeCapP19:
             )
 
     @pytest.mark.django_db
-    def test_at_limit_files_import_normally(
-        self, test_organisation, test_user, test_accounts
-    ):
+    def test_at_limit_files_import_normally(self, test_organisation, test_user, test_accounts):
         """X-M2: the ceiling refuses only BEYOND-limit files — a
         small statement imports exactly as before."""
         from io import BytesIO
@@ -396,9 +376,7 @@ class TestCsvImportSizeCapP19:
             paynow_type=None,
             is_active=True,
         )
-        csv_text = (
-            "transaction_date,description,amount\n2024-01-15,ok row,1.00\n"
-        )
+        csv_text = "transaction_date,description,amount\n2024-01-15,ok row,1.00\n"
         result = ReconciliationService.import_csv(
             org_id=test_organisation.id,
             bank_account_id=bank.id,

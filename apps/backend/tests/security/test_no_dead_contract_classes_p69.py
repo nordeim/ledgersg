@@ -54,16 +54,34 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 # The reference corpus: the whole backend tree + the repo scripts.
-CORPUS_ROOTS = [BACKEND_ROOT / "apps", BACKEND_ROOT / "common", BACKEND_ROOT / "config",
-                BACKEND_ROOT / "tests", REPO_ROOT / "scripts"]
+CORPUS_ROOTS = [
+    BACKEND_ROOT / "apps",
+    BACKEND_ROOT / "common",
+    BACKEND_ROOT / "config",
+    BACKEND_ROOT / "tests",
+    REPO_ROOT / "scripts",
+]
 
 DUNDER_NAMES = {"__init__", "__str__", "__repr__", "__call__", "__eq__", "__hash__"}
 # Django/DRF magic entry points a def must keep even when no tree
 # reference names them (the P68 set, unchanged).
 FRAMEWORK_DISPATCH = {
-    "save", "delete", "clean", "clean_fields", "validate", "get_queryset",
-    "get_serializer_class", "perform_create", "perform_update", "perform_destroy",
-    "get_object", "list", "retrieve", "create", "update", "destroy",
+    "save",
+    "delete",
+    "clean",
+    "clean_fields",
+    "validate",
+    "get_queryset",
+    "get_serializer_class",
+    "perform_create",
+    "perform_update",
+    "perform_destroy",
+    "get_object",
+    "list",
+    "retrieve",
+    "create",
+    "update",
+    "destroy",
 }
 # The Django user-manager convention: the ``createsuperuser`` management
 # command invokes ``create_superuser`` (and ``create_user``) by name.
@@ -119,8 +137,9 @@ def _collect_defs(tree: ast.AST, serializer_module: bool) -> list[str]:
                     # functions at module level or as methods of a
                     # top-level class (depth 0/1). Inner classes at
                     # depth 1 are scaffolding (``Meta``) — skipped.
-                    collectable = isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) \
-                        or depth == 0
+                    collectable = (
+                        isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) or depth == 0
+                    )
                     if not skip and collectable and depth <= 1:
                         names.append(name)
                 visit(child, depth + 1)
@@ -151,8 +170,11 @@ def _walk_the_real_tree() -> list[str]:
     defs: Counter = Counter()
     for module_path in _contract_modules():
         source = module_path.read_text(encoding="utf-8", errors="replace")
-        defs.update(_collect_defs(ast.parse(source, filename=str(module_path)),
-                                  _is_serializer_module(module_path)))
+        defs.update(
+            _collect_defs(
+                ast.parse(source, filename=str(module_path)), _is_serializer_module(module_path)
+            )
+        )
     return _find_dead(defs, tokens)
 
 
@@ -226,29 +248,33 @@ def test_the_collect_walk_skips_conventions_and_inner_classes() -> None:
     are dispatched by convention, not by tree reference; and a class at
     depth >= 2 is framework scaffolding, not a contract def."""
     source = (
-        "class SynthSerializer(serializers.Serializer):\n"      # depth 0 — collected
-        "    class Meta:\n"                                       # depth 2 — skipped
+        "class SynthSerializer(serializers.Serializer):\n"  # depth 0 — collected
+        "    class Meta:\n"  # depth 2 — skipped
         "        model = None\n"
-        "    def get_field(self, obj):\n"                         # get_* — skipped
+        "    def get_field(self, obj):\n"  # get_* — skipped
         "        return obj\n"
-        "    def validate_field(self, value):\n"                 # validate_* — skipped
+        "    def validate_field(self, value):\n"  # validate_* — skipped
         "        return value\n"
-        "    def save(self):\n"                                   # framework — skipped
+        "    def save(self):\n"  # framework — skipped
         "        pass\n"
-        "    def synth_method(self):\n"                           # depth 1 — collected
+        "    def synth_method(self):\n"  # depth 1 — collected
         "        return 1\n"
         "\n"
-        "class SynthModel(models.Model):\n"                      # depth 0 — collected
-        "    def create_user(self, username):\n"                 # manager convention — skipped
+        "class SynthModel(models.Model):\n"  # depth 0 — collected
+        "    def create_user(self, username):\n"  # manager convention — skipped
         "        return username\n"
-        "    def has_permission(self, request, view):\n"         # DRF permission — skipped
+        "    def has_permission(self, request, view):\n"  # DRF permission — skipped
         "        return True\n"
-        "    def synth_plain(self):\n"                            # depth 1 — collected
+        "    def synth_plain(self):\n"  # depth 1 — collected
         "        return 2\n"
         "\n"
-        "def synth_module_fn():\n"                                # depth 0 — collected
+        "def synth_module_fn():\n"  # depth 0 — collected
         "    return 3\n"
     )
     assert sorted(_collect_defs(ast.parse(source), serializer_module=True)) == [
-        "SynthModel", "SynthSerializer", "synth_method", "synth_module_fn", "synth_plain",
+        "SynthModel",
+        "SynthSerializer",
+        "synth_method",
+        "synth_module_fn",
+        "synth_plain",
     ]

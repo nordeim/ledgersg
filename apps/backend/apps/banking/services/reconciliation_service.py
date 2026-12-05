@@ -58,9 +58,7 @@ class ReconciliationService:
         """
         # P17/BE-M7: the serializer reads bank_account.account_name per
         # row — select_related keeps the list O(1) queries.
-        queryset = BankTransaction.objects.filter(org_id=org_id).select_related(
-            "bank_account"
-        )
+        queryset = BankTransaction.objects.filter(org_id=org_id).select_related("bank_account")
 
         if bank_account_id:
             queryset = queryset.filter(bank_account_id=bank_account_id)
@@ -152,8 +150,7 @@ class ReconciliationService:
         # with one oversized upload.
         if len(raw_bytes) > 5 * 1024 * 1024:
             raise ValidationError(
-                "Statement file is too large (over 5 MB). "
-                "Split the export and import it in parts."
+                "Statement file is too large (over 5 MB). Split the export and import it in parts."
             )
         try:
             decoded_file = raw_bytes.decode("utf-8")
@@ -383,8 +380,7 @@ class ReconciliationService:
 
         if payment.is_reconciled and transaction_obj.matched_payment_id != payment.id:
             raise ValidationError(
-                f"Payment {payment.payment_number} is already matched to "
-                "another bank transaction."
+                f"Payment {payment.payment_number} is already matched to another bank transaction."
             )
 
         if payment.bank_account_id != transaction_obj.bank_account_id:
@@ -518,9 +514,7 @@ class ReconciliationService:
             bank_account_id=transaction_obj.bank_account_id,
             is_voided=False,
             is_reconciled=False,
-        ).select_related(
-            "contact"
-        )  # P19/BE-L5: the per-row payment.contact.name read was an N+1
+        ).select_related("contact")  # P19/BE-L5: the per-row payment.contact.name read was an N+1
 
         suggestions = []
         for payment in candidates:

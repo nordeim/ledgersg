@@ -71,9 +71,7 @@ class DashboardAlertsView(APIView):
         threshold_warning = threshold.get("status") in ("WARNING", "EXCEEDED")
         threshold_amount = str(service.GST_THRESHOLD_LIMIT)
 
-        unreconciled = BankTransaction.objects.filter(
-            org_id=org_id, is_reconciled=False
-        ).count()
+        unreconciled = BankTransaction.objects.filter(org_id=org_id, is_reconciled=False).count()
 
         unpaid_bills = (
             InvoiceDocument.objects.filter(
@@ -139,11 +137,7 @@ class FinancialReportView(APIView):
         # request, negligible beside the report's own aggregates.
         from apps.core.models import Organisation
 
-        base_currency = (
-            Organisation.objects.values_list("base_currency", flat=True).get(
-                id=org_id
-            )
-        )
+        base_currency = Organisation.objects.values_list("base_currency", flat=True).get(id=org_id)
 
         if report_type == "profit_loss":
             return self._get_profit_loss(org_id, start_date, end_date, base_currency)
@@ -155,28 +149,24 @@ class FinancialReportView(APIView):
             # the P2 rewrite; the coa variant keeps fiscal-year filtering).
             from apps.journal.services import JournalService
 
-            lines = JournalService.get_trial_balance(
-                UUID(str(org_id)), date_to=as_at_date
-            )
-            total_debits = sum(
-                (Decimal(row["total_debits"]) for row in lines), Decimal("0.0000")
-            )
-            total_credits = sum(
-                (Decimal(row["total_credits"]) for row in lines), Decimal("0.0000")
-            )
-            return Response({
-                "report_type": "trial_balance",
-                "as_at_date": as_at_date,
-                "currency": base_currency,
-                "data": {
-                    "lines": lines,
-                    "totals": {
-                        "total_debits": str(total_debits),
-                        "total_credits": str(total_credits),
-                        "balanced": total_debits == total_credits,
+            lines = JournalService.get_trial_balance(UUID(str(org_id)), date_to=as_at_date)
+            total_debits = sum((Decimal(row["total_debits"]) for row in lines), Decimal("0.0000"))
+            total_credits = sum((Decimal(row["total_credits"]) for row in lines), Decimal("0.0000"))
+            return Response(
+                {
+                    "report_type": "trial_balance",
+                    "as_at_date": as_at_date,
+                    "currency": base_currency,
+                    "data": {
+                        "lines": lines,
+                        "totals": {
+                            "total_debits": str(total_debits),
+                            "total_credits": str(total_credits),
+                            "balanced": total_debits == total_credits,
+                        },
                     },
-                },
-            })
+                }
+            )
 
     def _get_profit_loss(self, org_id, start_date, end_date, base_currency):
         # P8/R-3: per-account lines (not just totals) — each section lists
@@ -212,25 +202,23 @@ class FinancialReportView(APIView):
 
         revenue_lines = [_row(r, True) for r in revenue_rows if (r["amount"] or 0) != 0]
         expense_lines = [_row(r, False) for r in expense_rows if (r["amount"] or 0) != 0]
-        revenue_total = sum(
-            (Decimal(r["amount"]) for r in revenue_lines), Decimal("0.0000")
-        )
-        expense_total = sum(
-            (Decimal(r["amount"]) for r in expense_lines), Decimal("0.0000")
-        )
+        revenue_total = sum((Decimal(r["amount"]) for r in revenue_lines), Decimal("0.0000"))
+        expense_total = sum((Decimal(r["amount"]) for r in expense_lines), Decimal("0.0000"))
 
-        return Response({
-            "report_type": "profit_loss",
-            "period_start": start_date,
-            "period_end": end_date,
-            "currency": base_currency,
-            "data": {
-                "sections": {"revenue": revenue_lines, "expenses": expense_lines},
-                "revenue_total": str(revenue_total),
-                "expense_total": str(expense_total),
-                "net_profit": str(revenue_total - expense_total),
+        return Response(
+            {
+                "report_type": "profit_loss",
+                "period_start": start_date,
+                "period_end": end_date,
+                "currency": base_currency,
+                "data": {
+                    "sections": {"revenue": revenue_lines, "expenses": expense_lines},
+                    "revenue_total": str(revenue_total),
+                    "expense_total": str(expense_total),
+                    "net_profit": str(revenue_total - expense_total),
+                },
             }
-        })
+        )
 
     def _get_balance_sheet(self, org_id, as_at_date, base_currency):
         # P8/R-3: the statement ties out — current-period earnings (all-time
@@ -257,8 +245,11 @@ class FinancialReportView(APIView):
                 .order_by("account__code")
             )
             out = [
-                {"account_code": r["account__code"], "account_name": r["account__name"],
-                 "amount": str(r["amount"] or Decimal("0.0000"))}
+                {
+                    "account_code": r["account__code"],
+                    "account_name": r["account__name"],
+                    "amount": str(r["amount"] or Decimal("0.0000")),
+                }
                 for r in rows
                 if (r["amount"] or 0) != 0
             ]
@@ -272,37 +263,37 @@ class FinancialReportView(APIView):
         # Retained earnings: all-time P&L up to as_at (revenue - expenses)
         revenue = lines.filter(
             account__account_type_ref__code__in=["REVENUE", "OTHER_INCOME"]
-        ).aggregate(
-            total=Sum(F("credit") - F("debit"), default=Decimal("0.0000"))
-        )["total"] or Decimal("0.0000")
+        ).aggregate(total=Sum(F("credit") - F("debit"), default=Decimal("0.0000")))[
+            "total"
+        ] or Decimal("0.0000")
         expenses = lines.filter(
             account__account_type_ref__code__in=["EXPENSE", "COGS", "OTHER_EXPENSE"]
-        ).aggregate(
-            total=Sum(F("debit") - F("credit"), default=Decimal("0.0000"))
-        )["total"] or Decimal("0.0000")
+        ).aggregate(total=Sum(F("debit") - F("credit"), default=Decimal("0.0000")))[
+            "total"
+        ] or Decimal("0.0000")
         retained = revenue - expenses
 
-        balanced = (
-            assets_total == liabilities_total + equity_total + retained
-        )
+        balanced = assets_total == liabilities_total + equity_total + retained
 
-        return Response({
-            "report_type": "balance_sheet",
-            "as_at_date": as_at_date,
-            "currency": base_currency,
-            "data": {
-                "sections": {
-                    "assets": asset_lines,
-                    "liabilities": liability_lines,
-                    "equity": equity_lines,
+        return Response(
+            {
+                "report_type": "balance_sheet",
+                "as_at_date": as_at_date,
+                "currency": base_currency,
+                "data": {
+                    "sections": {
+                        "assets": asset_lines,
+                        "liabilities": liability_lines,
+                        "equity": equity_lines,
+                    },
+                    "assets_total": str(assets_total),
+                    "liabilities_total": str(liabilities_total),
+                    "equity_total": str(equity_total),
+                    "retained_earnings": str(retained),
+                    "balanced": balanced,
                 },
-                "assets_total": str(assets_total),
-                "liabilities_total": str(liabilities_total),
-                "equity_total": str(equity_total),
-                "retained_earnings": str(retained),
-                "balanced": balanced,
             }
-        })
+        )
 
 
 class AgedReportView(APIView):

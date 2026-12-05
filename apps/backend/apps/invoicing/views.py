@@ -206,9 +206,7 @@ class InvoiceDocumentListCreateView(APIView):
         if contact_id:
             contact_id = parse_uuid_param(str(contact_id), "contact_id")
         if related_document_id:
-            related_document_id = parse_uuid_param(
-                str(related_document_id), "related_document_id"
-            )
+            related_document_id = parse_uuid_param(str(related_document_id), "related_document_id")
 
         # P9/S-1: garbage date params are a 400, not a Django filter 500
         # (the service passes the raw string into issue_date filters).
@@ -544,12 +542,9 @@ class DocumentSummaryView(APIView):
         outstanding_statuses = ["APPROVED", "SENT", "PARTIALLY_PAID", "OVERDUE"]
         # P89/N+1: the SUM runs in the database — the Python-side walk
         # materialised every outstanding row just to add one column
-        total_outstanding = (
-            InvoiceDocument.objects.filter(
-                org_id=org_id, status__in=outstanding_statuses
-            ).aggregate(total=Sum("total_incl"))["total"]
-            or Decimal("0.00")
-        )
+        total_outstanding = InvoiceDocument.objects.filter(
+            org_id=org_id, status__in=outstanding_statuses
+        ).aggregate(total=Sum("total_incl"))["total"] or Decimal("0.00")
 
         # Get overdue count
         overdue_count = InvoiceDocument.objects.filter(

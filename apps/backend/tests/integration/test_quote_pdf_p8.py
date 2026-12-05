@@ -20,8 +20,12 @@ from apps.invoicing.services import DocumentService
 class TestQuotePdfP8:
     def _quote(self, org):
         contact = Contact.objects.create(
-            org=org, contact_type="CUSTOMER", name="Quote PDF Customer",
-            email="qp@example.com", is_customer=True, is_active=True,
+            org=org,
+            contact_type="CUSTOMER",
+            name="Quote PDF Customer",
+            email="qp@example.com",
+            is_customer=True,
+            is_active=True,
         )
         return InvoiceDocument.objects.create(
             org=org,
@@ -61,9 +65,7 @@ class TestQuotePdfP8:
             "apps.invoicing.services.document_service.render_to_string",
             return_value="<html><body>TAX INVOICE</body></html>",
         ) as render:
-            DocumentService.generate_pdf(
-                test_organisation.id, test_invoice.id
-            )
+            DocumentService.generate_pdf(test_organisation.id, test_invoice.id)
             render.assert_called_once()
             template_name = render.call_args[0][0]
             assert template_name == "invoicing/invoice_pdf.html", template_name

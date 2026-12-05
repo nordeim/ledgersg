@@ -73,9 +73,7 @@ class TestGSTRegistrationPermissions:
         org.gst_reg_number = ""
         org.save()
 
-    def test_register_without_manage_org_forbidden(
-        self, api_client, test_organisation, test_user
-    ):
+    def test_register_without_manage_org_forbidden(self, api_client, test_organisation, test_user):
         self._prepare(test_organisation)
         limited = _make_limited_member(test_organisation)
         client = _make_client(api_client, limited)

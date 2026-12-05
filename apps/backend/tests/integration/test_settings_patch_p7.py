@@ -38,9 +38,7 @@ class TestOrganisationSettingsPatch:
         test_organisation.refresh_from_db()
         assert test_organisation.fy_start_month == 4
 
-    def test_member_without_manage_org_forbidden(
-        self, api_client, test_organisation
-    ):
+    def test_member_without_manage_org_forbidden(self, api_client, test_organisation):
         limited = _make_limited_member(test_organisation)
         client = _limited_client(api_client, limited)
         url = f"/api/v1/{test_organisation.id}/settings/"
@@ -61,14 +59,10 @@ class TestPeppolSettingsPatch:
         )
         assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
 
-    def test_member_without_manage_org_forbidden(
-        self, api_client, test_organisation
-    ):
+    def test_member_without_manage_org_forbidden(self, api_client, test_organisation):
         limited = _make_limited_member(test_organisation)
         client = _limited_client(api_client, limited)
-        response = client.patch(
-            self.url(test_organisation), {"enabled": True}, format="json"
-        )
+        response = client.patch(self.url(test_organisation), {"enabled": True}, format="json")
         assert response.status_code == status.HTTP_403_FORBIDDEN, response.data
 
     def test_valid_patch_round_trips(self, auth_client, test_organisation):

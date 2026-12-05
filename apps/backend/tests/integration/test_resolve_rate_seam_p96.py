@@ -62,9 +62,7 @@ class TestResolveRateSeam:
     (the effective-on-date listing the UI serves)."""
 
     @pytest.mark.django_db
-    def test_resolves_the_rate_in_force_on_the_date(
-        self, test_organisation, test_tax_codes
-    ):
+    def test_resolves_the_rate_in_force_on_the_date(self, test_organisation, test_tax_codes):
         historical = _seed_historical_sr_row(test_organisation)
         # a 2023 document names the dated row -> the historical 8% rate
         assert TaxCodeService.resolve_rate(
@@ -76,16 +74,12 @@ class TestResolveRateSeam:
         ) == Decimal("0.09"), "a 2024 document naming the open row resolves 9%"
 
     @pytest.mark.django_db
-    def test_rejects_a_code_not_in_force_on_the_date(
-        self, test_organisation, test_tax_codes
-    ):
+    def test_rejects_a_code_not_in_force_on_the_date(self, test_organisation, test_tax_codes):
         """A code whose effective window does not cover the date FAILS
         CLOSED — never a fallback rate, never a silent default."""
         historical = _seed_historical_sr_row(test_organisation)
         with pytest.raises(ValidationError) as excinfo:
-            TaxCodeService.resolve_rate(
-                test_organisation.id, historical.id, date(2024, 6, 1)
-            )
+            TaxCodeService.resolve_rate(test_organisation.id, historical.id, date(2024, 6, 1))
         # the error names the code and the date (the operator can act)
         assert "SR" in str(excinfo.value)
         assert "2024-06-01" in str(excinfo.value)

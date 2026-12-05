@@ -234,9 +234,7 @@ class TestInvoicePathUnchanged:
         body = response.json()
         assert body.get("related_document", None) is None
 
-    def test_list_serializer_still_carries_related_document_id(
-        self, test_organisation
-    ):
+    def test_list_serializer_still_carries_related_document_id(self, test_organisation):
         """The P9/C-6 pin re-asserted: the LIST serializer keeps
         related_document_id (the quotes CONVERTED badge gates on it)
         (PASSES on the base tree; must stay green)."""

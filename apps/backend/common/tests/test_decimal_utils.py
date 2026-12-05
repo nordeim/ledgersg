@@ -150,4 +150,3 @@ class TestExtractGSTFromInclusive:
         net, gst = extract_gst_from_inclusive("10.90")
         assert net == Decimal("10.0000")
         assert gst == Decimal("0.9000")
-

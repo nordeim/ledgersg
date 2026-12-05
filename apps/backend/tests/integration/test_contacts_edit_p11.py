@@ -38,12 +38,19 @@ def _org_with_contact(**contact_kwargs):
         uen=f"T{uuid.uuid4().hex[:9].upper()}",
     )
     role = Role.objects.create(
-        org=org, name="Owner", description="o",
-        can_manage_org=True, can_create_invoices=True,
+        org=org,
+        name="Owner",
+        description="o",
+        can_manage_org=True,
+        can_create_invoices=True,
     )
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=date.today(), accepted_at=date.today(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=date.today(),
+        accepted_at=date.today(),
     )
     defaults = {
         "org": org,
@@ -104,16 +111,12 @@ class TestContactEditTruth:
         user, org, contact = _org_with_contact()
         client = _client(user)
 
-        response = client.get(
-            f"/api/v1/{org.id}/invoicing/contacts/", format="json"
-        )
+        response = client.get(f"/api/v1/{org.id}/invoicing/contacts/", format="json")
 
         assert response.status_code == status.HTTP_200_OK, response.content
         rows = response.data.get("results") or response.data.get("data")
         row = next(r for r in rows if str(r["id"]) == str(contact.id))
-        assert row.get("uen") == "199001234D", (
-            "list rows must carry uen (the row badge claims it)"
-        )
+        assert row.get("uen") == "199001234D", "list rows must carry uen (the row badge claims it)"
         assert row.get("peppol_id") == "0198:T10987654Z", (
             "list rows must carry peppol_id (the row badge claims it)"
         )

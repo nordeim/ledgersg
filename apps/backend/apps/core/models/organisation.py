@@ -281,11 +281,9 @@ class Organisation(BaseModel):
     def __str__(self) -> str:
         return self.name
 
-
     def is_gst_registered(self) -> bool:
         """Check if org is GST registered with valid registration."""
         return self.gst_registered and bool(self.gst_reg_number)
-
 
     def current_fiscal_year(self):
         """Get the current open fiscal year."""

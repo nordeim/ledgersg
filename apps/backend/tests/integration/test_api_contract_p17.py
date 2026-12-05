@@ -82,7 +82,8 @@ class TestGSTFileBoxTypeContractP17:
         )
         url = f"/api/v1/{test_organisation.id}/gst/returns/{ret.id}/file/"
         response = api_client.post(
-            url, {"filing_reference": "IRAS-P17", "boxes": {"box1_std_rated_supplies": None}},
+            url,
+            {"filing_reference": "IRAS-P17", "boxes": {"box1_std_rated_supplies": None}},
             format="json",
         )
         assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
@@ -163,9 +164,7 @@ class TestTaxCodeRateRangeContractP17:
 
 class TestBankTransactionRouteUUIDContractP17:
     @pytest.mark.django_db
-    def test_malformed_reconcile_id_is_404_not_500(
-        self, api_client, test_organisation, test_user
-    ):
+    def test_malformed_reconcile_id_is_404_not_500(self, api_client, test_organisation, test_user):
         """BE-L2: the route must use the uuid converter — a malformed id
         is a routing 404, never a UUID() ValueError 500."""
         _auth(api_client, test_user)
@@ -187,9 +186,7 @@ class TestBankTransactionRouteUUIDContractP17:
 
 class TestOrgPatchUENNormalizationP17:
     @pytest.mark.django_db
-    def test_patch_normalizes_and_validates_uen(
-        self, api_client, test_organisation, test_user
-    ):
+    def test_patch_normalizes_and_validates_uen(self, api_client, test_organisation, test_user):
         """BE-M3: PATCH must run the create-path normalize+validate —
         lowercase input is stored normalized; an invalid form is a 400."""
         _auth(api_client, test_user)
@@ -202,9 +199,7 @@ class TestOrgPatchUENNormalizationP17:
         )
 
     @pytest.mark.django_db
-    def test_patch_rejects_invalid_uen_form(
-        self, api_client, test_organisation, test_user
-    ):
+    def test_patch_rejects_invalid_uen_form(self, api_client, test_organisation, test_user):
         _auth(api_client, test_user)
         url = f"/api/v1/{test_organisation.id}/"
         response = api_client.patch(url, {"uen": "not-a-uen!!"}, format="json")

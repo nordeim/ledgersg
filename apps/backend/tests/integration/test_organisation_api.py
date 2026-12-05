@@ -4,7 +4,6 @@ Integration tests for Organisation API endpoints.
 Tests organisation CRUD, GST registration, fiscal years, and summary.
 """
 
-
 import pytest
 from rest_framework import status
 
@@ -49,7 +48,7 @@ def test_create_organisation_success(auth_client, test_user):
         "uen": "987654321B",
         "gst_registered": False,
         "fy_start_month": 4,
-        "base_currency": "SGD"
+        "base_currency": "SGD",
     }
 
     response = auth_client.post(url, data, format="json")
@@ -90,11 +89,12 @@ def test_get_organisation_detail_not_member(auth_client):
     import uuid
 
     from apps.core.models import Organisation
+
     other_org = Organisation.objects.create(
         name="Other Org",
         legal_name="Other Org Pte Ltd",
         base_currency="SGD",
-        uen=f"UEN{uuid.uuid4().hex[:8]}".upper()
+        uen=f"UEN{uuid.uuid4().hex[:8]}".upper(),
     )
 
     url = f"/api/v1/{other_org.id}/"
@@ -108,10 +108,7 @@ def test_get_organisation_detail_not_member(auth_client):
 def test_update_organisation_success(auth_client, test_organisation):
     """Test updating organisation settings."""
     url = f"/api/v1/{test_organisation.id}/"
-    data = {
-        "name": "Updated Organisation Name",
-        "contact_email": "new@example.com"
-    }
+    data = {"name": "Updated Organisation Name", "contact_email": "new@example.com"}
 
     response = auth_client.patch(url, data, format="json")
 
@@ -148,10 +145,7 @@ def test_gst_registration_success(auth_client, test_organisation):
     test_organisation.save()
 
     url = f"/api/v1/{test_organisation.id}/gst/"
-    data = {
-        "gst_reg_number": "M87654321W",
-        "gst_reg_date": "2024-06-01"
-    }
+    data = {"gst_reg_number": "M87654321W", "gst_reg_date": "2024-06-01"}
 
     response = auth_client.post(url, data, format="json")
 
@@ -213,7 +207,7 @@ def test_organisation_creation_seeds_coa(auth_client, test_user):
         "gst_registered": True,
         "gst_reg_number": "M11111111Z",
         "gst_reg_date": "2024-01-01",
-        "base_currency": "SGD"
+        "base_currency": "SGD",
     }
 
     response = auth_client.post(url, data, format="json")
@@ -238,7 +232,7 @@ def test_organisation_creation_creates_fiscal_year(auth_client, test_user):
         "name": "Org With Fiscal",
         "legal_name": "Org With Fiscal Pte Ltd",
         "fy_start_month": 1,
-        "base_currency": "SGD"
+        "base_currency": "SGD",
     }
 
     response = auth_client.post(url, data, format="json")
@@ -295,9 +289,7 @@ def test_update_organisation_phantom_address_is_noop(auth_client, test_organisat
     url = f"/api/v1/{test_organisation.id}/"
     original_line_1 = test_organisation.address_line_1
 
-    response = auth_client.patch(
-        url, {"address": "123 Nowhere Street"}, format="json"
-    )
+    response = auth_client.patch(url, {"address": "123 Nowhere Street"}, format="json")
 
     assert response.status_code == status.HTTP_200_OK, response.data
     test_organisation.refresh_from_db()

@@ -59,6 +59,7 @@ class ImmutabilityError(LedgerSGException):
     default_code = "immutable_record"
     status_code = status.HTTP_409_CONFLICT
 
+
 class PeppolTransmissionError(LedgerSGException):
     """InvoiceNow transmission failure."""
 
@@ -97,6 +98,7 @@ class DuplicateResource(LedgerSGException):
     default_message = "Resource already exists"
     default_code = "duplicate_resource"
     status_code = status.HTTP_409_CONFLICT
+
 
 class RateLimitExceeded(LedgerSGException):
     """Rate limit exceeded for the request."""

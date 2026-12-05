@@ -83,18 +83,14 @@ class TestMembershipCacheInvalidation:
         assert verify_membership(test_user.id, test_organisation.id) is True  # cached
 
         # the revoke (the raw delete a future revoke view will perform)
-        UserOrganisation.objects.filter(
-            user=test_user, org=test_organisation
-        ).delete()
+        UserOrganisation.objects.filter(user=test_user, org=test_organisation).delete()
 
         # the invalidation seam
         invalidate(test_user.id, test_organisation.id)
 
         assert verify_membership(test_user.id, test_organisation.id) is False
 
-    def test_invalidate_user_clears_every_org_key(
-        self, test_organisation, second_org, test_user
-    ):
+    def test_invalidate_user_clears_every_org_key(self, test_organisation, second_org, test_user):
         """A user-wide revoke (deactivate / password-change force-logout
         shape) needs ONE call — every org key the user owns is gone."""
         from apps.core.models import UserOrganisation
@@ -104,9 +100,7 @@ class TestMembershipCacheInvalidation:
         UserOrganisation.objects.create(
             user=test_user,
             org=second_org,
-            role=UserOrganisation.objects.get(
-                user=test_user, org=test_organisation
-            ).role,
+            role=UserOrganisation.objects.get(user=test_user, org=test_organisation).role,
             accepted_at=None,
         )
 
@@ -121,9 +115,7 @@ class TestMembershipCacheInvalidation:
         assert verify_membership(test_user.id, test_organisation.id) is True
         assert verify_membership(test_user.id, second_org.id) is False
 
-    def test_invalidate_org_clears_every_user_key(
-        self, test_organisation, test_user
-    ):
+    def test_invalidate_org_clears_every_user_key(self, test_organisation, test_user):
         """An org-wide sweep (org deactivation) clears every member's
         cached key for that org — the next lookup re-reads the DB, so
         a membership deleted mid-flight is honored immediately."""
@@ -133,9 +125,7 @@ class TestMembershipCacheInvalidation:
         assert verify_membership(test_user.id, test_organisation.id) is True  # cached
 
         # the revoke happens BETWEEN the caching lookup and the sweep
-        UserOrganisation.objects.filter(
-            user=test_user, org=test_organisation
-        ).delete()
+        UserOrganisation.objects.filter(user=test_user, org=test_organisation).delete()
 
         # without the sweep the cached True would mask the delete for
         # up to the TTL — the sweep makes the next lookup the DB's truth
@@ -149,9 +139,7 @@ class TestMembershipCacheInvalidation:
 
         assert verify_membership(test_user.id, test_organisation.id) is True  # cached
 
-        UserOrganisation.objects.filter(
-            user=test_user, org=test_organisation
-        ).delete()
+        UserOrganisation.objects.filter(user=test_user, org=test_organisation).delete()
         invalidate(test_user.id, test_organisation.id)
         invalidate(test_user.id, test_organisation.id)  # the no-op re-run
         assert verify_membership(test_user.id, test_organisation.id) is False

@@ -65,9 +65,20 @@ def test_ledger_endpoint_returns_flat_lines(
 
     rows = body["results"]
     fields = {
-        "id", "entry_id", "entry_number", "entry_date", "source_type",
-        "reference", "narration", "line_number", "account_id",
-        "account_code", "account_name", "description", "debit", "credit",
+        "id",
+        "entry_id",
+        "entry_number",
+        "entry_date",
+        "source_type",
+        "reference",
+        "narration",
+        "line_number",
+        "account_id",
+        "account_code",
+        "account_name",
+        "description",
+        "debit",
+        "credit",
     }
     for row in rows:
         assert fields.issubset(row.keys()), f"missing: {fields - set(row.keys())}"

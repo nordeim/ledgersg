@@ -59,9 +59,8 @@ def _invalidate_dashboard_cache(org_id) -> None:
             "dashboard cache invalidation failed for org %s", org_id
         )
 
-def _initial_fx_recognition(
-    data: dict[str, Any], payment_rate: Decimal
-) -> tuple[Decimal, Decimal]:
+
+def _initial_fx_recognition(data: dict[str, Any], payment_rate: Decimal) -> tuple[Decimal, Decimal]:
     """P82 (audit F-04): the realized FX difference for the allocations
     riding the create payload.
 
@@ -195,7 +194,6 @@ class PaymentService:
             is_voided=False,
         )
 
-
         # Create journal entry — P47/BE-P47-M2: allocation-aware. The
         # entry credits AR only for the allocations riding this payload;
         # the unallocated remainder credits 2510 Deposits Received (an
@@ -216,9 +214,7 @@ class PaymentService:
         # nothing changes (the pre-P82 behaviour preserved).
         booked_base, fx_diff = _initial_fx_recognition(data, exchange_rate)
         if fx_diff != 0:
-            PaymentService._post_fx_recognition(
-                org_id, payment, booked_base, fx_diff, user_id
-            )
+            PaymentService._post_fx_recognition(org_id, payment, booked_base, fx_diff, user_id)
             payment.fx_gain_loss = fx_diff
         payment.save()
 
@@ -277,7 +273,6 @@ class PaymentService:
             is_voided=False,
         )
 
-
         # Create journal entry — P47/BE-P47-M2: allocation-aware (the MADE
         # twin: Dr AP only for the allocated part; the remainder Dr 1410
         # Deposits Paid — a supplier advance, not a payable reduction).
@@ -322,9 +317,7 @@ class PaymentService:
         """
         # P17/BE-M7: the serializer traverses contact + bank_account per
         # row — select_related keeps the list O(1) queries instead of 1+2N.
-        queryset = Payment.objects.filter(org_id=org_id).select_related(
-            "contact", "bank_account"
-        )
+        queryset = Payment.objects.filter(org_id=org_id).select_related("contact", "bank_account")
 
         if payment_type:
             queryset = queryset.filter(payment_type=payment_type)
@@ -375,12 +368,11 @@ class PaymentService:
             # and bank_account as two extra per-row SELECTs on every
             # serialisation (the detail GET, the create/void/make/
             # receive responses).
-            return Payment.objects.select_related(
-                "contact", "bank_account"
-            ).get(id=payment_id, org_id=org_id)
+            return Payment.objects.select_related("contact", "bank_account").get(
+                id=payment_id, org_id=org_id
+            )
         except Payment.DoesNotExist as exc:
             raise ResourceNotFound(f"Payment {payment_id} not found") from exc
-
 
     @staticmethod
     def _validated_exchange_rate(value) -> Decimal:
@@ -469,9 +461,7 @@ class PaymentService:
             # to zero across the payment's whole entry set.
             from apps.journal.services import JournalService
 
-            original_entry = JournalService.get_entry(
-                org_id, payment.journal_entry_id
-            )
+            original_entry = JournalService.get_entry(org_id, payment.journal_entry_id)
             # P16/L9: the Asia/Singapore calendar date (consistent with
             # the journal void path; UTC dates diverge 00:00-07:59 SGT).
             reversal_date = timezone.localdate()
@@ -481,9 +471,9 @@ class PaymentService:
             # P32/BE-P32-H1: the reversal binding was dead (never read —
             # the void path needs only the side effect); the call stays.
             entry_ids_to_reverse = set(
-                JournalEntry.objects.filter(
-                    org_id=org_id, source_id=payment.id
-                ).values_list("id", flat=True)
+                JournalEntry.objects.filter(org_id=org_id, source_id=payment.id).values_list(
+                    "id", flat=True
+                )
             )
             entry_ids_to_reverse.add(payment.journal_entry_id)
             for entry_id in sorted(entry_ids_to_reverse, key=str):
@@ -491,9 +481,7 @@ class PaymentService:
                     org_id=org_id,
                     original_entry_id=entry_id,
                     reversal_date=reversal_date,
-                    reason=(
-                        f"Void of payment {payment.payment_number}: {reason}"
-                    ),
+                    reason=(f"Void of payment {payment.payment_number}: {reason}"),
                     user_id=user_id,
                 )
 
@@ -518,9 +506,7 @@ class PaymentService:
         affected_documents = []
         for doc_id in affected_ids:
             affected_documents.append(
-                InvoiceDocument.objects.select_for_update().get(
-                    id=doc_id, org_id=org_id
-                )
+                InvoiceDocument.objects.select_for_update().get(id=doc_id, org_id=org_id)
             )
         PaymentAllocation.objects.filter(payment=payment).delete()
         # P89/N+1: the recompute SUM runs ONCE, grouped by document — never
@@ -544,9 +530,7 @@ class PaymentService:
                 # transmission state must survive an allocate-void cycle).
                 # Email-only sends restore to APPROVED pending a lifecycle
                 # evidence column (registered debt).
-                document.status = (
-                    "SENT" if document.invoicenow_sent_at else "APPROVED"
-                )
+                document.status = "SENT" if document.invoicenow_sent_at else "APPROVED"
             elif remaining < document.total_incl:
                 document.status = "PARTIALLY_PAID"
             else:
@@ -556,7 +540,6 @@ class PaymentService:
         payment.is_voided = True
         payment.notes = f"{payment.notes}\n\nVOIDED: {reason}".strip()
         payment.save()
-
 
         _invalidate_dashboard_cache(org_id)
         return payment
@@ -598,9 +581,7 @@ class PaymentService:
         # the document rows are locked below, but without this lock two
         # concurrent allocations against DIFFERENT documents each read
         # already_allocated = 0 and can jointly exceed the payment amount.
-        payment = Payment.objects.select_for_update().get(
-            id=payment_id, org_id=org_id
-        )
+        payment = Payment.objects.select_for_update().get(id=payment_id, org_id=org_id)
 
         if payment.is_voided:
             raise ValidationError("Cannot allocate a voided payment.")
@@ -627,18 +608,14 @@ class PaymentService:
         # gate it; the seam must too).
         for alloc in allocations:
             if money(alloc["allocated_amount"]) <= 0:
-                raise ValidationError(
-                    "Allocated amounts must be positive (greater than zero)."
-                )
+                raise ValidationError("Allocated amounts must be positive (greater than zero).")
 
         # P20/BE-M1: pre-lock the deduplicated document ids in sorted
         # order — the user-supplied allocation order is an AB-BA deadlock
         # vector for two concurrent allocations over overlapping document
         # sets (PG 40P01 → untyped 500). The create_entry() sorted
         # account pre-lock (P19/BE-M2) is the pattern.
-        document_ids = sorted(
-            {str(alloc["document_id"]) for alloc in allocations}
-        )
+        document_ids = sorted({str(alloc["document_id"]) for alloc in allocations})
         locked_documents = {}
         for doc_id in document_ids:
             locked_documents[doc_id] = InvoiceDocument.objects.select_for_update().get(
@@ -679,10 +656,7 @@ class PaymentService:
             # (Voided payments release their allocations by DELETE — the
             # same convention the recompute below relies on.)
             already_allocated_to_doc = sum(
-                (
-                    a.allocated_amount
-                    for a in PaymentAllocation.objects.filter(document=document)
-                ),
+                (a.allocated_amount for a in PaymentAllocation.objects.filter(document=document)),
                 Decimal("0"),
             )
             outstanding = document.total_incl - already_allocated_to_doc
@@ -746,10 +720,7 @@ class PaymentService:
         # payment-currency total min'd against a base standing compared
         # two different currencies.
         new_allocations_base = sum(
-            (
-                money(money(a["allocated_amount"]) * payment.exchange_rate)
-                for a in allocations
-            ),
+            (money(money(a["allocated_amount"]) * payment.exchange_rate) for a in allocations),
             Decimal("0.0000"),
         )
         standing_deposit, _cleared = PaymentService._deposit_flows(org_id, payment)
@@ -773,22 +744,17 @@ class PaymentService:
                         "account_id": deposits_account.id,
                         "debit": clearing,
                         "credit": Decimal("0.0000"),
-                        "description": (
-                            f"Deposit applied: {payment.payment_number}"
-                        ),
+                        "description": (f"Deposit applied: {payment.payment_number}"),
                     },
                     {
                         "account_id": ar_account.id,
                         "debit": Decimal("0.0000"),
                         "credit": clearing,
-                        "description": (
-                            f"Allocated to documents: {payment.contact.name}"
-                        ),
+                        "description": (f"Allocated to documents: {payment.contact.name}"),
                     },
                 ]
                 clearing_description = (
-                    f"Deposit clearing: {payment.payment_number} - "
-                    f"{payment.contact.name}"
+                    f"Deposit clearing: {payment.payment_number} - {payment.contact.name}"
                 )
             else:
                 ap_account = payment.contact.payable_account
@@ -800,30 +766,23 @@ class PaymentService:
                         "account_id": ap_account.id,
                         "debit": clearing,
                         "credit": Decimal("0.0000"),
-                        "description": (
-                            f"Allocated to documents: {payment.contact.name}"
-                        ),
+                        "description": (f"Allocated to documents: {payment.contact.name}"),
                     },
                     {
                         "account_id": deposits_paid_account.id,
                         "debit": Decimal("0.0000"),
                         "credit": clearing,
-                        "description": (
-                            f"Deposit applied: {payment.payment_number}"
-                        ),
+                        "description": (f"Deposit applied: {payment.payment_number}"),
                     },
                 ]
                 clearing_description = (
-                    f"Deposit clearing: {payment.payment_number} - "
-                    f"{payment.contact.name}"
+                    f"Deposit clearing: {payment.payment_number} - {payment.contact.name}"
                 )
             JournalService.create_entry(
                 org_id=org_id,
                 entry_date=PaymentService._clearing_entry_date(org_id, payment),
                 source_type=(
-                    "PAYMENT_RECEIVED"
-                    if payment.payment_type == "RECEIVED"
-                    else "PAYMENT_MADE"
+                    "PAYMENT_RECEIVED" if payment.payment_type == "RECEIVED" else "PAYMENT_MADE"
                 ),
                 description=clearing_description,
                 lines=clearing_lines,
@@ -956,9 +915,7 @@ class PaymentService:
             # Deleted between the unlocked id read and the lock — a
             # concurrent unallocate won; the typed contract holds.
             raise ResourceNotFound(f"Allocation {allocation_id} not found") from exc
-        document = InvoiceDocument.objects.select_for_update().get(
-            id=allocation_ref.document_id
-        )
+        document = InvoiceDocument.objects.select_for_update().get(id=allocation_ref.document_id)
 
         # Store old values for audit
         old_amount = allocation.allocated_amount
@@ -980,9 +937,7 @@ class PaymentService:
             document.status = "PARTIALLY_PAID"
         else:
             # P16/L2: same evidence-based restoration as the void path.
-            document.status = (
-                "SENT" if document.invoicenow_sent_at else "APPROVED"
-            )
+            document.status = "SENT" if document.invoicenow_sent_at else "APPROVED"
         document.save()
 
         # P47/BE-P47-M2: the return entry — the released slice's money
@@ -1043,22 +998,17 @@ class PaymentService:
                         "account_id": ar_account.id,
                         "debit": returning,
                         "credit": Decimal("0.0000"),
-                        "description": (
-                            f"Allocation released: {payment.payment_number}"
-                        ),
+                        "description": (f"Allocation released: {payment.payment_number}"),
                     },
                     {
                         "account_id": deposits_account.id,
                         "debit": Decimal("0.0000"),
                         "credit": returning,
-                        "description": (
-                            f"Deposit restored: {payment.payment_number}"
-                        ),
+                        "description": (f"Deposit restored: {payment.payment_number}"),
                     },
                 ]
                 return_description = (
-                    f"Deposit return: {payment.payment_number} - "
-                    f"{payment.contact.name}"
+                    f"Deposit return: {payment.payment_number} - {payment.contact.name}"
                 )
             else:
                 ap_account = payment.contact.payable_account
@@ -1070,30 +1020,23 @@ class PaymentService:
                         "account_id": deposits_paid_account.id,
                         "debit": returning,
                         "credit": Decimal("0.0000"),
-                        "description": (
-                            f"Deposit restored: {payment.payment_number}"
-                        ),
+                        "description": (f"Deposit restored: {payment.payment_number}"),
                     },
                     {
                         "account_id": ap_account.id,
                         "debit": Decimal("0.0000"),
                         "credit": returning,
-                        "description": (
-                            f"Allocation released: {payment.payment_number}"
-                        ),
+                        "description": (f"Allocation released: {payment.payment_number}"),
                     },
                 ]
                 return_description = (
-                    f"Deposit return: {payment.payment_number} - "
-                    f"{payment.contact.name}"
+                    f"Deposit return: {payment.payment_number} - {payment.contact.name}"
                 )
             JournalService.create_entry(
                 org_id=org_id,
                 entry_date=PaymentService._clearing_entry_date(org_id, payment),
                 source_type=(
-                    "PAYMENT_RECEIVED"
-                    if payment.payment_type == "RECEIVED"
-                    else "PAYMENT_MADE"
+                    "PAYMENT_RECEIVED" if payment.payment_type == "RECEIVED" else "PAYMENT_MADE"
                 ),
                 description=return_description,
                 lines=return_lines,
@@ -1145,9 +1088,7 @@ class PaymentService:
         from apps.journal.services import JournalService
 
         if fx_diff > 0:
-            fx_account = Account.objects.filter(
-                org_id=org_id, code="7500", is_active=True
-            ).first()
+            fx_account = Account.objects.filter(org_id=org_id, code="7500", is_active=True).first()
             if fx_account is None:
                 raise ValidationError(
                     "FX gain account 7500 (Foreign Exchange Gain) not found "
@@ -1159,24 +1100,18 @@ class PaymentService:
                     "account_id": fx_account.id,
                     "debit": Decimal("0.0000"),
                     "credit": fx_diff,
-                    "description": (
-                        f"Realized FX gain: {payment.payment_number}"
-                    ),
+                    "description": (f"Realized FX gain: {payment.payment_number}"),
                 },
                 {
                     "account_id": fx_account.id,
                     "debit": fx_diff,
                     "credit": Decimal("0.0000"),
-                    "description": (
-                        "FX recognition balancing leg (base basis)"
-                    ),
+                    "description": ("FX recognition balancing leg (base basis)"),
                 },
             ]
         else:
             loss = -fx_diff
-            fx_account = Account.objects.filter(
-                org_id=org_id, code="8100", is_active=True
-            ).first()
+            fx_account = Account.objects.filter(org_id=org_id, code="8100", is_active=True).first()
             if fx_account is None:
                 raise ValidationError(
                     "FX loss account 8100 (Foreign Exchange Loss) not found "
@@ -1188,17 +1123,13 @@ class PaymentService:
                     "account_id": fx_account.id,
                     "debit": loss,
                     "credit": Decimal("0.0000"),
-                    "description": (
-                        f"Realized FX loss: {payment.payment_number}"
-                    ),
+                    "description": (f"Realized FX loss: {payment.payment_number}"),
                 },
                 {
                     "account_id": fx_account.id,
                     "debit": Decimal("0.0000"),
                     "credit": loss,
-                    "description": (
-                        "FX recognition balancing leg (base basis)"
-                    ),
+                    "description": ("FX recognition balancing leg (base basis)"),
                 },
             ]
 
@@ -1222,14 +1153,9 @@ class PaymentService:
             org_id=org_id,
             entry_date=payment.payment_date,
             source_type=(
-                "PAYMENT_RECEIVED"
-                if payment.payment_type == "RECEIVED"
-                else "PAYMENT_MADE"
+                "PAYMENT_RECEIVED" if payment.payment_type == "RECEIVED" else "PAYMENT_MADE"
             ),
-            narration=(
-                f"FX recognition: {payment.payment_number} - "
-                f"{payment.contact.name}"
-            ),
+            narration=(f"FX recognition: {payment.payment_number} - {payment.contact.name}"),
             lines=fx_lines,
             user_id=poster_id,
             source_id=payment.id,
@@ -1277,9 +1203,7 @@ class PaymentService:
         # and deposit remainder were cross-currency nonsense at any
         # rate != 1. One basis per thread (the P33 precedent): every leg
         # of this entry is base.
-        allocated = money(
-            money(initial_allocated or Decimal("0.0000")) * payment.exchange_rate
-        )
+        allocated = money(money(initial_allocated or Decimal("0.0000")) * payment.exchange_rate)
         remainder = money(payment.base_amount - allocated)
 
         # Get bank account's GL account
@@ -1332,8 +1256,7 @@ class PaymentService:
                         "debit": Decimal("0.0000"),
                         "credit": remainder,
                         "description": (
-                            f"Customer advance: {payment.payment_number} "
-                            "(unallocated at receipt)"
+                            f"Customer advance: {payment.payment_number} (unallocated at receipt)"
                         ),
                     }
                 )
@@ -1372,8 +1295,7 @@ class PaymentService:
                         "debit": remainder,
                         "credit": Decimal("0.0000"),
                         "description": (
-                            f"Supplier advance: {payment.payment_number} "
-                            "(unallocated at payment)"
+                            f"Supplier advance: {payment.payment_number} (unallocated at payment)"
                         ),
                     }
                 )
@@ -1433,9 +1355,7 @@ class PaymentService:
         clearing/return is ever posted for it."""
         from apps.core.models import JournalLine
 
-        deposit_code = (
-            "2510" if payment.payment_type == "RECEIVED" else "1410"
-        )
+        deposit_code = "2510" if payment.payment_type == "RECEIVED" else "1410"
         # RECEIVED: the deposit is a CREDIT-side advance (liability) —
         # standing = credits − debits; MADE: a DEBIT-side advance (asset)
         # — standing = debits − credits.

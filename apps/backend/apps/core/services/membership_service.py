@@ -84,9 +84,7 @@ def _load_role(role_id: UUID, org: Organisation) -> Role:
     except Role.DoesNotExist as exc:
         raise ResourceNotFound(f"Role {role_id} not found") from exc
     if role.org_id != org.id and role.org_id is not None:
-        raise ValidationError(
-            "Role does not belong to this organisation", code="role_not_in_org"
-        )
+        raise ValidationError("Role does not belong to this organisation", code="role_not_in_org")
     return role
 
 
@@ -97,18 +95,13 @@ def _is_owner_role(role: Role | None) -> bool:
     return role is not None and role.name == "Owner" and bool(role.can_manage_users)
 
 
-def _other_accepted_owners_exist(
-    org: Organisation, excluding_membership: UserOrganisation
-) -> bool:
-    owner_ids = (
-        Role.objects.filter(
-            # the org's own Owner role OR a system Owner role (org NULL)
-            org=org,
-            name="Owner",
-            can_manage_users=True,
-        )
-        .values_list("id", flat=True)
-    )
+def _other_accepted_owners_exist(org: Organisation, excluding_membership: UserOrganisation) -> bool:
+    owner_ids = Role.objects.filter(
+        # the org's own Owner role OR a system Owner role (org NULL)
+        org=org,
+        name="Owner",
+        can_manage_users=True,
+    ).values_list("id", flat=True)
     return (
         UserOrganisation.objects.filter(
             org=org,
@@ -134,9 +127,7 @@ def _role_rank(role: Role | None) -> int:
     return 1
 
 
-def _ensure_actor_may_assign_role(
-    actor: UserOrganisation, role: Role
-) -> None:
+def _ensure_actor_may_assign_role(actor: UserOrganisation, role: Role) -> None:
     """P96/A09 — only an Owner touches the Owner role, and nobody
     assigns a role above their own rank (the audit's hostile-takeover
     scenario: an Admin self-promoting to Owner)."""
@@ -153,9 +144,7 @@ def _ensure_actor_may_assign_role(
         )
 
 
-def _ensure_actor_may_act_on(
-    actor: UserOrganisation, target: UserOrganisation
-) -> None:
+def _ensure_actor_may_act_on(actor: UserOrganisation, target: UserOrganisation) -> None:
     """P96/A09 — nobody changes or revokes a member who outranks them."""
     if _role_rank(target.role) > _role_rank(actor.role):
         raise ValidationError(
@@ -260,7 +249,10 @@ def invite_member(
     )
     logger.info(
         "membership_invite: org=%s user=%s invited_by=%s role=%s",
-        org.id, user.id, invited_by.id, role.id,
+        org.id,
+        user.id,
+        invited_by.id,
+        role.id,
     )
     return membership
 
@@ -289,9 +281,7 @@ def accept_membership(membership: UserOrganisation, user: AppUser) -> UserOrgani
             membership=membership,
             new_data={"status": "accepted"},
         )
-        logger.info(
-            "membership_accept: org=%s user=%s", membership.org_id, user.id
-        )
+        logger.info("membership_accept: org=%s user=%s", membership.org_id, user.id)
     return membership
 
 
@@ -324,9 +314,7 @@ def revoke_membership(
         and _is_owner_role(membership.role)
         and not _other_accepted_owners_exist(org, membership)
     ):
-        raise ValidationError(
-            "Cannot revoke the last owner of the organisation", code="last_owner"
-        )
+        raise ValidationError("Cannot revoke the last owner of the organisation", code="last_owner")
 
     # P96/A13: the revoke emission precedes the delete INSIDE this atomic
     # block — the org derivation reads the still-live row, and a failed
@@ -343,9 +331,7 @@ def revoke_membership(
     )
     membership.delete()
     invalidate(membership.user_id, org.id)  # the B-9 window closes HERE
-    logger.info(
-        "membership_revoke: org=%s user=%s", org.id, membership.user_id
-    )
+    logger.info("membership_revoke: org=%s user=%s", org.id, membership.user_id)
 
 
 @transaction.atomic
@@ -380,9 +366,7 @@ def change_member_role(
         and not _is_owner_role(role)
         and not _other_accepted_owners_exist(org, membership)
     ):
-        raise ValidationError(
-            "Cannot change the last owner's role", code="last_owner"
-        )
+        raise ValidationError("Cannot change the last owner's role", code="last_owner")
 
     old_role_name = membership.role.name if membership.role else None
     membership.role = role
@@ -399,6 +383,8 @@ def change_member_role(
     )
     logger.info(
         "membership_role_change: org=%s user=%s role=%s",
-        org.id, membership.user_id, role.id,
+        org.id,
+        membership.user_id,
+        role.id,
     )
     return membership

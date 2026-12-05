@@ -86,9 +86,7 @@ def test_create_bank_account_with_gl_account_succeeds(org, user):
     gl = Account.objects.create(
         org=org, code="1100", name="Bank Account", account_type="ASSET", is_bank=True
     )
-    account = BankAccountService.create(
-        org.id, _bank_payload(gl_account=gl), user_id=user.id
-    )
+    account = BankAccountService.create(org.id, _bank_payload(gl_account=gl), user_id=user.id)
     assert account.gl_account_id == gl.id
 
 

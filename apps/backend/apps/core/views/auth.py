@@ -104,7 +104,9 @@ def _emit_auth_audit(user, action: str, request: Request) -> None:
         import logging
 
         logging.getLogger(__name__).warning(
-            "audit emission failed for %s user=%s", action, user.id,
+            "audit emission failed for %s user=%s",
+            action,
+            user.id,
             exc_info=True,
         )
 

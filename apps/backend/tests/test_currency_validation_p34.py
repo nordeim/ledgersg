@@ -39,11 +39,18 @@ def _manager_client():
         fy_start_month=1,
     )
     role = Role.objects.create(
-        org=org, name="Owner", description="o", can_manage_org=True,
+        org=org,
+        name="Owner",
+        description="o",
+        can_manage_org=True,
     )
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=date.today(), accepted_at=date.today(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=date.today(),
+        accepted_at=date.today(),
     )
     client = APIClient()
     refresh = RefreshToken.for_user(user)
@@ -149,9 +156,7 @@ class TestOrganisationBaseCurrencyVocabulary:
         """The control: no base_currency → the SGD default."""
         client, _ = _manager_client()
 
-        response = client.post(
-            "/api/v1/organisations/", _ORG_CREATE_PAYLOAD, format="json"
-        )
+        response = client.post("/api/v1/organisations/", _ORG_CREATE_PAYLOAD, format="json")
 
         assert response.status_code == status.HTTP_201_CREATED
         org = Organisation.objects.get(id=response.data["id"])
@@ -160,9 +165,7 @@ class TestOrganisationBaseCurrencyVocabulary:
     def test_patch_rejects_out_of_vocabulary_code(self):
         client, org = _manager_client()
 
-        response = client.patch(
-            f"/api/v1/{org.id}/", {"base_currency": "SGE"}, format="json"
-        )
+        response = client.patch(f"/api/v1/{org.id}/", {"base_currency": "SGE"}, format="json")
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST, (
             f"base_currency='SGE' is a typo-class code — must be a 400 field "
@@ -174,13 +177,10 @@ class TestOrganisationBaseCurrencyVocabulary:
         """The control: a valid ISO-4217 code PATCHes cleanly."""
         client, org = _manager_client()
 
-        response = client.patch(
-            f"/api/v1/{org.id}/", {"base_currency": "USD"}, format="json"
-        )
+        response = client.patch(f"/api/v1/{org.id}/", {"base_currency": "USD"}, format="json")
 
         assert response.status_code == status.HTTP_200_OK, (
-            f"base_currency='USD' is a valid code — got {response.status_code}: "
-            f"{response.data}"
+            f"base_currency='USD' is a valid code — got {response.status_code}: {response.data}"
         )
         org.refresh_from_db()
         assert org.base_currency == "USD"

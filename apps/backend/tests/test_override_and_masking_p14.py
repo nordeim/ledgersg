@@ -75,8 +75,7 @@ class TestF5OverrideControlP14:
             filing_reference="IRAS-OVR-2",
             boxes={"box6_output_tax": Decimal("85.00")},
             override_reason=(
-                "Bad-debt relief adjustment for Feb write-off "
-                "(audited schedule BD-7 attached)"
+                "Bad-debt relief adjustment for Feb write-off (audited schedule BD-7 attached)"
             ),
         )
         assert result.status == "FILED"

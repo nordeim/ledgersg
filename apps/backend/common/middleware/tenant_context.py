@@ -145,17 +145,12 @@ class TenantContextMiddleware:
 
                 # Verify user belongs to this org
                 if not self._verify_org_membership(user, org_id):
-                    logger.warning(
-                        f"User {user.id} not authorized for org {org_id}"
-                    )
+                    logger.warning(f"User {user.id} not authorized for org {org_id}")
                     return JsonResponse(
                         {
                             "error": {
                                 "code": "unauthorized_org_access",
-                                "message": (
-                                    "You do not have access to this "
-                                    "organization"
-                                ),
+                                "message": ("You do not have access to this organization"),
                             }
                         },
                         status=403,
@@ -169,12 +164,8 @@ class TenantContextMiddleware:
                 # request-spanning transaction (C-03 — see the comment on
                 # the unauthenticated branch above).
                 with connection.cursor() as cursor:
-                    cursor.execute(
-                        "SET LOCAL app.current_org_id = %s", [str(org_id)]
-                    )
-                    logger.debug(
-                        f"RLS context set: org_id={org_id}, user_id={user.id}"
-                    )
+                    cursor.execute("SET LOCAL app.current_org_id = %s", [str(org_id)])
+                    logger.debug(f"RLS context set: org_id={org_id}, user_id={user.id}")
 
                 # Attach to request for view convenience
                 token = _current_org_id.set(org_id)
@@ -187,9 +178,7 @@ class TenantContextMiddleware:
                 # (C-04 discipline: never swallow).
                 response = self.get_response(request)
 
-                logger.debug(
-                    f"Request completed successfully: {response.status_code}"
-                )
+                logger.debug(f"Request completed successfully: {response.status_code}")
                 return response
         finally:
             if token is not None:

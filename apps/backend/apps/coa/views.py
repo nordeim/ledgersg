@@ -4,7 +4,6 @@ Chart of Accounts views for LedgerSG.
 Account CRUD, hierarchy, balance retrieval, trial balance.
 """
 
-
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -129,7 +128,6 @@ class AccountDetailView(APIView):
         # Check permission
         self._check_permission(request, "can_manage_coa")
 
-
         serializer = AccountUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -144,7 +142,6 @@ class AccountDetailView(APIView):
         """Archive (soft delete) account."""
         # Check permission
         self._check_permission(request, "can_manage_coa")
-
 
         account = AccountService.archive_account(org_id, account_id)
 
@@ -208,7 +205,6 @@ class AccountHierarchyView(APIView):
     def get(self, request, org_id: str) -> Response:
         """Get account hierarchy."""
         account_type = request.query_params.get("account_type")
-
 
         hierarchy = AccountService.get_account_hierarchy(org_id, account_type=account_type)
 
@@ -297,9 +293,7 @@ class AccountSearchView(APIView):
 
         # P7/F-11 + P8/G-2: garbage or negative limits are a 400 (a negative
         # slice bound is an AssertionError 500 inside Django's queryset).
-        limit = parse_int_param(
-            request.query_params.get("limit", "10"), "limit", min_value=1
-        )
+        limit = parse_int_param(request.query_params.get("limit", "10"), "limit", min_value=1)
 
         if not query:
             return Response({"results": [], "count": 0})

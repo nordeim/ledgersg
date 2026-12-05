@@ -360,12 +360,10 @@ class TestXSDFailClosedP9:
 
         service = XMLValidationService()
         xml_doc = etree.fromstring(
-            b"<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"/>"
+            b'<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>'
         )
 
         errors = service._validate_xsd(xml_doc, None)
 
         assert errors, "a missing schema must never validate silently"
-        assert any(
-            "schema" in str(e.get("message", "")).lower() for e in errors
-        ), errors
+        assert any("schema" in str(e.get("message", "")).lower() for e in errors), errors

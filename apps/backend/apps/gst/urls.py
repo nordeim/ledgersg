@@ -28,11 +28,9 @@ urlpatterns = [
     path("tax-codes/", TaxCodeListCreateView.as_view(), name="tax-code-list-create"),
     path("tax-codes/iras-info/", TaxCodeIrasInfoView.as_view(), name="tax-code-iras-info"),
     path("tax-codes/<uuid:tax_code_id>/", TaxCodeDetailView.as_view(), name="tax-code-detail"),
-
     # GST calculations
     path("calculate/", GSTCalculateView.as_view(), name="gst-calculate"),
     path("calculate/document/", GSTCalculateDocumentView.as_view(), name="gst-calculate-document"),
-
     # GST returns
     path("returns/", GSTReturnListCreateView.as_view(), name="gst-return-list-create"),
     path("returns/deadlines/", GSTReturnDeadlinesView.as_view(), name="gst-return-deadlines"),

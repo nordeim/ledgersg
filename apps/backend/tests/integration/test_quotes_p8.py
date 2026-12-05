@@ -32,8 +32,12 @@ class TestQuoteConversionP8:
 
     def _quote(self, org):
         contact = Contact.objects.create(
-            org=org, contact_type="CUSTOMER", name="Quote Customer",
-            email="quote@example.com", is_customer=True, is_active=True,
+            org=org,
+            contact_type="CUSTOMER",
+            name="Quote Customer",
+            email="quote@example.com",
+            is_customer=True,
+            is_active=True,
             payment_terms_days=30,
         )
         return InvoiceDocument.objects.create(
@@ -63,17 +67,28 @@ class TestQuoteConversionP8:
         from apps.core.models import Account
 
         revenue = Account.objects.create(
-            org=test_organisation, code="4000", name="Sales",
-            account_type="REVENUE", is_system=True, is_active=True,
+            org=test_organisation,
+            code="4000",
+            name="Sales",
+            account_type="REVENUE",
+            is_system=True,
+            is_active=True,
         )
         quote.lines.create(
             org=test_organisation,
-            line_number=1, account=revenue, description="Consulting",
-            quantity=Decimal("1.0000"), unit_price=Decimal("100.0000"),
-            tax_code=test_tax_codes["SR"], tax_rate=Decimal("0.0900"),
-            line_amount=Decimal("100.0000"), gst_amount=Decimal("9.0000"),
-            total_amount=Decimal("109.0000"), base_line_amount=Decimal("100.0000"),
-            base_gst_amount=Decimal("9.0000"), base_total_amount=Decimal("109.0000"),
+            line_number=1,
+            account=revenue,
+            description="Consulting",
+            quantity=Decimal("1.0000"),
+            unit_price=Decimal("100.0000"),
+            tax_code=test_tax_codes["SR"],
+            tax_rate=Decimal("0.0900"),
+            line_amount=Decimal("100.0000"),
+            gst_amount=Decimal("9.0000"),
+            total_amount=Decimal("109.0000"),
+            base_line_amount=Decimal("100.0000"),
+            base_gst_amount=Decimal("9.0000"),
+            base_total_amount=Decimal("109.0000"),
         )
 
         invoice = DocumentService.convert_quote_to_invoice(
@@ -81,9 +96,7 @@ class TestQuoteConversionP8:
         )
 
         quote.refresh_from_db()
-        assert quote.related_document_id == invoice.id, (
-            "the quote→invoice link was not persisted"
-        )
+        assert quote.related_document_id == invoice.id, "the quote→invoice link was not persisted"
         assert invoice.document_type == "SALES_INVOICE"
         assert quote.document_number in (invoice.reference or "")
 
@@ -94,8 +107,12 @@ class TestQuoteConversionP8:
         core.document_sequence promises (pre-P8: QUO-)."""
         self._org_with_sequences(test_organisation)
         contact = Contact.objects.create(
-            org=test_organisation, contact_type="CUSTOMER", name="Prefix C",
-            is_customer=True, is_active=True, payment_terms_days=30,
+            org=test_organisation,
+            contact_type="CUSTOMER",
+            name="Prefix C",
+            is_customer=True,
+            is_active=True,
+            payment_terms_days=30,
         )
         quote = DocumentService.create_document(
             org_id=test_organisation.id,
@@ -145,17 +162,28 @@ class TestQuoteConvertEndpointEnvelopeP9:
 
         quote = TestQuoteConversionP8()._quote(org)
         revenue = Account.objects.create(
-            org=org, code="4000", name="Sales",
-            account_type="REVENUE", is_system=True, is_active=True,
+            org=org,
+            code="4000",
+            name="Sales",
+            account_type="REVENUE",
+            is_system=True,
+            is_active=True,
         )
         quote.lines.create(
             org=org,
-            line_number=1, account=revenue, description="Consulting",
-            quantity=Decimal("1.0000"), unit_price=Decimal("100.0000"),
-            tax_code=tax_codes["SR"], tax_rate=Decimal("0.0900"),
-            line_amount=Decimal("100.0000"), gst_amount=Decimal("9.0000"),
-            total_amount=Decimal("109.0000"), base_line_amount=Decimal("100.0000"),
-            base_gst_amount=Decimal("9.0000"), base_total_amount=Decimal("109.0000"),
+            line_number=1,
+            account=revenue,
+            description="Consulting",
+            quantity=Decimal("1.0000"),
+            unit_price=Decimal("100.0000"),
+            tax_code=tax_codes["SR"],
+            tax_rate=Decimal("0.0900"),
+            line_amount=Decimal("100.0000"),
+            gst_amount=Decimal("9.0000"),
+            total_amount=Decimal("109.0000"),
+            base_line_amount=Decimal("100.0000"),
+            base_gst_amount=Decimal("9.0000"),
+            base_total_amount=Decimal("109.0000"),
         )
         return quote
 

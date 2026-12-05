@@ -102,18 +102,14 @@ def test_approved_document_totals_and_journal_carry_seven_figures(
     # carry the full gross amount (1.5M + 9% GST = 1,635,000).
     journal_lines = document.journal_entry.lines.all()
     gross = document.total_incl
-    assert any(
-        line.debit >= gross for line in journal_lines
-    ), (
+    assert any(line.debit >= gross for line in journal_lines), (
         f"No journal debit carries the gross {gross}: "
         f"{[(ln.debit, ln.credit) for ln in journal_lines]}"
     )
 
 
 @pytest.mark.django_db
-def test_add_line_applies_discount_pct(
-    test_organisation, test_user, test_accounts, test_tax_codes
-):
+def test_add_line_applies_discount_pct(test_organisation, test_user, test_accounts, test_tax_codes):
     """add_line must apply discount_pct server-side (authoritative calculator)."""
     from apps.core.models import Contact
 
@@ -179,13 +175,20 @@ def test_no_ten_six_monetary_columns_remain():
 def test_gst_return_boxes_widened():
     """All 15 gst.return box columns must be NUMERIC(19,4) (H-03)."""
     expected_boxes = {
-        "box1_std_rated_supplies", "box2_zero_rated_supplies",
-        "box3_exempt_supplies", "box4_total_supplies",
-        "box5_total_taxable_purchases", "box6_output_tax",
-        "box7_input_tax_claimable", "box8_net_gst",
-        "box9_imports_under_schemes", "box10_tourist_refund",
-        "box11_bad_debt_relief", "box12_pre_reg_input_tax",
-        "box13_total_revenue", "box14_reverse_charge_supplies",
+        "box1_std_rated_supplies",
+        "box2_zero_rated_supplies",
+        "box3_exempt_supplies",
+        "box4_total_supplies",
+        "box5_total_taxable_purchases",
+        "box6_output_tax",
+        "box7_input_tax_claimable",
+        "box8_net_gst",
+        "box9_imports_under_schemes",
+        "box10_tourist_refund",
+        "box11_bad_debt_relief",
+        "box12_pre_reg_input_tax",
+        "box13_total_revenue",
+        "box14_reverse_charge_supplies",
         "box15_electronic_marketplace",
     }
     with connection.cursor() as cursor:

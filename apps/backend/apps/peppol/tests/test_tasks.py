@@ -29,9 +29,7 @@ class TestTransmitPeppolInvoiceTask:
         from apps.peppol.services.transmission_service import TransmissionService
         from apps.peppol.tasks import transmit_peppol_invoice_task
 
-        with patch.object(
-            TransmissionService, "execute_transmission_for_log"
-        ) as mock_execute:
+        with patch.object(TransmissionService, "execute_transmission_for_log") as mock_execute:
             log_id = str(uuid4())
             org_id = str(uuid4())
 
@@ -64,9 +62,7 @@ class TestTransmitPeppolInvoiceTask:
         from apps.peppol.services.transmission_service import TransmissionService
         from apps.peppol.tasks import transmit_peppol_invoice_task
 
-        with patch.object(
-            TransmissionService, "execute_transmission_for_log"
-        ) as mock_execute:
+        with patch.object(TransmissionService, "execute_transmission_for_log") as mock_execute:
             log_id = str(uuid4())
             org_id = str(uuid4())
 
@@ -93,9 +89,7 @@ class TestTransmitPeppolInvoiceTask:
         from apps.peppol.services.transmission_service import TransmissionService
         from apps.peppol.tasks import transmit_peppol_invoice_task
 
-        with patch.object(
-            TransmissionService, "execute_transmission_for_log"
-        ) as mock_execute:
+        with patch.object(TransmissionService, "execute_transmission_for_log") as mock_execute:
             log_id = str(uuid4())
             org_id = str(uuid4())
 

@@ -41,9 +41,7 @@ def posted_entry(test_user, test_organisation, test_accounts, test_fiscal_period
 
 
 @pytest.mark.django_db
-def test_get_account_balance_sums_debits_credits(
-    test_organisation, test_accounts, posted_entry
-):
+def test_get_account_balance_sums_debits_credits(test_organisation, test_accounts, posted_entry):
     """Account balance must aggregate debits minus credits for the account."""
     balance = JournalService.get_account_balance(
         org_id=test_organisation.id, account_id=test_accounts["1200"].id
@@ -70,9 +68,7 @@ def test_get_account_balance_respects_date_cutoff(
 
 
 @pytest.mark.django_db
-def test_get_trial_balance_returns_rows(
-    test_organisation, test_accounts, posted_entry
-):
+def test_get_trial_balance_returns_rows(test_organisation, test_accounts, posted_entry):
     """Trial balance must return per-account debit/credit totals that net to zero."""
     result = JournalService.get_trial_balance(org_id=test_organisation.id)
 
@@ -95,9 +91,7 @@ def test_get_trial_balance_returns_rows(
 
 
 @pytest.mark.django_db
-def test_coa_trial_balance_aggregates_journal_lines(
-    test_organisation, test_accounts, posted_entry
-):
+def test_coa_trial_balance_aggregates_journal_lines(test_organisation, test_accounts, posted_entry):
     """The CoA trial-balance report must aggregate journal.line directly —
     the schema has no coa.account_balance view (the old LEFT JOIN raised
     UndefinedTable on first call, 500-ing GET /accounts/trial-balance/)."""
@@ -145,12 +139,8 @@ def test_coa_trial_balance_fiscal_year_filter(
 
     fy_id = test_fiscal_period.fiscal_year_id
 
-    included = AccountService.get_trial_balance(
-        org_id=test_organisation.id, fiscal_year_id=fy_id
-    )
-    excluded = AccountService.get_trial_balance(
-        org_id=test_organisation.id, fiscal_year_id=None
-    )
+    included = AccountService.get_trial_balance(org_id=test_organisation.id, fiscal_year_id=fy_id)
+    excluded = AccountService.get_trial_balance(org_id=test_organisation.id, fiscal_year_id=None)
     # Same fixture data either way; the filter must not crash and must
     # still see the entry when the year matches.
     by_code = {row["code"]: row for row in included}

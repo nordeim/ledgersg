@@ -36,10 +36,9 @@ def test_development_rebinds_simple_jwt_not_mutates():
         "dict — copy-on-write violation (the P10 crash class)."
     )
     # baseline lifetime must survive the dev import untouched
-    assert (
-        base2.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"]
-        == base.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"]
-    ), "base's ACCESS_TOKEN_LIFETIME changed when development was imported"
+    assert base2.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"] == base.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"], (
+        "base's ACCESS_TOKEN_LIFETIME changed when development was imported"
+    )
 
 
 def test_development_rebinds_databases_not_mutates():
@@ -48,8 +47,7 @@ def test_development_rebinds_databases_not_mutates():
     base2 = sys.modules["config.settings.base"]
 
     assert dev.DATABASES is not base2.DATABASES, (
-        "config.settings.development shares base's DATABASES dict — "
-        "copy-on-write violation."
+        "config.settings.development shares base's DATABASES dict — copy-on-write violation."
     )
     assert dev.DATABASES["default"] is not base2.DATABASES["default"], (
         "config.settings.development mutates base's DATABASES['default'] "
@@ -64,8 +62,7 @@ def test_testing_rebinds_databases_not_mutates():
     base2 = sys.modules["config.settings.base"]
 
     assert testing.DATABASES is not base2.DATABASES, (
-        "config.settings.testing shares base's DATABASES dict — "
-        "copy-on-write violation."
+        "config.settings.testing shares base's DATABASES dict — copy-on-write violation."
     )
     assert testing.DATABASES["default"] is not base2.DATABASES["default"], (
         "config.settings.testing mutates base's DATABASES['default'] "

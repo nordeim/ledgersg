@@ -68,15 +68,17 @@ def test_approve_rolls_back_when_journal_post_fails(
     org_id = test_organisation.id
     invoice_id = period_invoice.id
 
-    with patch.object(
-        JournalService, "post_invoice", side_effect=RuntimeError("GL account missing")
-    ), pytest.raises(RuntimeError, match="GL account missing"):
+    with (
+        patch.object(
+            JournalService, "post_invoice", side_effect=RuntimeError("GL account missing")
+        ),
+        pytest.raises(RuntimeError, match="GL account missing"),
+    ):
         DocumentService.approve_document(org_id, invoice_id, test_user)
 
     document = InvoiceDocument.objects.get(id=invoice_id, org_id=org_id)
     assert document.status == "DRAFT", (
-        "Status transition must roll back when journal posting fails; "
-        f"got '{document.status}'"
+        f"Status transition must roll back when journal posting fails; got '{document.status}'"
     )
     assert document.approved_at is None
     assert document.journal_entry_id is None
@@ -249,12 +251,12 @@ def test_reversal_second_phase_failure_leaves_no_orphan(
         pytest.raises(RuntimeError, match="original-marking failure"),
     ):
         JournalService.create_reversal(
-                org_id=test_organisation.id,
-                original_entry_id=original.id,
-                reversal_date=date(2024, 1, 20),
-                reason="B-11 canary",
-                user_id=test_user.id,
-            )
+            org_id=test_organisation.id,
+            original_entry_id=original.id,
+            reversal_date=date(2024, 1, 20),
+            reason="B-11 canary",
+            user_id=test_user.id,
+        )
 
     # The reversal entry must NOT have persisted (no orphan).
     assert orphan_probe.count() == 0, (

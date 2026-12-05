@@ -44,7 +44,10 @@ class AuditEventLog(models.Model):
     # sanctioned (a Django collector would plan audit-row deletions
     # the documented design forbids).
     org = models.ForeignKey(
-        "Organisation", null=True, blank=True, on_delete=models.DO_NOTHING,
+        "Organisation",
+        null=True,
+        blank=True,
+        on_delete=models.DO_NOTHING,
         db_column="org_id",
     )
     user = models.ForeignKey(

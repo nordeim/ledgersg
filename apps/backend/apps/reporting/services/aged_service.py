@@ -85,9 +85,7 @@ def get_aged_report(org_id: UUID, report_type: str, as_at: date) -> dict:
     — the refund-owed residual is registered (INFO-47-1).
     """
     doc_types = RECEIVABLE_TYPES if report_type == "receivables" else PAYABLE_TYPES
-    netting_type = (
-        RECEIVABLE_NETTING_TYPE if report_type == "receivables" else PAYABLE_NETTING_TYPE
-    )
+    netting_type = RECEIVABLE_NETTING_TYPE if report_type == "receivables" else PAYABLE_NETTING_TYPE
     netting = _netting_map(org_id, netting_type, as_at)
 
     docs = (

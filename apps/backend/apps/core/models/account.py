@@ -20,19 +20,19 @@ class Account(TenantModel):
 
     # Foreign Keys to reference tables
     account_type_ref = models.ForeignKey(
-        "AccountType", null=True, blank=True,
-        on_delete=models.SET_NULL, db_column="account_type_id"
+        "AccountType", null=True, blank=True, on_delete=models.SET_NULL, db_column="account_type_id"
     )
     account_sub_type = models.ForeignKey(
-        "AccountSubType", null=True, blank=True,
-        on_delete=models.SET_NULL, db_column="account_sub_type_id"
+        "AccountSubType",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        db_column="account_sub_type_id",
     )
 
     # Self-referential for hierarchy
     parent = models.ForeignKey(
-        "self", null=True, blank=True,
-        on_delete=models.SET_NULL,
-        db_column="parent_id"
+        "self", null=True, blank=True, on_delete=models.SET_NULL, db_column="parent_id"
     )
 
     # Currency & Tax

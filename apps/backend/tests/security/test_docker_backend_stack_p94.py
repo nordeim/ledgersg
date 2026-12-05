@@ -170,8 +170,7 @@ class TestDockerBackendStackP94:
             timeout=60,
         )
         assert proc.returncode == 0, (
-            f"--self-test must pass with exit 0 — stdout:\n{proc.stdout}\n"
-            f"stderr:\n{proc.stderr}"
+            f"--self-test must pass with exit 0 — stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
         )
         script = ORCHESTRATOR.read_text()
         err = _bash_n(ORCHESTRATOR)
@@ -180,8 +179,7 @@ class TestDockerBackendStackP94:
         assert "db)" in script, "the db subcommand must exist"
         reinit_span = _bash_function_span(script, "stack_reinit")
         assert "down" in reinit_span and "-v" in reinit_span, (
-            "reinit must run down -v (the documented re-provision footgun, "
-            "made deliberate)"
+            "reinit must run down -v (the documented re-provision footgun, made deliberate)"
         )
         assert "up" in reinit_span and "--wait" in reinit_span, (
             "reinit must boot the stack back up and wait for health"
@@ -191,7 +189,7 @@ class TestDockerBackendStackP94:
             "db must exec psql into the ledgersg_db container (the agent "
             "interaction path the docs teach)"
         )
-        assert 'SMOKE_EMAIL:-' in script and 'SMOKE_PASSWORD:-' in script, (
+        assert "SMOKE_EMAIL:-" in script and "SMOKE_PASSWORD:-" in script, (
             "the smoke credentials must be env-overridable "
             "(SMOKE_EMAIL/SMOKE_PASSWORD with defaults) — not a hardcoded "
             "body literal"
@@ -207,7 +205,7 @@ class TestDockerBackendStackP94:
         landing visible in `docker compose logs db`)."""
         text = INITDB.read_text()
         assert not _bash_n(INITDB), f"02-test-db.sh has a syntax error: {_bash_n(INITDB)}"
-        assert '[ ! -f' in text, (
+        assert "[ ! -f" in text, (
             "the bootstrap must guard the schema file's existence before "
             "loading (a missing mount must fail fast with a clear message)"
         )

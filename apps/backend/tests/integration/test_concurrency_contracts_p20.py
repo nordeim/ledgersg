@@ -126,7 +126,6 @@ def uuid4_hex() -> str:
 
 
 class TestVoidLocksDocumentsP20:
-
     @pytest.mark.django_db
     def test_void_locks_the_affected_document_rows(self, two_invoice_payment_fixture):
         """BE-H1: void() must select_for_update() the affected document
@@ -179,9 +178,7 @@ class TestVoidLocksDocumentsP20:
             qs.get = recording_get
             return qs
 
-        with patch.object(
-            InvoiceDocument.objects, "select_for_update", side_effect=recording_sfu
-        ):
+        with patch.object(InvoiceDocument.objects, "select_for_update", side_effect=recording_sfu):
             PaymentService.void(
                 org_id=fx["org"].id,
                 payment_id=fx["payment"].id,
@@ -202,9 +199,7 @@ class TestVoidLocksDocumentsP20:
             assert inv.amount_paid == Decimal("0.0000")
 
     @pytest.mark.django_db
-    def test_concurrent_allocate_cannot_be_overwritten_by_void(
-        self, two_invoice_payment_fixture
-    ):
+    def test_concurrent_allocate_cannot_be_overwritten_by_void(self, two_invoice_payment_fixture):
         """BE-H1, the interleaving (Case B — the allocator wins the lock):
         an allocation that commits before void's locked re-read must be
         seen by the recompute — the document's amount_paid keeps the
@@ -259,7 +254,6 @@ class TestVoidLocksDocumentsP20:
 
 
 class TestTransitionStatusLockP20:
-
     @pytest.mark.django_db
     def test_transition_status_locks_the_document(self, payment_fixture):
         """BE-H3: transition_status() must select_for_update() the row —
@@ -285,9 +279,7 @@ class TestTransitionStatusLockP20:
         )
 
     @pytest.mark.django_db
-    def test_concurrent_approve_cannot_be_overwritten_by_transition(
-        self, payment_fixture
-    ):
+    def test_concurrent_approve_cannot_be_overwritten_by_transition(self, payment_fixture):
         """BE-H3, the interleaving (Case B): the approval commits at the
         lock seam; the post-lock re-validation must refuse the stale
         DRAFT->SENT transition (APPROVED->SENT is not in the map) with the
@@ -310,11 +302,11 @@ class TestTransitionStatusLockP20:
             pytest.raises(ServiceValidationError),
         ):
             DocumentService.transition_status(
-                    org_id=fx["org"].id,
-                    document_id=fx["invoice"].id,
-                    new_status="SENT",
-                    user_id=fx["user"].id,
-                )
+                org_id=fx["org"].id,
+                document_id=fx["invoice"].id,
+                new_status="SENT",
+                user_id=fx["user"].id,
+            )
 
         fx["invoice"].refresh_from_db()
         # NOTE (the P19 single-transaction simulation): the simulated
@@ -364,7 +356,6 @@ class TestTransitionStatusLockP20:
 
 
 class TestAllocateSortedDocumentLockP20:
-
     @pytest.mark.django_db
     def test_allocate_locks_documents_in_sorted_order(self, payment_fixture):
         """BE-M1: the document locks must be acquired in sorted-id order
@@ -396,9 +387,7 @@ class TestAllocateSortedDocumentLockP20:
         else:
             ordered = [fx["invoice"], second]
 
-        payment = _receive(
-            fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("209.00")
-        )
+        payment = _receive(fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("209.00"))
         locked_order: list = []
         real_sfu = Doc.objects.select_for_update
 
@@ -432,11 +421,15 @@ class TestAllocateSortedDocumentLockP20:
 
 
 class TestCreateEntryInvalidatesBalanceCacheP20:
-
     @pytest.mark.django_db
     def test_create_entry_invalidates_the_account_balance_cache(
-        self, test_organisation, test_user, test_accounts, test_tax_codes,
-        test_fiscal_period, django_capture_on_commit_callbacks,
+        self,
+        test_organisation,
+        test_user,
+        test_accounts,
+        test_tax_codes,
+        test_fiscal_period,
+        django_capture_on_commit_callbacks,
     ):
         """BE-M5: create_entry() must delete the account_balance:{id}
         cache key for every account it touches — the 5-minute cache
@@ -483,18 +476,13 @@ class TestCreateEntryInvalidatesBalanceCacheP20:
 
 
 class TestAllocatePositiveAmountGuardP20:
-
     @pytest.mark.django_db
-    def test_allocate_refuses_non_positive_amounts_at_the_service_seam(
-        self, payment_fixture
-    ):
+    def test_allocate_refuses_non_positive_amounts_at_the_service_seam(self, payment_fixture):
         """BE-L2: the service seam must gate allocated_amount > 0 (the DB
         CHECK turns zero/negative into an untyped IntegrityError for
         non-DRF callers; the serializers gate it, the seam must too)."""
         fx = payment_fixture
-        payment = _receive(
-            fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("109.00")
-        )
+        payment = _receive(fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("109.00"))
         with pytest.raises(ServiceValidationError):
             PaymentService.allocate(
                 org_id=fx["org"].id,
@@ -511,7 +499,6 @@ class TestAllocatePositiveAmountGuardP20:
 
 
 class TestUnreconcilePaymentLockOrgFilterP20:
-
     @pytest.mark.django_db
     def test_unreconcile_payment_lock_carries_the_org_filter(
         self, test_organisation, test_user, test_accounts, test_fiscal_period
@@ -544,14 +531,18 @@ class TestUnreconcilePaymentLockOrgFilterP20:
         )
         contact = create_test_contact(org, is_customer=True)
         payment = _receive(org, test_user, bank, contact, Decimal("10.00"))
-        transaction = ReconciliationService.record_manual_transaction(
-            org_id=org.id,
-            bank_account_id=bank.id,
-            transaction_date=date(2024, 1, 20),
-            description="P20 unreconcile probe",
-            amount=Decimal("10.00"),
-            user_id=test_user.id,
-        ) if hasattr(ReconciliationService, "record_manual_transaction") else None
+        transaction = (
+            ReconciliationService.record_manual_transaction(
+                org_id=org.id,
+                bank_account_id=bank.id,
+                transaction_date=date(2024, 1, 20),
+                description="P20 unreconcile probe",
+                amount=Decimal("10.00"),
+                user_id=test_user.id,
+            )
+            if hasattr(ReconciliationService, "record_manual_transaction")
+            else None
+        )
         if transaction is None:
             from apps.core.models import BankTransaction
 

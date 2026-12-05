@@ -264,16 +264,20 @@ class TestGSTCalculations:
             ("JOURNAL_ENTRY", "JE-"),
         ]:
             DocumentSequence.objects.get_or_create(
-                org=test_org, document_type=doc_type,
+                org=test_org,
+                document_type=doc_type,
                 defaults={"prefix": prefix, "next_number": 1, "padding": 5},
             )
         Account.objects.get_or_create(
-            org=test_org, code="2600",
+            org=test_org,
+            code="2600",
             defaults={"name": "GST Output Tax", "account_type": "LIABILITY"},
         )
         contact = Contact.objects.create(
-            org=test_org, contact_type="CUSTOMER",
-            name="TDD Sales Customer", is_customer=True,
+            org=test_org,
+            contact_type="CUSTOMER",
+            name="TDD Sales Customer",
+            is_customer=True,
         )
 
         invoice = DocumentService.create_document(
@@ -293,12 +297,16 @@ class TestGSTCalculations:
             user_id=test_user.id,
         )
         DocumentService.transition_status(
-            org_id=test_org.id, document_id=invoice.id,
-            new_status="SENT", user_id=test_user.id,
+            org_id=test_org.id,
+            document_id=invoice.id,
+            new_status="SENT",
+            user_id=test_user.id,
         )
         DocumentService.transition_status(
-            org_id=test_org.id, document_id=invoice.id,
-            new_status="APPROVED", user_id=test_user.id,
+            org_id=test_org.id,
+            document_id=invoice.id,
+            new_status="APPROVED",
+            user_id=test_user.id,
         )
 
         # Execute
@@ -343,16 +351,20 @@ class TestGSTCalculations:
             ("JOURNAL_ENTRY", "JE-"),
         ]:
             DocumentSequence.objects.get_or_create(
-                org=test_org, document_type=doc_type,
+                org=test_org,
+                document_type=doc_type,
                 defaults={"prefix": prefix, "next_number": 1, "padding": 5},
             )
         Account.objects.get_or_create(
-            org=test_org, code="2600",
+            org=test_org,
+            code="2600",
             defaults={"name": "GST Output Tax", "account_type": "LIABILITY"},
         )
         contact = Contact.objects.create(
-            org=test_org, contact_type="CUSTOMER",
-            name="TDD Credit Note Customer", is_customer=True,
+            org=test_org,
+            contact_type="CUSTOMER",
+            name="TDD Credit Note Customer",
+            is_customer=True,
         )
 
         def _make(document_type, unit_price, issue_date, related_document=None):
@@ -375,12 +387,16 @@ class TestGSTCalculations:
                 related_document_id=related_document.id if related_document else None,
             )
             DocumentService.transition_status(
-                org_id=test_org.id, document_id=doc.id,
-                new_status="SENT", user_id=test_user.id,
+                org_id=test_org.id,
+                document_id=doc.id,
+                new_status="SENT",
+                user_id=test_user.id,
             )
             DocumentService.transition_status(
-                org_id=test_org.id, document_id=doc.id,
-                new_status="APPROVED", user_id=test_user.id,
+                org_id=test_org.id,
+                document_id=doc.id,
+                new_status="APPROVED",
+                user_id=test_user.id,
             )
             return doc
 
@@ -468,7 +484,6 @@ class TestGSTCalculations:
 
         # Assert
         assert result["output_tax"] == Decimal("0.0000")
-
 
     @pytest.mark.django_db
     def test_calculate_gst_payable_excludes_draft_invoices(

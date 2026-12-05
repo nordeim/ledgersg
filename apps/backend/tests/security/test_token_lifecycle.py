@@ -69,9 +69,7 @@ def test_change_password_revokes_refresh_tokens(test_user):
 
     refresh = RefreshToken.for_user(test_user)
 
-    auth_service.change_password(
-        test_user, "testpassword123", "new-secure-password-456"
-    )
+    auth_service.change_password(test_user, "testpassword123", "new-secure-password-456")
 
     with pytest.raises(LedgerSGValidationError):
         auth_service.refresh_access_token(str(refresh))

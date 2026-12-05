@@ -56,7 +56,8 @@ def _runbook() -> str:
     assert RUNBOOK.exists(), (
         "P80 regression — the sandbox runbook "
         "docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md is gone; "
-        "it is the validated rebuild path (see DEPLOYMENT.md's overview)")
+        "it is the validated rebuild path (see DEPLOYMENT.md's overview)"
+    )
     return RUNBOOK.read_text(encoding="utf-8")
 
 
@@ -65,38 +66,38 @@ def test_the_runbook_pins_the_real_test_database_name() -> None:
     config/settings/testing.py enforces (P62: the env-only read; the
     local default applies regardless of any .env)."""
     runbook = _runbook()
-    settings = (BACKEND_ROOT / "config" / "settings" / "testing.py").read_text(
-        encoding="utf-8")
+    settings = (BACKEND_ROOT / "config" / "settings" / "testing.py").read_text(encoding="utf-8")
     m = re.search(r'"NAME": os\.environ\.get\("DB_NAME", "([^"]+)"\)', settings)
     assert m, "the testing settings' DB_NAME default moved — update the gate"
     canonical = m.group(1)
     assert canonical in runbook, (
         f"the runbook no longer names the test DB {canonical!r} "
-        "(the single convention the P79-era rebuilds got wrong)")
+        "(the single convention the P79-era rebuilds got wrong)"
+    )
     # and it must NOT teach the wrong name it exists to displace:
-    assert "ledgersg_test" not in runbook.replace(
-        "never `ledgersg_test`", "")
+    assert "ledgersg_test" not in runbook.replace("never `ledgersg_test`", "")
 
 
 def test_the_runbook_pins_the_app_role_password() -> None:
     """`CHANGE_ME_IN_PRODUCTION` — the schema's §15 default the RLS
     tests connect with (thirteen tests, the P79-era timed failure)."""
     runbook = _runbook()
-    rls = (BACKEND_ROOT / "tests" / "security" / "test_rls_transaction_isolation.py"
-           ).read_text(encoding="utf-8")
+    rls = (BACKEND_ROOT / "tests" / "security" / "test_rls_transaction_isolation.py").read_text(
+        encoding="utf-8"
+    )
     # anchor on the ledgersg_app direct connect (the first password= in
     # the file is the demo USER's login, a different convention)
-    m = re.search(
-        r'user="ledgersg_app",\s*\n\s*password="([^"]+)"', rls)
+    m = re.search(r'user="ledgersg_app",\s*\n\s*password="([^"]+)"', rls)
     assert m, "the RLS test's app-role connect moved — update the gate"
     canonical = m.group(1)
     # the §0 convention line itself must name role + password together
     # (a runbook whose convention line drifts while a stray mention
     # elsewhere still matches is the exact silent-drift this gate is)
-    assert (f"role password is `{canonical}`" in runbook), (
+    assert f"role password is `{canonical}`" in runbook, (
         f"the runbook's §0 convention line no longer teaches the "
         f"app-role password {canonical!r} (the RLS tests' direct "
-        "psycopg connect)")
+        "psycopg connect)"
+    )
 
 
 def test_the_runbook_pins_the_documented_log_dir() -> None:
@@ -109,7 +110,8 @@ def test_the_runbook_pins_the_documented_log_dir() -> None:
     canonical = m.group(1).strip()
     assert canonical in runbook, (
         f"the runbook no longer teaches LOG_DIR={canonical} "
-        "(overriding it breaks test_production_boot_p11)")
+        "(overriding it breaks test_production_boot_p11)"
+    )
 
 
 def test_the_runbook_documents_the_setup_entry_points() -> None:
@@ -128,7 +130,8 @@ def test_the_runbook_documents_the_setup_entry_points() -> None:
     ):
         assert (REPO_ROOT / entry).exists(), (
             f"P80 drift — the runbook's entry point {entry} is gone from "
-            "the tree (renamed or deleted); update the runbook with it")
+            "the tree (renamed or deleted); update the runbook with it"
+        )
 
 
 def test_the_runbook_suite_floor_not_below_the_collected_counts() -> None:
@@ -152,9 +155,11 @@ def test_the_runbook_suite_floor_not_below_the_collected_counts() -> None:
     m = re.search(r"(\d+) passed, 0 failed, 0 skipped", runbook)
     assert m, (
         "the runbook no longer documents the expected backend suite "
-        "result — restore the readiness-gate line")
+        "result — restore the readiness-gate line"
+    )
     documented = int(m.group(1))
     assert documented >= static_defs, (
         f"the runbook's backend count ({documented}) is below the "
         f"collected static test-function count ({static_defs}) — the "
-        "runbook is stale; update it with the current suite total")
+        "runbook is stale; update it with the current suite total"
+    )

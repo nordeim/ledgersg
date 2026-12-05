@@ -56,18 +56,14 @@ class TestRateResolution:
         """SGD is the platform base — no rate row needed, rate = 1."""
         from apps.core.services.exchange_rate_service import ExchangeRateService
 
-        rate = ExchangeRateService.resolve_rate(
-            str(test_organisation.id), "SGD", date(2024, 1, 15)
-        )
+        rate = ExchangeRateService.resolve_rate(str(test_organisation.id), "SGD", date(2024, 1, 15))
         assert rate == Decimal("1.000000")
 
     def test_exact_date_hit(self, test_organisation):
         from apps.core.services.exchange_rate_service import ExchangeRateService
 
         _rate_row(test_organisation, "USD", date(2024, 1, 15), "1.350000")
-        rate = ExchangeRateService.resolve_rate(
-            str(test_organisation.id), "USD", date(2024, 1, 15)
-        )
+        rate = ExchangeRateService.resolve_rate(str(test_organisation.id), "USD", date(2024, 1, 15))
         assert rate == Decimal("1.350000")
 
     def test_at_or_before_fallback(self, test_organisation):
@@ -78,9 +74,7 @@ class TestRateResolution:
 
         _rate_row(test_organisation, "USD", date(2024, 1, 12), "1.348000")
         _rate_row(test_organisation, "USD", date(2024, 1, 15), "1.350000")
-        rate = ExchangeRateService.resolve_rate(
-            str(test_organisation.id), "USD", date(2024, 1, 17)
-        )
+        rate = ExchangeRateService.resolve_rate(str(test_organisation.id), "USD", date(2024, 1, 17))
         assert rate == Decimal("1.350000"), "the latest at-or-before row wins"
 
     def test_no_rate_fails_closed(self, test_organisation):
@@ -91,9 +85,7 @@ class TestRateResolution:
         from common.exceptions import ValidationError
 
         with pytest.raises(ValidationError) as exc_info:
-            ExchangeRateService.resolve_rate(
-                str(test_organisation.id), "EUR", date(2024, 1, 15)
-            )
+            ExchangeRateService.resolve_rate(str(test_organisation.id), "EUR", date(2024, 1, 15))
         assert "EUR" in str(exc_info.value)
 
     def test_rate_is_org_scoped(self, test_organisation):
@@ -105,9 +97,7 @@ class TestRateResolution:
         other = Organisation.objects.create(name="P82-Other-Org")
         _rate_row(other, "USD", date(2024, 1, 15), "9.999999")
         with pytest.raises(ValidationError):
-            ExchangeRateService.resolve_rate(
-                str(test_organisation.id), "USD", date(2024, 1, 15)
-            )
+            ExchangeRateService.resolve_rate(str(test_organisation.id), "USD", date(2024, 1, 15))
 
     def test_future_rows_are_not_used(self, test_organisation):
         """A rate dated AFTER the document date is not a fallback (a
@@ -117,9 +107,7 @@ class TestRateResolution:
 
         _rate_row(test_organisation, "USD", date(2024, 1, 20), "1.400000")
         with pytest.raises(ValidationError):
-            ExchangeRateService.resolve_rate(
-                str(test_organisation.id), "USD", date(2024, 1, 15)
-            )
+            ExchangeRateService.resolve_rate(str(test_organisation.id), "USD", date(2024, 1, 15))
 
 
 class TestDocumentPostingBasis:
@@ -160,8 +148,12 @@ class TestDocumentPostingBasis:
         return doc
 
     def test_usd_invoice_posts_converted_lines(
-        self, test_organisation, test_accounts, test_tax_codes,
-        test_fiscal_period, test_user,
+        self,
+        test_organisation,
+        test_accounts,
+        test_tax_codes,
+        test_fiscal_period,
+        test_user,
     ):
         """A USD invoice at a resolved rate of 1.35 posts journal lines
         carrying currency=USD, exchange_rate=1.35, and base amounts =
@@ -172,8 +164,10 @@ class TestDocumentPostingBasis:
 
         _rate_row(test_organisation, "USD", date(2024, 1, 15), "1.350000")
         contact = Contact.objects.create(
-            org=test_organisation, name="P82 FX Buyer",
-            contact_type="CUSTOMER", is_customer=True,
+            org=test_organisation,
+            name="P82 FX Buyer",
+            contact_type="CUSTOMER",
+            is_customer=True,
         )
         account = test_accounts["4000"]
         assert account, "the fixture chart must carry the 4000 revenue account"
@@ -182,9 +176,7 @@ class TestDocumentPostingBasis:
         doc.status = "APPROVED"
         doc.save()
 
-        entry = JournalService.post_invoice(
-            str(test_organisation.id), doc, user_id=test_user.id
-        )
+        entry = JournalService.post_invoice(str(test_organisation.id), doc, user_id=test_user.id)
 
         lines = list(entry.lines.all())
         assert lines, "the entry must carry lines"
@@ -192,12 +184,12 @@ class TestDocumentPostingBasis:
         for line in lines:
             assert line.currency == "USD"
             assert line.exchange_rate == Decimal("1.350000")
-            assert line.base_debit == money(
-                line.debit * Decimal("1.35")
-            ), "base_debit = debit x rate"
-            assert line.base_credit == money(
-                line.credit * Decimal("1.35")
-            ), "base_credit = credit x rate"
+            assert line.base_debit == money(line.debit * Decimal("1.35")), (
+                "base_debit = debit x rate"
+            )
+            assert line.base_credit == money(line.credit * Decimal("1.35")), (
+                "base_credit = credit x rate"
+            )
 
         total_base_debit = sum(ln.base_debit for ln in lines)
         total_base_credit = sum(ln.base_credit for ln in lines)
@@ -207,8 +199,12 @@ class TestDocumentPostingBasis:
         )
 
     def test_document_base_totals_stamped(
-        self, test_organisation, test_accounts, test_tax_codes,
-        test_fiscal_period, test_user,
+        self,
+        test_organisation,
+        test_accounts,
+        test_tax_codes,
+        test_fiscal_period,
+        test_user,
     ):
         """The document's own base_* columns are stamped at posting
         (pre-P82: DEFAULT 0, never written)."""
@@ -217,11 +213,15 @@ class TestDocumentPostingBasis:
 
         _rate_row(test_organisation, "USD", date(2024, 1, 15), "1.350000")
         contact = Contact.objects.create(
-            org=test_organisation, name="P82 FX Buyer 2",
-            contact_type="CUSTOMER", is_customer=True,
+            org=test_organisation,
+            name="P82 FX Buyer 2",
+            contact_type="CUSTOMER",
+            is_customer=True,
         )
         account = Account.objects.filter(
-            org=test_organisation, is_header=False, is_active=True,
+            org=test_organisation,
+            is_header=False,
+            is_active=True,
             account_type__in=("REVENUE", "INCOME"),
         ).first()
 
@@ -229,19 +229,21 @@ class TestDocumentPostingBasis:
         doc.status = "APPROVED"
         doc.save()
 
-        JournalService.post_invoice(
-            str(test_organisation.id), doc, user_id=test_user.id
-        )
+        JournalService.post_invoice(str(test_organisation.id), doc, user_id=test_user.id)
 
         stamped = InvoiceDocument.objects.get(id=doc.id)
         assert stamped.exchange_rate == Decimal("1.350000")
-        assert stamped.base_total_amount == money(
-            Decimal("100.0000") * Decimal("1.35")
-        ), "base_total_amount = total_incl x rate"
+        assert stamped.base_total_amount == money(Decimal("100.0000") * Decimal("1.35")), (
+            "base_total_amount = total_incl x rate"
+        )
 
     def test_sgd_invoice_is_unchanged(
-        self, test_organisation, test_accounts, test_tax_codes,
-        test_fiscal_period, test_user,
+        self,
+        test_organisation,
+        test_accounts,
+        test_tax_codes,
+        test_fiscal_period,
+        test_user,
     ):
         """The SGD path (every substrate document, the 1306-baseline
         inertness): rate 1.0, base == transaction — byte-identical
@@ -250,11 +252,15 @@ class TestDocumentPostingBasis:
         from apps.journal.services.journal_service import JournalService
 
         contact = Contact.objects.create(
-            org=test_organisation, name="P82 SGD Buyer",
-            contact_type="CUSTOMER", is_customer=True,
+            org=test_organisation,
+            name="P82 SGD Buyer",
+            contact_type="CUSTOMER",
+            is_customer=True,
         )
         account = Account.objects.filter(
-            org=test_organisation, is_header=False, is_active=True,
+            org=test_organisation,
+            is_header=False,
+            is_active=True,
             account_type__in=("REVENUE", "INCOME"),
         ).first()
 
@@ -265,9 +271,7 @@ class TestDocumentPostingBasis:
         doc.status = "APPROVED"
         doc.save()
 
-        entry = JournalService.post_invoice(
-            str(test_organisation.id), doc, user_id=test_user.id
-        )
+        entry = JournalService.post_invoice(str(test_organisation.id), doc, user_id=test_user.id)
         for line in entry.lines.all():
             assert line.currency == "SGD"
             assert line.exchange_rate == Decimal("1.000000")
@@ -285,11 +289,15 @@ class TestDocumentPostingBasis:
         from common.exceptions import ValidationError
 
         contact = Contact.objects.create(
-            org=test_organisation, name="P82 NoRate Buyer",
-            contact_type="CUSTOMER", is_customer=True,
+            org=test_organisation,
+            name="P82 NoRate Buyer",
+            contact_type="CUSTOMER",
+            is_customer=True,
         )
         account = Account.objects.filter(
-            org=test_organisation, is_header=False, is_active=True,
+            org=test_organisation,
+            is_header=False,
+            is_active=True,
             account_type__in=("REVENUE", "INCOME"),
         ).first()
 
@@ -298,9 +306,7 @@ class TestDocumentPostingBasis:
         doc.save()
 
         with pytest.raises(ValidationError) as exc_info:
-            JournalService.post_invoice(
-            str(test_organisation.id), doc, user_id=test_user.id
-        )
+            JournalService.post_invoice(str(test_organisation.id), doc, user_id=test_user.id)
         assert "USD" in str(exc_info.value)
         assert "2024-01-15" in str(exc_info.value), (
             "the error names the missing rate's date (the operator's "

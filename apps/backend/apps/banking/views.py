@@ -128,9 +128,7 @@ class BankAccountDetailView(APIView):
         # P11/M-2: routed through the service — the raw .get() raised
         # DoesNotExist → 500 on a missing/deactivated account where the
         # GET/DELETE siblings correctly 404 (ResourceNotFound).
-        account = BankAccountService.get(
-            org_id=org_id, account_id=UUID(str(account_id))
-        )
+        account = BankAccountService.get(org_id=org_id, account_id=UUID(str(account_id)))
 
         serializer = BankAccountUpdateSerializer(
             account,
@@ -208,21 +206,15 @@ class PaymentListView(APIView):
 
         # P7/F-11 + P8/G-2: garbage query params are a 400, not an unhandled 500
         # (the UUID filters in this same function were left raw by the P7 sweep).
-        date_from_parsed = (
-            parse_date_param(date_from, "date_from").date() if date_from else None
-        )
-        date_to_parsed = (
-            parse_date_param(date_to, "date_to").date() if date_to else None
-        )
+        date_from_parsed = parse_date_param(date_from, "date_from").date() if date_from else None
+        date_to_parsed = parse_date_param(date_to, "date_to").date() if date_to else None
 
         payments = PaymentService.list(
             org_id=org_id,
             payment_type=payment_type,
             contact_id=parse_uuid_param(contact_id, "contact_id") if contact_id else None,
             bank_account_id=(
-                parse_uuid_param(bank_account_id, "bank_account_id")
-                if bank_account_id
-                else None
+                parse_uuid_param(bank_account_id, "bank_account_id") if bank_account_id else None
             ),
             date_from=date_from_parsed,
             date_to=date_to_parsed,
@@ -464,19 +456,13 @@ class BankTransactionListView(APIView):
         from common.query_params import parse_date_param, parse_uuid_param
 
         # P7/F-11 + P8/G-2: garbage query params are a 400, not an unhandled 500.
-        date_from_parsed = (
-            parse_date_param(date_from, "date_from").date() if date_from else None
-        )
-        date_to_parsed = (
-            parse_date_param(date_to, "date_to").date() if date_to else None
-        )
+        date_from_parsed = parse_date_param(date_from, "date_from").date() if date_from else None
+        date_to_parsed = parse_date_param(date_to, "date_to").date() if date_to else None
 
         transactions = ReconciliationService.list_transactions(
             org_id=org_id,
             bank_account_id=(
-                parse_uuid_param(bank_account_id, "bank_account_id")
-                if bank_account_id
-                else None
+                parse_uuid_param(bank_account_id, "bank_account_id") if bank_account_id else None
             ),
             date_from=date_from_parsed,
             date_to=date_to_parsed,
@@ -497,9 +483,7 @@ class BankTransactionListView(APIView):
         )
         if limit is None:
             return Response({"results": serializer.data, "count": len(serializer.data)})
-        return page_envelope(
-            request, limit, offset, serializer.data, transactions.count()
-        )
+        return page_envelope(request, limit, offset, serializer.data, transactions.count())
 
 
 class BankTransactionImportView(APIView):

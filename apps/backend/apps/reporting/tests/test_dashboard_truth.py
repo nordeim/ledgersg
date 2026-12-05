@@ -181,10 +181,9 @@ class TestDashboardAlertsAreReal:
             "one APPROVED invoice past due with nothing paid must be counted; "
             f"got {data['overdue_invoices_count']}"
         )
-        assert any(
-            a.get("title", "").lower().startswith("overdue")
-            for a in data["alerts"]
-        ), f"expected an overdue alert, got {data['alerts']}"
+        assert any(a.get("title", "").lower().startswith("overdue") for a in data["alerts"]), (
+            f"expected an overdue alert, got {data['alerts']}"
+        )
 
     def test_empty_org_reports_zero_counts(self, org, user):
         from rest_framework_simplejwt.tokens import RefreshToken
@@ -205,7 +204,12 @@ class TestDashboardCacheInvalidation:
     """P5/H-3: mutations must invalidate the 5-minute dashboard cache."""
 
     def test_document_mutation_invalidates_cache(
-        self, org, user, customer, accounts, tax_code,
+        self,
+        org,
+        user,
+        customer,
+        accounts,
+        tax_code,
         django_capture_on_commit_callbacks,
     ):
         cache.delete(f"dashboard:{org.id}")
@@ -244,7 +248,12 @@ class TestDashboardCacheInvalidation:
         )
 
     def test_invalidation_survives_recompute_cycle(
-        self, org, user, customer, accounts, tax_code,
+        self,
+        org,
+        user,
+        customer,
+        accounts,
+        tax_code,
         django_capture_on_commit_callbacks,
     ):
         """get -> mutate -> get returns fresh data (not the pre-mutation row)."""

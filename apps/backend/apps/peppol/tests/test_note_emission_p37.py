@@ -41,15 +41,20 @@ def _mapped_data(doc_type: str = "INVOICE") -> dict:
         "document_type": doc_type,
         "currency": "SGD",
         "tax_currency": "SGD",
-        "supplier": {"name": "P37 Supplier Pte Ltd", "uen": "202312345A",
-                     "address": {"country": "SG"}},
-        "customer": {"name": "P37 Customer Corp", "uen": "202398765B",
-                     "address": {"country": "SG"}},
+        "supplier": {
+            "name": "P37 Supplier Pte Ltd",
+            "uen": "202312345A",
+            "address": {"country": "SG"},
+        },
+        "customer": {
+            "name": "P37 Customer Corp",
+            "uen": "202398765B",
+            "address": {"country": "SG"},
+        },
         "payment_terms": {"payment_due_date": "2026-12-28"},
         "tax_totals": {
             "tax_categories": [
-                {"category": "S", "rate": 0.09,
-                 "taxable_amount": "1000.00", "tax_amount": "90.00"}
+                {"category": "S", "rate": 0.09, "taxable_amount": "1000.00", "tax_amount": "90.00"}
             ],
             "total_tax_amount": "90.00",
         },
@@ -72,8 +77,7 @@ def _mapped_data(doc_type: str = "INVOICE") -> dict:
         ],
     }
     if doc_type == "CREDIT_NOTE":
-        data["billing_reference"] = {"id": "INV-P37-N01",
-                                     "issue_date": "2026-11-01"}
+        data["billing_reference"] = {"id": "INV-P37-N01", "issue_date": "2026-11-01"}
     return data
 
 
@@ -123,8 +127,17 @@ class TestNoteEmission:
             peppol_id = "0195:1234567890-UEN"
 
         class _Line:
-            def __init__(self, line_number, line_amount, gst_amount,
-                         quantity, unit_price, description, tax_code, tax_rate):
+            def __init__(
+                self,
+                line_number,
+                line_amount,
+                gst_amount,
+                quantity,
+                unit_price,
+                description,
+                tax_code,
+                tax_rate,
+            ):
                 self.line_number = line_number
                 self.line_amount = Decimal(line_amount)
                 self.gst_amount = Decimal(gst_amount)
@@ -157,8 +170,7 @@ class TestNoteEmission:
             @staticmethod
             def all():
                 return [
-                    _Line(1, "1000.00", "90.00", "10", "100.00",
-                          "note service", _TaxCode(), "0.09")
+                    _Line(1, "1000.00", "90.00", "10", "100.00", "note service", _TaxCode(), "0.09")
                 ]
 
         class _Invoice:
@@ -216,12 +228,8 @@ class TestNoteEmission:
             mapped = _mapped_data(doc_type)
             mapped["note"] = NOTE_TEXT
             result = _validate(doc_type, _generate(doc_type, mapped))
-            assert result["schema_errors"] == [], (
-                f"{doc_type}: {result['schema_errors']}"
-            )
-            assert result["is_valid"] is True, (
-                f"{doc_type}: {result['schematron_errors']}"
-            )
+            assert result["schema_errors"] == [], f"{doc_type}: {result['schema_errors']}"
+            assert result["is_valid"] is True, f"{doc_type}: {result['schematron_errors']}"
 
     def test_note_text_round_trips_exactly(self):
         """Special characters survive the emission verbatim (no escaping

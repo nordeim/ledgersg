@@ -100,7 +100,11 @@ def org(user):
         ("PURCHASE_INVOICE", "BILL-"),
     ]:
         DocumentSequence.objects.create(
-            org=org, document_type=doc_type, prefix=prefix, next_number=1, padding=5,
+            org=org,
+            document_type=doc_type,
+            prefix=prefix,
+            next_number=1,
+            padding=5,
         )
     fy = FiscalYear.objects.create(
         org=org,
@@ -198,8 +202,7 @@ def supplier(org):
     )
 
 
-def _approved_invoice(org, contact, total_incl=Decimal("1090.0000"),
-                       doc_type="SALES_INVOICE"):
+def _approved_invoice(org, contact, total_incl=Decimal("1090.0000"), doc_type="SALES_INVOICE"):
     return InvoiceDocument.objects.create(
         org=org,
         document_type=doc_type,
@@ -208,9 +211,7 @@ def _approved_invoice(org, contact, total_incl=Decimal("1090.0000"),
         issue_date=date(2024, 1, 1),
         due_date=date(2024, 1, 31),
         total_excl=(total_incl / Decimal("1.09")).quantize(Decimal("0.0001")),
-        gst_total=(total_incl - total_incl / Decimal("1.09")).quantize(
-            Decimal("0.0001")
-        ),
+        gst_total=(total_incl - total_incl / Decimal("1.09")).quantize(Decimal("0.0001")),
         total_incl=total_incl,
         status="APPROVED",
     )
@@ -224,8 +225,7 @@ def _entry_lines(entry):
 
 
 class TestReceivedDepositPostingP47:
-    def _create(self, org, bank_account, customer, user, amount,
-                allocations=None):
+    def _create(self, org, bank_account, customer, user, amount, allocations=None):
         data = {
             "contact_id": customer.id,
             "bank_account_id": bank_account.id,
@@ -242,8 +242,7 @@ class TestReceivedDepositPostingP47:
     def _ar_credit(self, payment):
         entry = payment.journal_entry
         return sum(
-            (line.credit for line in entry.lines.all()
-             if line.account.code == "1200"),
+            (line.credit for line in entry.lines.all() if line.account.code == "1200"),
             Decimal("0.0000"),
         )
 
@@ -253,14 +252,11 @@ class TestReceivedDepositPostingP47:
         """(i) RED: an unallocated RECEIVED payment posts Dr Bank full /
         Cr 2510 full and NO AR line (today: Cr AR full — the divergence
         source)."""
-        payment = self._create(org, bank_account, customer, user,
-                               Decimal("10.9000"))
+        payment = self._create(org, bank_account, customer, user, Decimal("10.9000"))
 
         lines = _entry_lines(payment.journal_entry)
         assert lines[accounts["bank"].code][0] == Decimal("10.9000")
-        ar_credit = lines.get(
-            accounts["ar"].code, (Decimal("0.0000"), Decimal("0.0000"))
-        )[1]
+        ar_credit = lines.get(accounts["ar"].code, (Decimal("0.0000"), Decimal("0.0000")))[1]
         assert ar_credit == Decimal("0.0000"), (
             "an unallocated payment must not touch the AR control account"
         )
@@ -276,10 +272,12 @@ class TestReceivedDepositPostingP47:
         line — byte-identical to the pre-P47 posting for this case."""
         invoice = _approved_invoice(org, customer)
         payment = self._create(
-            org, bank_account, customer, user, Decimal("109.0000"),
-            allocations=[
-                {"document_id": invoice.id, "allocated_amount": Decimal("109.0000")}
-            ],
+            org,
+            bank_account,
+            customer,
+            user,
+            Decimal("109.0000"),
+            allocations=[{"document_id": invoice.id, "allocated_amount": Decimal("109.0000")}],
         )
 
         lines = _entry_lines(payment.journal_entry)
@@ -288,16 +286,16 @@ class TestReceivedDepositPostingP47:
             "a fully-allocated payment posts no deposit line (compat)"
         )
 
-    def test_partially_allocated_creation_splits(
-        self, org, accounts, bank_account, customer, user
-    ):
+    def test_partially_allocated_creation_splits(self, org, accounts, bank_account, customer, user):
         """(iii) 100 with 40 allocated at creation: Cr AR 40 / Cr 2510 60."""
         invoice = _approved_invoice(org, customer)
         payment = self._create(
-            org, bank_account, customer, user, Decimal("100.0000"),
-            allocations=[
-                {"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}
-            ],
+            org,
+            bank_account,
+            customer,
+            user,
+            Decimal("100.0000"),
+            allocations=[{"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}],
         )
 
         lines = _entry_lines(payment.journal_entry)
@@ -313,28 +311,24 @@ class TestReceivedDepositPostingP47:
         payment-document pair) nets the remainder."""
         invoice = _approved_invoice(org, customer)
         invoice2 = _approved_invoice(org, customer)
-        payment = self._create(org, bank_account, customer, user,
-                               Decimal("100.0000"))
+        payment = self._create(org, bank_account, customer, user, Decimal("100.0000"))
 
         PaymentService.allocate(
             org_id=org.id,
             payment_id=payment.id,
-            allocations=[
-                {"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}
-            ],
+            allocations=[{"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}],
             user_id=user.id,
         )
         clearings = JournalEntry.objects.filter(
-            org_id=org.id, source_id=payment.id,
+            org_id=org.id,
+            source_id=payment.id,
         ).exclude(id=payment.journal_entry_id)
         clearing_lines = {
             line.account.code: (line.debit, line.credit)
             for entry in clearings
             for line in entry.lines.select_related("account")
         }
-        assert clearing_lines[accounts["deposits_received"].code][0] == Decimal(
-            "40.0000"
-        )
+        assert clearing_lines[accounts["deposits_received"].code][0] == Decimal("40.0000")
         assert clearing_lines[accounts["ar"].code][1] == Decimal("40.0000")
 
         # the second slice clears the remainder (a different document —
@@ -342,9 +336,7 @@ class TestReceivedDepositPostingP47:
         PaymentService.allocate(
             org_id=org.id,
             payment_id=payment.id,
-            allocations=[
-                {"document_id": invoice2.id, "allocated_amount": Decimal("60.0000")}
-            ],
+            allocations=[{"document_id": invoice2.id, "allocated_amount": Decimal("60.0000")}],
             user_id=user.id,
         )
         deposit_debits = sum(
@@ -366,32 +358,23 @@ class TestReceivedDepositPostingP47:
         """(vi) unallocate() posts the slice's return entry (Dr AR /
         Cr 2510) — the state returns to deposit-carried."""
         invoice = _approved_invoice(org, customer)
-        payment = self._create(org, bank_account, customer, user,
-                               Decimal("100.0000"))
+        payment = self._create(org, bank_account, customer, user, Decimal("100.0000"))
         PaymentService.allocate(
             org_id=org.id,
             payment_id=payment.id,
-            allocations=[
-                {"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}
-            ],
+            allocations=[{"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}],
             user_id=user.id,
         )
-        allocation = PaymentAllocation.objects.get(
-            payment=payment, document=invoice
-        )
+        allocation = PaymentAllocation.objects.get(payment=payment, document=invoice)
 
-        PaymentService.unallocate(
-            org_id=org.id, allocation_id=allocation.id, user_id=user.id
-        )
+        PaymentService.unallocate(org_id=org.id, allocation_id=allocation.id, user_id=user.id)
 
         # net across ALL the payment's entries: the deposit is back to
         # the full 100 and AR back to 0 (the state before the allocate)
         ar_net = sum(
             (
                 line.credit - line.debit
-                for entry in JournalEntry.objects.filter(
-                    org_id=org.id, source_id=payment.id
-                )
+                for entry in JournalEntry.objects.filter(org_id=org.id, source_id=payment.id)
                 for line in entry.lines.all()
                 if line.account.code == accounts["ar"].code
             ),
@@ -400,9 +383,7 @@ class TestReceivedDepositPostingP47:
         deposit_net = sum(
             (
                 line.credit - line.debit
-                for entry in JournalEntry.objects.filter(
-                    org_id=org.id, source_id=payment.id
-                )
+                for entry in JournalEntry.objects.filter(org_id=org.id, source_id=payment.id)
                 for line in entry.lines.all()
                 if line.account.code == accounts["deposits_received"].code
             ),
@@ -418,26 +399,24 @@ class TestReceivedDepositPostingP47:
         ledger nets back to zero across the payment's whole entry set
         (each original's reversal rides reversed_by)."""
         invoice = _approved_invoice(org, customer)
-        payment = self._create(org, bank_account, customer, user,
-                               Decimal("100.0000"))
+        payment = self._create(org, bank_account, customer, user, Decimal("100.0000"))
         PaymentService.allocate(
             org_id=org.id,
             payment_id=payment.id,
-            allocations=[
-                {"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}
-            ],
+            allocations=[{"document_id": invoice.id, "allocated_amount": Decimal("40.0000")}],
             user_id=user.id,
         )
 
         PaymentService.void(
-            org_id=org.id, payment_id=payment.id,
-            reason="P47 void test", user_id=user.id,
+            org_id=org.id,
+            payment_id=payment.id,
+            reason="P47 void test",
+            user_id=user.id,
         )
 
         payment_entries = list(
-            JournalEntry.objects.filter(
-                org_id=org.id, source_id=payment.id
-            ) | JournalEntry.objects.filter(id=payment.journal_entry_id)
+            JournalEntry.objects.filter(org_id=org.id, source_id=payment.id)
+            | JournalEntry.objects.filter(id=payment.journal_entry_id)
         )
         # the reversals: each original's reversed_by (immutability —
         # corrections are reversals, never edits)
@@ -455,8 +434,7 @@ class TestReceivedDepositPostingP47:
                 Decimal("0.0000"),
             )
             assert net == Decimal("0.0000"), (
-                f"the void must reverse the payment's whole entry set "
-                f"(account {code} nets {net})"
+                f"the void must reverse the payment's whole entry set (account {code} nets {net})"
             )
 
     def test_old_model_payment_allocates_without_a_clearing(
@@ -497,9 +475,7 @@ class TestReceivedDepositPostingP47:
             fiscal_year_id=FiscalPeriod.objects.get(
                 org=org, start_date=date(2024, 1, 1)
             ).fiscal_year_id,
-            fiscal_period=FiscalPeriod.objects.get(
-                org=org, start_date=date(2024, 1, 1)
-            ),
+            fiscal_period=FiscalPeriod.objects.get(org=org, start_date=date(2024, 1, 1)),
             entry_number=1,
             entry_date=date(2024, 1, 15),
             source_type="PAYMENT_RECEIVED",
@@ -532,15 +508,13 @@ class TestReceivedDepositPostingP47:
         PaymentService.allocate(
             org_id=org.id,
             payment_id=payment.id,
-            allocations=[
-                {"document_id": invoice.id, "allocated_amount": Decimal("100.0000")}
-            ],
+            allocations=[{"document_id": invoice.id, "allocated_amount": Decimal("100.0000")}],
             user_id=user.id,
         )
 
-        clearings = JournalEntry.objects.filter(
-            org_id=org.id, source_id=payment.id
-        ).exclude(id=payment.journal_entry_id)
+        clearings = JournalEntry.objects.filter(org_id=org.id, source_id=payment.id).exclude(
+            id=payment.journal_entry_id
+        )
         assert clearings.count() == 0, (
             "an old-model payment (no deposit lines) must keep its old "
             "allocate semantics — no clearing entry"
@@ -573,19 +547,15 @@ class TestMadeDepositPostingP47:
         PaymentService.allocate(
             org_id=org.id,
             payment_id=payment.id,
-            allocations=[
-                {"document_id": bill.id, "allocated_amount": Decimal("100.0000")}
-            ],
+            allocations=[{"document_id": bill.id, "allocated_amount": Decimal("100.0000")}],
             user_id=user.id,
         )
         clearing_lines = {
             line.account.code: (line.debit, line.credit)
-            for entry in JournalEntry.objects.filter(
-                org_id=org.id, source_id=payment.id
-            ).exclude(id=payment.journal_entry_id)
+            for entry in JournalEntry.objects.filter(org_id=org.id, source_id=payment.id).exclude(
+                id=payment.journal_entry_id
+            )
             for line in entry.lines.select_related("account")
         }
-        assert clearing_lines[accounts["deposits_paid"].code][1] == Decimal(
-            "100.0000"
-        )
+        assert clearing_lines[accounts["deposits_paid"].code][1] == Decimal("100.0000")
         assert clearing_lines[accounts["ap"].code][0] == Decimal("100.0000")

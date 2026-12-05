@@ -137,9 +137,7 @@ def _token_referenced(
 ) -> bool:
     """A token is referenced when an import names it in the code tree,
     or it appears as a string reference inside the settings files."""
-    pattern = re.compile(
-        r"^\s*(?:from|import)\s+" + re.escape(token) + r"\b", re.MULTILINE
-    )
+    pattern = re.compile(r"^\s*(?:from|import)\s+" + re.escape(token) + r"\b", re.MULTILINE)
     for _path, source in code_sources:
         if pattern.search(source):
             return True
@@ -161,8 +159,7 @@ def _dead_dependencies(
     data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
     requirements: list[str] = data.get("project", {}).get("dependencies", [])
     code_sources = [
-        (p, p.read_text(encoding="utf-8", errors="replace"))
-        for p in _py_sources(code_dirs)
+        (p, p.read_text(encoding="utf-8", errors="replace")) for p in _py_sources(code_dirs)
     ]
     settings_text = ""
     if settings_dir.is_dir():
@@ -236,9 +233,9 @@ def test_the_walk_flags_only_zero_reference_pins(tmp_path: Path) -> None:
     pyproject = tmp_path / "pyproject.toml"
     pyproject.write_text(
         "[project]\ndependencies = [\n"
-        "  \"synth-imported==1.0\",\n"
-        "  \"synth-stringref==1.0\",\n"
-        "  \"synth-dead==1.0\",\n"
+        '  "synth-imported==1.0",\n'
+        '  "synth-stringref==1.0",\n'
+        '  "synth-dead==1.0",\n'
         "]\n",
         encoding="utf-8",
     )
@@ -281,8 +278,6 @@ def test_the_deployment_tool_allowlist(tmp_path: Path) -> None:
     (synthetic manifest; the real allowlist is the single documented
     entry)."""
     pyproject = tmp_path / "pyproject.toml"
-    pyproject.write_text(
-        '[project]\ndependencies = ["gunicorn==1.0"]\n', encoding="utf-8"
-    )
+    pyproject.write_text('[project]\ndependencies = ["gunicorn==1.0"]\n', encoding="utf-8")
     dead = _dead_dependencies(pyproject, [tmp_path], tmp_path)
     assert dead == []

@@ -168,9 +168,7 @@ def _approved_invoice(org, customer, total_incl=Decimal("1090.0000")):
         issue_date=date(2024, 1, 1),
         due_date=date(2024, 1, 31),
         total_excl=(total_incl / Decimal("1.09")).quantize(Decimal("0.0001")),
-        gst_total=(total_incl - total_incl / Decimal("1.09")).quantize(
-            Decimal("0.0001")
-        ),
+        gst_total=(total_incl - total_incl / Decimal("1.09")).quantize(Decimal("0.0001")),
         total_incl=total_incl,
         status="APPROVED",
     )
@@ -193,13 +191,9 @@ def _received_payment(org, bank_account, customer, user, amount):
 class TestAllocateWritesAmountPaid:
     """P5/H-1: allocate() must persist document.amount_paid."""
 
-    def test_partial_allocation_writes_amount_paid(
-        self, org, bank_account, customer, user
-    ):
+    def test_partial_allocation_writes_amount_paid(self, org, bank_account, customer, user):
         invoice = _approved_invoice(org, customer)
-        payment = _received_payment(
-            org, bank_account, customer, user, Decimal("2000.00")
-        )
+        payment = _received_payment(org, bank_account, customer, user, Decimal("2000.00"))
 
         PaymentService.allocate(
             org_id=org.id,
@@ -220,13 +214,9 @@ class TestAllocateWritesAmountPaid:
         )
         assert invoice.status == "PARTIALLY_PAID"
 
-    def test_full_allocation_writes_amount_paid(
-        self, org, bank_account, customer, user
-    ):
+    def test_full_allocation_writes_amount_paid(self, org, bank_account, customer, user):
         invoice = _approved_invoice(org, customer)
-        payment = _received_payment(
-            org, bank_account, customer, user, Decimal("2000.00")
-        )
+        payment = _received_payment(org, bank_account, customer, user, Decimal("2000.00"))
 
         PaymentService.allocate(
             org_id=org.id,
@@ -249,9 +239,7 @@ class TestVoidReversesJournal:
     """P5/H-2: voiding a payment must reverse its journal entry."""
 
     def test_void_creates_reversal_entry(self, org, bank_account, customer, user):
-        payment = _received_payment(
-            org, bank_account, customer, user, Decimal("500.00")
-        )
+        payment = _received_payment(org, bank_account, customer, user, Decimal("500.00"))
         assert payment.journal_entry_id, "fixture: create_received posts a GL entry"
 
         PaymentService.void(
@@ -267,21 +255,15 @@ class TestVoidReversesJournal:
         reversal = original.reversed_by
         assert reversal.source_type == "REVERSAL"
         # mirrored lines: the reversal balances the original to net zero
-        original_sum = sum(
-            (line.debit - line.credit) for line in original.lines.all()
-        )
-        reversal_sum = sum(
-            (line.debit - line.credit) for line in reversal.lines.all()
-        )
+        original_sum = sum((line.debit - line.credit) for line in original.lines.all())
+        reversal_sum = sum((line.debit - line.credit) for line in reversal.lines.all())
         assert original_sum + reversal_sum == Decimal("0")
 
     def test_void_releases_allocations_and_restores_amount_paid(
         self, org, bank_account, customer, user
     ):
         invoice = _approved_invoice(org, customer)
-        payment = _received_payment(
-            org, bank_account, customer, user, Decimal("2000.00")
-        )
+        payment = _received_payment(org, bank_account, customer, user, Decimal("2000.00"))
         PaymentService.allocate(
             org_id=org.id,
             payment_id=payment.id,
@@ -308,8 +290,7 @@ class TestVoidReversesJournal:
             f"{invoice.amount_paid})"
         )
         assert invoice.status == "APPROVED", (
-            "fully-released documents return to APPROVED "
-            f"(got {invoice.status})"
+            f"fully-released documents return to APPROVED (got {invoice.status})"
         )
         assert not PaymentAllocation.objects.filter(payment_id=payment.id).exists(), (
             "the voided payment's allocation rows must be removed"
@@ -318,12 +299,8 @@ class TestVoidReversesJournal:
     def test_double_void_still_rejected(self, org, bank_account, customer, user):
         from common.exceptions import ValidationError
 
-        payment = _received_payment(
-            org, bank_account, customer, user, Decimal("500.00")
-        )
-        PaymentService.void(
-            org_id=org.id, payment_id=payment.id, reason="first", user_id=user.id
-        )
+        payment = _received_payment(org, bank_account, customer, user, Decimal("500.00"))
+        PaymentService.void(org_id=org.id, payment_id=payment.id, reason="first", user_id=user.id)
         with pytest.raises(ValidationError, match="already voided"):
             PaymentService.void(
                 org_id=org.id,

@@ -45,8 +45,7 @@ class TestSecretKeyHygiene:
         (the repo's own .env always supplies the value in this tree)."""
         source = Path("config/settings/base.py").read_text()
         assert 'SECRET_KEY = config("SECRET_KEY")' in source, (
-            "the base SECRET_KEY must be required from the environment "
-            "(no default kwarg)"
+            "the base SECRET_KEY must be required from the environment (no default kwarg)"
         )
         assert 'SECRET_KEY = config("SECRET_KEY", default' not in source, (
             "M-01: the base profile must not carry a SECRET_KEY default"
@@ -56,8 +55,7 @@ class TestSecretKeyHygiene:
         dev = Path("config/settings/development.py").read_text()
         testing = Path("config/settings/testing.py").read_text()
         assert "SECRET_KEY" in dev, (
-            "the dev profile must set its own explicit throwaway key "
-            "(base no longer provides one)"
+            "the dev profile must set its own explicit throwaway key (base no longer provides one)"
         )
         assert "SECRET_KEY" in testing, (
             "the testing profile must set its own explicit throwaway key"
@@ -76,9 +74,9 @@ class TestingCorsHygiene:
         )
         origins = list(testing.CORS_ALLOWED_ORIGINS)
         assert origins, "the explicit origin list must not be empty"
-        assert all(
-            ("localhost" in o) or ("127.0.0.1" in o) for o in origins
-        ), f"the testing origins must be loopback-only — got {origins}"
+        assert all(("localhost" in o) or ("127.0.0.1" in o) for o in origins), (
+            f"the testing origins must be loopback-only — got {origins}"
+        )
 
 
 class DevelopmentHostsHygiene:

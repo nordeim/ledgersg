@@ -44,9 +44,7 @@ def _seeded_documents(test_organisation):
         )
 
     return {
-        "approved": _make(
-            "INV-SUM-001", status="APPROVED", total_incl=Decimal("100.0000")
-        ),
+        "approved": _make("INV-SUM-001", status="APPROVED", total_incl=Decimal("100.0000")),
         "partially_paid": _make(
             "INV-SUM-002",
             status="PARTIALLY_PAID",
@@ -54,9 +52,7 @@ def _seeded_documents(test_organisation):
             due_date=date.today() - timedelta(days=30),
             total_incl=Decimal("50.0000"),
         ),
-        "draft": _make(
-            "INV-SUM-003", status="DRAFT", total_incl=Decimal("999.0000")
-        ),
+        "draft": _make("INV-SUM-003", status="DRAFT", total_incl=Decimal("999.0000")),
     }
 
 

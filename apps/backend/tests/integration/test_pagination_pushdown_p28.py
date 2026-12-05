@@ -31,9 +31,7 @@ from apps.invoicing.services import ContactService, DocumentService
 
 
 @pytest.fixture
-def pushdown_fx(
-    test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-):
+def pushdown_fx(test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period):
     """6 contacts, 3 invoices, 3 received payments, 3 bank transactions —
     every surface carries MORE rows than the limit=2 probe, so the LIMIT
     actually binds (the P24 pagination_fx conventions + the P25 direct-
@@ -63,9 +61,7 @@ def pushdown_fx(
         "P28 Delta Traders",
     ]
     for name in names:
-        ContactService.create_contact(
-            org_id=fx["org"].id, name=name, email="", is_customer=True
-        )
+        ContactService.create_contact(org_id=fx["org"].id, name=name, email="", is_customer=True)
     contact = ContactService.create_contact(
         org_id=fx["org"].id, name="P28 Invoice Customer", email="", is_customer=True
     )
@@ -154,8 +150,7 @@ def _assert_pushdown(auth_client, url, table_anchor, fx, total, page_size=2):
     sqls = [q["sql"] for q in ctx.captured_queries]
     surface_sqls = [s for s in sqls if table_anchor in s]
     assert surface_sqls, (
-        f"no query touched {table_anchor} — the surface's queries: "
-        f"{[s[:120] for s in sqls]}"
+        f"no query touched {table_anchor} — the surface's queries: {[s[:120] for s in sqls]}"
     )
 
     # (a) the row fetch is LIMIT-bounded at the REQUESTED page size

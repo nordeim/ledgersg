@@ -31,12 +31,19 @@ def _org_with_banker():
         name="Banker Org", entity_type="PRIVATE_LIMITED", base_currency="SGD"
     )
     role = Role.objects.create(
-        org=org, name="Owner", description="o",
-        can_manage_banking=True, can_manage_org=True,
+        org=org,
+        name="Owner",
+        description="o",
+        can_manage_banking=True,
+        can_manage_org=True,
     )
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=date.today(), accepted_at=date.today(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=date.today(),
+        accepted_at=date.today(),
     )
     return user, org
 

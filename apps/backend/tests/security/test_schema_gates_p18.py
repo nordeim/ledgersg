@@ -20,10 +20,7 @@ from pathlib import Path
 
 import pytest
 
-SCHEMA = (
-    Path(__file__).resolve().parents[2]
-    / "database_schema.sql"
-)
+SCHEMA = Path(__file__).resolve().parents[2] / "database_schema.sql"
 
 
 def _section(sql: str, start: str, end: str) -> str:
@@ -47,12 +44,12 @@ class TestFrameworkTablesGateP18:
             "§15c  DJANGO FRAMEWORK TABLES",
             "§16  MONETARY CAPACITY WIDENING",
         )
-        assert (
-            "CREATE TABLE IF NOT EXISTS public.django_session" in section
-        ), "§15c must create public.django_session (the ENABLE_ADMIN login path)"
-        assert (
-            "CREATE TABLE IF NOT EXISTS public.django_admin_log" in section
-        ), "§15c must create public.django_admin_log (admin LogEntry writes)"
+        assert "CREATE TABLE IF NOT EXISTS public.django_session" in section, (
+            "§15c must create public.django_session (the ENABLE_ADMIN login path)"
+        )
+        assert "CREATE TABLE IF NOT EXISTS public.django_admin_log" in section, (
+            "§15c must create public.django_admin_log (admin LogEntry writes)"
+        )
 
     def test_schema_version_header_matches_latest_changelog(self, schema_sql):
         """The header box must carry the VERSION CHANGELOG's LATEST entry —
@@ -68,9 +65,7 @@ class TestFrameworkTablesGateP18:
         adds a versioned block without bumping the header fails HERE."""
         import re
 
-        versions = re.findall(
-            r"^-- v(\d+\.\d+\.\d+) \(\d{4}-\d{2}-\d{2}\)", schema_sql, re.M
-        )
+        versions = re.findall(r"^-- v(\d+\.\d+\.\d+) \(\d{4}-\d{2}-\d{2}\)", schema_sql, re.M)
         assert versions, "the VERSION CHANGELOG must carry dated vX.Y.Z rows"
         latest = max(versions, key=lambda v: tuple(int(p) for p in v.split(".")))
         assert f"Version:    {latest}" in schema_sql, (

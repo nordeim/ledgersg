@@ -56,8 +56,12 @@ def org_and_client():
 
     role = Role.objects.create(org=org, name="Owner", description="o", can_manage_org=True)
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=date.today(), accepted_at=date.today(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=date.today(),
+        accepted_at=date.today(),
     )
     client = APIClient()
     refresh = RefreshToken.for_user(user)
@@ -114,9 +118,7 @@ class TestStatusHistoryP9:
         )
         _doc(org, contact, status="APPROVED")
 
-        response = client.get(
-            f"/api/v1/{org.id}/invoicing/documents/", {"type": "SALES_INVOICE"}
-        )
+        response = client.get(f"/api/v1/{org.id}/invoicing/documents/", {"type": "SALES_INVOICE"})
 
         assert response.status_code == status.HTTP_200_OK, response.data
         assert "related_document_id" in response.data["results"][0]

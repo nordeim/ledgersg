@@ -114,16 +114,11 @@ def _send_invoice_email(org_id, document_id, recipients, cc=None, bcc=None):
 
     # Attach PDF
     pdf_stream = DocumentService.generate_pdf(UUID(org_id), UUID(document_id))
-    email.attach(
-        f"{document.document_number}.pdf",
-        pdf_stream.getvalue(),
-        "application/pdf"
-    )
+    email.attach(f"{document.document_number}.pdf", pdf_stream.getvalue(), "application/pdf")
 
     email.send()
     logger.info(
-        f"Successfully sent {noun} {document.document_number} "
-        f"({document_id}) to {recipients}"
+        f"Successfully sent {noun} {document.document_number} ({document_id}) to {recipients}"
     )
 
     return {"status": "sent", "document_id": document_id}

@@ -73,9 +73,7 @@ class TestTransmissionFailurePath:
         # Mock ONLY the input source — the generator and the VALIDATION
         # service stay real (the seam under test).
         service.mapping_service = Mock()
-        service.mapping_service.map_invoice_to_ubl.return_value = (
-            _schema_invalid_mapped_data()
-        )
+        service.mapping_service.map_invoice_to_ubl.return_value = _schema_invalid_mapped_data()
         return service
 
     def test_schema_invalid_document_gets_validation_error_not_a_crash(self):
@@ -90,9 +88,7 @@ class TestTransmissionFailurePath:
         # RED on the base tree: this raises TypeError
         # ("sequence item 0: expected str instance, dict found") from the
         # "; ".join(dict-list) on the real validator's error shape.
-        result = service._execute_transmission(
-            invoice=invoice, org=org, log=log, settings=settings
-        )
+        result = service._execute_transmission(invoice=invoice, org=org, log=log, settings=settings)
 
         assert result.success is False
         assert result.error_code == "VALIDATION_ERROR"
@@ -125,9 +121,7 @@ class TestTransmissionFailurePath:
         log = Mock()
         settings = Mock()
 
-        result = service._execute_transmission(
-            invoice=invoice, org=org, log=log, settings=settings
-        )
+        result = service._execute_transmission(invoice=invoice, org=org, log=log, settings=settings)
         # The validation gate passed — the run reaches the AP adapter
         assert result.success is True
 
@@ -144,9 +138,7 @@ class TestErrorMessageFormatter:
             {"message": "missing ID", "line": 3, "column": 0},
             {"message": "unexpected Bogus", "line": 6, "column": 0},
         ]
-        assert (
-            _format_validation_error_messages(errors) == "missing ID; unexpected Bogus"
-        )
+        assert _format_validation_error_messages(errors) == "missing ID; unexpected Bogus"
 
     def test_strings_pass_through(self):
         from apps.peppol.services.transmission_service import (
@@ -154,10 +146,7 @@ class TestErrorMessageFormatter:
         )
 
         # The legacy mock shape (a list of strings) stays joinable
-        assert (
-            _format_validation_error_messages(["Invalid tax category"])
-            == "Invalid tax category"
-        )
+        assert _format_validation_error_messages(["Invalid tax category"]) == "Invalid tax category"
 
     def test_mixed_shapes_tolerated(self):
         from apps.peppol.services.transmission_service import (
@@ -165,10 +154,7 @@ class TestErrorMessageFormatter:
         )
 
         mixed = [{"message": "dict message"}, "plain string"]
-        assert (
-            _format_validation_error_messages(mixed)
-            == "dict message; plain string"
-        )
+        assert _format_validation_error_messages(mixed) == "dict message; plain string"
 
     def test_empty_list_returns_empty_string(self):
         from apps.peppol.services.transmission_service import (

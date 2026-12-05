@@ -41,9 +41,7 @@ def _role(org, name: str, **flags) -> Role:
         "is_system": False,
     }
     base.update(flags)
-    return Role.objects.create(
-        org=org, name=name, description=f"{name} role", **base
-    )
+    return Role.objects.create(org=org, name=name, description=f"{name} role", **base)
 
 
 def _admin_role(org) -> Role:
@@ -77,9 +75,7 @@ def owner_bundle(test_organisation, test_user):
 
 class TestRoleHierarchy:
     @pytest.mark.django_db
-    def test_admin_cannot_promote_themselves_to_owner(
-        self, test_organisation, owner_bundle
-    ):
+    def test_admin_cannot_promote_themselves_to_owner(self, test_organisation, owner_bundle):
         admin_role = _admin_role(test_organisation)
         admin_user, admin_membership = _member_and_membership(
             test_organisation, admin_role, "admin@example.com"
@@ -94,14 +90,10 @@ class TestRoleHierarchy:
                 actor=admin_membership,
             )
         admin_membership.refresh_from_db()
-        assert admin_membership.role_id == admin_role.id, (
-            "the self-promotion must not land"
-        )
+        assert admin_membership.role_id == admin_role.id, "the self-promotion must not land"
 
     @pytest.mark.django_db
-    def test_admin_cannot_invite_an_owner(
-        self, test_organisation, owner_bundle
-    ):
+    def test_admin_cannot_invite_an_owner(self, test_organisation, owner_bundle):
         admin_role = _admin_role(test_organisation)
         admin_user, admin_membership = _member_and_membership(
             test_organisation, admin_role, "admin@example.com"
@@ -125,9 +117,7 @@ class TestRoleHierarchy:
             )
 
     @pytest.mark.django_db
-    def test_admin_cannot_change_or_revoke_an_owner(
-        self, test_organisation, owner_bundle
-    ):
+    def test_admin_cannot_change_or_revoke_an_owner(self, test_organisation, owner_bundle):
         admin_role = _admin_role(test_organisation)
         # a second owner exists so the last-Owner guard stays out of the way
         owner2_user, owner2 = _member_and_membership(
@@ -150,9 +140,7 @@ class TestRoleHierarchy:
             )
 
     @pytest.mark.django_db
-    def test_owner_may_grant_and_revoke_admin_and_owner(
-        self, test_organisation, owner_bundle
-    ):
+    def test_owner_may_grant_and_revoke_admin_and_owner(self, test_organisation, owner_bundle):
         admin_role = _admin_role(test_organisation)
         plain = _role(test_organisation, "Member")
         member_user, member_membership = _member_and_membership(
@@ -185,9 +173,7 @@ class TestRoleHierarchy:
         assert not UserOrganisation.objects.filter(id=member_membership.id).exists()
 
     @pytest.mark.django_db
-    def test_admin_may_manage_at_or_below_their_own_rank(
-        self, test_organisation, owner_bundle
-    ):
+    def test_admin_may_manage_at_or_below_their_own_rank(self, test_organisation, owner_bundle):
         admin_role = _admin_role(test_organisation)
         plain = _role(test_organisation, "Member")
         admin_user, admin_membership = _member_and_membership(
@@ -208,9 +194,7 @@ class TestRoleHierarchy:
         )
 
     @pytest.mark.django_db
-    def test_admin_cannot_grant_owner_over_the_email_path(
-        self, test_organisation, owner_bundle
-    ):
+    def test_admin_cannot_grant_owner_over_the_email_path(self, test_organisation, owner_bundle):
         """The P89 email-invitation dispatch carries the same guard —
         the unregistered-email grant reaches the same roles."""
         from apps.core.services import email_invitation_service
@@ -230,9 +214,7 @@ class TestRoleHierarchy:
             )
 
     @pytest.mark.django_db
-    def test_the_last_owner_guard_still_holds(
-        self, test_organisation, owner_bundle
-    ):
+    def test_the_last_owner_guard_still_holds(self, test_organisation, owner_bundle):
         """The pre-existing last-Owner guard is untouched by the rank
         checks (the Owner demoting the LAST Owner — themselves — still
         raises last_owner)."""

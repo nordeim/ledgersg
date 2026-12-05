@@ -113,9 +113,7 @@ class MemberListCreateView(APIView):
 
         # P96/A09: the actor's own membership carries the rank the
         # service-layer hierarchy guards read.
-        actor = UserOrganisation.objects.select_related("role").get(
-            user=inviter, org=org
-        )
+        actor = UserOrganisation.objects.select_related("role").get(user=inviter, org=org)
 
         # the P89 dispatch: a registered email takes the P87 membership
         # path; an unregistered email takes the email-token path
@@ -174,16 +172,13 @@ class MemberDetailView(APIView):
         payload = ChangeMemberRoleSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
 
-
         org = Organisation.objects.get(id=org_id)
         membership = membership_service._load_membership(membership_id, org)
         # P96/A09: the actor's membership for the hierarchy guards
         # (narrowed: request.user is AppUser under IsAuthenticated).
         actor_user = request.user if isinstance(request.user, AppUser) else None
         assert actor_user is not None  # noqa: S101 — the IsAuthenticated gate upstream
-        actor = UserOrganisation.objects.select_related("role").get(
-            user=actor_user, org=org
-        )
+        actor = UserOrganisation.objects.select_related("role").get(user=actor_user, org=org)
         updated = membership_service.change_member_role(
             org=org,
             membership=membership,
@@ -205,19 +200,14 @@ class MemberDetailView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-
         org = Organisation.objects.get(id=org_id)
         membership = membership_service._load_membership(membership_id, org)
         # P96/A09: the actor's membership for the hierarchy guards
         # (narrowed: request.user is AppUser under IsAuthenticated).
         actor_user = request.user if isinstance(request.user, AppUser) else None
         assert actor_user is not None  # noqa: S101 — the IsAuthenticated gate upstream
-        actor = UserOrganisation.objects.select_related("role").get(
-            user=actor_user, org=org
-        )
-        membership_service.revoke_membership(
-            org=org, membership=membership, actor=actor
-        )
+        actor = UserOrganisation.objects.select_related("role").get(user=actor_user, org=org)
+        membership_service.revoke_membership(org=org, membership=membership, actor=actor)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -280,9 +270,7 @@ def accept_invitation_view(request: Request, membership_id: str) -> Response:
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    membership = membership_service.accept_membership(
-        membership=membership, user=user
-    )
+    membership = membership_service.accept_membership(membership=membership, user=user)
     return Response(
         {
             "message": "Invitation accepted",
@@ -320,14 +308,10 @@ class RoleListView(APIView):
     def get(self, request: Request, org_id: str) -> Response:
         from django.db.models import Q
 
-        roles = Role.objects.filter(
-            Q(org_id__isnull=True) | Q(org_id=org_id)
-        ).order_by("name")
+        roles = Role.objects.filter(Q(org_id__isnull=True) | Q(org_id=org_id)).order_by("name")
         serializer = RoleSerializer(roles, many=True)
         # P21/BE-M6: the list-envelope unification — {results, count}
-        return Response(
-            {"results": serializer.data, "count": len(serializer.data)}
-        )
+        return Response({"results": serializer.data, "count": len(serializer.data)})
 
 
 class EmailInvitationWithdrawView(APIView):
@@ -387,9 +371,7 @@ def claim_email_invitation_view(request: Request) -> Response:
     payload = ClaimEmailInvitationSerializer(data=request.data)
     payload.is_valid(raise_exception=True)
 
-    membership = email_invitation_service.claim(
-        token=payload.validated_data["token"], user=user
-    )
+    membership = email_invitation_service.claim(token=payload.validated_data["token"], user=user)
     return Response(
         {
             "message": "Invitation accepted — welcome to the organisation",

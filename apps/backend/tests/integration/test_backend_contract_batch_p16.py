@@ -27,6 +27,7 @@ import pytest
 # B5 — the line-total bound
 # =============================================================================
 
+
 class TestLineTotalBoundP16:
     def test_in_bounds_fields_with_out_of_bounds_product_is_refused(self):
         from apps.invoicing.serializers import InvoiceLineCreateSerializer
@@ -44,8 +45,10 @@ class TestLineTotalBoundP16:
             "quantity x unit_price = 10^19 overflows NUMERIC(19,4)'s 15 "
             "integer digits — the serializer must bound the product (B5)"
         )
-        assert "quantity" in serializer.errors or "unit_price" in serializer.errors or (
-            "non_field_errors" in serializer.errors
+        assert (
+            "quantity" in serializer.errors
+            or "unit_price" in serializer.errors
+            or ("non_field_errors" in serializer.errors)
         )
 
     def test_in_bounds_product_passes(self):
@@ -66,6 +69,7 @@ class TestLineTotalBoundP16:
 # =============================================================================
 # B7 — system tax-code rows are immutable through update
 # =============================================================================
+
 
 class TestSystemTaxCodeUpdateRefusedP16:
     @pytest.mark.django_db
@@ -100,6 +104,7 @@ class TestSystemTaxCodeUpdateRefusedP16:
 # B11 — the normalized UEN is stored
 # =============================================================================
 
+
 class TestUenNormalizationStoredP16:
     @pytest.mark.django_db
     def test_org_create_stores_the_uppercase_uen(
@@ -128,6 +133,7 @@ class TestUenNormalizationStoredP16:
 # B10 — the latin-1 CSV fallback works
 # =============================================================================
 
+
 class TestCsvLatin1FallbackP16:
     @pytest.mark.django_db
     def test_latin1_encoded_statement_imports_rows(
@@ -149,10 +155,7 @@ class TestCsvLatin1FallbackP16:
             is_active=True,
         )
         # latin-1 bytes with an accented description (invalid utf-8)
-        csv_text = (
-            "transaction_date,description,amount\n"
-            "2024-01-15,Paiement café latiné,150.00\n"
-        )
+        csv_text = "transaction_date,description,amount\n2024-01-15,Paiement café latiné,150.00\n"
         latin1_bytes = csv_text.encode("latin-1")
         with pytest.raises(UnicodeDecodeError):
             latin1_bytes.decode("utf-8")  # control: NOT valid utf-8
@@ -173,6 +176,7 @@ class TestCsvLatin1FallbackP16:
 # =============================================================================
 # B9 — file/amend lock the return row
 # =============================================================================
+
 
 class TestReturnRowLockP16:
     @pytest.mark.django_db

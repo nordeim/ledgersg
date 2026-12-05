@@ -27,34 +27,36 @@ ACCOUNT_TYPE_GROUPS = {
     "ASSET_CURRENT": {"code_prefix": "1", "category": "ASSET", "bs_section": "current_assets"},
     "ASSET_FIXED": {"code_prefix": "15", "category": "ASSET", "bs_section": "non_current_assets"},
     "ASSET_OTHER": {"code_prefix": "18", "category": "ASSET", "bs_section": "other_assets"},
-
     # Liabilities (2xxx)
     "LIABILITY_CURRENT": {
-        "code_prefix": "2", "category": "LIABILITY", "bs_section": "current_liabilities",
+        "code_prefix": "2",
+        "category": "LIABILITY",
+        "bs_section": "current_liabilities",
     },
     "LIABILITY_LONG_TERM": {
-        "code_prefix": "23", "category": "LIABILITY", "bs_section": "non_current_liabilities",
+        "code_prefix": "23",
+        "category": "LIABILITY",
+        "bs_section": "non_current_liabilities",
     },
-
     # Equity (3xxx)
     "EQUITY": {"code_prefix": "3", "category": "EQUITY", "bs_section": "equity"},
-
     # Revenue (4xxx)
     "REVENUE": {"code_prefix": "4", "category": "REVENUE", "pl_section": "revenue"},
     "REVENUE_OTHER": {"code_prefix": "48", "category": "REVENUE", "pl_section": "other_income"},
-
     # Cost of Sales (5xxx)
     "COS": {"code_prefix": "5", "category": "EXPENSE", "pl_section": "cost_of_sales"},
-
     # Expenses (6xxx-7xxx)
     "EXPENSE_ADMIN": {
-        "code_prefix": "6", "category": "EXPENSE", "pl_section": "operating_expenses",
+        "code_prefix": "6",
+        "category": "EXPENSE",
+        "pl_section": "operating_expenses",
     },
     "EXPENSE_SELLING": {
-        "code_prefix": "65", "category": "EXPENSE", "pl_section": "operating_expenses",
+        "code_prefix": "65",
+        "category": "EXPENSE",
+        "pl_section": "operating_expenses",
     },
     "EXPENSE_OTHER": {"code_prefix": "68", "category": "EXPENSE", "pl_section": "other_expenses"},
-
     # Tax (8xxx)
     "TAX": {"code_prefix": "8", "category": "TAX", "pl_section": "taxation"},
 }
@@ -73,7 +75,7 @@ class AccountService:
         parent_id: UUID | None = None,
         code: str | None = None,
         search: str | None = None,
-        order_by: str = "code"
+        order_by: str = "code",
     ) -> list[Account]:
         """
         List accounts with optional filters.
@@ -115,8 +117,7 @@ class AccountService:
 
         if search:
             queryset = queryset.filter(
-                models.Q(code__icontains=search) |
-                models.Q(name__icontains=search)
+                models.Q(code__icontains=search) | models.Q(name__icontains=search)
             )
 
         # Valid ordering fields
@@ -160,7 +161,7 @@ class AccountService:
         gst_tax_code_id: UUID | None = None,
         bank_account_id: UUID | None = None,
         is_bank_account: bool = False,
-        **kwargs
+        **kwargs,
     ) -> Account:
         """
         Create a new custom account.
@@ -269,17 +270,13 @@ class AccountService:
             description=description.strip(),
             is_system=False,  # Custom accounts are never system
             is_active=True,
-            **kwargs
+            **kwargs,
         )
 
         return account
 
     @staticmethod
-    def update_account(
-        org_id: UUID,
-        account_id: UUID,
-        **updates
-    ) -> Account:
+    def update_account(org_id: UUID, account_id: UUID, **updates) -> Account:
         """
         Update account fields.
 
@@ -320,9 +317,9 @@ class AccountService:
                     raise DuplicateResource(f"Account with code '{new_code}' already exists.")
 
                 # Validate code prefix matches account type
-                expected_prefix = ACCOUNT_TYPE_GROUPS.get(
-                    account.account_type, {}
-                ).get("code_prefix", "")
+                expected_prefix = ACCOUNT_TYPE_GROUPS.get(account.account_type, {}).get(
+                    "code_prefix", ""
+                )
                 if expected_prefix and not new_code.startswith(expected_prefix):
                     raise ValidationError(
                         f"Account code must start with '{expected_prefix}' "
@@ -427,7 +424,7 @@ class AccountService:
                 JOIN journal.entry e ON e.id = l.entry_id
                 WHERE e.org_id = %s AND l.account_id = %s
                 """,
-                [str(org_id), str(account_id)]
+                [str(org_id), str(account_id)],
             )
             row = cursor.fetchone()
             balance = money(row[0] - row[1]) if row else Decimal("0.0000")
@@ -464,15 +461,18 @@ class AccountService:
         accounts = list(queryset)
 
         # Build hierarchy
-        account_map = {acc.id: {
-            "id": str(acc.id),
-            "code": acc.code,
-            "name": acc.name,
-            "account_type": acc.account_type,
-            "is_system": acc.is_system,
-            "description": acc.description,
-            "children": [],
-        } for acc in accounts}
+        account_map = {
+            acc.id: {
+                "id": str(acc.id),
+                "code": acc.code,
+                "name": acc.name,
+                "account_type": acc.account_type,
+                "is_system": acc.is_system,
+                "description": acc.description,
+                "children": [],
+            }
+            for acc in accounts
+        }
 
         roots = []
         for acc in accounts:
@@ -546,10 +546,7 @@ class AccountService:
             cursor.execute(query, params)
 
             columns = [col[0] for col in cursor.description]
-            return [
-                dict(zip(columns, row, strict=True))
-                for row in cursor.fetchall()
-            ]
+            return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 
 
 # Import models at end to avoid circular imports

@@ -41,7 +41,6 @@ def csv_bank(test_organisation, test_user, test_accounts):
 
 
 class TestCsvImportPoisonRowP20:
-
     @pytest.mark.django_db
     def test_one_db_level_poison_row_is_a_typed_row_error(
         self, test_organisation, test_user, csv_bank
@@ -87,10 +86,7 @@ class TestCsvImportPoisonRowP20:
         """BE-H2 companion: the magnitude bound is a typed row error, not
         a refusal of the whole file — re-importing the same statement with
         the fat finger fixed imports the row."""
-        csv_text = (
-            "transaction_date,description,amount\n"
-            "2024-01-15,poison row corrected,10.00\n"
-        )
+        csv_text = "transaction_date,description,amount\n2024-01-15,poison row corrected,10.00\n"
         result = ReconciliationService.import_csv(
             org_id=test_organisation.id,
             bank_account_id=csv_bank.id,

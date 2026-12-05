@@ -74,9 +74,7 @@ class EmailInvitation(TenantModel):
         verbose_name_plural = "email invitations"
 
     def __str__(self) -> str:
-        state = "claimed" if self.accepted_at else (
-            "revoked" if self.revoked_at else "outstanding"
-        )
+        state = "claimed" if self.accepted_at else ("revoked" if self.revoked_at else "outstanding")
         return f"{self.email} -> {self.org_id} ({state})"
 
     @property

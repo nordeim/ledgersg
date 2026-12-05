@@ -5,7 +5,6 @@ TDD Implementation - Fiscal Periods Endpoints
 Phase 2: Integration Gaps Closure
 """
 
-
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -82,9 +81,7 @@ class FiscalYearCloseView(APIView):
 
             # P8/S-1: every period must be closed before the year closes —
             # the 400 names the open periods so the manager can close them.
-            open_periods = list(
-                year.periods.filter(is_open=True).values_list("label", flat=True)
-            )
+            open_periods = list(year.periods.filter(is_open=True).values_list("label", flat=True))
             if open_periods:
                 raise ValidationError(
                     "All periods must be closed before closing the fiscal "
@@ -182,9 +179,7 @@ class FiscalPeriodOpenView(APIView):
                 raise ValidationError("Fiscal period is already open")
 
             if period.fiscal_year.is_closed:
-                raise ValidationError(
-                    "The fiscal year is closed — its periods cannot be reopened"
-                )
+                raise ValidationError("The fiscal year is closed — its periods cannot be reopened")
 
             period.is_open = True
             period.locked_at = None

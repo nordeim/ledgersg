@@ -197,8 +197,7 @@ def supplier(org):
     )
 
 
-def _approved_invoice(org, contact, total_incl=Decimal("1090.0000"),
-                      doc_type="SALES_INVOICE"):
+def _approved_invoice(org, contact, total_incl=Decimal("1090.0000"), doc_type="SALES_INVOICE"):
     return InvoiceDocument.objects.create(
         org=org,
         document_type=doc_type,
@@ -207,9 +206,7 @@ def _approved_invoice(org, contact, total_incl=Decimal("1090.0000"),
         issue_date=date(2024, 1, 1),
         due_date=date(2024, 1, 31),
         total_excl=(total_incl / Decimal("1.09")).quantize(Decimal("0.0001")),
-        gst_total=(total_incl - total_incl / Decimal("1.09")).quantize(
-            Decimal("0.0001")
-        ),
+        gst_total=(total_incl - total_incl / Decimal("1.09")).quantize(Decimal("0.0001")),
         total_incl=total_incl,
         status="APPROVED",
     )
@@ -256,9 +253,7 @@ def _raw_amount_due(document):
 class TestSecondAllocationOnPartiallyPaid:
     """P6/F-4: PARTIALLY_PAID must not be a dead-end state."""
 
-    def test_second_allocation_on_partially_paid_document(
-        self, org, bank_account, customer, user
-    ):
+    def test_second_allocation_on_partially_paid_document(self, org, bank_account, customer, user):
         invoice = _approved_invoice(org, customer)
         payment1 = _received_payment(org, bank_account, customer, user, Decimal("2000.00"))
         payment2 = _received_payment(org, bank_account, customer, user, Decimal("2000.00"))
@@ -283,9 +278,7 @@ class TestSecondAllocationOnPartiallyPaid:
         assert invoice.amount_paid == Decimal("1090.0000")
         assert invoice.status == "PAID"
 
-    def test_allocation_on_paid_document_still_rejected(
-        self, org, bank_account, customer, user
-    ):
+    def test_allocation_on_paid_document_still_rejected(self, org, bank_account, customer, user):
         invoice = _approved_invoice(org, customer)
         payment1 = _received_payment(org, bank_account, customer, user, Decimal("2000.00"))
         payment2 = _received_payment(org, bank_account, customer, user, Decimal("2000.00"))
@@ -303,9 +296,7 @@ class TestSecondAllocationOnPartiallyPaid:
             PaymentService.allocate(
                 org_id=org.id,
                 payment_id=payment2.id,
-                allocations=[
-                    {"document_id": invoice.id, "allocated_amount": Decimal("10.00")}
-                ],
+                allocations=[{"document_id": invoice.id, "allocated_amount": Decimal("10.00")}],
                 user_id=user.id,
             )
 
@@ -340,9 +331,7 @@ class TestExactControlAccounts:
             user_id=user.id,
         )
 
-        entry = JournalEntry.objects.filter(
-            org_id=org.id, source_type="PAYMENT_RECEIVED"
-        ).first()
+        entry = JournalEntry.objects.filter(org_id=org.id, source_type="PAYMENT_RECEIVED").first()
         assert entry is not None, "payment JE must exist"
         lines = entry.lines.select_related("account")
         credited = [line for line in lines if line.credit > 0]
@@ -376,9 +365,7 @@ class TestExactControlAccounts:
             user_id=user.id,
         )
 
-        entry = JournalEntry.objects.filter(
-            org_id=org.id, source_type="PAYMENT_RECEIVED"
-        ).first()
+        entry = JournalEntry.objects.filter(org_id=org.id, source_type="PAYMENT_RECEIVED").first()
         assert entry is not None
         lines = entry.lines.select_related("account")
         debited = [line for line in lines if line.debit > 0]
@@ -448,9 +435,7 @@ class TestContactControlAccountDefaults:
 class TestUnallocateRecomputesAmountPaid:
     """P6/F-7: unallocate keeps amount_paid/status/amount_due truthful."""
 
-    def test_unallocate_recomputes_amount_paid_and_status(
-        self, org, bank_account, customer, user
-    ):
+    def test_unallocate_recomputes_amount_paid_and_status(self, org, bank_account, customer, user):
         invoice = _approved_invoice(org, customer)
         payment = _received_payment(org, bank_account, customer, user, Decimal("2000.00"))
 
@@ -466,9 +451,7 @@ class TestUnallocateRecomputesAmountPaid:
         assert _raw_amount_due(invoice) == Decimal("690.0000")
 
         allocation = PaymentAllocation.objects.get(payment=payment, document=invoice)
-        PaymentService.unallocate(
-            org_id=org.id, allocation_id=allocation.id, user_id=user.id
-        )
+        PaymentService.unallocate(org_id=org.id, allocation_id=allocation.id, user_id=user.id)
 
         invoice.refresh_from_db()
         assert invoice.amount_paid == Decimal("0.0000"), (
@@ -501,9 +484,7 @@ class TestUnallocateRecomputesAmountPaid:
         assert invoice.amount_paid == Decimal("700.0000")
 
         allocation2 = PaymentAllocation.objects.get(payment=payment2, document=invoice)
-        PaymentService.unallocate(
-            org_id=org.id, allocation_id=allocation2.id, user_id=user.id
-        )
+        PaymentService.unallocate(org_id=org.id, allocation_id=allocation2.id, user_id=user.id)
 
         invoice.refresh_from_db()
         assert invoice.amount_paid == Decimal("400.0000")

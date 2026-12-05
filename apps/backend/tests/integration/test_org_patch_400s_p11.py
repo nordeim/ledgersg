@@ -40,11 +40,18 @@ def _org_with_manager(**org_kwargs):
     defaults.update(org_kwargs)
     org = Organisation.objects.create(**defaults)
     role = Role.objects.create(
-        org=org, name="Owner", description="o", can_manage_org=True,
+        org=org,
+        name="Owner",
+        description="o",
+        can_manage_org=True,
     )
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=date.today(), accepted_at=date.today(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=date.today(),
+        accepted_at=date.today(),
     )
     return user, org
 
@@ -65,9 +72,7 @@ class TestOrganisationDetailPatch400s:
         user, org = _org_with_manager()
         client = _client(user)
 
-        response = client.patch(
-            f"/api/v1/{org.id}/", {"entity_type": "PTE_LTD"}, format="json"
-        )
+        response = client.patch(f"/api/v1/{org.id}/", {"entity_type": "PTE_LTD"}, format="json")
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST, (
             f"an out-of-vocabulary entity_type must be a 400 field error — "
@@ -79,9 +84,7 @@ class TestOrganisationDetailPatch400s:
         user, org = _org_with_manager()
         client = _client(user)
 
-        response = client.patch(
-            f"/api/v1/{org.id}/", {"base_currency": "SGDD"}, format="json"
-        )
+        response = client.patch(f"/api/v1/{org.id}/", {"base_currency": "SGDD"}, format="json")
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
@@ -90,9 +93,7 @@ class TestOrganisationDetailPatch400s:
         user, org = _org_with_manager()
         client = _client(user)
 
-        response = client.patch(
-            f"/api/v1/{org.id}/", {"country": "SGP"}, format="json"
-        )
+        response = client.patch(f"/api/v1/{org.id}/", {"country": "SGP"}, format="json")
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
@@ -123,9 +124,7 @@ class TestOrganisationSettingsPatch400s:
             f"/api/v1/{org.id}/settings/", {"gst_scheme": "whenever"}, format="json"
         )
 
-        assert response.status_code == status.HTTP_400_BAD_REQUEST, (
-            f"got {response.status_code}"
-        )
+        assert response.status_code == status.HTTP_400_BAD_REQUEST, f"got {response.status_code}"
 
     def test_patch_gst_filing_frequency_out_of_vocabulary_returns_400(self):
         """RED for M-5: free-text frequency violates the DB CHECK (500)."""
@@ -165,8 +164,7 @@ class TestOrganisationSettingsPatch400s:
         )
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST, (
-            f"registering for GST without a reg date must be a 400 — "
-            f"got {response.status_code}"
+            f"registering for GST without a reg date must be a 400 — got {response.status_code}"
         )
 
     def test_patch_gst_registered_true_with_reg_date_works(self):

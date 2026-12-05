@@ -75,9 +75,7 @@ class TestAuditInsertPolicyShape:
         the runtime role.
         """
         policies = _pg_policies_for_event_log()
-        insert_policies = [
-            k.split(":")[0] for k in policies if k.endswith(":INSERT")
-        ]
+        insert_policies = [k.split(":")[0] for k in policies if k.endswith(":INSERT")]
         assert insert_policies == [], (
             "audit.event_log must carry NO INSERT policy — the SECURITY "
             "DEFINER writer (audit.append_event, schema §19) is the only "
@@ -186,9 +184,7 @@ class TestAuditInsertPolicyBehavior:
         try:
             org = str(uuid.uuid4())
             with pytest.raises(InsufficientPrivilege) as excinfo, conn.transaction():
-                conn.execute(
-                    "SELECT set_config('app.current_org_id', %s, true)", (org,)
-                )
+                conn.execute("SELECT set_config('app.current_org_id', %s, true)", (org,))
                 conn.execute(
                     "INSERT INTO audit.event_log "
                     "(org_id, action, entity_schema, entity_table, entity_id) "
@@ -223,8 +219,6 @@ class TestAuditInsertPolicyBehavior:
             conn.close()
 
 
-
-
 class TestAuthEmissionStillLands:
     """(S4) the _emit_auth_audit helper — both shapes, through the API.
 
@@ -237,9 +231,7 @@ class TestAuthEmissionStillLands:
     def test_login_emits_row_with_default_org(self, api_client, test_user, test_organisation):
         from apps.core.models import UserOrganisation
 
-        membership = UserOrganisation.objects.filter(
-            user=test_user, is_default=True
-        ).first()
+        membership = UserOrganisation.objects.filter(user=test_user, is_default=True).first()
         assert membership is not None, "the fixture must carry a default org"
 
         response = api_client.post(
@@ -285,11 +277,7 @@ class TestAuthEmissionStillLands:
         )
         assert response.status_code == 200, response.content
 
-        row = (
-            AuditEventLog.objects.filter(user_id=user.id, action="LOGIN")
-            .order_by("-id")
-            .first()
-        )
+        row = AuditEventLog.objects.filter(user_id=user.id, action="LOGIN").order_by("-id").first()
         assert row is not None, (
             "the pre-org LOGIN row (org_id NULL, no tenant context) must "
             "still land — the policy's NULL branch exists for this shape"

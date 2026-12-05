@@ -42,19 +42,23 @@ def _ensure_payment_sequences(org) -> None:
         ("PAYMENT_RECEIVED", "RCV-"),
         ("PAYMENT_MADE", "PAY-"),
     ):
-        if not DocumentSequence.objects.filter(
-            org=org, document_type=doc_type
-        ).exists():
+        if not DocumentSequence.objects.filter(org=org, document_type=doc_type).exists():
             DocumentSequence.objects.create(
-                org=org, document_type=doc_type,
-                prefix=prefix, next_number=1, padding=5,
+                org=org,
+                document_type=doc_type,
+                prefix=prefix,
+                next_number=1,
+                padding=5,
             )
 
 
 def _rate_row(org, currency: str, d: date, rate: str) -> None:
     ExchangeRate.objects.create(
-        org=org, currency_code=currency, rate_date=d,
-        rate=Decimal(rate), source="manual",
+        org=org,
+        currency_code=currency,
+        rate_date=d,
+        rate=Decimal(rate),
+        source="manual",
     )
 
 
@@ -67,7 +71,8 @@ def _usd_invoice(org, contact, account, tax_code, rate_row_date, rate, user_id):
 
     _rate_row(org, "USD", rate_row_date, rate)
     invoice = create_test_invoice(
-        org, contact,
+        org,
+        contact,
         document_type="SALES_INVOICE",
         currency="USD",
         issue_date=rate_row_date,
@@ -78,11 +83,17 @@ def _usd_invoice(org, contact, account, tax_code, rate_row_date, rate, user_id):
         total_incl=Decimal("100.00"),
     )
     InvoiceLine.objects.create(
-        org=org, document=invoice, line_number=1,
-        description="P82 FX services", account=account,
-        quantity=Decimal("1"), unit_price=Decimal("100.00"),
-        tax_code=tax_code, tax_rate=Decimal("0.09"),
-        line_amount=Decimal("100.0000"), gst_amount=Decimal("0.0000"),
+        org=org,
+        document=invoice,
+        line_number=1,
+        description="P82 FX services",
+        account=account,
+        quantity=Decimal("1"),
+        unit_price=Decimal("100.00"),
+        tax_code=tax_code,
+        tax_rate=Decimal("0.09"),
+        line_amount=Decimal("100.0000"),
+        gst_amount=Decimal("0.0000"),
         total_amount=Decimal("100.0000"),
     )
     invoice.status = "APPROVED"
@@ -101,7 +112,11 @@ class TestPaymentFxRecognition:
     """T4: the realized difference is recognized, not vanished."""
 
     def test_rate_difference_lands_in_fx_gain_loss(
-        self, test_organisation, test_user, test_accounts, test_tax_codes,
+        self,
+        test_organisation,
+        test_user,
+        test_accounts,
+        test_tax_codes,
         test_fiscal_period,
     ):
         """A USD invoice booked at 1.30, paid at 1.35: the AR leg
@@ -118,19 +133,29 @@ class TestPaymentFxRecognition:
         _ensure_payment_sequences(test_organisation)
 
         contact = create_test_contact(
-            test_organisation, name="P82 FX Payer",
-            contact_type="CUSTOMER", is_customer=True,
+            test_organisation,
+            name="P82 FX Payer",
+            contact_type="CUSTOMER",
+            is_customer=True,
         )
         invoice = _usd_invoice(
-            test_organisation, contact, test_accounts["4000"],
-            test_tax_codes["SR"], date(2024, 1, 15), "1.300000",
+            test_organisation,
+            contact,
+            test_accounts["4000"],
+            test_tax_codes["SR"],
+            date(2024, 1, 15),
+            "1.300000",
             test_user.id,
         )
 
         bank = BankAccount.objects.create(
-            org=test_organisation, account_name="P82 Bank",
-            account_number="P82-ACC", bank_name="P82 Bank",
-            currency="USD", gl_account=test_accounts["1200"], paynow_type=None,
+            org=test_organisation,
+            account_name="P82 Bank",
+            account_number="P82-ACC",
+            bank_name="P82 Bank",
+            currency="USD",
+            gl_account=test_accounts["1200"],
+            paynow_type=None,
             is_active=True,
         )
 
@@ -164,7 +189,11 @@ class TestPaymentFxRecognition:
         )
 
     def test_fx_leg_posts_to_seeded_fx_accounts(
-        self, test_organisation, test_user, test_accounts, test_tax_codes,
+        self,
+        test_organisation,
+        test_user,
+        test_accounts,
+        test_tax_codes,
         test_fiscal_period,
     ):
         """The recognition entry carries the FX leg to the seeded chart's
@@ -177,12 +206,8 @@ class TestPaymentFxRecognition:
 
         # the seeded FX accounts must exist in the test chart too (the
         # fixture chart mirrors the real seed)
-        fx_gain = Account.objects.filter(
-            org=test_organisation, code="7500"
-        ).first()
-        fx_loss = Account.objects.filter(
-            org=test_organisation, code="8100"
-        ).first()
+        fx_gain = Account.objects.filter(org=test_organisation, code="7500").first()
+        fx_loss = Account.objects.filter(org=test_organisation, code="8100").first()
         if not (fx_gain and fx_loss):
             pytest.skip(
                 "the test chart does not mirror the FX accounts — the "
@@ -191,18 +216,28 @@ class TestPaymentFxRecognition:
             )
 
         contact = create_test_contact(
-            test_organisation, name="P82 FX Payer 2",
-            contact_type="CUSTOMER", is_customer=True,
+            test_organisation,
+            name="P82 FX Payer 2",
+            contact_type="CUSTOMER",
+            is_customer=True,
         )
         invoice = _usd_invoice(
-            test_organisation, contact, test_accounts["4000"],
-            test_tax_codes["SR"], date(2024, 1, 15), "1.300000",
+            test_organisation,
+            contact,
+            test_accounts["4000"],
+            test_tax_codes["SR"],
+            date(2024, 1, 15),
+            "1.300000",
             test_user.id,
         )
         bank = BankAccount.objects.create(
-            org=test_organisation, account_name="P82 Bank 2",
-            account_number="P82-ACC-2", bank_name="P82 Bank 2",
-            currency="USD", gl_account=test_accounts["1200"], paynow_type=None,
+            org=test_organisation,
+            account_name="P82 Bank 2",
+            account_number="P82-ACC-2",
+            bank_name="P82 Bank 2",
+            currency="USD",
+            gl_account=test_accounts["1200"],
+            paynow_type=None,
             is_active=True,
         )
 
@@ -235,13 +270,12 @@ class TestPaymentFxRecognition:
             account__code__in=("7500", "8100"),
         )
         assert fx_lines.exists(), (
-            "the realized difference must post a leg to the FX gain/loss "
-            "account (7500/8100)"
+            "the realized difference must post a leg to the FX gain/loss account (7500/8100)"
         )
 
-    def test_same_rate_is_zero(self, test_organisation, test_user,
-                               test_accounts, test_tax_codes,
-                               test_fiscal_period):
+    def test_same_rate_is_zero(
+        self, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
+    ):
         """Invoice booked at 1.35, paid at 1.35 → fx_gain_loss 0 (the
         inertness: no difference, no leg, nothing changes)."""
         from apps.banking.services.payment_service import PaymentService
@@ -251,18 +285,28 @@ class TestPaymentFxRecognition:
         _ensure_payment_sequences(test_organisation)
 
         contact = create_test_contact(
-            test_organisation, name="P82 SameRate Payer",
-            contact_type="CUSTOMER", is_customer=True,
+            test_organisation,
+            name="P82 SameRate Payer",
+            contact_type="CUSTOMER",
+            is_customer=True,
         )
         invoice = _usd_invoice(
-            test_organisation, contact, test_accounts["4000"],
-            test_tax_codes["SR"], date(2024, 1, 15), "1.350000",
+            test_organisation,
+            contact,
+            test_accounts["4000"],
+            test_tax_codes["SR"],
+            date(2024, 1, 15),
+            "1.350000",
             test_user.id,
         )
         bank = BankAccount.objects.create(
-            org=test_organisation, account_name="P82 Bank 3",
-            account_number="P82-ACC-3", bank_name="P82 Bank 3",
-            currency="USD", gl_account=test_accounts["1200"], paynow_type=None,
+            org=test_organisation,
+            account_name="P82 Bank 3",
+            account_number="P82-ACC-3",
+            bank_name="P82 Bank 3",
+            currency="USD",
+            gl_account=test_accounts["1200"],
+            paynow_type=None,
             is_active=True,
         )
 
@@ -288,9 +332,9 @@ class TestPaymentFxRecognition:
         payment.refresh_from_db()
         assert payment.fx_gain_loss == Decimal("0.0000")
 
-    def test_sgd_payment_untouched(self, test_organisation, test_user,
-                                   test_accounts, test_tax_codes,
-                                   test_fiscal_period):
+    def test_sgd_payment_untouched(
+        self, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
+    ):
         """The SGD path: no rate difference can exist, fx_gain_loss
         stays 0 — the 1306-baseline inertness (every substrate payment
         is SGD)."""
@@ -301,23 +345,33 @@ class TestPaymentFxRecognition:
         _ensure_payment_sequences(test_organisation)
 
         contact = create_test_contact(
-            test_organisation, name="P82 SGD Payer",
-            contact_type="CUSTOMER", is_customer=True,
+            test_organisation,
+            name="P82 SGD Payer",
+            contact_type="CUSTOMER",
+            is_customer=True,
         )
         invoice = create_test_invoice(
-            test_organisation, contact,
-            document_type="SALES_INVOICE", currency="SGD",
-            issue_date=date(2024, 1, 15), due_date=date(2024, 2, 15),
+            test_organisation,
+            contact,
+            document_type="SALES_INVOICE",
+            currency="SGD",
+            issue_date=date(2024, 1, 15),
+            due_date=date(2024, 2, 15),
             status="DRAFT",
-            total_excl=Decimal("100.00"), gst_total=Decimal("0.00"),
+            total_excl=Decimal("100.00"),
+            gst_total=Decimal("0.00"),
             total_incl=Decimal("100.00"),
         )
         invoice.status = "APPROVED"
         invoice.save()
         bank = BankAccount.objects.create(
-            org=test_organisation, account_name="P82 Bank 4",
-            account_number="P82-ACC-4", bank_name="P82 Bank 4",
-            currency="SGD", gl_account=test_accounts["1200"], paynow_type=None,
+            org=test_organisation,
+            account_name="P82 Bank 4",
+            account_number="P82-ACC-4",
+            bank_name="P82 Bank 4",
+            currency="SGD",
+            gl_account=test_accounts["1200"],
+            paynow_type=None,
             is_active=True,
         )
 

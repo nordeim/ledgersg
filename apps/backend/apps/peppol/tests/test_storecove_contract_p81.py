@@ -35,7 +35,7 @@ from unittest.mock import MagicMock, patch
 
 from apps.peppol.services.ap_storecove_adapter import StorecoveAdapter
 
-XML = "<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"/>"
+XML = '<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>'
 
 
 def make_adapter(**overrides) -> StorecoveAdapter:
@@ -102,9 +102,7 @@ class StorecovePayloadContractTests(unittest.TestCase):
         SAME guid → the AP returns 422 (duplicate) instead of double-
         delivering a real invoice (audit F-15)."""
         payload = make_adapter()._prepare_payload(XML, "0195:202312345A")
-        self.assertEqual(
-            payload["idempotencyGuid"], "11111111-1111-1111-1111-111111111111"
-        )
+        self.assertEqual(payload["idempotencyGuid"], "11111111-1111-1111-1111-111111111111")
 
     def test_credit_note_is_typed_credit_note(self) -> None:
         """F-03: a credit note is declared CreditNote at the AP boundary —

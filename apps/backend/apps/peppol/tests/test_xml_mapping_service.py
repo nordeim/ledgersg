@@ -3,7 +3,6 @@ TDD Tests for Phase 2 Task 2.2: XML Mapping Service
 Tests mapping InvoiceDocument to UBL 2.1 data structure.
 """
 
-
 import pytest
 
 

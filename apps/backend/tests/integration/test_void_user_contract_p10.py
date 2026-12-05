@@ -48,37 +48,47 @@ def _create_invoice(org, user, accounts, tax_codes, period):
 @pytest.mark.django_db
 class TestVoidSeamUserContractP10:
     def test_void_without_user_id_fails_closed_not_attributeerror(
-        self, test_organisation, test_user, test_accounts, test_tax_codes,
+        self,
+        test_organisation,
+        test_user,
+        test_accounts,
+        test_tax_codes,
         test_fiscal_period,
     ):
         """user_id=None must raise a clean ValidationError (posted_by is
         NOT NULL — no anonymous reversals), not AttributeError."""
         invoice = _create_invoice(
-            test_organisation, test_user, test_accounts, test_tax_codes,
+            test_organisation,
+            test_user,
+            test_accounts,
+            test_tax_codes,
             test_fiscal_period,
         )
 
         with pytest.raises(AppValidationError) as excinfo:
-            DocumentService.transition_status(
-                test_organisation.id, invoice.id, "VOID", None
-            )
+            DocumentService.transition_status(test_organisation.id, invoice.id, "VOID", None)
 
         assert "user" in str(excinfo.value).lower()
         invoice.refresh_from_db()
         assert invoice.status == "APPROVED"  # unchanged — nothing posted
 
     def test_void_with_unknown_user_id_fails_closed_not_doesnotexist(
-        self, test_organisation, test_user, test_accounts, test_tax_codes,
+        self,
+        test_organisation,
+        test_user,
+        test_accounts,
+        test_tax_codes,
         test_fiscal_period,
     ):
         """A deleted user id must raise ValidationError, not DoesNotExist."""
         invoice = _create_invoice(
-            test_organisation, test_user, test_accounts, test_tax_codes,
+            test_organisation,
+            test_user,
+            test_accounts,
+            test_tax_codes,
             test_fiscal_period,
         )
 
         ghost = uuid.uuid4()
         with pytest.raises(AppValidationError):
-            DocumentService.transition_status(
-                test_organisation.id, invoice.id, "VOID", ghost
-            )
+            DocumentService.transition_status(test_organisation.id, invoice.id, "VOID", ghost)

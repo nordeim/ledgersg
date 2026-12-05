@@ -68,9 +68,7 @@ class TestSeededAccountTypeP9:
             is_active=True,
         )
 
-        rows = AccountService.list_accounts(
-            org_id=test_organisation.id, account_type="REVENUE"
-        )
+        rows = AccountService.list_accounts(org_id=test_organisation.id, account_type="REVENUE")
         assert any(r.code == "4900" for r in rows), [r.code for r in rows]
 
     def test_account_type_filter_includes_child_accounts(self, test_user):

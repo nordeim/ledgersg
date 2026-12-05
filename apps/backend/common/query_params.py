@@ -16,9 +16,7 @@ def parse_date_param(value: str, param: str) -> datetime:
     try:
         return datetime.strptime(value, "%Y-%m-%d")
     except (ValueError, TypeError) as err:
-        raise ValidationError(
-            f"Invalid '{param}' — expected YYYY-MM-DD, got '{value}'."
-        ) from err
+        raise ValidationError(f"Invalid '{param}' — expected YYYY-MM-DD, got '{value}'.") from err
 
 
 def parse_uuid_param(value: str, param: str) -> UUID:
@@ -26,9 +24,7 @@ def parse_uuid_param(value: str, param: str) -> UUID:
     try:
         return UUID(str(value))
     except (ValueError, TypeError, AttributeError) as err:
-        raise ValidationError(
-            f"Invalid '{param}' — expected a UUID, got '{value}'."
-        ) from err
+        raise ValidationError(f"Invalid '{param}' — expected a UUID, got '{value}'.") from err
 
 
 def parse_int_param(
@@ -51,15 +47,9 @@ def parse_int_param(
     try:
         parsed = int(value)
     except (ValueError, TypeError) as err:
-        raise ValidationError(
-            f"Invalid '{param}' — expected an integer, got '{value}'."
-        ) from err
+        raise ValidationError(f"Invalid '{param}' — expected an integer, got '{value}'.") from err
     if min_value is not None and parsed < min_value:
-        raise ValidationError(
-            f"Invalid '{param}' — must be >= {min_value}, got {parsed}."
-        )
+        raise ValidationError(f"Invalid '{param}' — must be >= {min_value}, got {parsed}.")
     if max_value is not None and parsed > max_value:
-        raise ValidationError(
-            f"Invalid '{param}' — must be <= {max_value}, got {parsed}."
-        )
+        raise ValidationError(f"Invalid '{param}' — must be <= {max_value}, got {parsed}.")
     return parsed

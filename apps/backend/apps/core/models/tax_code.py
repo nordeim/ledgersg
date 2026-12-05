@@ -4,7 +4,6 @@ TaxCode model for LedgerSG.
 Maps to gst.tax_code table.
 """
 
-
 from django.db import models
 
 from common.models import TenantModel
@@ -18,9 +17,7 @@ class TaxCode(TenantModel):
     name = models.CharField(max_length=150, blank=True, db_column="name")
     description = models.CharField(max_length=150, blank=True, db_column="description")
     rate = models.DecimalField(
-        max_digits=5, decimal_places=4,
-        null=True, blank=True,
-        db_column="rate"
+        max_digits=5, decimal_places=4, null=True, blank=True, db_column="rate"
     )
     # SQL schema includes is_gst_charged
     is_gst_charged = models.BooleanField(default=True, db_column="is_gst_charged")

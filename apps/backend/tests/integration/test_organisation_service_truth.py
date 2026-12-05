@@ -30,9 +30,7 @@ class TestToggleGstRegistration:
         test_organisation.gst_reg_number = ""
         test_organisation.gst_reg_date = None
         test_organisation.save()
-        Account.objects.filter(
-            org=test_organisation, code__in=["1600", "2600"]
-        ).delete()
+        Account.objects.filter(org=test_organisation, code__in=["1600", "2600"]).delete()
 
         org = toggle_gst_registration(
             test_organisation,
@@ -42,11 +40,7 @@ class TestToggleGstRegistration:
         )
 
         assert org.gst_registered is True
-        codes = set(
-            Account.objects.filter(org=test_organisation).values_list(
-                "code", flat=True
-            )
-        )
+        codes = set(Account.objects.filter(org=test_organisation).values_list("code", flat=True))
         assert "1600" in codes, (
             "GST Input Tax control account must be seeded on registration — "
             "journal postings for GST-bearing lines fail closed without it"
@@ -65,20 +59,14 @@ class TestToggleGstRegistration:
 
         assert org.gst_registered is False
         assert org.gst_reg_number == ""
-        codes = set(
-            Account.objects.filter(org=test_organisation).values_list(
-                "code", flat=True
-            )
-        )
+        codes = set(Account.objects.filter(org=test_organisation).values_list("code", flat=True))
         assert "1300" in codes, "unregistration must never delete accounts"
 
     def test_missing_reg_number_rejected(self, test_organisation):
         from common.exceptions import ValidationError
 
         with pytest.raises(ValidationError, match="registration number"):
-            toggle_gst_registration(
-                test_organisation, registered=True, reg_number=""
-            )
+            toggle_gst_registration(test_organisation, registered=True, reg_number="")
 
 
 class TestUpdateOrganisationAllowlist:
@@ -105,9 +93,7 @@ class TestUpdateOrganisationAllowlist:
         """Regulatory fields belong to toggle_gst_registration, not PATCH."""
         original_reg = test_organisation.gst_reg_number
 
-        org = update_organisation(
-            test_organisation, gst_reg_number="M-EVIL-1"
-        )
+        org = update_organisation(test_organisation, gst_reg_number="M-EVIL-1")
 
         org.refresh_from_db()
         assert org.gst_reg_number == original_reg

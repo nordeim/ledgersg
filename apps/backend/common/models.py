@@ -82,6 +82,7 @@ class TenantModel(BaseModel):
         """
         if not self.org_id:
             from common.middleware.tenant_context import get_current_org_id
+
             org_id = get_current_org_id()
             if org_id:
                 self.org_id = org_id

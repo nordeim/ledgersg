@@ -60,11 +60,7 @@ def test_permission_allowed_for_owner_role(auth_client, test_organisation):
     """Test that owners can perform all operations."""
     # Owner should be able to create accounts
     url = f"/api/v1/{test_organisation.id}/accounts/"
-    data = {
-        "code": "6100",
-        "name": "Test Expense Account",
-        "account_type": "EXPENSE_ADMIN"
-    }
+    data = {"code": "6100", "name": "Test Expense Account", "account_type": "EXPENSE_ADMIN"}
 
     response = auth_client.post(url, data, format="json")
 
@@ -94,10 +90,9 @@ def test_permission_file_gst(auth_client, test_organisation):
     url = f"/api/v1/{test_organisation.id}/gst/returns/"
 
     # Owner should have CanFileGST permission
-    response = auth_client.post(url, {
-        "filing_frequency": "MONTHLY",
-        "start_date": "2024-01-01"
-    }, format="json")
+    response = auth_client.post(
+        url, {"filing_frequency": "MONTHLY", "start_date": "2024-01-01"}, format="json"
+    )
 
     # Should not be permission denied
     assert response.status_code != status.HTTP_403_FORBIDDEN

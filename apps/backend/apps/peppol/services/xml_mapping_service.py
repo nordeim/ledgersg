@@ -39,14 +39,14 @@ class XMLMappingService:
     # Unknown codes FAIL CLOSED (see _get_tax_category) — never a
     # silently-wrong category.
     TAX_CATEGORY_MAP = {
-        "SR": "SR",    # Standard-rated (9%)
-        "ZR": "ZR",    # Zero-rated (0%)
+        "SR": "SR",  # Standard-rated (9%)
+        "ZR": "ZR",  # Zero-rated (0%)
         "ES": "ESN33",  # Exempt (non-reg-33)
-        "OS": "OS",    # Out-of-scope
-        "TX": "SR",    # Taxable purchase (standard-rated local supply)
+        "OS": "OS",  # Out-of-scope
+        "TX": "SR",  # Taxable purchase (standard-rated local supply)
         "TX-E": "SR",  # Taxable purchase — input tax denied (still SR)
-        "BL": "SR",    # Blocked input tax (Reg 26/27 — the charge is standard-rated)
-        "ZP": "ZR",    # Zero-rated purchase
+        "BL": "SR",  # Blocked input tax (Reg 26/27 — the charge is standard-rated)
+        "ZP": "ZR",  # Zero-rated purchase
         "RS": "SRRC",  # Reverse charge (B2B imported services)
     }
 
@@ -113,9 +113,7 @@ class XMLMappingService:
             # to IRAS". The pre-P37 mapper dropped the reference entirely —
             # the transmitted credit note could not be matched to the
             # invoice it corrects.
-            "billing_reference": XMLMappingService._map_billing_reference(
-                invoice
-            ),
+            "billing_reference": XMLMappingService._map_billing_reference(invoice),
             # Supplier (AccountingSupplierParty)
             "supplier": XMLMappingService._map_supplier(org),
             # Customer (AccountingCustomerParty)
@@ -162,9 +160,7 @@ class XMLMappingService:
             return None
         return {
             "id": original.document_number,
-            "issue_date": (
-                original.issue_date.isoformat() if original.issue_date else None
-            ),
+            "issue_date": (original.issue_date.isoformat() if original.issue_date else None),
         }
 
     @staticmethod

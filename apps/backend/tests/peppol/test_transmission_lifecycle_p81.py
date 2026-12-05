@@ -175,12 +175,8 @@ class TestBeatTaskSeeding:
         import importlib.util
         import os
 
-        repo_scripts = os.path.join(
-            os.path.dirname(__file__), "..", "..", "..", "..", "scripts"
-        )
-        script_path = os.path.abspath(
-            os.path.join(repo_scripts, "seed_beat_tasks.py")
-        )
+        repo_scripts = os.path.join(os.path.dirname(__file__), "..", "..", "..", "..", "scripts")
+        script_path = os.path.abspath(os.path.join(repo_scripts, "seed_beat_tasks.py"))
         assert os.path.exists(script_path), (
             "scripts/seed_beat_tasks.py must exist (the P81 deliverable)"
         )

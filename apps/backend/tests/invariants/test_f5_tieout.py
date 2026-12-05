@@ -52,14 +52,32 @@ def f5_fixture(test_organisation, test_accounts, test_fiscal_period):
     org = test_organisation
 
     sr = _tax_code(org, code=f"SR{uuid.uuid4().hex[:4]}", f5_supply_box=1, f5_tax_box=6)
-    zr = _tax_code(org, code=f"ZR{uuid.uuid4().hex[:4]}", rate=Decimal("0.00"),
-                   f5_supply_box=2, f5_tax_box=6)
-    es = _tax_code(org, code=f"ES{uuid.uuid4().hex[:4]}", rate=Decimal("0.00"),
-                   is_gst_charged=False, f5_supply_box=3)
-    tx = _tax_code(org, code=f"TX{uuid.uuid4().hex[:4]}", is_input=True, is_output=False,
-                   f5_purchase_box=5, f5_tax_box=7)
-    txe = _tax_code(org, code=f"TE{uuid.uuid4().hex[:4]}", is_input=True, is_output=False,
-                    is_claimable=False, f5_purchase_box=5)
+    zr = _tax_code(
+        org, code=f"ZR{uuid.uuid4().hex[:4]}", rate=Decimal("0.00"), f5_supply_box=2, f5_tax_box=6
+    )
+    es = _tax_code(
+        org,
+        code=f"ES{uuid.uuid4().hex[:4]}",
+        rate=Decimal("0.00"),
+        is_gst_charged=False,
+        f5_supply_box=3,
+    )
+    tx = _tax_code(
+        org,
+        code=f"TX{uuid.uuid4().hex[:4]}",
+        is_input=True,
+        is_output=False,
+        f5_purchase_box=5,
+        f5_tax_box=7,
+    )
+    txe = _tax_code(
+        org,
+        code=f"TE{uuid.uuid4().hex[:4]}",
+        is_input=True,
+        is_output=False,
+        is_claimable=False,
+        f5_purchase_box=5,
+    )
 
     contact = create_test_contact(org)
 
@@ -100,7 +118,7 @@ def f5_fixture(test_organisation, test_accounts, test_fiscal_period):
     sales = _doc("SALES_INVOICE", "APPROVED", "INV-F5-001")
     _line(sales, sr, Decimal("100.00"), Decimal("9.00"))
     _line(sales, zr, Decimal("1000.00"), Decimal("0.00"))  # zero-rated
-    _line(sales, es, Decimal("500.00"), Decimal("0.00"))   # exempt
+    _line(sales, es, Decimal("500.00"), Decimal("0.00"))  # exempt
 
     # BCRS deposit line: out of scope for GST — excluded from every box
     bcrs_doc = _doc("SALES_INVOICE", "APPROVED", "INV-F5-002")
@@ -123,8 +141,13 @@ def f5_fixture(test_organisation, test_accounts, test_fiscal_period):
     _line(draft_doc, sr, Decimal("8888.00"), Decimal("800.00"))
 
     return {
-        "sr": sr, "zr": zr, "es": es, "tx": tx, "txe": txe,
-        "sales": sales, "purchase": purchase,
+        "sr": sr,
+        "zr": zr,
+        "es": es,
+        "tx": tx,
+        "txe": txe,
+        "sales": sales,
+        "purchase": purchase,
     }
 
 
@@ -140,9 +163,7 @@ def gst_return_period(test_organisation):
 
 
 @pytest.mark.django_db
-def test_generate_f5_persists_correct_boxes(
-    test_organisation, f5_fixture, gst_return_period
-):
+def test_generate_f5_persists_correct_boxes(test_organisation, f5_fixture, gst_return_period):
     """RED for C-01: generate_f5 must persist IRAS-correct box values."""
     result = GSTReturnService.generate_f5(
         org_id=test_organisation.id, return_id=gst_return_period.id
@@ -186,9 +207,7 @@ def test_generate_f5_persists_correct_boxes(
 @pytest.mark.django_db
 def test_f5_tie_out_identities(test_organisation, f5_fixture, gst_return_period):
     """Box identities enforced by the DB CHECKs must hold after generation."""
-    GSTReturnService.generate_f5(
-        org_id=test_organisation.id, return_id=gst_return_period.id
-    )
+    GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=gst_return_period.id)
     persisted = GSTReturn.objects.get(id=gst_return_period.id)
 
     assert persisted.box4_total_supplies == (
@@ -208,9 +227,7 @@ def test_file_return_rejects_unknown_box_keys(
     """RED for H-12: the boxes dict must be allow-listed — org_id must be rejected."""
     from common.exceptions import ValidationError as LedgerSGValidationError
 
-    GSTReturnService.generate_f5(
-        org_id=test_organisation.id, return_id=gst_return_period.id
-    )
+    GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=gst_return_period.id)
 
     with pytest.raises(LedgerSGValidationError, match="[Ii]nvalid box"):
         GSTReturnService.file_return(
@@ -223,13 +240,9 @@ def test_file_return_rejects_unknown_box_keys(
 
 
 @pytest.mark.django_db
-def test_gst_return_state_machine(
-    test_user, test_organisation, f5_fixture, gst_return_period
-):
+def test_gst_return_state_machine(test_user, test_organisation, f5_fixture, gst_return_period):
     """RED for H-14: DRAFT→COMPUTED→REVIEWED→FILED→AMENDED must all persist."""
-    ret = GSTReturnService.generate_f5(
-        org_id=test_organisation.id, return_id=gst_return_period.id
-    )
+    ret = GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=gst_return_period.id)
     assert ret.status == "COMPUTED"
 
     ret = GSTReturnService.review_return(
@@ -256,15 +269,11 @@ def test_gst_return_state_machine(
 
 
 @pytest.mark.django_db
-def test_gst_return_serializers_do_not_raise(
-    test_organisation, f5_fixture, gst_return_period
-):
+def test_gst_return_serializers_do_not_raise(test_organisation, f5_fixture, gst_return_period):
     """RED for C-01f: list/detail serializers must read .data without ImproperlyConfigured."""
     from apps.gst.serializers import GSTReturnDetailSerializer, GSTReturnListSerializer
 
-    GSTReturnService.generate_f5(
-        org_id=test_organisation.id, return_id=gst_return_period.id
-    )
+    GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=gst_return_period.id)
     ret = GSTReturn.objects.get(id=gst_return_period.id)
 
     list_data = GSTReturnListSerializer(ret).data

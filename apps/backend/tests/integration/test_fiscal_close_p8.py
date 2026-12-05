@@ -21,8 +21,10 @@ from apps.core.models import FiscalPeriod, FiscalYear
 class TestFiscalYearClosePreconditionP8:
     def _fy(self, org):
         return FiscalYear.objects.create(
-            org=org, label="FY2024",
-            start_date=date(2024, 1, 1), end_date=date(2024, 12, 31),
+            org=org,
+            label="FY2024",
+            start_date=date(2024, 1, 1),
+            end_date=date(2024, 12, 31),
             is_closed=False,
         )
 
@@ -31,19 +33,25 @@ class TestFiscalYearClosePreconditionP8:
         open periods (pre-P8: the flag flipped and history locked)."""
         fy = self._fy(test_organisation)
         FiscalPeriod.objects.create(
-            org=test_organisation, fiscal_year=fy, label="January 2024",
-            period_number=1, start_date=date(2024, 1, 1),
-            end_date=date(2024, 1, 31), is_open=True,
+            org=test_organisation,
+            fiscal_year=fy,
+            label="January 2024",
+            period_number=1,
+            start_date=date(2024, 1, 1),
+            end_date=date(2024, 1, 31),
+            is_open=True,
         )
         FiscalPeriod.objects.create(
-            org=test_organisation, fiscal_year=fy, label="February 2024",
-            period_number=2, start_date=date(2024, 2, 1),
-            end_date=date(2024, 2, 29), is_open=False,
+            org=test_organisation,
+            fiscal_year=fy,
+            label="February 2024",
+            period_number=2,
+            start_date=date(2024, 2, 1),
+            end_date=date(2024, 2, 29),
+            is_open=False,
         )
 
-        response = auth_client.post(
-            f"/api/v1/{test_organisation.id}/fiscal-years/{fy.id}/close/"
-        )
+        response = auth_client.post(f"/api/v1/{test_organisation.id}/fiscal-years/{fy.id}/close/")
         assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
         assert "January 2024" in str(response.data), response.data
         fy.refresh_from_db()
@@ -52,14 +60,16 @@ class TestFiscalYearClosePreconditionP8:
     def test_close_after_all_periods_closed(self, auth_client, test_organisation):
         fy = self._fy(test_organisation)
         FiscalPeriod.objects.create(
-            org=test_organisation, fiscal_year=fy, label="January 2024",
-            period_number=1, start_date=date(2024, 1, 1),
-            end_date=date(2024, 1, 31), is_open=False,
+            org=test_organisation,
+            fiscal_year=fy,
+            label="January 2024",
+            period_number=1,
+            start_date=date(2024, 1, 1),
+            end_date=date(2024, 1, 31),
+            is_open=False,
         )
 
-        response = auth_client.post(
-            f"/api/v1/{test_organisation.id}/fiscal-years/{fy.id}/close/"
-        )
+        response = auth_client.post(f"/api/v1/{test_organisation.id}/fiscal-years/{fy.id}/close/")
         assert response.status_code == status.HTTP_200_OK, response.data
         fy.refresh_from_db()
         assert fy.is_closed is True
@@ -69,9 +79,7 @@ class TestFiscalYearClosePreconditionP8:
         fy.is_closed = True
         fy.save()
 
-        response = auth_client.post(
-            f"/api/v1/{test_organisation.id}/fiscal-years/{fy.id}/close/"
-        )
+        response = auth_client.post(f"/api/v1/{test_organisation.id}/fiscal-years/{fy.id}/close/")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
 
@@ -81,7 +89,5 @@ class TestCoreDashboardRetiredP8:
         """The dead duplicate surface (frontend only ever calls
         /reports/dashboard/metrics/) returns 404 — one dashboard service
         remains."""
-        response = auth_client.get(
-            f"/api/v1/{test_organisation.id}/dashboard/"
-        )
+        response = auth_client.get(f"/api/v1/{test_organisation.id}/dashboard/")
         assert response.status_code == status.HTTP_404_NOT_FOUND

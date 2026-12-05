@@ -103,6 +103,7 @@ class SmallResultPagination(PageNumberPagination):
     max_page_size = 100
     page_query_param = "page"
 
+
 #: The documented max page size — a typed 400 above it.
 MAX_PAGE_LIMIT = 1000
 
@@ -131,8 +132,7 @@ def parse_limit_offset(request: Request) -> tuple[int | None, int]:
         limit = parse_int_param(raw_limit, "limit")
         if limit < 1 or limit > MAX_PAGE_LIMIT:
             raise ValidationError(
-                f"Invalid 'limit' — must be between 1 and {MAX_PAGE_LIMIT}, "
-                f"got {raw_limit}."
+                f"Invalid 'limit' — must be between 1 and {MAX_PAGE_LIMIT}, got {raw_limit}."
             )
 
     offset = 0
@@ -143,9 +143,7 @@ def parse_limit_offset(request: Request) -> tuple[int | None, int]:
                 "present (the unpaginated response returns the full set; "
                 "an offset alone is a paging bug, not a page request)."
             )
-        offset = parse_int_param(
-            raw_offset, "offset", min_value=0, max_value=MAX_PAGE_OFFSET
-        )
+        offset = parse_int_param(raw_offset, "offset", min_value=0, max_value=MAX_PAGE_OFFSET)
 
     return limit, offset
 
@@ -168,14 +166,8 @@ def page_envelope(
     standard four (e.g. the Peppol transmission log's status counters)
     — additive; every existing caller is byte-identical without it.
     """
-    next_url = (
-        _page_url(request, limit, offset + limit)
-        if offset + limit < total
-        else None
-    )
-    previous_url = (
-        _page_url(request, limit, max(0, offset - limit)) if offset > 0 else None
-    )
+    next_url = _page_url(request, limit, offset + limit) if offset + limit < total else None
+    previous_url = _page_url(request, limit, max(0, offset - limit)) if offset > 0 else None
     payload: dict = {
         "results": results,
         "count": total,

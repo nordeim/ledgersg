@@ -95,8 +95,7 @@ class TestDockerBackendStackP95:
             )
             # the password is env-sourced, never a file literal
             assert "${" in str(env["DB_PASSWORD"]), (
-                f"the {service} DB_PASSWORD must come from the "
-                f"environment, not a compose literal"
+                f"the {service} DB_PASSWORD must come from the environment, not a compose literal"
             )
         # the db service provisions the app-role password from the
         # environment (the §15 parity default, overridable)
@@ -109,12 +108,12 @@ class TestDockerBackendStackP95:
         # no superuser credential literal in any service block
         for service in ("api", "celery", "beat"):
             span = _service_span(raw, service)
-            assert "DB_USER: ledgersg" not in span.replace(
-                f"DB_USER: {APP_ROLE}", ""
-            ), "no service may hardcode the superuser role"
-            assert (
-                "ledgersg_secret_to_change" not in span
-            ), f"the {service} block must not carry the superuser literal"
+            assert "DB_USER: ledgersg" not in span.replace(f"DB_USER: {APP_ROLE}", ""), (
+                "no service may hardcode the superuser role"
+            )
+            assert "ledgersg_secret_to_change" not in span, (
+                f"the {service} block must not carry the superuser literal"
+            )
 
     def test_compose_publishes_infrastructure_ports_on_loopback_only(self):
         """5432 and 6379 bind to 127.0.0.1 — the database and Redis are
@@ -151,13 +150,10 @@ class TestDockerBackendStackP95:
         redis = compose["services"]["redis"]
         command = str(redis.get("command", ""))
         assert "--requirepass" in command, (
-            "the redis service must require a password "
-            "(--requirepass ${REDIS_PASSWORD})"
+            "the redis service must require a password (--requirepass ${REDIS_PASSWORD})"
         )
         health = str(redis["healthcheck"]["test"])
-        assert "-a" in health, (
-            "the redis healthcheck must authenticate (redis-cli -a … ping)"
-        )
+        assert "-a" in health, "the redis healthcheck must authenticate (redis-cli -a … ping)"
         env = compose["services"]["api"]["environment"]
         redis_url = str(env["REDIS_URL"])
         assert "redis://:" in redis_url or "${REDIS_PASSWORD}" in redis_url, (
@@ -169,15 +165,12 @@ class TestDockerBackendStackP95:
         compose carries no insecure literal (A05: the P94 anchor shipped
         DEBUG='true' + a hardcoded development SECRET_KEY)."""
         raw = COMPOSE.read_text()
-        debug_default = re.search(
-            r'DEBUG:\s*"\$\{[^:]*:-(false|true)\}"', raw
-        )
+        debug_default = re.search(r'DEBUG:\s*"\$\{[^:]*:-(false|true)\}"', raw)
         assert debug_default is not None and debug_default.group(1) == "false", (
             "DEBUG must be env-driven defaulting to 'false'"
         )
         assert re.search(r'SECRET_KEY:\s*"\$\{[^:]+:\?', raw), (
-            "SECRET_KEY must be env-required (the ${VAR:?…} shape) — no "
-            "compose literal"
+            "SECRET_KEY must be env-required (the ${VAR:?…} shape) — no compose literal"
         )
         assert "django-insecure" not in raw, (
             "the insecure SECRET_KEY literal must not exist in the compose"
@@ -195,9 +188,7 @@ class TestDockerBackendStackP95:
         dockerfile = (BACKEND / "Dockerfile").read_text()
         from_refs = re.findall(r"^FROM\s+(\S+)", dockerfile, re.MULTILINE)
         for ref in refs + from_refs:
-            assert "@sha256:" in ref, (
-                f"image reference {ref!r} must be digest-pinned"
-            )
+            assert "@sha256:" in ref, f"image reference {ref!r} must be digest-pinned"
 
     def test_beat_tables_provisioned_and_app_role_script(self):
         """The P94 beat container finds its tables: §15c creates the
@@ -219,17 +210,15 @@ class TestDockerBackendStackP95:
                 f"beat-crash-loop finding)"
             )
         # the beat tables are granted to the serving role
-        assert re.search(
-            r"GRANT[^;]*django_celery_beat[^;]*ledgersg_app", schema, re.DOTALL
-        ), "the beat tables must be granted to ledgersg_app"
+        assert re.search(r"GRANT[^;]*django_celery_beat[^;]*ledgersg_app", schema, re.DOTALL), (
+            "the beat tables must be granted to ledgersg_app"
+        )
         assert INITDB_APP_ROLE.exists(), (
             "docker-initdb/03-app-role.sh must exist (the app-role "
             "password provisioning on first boot)"
         )
         script = INITDB_APP_ROLE.read_text()
-        assert "POSTGRES_APP_PASSWORD" in script, (
-            "03-app-role.sh must read POSTGRES_APP_PASSWORD"
-        )
+        assert "POSTGRES_APP_PASSWORD" in script, "03-app-role.sh must read POSTGRES_APP_PASSWORD"
         assert "ledgersg_app" in script and "ALTER ROLE" in script, (
             "03-app-role.sh must set the ledgersg_app password"
         )

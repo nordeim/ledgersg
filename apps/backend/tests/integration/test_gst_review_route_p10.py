@@ -90,9 +90,7 @@ class TestGSTReviewRouteP10:
         assert computed_return.reviewed_by_id == test_user.id
         assert computed_return.reviewed_at is not None
 
-    def test_review_is_permission_gated(
-        self, api_client, test_organisation, computed_return
-    ):
+    def test_review_is_permission_gated(self, api_client, test_organisation, computed_return):
         """A member whose role lacks can_file_gst gets 403 (parity with file/amend)."""
         member = _limited_member(test_organisation)
         _auth(api_client, member)
@@ -103,9 +101,7 @@ class TestGSTReviewRouteP10:
         computed_return.refresh_from_db()
         assert computed_return.status == "COMPUTED"
 
-    def test_review_refuses_non_computed_status(
-        self, api_client, test_user, test_organisation
-    ):
+    def test_review_refuses_non_computed_status(self, api_client, test_user, test_organisation):
         """The engine's guard (only COMPUTED can be reviewed) surfaces as a 400."""
         _auth(api_client, test_user)
         draft = GSTReturn.objects.create(

@@ -164,15 +164,11 @@ def test_f5_boxes_are_sgd_base_amounts(test_organisation, fx_fixture):
         f"(90.00) — got {boxes['box6']}"
     )
     # Box 13 = total value of supplies, also in SGD
-    assert boxes["box13"] == "1750.00", (
-        f"Box 13 must be the SGD base — got {boxes['box13']}"
-    )
+    assert boxes["box13"] == "1750.00", f"Box 13 must be the SGD base — got {boxes['box13']}"
 
 
 @pytest.mark.django_db
-def test_reverse_charge_purchase_feeds_boxes_1_5_6_7_14(
-    test_organisation, fx_fixture
-):
+def test_reverse_charge_purchase_feeds_boxes_1_5_6_7_14(test_organisation, fx_fixture):
     """RED for A02 (F5 side): the RC purchase's net value enters Box 1
     and Box 14, its GST enters Box 6 (RC output tax) and Box 7 (the
     entitled claim) — IRAS: the Box 14 value is included in Box 1."""
@@ -191,12 +187,9 @@ def test_reverse_charge_purchase_feeds_boxes_1_5_6_7_14(
     )
     # Box 6: the USD invoice's 121.50 + the RC output tax 36.00
     assert boxes["box6"] == "157.50", (
-        f"Box 6 must include the RC output tax (36.00) — expected "
-        f"157.50, got {boxes['box6']}"
+        f"Box 6 must include the RC output tax (36.00) — expected 157.50, got {boxes['box6']}"
     )
     # Box 7: the entitled RC claim 36.00
-    assert boxes["box7"] == "36.00", (
-        f"Box 7 must carry the entitled RC claim — got {boxes['box7']}"
-    )
+    assert boxes["box7"] == "36.00", f"Box 7 must carry the entitled RC claim — got {boxes['box7']}"
     # Box 8 = 157.50 - 36.00
     assert boxes["box8"] == "121.50"

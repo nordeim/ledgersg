@@ -35,16 +35,28 @@ def _make_user_org():
         gst_registered=False,
     )
     role = Role.objects.create(
-        org=org, name="Owner", description="owner",
-        can_view_reports=True, can_manage_org=True,
-        can_create_invoices=True, can_approve_invoices=True,
-        can_void_invoices=True, can_create_journals=True,
-        can_manage_banking=True, can_file_gst=True,
-        can_manage_users=True, can_manage_coa=True, can_export_data=True,
+        org=org,
+        name="Owner",
+        description="owner",
+        can_view_reports=True,
+        can_manage_org=True,
+        can_create_invoices=True,
+        can_approve_invoices=True,
+        can_void_invoices=True,
+        can_create_journals=True,
+        can_manage_banking=True,
+        can_file_gst=True,
+        can_manage_users=True,
+        can_manage_coa=True,
+        can_export_data=True,
     )
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=date.today(), accepted_at=date.today(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=date.today(),
+        accepted_at=date.today(),
     )
     return user, org
 
@@ -66,8 +78,13 @@ def _fk(org, code):
 
 def _account(org, code, name, type_code, group):
     return Account.objects.create(
-        org=org, code=code, name=name, account_type=group,
-        account_type_ref=_fk(org, type_code), is_system=True, is_active=True,
+        org=org,
+        code=code,
+        name=name,
+        account_type=group,
+        account_type_ref=_fk(org, type_code),
+        is_system=True,
+        is_active=True,
     )
 
 
@@ -81,8 +98,7 @@ def _entry(org, user, number, lines):
         entry_type="MANUAL",
         description=f"entry {number}",
         lines=[
-            {"account_id": acc.id, "debit": debit, "credit": credit}
-            for acc, debit, credit in lines
+            {"account_id": acc.id, "debit": debit, "credit": credit} for acc, debit, credit in lines
         ],
         user_id=user.id,
     )
@@ -107,13 +123,20 @@ class TestFinancialReportsP8:
         from apps.core.models import FiscalPeriod, FiscalYear
 
         fy = FiscalYear.objects.create(
-            org=org, label="FY2024",
-            start_date=date(2024, 1, 1), end_date=date(2024, 12, 31),
+            org=org,
+            label="FY2024",
+            start_date=date(2024, 1, 1),
+            end_date=date(2024, 12, 31),
             is_closed=False,
         )
         FiscalPeriod.objects.create(
-            org=org, fiscal_year=fy, label="January 2024", period_number=1,
-            start_date=date(2024, 1, 1), end_date=date(2024, 1, 31), is_open=True,
+            org=org,
+            fiscal_year=fy,
+            label="January 2024",
+            period_number=1,
+            start_date=date(2024, 1, 1),
+            end_date=date(2024, 1, 31),
+            is_open=True,
         )
         from apps.core.models import DocumentSequence
 
@@ -125,14 +148,18 @@ class TestFinancialReportsP8:
         rent = _account(org, "6100", "Rent", "EXPENSE", "EXPENSE_ADMIN")
 
         _entry(
-            org, user, 1,
+            org,
+            user,
+            1,
             [
                 (cash, decimal_of("109.0000"), decimal_of("0.0000")),
                 (revenue, decimal_of("0.0000"), decimal_of("109.0000")),
             ],
         )
         _entry(
-            org, user, 2,
+            org,
+            user,
+            2,
             [
                 (rent, decimal_of("30.0000"), decimal_of("0.0000")),
                 (cash, decimal_of("0.0000"), decimal_of("30.0000")),

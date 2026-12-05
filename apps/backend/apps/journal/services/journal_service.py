@@ -124,9 +124,7 @@ class JournalService:
             )
             queryset = queryset.filter(id__in=entry_ids)
 
-        return list(
-            queryset.order_by("-entry_date", "-entry_number").prefetch_related("lines")
-        )
+        return list(queryset.order_by("-entry_date", "-entry_number").prefetch_related("lines"))
 
     @staticmethod
     def get_entry(org_id: UUID, entry_id: UUID) -> JournalEntry:
@@ -148,14 +146,12 @@ class JournalService:
             # paid 7-8 queries where 2-3 would do). No order_by on the
             # prefetch — the related manager's default order is the
             # serialized-line contract.
-            return (
-                JournalEntry.objects.prefetch_related(
-                    Prefetch(
-                        "lines",
-                        queryset=JournalLine.objects.select_related("account"),
-                    )
-                ).get(id=entry_id, org_id=org_id)
-            )
+            return JournalEntry.objects.prefetch_related(
+                Prefetch(
+                    "lines",
+                    queryset=JournalLine.objects.select_related("account"),
+                )
+            ).get(id=entry_id, org_id=org_id)
         except JournalEntry.DoesNotExist as exc:
             raise ResourceNotFound(f"Journal entry {entry_id} not found") from exc
 
@@ -263,9 +259,7 @@ class JournalService:
                 # P32/BE-P32-H1: the deliberate pass-through (the
                 # per-line gates below produce the typed errors).
                 with suppress(Account.DoesNotExist, ValueError, TypeError, _DjangoVE):
-                    Account.objects.select_for_update().only("id").get(
-                        id=_pre_id, org_id=org_id
-                    )
+                    Account.objects.select_for_update().only("id").get(id=_pre_id, org_id=org_id)
 
             entry_number = JournalService._get_next_entry_number(org_id)
 
@@ -300,9 +294,7 @@ class JournalService:
                     # inside the entry's atomic) — a plain SELECT does not
                     # conflict with archive_account()'s row lock, so lines
                     # could land on an account archived a moment earlier.
-                    account = Account.objects.select_for_update().get(
-                        id=account_id, org_id=org_id
-                    )
+                    account = Account.objects.select_for_update().get(id=account_id, org_id=org_id)
                 except Account.DoesNotExist as exc:
                     raise ResourceNotFound(f"Account {account_id} not found") from exc
 
@@ -499,9 +491,7 @@ class JournalService:
         from apps.core.services.exchange_rate_service import ExchangeRateService
 
         doc_currency = invoice.currency or "SGD"
-        doc_rate = ExchangeRateService.resolve_rate(
-            org_id, doc_currency, invoice.issue_date
-        )
+        doc_rate = ExchangeRateService.resolve_rate(org_id, doc_currency, invoice.issue_date)
 
         lines = []
         expense_revenue_accounts = {}
@@ -523,50 +513,58 @@ class JournalService:
         if is_purchase:
             # Liability increases (Credit) — unless it is a purchase
             # credit note, which reduces the liability (Debit)
-            lines.append({
-                "account_id": main_account.id,
-                "debit": total_with_gst if is_credit_note else Decimal("0.00"),
-                "credit": Decimal("0.00") if is_credit_note else total_with_gst,
-                "description": f"AP for {invoice.document_number}",
-                "currency": doc_currency,
-                "exchange_rate": doc_rate,
-            })
+            lines.append(
+                {
+                    "account_id": main_account.id,
+                    "debit": total_with_gst if is_credit_note else Decimal("0.00"),
+                    "credit": Decimal("0.00") if is_credit_note else total_with_gst,
+                    "description": f"AP for {invoice.document_number}",
+                    "currency": doc_currency,
+                    "exchange_rate": doc_rate,
+                }
+            )
         else:
             # Asset increases (Debit) — unless it is a sales credit
             # note, which reduces the receivable (Credit)
-            lines.append({
-                "account_id": main_account.id,
-                "debit": Decimal("0.00") if is_credit_note else total_with_gst,
-                "credit": total_with_gst if is_credit_note else Decimal("0.00"),
-                "description": f"AR for {invoice.document_number}",
-                "currency": doc_currency,
-                "exchange_rate": doc_rate,
-            })
+            lines.append(
+                {
+                    "account_id": main_account.id,
+                    "debit": Decimal("0.00") if is_credit_note else total_with_gst,
+                    "credit": total_with_gst if is_credit_note else Decimal("0.00"),
+                    "description": f"AR for {invoice.document_number}",
+                    "currency": doc_currency,
+                    "exchange_rate": doc_rate,
+                }
+            )
 
         # Expense/Revenue lines
         for account_id, amount in expense_revenue_accounts.items():
             if is_purchase:
                 # Expense increases (Debit) — a purchase credit note
                 # reverses it (Credit)
-                lines.append({
-                    "account_id": account_id,
-                    "debit": Decimal("0.00") if is_credit_note else amount,
-                    "credit": amount if is_credit_note else Decimal("0.00"),
-                    "description": f"Expense for {invoice.document_number}",
-                    "currency": doc_currency,
-                    "exchange_rate": doc_rate,
-                })
+                lines.append(
+                    {
+                        "account_id": account_id,
+                        "debit": Decimal("0.00") if is_credit_note else amount,
+                        "credit": amount if is_credit_note else Decimal("0.00"),
+                        "description": f"Expense for {invoice.document_number}",
+                        "currency": doc_currency,
+                        "exchange_rate": doc_rate,
+                    }
+                )
             else:
                 # Revenue increases (Credit) — a sales credit note
                 # reverses it (Debit)
-                lines.append({
-                    "account_id": account_id,
-                    "debit": amount if is_credit_note else Decimal("0.00"),
-                    "credit": Decimal("0.00") if is_credit_note else amount,
-                    "description": f"Revenue for {invoice.document_number}",
-                    "currency": doc_currency,
-                    "exchange_rate": doc_rate,
-                })
+                lines.append(
+                    {
+                        "account_id": account_id,
+                        "debit": amount if is_credit_note else Decimal("0.00"),
+                        "credit": Decimal("0.00") if is_credit_note else amount,
+                        "description": f"Revenue for {invoice.document_number}",
+                        "currency": doc_currency,
+                        "exchange_rate": doc_rate,
+                    }
+                )
 
         # Tax lines
         if gst_amount > 0:
@@ -574,26 +572,30 @@ class JournalService:
                 # Input tax (Asset increases - Debit); a purchase credit
                 # note reverses it (Credit)
                 gst_account = JournalService._get_gst_input_account(org_id)
-                lines.append({
-                    "account_id": gst_account.id,
-                    "debit": Decimal("0.00") if is_credit_note else gst_amount,
-                    "credit": gst_amount if is_credit_note else Decimal("0.00"),
-                    "description": f"GST Input for {invoice.document_number}",
-                    "currency": doc_currency,
-                    "exchange_rate": doc_rate,
-                })
+                lines.append(
+                    {
+                        "account_id": gst_account.id,
+                        "debit": Decimal("0.00") if is_credit_note else gst_amount,
+                        "credit": gst_amount if is_credit_note else Decimal("0.00"),
+                        "description": f"GST Input for {invoice.document_number}",
+                        "currency": doc_currency,
+                        "exchange_rate": doc_rate,
+                    }
+                )
             else:
                 # Output tax (Liability increases - Credit); a sales credit
                 # note reverses it (Debit)
                 gst_account = JournalService._get_gst_output_account(org_id)
-                lines.append({
-                    "account_id": gst_account.id,
-                    "debit": gst_amount if is_credit_note else Decimal("0.00"),
-                    "credit": Decimal("0.00") if is_credit_note else gst_amount,
-                    "description": f"GST Output for {invoice.document_number}",
-                    "currency": doc_currency,
-                    "exchange_rate": doc_rate,
-                })
+                lines.append(
+                    {
+                        "account_id": gst_account.id,
+                        "debit": gst_amount if is_credit_note else Decimal("0.00"),
+                        "credit": Decimal("0.00") if is_credit_note else gst_amount,
+                        "description": f"GST Output for {invoice.document_number}",
+                        "currency": doc_currency,
+                        "exchange_rate": doc_rate,
+                    }
+                )
 
         # Determine source_type
         source_type = invoice.document_type
@@ -614,15 +616,9 @@ class JournalService:
         # base_* amounts are stamped on the document's lines too, so
         # the subledger carries the same basis as the journal.
         invoice.exchange_rate = doc_rate
-        invoice.base_subtotal = money(
-            (invoice.total_excl or Decimal("0.00")) * doc_rate
-        )
-        invoice.base_total_gst = money(
-            (invoice.gst_total or Decimal("0.00")) * doc_rate
-        )
-        invoice.base_total_amount = money(
-            (invoice.total_incl or Decimal("0.00")) * doc_rate
-        )
+        invoice.base_subtotal = money((invoice.total_excl or Decimal("0.00")) * doc_rate)
+        invoice.base_total_gst = money((invoice.gst_total or Decimal("0.00")) * doc_rate)
+        invoice.base_total_amount = money((invoice.total_incl or Decimal("0.00")) * doc_rate)
         for doc_line in invoice.lines.all():
             if hasattr(doc_line, "base_line_amount"):
                 doc_line.base_line_amount = money(doc_line.line_amount * doc_rate)
@@ -756,9 +752,7 @@ class JournalService:
         )
 
     @staticmethod
-    def get_account_balance(
-        org_id: UUID, account_id: UUID, date_to: date | None = None
-    ) -> Decimal:
+    def get_account_balance(org_id: UUID, account_id: UUID, date_to: date | None = None) -> Decimal:
         """
         Get running balance for an account.
 
@@ -935,9 +929,7 @@ class JournalService:
             if account:
                 return account
 
-        raise ValidationError(
-            f"No {label} control account found (expected code {code}). {hint}"
-        )
+        raise ValidationError(f"No {label} control account found (expected code {code}). {hint}")
 
     @staticmethod
     def _get_ar_account(org_id: UUID) -> Account:

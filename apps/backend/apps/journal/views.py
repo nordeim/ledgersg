@@ -90,9 +90,7 @@ class JournalEntryListCreateView(APIView):
         )
         if limit is None:
             return Response({"results": serializer.data, "count": len(serializer.data)})
-        return page_envelope(
-            request, limit, offset, serializer.data, len(entries)
-        )
+        return page_envelope(request, limit, offset, serializer.data, len(entries))
 
     @wrap_response
     def post(self, request, org_id: str) -> Response:
@@ -136,6 +134,7 @@ class JournalEntryListCreateView(APIView):
 
         raise UnauthorizedOrgAccess("Insufficient permissions")
 
+
 class JournalEntryDetailView(APIView):
     """
     GET: Get journal entry details
@@ -151,6 +150,7 @@ class JournalEntryDetailView(APIView):
 
         entry = JournalService.get_entry(org_id, UUID(str(entry_id)))
         return Response(JournalEntryDetailSerializer(entry).data)
+
 
 class JournalEntryReversalView(APIView):
     """
@@ -186,6 +186,7 @@ class JournalEntryReversalView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
+
 
 class TrialBalanceView(APIView):
     """
@@ -224,6 +225,7 @@ class TrialBalanceView(APIView):
                 "as_of_date": date_to.isoformat() if date_to else timezone.localdate().isoformat(),
             }
         )
+
 
 class AccountBalanceView(APIView):
     """
@@ -266,6 +268,7 @@ class AccountBalanceView(APIView):
 
         return Response(account_info)
 
+
 class EntryTypesView(APIView):
     """
     GET: List available entry types
@@ -281,6 +284,7 @@ class EntryTypesView(APIView):
 
         # P21/BE-M6: the list-envelope unification ({results, count}).
         return Response({"results": types, "count": len(types)})
+
 
 class JournalEntrySummaryView(APIView):
     """
@@ -320,6 +324,7 @@ class JournalEntrySummaryView(APIView):
                 "total_entries": JournalEntry.objects.filter(org_id=org_uuid).count(),
             }
         )
+
 
 class ValidateBalanceView(APIView):
     """
@@ -378,6 +383,7 @@ class ValidateBalanceView(APIView):
             }
         )
 
+
 class LedgerView(APIView):
     """
     GET: flat line-level ledger rows (P6/C-5).
@@ -402,19 +408,16 @@ class LedgerView(APIView):
         # both). The old filter hid every original entry's lines the
         # moment it was reversed, so the ledger stopped reconciling to the
         # TB by construction.
-        queryset = JournalLine.objects.filter(
-            org_id=org_id
-        ).select_related("entry", "account").order_by(
-            "-entry__entry_date", "-entry__entry_number", "line_number"
+        queryset = (
+            JournalLine.objects.filter(org_id=org_id)
+            .select_related("entry", "account")
+            .order_by("-entry__entry_date", "-entry__entry_number", "line_number")
         )
 
         date_from = request.query_params.get("date_from")
         date_to = request.query_params.get("date_to")
         account_id = request.query_params.get("account_id")
-        source_type = (
-            request.query_params.get("source_type")
-            or request.query_params.get("type")
-        )
+        source_type = request.query_params.get("source_type") or request.query_params.get("type")
 
         if date_from:
             from common.query_params import parse_date_param
@@ -433,9 +436,7 @@ class LedgerView(APIView):
             from common.query_params import parse_uuid_param
 
             # P7/F-11: garbage query params are a 400, not an unhandled 500.
-            queryset = queryset.filter(
-                account_id=parse_uuid_param(account_id, "account_id")
-            )
+            queryset = queryset.filter(account_id=parse_uuid_param(account_id, "account_id"))
         if source_type:
             queryset = queryset.filter(entry__source_type=source_type)
 
@@ -470,6 +471,4 @@ class LedgerView(APIView):
 
         total = queryset.count()
         page = queryset[offset : offset + limit]
-        return page_envelope(
-            request, limit, offset, [_serialize(line) for line in page], total
-        )
+        return page_envelope(request, limit, offset, [_serialize(line) for line in page], total)

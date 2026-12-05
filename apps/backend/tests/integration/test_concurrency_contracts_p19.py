@@ -57,9 +57,7 @@ from tests.integration.test_payment_allocation_contract_p14 import _receive
 
 
 @pytest.fixture
-def draft_invoice_with_line(
-    test_organisation, test_user, test_accounts, test_tax_codes
-):
+def draft_invoice_with_line(test_organisation, test_user, test_accounts, test_tax_codes):
     from tests.conftest import create_test_contact, create_test_invoice
 
     contact = create_test_contact(test_organisation, is_customer=True)
@@ -77,7 +75,6 @@ def draft_invoice_with_line(
 
 
 class TestRemoveLineLocksDocumentP19:
-
     @pytest.mark.django_db
     def test_remove_line_locks_the_document_row(
         self, test_organisation, test_user, draft_invoice_with_line
@@ -140,10 +137,10 @@ class TestRemoveLineLocksDocumentP19:
             pytest.raises(ServiceValidationError, match="(?i)draft"),
         ):
             DocumentService.remove_line(
-                    org_id=test_organisation.id,
-                    document_id=invoice.id,
-                    line_id=line.id,
-                )
+                org_id=test_organisation.id,
+                document_id=invoice.id,
+                line_id=line.id,
+            )
 
         invoice.refresh_from_db()
         # NOTE: the simulated concurrent update is undone by the savepoint
@@ -153,8 +150,7 @@ class TestRemoveLineLocksDocumentP19:
         # by the spy test above). The contract this test pins: the removal
         # is refused with the typed error, the line and the totals survive.
         assert InvoiceLine.objects.filter(id=line.id).exists(), (
-            "remove_line() must not delete a line from an APPROVED document "
-            "(BE-H1/P19)"
+            "remove_line() must not delete a line from an APPROVED document (BE-H1/P19)"
         )
         assert (invoice.total_excl, invoice.gst_total, invoice.total_incl) == totals_before, (
             "remove_line() must not overwrite the totals of an APPROVED, "
@@ -195,9 +191,7 @@ class TestUnallocateLockOrderP19:
         from apps.core.models import Payment, PaymentAllocation
 
         fx = payment_fixture
-        payment = _receive(
-            fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("109.00")
-        )
+        payment = _receive(fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("109.00"))
         PaymentService.allocate(
             org_id=fx["org"].id,
             payment_id=payment.id,
@@ -301,9 +295,7 @@ class TestArchiveAccountCacheGateP19:
         # The archive gate must see the live (non-zero) balance, not the
         # stale cached zero.
         with pytest.raises(ServiceValidationError, match="(?i)non-zero|balance"):
-            AccountService.archive_account(
-                org_id=test_organisation.id, account_id=account.id
-            )
+            AccountService.archive_account(org_id=test_organisation.id, account_id=account.id)
         account.refresh_from_db()
         assert account.is_active, (
             "an account with live journal lines must not archive on a stale "
@@ -395,16 +387,12 @@ class TestReturnPeriodsSavepointP19:
         )
         # The conflict itself is skipped (not duplicated), the other
         # periods were created.
-        assert len(created) == 2, (
-            f"expected the 2 non-conflicting periods, got {len(created)}"
-        )
+        assert len(created) == 2, f"expected the 2 non-conflicting periods, got {len(created)}"
 
 
 class TestCheckStatusTaskFullContextP19:
     @pytest.mark.django_db
-    def test_status_task_saves_inside_tenant_context(
-        self, test_organisation, test_fiscal_period
-    ):
+    def test_status_task_saves_inside_tenant_context(self, test_organisation, test_fiscal_period):
         """BE-M5: the log.save() (the RLS write) and the adapter lookup
         must run INSIDE tenant_context() — the context currently closes
         after the log lookup, so on a real worker the UPDATE matches 0
@@ -462,16 +450,12 @@ class TestCheckStatusTaskFullContextP19:
 
         from apps.peppol.services.transmission_service import TransmissionService
 
-        with patch.object(
-            PeppolTransmissionLog, "save", probing_save
-        ), patch.object(
-            TransmissionService, "get_adapter_for_org", _probe_adapter_factory
-        ), patch.object(
-            tc_module, "tenant_context", tracking_tc
+        with (
+            patch.object(PeppolTransmissionLog, "save", probing_save),
+            patch.object(TransmissionService, "get_adapter_for_org", _probe_adapter_factory),
+            patch.object(tc_module, "tenant_context", tracking_tc),
         ):
-            check_transmission_status_task.apply(
-                args=[str(message_id), str(org.id)]
-            ).get()
+            check_transmission_status_task.apply(args=[str(message_id), str(org.id)]).get()
 
         assert save_inside.get("level", -1) > 0, (
             "check_transmission_status_task must perform log.save() inside "

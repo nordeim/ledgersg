@@ -35,7 +35,7 @@ def create_organisation(
     gst_reg_date: date | None = None,
     fy_start_month: int = 1,
     base_currency: str = "SGD",
-    **kwargs
+    **kwargs,
 ) -> Organisation:
     """
     Create a new organisation with full setup.
@@ -51,14 +51,14 @@ def create_organisation(
                 name=name,
                 legal_name=legal_name or name,
                 uen=uen,
-            entity_type=entity_type,
-            gst_registered=gst_registered,
-            gst_reg_number=gst_reg_number,
-            gst_reg_date=gst_reg_date,
-            fy_start_month=fy_start_month,
-            base_currency=base_currency,
-            **kwargs
-        )
+                entity_type=entity_type,
+                gst_registered=gst_registered,
+                gst_reg_number=gst_reg_number,
+                gst_reg_date=gst_reg_date,
+                fy_start_month=fy_start_month,
+                base_currency=base_currency,
+                **kwargs,
+            )
         except IntegrityError as exc:
             from rest_framework import serializers
 
@@ -104,8 +104,7 @@ def _seed_chart_of_accounts(org_id: uuid.UUID, gst_registered: bool) -> None:
     """
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT core.seed_default_chart_of_accounts(%s, %s)",
-            [str(org_id), gst_registered]
+            "SELECT core.seed_default_chart_of_accounts(%s, %s)", [str(org_id), gst_registered]
         )
 
 
@@ -125,12 +124,8 @@ def _seed_gst_control_accounts(org_id: uuid.UUID) -> None:
     current_asset = AccountSubType.objects.get(code="CURRENT_ASSET")
     tax_payable = AccountSubType.objects.get(code="TAX_PAYABLE")
 
-    assets_parent = Account.objects.filter(
-        org_id=org_id, code="1000"
-    ).first()
-    liabilities_parent = Account.objects.filter(
-        org_id=org_id, code="2000"
-    ).first()
+    assets_parent = Account.objects.filter(org_id=org_id, code="1000").first()
+    liabilities_parent = Account.objects.filter(org_id=org_id, code="2000").first()
 
     definitions = [
         (
@@ -180,6 +175,7 @@ def _seed_tax_codes(org_id: uuid.UUID) -> None:
     Seed default IRAS tax codes.
     """
     from apps.gst.services.tax_code_service import TaxCodeService
+
     TaxCodeService.seed_default_tax_codes(org_id)
 
 
@@ -215,10 +211,7 @@ def _create_first_fiscal_year(org: Organisation, start_month: int) -> None:
 
 
 def _create_fiscal_periods(
-    org: Organisation,
-    fiscal_year: FiscalYear,
-    start_date: date,
-    end_date: date
+    org: Organisation, fiscal_year: FiscalYear, start_date: date, end_date: date
 ) -> None:
     """
     Create fiscal periods (months) for a fiscal year.
@@ -281,7 +274,7 @@ def _assign_owner_role(org: Organisation, user: AppUser) -> None:
             "can_view_reports": True,
             "can_export_data": True,
             "is_system": True,
-        }
+        },
     )
 
     # Create user-organisation membership
@@ -343,9 +336,7 @@ def update_organisation(org: Organisation, **kwargs) -> Organisation:
             setattr(org, key, value)
             applied = True
         else:
-            logger.warning(
-                "update_organisation ignored non-updatable field %r", key
-            )
+            logger.warning("update_organisation ignored non-updatable field %r", key)
 
     if applied:
         try:
@@ -360,10 +351,7 @@ def update_organisation(org: Organisation, **kwargs) -> Organisation:
 
 
 def toggle_gst_registration(
-    org: Organisation,
-    registered: bool,
-    reg_number: str = "",
-    reg_date: date | None = None
+    org: Organisation, registered: bool, reg_number: str = "", reg_date: date | None = None
 ) -> Organisation:
     """
     Toggle GST registration status.

@@ -76,7 +76,10 @@ class TestExactBalance:
         EXACTLY in base currency — the residue lands on 6990 as a real
         line, not inside a tolerance."""
         payload = _fx_residue_entry(
-            test_organisation, test_accounts, test_user, test_fiscal_period,
+            test_organisation,
+            test_accounts,
+            test_user,
+            test_fiscal_period,
             rate=Decimal("1.00012"),
         )
         entry = JournalService.create_entry(**payload)
@@ -102,9 +105,8 @@ class TestExactBalance:
         )
         # the expected residue, computed with the same money() the
         # journal uses: 2 x money(0.5000*1.00012) - money(1.0000*1.00012)
-        expected_residue = (
-            money(Decimal("0.5000") * Decimal("1.00012")) * 2
-            - money(Decimal("1.0000") * Decimal("1.00012"))
+        expected_residue = money(Decimal("0.5000") * Decimal("1.00012")) * 2 - money(
+            Decimal("1.0000") * Decimal("1.00012")
         )
         line = rounding_lines.first()
         assert (line.base_credit - line.base_debit) == expected_residue, (
@@ -122,8 +124,12 @@ class TestExactBalance:
         simulation class). With the rounding line it commits and
         balances exactly."""
         payload = _fx_residue_entry(
-            test_organisation, test_accounts, test_user, test_fiscal_period,
-            rate=Decimal("1.00012"), debit_copies=4,
+            test_organisation,
+            test_accounts,
+            test_user,
+            test_fiscal_period,
+            rate=Decimal("1.00012"),
+            debit_copies=4,
         )
         entry = JournalService.create_entry(**payload)
         base_debits = sum(

@@ -98,9 +98,10 @@ class TestCeleryTenantContextP17:
                 seen["org"] = cursor.fetchone()[0]
             return 1
 
-        with patch("apps.invoicing.tasks.EmailMultiAlternatives") as email_cls, patch(
-            "apps.invoicing.services.DocumentService.generate_pdf"
-        ) as gen_pdf:
+        with (
+            patch("apps.invoicing.tasks.EmailMultiAlternatives") as email_cls,
+            patch("apps.invoicing.services.DocumentService.generate_pdf") as gen_pdf,
+        ):
             email_cls.return_value = _EmailProbe(_probe_send)
             gen_pdf.return_value = _FakePdfStream()
             send_invoice_email_task.apply(
@@ -113,9 +114,7 @@ class TestCeleryTenantContextP17:
         )
 
     @pytest.mark.django_db
-    def test_transmission_task_opens_tenant_context(
-        self, test_organisation, test_fiscal_period
-    ):
+    def test_transmission_task_opens_tenant_context(self, test_organisation, test_fiscal_period):
         from unittest.mock import patch
 
         from django.db import connection
@@ -143,9 +142,7 @@ class TestCeleryTenantContextP17:
             "execute_transmission_for_log",
             side_effect=_probe,
         ):
-            transmit_peppol_invoice_task.apply(
-                args=[str(log.id), str(test_organisation.id)]
-            )
+            transmit_peppol_invoice_task.apply(args=[str(log.id), str(test_organisation.id)])
 
         assert seen.get("org") == str(test_organisation.id), (
             "the transmission task body must run under the org GUC (BE-H3; "
@@ -242,8 +239,7 @@ class TestExchangeRatePrecisionP17:
             f"the stored rate must round-trip at 6 dp (got {payment.exchange_rate})"
         )
         assert payment.base_amount == Decimal("123.4567"), (
-            f"base_amount = amount x rate at the money() 4-dp contract "
-            f"(got {payment.base_amount})"
+            f"base_amount = amount x rate at the money() 4-dp contract (got {payment.base_amount})"
         )
 
 
@@ -271,24 +267,20 @@ class TestListQueryPlansP17:
         from django.db import connection
         from django.test.utils import CaptureQueriesContext
 
-
         fx = payment_fixture
         for _i in range(3):
             _receive(fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("5.00"))
         with CaptureQueriesContext(connection) as ctx:
             rows = PaymentService.list(org_id=fx["org"].id)
             [f"{r.contact.name} {r.bank_account.account_name}" for r in rows]
-        fk_joins = sum(
-            1 for q in ctx.captured_queries if "JOIN" in q["sql"].upper()
-        )
+        fk_joins = sum(1 for q in ctx.captured_queries if "JOIN" in q["sql"].upper())
         assert len(rows) >= 3
         assert fk_joins >= 1, (
             "the payment list must JOIN contact/bank_account (select_related) "
             f"— captured {len(ctx.captured_queries)} queries, {fk_joins} joins"
         )
         assert len(ctx.captured_queries) <= 2, (
-            f"the list of {len(rows)} rows must stay O(1) queries "
-            f"(got {len(ctx.captured_queries)})"
+            f"the list of {len(rows)} rows must stay O(1) queries (got {len(ctx.captured_queries)})"
         )
 
     @pytest.mark.django_db
@@ -302,16 +294,13 @@ class TestListQueryPlansP17:
         fx = payment_fixture
         for i in range(3):
             create_test_invoice(
-                fx["org"], fx["contact"], status="APPROVED",
-                document_number=f"INV-P17N{i}-{i}"
+                fx["org"], fx["contact"], status="APPROVED", document_number=f"INV-P17N{i}-{i}"
             )
         with CaptureQueriesContext(connection) as ctx:
             rows = DocumentService.list_documents(org_id=fx["org"].id)
             [d.contact.name for d in rows]
         assert len(rows) >= 3
-        fk_joins = sum(
-            1 for q in ctx.captured_queries if "JOIN" in q["sql"].upper()
-        )
+        fk_joins = sum(1 for q in ctx.captured_queries if "JOIN" in q["sql"].upper())
         assert fk_joins >= 1, "the document list must JOIN contact (select_related)"
         assert len(ctx.captured_queries) <= 2, (
             f"the list of {len(rows)} documents must stay O(1) queries "
@@ -342,9 +331,7 @@ class TestListQueryPlansP17:
             rows = ReconciliationService.list_transactions(org_id=fx["org"].id)
             [t.bank_account.account_name for t in rows]
         assert len(rows) >= 3
-        fk_joins = sum(
-            1 for q in ctx.captured_queries if "JOIN" in q["sql"].upper()
-        )
+        fk_joins = sum(1 for q in ctx.captured_queries if "JOIN" in q["sql"].upper())
         assert fk_joins >= 1, "the transaction list must JOIN bank_account (select_related)"
         assert len(ctx.captured_queries) <= 2, (
             f"the list of {len(rows)} transactions must stay O(1) queries "

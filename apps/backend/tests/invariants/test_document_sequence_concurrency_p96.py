@@ -38,9 +38,7 @@ class DocumentSequenceConcurrencyP96(TransactionTestCase):
         from django.db import connection
 
         with connection.cursor() as cursor:
-            cursor.execute(
-                "DELETE FROM core.document_sequence WHERE org_id = %s", [str(org_id)]
-            )
+            cursor.execute("DELETE FROM core.document_sequence WHERE org_id = %s", [str(org_id)])
             cursor.execute("DELETE FROM core.organisation WHERE id = %s", [str(org_id)])
 
     def test_concurrent_allocations_are_unique_and_contiguous(self):

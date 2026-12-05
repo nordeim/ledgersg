@@ -167,9 +167,7 @@ class BankAccountService:
         writers with unlocked reads + full-row saves (last-write-wins
         clobbers, the duplicate-default TOCTOU)."""
         try:
-            return BankAccount.objects.select_for_update().get(
-                id=account_id, org_id=org_id
-            )
+            return BankAccount.objects.select_for_update().get(id=account_id, org_id=org_id)
         except BankAccount.DoesNotExist as exc:
             raise ResourceNotFound(f"Bank account {account_id} not found") from exc
 

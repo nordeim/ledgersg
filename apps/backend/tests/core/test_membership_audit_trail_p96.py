@@ -41,16 +41,12 @@ def _member_role(org) -> Role:
 def _invitee(email="invitee@example.com"):
     from apps.core.models import AppUser
 
-    return AppUser.objects.create(
-        id=uuid.uuid4(), email=email, full_name="Invitee", is_active=True
-    )
+    return AppUser.objects.create(id=uuid.uuid4(), email=email, full_name="Invitee", is_active=True)
 
 
 class TestMembershipAuditTrail:
     @pytest.mark.django_db
-    def test_invite_emits_a_create_event(
-        self, test_organisation, owner_bundle, test_user
-    ):
+    def test_invite_emits_a_create_event(self, test_organisation, owner_bundle, test_user):
         role = _member_role(test_organisation)
         _invitee("invitee@example.com")  # the invite path needs the user
         before = AuditEventLog.objects.count()
@@ -72,9 +68,7 @@ class TestMembershipAuditTrail:
         assert row.user_id == test_user.id, "the ACTOR is the audited user"
 
     @pytest.mark.django_db
-    def test_role_change_emits_old_and_new_role(
-        self, test_organisation, owner_bundle, test_user
-    ):
+    def test_role_change_emits_old_and_new_role(self, test_organisation, owner_bundle, test_user):
 
         member_role = _member_role(test_organisation)
         admin_role = Role.objects.create(
@@ -113,9 +107,7 @@ class TestMembershipAuditTrail:
         assert row.new_data and "Admin" in str(row.new_data)
 
     @pytest.mark.django_db
-    def test_revoke_emits_a_delete_event(
-        self, test_organisation, owner_bundle, test_user
-    ):
+    def test_revoke_emits_a_delete_event(self, test_organisation, owner_bundle, test_user):
         member_role = _member_role(test_organisation)
         invitee = _invitee("gone@example.com")
         membership = UserOrganisation.objects.create(
@@ -163,9 +155,7 @@ class TestMembershipAuditTrail:
         assert row.org_id == test_organisation.id
 
     @pytest.mark.django_db
-    def test_accept_emits_an_update_event(
-        self, test_organisation, owner_bundle, test_user
-    ):
+    def test_accept_emits_an_update_event(self, test_organisation, owner_bundle, test_user):
         member_role = _member_role(test_organisation)
         invitee = _invitee("accepter@example.com")
         membership = UserOrganisation.objects.create(

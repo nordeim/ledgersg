@@ -65,6 +65,8 @@ class CanManageOrg(HasOrgPermission):
     """Can modify organisation settings."""
 
     permission_field = "can_manage_org"
+
+
 class CanCreateInvoices(HasOrgPermission):
     """Can create and edit draft invoices."""
 
@@ -112,6 +114,8 @@ class CanViewReports(HasOrgPermission):
     """Can view financial reports."""
 
     permission_field = "can_view_reports"
+
+
 class IsAuthenticatedOrOptions(permissions.BasePermission):
     """
     Allow OPTIONS requests (CORS preflight) without authentication.

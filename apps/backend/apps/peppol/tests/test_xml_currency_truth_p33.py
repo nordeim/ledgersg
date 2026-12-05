@@ -11,7 +11,6 @@ generator tests only ever built SGD payloads — the fixture masked the
 hardcode (the same default-value-fixture blind-spot class as P1/A-2).
 """
 
-
 import pytest
 
 pytestmark = pytest.mark.django_db

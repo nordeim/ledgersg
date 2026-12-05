@@ -46,7 +46,8 @@ class TestTransmissionErrorKeysP10(TestCase):
 
         self.assertFalse(result.success)
         self.assertIn(
-            "cvc-enumeration-valid", result.error_message,
+            "cvc-enumeration-valid",
+            result.error_message,
             "the real XSD detail must reach the operator, not 'Unknown validation error'",
         )
         self.assertNotIn("Unknown validation error", result.error_message)

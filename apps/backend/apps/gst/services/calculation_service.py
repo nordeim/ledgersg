@@ -23,10 +23,7 @@ class GSTCalculationService:
 
     @staticmethod
     def calculate_line_gst(
-        amount: Decimal,
-        rate: Decimal,
-        is_bcrs_deposit: bool = False,
-        rounding: int = 2
+        amount: Decimal, rate: Decimal, is_bcrs_deposit: bool = False, rounding: int = 2
     ) -> dict[str, Decimal]:
         """
         Calculate GST for a single line item.
@@ -64,10 +61,7 @@ class GSTCalculationService:
             # mil-level GST amounts (100.05 × 0.09 → 9.005) into lines,
             # totals, journal postings and F5 boxes.
             quantum = Decimal(1).scaleb(-rounding)
-            gst_amount = (amount * rate).quantize(
-                quantum,
-                rounding=ROUND_HALF_UP
-            )
+            gst_amount = (amount * rate).quantize(quantum, rounding=ROUND_HALF_UP)
         else:
             gst_amount = Decimal("0.00")
 
@@ -82,8 +76,7 @@ class GSTCalculationService:
 
     @staticmethod
     def calculate_document_gst(
-        lines: list[dict[str, Any]],
-        default_rate: Decimal = DEFAULT_GST_RATE
+        lines: list[dict[str, Any]], default_rate: Decimal = DEFAULT_GST_RATE
     ) -> dict[str, Any]:
         """
         Calculate GST for a document with multiple lines.
@@ -111,18 +104,18 @@ class GSTCalculationService:
             is_bcrs = line.get("is_bcrs_deposit", False)
 
             result = GSTCalculationService.calculate_line_gst(
-                amount=amount,
-                rate=rate,
-                is_bcrs_deposit=is_bcrs
+                amount=amount, rate=rate, is_bcrs_deposit=is_bcrs
             )
 
-            line_results.append({
-                "line_id": line.get("id"),
-                "net_amount": str(result["net_amount"]),
-                "gst_amount": str(result["gst_amount"]),
-                "total_amount": str(result["total_amount"]),
-                "is_bcrs_exempt": result["is_bcrs_exempt"],
-            })
+            line_results.append(
+                {
+                    "line_id": line.get("id"),
+                    "net_amount": str(result["net_amount"]),
+                    "gst_amount": str(result["gst_amount"]),
+                    "total_amount": str(result["total_amount"]),
+                    "is_bcrs_exempt": result["is_bcrs_exempt"],
+                }
+            )
 
             total_net += result["net_amount"]
             total_gst += result["gst_amount"]
@@ -139,15 +132,11 @@ class GSTCalculationService:
                 "total_amount": str(total_amount.quantize(Decimal("0.01"))),
                 "bcrs_exempt_total": str(bcrs_total.quantize(Decimal("0.01"))),
                 "taxable_amount": str((total_net - bcrs_total).quantize(Decimal("0.01"))),
-            }
+            },
         }
 
     @staticmethod
-    def get_f5_box_amounts(
-        org_id: UUID,
-        period_start: str,
-        period_end: str
-    ) -> dict[str, Any]:
+    def get_f5_box_amounts(org_id: UUID, period_start: str, period_end: str) -> dict[str, Any]:
         """
         Calculate F5 form box amounts for a period.
 
@@ -199,8 +188,12 @@ class GSTCalculationService:
         # NET of credit notes issued in the period) — computed below via
         # the sign column.
         posting_types = (
-            "SALES_INVOICE", "SALES_CREDIT_NOTE", "SALES_DEBIT_NOTE",
-            "PURCHASE_INVOICE", "PURCHASE_CREDIT_NOTE", "PURCHASE_DEBIT_NOTE",
+            "SALES_INVOICE",
+            "SALES_CREDIT_NOTE",
+            "SALES_DEBIT_NOTE",
+            "PURCHASE_INVOICE",
+            "PURCHASE_CREDIT_NOTE",
+            "PURCHASE_DEBIT_NOTE",
         )
         placeholders = ", ".join(["%s"] * len(posting_types))
         # P32/BE-P32-H1 (S608, documented false positive): the f-string
@@ -237,9 +230,7 @@ class GSTCalculationService:
         """
 
         with connection.cursor() as cursor:
-            cursor.execute(
-                query, [str(org_id), period_start, period_end, *posting_types]
-            )
+            cursor.execute(query, [str(org_id), period_start, period_end, *posting_types])
             rows = cursor.fetchall()
 
         boxes = {
@@ -303,16 +294,13 @@ class GSTCalculationService:
         boxes["box4"] = boxes["box1"] + boxes["box2"] + boxes["box3"]
         boxes["box8"] = boxes["box6"] - boxes["box7"]
 
-        return {
-            box: str(value.quantize(Decimal("0.01")))
-            for box, value in boxes.items()
-        }
+        return {box: str(value.quantize(Decimal("0.01"))) for box, value in boxes.items()}
 
 
 def calculate_gst_summary(
     net_amount: Decimal,
     gst_rate: Decimal = GSTCalculationService.DEFAULT_GST_RATE,
-    is_bcrs_deposit: bool = False
+    is_bcrs_deposit: bool = False,
 ) -> tuple[Decimal, Decimal, Decimal]:
     """
     Convenience function for GST calculation.
@@ -326,13 +314,7 @@ def calculate_gst_summary(
         Tuple of (net_amount, gst_amount, total_amount)
     """
     result = GSTCalculationService.calculate_line_gst(
-        amount=net_amount,
-        rate=gst_rate,
-        is_bcrs_deposit=is_bcrs_deposit
+        amount=net_amount, rate=gst_rate, is_bcrs_deposit=is_bcrs_deposit
     )
 
-    return (
-        result["net_amount"],
-        result["gst_amount"],
-        result["total_amount"]
-    )
+    return (result["net_amount"], result["gst_amount"], result["total_amount"])

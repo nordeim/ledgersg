@@ -160,8 +160,17 @@ def _usd_invoice():
         peppol_id = "0195:1234567890-UEN"
 
     class _Line:
-        def __init__(self, line_number, line_amount, gst_amount, quantity,
-                     unit_price, description, tax_code, tax_rate):
+        def __init__(
+            self,
+            line_number,
+            line_amount,
+            gst_amount,
+            quantity,
+            unit_price,
+            description,
+            tax_code,
+            tax_rate,
+        ):
             self.line_number = line_number
             self.line_amount = Decimal(line_amount)
             self.gst_amount = Decimal(gst_amount)
@@ -193,10 +202,7 @@ def _usd_invoice():
     class _Lines:
         @staticmethod
         def all():
-            return [
-                _Line(1, "1000.00", "90.00", "10", "100.00",
-                      "USD service", _TaxCode(), "0.09")
-            ]
+            return [_Line(1, "1000.00", "90.00", "10", "100.00", "USD service", _TaxCode(), "0.09")]
 
     class _Invoice:
         document_number = "INV-USD-P36"

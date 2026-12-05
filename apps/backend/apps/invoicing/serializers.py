@@ -17,13 +17,22 @@ class ContactListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Contact
         fields = [
-            "id", "name", "contact_type", "is_customer", "is_supplier",
-            "email", "phone", "is_active", "city", "country",
+            "id",
+            "name",
+            "contact_type",
+            "is_customer",
+            "is_supplier",
+            "email",
+            "phone",
+            "is_active",
+            "city",
+            "country",
             # P11/H-1: the edit dialog prefills from the list row — without
             # uen/peppol_id here those fields always prefilled blank and an
             # unconditional save erased the stored values. The row badges
             # also claim them.
-            "uen", "peppol_id",
+            "uen",
+            "peppol_id",
         ]
         read_only_fields = ["id"]
 
@@ -34,15 +43,38 @@ class ContactDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = Contact
         fields = [
-            "id", "name", "contact_type", "company_name", "legal_name", "uen",
-            "gst_reg_number", "is_gst_registered", "tax_code_default",
-            "is_customer", "is_supplier", "is_active",
-            "email", "phone", "fax", "website",
-            "address_line_1", "address_line_2", "city", "state_province",
-            "postal_code", "country", "default_currency", "payment_terms_days",
-            "credit_limit", "receivable_account_id", "payable_account_id",
-            "peppol_id", "peppol_scheme_id", "notes",
-            "created_at", "updated_at"
+            "id",
+            "name",
+            "contact_type",
+            "company_name",
+            "legal_name",
+            "uen",
+            "gst_reg_number",
+            "is_gst_registered",
+            "tax_code_default",
+            "is_customer",
+            "is_supplier",
+            "is_active",
+            "email",
+            "phone",
+            "fax",
+            "website",
+            "address_line_1",
+            "address_line_2",
+            "city",
+            "state_province",
+            "postal_code",
+            "country",
+            "default_currency",
+            "payment_terms_days",
+            "credit_limit",
+            "receivable_account_id",
+            "payable_account_id",
+            "peppol_id",
+            "peppol_scheme_id",
+            "notes",
+            "created_at",
+            "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
@@ -87,9 +119,7 @@ class ContactUpdateSerializer(serializers.Serializer):
     # P11/M-4: the edit dialog renders an editable "GST Registration No"
     # field — without this declaration DRF silently dropped it and the
     # save reported success while nothing persisted.
-    gst_reg_number = serializers.CharField(
-        max_length=20, required=False, allow_blank=True
-    )
+    gst_reg_number = serializers.CharField(max_length=20, required=False, allow_blank=True)
 
 
 class InvoiceLineSerializer(serializers.ModelSerializer):
@@ -102,10 +132,23 @@ class InvoiceLineSerializer(serializers.ModelSerializer):
     class Meta:
         model = InvoiceLine
         fields = [
-            "id", "line_number", "description", "account_id", "account_code",
-            "account_name", "quantity", "unit_price", "discount_pct",
-            "discount_amount", "line_amount", "tax_code_id", "tax_code_code",
-            "tax_rate", "gst_amount", "total_amount", "is_bcrs_deposit"
+            "id",
+            "line_number",
+            "description",
+            "account_id",
+            "account_code",
+            "account_name",
+            "quantity",
+            "unit_price",
+            "discount_pct",
+            "discount_amount",
+            "line_amount",
+            "tax_code_id",
+            "tax_code_code",
+            "tax_rate",
+            "gst_amount",
+            "total_amount",
+            "is_bcrs_deposit",
         ]
         read_only_fields = ["id", "line_amount", "gst_amount", "total_amount"]
 
@@ -177,11 +220,19 @@ class InvoiceDocumentListSerializer(serializers.ModelSerializer):
     class Meta:
         model = InvoiceDocument
         fields = [
-            "id", "document_type", "document_number",
-            "contact_id", "contact_name",
-            "issue_date", "due_date", "status", "status_display",
-            "total_incl", "currency",
-            "amount_paid", "amount_due",
+            "id",
+            "document_type",
+            "document_number",
+            "contact_id",
+            "contact_name",
+            "issue_date",
+            "due_date",
+            "status",
+            "status_display",
+            "total_incl",
+            "currency",
+            "amount_paid",
+            "amount_due",
             # P9/C-6: the quotes list's CONVERTED badge gates on the link
             # (an approved-but-unconverted quote is APPROVED, not CONVERTED).
             "related_document_id",
@@ -234,22 +285,39 @@ class InvoiceDocumentDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = InvoiceDocument
         fields = [
-            "id", "document_type", "document_number",
+            "id",
+            "document_type",
+            "document_number",
             "contact",
-            "issue_date", "due_date",
-            "reference", "notes",
-            "status", "lines",
-            "total_excl", "gst_total", "total_incl", "currency",
-            "amount_paid", "amount_due",
-            "journal_entry_id", "peppol_status",
-            "approved_at", "voided_at",
+            "issue_date",
+            "due_date",
+            "reference",
+            "notes",
+            "status",
+            "lines",
+            "total_excl",
+            "gst_total",
+            "total_incl",
+            "currency",
+            "amount_paid",
+            "amount_due",
+            "journal_entry_id",
+            "peppol_status",
+            "approved_at",
+            "voided_at",
             "status_history",
             "related_document",
-            "created_at", "updated_at"
+            "created_at",
+            "updated_at",
         ]
         read_only_fields = [
-            "id", "document_number", "total_excl", "gst_total", "total_incl",
-            "created_at", "updated_at"
+            "id",
+            "document_number",
+            "total_excl",
+            "gst_total",
+            "total_incl",
+            "created_at",
+            "updated_at",
         ]
 
     def get_status_history(self, obj: InvoiceDocument) -> list:
@@ -322,6 +390,7 @@ class QuoteConversionSerializer(serializers.Serializer):
 
     quote_id = serializers.UUIDField()
 
+
 class RecipientListField(serializers.ListField):
     """Email list that also accepts a single bare string (normalized to a
     one-element list — P7/F-6: the email task requires a list; a string
@@ -342,15 +411,9 @@ class InvoiceSendSerializer(serializers.Serializer):
     returned success).
     """
 
-    to = RecipientListField(
-        child=serializers.EmailField(), required=False, allow_empty=True
-    )
-    cc = RecipientListField(
-        child=serializers.EmailField(), required=False, allow_empty=True
-    )
-    bcc = RecipientListField(
-        child=serializers.EmailField(), required=False, allow_empty=True
-    )
+    to = RecipientListField(child=serializers.EmailField(), required=False, allow_empty=True)
+    cc = RecipientListField(child=serializers.EmailField(), required=False, allow_empty=True)
+    bcc = RecipientListField(child=serializers.EmailField(), required=False, allow_empty=True)
     # P8/G-6: the `message` field is gone — it was validated but never
     # delivered (the task has no body-message parameter; the document
     # notes already travel in the attached PDF). A field that promises

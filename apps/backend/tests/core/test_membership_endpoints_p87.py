@@ -36,10 +36,17 @@ pytestmark = pytest.mark.django_db
 
 OWNER = dict.fromkeys(
     (
-        "can_manage_org", "can_manage_users", "can_manage_coa",
-        "can_create_invoices", "can_approve_invoices", "can_void_invoices",
-        "can_create_journals", "can_manage_banking", "can_file_gst",
-        "can_view_reports", "can_export_data",
+        "can_manage_org",
+        "can_manage_users",
+        "can_manage_coa",
+        "can_create_invoices",
+        "can_approve_invoices",
+        "can_void_invoices",
+        "can_create_journals",
+        "can_manage_banking",
+        "can_file_gst",
+        "can_view_reports",
+        "can_export_data",
     ),
     True,
 )
@@ -57,12 +64,14 @@ def _org(user, role_flags=OWNER, role_name="Owner"):
         base_currency="SGD",
         is_active=True,
     )
-    role = Role.objects.create(
-        org=org, name=role_name, description="P87 API probe", **role_flags
-    )
+    role = Role.objects.create(org=org, name=role_name, description="P87 API probe", **role_flags)
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=datetime.now(), accepted_at=datetime.now(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=datetime.now(),
+        accepted_at=datetime.now(),
     )
     return org, role
 
@@ -89,8 +98,11 @@ class TestMembersRoster:
         org, role = _org(admin)
         invitee = _user("p87-roster-invitee@example.com")
         UserOrganisation.objects.create(
-            user=invitee, org=org, role=role,
-            invited_at=datetime.now(), accepted_at=None,
+            user=invitee,
+            org=org,
+            role=role,
+            invited_at=datetime.now(),
+            accepted_at=None,
         )
         r = _client(admin).get(f"/api/v1/{org.id}/members/")
         assert r.status_code == status.HTTP_200_OK
@@ -142,8 +154,11 @@ class TestInviteEndpoint:
         org, role = _org(admin)
         invitee = _user("p87-dup@example.com")
         UserOrganisation.objects.create(
-            user=invitee, org=org, role=role,
-            invited_at=datetime.now(), accepted_at=datetime.now(),
+            user=invitee,
+            org=org,
+            role=role,
+            invited_at=datetime.now(),
+            accepted_at=datetime.now(),
         )
         r = _client(admin).post(
             f"/api/v1/{org.id}/members/",
@@ -158,8 +173,11 @@ class TestInviteEndpoint:
         plain = _user("p87-plain@example.com")
         member_role = Role.objects.create(org=org, name="Member", **MEMBER_NO_MANAGE)
         UserOrganisation.objects.create(
-            user=plain, org=org, role=member_role,
-            invited_at=datetime.now(), accepted_at=datetime.now(),
+            user=plain,
+            org=org,
+            role=member_role,
+            invited_at=datetime.now(),
+            accepted_at=datetime.now(),
         )
         target = _user("p87-inv403-target@example.com")
         r = _client(plain).post(
@@ -181,9 +199,12 @@ class TestAcceptInvitationEndpoint:
         org, role = _org(admin)
         invitee = _user("p87-accept-invitee@example.com")
         membership = UserOrganisation.objects.create(
-            user=invitee, org=org, role=role,
+            user=invitee,
+            org=org,
+            role=role,
             invited_by=admin.id,
-            invited_at=datetime.now(), accepted_at=None,
+            invited_at=datetime.now(),
+            accepted_at=None,
         )
 
         # the invitee's own surface lists the pending invitation
@@ -211,8 +232,11 @@ class TestAcceptInvitationEndpoint:
         org, role = _org(admin)
         invitee = _user("p87-idem@example.com")
         membership = UserOrganisation.objects.create(
-            user=invitee, org=org, role=role,
-            invited_at=datetime.now(), accepted_at=datetime.now(),
+            user=invitee,
+            org=org,
+            role=role,
+            invited_at=datetime.now(),
+            accepted_at=datetime.now(),
         )
         r = _client(invitee).post(f"/api/v1/auth/invitations/{membership.id}/accept/")
         assert r.status_code == status.HTTP_200_OK
@@ -224,8 +248,11 @@ class TestAcceptInvitationEndpoint:
         org, role = _org(admin)
         invitee = _user("p87-real-invitee@example.com")
         membership = UserOrganisation.objects.create(
-            user=invitee, org=org, role=role,
-            invited_at=datetime.now(), accepted_at=None,
+            user=invitee,
+            org=org,
+            role=role,
+            invited_at=datetime.now(),
+            accepted_at=None,
         )
         stranger = _user("p87-stranger@example.com")
         r = _client(stranger).post(f"/api/v1/auth/invitations/{membership.id}/accept/")
@@ -243,8 +270,11 @@ class TestRevokeEndpoint:
         org, role = _org(admin)
         member = _user("p87-revokee@example.com")
         membership = UserOrganisation.objects.create(
-            user=member, org=org, role=role,
-            invited_at=datetime.now(), accepted_at=datetime.now(),
+            user=member,
+            org=org,
+            role=role,
+            invited_at=datetime.now(),
+            accepted_at=datetime.now(),
         )
         assert verify_membership(member.id, org.id) is True  # cached now
 
@@ -269,14 +299,20 @@ class TestRevokeEndpoint:
         member_role = Role.objects.create(org=org, name="Member2", **MEMBER_NO_MANAGE)
         # plain's own membership (not needed below — the 403 fires first)
         UserOrganisation.objects.create(
-            user=plain, org=org, role=member_role,
-            invited_at=datetime.now(), accepted_at=datetime.now(),
+            user=plain,
+            org=org,
+            role=member_role,
+            invited_at=datetime.now(),
+            accepted_at=datetime.now(),
         )
         # plain tries to revoke ANOTHER member (or even themselves) — 403
         other = _user("p87-rev-other@example.com")
         other_membership = UserOrganisation.objects.create(
-            user=other, org=org, role=member_role,
-            invited_at=datetime.now(), accepted_at=datetime.now(),
+            user=other,
+            org=org,
+            role=member_role,
+            invited_at=datetime.now(),
+            accepted_at=datetime.now(),
         )
         r = _client(plain).delete(f"/api/v1/{org.id}/members/{other_membership.id}/")
         assert r.status_code == status.HTTP_403_FORBIDDEN
@@ -291,8 +327,11 @@ class TestChangeRoleEndpoint:
         member = _user("p87-cr-member@example.com")
         old_role = Role.objects.create(org=org, name="Clerk", **MEMBER_NO_MANAGE)
         membership = UserOrganisation.objects.create(
-            user=member, org=org, role=old_role,
-            invited_at=datetime.now(), accepted_at=datetime.now(),
+            user=member,
+            org=org,
+            role=old_role,
+            invited_at=datetime.now(),
+            accepted_at=datetime.now(),
         )
         new_role = Role.objects.create(org=org, name="Treasurer", **MEMBER_NO_MANAGE)
         r = _client(admin).patch(

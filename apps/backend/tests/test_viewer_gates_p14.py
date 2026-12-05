@@ -48,8 +48,12 @@ def _org_with_role(role_flags):
         )
     role = Role.objects.create(org=org, name="Custom", description="probe", **role_flags)
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=date.today(), accepted_at=date.today(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=date.today(),
+        accepted_at=date.today(),
     )
     return user, org
 
@@ -62,11 +66,17 @@ def _client(user):
 
 
 VIEWER = {
-    "can_manage_org": False, "can_manage_users": False, "can_manage_coa": False,
-    "can_create_invoices": False, "can_approve_invoices": False,
-    "can_void_invoices": False, "can_create_journals": False,
-    "can_manage_banking": False, "can_file_gst": False,
-    "can_view_reports": True, "can_export_data": False,
+    "can_manage_org": False,
+    "can_manage_users": False,
+    "can_manage_coa": False,
+    "can_create_invoices": False,
+    "can_approve_invoices": False,
+    "can_void_invoices": False,
+    "can_create_journals": False,
+    "can_manage_banking": False,
+    "can_file_gst": False,
+    "can_view_reports": True,
+    "can_export_data": False,
 }
 
 MANAGER = {**VIEWER, "can_create_invoices": True}

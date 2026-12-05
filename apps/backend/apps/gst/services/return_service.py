@@ -25,21 +25,23 @@ from common.exceptions import ResourceNotFound, ValidationError
 
 # Box fields on GSTReturn that a filer may override (H-12 allow-list).
 # Derived boxes (4, 8) are recomputed server-side and never accepted.
-OVERRIDABLE_BOX_FIELDS = frozenset({
-    "box1_std_rated_supplies",
-    "box2_zero_rated_supplies",
-    "box3_exempt_supplies",
-    "box5_total_taxable_purchases",
-    "box6_output_tax",
-    "box7_input_tax_claimable",
-    "box9_imports_under_schemes",
-    "box10_tourist_refund",
-    "box11_bad_debt_relief",
-    "box12_pre_reg_input_tax",
-    "box13_total_revenue",
-    "box14_reverse_charge_supplies",
-    "box15_electronic_marketplace",
-})
+OVERRIDABLE_BOX_FIELDS = frozenset(
+    {
+        "box1_std_rated_supplies",
+        "box2_zero_rated_supplies",
+        "box3_exempt_supplies",
+        "box5_total_taxable_purchases",
+        "box6_output_tax",
+        "box7_input_tax_claimable",
+        "box9_imports_under_schemes",
+        "box10_tourist_refund",
+        "box11_bad_debt_relief",
+        "box12_pre_reg_input_tax",
+        "box13_total_revenue",
+        "box14_reverse_charge_supplies",
+        "box15_electronic_marketplace",
+    }
+)
 
 # Allowed transitions per the DB CHECK set (H-14).
 FILEABLE_STATUSES = frozenset({"DRAFT", "COMPUTED", "REVIEWED"})
@@ -50,9 +52,7 @@ class GSTReturnService:
 
     @staticmethod
     def list_returns(
-        org_id: UUID,
-        status: str | None = None,
-        year: int | None = None
+        org_id: UUID, status: str | None = None, year: int | None = None
     ) -> list[GSTReturn]:
         """
         List GST returns for an organisation.
@@ -94,10 +94,7 @@ class GSTReturnService:
 
     @staticmethod
     def create_return_periods(
-        org_id: UUID,
-        filing_frequency: str,
-        start_date: date,
-        periods: int = 12
+        org_id: UUID, filing_frequency: str, start_date: date, periods: int = 12
     ) -> list[GSTReturn]:
         """
         Create GST return periods for an organisation.
@@ -164,9 +161,7 @@ class GSTReturnService:
 
             # Check if period already exists
             if GSTReturn.objects.filter(
-                org_id=org_id,
-                period_start=period_start,
-                period_end=period_end
+                org_id=org_id, period_start=period_start, period_end=period_end
             ).exists():
                 continue
 
@@ -196,11 +191,7 @@ class GSTReturnService:
         return created
 
     @staticmethod
-    def generate_f5(
-        org_id: UUID,
-        return_id: UUID,
-        force_recalculate: bool = False
-    ) -> GSTReturn:
+    def generate_f5(org_id: UUID, return_id: UUID, force_recalculate: bool = False) -> GSTReturn:
         """
         Generate/update F5 form for a GST return period.
 
@@ -220,9 +211,7 @@ class GSTReturnService:
         # to COMPUTED while filed_at stayed populated (the P14/C-2
         # regression shape, reopened through a race).
         with transaction.atomic():
-            gst_return = GSTReturn.objects.select_for_update().get(
-                org_id=org_id, id=return_id
-            )
+            gst_return = GSTReturn.objects.select_for_update().get(org_id=org_id, id=return_id)
 
             # P14/C-2: FILED/AMENDED returns are the statutory record of what
             # was submitted to IRAS — they are immutable. `force_recalculate`
@@ -250,7 +239,7 @@ class GSTReturnService:
             boxes = GSTCalculationService.get_f5_box_amounts(
                 org_id=org_id,
                 period_start=gst_return.period_start.isoformat(),
-                period_end=gst_return.period_end.isoformat()
+                period_end=gst_return.period_end.isoformat(),
             )
 
             # Explicit field assignment to the REAL model columns (C-01d: the
@@ -273,11 +262,7 @@ class GSTReturnService:
         return gst_return
 
     @staticmethod
-    def review_return(
-        org_id: UUID,
-        return_id: UUID,
-        reviewed_by_id: UUID
-    ) -> GSTReturn:
+    def review_return(org_id: UUID, return_id: UUID, reviewed_by_id: UUID) -> GSTReturn:
         """
         Mark a computed return as reviewed (COMPUTED -> REVIEWED).
         """
@@ -285,9 +270,7 @@ class GSTReturnService:
         # + save must hold the row lock, else a concurrent file_return()
         # commit lands between them and the review save overwrites FILED.
         with transaction.atomic():
-            gst_return = GSTReturn.objects.select_for_update().get(
-                org_id=org_id, id=return_id
-            )
+            gst_return = GSTReturn.objects.select_for_update().get(org_id=org_id, id=return_id)
 
             if gst_return.status != "COMPUTED":
                 raise ValidationError(
@@ -309,7 +292,7 @@ class GSTReturnService:
         filed_by_id: UUID,
         filing_reference: str | None = None,
         boxes: dict[str, Decimal] | None = None,
-        override_reason: str | None = None
+        override_reason: str | None = None,
     ) -> GSTReturn:
         """
         File a GST return.
@@ -338,8 +321,7 @@ class GSTReturnService:
             for box_name in boxes:
                 if box_name not in OVERRIDABLE_BOX_FIELDS:
                     raise ValidationError(
-                        f"Invalid box name '{box_name}'. Only F5 box "
-                        "fields may be overridden."
+                        f"Invalid box name '{box_name}'. Only F5 box fields may be overridden."
                     )
         override_reason = (override_reason or "").strip()
         if boxes and len(override_reason) < 10:
@@ -353,20 +335,15 @@ class GSTReturnService:
             # P16/BE-L3: lock the return row — concurrent file/amend on the
             # same return interleaved (FILED->AMENDED->FILED re-ordering,
             # notes lost-update).
-            gst_return = GSTReturn.objects.select_for_update().get(
-                org_id=org_id, id=return_id
-            )
+            gst_return = GSTReturn.objects.select_for_update().get(org_id=org_id, id=return_id)
 
             if gst_return.status not in FILEABLE_STATUSES:
-                raise ValidationError(
-                    f"Cannot file return with status '{gst_return.status}'"
-                )
+                raise ValidationError(f"Cannot file return with status '{gst_return.status}'")
 
             # P14/H-05b: snapshot the computed values BEFORE the overrides
             # apply — the delta trail needs what the subledger said.
             computed_snapshot = {
-                box_name: getattr(gst_return, box_name, None)
-                for box_name in (boxes or {})
+                box_name: getattr(gst_return, box_name, None) for box_name in (boxes or {})
             }
 
             # Apply box overrides from a STRICT allow-list (H-12: the old
@@ -376,15 +353,12 @@ class GSTReturnService:
                 for box_name, value in (boxes or {}).items():
                     if box_name not in OVERRIDABLE_BOX_FIELDS:
                         raise ValidationError(
-                            f"Invalid box name '{box_name}'. Only F5 box "
-                            "fields may be overridden."
+                            f"Invalid box name '{box_name}'. Only F5 box fields may be overridden."
                         )
                     try:
                         box_value = Decimal(str(value))
                     except (TypeError, ValueError, ArithmeticError) as exc:
-                        raise ValidationError(
-                            f"Invalid value for '{box_name}': {value!r}"
-                        ) from exc
+                        raise ValidationError(f"Invalid value for '{box_name}': {value!r}") from exc
                     # P16/BE-M2: NaN/Infinity parse cleanly out of Decimal()
                     # and PostgreSQL numeric accepts both — without this
                     # gate a non-finite value could be FILED into the
@@ -409,9 +383,8 @@ class GSTReturnService:
                             f"{box_name}: computed={computed_value} "
                             f"filed={Decimal(str(filed_value))}"
                         )
-                override_trail = (
-                    f"OVERRIDE REASON: {override_reason}\n"
-                    + ("\n".join(deltas) if deltas else "no material deltas vs computed")
+                override_trail = f"OVERRIDE REASON: {override_reason}\n" + (
+                    "\n".join(deltas) if deltas else "no material deltas vs computed"
                 )
 
             # Derived boxes are ALWAYS recomputed server-side — the DB
@@ -456,11 +429,7 @@ class GSTReturnService:
             return gst_return
 
     @staticmethod
-    def amend_return(
-        org_id: UUID,
-        return_id: UUID,
-        reason: str
-    ) -> GSTReturn:
+    def amend_return(org_id: UUID, return_id: UUID, reason: str) -> GSTReturn:
         """
         Mark a filed return for amendment (FILED -> AMENDED).
 
@@ -474,9 +443,7 @@ class GSTReturnService:
         # non-transactional caller — a future task or shell — would hit
         # TransactionManagementError).
         with transaction.atomic():
-            gst_return = GSTReturn.objects.select_for_update().get(
-                org_id=org_id, id=return_id
-            )
+            gst_return = GSTReturn.objects.select_for_update().get(org_id=org_id, id=return_id)
 
             if gst_return.status != "FILED":
                 raise ValidationError("Only filed returns can be amended")
@@ -500,7 +467,7 @@ class GSTReturnService:
         return_id: UUID,
         payment_date: date,
         payment_amount: Decimal,
-        payment_reference: str
+        payment_reference: str,
     ) -> GSTReturn:
         """
         Record payment for a GST return.
@@ -522,10 +489,7 @@ class GSTReturnService:
         )
 
     @staticmethod
-    def get_upcoming_deadlines(
-        org_id: UUID,
-        days: int = 30
-    ) -> list[GSTReturn]:
+    def get_upcoming_deadlines(org_id: UUID, days: int = 30) -> list[GSTReturn]:
         """
         Get upcoming GST filing deadlines.
 
@@ -542,9 +506,11 @@ class GSTReturnService:
         # P11/M-11: REVIEWED is the state between compute and file — a
         # return reviewed but not yet filed was invisible to the deadline
         # banner exactly one step before the statutory deadline.
-        return list(GSTReturn.objects.filter(
-            org_id=org_id,
-            status__in=["DRAFT", "COMPUTED", "REVIEWED"],
-            filing_due_date__lte=deadline,
-            filing_due_date__gte=today
-        ).order_by("filing_due_date"))
+        return list(
+            GSTReturn.objects.filter(
+                org_id=org_id,
+                status__in=["DRAFT", "COMPUTED", "REVIEWED"],
+                filing_due_date__lte=deadline,
+                filing_due_date__gte=today,
+            ).order_by("filing_due_date")
+        )

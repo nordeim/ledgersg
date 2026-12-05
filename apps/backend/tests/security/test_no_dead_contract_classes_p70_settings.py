@@ -48,27 +48,63 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 # The reference corpus: the whole backend tree + the repo scripts.
-CORPUS_ROOTS = [BACKEND_ROOT / "apps", BACKEND_ROOT / "common", BACKEND_ROOT / "config",
-                BACKEND_ROOT / "tests", REPO_ROOT / "scripts"]
+CORPUS_ROOTS = [
+    BACKEND_ROOT / "apps",
+    BACKEND_ROOT / "common",
+    BACKEND_ROOT / "config",
+    BACKEND_ROOT / "tests",
+    REPO_ROOT / "scripts",
+]
 
 # The Django core settings contract — consumed by the framework BY NAME
 # (never by a tree reference). Only the keys the repo actually assigns.
 DJANGO_CORE_CONTRACT = {
-    "ADMINS", "ALLOWED_HOSTS", "ASGI_APPLICATION", "AUTH_PASSWORD_VALIDATORS",
-    "AUTH_USER_MODEL", "CACHES", "DATABASES", "DATABASE_ROUTERS", "DEBUG",
-    "DEBUG_PROPAGATE_EXCEPTIONS", "DEFAULT_AUTO_FIELD", "EMAIL_BACKEND",
-    "INSTALLED_APPS", "LANGUAGE_CODE", "LOGGING", "MANAGERS", "MIDDLEWARE",
-    "PASSWORD_HASHERS", "ROOT_URLCONF", "SECRET_KEY", "SEND_BROKEN_LINK_EMAILS",
-    "STATIC_ROOT", "STATIC_URL", "STORAGES", "TEMPLATES", "TEST_RUNNER",
-    "TIME_ZONE", "USE_I18N", "USE_TZ", "WSGI_APPLICATION", "X_FRAME_OPTIONS",
+    "ADMINS",
+    "ALLOWED_HOSTS",
+    "ASGI_APPLICATION",
+    "AUTH_PASSWORD_VALIDATORS",
+    "AUTH_USER_MODEL",
+    "CACHES",
+    "DATABASES",
+    "DATABASE_ROUTERS",
+    "DEBUG",
+    "DEBUG_PROPAGATE_EXCEPTIONS",
+    "DEFAULT_AUTO_FIELD",
+    "EMAIL_BACKEND",
+    "INSTALLED_APPS",
+    "LANGUAGE_CODE",
+    "LOGGING",
+    "MANAGERS",
+    "MIDDLEWARE",
+    "PASSWORD_HASHERS",
+    "ROOT_URLCONF",
+    "SECRET_KEY",
+    "SEND_BROKEN_LINK_EMAILS",
+    "STATIC_ROOT",
+    "STATIC_URL",
+    "STORAGES",
+    "TEMPLATES",
+    "TEST_RUNNER",
+    "TIME_ZONE",
+    "USE_I18N",
+    "USE_TZ",
+    "WSGI_APPLICATION",
+    "X_FRAME_OPTIONS",
     "BASE_DIR",
 }
 # Library-family contract prefixes — the same by-name consumption rule
 # (Celery, django-cors-headers, django-ratelimit, the security headers,
 # session/CSRF cookie keys, SimpleJWT, django-csp, django-extensions).
 LIBRARY_PREFIXES = (
-    "CELERY_", "CORS_", "RATELIMIT_", "SECURE_", "SESSION_", "CSRF_",
-    "EMAIL_", "SHELL_PLUS", "CONTENT_SECURITY_POLICY",
+    "CELERY_",
+    "CORS_",
+    "RATELIMIT_",
+    "SECURE_",
+    "SESSION_",
+    "CSRF_",
+    "EMAIL_",
+    "SHELL_PLUS",
+    "CONTENT_SECURITY_POLICY",
 )
 LIBRARY_EXACT = {"REST_FRAMEWORK", "SIMPLE_JWT"}
 # The environment-decoupled naming shapes (the template documents them;
@@ -88,14 +124,16 @@ def _settings_modules() -> list[Path]:
 
 def _collect_assignments(module: Path) -> Counter:
     """Module-level ``UPPER_CASE = ...`` assignments, non-contract only."""
-    tree = ast.parse(module.read_text(encoding="utf-8", errors="replace"),
-                     filename=str(module))
+    tree = ast.parse(module.read_text(encoding="utf-8", errors="replace"), filename=str(module))
     names = Counter()
     for node in tree.body:
         if isinstance(node, ast.Assign):
             for target in node.targets:
-                if (isinstance(target, ast.Name) and re.fullmatch(r"[A-Z][A-Z0-9_]+", target.id)
-                        and not _is_framework_contract(target.id)):
+                if (
+                    isinstance(target, ast.Name)
+                    and re.fullmatch(r"[A-Z][A-Z0-9_]+", target.id)
+                    and not _is_framework_contract(target.id)
+                ):
                     names[target.id] += 1
     return names
 
@@ -198,15 +236,16 @@ def test_the_collect_walk_skips_framework_contract_keys() -> None:
     are never candidates — they are consumed BY NAME by the framework or
     the environment, not by tree references; only the custom keys walk."""
     source = (
-        "SYNTH_CUSTOM_DEPTH = 4\n"          # custom — collected
-        "CORS_SYNTH_FAMILY = []\n"          # library prefix — skipped
-        "CELERY_SYNTH_KNOB = True\n"        # library prefix — skipped
-        "RATELIMIT_SYNTH_LIMIT = 10\n"      # library prefix — skipped
-        "REST_FRAMEWORK = {}\n"             # library exact — skipped
-        "DEBUG = True\n"                    # Django core — skipped
-        "ENV_SYNTH_VALUE = 1\n"             # ENV_ shape — skipped
+        "SYNTH_CUSTOM_DEPTH = 4\n"  # custom — collected
+        "CORS_SYNTH_FAMILY = []\n"  # library prefix — skipped
+        "CELERY_SYNTH_KNOB = True\n"  # library prefix — skipped
+        "RATELIMIT_SYNTH_LIMIT = 10\n"  # library prefix — skipped
+        "REST_FRAMEWORK = {}\n"  # library exact — skipped
+        "DEBUG = True\n"  # Django core — skipped
+        "ENV_SYNTH_VALUE = 1\n"  # ENV_ shape — skipped
     )
     import tempfile
+
     with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as fh:
         fh.write(source)
         path = Path(fh.name)

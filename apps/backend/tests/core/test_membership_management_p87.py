@@ -193,9 +193,7 @@ class TestInviteMember:
         from apps.core.services import membership_service
         from common.exceptions import ValidationError
 
-        other_org_role = _member_role(
-            _second_org(), name="ForeignRole"
-        )
+        other_org_role = _member_role(_second_org(), name="ForeignRole")
         with pytest.raises(ValidationError):
             membership_service.invite_member(
                 org=org,
@@ -387,9 +385,7 @@ class TestChangeMemberRole:
         assert verify_membership(invitee.id, org.id) is True  # cached
 
         new_role = _member_role(org, name="Treasurer")
-        membership_service.change_member_role(
-            org=org, membership=member, new_role_id=new_role.id
-        )
+        membership_service.change_member_role(org=org, membership=member, new_role_id=new_role.id)
         member.refresh_from_db()
         assert member.role_id == new_role.id
         assert verify_membership(invitee.id, org.id) is True  # still a member

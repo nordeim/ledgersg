@@ -53,12 +53,10 @@ class TestNoMisleadingBriefsP92:
                 f"misleading-landing closure)"
             )
             assert "CLAUDE.md" in head, (
-                f"{rel_path}'s banner must point at the live briefing "
-                f"(CLAUDE.md)"
+                f"{rel_path}'s banner must point at the live briefing (CLAUDE.md)"
             )
             assert "status_manifest.json" in head, (
-                f"{rel_path}'s banner must point at the live corpus "
-                f"(scripts/status_manifest.json)"
+                f"{rel_path}'s banner must point at the live corpus (scripts/status_manifest.json)"
             )
 
     def test_the_archived_update_plan_carries_the_archive_banner(self):
@@ -95,14 +93,8 @@ class TestNoMisleadingBriefsP92:
                 f"snapshot annotation (the P92 closure)"
             )
         tree_rows = [
-            ln
-            for ln in lines
-            if "AGENT_BRIEF.md" in ln and "Developer Guidelines" in ln
-        ] + [
-            ln
-            for ln in lines
-            if "ACCOMPLISHMENTS.md" in ln and "Project Milestones" in ln
-        ]
+            ln for ln in lines if "AGENT_BRIEF.md" in ln and "Developer Guidelines" in ln
+        ] + [ln for ln in lines if "ACCOMPLISHMENTS.md" in ln and "Project Milestones" in ln]
         assert tree_rows, "README's repo tree must still list the brief family"
         assert all("ARCHIVED 2026-03" in ln for ln in tree_rows), (
             "README's repo tree must annotate the brief family as archived"
@@ -114,14 +106,9 @@ class TestNoMisleadingBriefsP92:
         must be there."""
         pad = (REPO_ROOT / "Project_Architecture_Document.md").read_text()
         lines = pad.splitlines()
-        acc_rows = [
-            ln for ln in lines if "ACCOMPLISHMENTS.md" in ln and "Progress Tracker" in ln
-        ]
-        brief_rows = [
-            ln for ln in lines if "AGENT_BRIEF.md" in ln and "Developer Guidelines" in ln
-        ]
+        acc_rows = [ln for ln in lines if "ACCOMPLISHMENTS.md" in ln and "Progress Tracker" in ln]
+        brief_rows = [ln for ln in lines if "AGENT_BRIEF.md" in ln and "Developer Guidelines" in ln]
         assert acc_rows and brief_rows, "the PAD tree must still list the brief family"
         assert all("ARCHIVED 2026-03" in ln for ln in acc_rows + brief_rows), (
-            "the PAD directory tree must annotate the brief family as "
-            "archived (the P92 closure)"
+            "the PAD directory tree must annotate the brief family as archived (the P92 closure)"
         )

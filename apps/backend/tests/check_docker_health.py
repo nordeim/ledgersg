@@ -218,8 +218,10 @@ def self_test() -> bool:
     if report.exit_code() != EXIT_UNHEALTHY:
         print("self-test FAIL: missing containers must map to exit 1")
         return False
-    print("self-test PASS — the five-service sweep, the exit mapping and "
-          "the daemonless skip all behave")
+    print(
+        "self-test PASS — the five-service sweep, the exit mapping and "
+        "the daemonless skip all behave"
+    )
     return True
 
 

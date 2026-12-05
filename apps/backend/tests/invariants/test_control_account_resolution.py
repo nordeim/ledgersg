@@ -157,17 +157,13 @@ class TestControlAccountResolution:
             "(the old broad ASSET match could return Cash on Hand)"
         )
 
-    def test_posted_sales_invoice_debits_1200_and_credits_2600(
-        self, test_organisation, test_user
-    ):
+    def test_posted_sales_invoice_debits_1200_and_credits_2600(self, test_organisation, test_user):
         _seed_coa(test_organisation.id, gst_registered=True)
         _fy_and_period(test_organisation)
         tax_code = _sr_tax_code(test_organisation)
         invoice = _invoice_with_line(test_organisation, tax_code)
 
-        entry = JournalService.post_invoice(
-            test_organisation.id, invoice, user_id=test_user.id
-        )
+        entry = JournalService.post_invoice(test_organisation.id, invoice, user_id=test_user.id)
 
         lines = list(entry.lines.select_related("account"))
         ar_line = next(ln for ln in lines if "AR for" in ln.description)
@@ -181,9 +177,7 @@ class TestControlAccountResolution:
             f"{gst_line.account.name} (must be 2600 GST Output Tax)"
         )
 
-    def test_non_gst_org_fails_closed_on_gst_lines(
-        self, test_organisation, test_user
-    ):
+    def test_non_gst_org_fails_closed_on_gst_lines(self, test_organisation, test_user):
         """No GST control accounts seeded -> ValidationError, no journal."""
         _seed_coa(test_organisation.id, gst_registered=False)
         _fy_and_period(test_organisation)
@@ -191,13 +185,11 @@ class TestControlAccountResolution:
         invoice = _invoice_with_line(test_organisation, tax_code)
 
         with pytest.raises(ValidationError, match="GST"):
-            JournalService.post_invoice(
-                test_organisation.id, invoice, user_id=test_user.id
-            )
+            JournalService.post_invoice(test_organisation.id, invoice, user_id=test_user.id)
 
-        assert not JournalLine.objects.filter(
-            entry__org_id=test_organisation.id
-        ).exists(), "no journal line may be written when the GL account is unknown"
+        assert not JournalLine.objects.filter(entry__org_id=test_organisation.id).exists(), (
+            "no journal line may be written when the GL account is unknown"
+        )
 
 
 class TestMoneyQuantization:
@@ -239,17 +231,14 @@ class TestMoneyQuantization:
         )
         assert line.gst_amount == Decimal("8.10")
         assert line.total_amount == Decimal("98.10"), (
-            "total must equal line_amount + gst_amount to the cent; got "
-            f"{line.total_amount}"
+            f"total must equal line_amount + gst_amount to the cent; got {line.total_amount}"
         )
 
 
 class TestLineNumbering:
     """P5/H-6: enumerate, never list.index()."""
 
-    def test_duplicate_line_dicts_get_distinct_line_numbers(
-        self, test_organisation, test_user
-    ):
+    def test_duplicate_line_dicts_get_distinct_line_numbers(self, test_organisation, test_user):
         _seed_coa(test_organisation.id, gst_registered=True)
         _fy_and_period(test_organisation)
         cash = Account.objects.get(org=test_organisation, code="1010")
@@ -280,9 +269,7 @@ class TestLineNumbering:
         )
 
         numbers = sorted(
-            JournalLine.objects.filter(entry=entry).values_list(
-                "line_number", flat=True
-            )
+            JournalLine.objects.filter(entry=entry).values_list("line_number", flat=True)
         )
         assert numbers == [1, 2, 3], (
             f"each line needs a distinct sequential number; got {numbers} "

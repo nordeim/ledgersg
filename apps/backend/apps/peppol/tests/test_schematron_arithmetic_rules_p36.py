@@ -148,8 +148,7 @@ class TestArithmeticRulesWired:
         mapped["document_type"] = "CREDIT_NOTE"
         # P37/BE-P37-H1: the honest mapper shape (BR-SG-07 requires the
         # reference on every CreditNote root).
-        mapped["billing_reference"] = {"id": "INV-SGD-P36",
-                                       "issue_date": "2026-11-01"}
+        mapped["billing_reference"] = {"id": "INV-SGD-P36", "issue_date": "2026-11-01"}
         result = _validate_credit_note(_generate_credit_note_xml(mapped))
         assert result["schema_errors"] == []
         assert result["schematron_errors"] == []
@@ -161,8 +160,8 @@ class TestArithmeticRulesWired:
         RED on the base tree: is_valid is True today."""
         xml = _generate_invoice_xml(_sgd_invoice_mapped_data())
         tampered = xml.replace(
-            "<cbc:TaxInclusiveAmount currencyID=\"SGD\">1090.00",
-            "<cbc:TaxInclusiveAmount currencyID=\"SGD\">1590.00",
+            '<cbc:TaxInclusiveAmount currencyID="SGD">1090.00',
+            '<cbc:TaxInclusiveAmount currencyID="SGD">1590.00',
         )
         assert tampered != xml, "fixture sanity: the tamper must apply"
 
@@ -177,16 +176,17 @@ class TestArithmeticRulesWired:
         LineExtensionAmount) must fail with BR-CO-10 named."""
         xml = _generate_invoice_xml(_sgd_invoice_mapped_data())
         tampered = xml.replace(
-            "<cbc:LineExtensionAmount currencyID=\"SGD\">1000.00"
+            '<cbc:LineExtensionAmount currencyID="SGD">1000.00'
             "</cbc:LineExtensionAmount>\n            <cbc:InvoicedQuantity",
-            "<cbc:LineExtensionAmount currencyID=\"SGD\">3000.00"
+            '<cbc:LineExtensionAmount currencyID="SGD">3000.00'
             "</cbc:LineExtensionAmount>\n            <cbc:InvoicedQuantity",
         )
         if tampered == xml:
             # the line-level element (first occurrence) — target it directly
             tampered = xml.replace(
-                "<cbc:LineExtensionAmount currencyID=\"SGD\">1000.00",
-                "<cbc:LineExtensionAmount currencyID=\"SGD\">3000.00", 1
+                '<cbc:LineExtensionAmount currencyID="SGD">1000.00',
+                '<cbc:LineExtensionAmount currencyID="SGD">3000.00',
+                1,
             )
         assert tampered != xml, "fixture sanity: the tamper must apply"
 
@@ -197,8 +197,8 @@ class TestArithmeticRulesWired:
     def test_tampered_payable_fails_br_co_16(self):
         xml = _generate_invoice_xml(_sgd_invoice_mapped_data())
         tampered = xml.replace(
-            "<cbc:PayableAmount currencyID=\"SGD\">1090.00",
-            "<cbc:PayableAmount currencyID=\"SGD\">1080.00",
+            '<cbc:PayableAmount currencyID="SGD">1090.00',
+            '<cbc:PayableAmount currencyID="SGD">1080.00',
         )
         assert tampered != xml, "fixture sanity: the tamper must apply"
 
@@ -209,8 +209,8 @@ class TestArithmeticRulesWired:
     def test_tampered_tax_exclusive_fails_br_co_13(self):
         xml = _generate_invoice_xml(_sgd_invoice_mapped_data())
         tampered = xml.replace(
-            "<cbc:TaxExclusiveAmount currencyID=\"SGD\">1000.00",
-            "<cbc:TaxExclusiveAmount currencyID=\"SGD\">1100.00",
+            '<cbc:TaxExclusiveAmount currencyID="SGD">1000.00',
+            '<cbc:TaxExclusiveAmount currencyID="SGD">1100.00',
         )
         assert tampered != xml, "fixture sanity: the tamper must apply"
 
@@ -243,12 +243,10 @@ class TestArithmeticRulesWired:
 class TestArithmeticRuleEdges:
     """The edge cases the XPath-1.0 formulation must survive."""
 
-    def _synthetic_invoice_xml(
-        self, lines: list, totals: dict, tax_total: str
-    ) -> str:
+    def _synthetic_invoice_xml(self, lines: list, totals: dict, tax_total: str) -> str:
         line_xml = "".join(
             f"<cac:InvoiceLine><cbc:ID>{i + 1}</cbc:ID>"
-            f"<cbc:LineExtensionAmount currencyID=\"SGD\">{amount}"
+            f'<cbc:LineExtensionAmount currencyID="SGD">{amount}'
             f"</cbc:LineExtensionAmount></cac:InvoiceLine>"
             for i, amount in enumerate(lines)
         )
@@ -262,10 +260,10 @@ class TestArithmeticRuleEdges:
             "<cbc:DocumentCurrencyCode>SGD</cbc:DocumentCurrencyCode>"
             f"{line_xml}"
             "<cac:LegalMonetaryTotal>"
-            f"<cbc:LineExtensionAmount currencyID=\"SGD\">{totals['le']}</cbc:LineExtensionAmount>"
-            f"<cbc:TaxExclusiveAmount currencyID=\"SGD\">{totals['te']}</cbc:TaxExclusiveAmount>"
-            f"<cbc:TaxInclusiveAmount currencyID=\"SGD\">{totals['ti']}</cbc:TaxInclusiveAmount>"
-            f"<cbc:PayableAmount currencyID=\"SGD\">{totals['pa']}</cbc:PayableAmount>"
+            f'<cbc:LineExtensionAmount currencyID="SGD">{totals["le"]}</cbc:LineExtensionAmount>'
+            f'<cbc:TaxExclusiveAmount currencyID="SGD">{totals["te"]}</cbc:TaxExclusiveAmount>'
+            f'<cbc:TaxInclusiveAmount currencyID="SGD">{totals["ti"]}</cbc:TaxInclusiveAmount>'
+            f'<cbc:PayableAmount currencyID="SGD">{totals["pa"]}</cbc:PayableAmount>'
             "</cac:LegalMonetaryTotal>"
             f"{tax_total}"
             "</Invoice>"
@@ -300,16 +298,16 @@ class TestArithmeticRuleEdges:
         consistent = self._synthetic_invoice_xml(
             ["100.00"], {"le": "100.00", "te": "100.00", "ti": "109.00", "pa": "100.00"}, tax
         ).replace(
-            "<cbc:PayableAmount currencyID=\"SGD\">100.00",
-            "<cbc:PrepaidAmount currencyID=\"SGD\">9.00</cbc:PrepaidAmount>"
-            "<cbc:PayableAmount currencyID=\"SGD\">100.00",
+            '<cbc:PayableAmount currencyID="SGD">100.00',
+            '<cbc:PrepaidAmount currencyID="SGD">9.00</cbc:PrepaidAmount>'
+            '<cbc:PayableAmount currencyID="SGD">100.00',
         )
         result = _validate_invoice(consistent)
         assert result["schematron_errors"] == [], result["schematron_errors"]
 
         drifted = consistent.replace(
-            "<cbc:PayableAmount currencyID=\"SGD\">100.00</cbc:PayableAmount>",
-            "<cbc:PayableAmount currencyID=\"SGD\">99.00</cbc:PayableAmount>",
+            '<cbc:PayableAmount currencyID="SGD">100.00</cbc:PayableAmount>',
+            '<cbc:PayableAmount currencyID="SGD">99.00</cbc:PayableAmount>',
         )
         result2 = _validate_invoice(drifted)
         assert result2["is_valid"] is False

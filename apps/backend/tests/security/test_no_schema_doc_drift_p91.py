@@ -30,11 +30,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = BACKEND_ROOT / "database_schema.sql"
 REPO_ROOT = BACKEND_ROOT.parent.parent
 DEPLOYMENT = REPO_ROOT / "docs" / "DEPLOYMENT.md"
-RUNBOOK = (
-    REPO_ROOT
-    / "docs"
-    / "ledgersg-dev-sandbox-setup-and-configation_SKILL.md"
-)
+RUNBOOK = REPO_ROOT / "docs" / "ledgersg-dev-sandbox-setup-and-configation_SKILL.md"
 
 DOMAIN_SCHEMAS = ("core", "coa", "gst", "journal", "invoicing", "banking", "audit")
 _SCHEMA_ALT = "|".join(DOMAIN_SCHEMAS)
@@ -57,9 +53,7 @@ def runbook_sql() -> str:
 
 def _latest_changelog_version(sql: str) -> str:
     """The latest vX.Y.Z dated row in the schema file's VERSION CHANGELOG."""
-    versions = re.findall(
-        r"^-- v(\d+\.\d+\.\d+) \(\d{4}-\d{2}-\d{2}\)", sql, re.M
-    )
+    versions = re.findall(r"^-- v(\d+\.\d+\.\d+) \(\d{4}-\d{2}-\d{2}\)", sql, re.M)
     assert versions, "the VERSION CHANGELOG must carry dated vX.Y.Z rows"
     return max(versions, key=lambda v: tuple(int(p) for p in v.split(".")))
 
@@ -68,16 +62,8 @@ def _derived_information_schema_count(sql: str) -> int:
     """The fresh-load count the §4/§3 verify queries print: the CREATE
     TABLE statements in the seven domain schemas (the §15b/§15c framework
     tables are public.-prefixed and excluded) + the domain views."""
-    tables = len(
-        re.findall(
-            rf"^CREATE TABLE (?:IF NOT EXISTS )?({_SCHEMA_ALT})\.", sql, re.M
-        )
-    )
-    views = len(
-        re.findall(
-            rf"CREATE (?:OR REPLACE )?VIEW ({_SCHEMA_ALT})\.", sql
-        )
-    )
+    tables = len(re.findall(rf"^CREATE TABLE (?:IF NOT EXISTS )?({_SCHEMA_ALT})\.", sql, re.M))
+    views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({_SCHEMA_ALT})\.", sql))
     return tables + views
 
 
@@ -89,9 +75,7 @@ def _section(text: str, start: str, end: str) -> str:
 
 @pytest.mark.django_db
 class TestSchemaDocDriftP91:
-    def test_deployment_section4_verify_comment_matches_the_prose(
-        self, deployment_sql, schema_sql
-    ):
+    def test_deployment_section4_verify_comment_matches_the_prose(self, deployment_sql, schema_sql):
         """DEPLOYMENT §4's verify comment must carry the DERIVED count —
         the P89 prose says "= 31" while the code-block comment still said
         "# 30" (the prose edit missed the comment; measured live: the
@@ -112,9 +96,7 @@ class TestSchemaDocDriftP91:
         changelog's LATEST version — the P89 §20 (v1.2.5) step was never
         added, so a production host following §13 verbatim has no
         documented path to the email_invitation table."""
-        section = _section(
-            deployment_sql, "## 13. Updating an existing deployment", "## 14."
-        )
+        section = _section(deployment_sql, "## 13. Updating an existing deployment", "## 14.")
         latest = _latest_changelog_version(schema_sql)
         assert latest in section, (
             f"DEPLOYMENT §13's upgrade ladder must document the step to "
@@ -122,9 +104,7 @@ class TestSchemaDocDriftP91:
             f"a host on the prior version has no documented upgrade path"
         )
 
-    def test_sandbox_runbook_section3_counts_match_the_schema(
-        self, runbook_sql, schema_sql
-    ):
+    def test_sandbox_runbook_section3_counts_match_the_schema(self, runbook_sql, schema_sql):
         """The sandbox runbook's §3 verification comments must carry the
         live numbers (the query prints 31 objects / 103 policies on a
         v1.2.5 load) — the stale 30/99 pair sends a fresh-host operator
@@ -145,13 +125,9 @@ class TestSchemaDocDriftP91:
         assert "# 30" not in section.replace(f"# {derived}", ""), (
             "the runbook §3 must not carry the stale # 30 comment"
         )
-        assert "# 99" not in section, (
-            "the runbook §3 must not carry the stale # 99 comment"
-        )
+        assert "# 99" not in section, "the runbook §3 must not carry the stale # 99 comment"
 
-    def test_sandbox_runbook_convention6_names_the_live_policy_count(
-        self, runbook_sql
-    ):
+    def test_sandbox_runbook_convention6_names_the_live_policy_count(self, runbook_sql):
         """§0 convention 6 is the runbook's own "verify after every load"
         doctrine — it must name the LIVE policy count (103 post-P89
         §17b), not the P17-era 99."""

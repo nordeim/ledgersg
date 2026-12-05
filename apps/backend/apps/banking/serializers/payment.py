@@ -95,10 +95,7 @@ class PaymentAllocationInputSerializer(serializers.Serializer):
         allocatable_statuses = ("APPROVED", "SENT", "PARTIALLY_PAID", "OVERDUE")
         if document.status not in allocatable_statuses:
             raise serializers.ValidationError(
-                _(
-                    "Document must be APPROVED, SENT, PARTIALLY_PAID or OVERDUE "
-                    "before allocation."
-                )
+                _("Document must be APPROVED, SENT, PARTIALLY_PAID or OVERDUE before allocation.")
             )
 
         return value

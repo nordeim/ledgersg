@@ -42,16 +42,28 @@ def _make_user_org():
         gst_registered=False,
     )
     role = Role.objects.create(
-        org=org, name="Owner", description="owner",
-        can_view_reports=True, can_manage_org=True,
-        can_create_invoices=True, can_approve_invoices=True,
-        can_void_invoices=True, can_create_journals=True,
-        can_manage_banking=True, can_file_gst=True,
-        can_manage_users=True, can_manage_coa=True, can_export_data=True,
+        org=org,
+        name="Owner",
+        description="owner",
+        can_view_reports=True,
+        can_manage_org=True,
+        can_create_invoices=True,
+        can_approve_invoices=True,
+        can_void_invoices=True,
+        can_create_journals=True,
+        can_manage_banking=True,
+        can_file_gst=True,
+        can_manage_users=True,
+        can_manage_coa=True,
+        can_export_data=True,
     )
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=date.today(), accepted_at=date.today(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=date.today(),
+        accepted_at=date.today(),
     )
     return user, org
 
@@ -65,8 +77,17 @@ def _client(user):
     return client
 
 
-def _doc(org, contact, number, issue, due, doc_type="SALES_INVOICE",
-         status="APPROVED", total="109.0000", paid="0.0000"):
+def _doc(
+    org,
+    contact,
+    number,
+    issue,
+    due,
+    doc_type="SALES_INVOICE",
+    status="APPROVED",
+    total="109.0000",
+    paid="0.0000",
+):
     return InvoiceDocument.objects.create(
         org=org,
         document_type=doc_type,
@@ -103,27 +124,31 @@ class TestAgedReportsP8:
             org=org, contact_type="CUSTOMER", name="Gamma", is_customer=True, is_active=True
         )
 
-        _doc(org, alpha, "INV-A1", date(2024, 3, 1), date(2024, 4, 15))          # current
-        _doc(org, beta, "INV-B1", date(2024, 2, 1), date(2024, 3, 1))            # 1-30
-        _doc(org, beta, "INV-B2", date(2024, 1, 1), date(2024, 1, 31))           # 31-60
-        _doc(org, gamma, "INV-G1", date(2023, 12, 1), date(2024, 1, 5))         # 61-90
-        _doc(org, gamma, "INV-G2", date(2023, 11, 1), date(2023, 11, 30))        # 90+
-        _doc(org, alpha, "INV-A2", date(2024, 3, 1), date(2024, 4, 15),
-             status="PAID", total="50.0000", paid="50.0000")                     # excluded
-        _doc(org, alpha, "INV-A3", date(2024, 3, 1), date(2024, 4, 15),
-             status="DRAFT")                                                     # excluded
+        _doc(org, alpha, "INV-A1", date(2024, 3, 1), date(2024, 4, 15))  # current
+        _doc(org, beta, "INV-B1", date(2024, 2, 1), date(2024, 3, 1))  # 1-30
+        _doc(org, beta, "INV-B2", date(2024, 1, 1), date(2024, 1, 31))  # 31-60
+        _doc(org, gamma, "INV-G1", date(2023, 12, 1), date(2024, 1, 5))  # 61-90
+        _doc(org, gamma, "INV-G2", date(2023, 11, 1), date(2023, 11, 30))  # 90+
+        _doc(
+            org,
+            alpha,
+            "INV-A2",
+            date(2024, 3, 1),
+            date(2024, 4, 15),
+            status="PAID",
+            total="50.0000",
+            paid="50.0000",
+        )  # excluded
+        _doc(org, alpha, "INV-A3", date(2024, 3, 1), date(2024, 4, 15), status="DRAFT")  # excluded
         # partially paid: outstanding 59 of 109, current bucket
-        _doc(org, alpha, "INV-A4", date(2024, 3, 1), date(2024, 4, 15),
-             paid="50.0000")
+        _doc(org, alpha, "INV-A4", date(2024, 3, 1), date(2024, 4, 15), paid="50.0000")
         return user, org, alpha, beta, gamma
 
     def test_receivables_buckets_per_contact(self):
         user, org, alpha, beta, gamma = self._fixture()
         client = _client(user)
 
-        response = client.get(
-            self.url(org, type="receivables", as_at="2024-03-31")
-        )
+        response = client.get(self.url(org, type="receivables", as_at="2024-03-31"))
         assert response.status_code == status.HTTP_200_OK, response.data
         data = response.data
 
@@ -153,13 +178,17 @@ class TestAgedReportsP8:
         supplier = Contact.objects.create(
             org=org, contact_type="SUPPLIER", name="Alpha", is_supplier=True, is_active=True
         )
-        _doc(org, supplier, "BILL-S1", date(2023, 11, 1), date(2023, 11, 30),
-             doc_type="PURCHASE_INVOICE")
+        _doc(
+            org,
+            supplier,
+            "BILL-S1",
+            date(2023, 11, 1),
+            date(2023, 11, 30),
+            doc_type="PURCHASE_INVOICE",
+        )
         client = _client(user)
 
-        response = client.get(
-            self.url(org, type="payables", as_at="2024-03-31")
-        )
+        response = client.get(self.url(org, type="payables", as_at="2024-03-31"))
         assert response.status_code == status.HTTP_200_OK, response.data
         rows = {row["contact_name"]: row for row in response.data["results"]}
         assert set(rows) == {"Alpha"}, rows.keys()
@@ -183,14 +212,19 @@ class TestAgedReportsP8:
         limited = AppUser.objects.create(
             id=uuid.uuid4(),
             email=f"limited_{uuid.uuid4().hex[:8]}@example.com",
-            full_name="Limited", is_active=True,
+            full_name="Limited",
+            is_active=True,
         )
         limited_role = Role.objects.create(
             org=org, name="Viewer", description="v", can_view_reports=False
         )
         UserOrganisation.objects.create(
-            user=limited, org=org, role=limited_role, is_default=True,
-            invited_at=date.today(), accepted_at=date.today(),
+            user=limited,
+            org=org,
+            role=limited_role,
+            is_default=True,
+            invited_at=date.today(),
+            accepted_at=date.today(),
         )
         client = _client(limited)
         response = client.get(self.url(org, type="receivables"))
@@ -211,19 +245,18 @@ class TestAgedAsAtBoundP9:
         user, org = _make_user_org()
         client = _client(user)
         contact = Contact.objects.create(
-            org=org, contact_type="CUSTOMER", name="AsAt Customer",
-            is_customer=True, is_active=True,
+            org=org,
+            contact_type="CUSTOMER",
+            name="AsAt Customer",
+            is_customer=True,
+            is_active=True,
         )
         # One document in force before the as-at date…
-        _doc(org, contact, "INV-ASAT-1",
-             issue=date(2024, 6, 1), due=date(2024, 7, 1))
+        _doc(org, contact, "INV-ASAT-1", issue=date(2024, 6, 1), due=date(2024, 7, 1))
         # …and one issued AFTER it.
-        _doc(org, contact, "INV-ASAT-2",
-             issue=date(2025, 6, 1), due=date(2025, 7, 1))
+        _doc(org, contact, "INV-ASAT-2", issue=date(2025, 6, 1), due=date(2025, 7, 1))
 
-        response = client.get(
-            f"/api/v1/{org.id}/reports/aged/?type=receivables&as_at=2024-12-31"
-        )
+        response = client.get(f"/api/v1/{org.id}/reports/aged/?type=receivables&as_at=2024-12-31")
 
         assert response.status_code == status.HTTP_200_OK, response.data
         results = response.data["results"]
@@ -235,17 +268,16 @@ class TestAgedAsAtBoundP9:
         user, org = _make_user_org()
         client = _client(user)
         contact = Contact.objects.create(
-            org=org, contact_type="CUSTOMER", name="AsAt Customer 2",
-            is_customer=True, is_active=True,
+            org=org,
+            contact_type="CUSTOMER",
+            name="AsAt Customer 2",
+            is_customer=True,
+            is_active=True,
         )
-        _doc(org, contact, "INV-ASAT-3",
-             issue=date(2024, 6, 1), due=date(2024, 7, 1))
-        _doc(org, contact, "INV-ASAT-4",
-             issue=date(2025, 6, 1), due=date(2025, 7, 1))
+        _doc(org, contact, "INV-ASAT-3", issue=date(2024, 6, 1), due=date(2024, 7, 1))
+        _doc(org, contact, "INV-ASAT-4", issue=date(2025, 6, 1), due=date(2025, 7, 1))
 
-        response = client.get(
-            f"/api/v1/{org.id}/reports/aged/?type=receivables&as_at=2026-11-22"
-        )
+        response = client.get(f"/api/v1/{org.id}/reports/aged/?type=receivables&as_at=2026-11-22")
 
         assert response.status_code == status.HTTP_200_OK, response.data
         results = response.data["results"]

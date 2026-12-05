@@ -57,9 +57,7 @@ DATABASES = {
         **DATABASES["default"],
         "NAME": os.environ.get("DB_NAME", "test_ledgersg_dev"),
         "USER": config("DB_USER", default="ledgersg"),
-        "PASSWORD": config(
-            "DB_PASSWORD", default="ledgersg_secret_to_change"
-        ),
+        "PASSWORD": config("DB_PASSWORD", default="ledgersg_secret_to_change"),
         "HOST": config("DB_HOST", default="localhost"),
         "PORT": config("DB_PORT", default="5432"),
         # pytest uses exactly the database named above (SQL-First: pytest-django

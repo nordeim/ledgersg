@@ -43,6 +43,5 @@ def test_no_naive_today_in_production_code():
 
     assert not offenders, (
         "Naive 'today' calls in production code — use timezone.localdate() "
-        "(TIME_ZONE=Asia/Singapore vs UTC containers; P13/B-6):\n  "
-        + "\n  ".join(offenders)
+        "(TIME_ZONE=Asia/Singapore vs UTC containers; P13/B-6):\n  " + "\n  ".join(offenders)
     )

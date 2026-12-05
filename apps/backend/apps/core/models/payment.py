@@ -27,47 +27,40 @@ class Payment(TenantModel):
         ("OTHER", "Other"),
     ]
 
-    payment_type = models.CharField(
-        max_length=15, db_column="payment_type",
-        choices=PAYMENT_TYPES
-    )
+    payment_type = models.CharField(max_length=15, db_column="payment_type", choices=PAYMENT_TYPES)
     payment_number = models.CharField(max_length=30, db_column="payment_number")
     payment_date = models.DateField(db_column="payment_date")
 
     # Parties
-    contact = models.ForeignKey(
-        "Contact", on_delete=models.RESTRICT,
-        db_column="contact_id"
-    )
+    contact = models.ForeignKey("Contact", on_delete=models.RESTRICT, db_column="contact_id")
     bank_account = models.ForeignKey(
-        "BankAccount", on_delete=models.RESTRICT,
-        db_column="bank_account_id"
+        "BankAccount", on_delete=models.RESTRICT, db_column="bank_account_id"
     )
 
     # Amount
     currency = models.CharField(max_length=3, default="SGD", db_column="currency")
     exchange_rate = models.DecimalField(
-        max_digits=12, decimal_places=6, default=1.000000,
-        db_column="exchange_rate"
+        max_digits=12, decimal_places=6, default=1.000000, db_column="exchange_rate"
     )
     amount = models.DecimalField(max_digits=19, decimal_places=4, db_column="amount")
     base_amount = models.DecimalField(max_digits=19, decimal_places=4, db_column="base_amount")
     fx_gain_loss = models.DecimalField(
-        max_digits=19, decimal_places=4, default=0,
-        db_column="fx_gain_loss"
+        max_digits=19, decimal_places=4, default=0, db_column="fx_gain_loss"
     )
 
     # Payment Method
     payment_method = models.CharField(
-        max_length=20, default="BANK_TRANSFER",
-        db_column="payment_method", choices=PAYMENT_METHODS
+        max_length=20, default="BANK_TRANSFER", db_column="payment_method", choices=PAYMENT_METHODS
     )
     payment_reference = models.CharField(max_length=100, blank=True, db_column="payment_reference")
 
     # Journal Link
     journal_entry = models.ForeignKey(
-        "JournalEntry", null=True, blank=True,
-        on_delete=models.SET_NULL, db_column="journal_entry_id"
+        "JournalEntry",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        db_column="journal_entry_id",
     )
 
     # Status

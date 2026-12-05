@@ -39,12 +39,19 @@ def _org_with_banker():
         uen=f"T{uuid.uuid4().hex[:9].upper()}",
     )
     role = Role.objects.create(
-        org=org, name="Owner", description="o",
-        can_manage_banking=True, can_manage_org=True,
+        org=org,
+        name="Owner",
+        description="o",
+        can_manage_banking=True,
+        can_manage_org=True,
     )
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=date.today(), accepted_at=date.today(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=date.today(),
+        accepted_at=date.today(),
     )
     return user, org
 

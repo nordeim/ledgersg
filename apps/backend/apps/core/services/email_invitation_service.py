@@ -72,9 +72,7 @@ def _hash_token(token: str) -> str:
 def _load_invitation(invitation_id: UUID | str, org: Organisation) -> EmailInvitation:
     """Fetch an invitation scoped to the org (404 typed on a miss)."""
     try:
-        return EmailInvitation.objects.select_related("org", "role").get(
-            id=invitation_id, org=org
-        )
+        return EmailInvitation.objects.select_related("org", "role").get(id=invitation_id, org=org)
     except EmailInvitation.DoesNotExist as exc:
         raise ResourceNotFound(
             f"Invitation {invitation_id} not found in this organisation"
@@ -117,7 +115,9 @@ def _deliver_invitation_email(
     message.send()
     logger.info(
         "email_invitation_delivered: org=%s email=%s invitation=%s",
-        org.id, invitation.email, invitation.id,
+        org.id,
+        invitation.email,
+        invitation.id,
     )
 
 
@@ -204,7 +204,11 @@ def invite_unregistered(
 
     logger.info(
         "email_invitation_create: org=%s email=%s invited_by=%s role=%s expires=%s",
-        org.id, normalised, invited_by.id, role.id, invitation.expires_at,
+        org.id,
+        normalised,
+        invited_by.id,
+        role.id,
+        invitation.expires_at,
     )
     return invitation
 
@@ -234,13 +238,9 @@ def claim(token: str, user: AppUser) -> UserOrganisation:
         ) from exc
 
     if invitation.revoked_at is not None:
-        raise ValidationError(
-            "This invitation was withdrawn", code="invitation_revoked"
-        )
+        raise ValidationError("This invitation was withdrawn", code="invitation_revoked")
     if invitation.expires_at <= timezone.now():
-        raise ValidationError(
-            "This invitation has expired", code="invitation_expired"
-        )
+        raise ValidationError("This invitation has expired", code="invitation_expired")
     if invitation.accepted_at is not None:
         raise DuplicateResource(
             "This invitation has already been claimed",
@@ -288,7 +288,9 @@ def claim(token: str, user: AppUser) -> UserOrganisation:
     )
     logger.info(
         "email_invitation_claim: org=%s user=%s invitation=%s",
-        org.id, user.id, invitation.id,
+        org.id,
+        user.id,
+        invitation.id,
     )
     return membership
 
@@ -303,13 +305,9 @@ def withdraw(org: Organisation, invitation_id: UUID) -> EmailInvitation:
     """
     invitation = _load_invitation(invitation_id, org)
     if not invitation.is_outstanding:
-        raise ResourceNotFound(
-            f"Invitation {invitation_id} is no longer outstanding"
-        )
+        raise ResourceNotFound(f"Invitation {invitation_id} is no longer outstanding")
 
     invitation.revoked_at = timezone.now()
     invitation.save(update_fields=["revoked_at", "updated_at"])
-    logger.info(
-        "email_invitation_withdraw: org=%s invitation=%s", org.id, invitation.id
-    )
+    logger.info("email_invitation_withdraw: org=%s invitation=%s", org.id, invitation.id)
     return invitation

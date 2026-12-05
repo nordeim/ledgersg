@@ -54,16 +54,28 @@ def _make_user_org():
         gst_registered=False,
     )
     role = Role.objects.create(
-        org=org, name="Owner", description="owner",
-        can_view_reports=True, can_manage_org=True,
-        can_create_invoices=True, can_approve_invoices=True,
-        can_void_invoices=True, can_create_journals=True,
-        can_manage_banking=True, can_file_gst=True,
-        can_manage_users=True, can_manage_coa=True, can_export_data=True,
+        org=org,
+        name="Owner",
+        description="owner",
+        can_view_reports=True,
+        can_manage_org=True,
+        can_create_invoices=True,
+        can_approve_invoices=True,
+        can_void_invoices=True,
+        can_create_journals=True,
+        can_manage_banking=True,
+        can_file_gst=True,
+        can_manage_users=True,
+        can_manage_coa=True,
+        can_export_data=True,
     )
     UserOrganisation.objects.create(
-        user=user, org=org, role=role, is_default=True,
-        invited_at=date.today(), accepted_at=date.today(),
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=date.today(),
+        accepted_at=date.today(),
     )
     return user, org
 
@@ -77,9 +89,18 @@ def _client(user):
     return client
 
 
-def _doc(org, contact, number, issue, due, doc_type="SALES_INVOICE",
-         status="APPROVED", total="109.0000", paid="0.0000",
-         related=None):
+def _doc(
+    org,
+    contact,
+    number,
+    issue,
+    due,
+    doc_type="SALES_INVOICE",
+    status="APPROVED",
+    total="109.0000",
+    paid="0.0000",
+    related=None,
+):
     return InvoiceDocument.objects.create(
         org=org,
         document_type=doc_type,
@@ -109,8 +130,7 @@ class TestAgedReceivablesNettingP47:
         alpha = Contact.objects.create(
             org=org, contact_type="CUSTOMER", name="Alpha", is_customer=True, is_active=True
         )
-        invoice = _doc(org, alpha, "INV-A1", date(2024, 3, 1), date(2024, 4, 15),
-                       total="1090.0000")
+        invoice = _doc(org, alpha, "INV-A1", date(2024, 3, 1), date(2024, 4, 15), total="1090.0000")
         return user, org, alpha, invoice
 
     def test_approved_cn_nets_against_its_original_invoice(self):
@@ -118,8 +138,16 @@ class TestAgedReceivablesNettingP47:
         invoice — outstanding 1,090.00 − 272.50 = 817.50, in the
         ORIGINAL's bucket (current at as_at 2024-03-31)."""
         user, org, alpha, invoice = self._fixture()
-        _doc(org, alpha, "CN-1", date(2024, 3, 10), date(2024, 4, 15),
-             doc_type="SALES_CREDIT_NOTE", total="272.5000", related=invoice)
+        _doc(
+            org,
+            alpha,
+            "CN-1",
+            date(2024, 3, 10),
+            date(2024, 4, 15),
+            doc_type="SALES_CREDIT_NOTE",
+            total="272.5000",
+            related=invoice,
+        )
 
         report = get_aged_report(org.id, "receivables", date(2024, 3, 31))
 
@@ -138,8 +166,16 @@ class TestAgedReceivablesNettingP47:
         receivables nets identically (the aged docstring's own contract —
         the two surfaces reconcile on the same books)."""
         user, org, alpha, invoice = self._fixture()
-        _doc(org, alpha, "CN-1", date(2024, 3, 10), date(2024, 4, 15),
-             doc_type="SALES_CREDIT_NOTE", total="272.5000", related=invoice)
+        _doc(
+            org,
+            alpha,
+            "CN-1",
+            date(2024, 3, 10),
+            date(2024, 4, 15),
+            doc_type="SALES_CREDIT_NOTE",
+            total="272.5000",
+            related=invoice,
+        )
 
         service = DashboardService()
         result = service.query_outstanding_receivables(str(org.id))
@@ -152,20 +188,42 @@ class TestAgedReceivablesNettingP47:
         a negative bucket never appears."""
         user, org, alpha, invoice = self._fixture()
         # the fixture's CN against INV-A1: 1,090 − 272.50 = 817.50
-        _doc(org, alpha, "CN-1", date(2024, 3, 10), date(2024, 4, 15),
-             doc_type="SALES_CREDIT_NOTE", total="272.5000", related=invoice)
+        _doc(
+            org,
+            alpha,
+            "CN-1",
+            date(2024, 3, 10),
+            date(2024, 4, 15),
+            doc_type="SALES_CREDIT_NOTE",
+            total="272.5000",
+            related=invoice,
+        )
         # a second partially paid invoice: outstanding 590 of 1,090
-        _doc(org, alpha, "INV-A1-P", date(2024, 3, 1), date(2024, 4, 15),
-             total="1090.0000", paid="500.0000")
+        _doc(
+            org,
+            alpha,
+            "INV-A1-P",
+            date(2024, 3, 1),
+            date(2024, 4, 15),
+            total="1090.0000",
+            paid="500.0000",
+        )
         # over-netting pair: 1,000 against an invoice whose outstanding
         # is only 100 — floored at 0, the row disappears
         beta = Contact.objects.create(
             org=org, contact_type="CUSTOMER", name="Beta", is_customer=True, is_active=True
         )
-        small = _doc(org, beta, "INV-B1", date(2024, 3, 1), date(2024, 4, 15),
-                     total="100.0000")
-        _doc(org, beta, "CN-2", date(2024, 3, 10), date(2024, 4, 15),
-             doc_type="SALES_CREDIT_NOTE", total="1000.0000", related=small)
+        small = _doc(org, beta, "INV-B1", date(2024, 3, 1), date(2024, 4, 15), total="100.0000")
+        _doc(
+            org,
+            beta,
+            "CN-2",
+            date(2024, 3, 10),
+            date(2024, 4, 15),
+            doc_type="SALES_CREDIT_NOTE",
+            total="1000.0000",
+            related=small,
+        )
 
         report = get_aged_report(org.id, "receivables", date(2024, 3, 31))
 
@@ -180,8 +238,16 @@ class TestAgedReceivablesNettingP47:
         CN issued after the statement date did not reduce the receivable
         at that date (the historical statement stays historical)."""
         user, org, alpha, invoice = self._fixture()
-        _doc(org, alpha, "CN-1", date(2024, 4, 5), date(2024, 4, 15),
-             doc_type="SALES_CREDIT_NOTE", total="272.5000", related=invoice)
+        _doc(
+            org,
+            alpha,
+            "CN-1",
+            date(2024, 4, 5),
+            date(2024, 4, 15),
+            doc_type="SALES_CREDIT_NOTE",
+            total="272.5000",
+            related=invoice,
+        )
 
         report = get_aged_report(org.id, "receivables", date(2024, 3, 31))
 
@@ -193,12 +259,28 @@ class TestAgedReceivablesNettingP47:
     def test_void_and_draft_cns_never_net(self):
         """(v) Only posted CNs net — VOID and DRAFT change nothing."""
         user, org, alpha, invoice = self._fixture()
-        _doc(org, alpha, "CN-VOID", date(2024, 3, 10), date(2024, 4, 15),
-             doc_type="SALES_CREDIT_NOTE", total="272.5000",
-             status="VOID", related=invoice)
-        _doc(org, alpha, "CN-DRAFT", date(2024, 3, 10), date(2024, 4, 15),
-             doc_type="SALES_CREDIT_NOTE", total="100.0000",
-             status="DRAFT", related=invoice)
+        _doc(
+            org,
+            alpha,
+            "CN-VOID",
+            date(2024, 3, 10),
+            date(2024, 4, 15),
+            doc_type="SALES_CREDIT_NOTE",
+            total="272.5000",
+            status="VOID",
+            related=invoice,
+        )
+        _doc(
+            org,
+            alpha,
+            "CN-DRAFT",
+            date(2024, 3, 10),
+            date(2024, 4, 15),
+            doc_type="SALES_CREDIT_NOTE",
+            total="100.0000",
+            status="DRAFT",
+            related=invoice,
+        )
 
         report = get_aged_report(org.id, "receivables", date(2024, 3, 31))
         assert report["results"][0]["outstanding_total"] == "1090.0000"
@@ -207,9 +289,17 @@ class TestAgedReceivablesNettingP47:
         """(vi) A CN with amount_paid (applied) nets only its unapplied
         remainder — total 272.50, applied 100 → nets 172.50."""
         user, org, alpha, invoice = self._fixture()
-        _doc(org, alpha, "CN-1", date(2024, 3, 10), date(2024, 4, 15),
-             doc_type="SALES_CREDIT_NOTE", total="272.5000",
-             paid="100.0000", related=invoice)
+        _doc(
+            org,
+            alpha,
+            "CN-1",
+            date(2024, 3, 10),
+            date(2024, 4, 15),
+            doc_type="SALES_CREDIT_NOTE",
+            total="272.5000",
+            paid="100.0000",
+            related=invoice,
+        )
 
         report = get_aged_report(org.id, "receivables", date(2024, 3, 31))
         assert report["results"][0]["outstanding_total"] == "917.5000"
@@ -224,15 +314,30 @@ class TestAgedPayablesNettingP47:
         supplier = Contact.objects.create(
             org=org, contact_type="SUPPLIER", name="Supplier Co", is_supplier=True, is_active=True
         )
-        bill = _doc(org, supplier, "BILL-1", date(2024, 3, 1), date(2024, 4, 15),
-                    doc_type="PURCHASE_INVOICE", total="1090.0000")
+        bill = _doc(
+            org,
+            supplier,
+            "BILL-1",
+            date(2024, 3, 1),
+            date(2024, 4, 15),
+            doc_type="PURCHASE_INVOICE",
+            total="1090.0000",
+        )
         return user, org, supplier, bill
 
     def test_purchase_cn_nets_the_aged_payables(self):
         """(vii-a) The aged payables row nets the purchase CN."""
         user, org, supplier, bill = self._fixture()
-        _doc(org, supplier, "PCN-1", date(2024, 3, 10), date(2024, 4, 15),
-             doc_type="PURCHASE_CREDIT_NOTE", total="272.5000", related=bill)
+        _doc(
+            org,
+            supplier,
+            "PCN-1",
+            date(2024, 3, 10),
+            date(2024, 4, 15),
+            doc_type="PURCHASE_CREDIT_NOTE",
+            total="272.5000",
+            related=bill,
+        )
 
         report = get_aged_report(org.id, "payables", date(2024, 3, 31))
 
@@ -243,8 +348,16 @@ class TestAgedPayablesNettingP47:
     def test_purchase_cn_nets_the_dashboard_payables(self):
         """(vii-b) The dashboard's outstanding payables nets the same."""
         user, org, supplier, bill = self._fixture()
-        _doc(org, supplier, "PCN-1", date(2024, 3, 10), date(2024, 4, 15),
-             doc_type="PURCHASE_CREDIT_NOTE", total="272.5000", related=bill)
+        _doc(
+            org,
+            supplier,
+            "PCN-1",
+            date(2024, 3, 10),
+            date(2024, 4, 15),
+            doc_type="PURCHASE_CREDIT_NOTE",
+            total="272.5000",
+            related=bill,
+        )
 
         service = DashboardService()
         assert service.query_outstanding_payables(str(org.id)) == Decimal("817.5000")

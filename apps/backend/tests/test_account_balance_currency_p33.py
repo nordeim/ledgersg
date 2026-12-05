@@ -30,9 +30,7 @@ class TestAccountBalanceCurrencyTruth:
             is_active=True,
         )
 
-        response = auth_client.get(
-            f"/api/v1/{test_organisation.id}/accounts/{account.id}/balance/"
-        )
+        response = auth_client.get(f"/api/v1/{test_organisation.id}/accounts/{account.id}/balance/")
         assert response.status_code == 200
         assert response.data["currency"] == "USD", (
             f"account balance claims currency={response.data['currency']!r} "
@@ -45,8 +43,6 @@ class TestAccountBalanceCurrencyTruth:
         """The SGD default path is byte-stable (the model default)."""
         revenue = test_accounts["4000"]
 
-        response = auth_client.get(
-            f"/api/v1/{test_organisation.id}/accounts/{revenue.id}/balance/"
-        )
+        response = auth_client.get(f"/api/v1/{test_organisation.id}/accounts/{revenue.id}/balance/")
         assert response.status_code == 200
         assert response.data["currency"] == "SGD"

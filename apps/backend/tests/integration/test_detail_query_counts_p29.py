@@ -30,9 +30,7 @@ from apps.invoicing.services import ContactService, DocumentService
 
 
 @pytest.fixture
-def detail_fx(
-    test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-):
+def detail_fx(test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period):
     """A 3-line invoice, a 3-line journal entry, one received payment —
     every surface carries MORE lines than the bounded-query probe, so a
     per-line walk actually multiplies (the P28 pushdown_fx conventions,
@@ -196,11 +194,7 @@ class TestDocumentDetailQueryCountP29:
 
         # (c) the contact rides the main document query (select_related),
         # not its own walk
-        doc_selects = [
-            s
-            for s in _selects_touching(ctx, self.DOCUMENT)
-            if "invoice_line" not in s
-        ]
+        doc_selects = [s for s in _selects_touching(ctx, self.DOCUMENT) if "invoice_line" not in s]
         assert doc_selects, "no query touched the document table"
         assert self.CONTACT in doc_selects[0], (
             "the document fetch is single-table — the contact rides its "
@@ -258,9 +252,7 @@ class TestPaymentDetailQueryCountP29:
         # contact + bank_account JOINs (RED now: the payment query is
         # single-table and each related row rides its own walk)
         payment_selects = [
-            s
-            for s in _selects_touching(ctx, self.PAYMENT)
-            if "payment_allocation" not in s
+            s for s in _selects_touching(ctx, self.PAYMENT) if "payment_allocation" not in s
         ]
         assert len(payment_selects) == 1, (
             f"expected exactly 1 payment-row SELECT, got "

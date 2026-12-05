@@ -87,9 +87,7 @@ def _posting_credit_note(org, accounts, tax_codes, user):
     approve_document's journal posting succeeds."""
     from decimal import Decimal
 
-    contact = create_test_contact(
-        org, peppol_id="0195:SG-UUID:demo-recipient"
-    )
+    contact = create_test_contact(org, peppol_id="0195:SG-UUID:demo-recipient")
     original = DocumentService.create_document(
         org_id=org.id,
         document_type="SALES_INVOICE",
@@ -143,9 +141,7 @@ class TestSendInvoiceNowCreditNoteGate:
 
         with patch("apps.peppol.tasks.transmit_peppol_invoice_task.delay") as mock_delay:
             mock_delay.return_value = Mock(id="task-123")
-            result = DocumentService.send_invoicenow(
-                test_organisation.id, cn.id, user=None
-            )
+            result = DocumentService.send_invoicenow(test_organisation.id, cn.id, user=None)
 
         log = PeppolTransmissionLog.objects.get(id=result["transmission_log_id"])
         assert log.document_id == cn.id
@@ -164,10 +160,7 @@ class TestSendInvoiceNowCreditNoteGate:
         cn = _credit_note(test_organisation)
         _auth(api_client, test_user)
 
-        url = (
-            f"/api/v1/{test_organisation.id}/invoicing/"
-            f"documents/{cn.id}/send-invoicenow/"
-        )
+        url = f"/api/v1/{test_organisation.id}/invoicing/documents/{cn.id}/send-invoicenow/"
         with patch("apps.peppol.tasks.transmit_peppol_invoice_task.delay") as mock_delay:
             mock_delay.return_value = Mock(id="task-123")
             response = api_client.post(url)
@@ -189,22 +182,22 @@ class TestApprovalAutoTransmitCreditNote:
     transmission exactly as an invoice approval does."""
 
     def test_approving_credit_note_queues_transmission(
-        self, test_organisation, test_user, test_accounts, test_tax_codes,
+        self,
+        test_organisation,
+        test_user,
+        test_accounts,
+        test_tax_codes,
         test_fiscal_period,
     ):
         """DRAFT -> APPROVED under auto_transmit=True creates the PENDING
         log row (RED on the base tree: the queue condition only fires for
         SALES_INVOICE — no log is created)."""
         _configure_peppol(test_organisation, auto_transmit=True)
-        cn = _posting_credit_note(
-            test_organisation, test_accounts, test_tax_codes, test_user
-        )
+        cn = _posting_credit_note(test_organisation, test_accounts, test_tax_codes, test_user)
 
         with patch("apps.peppol.tasks.transmit_peppol_invoice_task.delay") as mock_delay:
             mock_delay.return_value = Mock(id="task-123")
-            approved = DocumentService.approve_document(
-                test_organisation.id, cn.id, user=test_user
-            )
+            approved = DocumentService.approve_document(test_organisation.id, cn.id, user=test_user)
 
         assert approved.status == "APPROVED"
         log = PeppolTransmissionLog.objects.get(document_id=cn.id)
@@ -223,42 +216,29 @@ class TestSendInvoiceNowControls:
     """The gates that must NOT widen: the P9/C-3 quote hazard, the inbound
     types, the status gate, the recipient gate, the configuration gate."""
 
-    def test_approved_quote_is_still_refused(
-        self, api_client, test_user, test_organisation
-    ):
+    def test_approved_quote_is_still_refused(self, api_client, test_user, test_organisation):
         """P9/C-3's own contract: an APPROVED quote must not be delivered as
         a tax invoice (the mapper renders every non-credit-note as UBL
         Invoice)."""
         _configure_peppol(test_organisation)
-        contact = create_test_contact(
-            test_organisation, peppol_id="0195:SG-UUID:demo-recipient"
-        )
+        contact = create_test_contact(test_organisation, peppol_id="0195:SG-UUID:demo-recipient")
         quote = create_test_invoice(
             test_organisation, contact, status="APPROVED", document_type="SALES_QUOTE"
         )
         _auth(api_client, test_user)
 
-        url = (
-            f"/api/v1/{test_organisation.id}/invoicing/"
-            f"documents/{quote.id}/send-invoicenow/"
-        )
+        url = f"/api/v1/{test_organisation.id}/invoicing/documents/{quote.id}/send-invoicenow/"
         response = api_client.post(url)
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
         assert "SALES_QUOTE" in str(response.data)
 
-    @pytest.mark.parametrize(
-        "inbound_type", ["PURCHASE_INVOICE", "PURCHASE_CREDIT_NOTE"]
-    )
-    def test_inbound_document_types_are_still_refused(
-        self, test_organisation, inbound_type
-    ):
+    @pytest.mark.parametrize("inbound_type", ["PURCHASE_INVOICE", "PURCHASE_CREDIT_NOTE"])
+    def test_inbound_document_types_are_still_refused(self, test_organisation, inbound_type):
         """Purchase documents are RECEIVED by this org — the pipeline
         renders them as outbound UBL, so they must never be sent."""
         _configure_peppol(test_organisation)
-        contact = create_test_contact(
-            test_organisation, peppol_id="0195:SG-UUID:demo-recipient"
-        )
+        contact = create_test_contact(test_organisation, peppol_id="0195:SG-UUID:demo-recipient")
         original = create_test_invoice(test_organisation, contact, status="APPROVED")
         doc = create_test_invoice(
             test_organisation,
@@ -271,9 +251,7 @@ class TestSendInvoiceNowControls:
         from apps.invoicing.services.document_service import ValidationError
 
         with pytest.raises(ValidationError, match="InvoiceNow"):
-            DocumentService.send_invoicenow(
-                test_organisation.id, doc.id, user=None
-            )
+            DocumentService.send_invoicenow(test_organisation.id, doc.id, user=None)
 
     def test_draft_credit_note_is_still_refused(self, test_organisation):
         """The status gate: only APPROVED documents may transmit."""
@@ -283,13 +261,9 @@ class TestSendInvoiceNowControls:
         from apps.invoicing.services.document_service import ValidationError
 
         with pytest.raises(ValidationError, match="APPROVED"):
-            DocumentService.send_invoicenow(
-                test_organisation.id, cn.id, user=None
-            )
+            DocumentService.send_invoicenow(test_organisation.id, cn.id, user=None)
 
-    def test_credit_note_without_contact_peppol_id_is_refused(
-        self, test_organisation
-    ):
+    def test_credit_note_without_contact_peppol_id_is_refused(self, test_organisation):
         """The recipient gate: a contact without a Peppol participant id
         cannot receive a transmission."""
         _configure_peppol(test_organisation)
@@ -298,9 +272,7 @@ class TestSendInvoiceNowControls:
         from apps.invoicing.services.document_service import ValidationError
 
         with pytest.raises(ValidationError, match="Peppol ID"):
-            DocumentService.send_invoicenow(
-                test_organisation.id, cn.id, user=None
-            )
+            DocumentService.send_invoicenow(test_organisation.id, cn.id, user=None)
 
     def test_credit_note_without_peppol_config_is_refused(self, test_organisation):
         """The configuration gate: an unconfigured org queues nothing."""
@@ -309,6 +281,4 @@ class TestSendInvoiceNowControls:
         from apps.invoicing.services.document_service import ValidationError
 
         with pytest.raises(ValidationError, match="[Cc]onfigured"):
-            DocumentService.send_invoicenow(
-                test_organisation.id, cn.id, user=None
-            )
+            DocumentService.send_invoicenow(test_organisation.id, cn.id, user=None)

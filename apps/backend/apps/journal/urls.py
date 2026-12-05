@@ -33,10 +33,8 @@ urlpatterns = [
         JournalEntryReversalView.as_view(),
         name="entry-reverse",
     ),
-
     # Trial balance
     path("trial-balance/", TrialBalanceView.as_view(), name="trial-balance"),
-
     # Account balance
     path(
         "accounts/<uuid:account_id>/balance/",

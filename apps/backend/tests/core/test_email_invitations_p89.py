@@ -141,9 +141,10 @@ class TestInviteUnregistered:
         assert invitation.accepted_at is None
         assert invitation.revoked_at is None
         # the 7-day expiry
-        assert invitation.expires_at.date() == (
-            datetime.now(tz=invitation.invited_at.tzinfo) + timedelta(days=7)
-        ).date()
+        assert (
+            invitation.expires_at.date()
+            == (datetime.now(tz=invitation.invited_at.tzinfo) + timedelta(days=7)).date()
+        )
         # the token hash is the sha256 hex of a delivered-only token
         assert len(invitation.token_hash) == 64
 
@@ -158,40 +159,40 @@ class TestInviteUnregistered:
         assert claim_link in message.body
         _token_from_outbox("P89-Newcomer@Example.com")  # the round-trip parse
 
-    def test_duplicate_outstanding_invitation_is_typed_409(
-        self, org, test_user, member_role
-    ):
+    def test_duplicate_outstanding_invitation_is_typed_409(self, org, test_user, member_role):
         from apps.core.services import email_invitation_service
         from common.exceptions import DuplicateResource
 
         email_invitation_service.invite_unregistered(
-            org=org, invited_by=test_user, email="dupe@example.com",
+            org=org,
+            invited_by=test_user,
+            email="dupe@example.com",
             role_id=member_role.id,
         )
         with pytest.raises(DuplicateResource) as exc_info:
             email_invitation_service.invite_unregistered(
-                org=org, invited_by=test_user, email="dupe@example.com",
+                org=org,
+                invited_by=test_user,
+                email="dupe@example.com",
                 role_id=member_role.id,
             )
         assert exc_info.value.code == "invitation_already_sent"
 
-    def test_a_registered_email_is_the_callers_dispatch_contract(
-        self, org, test_user, member_role
-    ):
+    def test_a_registered_email_is_the_callers_dispatch_contract(self, org, test_user, member_role):
         from apps.core.services import email_invitation_service
         from common.exceptions import ValidationError
 
         invitee = _user("already-registered@example.com")
         with pytest.raises(ValidationError) as exc_info:
             email_invitation_service.invite_unregistered(
-                org=org, invited_by=test_user, email=invitee.email,
+                org=org,
+                invited_by=test_user,
+                email=invitee.email,
                 role_id=member_role.id,
             )
         assert exc_info.value.code == "user_already_exists"
 
-    def test_a_foreign_org_role_is_rejected(
-        self, org, test_user, member_role, mailoutbox
-    ):
+    def test_a_foreign_org_role_is_rejected(self, org, test_user, member_role, mailoutbox):
         from apps.core.models import Role
         from apps.core.services import email_invitation_service
         from common.exceptions import ValidationError
@@ -203,7 +204,9 @@ class TestInviteUnregistered:
         )
         # a system role (org NULL) is acceptable — the P87 guard's shape
         invitation = email_invitation_service.invite_unregistered(
-            org=org, invited_by=test_user, email="sysrole@example.com",
+            org=org,
+            invited_by=test_user,
+            email="sysrole@example.com",
             role_id=other_org_role.id,
         )
         assert invitation.role_id == other_org_role.id
@@ -232,7 +235,9 @@ class TestInviteUnregistered:
         Role.objects.filter(id=foreign.id).update(org_id=other_org.id)
         with pytest.raises(ValidationError) as exc_info:
             email_invitation_service.invite_unregistered(
-                org=org, invited_by=test_user, email="foreignrole@example.com",
+                org=org,
+                invited_by=test_user,
+                email="foreignrole@example.com",
                 role_id=foreign.id,
             )
         assert exc_info.value.code == "role_not_in_org"
@@ -256,15 +261,11 @@ class TestClaim:
     ):
         from apps.core.services import email_invitation_service
 
-        invitation = self._invite(
-            org, test_user, "round-trip@example.com", member_role.id
-        )
+        invitation = self._invite(org, test_user, "round-trip@example.com", member_role.id)
         token = _token_from_outbox("round-trip@example.com")
 
         claimer = _user("round-trip@example.com")
-        membership = email_invitation_service.claim(
-            token=token, user=claimer
-        )
+        membership = email_invitation_service.claim(token=token, user=claimer)
 
         # the ACCEPTED membership (the token IS the acceptance proof)
         assert membership.user_id == claimer.id
@@ -284,9 +285,7 @@ class TestClaim:
 
         assert verify_membership(claimer.id, org.id) is True
 
-    def test_single_use_second_claim_is_typed_409(
-        self, org, test_user, member_role
-    ):
+    def test_single_use_second_claim_is_typed_409(self, org, test_user, member_role):
         from apps.core.services import email_invitation_service
         from common.exceptions import DuplicateResource
 
@@ -305,34 +304,25 @@ class TestClaim:
 
         claimer = _user("ghost@example.com")
         with pytest.raises(ResourceNotFound) as exc_info:
-            email_invitation_service.claim(
-                token="not-a-real-token", user=claimer
-            )
+            email_invitation_service.claim(token="not-a-real-token", user=claimer)
         assert exc_info.value.code == "invitation_not_found"
 
-    def test_expired_invitation_is_typed_400(
-        self, org, test_user, member_role
-    ):
+    def test_expired_invitation_is_typed_400(self, org, test_user, member_role):
         from apps.core.models import EmailInvitation
         from apps.core.services import email_invitation_service
         from common.exceptions import ValidationError
 
-        invitation = self._invite(
-            org, test_user, "late@example.com", member_role.id
-        )
+        invitation = self._invite(org, test_user, "late@example.com", member_role.id)
         token = _token_from_outbox("late@example.com")
         EmailInvitation.objects.filter(id=invitation.id).update(
-            expires_at=datetime.now(tz=invitation.expires_at.tzinfo)
-            - timedelta(days=1)
+            expires_at=datetime.now(tz=invitation.expires_at.tzinfo) - timedelta(days=1)
         )
         claimer = _user("late@example.com")
         with pytest.raises(ValidationError) as exc_info:
             email_invitation_service.claim(token=token, user=claimer)
         assert exc_info.value.code == "invitation_expired"
 
-    def test_revoked_invitation_is_typed_400(
-        self, org, test_user, member_role
-    ):
+    def test_revoked_invitation_is_typed_400(self, org, test_user, member_role):
         from apps.core.services import email_invitation_service
         from common.exceptions import ValidationError
 
@@ -348,9 +338,7 @@ class TestClaim:
             email_invitation_service.claim(token=token, user=claimer)
         assert exc_info.value.code == "invitation_revoked"
 
-    def test_email_mismatch_is_typed_403(
-        self, org, test_user, member_role
-    ):
+    def test_email_mismatch_is_typed_403(self, org, test_user, member_role):
         from apps.core.services import email_invitation_service
         from common.exceptions import PermissionDenied
 
@@ -375,9 +363,7 @@ class TestClaim:
         email_invitation_service.claim(token=token, user=claimer)
 
         assert (
-            UserOrganisation.objects.filter(
-                user=claimer, org=org
-            ).count()
+            UserOrganisation.objects.filter(user=claimer, org=org).count()
             == 1  # the UNIQUE(user_id, org_id) constraint holds
         )
 
@@ -395,7 +381,9 @@ class TestWithdrawAndList:
         from apps.core.services import email_invitation_service
 
         email_invitation_service.invite_unregistered(
-            org=org, invited_by=test_user, email="reinvite@example.com",
+            org=org,
+            invited_by=test_user,
+            email="reinvite@example.com",
             role_id=member_role.id,
         )
         invitation = EmailInvitation.objects.get(email="reinvite@example.com")
@@ -406,16 +394,16 @@ class TestWithdrawAndList:
 
         # the partial unique index frees the pair: a fresh invite lands
         email_invitation_service.invite_unregistered(
-            org=org, invited_by=test_user, email="reinvite@example.com",
+            org=org,
+            invited_by=test_user,
+            email="reinvite@example.com",
             role_id=member_role.id,
         )
-        assert EmailInvitation.objects.filter(
-            email="reinvite@example.com"
-        ).count() == 2  # the revoked row + the fresh outstanding row
+        assert (
+            EmailInvitation.objects.filter(email="reinvite@example.com").count() == 2
+        )  # the revoked row + the fresh outstanding row
 
-    def test_withdraw_a_foreign_org_invitation_is_typed_404(
-        self, org, test_user, member_role
-    ):
+    def test_withdraw_a_foreign_org_invitation_is_typed_404(self, org, test_user, member_role):
         from apps.core.models import EmailInvitation, Organisation
         from apps.core.services import email_invitation_service
         from common.exceptions import ResourceNotFound
@@ -440,37 +428,35 @@ class TestWithdrawAndList:
             invited_by=test_user.id,
         )
         with pytest.raises(ResourceNotFound):
-            email_invitation_service.withdraw(
-                org=org, invitation_id=invitation.id
-            )
+            email_invitation_service.withdraw(org=org, invitation_id=invitation.id)
 
-    def test_list_outstanding_returns_only_live_rows(
-        self, org, test_user, member_role
-    ):
+    def test_list_outstanding_returns_only_live_rows(self, org, test_user, member_role):
         from apps.core.models import EmailInvitation
         from apps.core.services import email_invitation_service
 
         live = email_invitation_service.invite_unregistered(
-            org=org, invited_by=test_user, email="live@example.com",
+            org=org,
+            invited_by=test_user,
+            email="live@example.com",
             role_id=member_role.id,
         )
         email_invitation_service.invite_unregistered(
-            org=org, invited_by=test_user, email="expired@example.com",
+            org=org,
+            invited_by=test_user,
+            email="expired@example.com",
             role_id=member_role.id,
         )
         EmailInvitation.objects.filter(email="expired@example.com").update(
             expires_at=datetime.now() - timedelta(days=1)
         )
         email_invitation_service.invite_unregistered(
-            org=org, invited_by=test_user, email="tobewithdrawn@example.com",
+            org=org,
+            invited_by=test_user,
+            email="tobewithdrawn@example.com",
             role_id=member_role.id,
         )
-        withdrawn = EmailInvitation.objects.get(
-            email="tobewithdrawn@example.com"
-        )
-        email_invitation_service.withdraw(
-            org=org, invitation_id=withdrawn.id
-        )
+        withdrawn = EmailInvitation.objects.get(email="tobewithdrawn@example.com")
+        email_invitation_service.withdraw(org=org, invitation_id=withdrawn.id)
 
         outstanding = email_invitation_service.list_outstanding(org)
         emails = [row.email for row in outstanding]

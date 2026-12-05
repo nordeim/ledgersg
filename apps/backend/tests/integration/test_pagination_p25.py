@@ -60,9 +60,7 @@ def _entry_kwargs(fx, accounts_pair, i):
 
 
 @pytest.fixture
-def pagination_fx(
-    test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-):
+def pagination_fx(test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period):
     """12 ledger lines (6 entries x 2), 1 contact, 1 approved invoice,
     2 payments, 3 bank transactions — the P25 probe substrate."""
     fx = {
@@ -197,9 +195,7 @@ class TestHugeOffsetP25:
         assert "offset" in str(response.data)
 
     @pytest.mark.django_db
-    def test_huge_offset_is_a_typed_400_on_the_envelope_surfaces(
-        self, auth_client, pagination_fx
-    ):
+    def test_huge_offset_is_a_typed_400_on_the_envelope_surfaces(self, auth_client, pagination_fx):
         for url in (_payments_url(pagination_fx), _contacts_url(pagination_fx)):
             response = auth_client.get(url + f"?limit=1&offset={self.HUGE}")
             assert response.status_code == status.HTTP_400_BAD_REQUEST, (
@@ -211,9 +207,7 @@ class TestHugeOffsetP25:
         """The cap's upper edge: 2^63 - 1 IS a valid bigint — an empty
         page with a live previous, not a 400."""
         boundary = 9223372036854775807
-        response = auth_client.get(
-            _ledger_url(pagination_fx) + f"?limit=1&offset={boundary}"
-        )
+        response = auth_client.get(_ledger_url(pagination_fx) + f"?limit=1&offset={boundary}")
         assert response.status_code == status.HTTP_200_OK, response.data
         assert response.data["results"] == []
         assert response.data["next"] is None
@@ -231,9 +225,7 @@ class TestOffsetRequiresLimitP25:
     the typed 400 (explicit beats silent), on every surface."""
 
     @pytest.mark.django_db
-    def test_offset_without_limit_is_a_typed_400_on_the_ledger(
-        self, auth_client, pagination_fx
-    ):
+    def test_offset_without_limit_is_a_typed_400_on_the_ledger(self, auth_client, pagination_fx):
         response = auth_client.get(_ledger_url(pagination_fx) + "?offset=5")
         assert response.status_code == status.HTTP_400_BAD_REQUEST, (
             f"offset without limit must be a 400, got {response.status_code}"
@@ -258,9 +250,7 @@ class TestOffsetRequiresLimitP25:
 
 class TestEnvelopeShapePinsP25:
     @pytest.mark.django_db
-    def test_empty_string_limit_and_offset_behave_as_absent(
-        self, auth_client, pagination_fx
-    ):
+    def test_empty_string_limit_and_offset_behave_as_absent(self, auth_client, pagination_fx):
         """`?limit=&offset=` is the unpaginated mode — the byte-identical
         {results, count} with NO next/previous keys, count == the full set."""
         response = auth_client.get(_ledger_url(pagination_fx) + "?limit=&offset=")
@@ -274,9 +264,7 @@ class TestEnvelopeShapePinsP25:
         self, auth_client, pagination_fx
     ):
         account_id = str(pagination_fx["accounts"]["1200"].id)
-        response = auth_client.get(
-            _ledger_url(pagination_fx) + f"?account_id={account_id}&limit=2"
-        )
+        response = auth_client.get(_ledger_url(pagination_fx) + f"?account_id={account_id}&limit=2")
         assert response.status_code == status.HTTP_200_OK, response.data
         nxt = response.data["next"]
         assert nxt is not None

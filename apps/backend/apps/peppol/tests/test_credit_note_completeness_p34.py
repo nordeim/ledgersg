@@ -92,9 +92,7 @@ def _usd_credit_note_mapped_data() -> dict:
 def _generate(data=None):
     from apps.peppol.services.xml_generator_service import XMLGeneratorService
 
-    return XMLGeneratorService().generate_credit_note_xml(
-        data or _usd_credit_note_mapped_data()
-    )
+    return XMLGeneratorService().generate_credit_note_xml(data or _usd_credit_note_mapped_data())
 
 
 def _parse(xml_string):
@@ -132,8 +130,12 @@ class TestCreditNoteCompleteness:
         root = _parse(_generate())
         ns = {"cac": NS_CAC, "cbc": NS_CBC}
 
-        for tag in ("LineExtensionAmount", "TaxExclusiveAmount",
-                    "TaxInclusiveAmount", "PayableAmount"):
+        for tag in (
+            "LineExtensionAmount",
+            "TaxExclusiveAmount",
+            "TaxInclusiveAmount",
+            "PayableAmount",
+        ):
             el = root.find(f"cac:LegalMonetaryTotal/cbc:{tag}", ns)
             assert el is not None, f"LegalMonetaryTotal/{tag} missing"
             assert el.get("currencyID") == "USD", (
@@ -284,10 +286,12 @@ class TestTransmissionValidatorDispatch:
 
         service.validation_service = Mock()
         service.validation_service.validate_credit_note_xml.return_value = {
-            "is_valid": True, "schema_errors": [],
+            "is_valid": True,
+            "schema_errors": [],
         }
         service.validation_service.validate_invoice_xml.return_value = {
-            "is_valid": True, "schema_errors": [],
+            "is_valid": True,
+            "schema_errors": [],
         }
 
         adapter = Mock()
@@ -306,26 +310,18 @@ class TestTransmissionValidatorDispatch:
         return service, invoice, org, log, settings
 
     def test_credit_note_transmission_validates_with_credit_note_schema(self):
-        service, invoice, org, log, settings = self._service_with_mocks(
-            "SALES_CREDIT_NOTE"
-        )
+        service, invoice, org, log, settings = self._service_with_mocks("SALES_CREDIT_NOTE")
 
-        service._execute_transmission(
-            invoice=invoice, org=org, log=log, settings=settings
-        )
+        service._execute_transmission(invoice=invoice, org=org, log=log, settings=settings)
 
         service.validation_service.validate_credit_note_xml.assert_called_once()
         service.validation_service.validate_invoice_xml.assert_not_called()
 
     def test_invoice_transmission_still_validates_with_invoice_schema(self):
         """The control: the invoice path keeps its validator."""
-        service, invoice, org, log, settings = self._service_with_mocks(
-            "SALES_INVOICE"
-        )
+        service, invoice, org, log, settings = self._service_with_mocks("SALES_INVOICE")
 
-        service._execute_transmission(
-            invoice=invoice, org=org, log=log, settings=settings
-        )
+        service._execute_transmission(invoice=invoice, org=org, log=log, settings=settings)
 
         service.validation_service.validate_invoice_xml.assert_called_once()
         service.validation_service.validate_credit_note_xml.assert_not_called()

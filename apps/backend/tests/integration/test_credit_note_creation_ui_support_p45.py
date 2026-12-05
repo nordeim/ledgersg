@@ -78,9 +78,7 @@ class TestRelatedDocumentIdListFilter:
         contact = create_test_contact(test_organisation)
         original_a = _original_invoice(test_organisation, contact, "INV-90001")
         original_b = _original_invoice(test_organisation, contact, "INV-90002")
-        cn_a = _credit_note_for(
-            test_organisation, original_a, contact, "CN-90001"
-        )
+        cn_a = _credit_note_for(test_organisation, original_a, contact, "CN-90001")
         _credit_note_for(test_organisation, original_b, contact, "CN-90002")
 
         url = (
@@ -97,18 +95,14 @@ class TestRelatedDocumentIdListFilter:
         )
         assert results[0]["document_number"] == cn_a.document_number
 
-    def test_filter_composes_with_contact_id(
-        self, auth_client, test_user, test_organisation
-    ):
+    def test_filter_composes_with_contact_id(self, auth_client, test_user, test_organisation):
         """RED on the base tree: the filter composes with the existing
         contact_id dimension — the intersection, not a union."""
         contact_1 = create_test_contact(test_organisation, email="p45-a@example.sg")
         contact_2 = create_test_contact(test_organisation, email="p45-b@example.sg")
         original_1 = _original_invoice(test_organisation, contact_1, "INV-90011")
         original_2 = _original_invoice(test_organisation, contact_2, "INV-90012")
-        cn_1 = _credit_note_for(
-            test_organisation, original_1, contact_1, "CN-90011"
-        )
+        cn_1 = _credit_note_for(test_organisation, original_1, contact_1, "CN-90011")
         _credit_note_for(test_organisation, original_2, contact_2, "CN-90012")
 
         url = (
@@ -131,41 +125,31 @@ class TestRelatedDocumentIdListFilter:
     ):
         """RED on the base tree: a non-UUID value is the typed 400 (the
         contact_id parse convention) — the base view ignores it."""
-        url = (
-            f"/api/v1/{test_organisation.id}/invoicing/documents/"
-            "?related_document_id=not-a-uuid"
-        )
+        url = f"/api/v1/{test_organisation.id}/invoicing/documents/?related_document_id=not-a-uuid"
         response = auth_client.get(url)
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST, (
-            "a garbage related_document_id must surface as the typed 400, "
-            "not be silently ignored"
+            "a garbage related_document_id must surface as the typed 400, not be silently ignored"
         )
 
     # -------------------------------------------------------------------
     # Controls (PASS on the base tree; must stay green)
     # -------------------------------------------------------------------
 
-    def test_param_absent_envelope_is_unchanged(
-        self, auth_client, test_user, test_organisation
-    ):
+    def test_param_absent_envelope_is_unchanged(self, auth_client, test_user, test_organisation):
         """Control: the param-absent response keeps the P24 back-compat
         shape {results, count} (no pagination keys)."""
         contact = create_test_contact(test_organisation)
         original = _original_invoice(test_organisation, contact, "INV-90021")
         _credit_note_for(test_organisation, original, contact, "CN-90021")
 
-        url = (
-            f"/api/v1/{test_organisation.id}/invoicing/documents/"
-            "?type=SALES_CREDIT_NOTE"
-        )
+        url = f"/api/v1/{test_organisation.id}/invoicing/documents/?type=SALES_CREDIT_NOTE"
         response = auth_client.get(url)
 
         assert response.status_code == status.HTTP_200_OK, response.data
         body = response.json()
         assert set(body.keys()) == {"results", "count"}, (
-            "the param-absent envelope must stay byte-identical "
-            f"(got keys {sorted(body.keys())})"
+            f"the param-absent envelope must stay byte-identical (got keys {sorted(body.keys())})"
         )
         assert body["count"] == 1
         assert len(body["results"]) == 1

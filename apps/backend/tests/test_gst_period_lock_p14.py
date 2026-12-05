@@ -161,9 +161,7 @@ class TestGSTLockP14:
         # The February period was created by the fixture (same fiscal year).
         doc = _make_invoice(fx, date(2024, 2, 15))
 
-        DocumentService.approve_document(
-            org_id=fx["org"].id, document_id=doc.id, user=fx["user"]
-        )
+        DocumentService.approve_document(org_id=fx["org"].id, document_id=doc.id, user=fx["user"])
         doc.refresh_from_db()
         assert doc.status == "APPROVED"
 
@@ -228,7 +226,11 @@ class TestPaymentVoidLockP16:
 
     @pytest.mark.django_db
     def test_payment_void_into_filed_period_is_refused(
-        self, test_organisation, test_user, test_accounts, test_tax_codes,
+        self,
+        test_organisation,
+        test_user,
+        test_accounts,
+        test_tax_codes,
         test_fiscal_period,
     ):
 

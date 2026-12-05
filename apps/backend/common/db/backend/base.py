@@ -42,9 +42,9 @@ class DatabaseWrapper(base.DatabaseWrapper):
 
             # Create schemas
             with conn.cursor() as cursor:
-                schemas = ['core', 'coa', 'gst', 'journal', 'invoicing', 'banking', 'audit']
+                schemas = ["core", "coa", "gst", "journal", "invoicing", "banking", "audit"]
                 for schema in schemas:
-                    cursor.execute(f'CREATE SCHEMA IF NOT EXISTS {schema}')
+                    cursor.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
                 cursor.execute(
                     "GRANT USAGE ON SCHEMA "
                     "core, coa, gst, journal, invoicing, banking, audit TO PUBLIC"
