@@ -9,6 +9,7 @@ Production settings for LedgerSG API.
 - Restricted CORS
 """
 
+from django.core import checks
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *
@@ -170,3 +171,45 @@ SEND_BROKEN_LINK_EMAILS = False
 # P17/BE-L3: the /admin/ route mounts only when ENABLE_ADMIN is true
 # (gated in config/urls.py — development convenience, production OFF).
 ENABLE_ADMIN = config("ENABLE_ADMIN", default=False, cast=bool)
+
+# =============================================================================
+# SYSTEM CHECKS
+# =============================================================================
+
+# P95/A05: the superuser runtime-role boot guard. The 2026-12-05
+# independent audit (finding A05, High) verified that no production
+# guard rejects a superuser runtime DB role: FORCE ROW LEVEL SECURITY
+# is INERT for superusers (and BYPASSRLS roles), so a superuser-serving
+# deployment carries every tenant boundary in application code alone —
+# the RLS layer the platform's security model is built on does not
+# exist. The check connects, reads rolsuper/rolbypassrls for the
+# CURRENT role, and reports an error when either is set —
+# `manage.py check` (the compose container's own pre-runserver gate,
+# and any deployer's boot step) fails the boot. The SECRET_KEY gate
+# above is the precedent: fail fast on a deployment shape the
+# platform's security model cannot honor.
+
+
+@checks.register("database")  # type: ignore[misc]
+def check_runtime_db_role(app_configs, **kwargs):  # noqa: ARG001 — the checks contract
+    """Refuse to boot when the runtime DB role bypasses RLS."""
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT rolsuper OR rolbypassrls FROM pg_roles "
+            "WHERE rolname = current_user"
+        )
+        row = cursor.fetchone()
+    if row and row[0]:
+        return [
+            checks.Error(
+                "The runtime database role must not be a superuser or "
+                "carry BYPASSRLS — FORCE ROW LEVEL SECURITY is inert for "
+                "it, so every tenant boundary would rest on application "
+                "code alone. Serve as the least-privilege application "
+                "role (ledgersg_app, schema §15) instead.",
+                id="ledgersg.E095",
+            )
+        ]
+    return []

@@ -178,6 +178,19 @@ class GSTCalculationService:
         # documents feed the purchase/input side. VOID and DRAFT documents
         # are excluded; BCRS deposit lines are out of scope for GST.
         #
+        # P95/A01: the boxes aggregate the SGD base columns
+        # (base_line_amount / base_gst_amount — stamped at approval by
+        # the FX posting basis, journal_service's P82 block) — never the
+        # document-currency columns. IRAS requires the return in SGD;
+        # the pre-P95 query summed line_amount/gst_amount, mixing the
+        # document currency into every box for FX documents and
+        # diverging from the SQL function gst.compute_f5_return (which
+        # already read the base columns — two implementations, two
+        # truths). The COALESCE(NULLIF(base, 0), line) shape keeps the
+        # legacy/unstamped row (pre-P82 or direct-created test rows —
+        # SGD documents whose base equals the line) reading the line
+        # column, which is identical for SGD documents.
+        #
         # P11/H-3: only POSTING document types count — quotes and purchase
         # orders never post GL entries, so they must not feed statutory
         # boxes (a converted quote reaches APPROVED with the same lines as
@@ -210,8 +223,8 @@ class GSTCalculationService:
                 CASE WHEN d.document_type::text LIKE 'PURCHASE%%'
                      THEN 'PURCHASE' ELSE 'SALES' END AS side,
                 CASE WHEN d.document_type::text LIKE '%%CREDIT_NOTE' THEN -1 ELSE 1 END AS sign,
-                SUM(dl.line_amount) AS total_amount,
-                SUM(dl.gst_amount) AS total_gst
+                SUM(COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)) AS total_amount,
+                SUM(COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)) AS total_gst
             FROM invoicing.document_line dl
             JOIN invoicing.document d ON d.id = dl.document_id
             JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
@@ -276,6 +289,14 @@ class GSTCalculationService:
                 # Reverse charge supplies (Box 14)
                 if is_reverse_charge:
                     boxes["box14"] += amount
+                    # P95/A02: IRAS states the Box 14 value is also
+                    # included in Box 1 (supplies), and the RC output tax
+                    # is accounted in Box 6 — the pre-P95 shape fed
+                    # Boxes 5/7/14 only, understating Box 8 by the full
+                    # RC GST amount for an RC business.
+                    boxes["box1"] += amount
+                    boxes["box13"] += amount
+                    boxes["box6"] += gst_amount
 
         # Derived boxes — the DB CHECKs (chk_box4_total, chk_box8_net)
         # enforce these identities for anything above DRAFT status.

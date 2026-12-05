@@ -1,5 +1,42 @@
 # LedgerSG — Worklog
 
+## 2026-12-05 — Session 209/210 / P95 — The Least-Privilege Stack + the Statutory-Currency Truth
+
+**The environment (the FULL-WIPE rebuild):** the bare-sandbox path of
+the runbook, walked end to end — PG 17 via `docs/setup_pg_z.sh`, Redis
+7.2.5 from source, both databases re-loaded (31/103), both dev servers,
+the demo substrate. Every P94 baseline number reproduced first: pytest
+**1423 ×2** · vitest **845/845** · tsc 0 · eslint 0/0 · ruff 0 · mypy
+596/823 · mobile-nav **17/17** + translate · the env sweep zero-drift.
+
+**The audit (the 2026-12-05 independent reports, validated in code):**
+A01–A08/A12/A19/L-01/L-02/M-01 CONFIRMED; H-03's bounds REFUTED (the
+5 MB + 10,000-row caps already exist); the NEW finding — §15c omitted
+the `django_celery_beat` tables the P94 beat container needs (it
+crash-loops on a fresh volume).
+
+**P95-T1..T9 (TDD RED-first — 43 RED → GREEN):** schema **v1.2.6** (the
+beat tables from the pinned package's own migrations; A04's
+membership-based tenant-root policies + the middleware's EARLY user
+context; A08's full-header immutability + the reversal-pair contract
+[the `reversal_of` linkage now written]; A12's `gst_dereg_date`); A01's
+F5 SGD base aggregation + A02's RC Box-1/Box-6; A03's PINT-SG identity
+(ProfileID + the Singapore categories + fail-closed); A05's superuser
+boot guard (`check_runtime_db_role`); A07's 6-dp `rate()` + A06's FX
+PDF; A19's typed exception. The Docker least-privilege stack (A05 +
+L-01): app-role serving, loopback-only ports, authenticated Redis,
+env-driven secrets (the orchestrator mints git-ignored `.docker.env`),
+digest-pinned images, `03-app-role.sh`, the P95 gate (6) + the P93/P94
+living contracts. The manifest: backend **1423 → 1467**, badge
+**2331 → 2375**.
+
+**The gate (POST-change):** pytest **1467P/0F/0S** · vitest 845/845 ·
+tsc 0 · eslint 0/0 · ruff 0 · mypy 596/823 · e2e:full 63/63 · mobile-nav
+**17/17** + translate (the THIRTY-SECOND consecutive sprint, no
+TailwindCSS v4 bug) · the corpus gate · the P95/P94/P93 gates · the
+schema-doc gate · the health-check self-test · 8 screenshots (784-791)
+pixel-verified.
+
 ## 2026-12-04 — Session 207/208 / P94 — The Contained Backend Stack, Completed (Worker + Beat, the Anchors, the Restart Policies, the Agent Ergonomics)
 
 **The environment (the SURVIVING-STACK re-entry):** PG 17, Redis, both

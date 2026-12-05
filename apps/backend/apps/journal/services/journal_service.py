@@ -25,7 +25,7 @@ from django.db.models import Prefetch
 from django.utils import timezone
 
 from apps.core.models import Account, FiscalPeriod, InvoiceDocument, JournalEntry, JournalLine
-from common.decimal_utils import money, sum_money
+from common.decimal_utils import money, rate, sum_money
 from common.exceptions import ResourceNotFound, ValidationError
 
 # Journal source types (aligned with SQL schema journal.entry.source_type CHECK constraint)
@@ -172,6 +172,7 @@ class JournalService:
         entry_type: str | None = None,
         description: str | None = None,
         source_invoice_id: UUID | None = None,
+        reversal_of_id: UUID | None = None,
     ) -> JournalEntry:
         """
         Create a new journal entry with lines.
@@ -192,6 +193,9 @@ class JournalService:
             entry_type: (Deprecated) Use source_type instead
             description: (Deprecated) Use narration instead
             source_invoice_id: (Deprecated) Use source_id instead
+            reversal_of_id: The original entry this one reverses (the
+                create_reversal contract — the reversal INSERT carries the
+                linkage so the §11c trigger can verify the pair matches)
 
         Returns:
             Created JournalEntry instance
@@ -274,6 +278,7 @@ class JournalService:
                 source_id=effective_source_id,
                 posted_by_id=user_id,
                 posted_at=timezone.now(),
+                reversal_of_entry_id=reversal_of_id,
             )
 
             for line_number, line_data in enumerate(lines, start=1):
@@ -323,7 +328,12 @@ class JournalService:
                 # (the P16/L1 HALF_UP discipline). A foreign-currency
                 # entry now balances in BOTH dimensions.
                 line_currency = line_data.get("currency", "SGD")
-                line_rate = money(line_data.get("exchange_rate", 1))
+                # P95/A07: the rate quantises at SIX decimals (the
+                # NUMERIC(12,6) column's own resolution) — money()'s 4-dp
+                # truncation diverged the GL base from the document basis
+                # by up to S$23 per million on JPY-class rates (the
+                # subledger carried the full 6-dp doc_rate).
+                line_rate = rate(line_data.get("exchange_rate", 1))
                 base_debit = money(debit * line_rate)
                 base_credit = money(credit * line_rate)
 
@@ -632,6 +642,12 @@ class JournalService:
                 narration=f"Reversal of {original.entry_number}: {reason}",
                 lines=reversal_lines,
                 user_id=user_id,
+                # P95/A08: the reversal entry records which entry it
+                # reverses — the reversal_of column existed for exactly
+                # this but was never written; the §11c trigger's pair
+                # verification (reversed_by must point at the entry whose
+                # reversal_of_id is THIS entry) now matches.
+                reversal_of_id=original.id,
             )
 
             # chk_reversal_consistency requires is_reversed and reversed_by_id to

@@ -12,6 +12,12 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 # Precision constants
 MONEY_PLACES = Decimal("0.0001")  # 4 decimal places for internal storage
 DISPLAY_PLACES = Decimal("0.01")   # 2 decimal places for display
+RATE_PLACES = Decimal("0.000001")  # 6 decimal places for exchange rates
+                                        # (NUMERIC(12,6) — P95/A07: money()'s
+                                        # 4 dp truncates a 0.009123 JPY rate
+                                        # to 0.0091, diverging the GL from the
+                                        # document basis by up to S$23 per
+                                        # million)
 
 
 def money(value: str | int | float | Decimal) -> Decimal:
@@ -64,6 +70,45 @@ def money(value: str | int | float | Decimal) -> Decimal:
         ctx.rounding = ROUND_HALF_UP
         ctx.traps[InvalidOperation] = True
         return converted.quantize(MONEY_PLACES)
+
+
+def rate(value: str | int | Decimal) -> Decimal:
+    """
+    Convert a numeric input to a Decimal at 6 decimal places.
+
+    Exchange rates are NUMERIC(12,6) — NOT money (19,4). Quantising a
+    rate through money() silently truncates the 5th/6th decimals
+    (P95/A07: a JPY 1,000,000 line at 0.009123 booked 9,100.00 in the
+    GL while the document basis carried 9,123.00 — a S$23 divergence
+    between the subledger and the ledger).
+
+    Args:
+        value: The value to convert (str, int, or Decimal)
+
+    Returns:
+        Decimal quantized to 6 decimal places (ROUND_HALF_UP)
+
+    Raises:
+        TypeError: If float is passed (to prevent precision loss)
+        ValueError: If value cannot be converted or is non-finite
+    """
+    if isinstance(value, float):
+        raise TypeError(
+            f"Float {value} is not allowed for rate values. "
+            f"Use str or Decimal: rate('{value}')"
+        )
+    try:
+        converted = Decimal(str(value))
+    except (InvalidOperation, ValueError) as e:
+        raise ValueError(f"Cannot convert {value!r} to a rate: {e}") from None
+    if not converted.is_finite():
+        raise ValueError(
+            f"Non-finite value {value!r} is not an exchange rate"
+        )
+    with localcontext() as ctx:
+        ctx.rounding = ROUND_HALF_UP
+        ctx.traps[InvalidOperation] = True
+        return converted.quantize(RATE_PLACES)
 
 
 def display_money(value: str | int | float | Decimal) -> str:

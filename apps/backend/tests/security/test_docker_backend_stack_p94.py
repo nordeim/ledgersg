@@ -118,9 +118,12 @@ class TestDockerBackendStackP94:
                 )
         compose = _load_compose()
         env = compose["services"]["api"]["environment"]
-        assert env["DB_USER"] == "ledgersg" and env["DB_NAME"] == "ledgersg_dev", (
-            "the resolved anchor must still carry the documented dev-role "
-            "model (runbook §3)"
+        # P95 living contract: the anchor's serving role is the
+        # least-privilege application role (A05 — the superuser never
+        # serves; FORCE RLS is inert for it).
+        assert env["DB_USER"] == "ledgersg_app" and env["DB_NAME"] == "ledgersg_dev", (
+            "the resolved anchor must carry the least-privilege serving "
+            "role (§15 ledgersg_app — the P95 A05 switch)"
         )
         settings_name = env["DJANGO_SETTINGS_MODULE"].split(".")[-1]
         assert (BACKEND / "config" / "settings" / f"{settings_name}.py").exists(), (

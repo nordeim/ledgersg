@@ -1207,11 +1207,15 @@ class PaymentService:
         # P47's NOT NULL poster fallback: the payment's own entry
         # poster is the faithful attribution. The entry is always
         # created BEFORE this method runs (create_received sets
-        # payment.journal_entry then calls us) — the assert narrows
-        # the Optional for the type checker and documents the order.
-        assert payment.journal_entry is not None, (
-            "the payment's own entry must exist before FX recognition"
-        )
+        # payment.journal_entry then calls us) — P95/A19: the pre-P95
+        # `assert` narrowing is stripped under `python -O` (bandit
+        # B101); the typed exception narrows for the type checker AND
+        # stays a real guard in optimized runs.
+        if payment.journal_entry is None:
+            raise ValidationError(
+                "the payment's own entry must exist before FX "
+                "recognition (create_received posts it first)"
+            )
         poster_id = user_id or payment.journal_entry.posted_by_id
 
         JournalService.create_entry(

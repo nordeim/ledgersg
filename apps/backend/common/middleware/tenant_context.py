@@ -50,11 +50,6 @@ class TenantContextMiddleware:
     def __call__(self, request: HttpRequest) -> HttpResponse:
         logger.debug(f"TenantContextMiddleware processing: {request.path}")
 
-        # Skip for non-org-scoped URLs
-        if not self._is_org_scoped(request.path):
-            logger.debug(f"Skipping non-org-scoped URL: {request.path}")
-            return self.get_response(request)
-
         # Try to authenticate user if not already authenticated
         user = self._get_authenticated_user(request)
         logger.debug(f"Authenticated user: {user}")
@@ -71,6 +66,10 @@ class TenantContextMiddleware:
         # query. Django's make_view_atomic nests (savepoint) inside it, so
         # commit/rollback semantics are preserved for the whole request.
         if not user or not user.is_authenticated:
+            if not self._is_org_scoped(request.path):
+                # Non-org-scoped unauthenticated paths (login, register,
+                # the health route) carry no context at all — unchanged.
+                return self.get_response(request)
             logger.warning(f"No authenticated user for {request.path}, setting RLS to NULL")
             try:
                 with transaction.atomic():
@@ -82,40 +81,47 @@ class TenantContextMiddleware:
             except Exception as e:
                 logger.error(f"Failed to set RLS context: {e}")
                 raise
+
         # Set user on request for downstream use
         request.user = user
+
+        # P95/A04: the user context is set EARLY — before the membership
+        # verification, and on EVERY authenticated request (not only the
+        # org-scoped ones). The §17 v1.2.6 policies are membership-based:
+        # the membership read (the cache miss path) and the org-list
+        # route's membership query require app.current_user_id to be set
+        # — the pre-P95 NULL-context read-all branch on the tenant-root
+        # tables existed precisely because no context was set at these
+        # reads, and it read EVERY tenant's organisation, membership and
+        # role rows for any session lacking context.
+        if not self._is_org_scoped(request.path):
+            # Authenticated non-org-scoped request (the orgs list, the
+            # organisation creation route): the user context, no org
+            # context — the same C-03 transaction doctrine as below.
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SET LOCAL app.current_user_id = %s",
+                        [str(user.id)],
+                    )
+                return self.get_response(request)
 
         # Extract org_id from URL
         org_id = self._extract_org_id(request.path)
         logger.debug(f"Extracted org_id: {org_id}")
 
         if not org_id:
-            # No org_id in URL, let view handle it
+            # No org_id in URL, let view handle it — the user context
+            # still applies (set below before the request runs).
             logger.warning(f"No org_id extracted from {request.path}")
-            return self.get_response(request)
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SET LOCAL app.current_user_id = %s",
+                        [str(user.id)],
+                    )
+                return self.get_response(request)
 
-        # Verify user belongs to this org
-        if not self._verify_org_membership(user, org_id):
-            logger.warning(f"User {user.id} not authorized for org {org_id}")
-            return JsonResponse(
-                {
-                    "error": {
-                        "code": "unauthorized_org_access",
-                        "message": "You do not have access to this organization",
-                    }
-                },
-                status=403,
-            )
-
-        # Get user's role for this org
-        org_role = self._get_org_role(request.user, org_id)
-        logger.debug(f"User role: {org_role}")
-
-        # Set RLS session variables inside a transaction that spans the
-        # whole request (C-03 — see the comment on the unauthenticated
-        # branch above for why the transaction must open here).
-        #
-        # Set contextvars for application-level access
         # P88/F-E: the token/finally reset — the contextvar MUST restore
         # its pre-request value when the request ends. The bare set()
         # leaked the org id past the request (the executing context is
@@ -123,25 +129,55 @@ class TenantContextMiddleware:
         # org_id from the contextvar — a tenant row saved with org unset
         # after any org-scoped request inherited the PREVIOUS request's
         # org (a cross-tenant corruption vector; first observed live in
-        # the P88 roles-endpoint batch).
-        token = _current_org_id.set(org_id)
-
+        # the P88 roles-endpoint batch). The token is set only on the
+        # verified-success path (the 403 branch never exposes it).
+        token = None
         try:
             with transaction.atomic():
+                # The user context FIRST — the membership-based §17
+                # policies (P95/A04) require it at the membership read
+                # below (the cache-miss path queries user_organisation).
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SET LOCAL app.current_user_id = %s",
+                        [str(user.id)],
+                    )
+
+                # Verify user belongs to this org
+                if not self._verify_org_membership(user, org_id):
+                    logger.warning(
+                        f"User {user.id} not authorized for org {org_id}"
+                    )
+                    return JsonResponse(
+                        {
+                            "error": {
+                                "code": "unauthorized_org_access",
+                                "message": (
+                                    "You do not have access to this "
+                                    "organization"
+                                ),
+                            }
+                        },
+                        status=403,
+                    )
+
+                # Get user's role for this org
+                org_role = self._get_org_role(request.user, org_id)
+                logger.debug(f"User role: {org_role}")
+
+                # The org context joins the user context inside the SAME
+                # request-spanning transaction (C-03 — see the comment on
+                # the unauthenticated branch above).
                 with connection.cursor() as cursor:
                     cursor.execute(
                         "SET LOCAL app.current_org_id = %s", [str(org_id)]
                     )
-                    cursor.execute(
-                        "SET LOCAL app.current_user_id = %s",
-                        [str(request.user.id)],
-                    )
                     logger.debug(
-                        f"RLS context set: org_id={org_id}, "
-                        f"user_id={request.user.id}"
+                        f"RLS context set: org_id={org_id}, user_id={user.id}"
                     )
 
                 # Attach to request for view convenience
+                token = _current_org_id.set(org_id)
                 request.org_id = org_id
                 request.org_role = org_role
 
@@ -156,7 +192,8 @@ class TenantContextMiddleware:
                 )
                 return response
         finally:
-            _current_org_id.reset(token)
+            if token is not None:
+                _current_org_id.reset(token)
 
     def _is_org_scoped(self, path: str) -> bool:
         """

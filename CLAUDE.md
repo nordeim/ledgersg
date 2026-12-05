@@ -1,9 +1,9 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.92.0
-> **Last Updated**: 2026-12-04
-> **Status**: P94 Remediated 🟢 (the P94 headline — THE CONTAINED BACKEND
+> **Version**: 2.93.0
+> **Last Updated**: 2026-12-05
+> **Status**: P95 Remediated 🟢 (the P94 headline — THE CONTAINED BACKEND
 > STACK, COMPLETED: the celery serving pair joined [the beat scheduler —
 > the DatabaseScheduler is PINNED by CELERY_BEAT_SCHEDULER in the
 > settings and DEPLOYMENT §10 documents worker + beat as the serving
@@ -34,11 +34,14 @@
 > file [the missing mount fails fast] and echoes the both-database
 > landing. The orchestrator v2.1.0 agent path: up / health / smoke /
 > db test_ledgersg_dev / reinit / down. The corpus manifest MOVES
-> [backend 1418 → 1423, badge 2326 → 2331 — the P94 gate's 5 tests;
+> [backend 1423 → 1467, badge 2331 → 2375 — the P95 least-privilege
+> stack gate's 6 tests + the audit-remediation suite (F5 base-currency,
+> PINT-SG identity, RLS fail-closed, the superuser boot guard, the FX
+> pair, journal-header immutability, the dereg guard);
 > NOTE: the plan's 2328 figure was an arithmetic slip, the manifest's
 > own badge_total computes 2331]. No API-surface change; no schema
 > change [v1.2.5 stands]. The gate after the change: pytest
-> 1423P/0F/0S x2 · vitest 845/845 · tsc 0 · eslint 0/0 · ruff 0
+> 1467P/0F/0S x2 · vitest 845/845 · tsc 0 · eslint 0/0 · ruff 0
 > tree-wide · mypy 596/823 · e2e:full 63/63 · mobile-nav 17/17 +
 > translate [the THIRTY-FIRST consecutive sprint, NO TailwindCSS v4
 > bug] · the corpus gate 4/4 · the P94 gate 5/5 · the P93 gate 5/5 ·

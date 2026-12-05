@@ -163,9 +163,15 @@ class TestBeatTaskSeeding:
     def test_seed_script_is_idempotent(self, test_organisation, tmp_path):
         """Running scripts/seed_beat_tasks.py's seed() twice must not
         duplicate the PeriodicTask rows (the documented idempotence
-        doctrine). The beat tables are framework tables (migrate-managed,
-        absent from the no-migrations test DB), so this test syncs them
-        first — the same way the dev DB got them."""
+        doctrine). The beat tables are framework tables — since schema
+        v1.2.6 (P95) §15c provisions the full django_celery_beat set in
+        public (the P94 beat container's DatabaseScheduler reads them at
+        boot), this test uses the schema-provided tables. The pre-P95
+        test owned three minimal tables itself (the no-migrations test
+        DB had none); that shape now SHADOWS the schema's full tables
+        (an unqualified CREATE IF NOT EXISTS lands in the search-path's
+        first domain schema) and the ORM's full-column INSERT dies on
+        the minimal table."""
         import importlib.util
         import os
 
@@ -179,33 +185,20 @@ class TestBeatTaskSeeding:
             "scripts/seed_beat_tasks.py must exist (the P81 deliverable)"
         )
 
-        # the framework tables, built as idempotent raw DDL in the
-        # exact ORM shape. The beat app's migrate command is
-        # order-sensitive inside the full suite (a prior test resets
-        # Django's migration-loader state; found in the full-suite
-        # run), so this test owns its three tables directly: the two
-        # the seeder writes + the scheduler's update-timestamp table
-        # django_celery_beat touches on PeriodicTask writes.
+        # P95 living contract: the schema (v1.2.6 §15c) provides the
+        # django_celery_beat tables — assert they are there (the old
+        # self-managed minimal shape is gone).
         from django.db import connection
 
         with connection.cursor() as cur:
             cur.execute(
-                "CREATE TABLE IF NOT EXISTS django_celery_beat_intervalschedule ("
-                "id SERIAL PRIMARY KEY, every INTEGER NOT NULL, "
-                "period VARCHAR(24) NOT NULL)"
+                "SELECT count(*) FROM information_schema.tables "
+                "WHERE table_schema = 'public' "
+                "AND table_name LIKE 'django_celery_beat%'"
             )
-            cur.execute(
-                "CREATE TABLE IF NOT EXISTS django_celery_beat_periodictask ("
-                "id SERIAL PRIMARY KEY, name VARCHAR(200) UNIQUE NOT NULL, "
-                "task VARCHAR(200) NOT NULL, interval_id INTEGER "
-                "REFERENCES django_celery_beat_intervalschedule(id) "
-                "ON DELETE CASCADE, enabled BOOLEAN NOT NULL DEFAULT TRUE, "
-                "description TEXT)"
-            )
-            cur.execute(
-                "CREATE TABLE IF NOT EXISTS django_celery_beat_periodictasks ("
-                "ident SMALLINT PRIMARY KEY DEFAULT 1, "
-                "last_update TIMESTAMPTZ NOT NULL)"
+            assert cur.fetchone()[0] >= 3, (
+                "schema v1.2.6 §15c must provide the beat tables "
+                "(crontab/interval/solar/clocked/periodictask/periodictasks)"
             )
 
         # import the script as a module (its Django setup is a no-op

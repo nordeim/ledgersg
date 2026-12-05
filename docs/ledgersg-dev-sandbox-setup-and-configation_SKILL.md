@@ -18,7 +18,7 @@ allowed-tools: Bash(git clone:*), Bash(bash docs/setup_pg_z.sh:*), Bash(psql:*),
 
 This skill is the validated, fastest path from a bare (or recycled) Linux
 sandbox to a LedgerSG tree that can run the repo's full gate matrix —
-backend pytest (1423P/0F/0S), web vitest (845/845), the Playwright e2e
+backend pytest (1467P/0F/0S), web vitest (845/845), the Playwright e2e
 (63/63), the probes, and the screenshot captures. Every step below was
 executed and validated in this exact form; each "why" is a documented
 deviation that cost a previous session real time. Read the §0 conventions
@@ -281,7 +281,7 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 1423 passed, 0 failed, 0 skipped (post-P94)
+.venv/bin/python -m pytest -q        # 1467 passed, 0 failed, 0 skipped (post-P95)
 
 cd ../web
 npx vitest run                       # 845 passed (101 files) (post-P94)

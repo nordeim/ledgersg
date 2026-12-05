@@ -184,10 +184,30 @@
                     <td class="text-right">{{ document.bcrs_deposit_total }}</td>
                 </tr>
                 {% endif %}
+                {# P95/A06: a foreign-currency tax invoice labels its total in the #}
+                {# DOCUMENT currency (the pre-P95 template printed the document- #}
+                {# currency amount under an always-base-currency label — a misstated #}
+                {# legal document) and shows the GST in the base currency + the #}
+                {# exchange rate used (IRAS foreign-currency tax-invoice content). #}
+                {% if document.currency != org.base_currency %}
+                <tr class="grand-total">
+                    <td>TOTAL ({{ document.currency }})</td>
+                    <td class="text-right">{{ document.total_incl }}</td>
+                </tr>
+                <tr>
+                    <td>GST in {{ org.base_currency }} (reporting currency)</td>
+                    <td class="text-right">{{ document.base_total_gst }}</td>
+                </tr>
+                <tr>
+                    <td>Exchange rate ({{ document.currency }} &rarr; {{ org.base_currency }})</td>
+                    <td class="text-right">{{ document.exchange_rate }}</td>
+                </tr>
+                {% else %}
                 <tr class="grand-total">
                     <td>TOTAL ({{ org.base_currency }})</td>
                     <td class="text-right">{{ document.total_incl }}</td>
                 </tr>
+                {% endif %}
             </table>
         </div>
     </div>

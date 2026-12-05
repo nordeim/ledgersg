@@ -17,7 +17,10 @@
 # MIDDLEWARE and the healthcheck route against config/urls.py); it has not
 # been built and booted here. Building it on a Docker host is the
 # registered follow-up (see docs/REMEDIATION_2026-11-23_P11_REPORT.md).
-FROM python:3.12-slim
+# P95/L-01: digest-pinned (the 2026-12-05 audit's supply-chain class —
+# a floating tag can be republished under the same name with different
+# content; the Python deps are exact-pinned, the base image now is too).
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

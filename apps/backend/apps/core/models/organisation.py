@@ -68,6 +68,15 @@ class Organisation(BaseModel):
         blank=True,
         db_column="gst_reg_date",
     )
+    # P95/A12: the GST deregistration date (schema v1.2.6) — the
+    # document service's post-deregistration guard reads this column;
+    # before P95 the guard getattr'd a field that never existed and
+    # silently no-oped.
+    gst_dereg_date = models.DateField(
+        null=True,
+        blank=True,
+        db_column="gst_dereg_date",
+    )
     # CRITICAL FIX: Match SQL CHECK constraint values (both cases accepted)
     GST_SCHEMES = [
         ("STANDARD", "Standard GST"),

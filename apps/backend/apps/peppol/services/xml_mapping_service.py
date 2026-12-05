@@ -16,17 +16,46 @@ class XMLMappingService:
     that can be used to generate UBL 2.1 XML for Peppol transmission.
     """
 
-    # Singapore tax code to UBL tax category mapping
-    # Based on PINT-SG specification
+    # Singapore tax code to PINT-SG GST category mapping.
+    #
+    # P95/A03: the pre-P95 map emitted the GENERIC codes (S/Z/E/O/K) —
+    # the Singapore list (PINT-SG GST-cat,
+    # docs.peppol.eu/poac/sg — "Aligned-TaxCategoryCodes") is
+    # SR, SRCA-S, SRCA-C, SROVR, SROVR-RS, SROVR-LVG, SRRC, SRLVG,
+    # ZR, ES33, ESN33, DS, OS, NA, NG — and "RS → K" was the EU
+    # intra-community-supply category (wrong for Singapore reverse
+    # charge, which is SRRC). Every mapping below is chosen against the
+    # official code list:
+    #   - SR/ZR/OS map to themselves (standard/zero-rated/out-of-scope);
+    #   - ES → ESN33 (the generic exempt supply; ES33 is reserved for
+    #     the reg-33 listed categories, which the seeded ES code does
+    #     not distinguish);
+    #   - TX/TX-E/BL → SR (a taxable or blocked purchase is a
+    #     standard-rated local supply from the supplier's side — the
+    #     input-tax denial is a claim matter, not a supply category);
+    #   - ZP → ZR (zero-rated purchase);
+    #   - RS → SRRC (the reverse-charge regime for B2B imported
+    #     services).
+    # Unknown codes FAIL CLOSED (see _get_tax_category) — never a
+    # silently-wrong category.
     TAX_CATEGORY_MAP = {
-        "SR": "S",  # Standard-rated (9%)
-        "ZR": "Z",  # Zero-rated (0%)
-        "ES": "E",  # Exempt
-        "OS": "O",  # Out-of-scope
-        "TX": "S",  # Taxable purchase (maps to Standard)
-        "BL": "K",  # Blocked input tax
-        "RS": "K",  # Reverse charge (maps to Blocked)
+        "SR": "SR",    # Standard-rated (9%)
+        "ZR": "ZR",    # Zero-rated (0%)
+        "ES": "ESN33",  # Exempt (non-reg-33)
+        "OS": "OS",    # Out-of-scope
+        "TX": "SR",    # Taxable purchase (standard-rated local supply)
+        "TX-E": "SR",  # Taxable purchase — input tax denied (still SR)
+        "BL": "SR",    # Blocked input tax (Reg 26/27 — the charge is standard-rated)
+        "ZP": "ZR",    # Zero-rated purchase
+        "RS": "SRRC",  # Reverse charge (B2B imported services)
     }
+
+    # P95/A03: the PINT-SG profile identity — ProfileID is the PINT
+    # billing profile (urn:peppol:bis:billing); the customization
+    # carries the SG-1 variant. The pre-P95 shape set ProfileID equal
+    # to the customization id, which a conformant Access Point rejects.
+    PROFILE_ID = "urn:peppol:bis:billing"
+    CUSTOMIZATION_ID = "urn:peppol:pint:billing-1@sg-1"
 
     @staticmethod
     def map_invoice_to_ubl(invoice) -> dict[str, Any]:
@@ -54,8 +83,8 @@ class XMLMappingService:
         return {
             # Document Header
             "ubl_version": "2.1",
-            "customization_id": "urn:peppol:pint:billing-1@sg-1",
-            "profile_id": "urn:peppol:pint:billing-1@sg-1",
+            "customization_id": XMLMappingService.CUSTOMIZATION_ID,
+            "profile_id": XMLMappingService.PROFILE_ID,
             "document_id": invoice.document_number,
             "issue_date": invoice.issue_date.isoformat() if invoice.issue_date else None,
             "due_date": invoice.due_date.isoformat() if invoice.due_date else None,
@@ -259,7 +288,9 @@ class XMLMappingService:
 
             tax_code = line.tax_code
             code_str = tax_code.code if tax_code else "OS"
-            rate = float(tax_code.rate) if tax_code else 0.0
+            # P95/A19: the rate stays a Decimal — the project's
+            # no-floats rule (float() was the audit's hygiene finding).
+            rate = Decimal(str(tax_code.rate)) if tax_code else Decimal("0")
 
             if code_str not in tax_by_code:
                 tax_by_code[code_str] = {
@@ -319,15 +350,31 @@ class XMLMappingService:
     @staticmethod
     def _get_tax_category(tax_code) -> str:
         """
-        Map Singapore tax code to UBL tax category.
+        Map a Singapore tax code to its PINT-SG GST category.
 
         Args:
             tax_code: TaxCode instance or None
 
         Returns:
-            UBL tax category code (S, Z, E, O, K)
+            The Singapore PINT-SG category code (SR, ZR, ESN33, OS,
+            SRRC, …)
+
+        Raises:
+            ValueError: the tax code is not in TAX_CATEGORY_MAP — an
+                unmapped code FAILS CLOSED rather than silently emitting
+                a category it does not know (the pre-P95 default "O"
+                guessed; a wrong category forwarded to IRAS is worse
+                than a refused transmission).
         """
         if not tax_code:
-            return "O"  # Out of scope
+            return "OS"  # out of scope (the Singapore category)
 
-        return XMLMappingService.TAX_CATEGORY_MAP.get(tax_code.code, "O")
+        category = XMLMappingService.TAX_CATEGORY_MAP.get(tax_code.code)
+        if category is None:
+            raise ValueError(
+                f"Tax code {tax_code.code!r} has no PINT-SG category "
+                f"mapping — add it to TAX_CATEGORY_MAP (the fail-closed "
+                f"doctrine: never emit a guessed category to the Access "
+                f"Point)."
+            )
+        return category

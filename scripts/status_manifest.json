@@ -1,10 +1,10 @@
 {
-  "backend": 1423,
+  "backend": 1467,
   "web_unit": 845,
   "e2e": 63,
   "e2e_always": 15,
   "e2e_gated": 48,
-  "badge_total": 2331,
-  "generated_at": "2026-12-04",
-  "note": "P84/P94 corpus-truth manifest — the single source of truth for every status surface. Bump backend/web_unit/e2e together when a sprint moves a suite count (and recompute badge_total = backend + web_unit + e2e); the standing gate tests/security/test_no_status_corpus_drift_p84.py pins the six status surfaces + the README badge to these numbers, so a drift without a bump fails the suite. P93 moved backend 1413 -> 1418 (the contained-backend-stack gate's 5 tests); P94 moved backend 1418 -> 1423 (the serving-pair completion gate's 5 tests)."
+  "badge_total": 2375,
+  "generated_at": "2026-12-05",
+  "note": "P84/P95 corpus-truth manifest \u2014 the single source of truth for every status surface. Bump backend/web_unit/e2e together when a sprint moves a suite count (and recompute badge_total = backend + web_unit + e2e); the standing gate tests/security/test_no_status_corpus_drift_p84.py pins the six status surfaces + the README badge to these numbers, so a drift without a bump fails the suite. P93 moved backend 1413 -> 1418; P94 moved 1418 -> 1423; P95 moved 1423 -> 1467 (the least-privilege stack gate + the audit-remediation suite: F5 base-currency, PINT-SG identity, RLS fail-closed, the superuser boot guard, the FX pair, journal-header immutability, the dereg guard)."
 }

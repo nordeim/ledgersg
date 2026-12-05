@@ -20,6 +20,9 @@ nohup.out
 .env.*.local
 apps/backend/.env
 apps/web/.env.local
+# P95/A05: the contained-stack secret file the orchestrator mints
+# (SECRET_KEY / DB bootstrap / redis passwords) — never committed.
+apps/backend/.docker.env
 
 # Build artifacts & bytecode (P5/H-9 — 211 .pyc + 54 dist files were tracked)
 __pycache__/

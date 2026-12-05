@@ -2,29 +2,54 @@
 # P93 api/celery blocks were line-identical copies and a third would
 # have arrived with beat. The anchor resolves at parse time; the P94
 # stack gate asserts the resolved contract AND the deduplication.
+# P95: the anchor is credential-free — every secret is environment-
+# sourced (A05: the P94 anchor carried DEBUG="true" + an insecure
+# SECRET_KEY literal; the least-privilege stack carries none).
 x-backend-env: &backend-env
-  DEBUG: "true"
-  SECRET_KEY: "django-insecure-development-key-change-in-production"
+  # P95/A05: DEBUG defaults OFF; override with LEDGERSG_DOCKER_DEBUG=true
+  # for a development container.
+  DEBUG: "${LEDGERSG_DOCKER_DEBUG:-false}"
+  # P95/A05: SECRET_KEY is REQUIRED — `up` without it fails fast with
+  # the message below (the orchestrator generates one into .docker.env;
+  # never ship a compose literal that a copy-paste deployment would
+  # inherit — it signs the platform's JWTs).
+  SECRET_KEY: "${LEDGERSG_DOCKER_SECRET_KEY:?set LEDGERSG_DOCKER_SECRET_KEY (a random >= 50-char value; the orchestrator's `up` generates one into .docker.env)}"
   DB_NAME: ledgersg_dev
-  DB_USER: ledgersg
-  DB_PASSWORD: ledgersg_secret_to_change
+  # P95/A05: the serving role is the LEAST-PRIVILEGE application role
+  # (§15) — never the POSTGRES_USER superuser, for whom every FORCE ROW
+  # LEVEL SECURITY policy is inert. The contained stack is the
+  # RLS-proving environment.
+  DB_USER: ledgersg_app
+  DB_PASSWORD: "${LEDGERSG_DOCKER_APP_PASSWORD:?set LEDGERSG_DOCKER_APP_PASSWORD (the ledgersg_app serving password; the orchestrator's `up` defaults it in .docker.env)}"
   DB_HOST: db
   DB_PORT: "5432"
-  REDIS_URL: "redis://redis:6379/0"
+  # P95/A05: Redis requires authentication (the P94 shape was an
+  # unauthenticated port published on every interface).
+  REDIS_URL: "redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD (the orchestrator's `up` generates one into .docker.env)}@redis:6379/0"
   DJANGO_SETTINGS_MODULE: config.settings.development
 
 services:
   # PostgreSQL 16 Database
   db:
-    image: postgres:16-alpine
+    # P95/L-01: digest-pinned (a floating tag can be republished under
+    # the same name with different content).
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     container_name: ledgersg_db
     restart: unless-stopped
     environment:
       POSTGRES_DB: ledgersg_dev
       POSTGRES_USER: ledgersg
-      POSTGRES_PASSWORD: ledgersg_secret_to_change
+      POSTGRES_PASSWORD: ${LEDGERSG_DOCKER_DB_PASSWORD:?set LEDGERSG_DOCKER_DB_PASSWORD (the superuser bootstrap password; the orchestrator's `up` generates one into .docker.env)}
+      # P95/A05: the serving role's password, consumed by
+      # docker-initdb/03-app-role.sh on first boot (cluster-wide —
+      # both databases; default keeps the schema's documented parity
+      # password so the 13 RLS tests connect unchanged).
+      POSTGRES_APP_PASSWORD: ${LEDGERSG_DOCKER_APP_PASSWORD:-CHANGE_ME_IN_PRODUCTION}
+    # P95/A05: infrastructure ports bind loopback ONLY — the database is
+    # host-local plumbing, not a served surface (the P94 shape exposed
+    # 5432 on every interface).
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # SQL-First: the schema loads through postgres' first-boot initdb
@@ -39,6 +64,10 @@ services:
       # SAME schema file into it (the P62 both-databases doctrine;
       # config/settings/testing.py reads DB_NAME from the environment).
       - ./docker-initdb/02-test-db.sh:/docker-entrypoint-initdb.d/02-test-db.sh:ro
+      # P95: 03-app-role.sh sets the ledgersg_app serving password from
+      # POSTGRES_APP_PASSWORD (the api/celery/beat services connect as
+      # that role — the least-privilege serving switch).
+      - ./docker-initdb/03-app-role.sh:/docker-entrypoint-initdb.d/03-app-role.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ledgersg -d ledgersg_dev"]
       interval: 5s
@@ -47,15 +76,22 @@ services:
 
   # Redis for caching and Celery
   redis:
-    image: redis:7-alpine
+    # P95/L-01: digest-pinned.
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: ledgersg_redis
     restart: unless-stopped
+    # P95/A05: authenticated Redis (the requirepass credential matches
+    # REDIS_URL in the backend anchor); loopback-only publishing.
+    command: >
+      sh -c "redis-server --requirepass \"$$REDIS_PASSWORD\""
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?set REDIS_PASSWORD (the orchestrator's `up` generates one into .docker.env)}"
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -108,6 +144,10 @@ services:
   # DatabaseScheduler is pinned by CELERY_BEAT_SCHEDULER in the settings
   # and is inherited here, never overridden; DEPLOYMENT §10 documents
   # worker + beat as the deployment shape).
+  # P95: the beat container's tables EXIST — schema v1.2.6 §15c
+  # provisions the django_celery_beat tables the DatabaseScheduler reads
+  # at boot (the v1.2.5 omission crash-looped the beat container on a
+  # fresh volume).
   beat:
     build:
       context: .

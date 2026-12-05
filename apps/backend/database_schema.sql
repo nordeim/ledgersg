@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.5                                                        ║
+-- ║   Version:    1.2.6                                                        ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -180,6 +180,7 @@ CREATE TABLE core.organisation (
     gst_registered      BOOLEAN NOT NULL DEFAULT FALSE,
     gst_reg_number      VARCHAR(20),                  -- Format: M90312345A (only if gst_registered = TRUE)
     gst_reg_date        DATE,                         -- Effective date of GST registration
+    gst_dereg_date      DATE,                         -- P95/A12: end of GST registration — the service guard rejects GST charging after this date
     gst_scheme          VARCHAR(30) DEFAULT 'STANDARD'
         CHECK (gst_scheme IN ('standard', 'cash', 'margin', 'STANDARD', 'CASH', 'MARGIN')),  -- Accounting basis for GST
     gst_filing_frequency VARCHAR(15) NOT NULL DEFAULT 'QUARTERLY'
@@ -250,6 +251,14 @@ FOR EACH ROW EXECUTE FUNCTION core.set_updated_at();
 -- ORGANISATION PEPPOL FIELD EXTENSIONS
 -- Added: 2026-03-08
 -- ============================================
+
+-- P95/A12 (v1.2.6): the GST deregistration date — the dead guard at
+-- document_service.py (a getattr on a column that never existed) goes
+-- live with this column.
+ALTER TABLE core.organisation
+ADD COLUMN IF NOT EXISTS gst_dereg_date DATE;
+COMMENT ON COLUMN core.organisation.gst_dereg_date
+    IS 'End of GST registration; charging GST on documents dated after this is rejected.';
 
 ALTER TABLE core.organisation
 ADD COLUMN IF NOT EXISTS access_point_provider VARCHAR(100) DEFAULT '',
@@ -2302,14 +2311,51 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     -- Allow only is_reversed and reversed_by_id to change
+    -- P95/A08: the FULL header is immutable. The pre-P95 trigger pinned
+    -- only entry_number/entry_date/narration/source_type/source_id/
+    -- posted_by — the independent audit's P8 probe updated reference,
+    -- posted_at and fiscal_period_id (including a CROSS-ORG period) and
+    -- flipped is_reversed/reversed_by_id without any reversal entry.
     IF OLD.entry_number IS DISTINCT FROM NEW.entry_number
        OR OLD.entry_date IS DISTINCT FROM NEW.entry_date
        OR OLD.narration IS DISTINCT FROM NEW.narration
        OR OLD.source_type IS DISTINCT FROM NEW.source_type
        OR OLD.source_id IS DISTINCT FROM NEW.source_id
        OR OLD.posted_by IS DISTINCT FROM NEW.posted_by
+       OR OLD.reference IS DISTINCT FROM NEW.reference
+       OR OLD.posted_at IS DISTINCT FROM NEW.posted_at
+       OR OLD.fiscal_year_id IS DISTINCT FROM NEW.fiscal_year_id
+       OR OLD.fiscal_period_id IS DISTINCT FROM NEW.fiscal_period_id
+       OR OLD.org_id IS DISTINCT FROM NEW.org_id
+       OR OLD.reversal_of_id IS DISTINCT FROM NEW.reversal_of_id
     THEN
         RAISE EXCEPTION 'Journal entry % is immutable. Create a reversal instead.', OLD.id;
+    END IF;
+
+    -- The ONLY mutable pair: the legitimate reversal transition.
+    -- is_reversed may only move FALSE -> TRUE, and reversed_by_id may
+    -- only be set to the reversal entry that itself reverses THIS entry
+    -- (reversal_of_id = OLD.id) — a bare self-pointing flip is rejected.
+    IF NOT OLD.is_reversed THEN
+        IF NEW.is_reversed THEN
+            IF NEW.reversed_by_id IS NULL THEN
+                RAISE EXCEPTION 'Journal entry % cannot be flagged reversed without its reversal entry.', OLD.id;
+            END IF;
+            IF NOT EXISTS (
+                SELECT 1 FROM journal.entry r
+                WHERE r.id = NEW.reversed_by_id AND r.reversal_of_id = OLD.id
+            ) THEN
+                RAISE EXCEPTION 'Journal entry % may only be reversed by its own reversal entry (reversal_of_id mismatch).', OLD.id;
+            END IF;
+        END IF;
+    ELSE
+        -- already reversed: the pair is frozen (no un-reversing, no
+        -- re-pointing)
+        IF OLD.is_reversed IS DISTINCT FROM NEW.is_reversed
+           OR OLD.reversed_by_id IS DISTINCT FROM NEW.reversed_by_id
+        THEN
+            RAISE EXCEPTION 'Journal entry % is already reversed; the reversal pair is immutable.', OLD.id;
+        END IF;
     END IF;
 
     RETURN NEW;
@@ -3343,6 +3389,104 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
     TO ledgersg_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ledgersg_app;
 
+-- P95 (v1.2.6) — the beat container's tables. The P94 compose added the
+-- beat service with the pinned DatabaseScheduler
+-- (CELERY_BEAT_SCHEDULER, config/settings/base.py), but §15c had
+-- deliberately omitted the django_celery_beat tables ("no beat in the
+-- documented runtime" — a decision the P94 compose outran): the
+-- scheduler reads its models at boot, so the beat container crash-loops
+-- on a fresh volume ("relation ... django_celery_beat_* does not
+-- exist"). The DDL below is rendered from the pinned package's own
+-- migration chain (sqlmigrate 0001..0019 on a scratch database, dumped
+-- with pg_dump) — the SQL-First framework-table precedent (§15c).
+CREATE TABLE IF NOT EXISTS public.django_celery_beat_crontabschedule (
+    id           integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    minute       varchar(240) NOT NULL,
+    hour         varchar(96)  NOT NULL,
+    day_of_week  varchar(64)  NOT NULL,
+    day_of_month varchar(124) NOT NULL,
+    month_of_year varchar(64) NOT NULL,
+    timezone     varchar(63)  NOT NULL
+);
+CREATE TABLE IF NOT EXISTS public.django_celery_beat_intervalschedule (
+    id     integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    every  integer NOT NULL,
+    period varchar(24) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS public.django_celery_beat_solarschedule (
+    id        integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    event     varchar(24) NOT NULL,
+    latitude  numeric(9,6) NOT NULL,
+    longitude numeric(9,6) NOT NULL,
+    CONSTRAINT django_celery_beat_solar_event_lat_lon_uniq
+        UNIQUE (event, latitude, longitude)
+);
+CREATE TABLE IF NOT EXISTS public.django_celery_beat_clockedschedule (
+    id           integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    clocked_time timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS public.django_celery_beat_periodictask (
+    id              integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    name            varchar(200) NOT NULL UNIQUE,
+    task            varchar(200) NOT NULL,
+    args            text NOT NULL,
+    kwargs          text NOT NULL,
+    queue           varchar(200),
+    exchange        varchar(200),
+    routing_key     varchar(200),
+    priority        integer,
+    headers         text NOT NULL,
+    expires         timestamptz,
+    expire_seconds  integer
+        CONSTRAINT django_celery_beat_pt_expire_seconds_chk
+        CHECK (expire_seconds >= 0),
+    enabled         boolean NOT NULL,
+    last_run_at     timestamptz,
+    total_run_count integer NOT NULL
+        CONSTRAINT django_celery_beat_pt_total_run_count_chk
+        CHECK (total_run_count >= 0),
+    date_changed    timestamptz NOT NULL,
+    description     text NOT NULL,
+    one_off         boolean NOT NULL,
+    start_time      timestamptz,
+    crontab_id      integer
+        REFERENCES public.django_celery_beat_crontabschedule(id)
+        DEFERRABLE INITIALLY DEFERRED,
+    interval_id     integer
+        REFERENCES public.django_celery_beat_intervalschedule(id)
+        DEFERRABLE INITIALLY DEFERRED,
+    solar_id        integer
+        REFERENCES public.django_celery_beat_solarschedule(id)
+        DEFERRABLE INITIALLY DEFERRED,
+    clocked_id      integer
+        REFERENCES public.django_celery_beat_clockedschedule(id)
+        DEFERRABLE INITIALLY DEFERRED
+);
+CREATE TABLE IF NOT EXISTS public.django_celery_beat_periodictasks (
+    ident       smallint PRIMARY KEY,
+    last_update timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS django_celery_beat_pt_crontab_idx
+    ON public.django_celery_beat_periodictask (crontab_id);
+CREATE INDEX IF NOT EXISTS django_celery_beat_pt_interval_idx
+    ON public.django_celery_beat_periodictask (interval_id);
+CREATE INDEX IF NOT EXISTS django_celery_beat_pt_solar_idx
+    ON public.django_celery_beat_periodictask (solar_id);
+CREATE INDEX IF NOT EXISTS django_celery_beat_pt_clocked_idx
+    ON public.django_celery_beat_periodictask (clocked_id);
+
+-- Framework access: the beat scheduler (worker/beat containers, the
+-- systemd deployment) reads AND writes these tables as ledgersg_app.
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+    public.django_celery_beat_crontabschedule,
+    public.django_celery_beat_intervalschedule,
+    public.django_celery_beat_solarschedule,
+    public.django_celery_beat_clockedschedule,
+    public.django_celery_beat_periodictask,
+    public.django_celery_beat_periodictasks
+    TO ledgersg_app;
+
+
 
 -- ============================================================================
 -- §16  MONETARY CAPACITY WIDENING (v1.1.0 — H-03 remediation, 2026-11-21)
@@ -3510,10 +3654,17 @@ DROP POLICY IF EXISTS rls_insert_organisation ON core.organisation;
 DROP POLICY IF EXISTS rls_update_organisation ON core.organisation;
 DROP POLICY IF EXISTS rls_delete_organisation ON core.organisation;
 
+-- P95/A04: the NULL-context read-all branch is GONE. The organisation
+-- row is readable only through the org context (the create_organisation
+-- flow's transaction-local set_config) or the caller's OWN membership —
+-- a session with no context reads ZERO organisation rows (the auditor's
+-- P1 probe read every tenant, plaintext AP key included).
 CREATE POLICY rls_select_organisation ON core.organisation
     FOR SELECT USING (
-        core.current_org_id() IS NULL       -- pre-context routes (login, org list)
-        OR id = core.current_org_id()       -- org-scoped reads
+        id = core.current_org_id()       -- org-scoped reads (incl. the
+                                          -- creation flow's set_config)
+        OR id IN (SELECT org_id FROM core.user_organisation
+                  WHERE user_id = core.current_user_id())
     );
 CREATE POLICY rls_insert_organisation ON core.organisation
     FOR INSERT WITH CHECK (TRUE);           -- org creation precedes context
@@ -3549,10 +3700,14 @@ DROP POLICY IF EXISTS rls_insert_user_organisation ON core.user_organisation;
 DROP POLICY IF EXISTS rls_update_user_organisation ON core.user_organisation;
 DROP POLICY IF EXISTS rls_delete_user_organisation ON core.user_organisation;
 
+-- P95/A04: membership rows are readable only through the org context or
+-- the caller's own user id — never through a NULL context. The
+-- middleware sets app.current_user_id BEFORE the membership
+-- verification (the early-user-context contract, see §17b note below).
 CREATE POLICY rls_select_user_organisation ON core.user_organisation
     FOR SELECT USING (
-        core.current_org_id() IS NULL       -- the pre-context membership check
-        OR org_id = core.current_org_id()
+        org_id = core.current_org_id()
+        OR user_id = core.current_user_id()
     );
 CREATE POLICY rls_insert_user_organisation ON core.user_organisation
     FOR INSERT WITH CHECK (org_id = core.current_org_id());
@@ -3590,11 +3745,16 @@ DROP POLICY IF EXISTS rls_delete_role ON core.role;
 -- gates) runs BEFORE the org context exists — it reads the membership's
 -- role through the same connection. The application layer's membership
 -- check remains the gate; role rows carry names + flags, not user data.
+-- P95/A04: same fail-closed shape — system roles (org_id IS NULL) stay
+-- visible to every authenticated caller, org roles only through the org
+-- context or the caller's own membership. A NULL context reads system
+-- roles and nothing else.
 CREATE POLICY rls_select_role ON core.role
     FOR SELECT USING (
-        core.current_org_id() IS NULL
-        OR org_id IS NULL
+        org_id IS NULL
         OR org_id = core.current_org_id()
+        OR org_id IN (SELECT org_id FROM core.user_organisation
+                      WHERE user_id = core.current_user_id())
     );
 CREATE POLICY rls_insert_role ON core.role
     FOR INSERT WITH CHECK (org_id = core.current_org_id());
@@ -4079,6 +4239,26 @@ CREATE POLICY rls_delete_email_invitation ON core.email_invitation
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.6 (2026-12-05) — the P95 statutory-currency/least-privilege set
+-- ---------------------------------------------------------------------------
+-- §15c: the django_celery_beat tables (the P94 beat container's
+-- DatabaseScheduler reads them at boot — the v1.2.5 omission crash-looped
+-- the beat container on a fresh volume), granted to ledgersg_app.
+-- §17: the three tenant-root SELECT policies (organisation,
+-- user_organisation, role) lose the NULL-context read-all branch (the
+-- 2026-12-05 independent audit A04, verified live: no-context sessions
+-- read every organisation incl. the plaintext AP key) — membership/org
+-- context only; the middleware sets app.current_user_id early.
+-- §11c: journal.prevent_mutation pins the FULL header (reference,
+-- posted_at, fiscal_year_id, fiscal_period_id, org_id, reversal_of_id)
+-- — A08's cross-tenant fiscal_period_id move is closed — and the
+-- is_reversed/reversed_by_id pair may only transition through the
+-- entry's OWN reversal (reversal_of_id = OLD.id).
+-- core.organisation: gst_dereg_date (A12's dead guard goes live).
+--
+-- Applied earlier in this script (§15c, §17, §11c, the organisation
+-- ALTER block).
 
 -- v1.2.5 (2026-12-04) — §20: the email-token invitations (P89)
 -- ---------------------------------------------------------------------------

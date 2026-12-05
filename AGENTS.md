@@ -2,6 +2,42 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-05 — P95 remediated; see the sprint-patterns
+sections at the bottom of this file for P0-P94 and the README status
+table for the live numbers. P95 was THE LEAST-PRIVILEGE STACK + THE
+STATUTORY-CURRENCY TRUTH — the 2026-12-05 independent audits' validated
+findings, TDD RED-first [the P95 gate RED 5/5 → GREEN; backend
+**1467**P/0F/0S ×2 · vitest 845/845 · tsc 0 · eslint 0/0 · ruff 0 ·
+mypy 596/823 · mobile-nav 17/17 + translate — the THIRTY-SECOND
+consecutive sprint, no TailwindCSS v4 bug]: the contained stack serves
+as `ledgersg_app` (A05 — FORCE RLS is live inside the container path;
+loopback-only 5432/6379, authenticated Redis, env-driven
+DEBUG/SECRET_KEY [the orchestrator mints a git-ignored `.docker.env`],
+digest-pinned images [L-01]); schema **v1.2.6** provisions the
+`django_celery_beat` tables (the P94 beat container crash-looped without
+them — this session's own finding), the membership-based tenant-root
+SELECT policies (A04 — the NULL-context read-all branch is GONE; the
+middleware sets `app.current_user_id` early), the full journal-header
+immutability (A08 — the reversal pair may only transition through the
+entry's OWN reversal [the reversal_of linkage, now written]), and
+`gst_dereg_date` (A12 — the dead guard is live); the F5 boxes aggregate
+the SGD base columns (A01) with the RC Box-1/Box-6 contract (A02); the
+PINT-SG identity is repaired (A03: ProfileID + the Singapore tax
+categories, fail-closed) and the FX pair landed (A07 the 6-dp rate; A06
+the FX PDF). The production superuser boot guard (A05's code half,
+`check_runtime_db_role`) refuses a superuser/BYPASSRLS runtime role.
+The corpus manifest moved (backend **1423 → 1467**, badge
+**2331 → 2375**). The P96 register: the RC GL postings, the historical
+`resolve_rate(code, date)` seam (A10/H-01), F5 Boxes 9–12/15/16–21,
+AP-secret encryption + the SSRF allow-list (A15/H-02), the audit-trail
+breadth (A13), account security (A14), the exact-balance + FX rounding
+line (A17), number allocation (A18), CSP enforcement (A20), the
+CSV-dedupe remainder (H-03's half), M-01…M-08, L-02/L-04/L-05, the
+SECURITY DEFINER read functions (the tenth sweep — still honestly
+unmotivated), the F-13 third rail, and the live Docker build-and-boot
+proof on a daemon-equipped host.)
+
+---
 Current Status (2026-12-04 — P94 remediated; see the sprint-patterns sections
 at the bottom of this file for P0-P93 and the README status table for the
 live numbers. P94 was THE CONTAINED BACKEND STACK, COMPLETED — the

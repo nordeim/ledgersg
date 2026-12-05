@@ -1,6 +1,6 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-2331%20passing%20(backend%201423%20%C2%B7%20web%20845%20%C2%B7%20e2e%2063)-success)]()
+[![Tests](https://img.shields.io/badge/tests-2375%20passing%20(backend%201467%20%C2%B7%20web%20845%20%C2%B7%20e2e%2063)-success)]()
 [![Security](https://img.shields.io/badge/security-audit%20findings%20closed-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
 [![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()
@@ -122,6 +122,13 @@ Source: `docs/REMEDIATION_PLAN_2026-12-04_P94.md` (validated against the codebas
 - ✅ **P94-M3: restart policies.** `restart: unless-stopped` on every service — a crash or host reboot no longer leaves the stack down; a deliberate `down` still sticks.
 - ✅ **P94-M4: the orchestrator's agent ergonomics.** `backend_api_service_docker.sh` v2.1.0: `reinit` (the down -v re-provision footgun made deliberate — one named command), `db [database]` (the psql exec into ledgersg_db the docs teach), and `SMOKE_EMAIL`/`SMOKE_PASSWORD` env overrides with the canonical demo defaults (no hardcoded credential literal).
 - ✅ **P94-M5: the initdb guard.** `docker-initdb/02-test-db.sh` fails fast with a clear message when the schema file is not mounted, and echoes the both-database landing (visible in `docker compose logs db`).
+- ✅ **P95-M1 (the headline): the least-privilege contained stack (audit A05).** The api/celery/beat services connect as **`ledgersg_app`** (the §15 least-privilege role — the superuser never serves; FORCE RLS is live inside the container path), infrastructure ports (5432/6379) bind **loopback-only**, **Redis requires authentication**, `DEBUG` defaults to off and `SECRET_KEY` is env-required (the orchestrator's `up` mints a git-ignored `.docker.env`), and every image is **digest-pinned** (L-01). New `docker-initdb/03-app-role.sh` provisions the serving role's password on first boot; the orchestrator is v2.2.0.
+- ✅ **P95-M2: the beat container can actually boot (this session's own finding).** The schema's §15c deliberately omitted the `django_celery_beat` tables — but the P94 compose added the beat service with the pinned DatabaseScheduler, which reads its models at boot: the beat container crash-looped on a fresh volume. Schema **v1.2.6** §15c provisions the full table set (rendered from the pinned package's own migrations via `sqlmigrate` + `pg_dump`), granted to `ledgersg_app`.
+- ✅ **P95-M3: the statutory-currency truth (audits A01/A02).** `get_f5_box_amounts` aggregates the SGD base columns — never the document-currency amounts; reverse-charge purchases now feed **Boxes 1/6/14** (IRAS: the Box 14 value is included in Box 1; the RC output tax is accounted in Box 6).
+- ✅ **P95-M4: the PINT-SG identity (audit A03).** `ProfileID = urn:peppol:bis:billing`; the tax-category map carries the Singapore code list (SR/ZR/ESN33/OS/SRRC…), `RS → SRRC` (never the EU intra-community `K`); unknown codes fail closed; the rate stays a Decimal (A19).
+- ✅ **P95-M5: the RLS fail-closed repair (audit A04) + the immutability completion (A08).** The three tenant-root NULL-context read-all policies became membership/org-context based, and the middleware sets `app.current_user_id` early (before the membership verification, on every authenticated request); behavioral tests connect as `ledgersg_app` and prove NULL-context reads return ZERO rows. `journal.prevent_mutation` pins the FULL header and the is_reversed/reversed_by pair may only transition through the entry's OWN reversal (the `reversal_of` linkage, previously never written, now is).
+- ✅ **P95-M6: the FX pair + the guard + the dereg column (A06/A07/A05-code/A12/A19).** The journal-line rate keeps SIX decimals (`rate()`); the FX invoice PDF shows the document-currency total + the SGD GST + the exchange rate; the production settings refuse to boot on a superuser/BYPASSRLS runtime role (`check_runtime_db_role` — the compose's own pre-runserver gate); `core.organisation.gst_dereg_date` makes the dead post-deregistration guard live.
+- ✅ **P95-M7: the standing P95 gate + the audit-remediation suite.** `test_docker_backend_stack_p95.py` (6 tests, RED-first) + 44 new tests across 8 files. The corpus manifest MOVES (backend **1423 → 1467**, badge **2331 → 2375**).
 - ✅ **P94-M6: the standing P94 gate** (`test_docker_backend_stack_p94.py` — 5 tests RED-first; the P93 gate's service-set constant moves with the truth — the living-contract convention). The corpus manifest MOVES (backend **1418 → 1423**, badge **2326 → 2331**; the six surfaces in the same commit).
 - ✅ **The register (the ninth sweep):** the SECURITY DEFINER read functions still honestly unmotivated; F-13 third-rail untouched; the live Docker build-and-boot proof registered for a daemon-equipped host.
 - ✅ **The gate (post-change)**: backend **1423P/0F/0S ×2** · vitest **845/845 (101 files)** (unchanged) · tsc 0 · eslint 0/0 · ruff 0 tree-wide · mypy **596/823** (the ratchet holds) · **e2e:full 63/63** (unchanged) · mobile-nav 17/17 + translate (the THIRTY-FIRST consecutive sprint, no TailwindCSS v4 bug) · the corpus-truth gate 4/4 (**1423 · 845 · 63 = 15+48 · badge 2331**) · the P94 gate 5/5 · the P93 gate 5/5 · the brief gate 4/4 · the schema-doc gate 4/4 · the p83 probe 9/9 · the env sweep zero drift · npm audit 0 + pip-audit 0 · 8 screenshots (768-775) pixel-verified via the canonical pair.
@@ -1063,13 +1070,13 @@ Source: the independent audit (`docs/ledgersg-audit-report.md`, every Critical/H
 
 ## 🧪 Test Suites & Execution
 
-LedgerSG employs comprehensive testing across multiple layers with **2,331 tests passing** (1423 backend + 845 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
+LedgerSG employs comprehensive testing across multiple layers with **2,375 tests passing** (1467 backend + 845 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
 
 ### Test Suite Breakdown
 
 | Suite | Count | Framework | Coverage | Status |
 |-------|-------|-----------|----------|--------|
-| **Backend Suite** | 1423 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
+| **Backend Suite** | 1467 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
 | **Frontend Unit Tests** | 795 passing (97 files) | Vitest + RTL | Components, hooks, pages, providers | ✅ 100% pass |
 | **Frontend Typecheck** | 0 errors | tsc --noEmit | All src + e2e + configs | ✅ Green |
 | **Frontend Coverage Gate** | thresholds at the measured floor | vitest --coverage | The honest ratchet (P10/M-13: the old 85% thresholds had never passed) | ✅ Green |
@@ -1096,7 +1103,7 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # 3. Run tests with reuse flags (ALWAYS these two)
 pytest --reuse-db --no-migrations -v
 
-# Expected output (post-2026-12-04 P94): 1423 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
+# Expected output (post-2026-12-05 P95): 1467 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
 # (1328 + the membership-cache batch's 5; bump scripts/status_manifest.json WITH any suite change)
 # (unchanged by P73 — the web dead-surface sprint touches no backend file)
 ```

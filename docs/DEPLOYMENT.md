@@ -400,7 +400,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-04 P94): 1423 passed, 0 failed, 0 skipped
+# expected (post-2026-12-05 P95): 1467 passed, 0 failed, 0 skipped
 # (1328 + the membership-cache batch's 5; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1267,7 +1267,7 @@ Django's default SMTP backend with no host. Configure an SMTP relay via
 (extend `config/settings/production.py` when you wire them) — or leave
 email tasks unwired and rely on the UI/Peppol channels.
 
-### Optional: the Docker route (the contained backend stack — P93)
+### Optional: the Docker route (the contained backend stack — P93/P94/P95)
 
 `apps/backend/Dockerfile` + `apps/backend/docker-compose.yml` +
 `apps/backend/backend_api_service_docker.sh` ship the CONTAINED backend
@@ -1276,13 +1276,23 @@ environment — PostgreSQL (BOTH dev databases: `ledgersg_dev` AND
 schema loads via the initdb hook), Redis, the Django API and the FULL
 celery serving pair (worker + beat — P94 completed the pair; the
 DatabaseScheduler is pinned by `CELERY_BEAT_SCHEDULER` and inherited,
-never overridden) — with the frontend `apps/web` deliberately excluded
-(run it natively per §9). The orchestration script is the agent-facing
-entry:
+never overridden; the scheduler's OWN tables — the `django_celery_beat`
+set — are provisioned by schema v1.2.6 §15c: the P94 beat container
+crash-looped on a fresh volume without them) — with the frontend
+`apps/web` deliberately excluded (run it natively per §9). **P95 made it
+the least-privilege stack** (the 2026-12-05 independent audit A05): the
+api/celery/beat services connect as the **application role
+`ledgersg_app`** (§15 — never the `POSTGRES_USER` superuser, for whom
+every FORCE ROW LEVEL SECURITY policy is inert; the contained stack is
+the RLS-proving environment), the infrastructure ports (5432/6379) bind
+**loopback only**, Redis **requires authentication**, `DEBUG` defaults
+to off and `SECRET_KEY` is env-REQUIRED (the compose carries NO
+credential literal), and every image is **digest-pinned** (L-01). The
+orchestration script is the agent-facing entry:
 
 ```bash
 cd apps/backend                            # the compose file lives here, not at the repo root
-./backend_api_service_docker.sh up         # boots + waits for the healthchecks
+./backend_api_service_docker.sh up         # boots + waits for the healthchecks (mints git-ignored .docker.env first — P95)
 ./backend_api_service_docker.sh health     # all five services (exit 0 healthy / 1 unhealthy / 2 skipped — no daemon)
 ./backend_api_service_docker.sh smoke      # health 200 + a login roundtrip (SMOKE_EMAIL/SMOKE_PASSWORD override the demo credentials)
 ./backend_api_service_docker.sh logs api 100
@@ -1296,7 +1306,14 @@ Every service carries `restart: unless-stopped` (P94) — a crash or a
 host reboot no longer leaves the stack down; a deliberate `down` sticks.
 The backend env is defined ONCE via the `x-backend-env` YAML anchor
 (P94) — the api/celery/beat blocks cannot drift apart (the P94 stack
-gate pins both the deduplication and the resolved contract).
+gate pins both the deduplication and the resolved contract). The anchor
+carries NO credential literal (P95): every secret is env-sourced, and
+`up`/`reinit` MINT them into a **git-ignored `.docker.env`**
+(`LEDGERSG_DOCKER_SECRET_KEY` — a random JWT-signing key;
+`LEDGERSG_DOCKER_DB_PASSWORD` — the superuser bootstrap password;
+`REDIS_PASSWORD`; `LEDGERSG_DOCKER_APP_PASSWORD` — the serving role's
+password, defaulting to the schema's documented parity value so the 13
+RLS tests connect unchanged; delete the file and re-run `up` to rotate).
 
 - **Both dev databases**: the first boot loads `database_schema.sql` into
   `ledgersg_dev` (the initdb hook) and then `docker-initdb/02-test-db.sh`
@@ -1315,19 +1332,30 @@ gate pins both the deduplication and the resolved contract).
   HTTP against `http://127.0.0.1:8000/api/v1/` (see
   `API_CLI_Usage_Guide.md`) or direct `psql` into the `ledgersg_db`
   container (`docker exec -it ledgersg_db psql -U ledgersg -d ledgersg_dev`).
-- **The dev role model**: the container matches §3's documented dev model
-  (app role `ledgersg`, the schema §15 owner/app pair stays the
-  production path per §12.3).
+- **The serving role model (P95)**: the api/celery/beat services connect
+  as `ledgersg_app` (the §15 least-privilege role; `docker-initdb/03-app-role.sh`
+  sets its password from `POSTGRES_APP_PASSWORD` on first boot) — the
+  superuser only bootstraps (the initdb hook) and psql-wraps (`db`).
+  The §12.3 production rotation path is unchanged.
+- **The digest pins (P95)**: `postgres:16-alpine`, `redis:7-alpine` and
+  the Dockerfile's `python:3.12-slim` base are pinned by sha256 digest —
+  a floating tag republished under the same name cannot change the
+  stack's content.
 
 **Validated statically, not built in this environment** — no Docker
 daemon exists in the authoring sandbox (the P11 precedent). The
-verification is the standing stack gate
-(`tests/security/test_docker_backend_stack_p93.py`: the service set, the
-both-database bootstrap, the Dockerfile/.dockerignore contracts, the
-health check's self-test, the orchestrator's compose wrapping +
-`bash -n`), plus the compose/Dockerfile contract linting P11 established.
-Building and booting the image on a Docker host remains the registered
-follow-up. The §1–§9 native path above is the fully verified one.
+verification is the standing stack gates
+(`tests/security/test_docker_backend_stack_p93.py` + `…_p94.py` +
+`…_p95.py`: the service set, the both-database bootstrap, the
+app-role serving switch, the loopback-only ports, the authenticated
+Redis, the env-driven secrets, the digest pins, the beat tables, the
+Dockerfile/.dockerignore contracts, the health check's self-test, the
+orchestrator's compose wrapping + `bash -n`), plus the
+compose/Dockerfile contract linting P11 established. Building and
+booting the image on a Docker host remains the registered follow-up
+(P95's addition: `./backend_api_service_docker.sh up && health && smoke`
+against the five-service stack). The §1–§9 native path above is the
+fully verified one.
 
 ## 13. Updating an existing deployment
 
@@ -1353,6 +1381,15 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              §17b RLS policy set; idempotent — safe to re-run on any
 #              post-§17 host; P91 closed the ladder row the P89 sprint
 #              never added)
+#   v1.2.5   → apply v1.2.6 (P95 — the least-privilege set: the §15c
+#              django_celery_beat tables [the beat container's
+#              DatabaseScheduler reads them at boot], the §17
+#              membership-based tenant-root SELECT policies [A04 —
+#              deploy the middleware with it: the early user context;
+#              schema + code ship together], the §11c full-header
+#              immutability + the reversal-pair transition [A08], and
+#              core.organisation.gst_dereg_date [A12] — every block is
+#              idempotent; the policies are DROP+CREATE)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
@@ -1418,7 +1455,22 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      P46 to P63 — 437 lines of history a reader had to wade through
      before "Step-by-step overview". P64 moved them here VERBATIM;
      nothing was deleted. New revision notes prepend to this appendix
-     (newest first, the same order they accumulated in). -->
+     (newest first, the same order they accumulated in).
+
+**P95 (2026-12-05) — the least-privilege stack + the statutory-currency
+truth.** The Docker route (§12) now serves as `ledgersg_app` (A05:
+loopback-only 5432/6379, authenticated Redis, env-driven
+DEBUG/SECRET_KEY — the orchestrator's `up` mints a git-ignored
+`.docker.env`; digest-pinned images), and schema **v1.2.6** provisions
+the `django_celery_beat` tables the P94 beat container needs (§15c —
+it crash-looped without them). §4's schema version is v1.2.6 (the §13
+ladder documents the v1.2.5 → v1.2.6 step: the beat tables, the
+membership-based tenant-root policies [deploy with the middleware's
+early user context — schema + code ship together], the §11c full-header
+immutability, `gst_dereg_date`). The §7 expected count is **1467**. The
+§1–§11 fresh-host path is otherwise unchanged and was re-walked
+end-to-end on a fully rebuilt sandbox this session.
+ -->
 
 
 This revision

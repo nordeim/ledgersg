@@ -83,8 +83,12 @@ class TestDockerBackendStackP93:
         api = compose["services"]["api"]
         assert "8000:8000" in api["ports"], "the api must publish :8000"
         env = api["environment"]
-        assert env["DB_USER"] == "ledgersg" and env["DB_NAME"] == "ledgersg_dev", (
-            "the api must use the documented dev-role model (runbook §3)"
+        # P95 living contract: the serving role moved to the
+        # least-privilege application role (A05 — the superuser never
+        # serves; FORCE RLS is inert for it).
+        assert env["DB_USER"] == "ledgersg_app" and env["DB_NAME"] == "ledgersg_dev", (
+            "the api must use the least-privilege serving role "
+            "(§15 ledgersg_app — the P95 A05 switch)"
         )
         settings_name = env["DJANGO_SETTINGS_MODULE"].split(".")[-1]
         assert (BACKEND / "config" / "settings" / f"{settings_name}.py").exists(), (

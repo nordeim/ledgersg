@@ -30,7 +30,11 @@ class TestXMLMappingService:
 
         assert hasattr(XMLMappingService, "TAX_CATEGORY_MAP")
         assert "SR" in XMLMappingService.TAX_CATEGORY_MAP
-        assert XMLMappingService.TAX_CATEGORY_MAP["SR"] == "S"
+        # P95 living contract: the map carries the SINGAPORE PINT-SG
+        # categories (SR/ZR/ESN33/OS/SRRC…), never the pre-P95 generic
+        # S/Z/E/O/K codes (audit A03).
+        assert XMLMappingService.TAX_CATEGORY_MAP["SR"] == "SR"
+        assert XMLMappingService.TAX_CATEGORY_MAP["RS"] == "SRRC"
 
     def test_service_has_validation_method(self):
         """Test that service has _validate_peppol_requirements method."""
