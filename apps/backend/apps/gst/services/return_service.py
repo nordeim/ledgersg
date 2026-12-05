@@ -24,7 +24,11 @@ from apps.gst.services.calculation_service import GSTCalculationService
 from common.exceptions import ResourceNotFound, ValidationError
 
 # Box fields on GSTReturn that a filer may override (H-12 allow-list).
-# Derived boxes (4, 8) are recomputed server-side and never accepted.
+# Derived boxes (4, 8, 18, 20) are recomputed server-side and never accepted.
+# P99/A11: the four MANUAL boxes of the current IRAS F5 form's Boxes 16-21
+# join the allow-list (16/17/19/21 — captured at filing with override
+# evidence); the derived pair (18 = box8, 20 = box18 + box19) stays out —
+# a filer-supplied derived value is refused exactly like box4/box8.
 OVERRIDABLE_BOX_FIELDS = frozenset(
     {
         "box1_std_rated_supplies",
@@ -40,6 +44,10 @@ OVERRIDABLE_BOX_FIELDS = frozenset(
         "box13_total_revenue",
         "box14_reverse_charge_supplies",
         "box15_electronic_marketplace",
+        "box16_lvg_marketplace",
+        "box17_lvg_own_supply",
+        "box19_deferred_import_gst",
+        "box21_imports_under_scheme",
     }
 )
 
@@ -255,6 +263,16 @@ class GSTReturnService:
             gst_return.box13_total_revenue = Decimal(boxes["box13"])
             gst_return.box14_reverse_charge_supplies = Decimal(boxes["box14"])
 
+            # P99/A11: the derived pair of the current F5 form's Boxes 16-21 —
+            # box18 restates the net GST per box8 and box20 adds the deferred
+            # import GST (box19 has no computed source; it is filed with
+            # evidence). Written here, not left to the column default, or the
+            # chk_box18_net / chk_box20_total identities bite at COMPUTED.
+            gst_return.box18_net_gst_copy = gst_return.box8_net_gst
+            gst_return.box20_total_tax = (
+                gst_return.box18_net_gst_copy + gst_return.box19_deferred_import_gst
+            )
+
             gst_return.status = "COMPUTED"
             gst_return.computed_at = timezone.now()
             gst_return.save()
@@ -389,6 +407,8 @@ class GSTReturnService:
 
             # Derived boxes are ALWAYS recomputed server-side — the DB
             # CHECKs (chk_box4_total, chk_box8_net) enforce the identities.
+            # P99/A11: the 18/20 pair joins them (chk_box18_net,
+            # chk_box20_total) — a filed box19 override must flow into box20.
             gst_return.box4_total_supplies = (
                 gst_return.box1_std_rated_supplies
                 + gst_return.box2_zero_rated_supplies
@@ -396,6 +416,10 @@ class GSTReturnService:
             )
             gst_return.box8_net_gst = (
                 gst_return.box6_output_tax - gst_return.box7_input_tax_claimable
+            )
+            gst_return.box18_net_gst_copy = gst_return.box8_net_gst
+            gst_return.box20_total_tax = (
+                gst_return.box18_net_gst_copy + gst_return.box19_deferred_import_gst
             )
 
             # Update status (H-14: 'FILED' is in the DB CHECK set; the old

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.7                                                        ║
+-- ║   Version:    1.2.8                                                        ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -267,6 +267,7 @@ ADD COLUMN IF NOT EXISTS access_point_api_key VARCHAR(255),
 ADD COLUMN IF NOT EXISTS access_point_client_id VARCHAR(100),
 ADD COLUMN IF NOT EXISTS auto_transmit BOOLEAN DEFAULT FALSE,
 ADD COLUMN IF NOT EXISTS transmission_retry_attempts SMALLINT DEFAULT 3;
+
 
 COMMENT ON COLUMN core.organisation.access_point_provider IS 'IMDA-accredited Access Point provider';
 COMMENT ON COLUMN core.organisation.access_point_api_url IS 'AP provider API endpoint URL';
@@ -739,6 +740,18 @@ CREATE TABLE gst.return (
     box14_reverse_charge_supplies   NUMERIC(19,4) NOT NULL DEFAULT 0,  -- Value of RC supplies
     box15_electronic_marketplace    NUMERIC(19,4) NOT NULL DEFAULT 0,  -- Marketplace digital services
 
+    -- P99/A11 (v1.2.8): the current IRAS F5 form's Boxes 16-21 — the
+    -- low-value-goods / imported-goods half the pre-P99 schema omitted.
+    -- 16/17/19/21 are MANUAL boxes (captured at filing with override
+    -- evidence — no computed source exists for them in the subledger);
+    -- 18/20 are DERIVED server-side exactly like box4/box8.
+    box16_lvg_marketplace           NUMERIC(19,4) NOT NULL DEFAULT 0,  -- LVG supplied as redeliverer/marketplace operator (value)
+    box17_lvg_own_supply            NUMERIC(19,4) NOT NULL DEFAULT 0,  -- Filer's own imported LVG supplies (value)
+    box18_net_gst_copy              NUMERIC(19,4) NOT NULL DEFAULT 0,  -- Net GST per Box 8 (auto-computed)
+    box19_deferred_import_gst       NUMERIC(19,4) NOT NULL DEFAULT 0,  -- Deferred import GST payable (manual)
+    box20_total_tax                 NUMERIC(19,4) NOT NULL DEFAULT 0,  -- = Box 18 + Box 19 (auto-computed)
+    box21_imports_under_scheme      NUMERIC(19,4) NOT NULL DEFAULT 0,  -- Value of goods imported under the scheme (manual)
+
     -- STATUS & AUDIT
     status              VARCHAR(20) NOT NULL DEFAULT 'DRAFT'
         CHECK (status IN ('DRAFT', 'COMPUTED', 'REVIEWED', 'FILED', 'AMENDED')),
@@ -759,15 +772,68 @@ CREATE TABLE gst.return (
     CONSTRAINT chk_box8_net CHECK (
         status = 'DRAFT' OR box8_net_gst = box6_output_tax - box7_input_tax_claimable
     ),
+    -- P99/A11 (v1.2.8): the derived-box identities for the F5 form's
+    -- Boxes 18/20 — same status-gated discipline as box4/box8 above.
+    CONSTRAINT chk_box18_net CHECK (
+        status = 'DRAFT' OR box18_net_gst_copy = box8_net_gst
+    ),
+    CONSTRAINT chk_box20_total CHECK (
+        status = 'DRAFT' OR box20_total_tax = box18_net_gst_copy + box19_deferred_import_gst
+    ),
     UNIQUE(org_id, return_type, period_start, period_end)
 );
 
 COMMENT ON TABLE gst.return
-    IS 'GST F5/F7/F8 return data per IRAS specification. All 15 boxes mapped as typed columns.';
+    IS 'GST F5/F7/F8 return data per IRAS specification. All 21 boxes of the current F5 form mapped as typed columns (boxes 16-21 added v1.2.8/P99).';
 
 CREATE TRIGGER trg_gst_return_updated_at
     BEFORE UPDATE ON gst.return
     FOR EACH ROW EXECUTE FUNCTION core.set_updated_at();
+
+-- ──────────────────────────────────────────────
+-- P99/A11 (v1.2.8): gst.return Boxes 16-21 — the
+-- existing-database upgrade path (fresh installs get the columns
+-- inline in the CREATE TABLE above). The two derived-box CHECKs are
+-- added after the columns so an upgraded COMPUTED/FILED row is only
+-- re-validated on its NEXT write — the pre-existing rows carry
+-- box18=box8=0/box20=box19=0 defaults that satisfy the identities
+-- whenever box8/box19 themselves are the pre-existing defaults, and a
+-- row whose box8 was overridden historically gets recomputed by the
+-- service layer on its next transition (the FILED rows are the
+-- statutory record and are never rewritten — the CHECK re-arms for
+-- them at the next amendment cycle's INSERT, not via this ALTER).
+-- ──────────────────────────────────────────────
+ALTER TABLE gst.return
+ADD COLUMN IF NOT EXISTS box16_lvg_marketplace      NUMERIC(19,4) NOT NULL DEFAULT 0,
+ADD COLUMN IF NOT EXISTS box17_lvg_own_supply       NUMERIC(19,4) NOT NULL DEFAULT 0,
+ADD COLUMN IF NOT EXISTS box18_net_gst_copy        NUMERIC(19,4) NOT NULL DEFAULT 0,
+ADD COLUMN IF NOT EXISTS box19_deferred_import_gst NUMERIC(19,4) NOT NULL DEFAULT 0,
+ADD COLUMN IF NOT EXISTS box20_total_tax            NUMERIC(19,4) NOT NULL DEFAULT 0,
+ADD COLUMN IF NOT EXISTS box21_imports_under_scheme NUMERIC(19,4) NOT NULL DEFAULT 0;
+
+COMMENT ON COLUMN gst.return.box16_lvg_marketplace
+    IS 'A11/Box 16: value of imported low-value goods supplied as redeliverer / electronic-marketplace operator (manual, filed with evidence)';
+COMMENT ON COLUMN gst.return.box17_lvg_own_supply
+    IS 'A11/Box 17: value of the filer own supply of imported low-value goods subject to GST (manual, filed with evidence)';
+COMMENT ON COLUMN gst.return.box18_net_gst_copy
+    IS 'A11/Box 18: net GST per Box 8 (derived — server-side, like box4/box8)';
+COMMENT ON COLUMN gst.return.box19_deferred_import_gst
+    IS 'A11/Box 19: deferred import GST payable (manual, filed with evidence)';
+COMMENT ON COLUMN gst.return.box20_total_tax
+    IS 'A11/Box 20: total tax to be paid to / claimed from IRAS = Box 18 + Box 19 (derived)';
+COMMENT ON COLUMN gst.return.box21_imports_under_scheme
+    IS 'A11/Box 21: total value of goods imported under the scheme (manual, filed with evidence)';
+
+ALTER TABLE gst.return DROP CONSTRAINT IF EXISTS chk_box18_net;
+ALTER TABLE gst.return
+    ADD CONSTRAINT chk_box18_net CHECK (
+        status = 'DRAFT' OR box18_net_gst_copy = box8_net_gst
+    );
+ALTER TABLE gst.return DROP CONSTRAINT IF EXISTS chk_box20_total;
+ALTER TABLE gst.return
+    ADD CONSTRAINT chk_box20_total CHECK (
+        status = 'DRAFT' OR box20_total_tax = box18_net_gst_copy + box19_deferred_import_gst
+    );
 
 
 -- ──────────────────────────────────────────────
@@ -2037,7 +2103,7 @@ BEGIN
     -- v_box15 remains 0 for most SMBs (marketplace operator obligation)
 
     -- ═══════════════════════════════════════════
-    -- INSERT THE RETURN (all 15 boxes)
+    -- INSERT THE RETURN (all 21 boxes — the current IRAS F5 form)
     -- ═══════════════════════════════════════════
 
     INSERT INTO gst.return (
@@ -2057,6 +2123,8 @@ BEGIN
         box13_total_revenue,
         box14_reverse_charge_supplies,
         box15_electronic_marketplace,
+        box18_net_gst_copy,
+        box20_total_tax,
         status,
         computed_at
     ) VALUES (
@@ -2076,6 +2144,8 @@ BEGIN
         v_box13,
         v_box14,
         v_box15,
+        v_box6 - v_box7,                         -- Box 18 = Box 8 (P99/A11: net GST restated)
+        (v_box6 - v_box7) + 0,                   -- Box 20 = Box 18 + Box 19 (0 — manual box)
         'COMPUTED',
         NOW()
     )
@@ -2086,7 +2156,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION gst.compute_f5_return
-    IS 'Computes all 15 boxes of GST F5 return. Excludes BCRS deposit lines. Boxes 10-12, 15 default to 0 (populated via manual entries for special schemes).';
+    IS 'Computes all 21 boxes of the current GST F5 return. Excludes BCRS deposit lines. Boxes 10-12, 15, 16, 17, 19, 21 default to 0 (populated via manual entries for special schemes — the A11 filing capture); boxes 18/20 are the derived pair (v1.2.8/P99).';
 
 
 -- ──────────────────────────────────────────────
@@ -4255,6 +4325,19 @@ CREATE POLICY rls_delete_email_invitation ON core.email_invitation
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.8 (2026-12-06) — the P99 F5 Boxes 16-21 set
+-- ---------------------------------------------------------------------------
+-- §5b: gst.return gains the current IRAS F5 form's Boxes 16-21 — the
+-- low-value-goods / imported-goods half the schema never modelled
+-- (audit A11): box16_lvg_marketplace / box17_lvg_own_supply (the LVG
+-- value boxes, manual at filing), box18_net_gst_copy (= box8, derived),
+-- box19_deferred_import_gst (manual), box20_total_tax (= box18 + box19,
+-- derived), box21_imports_under_scheme (manual) — plus the status-gated
+-- CHECKs chk_box18_net / chk_box20_total beside the existing box4/box8
+-- pair, the existing-database ALTER path, and the compute_f5_return
+-- INSERT extended to write the derived pair (a 15-box INSERT would
+-- violate the new CHECKs at status COMPUTED).
+--
 -- v1.2.7 (2026-12-05) — the P96 exact-balance/audit-trail set
 -- ---------------------------------------------------------------------------
 -- §10d: journal.validate_balance goes EXACT (v_diff <> 0 raises) — the

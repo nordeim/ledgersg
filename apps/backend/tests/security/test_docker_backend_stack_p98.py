@@ -142,8 +142,7 @@ class TestDockerBackendStackP98:
         assert not err, f"02-test-db.sh has a syntax error: {err}"
         text = INITDB.read_text()
         assert "POSTGRES_TEST_DB:-test_ledgersg_dev" in text, (
-            "the test database name must default to test_ledgersg_dev via "
-            "POSTGRES_TEST_DB"
+            "the test database name must default to test_ledgersg_dev via POSTGRES_TEST_DB"
         )
         assert "${TEST_DB}" in text, "the created + loaded database must use the variable"
 
@@ -187,7 +186,6 @@ class TestDockerBackendStackP98:
             timeout=60,
         )
         assert proc.returncode == 2, (
-            f"a daemonless environment must exit 2 — stdout:\n{proc.stdout}\n"
-            f"stderr:\n{proc.stderr}"
+            f"a daemonless environment must exit 2 — stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
         )
         assert "SKIP" in proc.stdout

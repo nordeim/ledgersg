@@ -4,7 +4,7 @@ GST serializers for LedgerSG.
 Serializers for TaxCode and GSTReturn models.
 """
 
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 
 from django.utils import timezone
 from rest_framework import serializers
@@ -217,6 +217,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
 
     boxes = serializers.SerializerMethodField()
     filing = serializers.SerializerMethodField()
+    filing_amounts = serializers.SerializerMethodField()
 
     class Meta:
         model = GSTReturn
@@ -230,12 +231,59 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "notes",
             "boxes",
             "filing",
+            "filing_amounts",
             "computed_at",
             "reviewed_at",
             "filed_at",
             "created_at",
             "updated_at",
         ]
+
+    # P99/A11: the box keys of the current IRAS F5 form — all 21, in form
+    # order. The exact subledger figures stay in `boxes`; the whole-dollar
+    # filing presentation (IRAS filing practice — see get_filing_amounts)
+    # rides alongside in `filing_amounts`.
+    _BOX_KEYS = (
+        "box1_std_rated_supplies",
+        "box2_zero_rated_supplies",
+        "box3_exempt_supplies",
+        "box4_total_supplies",
+        "box5_total_taxable_purchases",
+        "box6_output_tax",
+        "box7_input_tax_claimable",
+        "box8_net_gst",
+        "box9_imports_under_schemes",
+        "box10_tourist_refund",
+        "box11_bad_debt_relief",
+        "box12_pre_reg_input_tax",
+        "box13_total_revenue",
+        "box14_reverse_charge_supplies",
+        "box15_electronic_marketplace",
+        "box16_lvg_marketplace",
+        "box17_lvg_own_supply",
+        "box18_net_gst_copy",
+        "box19_deferred_import_gst",
+        "box20_total_tax",
+        "box21_imports_under_scheme",
+    )
+
+    # The non-tax VALUE boxes the IRAS F5/F7 filing practice reports in
+    # whole dollars (cents dropped toward zero, never rounded up); the tax
+    # boxes keep their exact figures.
+    _WHOLE_DOLLAR_BOXES = frozenset(
+        {
+            "box1_std_rated_supplies",
+            "box2_zero_rated_supplies",
+            "box3_exempt_supplies",
+            "box5_total_taxable_purchases",
+            "box13_total_revenue",
+            "box14_reverse_charge_supplies",
+            "box15_electronic_marketplace",
+            "box16_lvg_marketplace",
+            "box17_lvg_own_supply",
+            "box21_imports_under_scheme",
+        }
+    )
 
     def get_boxes(self, obj: GSTReturn) -> dict:
         """Get F5 box values (IRAS convention; see return_service)."""
@@ -255,7 +303,34 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "box13_total_revenue": str(obj.box13_total_revenue or 0),
             "box14_reverse_charge_supplies": str(obj.box14_reverse_charge_supplies or 0),
             "box15_electronic_marketplace": str(obj.box15_electronic_marketplace or 0),
+            "box16_lvg_marketplace": str(obj.box16_lvg_marketplace or 0),
+            "box17_lvg_own_supply": str(obj.box17_lvg_own_supply or 0),
+            "box18_net_gst_copy": str(obj.box18_net_gst_copy or 0),
+            "box19_deferred_import_gst": str(obj.box19_deferred_import_gst or 0),
+            "box20_total_tax": str(obj.box20_total_tax or 0),
+            "box21_imports_under_scheme": str(obj.box21_imports_under_scheme or 0),
         }
+
+    def get_filing_amounts(self, obj: GSTReturn) -> dict[str, str]:
+        """The whole-dollar FILING presentation (P99/A11).
+
+        IRAS filing practice (the F7-concession guidance): the non-tax
+        VALUE boxes (1, 2, 3, 5, 13, 14, 15, 16, 17, 21) are filed in
+        whole dollars — cents dropped toward zero, never rounded — while
+        the tax boxes keep their exact figures. The exact subledger
+        figures stay available in `boxes`; this presentation is what the
+        filer transcribes onto the myTax form.
+        """
+        amounts: dict[str, str] = {}
+        for key in self._BOX_KEYS:
+            value = getattr(obj, key) or Decimal("0")
+            if key in self._WHOLE_DOLLAR_BOXES:
+                # truncate toward zero — cents dropped, not rounded
+                whole = value.quantize(Decimal("1"), rounding=ROUND_DOWN)
+                amounts[key] = str(int(whole))
+            else:
+                amounts[key] = str(value.quantize(Decimal("0.01")))
+        return amounts
 
     def get_filing(self, obj: GSTReturn) -> dict:
         """Get filing information."""

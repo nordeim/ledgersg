@@ -1413,6 +1413,19 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              whitelist gains core.user_organisation +
 #              core.email_invitation [A13 — the membership audit trail;
 #              both are CREATE OR REPLACE, safe to re-run])
+#   v1.2.7   → apply v1.2.8 (P99/A11 — the F5 Boxes 16-21 set: the six
+#              gst.return columns [box16-21: the LVG pair, the derived
+#              18/20 pair, the deferred-import pair] land via the
+#              idempotent ALTER block, then the two status-gated CHECKs
+#              chk_box18_net / chk_box20_total [DROP CONSTRAINT IF EXISTS
+#              + ADD — safe to re-run; existing COMPUTED/FILED rows
+#              whose box8 they disagree with are recomputed by the
+#              service layer at their next transition, FILED rows are
+#              the statutory record and are never rewritten] and the
+#              gst.compute_f5_return INSERT writes the derived pair —
+#              deploy the service layer with it: generate_f5 /
+#              file_return write box18/box20 in the same release;
+#              schema + code ship together)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate

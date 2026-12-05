@@ -42,6 +42,10 @@ def filed_base(test_organisation, test_user):
         box7_input_tax_claimable=Decimal("0"),
         box8_net_gst=Decimal("90.00"),
         box13_total_revenue=Decimal("1000.00"),
+        # P99/v1.2.8: the derived pair must honour the new CHECKs at
+        # status COMPUTED (box18 = box8; box20 = box18 + box19[=0]).
+        box18_net_gst_copy=Decimal("90.00"),
+        box20_total_tax=Decimal("90.00"),
     )
     return ret
 

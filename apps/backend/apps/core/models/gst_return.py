@@ -65,7 +65,7 @@ class GSTReturn(TenantModel):
         max_digits=19, decimal_places=4, default=0, db_column="box10_tourist_refund"
     )
 
-    # F5 Boxes 11-15 (Missing in original)
+    # F5 Boxes 11-15
     box11_bad_debt_relief = models.DecimalField(
         max_digits=19, decimal_places=4, default=0, db_column="box11_bad_debt_relief"
     )
@@ -80,6 +80,30 @@ class GSTReturn(TenantModel):
     )
     box15_electronic_marketplace = models.DecimalField(
         max_digits=19, decimal_places=4, default=0, db_column="box15_electronic_marketplace"
+    )
+
+    # P99/A11 (v1.2.8): the current IRAS F5 form's Boxes 16-21 — the
+    # low-value-goods / imported-goods half. 16/17/19/21 are MANUAL boxes
+    # (captured at filing with override evidence); 18/20 are DERIVED
+    # server-side (the DB CHECKs chk_box18_net / chk_box20_total enforce
+    # the identities above DRAFT, exactly like box4/box8).
+    box16_lvg_marketplace = models.DecimalField(
+        max_digits=19, decimal_places=4, default=0, db_column="box16_lvg_marketplace"
+    )
+    box17_lvg_own_supply = models.DecimalField(
+        max_digits=19, decimal_places=4, default=0, db_column="box17_lvg_own_supply"
+    )
+    box18_net_gst_copy = models.DecimalField(
+        max_digits=19, decimal_places=4, default=0, db_column="box18_net_gst_copy"
+    )
+    box19_deferred_import_gst = models.DecimalField(
+        max_digits=19, decimal_places=4, default=0, db_column="box19_deferred_import_gst"
+    )
+    box20_total_tax = models.DecimalField(
+        max_digits=19, decimal_places=4, default=0, db_column="box20_total_tax"
+    )
+    box21_imports_under_scheme = models.DecimalField(
+        max_digits=19, decimal_places=4, default=0, db_column="box21_imports_under_scheme"
     )
 
     # Status & Workflow
