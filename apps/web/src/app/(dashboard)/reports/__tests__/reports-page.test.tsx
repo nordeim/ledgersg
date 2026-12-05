@@ -339,6 +339,67 @@ describe("ReportsClient GST F5 — the whole truth (P10/H-3)", () => {
     expect(screen.getAllByText("90.0000").length).toBeGreaterThanOrEqual(2);
   });
 
+  it("renders the full 21-box F5 form — the LVG/imports half (P99/A11)", async () => {
+    mockGst([computedRow]);
+    // P99/A11: the detail payload after the Boxes 16-21 extension — the
+    // six new keys render beside the fifteen; the derived pair (18/20)
+    // and the manual boxes (16/17/19/21) carry their own values.
+    vi.mocked(reportHooks.useGSTReturn).mockReturnValue(
+      mockQuery({
+        data: {
+          id: "r-computed",
+          return_type: "F5",
+          period_start: "2024-01-01",
+          period_end: "2024-01-31",
+          filing_due_date: "2024-02-29",
+          status: "COMPUTED",
+          notes: "",
+          boxes: {
+            box1_std_rated_supplies: "1000.0000",
+            box2_zero_rated_supplies: "0.0000",
+            box3_exempt_supplies: "0.0000",
+            box4_total_supplies: "1000.0000",
+            box5_total_taxable_purchases: "0.0000",
+            box6_output_tax: "90.0000",
+            box7_input_tax_claimable: "0.0000",
+            box8_net_gst: "90.0000",
+            box9_imports_under_schemes: "0.0000",
+            box10_tourist_refund: "0.0000",
+            box11_bad_debt_relief: "0.0000",
+            box12_pre_reg_input_tax: "0.0000",
+            box13_total_revenue: "1000.0000",
+            box14_reverse_charge_supplies: "0.0000",
+            box15_electronic_marketplace: "0.0000",
+            box16_lvg_marketplace: "1200.0000",
+            box17_lvg_own_supply: "0.0000",
+            box18_net_gst_copy: "90.0000",
+            box19_deferred_import_gst: "40.0000",
+            box20_total_tax: "130.0000",
+            box21_imports_under_scheme: "0.0000",
+          },
+          computed_at: "2026-12-06T00:00:00Z",
+          filed_at: null,
+        },
+      })
+    );
+
+    renderPage();
+    await userEvent.click(screen.getByRole("tab", { name: /gst f5/i }));
+    await userEvent.click(
+      (await screen.findAllByRole("button", { name: /view boxes/i }))[0]
+    );
+
+    // The LVG/imports half renders with its own labels and values.
+    expect(await screen.findByText(/Box 16 — LVG supplied for third parties/)).toBeInTheDocument();
+    expect(screen.getByText(/Box 17 — Own imported LVG supplies/)).toBeInTheDocument();
+    expect(screen.getByText(/Box 18 — Net GST per Box 8/)).toBeInTheDocument();
+    expect(screen.getByText(/Box 19 — Deferred import GST payable/)).toBeInTheDocument();
+    expect(screen.getByText(/Box 20 — Total tax to be paid\/claimed/)).toBeInTheDocument();
+    expect(screen.getByText(/Box 21 — Value of goods imported under the scheme/)).toBeInTheDocument();
+    expect(screen.getByText("1200.0000")).toBeInTheDocument();
+    expect(screen.getByText("130.0000")).toBeInTheDocument();
+  });
+
   it("offers Review on a COMPUTED return (the previously-unrouted edge)", async () => {
     mockGst([computedRow]);
     renderPage();

@@ -40,7 +40,7 @@ ORG_ID=$(jsonget "$ORGS" '((d.get("results") or [{}])[0].get("id", ""))')
 if [ -z "$ORG_ID" ] || [ "$ORG_ID" = "None" ]; then
   ORG_ID=$(jsonget "$(curl -s -X POST "$BASE/api/v1/organisations/" \
     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-    -d '{"name":"Ledger Demo Pte Ltd","uen":"202612345D","entity_type":"PRIVATE_LIMITED","gst_registered":true,"gst_reg_number":"M9034567K","gst_reg_date":"2026-01-01","fy_start_month":1,"base_currency":"SGD"}')" \
+    -d '{"name":"Ledger Demo Pte Ltd","uen":"'"${E2E_DEMO_UEN:-202612345D}"'","entity_type":"PRIVATE_LIMITED","gst_registered":true,"gst_reg_number":"M9034567K","gst_reg_date":"2026-01-01","fy_start_month":1,"base_currency":"SGD"}')" \
     'd.get("id") or d.get("organisation",{}).get("id","")')
 fi
 [ -n "$ORG_ID" ] && [ "$ORG_ID" != "None" ] || { echo "FAIL: no org"; exit 1; }
@@ -368,6 +368,20 @@ if [ "$RETURN_COUNT" = "0" ]; then
   if [ "$COMPUTE_STATUS" != "COMPUTED" ]; then
     echo "FAIL: F5 compute rejected — $COMPUTE_BODY"
     exit 1
+  fi
+else
+  # P99: a pre-existing DRAFT return (the residue of an interrupted run —
+  # the P50 comment's own false-OK class: the count guard echoes "F5 return
+  # OK" over an uncomputed substrate) is COMPUTED here, not skipped.
+  EXISTING_ID=$(jsonget "$RETURNS_JSON" '(d.get("results") or [{}])[0].get("id","")')
+  EXISTING_STATUS=$(jsonget "$RETURNS_JSON" '(d.get("results") or [{}])[0].get("status","")')
+  if [ "$EXISTING_STATUS" = "DRAFT" ] && [ -n "$EXISTING_ID" ] && [ "$EXISTING_ID" != "None" ]; then
+    COMPUTE_BODY=$(curl -s -X POST "$API/gst/returns/$EXISTING_ID/?force=true" "${AUTH[@]}" -d '{}')
+    COMPUTE_STATUS=$(jsonget "$COMPUTE_BODY" 'd.get("status","")')
+    if [ "$COMPUTE_STATUS" != "COMPUTED" ]; then
+      echo "FAIL: F5 compute rejected (pre-existing DRAFT return $EXISTING_ID) — $COMPUTE_BODY"
+      exit 1
+    fi
   fi
 fi
 echo "[substrate] step 5 — F5 return OK"

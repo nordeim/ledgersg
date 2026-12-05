@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { runEmail, runPassword } from "./creds";
 import * as fs from "fs";
 
 /**
@@ -39,8 +40,8 @@ interface LoginResponse {
 async function apiLoginToken(page: import("@playwright/test").Page): Promise<string> {
   const response = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
     data: {
-      email: process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
-      password: process.env.E2E_DEMO_PASSWORD ?? "demo1234pass",
+      email: runEmail(),
+      password: runPassword(),
     },
   });
   test.expect(response.ok()).toBeTruthy();
@@ -110,8 +111,8 @@ test.describe("Email-token invitations (P89)", () => {
   test("the invite-unregistered row: Emailed state, withdraw, gone (zero memberships)", async ({ page }) => {
     await uiLogin(
       page,
-      process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
-      process.env.E2E_DEMO_PASSWORD ?? "demo1234pass"
+      runEmail(),
+      runPassword()
     );
     await openSettings(page);
 

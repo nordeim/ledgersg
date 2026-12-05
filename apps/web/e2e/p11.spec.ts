@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { runEmail, runPassword } from "./creds";
 
 /**
  * P11 REMEDIATION SPECS (session 23)
@@ -32,8 +33,8 @@ interface LoginResponse {
 async function apiLoginToken(page: import("@playwright/test").Page): Promise<string> {
   const response = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
     data: {
-      email: process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
-      password: process.env.E2E_DEMO_PASSWORD ?? "demo1234pass",
+      email: runEmail(),
+      password: runPassword(),
     },
   });
   test.expect(response.ok()).toBeTruthy();
@@ -58,10 +59,10 @@ async function defaultOrgId(page: import("@playwright/test").Page, token: string
 async function loginViaUi(page: import("@playwright/test").Page) {
   await page.goto("/login");
   await page.locator("input[type='email']").fill(
-    process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg"
+    runEmail()
   );
   await page.locator("input[type='password']").fill(
-    process.env.E2E_DEMO_PASSWORD ?? "demo1234pass"
+    runPassword()
   );
   await page.getByRole("button", { name: /sign in/i }).click();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 20000 });

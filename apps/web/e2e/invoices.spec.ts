@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { runEmail, runPassword } from "./creds";
 
 /**
  * LEDGERSG INVOICE FORM TESTS (P3/D-5 + D-1/D-3 evidence)
@@ -29,8 +30,8 @@ interface LoginResponse {
 async function apiLoginToken(page: import("@playwright/test").Page): Promise<string> {
   const response = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
     data: {
-      email: process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
-      password: process.env.E2E_DEMO_PASSWORD ?? "demo1234pass",
+      email: runEmail(),
+      password: runPassword(),
     },
   });
   test.expect(response.ok()).toBeTruthy();
@@ -84,10 +85,10 @@ async function openNewInvoiceForm(page: import("@playwright/test").Page) {
 
   await page.goto("/login");
   await page.locator("input[type='email']").fill(
-    process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg"
+    runEmail()
   );
   await page.locator("input[type='password']").fill(
-    process.env.E2E_DEMO_PASSWORD ?? "demo1234pass"
+    runPassword()
   );
   await page.getByRole("button", { name: /sign in/i }).click();
 
@@ -119,10 +120,10 @@ test.describe("Invoices list page (P5/C-5 — real data)", () => {
 
     await page.goto("/login");
     await page.locator("input[type='email']").fill(
-      process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg"
+      runEmail()
     );
     await page.locator("input[type='password']").fill(
-      process.env.E2E_DEMO_PASSWORD ?? "demo1234pass"
+      runPassword()
     );
     await page.getByRole("button", { name: /sign in/i }).click();
 
@@ -224,10 +225,10 @@ test.describe("Invoice detail page (P6/C-5 — real data)", () => {
 
     await page.goto("/login");
     await page.locator("input[type='email']").fill(
-      process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg"
+      runEmail()
     );
     await page.locator("input[type='password']").fill(
-      process.env.E2E_DEMO_PASSWORD ?? "demo1234pass"
+      runPassword()
     );
     await page.getByRole("button", { name: /sign in/i }).click();
 
@@ -293,10 +294,10 @@ test.describe("Invoice detail — void flow (P7/F-1)", () => {
 
     await page.goto("/login");
     await page.locator("input[type='email']").fill(
-      process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg"
+      runEmail()
     );
     await page.locator("input[type='password']").fill(
-      process.env.E2E_DEMO_PASSWORD ?? "demo1234pass"
+      runPassword()
     );
     await page.getByRole("button", { name: /sign in/i }).click();
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 20000 });
@@ -335,10 +336,10 @@ test.describe("Invoice detail — void flow (P7/F-1)", () => {
 async function loginViaUi(page: import("@playwright/test").Page) {
   await page.goto("/login");
   await page.locator("input[type='email']").fill(
-    process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg"
+    runEmail()
   );
   await page.locator("input[type='password']").fill(
-    process.env.E2E_DEMO_PASSWORD ?? "demo1234pass"
+    runPassword()
   );
   await page.getByRole("button", { name: /sign in/i }).click();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 20000 });

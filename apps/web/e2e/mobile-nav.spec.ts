@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { runEmail, runPassword } from "./creds";
 import AxeBuilder from "@axe-core/playwright";
 
 /**
@@ -21,10 +22,10 @@ test.skip(
 async function loginViaUi(page: import("@playwright/test").Page) {
   await page.goto("/login");
   await page.locator("input[type='email']").fill(
-    process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg"
+    runEmail()
   );
   await page.locator("input[type='password']").fill(
-    process.env.E2E_DEMO_PASSWORD ?? "demo1234pass"
+    runPassword()
   );
   await page.getByRole("button", { name: /sign in/i }).click();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 20000 });

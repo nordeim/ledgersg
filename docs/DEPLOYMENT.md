@@ -400,7 +400,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-06 P98): 1526 passed, 0 failed, 0 skipped
+# expected (post-2026-12-06 P99): 1536 passed, 0 failed, 0 skipped
 # (1520 + the golden-test batch's 9 + the Docker gate's 6; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -590,14 +590,28 @@ npm run test:e2e            # green without a backend (gated specs skip)
 
 The full live gate (`npm run test:e2e:full`) additionally needs the dev DB
 bootstrapped with a demo user, organisation, contact and posted accounting
-activity (the banking + P11 specs' dependency). The e2e specs read
-`E2E_DEMO_EMAIL` / `E2E_DEMO_PASSWORD` (defaults `demo@ledgersg.sg` /
-`demo1234pass` — already at the 12-char register floor; the pre-P19
-8-char fallback could never actually log in, X-P19-L2).
+activity (the banking + P11 specs' dependency). P99/L-04: the script now
+runs through the runner `apps/web/scripts/e2e-full-runner.mjs`, which MINTS
+the per-run credentials — a random `e2e-<stamp>-<rand>@ledgersg.sg`
+email, a random password, and a unique org UEN — bootstraps the §9
+substrate under them (a fresh user + org + full data per run), runs the
+suite serially, and BLACKLISTS the run's refresh token at teardown
+(`POST /api/v1/auth/logout/`); the credential pair is never written
+anywhere. The specs read the pair through the `e2e/creds.ts` seam — a
+missing pair is a visible error, never a silent demo fallback (the
+committed demo pair was retired in P99; export `E2E_DEMO_EMAIL` /
+`E2E_DEMO_PASSWORD` ONLY when debugging a single spec against a known
+account — the pre-P99 defaults `demo@ledgersg.sg` / `demo1234pass` were
+already at the 12-char register floor; the pre-P19 8-char fallback could
+never actually log in, X-P19-L2).
 Bootstrap through the public API (idempotent — reuse what exists), then run
 the suite serially:
 
 ```bash
+# The runner does all of it (mint -> bootstrap -> suite -> teardown):
+cd apps/web && npm run test:e2e:full
+
+# Manual single-spec debugging against the §9 demo user:
 export E2E_API_URL=http://127.0.0.1:8000 E2E_DEMO_EMAIL=demo@ledgersg.sg \
        E2E_DEMO_PASSWORD=demo1234pass
 
@@ -860,8 +874,8 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 # 5) compute an F5 return:  POST /api/v1/{org}/gst/returns/
 #    {"filing_frequency":"MONTHLY","start_date":"<month>-01","periods":1}
 #    then POST /api/v1/{org}/gst/returns/{id}/?force=true
-npm run test:e2e:full       # 48 specs: 11 always + 37 backend-gated
-                           # (48/48 live-green on the FIRST run of a
+npm run test:e2e:full       # 63 specs: 15 always + 48 backend-gated
+                           # (63/63 live-green on the FIRST run of a
                            # fresh DB — re-proven P26: the new invoices
                            # pagination spec stocks its own fodder
                            # through the public API; re-proven P49: the

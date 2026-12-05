@@ -706,6 +706,10 @@ export function ReportsClient() {
 // (box1_std_rated_supplies…) — the old box1…box14 keys never matched the
 // payload, so every box rendered "—" and the P10 "boxes visible before
 // File" deliverable was non-functional.
+// P99/A11: the panel renders the full 21-box F5 form (the pre-P99 panel
+// stopped at 10 labels; the current IRAS form carries Boxes 16-21 — the
+// LVG/imports half). The derived pair (18/20) is marked with its identity,
+// the manual boxes render "—" until captured at filing.
 const F5_BOX_LABELS: [string, string][] = [
   ["box1_std_rated_supplies", "Box 1 — Standard-rated supplies"],
   ["box2_zero_rated_supplies", "Box 2 — Zero-rated supplies"],
@@ -715,8 +719,19 @@ const F5_BOX_LABELS: [string, string][] = [
   ["box6_output_tax", "Box 6 — Output tax due"],
   ["box7_input_tax_claimable", "Box 7 — Input tax claimed"],
   ["box8_net_gst", "Box 8 — Net GST (6−7)"],
+  ["box9_imports_under_schemes", "Box 9 — Goods imported under suspension schemes"],
+  ["box10_tourist_refund", "Box 10 — Tourist refund claims"],
+  ["box11_bad_debt_relief", "Box 11 — Bad debt relief claims"],
+  ["box12_pre_reg_input_tax", "Box 12 — Pre-registration input tax claims"],
   ["box13_total_revenue", "Box 13 — Total value of supplies"],
   ["box14_reverse_charge_supplies", "Box 14 — Reverse charge supplies"],
+  ["box15_electronic_marketplace", "Box 15 — Marketplace digital services"],
+  ["box16_lvg_marketplace", "Box 16 — LVG supplied for third parties (marketplace/redeliverer)"],
+  ["box17_lvg_own_supply", "Box 17 — Own imported LVG supplies"],
+  ["box18_net_gst_copy", "Box 18 — Net GST per Box 8 (= Box 8)"],
+  ["box19_deferred_import_gst", "Box 19 — Deferred import GST payable"],
+  ["box20_total_tax", "Box 20 — Total tax to be paid/claimed (18+19)"],
+  ["box21_imports_under_scheme", "Box 21 — Value of goods imported under the scheme"],
 ];
 
 function F5BoxesPanel({ orgId, returnId }: { orgId: string; returnId: string }) {

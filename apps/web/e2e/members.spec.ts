@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { runEmail, runPassword } from "./creds";
 
 /**
  * LEDGERSG MEMBERS-MANAGEMENT TESTS (P88)
@@ -29,8 +30,8 @@ interface LoginResponse {
 async function apiLoginToken(page: import("@playwright/test").Page): Promise<string> {
   const response = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
     data: {
-      email: process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
-      password: process.env.E2E_DEMO_PASSWORD ?? "demo1234pass",
+      email: runEmail(),
+      password: runPassword(),
     },
   });
   test.expect(response.ok()).toBeTruthy();
@@ -69,8 +70,8 @@ test.describe("Members management (P88)", () => {
   test("the roster renders the demo owner row on the settings page", async ({ page }) => {
     await uiLogin(
       page,
-      process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
-      process.env.E2E_DEMO_PASSWORD ?? "demo1234pass"
+      runEmail(),
+      runPassword()
     );
     await openSettings(page);
 
@@ -78,7 +79,7 @@ test.describe("Members management (P88)", () => {
     await expect(table).toBeVisible();
     await expect(table.getByRole("columnheader", { name: "Email" })).toBeVisible();
     await expect(table.getByRole("columnheader", { name: "State" })).toBeVisible();
-    const demoEmail = process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg";
+    const demoEmail = runEmail();
     await expect(table.getByText(demoEmail)).toBeVisible();
     await expect(table.getByText("Owner")).toBeVisible();
     await expect(table.getByText(/active/i).first()).toBeVisible();
@@ -87,8 +88,8 @@ test.describe("Members management (P88)", () => {
   test("inviting an unregistered email now SENDS the email-token invitation (the P89 dispatch — zero membership writes)", async ({ page }) => {
     await uiLogin(
       page,
-      process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
-      process.env.E2E_DEMO_PASSWORD ?? "demo1234pass"
+      runEmail(),
+      runPassword()
     );
     await openSettings(page);
 
@@ -139,8 +140,8 @@ test.describe("Members management (P88)", () => {
     // the UI journey as the owner
     await uiLogin(
       page,
-      process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
-      process.env.E2E_DEMO_PASSWORD ?? "demo1234pass"
+      runEmail(),
+      runPassword()
     );
     await openSettings(page);
 

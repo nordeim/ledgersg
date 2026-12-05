@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { runEmail, runPassword } from "./creds";
 
 /**
  * LEDGERSG CREDIT-NOTES JOURNEY TESTS (P40)
@@ -27,10 +28,10 @@ test.skip(!apiUrl, "requires E2E_API_URL (live backend) — run via npm run test
 async function uiLogin(page: import("@playwright/test").Page) {
   await page.goto("/login");
   await page.locator("input[type='email']").fill(
-    process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg"
+    runEmail()
   );
   await page.locator("input[type='password']").fill(
-    process.env.E2E_DEMO_PASSWORD ?? "demo1234pass"
+    runPassword()
   );
   await page.getByRole("button", { name: /sign in/i }).click();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 20000 });
@@ -53,8 +54,8 @@ async function uiLogin(page: import("@playwright/test").Page) {
 async function resolveJourneyCreditNote(page: import("@playwright/test").Page) {
   const loginResponse = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
     data: {
-      email: process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
-      password: process.env.E2E_DEMO_PASSWORD ?? "demo1234pass",
+      email: runEmail(),
+      password: runPassword(),
     },
   });
   test.expect(loginResponse.ok()).toBeTruthy();
@@ -312,8 +313,8 @@ async function resolveMarkerOriginal(page: import("@playwright/test").Page) {
   // cumulative-cap arithmetic stays stable).
   const loginResponse = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
     data: {
-      email: process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
-      password: process.env.E2E_DEMO_PASSWORD ?? "demo1234pass",
+      email: runEmail(),
+      password: runPassword(),
     },
   });
   test.expect(loginResponse.ok()).toBeTruthy();

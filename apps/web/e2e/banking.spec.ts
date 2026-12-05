@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { runEmail, runPassword } from "./creds";
 
 /**
  * LEDGERSG BANKING TESTS (P9/B-1..B-6)
@@ -26,10 +27,10 @@ test.describe.configure({ mode: "serial" });
 async function loginViaUi(page: import("@playwright/test").Page) {
   await page.goto("/login");
   await page.locator("input[type='email']").fill(
-    process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg"
+    runEmail()
   );
   await page.locator("input[type='password']").fill(
-    process.env.E2E_DEMO_PASSWORD ?? "demo1234pass"
+    runPassword()
   );
   await page.getByRole("button", { name: /sign in/i }).click();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 20000 });
@@ -59,8 +60,8 @@ async function ensureOutstandingInvoice(
 ): Promise<{ id: string; documentNumber: string }> {
   const login = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
     data: {
-      email: process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg",
-      password: process.env.E2E_DEMO_PASSWORD ?? "demo1234pass",
+      email: runEmail(),
+      password: runPassword(),
     },
   });
   test.expect(login.ok()).toBeTruthy();

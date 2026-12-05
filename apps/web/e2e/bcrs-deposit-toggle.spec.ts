@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { runEmail, runPassword } from "./creds";
 
 /**
  * LEDGERSG BCRS DEPOSIT TOGGLE TESTS (P86/F-12)
@@ -32,10 +33,10 @@ async function openNewInvoiceForm(page: import("@playwright/test").Page) {
   // main region because the shell header also carries one since P7/F-17)
   await page.goto("/login");
   await page.locator("input[type='email']").fill(
-    process.env.E2E_DEMO_EMAIL ?? "demo@ledgersg.sg"
+    runEmail()
   );
   await page.locator("input[type='password']").fill(
-    process.env.E2E_DEMO_PASSWORD ?? "demo1234pass"
+    runPassword()
   );
   await page.getByRole("button", { name: /sign in/i }).click();
 
