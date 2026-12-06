@@ -8278,3 +8278,115 @@ unlock console, the web re-send surface, the live Docker build proof
 (still no daemon in this sandbox). Plan:
 docs/REMEDIATION_PLAN_2026-12-06_P101.md; report:
 docs/REMEDIATION_2026-12-06_P101_REPORT.md.
+
+## Session 225 — 2026-12-06 — The P102 PDPA Batch (M-03): consent records, the DNC clearance seam, the subject-access export, the retention-floor-aware erasure, the role-based PII masking, the retention matrix + the token purge
+
+**The audit validation (M-03, re-verified in code BEFORE the plan):** the
+independent audit report 2's finding — "No dedicated PDPA surface
+evidenced" — no consent/DNC records, no subject-access export, no masking
+policy, no retention schedule while invoicing.contact holds names, emails,
+addresses, UENs. Re-verified: the word "PDPA" appeared in exactly ONE
+production file (the bank serializer's NRIC-masking docstring). The
+baseline reproduced before any change: pytest 1575 ×2.
+
+**The remediation (TDD RED-first — 28 RED + 1 pre-green pin → 29
+GREEN):** schema **v1.2.11** — core.consent_record lands (the
+org-scoped, UUID-pk shape; one live MARKETING consent per
+(contact, purpose, channel) — a fresh grant supersedes the
+predecessor, a withdrawal stamps the row, the partial unique index
+backstops the race; the §21 org-scoped RLS);
+invoicing.contact.do_not_contact (the org-side DNC suppression);
+core.role.can_view_contact_pii (FALSE for the Viewer system seed); the
+audit vocabulary admits CONSENT_GRANT / CONSENT_WITHDRAW / DATA_EXPORT /
+DATA_ERASE on the two whitelisted entities. The service
+(apps/core/services/pdpa_service.py): the consent grant/withdraw/list,
+the DNC clearance probe (cleared ONLY with a live consent AND the
+suppression flag unset; the typed reasons consent_missing /
+do_not_contact name the blocking gate), the always-calm subject-access
+export (can_export_data-gated; POST never GET so the identifier never
+lands in a URL; a stranger's email returns the identical 200 with an
+empty subject set — no enumeration), the retention-floor-aware erasure
+(the communication PII redacted — email/phone/fax/website/address/notes
+→ null, the name → "Anonymised <id8>", is_active → false, the consents
+withdrawn en bloc; the IRAS 5-year floor RETAINS uen/gst_reg/peppol_id
+and every anchored document/payment/journal row; the DATA_ERASE audit
+row carries the redacted field LIST, never the values). The masking
+(common/masking.py centralising the H-04b NRIC mask +
+mask_email/mask_phone): the Viewer's contact list/detail reads are
+masked ("p***@domain" / "9****567"); the write path rejects masked
+echoes (the H-04b doctrine). The retention matrix
+(docs/PDPA_RETENTION_MATRIX.md — the inventory + the retention/erasure
+schedule + the operator's DNC/DPO/breach duties) pinned to the schema
+by the NEW standing gate tests/security/test_pdpa_doc_truth_p102.py;
+the first enforced purpose-expiry row: core.purge_expired_pdpa_tokens
+(the SECURITY DEFINER purge + the daily pdpa-token-purge beat task —
+the P101 token tables retained dead rows forever pre-P102). The
+middleware role dict + the /me payload carry can_view_contact_pii.
+The web surface: the contacts page's data-subject dialog (the consent
+channel toggles, the do-not-contact switch, the two-step erasure with
+the IRAS-floor disclosure), the Settings "Data & privacy" card (the
+subject-access export with the JSON download), the do_not_contact
+field in the contact type + the edit dialog. The Docker four-piece:
+check_docker_health.py EXPECTED_DOMAIN_OBJECTS 33 → 34 (+ the
+self-test + the P98 stack-gate pin), the 02-test-db.sh version echo
+(the stale-volume drift detector), the orchestrator's `version`
+subcommand; the compose unchanged (the PDPA batch reads no new env
+knobs — verified by the live sweep).
+
+**The interrupted-sprint recovery (this session's own honest work):**
+the first session was cut off mid docs-batch; the second re-measured
+everything. Four real defects surfaced and were fixed in-sprint: (1)
+the corpus manifest miscount — backend 1604 was written, the live
+re-count is **1611** (the +7 pdpa-doc truth gate was missing from the
+arithmetic; the e2e split corrected to 15+59=74, the badge 2560); the
+corpus-truth gate caught both — the manifest + the six status surfaces
++ the stale status-table rows + both posters' counters corrected
+together (the qw4 policy/table/sprint counters re-derived live:
+113 policies / 33 tables / 102 sprints). (2) The RoleSerializer field
+gap — the e2e's own catch: the final pdpa test failed 73/74 because
+the roster's data source never exposed can_view_contact_pii (the
+pytest batch had no test through the roster surface); the serializer
+fix + the p88 exact-shape pin updated in the same change; the re-run
+74/74. (3) The ratelimit CBV seam — the consent-grant 500 on the live
+dev server while pytest was green: django-ratelimit's decorator wraps
+a request-first function, but the PDPA views are APIView methods (self
+first); the fix is the is_ratelimited call at the method seam
+(_enforce_ip_ratelimit — increment=True + the Ratelimited raise, the
+decorator's own block contract). (4) The interrupted session's
+mechanical residue — two E501 lines + a black-format drift in the
+views file (the gates were never re-rung before the cut-off); found by
+the re-run, formatted, the suite re-proven.
+
+**The gate (post-change, all green):** backend **1611P/0F/0S ×2** (1575
++ 29 the PDPA batch + 7 the pdpa-doc truth gate) · vitest **875/875
+(108 files)** (865 + 10 the P102 web batch) · tsc 0 · eslint 0/0 ·
+ruff 0 tree-wide · `make lint-mechanical` 0 · `make format-check` 0 ·
+mypy ratchet **639/823** (the in-sprint views fix dropped one) ·
+**e2e:full 74/74 under the per-run generated credentials** (70 + the
+pdpa spec's 4 journeys: the consent + clearance round-trip, the
+subject-access export + the calm stranger, the retention-floor
+erasure, the Viewer masking flag) · mobile-nav 17/17 + translate (the
+FORTIETH consecutive sprint, no TailwindCSS v4 bug) · rls_smoke 13/13
+as ledgersg_app · the corpus-truth gate 4/4 (**1611 · 875 · 74 ·
+badge 2560**) · the env sweep zero drift (NO new knobs — the PDPA
+budgets are settings values, the purge grace a service constant) ·
+the schema gates (the v1.2.11 header + changelog + the DEPLOYMENT §13
+ladder row + the §4 count 33 → 34) · the screenshots 873-880
+pixel-verified (the contacts page with the data-subject buttons, the
+dialog's consent channels, the erase confirm's IRAS-floor disclosure,
+the privacy card's export, the Viewer's masked read, the standing
+dashboard/banking/mobile-nav set). Docs: the P102 plan + report + the
+session-225 log; the README/AGENTS/CLAUDE status heads + the README
+P102 milestone (CLAUDE 2.99.0); the API guide 3.36.0 + the P102
+addendum (the six endpoints' contracts); both posters (ds1: the P102
+history line + the 1611 stat; qw4: the 2560/P102 counter + the
+re-derived policy/table/sprint counters); the dev-sandbox skill (the
+§8 readiness numbers post-P102 + the schema-count rows); the
+PDPA_RETENTION_MATRIX.md (the NEW artefact). Registered forward:
+M-06 (single-source DDL), M-07 (the remaining matrix rows), M-08
+(IRAS ack reconciliation), F-13, MFA (long-term), the admin unlock
+console, the web re-send surface, the breach-notification surface
+(operator-runbook territory), the live Docker build proof (still no
+daemon in this sandbox). Plan:
+docs/REMEDIATION_PLAN_2026-12-06_P102.md; report:
+docs/REMEDIATION_2026-12-06_P102_REPORT.md.

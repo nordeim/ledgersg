@@ -2,10 +2,40 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-06 — P101 remediated; see the sprint-patterns
+Current Status (2026-12-06 — P102 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P101 was THE ACCOUNT-SECURITY BATCH —
-the audits' A14 register item, TDD RED-first [schema v1.2.10: the
+table for the live numbers. P102 was THE PDPA BATCH — the audits' M-03
+register item, TDD RED-first [schema v1.2.11: the subject-rights
+surface lands at every layer — core.consent_record (one live MARKETING
+consent per (contact, purpose, channel); a fresh grant supersedes, a
+withdrawal stamps — records, not rows, are the lifecycle), the
+marketing-clearance DNC probe (cleared ONLY with a live consent AND the
+contact's do_not_contact flag unset; the typed reasons name the
+blocking gate), POST /pdpa/subject-access/ (the ALWAYS-CALM export —
+the same 200 for a stranger's email, no enumeration; POST never GET so
+the identifier never lands in a URL; can_export_data-gated — the role
+flag's first PDPA consumer), POST /contacts/{id}/erase/ (the
+retention-floor-aware erasure — the PII redacted + name → Anonymised
+<id8> + the consents withdrawn en bloc, while the IRAS 5-year floor
+KEEPS uen/gst_reg_number/peppol_id and every anchored document/payment/
+journal row; the DATA_ERASE audit row carries the redacted field LIST,
+never the values), the role-based PII masking (core.role gains
+can_view_contact_pii — FALSE for the Viewer system seed: the read-only
+reports role reads masked email/phone/fax via common/masking.py, and
+the write path rejects masked echoes — the H-04b doctrine), the
+retention matrix (docs/PDPA_RETENTION_MATRIX.md — the inventory + the
+retention/erasure schedule + the operator's DNC/DPO duties, pinned to
+the schema by the NEW standing gate test_pdpa_doc_truth_p102.py) and
+the first enforced purpose-expiry row (core.purge_expired_pdpa_tokens —
+the SECURITY DEFINER purge + the daily pdpa-token-purge beat task; the
+P101 token rows retained dead rows forever)]: backend **1611**P/0F/0S
+×2 · vitest 875/875 (865 + 10 the P102 web batch) · e2e:full 74/74 (70 + the pdpa spec's 4
+journeys — the consent + clearance round-trip, the subject-access
+export + the calm stranger, the retention-floor erasure, the Viewer
+masking flag) · mobile-nav 17/17 + translate — the FORTIETH
+consecutive sprint, no TailwindCSS v4 bug. Prior — P101 (THE
+ACCOUNT-SECURITY BATCH — the audits' A14 register item, TDD RED-first
+[schema v1.2.10: the
 password-reset + email-verification + account-lockout flows land at
 every layer — POST /auth/password-reset/ is ALWAYS-CALM (the identical
 200 for registered and unregistered emails — no user enumeration), the

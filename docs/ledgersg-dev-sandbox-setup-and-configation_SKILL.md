@@ -49,8 +49,8 @@ first — they are the mistakes that repeat.
 5. **`pytest --create-db` wipes the test DB** — after any `--create-db`,
    reload `database_schema.sql` into `test_ledgersg_dev` (documented in
    pytest.ini's own comment).
-6. **The schema count is 32 product tables + 1 domain view (the §3
-   information_schema query prints 33) / 109 policies** in the seven domain
+6. **The schema count is 33 product tables + 1 domain view (the §3
+   information_schema query prints 34) / 113 policies** in the seven domain
    schemas (`core,coa,gst,journal,invoicing,banking,audit`). Verify after
    every load; a lower count means the load hit the wrong database or a
    later DROP landed between your load and the suite run.
@@ -151,10 +151,11 @@ psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # the verification (DEPLOYMENT §4's own numbers):
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
-# 33 (32 product tables + the 1 domain view — P91; P101 adds the two
-# account-security token tables)
+# 34 (33 product tables + the 1 domain view — P91; P101 adds the two
+# account-security token tables; P102 adds core.consent_record)
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -tAc "SELECT count(*) FROM pg_policies;"
-# 109 (the P89 §17b policy set + the P101 auth-namespace policies — P91/P101)
+# 113 (the P89 §17b policy set + the P101 auth-namespace policies + the
+# P102 consent-record org-scoped set — P91/P101/P102)
 ```
 
 The schema file's §15 provisions `ledgersg_app` itself with the
@@ -285,16 +286,16 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 1575 passed, 0 failed, 0 skipped (post-P101)
+.venv/bin/python -m pytest -q        # 1611 passed, 0 failed, 0 skipped (post-P102)
 
 cd ../web
-npx vitest run                       # 865 passed (106 files) (post-P101 — the P101 auth-page batch +16)
+npx vitest run                       # 875 passed (108 files) (post-P102 — the P102 web batch +10)
 npx tsc --noEmit && npx eslint .     # 0 / 0
 
 cd /home/z/my-project/ledgersg
 node scripts/mobile-nav-audit.js     # 17/17 passed
 node scripts/translate-probe-session53.js   # PROBE PASS
-apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # 595/823 OK (post-P98 — run from the REPO ROOT with the venv python)
+apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # 639/823 OK (post-P102 — the PDPA service/views/serializers follow their tiers' untyped conventions, the in-sprint views fix dropped one; run from the REPO ROOT with the venv python)
 apps/backend/.venv/bin/python scripts/env_example_sweep.py  # zero drift
 ```
 

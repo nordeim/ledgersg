@@ -1,0 +1,85 @@
+# LedgerSG — PDPA Personal-Data Inventory & Retention Matrix
+
+> **P102/M-03 deliverable** — the accountability artefact the 2026-12-05
+> audit's M-03 named ("no PII retention schedule — while contacts hold
+> names, emails, addresses, UENs"). The inventory lists every table that
+> holds Singapore-PDPA personal data, the purpose it is collected for, and
+> the retention/erasure rule that governs it. The standing gate
+> `tests/security/test_pdpa_doc_truth_p102.py` pins this matrix to
+> `database_schema.sql` (every table and column named here must exist
+> there) — a schema change that touches a PII table without moving this
+> matrix fails the suite.
+>
+> **Legal anchors:** PDPA 2012 (as amended 2020) — the retention
+> limitation obligation (s. 25) vs. the IRAS record-retention duty (5
+> years after the year of transaction, s. 48 IRAS GST Act read with the
+> e-Tax guide on record-keeping). Where the two conflict, the statutory
+> floor WINS: the financial content is retained, the marketing-relevant
+> PII is redacted (see the erasure row).
+
+## 1. The inventory (what the database holds about individuals)
+
+| Table | The personal data | The purpose | Sensitivity |
+| --- | --- | --- | --- |
+| `core.app_user` | full_name, email (the login identity), password hash, email_verified_at, failed_login_attempts, locked_until | account operation (authentication) | the operator's own user |
+| `core.email_invitation` | the invited email + the sha256 token hash | org membership by invitation (the P89 claim flow) | the invitee's identifier |
+| `core.password_reset_token` / `core.email_verification_token` | the user id + the sha256 token hash (hashed — never raw) | account security (the P101 capabilities) | hashed capability |
+| `invoicing.contact` | name, company_name, legal_name, uen, gst_reg_number, email, phone, fax, website, the four address lines + city/state/postal, peppol_id, notes | the accounting relationship (statutory transactional purpose) + the marketing channel (consent-gated) | the customer/supplier's record |
+| `core.consent_record` | the consent lifecycle rows (purpose/channel/timestamps) tied to a contact | PDPA consent obligation evidence | the consent history itself |
+| `banking.bank_account` | paynow_type + paynow_id (NRIC-class identifiers) | payment rail (masked on read — the H-04b seam) | PDPA protected identifier |
+| `banking.payment` / `banking.payment_allocation` | amounts, dates, methods tied to a contact | accounting record (statutory) | transaction metadata |
+| `invoicing.document` (+ lines, attachments) | the issued documents' content + the contact reference | accounting record (statutory) | transaction content |
+| `gst.peppol_transmission_log` | transmission evidence tied to documents | InvoiceNow delivery proof (statutory) | delivery metadata |
+| `audit.event_log` | user ids, ip_address, user_agent, request_path; the LOGIN/LOGOUT/consent/security events | the immutable audit trail (statutory) | activity metadata |
+| `core.user_organisation` | the membership rows (who belongs to which org, which role) | access control | membership metadata |
+
+**Not in scope:** `core.organisation` (a corporate entity's own record —
+UEN, addresses — business data, not an individual's personal data except
+for sole-proprietor edge cases the operator handles), the `coa`/`gst`/
+`journal` financial content (transaction data whose PII linkage is the
+contact reference, covered above), and the `public.django_*` framework
+tables (session machinery, transient).
+
+## 2. The retention/erasure matrix
+
+| # | Data class | Retention rule | Enforcement | Erasure-request treatment |
+| --- | --- | --- | --- | --- |
+| 1 | `core.password_reset_token` + `core.email_verification_token` rows | **purpose-expiry: 30 days past expiry** — the capability is dead; the row has no further purpose | `core.purge_expired_pdpa_tokens()` — the SECURITY DEFINER purge (the beat task `pdpa-token-purge`, daily) | n/a (no personal data beyond a hash; purged by rule) |
+| 2 | `core.email_invitation` | claim-or-expiry: 7-day TTL, then the row is inert; purged with the same purpose-expiry class | the P89 claim lifecycle (withdraw/supersede) | the invitation email itself: withdrawable by the inviter; expired rows are dead-but-retained (the token is a hash — inert) |
+| 3 | `invoicing.contact` communication PII (email, phone, fax, website, address lines, city/state/postal, notes, company_name, legal_name) | **purpose-expiry on request; marketing consent withdrawn with it** | the erasure endpoint (can_manage_org-gated) — `POST contacts/{id}/erase/` | **REDACTED** (nulled; name → `Anonymised <id8>`; is_active → false) |
+| 4 | `invoicing.contact` business identifiers (uen, gst_reg_number, peppol_id) + every anchored financial row (documents, payments, journal entries, Peppol evidence) | **the IRAS floor: 5 years after the year of transaction** | the schema's own comments + this matrix; no product-level purge exists for this class | **RETAINED** (the erasure keeps them — the statutory floor overrides erasure for the accounting content) |
+| 5 | `core.consent_record` rows | the consent history is itself compliance evidence — retained with the contact; withdrawn rows are records, never deletes | the one-live-consent doctrine + the withdrawal stamp | withdrawn en bloc at erasure (the history row stays, the live state closes) |
+| 6 | `audit.event_log` | **append-only, 5-year retention** (the schema's own doctrine: no UPDATE/DELETE grants) | the §17 RLS + the scoped-INSERT policy | never erased (the immutable trail); the DATA_ERASE row itself carries the redacted field LIST, never the values |
+| 7 | `core.app_user` (the operator's own account) | account lifetime + the P101 account-security records (password_changed_at, lockout state) | the H-05 session revocation at password reset | account deletion is an operator-side runbook act (the org Owner removes the membership; the user row is the login identity) |
+
+## 3. The operator's duties (documented, not built as product)
+
+- **The DNC Registry check**: before any telemarketing call/SMS to a
+  Singapore number, the sender must consult the SSO DNC Registry (and the
+  company's own DNC list — `invoicing.contact.do_not_contact` is that
+  org-side list; the `marketing-clearance` endpoint is the seam that
+  reports it together with the consent state). The registry consultation
+  itself is the operator's statutory duty — no live API integration
+  exists in this product, and the egress allowlist (A15) would fail-closed
+  on one anyway.
+- **The DPO + the policies**: appointing a Data Protection Officer,
+  publishing the data-protection policies, and the breach-notification
+  runbook (PDPC notification within the statutory windows) are
+  organisational obligations — this product provides the evidence
+  surface (the audit trail + this inventory), not the organisation.
+- **Transfer limitation**: no personal data leaves the deployment except
+  the Peppol transmissions the operator's own egress allowlist permits
+  (the document content the operator sends — A15's AP_URL_ALLOWLIST).
+- **Data breach log**: keep the `audit.event_log` rows for any suspected
+  breach investigation (the immutable trail is the evidence).
+
+## 4. The standing gates that pin this matrix
+
+- `tests/security/test_pdpa_doc_truth_p102.py` — every table/column this
+  matrix names exists in `database_schema.sql`; the purge task's grace
+  constant matches the matrix's row 1; the erasure field list matches
+  the service's contract.
+- `tests/security/test_pdpa_p102.py` — the consent, clearance, export,
+  erasure, masking, and purge contracts (the RED-first batch).
+- `tests/security/test_no_schema_doc_drift_p91.py` — the schema-count
+  surfaces (34 objects / 113 policies at v1.2.11).

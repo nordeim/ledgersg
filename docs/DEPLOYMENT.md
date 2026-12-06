@@ -239,19 +239,20 @@ psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev     -f database_schema.sql
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 ```
 
-Verify (a fresh v1.2.10 load carries 32 domain tables + 1 view in the
-seven domain schemas this query counts = 33 (the P89 §20
-core.email_invitation + the P101 password_reset_token /
-email_verification_token are the 30th–32nd tables); the token-blacklist (§15b)
+Verify (a fresh v1.2.11 load carries 33 domain tables + 1 view in the
+seven domain schemas this query counts = 34 (the P89 §20
+core.email_invitation, the P101 password_reset_token /
+email_verification_token, and the P102 core.consent_record are the
+30th–33rd tables); the token-blacklist (§15b)
 and Django framework tables (§15c) live in `public` and are NOT counted
-here — the count is 33 on any schema-load-only host. A database that
+here — the count is 34 on any schema-load-only host. A database that
 ever ran `manage.py migrate` historically carries extra legacy rows in
-`core` and counts higher; only the 32 are required. Money at 19,4):
+`core` and counts higher; only the 33 are required. Money at 19,4):
 
 ```bash
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
-# 33 (32 product tables + the 1 domain view — the P91 gate derives this
+# 34 (33 product tables + the 1 domain view — the P91 gate derives this
 # from the schema file; the §4 prose above states the same count)
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.columns WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND data_type='numeric' AND numeric_precision=19 AND numeric_scale=4;"
@@ -401,8 +402,8 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-06 P100): 1575 passed, 0 failed, 0 skipped
-# (1520 + the golden-test batch's 9 + the Docker gate's 6; the corpus-truth gate pins the docs to scripts/status_manifest.json)
+# expected (post-2026-12-06 P102): 1611 passed, 0 failed, 0 skipped
+# (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
 # over a feature shipped in P5/C-2; its real body now runs + the 6-test
@@ -875,8 +876,8 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 # 5) compute an F5 return:  POST /api/v1/{org}/gst/returns/
 #    {"filing_frequency":"MONTHLY","start_date":"<month>-01","periods":1}
 #    then POST /api/v1/{org}/gst/returns/{id}/?force=true
-npm run test:e2e:full       # 70 specs: 15 always + 55 backend-gated
-                           # (70/70 live-green on the FIRST run of a
+npm run test:e2e:full       # 74 specs: 15 always + 59 backend-gated
+                           # (74/74 live-green on the FIRST run of a
                            # fresh DB — re-proven P26: the new invoices
                            # pagination spec stocks its own fodder
                            # through the public API; re-proven P49: the
@@ -1510,6 +1511,28 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              /auth/password-reset/ + /auth/verify-email/ endpoints, and
 #              the check_docker_health.py domain-object count moves 31 →
 #              33 in the same release; schema + code ship together)
+#   v1.2.10  → apply v1.2.11 (P102/M-03 — the PDPA set: the consent
+#              table core.consent_record arrives CREATE IF NOT EXISTS
+#              with the one-live-consent partial unique index
+#              uq_consent_record_live [a fresh grant supersedes; a
+#              withdrawal stamps] + the four org-scoped §21 RLS
+#              policies; invoicing.contact gains do_not_contact and
+#              core.role gains can_view_contact_pii [both idempotent
+#              ADD COLUMN IF NOT EXISTS — the Viewer system seed flips
+#              to FALSE: re-apply the §14a seed INSERT or UPDATE the
+#              row]; the audit action vocabulary gains CONSENT_GRANT /
+#              CONSENT_WITHDRAW / DATA_EXPORT / DATA_ERASE [the same
+#              double-name drop-list re-ADD pattern] and
+#              append_event's entity whitelist admits ('core',
+#              'consent_record') + ('invoicing', 'contact'); the
+#              SECURITY DEFINER core.purge_expired_pdpa_tokens is
+#              granted to ledgersg_app — deploy the service layer with
+#              it: the pdpa_service seam [the consent lifecycle, the
+#              clearance probe, the subject-access export, the
+#              retention-floor-aware erasure], the contact serializers'
+#              masking + the masked-echo guard, and the
+#              check_docker_health.py domain-object count moves 33 →
+#              34 in the same release; schema + code ship together)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
