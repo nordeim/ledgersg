@@ -273,6 +273,48 @@ class GSTReturnService:
                 gst_return.box18_net_gst_copy + gst_return.box19_deferred_import_gst
             )
 
+            # P109 (v1.2.17): the partial-exemption apportionment — the
+            # standard method applied at the return level (IRAS e-Tax
+            # Guide "GST: Partial Exemption and Input Tax Recovery":
+            # the residual input-tax pool apportioned by taxable/total
+            # supplies, the WHOLE-percent rate per para 7.2; the reg-28
+            # De Minimis flag per para 3.2, disclosure only). The raw
+            # get_f5_box_amounts keeps Box 7 claimable-only (a residual
+            # code is is_claimable = FALSE — fail-closed); THIS is where
+            # the stored workings land and the claimable Box 7 grows by
+            # the apportioned portion, under the same row lock (the P18
+            # TOCTOU discipline).
+            residual = Decimal(boxes.get("residual_input_tax", "0.00"))
+            taxable = gst_return.box1_std_rated_supplies + (
+                gst_return.box2_zero_rated_supplies or Decimal("0")
+            )
+            exempt = gst_return.box3_exempt_supplies or Decimal("0")
+            rate, apportioned = GSTCalculationService.compute_apportionment(
+                taxable=taxable, exempt=exempt, residual=residual
+            )
+            gst_return.residual_input_tax = residual
+            gst_return.apportionment_rate = rate
+            gst_return.apportioned_input_tax = apportioned
+            if apportioned:
+                # Box 7 grows by the apportioned residual; the derived
+                # identities (box8, and the 18/20 pair above) recompute
+                # AFTER the addition — the DB CHECKs enforce them at
+                # COMPUTED.
+                gst_return.box7_input_tax_claimable += apportioned
+                gst_return.box8_net_gst = (
+                    gst_return.box6_output_tax - gst_return.box7_input_tax_claimable
+                )
+                gst_return.box18_net_gst_copy = gst_return.box8_net_gst
+                gst_return.box20_total_tax = (
+                    gst_return.box18_net_gst_copy + gst_return.box19_deferred_import_gst
+                )
+            gst_return.de_minimis_satisfied = GSTCalculationService.compute_de_minimis(
+                exempt=exempt,
+                taxable=taxable,
+                period_start=gst_return.period_start,
+                period_end=gst_return.period_end,
+            )
+
             gst_return.status = "COMPUTED"
             gst_return.computed_at = timezone.now()
             gst_return.save()

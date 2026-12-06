@@ -8,6 +8,7 @@ Handles all GST calculations including:
 - Rounding per IRAS standards
 """
 
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
@@ -220,6 +221,7 @@ class GSTCalculationService:
                 tc.f5_tax_box,
                 tc.is_claimable,
                 tc.is_reverse_charge,
+                tc.is_residual_input_tax,
                 CASE WHEN d.document_type::text LIKE 'PURCHASE%%'
                      THEN 'PURCHASE' ELSE 'SALES' END AS side,
                 CASE WHEN d.document_type::text LIKE '%%CREDIT_NOTE' THEN -1 ELSE 1 END AS sign,
@@ -233,7 +235,7 @@ class GSTCalculationService:
                 AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
                 AND d.document_type IN ({placeholders})
                 AND COALESCE(dl.is_bcrs_deposit, FALSE) = FALSE
-            GROUP BY 1, 2, 3, 4, 5, 6, 7
+            GROUP BY 1, 2, 3, 4, 5, 6, 7, 8
         """
 
         with connection.cursor() as cursor:
@@ -251,6 +253,11 @@ class GSTCalculationService:
             "box8": Decimal("0.00"),
             "box13": Decimal("0.00"),
             "box14": Decimal("0.00"),
+            # P109 (v1.2.17): the residual input-tax pool — the raw
+            # two-truths figure the return-level standard method
+            # apportions (a residual code is is_claimable = FALSE, so
+            # raw Box 7 never includes it — the fail-closed posture)
+            "residual_input_tax": Decimal("0.00"),
         }
 
         for (
@@ -259,6 +266,7 @@ class GSTCalculationService:
             tax_box,
             is_claimable,
             is_reverse_charge,
+            is_residual,
             side,
             sign,
             amount,
@@ -284,6 +292,11 @@ class GSTCalculationService:
                 # Box 7 even though the purchase itself counts in Box 5)
                 if tax_box == 7 and is_claimable:
                     boxes["box7"] += gst_amount
+                # P109 (v1.2.17): the residual pool — the mixed-use codes'
+                # GST, apportioned at the return level by the standard
+                # method (never claimed by code — is_claimable = FALSE)
+                if is_residual:
+                    boxes["residual_input_tax"] += gst_amount
                 # Reverse charge supplies (Box 14)
                 if is_reverse_charge:
                     boxes["box14"] += amount
@@ -306,6 +319,92 @@ class GSTCalculationService:
         boxes["box8"] = boxes["box6"] - boxes["box7"]
 
         return {box: str(value.quantize(Decimal("0.01"))) for box, value in boxes.items()}
+
+    # ------------------------------------------------------------------
+    # P109 (v1.2.17) — the partial-exemption apportionment (the standard
+    # method). Statutory basis re-verified 2026-12-07 against the IRAS
+    # e-Tax Guide "GST: Partial Exemption and Input Tax Recovery"
+    # (6th ed.): residual input tax (para 2.4 — "input tax that cannot
+    # be directly identified as incurred in the making of either
+    # taxable or exempt supplies") is apportioned by
+    # (Value of taxable supplies / Value of total supplies), the ratio
+    # "rounded off to the nearest whole number" (para 7.2); the De
+    # Minimis rule (reg 28, para 3.2): the total value of exempt
+    # supplies does not exceed an average of $40,000 a month AND 5% of
+    # the total taxable+exempt supplies. Mirrored statement-for-
+    # statement by the SQL twin gst.compute_f5_return (two truths, one
+    # basis).
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def compute_apportionment(
+        taxable: Decimal, exempt: Decimal, residual: Decimal
+    ) -> tuple[int | None, Decimal]:
+        """The standard method: the recovery rate and the apportioned
+        residual input tax.
+
+        Args:
+            taxable: the period's taxable supplies (standard + zero
+                rated — Box 1 + Box 2)
+            exempt: the period's exempt supplies (Box 3)
+            residual: the period's residual input-tax pool
+
+        Returns:
+            (rate, apportioned) — the WHOLE-percent rate (IRAS para
+            7.2: "rounded off to the nearest whole number"; the guide's
+            own worked examples: 95%, 86.48% -> 86%) and the claimable
+            portion (residual x rate/100, the 2-dp money quantum).
+            rate is None when total supplies are zero: no supplies, no
+            attribution basis (fail-closed — nothing is claimable).
+        """
+        total = taxable + exempt
+        if total <= 0:
+            return None, Decimal("0.00")
+        rate = int(
+            (taxable / total * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+        )
+        apportioned = (residual * Decimal(rate) / 100).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        return rate, apportioned
+
+    # IRAS reg 28 (para 3.2): the exempt-supply thresholds — an average
+    # of $40,000 a month over the period AND 5% of the total taxable +
+    # exempt supplies ("does not exceed" — the boundary satisfies).
+    DE_MINIMIS_MONTHLY_EXEMPT = Decimal("40000")
+    DE_MINIMIS_RATIO = Decimal("0.05")
+
+    @staticmethod
+    def compute_de_minimis(
+        exempt: Decimal,
+        taxable: Decimal,
+        period_start: date,
+        period_end: date,
+    ) -> bool:
+        """The reg-28 De Minimis flag — DISCLOSURE ONLY, never an
+        auto-claim: satisfying the rule lets a business claim ALL input
+        tax (including exempt-attributable), but the longer-period test
+        (the guide's para 8) and the reg 26/27 exclusions are operator
+        determinations — the box-override path (with the REVIEWED gate)
+        is the filing remedy, and the computed Box 7 keeps the
+        apportioned figure.
+        """
+        if exempt <= 0:
+            return False
+        total = taxable + exempt
+        if total <= 0:
+            return False
+        months = (
+            (period_end.year - period_start.year) * 12
+            + (period_end.month - period_start.month)
+            + 1
+        )
+        monthly_average = exempt / Decimal(max(months, 1))
+        ratio = exempt / total
+        return (
+            monthly_average <= GSTCalculationService.DE_MINIMIS_MONTHLY_EXEMPT
+            and ratio <= GSTCalculationService.DE_MINIMIS_RATIO
+        )
 
 
 def calculate_gst_summary(

@@ -775,6 +775,62 @@ function F5BoxesPanel({ orgId, returnId }: { orgId: string; returnId: string }) 
           amount is not carried forward to the next return.
         </p>
       )}
+      {/* P109/D: the partial-exemption apportionment card — the stored
+          workings of the standard method (IRAS e-Tax Guide "GST: Partial
+          Exemption and Input Tax Recovery": residual input tax
+          apportioned by taxable/total supplies, the ratio the WHOLE
+          percent; the reg-28 De Minimis flag, disclosure only). */}
+      {detail.data.apportionment?.residual_input_tax &&
+        Number(detail.data.apportionment.residual_input_tax) > 0 && (
+          <div
+            data-testid="f5-apportionment-card"
+            className="mb-2 rounded-sm border border-border bg-surface/60 px-2 py-1.5 text-xs"
+          >
+            <p className="font-medium text-text-primary">
+              Input-tax apportionment (the standard method)
+            </p>
+            <dl className="mt-1 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-text-secondary">
+              <div className="flex items-center justify-between gap-2">
+                <dt>Residual input tax</dt>
+                <dd className="font-mono text-text-primary">
+                  {detail.data.apportionment.residual_input_tax}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt>Recovery rate</dt>
+                <dd className="font-mono text-text-primary">
+                  {detail.data.apportionment.recovery_rate !== null
+                    ? `${detail.data.apportionment.recovery_rate}%`
+                    : "—"}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt>Apportioned claim (in Box 7)</dt>
+                <dd className="font-mono text-text-primary">
+                  {detail.data.apportionment.apportioned_input_tax}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt>Basis (taxable / total)</dt>
+                <dd className="font-mono text-text-primary">
+                  {detail.data.apportionment.taxable_supplies} /{" "}
+                  {detail.data.apportionment.total_supplies}
+                </dd>
+              </div>
+            </dl>
+            {detail.data.apportionment.de_minimis_satisfied && (
+              <p
+                data-testid="f5-apportionment-de-minimis"
+                className="mt-1.5 rounded-sm border border-info text-info px-2 py-1"
+              >
+                De Minimis rule (IRAS reg 28) satisfied — all input tax may be
+                claimable this period; the computed Box 7 keeps the
+                apportioned figure (file the full claim via the box override
+                with workings).
+              </p>
+            )}
+          </div>
+        )}
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
         {F5_BOX_LABELS.map(([key, label]) => (
           <div key={key} className="flex items-center justify-between gap-2">

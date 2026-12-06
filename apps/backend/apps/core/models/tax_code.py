@@ -25,6 +25,11 @@ class TaxCode(TenantModel):
     is_output = models.BooleanField(default=False, db_column="is_output")
     is_claimable = models.BooleanField(default=True, db_column="is_claimable")
     is_reverse_charge = models.BooleanField(default=False, db_column="is_reverse_charge")
+    # P109 (v1.2.17): residual (mixed-use) input tax — apportioned by the
+    # standard method at return compute, never claimed by code
+    is_residual_input_tax = models.BooleanField(
+        default=False, db_column="is_residual_input_tax"
+    )
     # F5 box mappings
     f5_supply_box = models.SmallIntegerField(null=True, blank=True, db_column="f5_supply_box")
     f5_purchase_box = models.SmallIntegerField(null=True, blank=True, db_column="f5_purchase_box")

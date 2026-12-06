@@ -177,13 +177,14 @@ class TestTheClockColumns:
 
         # P108 in-step: the header moved v1.2.15 → v1.2.16 (the P108
         # batch — the P103 file carries the standing pin; this local
-        # pin rides with it).
+        # pin rides with it). P109 in-step: v1.2.16 → v1.2.17 (the
+        # apportionment batch).
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
-        assert header and header.group(1) == "1.2.16", (
-            "the header must carry the changelog's latest version (v1.2.16)"
+        assert header and header.group(1) == "1.2.17", (
+            "the header must carry the changelog's latest version (v1.2.17)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
-        assert "v1.2.16" in changelog_head, "the changelog's newest row must be v1.2.16"
+        assert "v1.2.17" in changelog_head, "the changelog's newest row must be v1.2.17"
 
     def test_no_table_or_policy_changed_35_117(self):
         """The clock is two columns on an existing table — the fresh-load

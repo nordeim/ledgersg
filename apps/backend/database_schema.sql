@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.16                                                      ║
+-- ║   Version:    1.2.17                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -683,6 +683,14 @@ CREATE TABLE gst.tax_code (
     is_output           BOOLEAN NOT NULL DEFAULT FALSE,    -- TRUE = sales tax code
     is_claimable        BOOLEAN NOT NULL DEFAULT TRUE,     -- FALSE for blocked input tax (BL)
     is_reverse_charge   BOOLEAN NOT NULL DEFAULT FALSE,    -- TRUE for reverse charge (RS)
+    -- P109 (v1.2.17): residual input tax — IRAS e-Tax Guide "GST: Partial
+    -- Exemption and Input Tax Recovery" para 2.4: input tax that cannot be
+    -- directly identified as incurred in the making of either taxable or
+    -- exempt supplies; apportioned by the standard method (the rate lives
+    -- on gst.return). A residual code is is_claimable = FALSE (fail-closed:
+    -- no attribution, no claim) and carries f5_purchase_box = 5 (residual
+    -- purchases BELONG in Box 5 — the TX-E contrast, P108).
+    is_residual_input_tax BOOLEAN NOT NULL DEFAULT FALSE,
     is_active           BOOLEAN NOT NULL DEFAULT TRUE,
     effective_from      DATE NOT NULL DEFAULT '2024-01-01',
     effective_to        DATE,                               -- NULL = currently active
@@ -706,6 +714,9 @@ CREATE TABLE gst.tax_code (
     -- Unique code per effective period (allows historical rates)
     UNIQUE(org_id, code, effective_from)
 );
+
+COMMENT ON COLUMN gst.tax_code.is_residual_input_tax
+    IS 'P109 (v1.2.17): TRUE for residual (mixed-use) input-tax codes (the TX-RE split) — the GST is apportioned between taxable and exempt supplies by the standard method (taxable/total supplies, the whole percent) at return compute, never claimed by code. Fail-closed: without an attribution the code never claims Box 7.';
 
 COMMENT ON TABLE gst.tax_code
     IS 'IRAS-classified GST tax codes with rate history. Supports 9% rate and future changes.';
@@ -776,6 +787,22 @@ CREATE TABLE gst.return (
     box20_total_tax                 NUMERIC(19,4) NOT NULL DEFAULT 0,  -- = Box 18 + Box 19 (auto-computed)
     box21_imports_under_scheme      NUMERIC(19,4) NOT NULL DEFAULT 0,  -- Value of goods imported under the scheme (manual)
 
+    -- P109 (v1.2.17): the partial-exemption apportionment block — the
+    -- stored workings the 2026-12-06 audits' M-02 asked for. Statutory
+    -- basis: IRAS e-Tax Guide "GST: Partial Exemption and Input Tax
+    -- Recovery" — residual input tax (para 2.4) apportioned by the
+    -- standard method (Value of taxable supplies / Value of total
+    -- supplies), the ratio "rounded off to the nearest whole number"
+    -- (para 7.2); the De Minimis rule (reg 28, para 3.2): exempt
+    -- supplies ≤ an average of $40,000 a month AND ≤ 5% of total
+    -- taxable+exempt supplies → all input tax claimable (the flag
+    -- DISCLOSES, never auto-claims — the longer-period test and the
+    -- reg 26/27 exclusions are operator determinations).
+    residual_input_tax              NUMERIC(19,4) NOT NULL DEFAULT 0,  -- The period's residual-code GST pool (the two-truths raw figure)
+    apportionment_rate              SMALLINT,                          -- The standard-method recovery rate: the WHOLE percent (IRAS para 7.2). NULL = no supplies, no basis (fail-closed)
+    apportioned_input_tax           NUMERIC(19,4) NOT NULL DEFAULT 0,  -- residual × rate/100 — the claimable portion feeding Box 7
+    de_minimis_satisfied            BOOLEAN NOT NULL DEFAULT FALSE,     -- The reg-28 flag (disclosure only)
+
     -- STATUS & AUDIT
     status              VARCHAR(20) NOT NULL DEFAULT 'DRAFT'
         CHECK (status IN ('DRAFT', 'COMPUTED', 'REVIEWED', 'FILED', 'AMENDED')),
@@ -803,6 +830,11 @@ CREATE TABLE gst.return (
     ),
     CONSTRAINT chk_box20_total CHECK (
         status = 'DRAFT' OR box20_total_tax = box18_net_gst_copy + box19_deferred_import_gst
+    ),
+    -- P109 (v1.2.17): the recovery rate is the whole percent (IRAS
+    -- para 7.2 — "rounded off to the nearest whole number")
+    CONSTRAINT chk_apportionment_rate CHECK (
+        apportionment_rate IS NULL OR (apportionment_rate >= 0 AND apportionment_rate <= 100)
     ),
     UNIQUE(org_id, return_type, period_start, period_end)
 );
@@ -2004,6 +2036,19 @@ DECLARE
     v_box13         NUMERIC(19,4) := 0;
     v_box14         NUMERIC(19,4) := 0;
     v_box15         NUMERIC(19,4) := 0;
+    -- P109 (v1.2.17): the partial-exemption apportionment — the standard
+    -- method (IRAS e-Tax Guide "GST: Partial Exemption and Input Tax
+    -- Recovery" para 7.1/7.2): residual input tax apportioned by
+    -- (value of taxable supplies / value of total supplies), the ratio
+    -- rounded to the nearest whole percent; the De Minimis rule (reg 28,
+    -- para 3.2) disclosed as a flag, never auto-claimed.
+    v_residual      NUMERIC(19,4) := 0;
+    v_taxable       NUMERIC(19,4) := 0;
+    v_total         NUMERIC(19,4) := 0;
+    v_rate          SMALLINT;
+    v_apportioned   NUMERIC(19,4) := 0;
+    v_months        SMALLINT := 1;
+    v_de_minimis    BOOLEAN := FALSE;
     v_filing_due    DATE;
 BEGIN
     -- Filing due date: one month after period end
@@ -2154,6 +2199,63 @@ BEGIN
         AND dl.is_bcrs_deposit = FALSE;
 
     -- ═══════════════════════════════════════════
+    -- P109 (v1.2.17): the residual input-tax pool — the mixed-use codes
+    -- (is_residual_input_tax) never claim Box 7 by code (is_claimable =
+    -- FALSE above); the claim is the standard method's job, applied after
+    -- every box is known.
+    -- ═══════════════════════════════════════════
+
+    SELECT COALESCE(SUM(
+        CASE
+            WHEN d.document_type IN ('PURCHASE_INVOICE', 'PURCHASE_DEBIT_NOTE')
+                THEN dl.base_gst_amount
+            WHEN d.document_type = 'PURCHASE_CREDIT_NOTE'
+                THEN -dl.base_gst_amount
+            ELSE 0
+        END
+    ), 0)
+    INTO v_residual
+    FROM invoicing.document d
+    JOIN invoicing.document_line dl ON dl.document_id = d.id
+    JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
+    WHERE d.org_id = p_org_id
+        AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
+        AND d.status NOT IN ('DRAFT', 'VOID')
+        AND d.document_type IN ('PURCHASE_INVOICE', 'PURCHASE_DEBIT_NOTE', 'PURCHASE_CREDIT_NOTE')
+        AND tc.is_residual_input_tax = TRUE
+        AND dl.is_bcrs_deposit = FALSE;
+
+    -- the standard method (IRAS para 7.1): taxable = Box 1 + Box 2,
+    -- total = Box 1 + Box 2 + Box 3 (out-of-scope supplies never
+    -- entered the boxes — the guide's numerator/denominator); the
+    -- ratio rounds to the nearest WHOLE percent (para 7.2; ROUND on
+    -- numeric is half-away-from-zero — identical to the Python
+    -- Decimal ROUND_HALF_UP on the non-negative domain).
+    v_taxable := v_box1 + v_box2;
+    v_total   := v_box1 + v_box2 + v_box3;
+    IF v_total > 0 THEN
+        v_rate := ROUND(v_taxable / v_total * 100);
+        v_apportioned := ROUND(v_residual * v_rate / 100, 2);
+        v_box7 := v_box7 + v_apportioned;
+    ELSE
+        -- no supplies in the period: no attribution basis (fail-closed)
+        v_rate := NULL;
+        v_apportioned := 0;
+    END IF;
+
+    -- the De Minimis rule (reg 28, para 3.2): the total value of exempt
+    -- supplies does not exceed an average of $40,000 a month AND 5% of
+    -- the total taxable+exempt supplies. The flag DISCLOSES only — never
+    -- an auto-claim (the longer-period test and the reg 26/27 exclusions
+    -- are operator determinations; the box-override path is the remedy).
+    v_months := (EXTRACT(YEAR FROM p_period_end) - EXTRACT(YEAR FROM p_period_start)) * 12
+              + (EXTRACT(MONTH FROM p_period_end) - EXTRACT(MONTH FROM p_period_start)) + 1;
+    IF v_box3 > 0 AND v_total > 0 THEN
+        v_de_minimis := (v_box3 <= 40000 * v_months) AND (v_box3 <= 0.05 * v_total);
+    END IF;
+
+
+    -- ═══════════════════════════════════════════
     -- SPECIAL SCHEME BOXES (9-12, 15)
     -- For eligible businesses. Most SMBs will have these as 0.
     -- ═══════════════════════════════════════════
@@ -2240,6 +2342,10 @@ BEGIN
         box15_electronic_marketplace,
         box18_net_gst_copy,
         box20_total_tax,
+        residual_input_tax,
+        apportionment_rate,
+        apportioned_input_tax,
+        de_minimis_satisfied,
         status,
         computed_at
     ) VALUES (
@@ -2250,8 +2356,8 @@ BEGIN
         v_box1 + v_box2 + v_box3,               -- Box 4 = 1+2+3
         v_box5,
         v_box6,
-        v_box7,
-        v_box6 - v_box7,                         -- Box 8 = 6-7
+        v_box7,                                 -- includes the apportioned residual (P109)
+        v_box6 - v_box7,                         -- Box 8 = 6-7 (after the apportionment)
         v_box9,
         v_box10,
         v_box11,
@@ -2261,6 +2367,10 @@ BEGIN
         v_box15,
         v_box6 - v_box7,                         -- Box 18 = Box 8 (P99/A11: net GST restated)
         (v_box6 - v_box7) + 0,                   -- Box 20 = Box 18 + Box 19 (0 — manual box)
+        v_residual,                              -- P109: the stored workings
+        v_rate,
+        v_apportioned,
+        v_de_minimis,
         'COMPUTED',
         NOW()
     )
@@ -2979,6 +3089,28 @@ INSERT INTO gst.tax_code (
      '2024-01-01', NULL,
      NULL, 5, 7,
      95);
+
+-- ── P109 (v1.2.17): the TX-RE residual code — the audit split ──
+-- Residual (mixed-use) input tax for partially-exempt businesses: Box 5
+-- YES (residual purchases belong there — the TX-E contrast), Box 7 NEVER
+-- by code (is_claimable FALSE, fail-closed) — the claim is the standard
+-- method's job (gst.return.apportionment_rate). A SYSTEM row (org_id
+-- NULL): the org-creation seed deliberately stops at its 8 core codes;
+-- partially-exempt filers opt in by using the code.
+INSERT INTO gst.tax_code (
+    code, description, rate,
+    is_input, is_output, is_claimable, is_reverse_charge,
+    is_residual_input_tax,
+    effective_from, effective_to,
+    f5_supply_box, f5_purchase_box, f5_tax_box,
+    display_order
+) VALUES
+    ('TX-RE', 'Residual Input Tax (Apportioned)',              0.0900,
+     TRUE, FALSE, FALSE, FALSE,
+     TRUE,
+     '2024-01-01', NULL,
+     NULL, 5, 7,
+     57);
 
 -- ── SPECIAL: Non-Applicable (for non-GST-registered businesses) ──
 INSERT INTO gst.tax_code (
@@ -4412,6 +4544,66 @@ UPDATE gst.tax_code
    AND description = 'Taxable Purchase — Input Tax Denied';
 
 
+-- ─────────────────────────────────────────
+-- P109. The partial-exemption apportionment upgrade path (fresh
+-- installs get everything inline above — the is_residual_input_tax
+-- column and the TX-RE seed in the CREATE/INSERT blocks, the four
+-- gst.return attribution columns in the CREATE TABLE; a v1.2.16 host
+-- re-runs THIS block — every statement idempotent: ADD COLUMN IF NOT
+-- EXISTS is a no-op on a second pass, and the guarded INSERT skips a
+-- seeded TX-RE row).
+-- ─────────────────────────────────────────
+
+ALTER TABLE gst.tax_code
+    ADD COLUMN IF NOT EXISTS is_residual_input_tax BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- the TX-RE system seed for existing hosts. The guard is required:
+-- the UNIQUE(org_id, code, effective_from) constraint does NOT catch
+-- a duplicate system row (NULL org_id rows are distinct in
+-- PostgreSQL), so the WHERE NOT EXISTS is the idempotence.
+INSERT INTO gst.tax_code (
+    code, description, rate,
+    is_input, is_output, is_claimable, is_reverse_charge,
+    is_residual_input_tax,
+    effective_from, effective_to,
+    f5_supply_box, f5_purchase_box, f5_tax_box,
+    display_order
+)
+SELECT 'TX-RE', 'Residual Input Tax (Apportioned)', 0.0900,
+       TRUE, FALSE, FALSE, FALSE,
+       TRUE,
+       DATE '2024-01-01', NULL,
+       NULL, 5, 7,
+       57
+WHERE NOT EXISTS (
+    SELECT 1 FROM gst.tax_code
+     WHERE code = 'TX-RE' AND org_id IS NULL
+);
+
+ALTER TABLE gst.return
+    ADD COLUMN IF NOT EXISTS residual_input_tax NUMERIC(19,4) NOT NULL DEFAULT 0;
+ALTER TABLE gst.return
+    ADD COLUMN IF NOT EXISTS apportionment_rate SMALLINT;
+ALTER TABLE gst.return
+    ADD COLUMN IF NOT EXISTS apportioned_input_tax NUMERIC(19,4) NOT NULL DEFAULT 0;
+ALTER TABLE gst.return
+    ADD COLUMN IF NOT EXISTS de_minimis_satisfied BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- the whole-percent bound (a no-op re-add on hosts that already
+-- carry it from the CREATE TABLE; PostgreSQL has no
+-- ADD CONSTRAINT IF NOT EXISTS, so the duplicate_object handler is
+-- the idempotence — the P104 DO-block precedent)
+DO $$
+BEGIN
+    ALTER TABLE gst.return
+        ADD CONSTRAINT chk_apportionment_rate CHECK (
+            apportionment_rate IS NULL
+            OR (apportionment_rate >= 0 AND apportionment_rate <= 100)
+        );
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+
 -- ──────────────────────────────────────────────
 -- P106c. The audit-trail diff's existing-database upgrade path
 -- (fresh installs get the NOT NULL DEFAULT '{}' column inline in the
@@ -4931,6 +5123,26 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.17 (2026-12-07) — the P109 partial-exemption apportionment batch
+-- ---------------------------------------------------------------------------
+-- The 2026-12-06 audits' biggest open statutory gap closed (R1-M-02's
+-- real cut + the M-03 TX-RE split): gst.tax_code gains
+-- is_residual_input_tax + the TX-RE system seed (residual purchases
+-- BELONG in Box 5 — the TX-E contrast — but never claim Box 7 by
+-- code; the claim is the standard method's job); gst.return gains the
+-- attribution block (residual_input_tax, apportionment_rate — the
+-- WHOLE percent per IRAS para 7.2 — apportioned_input_tax,
+-- de_minimis_satisfied); BOTH F5 implementations (the Python
+-- get_f5_box_amounts/generate_f5 and this file's
+-- gst.compute_f5_return) apply the standard method (taxable supplies
+-- / total supplies) and compute the reg-28 De Minimis flag. NO table
+-- or policy change: one column + one seed row + four columns —
+-- **35 domain objects / 117 policies UNCHANGED**.
+--
+-- Applied as the in-place edits above + the P109 idempotent block (a
+-- v1.2.16 host re-runs it; every statement is a no-op on a second
+-- pass).
 
 -- v1.2.16 (2026-12-06) — the P108 F5 statutory-truth batch
 -- ---------------------------------------------------------------------------

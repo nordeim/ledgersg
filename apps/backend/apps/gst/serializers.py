@@ -220,10 +220,14 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
     filing_amounts = serializers.SerializerMethodField()
     # P108/D: the de-minimis flag (IRAS: net GST payable/refundable
     # under S$5 is not collected or refunded — and not carried forward).
-    # P108/E: the statutory warnings list (the apportionment mixing
-    # note — pure instance arithmetic, zero extra queries).
+    # P108/E: the statutory warnings list (pure instance arithmetic,
+    # zero extra queries).
+    # P109/D: the partial-exemption apportionment block — the stored
+    # workings (the residual pool, the basis values, the whole-percent
+    # recovery rate, the apportioned claim, the reg-28 flag).
     net_gst_de_minimis = serializers.SerializerMethodField()
     warnings = serializers.SerializerMethodField()
+    apportionment = serializers.SerializerMethodField()
 
     class Meta:
         model = GSTReturn
@@ -240,6 +244,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "filing_amounts",
             "net_gst_de_minimis",
             "warnings",
+            "apportionment",
             "computed_at",
             "reviewed_at",
             "filed_at",
@@ -358,12 +363,14 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
         return abs(net) < Decimal("5.00")
 
     def get_warnings(self, obj: GSTReturn) -> list[str]:
-        """P108/E (R1-M-02's minimum cut): the statutory warnings, pure
-        instance arithmetic (zero extra queries — the query-budget
-        doctrine). The apportionment note: exempt supplies (box3) and
-        reverse charge (box14) in the SAME period mark the
-        partially-exempt population — Box 7 requires input-tax
-        apportionment, which the platform does not model.
+        """P108/E + P109/D: the statutory warnings, pure instance
+        arithmetic (zero extra queries — the query-budget doctrine).
+        The apportionment note: exempt supplies (box3) and reverse
+        charge (box14) in the SAME period mark the partially-exempt
+        population. P109 rewrites the P108 blanket clause for the new
+        reality: the RESIDUAL input-tax leg IS modelled now (the
+        standard method — see the apportionment block); the
+        directly-exempt attribution leg stays unmodelled.
         """
         warnings: list[str] = []
         exempt = obj.box3_exempt_supplies or Decimal("0")
@@ -371,12 +378,55 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
         if exempt > 0 and reverse_charge > 0:
             warnings.append(
                 "Exempt supplies and reverse charge are both present this "
-                "period — Box 7 requires input-tax apportionment for "
-                "partially-exempt businesses, which the platform does not "
-                "model. Compute the apportioned claim externally and file it "
-                "via the box override (with workings in the override reason)."
+                "period — the partially-exempt population. Residual input "
+                "tax is apportioned by the standard method (see the "
+                "apportionment block); input tax directly attributable to "
+                "exempt supplies is not modelled — compute it externally "
+                "and file the difference via the box override (with "
+                "workings in the override reason)."
+            )
+        # P109/D: the reg-28 note — the De Minimis rule DISCLOSES (all
+        # input tax MAY be claimable) but never auto-claims; the
+        # longer-period test and the reg 26/27 exclusions are operator
+        # determinations (the box-override path with the REVIEWED gate
+        # is the filing remedy).
+        if obj.de_minimis_satisfied:
+            warnings.append(
+                "De Minimis rule (IRAS reg 28) satisfied — all input tax "
+                "may be claimable this period (verify the reg 26/27 "
+                "exclusions and the longer-period test). The computed Box 7 "
+                "keeps the apportioned figure; claim the full amount via "
+                "the box override with workings."
             )
         return warnings
+
+    def get_apportionment(self, obj: GSTReturn) -> dict:
+        """P109/D: the stored workings of the standard-method
+        apportionment (IRAS e-Tax Guide "GST: Partial Exemption and
+        Input Tax Recovery") — the residual input-tax pool, the basis
+        values (taxable = box1 + box2, total = box4), the WHOLE-percent
+        recovery rate (para 7.2), the apportioned claim feeding Box 7,
+        and the reg-28 flag. Instance arithmetic on the stored columns
+        only — zero extra queries. Money values quantize to the 2-dp
+        quantum (the boxes dict's own convention).
+        """
+        taxable = (obj.box1_std_rated_supplies or Decimal("0")) + (
+            obj.box2_zero_rated_supplies or Decimal("0")
+        )
+        return {
+            "residual_input_tax": str(
+                (obj.residual_input_tax or Decimal("0")).quantize(Decimal("0.01"))
+            ),
+            "taxable_supplies": str(taxable.quantize(Decimal("0.01"))),
+            "total_supplies": str(
+                (obj.box4_total_supplies or Decimal("0")).quantize(Decimal("0.01"))
+            ),
+            "recovery_rate": obj.apportionment_rate,
+            "apportioned_input_tax": str(
+                (obj.apportioned_input_tax or Decimal("0")).quantize(Decimal("0.01"))
+            ),
+            "de_minimis_satisfied": obj.de_minimis_satisfied,
+        }
 
 
 class GSTReturnCreateSerializer(serializers.Serializer):

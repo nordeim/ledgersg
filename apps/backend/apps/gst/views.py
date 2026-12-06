@@ -8,6 +8,7 @@ from datetime import date as date_type
 from decimal import Decimal
 from uuid import UUID
 
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -289,7 +290,11 @@ class GSTCalculateDocumentView(APIView):
 
         # org_id arrives as UUID (URL kwarg) — never re-wrap
         org_uuid = org_id if isinstance(org_id, UUID) else UUID(str(org_id))
-        issue_date = data.get("issue_date") or date_type.today()
+        # P109/C (R2-M-05's residue): the SGT-aligned local date (the P84
+        # date-line doctrine — a bare date.today() resolves the wrong
+        # effective-rate boundary inside the 00:00–08:00 SGT window);
+        # the same clock TaxCodeService.get_tax_code_by_code uses
+        issue_date = data.get("issue_date") or timezone.localdate()
         default_rate = Decimal(str(data.get("default_rate", "0.09")))
 
         resolved_lines = []

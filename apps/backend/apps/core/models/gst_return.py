@@ -106,6 +106,27 @@ class GSTReturn(TenantModel):
         max_digits=19, decimal_places=4, default=0, db_column="box21_imports_under_scheme"
     )
 
+    # P109 (v1.2.17): the partial-exemption apportionment block — the
+    # stored workings the 2026-12-06 audits' M-02 asked for. Statutory
+    # basis: IRAS e-Tax Guide "GST: Partial Exemption and Input Tax
+    # Recovery" — residual input tax apportioned by the standard method
+    # (taxable / total supplies), the ratio rounded to the nearest WHOLE
+    # percent (para 7.2); the De Minimis rule (reg 28): exempt supplies
+    # <= an average of $40,000 a month AND <= 5% of taxable+exempt
+    # supplies -> all input tax claimable (the flag DISCLOSES only).
+    residual_input_tax = models.DecimalField(
+        max_digits=19, decimal_places=4, default=0, db_column="residual_input_tax"
+    )
+    apportionment_rate = models.SmallIntegerField(
+        null=True, blank=True, db_column="apportionment_rate"
+    )
+    apportioned_input_tax = models.DecimalField(
+        max_digits=19, decimal_places=4, default=0, db_column="apportioned_input_tax"
+    )
+    de_minimis_satisfied = models.BooleanField(
+        default=False, db_column="de_minimis_satisfied"
+    )
+
     # Status & Workflow
     status = models.CharField(
         max_length=20, default="DRAFT", db_column="status", choices=STATUS_CHOICES

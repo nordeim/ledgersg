@@ -567,3 +567,132 @@ describe("ReportsClient F5 — the de-minimis note + the apportionment warning (
     expect(screen.queryByTestId("f5-warning-banner")).toBeNull();
   });
 });
+
+describe("ReportsClient F5 — the partial-exemption apportionment card (P109)", () => {
+  const computedRow = {
+    id: "r-computed",
+    return_type: "F5",
+    period_start: "2024-01-01",
+    period_end: "2024-01-31",
+    filing_due_date: "2024-02-29",
+    status: "COMPUTED",
+    days_until_due: 12,
+    net_gst: "66.5100",
+  };
+
+  function mockGstP109(rows: unknown[]) {
+    vi.mocked(reportHooks.useFinancialReport).mockReturnValue(mockQuery({ data: undefined }));
+    vi.mocked(reportHooks.useAgedReport).mockReturnValue(mockQuery({ data: undefined }));
+    vi.mocked(reportHooks.useGSTReturns).mockReturnValue(
+      mockQuery({ data: { results: rows, count: rows.length } })
+    );
+    vi.mocked(reportHooks.useGSTDeadlines).mockReturnValue(
+      mockQuery({ data: { results: [computedRow], count: 1 } })
+    );
+  }
+
+  function mockDetailP109(
+    apportionment: Record<string, unknown> & { residual_input_tax: string }
+  ) {
+    vi.mocked(reportHooks.useGSTReturn).mockReturnValue(
+      mockQuery({
+        data: {
+          id: "r-computed",
+          return_type: "F5",
+          period_start: "2024-01-01",
+          period_end: "2024-01-31",
+          filing_due_date: "2024-02-29",
+          status: "COMPUTED",
+          notes: "",
+          boxes: {
+            box1_std_rated_supplies: "1000.0000",
+            box7_input_tax_claimable: "23.4900",
+            box8_net_gst: "66.5100",
+          },
+          net_gst_de_minimis: false,
+          warnings: [],
+          apportionment,
+          computed_at: "2026-12-07T00:00:00Z",
+          filed_at: null,
+        },
+      })
+    );
+  }
+
+  const STANDARD_METHOD_FIXTURE = {
+    residual_input_tax: "9.00",
+    taxable_supplies: "1000.00",
+    total_supplies: "1650.00",
+    recovery_rate: 61,
+    apportioned_input_tax: "5.49",
+    de_minimis_satisfied: false,
+  };
+
+  async function openBoxesPanel() {
+    renderPage();
+    await userEvent.click(screen.getByRole("tab", { name: /gst f5/i }));
+    await userEvent.click(
+      (await screen.findAllByRole("button", { name: /view boxes/i }))[0]
+    );
+  }
+
+  it("renders the card with the stored workings when residual input tax exists", async () => {
+    mockGstP109([computedRow]);
+    mockDetailP109(STANDARD_METHOD_FIXTURE);
+
+    await openBoxesPanel();
+
+    const card = await screen.findByTestId("f5-apportionment-card");
+    expect(card).toBeInTheDocument();
+    expect(card).toHaveTextContent(/standard method/i);
+    expect(card).toHaveTextContent("61%");
+    expect(card).toHaveTextContent("5.49");
+    expect(card).toHaveTextContent(/1,?000\.00 \/ 1,?650\.00/);
+    expect(card).toHaveTextContent(/Residual input tax/i);
+    expect(card).toHaveTextContent("9.00");
+  });
+
+  it("stays quiet when the residual pool is zero", async () => {
+    mockGstP109([computedRow]);
+    mockDetailP109({
+      ...STANDARD_METHOD_FIXTURE,
+      residual_input_tax: "0.00",
+      recovery_rate: null,
+      apportioned_input_tax: "0.00",
+    });
+
+    await openBoxesPanel();
+
+    await screen.findByTestId("f5-boxes-panel");
+    expect(screen.queryByTestId("f5-apportionment-card")).toBeNull();
+  });
+
+  it("renders the reg-28 de-minimis note when the flag is set", async () => {
+    mockGstP109([computedRow]);
+    mockDetailP109({ ...STANDARD_METHOD_FIXTURE, de_minimis_satisfied: true });
+
+    await openBoxesPanel();
+
+    const note = await screen.findByTestId("f5-apportionment-de-minimis");
+    expect(note).toBeInTheDocument();
+    expect(note).toHaveTextContent(/de minimis/i);
+    expect(note).toHaveTextContent(/box override/i);
+  });
+
+  it("renders the em dash when no attribution basis exists (rate NULL)", async () => {
+    mockGstP109([computedRow]);
+    mockDetailP109({
+      ...STANDARD_METHOD_FIXTURE,
+      recovery_rate: null,
+      apportioned_input_tax: "0.00",
+    });
+
+    await openBoxesPanel();
+
+    const card = await screen.findByTestId("f5-apportionment-card");
+    // the em dash renders where the rate would be (no attribution
+    // basis) and no percent sign appears anywhere in the card
+    expect(card).toHaveTextContent("—");
+    expect(card).not.toHaveTextContent("%");
+  });
+});

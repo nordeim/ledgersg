@@ -177,6 +177,18 @@ export interface GSTReturnDetail {
   net_gst_de_minimis: boolean;
   // P108/E: the statutory warnings (the apportionment mixing note).
   warnings: string[];
+  // P109/D: the partial-exemption apportionment block — the stored
+  // workings of the standard method (the residual pool, the basis
+  // values, the WHOLE-percent recovery rate, the apportioned claim,
+  // the reg-28 flag).
+  apportionment: {
+    residual_input_tax: string;
+    taxable_supplies: string;
+    total_supplies: string;
+    recovery_rate: number | null;
+    apportioned_input_tax: string;
+    de_minimis_satisfied: boolean;
+  };
   computed_at: string | null;
   filed_at: string | null;
 }
