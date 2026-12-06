@@ -103,7 +103,12 @@ class TestDockerBackendStackP104:
 
         shell_span = _bash_function_span(script, "stack_shell")
         assert shell_span, "the stack_shell function must exist"
-        assert "docker exec -it" in shell_span, "the exec into the running container"
+        # P110 in-step: the exec routes through the TTY-aware
+        # $DOCKER_TTY seam (an unconditioned -it refuses non-interactive
+        # agents); the span must still carry the exec + the container.
+        assert "docker exec $DOCKER_TTY" in shell_span, (
+            "the exec into the running container (the P110 TTY-agnostic seam)"
+        )
         assert "$SCRIPT_NAME up" in shell_span, (
             "the up precondition must be named when the stack is down"
         )

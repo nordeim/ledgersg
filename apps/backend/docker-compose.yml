@@ -69,10 +69,23 @@ services:
       # that role — the least-privilege serving switch).
       - ./docker-initdb/03-app-role.sh:/docker-entrypoint-initdb.d/03-app-role.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ledgersg -d ledgersg_dev"]
+      # P110: gate on the init COMPLETION MARKER, not bare pg_isready.
+      # During a fresh volume's first boot the official entrypoint runs
+      # the whole initdb chain (01-schema → 02-test-db → 03-app-role)
+      # on a temporary socket-only server — pg_isready answers on that
+      # socket DURING initialization, so `up --wait` could mark db
+      # healthy mid-init and the api would crash-loop against a
+      # half-provisioned database until init finished. 03-app-role.sh
+      # (the last init step) touches the marker; until then the service
+      # stays starting. The marker persists in the data volume, so
+      # post-init boots re-verify with pg_isready only.
+      test: ["CMD-SHELL", "pg_isready -U ledgersg -d ledgersg_dev && test -f ${PGDATA:-/var/lib/postgresql/data}/.ledgersg-init-complete"]
       interval: 5s
       timeout: 5s
       retries: 5
+      # a first boot runs the whole schema load (~2 min on slow disks);
+      # the start period keeps the marker gate from flapping red.
+      start_period: 120s
 
   # Redis for caching and Celery
   redis:

@@ -9,17 +9,20 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.5.0 (P106 — the cloud-completion pair: the api port binds
-#           loopback by default with the LEDGERSG_DOCKER_API_BIND cloud
-#           knob [audit 1's L-04], and the API base URL is env-driven
-#           [LEDGERSG_API_URL] so seed/smoke/health drive a cloud host's
-#           published endpoint — an off-host agent operates the stack
-#           without editing this file. P95 added the .docker.env secrets
-#           generator + the least-privilege app role; P98 added the
-#           AI-agent ergonomics pair [seed + manage]; P104 added reinit
-#           + the verification pair [test + shell]. The non-Docker
-#           serving path remains docs/DEPLOYMENT.md §12.1 systemd/gunicorn.)
-# Last Updated: 2026-12-06
+# Version : 2.6.0 (P110 — the agent-ergonomics completion: the
+#           TTY-agnostic exec seam [db/manage/shell work without a
+#           TTY — the AI-agent contract], the `query` one-shot psql
+#           probe, the `update` one-command upgrade path [ff-only
+#           pull + rebuild + wait + the drift report], the version
+#           probe's policy-count + schema-marker extensions, and
+#           `test` minting .docker.env before reading it. P106 added
+#           the cloud pair [LEDGERSG_DOCKER_API_BIND + LEDGERSG_API_URL];
+#           P95 the .docker.env secrets generator + the least-privilege
+#           app role; P98 the agent-ergonomics pair [seed + manage];
+#           P104 reinit + the verification pair [test + shell]. The
+#           non-Docker serving path remains docs/DEPLOYMENT.md §12.1
+#           systemd/gunicorn.)
+# Last Updated: 2026-12-07
 # ============================================================================
 
 set -euo pipefail  # Exit on error, undefined variables, and pipe failures
@@ -67,6 +70,19 @@ log_header()  { echo -e "${PURPLE}============================================${
 # The same contract tests/check_docker_health.py carries — a daemonless
 # environment is NOT a failure, but it is also not a pass.
 # ============================================================================
+
+# P110: TTY-AGNOSTIC EXEC. The pre-P110 `db`/`manage`/`shell` entries
+# passed `docker exec -it` unconditionally — a non-interactive caller
+# (an AI agent piping commands, a CI lane, `curl | bash`) gets "the
+# input device is not a TTY" and NONE of the three entries work. The
+# documented contract ("a fully contained environment that AI agents
+# can interact with") demands the piped path work: -it only when a
+# TTY exists on BOTH stdin and stdout, plain exec otherwise.
+if [ -t 0 ] && [ -t 1 ]; then
+    DOCKER_TTY="-it"
+else
+    DOCKER_TTY=""
+fi
 
 require_daemon() {
     if ! docker info >/dev/null 2>&1; then
@@ -153,8 +169,10 @@ stack_reinit() {
 stack_db() {
     require_daemon
     local database="${1:-ledgersg_dev}"
+    # P110: $DOCKER_TTY — an interactive session keeps -it; a piped
+    # agent session runs the psql cleanly without a TTY.
     log_info "psql into ledgersg_db — database: $database (Ctrl-D to exit)"
-    docker exec -it ledgersg_db psql -U ledgersg -d "$database"
+    docker exec $DOCKER_TTY ledgersg_db psql -U ledgersg -d "$database"
 }
 
 stack_restart() {
@@ -256,7 +274,7 @@ stack_manage() {
         exit 1
     fi
     log_info "docker exec ledgersg_api python manage.py ${args[*]}"
-    docker exec -it ledgersg_api python manage.py "${args[@]}"
+    docker exec $DOCKER_TTY ledgersg_api python manage.py "${args[@]}"
 }
 
 # P102: the VERSION probe — the agent's "what am I running" answer
@@ -274,8 +292,16 @@ stack_version() {
     schema_version=$(grep -m1 -oE 'Version:[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+' "$schema_file" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo "unknown")
     local expected_objects
     expected_objects=$(grep -oE '^EXPECTED_DOMAIN_OBJECTS = [0-9]+' "$HEALTH_CHECK" 2>/dev/null | grep -oE '[0-9]+' || echo "unknown")
+    # P110: the policy count + the schema-MARKER probe join the drift
+    # pair — an object-count match alone cannot name a same-count older
+    # schema volume (35/117 held across v1.2.13-v1.2.18); the marker
+    # column (gst.return.apportionment_rate, the v1.2.17+ P109 column)
+    # dates the volume exactly.
+    local expected_policies
+    expected_policies=$(grep -oE '^EXPECTED_POLICIES = [0-9]+' "$HEALTH_CHECK" 2>/dev/null | grep -oE '[0-9]+' || echo "unknown")
     log_info "schema file:  v${schema_version} (database_schema.sql header — a fresh volume boots this)"
     log_info "domain objects: ${expected_objects} expected (check_docker_health.py's own pin)"
+    log_info "policies:      ${expected_policies} expected (the same pin's pair)"
     log_info "api health:    $API_URL"
     if docker info >/dev/null 2>&1; then
         log_info "compose state:"
@@ -290,6 +316,24 @@ stack_version() {
             log_info "live db count:  ${live_count} (ledgersg_dev, the seven domain schemas)"
             if [[ "$live_count" =~ ^[0-9]+$ ]] && [[ "$live_count" != "$expected_objects" ]]; then
                 log_warning "DRIFT — the volume carries ${live_count} objects, the schema file expects ${expected_objects}: a stale volume (reinit re-provisions from the file)"
+            fi
+            # P110: the live POLICY count + the schema MARKER — the
+            # same-count-older-volume detector (35/117 held for six
+            # schema versions; the marker column names the vintage).
+            local live_policies live_marker
+            live_policies=$(docker exec "$DB_CONTAINER" psql -U ledgersg -d ledgersg_dev -tAc \
+                "SELECT count(*) FROM pg_policies" 2>/dev/null || echo "n/a")
+            live_marker=$(docker exec "$DB_CONTAINER" psql -U ledgersg -d ledgersg_dev -tAc \
+                "SELECT count(*) FROM information_schema.columns \
+                 WHERE table_schema='gst' AND table_name='return' AND column_name='apportionment_rate'" 2>/dev/null || echo "n/a")
+            log_info "live policies:  ${live_policies} (pg_policies)"
+            if [[ "$live_policies" =~ ^[0-9]+$ ]] && [[ "$live_policies" != "$expected_policies" ]]; then
+                log_warning "DRIFT — the volume carries ${live_policies} policies, the schema file expects ${expected_policies}: a stale volume (reinit re-provisions from the file)"
+            fi
+            if [[ "$live_marker" == "0" ]]; then
+                log_warning "STALE SCHEMA — gst.return.apportionment_rate is absent: the volume predates v1.2.17 (the P109 apportionment batch). Apply the §13 ladder from docs/DEPLOYMENT.md or reinit to re-provision from the file"
+            elif [[ "$live_marker" == "1" ]]; then
+                log_info "schema marker:  apportionment_rate present (v1.2.17+)"
             fi
         else
             log_info "live db count:  stack not running (up boots it)"
@@ -313,6 +357,11 @@ stack_version() {
 stack_test() {
     require_daemon
     log_header "CONTAINED TEST SUITE (pytest in a throw-away api container)"
+    # P110: a fresh host that runs `test` FIRST must not fail on a
+    # missing .docker.env — mint it before reading the superuser
+    # password out of it (the compose_cmd path does this; the bare
+    # grep here did not).
+    ensure_docker_env
     local db_password
     db_password=$(grep -oE '^LEDGERSG_DOCKER_DB_PASSWORD=.*' "$DOCKER_ENV_FILE" 2>/dev/null | cut -d= -f2)
     if [[ -z "$db_password" ]]; then
@@ -332,19 +381,62 @@ stack_test() {
 # container (the troubleshooting seam: a Django shell, psql through
 # the app role, live-state probes). The stack must be up (the exec
 # target is the running container).
+# P110: TTY-agnostic (the $DOCKER_TTY seam) — a piped agent session
+# runs `shell -c '<command>'` cleanly without a TTY.
 stack_shell() {
     require_daemon
     if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^${API_CONTAINER}$"; then
         log_error "the api container is not running — start it first: $SCRIPT_NAME up"
         exit 1
     fi
-    log_info "docker exec -it ${API_CONTAINER} bash (exit to leave; the app role is DB_USER in the env)"
-    docker exec -it "$API_CONTAINER" bash
+    log_info "docker exec ${DOCKER_TTY:--it} ${API_CONTAINER} bash (exit to leave; the app role is DB_USER in the env)"
+    docker exec $DOCKER_TTY "$API_CONTAINER" bash "${@:-}"
+}
+
+# P110/E2: the QUERY one-shot — the agent's zero-ceremony psql probe.
+# `query "SELECT 1"` runs a single statement inside the ledgersg_db
+# container and prints the rows: no TTY, no interactive session, no
+# manage.py ceremony. The default database is ledgersg_dev; `-d
+# test_ledgersg_dev` (or any name) retargets it.
+stack_query() {
+    require_daemon
+    local database="ledgersg_dev"
+    if [[ "${1:-}" == "-d" ]]; then
+        database="$2"
+        shift 2
+    fi
+    if [[ $# -eq 0 ]]; then
+        log_error "query requires the SQL — e.g. $SCRIPT_NAME query 'SELECT count(*) FROM core.app_user'"
+        log_error "retarget the database with: $SCRIPT_NAME query -d test_ledgersg_dev '<SQL>'"
+        exit 1
+    fi
+    log_info "psql (ledgersg_db, database: $database): $*"
+    docker exec ledgersg_db psql -U ledgersg -d "$database" -c "$*"
+}
+
+# P110/E4: the UPDATE entry — the cloud agent's one-command upgrade
+# path. git pull (ff-only: an agent must never surprise-merge), the
+# image rebuild, `up -d --wait` (the volumes KEPT — a schema-file
+# change needs the §13 ladder, named by the drift report that
+# follows), then the version probe (the stale-volume detector).
+stack_update() {
+    require_daemon
+    log_header "UPDATING THE CONTAINED BACKEND STACK (git pull --ff-only + rebuild + up)"
+    log_info "the data volumes are KEPT — a schema-file change rides the §13 ladder (docs/DEPLOYMENT.md), never a silent re-load"
+    (cd "$SCRIPT_DIR/.." && git pull --ff-only) || {
+        log_error "git pull --ff-only failed — local commits or a diverged remote; resolve manually (this entry never merges)"
+        exit 1
+    }
+    compose_cmd build
+    compose_cmd up -d --wait
+    log_success "the stack is updated and healthy"
+    stack_version
+    log_info "if the drift report names a stale volume, apply the §13 ladder from docs/DEPLOYMENT.md (or reinit to re-provision — DESTROYS data)"
 }
 
 show_help() {
     cat << EOF
-LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.5.0
+LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.6.0
 
 USAGE:
     $SCRIPT_NAME [COMMAND]
@@ -353,12 +445,17 @@ COMMANDS:
     up                Boot the stack (db + redis + api + celery worker + beat), --wait for health
     down              Stop the stack (volumes kept)
     reinit            DESTROY the volumes and re-provision from database_schema.sql (down -v + up --wait)
+    update            The one-command upgrade: git pull --ff-only + rebuild + up --wait + the drift
+                      report (volumes KEPT — a schema change rides the §13 ladder, P110)
     db [DATABASE]     psql into ledgersg_db (default: ledgersg_dev; test_ledgersg_dev for the suite's DB)
+    query [-d DB] SQL Run ONE psql statement inside ledgersg_db and print the rows — the agent's
+                      zero-ceremony probe, no TTY needed (P110)
     seed              Seed the canonical demo substrate through the published API (idempotent;
                       honours E2E_DEMO_EMAIL/E2E_DEMO_PASSWORD) — the agent-ergonomics companion to up
     manage CMD...     Run a manage.py command inside the api container (e.g. 'check', 'shell')
     version           The what-am-I-running probe: the schema file version + the expected
-                      domain-object count + the live stack count (the stale-volume drift detector)
+                      domain-object/policy counts + the live stack counts + the schema marker
+                      (the stale-volume drift detector)
     restart           Restart the services
     status            docker compose ps + the health check
     logs [SVC] [N]    Tail logs (default: all services, 50 lines)
@@ -366,17 +463,24 @@ COMMANDS:
     smoke             health 200 + a login roundtrip (SMOKE_EMAIL/SMOKE_PASSWORD override the demo credentials)
     test              The contained pytest suite (a throw-away api container auto-starts db+redis; the dev
                       group installs in the throw-away layer — no host venv; P104/D1)
-    shell             An interactive bash inside the running api container (the agent/operator's
-                      troubleshooting seam; the stack must be up; P104/D2)
+    shell [CMD...]    A bash shell inside the running api container (the agent/operator's
+                      troubleshooting seam; the stack must be up; P104/D2; TTY-agnostic — P110)
     help              This help message
 
-THE AI-AGENT TURNKEY PATH (P98 + P104):
+THE AI-AGENT TURNKEY PATH (P98 + P104 + P110):
     $SCRIPT_NAME up && $SCRIPT_NAME seed && $SCRIPT_NAME smoke
     → a fully-working, data-carrying API that an agent (or the
       web frontend) can drive — no host-side venv, no node_modules.
     $SCRIPT_NAME test
     → the whole backend gate, contained — the stack SERVES the
       suite (02-test-db.sh's database), not just the API.
+    $SCRIPT_NAME query 'SELECT count(*) FROM core.app_user'
+    → the zero-ceremony database probe (no TTY, no session).
+    $SCRIPT_NAME update
+    → the one-command upgrade (ff-only pull + rebuild + wait + drift report).
+
+TTY-NOTE (P110): db/manage/shell pass docker exec -it ONLY when a TTY
+    exists; piped/agent sessions run cleanly without one.
 
 THE CLOUD DEPLOYMENT (P106):
     LEDGERSG_DOCKER_API_BIND=0.0.0.0 $SCRIPT_NAME up
@@ -429,7 +533,9 @@ case "${1:-}" in
     up)      stack_up ;;
     down)    stack_down ;;
     reinit)  stack_reinit ;;
+    update)  stack_update ;;
     db)      shift; stack_db "${1:-}" ;;
+    query)   shift; stack_query "$@" ;;
     seed)    stack_seed ;;
     manage)  shift; stack_manage "$@" ;;
     version) stack_version ;;

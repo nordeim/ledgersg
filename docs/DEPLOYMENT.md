@@ -6,7 +6,23 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-06, session 233 / P106)** was re-verified on
+**This revision (2026-12-07, session 244 / P110)** re-verified the
+full §1–§11 matrix on a fresh full-wipe sandbox rebuild AND carried
+the P110 contained-stack reliability batch: schema **v1.2.18** (the
+fresh-boot forward-reference fix — the P107 upgrade block's ALTER
+pair on `core.pdpa_breach_log` is now `to_regclass`-guarded; the
+unguarded pair ABORTED a fresh Docker volume boot under the official
+postgres entrypoint's `ON_ERROR_STOP` contract, reproduced live:
+exit 3, 30/35 objects, the initdb chain dead), the fail-closed initdb
+verification (both databases' 35/117 counts probed at first boot),
+the marker-gated compose db healthcheck (the initdb temp-server
+race), the health check's env-driven `POSTGRES_TEST_DB` pair, and
+the orchestrator **v2.6.0** (TTY-agnostic exec for non-interactive
+agents, the `query` one-shot, the `update` entry, the extended
+version drift probe). The verification matrix: backend **1860 ×2** ·
+vitest 920/920 · e2e:full **81/81** · mobile-nav 17/17 (the FIFTIETH
+consecutive verdict) · rls_smoke 13/13. **The prior revision
+(2026-12-06, session 233 / P106)** was re-verified on
 a FULL-WIPE fresh sandbox (the clone, the PG binaries + data dir,
 Redis, the venv and node_modules were all taken by the recycle) — the
 §1–§11 path ran end-to-end from nothing: the rootless PG 17 install
@@ -413,7 +429,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-07 P109): 1846 passed, 0 failed, 0 skipped
+# expected (post-2026-12-07 P110): 1860 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1365,9 +1381,35 @@ cd apps/backend                            # the compose file lives here, not at
 ./backend_api_service_docker.sh status     # compose ps + health
 ./backend_api_service_docker.sh db test_ledgersg_dev   # psql into the container (default: ledgersg_dev)
 ./backend_api_service_docker.sh manage 'showmigrations --list'   # any manage.py command INSIDE the api container (P98)
+./backend_api_service_docker.sh query 'SELECT count(*) FROM core.app_user'   # ONE psql statement, printed —
+                                            #   the zero-ceremony probe, no TTY needed (P110)
+./backend_api_service_docker.sh query -d test_ledgersg_dev 'SELECT count(*) FROM pg_policies'
+./backend_api_service_docker.sh update     # the one-command upgrade: git pull --ff-only + rebuild + up --wait +
+                                            #   the drift report (volumes KEPT; a schema change rides the §13 ladder — P110)
 ./backend_api_service_docker.sh reinit     # DESTROY the volumes + re-provision from the schema (deliberate, named)
 ./backend_api_service_docker.sh down       # volumes kept (re-provision is: reinit)
 ```
+
+**TTY note (P110):** `db`/`manage`/`shell` pass `-it` only when a
+terminal is attached — an AI agent piping commands (or a CI lane)
+runs all three cleanly without one. The pre-P110 unconditional
+`docker exec -it` refused every non-interactive caller with "the
+input device is not a TTY".
+
+**First boot is fail-closed (P110):** the initdb chain VERIFIES what
+it loaded — `02-test-db.sh` probes the 35-object/117-policy pair on
+BOTH databases and aborts the boot on a mismatch (a partial schema
+never silently serves); `03-app-role.sh` (the last init step) touches
+the completion marker the `db` healthcheck waits for, so `up --wait`
+cannot mark the database healthy mid-initialization (the official
+entrypoint runs the whole init chain on a temporary socket-only
+server that answers `pg_isready` DURING init — the pre-P110 healthcheck
+could fire early and the api crash-looped against the half-provisioned
+database). The schema file itself is `ON_ERROR_STOP`-clean: the P110
+live gate loads it into a scratch database with the entrypoint's own
+contract on every suite run (`tests/security/test_docker_backend_stack_p110.py`)
+— the forward-reference class (a statement referencing a table created
+later in the file) can never return.
 
 **The turnkey AI-agent path (P98):** `up && seed && smoke` — a
 fully-working, data-carrying API on `:8000` that an agent (or the web
@@ -1703,6 +1745,23 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              detail serializer's apportionment block + the reg-28
 #              warning + the reports-page F5 card; schema + code
 #              ship together)
+#   v1.2.17  → apply v1.2.18 (P110 — the fresh-boot ordering fix: NO
+#              new tables, NO new policies, NO new columns [the
+#              counts stay 35 objects / 117 policies — every pin
+#              unchanged]; the P107 upgrade block's ALTER pair on
+#              core.pdpa_breach_log is now to_regclass-GUARDED — the
+#              table is created in the P104 end-of-file section, so
+#              the unguarded ALTERs were a FORWARD REFERENCE that
+#              aborted a fresh load under the Docker entrypoint's
+#              ON_ERROR_STOP contract [reproduced live: exit 3 at
+#              the ALTER, 30 of 35 objects, the initdb chain dead];
+#              a fresh load skips the guarded block with a NOTICE
+#              [the inline CREATE carries the pair], an existing
+#              host re-running the block still gets its ALTERs — the
+#              END-STATE IS IDENTICAL, an existing v1.2.17 host
+#              needs NO action; the fix exists so a FRESH Docker
+#              volume boots; schema + code ship together with the
+#              P110 initdb/compose/orchestrator batch)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.17                                                      ║
+-- ║   Version:    1.2.18                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -4510,13 +4510,30 @@ $doc$;
 -- second pass, and the columns are deliberately nullable: pre-P107
 -- rows carry NULL by design — the honest history, nothing was
 -- assessable for them).
+-- P110 (v1.2.18): the pair is to_regclass-GUARDED — the table itself
+-- is created far below (the P104 end-of-file entity convention), so
+-- an UNGUARDED ALTER is a forward reference that ABORTS a fresh load
+-- under the Docker entrypoint's own ON_ERROR_STOP contract (the
+-- postgres docker-entrypoint runs every initdb .sql through
+-- `psql -v ON_ERROR_STOP=1` under `set -Eeo pipefail`; reproduced
+-- live: exit 3 at this line with 30 of 35 objects loaded, the initdb
+-- chain dead, the restart loop then SKIPPING initdb on the
+-- PG_VERSION-carrying volume — a silently-broken stack). A fresh load
+-- skips with a NOTICE; an existing host still gets its ALTERs.
 -- ──────────────────────────────────────────────
 
-ALTER TABLE core.pdpa_breach_log
-    ADD COLUMN IF NOT EXISTS assessed_notifiable_at TIMESTAMPTZ;
-
-ALTER TABLE core.pdpa_breach_log
-    ADD COLUMN IF NOT EXISTS pdpc_due_at TIMESTAMPTZ;
+DO $$
+BEGIN
+    IF to_regclass('core.pdpa_breach_log') IS NOT NULL THEN
+        ALTER TABLE core.pdpa_breach_log
+            ADD COLUMN IF NOT EXISTS assessed_notifiable_at TIMESTAMPTZ;
+        ALTER TABLE core.pdpa_breach_log
+            ADD COLUMN IF NOT EXISTS pdpc_due_at TIMESTAMPTZ;
+    ELSE
+        RAISE NOTICE 'P107 block skipped: core.pdpa_breach_log not created yet (fresh load — the inline CREATE below carries the pair)';
+    END IF;
+END
+$$;
 
 
 -- ──────────────────────────────────────────────
@@ -5123,6 +5140,27 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.18 (2026-12-07) — the P110 fresh-boot ordering fix
+-- ---------------------------------------------------------------------------
+-- The contained-backend-stack reliability batch's schema leg: the P107
+-- upgrade block's ALTER pair on core.pdpa_breach_log is now
+-- to_regclass-GUARDED. The table is created in the P104 end-of-file
+-- section (the late-entity convention), so the unguarded ALTERs were a
+-- FORWARD REFERENCE — invisible on the tolerant load paths (plain
+-- `psql -f`, CI) but FATAL on the Docker initdb path (the official
+-- entrypoint's `psql -v ON_ERROR_STOP=1` under `set -Eeo pipefail`:
+-- the load aborts, 02-test-db.sh/03-app-role.sh never run, the
+-- restart loop then skips initdb entirely — a silently-broken
+-- 30-object database behind a "healthy" pg_isready; reproduced live
+-- on PG 17 this session). The end-state is UNCHANGED: fresh loads get
+-- the pair inline in the CREATE TABLE (the guard skips with a
+-- NOTICE), existing v1.2.14-v1.2.17 hosts still get their ALTERs —
+-- **35 domain objects / 117 policies UNCHANGED**.
+--
+-- Applied as the in-place guard above; a v1.2.17 host re-running this
+-- file's upgrade sections is unaffected (the guard's ALTERs are
+-- IF NOT EXISTS no-ops there).
 
 -- v1.2.17 (2026-12-07) — the P109 partial-exemption apportionment batch
 -- ---------------------------------------------------------------------------

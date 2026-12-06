@@ -1,5 +1,67 @@
 # LedgerSG — Worklog
 
+## 2026-12-07 — Session 244 / P110 — The Contained-Backend-Stack Reliability Batch
+
+**The environment (the fresh-clone full rebuild):** the sandbox
+recycled with the full-wipe shape — re-cloned at `4dd7894a` (P109
+complete and pushed). The four-leg parallel rebuild (the P98 pattern):
+PG 17 via `docs/setup_pg_z.sh` (exit 0), Redis 7.2.5 from source
+(+PONG), the backend venv (paramiko + pip-audit riding), npm install
++ chromium-1208. Roles + BOTH databases created, `database_schema.sql`
+loaded into each (35 objects / 117 policies — the 2 pre-existing
+pdpa_breach_log block errors the session-242 recount documented), the
+app-role grants, the .env pair, `manage.py migrate`, the canonical
+daemonized stack (backend :8000 login 200 after the substrate
+bootstrap, web :3000 307).
+
+**The register (the two 2026-12-06 audits, re-validated against the
+P109 code):** P106/P107/P108/P109 all verified present in code + the
+green baseline. THE SPRINT'S OWN FIND (reproduced live, on real PG
+17): `database_schema.sql`'s P107 upgrade block ALTERed
+`core.pdpa_breach_log` BEFORE the table's CREATE (line 4515 vs 5016 —
+the P104 end-of-file convention) — a FORWARD REFERENCE. The tolerant
+load paths masked it; the Docker initdb path does NOT (the official
+postgres entrypoint runs every initdb `.sql` through `psql -v
+ON_ERROR_STOP=1` under `set -Eeo pipefail`, verified against the
+upstream entrypoint source; `02-test-db.sh` uses ON_ERROR_STOP too).
+Reproduced: **exit 3 at line 4516, 30 of 35 objects loaded, the
+initdb chain dead** — a fresh cloud volume boot crash-loops, then
+silently serves a partial schema. The P93-P106 static gates never
+caught it because this sandbox class has no Docker daemon — exactly
+the blind spot the audits' "live Docker build proof" forward item
+names.
+
+**P110-A/B/C/D/E/F (TDD RED-first — 14 tests landed RED, then
+GREEN):** schema **v1.2.18** (the ALTER pair to_regclass-GUARDED in a
+DO block — fresh loads skip with a NOTICE, existing hosts keep their
+ALTERs; 35/117 UNCHANGED; the changelog row + the §13 ladder row) +
+the **LIVE ON_ERROR_STOP fresh-boot gate** (scratch DB, the
+entrypoint's own contract — the class can never return); the initdb
+chain FAIL-CLOSED (02-test-db.sh verifies the 35/117 pair on BOTH
+databases; 03-app-role.sh touches the completion marker); the compose
+db healthcheck gates on the marker (the initdb temp-server
+pg_isready race); the health check's database pair env-driven
+(POSTGRES_TEST_DB parity + the self-test case); the orchestrator
+**v2.6.0** (the TTY-agnostic $DOCKER_TTY seam — db/manage/shell work
+without a TTY; the `query [-d DB] 'SQL'` one-shot; the `update` entry
+[ff-only pull + rebuild + wait + the drift report]; the version
+probe's live policy count + the schema-marker column;
+`test` mints .docker.env first). The four in-step pin updates (p103
+→ v1.2.18, the p107 local pin, the p104 shell seam, the P108/P109
+header pins).
+
+**The gate (POST-change):** backend **1860 ×2** (43.61s/43.95s) ·
+vitest **920/920** · tsc 0 · eslint 0 errors (1 pre-existing warning)
+· ruff 0 · mypy 680/823 · the corpus gate 4/4 (manifest 1846 → 1860,
+badge 2847 → **2861**, six surfaces) · the env sweep zero drift ·
+e2e:full + mobile-nav + rls_smoke per the session log. The honest
+limitation: no Docker daemon here — the container-path claims are
+verified by the LIVE PG-level reproduction (the entrypoint's own
+ON_ERROR_STOP contract), the static gate family, and `bash -n`; the
+full `up && seed && smoke` on a fresh volume stays registered for a
+daemon-equipped host.
+
+
 ## 2026-12-07 — Session 242 / P109 — The Partial-Exemption Apportionment Batch
 
 **The environment (the fresh-clone rebuild):** the sandbox recycled

@@ -61,7 +61,13 @@ EXPECTED_DOMAIN_OBJECTS = 35
 # adds no tables and no policies).
 POLICIES_SQL = "SELECT count(*) FROM pg_policies"
 EXPECTED_POLICIES = 117
-BOTH_DATABASES = ("ledgersg_dev", "test_ledgersg_dev")
+# P110: the database pair is env-driven — POSTGRES_TEST_DB parity with
+# docker-initdb/02-test-db.sh (the same variable, the same default). A
+# deployment that renamed its test database made the hardcoded pair
+# probe a NONEXISTENT database (a false-unhealthy stack) while missing
+# the real one; parity by construction beats a second constant.
+POSTGRES_TEST_DB = os.environ.get("POSTGRES_TEST_DB", "test_ledgersg_dev")
+BOTH_DATABASES = ("ledgersg_dev", POSTGRES_TEST_DB)
 
 # P106: the least-privilege serving posture, proven INSIDE the db
 # container — the ledgersg_app role connects (the exec itself is the
@@ -193,8 +199,8 @@ def _both_databases(client) -> CheckResult:
     return CheckResult(
         name,
         True,
-        f"both databases carry {EXPECTED_DOMAIN_OBJECTS} domain objects / "
-        f"{EXPECTED_POLICIES} policies",
+        f"{BOTH_DATABASES[0]} + {BOTH_DATABASES[1]} carry "
+        f"{EXPECTED_DOMAIN_OBJECTS} domain objects / {EXPECTED_POLICIES} policies",
     )
 
 
@@ -405,6 +411,37 @@ def self_test() -> bool:
         )
         return False
 
+    # P110: the env-driven pair — POSTGRES_TEST_DB renames the probed
+    # test database (02-test-db.sh parity). A renamed test DB must be
+    # probed BY NAME, never by the hardcoded default: a deployment that
+    # renamed its test database must not see the check probe a
+    # nonexistent database instead.
+    global POSTGRES_TEST_DB, BOTH_DATABASES
+    saved_pair = BOTH_DATABASES
+    try:
+        POSTGRES_TEST_DB = "renamed_test_db"
+        BOTH_DATABASES = ("ledgersg_dev", "renamed_test_db")
+        renamed = FakeClient(
+            {
+                DB_CONTAINER: FakeContainer("running", "healthy"),
+                REDIS_CONTAINER: FakeContainer("running", "healthy"),
+                API_CONTAINER: FakeContainer("running", None),
+                CELERY_CONTAINER: FakeContainer("running", None),
+                BEAT_CONTAINER: FakeContainer("running", None),
+            }
+        )
+        report = check_stack(renamed, api_url="http://127.0.0.1:9")
+        both = [r for r in report.results if "both dev databases" in r.name]
+        probe_names_probe = both and "renamed_test_db" in both[0].detail
+        if len(both) != 1 or not probe_names_probe:
+            print(
+                "self-test FAIL: POSTGRES_TEST_DB must drive the probed test "
+                "database name (02-test-db.sh parity)"
+            )
+            return False
+    finally:
+        POSTGRES_TEST_DB, BOTH_DATABASES = saved_pair[1], saved_pair
+
     class _NoDaemon:
         def containers(self):  # pragma: no cover — never reached
             raise RuntimeError("no daemon")
@@ -432,6 +469,7 @@ def self_test() -> bool:
     print(
         "self-test PASS — the five-service sweep, the both-databases "
         "probe (objects + policies), the app-role posture probe, the "
+        "env-driven POSTGRES_TEST_DB pair (renamed test-db case), the "
         "exit mapping and the daemonless skip all behave"
     )
     return True

@@ -1,0 +1,410 @@
+"""P110 contained-backend-stack gate — the fresh-volume reliability batch.
+
+The P93-P106 gates pinned the contained stack's CONTRACT statically (no
+Docker daemon exists in this sandbox class). P110 closes the blind spot
+that posture left: the stack's own first-boot path was never executed
+end-to-end, and the schema file carried a forward reference that makes a
+fresh-volume boot ABORT.
+
+The defect (found + reproduced live this session, on real PG 17):
+
+- ``database_schema.sql``'s P107 upgrade block ALTERs
+  ``core.pdpa_breach_log`` at the upgrade-path position, but the
+  table itself is CREATED far later (the P104 end-of-file entity
+  convention — the late sections create their tables after §12/§15).
+- On a fresh load the ALTERs error (relation does not exist). The
+  tolerant load paths (plain ``psql -f`` without ON_ERROR_STOP, CI's
+  schema-load steps) mask it — 2 errors in the log, everything else
+  lands.
+- The DOCKER initdb path is NOT tolerant: the official postgres
+  entrypoint runs every ``/docker-entrypoint-initdb.d/*.sql`` through
+  ``psql -v ON_ERROR_STOP=1`` under ``set -Eeo pipefail``, and
+  ``docker-initdb/02-test-db.sh`` uses ON_ERROR_STOP itself. Reproduced
+  live: the load ABORTS at the first ALTER (exit 3) with 30 of 35
+  domain objects loaded — the abort cascades (02-test-db.sh never
+  runs, 03-app-role.sh never runs, the entrypoint dies, the restart
+  policy re-boots a PG_VERSION-carrying volume that now SKIPS initdb:
+  a silently-broken 30-object ledgersg_dev behind a "healthy"
+  pg_isready).
+
+The P110 fixes this gate pins:
+
+- **A** — the schema's forward references are guarded (a DO block that
+  checks ``to_regclass`` first: fresh loads skip with a NOTICE,
+  existing hosts still get the ALTERs), PLUS the live
+  ``ON_ERROR_STOP`` fresh-boot gate (real PG, scratch database, the
+  entrypoint's own contract — runnable on every PG-bearing host,
+  including this daemonless sandbox).
+- **B** — the initdb chain is fail-closed (02-test-db.sh VERIFIES the
+  object/policy counts it loaded; 03-app-role.sh touches the
+  completion marker).
+- **C** — the compose db healthcheck waits for the marker (the
+  initdb temp server answers on the socket, so bare pg_isready can
+  report healthy mid-init).
+- **D** — the health check's database pair is env-driven
+  (POSTGRES_TEST_DB parity with 02-test-db.sh).
+- **E** — the orchestrator v2.6.0: TTY-agnostic exec (db/manage/shell
+  work without a TTY — the AI-agent contract), the ``query`` one-shot,
+  the ``update`` entry, the version drift probe extended, and
+  ``test`` mints .docker.env before reading it.
+"""
+
+import os
+import re
+import subprocess
+from pathlib import Path
+
+BACKEND = Path(__file__).resolve().parents[2]
+
+COMPOSE = BACKEND / "docker-compose.yml"
+SCHEMA = BACKEND / "database_schema.sql"
+INITDB_TEST_DB = BACKEND / "docker-initdb" / "02-test-db.sh"
+INITDB_APP_ROLE = BACKEND / "docker-initdb" / "03-app-role.sh"
+HEALTH_CHECK = BACKEND / "tests" / "check_docker_health.py"
+ORCHESTRATOR = BACKEND / "backend_api_service_docker.sh"
+
+
+def _bash_n(path: Path) -> str:
+    proc = subprocess.run(  # noqa: S603 — the repo's own file, trusted
+        ["/bin/bash", "-n", str(path)],
+        capture_output=True,
+        text=True,
+    )
+    return proc.stderr.strip()
+
+
+def _bash_function_span(script: str, fn: str) -> str:
+    """The lines of one bash function body (fn() { ... } — the brace
+    sits alone on its own line in this script's style)."""
+    lines = script.splitlines()
+    start = next(
+        (i for i, ln in enumerate(lines) if re.match(rf"^{re.escape(fn)}\(\) \{{\s*$", ln)),
+        None,
+    )
+    if start is None:
+        return ""
+    end = len(lines)
+    depth = 1
+    for i in range(start + 1, len(lines)):
+        depth += lines[i].count("{") - lines[i].count("}")
+        if depth <= 0:
+            end = i + 1
+            break
+    return "\n".join(lines[start:end])
+
+
+class TestSchemaFreshBootOrderingP110:
+    """P110-A: the schema file loads clean under the Docker entrypoint's
+    own ON_ERROR_STOP contract — no statement may reference a table
+    created later in the file."""
+
+    def test_the_pdpa_upgrade_block_is_forward_reference_guarded(self):
+        """The P107 ALTER pair on core.pdpa_breach_log must live inside a
+        to_regclass-guarded DO block: a fresh load (the table not yet
+        created — its CREATE sits in the P104 end-of-file section)
+        skips with a NOTICE instead of erroring; an existing host still
+        gets the ALTERs."""
+        text = SCHEMA.read_text()
+        # the guarded block exists and wraps the ALTER pair
+        assert "to_regclass('core.pdpa_breach_log')" in text, (
+            "the P107 upgrade block must guard on to_regclass('core.pdpa_breach_log')"
+        )
+        # no bare ALTER on the table may survive OUTSIDE the guard: the
+        # guarded copy is the only `ALTER TABLE core.pdpa_breach_log`
+        # occurrence pair. Extract the DO block containing the guard
+        # and assert both ALTERs live inside it.
+        guard_pos = text.find("to_regclass('core.pdpa_breach_log')")
+        assert guard_pos != -1
+        # find the enclosing DO $$ ... $$ block around the guard
+        do_start = text.rfind("DO $$", 0, guard_pos)
+        do_end = text.find("$$;", guard_pos)
+        assert do_start != -1 and do_end != -1, (
+            "the to_regclass guard must live inside a DO block"
+        )
+        block = text[do_start:do_end]
+        assert block.count("ALTER TABLE core.pdpa_breach_log") == 2, (
+            "both P107 ALTERs must live inside the guarded DO block"
+        )
+        # the schema-wide sweep: any OTHER statement referencing the
+        # table before its CREATE position must also be guarded — the
+        # class, not the instance. The CREATE position:
+        create_pos = text.find("CREATE TABLE IF NOT EXISTS core.pdpa_breach_log")
+        assert create_pos != -1, "the pdpa_breach_log CREATE must exist"
+        head = text[:create_pos]
+        # every reference in the head must sit inside a DO block that
+        # guards on to_regclass (the audit writer's own pattern). Find
+        # all statement-level references outside DO-guarded blocks.
+        pattern = (
+            r"^(ALTER TABLE|CREATE POLICY|DROP POLICY|CREATE INDEX|CREATE TRIGGER"
+            r"|COMMENT ON)\s+.{0,40}pdpa_breach_log"
+        )
+        for m in re.finditer(pattern, head, re.MULTILINE):
+            # locate the enclosing DO block, if any
+            s = head.rfind("DO $$", 0, m.start())
+            e = head.find("$$;", s) if s != -1 else -1
+            inside_guarded_do = (
+                s != -1 and e != -1 and m.start() > s and m.start() < e
+                and "to_regclass" in head[s:e]
+            )
+            assert inside_guarded_do, (
+                f"unguarded forward reference at schema line "
+                f"{head[:m.start()].count(chr(10)) + 1}: {m.group(0)!r} — "
+                "the table is created later in the file (the P104 "
+                "end-of-file convention); guard it or move it below the CREATE"
+            )
+
+    def test_the_live_on_error_stop_fresh_boot_load(self):
+        """THE keystone: load database_schema.sql into a scratch database
+        with ON_ERROR_STOP=1 — the Docker entrypoint's own contract
+        (psql -v ON_ERROR_STOP=1 under set -Eeo pipefail). RED while the
+        forward reference aborts the load (exit 3, 30 of 35 objects);
+        GREEN when the whole file lands clean. Runnable on every
+        PG-bearing host — including this daemonless sandbox — because it
+        speaks plain psql to the running instance, exactly like the
+        container's initdb does."""
+        env = os.environ.copy()
+        db_user = env.get("DB_USER", "ledgersg")
+        db_password = env.get("DB_PASSWORD", "ledgersg_secret_to_change")
+        db_host = env.get("DB_HOST", "127.0.0.1")
+        db_port = env.get("DB_PORT", "5432")
+        scratch = "p110_fresh_boot_probe"
+
+        psql = env.get("PGBIN_PSQL")
+        if psql is None:
+            candidates = [
+                Path("/home/z/my-project/pg/root/usr/lib/postgresql/17/bin/psql"),
+                Path("/usr/bin/psql"),
+            ]
+            psql = next((str(c) for c in candidates if c.exists()), None)
+        if psql is None:
+            import pytest
+
+            pytest.skip("no psql binary on this host — the live gate needs PG tooling")
+
+        import subprocess as sp
+
+        env["PGPASSWORD"] = db_password
+
+        def run_psql(*args: str, check: bool = False) -> sp.CompletedProcess:
+            return sp.run(  # noqa: S603 — the repo's own host, trusted
+                [psql, "-h", db_host, "-p", db_port, "-U", db_user, *args],
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=300,
+            )
+
+        # clean slate (idempotent probe)
+        run_psql("-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {scratch}")
+        created = run_psql("-d", "postgres", "-c", f"CREATE DATABASE {scratch}")
+        assert created.returncode == 0, (
+            f"could not create the scratch probe database: {created.stderr}"
+        )
+        try:
+            # the entrypoint's own contract
+            load = run_psql(
+                "-d", scratch, "-v", "ON_ERROR_STOP=1", "-f", str(SCHEMA)
+            )
+            assert load.returncode == 0, (
+                "the ON_ERROR_STOP fresh-boot load ABORTED — the Docker "
+                "initdb path dies on this file:\n"
+                f"{load.stderr[:2000]}"
+            )
+            # the end-state counts (the DEPLOYMENT §4 verification pair)
+            objs = run_psql(
+                "-d", scratch, "-tAc",
+                "SELECT count(*) FROM information_schema.tables WHERE "
+                "table_schema IN ('core','coa','gst','journal','invoicing','banking','audit')",
+            )
+            assert objs.stdout.strip() == "35", (
+                f"expected 35 domain objects, got {objs.stdout.strip()!r}"
+            )
+            pols = run_psql("-d", scratch, "-tAc", "SELECT count(*) FROM pg_policies")
+            assert pols.stdout.strip() == "117", (
+                f"expected 117 policies, got {pols.stdout.strip()!r}"
+            )
+        finally:
+            run_psql("-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {scratch}")
+
+    def test_the_schema_header_and_changelog_carry_v1_2_18(self):
+        """The P110 batch ships a schema-file change — the every-change-
+        ships-a-version convention: the header + the changelog row."""
+        text = SCHEMA.read_text()
+        assert "Version:    1.2.18" in text, "the header must carry v1.2.18"
+        assert "v1.2.18 (2026-12-07)" in text, "the changelog must carry the P110 row"
+
+
+class TestInitdbFailClosedP110:
+    """P110-B: the initdb chain verifies what it loaded and marks its
+    completion — a fresh volume can never silently serve a partial
+    schema."""
+
+    def test_02_test_db_verifies_the_counts_it_loaded(self):
+        """After loading the schema into ${TEST_DB}, the script must probe
+        the domain-object and policy counts and FAIL the boot on a
+        mismatch (the ON_ERROR_STOP semantics extended to the
+        end-state: the container dies loudly at first-boot)."""
+        err = _bash_n(INITDB_TEST_DB)
+        assert not err, f"02-test-db.sh has a syntax error: {err}"
+        text = INITDB_TEST_DB.read_text()
+        assert "information_schema.tables" in text, (
+            "02-test-db.sh must probe the domain-object count it just loaded"
+        )
+        assert "pg_policies" in text, "the policy count must ride the same probe"
+        assert "EXPECTED" in text and "mismatch" in text.lower(), (
+            "the probe must compare against an expected pair and name a mismatch"
+        )
+
+    def test_03_app_role_touches_the_completion_marker(self):
+        """The LAST init script touches the marker file the compose db
+        healthcheck waits for — the initdb temp-server race (bare
+        pg_isready answers on the socket DURING initialization, so
+        'healthy' mid-init is a lie)."""
+        err = _bash_n(INITDB_APP_ROLE)
+        assert not err, f"03-app-role.sh has a syntax error: {err}"
+        text = INITDB_APP_ROLE.read_text()
+        assert ".ledgersg-init-complete" in text, (
+            "03-app-role.sh must touch the init completion marker "
+            "(the last initdb step — the healthcheck's gate)"
+        )
+
+
+class TestComposeFirstBootHealthP110:
+    """P110-C: the db healthcheck gates on the init completion marker."""
+
+    def test_db_healthcheck_waits_for_the_init_marker(self):
+        """pg_isready AND the marker file: during the initdb temp-server
+        phase the socket answers but the marker does not exist, so db
+        stays starting until the whole init chain has landed."""
+        import yaml
+
+        compose = yaml.safe_load(COMPOSE.read_text())
+        hc = compose["services"]["db"].get("healthcheck")
+        assert hc, "the db service must carry a healthcheck"
+        flat = " ".join(str(p) for p in hc["test"])
+        assert ".ledgersg-init-complete" in flat, (
+            "the db healthcheck must wait for the init completion marker"
+        )
+        assert "pg_isready" in flat, "the readiness probe must stay (post-init)"
+
+
+class TestHealthCheckParityP110:
+    """P110-D: the health check's database pair is env-driven — the same
+    POSTGRES_TEST_DB variable 02-test-db.sh reads."""
+
+    def test_both_databases_is_env_driven(self):
+        text = HEALTH_CHECK.read_text()
+        assert "POSTGRES_TEST_DB" in text, (
+            "the test database name must read POSTGRES_TEST_DB (02-test-db.sh parity)"
+        )
+        assert 'os.environ.get("POSTGRES_TEST_DB", "test_ledgersg_dev")' in text, (
+            "the default must stay the parity name test_ledgersg_dev"
+        )
+
+    def test_self_test_covers_the_renamed_test_db(self):
+        """The self-test walks the env-driven pair: a renamed test
+        database is probed by NAME, not the hardcoded default."""
+        proc = subprocess.run(  # noqa: S603 — the repo's own file, trusted
+            [str(BACKEND / ".venv" / "bin" / "python"), str(HEALTH_CHECK), "--self-test"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert proc.returncode == 0, (
+            f"--self-test must pass — stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
+        )
+        assert "renamed" in proc.stdout or "POSTGRES_TEST_DB" in proc.stdout, (
+            "the self-test PASS line must name the env-driven pair case"
+        )
+
+
+class TestOrchestratorAgentErgonomicsP110:
+    """P110-E: the orchestrator v2.6.0 — TTY-agnostic exec, the query
+    one-shot, the update entry, the extended version probe."""
+
+    def test_exec_entries_are_tty_agnostic(self):
+        """db/manage/shell pass -it only when a TTY exists — a
+        non-interactive AI agent gets clean piped stdio (the documented
+        'agents interact with the stack' contract)."""
+        err = _bash_n(ORCHESTRATOR)
+        assert not err, f"backend_api_service_docker.sh has a syntax error: {err}"
+        script = ORCHESTRATOR.read_text()
+        assert "isatty" in script or "[ -t 0 ]" in script or '[ -t 1 ]' in script, (
+            "the orchestrator must detect a TTY before passing -it to docker exec"
+        )
+        for fn in ("stack_db", "stack_manage", "stack_shell"):
+            span = _bash_function_span(script, fn)
+            assert span, f"{fn} must exist"
+            assert "$DOCKER_TTY" in span or "TTY" in span, (
+                f"{fn} must route its -it through the TTY detection"
+            )
+        # no bare `docker exec -it` COMMAND may remain — the exec lines
+        # route through $DOCKER_TTY (comments/help prose may spell the
+        # pre-P110 shape; commands must not).
+        bare = [
+            ln.strip()
+            for ln in script.splitlines()
+            if re.search(r"^\s*docker\s+exec\s+-it\b", ln)
+        ]
+        assert not bare, (
+            f"the bare `docker exec -it` command must be gone — route through "
+            f"the TTY-aware variable so non-interactive agents are not "
+            f"refused: {bare!r}"
+        )
+
+    def test_the_query_one_shot_exists(self):
+        """`query [-d DB] \"SQL\"` — the agent's zero-ceremony psql probe
+        (no TTY, no interactive session)."""
+        script = ORCHESTRATOR.read_text()
+        assert "stack_query" in script and "query)" in script, (
+            "the query subcommand must exist"
+        )
+        span = _bash_function_span(script, "stack_query")
+        assert "docker exec" in span and "psql" in span, (
+            "query must exec psql inside the ledgersg_db container"
+        )
+        help_span = _bash_function_span(script, "show_help")
+        assert "query" in help_span, "the help text must teach query"
+
+    def test_the_update_entry_exists(self):
+        """`update` — the cloud agent's one-command upgrade path:
+        git pull (ff-only) + rebuild + up -d --wait + the drift report,
+        volumes KEPT."""
+        script = ORCHESTRATOR.read_text()
+        assert "stack_update" in script and "update)" in script, (
+            "the update subcommand must exist"
+        )
+        span = _bash_function_span(script, "stack_update")
+        assert "git pull" in span and "--ff-only" in span, (
+            "update must pull ff-only (never a surprise merge/rebase)"
+        )
+        assert "compose build" in span or "compose_cmd build" in span, (
+            "update must rebuild the images after the pull"
+        )
+        help_span = _bash_function_span(script, "show_help")
+        assert "update" in help_span, "the help text must teach update"
+
+    def test_version_probe_gains_the_policy_count_and_marker(self):
+        """The version drift detector names the policy count and the
+        schema-version marker (a same-count older volume is caught)."""
+        script = ORCHESTRATOR.read_text()
+        span = _bash_function_span(script, "stack_version")
+        assert "pg_policies" in span, "the live probe must count policies too"
+        assert "apportionment_rate" in span, (
+            "the live probe must check the v1.2.17+ schema marker column"
+        )
+
+    def test_stack_test_mints_docker_env_before_reading_it(self):
+        """A fresh host that runs `test` first must not fail on a missing
+        .docker.env — ensure_docker_env runs before the grep."""
+        script = ORCHESTRATOR.read_text()
+        span = _bash_function_span(script, "stack_test")
+        ensure_pos = span.find("ensure_docker_env")
+        grep_pos = span.find("LEDGERSG_DOCKER_DB_PASSWORD")
+        assert ensure_pos != -1 and grep_pos != -1 and ensure_pos < grep_pos, (
+            "stack_test must call ensure_docker_env before reading .docker.env"
+        )
+
+    def test_the_version_banner_moved_to_2_6_0(self):
+        script = ORCHESTRATOR.read_text()
+        assert "v2.6.0" in script, "the orchestrator version banner must read 2.6.0"

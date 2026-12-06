@@ -1,10 +1,37 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.106.0
+> **Version**: 2.107.0
 > **Last Updated**: 2026-12-07
-> **Status**: P109 Remediated 🟢 (the P109 headline — THE
-> PARTIAL-EXEMPTION APPORTIONMENT BATCH [audit 1's M-02's real cut +
+> **Status**: P110 Remediated 🟢 (the P110 headline — THE
+CONTAINED-BACKEND-STACK RELIABILITY BATCH [the user's own sprint
+mandate — "a seamless containerized cloud deployment for all the
+backend services"]: schema v1.2.18 — the fresh-boot ordering fix [the
+P107 upgrade block's ALTER pair on core.pdpa_breach_log is now
+to_regclass-GUARDED: the table is created in the P104 end-of-file
+section, so the unguarded ALTERs were a FORWARD REFERENCE that
+ABORTED a fresh Docker volume boot (the official postgres entrypoint
+runs every initdb .sql through psql -v ON_ERROR_STOP=1 under
+set -Eeo pipefail — reproduced live this session: exit 3 at the
+ALTER, 30 of 35 objects, the initdb chain dead, the restart loop
+then SKIPPING initdb: a silently-broken stack); fresh loads skip
+with a NOTICE, existing hosts still get their ALTERs — 35 objects /
+117 policies UNCHANGED]; the initdb chain FAIL-CLOSED [02-test-db.sh
+VERIFIES the 35/117 pair on BOTH databases — a partial schema never
+boots; 03-app-role.sh touches the completion marker]; the compose db
+healthcheck gates on the MARKER (bare pg_isready answers on the
+initdb temp server's socket mid-init — the first-boot crash-loop
+race closed); the health check's database pair is env-driven
+(POSTGRES_TEST_DB parity with 02-test-db.sh); the orchestrator
+v2.6.0 [TTY-agnostic exec — db/manage/shell work without a TTY, the
+AI-agent contract; the query one-shot; the update entry (ff-only
+pull + rebuild + wait + the drift report); the version probe's
+policy-count + schema-marker extensions; test mints .docker.env
+first]; the LIVE ON_ERROR_STOP fresh-boot gate (real PG, the
+entrypoint's own contract — the class can never return);
+backend **1860** ×2 · vitest 920 · e2e:full 81/81]. Prior — the
+P109 headline — THE PARTIAL-EXEMPTION APPORTIONMENT BATCH [audit 1's
+M-02's real cut +
 > the M-03 TX-RE split, the audits' biggest open statutory gap,
 > re-verified against the IRAS e-Tax Guide "GST: Partial Exemption
 > and Input Tax Recovery" (6th ed., fetched + text-extracted live)]:
@@ -107,18 +134,29 @@
 > sprint, no TailwindCSS v4 bug].
 >
 > **The contained backend stack (the alternative deployment, P93-P98 +
-> P104's completion + P106's cloud pair):** `cd apps/backend &&
-> ./backend_api_service_docker.sh up` boots db (PostgreSQL 16 with BOTH
-> dev databases through the initdb hooks) + redis + api + celery +
-> beat — a fully-contained backend environment an agent can drive with
-> or without the frontend web app (frontend apps/web deliberately
-> excluded; run it natively per DEPLOYMENT §9). The turnkey path: `up
-> && seed && smoke` (a working, data-carrying API on :8000); the
-> verification path (P104): `test` — the whole pytest suite contained
-> in a throw-away api container (DB_NAME=test_ledgersg_dev + the
-> superuser posture; no host venv) — and `shell` — the interactive
-> bash path into the running api container. The orchestrator's
-> `version` subcommand is the stale-volume drift detector. The cloud
+> P104's completion + P106's cloud pair + P110's reliability batch):**
+> `cd apps/backend && ./backend_api_service_docker.sh up` boots db
+> (PostgreSQL 16 with BOTH dev databases through the initdb hooks) +
+> redis + api + celery + beat — a fully-contained backend environment
+> an agent can drive with or without the frontend web app (frontend
+> apps/web deliberately excluded; run it natively per DEPLOYMENT §9).
+> The turnkey path: `up && seed && smoke` (a working, data-carrying
+> API on :8000); the verification path (P104): `test` — the whole
+> pytest suite contained in a throw-away api container
+> (DB_NAME=test_ledgersg_dev + the superuser posture; no host venv) —
+> and `shell` — the bash path into the running api container
+> (TTY-AGNOSTIC since P110: a piped agent session runs cleanly;
+> `query 'SQL'` is the zero-ceremony psql probe; `update` is the
+> one-command upgrade — ff-only pull + rebuild + the drift report).
+> P110's reliability batch: the first boot is FAIL-CLOSED (the initdb
+> chain verifies the 35/117 pair on BOTH databases; the schema file
+> is ON_ERROR_STOP-clean by its own live gate — the pre-P110 file
+> carried a forward reference that aborted a fresh volume boot,
+> reproduced live), and the db healthcheck waits for the init
+> completion marker (the initdb temp-server race closed). The
+> orchestrator's `version` subcommand is the stale-volume drift
+> detector (P110: the live policy count + the schema-marker column
+> join the probe). The cloud
 > path (P106): LEDGERSG_DOCKER_API_BIND=0.0.0.0 publishes :8000
 > off-host (TLS-fronted per DEPLOYMENT §12.2) and
 > LEDGERSG_API_URL=http://<host>:8000 drives seed/smoke/health

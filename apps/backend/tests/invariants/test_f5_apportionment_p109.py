@@ -243,9 +243,11 @@ def _gl(org_id, code: str) -> Decimal:
 
 class TestSchemaP109:
     def test_the_schema_header_is_v1217(self):
+        # P110 in-step: v1.2.17 -> v1.2.18 (the fresh-boot ordering fix —
+        # the derived-version doctrine).
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
-        assert header and header.group(1) == "1.2.17", (
-            "the header must carry the changelog's latest version (v1.2.17)"
+        assert header and header.group(1) == "1.2.18", (
+            "the header must carry the changelog's latest version (v1.2.18)"
         )
 
     def test_the_changelog_carries_the_v1217_row(self):

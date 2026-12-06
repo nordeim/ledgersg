@@ -12,7 +12,16 @@
 # boot (an empty data volume), like every docker-entrypoint-initdb.d
 # script — a later password change is an ALTER ROLE the operator runs
 # through `./backend_api_service_docker.sh db`.
+# P110: this is the LAST initdb step — it touches the completion
+# marker the compose db healthcheck waits for. The official entrypoint
+# runs the WHOLE initdb chain (schema → test DB → app role) on a
+# temporary socket-only server; bare pg_isready answers on that socket
+# DURING initialization, so the api service's depends_on gate could
+# fire mid-init (the first-boot crash-loop noise). The marker is the
+# proof the chain finished: healthcheck = pg_isready AND the marker.
 set -euo pipefail
+
+INIT_MARKER="${PGDATA:-/var/lib/postgresql/data}/.ledgersg-init-complete"
 
 if [ -z "${POSTGRES_APP_PASSWORD:-}" ]; then
     echo "[03-app-role] ERROR: POSTGRES_APP_PASSWORD is not set — the" >&2
@@ -30,4 +39,11 @@ psql -v ON_ERROR_STOP=1 \
 EOSQL
 
 echo "[03-app-role] the api/celery/beat services connect as ledgersg_app (the least-privilege role — FORCE RLS applies; the superuser never serves)."
+
+# P110: the completion marker — the LAST initdb step's last act. The
+# compose db healthcheck waits for this file; until it exists the
+# service reports starting, so `up --wait` gates on a FULLY
+# provisioned database, not a mid-init temp server.
+touch "$INIT_MARKER"
+echo "[03-app-role] init chain complete — marker touched: ${INIT_MARKER}"
 echo "[03-app-role] done — the contained stack is the RLS-proving environment."
