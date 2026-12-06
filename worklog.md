@@ -1,5 +1,109 @@
 # LedgerSG — Worklog
 
+## 2026-12-06 — Session 231 / P105 — The DPO-Web-Console + Audit-Log-Read + User-Session-Read Batch
+
+**The environment (the surviving-stack re-entry):** PG 17 rootless
+(:5432), Redis, both dev servers, both databases at the full P104
+state (v1.2.13 — **35 domain objects / 117 policies** probed live on
+both). Every P104 baseline number reproduced BEFORE any change:
+pytest **1679 ×2** (45.34s + 44.31s) · vitest **887/887 (110
+files)** (146.95s) · the dev stack live · `git pull` clean (HEAD
+`b3bb094e` — the upstream session_230 log). The audit-report closure
+sweep re-verified: every code from the two 2026-12-05 reports is
+CLOSED or refuted except the register forward (MFA, the live Docker
+build proof, F-13).
+
+**The audit (the register validated in code BEFORE the plan):** the
+P104 forward register's three code items — the DPO web console (the
+P104-B breach-log API existed with ZERO web consumers), the audit-log
+read surface (audit.event_log written everywhere, read NOWHERE — the
+schema §17 comment's own words), the user-session read surface (the
+bulk-writer's tool with no per-session listing or revoke). The plan:
+`docs/REMEDIATION_PLAN_2026-12-06_P105.md` — saved under docs/ with
+the standing naming convention, validated against the codebase
+before execution.
+
+**P105-A/B/C (TDD RED-first — 21 RED exactly as designed + 1
+pre-green pin → GREEN):**
+
+**A (the DPO web console):** the P104-B breach-log API's first web
+consumer — the api-client's `pdpa.breachLog` seams + `use-pdpa.ts`'s
+`useBreachLog/useLogBreach/useAssessBreach` + the Settings
+"Data-breach log" card (the records list with the class/status/
+significant-scale badges — the member read; the log form + the s26B
+assess dialog gated on can_manage_org — the manager write; the honest
+scope copy: the platform records the operator's assessment, it does
+NOT detect breaches).
+
+**B (the audit-log read surface — the FIRST reader of
+audit.event_log):** `audit_read_service.list_events` (the org-scoped
+newest-first read — the `-id` deterministic total order; the action +
+entity_table filters; the explicit org filter — defense-in-depth
+alongside the §17 SELECT policy; NULL-org pre-auth rows excluded by
+construction) + `GET /orgs/{org}/audit-log/` (IsOrgMember +
+can_manage_org — the governance gate: the trail carries user
+emails/IPs/request paths) with the P24 pagination contract
+(?limit=N&offset=M → results/count/next/previous; limit absent = the
+unpaginated envelope) + the `AuditEventSerializer` + the web "Audit
+trail" card (manager-gated, the filters, the pager, the immutability
+copy). The schema §17 comment's "no user-facing read surface" note
+corrected in the plan/report register — the first reader has arrived
+(the policy itself unchanged: the org-scoped SELECT already defends
+the read).
+
+**C (the user-session read surface):** `auth_service.list_sessions`
+(the caller's OWN outstanding refresh tokens, only the
+not-yet-blacklisted rows; is_current marks the live refresh cookie's
+jti) + `revoke_session` (blacklist exactly ONE token, idempotent-calm;
+the typed `session_not_found` 404 — the revoke is user-scoped by
+construction; the typed `current_session_refused` 400 — the logout
+endpoint owns the current-session flow) + `GET /auth/sessions/` +
+`DELETE /auth/sessions/{jti}/` + the web "Sessions" card (the current
+device marked, no revoke on the current row, the per-device sign-out
+confirm dialog).
+
+**The session's TWO own findings, fixed in-sprint (RED-first pinned):**
+(1) the trigger-written audit rows carry `changed_fields` NULL (246
+live rows) — the audit card's first render crashed the settings page
+(the e2e proof: the first e2e:full run failed 5 specs — every
+settings-page walker); the defensive `(row.changed_fields ?? [])`
+render + the null-fixture regression pin. (2) `refresh_access_token`'s
+rotation minted a BARE `RefreshToken()` — untracked in the outstanding
+list until the lazy blacklist — so the sessions surface could not see
+the live rotated token (the is_current marker could never match,
+traced live with the instrumented endpoint) AND
+`_blacklist_all_user_tokens` (the password-change bulk revoke, H-05)
+missed an active rotated session entirely: a rotated session SURVIVED
+a credential change. Fixed at the source with the canonical
+`outstand()` step (the simplejwt rotation's own registration), RED
+-first pinned x3.
+
+**The gate (post-change, all green):** backend **1704P/0F/0S ×2**
+(1679 + 25 the P105 batch) · vitest **905/905 (113 files)** (887 + 18
+the P105 web batch) · tsc 0 · eslint 0 errors (1 warning, pre-existing)
+· ruff 0 tree-wide · lint-mechanical 0 · format-check 0 · mypy ratchet
+**675/823** (measured; the tier conventions, the P102-P104 precedent) ·
+**e2e:full 74/74** (the clean run with the outstand fix) · mobile-nav +
+translate + the agent-browser live walk — the FORTY-THIRD consecutive
+sprint, no TailwindCSS v4 bug (the standalone `translate` property +
+`transition-property: transform, translate, visibility` probed live on
+the open AND closed drawer at 375px; the nav link auto-closes) ·
+rls_smoke 13/13 as ledgersg_app · the corpus gate 4/4 (**1704 · 905 ·
+74 · badge 2683**, the mid-sprint correction noted) · the env sweep
+zero drift (zero new knobs) · the Docker gates 28/28 (static — no
+daemon) · the schema gates (v1.2.13 UNCHANGED — 35/117) · the
+screenshots 891-897 pixel-verified (the money shots: the breach-log
+card + the assess dialog + the audit-trail card filtered to the breach
+rows + the sessions card's current-device marker; the standing
+dashboard/banking/mobile-nav set — DOM truths asserted per surface).
+Docs: the plan + report + session-231 log; the README P105 milestone +
+the six status surfaces + the stale Database-row correction; the
+corpus manifest + the correction note; the API guide 3.39.0 + the
+P105 addendum; both posters; the sandbox skill's §8 numbers; the
+`.env.example` zero-knob re-verification. Registered forward: MFA
+(long-term), the live Docker build proof (no daemon), F-13, the
+audit-log export/digest surface, the breach-log e2e spec.
+
 ## 2026-12-05 — Session 209/210 / P95 — The Least-Privilege Stack + the Statutory-Currency Truth
 
 **The environment (the FULL-WIPE rebuild):** the bare-sandbox path of

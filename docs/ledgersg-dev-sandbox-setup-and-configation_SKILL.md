@@ -288,16 +288,16 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 1679 passed, 0 failed, 0 skipped (post-P104 — the unlock contract x14 + the breach-log batch x17 + the Docker ops gate x6)
+.venv/bin/python -m pytest -q        # 1704 passed, 0 failed, 0 skipped (post-P105 — the audit-log read batch x10 + the user-session batch x15 incl. the rotation-tracking contract; carries the P104 unlock/breach/Docker batches verbatim)
 
 cd ../web
-npx vitest run                       # 887 passed (110 files) (post-P104 — the verify-email re-send form x5 + the members card's unlock surface x5)
+npx vitest run                       # 905 passed (113 files) (post-P105 — the breach-log card x7 + the audit-log card x6 + the sessions card x5)
 npx tsc --noEmit && npx eslint .     # 0 / 0
 
 cd /home/z/my-project/ledgersg
 node scripts/mobile-nav-audit.js     # 17/17 passed
 node scripts/translate-probe-session53.js   # PROBE PASS
-apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # 665/823 OK (post-P104 — measured; the unlock/breach service/views follow their tiers' untyped conventions; run from the REPO ROOT with the venv python)
+apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # 675/823 OK (post-P105 — measured; the tier conventions, the P102-P104 precedent; run from the REPO ROOT with the venv python)
 apps/backend/.venv/bin/python scripts/env_example_sweep.py  # zero drift
 ```
 

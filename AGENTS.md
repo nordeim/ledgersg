@@ -2,34 +2,56 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-06 — P104 remediated; see the sprint-patterns
+Current Status (2026-12-06 — P105 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P104 was THE ADMIN-UNLOCK + BREACH-LOG +
-RE-SEND + DOCKER-OPS BATCH [the P103 forward register]: the PDPA s26
-breach-notification log — core.pdpa_breach_log lands at every layer
-(the discovery clock, the five s26A classes, the significant-scale
-affected_count [the >= 500 PDPC test], the three-outcome s26B
-assessment + the two duty stamps, the KEPT-either-way record; the
-PDPA_BREACH_LOGGED/PDPA_BREACH_UPDATED audit words; the DPO-operator
-console POST/GET/PATCH /orgs/{org}/pdpa/breach-log/ [can_manage_org-
-gated write]; the retention matrix's row 7b + the p104 standing gate;
+table for the live numbers. P105 was THE DPO-WEB-CONSOLE + AUDIT-LOG-READ
++ USER-SESSION-READ BATCH [the P104 forward register]: the audit-log read
+surface — the FIRST reader of audit.event_log (audit_read_service.
+list_events [the org-scoped newest-first read, the -id deterministic
+total order, the action + entity_table filters, the explicit org
+filter — defense-in-depth alongside the §17 SELECT policy; NULL-org
+pre-auth rows excluded by construction] + GET /orgs/{org}/audit-log/
+[AuditLogListView — IsOrgMember + can_manage_org, the governance gate:
+the trail carries user emails / IPs / request paths] with the P24
+pagination contract [?limit=N&offset=M -> results/count/next/previous;
+limit absent = the unpaginated envelope] + the AuditEventSerializer
+[the entity triple, the actor email, changed_fields, the request
+context, old/new data — the trail's substance] + the web Audit trail
+card [manager-gated, the filters, the pager, the immutability copy]
++ the schema §17 comment's "no user-facing read surface" note
+corrected in the same batch); the user-session read surface —
+auth_service.list_sessions (the caller's OWN outstanding refresh
+tokens, only the not-yet-blacklisted rows, is_current marks the live
+refresh cookie's jti) + revoke_session (blacklist exactly ONE token,
+idempotent-calm; the typed session_not_found 404 — the revoke is
+user-scoped by construction, a forged jti can only name one of the
+caller's own sessions; the typed current_session_refused 400 — the
+logout endpoint owns the current-session flow) + GET /auth/sessions/ +
+DELETE /auth/sessions/{jti}/ (the auth-namespace precedent; the
+current marker derives from the browser's own HttpOnly refresh cookie
+the /api/v1/auth/ path already receives) + the web Sessions card (the
+current device marked, no revoke on the current row, the per-device
+sign-out confirm dialog); the DPO web console — the P104-B
+breach-log API's first web consumer (the Settings Data-breach log
+card: the records list with the class/status/significant-scale
+badges — the member read + the log form + the s26B assess dialog
+gated on can_manage_org — the manager write; the honest scope copy:
 the platform records the operator's assessment, it does NOT detect
-breaches); the admin unlock console (auth_service.unlock_member_
-account + POST /orgs/{org}/members/{membership}/unlock/ [can_manage_
-users-gated, the ACCOUNT_UNLOCKED audit word, the self-unlock REFUSED
-— the typed self_unlock_refused] + the roster's user_locked/
-user_locked_until fields + the members card's Locked badge + the
-honest Unlock confirm dialog); the web re-send surface (the
-verify-email landing's failed state retires the FALSE "request one
-from your profile" affordance for the honest always-calm inline
-re-send form); the Docker ops completion (the orchestrator's NEW
-`test` subcommand — the contained pytest suite in a throw-away api
-container [DB_NAME=test_ledgersg_dev + DB_USER=ledgersg, the P62
-doctrine + the suite's own posture] + the `shell` subcommand + the
-check_docker_health.py 35-count pin); schema v1.2.13 (35 domain
-objects / 117 policies). Backend **1679** tests passing (0 failed,
-0 skipped), vitest **887**, e2e:full **74/74**, mobile-nav 17/17 —
-the FORTY-SECOND consecutive sprint, no TailwindCSS v4 bug.
+breaches); NO schema change (v1.2.13 stays — 35 domain objects / 117
+policies; all three surfaces read existing infrastructure). The
+sprint's TWO own findings, fixed in-sprint: the trigger-written audit
+rows carry changed_fields NULL (246 live rows) — the audit card's first
+render crashed the settings page (the e2e proof; the defensive
+(row.changed_fields ?? []) render + the null-fixture regression pin); and
+refresh_access_token's rotation minted a BARE untracked successor (the
+simplejwt canonical rotation's own outstand() step was missing) — the
+sessions surface could not see the live rotated token AND
+_blacklist_all_user_tokens (the password-change bulk revoke, H-05)
+missed an active rotated session entirely; fixed at the source with
+outstand(), RED-first pinned.
+Backend **1704** tests passing (0 failed, 0 skipped), vitest **905**,
+e2e:full **74/74**, mobile-nav 17/17 — the FORTY-THIRD consecutive
+sprint, no TailwindCSS v4 bug.
 
 **The contained backend stack (the alternative deployment, P93-P98 +
 P104's completion):** `cd apps/backend && ./backend_api_service_docker.sh
@@ -44,6 +66,7 @@ test_ledgersg_dev + the superuser posture; no host venv) — and `shell` —
 the interactive bash path into the running api container. The
 orchestrator's `version` subcommand is the stale-volume drift detector.
 Prior —
+P104 was THE ADMIN-UNLOCK + BREACH-LOG + RE-SEND + DOCKER-OPS BATCH [the P103 forward register]: the PDPA s26 breach-notification log (core.pdpa_breach_log at schema v1.2.13 — the discovery clock, the five s26A classes, the significant-scale affected_count, the three-outcome s26B assessment, the KEPT-either-way record; the PDPA_BREACH_LOGGED/UPDATED audit words; the DPO-operator console POST/GET/PATCH /orgs/{org}/pdpa/breach-log/); the admin unlock console (unlock_member_account + POST /orgs/{org}/members/{membership}/unlock/ [can_manage_users-gated, the ACCOUNT_UNLOCKED audit word, the self-unlock REFUSED] + the roster's user_locked/user_locked_until fields + the members card's Locked badge); the web re-send surface (the verify-email landing's honest always-calm inline re-send form); the Docker ops completion (the orchestrator's test + shell subcommands + the check_docker_health.py 35-count pin).
 P103 was THE IRAS-ACK RECONCILIATION + RETENTION-COMPLETION +
 SCHEMA-HYGIENE BATCH [the audits' M-06/M-07/M-08 register]: the IRAS/MLR acknowledgment ingest (POST /peppol/acks/ — the
 typed references, the idempotent-calm re-ingest, the calm 404, the
