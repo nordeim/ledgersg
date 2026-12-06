@@ -159,7 +159,9 @@ async function resolveJourneyCreditNote(page: import("@playwright/test").Page) {
   const documentNumber = ((await created.json()) as {
     document_number: string;
   }).document_number;
-  test.expect(documentNumber).toMatch(/^CN-\d+$/);
+  // P100/A18: a DRAFT credit note carries its non-legal reference
+  // (DRAFT-<hex12>) — the legal CN- number is allocated at approval.
+  test.expect(documentNumber).toMatch(/^DRAFT-[0-9a-f]{12}$/);
   return { documentNumber, auth, orgId };
 }
 
@@ -209,8 +211,9 @@ test.describe("Credit notes journey (P40 — the entry path + the reference + th
       .locator("tr", { hasNotText: /void/i })
       .getByRole("link", { name: new RegExp(documentNumber, "i") });
     await expect(cnRow).toBeVisible({ timeout: 15000 });
-    // the row link carries the number + the type chip — pin just the number
-    const cnNumber = ((await cnRow.innerText()).match(/CN-\d+/) || [""])[0];
+    // the row link carries the reference + the type chip — pin just the
+    // reference (P100/A18: the DRAFT CN carries DRAFT-<hex12>)
+    const cnNumber = ((await cnRow.innerText()).match(/DRAFT-[0-9a-f]{12}/) || [""])[0];
 
     // (4) The detail page: the payment-state semantics (Applied /
     // Unapplied — never the invoice's Amount Due) and the original-
@@ -275,12 +278,16 @@ test.describe("Credit notes journey (P40 — the entry path + the reference + th
 
     // wait for the detail page before the toolbar interaction (the
     // client-side navigation needs its data before the button exists)
-    const heading = page.getByRole("heading", { name: /^CN-\d+/, level: 1 });
+    const heading = page.getByRole("heading", {
+      name: /^DRAFT-[0-9a-f]{12}/,
+      level: 1,
+    });
     await expect(heading).toBeVisible({ timeout: 15000 });
-    // capture the number BEFORE the dialog opens — Radix marks the page
+    // capture the reference BEFORE the dialog opens — Radix marks the page
     // aria-hidden while the dialog is mounted, hiding the h1 from role
     // queries (innerTex would block forever behind the overlay)
-    const cnNumber = ((await heading.innerText()).match(/CN-\d+/) || [""])[0];
+    const cnNumber =
+      ((await heading.innerText()).match(/DRAFT-[0-9a-f]{12}/) || [""])[0];
 
     await page.getByRole("button", { name: /^void$/i }).click();
     await expect(
@@ -493,10 +500,15 @@ test.describe("Credit note creation (P45 — the follow-through of the void dial
 
     await page.getByRole("button", { name: /issue credit note/i }).click();
 
-    // The created credit note's detail page: the P40 credit framing.
-    const cnHeading = page.getByRole("heading", { name: /^CN-\d+/, level: 1 });
+    // The created credit note's detail page: the P40 credit framing
+    // (P100/A18: the DRAFT CN carries its DRAFT-<hex12> reference).
+    const cnHeading = page.getByRole("heading", {
+      name: /^DRAFT-[0-9a-f]{12}/,
+      level: 1,
+    });
     await expect(cnHeading).toBeVisible({ timeout: 15000 });
-    const cnNumber = ((await cnHeading.innerText()).match(/CN-\d+/) || [""])[0];
+    const cnNumber =
+      ((await cnHeading.innerText()).match(/DRAFT-[0-9a-f]{12}/) || [""])[0];
     await expect(page.getByText("Amount Applied")).toBeVisible();
     await expect(
       page.getByRole("link", {
