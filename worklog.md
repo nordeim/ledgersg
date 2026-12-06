@@ -8478,3 +8478,87 @@ MFA, the admin unlock console, the web re-send surface, the
 breach-notification surface, the live Docker build proof, F-13. Plan:
 docs/REMEDIATION_PLAN_2026-12-06_P103.md; report:
 docs/REMEDIATION_2026-12-06_P103_REPORT.md.
+
+---
+
+## 2026-12-06 — P104: the admin-unlock + breach-log + re-send + Docker-ops batch (session 229)
+
+**Plan:** `docs/REMEDIATION_PLAN_2026-12-06_P104.md` (validated
+against the codebase before execution — M-01 verified CLOSED as
+already-P96, L-01's digest pins verified already-P95, the A/B/C/D
+findings re-verified live; the baseline reproduced first: backend
+1642 ×2 · vitest 877 · e2e 74/74 · the stack live at v1.2.12).
+**Report:** `docs/REMEDIATION_2026-12-06_P104_REPORT.md`.
+
+**A (the admin unlock console):**
+`auth_service.unlock_member_account()` + `POST /orgs/{org}/members/
+{membership}/unlock/` (can_manage_users-gated): clears the target's
+lockout pair (idempotent-calm, LIVE or EXPIRED), emits the
+`ACCOUNT_UNLOCKED` audit row on the core.app_user auth shape (the
+P101 precedent), REFUSES the self-unlock (the typed
+`self_unlock_refused` — the lockout is the credential-stuffing
+defense; a self-unlock through an authenticated session is a lower
+bar than the login gate). `MembershipSerializer` gains
+`user_locked`/`user_locked_until`; the members card renders the
+Locked badge + the honest Unlock confirm dialog + the
+state-derived Unlock button (+5 vitest).
+
+**B (the PDPA s26 breach-notification log):**
+`core.pdpa_breach_log` lands (schema v1.2.13, the consent_record
+precedent; §17b-pattern RLS): the discovery clock, the five s26A
+classes, the significant-scale `affected_count` (the ≥ 500 PDPC
+test), the three-outcome s26B assessment, the two duty stamps, the
+KEPT-either-way record. `breach_log_service` (log_breach mints OPEN
++ `PDPA_BREACH_LOGGED`; assess_breach stamps the outcome — a CHANGED
+outcome supersedes and re-audits `PDPA_BREACH_UPDATED`) +
+`POST/GET/PATCH /orgs/{org}/pdpa/breach-log/` (can_manage_org-gated
+write — the DPO-operator console; the platform records the
+operator's assessment, it does NOT detect breaches). The retention
+matrix gains the §1 inventory row + row 7b + the standing gate. The
+entity whitelist admits ('core','pdpa_breach_log').
+
+**C (the web re-send surface):** the verify-email landing's failed
+state RETIRES the false "request one from your profile" affordance
+for the honest inline re-send form — the always-calm 200 copy
+rendered verbatim, no registered/unregistered distinction in any
+state (+5 vitest).
+
+**D (the Docker ops completion):** the orchestrator v2.4.0 gains
+`test` (the contained pytest suite — a throw-away api container via
+`docker compose run --rm`, the dev group in the throw-away layer,
+`DB_NAME=test_ledgersg_dev` + `DB_USER=ledgersg` — the P62 doctrine
++ the suite's own posture) + `shell` (the interactive bash path) +
+the README/AGENTS/CLAUDE Docker-alternative notes;
+`check_docker_health.py`'s count moves 34 → 35 + the p104 standing
+gate pins it all.
+
+**The session's own finding (fixed + proven):** the first GREEN pass
+of the breach test file asserted CHECK violations inside ONE
+transaction — a violation aborts it and the later probes poisoned
+(`InFailedSqlTransaction`); each probe now rides its own atomic
+block.
+
+**The gate (post-change, all green):** backend **1679P/0F/0S ×2**
+(1642 + 31 the P104 batch + 6 the Docker gate) · vitest **887/887
+(110 files)** · tsc 0 · eslint 0 errors (1 warning, pre-existing) ·
+ruff 0 tree-wide · lint-mechanical 0 · format-check 0 · mypy ratchet
+**665/823** (measured; the tier conventions, the P102/P103
+precedent) · **e2e:full 74/74** · mobile-nav + translate + the
+agent-browser live walk — the FORTY-SECOND consecutive sprint, no
+TailwindCSS v4 bug (the standalone `translate` property probed live
+on the open AND closed drawer) · rls_smoke 13/13 as ledgersg_app ·
+the corpus gate 4/4 (**1679 · 887 · 74 · badge 2640**) · the env
+sweep zero drift (zero new knobs) · the Docker gates 28/28 (static)
+· the schema gates (v1.2.13 header + changelog + the §13 ladder
+row; the §4 count 35/117) · the screenshots 885-890 pixel-verified
+(the members card's Locked badge + the Unlock dialog + the
+verify-email re-send form the money shots, DOM truths asserted per
+surface). Docs: the plan + report + session-229 log; the
+README/AGENTS/CLAUDE heads (CLAUDE 2.101.0) + the Docker-alternative
+notes + the P104 milestone; the corpus manifest + the six surfaces;
+the DEPLOYMENT §13 ladder row + the §4/§7 counts; the API guide
+3.38.0 + the P104 addendum; the matrix's §1/row-7b; both posters;
+the dev-sandbox skill's §3/§8 numbers; the .env.example zero-knob
+re-verification. Registered forward: MFA (long-term), the DPO web
+console, the user-session/audit read surface, the live Docker build
+proof (no daemon), F-13.

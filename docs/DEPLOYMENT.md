@@ -252,7 +252,7 @@ ever ran `manage.py migrate` historically carries extra legacy rows in
 ```bash
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
-# 34 (33 product tables + the 1 domain view — the P91 gate derives this
+# 35 (34 product tables + the 1 domain view — the P91 gate derives this
 # from the schema file; the §4 prose above states the same count)
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.columns WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND data_type='numeric' AND numeric_precision=19 AND numeric_scale=4;"
@@ -402,7 +402,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-06 P103): 1642 passed, 0 failed, 0 skipped
+# expected (post-2026-12-06 P104): 1679 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -478,6 +478,11 @@ pytest tests/invariants -q    # 34 passed (conformance, capacity, balances,
 pytest tests/security -q      # 83 passed, 3 skipped (RLS, tokens, cookies,
                               # posture gates incl. the service-key gate)
 ```
+
+<!-- P104 note: the §7 expected pytest totals sit in the corpus manifest
+(scripts/status_manifest.json) — the closing gate of every sprint updates
+it; the full-suite expected count is backend 1673+ (the P104 batch), see
+§12's expected-output block. -->
 
 (The `DB_NAME` export overrides `apps/backend/.env` — which points at the
 dev database — so the runner targets the pre-initialised `test_ledgersg_dev`
@@ -1553,6 +1558,26 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              to add peppol-ack-sla-sweep], and the subject-access
 #              export's integrity block [the SHA-256 digest anchored in
 #              the DATA_EXPORT audit row]; schema + code ship together)
+#   v1.2.12  → apply v1.2.13 (P104/A+B — the admin-unlock + breach-log
+#              batch: the audit action vocabulary gains
+#              ACCOUNT_UNLOCKED [the core.app_user auth shape, the P101
+#              re-ADD pattern] + PDPA_BREACH_LOGGED/PDPA_BREACH_UPDATED
+#              [on the breach row itself]; append_event's entity
+#              whitelist admits ('core', 'pdpa_breach_log'); the ONE new
+#              table core.pdpa_breach_log [the s26 record surface: the
+#              discovery clock, the five s26A classes, the
+#              significant-scale affected_count, the three-outcome s26B
+#              assessment, the two duty stamps, the OPEN/ASSESSED/CLOSED
+#              lifecycle; §17b-pattern RLS — the domain-object count
+#              moves 34 → 35, the policy count 113 → 117, and
+#              check_docker_health.py's EXPECTED_DOMAIN_OBJECTS moves
+#              with it]; deploy the service layer with it: the
+#              unlock_member_account seam [POST /orgs/{org}/members/
+#              {membership}/unlock/ — the P101 lockout's operator
+#              recourse] + the breach_log_service seam [POST /orgs/{org}/
+#              pdpa/breach-log/ + GET + PATCH — the DPO-operator console]
+#              + the roster's user_locked/user_locked_until fields;
+#              schema + code ship together)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate

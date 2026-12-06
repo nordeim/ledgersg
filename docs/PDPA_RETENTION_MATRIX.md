@@ -26,6 +26,7 @@
 | `core.password_reset_token` / `core.email_verification_token` | the user id + the sha256 token hash (hashed — never raw) | account security (the P101 capabilities) | hashed capability |
 | `invoicing.contact` | name, company_name, legal_name, uen, gst_reg_number, email, phone, fax, website, the four address lines + city/state/postal, peppol_id, notes | the accounting relationship (statutory transactional purpose) + the marketing channel (consent-gated) | the customer/supplier's record |
 | `core.consent_record` | the consent lifecycle rows (purpose/channel/timestamps) tied to a contact | PDPA consent obligation evidence | the consent history itself |
+| `core.pdpa_breach_log` | the s26 breach records: the discovery clock, the s26A class, the affected count, the assessment outcome + the two duty stamps | PDPA breach-notification compliance evidence (the record is KEPT either way — s26's own record-keeping duty) | the DPO-operator's own record |
 | `banking.bank_account` | paynow_type + paynow_id (NRIC-class identifiers) | payment rail (masked on read — the H-04b seam) | PDPA protected identifier |
 | `banking.payment` / `banking.payment_allocation` | amounts, dates, methods tied to a contact | accounting record (statutory) | transaction metadata |
 | `invoicing.document` (+ lines, attachments) | the issued documents' content + the contact reference | accounting record (statutory) | transaction content |
@@ -51,6 +52,7 @@ tables (session machinery, transient).
 | 5 | `core.consent_record` rows | the consent history is itself compliance evidence — retained with the contact; withdrawn rows are records, never deletes | the one-live-consent doctrine + the withdrawal stamp | withdrawn en bloc at erasure (the history row stays, the live state closes) |
 | 6 | `audit.event_log` | **append-only, 5-year retention** (the schema's own doctrine: no UPDATE/DELETE grants) | the §17 RLS + the scoped-INSERT policy | never erased (the immutable trail); the DATA_ERASE row itself carries the redacted field LIST, never the values |
 | 7 | `core.app_user` (the operator's own account) | account lifetime + the P101 account-security records (password_changed_at, lockout state) | the H-05 session revocation at password reset | account deletion is an operator-side runbook act (the org Owner removes the membership; the user row is the login identity) |
+| 7b | `core.pdpa_breach_log` (the s26 records) | **retained at least 5 years** — the assessment record is itself compliance evidence and must survive a not-notifiable conclusion (the PDPA record-keeping duty) | the OPEN/ASSESSED/CLOSED lifecycle (no DELETE policy beyond the org scope); the PDPA_BREACH_LOGGED/UPDATED audit rows | n/a (the record IS the evidence — erasing it would defeat s26's own purpose) |
 
 ## 2b. The statutory financial retention schedule (P103/M-07a — the
 platform-wide rows)
@@ -105,7 +107,15 @@ later-dispute check.
   the Peppol transmissions the operator's own egress allowlist permits
   (the document content the operator sends — A15's AP_URL_ALLOWLIST).
 - **Data breach log**: keep the `audit.event_log` rows for any suspected
-  breach investigation (the immutable trail is the evidence).
+  breach investigation (the immutable trail is the evidence). **P104/B
+  lands the s26 record surface itself**: `core.pdpa_breach_log` + the
+  `POST /orgs/{org_id}/pdpa/breach-log/` DPO-operator console — a
+  suspected breach is logged OPEN at discovery (the s26A classes + the
+  significant-scale `affected_count`, the >= 500 PDPC test), assessed
+  (NOT_NOTIFIABLE / NOTIFIABLE_PDPC / NOTIFIABLE_PDPC_INDIVIDUALS — the
+  s26B decision, PATCH-able with the two duty stamps), and the record
+  is KEPT either way. The platform records the operator's assessment
+  — it does not detect breaches (the honest scope).
 
 ## 4. The standing gates that pin this matrix
 
@@ -113,7 +123,11 @@ later-dispute check.
   matrix names exists in `database_schema.sql`; the purge task's grace
   constant matches the matrix's row 1; the erasure field list matches
   the service's contract.
+- `tests/security/test_pdpa_breach_log_p104.py` — the s26 record
+  surface's contract (the table shape + CHECKs, the log/assess
+  services, the views' gating, the vocabulary + whitelist) + the
+  `pdpa_breach_log` row this matrix carries.
 - `tests/security/test_pdpa_p102.py` — the consent, clearance, export,
   erasure, masking, and purge contracts (the RED-first batch).
 - `tests/security/test_no_schema_doc_drift_p91.py` — the schema-count
-  surfaces (34 objects / 113 policies at v1.2.11).
+  surfaces (35 objects / 117 policies at v1.2.13).

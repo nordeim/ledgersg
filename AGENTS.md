@@ -2,11 +2,50 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-06 — P103 remediated; see the sprint-patterns
+Current Status (2026-12-06 — P104 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P103 was THE IRAS-ACK RECONCILIATION +
-RETENTION-COMPLETION + SCHEMA-HYGIENE BATCH [the audits' M-06/M-07/M-08
-register]: the IRAS/MLR acknowledgment ingest (POST /peppol/acks/ — the
+table for the live numbers. P104 was THE ADMIN-UNLOCK + BREACH-LOG +
+RE-SEND + DOCKER-OPS BATCH [the P103 forward register]: the PDPA s26
+breach-notification log — core.pdpa_breach_log lands at every layer
+(the discovery clock, the five s26A classes, the significant-scale
+affected_count [the >= 500 PDPC test], the three-outcome s26B
+assessment + the two duty stamps, the KEPT-either-way record; the
+PDPA_BREACH_LOGGED/PDPA_BREACH_UPDATED audit words; the DPO-operator
+console POST/GET/PATCH /orgs/{org}/pdpa/breach-log/ [can_manage_org-
+gated write]; the retention matrix's row 7b + the p104 standing gate;
+the platform records the operator's assessment, it does NOT detect
+breaches); the admin unlock console (auth_service.unlock_member_
+account + POST /orgs/{org}/members/{membership}/unlock/ [can_manage_
+users-gated, the ACCOUNT_UNLOCKED audit word, the self-unlock REFUSED
+— the typed self_unlock_refused] + the roster's user_locked/
+user_locked_until fields + the members card's Locked badge + the
+honest Unlock confirm dialog); the web re-send surface (the
+verify-email landing's failed state retires the FALSE "request one
+from your profile" affordance for the honest always-calm inline
+re-send form); the Docker ops completion (the orchestrator's NEW
+`test` subcommand — the contained pytest suite in a throw-away api
+container [DB_NAME=test_ledgersg_dev + DB_USER=ledgersg, the P62
+doctrine + the suite's own posture] + the `shell` subcommand + the
+check_docker_health.py 35-count pin); schema v1.2.13 (35 domain
+objects / 117 policies). Backend **1679** tests passing (0 failed,
+0 skipped), vitest **887**, e2e:full **74/74**, mobile-nav 17/17 —
+the FORTY-SECOND consecutive sprint, no TailwindCSS v4 bug.
+
+**The contained backend stack (the alternative deployment, P93-P98 +
+P104's completion):** `cd apps/backend && ./backend_api_service_docker.sh
+up` boots db (PostgreSQL 16 with BOTH dev databases through the initdb
+hooks) + redis + api + celery + beat — a fully-contained backend
+environment an agent can drive with or without the frontend web app
+(frontend apps/web deliberately excluded; run it natively per
+DEPLOYMENT §9). The turnkey path: `up && seed && smoke` (a working,
+data-carrying API on :8000); the verification path (P104): `test` — the
+whole pytest suite contained in a throw-away api container (DB_NAME=
+test_ledgersg_dev + the superuser posture; no host venv) — and `shell` —
+the interactive bash path into the running api container. The
+orchestrator's `version` subcommand is the stale-volume drift detector.
+Prior —
+P103 was THE IRAS-ACK RECONCILIATION + RETENTION-COMPLETION +
+SCHEMA-HYGIENE BATCH [the audits' M-06/M-07/M-08 register]: the IRAS/MLR acknowledgment ingest (POST /peppol/acks/ — the
 typed references, the idempotent-calm re-ingest, the calm 404, the
 manager gate) + the exception queue (GET /peppol/exception-queue/ — the
 live-derived ACK_OVERDUE / STUCK_TRANSMITTING / REJECTED_UNACTIONED
