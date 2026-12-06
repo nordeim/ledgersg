@@ -412,3 +412,50 @@ def cleanup_old_transmission_logs_task(days: int = 90, org_id: str | None = None
     logger.info(f"Cleaned up {count} stale non-final transmission logs")
 
     return count
+
+
+@shared_task
+def sweep_ack_overdue() -> dict[str, int]:
+    """P103/M-08: the ack-SLA alert producer (the daily sweep).
+
+    The IRAS acknowledgment reconciliation's alert half: every DELIVERED
+    transmission left un-acked past the 3-day SLA is counted per org and
+    logged — the beat log IS the SLA alert surface (the exception queue
+    is the read surface; this sweep is the proactive alert so the
+    operator does not need to poll the queue to learn a submission
+    never reconciled). Seeded by scripts/seed_beat_tasks.py as the
+    peppol-ack-sla-sweep PeriodicTask (daily).
+    """
+    from datetime import timedelta
+
+    from apps.core.models.organisation import Organisation
+    from apps.peppol.models import PeppolTransmissionLog
+    from apps.peppol.services.acknowledgement_service import ACK_SLA_DAYS
+    from common.tenant_context import tenant_context
+
+    sla_floor = timezone.now() - timedelta(days=ACK_SLA_DAYS)
+    orgs_with_overdue = 0
+    total_overdue = 0
+    for org in Organisation.objects.iterator():
+        with tenant_context(str(org.id)):
+            overdue = PeppolTransmissionLog.objects.filter(
+                status="DELIVERED",
+                mlr_received_at__isnull=True,
+                transmitted_at__lt=sla_floor,
+            ).count()
+            if overdue:
+                orgs_with_overdue += 1
+                total_overdue += overdue
+                logger.warning(
+                    "[ack-sla] org %s: %d transmission(s) un-acked past the "
+                    "%d-day SLA — the exception queue carries them",
+                    org.id,
+                    overdue,
+                    ACK_SLA_DAYS,
+                )
+    logger.info(
+        "[ack-sla] sweep complete: %d ack-overdue transmission(s) across %d org(s)",
+        total_overdue,
+        orgs_with_overdue,
+    )
+    return {"orgs": orgs_with_overdue, "ack_overdue": total_overdue}

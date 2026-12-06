@@ -122,3 +122,69 @@ class TestPdpaDocTruthP102:
         assert "test_pdpa_doc_truth_p102" in matrix_md
         assert "test_pdpa_p102" in matrix_md
         assert "test_no_schema_doc_drift_p91" in matrix_md
+
+
+# ---------------------------------------------------------------------------
+# P103/M-07a — the platform-wide rows (the schedule's completion)
+# ---------------------------------------------------------------------------
+
+# the financial/statutory classes the audit's M-07 asked the matrix to
+# schedule (the "platform-wide" per-table retention schedule)
+FINANCIAL_TABLES = (
+    ("journal", "entry"),
+    ("journal", "line"),
+    ("gst", "return"),
+    ("banking", "bank_transaction"),
+    ("coa", "account"),
+    ("gst", "threshold_snapshot"),
+    ("invoicing", "document_line"),
+    ("invoicing", "document_attachment"),
+)
+
+
+class TestThePlatformWideRowsP103:
+    """M-07's remainder: the matrix's §2b (the statutory financial
+    schedule) — every named class's tables exist in the schema and the
+    matrix carries the IRAS floor doctrine for them."""
+
+    def test_the_financial_classes_exist_in_the_schema(self, schema_sql: str):
+        for schema, table in FINANCIAL_TABLES:
+            pattern = (
+                rf"CREATE TABLE\s+(?:IF NOT EXISTS\s+)?{re.escape(schema)}\.{re.escape(table)}\s*\("
+            )
+            assert re.search(pattern, schema_sql), (
+                f"the matrix's financial class ({schema}.{table}) is missing "
+                f"from database_schema.sql"
+            )
+
+    def test_the_matrix_names_the_financial_schedule(self, matrix_md: str):
+        flat = matrix_md
+        assert "statutory financial schedule" in flat.lower() or (
+            "financial retention" in flat.lower()
+        ), "the matrix must carry the platform-wide financial schedule section"
+        for _schema, table in FINANCIAL_TABLES:
+            assert table in flat, f"the matrix must schedule {table} (the platform-wide rows)"
+        # the IRAS floor doctrine generalised to the financial classes
+        assert "5 years after the year of transaction" in flat
+
+    def test_the_matrix_names_the_ack_sla(self, matrix_md: str):
+        """M-08's operator surface: the transmission-log evidence row
+        carries the ack-SLA reconciliation duty."""
+        assert "peppol-ack-sla-sweep" in matrix_md or "ACK_OVERDUE" in matrix_md, (
+            "the matrix's transmission evidence row must name the ack-SLA "
+            "reconciliation (the P103 addendum)"
+        )
+
+    def test_the_export_digest_is_pinned(self, matrix_md: str, pdpa_service: str = None):
+        """M-07b: the tamper-evidence row — the digest anchored in the
+        audit trail."""
+        service = (BACKEND_ROOT / "apps" / "core" / "services" / "pdpa_service.py").read_text(
+            encoding="utf-8"
+        )
+        assert "sha256" in service.lower(), (
+            "the subject-access service must digest the export (M-07b)"
+        )
+        assert "integrity" in service.lower()
+        assert "digest" in matrix_md.lower(), (
+            "the matrix must document the tamper-evidence anchor (M-07b)"
+        )

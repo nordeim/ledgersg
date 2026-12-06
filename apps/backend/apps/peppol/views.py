@@ -223,3 +223,68 @@ class PeppolSettingsView(APIView):
                 {"error": {"code": "not_found", "message": "Organisation not found"}},
                 status=status.HTTP_404_NOT_FOUND,
             )
+
+
+class PeppolAckIngestView(APIView):
+    """P103/M-08 — POST: the IRAS/MLR acknowledgment ingest.
+
+    The operational half of the InvoiceNow mandate: the ack the
+    operator's AP relay (or an agent driving the API) posts reconciles
+    the transmission — the MLR stamp, the IRAS reference column's
+    first writer, the status transition, the PEPPOL_ACK audit row.
+    Idempotent-calm on the re-ingest; the calm 404 on the unknown
+    reference (no enumeration of what was transmitted).
+
+    Manager-gated (the PeppolSettingsView.PATCH precedent: a typed
+    operator surface, not a stranger-facing flood vector — no rate
+    knob by design).
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember, CanManageOrg]
+
+    @wrap_response
+    def post(self, request, org_id: str) -> Response:
+        from uuid import UUID
+
+        from apps.peppol.serializers import PeppolAckSerializer
+        from apps.peppol.services.acknowledgement_service import AcknowledgementService
+
+        serializer = PeppolAckSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        result = AcknowledgementService.ingest_ack(
+            UUID(str(org_id)),
+            decision=data["decision"],
+            user_id=request.user.id,
+            peppol_message_id=str(data.get("peppol_message_id"))
+            if data.get("peppol_message_id")
+            else None,
+            iras_submission_id=data.get("iras_submission_id") or None,
+            mlr_status=data.get("mlr_status", ""),
+            reason=data.get("reason", ""),
+        )
+        return Response(result)
+
+
+class PeppolExceptionQueueView(APIView):
+    """P103/M-08 — GET: the unreconciled exception queue.
+
+    The live-derived reconciliation surface: ACK_OVERDUE (DELIVERED,
+    un-acked, past the 3-day SLA), STUCK_TRANSMITTING (in-flight past
+    24h), REJECTED_UNACTIONED (an AP-level reject with no ack row).
+    Every entry carries its age; the floors ride the envelope (the
+    operator's SLA posture is visible in the response itself).
+    Member-readable (the P7 read doctrine).
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember]
+
+    @wrap_response
+    def get(self, request, org_id: str) -> Response:
+        from uuid import UUID
+
+        from apps.peppol.services.acknowledgement_service import AcknowledgementService
+
+        return Response(AcknowledgementService.exception_queue(UUID(str(org_id))))

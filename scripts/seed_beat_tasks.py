@@ -92,6 +92,16 @@ THE_TASKS = [
         "docs/PDPA_RETENTION_MATRIX.md; the SECURITY DEFINER "
         "core.purge_expired_pdpa_tokens is the only DELETE path).",
     ),
+    (
+        "peppol-ack-sla-sweep",
+        "apps.peppol.tasks.sweep_ack_overdue",
+        24 * 60,
+        "minutes",
+        "P103/M-08: the IRAS-ack SLA alert — DELIVERED transmissions "
+        "left un-acked past the 3-day floor are counted per org daily "
+        "and logged (the beat log is the alert surface; the exception "
+        "queue at /peppol/exception-queue/ is the read surface).",
+    ),
 ]
 
 

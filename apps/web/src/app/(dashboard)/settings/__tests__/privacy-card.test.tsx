@@ -113,3 +113,49 @@ describe("PrivacyCard — the permission gate", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+/**
+ * P103/M-07b — the integrity block: the export result shows the SHA-256
+ * digest line (the tamper-evidence anchor the backend lands in the
+ * append-only DATA_EXPORT audit row). The digest renders as an
+ * aria-labelled line; a report without the block (the pre-P103 shape)
+ * degrades gracefully.
+ */
+describe("PrivacyCard — the export's integrity digest", () => {
+  it("renders the SHA-256 digest line when the report carries it", async () => {
+    const user = userEvent.setup();
+    subjectAccessMock.mockResolvedValue({
+      ...reportFixture,
+      integrity: {
+        algorithm: "sha256",
+        digest: "a3f5c9e21b7d40f8a3c6e5b1d9f2a8c7e4b6d1f3a9c2e5b7d1f4a8c3e6b9d2f5",
+        payload: "subjects",
+      },
+    });
+    render(<PrivacyCard orgId="org-1" />);
+
+    await user.type(screen.getByRole("textbox", { name: /individual's email/i }), "billing@marina.example.sg");
+    await user.click(screen.getByRole("button", { name: /^export$/i }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText(/the export's integrity digest/i)
+      ).toBeInTheDocument()
+    );
+    expect(screen.getByLabelText(/the export's integrity digest/i)).toHaveTextContent(
+      /sha-256 a3f5c9e21b7d40f8/i
+    );
+  });
+
+  it("degrades gracefully when the integrity block is absent", async () => {
+    const user = userEvent.setup();
+    subjectAccessMock.mockResolvedValue(reportFixture); // no integrity block
+    render(<PrivacyCard orgId="org-1" />);
+
+    await user.type(screen.getByRole("textbox", { name: /individual's email/i }), "billing@marina.example.sg");
+    await user.click(screen.getByRole("button", { name: /^export$/i }));
+
+    await waitFor(() => expect(screen.getByText(/1 subject$/)).toBeInTheDocument());
+    expect(screen.queryByLabelText(/the export's integrity digest/i)).not.toBeInTheDocument();
+  });
+});

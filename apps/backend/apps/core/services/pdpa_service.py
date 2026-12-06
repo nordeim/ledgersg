@@ -31,6 +31,8 @@ The M-03 remediation's service layer (database_schema.sql §21, v1.2.11):
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import TYPE_CHECKING
 
 from django.db import transaction
@@ -65,6 +67,20 @@ ERASE_PII_FIELDS = (
 
 _PURPOSES = {"MARKETING"}
 _CHANNELS = {"EMAIL", "SMS", "PHONE"}
+
+# P103/M-07b: the export's tamper-evidence anchor — the canonical JSON of
+# the subjects list, digested with SHA-256. The digest rides the response
+# (the receiver can re-derive it) and the DATA_EXPORT audit row (the
+# append-only 5-year trail IS the tamper evidence).
+_INTEGRITY_ALGORITHM = "sha256"
+
+
+def _canonical_subjects_json(subjects) -> str:
+    return json.dumps(subjects, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _digest_subjects(subjects) -> str:
+    return hashlib.sha256(_canonical_subjects_json(subjects).encode("utf-8")).hexdigest()
 
 
 class ConsentService:
@@ -203,6 +219,15 @@ class SubjectAccessService:
     """The access + portability surface (the subject-access export)."""
 
     @staticmethod
+    def verify_subject_access_export(subjects, digest: str) -> bool:
+        """P103/M-07b — the later-dispute verification: re-derive the
+        digest of a payload and compare it with the digest the export
+        carried (and the one anchored in the DATA_EXPORT audit row).
+        A tampered payload fails; a truthful one re-derives identically.
+        """
+        return digest == _digest_subjects(subjects)
+
+    @staticmethod
     def subject_access_report(org_id: UUID, *, email: str, user_id: UUID | None) -> dict:
         """The individual's holdings, ALWAYS-CALM.
 
@@ -257,19 +282,38 @@ class SubjectAccessService:
                     "payments": payments,
                 }
             )
+        # P103/M-07b: the digest of the COMPLETE export (the subjects list
+        # is fully built here) — anchored in every matched contact's
+        # DATA_EXPORT row + the response's integrity block.
+        digest = _digest_subjects(subjects)
+        for contact in contacts:
             _emit_pdpa_audit(
                 user_id=user_id,
                 action="DATA_EXPORT",
                 entity_schema="invoicing",
                 entity_table="contact",
                 entity_id=contact.id,
-                new_data={"fields": _profile_field_names()},
+                new_data={
+                    "fields": _profile_field_names(),
+                    # P103/M-07b: the digest anchored in the append-only
+                    # trail — the tamper evidence for this export.
+                    "algorithm": _INTEGRITY_ALGORITHM,
+                    "digest": digest,
+                },
             )
         return {
             "email": email,
             "generated_at": timezone.now().isoformat(),
             "count": len(subjects),
             "subjects": subjects,
+            # P103/M-07b: the integrity block — the receiver re-derives
+            # the SHA-256 of the canonical subjects JSON; the same digest
+            # is anchored in the DATA_EXPORT audit row.
+            "integrity": {
+                "algorithm": _INTEGRITY_ALGORITHM,
+                "digest": digest,
+                "payload": "subjects",
+            },
         }
 
 

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.11                                                      ║
+-- ║   Version:    1.2.12                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1622,7 +1622,11 @@ CREATE TABLE audit.event_log (
             -- P102/M-03 (v1.2.11): the PDPA vocabulary — the consent
             -- lifecycle and the subject-rights events on the entity-bearing
             -- shapes (consent_record / contact), additive.
-            'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE'
+            'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE',
+            -- P103/M-08 (v1.2.12): the InvoiceNow reconciliation word —
+            -- the IRAS/MLR acknowledgment ingested on the transmission
+            -- log's own org-bearing row (additive).
+            'PEPPOL_ACK'
         )),
     entity_schema       VARCHAR(30) NOT NULL,              -- 'invoicing', 'journal', 'gst', etc.
     entity_table        VARCHAR(50) NOT NULL,              -- 'document', 'entry', 'return', etc.
@@ -2650,22 +2654,13 @@ BEGIN
     END LOOP;
 END $$;
 
--- Special case: core.organisation needs its own policy
--- User can see the org record matching their session org_id
--- (using 'id' instead of 'org_id' since organisation IS the tenant root)
-DROP POLICY IF EXISTS rls_select_organisation ON core.organisation;
-DROP POLICY IF EXISTS rls_insert_organisation ON core.organisation;
-DROP POLICY IF EXISTS rls_update_organisation ON core.organisation;
-DROP POLICY IF EXISTS rls_delete_organisation ON core.organisation;
-
-CREATE POLICY rls_select_organisation ON core.organisation
-    FOR SELECT USING (id = core.current_org_id());
-CREATE POLICY rls_insert_organisation ON core.organisation
-    FOR INSERT WITH CHECK (TRUE);  -- Org creation happens before session context exists
-CREATE POLICY rls_update_organisation ON core.organisation
-    FOR UPDATE USING (id = core.current_org_id());
-CREATE POLICY rls_delete_organisation ON core.organisation
-    FOR DELETE USING (id = core.current_org_id());
+-- Special case: core.organisation — the tenant root (id, not org_id).
+-- P103/M-06: this block previously created the unhardened four-policy
+-- set that §17 immediately dropped and recreated in the P95/A04
+-- hardened form (last-writer-wins made this block dead weight on
+-- every fresh load — the audit's M-06 dead-DDL class). The single
+-- source for core.organisation's four policies is §17's block; the
+-- RLS enable/force for the root lives in §17 too.
 
 -- Global reference tables: no RLS needed
 -- core.currency, coa.account_type, coa.account_sub_type (true globals).
@@ -4105,20 +4100,14 @@ ALTER FUNCTION audit.log_change() SET search_path = pg_catalog, audit, public;
 --       AND policyname='rls_insert_event_log';
 --   -- expected: ((org_id IS NULL AND (current_org_id() IS NULL)) OR
 --   --            (org_id = current_org_id()))  — the pg_policies rendering
-
-DROP POLICY IF EXISTS rls_select_event_log ON audit.event_log;
-DROP POLICY IF EXISTS rls_insert_event_log ON audit.event_log;
-
-CREATE POLICY rls_select_event_log ON audit.event_log
-    FOR SELECT USING (
-        org_id = core.current_org_id()
-        OR (org_id IS NULL AND core.current_org_id() IS NULL)
-    );
-CREATE POLICY rls_insert_event_log ON audit.event_log
-    FOR INSERT WITH CHECK (
-        (org_id IS NULL AND core.current_org_id() IS NULL)
-        OR org_id = core.current_org_id()
-    );
+--
+-- P103/M-06: the byte-identical DROP+CREATE pair that lived here is
+-- REMOVED — §17f's fresh-load form is the single source of both the
+-- SELECT and the INSERT policy (this section is now the rationale
+-- documentation; §19 still drops the INSERT policy and replaces the
+-- write path with the SECURITY DEFINER writer — the documented
+-- lifecycle). The single-source gate:
+-- apps/backend/tests/security/test_schema_rls_generator_drift_p103.py.
 
 
 -- ============================================================================
@@ -4282,7 +4271,12 @@ BEGIN
             -- contact itself. Both carry org_id on their own row (the
             -- org derivation stays a live whitelisted subject).
             ('core', 'consent_record'),
-            ('invoicing', 'contact')
+            ('invoicing', 'contact'),
+            -- P103/M-08 (v1.2.12): the InvoiceNow reconciliation entity —
+            -- the transmission log's own org-bearing row is the
+            -- PEPPOL_ACK emission's org source (the P96 live-row
+            -- doctrine; the log carries org_id on its own row).
+            ('gst', 'peppol_transmission_log')
         ) THEN
             RAISE EXCEPTION 'audit append: %.% is not an emission-whitelisted table',
                 v_src_schema, v_src_table
@@ -4557,7 +4551,8 @@ ALTER TABLE audit.event_log
         'REVERSE', 'FILE', 'SEND', 'RECONCILE', 'LOGIN',
         'LOGOUT', 'EXPORT', 'IMPORT', 'SETTINGS_CHANGE',
         'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED',
-        'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE'
+        'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE',
+        'PEPPOL_ACK'
     ));
 
 -- ============================================================================
@@ -4710,11 +4705,39 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- (fresh installs get the extended CHECK inline in the CREATE TABLE
 -- above; the pre-v1.2.11 database carries the v1.2.10 17-word list, so
 -- the drop list covers both constraint names as before).
+-- P103c (same path, v1.2.12): the list gains PEPPOL_ACK — the shared
+-- re-add block above carries the ACCUMULATED vocabulary (the single
+-- upgrade source; the drift gate pins it equal to §9's fresh-load form).
 -- ──────────────────────────────────────────────
 
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.12 (2026-12-06) — the P103 IRAS-ack + retention-completion batch
+-- ---------------------------------------------------------------------------
+-- M-06 (the independent audit's "schema repeats policy sections")
+-- remediated: the two dead duplicate policy blocks are REMOVED — §12's
+-- organisation special-case (superseded by §17's hardened P95/A04 set;
+-- last-writer-wins made it dead weight on every fresh load) and §18's
+-- byte-identical re-creation of §17f's event_log SELECT+INSERT pair
+-- (the section stays as the scoping rationale; §19's writer lifecycle
+-- unchanged). The single-source standing gate pins it:
+-- tests/security/test_schema_rls_generator_drift_p103.py (one CREATE
+-- POLICY per (name, table); the §12 generator's list disjoint from the
+-- hand-written targets; every live org_id table enabled+forced+policed;
+-- the two action-CHECK word lists equal). NO end-state change: a fresh
+-- load lands the same 34 domain objects / 113 policies as v1.2.11.
+-- M-07/M-08 (the same sprint): the audit action vocabulary admits
+-- PEPPOL_ACK (the IRAS/MLR acknowledgment ingested on
+-- gst.peppol_transmission_log's own org-bearing row — the P96 live-row
+-- doctrine; the append_event entity whitelist gains the table) and
+-- the subject-access export gains the hash-anchored integrity block
+-- (sha256 of the canonical subjects JSON, anchored in the DATA_EXPORT
+-- audit row — the tamper-evidence the audit named).
+--
+-- Applied as the in-place edits above (idempotent; a v1.2.11 host
+-- re-runs the P101c re-add block + the append_event re-definition).
 
 -- v1.2.11 (2026-12-06) — the P102 PDPA batch
 -- ---------------------------------------------------------------------------
@@ -4982,5 +5005,5 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.5 — PostgreSQL 16 Database Initialization                  ║
+-- ║  LedgerSG v1.2.12 — PostgreSQL 16 Database Initialization                 ║
 -- ╚══════════════════════════════════════════════════════════════════════════════╝

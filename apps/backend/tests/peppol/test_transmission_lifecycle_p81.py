@@ -216,6 +216,8 @@ class TestBeatTaskSeeding:
                     "peppol-overdue-sweep",
                     # P102/M-03: the retention purge joins the seeded set
                     "pdpa-token-purge",
+                    # P103/M-08: the IRAS-ack SLA alert joins the seeded set
+                    "peppol-ack-sla-sweep",
                 )
             ).values_list("name", flat=True)
         )
@@ -224,7 +226,8 @@ class TestBeatTaskSeeding:
             "peppol-transmission-cleanup",
             "peppol-overdue-sweep",
             "pdpa-token-purge",
-        }, f"the four housekeeping rows must be seeded (got {names})"
-        assert created_first == 4 and created_second == 0, (
+            "peppol-ack-sla-sweep",
+        }, f"the five housekeeping rows must be seeded (got {names})"
+        assert created_first == 5 and created_second == 0, (
             "the second run must create nothing (idempotence)"
         )

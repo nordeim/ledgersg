@@ -19,6 +19,11 @@ import { useSubjectAccess, type SubjectAccessReport } from "@/hooks/use-pdpa";
  * (machine-readable JSON, the portability copy). can_export_data-gated;
  * the request is a POST (the identifier never lands in a URL); a
  * stranger's email is always-calm 200 with an empty subject set.
+ *
+ * P103/M-07b — the integrity block: the export result shows the
+ * SHA-256 digest (the tamper-evidence anchor the backend also lands in
+ * the append-only DATA_EXPORT audit row — a later dispute re-derives
+ * it from the payload).
  */
 export function PrivacyCard({ orgId }: { orgId: string | null }) {
   const { hasPermission } = useAuth();
@@ -142,6 +147,14 @@ export function PrivacyCard({ orgId }: { orgId: string | null }) {
                     JSON
                   </Button>
                 </div>
+                {report.integrity && (
+                  <p
+                    className="text-xs text-text-muted break-all"
+                    aria-label="The export's integrity digest"
+                  >
+                    Integrity: SHA-256 {report.integrity.digest}
+                  </p>
+                )}
                 <pre
                   className="text-xs text-text-secondary max-h-40 overflow-auto"
                   aria-label="The subject-access report preview"

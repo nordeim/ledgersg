@@ -40,6 +40,14 @@ export interface SubjectAccessReport {
     documents: Array<Record<string, unknown>>;
     payments: Array<Record<string, unknown>>;
   }>;
+  /** P103/M-07b: the tamper-evidence anchor — the SHA-256 digest of the
+   * canonical JSON of the subjects list (the same digest is anchored in
+   * the append-only DATA_EXPORT audit row). */
+  integrity: {
+    algorithm: "sha256";
+    digest: string;
+    payload: "subjects";
+  };
 }
 
 /** The consent history for a contact (live first, then closed). */
