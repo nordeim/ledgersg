@@ -1,10 +1,69 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.102.0
+> **Version**: 2.103.0
 > **Last Updated**: 2026-12-06
-> **Status**: P105 Remediated 🟢 (the P105 headline — THE
-> DPO-WEB-CONSOLE + AUDIT-LOG-READ + USER-SESSION-READ BATCH [the P104
+> **Status**: P106 Remediated 🟢 (the P106 headline — THE
+> GL-TRUTH + PEPPOL-IDENTITY + AUDIT-DIFF + CLOUD-COMPLETION BATCH [the
+> two 2026-12-06 independent audits' validated register]: NO schema
+> table/policy change [v1.2.14 — the audit-trail diff batch: audit.
+> append_event now computes the changed-field diff from its old/new
+> payloads — the SECURITY DEFINER writer's INSERT omitted the column
+> and the column had NO default, so every service-level emission landed
+> changed_fields NULL (the P105 session counted 246 live rows) — and
+> the column gains DEFAULT '{}' NOT NULL through the idempotent P106c
+> block (35 objects / 117 policies UNCHANGED)] + the GL↔F5 posting
+> truth [audit 1's H-01/H-02, Verified-by-execution: the journal
+> posting splits the GST legs by tax-code claimability — RC lines post
+> BOTH sides (Dr 1600 claimable / Dr expense non-claimable / Cr 2600
+> the full RC self-charge) with AP NET-ONLY (the overseas supplier
+> never charged the GST); blocked/denied input GST capitalises into
+> the line's expense cost, never the 1600 asset; the standing
+> GL↔F5 reconciliation invariant pins ∑GL(1600) == Box 7 · ∑GL(2600)
+> == Box 6 · ∑GL(1600)−∑GL(2600) == −Box 8 · AP-net · Box 13 excludes
+> RC purchases (audit 1's M-01 — a purchase is not revenue)] + the
+> Peppol participant identity [audit 1's M-05, both defects: the
+> operator-precedence discard fixed with the parenthesised derivation;
+> the UEN fallback renders IMDA's 0195:SGUEN<UEN> form, re-verified
+> against Peppol Directory/SAP this session; the generator's ProfileID
+> is a server-side pin, never the caller's dict (audit 2's H-02 cheap
+> half)] + the small hardening set [the CSP-report view's 8 KB body
+> cap + the whitelisted log subset (L-01); the bodyless 204 on the
+> org deactivate (L-02); the PDF heading map — the raw enum never
+> renders on a statutory document (L-03); the journal serializer's
+> EXACT balance contract aligned to the v1.2.7 DB boundary (audit 2's
+> H-04 part 1)] + the Docker cloud completion [the api port binds
+> loopback by default with the LEDGERSG_DOCKER_API_BIND cloud knob
+> (L-04); LEDGERSG_API_URL drives seed/smoke/health so an off-host
+> agent operates a cloud stack; the health check proves the
+> ledgersg_app least-privilege posture IN-container + pins the
+> 117-policy count] + the rotation soak [audit 2's H-06: the rotation
+> chain is tracked end-to-end, the password-change bulk revoke kills
+> every rotated session] + the F-0 env-coupling find [the documented
+> 'blank = unset' RATELIMIT_IP_META_KEY contract now honoured by the
+> settings — a fresh .env built from the example no longer trips the
+> P101 default-keying gate]; backend **1748** ×2 · vitest 905 ·
+> e2e:full 74/74 · mobile-nav 17/17 — the FORTY-FOURTH consecutive
+> sprint, no TailwindCSS v4 bug].
+>
+> **The contained backend stack (the alternative deployment, P93-P98 +
+> P104's completion + P106's cloud pair):** `cd apps/backend &&
+> ./backend_api_service_docker.sh up` boots db (PostgreSQL 16 with BOTH
+> dev databases through the initdb hooks) + redis + api + celery +
+> beat — a fully-contained backend environment an agent can drive with
+> or without the frontend web app (frontend apps/web deliberately
+> excluded; run it natively per DEPLOYMENT §9). The turnkey path: `up
+> && seed && smoke` (a working, data-carrying API on :8000); the
+> verification path (P104): `test` — the whole pytest suite contained
+> in a throw-away api container (DB_NAME=test_ledgersg_dev + the
+> superuser posture; no host venv) — and `shell` — the interactive
+> bash path into the running api container. The orchestrator's
+> `version` subcommand is the stale-volume drift detector. The cloud
+> path (P106): LEDGERSG_DOCKER_API_BIND=0.0.0.0 publishes :8000
+> off-host (TLS-fronted per DEPLOYMENT §12.2) and
+> LEDGERSG_API_URL=http://<host>:8000 drives seed/smoke/health
+> remotely. Prior —
+> P105 (THE DPO-WEB-CONSOLE + AUDIT-LOG-READ + USER-SESSION-READ BATCH [the P104
 > forward register]: NO schema change (v1.2.13 stays — 35 domain
 > objects / 117 policies; all three surfaces read existing
 > infrastructure) — the audit-log read surface lands as the FIRST

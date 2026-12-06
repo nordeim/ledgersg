@@ -6,23 +6,26 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-01, session 148 / P64)** was re-verified on
-a FULLY-RECYCLED fresh sandbox — the sixth and deepest recycle class
-since P49 (the clone, the venv, node_modules, Redis AND the PG
-binaries + data dir were all taken) — so the §1–§11 path ran
-end-to-end from nothing: the rootless PG 17 install, the roles + both
-databases + the v1.2.3 schema load (30 domain tables + 47
-NUMERIC(19,4) columns, exact), Redis 8.0.2 rootless, the venv +
-npm ci + chromium-1208, the daemonised stack (:8000, :8001 as
-ledgersg_app, :3000), the §9 bootstrap, `make substrate-reset` →
-the canonical 12/0/aged 1417.00. The P64 headline: the audit-log
-INSERT policy scoping (the §18 block — the WITH CHECK (TRUE)
-forgery surface closed, proven live as ledgersg_app; plus the
-second face: the ORM's INSERT ... RETURNING read is governed by the
-SELECT policy, so pre-org LOGIN/LOGOUT rows never landed in
-production — the SELECT NULL branch restores them). The prior
-revision preambles moved to §16 (the appendix at the end — the
-history is preserved verbatim; the guide now leads the document).
+**This revision (2026-12-06, session 233 / P106)** was re-verified on
+a FULL-WIPE fresh sandbox (the clone, the PG binaries + data dir,
+Redis, the venv and node_modules were all taken by the recycle) — the
+§1–§11 path ran end-to-end from nothing: the rootless PG 17 install
+(`docs/setup_pg_z.sh`), the roles + BOTH databases + the v1.2.14
+schema load (35 domain objects / 117 policies, exact), Redis 7.2.5
+rootless, the venv + npm install + chromium-1208, the daemonised
+stack (:8000 dev, :8001 as ledgersg_app, :3000 web), the §9
+bootstrap substrate (login 200), and the full gate matrix (backend
+1748 ×2 · vitest 905/905 · e2e:full 74/74 · rls_smoke 13/13 · the
+mobile-nav live walk). The P106 headline: the two 2026-12-06
+independent audits' validated register — the GL↔F5 posting truth (RC
+self-charges post both sides with AP net-only; blocked input tax
+capitalises into cost), the Peppol 0195:SGUEN participant identity,
+the audit-trail diff at the append_event source (schema v1.2.14), the
+exact-balance serializer contract, and the Docker cloud pair
+(`LEDGERSG_DOCKER_API_BIND` + `LEDGERSG_API_URL` — see the §12.4
+contained-stack alternative). The prior revision preambles live in
+§16 (the appendix at the end — the history is preserved verbatim;
+the guide now leads the document).
 
 ---
 
@@ -239,15 +242,19 @@ psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev     -f database_schema.sql
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 ```
 
-Verify (a fresh v1.2.11 load carries 33 domain tables + 1 view in the
-seven domain schemas this query counts = 34 (the P89 §20
+Verify (a fresh v1.2.14 load carries 34 domain tables + 1 view in the
+seven domain schemas this query counts = 35 — the P89
 core.email_invitation, the P101 password_reset_token /
-email_verification_token, and the P102 core.consent_record are the
-30th–33rd tables); the token-blacklist (§15b)
-and Django framework tables (§15c) live in `public` and are NOT counted
-here — the count is 34 on any schema-load-only host. A database that
-ever ran `manage.py migrate` historically carries extra legacy rows in
-`core` and counts higher; only the 33 are required. Money at 19,4):
+email_verification_token, the P102 core.consent_record and the P104
+core.pdpa_breach_log are the 31st–34th tables; the P106 batch adds NO
+table and NO policy: 117 policies, unchanged); the token-blacklist
+(§15b) and Django framework tables (§15c) live in `public` and are NOT
+counted here — the count is 35 on any schema-load-only host. A database
+that ever ran `manage.py migrate` historically carries extra legacy
+rows in `core` and counts higher; only the 34 are required. Money at
+19,4). The P106c block is idempotent — re-running the whole file on a
+v1.2.13 host applies the append_event diff contract in place (the
+documented §13 upgrade path):
 
 ```bash
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
@@ -402,7 +409,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-06 P105): 1704 passed, 0 failed, 0 skipped
+# expected (post-2026-12-06 P106): 1748 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1319,7 +1326,7 @@ Django's default SMTP backend with no host. Configure an SMTP relay via
 (extend `config/settings/production.py` when you wire them) — or leave
 email tasks unwired and rely on the UI/Peppol channels.
 
-### Optional: the Docker route (the contained backend stack — P93/P94/P95/P98)
+### Optional: the Docker route (the contained backend stack — P93–P98 + P104 + P106's cloud pair)
 
 `apps/backend/Dockerfile` + `apps/backend/docker-compose.yml` +
 `apps/backend/backend_api_service_docker.sh` ship the CONTAINED backend
@@ -1361,6 +1368,35 @@ cd apps/backend                            # the compose file lives here, not at
 **The turnkey AI-agent path (P98):** `up && seed && smoke` — a
 fully-working, data-carrying API on `:8000` that an agent (or the web
 frontend) can drive with or without any host-side tooling.
+
+**The cloud path (P106):** the stack is now a seamless CLOUD deployment
+for every backend service:
+
+```bash
+# ON THE CLOUD HOST (a fresh VM with docker + a git clone):
+cd apps/backend
+LEDGERSG_DOCKER_API_BIND=0.0.0.0 ./backend_api_service_docker.sh up
+./backend_api_service_docker.sh seed && ./backend_api_service_docker.sh smoke
+# → the api publishes :8000 on every interface (db/redis stay loopback-only);
+#   front it with TLS/reverse proxy per §12.2 — the published port itself is
+#   plain HTTP.
+
+# FROM ANY OTHER MACHINE (the off-host agent/operator):
+LEDGERSG_API_URL=http://<cloud-host>:8000 ./backend_api_service_docker.sh smoke
+LEDGERSG_API_URL=http://<cloud-host>:8000 ./backend_api_service_docker.sh seed
+LEDGERSG_API_URL=http://<cloud-host>:8000 ./backend_api_service_docker.sh health
+# → the agent-facing commands drive the PUBLISHED endpoint — operate the
+#   remote stack without editing the script.
+```
+
+The P106 additions the stack proves about itself: the health check's
+both-databases probe pins the **policy count (117)** beside the domain
+objects (35), and a NEW in-container probe proves the **least-privilege
+serving posture** (the `ledgersg_app` role connects; `rolsuper` is
+false, so FORCE RLS applies to every query the serving containers
+issue); `02-test-db.sh` echoes the policy count with the schema
+version (the stale-volume drift pair). The `test`/`shell` verification
+entries (P104) and the `version` drift detector (P102) are unchanged.
 
 Every service carries `restart: unless-stopped` (P94) — a crash or a
 host reboot no longer leaves the stack down; a deliberate `down` sticks.
@@ -1577,6 +1613,23 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              recourse] + the breach_log_service seam [POST /orgs/{org}/
 #              pdpa/breach-log/ + GET + PATCH — the DPO-operator console]
 #              + the roster's user_locked/user_locked_until fields;
+#              schema + code ship together)
+#   v1.2.13  → apply v1.2.14 (P106 — the audit-trail diff batch: NO new
+#              tables, NO new policies [the counts stay 35 objects /
+#              117 policies; check_docker_health.py's
+#              EXPECTED_DOMAIN_OBJECTS unchanged — the P106 probe ADDS
+#              the 117-policy pin and the app-role posture check]; the
+#              append_event re-definition computes the changed-field
+#              diff from its old/new payloads [CREATE OR REPLACE]; the
+#              P106c block backfills changed_fields NULL → '{}' then
+#              sets DEFAULT '{}' + NOT NULL [every statement idempotent —
+#              the whole-file re-run is the documented path]; deploy
+#              the service layer with it: the journal posting split
+#              [RC lines post both GST sides with AP net-only; blocked
+#              input tax capitalises into the expense cost — the
+#              GL↔F5 reconciliation invariant], the F5 Box 13 RC
+#              exclusion, the Peppol SGUEN participant-ID derivation,
+#              and the journal serializer's EXACT balance contract;
 #              schema + code ship together)
 cd ../web && npm install
 npm run build:server       # cold build for production

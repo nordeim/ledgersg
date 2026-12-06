@@ -2,10 +2,93 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-06 — P105 remediated; see the sprint-patterns
+Current Status (2026-12-06 — P106 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P105 was THE DPO-WEB-CONSOLE + AUDIT-LOG-READ
-+ USER-SESSION-READ BATCH [the P104 forward register]: the audit-log read
+table for the live numbers. P106 was THE GL-TRUTH + PEPPOL-IDENTITY +
+AUDIT-DIFF + CLOUD-COMPLETION BATCH [the two 2026-12-06 independent
+audits' validated register]: the GL↔F5 posting truth [audit 1's
+H-01/H-02, both Verified-by-execution in the audit's own probe and
+confirmed by code read this session — the journal posting splits the
+GST legs by tax-code claimability: RC lines post BOTH sides (Dr 1600
+claimable / Dr expense non-claimable / Cr 2600 the full RC
+self-charge) with AP NET-ONLY (the overseas supplier never charged
+the GST — the pre-P106 posting credited the supplier 1,090 for a
+1,000 net purchase and posted NOTHING to GST Output while F5 Box 6
+carried the 90); blocked/denied input GST (BL/TX-E) capitalises into
+the line's expense cost, never the 1600 asset (the pre-P106 posting
+claimed it back from IRAS); F5 Box 13 stops feeding reverse-charged
+PURCHASES (a purchase is not revenue — audit 1's M-01); the standing
+GL↔F5 reconciliation invariant (tests/invariants/
+test_gl_f5_reconciliation_p106.py — the audit's Appendix-A probe made
+permanent: ∑GL(1600) == Box 7 · ∑GL(2600) == Box 6 ·
+∑GL(1600)−∑GL(2600) == −Box 8 · AP-net · the blocked GST lands in the
+expense)] + the Peppol participant identity [audit 1's M-05, both
+defects: the operator-precedence discard (an explicit participant ID
+with an empty UEN derived None — the ID silently dropped) fixed with
+the parenthesised derivation; the UEN fallback renders IMDA's
+0195:SGUEN<UEN> form (re-verified against Peppol Directory/SAP guides
+this session); the reference sites (schema comment, adapter/contact
+docstrings) aligned; the generator's ProfileID is a server-side pin,
+never the caller's dict — audit 2's H-02 cheap half] + the audit-trail
+diff completion [audit 2's H-05, root-caused this session: the SQL
+trigger ALWAYS computed the diff; the NULL rows came from
+audit.append_event — the SECURITY DEFINER writer every
+service-level emission rides — whose INSERT omitted changed_fields
+entirely (and the column carried no default): schema v1.2.14 — the
+writer computes the diff from its old/new payloads (the trigger's own
+semantics; single-sided payloads land '{}'), the column gains DEFAULT
+'{}' NOT NULL through the idempotent P106c block (backfill + ALTERs),
+the NULL class is structurally impossible; NO table/policy change —
+35 objects / 117 policies UNCHANGED] + the small hardening set [the
+CSP-report view's 8 KB body cap + the whitelisted log subset, never
+the raw attacker payload (L-01); the bodyless 204 on the org
+deactivate — RFC 9110 (L-02); the PDF heading map — TAX INVOICE / TAX
+CREDIT NOTE / TAX DEBIT NOTE, the raw enum never renders (L-03); the
+journal serializer's EXACT balance contract aligned to the v1.2.7
+DB boundary — the 0.0001 tolerance waved a subquantum imbalance into
+a 500-class COMMIT failure (audit 2's H-04 part 1); the posted-header
+freeze registered forward] + the rotation soak [audit 2's H-06: the
+rotation chain is tracked end-to-end, the password-change bulk revoke
+kills every rotated session, revoke-during-rotation is precise] + the
+F-0 session find [the documented 'blank = unset' RATELIMIT_IP_META_KEY
+contract now honoured by base.py (or None) — a fresh .env built from
+.env.example through the sandbox skill's own documented path no longer
+trips the P101 default-keying gate] + the Docker cloud completion
+[audit 1's L-04 + the operator's cloud register: the api port binds
+loopback by default with the LEDGERSG_DOCKER_API_BIND cloud knob;
+LEDGERSG_API_URL drives seed/smoke/health (an off-host agent operates
+a cloud stack); check_docker_health.py proves the ledgersg_app
+least-privilege posture IN-container (rolsuper=false, FORCE RLS
+applies) + pins the 117-policy count beside the 35 objects;
+02-test-db.sh echoes the policy count (the drift pair); the
+orchestrator is v2.5.0]. The audits' REFUTED register (validated this
+session): audit 2's H-03 [the P95/A05 superuser boot guard
+ledgersg.E095 EXISTS at production.py:189-229], audit 2's M-04 [the
+P102 erase-floor test already pins the anonymise-in-place contract],
+audit 2's L-01 [the backend .env.example is sweep-verified complete].
+Backend **1748** tests passing (0 failed, 0 skipped), vitest **905**,
+e2e:full **74/74**, mobile-nav 17/17 — the FORTY-FOURTH consecutive
+sprint, no TailwindCSS v4 bug.
+
+**The contained backend stack (the alternative deployment, P93-P98 +
+P104's completion + P106's cloud pair):** `cd apps/backend &&
+./backend_api_service_docker.sh up` boots db (PostgreSQL 16 with BOTH
+dev databases through the initdb hooks) + redis + api + celery + beat
+— a fully-contained backend environment an agent can drive with or
+without the frontend web app (frontend apps/web deliberately
+excluded; run it natively per DEPLOYMENT §9). The turnkey path: `up
+&& seed && smoke` (a working, data-carrying API on :8000); the
+verification path (P104): `test` — the whole pytest suite contained
+in a throw-away api container (DB_NAME=test_ledgersg_dev + the
+superuser posture; no host venv) — and `shell` — the interactive bash
+path into the running api container. The orchestrator's `version`
+subcommand is the stale-volume drift detector. The cloud path
+(P106): LEDGERSG_DOCKER_API_BIND=0.0.0.0 publishes :8000 off-host
+(TLS-fronted per DEPLOYMENT §12.2) and
+LEDGERSG_API_URL=http://<host>:8000 drives seed/smoke/health
+remotely. Prior —
+P105 was THE DPO-WEB-CONSOLE + AUDIT-LOG-READ + USER-SESSION-READ BATCH [the P104
+forward register]: the audit-log read
 surface — the FIRST reader of audit.event_log (audit_read_service.
 list_events [the org-scoped newest-first read, the -id deterministic
 total order, the action + entity_table filters, the explicit org

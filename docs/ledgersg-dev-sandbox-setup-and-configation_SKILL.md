@@ -288,16 +288,16 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 1704 passed, 0 failed, 0 skipped (post-P105 — the audit-log read batch x10 + the user-session batch x15 incl. the rotation-tracking contract; carries the P104 unlock/breach/Docker batches verbatim)
+.venv/bin/python -m pytest -q        # 1748 passed, 0 failed, 0 skipped (post-P106 — the GL-F5 reconciliation invariants x14 + the participant identity x5 + the audit changed_fields contract x5 + the hardening set x9 + the rotation soak x4 + the Docker cloud gates x7; carries the P105 batches verbatim)
 
 cd ../web
-npx vitest run                       # 905 passed (113 files) (post-P105 — the breach-log card x7 + the audit-log card x6 + the sessions card x5)
+npx vitest run                       # 905 passed (113 files) (post-P106 — unchanged; the P106 batch touched no web code)
 npx tsc --noEmit && npx eslint .     # 0 / 0
 
 cd /home/z/my-project/ledgersg
 node scripts/mobile-nav-audit.js     # 17/17 passed
 node scripts/translate-probe-session53.js   # PROBE PASS
-apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # 675/823 OK (post-P105 — measured; the tier conventions, the P102-P104 precedent; run from the REPO ROOT with the venv python)
+apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # 673/823 OK (post-P106 — measured; the ratchet may shrink, never grow; run from the REPO ROOT with the venv python)
 apps/backend/.venv/bin/python scripts/env_example_sweep.py  # zero drift
 ```
 
@@ -334,6 +334,7 @@ pkill -f "runserver 127.0.0.1:8001"
 | dev servers died between tool calls (curl 000 / connection refused) | a bare `nohup ... & disown` is reaped with the tool call's process group on the full-wipe host class (P87's live lesson) | start both via `python3 scripts/daemonize.py <name> <log> <cwd> <cmd...>` — the double-fork + setsid survives; pg_ctl/redis-server daemons were never affected |
 | `test_sweep_iterates_every_org` (the P83 overdue test) fails between 16:00 UTC and midnight UTC | the date-line window: fixtures on `date.today()` (UTC+8) vs the task's UTC filter (P84, fixed) | already fixed in-tree — if it fails again, the `_today()` derivation was reverted; never reintroduce `date.today()` |
 | `test_no_status_corpus_drift_p84` fails after a suite-count change | the manifest was not bumped with the surfaces | edit `scripts/status_manifest.json` AND the six surfaces together (backend row, README intro/badge/comment, CLAUDE/PAD rows, this file's §7 note) |
+| `test_account_security_p101.py::TestRateLimitKeying::test_default_keying_ignores_the_forwarded_header` fails on a FRESH sandbox (assert `'' is None`) | the §6 `.env` (sed-copied from `.env.example`) carries the documented "unset = blank" line `RATELIMIT_IP_META_KEY=` — python-decouple resolves the blank to `""`, not the settings default `None` (the F-0 find, P106; the pre-P106 sessions never hit it because their `.env` predated the P104 example additions) | fixed in-tree at P106 (base.py normalizes blank→None with `or None`); if it recurs, the normalization was reverted — never edit the `.env` to dodge it |
 | membership tests fail on a non-Redis cache backend | the SCAN walk needs the Redis backend's raw client | run with the standard `CACHES` (redis://localhost:6379/1); the sweep degrades to the TTL bound otherwise (logged, not raised) |
 | `make lint-mechanical` fails with `ruff: No such file or directory` | the Makefile invokes bare `ruff`, and the venv's bin is not on PATH | run the underlying gate with the venv binary: `cd apps/backend && .venv/bin/ruff check --select W291,W293,I001,F401,F403,F405,B904,F841,F811,F402,E741,A001,N806,N802,B007,B009,B017,B905,C408,SIM103,SIM105,SIM108,SIM110,SIM117,SIM118,SIM300,UP015,UP017,S608,E402,S105,S106,S108 apps common config tests` — or `export PATH="$PWD/.venv/bin:$PATH"` first; also the honest P98 lesson: a RED gate at HEAD (an I001 the P97 semantic commit introduced) can hide behind this PATH failure — always run the gate to completion after the fix |
 | a fresh clone reproduces every gate but `make lint-mechanical` reports 1+ I001 that the last sprint's report claimed was 0 | the prior session's format sweep (`ruff format`) never sorts imports — a semantic commit touching an import block can land I001 AFTER the sweep | fix it mechanically (`ruff check --fix <file>`), its own commit, the gate re-run green is the proof (the P98 opener) |

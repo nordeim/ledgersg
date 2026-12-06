@@ -1,5 +1,134 @@
 # LedgerSG — Worklog
 
+## 2026-12-06 — Session 233 / P106 — The GL-Truth + Peppol-Identity + Audit-Diff + Cloud-Completion Batch
+
+**The environment (the full-wipe re-entry):** the workspace was reset —
+the clone rebuilt from the remote (`26d90123`, the P105 docs + the two
+NEW independent audit reports), PG 17 rootless via `docs/setup_pg_z.sh`
+(:5432), Redis 7.2.5 built from source (:6379), the roles + BOTH
+databases + the schema at v1.2.13 (**35 domain objects / 117 policies**
+probed live), the venv + node_modules + chromium-1208, both dev servers
+daemonised, the canonical substrate bootstrapped (login 200). The
+baselines reproduced BEFORE any change: pytest **1703 + 1 failed ×2**
+(the single failure is the session's own find F-0 — see below; the
+P105-documented 1704 ×2 modulo it) · vitest **905/905** (180s) ·
+mobile-nav 17/17 + translate PROBE PASS (the standing code read).
+
+**The register (the two 2026-12-06 independent audits, validated
+finding-by-finding BEFORE the plan):** `docs/
+Independent_Code_Review_Audit_Report_2026-12-06_1.md` + `_2.md`
+(committed at `26d90123`). The validation ledger — R1's H-01/H-02
+(the GL↔F5 posting divergence, Verified-by-execution in the audit's
+own probe), M-01 (Box 13 includes RC purchases), M-05 (the Peppol
+identity pair), L-01/L-02/L-03/L-04 all CONFIRMED by code read; R2's
+H-04-part-1 (the serializer tolerance), H-05 (the audit diff)
+CONFIRMED — with H-05's root cause traced THIS session (the trigger
+always computed the diff; the NULL rows came from `append_event`
+itself); R2's H-03 (the superuser guard) REFUTED (the P95/A05 guard
+`ledgersg.E095` exists at production.py:189-229), M-04 (the
+erase-block) REFUTED (the P102 test pins the floor), L-01 (the thin
+.env.example) REFUTED (the sweep proves coverage). The plan:
+`docs/REMEDIATION_PLAN_2026-12-06_P106.md` — saved under docs/ with
+the standing naming convention, validated against the codebase
+before execution.
+
+**P106-A/B/C/D/E (TDD RED-first — 27 RED + 1 env-coupled RED captured
+across the new files → GREEN):**
+
+**A (the GL↔F5 posting truth — R1's H-01/H-02/M-01):**
+`journal_service.post_invoice` splits the GST legs by tax-code
+claimability through `select_related("tax_code")`: RC lines post BOTH
+sides (Dr 1600 claimable / Dr expense non-claimable / Cr 2600 the full
+self-charge) with **AP net-only** (the supplier never charged the GST —
+the pre-P106 posting credited 1,090 for a 1,000-net purchase and
+posted NOTHING to 2600 while Box 6 carried the 90); blocked input GST
+capitalises into the expense cost (never the 1600 asset); purchase
+credit notes keep the reversal symmetry; the sales side unchanged.
+`calculation_service` stops feeding Box 13 with RC purchases (a
+purchase is not revenue). The standing **GL↔F5 reconciliation
+invariant** (tests/invariants/test_gl_f5_reconciliation_p106.py — the
+audit's Appendix-A probe made permanent): ∑GL(1600) == Box 7 ·
+∑GL(2600) == Box 6 · ∑GL(1600)−∑GL(2600) == −Box 8 · AP-net · the
+blocked GST lands in the expense. The P95 F5 test's Box 13 pin
+corrected in-step (the old pin encoded the defect). (+14 backend)
+
+**B (the Peppol participant identity — R1's M-05):** the parenthesised
+derivation (an explicit participant ID survives an empty UEN — the
+pre-P106 precedence silently dropped it) + IMDA's
+`0195:SGUEN<UEN>` form (independently re-verified against Peppol
+Directory/SAP this session); the reference sites aligned; the
+generator's ProfileID is a server-side pin (R2's H-02 cheap half).
+(+5 backend)
+
+**C (the audit-trail diff — R2's H-05, schema v1.2.14):** the root
+cause — `audit.append_event`'s INSERT omitted `changed_fields` (and
+the column had no default). The writer now computes the diff from its
+old/new payloads (the trigger's own semantics); the column gains
+DEFAULT '{}' NOT NULL through the idempotent P106c block (backfill →
+SET DEFAULT → SET NOT NULL); the NULL class is structurally
+impossible. NO table/policy change — **35/117 UNCHANGED**; the §13
+ladder row + the v1.2.14 changelog + the version-pin test updated
+in-step. Both live DBs re-applied (the whole-file reload IS a full
+wipe — the substrate re-bootstrapped through the documented path).
+(+5 backend)
+
+**D (the hardening set):** the CSP-report view's 8 KB cap + the
+whitelisted log subset (L-01 — the raw attacker payload never reaches
+the log) · the bodyless 204 on the org deactivate (L-02, RFC 9110) ·
+the PDF heading map (L-03 — TAX INVOICE / TAX CREDIT NOTE / TAX DEBIT
+NOTE; the raw enum never renders) · the journal serializer's EXACT
+balance (R2's H-04 part 1 — the 0.0001 tolerance waved a subquantum
+imbalance into a 500-class COMMIT failure) · the rotation soak (R2's
+H-06: the chain tracked end-to-end, the bulk revoke kills every
+rotated session, revoke-during-rotation precise) · **the F-0 find**:
+the documented "blank = unset" `RATELIMIT_IP_META_KEY` contract now
+honoured by base.py (`or None`) — a fresh `.env` built from
+`.env.example` through the sandbox skill's own documented path no
+longer trips the P101 default-keying gate (the baseline failure WAS
+the RED pin). (+13 backend)
+
+**E (the Docker cloud completion — R1's L-04 + the operator's cloud
+register):** the compose api port binds loopback by default with the
+`LEDGERSG_DOCKER_API_BIND` cloud knob; `LEDGERSG_API_URL` (default
+the local stack) drives seed/smoke/health — an off-host agent
+operates a cloud stack without editing the script;
+`check_docker_health.py` proves the ledgersg_app least-privilege
+posture IN-container (rolsuper=false — FORCE RLS applies) + pins the
+117-policy count beside the 35 objects; `02-test-db.sh` echoes the
+policy count (the drift pair); the orchestrator is v2.5.0; the p93/p98
+gates updated to the bind-form contract RED-first. (+7 backend)
+
+**The gate (post-change, all green):** backend **1748P/0F/0S ×2**
+(1704 + 44 the P106 batch) · vitest **905/905 (113 files)** (unchanged
+— zero web-code changes) · tsc 0 · eslint 0/0 · ruff 0 tree-wide ·
+lint-mechanical 0 · lint-scripts 0 (the P102-P105 screenshot scripts'
+pre-existing E501/I001 residue closed in passing) · format-check 0 ·
+mypy ratchet **673/823** (measured — the ratchet SHRANK) · pip-audit 0
++ npm audit 0 · **e2e:full 74/74** · mobile-nav + translate + the
+agent-browser live walk — the FORTY-FOURTH consecutive TailwindCSS-v4
+verdict · rls_smoke 13/13 as ledgersg_app · the corpus gate 4/4
+(**1748 · 905 · 74 · badge 2727**) · the env sweep zero drift (the two
+new knobs are orchestrator/compose reads, not Django settings) · the
+Docker gates 35/35 (static — no daemon; the live build proof stays
+re-registered) · the schema gates (v1.2.14 — 35/117 UNCHANGED) · the
+screenshots 898+ pixel-verified. Docs: the plan + this log; the README
+P106 milestone + the Current-Status rows + the security-table stale
+rows corrected + the NEW known-limitations section (the audits'
+honest-disclosure ask) + the InvoiceNow row re-scoped; the
+AGENTS/CLAUDE heads (CLAUDE 2.103.0); the corpus manifest + the six
+surfaces; the DEPLOYMENT revision preamble (the P106 fresh-host
+re-verification) + the §4/§7 counts + the §13 ladder row + the cloud
+path; the API guide 3.40.0 + the P106 addendum; both posters; the
+sandbox skill's §8 numbers + the F-0 troubleshooting row; the root
+`.env.example` P106 re-verification + the Docker knobs documented.
+Registered forward: M-02 apportionment, M-03 TX-E semantics, M-04
+time-of-supply, M-07 the breach clock, M-08 F7/F8/IGDS, the official
+PINT-SG artefacts + the live AP round-trip, the posted-header freeze,
+the number-allocation backstop, the hygiene batch, the date-line
+sweep, L-06 hermetic posture, the doc-corpus archival, the query
+budget, MFA, the live Docker build proof, F-13, the audit-log
+export/digest, the breach-log e2e spec.
+
 ## 2026-12-06 — Session 231 / P105 — The DPO-Web-Console + Audit-Log-Read + User-Session-Read Batch
 
 **The environment (the surviving-stack re-entry):** PG 17 rootless
