@@ -288,10 +288,10 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 1807 passed, 0 failed, 0 skipped (post-P108 — the F5 statutory-truth contracts x28 [the tax-point schema/stamp/move/F5-basis pair, the TX-E Box 5 exclusion, the filing review gate, the de-minimis + apportionment warning surfaces] + the three in-step pin updates; carries the P107 batches verbatim)
+.venv/bin/python -m pytest -q        # 1846 passed, 0 failed, 0 skipped (post-P109 — the partial-exemption apportionment contracts x39 [the residual flag + TX-RE schema pins, the standard-method rate math, the reg-28 de-minimis matrix, the residual-pool aggregation, the generate_f5 application + the twin parity + the residual-aware GL invariant, the serializer surfaces, the no-bare-today gate] + the two in-step version-pin updates; carries the P108 batches verbatim)
 
 cd ../web
-npx vitest run                       # 910 passed (113 files) (post-P107 — +5 the breach card's clock-chip matrix; carries the P105 web batch)
+npx vitest run                       # 920 passed (113 files) (post-P109 — +4 the F5 apportionment card batch; carries the P108 chips + the P105 web batch)
 npx tsc --noEmit && npx eslint .     # 0 / 0
 
 cd /home/z/my-project/ledgersg

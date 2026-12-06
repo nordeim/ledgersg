@@ -1,5 +1,97 @@
 # LedgerSG — Worklog
 
+## 2026-12-07 — Session 242 / P109 — The Partial-Exemption Apportionment Batch
+
+**The environment (the fresh-clone rebuild):** the sandbox recycled
+with the full-tree-wipe shape — re-cloned at `5007766a` (sessions
+237–241 had completed AND re-verified the entire P108 sprint; the
+remote carried only the session-241 log beyond my last push).
+`pg/data` survived damaged-but-recoverable (the session-240 §9 row
+re-walked: the empty housekeeping dirs recreated — `pg_dynshmem`,
+`pg_stat`, `pg_wal/archive_status` + the P90 set — WAL recovery
+finished on its own; BOTH databases intact at v1.2.16, 35 objects /
+117 policies each). Redis 7.2.5 rebuilt from source (the P98
+parallel-legs pattern: redis + venv + npm + chromium-1208 in one
+marker-driven pass), the backend venv reinstalled (with paramiko for
+the ssh shim), the stack re-daemonised on the canonical
+`/tmp/backend.log` path (login 200 — the substrate survived with the
+databases). Baselines reproduced BEFORE any change: pytest **1807
+×2** (47.01s + 49.13s) · vitest **916/916 (113 files)** (158.75s) —
+the manifest's own numbers.
+
+**The register (the two 2026-12-06 audits, re-validated against the
+P108 code):** P106/P107/P108 all verified present. The P108 forward
+register's own head item — **M-02's real cut, the apportionment
+attribution table + the TX-RE split** — confirmed still open (grep:
+no `apportion` in production code). The statutory basis re-verified
+THIS session against the PRIMARY source (the IRAS e-Tax Guide "GST:
+Partial Exemption and Input Tax Recovery", 6th ed. — fetched +
+text-extracted live): residual input tax (para 2.4) apportioned by
+the standard method (value of taxable supplies / value of total
+supplies), the ratio "rounded off to the nearest whole number" (para
+7.2; the guide's own examples 95%, 86.48% → 86%); the De Minimis rule
+(reg 28, para 3.2): exempt supplies within an average of $40,000 a
+month AND 5% of taxable+exempt supplies. The plan:
+`docs/REMEDIATION_PLAN_2026-12-07_P109.md` — the standing naming
+convention, validated against the codebase before execution.
+
+**P109-A/B/C/D (TDD RED-first — 39 tests landed RED, then GREEN):**
+
+**A (the attribution storage + TX-RE, schema v1.2.17):**
+`gst.tax_code` gains `is_residual_input_tax` + the TX-RE SYSTEM seed
+(Box 5 YES — the TX-E contrast; Box 7 never by code, fail-closed; the
+guarded INSERT's WHERE NOT EXISTS is the idempotence — NULL org_id
+rows are distinct in PostgreSQL, the UNIQUE constraint cannot catch a
+duplicate); `gst.return` gains the attribution block
+(`residual_input_tax`, `apportionment_rate` — the WHOLE percent,
+bounded 0..100 by `chk_apportionment_rate` — `apportioned_input_tax`,
+`de_minimis_satisfied`); NO table or policy change — **35 domain
+objects / 117 policies UNCHANGED**; the header v1.2.17 + the
+changelog row + the §13 ladder row.
+
+**B (the computation — both truths, one basis):** the raw
+`get_f5_box_amounts` exposes the residual pool (raw Box 7 keeps the
+claimable-only shape — fail-closed); `generate_f5` applies the
+standard method under its row lock (Box 7 += the apportioned
+residual; Box 8/18/20 recompute after; the four columns land as the
+stored workings); the SQL twin `gst.compute_f5_return` re-installed
+with the same seams (the residual query, ROUND the whole percent, the
+reg-28 flag, the four INSERT columns); the GL invariant
+residual-aware (∑GL(1600) + apportioned == Box 7 — the operator books
+the input-tax adjustment journal, the IRAS annual-adjustment
+practice); the de-minimis flag DISCLOSES only (never an auto-claim —
+the box-override path with the P108 REVIEWED gate is the remedy).
+
+**C (the date-line residue — R2-M-05's last production site):**
+`gst/views.py`'s issue-date default moved from the bare
+`date_type.today()` to `timezone.localdate()` (the 00:00–08:00 SGT
+window resolved the wrong effective-rate boundary); the no-bare-today
+standing gate (the P107 no-print precedent — the P84 date-line
+doctrine made structural).
+
+**D (the read surfaces + the web batch):** the detail serializer
+gains the `apportionment` block (instance arithmetic, zero extra
+queries) + the reg-28 warning; the P108 mixing warning rewritten for
+the new reality (the residual leg IS modelled; the pins moved
+in-step, substring-based — no test edits needed); the reports page's
+F5 apportionment card (`f5-apportionment-card` — the rate, the pool,
+the claim, the basis, the reg-28 note chip); the e2e
+`f5-apportionment.spec.ts` (the API round-trip with the stored
+workings + the reports-page card walk — month 9, the P109 quiet
+month); vitest ×4.
+
+**The gate (POST-change):** backend **1846 ×2** (45.80s + the second
+run) · vitest **920/920** · tsc 0 · eslint 0 errors (1 pre-existing
+warning, verified at HEAD) · the corpus gate 4/4 (the manifest +
+the six surfaces moved together: 1846 · 920 · 81 = 15 + 66 · badge
+2847) · e2e:full **81/81** · mobile-nav 17/17 (the FORTY-NINTH
+consecutive TailwindCSS-v4 verdict) · rls_smoke 13/13 · the Docker
+static gates 35/35 · the env sweep zero drift · both live DBs
+re-applied at v1.2.17 (the idempotent patch path — the substrate
+preserved) · the screenshots 1040-1045 pixel-verified (the money
+shot: the F5 panel's apportionment card — the 61% rate, the 9.00
+pool, the 5.49 claim — + the standing set).
+
 ## 2026-12-06 — Session 237 / P108 — The F5 Statutory-Truth Batch
 
 **The environment (the interrupted-sprint continuation):** the P107

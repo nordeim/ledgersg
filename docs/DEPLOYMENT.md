@@ -16,9 +16,10 @@ rootless, the venv + npm install + chromium-1208, the daemonised
 stack (:8000 dev, :8001 as ledgersg_app, :3000 web), the §9
 bootstrap substrate (login 200), and the full gate matrix (backend
 1748 ×2 · vitest 905/905 · e2e:full 74/74 · rls_smoke 13/13 · the
-P106 sprint — this revision carries the P107 re-verification: backend
-1807 ×2 · vitest 916/916 · e2e:full 79/79 · schema v1.2.16 (the
-breach-clock pair) — the counts live in scripts/status_manifest.json.
+P106 sprint — this revision carries the P109 re-verification: backend
+1846 ×2 · vitest 920/920 · e2e:full 81/81 · schema v1.2.17 (the
+apportionment block — the partial-exemption standard method) — the
+counts live in scripts/status_manifest.json.
 mobile-nav live walk). The P106 headline: the two 2026-12-06
 independent audits' validated register — the GL↔F5 posting truth (RC
 self-charges post both sides with AP net-only; blocked input tax
@@ -412,7 +413,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-06 P108): 1807 passed, 0 failed, 0 skipped
+# expected (post-2026-12-07 P109): 1846 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1674,6 +1675,34 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              filing review gate [boxes payloads require the
 #              REVIEWED transition first]; schema + code ship
 #              together)
+#   v1.2.16  → apply v1.2.17 (P109 — the partial-exemption
+#              apportionment batch: NO new tables, NO new policies
+#              [the counts stay 35 objects / 117 policies —
+#              check_docker_health.py's pins unchanged]; gst.tax_code
+#              gains is_residual_input_tax [the TX-RE split: residual
+#              / mixed-use input tax, apportioned never claimed by
+#              code] + the TX-RE SYSTEM seed row [org_id NULL —
+#              Box 5 YES, Box 7 never by code; the guarded INSERT's
+#              WHERE NOT EXISTS is the idempotence: NULL org_id rows
+#              are distinct in PostgreSQL, so the UNIQUE constraint
+#              cannot catch a duplicate]; gst.return gains the
+#              attribution block [residual_input_tax,
+#              apportionment_rate — the WHOLE percent per IRAS
+#              e-Tax Guide "GST: Partial Exemption and Input Tax
+#              Recovery" para 7.2, bounded 0..100 by
+#              chk_apportionment_rate — apportioned_input_tax,
+#              de_minimis_satisfied — the reg 28 flag, disclosure
+#              only] through the P109 idempotent block [ADD COLUMN
+#              IF NOT EXISTS ×5 + the guarded INSERT + the DO-block
+#              constraint re-add — all no-ops on a re-run]; deploy
+#              the service layer with it: the standard method in
+#              BOTH F5 implementations [generate_f5 applies the
+#              rate to Box 7 under the row lock;
+#              gst.compute_f5_return re-installed CREATE OR REPLACE
+#              carries the same seams — two truths, one basis] + the
+#              detail serializer's apportionment block + the reg-28
+#              warning + the reports-page F5 card; schema + code
+#              ship together)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
