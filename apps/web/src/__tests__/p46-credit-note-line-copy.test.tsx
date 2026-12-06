@@ -78,6 +78,7 @@ const ORIGINAL: InvoiceDetail = {
     country: "SG",
   },
   issue_date: "2026-01-01",
+  tax_point_date: "2026-01-01",
   due_date: "2026-01-31",
   reference: "",
   notes: "",

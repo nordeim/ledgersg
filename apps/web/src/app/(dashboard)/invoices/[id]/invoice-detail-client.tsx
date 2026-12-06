@@ -593,6 +593,24 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
                 <span className="font-medium">Issue Date:</span>{" "}
                 {formatDate(invoice.issue_date)}
               </p>
+              {/* P108: the statutory tax point (IRAS earlier-of rule —
+                  invoice issuance or payment receipt). Shown only when it
+                  differs from the issue date: the deposit-funded supply
+                  whose output tax landed in the receipt period. */}
+              {invoice.tax_point_date &&
+                invoice.tax_point_date !== invoice.issue_date && (
+                  <p
+                    className="text-sm text-text-secondary"
+                    data-testid="invoice-tax-point"
+                  >
+                    <span className="font-medium">Tax Point:</span>{" "}
+                    {formatDate(invoice.tax_point_date)}
+                    <span className="text-text-muted">
+                      {" "}
+                      (payment received before issue — IRAS earlier-of rule)
+                    </span>
+                  </p>
+                )}
               <p className="text-sm text-text-secondary">
                 <span className="font-medium">
                   {isQuote ? "Valid Until:" : "Due Date:"}

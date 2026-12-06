@@ -753,6 +753,28 @@ function F5BoxesPanel({ orgId, returnId }: { orgId: string; returnId: string }) 
   const boxes = detail.data.boxes ?? {};
   return (
     <div className="rounded-sm border border-border bg-surface/40 p-3" data-testid="f5-boxes-panel">
+      {/* P108/E: the statutory warnings (the apportionment mixing note —
+          exempt supplies + reverse charge in the same period). */}
+      {(detail.data.warnings ?? []).map((warning) => (
+        <p
+          key={warning}
+          data-testid="f5-warning-banner"
+          className="mb-2 rounded-sm border border-warning bg-warning/10 px-2 py-1 text-xs text-warning"
+        >
+          {warning}
+        </p>
+      ))}
+      {/* P108/D: the de-minimis note — IRAS does not collect or refund
+          net GST under S$5 (and it is not carried forward). */}
+      {detail.data.net_gst_de_minimis && (
+        <p
+          data-testid="f5-de-minimis-note"
+          className="mb-2 rounded-sm border border-info text-xs text-info px-2 py-1"
+        >
+          Net GST is under S$5 — IRAS does not collect or refund it, and the
+          amount is not carried forward to the next return.
+        </p>
+      )}
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
         {F5_BOX_LABELS.map(([key, label]) => (
           <div key={key} className="flex items-center justify-between gap-2">

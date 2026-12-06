@@ -105,6 +105,9 @@ export interface InvoiceDetail {
     country: string;
   };
   issue_date: string;
+  // P108: the statutory tax point (IRAS earlier-of rule), read-only
+  // with the issue_date fallback (the serializer's own contract).
+  tax_point_date: string;
   due_date: string;
   reference: string;
   notes: string;

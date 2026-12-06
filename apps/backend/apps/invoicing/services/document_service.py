@@ -1041,6 +1041,13 @@ class DocumentService:
             document.status = "APPROVED"
             document.approved_by = user
             document.approved_at = timezone.now()
+            # P108 (R1-M-04): the approval is the issuance act — it
+            # stamps the default tax point (the invoice date). The
+            # earlier-of rule's other half (a payment received BEFORE
+            # this invoice) lands at allocation, in
+            # payment_service.allocate.
+            if document.tax_point_date is None:
+                document.tax_point_date = document.issue_date
             document.save()
 
             # Create journal entries INSIDE the atomic block (C-04):

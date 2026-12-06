@@ -232,8 +232,16 @@ def test_filing_with_manual_boxes_and_the_derived_follow(
 ):
     """RED for A11: boxes 16/17/19/21 file with override evidence; the
     derived box20 follows the FILED figures (box18 + box19) exactly as
-    box4/box8 already follow theirs."""
+    box4/box8 already follow theirs.
+    P108: the review gate — the manual-box capture passes the human
+    review transition first (the in-step pin update; the pre-P108 pin
+    filed straight from COMPUTED)."""
     GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=gst_return_period.id)
+    GSTReturnService.review_return(
+        org_id=test_organisation.id,
+        return_id=gst_return_period.id,
+        reviewed_by_id=test_user.id,
+    )
     filed = GSTReturnService.file_return(
         org_id=test_organisation.id,
         return_id=gst_return_period.id,

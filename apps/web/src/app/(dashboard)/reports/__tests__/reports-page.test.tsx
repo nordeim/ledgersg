@@ -319,6 +319,8 @@ describe("ReportsClient GST F5 — the whole truth (P10/H-3)", () => {
             box14_reverse_charge_supplies: "0.0000",
             box15_electronic_marketplace: "0.0000",
           },
+          net_gst_de_minimis: false,
+          warnings: [],
           computed_at: "2026-11-22T00:00:00Z",
           filed_at: null,
         },
@@ -377,6 +379,8 @@ describe("ReportsClient GST F5 — the whole truth (P10/H-3)", () => {
             box20_total_tax: "130.0000",
             box21_imports_under_scheme: "0.0000",
           },
+          net_gst_de_minimis: false,
+          warnings: [],
           computed_at: "2026-12-06T00:00:00Z",
           filed_at: null,
         },
@@ -445,5 +449,121 @@ describe("ReportsClient GST F5 — the whole truth (P10/H-3)", () => {
     expect(
       screen.queryByText(/periods are created from the api/i)
     ).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// P108/D+E — the F5 read surface's statutory notes
+// ---------------------------------------------------------------------------
+
+describe("ReportsClient F5 — the de-minimis note + the apportionment warning (P108)", () => {
+  const computedRow = {
+    id: "r-computed",
+    return_type: "F5",
+    period_start: "2024-01-01",
+    period_end: "2024-01-31",
+    filing_due_date: "2024-02-29",
+    status: "COMPUTED",
+    days_until_due: 12,
+    net_gst: "4.0000",
+  };
+
+  function mockGstP108(rows: unknown[]) {
+    vi.mocked(reportHooks.useFinancialReport).mockReturnValue(mockQuery({ data: undefined }));
+    vi.mocked(reportHooks.useAgedReport).mockReturnValue(mockQuery({ data: undefined }));
+    vi.mocked(reportHooks.useGSTReturns).mockReturnValue(
+      mockQuery({ data: { results: rows, count: rows.length } })
+    );
+    vi.mocked(reportHooks.useGSTDeadlines).mockReturnValue(
+      mockQuery({ data: { results: [computedRow], count: 1 } })
+    );
+  }
+
+  function mockDetailP108(extra: { net_gst_de_minimis: boolean; warnings: string[] }) {
+    vi.mocked(reportHooks.useGSTReturn).mockReturnValue(
+      mockQuery({
+        data: {
+          id: "r-computed",
+          return_type: "F5",
+          period_start: "2024-01-01",
+          period_end: "2024-01-31",
+          filing_due_date: "2024-02-29",
+          status: "COMPUTED",
+          notes: "",
+          boxes: {
+            box1_std_rated_supplies: "100.0000",
+            box8_net_gst: "4.0000",
+          },
+          ...extra,
+          computed_at: "2026-12-06T00:00:00Z",
+          filed_at: null,
+        },
+      })
+    );
+  }
+
+  it("renders the de-minimis note when net GST is under S$5 (IRAS: not collected/refunded)", async () => {
+    mockGstP108([computedRow]);
+    mockDetailP108({ net_gst_de_minimis: true, warnings: [] });
+
+    renderPage();
+    await userEvent.click(screen.getByRole("tab", { name: /gst f5/i }));
+    await userEvent.click(
+      (await screen.findAllByRole("button", { name: /view boxes/i }))[0]
+    );
+
+    const note = await screen.findByTestId("f5-de-minimis-note");
+    expect(note).toBeInTheDocument();
+    expect(note).toHaveTextContent(/under S\$5/i);
+    expect(note).toHaveTextContent(/not carried forward/i);
+  });
+
+  it("stays quiet above the S$5 boundary", async () => {
+    mockGstP108([computedRow]);
+    mockDetailP108({ net_gst_de_minimis: false, warnings: [] });
+
+    renderPage();
+    await userEvent.click(screen.getByRole("tab", { name: /gst f5/i }));
+    await userEvent.click(
+      (await screen.findAllByRole("button", { name: /view boxes/i }))[0]
+    );
+
+    await screen.findByTestId("f5-boxes-panel");
+    expect(screen.queryByTestId("f5-de-minimis-note")).toBeNull();
+  });
+
+  it("renders the apportionment warning when exempt supplies mix with reverse charge", async () => {
+    mockGstP108([computedRow]);
+    mockDetailP108({
+      net_gst_de_minimis: false,
+      warnings: [
+        "Exempt supplies and reverse charge are both present this period — Box 7 requires input-tax apportionment for partially-exempt businesses, which the platform does not model.",
+      ],
+    });
+
+    renderPage();
+    await userEvent.click(screen.getByRole("tab", { name: /gst f5/i }));
+    await userEvent.click(
+      (await screen.findAllByRole("button", { name: /view boxes/i }))[0]
+    );
+
+    const banner = await screen.findByTestId("f5-warning-banner");
+    expect(banner).toBeInTheDocument();
+    expect(banner).toHaveTextContent(/apportionment/i);
+    expect(banner).toHaveTextContent(/partially-exempt/i);
+  });
+
+  it("stays quiet without the mixing condition", async () => {
+    mockGstP108([computedRow]);
+    mockDetailP108({ net_gst_de_minimis: false, warnings: [] });
+
+    renderPage();
+    await userEvent.click(screen.getByRole("tab", { name: /gst f5/i }));
+    await userEvent.click(
+      (await screen.findAllByRole("button", { name: /view boxes/i }))[0]
+    );
+
+    await screen.findByTestId("f5-boxes-panel");
+    expect(screen.queryByTestId("f5-warning-banner")).toBeNull();
   });
 });

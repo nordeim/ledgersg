@@ -731,6 +731,26 @@ class PaymentService:
                 document.status = "PAID"
             elif total_allocated_to_doc > 0:
                 document.status = "PARTIALLY_PAID"
+
+            # P108 (R1-M-04): the deposit half of the IRAS earlier-of
+            # rule — a payment received BEFORE the invoice (the
+            # deposits-received flow) pulls the supply's tax point
+            # back to the payment date, so the output tax lands in the
+            # receipt period (F5 aggregates on COALESCE(tax_point_date,
+            # document_date)). SALES-side only: the rule is an
+            # output-tax timing concept. The move never blocks cash
+            # settlement — when a FILED/AMENDED return covers the
+            # payment-date period the statutory figures are locked and
+            # the amendment flow is the remedy (logged, disclosed in
+            # the README's known-limitations register).
+            if document.document_type.startswith("SALES") and payment.payment_date < (
+                document.tax_point_date or document.issue_date
+            ):
+                document.tax_point_date = payment.payment_date
+                PaymentService._warn_tax_point_crosses_filed_return(
+                    org_id, document, payment.payment_date
+                )
+
             document.save()
 
         # P47/BE-P47-M2: the clearing entry — money that was standing on
@@ -1410,6 +1430,42 @@ class PaymentService:
             label="Deposits Paid",
             hint="Please set up your Chart of Accounts.",
         )
+
+    @staticmethod
+    def _warn_tax_point_crosses_filed_return(
+        org_id: UUID, document: InvoiceDocument, payment_date: date
+    ) -> None:
+        """P108 (R1-M-04): the tax-point move's operator signal.
+
+        The earlier-of rule just moved a supply's statutory period back
+        to the payment date. If a FILED/AMENDED return covers that
+        period, its figures are locked (the statutory record is
+        immutable) and the document now feeds no filable return — the
+        IRAS remedy is the amendment flow (F7). The move is NEVER
+        blocked (a statutory timing nuance must not block cash
+        settlement); the warning is the disclosure (the beat-log
+        doctrine: log, don't block).
+        """
+        import logging
+
+        from apps.core.models import GSTReturn
+
+        crossing = GSTReturn.objects.filter(
+            org_id=org_id,
+            status__in=("FILED", "AMENDED"),
+            period_start__lte=payment_date,
+            period_end__gte=payment_date,
+        ).exists()
+        if crossing:
+            logging.getLogger(__name__).warning(
+                "P108 tax-point move crosses a FILED return: org=%s document=%s "
+                "tax_point moved to %s which falls inside an already-filed GST "
+                "period — the figures are locked; correct via the amendment "
+                "flow (F7)",
+                org_id,
+                document.document_number,
+                payment_date.isoformat(),
+            )
 
     @staticmethod
     def _deposit_flows(org_id: UUID, payment: Payment) -> tuple[Decimal, Decimal]:

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.15                                                      ║
+-- ║   Version:    1.2.16                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1097,6 +1097,14 @@ CREATE TABLE invoicing.document (
     document_type       invoicing.doc_type NOT NULL,
     document_number     VARCHAR(30) NOT NULL,
     document_date       DATE NOT NULL,
+    -- P108 (v1.2.16) — the time-of-supply basis (IRAS's e-Tax Guide
+    -- "GST: Time of Supply Rules": a supply is treated as made at the
+    -- EARLIER of invoice issuance or payment receipt). Stamped at the
+    -- issue date on approval; a pre-invoice deposit payment moves it
+    -- back to the payment date (the receipt period owns the output
+    -- tax). NULL = pre-P108 row — every read path COALESCEs to
+    -- document_date (the honest history).
+    tax_point_date      DATE,
     due_date            DATE,
 
     -- Parties
@@ -2025,7 +2033,7 @@ BEGIN
     JOIN invoicing.document_line dl ON dl.document_id = d.id
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
-        AND d.document_date BETWEEN p_period_start AND p_period_end
+        AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
         AND d.status NOT IN ('DRAFT', 'VOID')
         AND d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE', 'SALES_CREDIT_NOTE')
         AND tc.f5_supply_box = 1
@@ -2046,7 +2054,7 @@ BEGIN
     JOIN invoicing.document_line dl ON dl.document_id = d.id
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
-        AND d.document_date BETWEEN p_period_start AND p_period_end
+        AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
         AND d.status NOT IN ('DRAFT', 'VOID')
         AND d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE', 'SALES_CREDIT_NOTE')
         AND tc.f5_supply_box = 2
@@ -2067,7 +2075,7 @@ BEGIN
     JOIN invoicing.document_line dl ON dl.document_id = d.id
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
-        AND d.document_date BETWEEN p_period_start AND p_period_end
+        AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
         AND d.status NOT IN ('DRAFT', 'VOID')
         AND d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE', 'SALES_CREDIT_NOTE')
         AND tc.f5_supply_box = 3
@@ -2092,7 +2100,7 @@ BEGIN
     JOIN invoicing.document_line dl ON dl.document_id = d.id
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
-        AND d.document_date BETWEEN p_period_start AND p_period_end
+        AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
         AND d.status NOT IN ('DRAFT', 'VOID')
         AND d.document_type IN ('PURCHASE_INVOICE', 'PURCHASE_DEBIT_NOTE', 'PURCHASE_CREDIT_NOTE')
         AND tc.f5_purchase_box = 5
@@ -2117,7 +2125,7 @@ BEGIN
     JOIN invoicing.document_line dl ON dl.document_id = d.id
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
-        AND d.document_date BETWEEN p_period_start AND p_period_end
+        AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
         AND d.status NOT IN ('DRAFT', 'VOID')
         AND d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE', 'SALES_CREDIT_NOTE')
         AND tc.f5_tax_box = 6
@@ -2138,7 +2146,7 @@ BEGIN
     JOIN invoicing.document_line dl ON dl.document_id = d.id
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
-        AND d.document_date BETWEEN p_period_start AND p_period_end
+        AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
         AND d.status NOT IN ('DRAFT', 'VOID')
         AND d.document_type IN ('PURCHASE_INVOICE', 'PURCHASE_DEBIT_NOTE', 'PURCHASE_CREDIT_NOTE')
         AND tc.f5_tax_box = 7
@@ -2157,7 +2165,7 @@ BEGIN
     JOIN invoicing.document_line dl ON dl.document_id = d.id
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
-        AND d.document_date BETWEEN p_period_start AND p_period_end
+        AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
         AND d.status NOT IN ('DRAFT', 'VOID')
         AND d.document_type IN ('PURCHASE_INVOICE', 'PURCHASE_DEBIT_NOTE')
         AND tc.code = 'ZP'  -- Zero-rated purchase
@@ -2189,7 +2197,7 @@ BEGIN
     FROM invoicing.document d
     JOIN invoicing.document_line dl ON dl.document_id = d.id
     WHERE d.org_id = p_org_id
-        AND d.document_date BETWEEN p_period_start AND p_period_end
+        AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
         AND d.status NOT IN ('DRAFT', 'VOID')
         AND d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE', 'SALES_CREDIT_NOTE')
         AND dl.is_bcrs_deposit = FALSE;            -- ← BCRS is NOT revenue
@@ -2201,7 +2209,7 @@ BEGIN
     JOIN invoicing.document_line dl ON dl.document_id = d.id
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
-        AND d.document_date BETWEEN p_period_start AND p_period_end
+        AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
         AND d.status NOT IN ('DRAFT', 'VOID')
         AND tc.is_reverse_charge = TRUE
         AND dl.is_bcrs_deposit = FALSE;
@@ -2926,10 +2934,15 @@ INSERT INTO gst.tax_code (
      50),
 
     -- Taxable Purchase — Input Tax Denied (non-claimable)
+    -- P108 (v1.2.16, R1-M-03): f5_purchase_box drops 5 → NULL —
+    -- IRAS's completing guide: disallowed-expense purchases do NOT
+    -- belong in Box 5; the label's semantics win (the TX-RE residual
+    -- split for partially-exempt filers stays forward with the
+    -- apportionment table)
     ('TX-E', 'Taxable Purchase — Input Tax Denied',            0.0900,
      TRUE, FALSE, FALSE, FALSE,
      '2024-01-01', NULL,
-     NULL, 5, NULL,
+     NULL, NULL, NULL,
      55),
 
     -- Blocked Input Tax (motor car, medical, etc.)
@@ -4375,6 +4388,31 @@ ALTER TABLE core.pdpa_breach_log
 
 
 -- ──────────────────────────────────────────────
+-- P108. The tax-point + TX-E upgrade path (fresh installs get both
+-- inline above — the column in the CREATE TABLE, the seed's NULL box
+-- in the INSERT; a v1.2.15 host re-runs THIS block — every statement
+-- idempotent: ADD COLUMN IF NOT EXISTS is a no-op on a second pass,
+-- and the UPDATE re-writes the same NULL).
+-- ──────────────────────────────────────────────
+
+ALTER TABLE invoicing.document
+    ADD COLUMN IF NOT EXISTS tax_point_date DATE;
+
+COMMENT ON COLUMN invoicing.document.tax_point_date
+    IS 'The time-of-supply basis (P108, v1.2.16): the IRAS earlier-of rule — invoice issuance or payment receipt, whichever is EARLIER. Stamped at the issue date on approval; a pre-invoice deposit payment moves it back to the payment date at allocation (the receipt period owns the output tax). NULL = pre-P108 row: every read path COALESCEs to document_date.';
+
+-- P108/C1: the TX-E semantics fix on existing hosts (the seed's own
+-- shape above). The UPDATE is org-agnostic: the tax codes are seeded
+-- per-organisation with this exact code/description pair, and rows
+-- the operator renamed deliberately do NOT match (the honest
+-- opt-out — a renamed code is an operator decision, not drift).
+UPDATE gst.tax_code
+   SET f5_purchase_box = NULL
+ WHERE code = 'TX-E'
+   AND description = 'Taxable Purchase — Input Tax Denied';
+
+
+-- ──────────────────────────────────────────────
 -- P106c. The audit-trail diff's existing-database upgrade path
 -- (fresh installs get the NOT NULL DEFAULT '{}' column inline in the
 -- CREATE TABLE above + the diff-computing append_event above; a
@@ -4893,6 +4931,28 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.16 (2026-12-06) — the P108 F5 statutory-truth batch
+-- ---------------------------------------------------------------------------
+-- Two independent-audit findings closed (R1-M-04 + R2-H-01b, and
+-- R1-M-03): (1) the time-of-supply basis — invoicing.document gains
+-- tax_point_date (the IRAS earlier-of rule: invoice issuance or
+-- payment receipt, whichever is EARLIER; stamped at the issue date
+-- on approval, moved back to the payment date when a pre-invoice
+-- deposit is allocated); BOTH F5 implementations (the Python
+-- get_f5_box_amounts and this file's gst.compute_f5_return) switch
+-- their period basis to COALESCE(tax_point_date, document_date) —
+-- NULL rows keep the document_date basis (the honest history).
+-- (2) the TX-E Box 5 exclusion — the seed's "Input Tax Denied" code
+-- drops f5_purchase_box (IRAS: disallowed-expense purchases do NOT
+-- enter Box 5); the P108 block's UPDATE carries the fix to existing
+-- hosts. NO table or policy change: one nullable column + a
+-- data-level seed fix — **35 domain objects / 117 policies
+-- UNCHANGED**.
+--
+-- Applied as the in-place edits above + the P108 idempotent block (a
+-- v1.2.15 host re-runs it; both statements are no-ops on a second
+-- pass).
 
 -- v1.2.15 (2026-12-06) — the P107 breach-clock batch
 -- ---------------------------------------------------------------------------

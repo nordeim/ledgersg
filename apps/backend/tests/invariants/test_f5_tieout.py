@@ -76,7 +76,9 @@ def f5_fixture(test_organisation, test_accounts, test_fiscal_period):
         is_input=True,
         is_output=False,
         is_claimable=False,
-        f5_purchase_box=5,
+        # P108/M-03: the seed contract — input-tax-denied purchases do
+        # NOT enter Box 5 (the fixture mirrors the seed's NULL box).
+        f5_purchase_box=None,
     )
 
     contact = create_test_contact(org)
@@ -179,8 +181,11 @@ def test_generate_f5_persists_correct_boxes(test_organisation, f5_fixture, gst_r
     assert persisted.box3_exempt_supplies == Decimal("500.00")
     assert persisted.box4_total_supplies == Decimal("1600.00")  # 1+2+3
 
-    # Purchases: total taxable purchases includes the denied TX-E amount
-    assert persisted.box5_total_taxable_purchases == Decimal("250.00")
+    # Purchases: P108/M-03 — TX-E (input tax denied) leaves Box 5
+    # (IRAS: disallowed-expense purchases do not belong there); only
+    # the claimable TX purchases remain (the pre-P108 pin of 250
+    # encoded the defect — the P106 Box-13 precedent).
+    assert persisted.box5_total_taxable_purchases == Decimal("200.00")
 
     # Output tax (SR only — ZR/ES have no output tax)
     assert persisted.box6_output_tax == Decimal("9.00")

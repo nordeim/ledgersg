@@ -349,6 +349,19 @@ class GSTReturnService:
                 "that differ from the computed subledger."
             )
 
+        # P108 (R2-H-01c): the review gate. Filing with a `boxes` payload
+        # — the filer WRITING figures the subledger did not compute,
+        # whether they diverge from computed boxes (1-8/13/14) or fill
+        # the manual-only ones (9-12/15-21) with no computed counterpart
+        # at all — must pass the human review transition first. The
+        # pre-P108 seam: a mis-stated return could be filed straight
+        # from COMPUTED, figures presented as computed. The audit's own
+        # remedy ("cross-validate manual boxes or mark
+        # DRAFT-until-reviewed") — the REVIEWED status is the gate that
+        # already existed unrouted-for-overrides. Enforced under the row
+        # lock below (one source of truth, no TOCTOU against a
+        # concurrent review).
+
         with transaction.atomic():
             # P16/BE-L3: lock the return row — concurrent file/amend on the
             # same return interleaved (FILED->AMENDED->FILED re-ordering,
@@ -357,6 +370,19 @@ class GSTReturnService:
 
             if gst_return.status not in FILEABLE_STATUSES:
                 raise ValidationError(f"Cannot file return with status '{gst_return.status}'")
+
+            # P108 (R2-H-01c): the review gate, under the row lock —
+            # filer-written figures (any `boxes` payload) require the
+            # REVIEWED transition first. Plain filings of the computed
+            # figures (no boxes) remain review-free.
+            if boxes and gst_return.status != "REVIEWED":
+                raise ValidationError(
+                    f"Cannot file return with status '{gst_return.status}' and "
+                    "box overrides — filer-written figures require the review "
+                    "gate first (POST /gst/returns/{id}/review/ transitions "
+                    "the return to REVIEWED; plain filings of the computed "
+                    "figures need no review)."
+                )
 
             # P14/H-05b: snapshot the computed values BEFORE the overrides
             # apply — the delta trail needs what the subledger said.

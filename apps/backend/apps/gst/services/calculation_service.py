@@ -152,6 +152,13 @@ class GSTCalculationService:
             Box 4 = Box 1 + Box 2 + Box 3       Box 13 = total revenue
             Box 5 = total taxable purchases      Box 14 = reverse charge
 
+        Period basis (P108, R1-M-04): the statutory tax point —
+        COALESCE(tax_point_date, document_date) — the IRAS earlier-of
+        rule (invoice issuance or payment receipt). NULL tax points
+        (pre-P108 rows) keep the document_date basis. The schema twin
+        gst.compute_f5_return carries the same basis (one
+        implementation basis, one truth).
+
         Args:
             org_id: Organisation ID
             period_start: Period start date (YYYY-MM-DD)
@@ -222,7 +229,7 @@ class GSTCalculationService:
             JOIN invoicing.document d ON d.id = dl.document_id
             JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
             WHERE d.org_id = %s
-                AND d.document_date BETWEEN %s AND %s
+                AND COALESCE(d.tax_point_date, d.document_date) BETWEEN %s AND %s
                 AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
                 AND d.document_type IN ({placeholders})
                 AND COALESCE(dl.is_bcrs_deposit, FALSE) = FALSE

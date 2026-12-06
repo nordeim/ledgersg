@@ -217,6 +217,36 @@ describe("InvoiceDetailClient (real data)", () => {
     expect(screen.getAllByText("1,889.00").length).toBeGreaterThan(0);
   });
 
+  it("renders the tax point only when it differs from the issue date (P108 deposit case)", async () => {
+    vi.mocked(invoiceHooks.useInvoice).mockReturnValue({
+      data: mockDetail({ tax_point_date: "2026-10-15" }),
+      isLoading: false,
+      isError: false,
+      error: null,
+    } as unknown as ReturnType<typeof invoiceHooks.useInvoice>);
+
+    renderPage();
+
+    const line = await screen.findByTestId("invoice-tax-point");
+    expect(line).toHaveTextContent(/tax point/i);
+    expect(line).toHaveTextContent(/15 Oct 2026/);
+    expect(line).toHaveTextContent(/earlier-of rule/i);
+  });
+
+  it("stays quiet when the tax point equals the issue date (the default invoice)", async () => {
+    vi.mocked(invoiceHooks.useInvoice).mockReturnValue({
+      data: mockDetail({ tax_point_date: "2026-11-01" }),
+      isLoading: false,
+      isError: false,
+      error: null,
+    } as unknown as ReturnType<typeof invoiceHooks.useInvoice>);
+
+    renderPage();
+
+    await screen.findAllByText("INV-000042");
+    expect(screen.queryByTestId("invoice-tax-point")).toBeNull();
+  });
+
   it("shows the loading state while the detail is fetching", () => {
     vi.mocked(invoiceHooks.useInvoice).mockReturnValue({
       data: undefined,

@@ -218,6 +218,12 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
     boxes = serializers.SerializerMethodField()
     filing = serializers.SerializerMethodField()
     filing_amounts = serializers.SerializerMethodField()
+    # P108/D: the de-minimis flag (IRAS: net GST payable/refundable
+    # under S$5 is not collected or refunded — and not carried forward).
+    # P108/E: the statutory warnings list (the apportionment mixing
+    # note — pure instance arithmetic, zero extra queries).
+    net_gst_de_minimis = serializers.SerializerMethodField()
+    warnings = serializers.SerializerMethodField()
 
     class Meta:
         model = GSTReturn
@@ -232,6 +238,8 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "boxes",
             "filing",
             "filing_amounts",
+            "net_gst_de_minimis",
+            "warnings",
             "computed_at",
             "reviewed_at",
             "filed_at",
@@ -339,6 +347,36 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "filed_by": str(obj.filed_by_id) if obj.filed_by_id else None,
             "iras_confirmation": obj.iras_confirmation or None,
         }
+
+    def get_net_gst_de_minimis(self, obj: GSTReturn) -> bool:
+        """P108/D (R1-I-02): IRAS — net GST payable/refundable under S$5
+        is not collected or refunded, and is not carried forward. The
+        read surface flags it so the filer knows why nothing is due.
+        The $5 boundary itself is collected ("less than $5").
+        """
+        net = obj.box8_net_gst or Decimal("0")
+        return abs(net) < Decimal("5.00")
+
+    def get_warnings(self, obj: GSTReturn) -> list[str]:
+        """P108/E (R1-M-02's minimum cut): the statutory warnings, pure
+        instance arithmetic (zero extra queries — the query-budget
+        doctrine). The apportionment note: exempt supplies (box3) and
+        reverse charge (box14) in the SAME period mark the
+        partially-exempt population — Box 7 requires input-tax
+        apportionment, which the platform does not model.
+        """
+        warnings: list[str] = []
+        exempt = obj.box3_exempt_supplies or Decimal("0")
+        reverse_charge = obj.box14_reverse_charge_supplies or Decimal("0")
+        if exempt > 0 and reverse_charge > 0:
+            warnings.append(
+                "Exempt supplies and reverse charge are both present this "
+                "period — Box 7 requires input-tax apportionment for "
+                "partially-exempt businesses, which the platform does not "
+                "model. Compute the apportioned claim externally and file it "
+                "via the box override (with workings in the override reason)."
+            )
+        return warnings
 
 
 class GSTReturnCreateSerializer(serializers.Serializer):

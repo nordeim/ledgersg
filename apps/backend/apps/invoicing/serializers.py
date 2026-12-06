@@ -362,6 +362,9 @@ class InvoiceDocumentDetailSerializer(serializers.ModelSerializer):
     # and the DB exposes amount_due as a generated column
     # (total_amount - amount_paid) that the model does not declare.
     amount_due = serializers.SerializerMethodField()
+    # P108 (v1.2.16): the statutory tax point, read-only with the
+    # document_date fallback (NULL = pre-P108 row / unapproved draft).
+    tax_point_date = serializers.SerializerMethodField()
     # P40/BE-P40-H2: the original-invoice reference — the detail surface
     # the operator's web page consumes must carry what the customer-facing
     # PDF has carried since P37 (the list serializer already carries the
@@ -378,6 +381,7 @@ class InvoiceDocumentDetailSerializer(serializers.ModelSerializer):
             "document_number",
             "contact",
             "issue_date",
+            "tax_point_date",
             "due_date",
             "reference",
             "notes",
@@ -428,6 +432,12 @@ class InvoiceDocumentDetailSerializer(serializers.ModelSerializer):
         """Outstanding balance — mirrors the DB generated column
         invoicing.document.amount_due (total_amount - amount_paid)."""
         return str(obj.total_incl - obj.amount_paid)
+
+    def get_tax_point_date(self, obj: InvoiceDocument) -> str | None:
+        """P108: the statutory tax point (IRAS earlier-of rule), with the
+        issue_date fallback — NULL tax points (pre-P108 rows, drafts)
+        read the document basis."""
+        return obj.tax_point_date or obj.issue_date
 
 
 class InvoiceDocumentCreateSerializer(serializers.Serializer):

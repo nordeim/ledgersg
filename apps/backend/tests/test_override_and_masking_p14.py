@@ -71,7 +71,15 @@ class TestF5OverrideControlP14:
         self, test_organisation, test_user, filed_base
     ):
         """H-05b: with a real reason the filing succeeds AND the notes carry
-        the reason + the computed-vs-filed delta (auditable evidence)."""
+        the reason + the computed-vs-filed delta (auditable evidence).
+        P108: the review gate — filer-written figures require the
+        REVIEWED transition first (the in-step pin update; the
+        pre-P108 pin filed straight from COMPUTED)."""
+        GSTReturnService.review_return(
+            org_id=test_organisation.id,
+            return_id=filed_base.id,
+            reviewed_by_id=test_user.id,
+        )
         result = GSTReturnService.file_return(
             org_id=test_organisation.id,
             return_id=filed_base.id,

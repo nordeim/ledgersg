@@ -43,6 +43,12 @@ class InvoiceDocument(TenantModel):
     # CRITICAL FIX: Changed from CASCADE to RESTRICT to match SQL
     contact = models.ForeignKey("Contact", on_delete=models.RESTRICT, db_column="contact_id")
     issue_date = models.DateField(db_column="document_date")
+    # P108 (v1.2.16) — the time-of-supply basis (IRAS's earlier-of
+    # rule: invoice issuance or payment receipt, whichever is EARLIER).
+    # Stamped at the issue date on approval; a pre-invoice deposit
+    # payment moves it back to the payment date at allocation. NULL =
+    # pre-P108 row — every read path COALESCEs to issue_date.
+    tax_point_date = models.DateField(null=True, blank=True, db_column="tax_point_date")
     due_date = models.DateField(db_column="due_date")
     status = models.CharField(
         max_length=20, default="DRAFT", db_column="status", choices=STATUS_CHOICES

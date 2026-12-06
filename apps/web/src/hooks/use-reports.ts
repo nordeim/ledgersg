@@ -172,6 +172,11 @@ export interface GSTReturnDetail {
   status: string;
   notes: string;
   boxes: Record<string, string>;
+  // P108/D: IRAS de-minimis — net GST payable/refundable under S$5 is
+  // not collected or refunded (and is not carried forward).
+  net_gst_de_minimis: boolean;
+  // P108/E: the statutory warnings (the apportionment mixing note).
+  warnings: string[];
   computed_at: string | null;
   filed_at: string | null;
 }
