@@ -288,7 +288,7 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 1860 passed, 0 failed, 0 skipped (post-P110 — +14 the contained-stack reliability batch [the LIVE ON_ERROR_STOP fresh-boot gate — the schema load test that would have caught the P110 forward-reference abort; the initdb/compose/orchestrator contracts]; carries the P109 partial-exemption contracts x39 [the residual flag + TX-RE schema pins, the standard-method rate math, the reg-28 de-minimis matrix, the residual-pool aggregation, the generate_f5 application + the twin parity + the residual-aware GL invariant, the serializer surfaces, the no-bare-today gate] + the two in-step version-pin updates; carries the P108 batches verbatim)
+.venv/bin/python -m pytest -q        # 1895 passed, 0 failed, 0 skipped (post-P111 — +35 the prescribed-periods + F7/F8 + IGDS batch; carries the P110 contained-stack reliability batch [the LIVE ON_ERROR_STOP fresh-boot gate — the schema load test that would have caught the P110 forward-reference abort; the initdb/compose/orchestrator contracts]; carries the P109 partial-exemption contracts x39 [the residual flag + TX-RE schema pins, the standard-method rate math, the reg-28 de-minimis matrix, the residual-pool aggregation, the generate_f5 application + the twin parity + the residual-aware GL invariant, the serializer surfaces, the no-bare-today gate] + the two in-step version-pin updates; carries the P108 batches verbatim)
 
 cd ../web
 npx vitest run                       # 920 passed (113 files) (unchanged by P110 — zero web-code changes; carries the P109 F5 apportionment card batch)

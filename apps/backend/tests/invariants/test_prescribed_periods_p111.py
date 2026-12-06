@@ -1,0 +1,356 @@
+"""P111-A/D — the prescribed-period + IGDS-gating batch (schema v1.2.19).
+
+R1-M-08 (re-validated 2026-12-07 against the P110 code): the audits'
+open statutory seams — prescribed accounting periods, F7/F8, and the
+Box 18-21 IGDS semantics. The statutory basis re-verified THIS session
+against the primary sources (fetched live):
+
+- **Prescribed periods** — IRAS "GST Filing Due Dates": "Your GST
+  return and payment are due 1 month after the end of your accounting
+  period"; SPECIAL periods can start mid-month (the page's own
+  example: "If your period runs from 5 Apr 2026 to 5 Jul 2026, your
+  return is due on 5 Aug 2026"); changing periods requires a written
+  IRAS request. The pre-P111 code snapped QUARTERLY to calendar
+  quarters (Jan–Mar/…) with NO offset parameter — a Dec–Feb registrant
+  could not be modelled.
+- **Boxes 18–21 = the IGDS section** — the e-Tax Guide "GST: Import
+  GST Deferment Scheme" (PDF, text-extracted): Appendix D — an IGDS
+  business declares "the value of goods imported under IGDS and the
+  deferred import GST payable in the IGDS Section of your GST
+  returns" (Box 19 "Deferred import GST payable", Box 21 "Total value
+  of goods imported under this scheme"); the completing guide's
+  general-filer shape: "The form GST F5 Return has fifteen boxes that
+  you must fill" — 18–21 belong to IGDS filers; a non-IGDS filer
+  leaves them BLANK. The pre-P111 `generate_f5` derived box18/box20
+  for EVERY return with no gating.
+
+The contract this file pins (RED first, then GREEN):
+
+- **The schema (v1.2.19)**: `core.organisation` gains
+  `gst_prescribed_offset_months` (SMALLINT NULL, CHECK 0-11) +
+  `igds_approved` (BOOLEAN NOT NULL DEFAULT FALSE, CHECK
+  igds_approved → gst_registered); NO table/policy change — **35
+  domain objects / 117 policies UNCHANGED**.
+- **The offset arithmetic**: QUARTERLY periods anchor on
+  (month - 1 - offset) mod 3 — offset 0 ≡ calendar quarters
+  (unchanged), offset 3 → Apr–Jun/Jul–Sep/Oct–Dec/Jan–Mar; MONTHLY
+  ignores the offset (IRAS assigns monthly filers calendar months).
+- **The due date**: period_end + 1 month (the fetched rule).
+- **The IGDS gating**: a non-IGDS org's COMPUTED return leaves
+  box18/box20 at zero defaults with `igds_section:
+  "not_applicable"` on the read surface; an IGDS org keeps the P99
+  derived pair.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from django.db import connection
+
+from apps.core.models import Organisation
+from apps.gst.services import GSTReturnService
+
+pytestmark = pytest.mark.django_db
+
+SCHEMA_SQL = (Path(__file__).resolve().parents[2] / "database_schema.sql").read_text()
+
+
+# ---------------------------------------------------------------------------
+# 1. the schema (v1.2.19)
+# ---------------------------------------------------------------------------
+
+
+class TestSchemaP111:
+    def test_the_schema_header_is_v1219(self):
+        header = re.search(r"Version:\s+([\d.]+)", SCHEMA_SQL)
+        assert header and header.group(1) == "1.2.19", (
+            "the header must carry the changelog's latest version (v1.2.19)"
+        )
+        assert "v1.2.19 (2026-12-07)" in SCHEMA_SQL, "the changelog's newest row"
+
+    def test_the_columns_exist_inline(self):
+        assert "gst_prescribed_offset_months" in SCHEMA_SQL, "the offset column"
+        assert "igds_approved" in SCHEMA_SQL, "the IGDS column"
+
+    def test_the_upgrade_block_is_idempotent(self):
+        """The P111 block re-runs clean on a live host (ADD COLUMN IF NOT
+        EXISTS + the DO-block constraint re-add, the P104/P110 precedents)."""
+        assert "ADD COLUMN IF NOT EXISTS gst_prescribed_offset_months" in SCHEMA_SQL
+        assert "ADD COLUMN IF NOT EXISTS igds_approved" in SCHEMA_SQL
+
+    def test_the_offset_check_bounds_0_to_11(self):
+        assert "chk_gst_prescribed_offset" in SCHEMA_SQL, (
+            "the offset CHECK constraint must exist (0-11 months)"
+        )
+
+    def test_the_igds_check_requires_gst_registration(self):
+        assert "chk_igds_requires_gst" in SCHEMA_SQL, (
+            "an IGDS business is GST-registered by construction — the CHECK"
+        )
+
+    def test_no_table_or_policy_changed_35_117(self):
+        """The P111 batch adds COLUMNs to an existing table — the counts
+        stay pinned (the P91 file-derived doctrine: the 34 domain-schema
+        tables + 1 domain view; the public django_* framework tables are
+        not domain objects)."""
+        domain_tables = re.findall(
+            r"^CREATE TABLE (?:IF NOT EXISTS )?"
+            r"(core|coa|gst|journal|invoicing|banking|audit)\.",
+            SCHEMA_SQL,
+            re.MULTILINE,
+        )
+        assert len(domain_tables) == 34, (
+            f"expected 34 domain-schema CREATE TABLE statements, got {len(domain_tables)}"
+        )
+
+    def test_the_live_columns_land(self, test_organisation, db):
+        """The ALTER block actually applied — the live column answers."""
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT is_nullable, data_type FROM information_schema.columns "
+                "WHERE table_schema='core' AND table_name='organisation' "
+                "AND column_name IN ('gst_prescribed_offset_months','igds_approved') "
+                "ORDER BY column_name"
+            )
+            rows = cursor.fetchall()
+        assert len(rows) == 2, "both P111 columns must exist on core.organisation"
+        offset_row, igds_row = rows  # alphabetical: gst_prescribed_offset_months < igds_approved
+        assert offset_row == ("YES", "smallint"), f"the offset column: {offset_row}"
+        assert igds_row == ("NO", "boolean"), f"the IGDS column: {igds_row}"
+
+
+# ---------------------------------------------------------------------------
+# 2. the offset arithmetic (create_return_periods)
+# ---------------------------------------------------------------------------
+
+
+class TestPrescribedPeriodsP111:
+    def _periods(self, org, frequency="QUARTERLY", start=date(2026, 1, 15), periods=4):
+        return GSTReturnService.create_return_periods(
+            org_id=org.id, filing_frequency=frequency, start_date=start, periods=periods
+        )
+
+    def test_offset_none_keeps_calendar_quarters(self, test_organisation):
+        """NULL offset (the default org) = the pre-P111 behaviour,
+        unchanged — Jan–Mar, Apr–Jun, Jul–Sep, Oct–Dec."""
+        created = self._periods(test_organisation)
+        assert [str(r.period_start) for r in created] == [
+            "2026-01-01",
+            "2026-04-01",
+            "2026-07-01",
+            "2026-10-01",
+        ]
+
+    def test_offset_zero_is_calendar(self, test_organisation):
+        test_organisation.gst_prescribed_offset_months = 0
+        test_organisation.save(update_fields=["gst_prescribed_offset_months"])
+        created = self._periods(test_organisation)
+        assert created[0].period_start == date(2026, 1, 1)
+        assert created[0].period_end == date(2026, 3, 31)
+
+    def test_offset_eleven_is_the_dec_feb_class(self, test_organisation):
+        """offset 11 → the audit's own Dec–Feb class (IRAS assigns
+        Dec–Feb, Mar–May, Jun–Aug, Sep–Nov cycles): from a Dec start
+        the periods are Dec–Feb, Mar–May, Jun–Aug, Sep–Nov."""
+        test_organisation.gst_prescribed_offset_months = 11
+        test_organisation.save(update_fields=["gst_prescribed_offset_months"])
+        created = self._periods(test_organisation, start=date(2025, 12, 5))
+        assert [(r.period_start, r.period_end) for r in created] == [
+            (date(2025, 12, 1), date(2026, 2, 28)),
+            (date(2026, 3, 1), date(2026, 5, 31)),
+            (date(2026, 6, 1), date(2026, 8, 31)),
+            (date(2026, 9, 1), date(2026, 11, 30)),
+        ]
+
+    def test_offset_one_february_anchor(self, test_organisation):
+        """offset 1 → Feb–Apr, May–Jul, Aug–Oct, Nov–Jan (the exact
+        Dec–Feb class: the 4th period Nov 2026–Jan 2027 crosses the
+        year boundary)."""
+        test_organisation.gst_prescribed_offset_months = 1
+        test_organisation.save(update_fields=["gst_prescribed_offset_months"])
+        created = self._periods(test_organisation)
+        assert [(r.period_start, r.period_end) for r in created] == [
+            (date(2026, 2, 1), date(2026, 4, 30)),
+            (date(2026, 5, 1), date(2026, 7, 31)),
+            (date(2026, 8, 1), date(2026, 10, 31)),
+            (date(2026, 11, 1), date(2027, 1, 31)),
+        ]
+
+    def test_offset_period_snaps_forward_from_mid_period_start(self, test_organisation):
+        """A start_date mid-period snaps to the period CONTAINING it
+        (the existing doctrine, offset-aware): start 2026-05-20 with
+        offset 1 lands in the May–Jul period."""
+        test_organisation.gst_prescribed_offset_months = 1
+        test_organisation.save(update_fields=["gst_prescribed_offset_months"])
+        created = self._periods(test_organisation, start=date(2026, 5, 20), periods=2)
+        assert created[0].period_start == date(2026, 5, 1)
+        assert created[0].period_end == date(2026, 7, 31)
+
+    def test_due_date_is_one_month_after_period_end(self, test_organisation):
+        """The fetched rule: 'due 1 month after the end of your
+        accounting period' — including the offset shapes."""
+        test_organisation.gst_prescribed_offset_months = 1
+        test_organisation.save(update_fields=["gst_prescribed_offset_months"])
+        created = self._periods(test_organisation, periods=2)
+        # Feb–Apr due 31 May; May–Jul due 31 Aug
+        assert created[0].filing_due_date == date(2026, 5, 31)
+        assert created[1].filing_due_date == date(2026, 8, 31)
+
+    def test_monthly_ignores_the_offset(self, test_organisation):
+        """MONTHLY filers keep calendar months (IRAS assigns monthly
+        filers calendar months — the offset rides the quarterly shape
+        only; the honest scope)."""
+        test_organisation.gst_prescribed_offset_months = 3
+        test_organisation.save(update_fields=["gst_prescribed_offset_months"])
+        created = self._periods(test_organisation, frequency="MONTHLY", periods=3)
+        assert [str(r.period_start) for r in created] == [
+            "2026-01-01",
+            "2026-02-01",
+            "2026-03-01",
+        ]
+
+    def test_the_offset_reads_the_org_row(self, test_organisation):
+        """The offset is a PER-ORG registrant attribute (the IRAS
+        assignment), not a request parameter — two orgs, two anchors."""
+        from apps.core.models import DocumentSequence
+
+        org2 = Organisation.objects.create(
+            name="Offset Org 2",
+            legal_name="Offset Org 2 Pte Ltd",
+            uen="987654321B",
+            entity_type="PRIVATE_LIMITED",
+            gst_registered=True,
+            gst_reg_number="M87654321W",
+            gst_reg_date=date(2024, 1, 1),
+            fy_start_month=1,
+            base_currency="SGD",
+            is_active=True,
+            gst_prescribed_offset_months=2,
+        )
+        DocumentSequence.objects.create(
+            org=org2, document_type="JOURNAL_ENTRY", prefix="JE-", next_number=1, padding=5
+        )
+        created = GSTReturnService.create_return_periods(
+            org_id=org2.id,
+            filing_frequency="QUARTERLY",
+            start_date=date(2026, 2, 10),
+            periods=1,
+        )
+        # offset 2 (the Mar anchor), start Feb 2026: the first anchor
+        # ON OR AFTER the start is Mar 2026 → the period Mar–May.
+        assert created[0].period_start == date(2026, 3, 1)
+        assert created[0].period_end == date(2026, 5, 31)
+
+
+# ---------------------------------------------------------------------------
+# 3. the IGDS gating (generate_f5 + the read surface)
+# ---------------------------------------------------------------------------
+
+
+class TestIGDSGatingP111:
+    @pytest.fixture
+    def f5_fixture(self, test_organisation, test_accounts, test_tax_codes):
+        """A minimal one-sale period the compute path can price."""
+        from apps.core.models import Contact, InvoiceDocument, InvoiceLine
+
+        sr = test_tax_codes["SR"]
+        account = test_accounts["4000"]
+        contact = Contact.objects.create(
+            org=test_organisation,
+            name="IGDS Gate Customer",
+            contact_type="CUSTOMER",
+            email="igds@example.com",
+        )
+        doc = InvoiceDocument.objects.create(
+            org=test_organisation,
+            contact=contact,
+            document_type="SALES_INVOICE",
+            document_number=f"INV-P111-{test_organisation.id.hex[:8]}",
+            issue_date=date(2026, 3, 5),
+            due_date=date(2026, 4, 5),
+            status="APPROVED",
+            currency="SGD",
+            exchange_rate=Decimal("1.0000"),
+            total_excl=Decimal("1000.00"),
+            gst_total=Decimal("90.00"),
+            total_incl=Decimal("1090.00"),
+        )
+        InvoiceLine.objects.create(
+            org=test_organisation,
+            document=doc,
+            line_number=1,
+            description="P111 IGDS gate line",
+            account=account,
+            quantity=Decimal("1"),
+            unit_price=Decimal("1000.00"),
+            tax_code=sr,
+            tax_rate=Decimal("0.0900"),
+            line_amount=Decimal("1000.00"),
+            gst_amount=Decimal("90.00"),
+            total_amount=Decimal("1090.00"),
+            base_line_amount=Decimal("1000.00"),
+            base_gst_amount=Decimal("90.00"),
+        )
+        gst_return = GSTReturnService.create_return_periods(
+            org_id=test_organisation.id,
+            filing_frequency="MONTHLY",
+            start_date=date(2026, 3, 1),
+            periods=1,
+        )[0]
+        return gst_return
+
+    def test_non_igds_org_leaves_box18_20_at_zero(self, test_organisation, f5_fixture):
+        """THE M-08 seam: a non-IGDS org's COMPUTED return leaves the
+        IGDS section blank (the fifteen-box general-filer shape); the
+        derived pair stays at the zero defaults."""
+        assert test_organisation.igds_approved is False
+        computed = GSTReturnService.generate_f5(
+            org_id=test_organisation.id, return_id=f5_fixture.id
+        )
+        # box8 = box6 - box7 = 90 - 0 (output exceeds input → payable)
+        assert computed.box8_net_gst == Decimal("90.0000")
+        # the IGDS section is NOT derived for a non-IGDS org
+        assert computed.box18_net_gst_copy == Decimal("0"), (
+            "a non-IGDS filer leaves Box 18 blank (IRAS: the F5 has fifteen "
+            "boxes for the general filer; 18-21 are the IGDS section)"
+        )
+        assert computed.box20_total_tax == Decimal("0"), "Box 20 likewise"
+
+    def test_igds_org_gets_the_derived_pair(self, test_organisation, f5_fixture):
+        """An IGDS-approved org keeps the P99 derived pair (18 = Box 8;
+        20 = 18 + 19)."""
+        test_organisation.igds_approved = True
+        test_organisation.save(update_fields=["igds_approved"])
+        computed = GSTReturnService.generate_f5(
+            org_id=test_organisation.id, return_id=f5_fixture.id
+        )
+        assert computed.box18_net_gst_copy == computed.box8_net_gst
+        assert computed.box20_total_tax == (
+            computed.box18_net_gst_copy + computed.box19_deferred_import_gst
+        )
+
+    def test_the_read_surface_flags_the_igds_section(self, test_organisation, f5_fixture):
+        """The detail serializer's boxes block carries the IGDS
+        applicability so the filer knows which form shape they hold."""
+        from apps.gst.serializers import GSTReturnDetailSerializer
+
+        computed = GSTReturnService.generate_f5(
+            org_id=test_organisation.id, return_id=f5_fixture.id
+        )
+        payload = GSTReturnDetailSerializer(computed).data
+        assert payload["boxes"]["igds_section"] == "not_applicable", (
+            "a non-IGDS org's boxes block must name the fifteen-box shape"
+        )
+
+    def test_igds_requires_gst_registration_in_schema(self):
+        assert "CHECK" in SCHEMA_SQL
+        m = re.search(
+            r"CONSTRAINT chk_igds_requires_gst CHECK \(([^)]*(?:\)[^)]*)*)\)",
+            SCHEMA_SQL,
+        )
+        assert m, "the chk_igds_requires_gst constraint must exist"

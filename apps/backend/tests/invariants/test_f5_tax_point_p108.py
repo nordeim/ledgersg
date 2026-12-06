@@ -229,10 +229,10 @@ class TestTheSchemaV1216:
         """The P109 session moved this pin v1.2.16 → v1.2.17, the P110
         session v1.2.17 → v1.2.18 (the derived-version doctrine)."""
         header = re.search(r"Version:\s+([0-9.]+)", _schema_sql())
-        assert header and header.group(1) == "1.2.18", (
-            "the header must carry the changelog's latest version (v1.2.18)"
+        assert header and header.group(1) == "1.2.19", (
+            "the header must carry the changelog's latest version (v1.2.19)"
         )
-        assert "v1.2.18 (2026-12-07)" in _schema_sql(), "the changelog's newest row"
+        assert "v1.2.19 (2026-12-07)" in _schema_sql(), "the changelog's newest row"
 
     def test_no_table_or_policy_changed_35_117(self, test_organisation):
         """The P108 batch is a column + a data-level seed fix: the

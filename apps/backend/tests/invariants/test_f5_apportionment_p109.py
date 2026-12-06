@@ -246,8 +246,8 @@ class TestSchemaP109:
         # P110 in-step: v1.2.17 -> v1.2.18 (the fresh-boot ordering fix —
         # the derived-version doctrine).
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
-        assert header and header.group(1) == "1.2.18", (
-            "the header must carry the changelog's latest version (v1.2.18)"
+        assert header and header.group(1) == "1.2.19", (
+            "the header must carry the changelog's latest version (v1.2.19)"
         )
 
     def test_the_changelog_carries_the_v1217_row(self):

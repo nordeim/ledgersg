@@ -227,11 +227,12 @@ class TestSchemaFreshBootOrderingP110:
             run_psql("-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {scratch}")
 
     def test_the_schema_header_and_changelog_carry_v1_2_18(self):
-        """The P110 batch ships a schema-file change — the every-change-
-        ships-a-version convention: the header + the changelog row."""
+        """The schema header + changelog carry the latest version (the
+        every-change-ships-a-version convention; P111 in-step: the pin
+        moved v1.2.18 → v1.2.19)."""
         text = SCHEMA.read_text()
-        assert "Version:    1.2.18" in text, "the header must carry v1.2.18"
-        assert "v1.2.18 (2026-12-07)" in text, "the changelog must carry the P110 row"
+        assert "Version:    1.2.19" in text, "the header must carry v1.2.19"
+        assert "v1.2.19 (2026-12-07)" in text, "the changelog must carry the P110 row"
 
 
 class TestInitdbFailClosedP110:

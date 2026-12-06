@@ -6,7 +6,14 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-07, session 244 / P110)** re-verified the
+**This revision (2026-12-07, session 246 / P111)** carries the
+prescribed-periods + F7/F8 + IGDS batch (schema **v1.2.19**, R1-M-08:
+the `gst_prescribed_offset_months` + `igds_approved` columns, the
+IGDS-aware box18/20 CHECKs, the offset arithmetic in period creation,
+the F7/F8 disclosure paths) on top of the P110 re-verification; the
+matrix: backend **1895 ×2** · vitest 920/920 · e2e:full **81/81** ·
+mobile-nav 17/17 (the FIFTY-FIRST consecutive verdict) · rls_smoke
+13/13. **The prior revision (2026-12-07, session 244 / P110)** re-verified the
 full §1–§11 matrix on a fresh full-wipe sandbox rebuild AND carried
 the P110 contained-stack reliability batch: schema **v1.2.18** (the
 fresh-boot forward-reference fix — the P107 upgrade block's ALTER
@@ -429,7 +436,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-07 P110): 1860 passed, 0 failed, 0 skipped
+# expected (post-2026-12-07 P111): 1895 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1762,6 +1769,22 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              needs NO action; the fix exists so a FRESH Docker
 #              volume boots; schema + code ship together with the
 #              P110 initdb/compose/orchestrator batch)
+#   v1.2.18  → apply v1.2.19 (P111 — the prescribed-periods + F7/F8
+#              + IGDS batch, R1-M-08: core.organisation gains
+#              gst_prescribed_offset_months [SMALLINT NULL, CHECK
+#              0-11 — the IRAS-assigned quarter anchor; NULL =
+#              calendar-aligned, unchanged] + igds_approved [BOOLEAN
+#              NOT NULL DEFAULT FALSE, CHECK igds_approved →
+#              gst_registered]; the gst.return CHECKs chk_box18_net /
+#              chk_box20_total become IGDS-aware [the derived
+#              identity OR the all-zero blank — a NON-IGDS filer
+#              leaves Boxes 18-21 blank, the fifteen-box general-filer
+#              shape]; NO new tables, NO new policies [35/117
+#              unchanged]; deploy the service layer with it:
+#              create_return_periods' offset arithmetic [schema +
+#              code ship together], generate_f5's IGDS gate, the F7
+#              request path + the F8 final-return path + their
+#              disclosure blocks)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate

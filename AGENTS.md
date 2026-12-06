@@ -2,9 +2,30 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-07 — P110 remediated; see the sprint-patterns
+Current Status (2026-12-07 — P111 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P110 was THE CONTAINED-BACKEND-STACK
+table for the live numbers. P111 was THE PRESCRIBED-PERIODS + F7/F8 +
+IGDS BATCH [R1-M-08, the audits' open statutory register, every basis
+re-verified against the PRIMARY IRAS sources this session — the F7
+page ("Correcting Errors Made in GST Return": the $3,000 net-error +
+5%-of-Box-4 concession, the 5-year window, the 14-day issue window),
+the F8 page ("Cancelling GST Registration": the 1-month due rule, the
+$10,000 assets-on-hand rule, the 30-day application window), the
+due-dates page (special periods mid-month; "changing periods requires
+a written IRAS request"), the IGDS e-Tax Guide's Appendix D (Boxes
+18-21 = the IGDS section)]: schema v1.2.19 — core.organisation gains
+gst_prescribed_offset_months + igds_approved [NO table/policy change:
+35 objects / 117 policies UNCHANGED]; the box18/20 CHECKs IGDS-aware;
+create_return_periods' offset arithmetic [the Dec–Feb class modelled;
+MONTHLY stays calendar]; generate_f5's IGDS gate [a non-IGDS filer
+leaves Boxes 18-21 blank — the fifteen-box general-filer shape]; the
+F7 request path + the error_disclosure block [disclosure only]; the
+F8 final-return path + the assets disclosure [disclosure only]; the
+R2-M-02 parallel-approval proof [4 concurrent approvals — unique,
+contiguous legal numbers: the missing M-02 test, GREEN on the
+unchanged tree as predicted]; backend 1895 x2 · vitest 920 ·
+e2e:full 81/81 · mobile-nav 17/17 — the FIFTY-FIRST consecutive
+sprint, no TailwindCSS v4 bug. P110 was THE CONTAINED-BACKEND-STACK
 RELIABILITY BATCH [the user's own sprint mandate — "a seamless
 containerized cloud deployment for all the backend services that AI
 agents can interact with"]: the fresh-boot ordering fix [schema

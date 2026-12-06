@@ -19,7 +19,7 @@ from django.db import transaction
 from django.db.utils import IntegrityError
 from django.utils import timezone
 
-from apps.core.models import GSTReturn
+from apps.core.models import GSTReturn, Organisation
 from apps.gst.services.calculation_service import GSTCalculationService
 from common.exceptions import ResourceNotFound, ValidationError
 
@@ -119,6 +119,17 @@ class GSTReturnService:
         if filing_frequency not in ["MONTHLY", "QUARTERLY"]:
             raise ValidationError("Filing frequency must be MONTHLY or QUARTERLY")
 
+        # P111 (R1-M-08): the prescribed accounting period offset — the
+        # IRAS-assigned quarter anchor (NULL = calendar-aligned, the
+        # unchanged default; 0-11 = the registrant's anchor month-1).
+        # QUARTERLY periods anchor on (month - 1 - offset) mod 3 == 0;
+        # MONTHLY is offset-free (IRAS assigns monthly filers calendar
+        # months — the offset rides the quarterly shape only).
+        try:
+            offset = Organisation.objects.get(id=org_id).gst_prescribed_offset_months
+        except Organisation.DoesNotExist as exc:
+            raise ResourceNotFound(f"Organisation {org_id} not found") from exc
+
         created = []
         current_date = start_date
 
@@ -144,28 +155,42 @@ class GSTReturnService:
                     current_date = date(current_date.year, current_date.month + 1, 1)
 
             else:  # QUARTERLY
-                # Quarterly period
-                quarter = (current_date.month - 1) // 3
-                quarter_start_month = quarter * 3 + 1
-                period_start = date(current_date.year, quarter_start_month, 1)
-
-                quarter_end_month = quarter_start_month + 2
-                last_day = monthrange(current_date.year, quarter_end_month)[1]
-                period_end = date(current_date.year, quarter_end_month, last_day)
-
-                # Due date is last day of month following quarter end
-                if quarter_end_month == 12:
-                    due_date = date(current_date.year + 1, 1, 31)
+                # P111 (R1-M-08): the prescribed-period arithmetic. The
+                # pre-P111 shape snapped every org to calendar quarters
+                # (Jan–Mar/…) — a Dec–Feb registrant could not be
+                # modelled. With the offset, a period STARTS on the
+                # first month m (>= the start month) whose
+                # (m - offset) mod 3 == 0, counted in absolute months
+                # (year*12 + month-1); the period runs 3 calendar
+                # months and the due date lands 1 month after its end
+                # (IRAS: "your return is due 1 month after the end of
+                # your accounting period").
+                m = current_date.year * 12 + (current_date.month - 1)
+                if offset is None:
+                    # calendar-aligned (the pre-P111 behaviour, unchanged)
+                    period_start_m = (m // 3) * 3
                 else:
-                    due_month = quarter_end_month + 1
-                    last_day_due = monthrange(current_date.year, due_month)[1]
-                    due_date = date(current_date.year, due_month, last_day_due)
+                    steps = (m - offset) % 3  # months until the next anchor
+                    period_start_m = m if steps == 0 else m + (3 - steps)
+                period_start_year = period_start_m // 12
+                period_start_month = (period_start_m % 12) + 1
+                period_start = date(period_start_year, period_start_month, 1)
 
-                # Move to next quarter
-                if quarter == 3:
-                    current_date = date(current_date.year + 1, 1, 1)
-                else:
-                    current_date = date(current_date.year, (quarter + 1) * 3 + 1, 1)
+                period_end_m = period_start_m + 2
+                period_end_year = period_end_m // 12
+                period_end_month = (period_end_m % 12) + 1
+                last_day = monthrange(period_end_year, period_end_month)[1]
+                period_end = date(period_end_year, period_end_month, last_day)
+
+                # Due date is last day of the month following period end
+                due_m = period_end_m + 1
+                due_year = due_m // 12
+                due_month = (due_m % 12) + 1
+                last_day_due = monthrange(due_year, due_month)[1]
+                due_date = date(due_year, due_month, last_day_due)
+
+                # Move to the next quarter's anchor month
+                current_date = date(due_year, due_month, 1)
 
             # Check if period already exists
             if GSTReturn.objects.filter(
@@ -263,15 +288,32 @@ class GSTReturnService:
             gst_return.box13_total_revenue = Decimal(boxes["box13"])
             gst_return.box14_reverse_charge_supplies = Decimal(boxes["box14"])
 
-            # P99/A11: the derived pair of the current F5 form's Boxes 16-21 —
-            # box18 restates the net GST per box8 and box20 adds the deferred
-            # import GST (box19 has no computed source; it is filed with
-            # evidence). Written here, not left to the column default, or the
-            # chk_box18_net / chk_box20_total identities bite at COMPUTED.
-            gst_return.box18_net_gst_copy = gst_return.box8_net_gst
-            gst_return.box20_total_tax = (
-                gst_return.box18_net_gst_copy + gst_return.box19_deferred_import_gst
-            )
+            # P99/A11 + P111/D (R1-M-08): the derived pair of the F5's
+            # IGDS section — box18 restates the net GST per box8 and
+            # box20 adds the deferred import GST (box19 has no computed
+            # source; it is filed with evidence). Written here, not left
+            # to the column default, or the chk_box18_net /
+            # chk_box20_total identities bite at COMPUTED.
+            # P111 (v1.2.19): the IGDS GATE — Boxes 18-21 are the IGDS
+            # section of the F5 (the e-Tax Guide's Appendix D: an IGDS
+            # business declares "the value of goods imported under IGDS
+            # and the deferred import GST payable in the IGDS Section of
+            # your GST returns"); the general filer's form "has fifteen
+            # boxes that you must fill". A NON-IGDS org's return leaves
+            # 18/19/20/21 at their zero defaults (the identities hold:
+            # 0 = 0 + 0); the REVIEWED-gated box override remains the
+            # honest escape hatch for an operator who insists.
+            igds_approved = Organisation.objects.filter(id=org_id).values_list(
+                "igds_approved", flat=True
+            ).first() or False
+            if igds_approved:
+                gst_return.box18_net_gst_copy = gst_return.box8_net_gst
+                gst_return.box20_total_tax = (
+                    gst_return.box18_net_gst_copy + gst_return.box19_deferred_import_gst
+                )
+            else:
+                gst_return.box18_net_gst_copy = Decimal("0.0000")
+                gst_return.box20_total_tax = Decimal("0.0000")
 
             # P109 (v1.2.17): the partial-exemption apportionment — the
             # standard method applied at the return level (IRAS e-Tax
@@ -552,6 +594,161 @@ class GSTReturnService:
             gst_return.save()
 
             return gst_return
+
+    @staticmethod
+    def request_f7(org_id: UUID, return_id: UUID, reason: str) -> GSTReturn:
+        """P111/B (R1-M-08): request an F7 for a filed period — the
+        error-disclosure vehicle IRAS requires when the administrative
+        concession does not apply.
+
+        The statutory basis (IRAS "Correcting Errors Made in GST Return
+        (Filing GST F7)", fetched live): the concession (correct in the
+        NEXT F5) requires BOTH the net GST error ≤ $3,000 across all
+        affected periods AND the other-box error ≤ 5% of Box 4; failing
+        either — or any Box 12 (pre-registration) error, or a refund
+        claim — requires an F7 carrying the REVISED figures for every
+        box. The F7 is due within 14 days of the request.
+
+        Fail-closed by design: the source period's figures are NOT
+        copied onto the F7 row — the revised figures are the operator's
+        (computed with the IRAS F7 calculator), and the platform
+        refuses to invent them (the P109 TX-RE precedent). The row is
+        the DISCLOSURE vehicle; its compute/filing paths are the F5's
+        own (same 21 boxes).
+        """
+        with transaction.atomic():
+            source = GSTReturn.objects.select_for_update().get(org_id=org_id, id=return_id)
+
+            if source.status not in ("FILED", "AMENDED"):
+                raise ValidationError(
+                    f"Cannot request an F7 for status '{source.status}' — only a "
+                    "FILED (or AMENDED) period can carry errors to disclose."
+                )
+
+            if not reason or not reason.strip():
+                raise ValidationError(
+                    "An amendment reason is required — the F7's evidence trail"
+                )
+
+            # the idempotence: the UNIQUE(org, return_type, period_start,
+            # period_end) — a second request RETURNS the existing DRAFT F7
+            existing = GSTReturn.objects.filter(
+                org_id=org_id,
+                return_type="F7",
+                period_start=source.period_start,
+                period_end=source.period_end,
+            ).first()
+            if existing is not None:
+                return existing
+
+            # the statutory issue window: the F7 is due 14 days from the
+            # request (the IRAS F7 page: "submit your GST F7 within 14
+            # days"). timezone-aware → SGT-honest (the P107 doctrine).
+            due_date = (timezone.localdate() + timedelta(days=14))
+            timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
+            f7 = GSTReturn.objects.create(
+                org_id=org_id,
+                return_type="F7",
+                period_start=source.period_start,
+                period_end=source.period_end,
+                filing_due_date=due_date,
+                status="DRAFT",
+                notes=(
+                    f"[{timestamp}] F7 requested for the filed period "
+                    f"{source.period_start} → {source.period_end}: {reason.strip()}"
+                ),
+            )
+            return f7
+
+    @staticmethod
+    def create_f8_final(org_id: UUID) -> GSTReturn:
+        """P111/C (R1-M-08): the F8 final return on GST deregistration.
+
+        The statutory basis (IRAS "Cancelling GST Registration",
+        fetched live): the F8 covers "GST up till the last day of the
+        registration, which is one day before the effective date of
+        cancellation" — i.e. the segment from the day after the last
+        filed period's end to gst_dereg_date — and is filed "within
+        one month from the end of the prescribed accounting period
+        stated on the return". Output tax is due on retained business
+        assets whose input tax was claimed when their total open
+        market value exceeds $10,000 (a going-concern transfer to a
+        GST-registered person is exempt) — DISCLOSED on the read
+        surface, never computed here (the asset supply is a document
+        the operator issues: Box 1 + Box 6).
+        """
+        with transaction.atomic():
+            try:
+                org = Organisation.objects.get(id=org_id)
+            except Organisation.DoesNotExist as exc:
+                raise ResourceNotFound(f"Organisation {org_id} not found") from exc
+
+            if org.gst_dereg_date is None:
+                raise ValidationError(
+                    "gst_dereg_date must be set on the organisation before the "
+                    "final return can be created — set the deregistration date "
+                    "(the settings PATCH surface) first."
+                )
+
+            # the final segment: from the day after the LAST filed
+            # period's end (falling back to the registration start) to
+            # the deregistration date
+            last_end = (
+                GSTReturn.objects.filter(org_id=org_id, return_type="F5")
+                .order_by("-period_end")
+                .values_list("period_end", flat=True)
+                .first()
+            )
+            fallback_start = org.gst_reg_date or org.gst_dereg_date
+            segment_start = (last_end + timedelta(days=1)) if last_end else fallback_start
+            # the empty-segment shape: the dereg date IS the last period's
+            # end — the F8 reuses the period's OWN bounds (chk_return_dates
+            # requires period_start < period_end; a zero-day period is
+            # invalid, and the final period IS the last F5's)
+            if segment_start > org.gst_dereg_date:
+                segment_start = (
+                    GSTReturn.objects.filter(org_id=org_id, return_type="F5")
+                    .order_by("-period_end")
+                    .values_list("period_start", flat=True)
+                    .first()
+                    or org.gst_dereg_date
+                )
+
+            # idempotence: one F8 per org (the final return is unique to
+            # the registration's end)
+            existing = GSTReturn.objects.filter(
+                org_id=org_id, return_type="F8", period_end=org.gst_dereg_date
+            ).first()
+            if existing is not None:
+                return existing
+
+            # due 1 month after the period end (the fetched rule); the
+            # same-day-next-month shape with month-end clamping
+            due_year = org.gst_dereg_date.year + (1 if org.gst_dereg_date.month == 12 else 0)
+            due_month = 1 if org.gst_dereg_date.month == 12 else org.gst_dereg_date.month + 1
+            # the month-END shape (the platform's filing-due convention:
+            # every due date lands on a month end — IRAS's own examples do)
+            due_date = date(due_year, due_month, monthrange(due_year, due_month)[1])
+
+            timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
+            f8 = GSTReturn.objects.create(
+                org_id=org_id,
+                return_type="F8",
+                period_start=segment_start,
+                period_end=org.gst_dereg_date,
+                filing_due_date=due_date,
+                status="DRAFT",
+                notes=(
+                    f"[{timestamp}] F8 final return — the registration segment "
+                    f"{segment_start} → {org.gst_dereg_date}. Output tax is due "
+                    "on retained business assets whose input tax was claimed "
+                    "when their total open market value exceeds $10,000 (a "
+                    "going-concern transfer to a GST-registered person is "
+                    "exempt); apply to cancel the registration within 30 days "
+                    "of cessation (IRAS Cancelling GST Registration)."
+                ),
+            )
+            return f8
 
     @staticmethod
     def pay_return(

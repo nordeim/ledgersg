@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.18                                                      ║
+-- ║   Version:    1.2.19                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -181,6 +181,26 @@ CREATE TABLE core.organisation (
     gst_reg_number      VARCHAR(20),                  -- Format: M90312345A (only if gst_registered = TRUE)
     gst_reg_date        DATE,                         -- Effective date of GST registration
     gst_dereg_date      DATE,                         -- P95/A12: end of GST registration — the service guard rejects GST charging after this date
+    -- P111 (v1.2.19): the IRAS-assigned prescribed accounting period
+    -- offset. NULL = calendar-aligned periods (the default behaviour,
+    -- unchanged); 0-11 = the registrant's quarter anchor month-1 (the
+    -- IRAS "Changing GST Accounting Periods" doctrine — special
+    -- periods can start any month of the year; the offset is an
+    -- IRAS assignment, never an operator whim).
+    gst_prescribed_offset_months SMALLINT
+        CONSTRAINT chk_gst_prescribed_offset CHECK (
+            gst_prescribed_offset_months IS NULL
+            OR (gst_prescribed_offset_months >= 0 AND gst_prescribed_offset_months <= 11)
+        ),
+    -- P111 (v1.2.19): the Import GST Deferment Scheme approval (IRAS
+    -- e-Tax Guide "GST: Import GST Deferment Scheme"): an IGDS
+    -- business declares the deferred import GST + the import value in
+    -- the F5's IGDS section (Boxes 18-21); a NON-IGDS filer leaves
+    -- those boxes blank ("The form GST F5 Return has fifteen boxes
+    -- that you must fill" — the general-filer shape). An IGDS
+    -- business is GST-registered by construction.
+    igds_approved      BOOLEAN NOT NULL DEFAULT FALSE
+        CONSTRAINT chk_igds_requires_gst CHECK (igds_approved = FALSE OR gst_registered = TRUE),
     gst_scheme          VARCHAR(30) DEFAULT 'STANDARD'
         CHECK (gst_scheme IN ('standard', 'cash', 'margin', 'STANDARD', 'CASH', 'MARGIN')),  -- Accounting basis for GST
     gst_filing_frequency VARCHAR(15) NOT NULL DEFAULT 'QUARTERLY'
@@ -825,11 +845,24 @@ CREATE TABLE gst.return (
     ),
     -- P99/A11 (v1.2.8): the derived-box identities for the F5 form's
     -- Boxes 18/20 — same status-gated discipline as box4/box8 above.
+    -- P111 (v1.2.19): the IGDS-aware pair — Boxes 18-21 are the IGDS
+    -- section of the F5 (the e-Tax Guide's Appendix D); a NON-IGDS
+    -- filer's return leaves them blank (the fifteen-box general shape,
+    -- all four at zero), an IGDS filer's return carries the identities.
+    -- The org's igds_approved flag lives on core.organisation (out of
+    -- this table's CHECK scope), so the constraint accepts EITHER the
+    -- derived identity (the IGDS shape) OR the all-zero blank (the
+    -- non-IGDS shape); the service layer gates which shape applies and
+    -- the REVIEWED-gated box override stays the operator's escape hatch.
     CONSTRAINT chk_box18_net CHECK (
-        status = 'DRAFT' OR box18_net_gst_copy = box8_net_gst
+        status = 'DRAFT'
+        OR box18_net_gst_copy = box8_net_gst
+        OR (box18_net_gst_copy = 0 AND box20_total_tax = 0 AND box19_deferred_import_gst = 0)
     ),
     CONSTRAINT chk_box20_total CHECK (
-        status = 'DRAFT' OR box20_total_tax = box18_net_gst_copy + box19_deferred_import_gst
+        status = 'DRAFT'
+        OR box20_total_tax = box18_net_gst_copy + box19_deferred_import_gst
+        OR (box18_net_gst_copy = 0 AND box20_total_tax = 0 AND box19_deferred_import_gst = 0)
     ),
     -- P109 (v1.2.17): the recovery rate is the whole percent (IRAS
     -- para 7.2 — "rounded off to the nearest whole number")
@@ -880,15 +913,22 @@ COMMENT ON COLUMN gst.return.box20_total_tax
 COMMENT ON COLUMN gst.return.box21_imports_under_scheme
     IS 'A11/Box 21: total value of goods imported under the scheme (manual, filed with evidence)';
 
+-- P111 (v1.2.19): the IGDS-aware re-add — a NON-IGDS filer's return
+-- leaves Boxes 18/19/20/21 blank (the fifteen-box general-filer shape);
+-- the constraint accepts the derived identity OR the all-zero blank.
 ALTER TABLE gst.return DROP CONSTRAINT IF EXISTS chk_box18_net;
 ALTER TABLE gst.return
     ADD CONSTRAINT chk_box18_net CHECK (
-        status = 'DRAFT' OR box18_net_gst_copy = box8_net_gst
+        status = 'DRAFT'
+        OR box18_net_gst_copy = box8_net_gst
+        OR (box18_net_gst_copy = 0 AND box20_total_tax = 0 AND box19_deferred_import_gst = 0)
     );
 ALTER TABLE gst.return DROP CONSTRAINT IF EXISTS chk_box20_total;
 ALTER TABLE gst.return
     ADD CONSTRAINT chk_box20_total CHECK (
-        status = 'DRAFT' OR box20_total_tax = box18_net_gst_copy + box19_deferred_import_gst
+        status = 'DRAFT'
+        OR box20_total_tax = box18_net_gst_copy + box19_deferred_import_gst
+        OR (box18_net_gst_copy = 0 AND box20_total_tax = 0 AND box19_deferred_import_gst = 0)
     );
 
 
@@ -4537,6 +4577,44 @@ $$;
 
 
 -- ──────────────────────────────────────────────
+-- P111. The prescribed-period + IGDS upgrade path (fresh installs get
+-- both columns inline in the CREATE TABLE above; a v1.2.18 host
+-- re-runs THIS block — every statement idempotent: ADD COLUMN IF NOT
+-- EXISTS is a no-op on a second pass, and the DO-block constraint
+-- re-adds ride the duplicate_object handler [PostgreSQL has no ADD
+-- CONSTRAINT IF NOT EXISTS — the P104 precedent]).
+-- ──────────────────────────────────────────────
+
+ALTER TABLE core.organisation
+    ADD COLUMN IF NOT EXISTS gst_prescribed_offset_months SMALLINT;
+ALTER TABLE core.organisation
+    ADD COLUMN IF NOT EXISTS igds_approved BOOLEAN NOT NULL DEFAULT FALSE;
+
+DO $$
+BEGIN
+    ALTER TABLE core.organisation
+        ADD CONSTRAINT chk_gst_prescribed_offset CHECK (
+            gst_prescribed_offset_months IS NULL
+            OR (gst_prescribed_offset_months >= 0 AND gst_prescribed_offset_months <= 11)
+        );
+EXCEPTION
+    WHEN duplicate_object THEN NULL;  -- the constraint already exists
+END
+$$;
+
+DO $$
+BEGIN
+    ALTER TABLE core.organisation
+        ADD CONSTRAINT chk_igds_requires_gst CHECK (
+            igds_approved = FALSE OR gst_registered = TRUE
+        );
+EXCEPTION
+    WHEN duplicate_object THEN NULL;  -- the constraint already exists
+END
+$$;
+
+
+-- ──────────────────────────────────────────────
 -- P108. The tax-point + TX-E upgrade path (fresh installs get both
 -- inline above — the column in the CREATE TABLE, the seed's NULL box
 -- in the INSERT; a v1.2.15 host re-runs THIS block — every statement
@@ -5140,6 +5218,38 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.19 (2026-12-07) — the P111 prescribed-periods + F7/F8 + IGDS batch
+-- ---------------------------------------------------------------------------
+-- R1-M-08's three seams (the audits' open statutory register, the
+-- statutory bases re-verified against the PRIMARY sources):
+--
+-- 1. **Prescribed accounting periods** — core.organisation gains
+--    gst_prescribed_offset_months (SMALLINT NULL, CHECK 0-11): NULL =
+--    calendar-aligned (unchanged); 0-11 = the IRAS-assigned quarter
+--    anchor (IRAS "GST Filing Due Dates": special periods can start
+--    mid-cycle — the page's own 5 Apr→5 Jul example; "Changing GST
+--    Accounting Periods" requires the written IRAS request).
+--    create_return_periods anchors QUARTERLY on (month-1-offset) mod 3;
+--    MONTHLY is offset-free. NO table or policy change.
+-- 2. **IGDS gating** — core.organisation gains igds_approved (BOOLEAN
+--    NOT NULL DEFAULT FALSE, CHECK igds_approved → gst_registered): the
+--    F5's Boxes 18-21 are the IGDS section (the e-Tax Guide's Appendix
+--    D — "the IGDS Section of your GST returns"); a NON-IGDS filer
+--    leaves them blank ("The form GST F5 Return has fifteen boxes that
+--    you must fill"). generate_f5 derives box18/box20 ONLY for IGDS
+--    orgs; the override path (REVIEWED-gated) is unchanged.
+-- 3. **F7/F8 generation paths** (code, no schema change): the F7 error
+--    disclosure (the $3,000 net-error + 5%-of-Box-4 concession
+--    thresholds, the 5-year window, the 14-day issue window — IRAS
+--    "Correcting Errors Made in GST Return (Filing GST F7)") and the
+--    F8 final return (the last-registration segment, due 1 month after
+--    period end, the $10,000 assets-on-hand rule — IRAS "Cancelling
+--    GST Registration"). Both disclosure-only, never filing blockers.
+--
+-- **35 domain objects / 117 policies UNCHANGED.** Applied as the
+-- idempotent ALTER/DO block above; the §13 ladder row documents the
+-- v1.2.18 → v1.2.19 step.
 
 -- v1.2.18 (2026-12-07) — the P110 fresh-boot ordering fix
 -- ---------------------------------------------------------------------------

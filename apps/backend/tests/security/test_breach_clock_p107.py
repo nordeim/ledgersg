@@ -181,11 +181,11 @@ class TestTheClockColumns:
         # apportionment batch). P110 in-step: v1.2.17 → v1.2.18 (the
         # fresh-boot ordering fix).
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
-        assert header and header.group(1) == "1.2.18", (
-            "the header must carry the changelog's latest version (v1.2.18)"
+        assert header and header.group(1) == "1.2.19", (
+            "the header must carry the changelog's latest version (v1.2.19)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
-        assert "v1.2.18" in changelog_head, "the changelog's newest row must be v1.2.18"
+        assert "v1.2.19" in changelog_head, "the changelog's newest row must be v1.2.19"
 
     def test_no_table_or_policy_changed_35_117(self):
         """The clock is two columns on an existing table — the fresh-load

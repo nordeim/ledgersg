@@ -228,6 +228,10 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
     net_gst_de_minimis = serializers.SerializerMethodField()
     warnings = serializers.SerializerMethodField()
     apportionment = serializers.SerializerMethodField()
+    # P111/B+C: the F7 error-disclosure + the F8 final-return disclosure
+    # blocks — disclosure only, never filing blockers (the reg-28 doctrine).
+    error_disclosure = serializers.SerializerMethodField()
+    final_return_disclosure = serializers.SerializerMethodField()
 
     class Meta:
         model = GSTReturn
@@ -245,6 +249,8 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "net_gst_de_minimis",
             "warnings",
             "apportionment",
+            "error_disclosure",
+            "final_return_disclosure",
             "computed_at",
             "reviewed_at",
             "filed_at",
@@ -299,7 +305,18 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
     )
 
     def get_boxes(self, obj: GSTReturn) -> dict:
-        """Get F5 box values (IRAS convention; see return_service)."""
+        """Get F5 box values (IRAS convention; see return_service).
+
+        P111/D: the boxes block carries the IGDS applicability —
+        Boxes 18-21 are the IGDS section of the F5 (the e-Tax Guide's
+        Appendix D); a non-IGDS org's form is the fifteen-box general
+        shape, and the filer needs to know which form they hold.
+        """
+        from apps.core.models import Organisation
+
+        igds = Organisation.objects.filter(id=obj.org_id).values_list(
+            "igds_approved", flat=True
+        ).first()
         return {
             "box1_std_rated_supplies": str(obj.box1_std_rated_supplies or 0),
             "box2_zero_rated_supplies": str(obj.box2_zero_rated_supplies or 0),
@@ -322,6 +339,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "box19_deferred_import_gst": str(obj.box19_deferred_import_gst or 0),
             "box20_total_tax": str(obj.box20_total_tax or 0),
             "box21_imports_under_scheme": str(obj.box21_imports_under_scheme or 0),
+            "igds_section": "applicable" if igds else "not_applicable",
         }
 
     def get_filing_amounts(self, obj: GSTReturn) -> dict[str, str]:
@@ -426,6 +444,68 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
                 (obj.apportioned_input_tax or Decimal("0")).quantize(Decimal("0.01"))
             ),
             "de_minimis_satisfied": obj.de_minimis_satisfied,
+        }
+
+    def get_error_disclosure(self, obj: GSTReturn) -> dict | None:
+        """P111/B: the F7 error-disclosure block (IRAS "Correcting Errors
+        Made in GST Return (Filing GST F7)", fetched live) — the
+        administrative-concession thresholds the operator tests their
+        errors against, the 5-year correction window, and the verdict
+        string. DISCLOSURE ONLY: the computed verdict never blocks
+        filing (the reg-28 doctrine — the operator's figures are the
+        authority; the REVIEWED-gated box override is the remedy).
+        """
+        if obj.return_type != "F7":
+            return None
+        window_ends = obj.period_end
+        try:
+            from datetime import date as _date
+
+            window_ends = _date(obj.period_end.year + 5, obj.period_end.month, obj.period_end.day)
+        except ValueError:  # Feb 29 — the non-leap fifth year
+            window_ends = _date(obj.period_end.year + 5, 2, 28)
+        return {
+            "net_gst_error_threshold": "3000.00",
+            "other_box_error_threshold": "5% of Box 4",
+            "box12_note": "pre-registration input-tax errors NEVER qualify "
+            "for the concession — an F7 is always required",
+            "correction_window_ends": str(window_ends),
+            "verdict": (
+                "Test each error against the concession: if the net GST "
+                "amount in error is not more than $3,000 for all affected "
+                "periods AND the total error for all boxes except 6, 7 and "
+                "12 is not more than 5% of Box 4, you may correct it in "
+                "your NEXT F5; otherwise file this F7 with the revised "
+                "figures for every box."
+            ),
+            "never_blocks_filing": True,
+        }
+
+    def get_final_return_disclosure(self, obj: GSTReturn) -> dict | None:
+        """P111/C: the F8 final-return disclosure block (IRAS
+        "Cancelling GST Registration", fetched live) — the assets-on-hand
+        rule and the 30-day application window. DISCLOSURE ONLY: the
+        asset supply is a document the operator issues (Box 1 + Box 6);
+        the platform never invents the figure.
+        """
+        if obj.return_type != "F8":
+            return None
+        return {
+            "assets_rule": (
+                "Output tax is due on business assets held on the last day "
+                "of registration where input tax was claimed (or deemed "
+                "claimed), when their total open market value exceeds "
+                "$10,000 — the supply goes in Box 1 with the GST in Box 6 "
+                "(IRAS worked example: 9% of $1,120,000 = S$100,800). No "
+                "output tax where the whole business transferred as a "
+                "going concern to a GST-registered person."
+            ),
+            "application_window": (
+                "Apply to cancel the GST registration within 30 days of "
+                "cessation; the F8 is due 1 month after the period stated "
+                "on the return."
+            ),
+            "never_blocks_filing": True,
         }
 
 

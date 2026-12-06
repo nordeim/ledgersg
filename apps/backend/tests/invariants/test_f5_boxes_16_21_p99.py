@@ -191,8 +191,24 @@ def test_generate_f5_writes_the_derived_boxes(test_organisation, f5_fixture, gst
 
     # book truth: box6 9.00 - box7 18.00 = -9.00
     assert persisted.box8_net_gst == Decimal("-9.00")
-    assert persisted.box18_net_gst_copy == persisted.box8_net_gst
+    # P111 in-step: the IGDS gate — Boxes 18-21 are the IGDS section of
+    # the F5; the default (non-IGDS) org leaves them at their zero
+    # defaults (the fifteen-box general-filer shape). The IGDS branch:
+    # an igds_approved org derives the pair.
+    assert persisted.box18_net_gst_copy == Decimal("0")
     assert persisted.box19_deferred_import_gst == Decimal("0")
+    assert persisted.box20_total_tax == Decimal("0")
+
+    # the IGDS branch: approve the org for the scheme and recompute —
+    # the derived pair lands (18 = box8; 20 = 18 + 19)
+    from apps.core.models import Organisation as _Org
+
+    _Org.objects.filter(id=test_organisation.id).update(igds_approved=True)
+    GSTReturnService.generate_f5(
+        org_id=test_organisation.id, return_id=gst_return_period.id, force_recalculate=True
+    )
+    persisted = GSTReturn.objects.get(id=gst_return_period.id)
+    assert persisted.box18_net_gst_copy == persisted.box8_net_gst
     assert persisted.box20_total_tax == (
         persisted.box18_net_gst_copy + persisted.box19_deferred_import_gst
     )
@@ -321,6 +337,9 @@ def test_the_detail_payload_carries_all_21_boxes(test_organisation, f5_fixture, 
         "box19_deferred_import_gst",
         "box20_total_tax",
         "box21_imports_under_scheme",
+        # P111: the IGDS applicability flag rides the boxes block LAST
+        # (applicable / not_applicable — which form shape the filer holds)
+        "igds_section",
     ]
     assert list(boxes.keys()) == expected
 
@@ -358,4 +377,9 @@ def test_the_filing_amounts_covers_every_box(test_organisation, f5_fixture, gst_
     filing_amounts — a filer never meets an undisplayed box."""
     GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=gst_return_period.id)
     payload = _detail_payload(gst_return_period)
-    assert set(payload["filing_amounts"].keys()) == set(payload["boxes"].keys())
+    # P111: the boxes block carries the igds_section applicability flag
+    # (a presentation key, not a box) — the filing amounts cover the 21
+    # BOX keys only.
+    assert set(payload["filing_amounts"].keys()) == set(payload["boxes"].keys()) - {
+        "igds_section"
+    }

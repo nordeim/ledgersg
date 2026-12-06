@@ -1,10 +1,33 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.107.0
+> **Version**: 2.108.0
 > **Last Updated**: 2026-12-07
-> **Status**: P110 Remediated 🟢 (the P110 headline — THE
-CONTAINED-BACKEND-STACK RELIABILITY BATCH [the user's own sprint
+> **Status**: P111 Remediated 🟢 (the P111 headline — THE
+PRESCRIBED-PERIODS + F7/F8 + IGDS BATCH [R1-M-08, the audits' open
+statutory register, every basis re-verified against the PRIMARY IRAS
+sources this session]: schema v1.2.19 — core.organisation gains
+gst_prescribed_offset_months [SMALLINT NULL, CHECK 0-11 — the
+IRAS-assigned prescribed accounting period anchor; NULL =
+calendar-aligned, unchanged; the Dec–Feb registrant class the audit
+named] + igds_approved [BOOLEAN NOT NULL DEFAULT FALSE, CHECK →
+gst_registered — the Import GST Deferment Scheme approval]; the
+gst.return CHECKs chk_box18_net/chk_box20_total become IGDS-aware
+[the derived identity OR the all-zero blank — a NON-IGDS filer
+leaves Boxes 18-21 blank: "The form GST F5 Return has fifteen boxes
+that you must fill"]; create_return_periods anchors QUARTERLY on the
+org's offset [MONTHLY stays calendar]; generate_f5 derives box18/20
+ONLY for IGDS orgs; the F7 request path [a FILED period gains a
+DRAFT F7 with the 14-day statutory issue window; the source figures
+NOT copied — fail-closed; the error_disclosure block carries the
+$3,000 net-error + 5%-of-Box-4 concession thresholds + the 5-year
+window, DISCLOSURE ONLY]; the F8 final-return path [the
+last-registration segment → gst_dereg_date, due 1 month after the
+period end, the $10,000 assets-on-hand rule disclosed]; the R2-M-02
+parallel-approval proof [4 concurrent approvals: unique, contiguous
+legal numbers, journals balanced]; 35 backend tests RED-first
+[1895 total]; backend **1895** ×2 · vitest 920 · e2e:full 81/81].
+Prior — the P110 headline — THE [the user's own sprint
 mandate — "a seamless containerized cloud deployment for all the
 backend services"]: schema v1.2.18 — the fresh-boot ordering fix [the
 P107 upgrade block's ALTER pair on core.pdpa_breach_log is now

@@ -1,5 +1,84 @@
 # LedgerSG — Worklog
 
+## 2026-12-07 — Session 246 / P111 — The Prescribed-Periods + F7/F8 + IGDS Batch
+
+**The environment (the survived-workspace shape):** the sandbox kept
+the full tree + PG (PID 1442 alive, both DBs at v1.2.18) + Redis +
+the venv + node_modules this time — only the processes needed
+restarting (PG `pg_ctl start`, Redis daemonised, the backend :8000
+login 200 on the survived substrate, the web :3000 307). Baselines
+reproduced BEFORE any change: pytest **1860 ×2** (81.56s/60.85s) ·
+vitest **920/920** · tsc 0 · eslint 0 errors · **e2e:full 81/81**
+(4.8m) · mobile-nav **17/17 — the 51st consecutive verdict: NO
+TailwindCSS v4 bug** · rls_smoke 13/13 · corpus 4/4 · the Docker
+static gates 53/53 · ruff 0 · mypy 680/823 · env sweep zero drift.
+
+**The register (R1-M-08 — the audits' open statutory seams,
+re-validated against the P110 code):** prescribed accounting periods
+(calendar-snapping only — a Dec–Feb registrant unmodelable), F7/F8
+(the schema accepts the types; NO generation path — `amend_return`
+only flips FILED→AMENDED), and the Box 18-21 semantics (derived for
+EVERY return with no IGDS gating). The statutory bases re-verified
+THIS session against the PRIMARY sources, fetched live: the IRAS F7
+page (the $3,000 net-error + 5%-of-Box-4 concession thresholds, the
+5-year correction window, the 14-day issue window, Box 12 never
+qualifies), the IRAS Cancelling-GST-Registration page (the F8 covers
+the registration to one day before cancellation, due 1 month after
+the period end, the $10,000 assets-on-hand rule, the 30-day
+application window), the due-dates page (special periods can start
+mid-month; "changing periods requires a written IRAS request"), and
+the IGDS e-Tax Guide's Appendix D (PDF downloaded + text-extracted:
+Boxes 18-21 = the IGDS section; the general filer's F5 "has fifteen
+boxes that you must fill").
+
+**P111-A/B/C/D/E/F (TDD RED-first — 35 tests landed RED, then
+GREEN):** schema **v1.2.19** — core.organisation gains
+gst_prescribed_offset_months (SMALLINT NULL, CHECK 0-11) +
+igds_approved (BOOLEAN NOT NULL DEFAULT FALSE, CHECK →
+gst_registered); the gst.return CHECKs chk_box18_net/chk_box20_total
+IGDS-aware (the derived identity OR the all-zero blank); NO
+table/policy change (**35 objects / 117 policies UNCHANGED**); the
+offset arithmetic in create_return_periods (QUARTERLY anchors on
+(month − offset) mod 3; MONTHLY stays calendar; the due date = the
+month-end after the period end); generate_f5's IGDS gate (a non-IGDS
+org leaves 18/19/20/21 blank; the serializer's boxes block carries
+igds_section); the F7 request path (a FILED period gains a DRAFT F7,
+due +14 days, the source figures NOT copied — fail-closed, the P109
+TX-RE precedent; the error_disclosure block: the thresholds, the
+5-year window, the verdict — DISCLOSURE ONLY) + the F8 final-return
+path (the last-registration segment → gst_dereg_date, due 1 month
+after the period end, the empty-segment reuse, the
+final_return_disclosure assets block — DISCLOSURE ONLY); the R2-M-02
+parallel-approval proof (4 concurrent approvals: unique, contiguous
+legal numbers, journals balanced — GREEN on the unchanged tree as
+predicted, the P96 proof doctrine). The five in-step version pins →
+v1.2.19 + the P99 IGDS branch + the DEPLOYMENT §13 ladder row.
+
+**The gate (POST-change):** backend **1895 ×2** (45.51s/82.82s) ·
+vitest **920/920** · tsc 0 · eslint 0 errors (1 pre-existing warning)
+· ruff 0 (the 5 P111 findings fixed) · mypy 682/823 (within the
+ratchet: +2 from the F7/F8 service methods) · **e2e:full 81/81**
+(5.1m) · rls_smoke 13/13 · mobile-nav 17/17 (re-verified after the
+demo substrate re-bootstrap — the e2e runs' scratch GC had consumed
+the demo org; the §9 bootstrap + the compactor restored the canonical
+12-document state) · the corpus gate 4/4 (manifest 1860 → **1895**,
+badge 2861 → **2896**, six surfaces) · the Docker static gates 57/57
+· the env sweep zero drift · the screenshots **1072-1079
+pixel-verified** (the session-246 standing set).
+
+**The docs batch:** the P111 plan; the corpus manifest + six
+surfaces; the README/AGENTS/CLAUDE status heads (CLAUDE 2.108.0) +
+the README rows (Backend 1895, Database v1.2.19); the DEPLOYMENT
+revision preamble + the §13 ladder row v1.2.18 → v1.2.19; the API
+guide 3.45.0 + the P111 addendum (the IGDS gating, the offset, the
+F7/F8 paths, the parallel-approval proof); both posters (ds1: the
+P111 history line + the 1895 stat; qw4: the 2896/P111 counter + the
+111-sprint counter + the terminal count); the sandbox skill's §8
+numbers; the root .env.example's P111 re-verification entry (zero
+Django-settings drift — the statutory constants are domain constants,
+never knobs).
+
+
 ## 2026-12-07 — Session 244 / P110 — The Contained-Backend-Stack Reliability Batch
 
 **The environment (the fresh-clone full rebuild):** the sandbox

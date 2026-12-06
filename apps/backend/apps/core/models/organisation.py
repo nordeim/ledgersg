@@ -77,6 +77,27 @@ class Organisation(BaseModel):
         blank=True,
         db_column="gst_dereg_date",
     )
+    # P111 (v1.2.19): the IRAS-assigned prescribed accounting period
+    # offset (R1-M-08) — NULL = calendar-aligned periods (the default
+    # behaviour, unchanged); 0-11 = the registrant's quarter anchor
+    # month-1 (IRAS "Changing GST Accounting Periods": the assignment
+    # is IRAS's, never the operator's whim). The DB CHECK
+    # chk_gst_prescribed_offset bounds 0-11.
+    gst_prescribed_offset_months = models.SmallIntegerField(
+        null=True,
+        blank=True,
+        db_column="gst_prescribed_offset_months",
+    )
+    # P111 (v1.2.19): the Import GST Deferment Scheme approval
+    # (R1-M-08) — an IGDS business declares the deferred import GST +
+    # the import value in the F5's IGDS section (Boxes 18-21); a
+    # NON-IGDS filer leaves those boxes blank (the fifteen-box
+    # general-filer shape). The DB CHECK chk_igds_requires_gst keeps
+    # an IGDS business GST-registered by construction.
+    igds_approved = models.BooleanField(
+        default=False,
+        db_column="igds_approved",
+    )
     # CRITICAL FIX: Match SQL CHECK constraint values (both cases accepted)
     GST_SCHEMES = [
         ("STANDARD", "Standard GST"),
