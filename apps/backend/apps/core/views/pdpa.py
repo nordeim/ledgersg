@@ -35,6 +35,7 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.core.permissions import IsOrgMember
 from apps.core.serializers.pdpa import (
+    BreachLogSerializer,
     ConsentGrantSerializer,
     ConsentRecordSerializer,
     ConsentWithdrawSerializer,
@@ -214,3 +215,77 @@ class SubjectAccessView(APIView):
             user_id=request.user.id,
         )
         return Response(report)
+
+
+class BreachLogListCreateView(APIView):
+    """P104/B — the PDPA s26 record surface (the operator/DPO console).
+
+    POST /api/v1/{org}/pdpa/breach-log/  (can_manage_org-gated)
+    GET  /api/v1/{org}/pdpa/breach-log/  (any org member)
+
+    The log is the RECORD surface a DPO-operator writes into when a
+    suspected breach occurs: the discovery clock (s26A's own), the
+    breach class, the significant-scale count (>= 500 -> the PDPC
+    notification trigger), the minimised description. The platform
+    records the operator's assessment — it does NOT detect breaches
+    (the honest scope; the detection class is a tenant-side process).
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember]
+
+    @wrap_response
+    def post(self, request, org_id: str) -> Response:
+        from apps.core.serializers.pdpa import BreachLogCreateSerializer
+        from apps.core.services import breach_log_service
+
+        require_permission(request, "can_manage_org")
+        serializer = BreachLogCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        breach = breach_log_service.log_breach(
+            org_id, actor_user=request.user, payload=serializer.validated_data
+        )
+        return Response(BreachLogSerializer(breach).data, status=status.HTTP_201_CREATED)
+
+    @wrap_response
+    def get(self, request, org_id: str) -> Response:
+        from apps.core.services import breach_log_service
+
+        rows = breach_log_service.list_breaches(org_id)
+        data = [BreachLogSerializer(row).data for row in rows]
+        return Response({"results": data, "count": len(data)})
+
+
+class BreachLogDetailView(APIView):
+    """P104/B — the s26B assessment surface.
+
+    PATCH /api/v1/{org}/pdpa/breach-log/{id}/  (can_manage_org-gated)
+
+    The assessment stamps the outcome (NOT_NOTIFIABLE /
+    NOTIFIABLE_PDPC / NOTIFIABLE_PDPC_INDIVIDUALS) + the two
+    notification-duty stamps; a CHANGED outcome supersedes and
+    re-audits (the P103 ack-ingest doctrine); the record is KEPT
+    either way (the assessment record survives a not-notifiable
+    conclusion — PDPA's own record-keeping duty).
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember]
+
+    @wrap_response
+    def patch(self, request, org_id: str, breach_id: str) -> Response:
+        from apps.core.serializers.pdpa import BreachLogAssessSerializer
+        from apps.core.services import breach_log_service
+
+        require_permission(request, "can_manage_org")
+        serializer = BreachLogAssessSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        breach = breach_log_service.assess_breach(
+            org_id,
+            breach_id,
+            actor_user=request.user,
+            assessment_outcome=serializer.validated_data["assessment_outcome"],
+            pdpc_notified_at=serializer.validated_data.get("pdpc_notified_at"),
+            individuals_notified_at=serializer.validated_data.get("individuals_notified_at"),
+        )
+        return Response(BreachLogSerializer(breach).data)

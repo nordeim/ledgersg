@@ -11,6 +11,7 @@ import logging
 import math
 import secrets
 from datetime import timedelta
+from uuid import UUID
 
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
@@ -22,7 +23,12 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.core.models import AppUser, EmailVerificationToken, PasswordResetToken
+from apps.core.models import (
+    AppUser,
+    EmailVerificationToken,
+    Organisation,
+    PasswordResetToken,
+)
 from common.exceptions import ValidationError
 
 logger = logging.getLogger(__name__)
@@ -663,3 +669,53 @@ def confirm_email_verification(token: str) -> AppUser:
 
     _emit_account_audit(user, "EMAIL_VERIFIED")
     return user
+
+
+def unlock_member_account(
+    org_id: UUID | str, membership_id: UUID | str, actor_user: AppUser
+) -> dict:
+    """P104/A — the admin unlock console's service seam.
+
+    The P101 lockout's operator recourse: clears the target member's
+    ``locked_until`` (a LIVE or EXPIRED lock clears either way —
+    idempotent-calm) and resets ``failed_login_attempts`` to 0, emitting
+    the ``ACCOUNT_UNLOCKED`` audit row on the auth shape (the P101
+    emission precedent).
+
+    The actor may NOT unlock THEMSELVES through this surface — the
+    lockout is the credential-stuffing defense, and a self-unlock
+    through an authenticated session is a lower bar than the login
+    gate by design (the typed ``self_unlock_refused``).
+
+    Raises:
+        ResourceNotFound: the membership id is not in this org's roster.
+        ValidationError: self_unlock_refused.
+    """
+    from apps.core.services.membership_service import _load_membership
+
+    org = Organisation.objects.get(id=org_id)
+    membership = _load_membership(membership_id, org)
+    target = membership.user
+
+    if target.id == actor_user.id:
+        raise ValidationError(
+            "You cannot unlock your own account through the admin console — "
+            "wait for the lock to expire or use the password-reset flow.",
+            code="self_unlock_refused",
+        )
+
+    was_locked = target.locked_until is not None or target.failed_login_attempts > 0
+    with transaction.atomic():
+        AppUser.objects.filter(pk=target.pk).update(
+            failed_login_attempts=0,
+            locked_until=None,
+        )
+        _emit_account_audit(target, "ACCOUNT_UNLOCKED")
+
+    target.refresh_from_db()
+    return {
+        "user_email": target.email,
+        "was_locked": was_locked,
+        "user_locked": False,
+        "user_locked_until": None,
+    }

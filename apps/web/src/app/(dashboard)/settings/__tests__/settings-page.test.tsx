@@ -66,6 +66,12 @@ vi.mock("@/hooks/use-members", () => ({
     mutateAsync: vi.fn(),
     isPending: false,
   }),
+  // P104/A — the Members card's unlock hook (benign stub; the unlock
+  // surface has its own test file)
+  useUnlockMember: vi.fn().mockReturnValue({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
 }));
 
 // P10/M-8: the settings page renders the fiscal card — benign stubs so

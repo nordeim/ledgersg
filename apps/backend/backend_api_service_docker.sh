@@ -296,9 +296,52 @@ stack_version() {
     fi
 }
 
+# P104/D1: the TEST entry — the contained suite the stack exists to
+# serve (02-test-db.sh provisions test_ledgersg_dev at first boot; this
+# is the consumer entry the AI agent uses to run the whole backend
+# gate without any host-side venv). Runs pytest in a throw-away api
+# container (docker compose run --rm auto-starts db+redis first); the
+# dev dependency group installs inside that throw-away layer — the
+# lean production image itself stays dev-dep-free. The DB overrides
+# matter: DB_NAME is the suite's own test database (the P62 doctrine —
+# the anchor's ledgersg_dev must NEVER be the pytest target) and
+# DB_USER is the superuser (the suite's own posture — the app role
+# force-RLSes every write).
+stack_test() {
+    require_daemon
+    log_header "CONTAINED TEST SUITE (pytest in a throw-away api container)"
+    local db_password
+    db_password=$(grep -oE '^LEDGERSG_DOCKER_DB_PASSWORD=.*' "$DOCKER_ENV_FILE" 2>/dev/null | cut -d= -f2)
+    if [[ -z "$db_password" ]]; then
+        log_error "could not read LEDGERSG_DOCKER_DB_PASSWORD from $DOCKER_ENV_FILE"
+        exit 1
+    fi
+    log_info "the dev group installs inside the throw-away layer (the image stays lean)"
+    compose_cmd run --rm \
+        -e DB_NAME=test_ledgersg_dev \
+        -e DB_USER=ledgersg \
+        -e DB_PASSWORD="$db_password" \
+        api sh -c "pip install -q -e '.[dev]' && pytest --reuse-db --no-migrations -q"
+    log_success "the contained suite passed — the 02-test-db.sh database served its purpose"
+}
+
+# P104/D2: the SHELL entry — the interactive/agent path INTO the api
+# container (the troubleshooting seam: a Django shell, psql through
+# the app role, live-state probes). The stack must be up (the exec
+# target is the running container).
+stack_shell() {
+    require_daemon
+    if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^${API_CONTAINER}$"; then
+        log_error "the api container is not running — start it first: $SCRIPT_NAME up"
+        exit 1
+    fi
+    log_info "docker exec -it ${API_CONTAINER} bash (exit to leave; the app role is DB_USER in the env)"
+    docker exec -it "$API_CONTAINER" bash
+}
+
 show_help() {
     cat << EOF
-LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.3.0
+LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.4.0
 
 USAGE:
     $SCRIPT_NAME [COMMAND]
@@ -318,12 +361,19 @@ COMMANDS:
     logs [SVC] [N]    Tail logs (default: all services, 50 lines)
     health            tests/check_docker_health.py — all five services (exit 0/1/2)
     smoke             health 200 + a login roundtrip (SMOKE_EMAIL/SMOKE_PASSWORD override the demo credentials)
+    test              The contained pytest suite (a throw-away api container auto-starts db+redis; the dev
+                      group installs in the throw-away layer — no host venv; P104/D1)
+    shell             An interactive bash inside the running api container (the agent/operator's
+                      troubleshooting seam; the stack must be up; P104/D2)
     help              This help message
 
-THE AI-AGENT TURNKEY PATH (P98):
+THE AI-AGENT TURNKEY PATH (P98 + P104):
     $SCRIPT_NAME up && $SCRIPT_NAME seed && $SCRIPT_NAME smoke
     → a fully-working, data-carrying API on :8000 that an agent (or the
       web frontend) can drive — no host-side venv, no node_modules.
+    $SCRIPT_NAME test
+    → the whole 1673-test backend gate, contained — the stack SERVES the
+      suite (02-test-db.sh's database), not just the API.
 
 CONTAINED SERVICES (frontend apps/web excluded — run it natively per DEPLOYMENT.md §9):
     db      postgres:16-alpine   ledgersg_dev + test_ledgersg_dev (the SQL-First
@@ -342,6 +392,8 @@ EXAMPLES (the AI-agent path):
     $SCRIPT_NAME health && $SCRIPT_NAME smoke
     $SCRIPT_NAME logs api 100
     $SCRIPT_NAME db test_ledgersg_dev        # inspect the suite's database
+    $SCRIPT_NAME test                        # the whole backend gate, contained (P104)
+    $SCRIPT_NAME shell                       # bash inside the running api container
     $SCRIPT_NAME manage 'showmigrations --list'
     $SCRIPT_NAME manage shell               # a Django shell inside the container
     $SCRIPT_NAME version                     # the schema version + the live-count drift probe
@@ -374,6 +426,8 @@ case "${1:-}" in
     logs)    stack_logs "${2:-}" "${3:-50}" ;;
     health)  run_health ;;
     smoke)   run_smoke ;;
+    test)    stack_test ;;
+    shell)   stack_shell ;;
     help|--help|-h) show_help ;;
     "")
         log_error "No command specified"

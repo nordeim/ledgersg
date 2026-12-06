@@ -27,6 +27,7 @@ from .organisation import Organisation
 from .organisation_setting import OrganisationSetting
 from .payment import Payment
 from .payment_allocation import PaymentAllocation
+from .pdpa_breach_log import PdpaBreachLog
 from .role import Role
 from .tax_code import TaxCode
 from .user_organisation import UserOrganisation
@@ -40,6 +41,7 @@ __all__ = [
     "PasswordResetToken",
     "EmailVerificationToken",
     "ConsentRecord",
+    "PdpaBreachLog",
     "FiscalYear",
     "FiscalPeriod",
     "TaxCode",

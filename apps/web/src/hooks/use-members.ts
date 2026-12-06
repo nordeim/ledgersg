@@ -40,11 +40,15 @@ export interface RoleRow {
   updated_at: string;
 }
 
-/** The backend MembershipSerializer contract (the roster rows). */
+/** The backend MembershipSerializer contract (the roster rows). P104/A
+ * adds the account-security state: the lock pair derived from the
+ * member user row (the unlock affordance is state-derived). */
 export interface MembershipRow {
   id: string;
   user_email: string;
   user_full_name: string;
+  user_locked: boolean;
+  user_locked_until: string | null;
   role: {
     id: string;
     name: string;
@@ -233,6 +237,39 @@ export function useRevokeMember(orgId: string) {
       toast({
         title: "Could not remove the member",
         description: error.message || "An error occurred while removing.",
+        variant: "error",
+      });
+    },
+  });
+}
+
+/** P104/A — the admin unlock console's frontend seam: clears the member's
+ * P101 lockout state (a LIVE or EXPIRED lock — idempotent-calm) through
+ * POST /orgs/{org}/members/{membership}/unlock/ (can_manage_users-gated
+ * server-side; the ACCOUNT_UNLOCKED audit row lands there). */
+export function useUnlockMember(orgId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (membershipId: string) => {
+      const response = await api.post<{ user_email: string; was_locked: boolean }>(
+        endpoints.members.unlock(orgId, membershipId),
+        {}
+      );
+      return response;
+    },
+    onSuccess: (result) => {
+      toast({
+        title: "Account unlocked",
+        description: `${result.user_email} can sign in again (the failure counter is reset).`,
+        variant: "success",
+      });
+      queryClient.invalidateQueries({ queryKey: [orgId, "members"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Could not unlock the account",
+        description: error.message || "An error occurred while unlocking.",
         variant: "error",
       });
     },

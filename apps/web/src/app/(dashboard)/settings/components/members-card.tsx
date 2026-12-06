@@ -21,6 +21,7 @@ import {
   useInviteMember,
   useChangeMemberRole,
   useRevokeMember,
+  useUnlockMember,
   useWithdrawInvitation,
   type EmailInvitationRow,
   type MembershipRow,
@@ -53,6 +54,7 @@ export function MembersCard({ orgId }: { orgId: string }) {
   const inviteMember = useInviteMember(orgId);
   const changeRole = useChangeMemberRole(orgId);
   const revokeMember = useRevokeMember(orgId);
+  const unlockMember = useUnlockMember(orgId);
   const withdrawInvitation = useWithdrawInvitation(orgId);
 
   const members = data?.results ?? [];
@@ -68,6 +70,9 @@ export function MembersCard({ orgId }: { orgId: string }) {
   const [rolePick, setRolePick] = useState("");
   const [revokeTarget, setRevokeTarget] = useState<MembershipRow | null>(null);
   const [withdrawTarget, setWithdrawTarget] = useState<EmailInvitationRow | null>(null);
+  // P104/A — the unlock dialog's target (the lockout is the
+  // credential-stuffing defense; the confirm copy says so honestly)
+  const [unlockTarget, setUnlockTarget] = useState<MembershipRow | null>(null);
 
   const handleInvite = async () => {
     setInviteError(null);
@@ -108,6 +113,18 @@ export function MembersCard({ orgId }: { orgId: string }) {
       await revokeMember.mutateAsync(revokeTarget.id);
     } finally {
       setRevokeTarget(null);
+    }
+  };
+
+  // P104/A — the unlock flow: the ACCOUNT_UNLOCKED equivalent on the
+  // web (the backend emits the audit row; the roster re-fetches the
+  // lock state through the query invalidation)
+  const handleUnlock = async () => {
+    if (!unlockTarget) return;
+    try {
+      await unlockMember.mutateAsync(unlockTarget.id);
+    } finally {
+      setUnlockTarget(null);
     }
   };
 
@@ -211,13 +228,24 @@ export function MembersCard({ orgId }: { orgId: string }) {
                       {row.role.name}
                     </td>
                     <td className="px-4 py-3">
-                      {row.is_active ? (
-                        <Badge className="bg-success text-void">Active</Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-text-secondary">
-                          Pending
-                        </Badge>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        {row.is_active ? (
+                          <Badge className="bg-success text-void">Active</Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-text-secondary">
+                            Pending
+                          </Badge>
+                        )}
+                        {row.user_locked && (
+                          <Badge
+                            variant="outline"
+                            className="text-alert border-alert"
+                            data-testid={`locked-badge-${row.id}`}
+                          >
+                            Locked
+                          </Badge>
+                        )}
+                      </div>
                     </td>
                     {canManage && (
                       <td className="px-4 py-3">
@@ -238,6 +266,17 @@ export function MembersCard({ orgId }: { orgId: string }) {
                           >
                             {row.is_active ? "Remove" : "Withdraw"}
                           </Button>
+                          {row.user_locked && (
+                            <Button
+                              variant="outline"
+                              className="rounded-sm border-border text-text-primary hover:bg-surface"
+                              onClick={() => setUnlockTarget(row)}
+                              disabled={unlockMember.isPending}
+                              data-testid={`unlock-button-${row.id}`}
+                            >
+                              Unlock
+                            </Button>
+                          )}
                         </div>
                       </td>
                     )}
@@ -441,6 +480,54 @@ export function MembersCard({ orgId }: { orgId: string }) {
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
               Remove member
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* P104/A — the admin-unlock confirm dialog: the lockout IS the
+          credential-stuffing defense (five wrong passwords lock the
+          account for fifteen minutes); the copy says so honestly —
+          unlocking is the operator's deliberate choice */}
+      <Dialog open={unlockTarget !== null} onOpenChange={(open) => !open && setUnlockTarget(null)}>
+        <DialogContent className="border-border bg-carbon">
+          <DialogHeader>
+            <DialogTitle className="font-display text-lg text-text-primary">
+              Unlock account
+            </DialogTitle>
+            <DialogDescription className="text-text-secondary">
+              {unlockTarget ? (
+                <>
+                  The five-failed-logins lockout is the credential-stuffing
+                  defense.{" "}
+                  <span className="text-text-primary">
+                    {unlockTarget.user_email}
+                  </span>{" "}
+                  is currently locked out of signing in; unlocking clears the
+                  lock and resets the failure counter immediately. Confirm
+                  you know why they were locked before proceeding.
+                </>
+              ) : null}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              className="rounded-sm border-border"
+              onClick={() => setUnlockTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="rounded-sm bg-accent-primary text-void hover:bg-accent-primary-dim"
+              onClick={() => void handleUnlock()}
+              disabled={unlockMember.isPending}
+              data-testid="confirm-unlock"
+            >
+              {unlockMember.isPending && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              Unlock account
             </Button>
           </DialogFooter>
         </DialogContent>

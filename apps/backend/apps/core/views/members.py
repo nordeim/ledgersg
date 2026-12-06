@@ -50,7 +50,7 @@ from apps.core.serializers import (
     MembershipSerializer,
     RoleSerializer,
 )
-from apps.core.services import email_invitation_service, membership_service
+from apps.core.services import auth_service, email_invitation_service, membership_service
 from common.views import wrap_response
 
 if TYPE_CHECKING:
@@ -389,3 +389,38 @@ def claim_email_invitation_view(request: Request) -> Response:
             },
         }
     )
+
+
+class MemberUnlockView(APIView):
+    """P104/A — the admin unlock console's API surface.
+
+    POST /api/v1/{org_id}/members/{membership_id}/unlock/
+
+    The P101 lockout's operator recourse: clears the target member's
+    lockout state (a LIVE or EXPIRED lock clears either way —
+    idempotent-calm) and resets the failure counter, emitting the
+    ``ACCOUNT_UNLOCKED`` audit row. ``can_manage_users``-gated (the
+    roster's own gate); the actor cannot unlock THEMSELVES (the typed
+    ``self_unlock_refused`` — the lockout is the credential-stuffing
+    defense; a self-unlock through an authenticated session is a lower
+    bar than the login gate by design).
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember]
+
+    @wrap_response
+    def post(self, request: Request, org_id: str, membership_id: str) -> Response:
+        if not CanManageUsers().has_permission(request, self):  # type: ignore[no-untyped-call]
+            return Response(
+                {
+                    "error": {
+                        "code": "permission_denied",
+                        "message": "You do not have permission to manage members.",
+                    }
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        result = auth_service.unlock_member_account(org_id, membership_id, request.user)
+        return Response(result)

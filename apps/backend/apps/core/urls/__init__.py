@@ -16,6 +16,7 @@ from apps.core.views.members import (
     EmailInvitationWithdrawView,
     MemberDetailView,
     MemberListCreateView,
+    MemberUnlockView,
     RoleListView,
 )
 from apps.core.views.organisations import (
@@ -25,7 +26,11 @@ from apps.core.views.organisations import (
     OrganisationSettingsView,
     OrganisationSummaryView,
 )
-from apps.core.views.pdpa import SubjectAccessView  # P102/M-03
+from apps.core.views.pdpa import (  # P102/M-03 + P104/B
+    BreachLogDetailView,
+    BreachLogListCreateView,
+    SubjectAccessView,
+)
 
 # Non-org-scoped URLs
 urlpatterns = [
@@ -74,6 +79,19 @@ org_scoped_urlpatterns = [
     # individual's identifier never lands in a URL or the audit
     # request_path; can_export_data-gated).
     path("pdpa/subject-access/", SubjectAccessView.as_view(), name="org-pdpa-subject-access"),
+    # P104/B — the PDPA s26 breach-record surface: the operator/DPO
+    # console (POST the OPEN record; GET the org-scoped list) + the
+    # s26B assessment PATCH (can_manage_org-gated in the views)
+    path(
+        "pdpa/breach-log/",
+        BreachLogListCreateView.as_view(),
+        name="org-pdpa-breach-log",
+    ),
+    path(
+        "pdpa/breach-log/<uuid:breach_id>/",
+        BreachLogDetailView.as_view(),
+        name="org-pdpa-breach-log-detail",
+    ),
     # Organisation settings - mounted at api/v1/{org_id}/settings/
     path("settings/", OrganisationSettingsView.as_view(), name="org-settings"),
     # P87 — the membership-management surface: the roster + invite,
@@ -94,5 +112,13 @@ org_scoped_urlpatterns = [
         "members/<uuid:membership_id>/",
         MemberDetailView.as_view(),
         name="org-member-detail",
+    ),
+    # P104/A — the admin unlock console (can_manage_users-gated in the
+    # view; the P101 lockout's operator recourse, the ACCOUNT_UNLOCKED
+    # audit row)
+    path(
+        "members/<uuid:membership_id>/unlock/",
+        MemberUnlockView.as_view(),
+        name="org-member-unlock",
     ),
 ]

@@ -442,6 +442,9 @@ export const endpoints = {
     // P89 — withdraw an outstanding email-token invitation
     invitation: (orgId: string, invitationId: string) =>
       `/api/v1/${orgId}/members/invitations/${invitationId}/`,
+    // P104/A — the admin unlock console (the P101 lockout's recourse)
+    unlock: (orgId: string, membershipId: string) =>
+      `/api/v1/${orgId}/members/${membershipId}/unlock/`,
   },
 
   // Roles (P88 — the invite form + the role-change dropdown's data source)

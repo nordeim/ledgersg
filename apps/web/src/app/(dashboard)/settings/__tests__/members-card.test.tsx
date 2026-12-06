@@ -18,6 +18,7 @@ const { __testHasPermission, __mocks } = vi.hoisted(() => ({
     invite: vi.fn(),
     changeRole: vi.fn(),
     revoke: vi.fn(),
+    unlock: vi.fn(),
     withdrawInvitation: vi.fn(),
     membersQuery: vi.fn(),
     rolesQuery: vi.fn(),
@@ -43,6 +44,12 @@ vi.mock("@/hooks/use-members", () => ({
     mutateAsync: __mocks.revoke,
     isPending: false,
   }),
+  // P104/A — the admin unlock console's hook (no unlock flows run in
+  // this legacy suite; the unlock surface has its own test file)
+  useUnlockMember: () => ({
+    mutateAsync: __mocks.unlock,
+    isPending: false,
+  }),
   useWithdrawInvitation: () => ({
     mutateAsync: __mocks.withdrawInvitation,
     isPending: false,
@@ -55,6 +62,8 @@ const OWNER_ROW: MembershipRow = {
   id: "22222222-2222-4222-8222-222222222222",
   user_email: "demo@ledgersg.sg",
   user_full_name: "Demo Owner",
+  user_locked: false,
+  user_locked_until: null,
   role: { id: "r1", name: "Owner", description: "", can_manage_users: true },
   is_default: true,
   invited_at: "2026-11-01T00:00:00Z",

@@ -6,6 +6,7 @@ Serializers for Organisation, FiscalYear, FiscalPeriod, Role, and UserOrganisati
 
 from typing import Any
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.core.models import (
@@ -455,12 +456,29 @@ class OrganisationUpdateSerializer(serializers.Serializer):
 class MembershipSerializer(serializers.ModelSerializer[UserOrganisation]):
     """The org roster row (P87): a membership with its member, role, and
     invitation state — ``is_active`` reads the model's property (the
-    P87/F-14 fix: the doubled @property made any read a TypeError)."""
+    P87/F-14 fix: the doubled @property made any read a TypeError).
+    P104/A: the roster carries the account-security state — the lock
+    pair derived from the member user row (the unlock affordance is
+    state-derived, never decorative)."""
 
     user_email = serializers.CharField(source="user.email", read_only=True)
     user_full_name = serializers.CharField(source="user.full_name", read_only=True)
+    user_locked = serializers.SerializerMethodField()
+    user_locked_until = serializers.DateTimeField(
+        source="user.locked_until", read_only=True, default=None
+    )
     role = RoleSerializer(read_only=True)
     is_active = serializers.BooleanField(read_only=True)
+
+    def get_user_locked(self, obj: UserOrganisation) -> bool:
+        """The lock state as the login gate sees it: a live lock is a
+        future ``locked_until`` (the expiry-or-cleared pair the gate
+        consults) — an EXPIRED lock reads False (the gate's own
+        semantics; the unlock view still clears it idempotently)."""
+        locked_until = obj.user.locked_until
+        if locked_until is None:
+            return False
+        return locked_until > timezone.now()
 
     class Meta:
         model = UserOrganisation
@@ -468,6 +486,8 @@ class MembershipSerializer(serializers.ModelSerializer[UserOrganisation]):
             "id",
             "user_email",
             "user_full_name",
+            "user_locked",
+            "user_locked_until",
             "role",
             "is_default",
             "invited_at",

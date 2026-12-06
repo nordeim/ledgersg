@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.12                                                      ║
+-- ║   Version:    1.2.13                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1626,7 +1626,13 @@ CREATE TABLE audit.event_log (
             -- P103/M-08 (v1.2.12): the InvoiceNow reconciliation word —
             -- the IRAS/MLR acknowledgment ingested on the transmission
             -- log's own org-bearing row (additive).
-            'PEPPOL_ACK'
+            'PEPPOL_ACK',
+            -- P104/A+B (v1.2.13): the account-security + PDPA words —
+            -- the admin unlock console's ACCOUNT_UNLOCKED (on the
+            -- core.app_user auth shape, the P101 precedent) and the
+            -- breach-log pair on core.pdpa_breach_log's own org-bearing
+            -- row (additive).
+            'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED'
         )),
     entity_schema       VARCHAR(30) NOT NULL,              -- 'invoicing', 'journal', 'gst', etc.
     entity_table        VARCHAR(50) NOT NULL,              -- 'document', 'entry', 'return', etc.
@@ -4212,8 +4218,8 @@ BEGIN
             RAISE EXCEPTION 'audit append: the auth shape requires the acting user'
                 USING ERRCODE = '42501';
         END IF;
-        IF p_action NOT IN ('LOGIN', 'LOGOUT', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED') THEN
-            RAISE EXCEPTION 'audit append: the core.app_user shape is the auth-shape vocabulary only (LOGIN/LOGOUT/PASSWORD_RESET/EMAIL_VERIFIED/ACCOUNT_LOCKED)'
+        IF p_action NOT IN ('LOGIN', 'LOGOUT', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED') THEN
+            RAISE EXCEPTION 'audit append: the core.app_user shape is the auth-shape vocabulary only (LOGIN/LOGOUT/PASSWORD_RESET/EMAIL_VERIFIED/ACCOUNT_LOCKED/ACCOUNT_UNLOCKED)'
                 USING ERRCODE = '42501';
         END IF;
         IF p_entity_id IS DISTINCT FROM p_user_id THEN
@@ -4276,7 +4282,12 @@ BEGIN
             -- the transmission log's own org-bearing row is the
             -- PEPPOL_ACK emission's org source (the P96 live-row
             -- doctrine; the log carries org_id on its own row).
-            ('gst', 'peppol_transmission_log')
+            ('gst', 'peppol_transmission_log'),
+            -- P104/B (v1.2.13): the PDPA breach-log entity — the record's
+            -- own org-bearing row is the PDPA_BREACH_LOGGED/UPDATED
+            -- emission's org source (the same live-row doctrine; the
+            -- log carries org_id on its own row).
+            ('core', 'pdpa_breach_log')
         ) THEN
             RAISE EXCEPTION 'audit append: %.% is not an emission-whitelisted table',
                 v_src_schema, v_src_table
@@ -4552,7 +4563,8 @@ ALTER TABLE audit.event_log
         'LOGOUT', 'EXPORT', 'IMPORT', 'SETTINGS_CHANGE',
         'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED',
         'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE',
-        'PEPPOL_ACK'
+        'PEPPOL_ACK',
+        'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED'
     ));
 
 -- ============================================================================
@@ -4687,6 +4699,96 @@ COMMENT ON FUNCTION core.purge_expired_pdpa_tokens IS
 GRANT EXECUTE ON FUNCTION core.purge_expired_pdpa_tokens(INT) TO ledgersg_app;
 
 -- ──────────────────────────────────────────────
+-- P104a. The PDPA breach-notification log (the s26 record surface)
+--
+-- The P103 forward register's item ("the breach-notification surface
+-- — operator-runbook territory"); audit report 2's PDPA-03 row names
+-- the gap ("Retention limitation / breach readiness"). PDPA 2020
+-- Part 6A (ss 26A–26B): an organisation that becomes aware of a
+-- suspected data breach must ASSESS it, KEEP the assessment record
+-- even when it concludes "not notifiable", and notify PDPC
+-- (significant scale ≥ 500 individuals or significant-harm classes)
+-- and the affected individuals (harm classes). This table is the
+-- RECORD surface a DPO-operator writes into — the platform records
+-- the operator's assessment; it does NOT detect breaches (the honest
+-- scope; the detection class is a tenant-side process).
+-- ──────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS core.pdpa_breach_log (
+    id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id               UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
+    reported_by_id       UUID NOT NULL REFERENCES core.app_user(id),
+    -- s26's clock starts at DISCOVERY (not at the write of this row)
+    discovered_at        TIMESTAMPTZ NOT NULL,
+    -- the s26A classes of what happened
+    breach_class         VARCHAR(30) NOT NULL
+        CHECK (breach_class IN (
+            'UNAUTHORISED_ACCESS', 'UNAUTHORISED_DISCLOSURE',
+            'LOSS', 'ALTERATION', 'DESTRUCTION'
+        )),
+    -- the significant-scale test (≥ 500 individuals → PDPC)
+    affected_count       INTEGER NOT NULL CHECK (affected_count >= 0),
+    description          TEXT NOT NULL,              -- what happened, minimised
+    containment_action   TEXT,                        -- what was done about it
+    -- the s26B decision: NULL while the assessment is open
+    assessment_outcome   VARCHAR(40)
+        CHECK (assessment_outcome IN (
+            'NOT_NOTIFIABLE', 'NOTIFIABLE_PDPC',
+            'NOTIFIABLE_PDPC_INDIVIDUALS'
+        )),
+    -- the two duty stamps (NULL until each notification duty is met)
+    pdpc_notified_at         TIMESTAMPTZ,
+    individuals_notified_at  TIMESTAMPTZ,
+    -- the record lifecycle (the assessment record is kept either way)
+    status               VARCHAR(10) NOT NULL DEFAULT 'OPEN'
+        CHECK (status IN ('OPEN', 'ASSESSED', 'CLOSED')),
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_pdpa_breach_log_org
+    ON core.pdpa_breach_log(org_id, created_at DESC);
+
+CREATE TRIGGER trg_pdpa_breach_log_updated_at
+    BEFORE UPDATE ON core.pdpa_breach_log
+    FOR EACH ROW EXECUTE FUNCTION core.set_updated_at();
+
+COMMENT ON TABLE core.pdpa_breach_log
+    IS 'PDPA breach-notification log (P104/B, v1.2.13): the s26 record surface — a suspected breach is logged OPEN at discovery, assessed (NOT_NOTIFIABLE / NOTIFIABLE_PDPC / NOTIFIABLE_PDPC_INDIVIDUALS — the significant-scale ≥ 500 test is the affected_count), the two duty stamps track the PDPC + individuals notifications, and the record is KEPT either way (the assessment record survives a not-notifiable conclusion). The platform records the operator''s assessment; it does not detect breaches. Audit vocabulary: PDPA_BREACH_LOGGED / PDPA_BREACH_UPDATED on this row.';
+
+-- §17b-pattern RLS (the consent_record precedent verbatim — the table
+-- is created here, after the §12 loop, the P96 end-of-file entity
+-- convention): enable + force (idempotent), then the four org-scoped
+-- policies.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'core' AND c.relname = 'pdpa_breach_log'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE core.pdpa_breach_log ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE core.pdpa_breach_log FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§21: RLS enabled on core.pdpa_breach_log';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_pdpa_breach_log ON core.pdpa_breach_log;
+DROP POLICY IF EXISTS rls_insert_pdpa_breach_log ON core.pdpa_breach_log;
+DROP POLICY IF EXISTS rls_update_pdpa_breach_log ON core.pdpa_breach_log;
+DROP POLICY IF EXISTS rls_delete_pdpa_breach_log ON core.pdpa_breach_log;
+
+CREATE POLICY rls_select_pdpa_breach_log ON core.pdpa_breach_log
+    FOR SELECT USING (org_id = core.current_org_id());
+CREATE POLICY rls_insert_pdpa_breach_log ON core.pdpa_breach_log
+    FOR INSERT WITH CHECK (org_id = core.current_org_id());
+CREATE POLICY rls_update_pdpa_breach_log ON core.pdpa_breach_log
+    FOR UPDATE USING (org_id = core.current_org_id());
+CREATE POLICY rls_delete_pdpa_breach_log ON core.pdpa_breach_log
+    FOR DELETE USING (org_id = core.current_org_id());
+
+-- ──────────────────────────────────────────────
 -- P102b. The contact suppression flag + the role masking flag
 -- (idempotent ALTERs — the P99/P100/P101 convention)
 -- ──────────────────────────────────────────────
@@ -4713,6 +4815,25 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.13 (2026-12-06) — the P104 admin-unlock + breach-log batch
+-- ---------------------------------------------------------------------------
+-- The P103 forward register's items landed: (A) the admin unlock
+-- console — the audit action vocabulary admits ACCOUNT_UNLOCKED on
+-- the core.app_user auth shape (the P101 precedent; no table change —
+-- the lockout pair already carried the columns); (B) the PDPA
+-- breach-notification log — core.pdpa_breach_log lands (the s26
+-- record surface: discovered_at clock, the five s26A breach classes,
+-- the significant-scale affected_count, the three-outcome s26B
+-- assessment, the two duty stamps, the OPEN/ASSESSED/CLOSED lifecycle;
+-- §17b-pattern RLS) with the PDPA_BREACH_LOGGED / PDPA_BREACH_UPDATED
+-- vocabulary pair on its own org-bearing row (the entity whitelist
+-- gains the table). A fresh load lands **35 domain objects / 117
+-- policies** (34 + the breach log; 113 + its four policies).
+--
+-- Applied as the in-place edits above (idempotent; a v1.2.12 host
+-- re-runs the P101c re-add block + the append_event re-definition
+-- + the CREATE TABLE IF NOT EXISTS).
 
 -- v1.2.12 (2026-12-06) — the P103 IRAS-ack + retention-completion batch
 -- ---------------------------------------------------------------------------
@@ -5005,5 +5126,5 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.12 — PostgreSQL 16 Database Initialization                 ║
+-- ║  LedgerSG v1.2.13 — PostgreSQL 16 Database Initialization                 ║
 -- ╚══════════════════════════════════════════════════════════════════════════════╝

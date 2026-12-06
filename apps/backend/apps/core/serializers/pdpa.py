@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.core.models import ConsentRecord
+from apps.core.models import ConsentRecord, PdpaBreachLog
 
 
 class ConsentRecordSerializer(serializers.ModelSerializer):
@@ -70,3 +70,70 @@ class SubjectAccessSerializer(serializers.Serializer):
     identifier) — POST never GET."""
 
     email = serializers.EmailField()
+
+
+class BreachLogSerializer(serializers.ModelSerializer):
+    """P104/B — the s26 record row (the log + assessment envelope)."""
+
+    is_significant_scale = serializers.SerializerMethodField()
+    reported_by_email = serializers.CharField(source="reported_by.email", read_only=True)
+
+    class Meta:
+        model = PdpaBreachLog
+        fields = [
+            "id",
+            "reported_by_email",
+            "discovered_at",
+            "breach_class",
+            "affected_count",
+            "is_significant_scale",
+            "description",
+            "containment_action",
+            "assessment_outcome",
+            "pdpc_notified_at",
+            "individuals_notified_at",
+            "status",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
+
+    def get_is_significant_scale(self, obj: PdpaBreachLog) -> bool:
+        return obj.is_significant_scale
+
+
+class BreachLogCreateSerializer(serializers.Serializer):
+    """The log input: the discovery clock, the s26A class, the scale
+    count, the minimised description (+ the containment action)."""
+
+    discovered_at = serializers.DateTimeField()
+    breach_class = serializers.ChoiceField(
+        choices=[
+            "UNAUTHORISED_ACCESS",
+            "UNAUTHORISED_DISCLOSURE",
+            "LOSS",
+            "ALTERATION",
+            "DESTRUCTION",
+        ]
+    )
+    affected_count = serializers.IntegerField(min_value=0)
+    description = serializers.CharField()
+    containment_action = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class BreachLogAssessSerializer(serializers.Serializer):
+    """The assessment input: the s26B outcome + the two optional duty
+    stamps (NOT_NOTIFIABLE carries neither; NOTIFIABLE_PDPC may carry
+    the PDPC stamp; the individuals-included outcome may carry both)."""
+
+    assessment_outcome = serializers.ChoiceField(
+        choices=[
+            "NOT_NOTIFIABLE",
+            "NOTIFIABLE_PDPC",
+            "NOTIFIABLE_PDPC_INDIVIDUALS",
+        ]
+    )
+    pdpc_notified_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    individuals_notified_at = serializers.DateTimeField(
+        required=False, allow_null=True, default=None
+    )
