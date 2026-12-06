@@ -8,6 +8,14 @@ supersedes and re-audits ``PDPA_BREACH_UPDATED`` — the P103
 ack-ingest doctrine); ``list_breaches`` is the org-scoped newest-first
 read.
 
+P107 (v1.2.15) — the s26D notification clock (audit 1's M-07): the
+FIRST notifiable assessment stamps ``assessed_notifiable_at`` +
+``pdpc_due_at`` (the statutory deadline — the END of the 3rd calendar
+day after the assessment day, SGT; verified against Singapore Statutes
+Online s26D(1) + the PDPC breach guide). First-notifiable-wins: a
+re-assessment cannot extend the statutory window (the clock is not
+gameable); a NOT_NOTIFIABLE outcome stamps neither (no window runs).
+
 The honest scope (the plan's own boundary): the platform records the
 operator's assessment — it does NOT detect breaches. The DPO web
 console is registered forward (the P103 ack-ingest precedent: the
@@ -15,11 +23,12 @@ operator/API surface first, pytest-pinned).
 """
 
 import logging
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
 from django.db import transaction
+from django.utils import timezone as dj_timezone
 
 from apps.core.models import AuditEventLog, Organisation, PdpaBreachLog
 from common.exceptions import ResourceNotFound
@@ -29,6 +38,23 @@ logger = logging.getLogger("ledgersg.pdpa")
 # the s26 duty constants (domain rules, not knobs — the P100 numbering
 # doctrine; the significant-scale test is the PDPA s26B statutory floor)
 PDPC_SIGNIFICANT_SCALE = 500
+
+# P107: the s26D(1) statutory window — notify the PDPC no later than 3
+# calendar days after the day of the notifiable assessment. SGT is
+# UTC+8 with no DST (Asia/Singapore), so the fixed offset is exact.
+_SGT = dj_timezone.get_fixed_timezone(8 * 60)
+
+
+def _pdpc_deadline(assessed_at: datetime) -> datetime:
+    """The END of the 3rd calendar day after the assessment day (SGT).
+
+    s26D(1)'s "3 calendar days" counts DAYS, not 72 hours: an
+    assessment at 23:00 SGT on Monday is due by 23:59:59 SGT Thursday.
+    """
+    due_date = assessed_at.astimezone(_SGT).date() + timedelta(
+        days=PdpaBreachLog.PDPC_NOTIFICATION_DAYS
+    )
+    return dj_timezone.make_aware(datetime.combine(due_date, time(23, 59, 59)), _SGT)
 
 
 def _emit_breach_audit(
@@ -55,6 +81,12 @@ def _emit_breach_audit(
                 "breach_class": breach.breach_class,
                 "affected_count": breach.affected_count,
                 "assessment_outcome": breach.assessment_outcome,
+                # P107: the clock pair rides the emission (the changed_fields
+                # diff shows the new stamps on the first notifiable pass)
+                "assessed_notifiable_at": (
+                    str(breach.assessed_notifiable_at) if breach.assessed_notifiable_at else None
+                ),
+                "pdpc_due_at": str(breach.pdpc_due_at) if breach.pdpc_due_at else None,
             },
         )
     except Exception:  # noqa: BLE001 — the emission contract: log, never raise
@@ -125,16 +157,23 @@ def assess_breach(
             breach.pdpc_notified_at = pdpc_notified_at
         if individuals_notified_at is not None:
             breach.individuals_notified_at = individuals_notified_at
+        # P107: the s26D clock — the FIRST notifiable assessment stamps
+        # the pair (first-notifiable-wins: a re-assessment never moves
+        # the stamps; NOT_NOTIFIABLE stamps neither — no window runs).
+        update_fields = [
+            "assessment_outcome",
+            "pdpc_notified_at",
+            "individuals_notified_at",
+            "status",
+            "updated_at",
+        ]
+        notifiable = assessment_outcome in ("NOTIFIABLE_PDPC", "NOTIFIABLE_PDPC_INDIVIDUALS")
+        if notifiable and breach.assessed_notifiable_at is None:
+            breach.assessed_notifiable_at = dj_timezone.now()
+            breach.pdpc_due_at = _pdpc_deadline(breach.assessed_notifiable_at)
+            update_fields += ["assessed_notifiable_at", "pdpc_due_at"]
         breach.status = "ASSESSED"
-        breach.save(
-            update_fields=[
-                "assessment_outcome",
-                "pdpc_notified_at",
-                "individuals_notified_at",
-                "status",
-                "updated_at",
-            ]
-        )
+        breach.save(update_fields=update_fields)
         _emit_breach_audit(
             user_id=actor_user.id,
             action="PDPA_BREACH_UPDATED",

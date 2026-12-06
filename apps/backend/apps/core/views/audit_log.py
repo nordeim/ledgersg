@@ -11,12 +11,20 @@ the view (``?limit=N&offset=M`` → the ``results``/``count``/``next``/
 No write path exists on this surface (the trail is append-only — the
 immutability doctrine); the service is a pure read and emits no
 audit row of its own.
+
+P107/B — ``GET /api/v1/{org_id}/audit-log/export/``: the CSV export
+half (the DPO's investigation pack, SHA-256-anchored — the trailer
+carries the row count + the digest of the canonical body).
 """
 
 from __future__ import annotations
 
+import csv
+import hashlib
+import io
 import logging
 
+from django.http import HttpResponse
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -56,3 +64,107 @@ class AuditLogListView(APIView):
             # The P24 back-compat contract: no limit -> {results, count}
             return Response({"results": data, "count": total})
         return page_envelope(request, limit, offset, data, total)
+
+
+# ---------------------------------------------------------------------------
+# P107/B — the audit-log CSV export (the P105 forward register's
+# "audit-log export/digest surface")
+# ---------------------------------------------------------------------------
+
+# The honest bound: the export renders the FULL filtered set in one
+# response — beyond this the pager (GET /audit-log/?limit=) stays the
+# surface for larger walks. A domain bound, not a knob (the P100
+# numbering doctrine).
+AUDIT_EXPORT_MAX_ROWS = 10_000
+
+_EXPORT_FIELDS = [
+    "id",
+    "action",
+    "entity_schema",
+    "entity_table",
+    "entity_id",
+    "actor_email",
+    "changed_fields",
+    "ip_address",
+    "user_agent",
+    "request_path",
+    "old_data",
+    "new_data",
+    "created_at",
+]
+
+
+def _csv_value(row, field: str) -> str:
+    """Render one cell (the deterministic, single-line coercion)."""
+    if field == "actor_email":
+        user = getattr(row, "user", None)
+        return user.email if user else ""
+    value = getattr(row, field)
+    if value is None:
+        return ""
+    if isinstance(value, (list, tuple)):
+        return ",".join(str(item) for item in value)
+    return str(value)
+
+
+class AuditLogExportView(APIView):
+    """P107/B — the governance export: the DPO's investigation pack.
+
+    ``GET /orgs/{org}/audit-log/export/`` — IsOrgMember +
+    can_manage_org (the list view's own governance gate: the trail
+    carries user emails, IP addresses, request paths), the same
+    ``action`` / ``entity_table`` filters, ``text/csv`` with the
+    attachment disposition.
+
+    The trailer carries the tamper-evidence anchor (the P102
+    subject-access doctrine): the row count + the SHA-256 digest of
+    the canonical CSV body (the header + data rows, newline-joined,
+    UTF-8) — an export is verifiable against a later re-run.
+
+    The export is a read: no audit emission of its own (the P105 read
+    doctrine — reading the trail is not an audited event).
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember]
+
+    @wrap_response
+    def get(self, request, org_id: str) -> HttpResponse:
+        from apps.core.services import audit_read_service
+        from common.exceptions import ValidationError
+
+        require_permission(request, "can_manage_org")
+
+        rows, total = audit_read_service.list_events(
+            org_id,
+            action=request.query_params.get("action") or None,
+            entity_table=request.query_params.get("entity_table") or None,
+        )
+        if total > AUDIT_EXPORT_MAX_ROWS:
+            raise ValidationError(
+                "The filtered audit trail exceeds the export bound — narrow the "
+                "filters or page the read surface",
+                code="export_too_large",
+                details={"total": total, "max": AUDIT_EXPORT_MAX_ROWS},
+            )
+
+        buffer = io.StringIO()
+        writer = csv.writer(buffer, lineterminator="\n")
+        writer.writerow(_EXPORT_FIELDS)
+        for row in rows:
+            writer.writerow([_csv_value(row, field) for field in _EXPORT_FIELDS])
+        written = buffer.getvalue()
+        # the canonical body for the digest: the header + data rows,
+        # newline-JOINED (no trailing newline — the convention the
+        # verifier recomputes; the csv writer's final terminator is
+        # dropped, exactly one by construction: field-embedded
+        # newlines are quoted, never terminators)
+        body = written[:-1] if written.endswith("\n") else written
+        digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+        response = HttpResponse(
+            f"{body}\n# rows: {total}\n# digest: {digest}\n",
+            content_type="text/csv; charset=utf-8",
+        )
+        response["Content-Disposition"] = f'attachment; filename="ledgersg-audit-log-{org_id}.csv"'
+        return response

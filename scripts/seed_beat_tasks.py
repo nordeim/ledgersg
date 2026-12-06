@@ -102,6 +102,17 @@ THE_TASKS = [
         "and logged (the beat log is the alert surface; the exception "
         "queue at /peppol/exception-queue/ is the read surface).",
     ),
+    (
+        "pdpa-breach-clock-sweep",
+        "apps.core.tasks.sweep_breach_clocks",
+        24 * 60,
+        "minutes",
+        "P107 (audit 1's M-07): the PDPA s26D notification-clock alert — "
+        "notifiable breaches left UNNOTIFIED past their statutory "
+        "deadline are counted per org daily and logged (the beat log "
+        "is the alert surface; the breach console at "
+        "/settings is the read surface).",
+    ),
 ]
 
 

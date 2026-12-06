@@ -23,6 +23,7 @@ import logging
 
 from celery import shared_task
 from django.db import connection
+from django.utils import timezone as django_timezone
 
 logger = logging.getLogger("ledgersg.pdpa")
 
@@ -51,3 +52,55 @@ def purge_expired_pdpa_tokens() -> int:
             PURGE_GRACE_DAYS,
         )
     return deleted
+
+
+@shared_task
+def sweep_breach_clocks() -> dict[str, int]:
+    """P107 (audit 1's M-07): the breach-clock alert producer (daily).
+
+    The PDPA s26D notification clock's proactive alert (the
+    peppol-ack-sla-sweep precedent verbatim): every notifiable breach
+    left UNNOTIFIED past its statutory deadline (pdpc_due_at) is
+    counted per org and logged — the beat log IS the alert surface,
+    so the operator does not need to poll the breach console to learn
+    a notification duty has already lapsed. Seeded by
+    scripts/seed_beat_tasks.py as the pdpa-breach-clock-sweep
+    PeriodicTask (daily).
+    """
+    from apps.core.models import PdpaBreachLog
+    from common.tenant_context import tenant_context
+
+    now = django_timezone.now()
+    orgs_with_overdue = 0
+    total_overdue = 0
+    for org_id in (
+        PdpaBreachLog.objects.filter(
+            assessment_outcome__in=("NOTIFIABLE_PDPC", "NOTIFIABLE_PDPC_INDIVIDUALS"),
+            pdpc_notified_at__isnull=True,
+            pdpc_due_at__lt=now,
+        )
+        .values_list("org_id", flat=True)
+        .distinct()
+    ):
+        with tenant_context(str(org_id)):
+            overdue = PdpaBreachLog.objects.filter(
+                org_id=org_id,
+                assessment_outcome__in=("NOTIFIABLE_PDPC", "NOTIFIABLE_PDPC_INDIVIDUALS"),
+                pdpc_notified_at__isnull=True,
+                pdpc_due_at__lt=now,
+            ).count()
+            if overdue:
+                orgs_with_overdue += 1
+                total_overdue += overdue
+                logger.warning(
+                    "[breach-clock] org %s: %d notifiable breach(es) PAST the "
+                    "s26D deadline unnotified — the breach console carries them",
+                    org_id,
+                    overdue,
+                )
+    logger.info(
+        "[breach-clock] sweep complete: %d overdue unnotified breach(es) across %d org(s)",
+        total_overdue,
+        orgs_with_overdue,
+    )
+    return {"orgs": orgs_with_overdue, "clock_overdue": total_overdue}

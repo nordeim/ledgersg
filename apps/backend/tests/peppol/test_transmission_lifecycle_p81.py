@@ -218,6 +218,8 @@ class TestBeatTaskSeeding:
                     "pdpa-token-purge",
                     # P103/M-08: the IRAS-ack SLA alert joins the seeded set
                     "peppol-ack-sla-sweep",
+                    # P107 (audit 1's M-07): the breach-clock alert joins
+                    "pdpa-breach-clock-sweep",
                 )
             ).values_list("name", flat=True)
         )
@@ -227,7 +229,8 @@ class TestBeatTaskSeeding:
             "peppol-overdue-sweep",
             "pdpa-token-purge",
             "peppol-ack-sla-sweep",
-        }, f"the five housekeeping rows must be seeded (got {names})"
-        assert created_first == 5 and created_second == 0, (
+            "pdpa-breach-clock-sweep",
+        }, f"the six housekeeping rows must be seeded (got {names})"
+        assert created_first == 6 and created_second == 0, (
             "the second run must create nothing (idempotence)"
         )

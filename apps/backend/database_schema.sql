@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.14                                                      ║
+-- ║   Version:    1.2.15                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -4359,6 +4359,22 @@ $doc$;
 
 
 -- ──────────────────────────────────────────────
+-- P107. The breach clock's existing-database upgrade path (fresh
+-- installs get the pair inline in the CREATE TABLE above; a v1.2.14
+-- host re-runs THIS block — ADD COLUMN IF NOT EXISTS is a no-op on a
+-- second pass, and the columns are deliberately nullable: pre-P107
+-- rows carry NULL by design — the honest history, nothing was
+-- assessable for them).
+-- ──────────────────────────────────────────────
+
+ALTER TABLE core.pdpa_breach_log
+    ADD COLUMN IF NOT EXISTS assessed_notifiable_at TIMESTAMPTZ;
+
+ALTER TABLE core.pdpa_breach_log
+    ADD COLUMN IF NOT EXISTS pdpc_due_at TIMESTAMPTZ;
+
+
+-- ──────────────────────────────────────────────
 -- P106c. The audit-trail diff's existing-database upgrade path
 -- (fresh installs get the NOT NULL DEFAULT '{}' column inline in the
 -- CREATE TABLE above + the diff-computing append_event above; a
@@ -4792,6 +4808,14 @@ CREATE TABLE IF NOT EXISTS core.pdpa_breach_log (
     -- the two duty stamps (NULL until each notification duty is met)
     pdpc_notified_at         TIMESTAMPTZ,
     individuals_notified_at  TIMESTAMPTZ,
+    -- P107 (v1.2.15): the s26D notification clock (audit 1's M-07) — the
+    -- first notifiable assessment stamps the pair; pdpc_due_at is the
+    -- statutory deadline (the END of the 3rd calendar day after the
+    -- assessment day — PDPA s26D(1)); both NULL until that first
+    -- notifiable assessment (pre-existing rows stay NULL — the honest
+    -- history; first-notifiable-wins: a re-assessment cannot extend)
+    assessed_notifiable_at   TIMESTAMPTZ,
+    pdpc_due_at              TIMESTAMPTZ,
     -- the record lifecycle (the assessment record is kept either way)
     status               VARCHAR(10) NOT NULL DEFAULT 'OPEN'
         CHECK (status IN ('OPEN', 'ASSESSED', 'CLOSED')),
@@ -4869,6 +4893,23 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.15 (2026-12-06) — the P107 breach-clock batch
+-- ---------------------------------------------------------------------------
+-- The 2026-12-06 independent audit's M-07 (report 1) closed: the PDPA
+-- s26 breach log gains the notification clock — core.pdpa_breach_log
+-- carries assessed_notifiable_at (the first notifiable assessment's
+-- stamp — first-notifiable-wins, a re-assessment cannot extend the
+-- statutory window) + pdpc_due_at (the s26D(1) deadline: notify the
+-- PDPC no later than 3 calendar days after the assessment day — the
+-- deadline is the END of the 3rd calendar day, SGT). The read surface
+-- derives clock_status (NOT_RUNNING / NOTIFIED / OVERDUE /
+-- DUE_IN_N_DAYS); the pdpa-breach-clock-sweep beat row alerts daily.
+-- NO table or policy change: two nullable columns on the existing
+-- table — **35 domain objects / 117 policies UNCHANGED**.
+--
+-- Applied as the in-place edit above + the P107 idempotent block (a
+-- v1.2.14 host re-runs it; ADD COLUMN IF NOT EXISTS is a no-op).
 
 -- v1.2.14 (2026-12-06) — the P106 audit-trail diff batch
 -- ---------------------------------------------------------------------------

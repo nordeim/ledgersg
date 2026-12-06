@@ -4,6 +4,7 @@ Celery configuration for LedgerSG API.
 Auto-discovers tasks from all apps/ modules.
 """
 
+import logging
 import os
 
 from celery import Celery, Task
@@ -25,7 +26,9 @@ app.autodiscover_tasks()
 @app.task(bind=True, ignore_result=True)
 def debug_task(self: Task) -> None:
     """Debug task to verify Celery is working."""
-    print(f"Request: {self.request!r}")
+    # P107 (audit 2's M-01): the debug print became a logger call —
+    # the tree keeps zero print() in production code.
+    logging.getLogger(__name__).debug("Request: %r", self.request)
 
 
 @setup_logging.connect

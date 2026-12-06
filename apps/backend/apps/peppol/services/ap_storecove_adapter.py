@@ -49,7 +49,7 @@ class StorecoveAdapter(APAdapterBase):
             # Send invoice
             result = adapter.send_invoice(xml_payload, "0195:SGUEN202312345A")
             if result.success:
-                print(f"Message ID: {result.message_id}")
+                logger.info("Message ID: %s", result.message_id)
     """
 
     def __init__(

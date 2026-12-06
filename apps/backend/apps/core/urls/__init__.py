@@ -6,7 +6,7 @@ Routes for authentication (non-org-scoped) and organisation management.
 
 from django.urls import include, path
 
-from apps.core.views.audit_log import AuditLogListView  # P105/B
+from apps.core.views.audit_log import AuditLogExportView, AuditLogListView  # P105/B + P107/B
 from apps.core.views.fiscal import (
     FiscalPeriodCloseView,
     FiscalPeriodListView,
@@ -98,6 +98,9 @@ org_scoped_urlpatterns = [
     # pagination contract on the envelope, the action/entity_table
     # filters. No write path (the append-only doctrine).
     path("audit-log/", AuditLogListView.as_view(), name="org-audit-log"),
+    # P107/B — the audit-log CSV export (the governance pack,
+    # SHA-256-anchored): the same gate + filters as the list view.
+    path("audit-log/export/", AuditLogExportView.as_view(), name="org-audit-log-export"),
     # Organisation settings - mounted at api/v1/{org_id}/settings/
     path("settings/", OrganisationSettingsView.as_view(), name="org-settings"),
     # P87 — the membership-management surface: the roster + invite,

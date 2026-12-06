@@ -444,7 +444,8 @@ class TestTheSlaSweep:
 
 class TestTheFifthBeatTask:
     def test_the_seed_set_gains_the_ack_sla_sweep(self):
-        """The P81 pin extended: the seeded set grows to FIVE."""
+        """The P81 pin extended: the seeded set grows to SIX (the P107
+        breach-clock alert joins the P103 ack-SLA row)."""
         import importlib.util
         from pathlib import Path
 
@@ -457,4 +458,8 @@ class TestTheFifthBeatTask:
         spec.loader.exec_module(mod)
         names = {name for (name, _task, *_rest) in mod.THE_TASKS}
         assert "peppol-ack-sla-sweep" in names, f"the fifth beat task missing (got {sorted(names)})"
-        assert len(mod.THE_TASKS) == 5
+        # P107 (audit 1's M-07): the breach-clock alert
+        assert "pdpa-breach-clock-sweep" in names, (
+            f"the sixth beat task missing (got {sorted(names)})"
+        )
+        assert len(mod.THE_TASKS) == 6

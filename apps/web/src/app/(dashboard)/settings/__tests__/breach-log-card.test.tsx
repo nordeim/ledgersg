@@ -52,6 +52,10 @@ const ROW: BreachLogRow = {
   assessment_outcome: null,
   pdpc_notified_at: null,
   individuals_notified_at: null,
+  // P107 — the s26D clock (not running while the assessment is open)
+  assessed_notifiable_at: null,
+  pdpc_due_at: null,
+  clock_status: "NOT_RUNNING",
   status: "OPEN",
   created_at: "2026-12-01T09:35:00Z",
   updated_at: "2026-12-01T09:35:00Z",
@@ -168,5 +172,119 @@ describe("P105-A: the breach-log card (the DPO console)", () => {
     expect(screen.getByLabelText("the empty state")).toHaveTextContent(
       /No breach records for this organisation/i
     );
+  });
+});
+
+describe("P107: the s26D notification clock chip (the DPO's warning surface)", () => {
+  it("renders no chip while the clock is NOT_RUNNING (the open record)", () => {
+    renderCard();
+
+    expect(screen.queryByTestId("breach-clock-overdue")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("breach-clock-running")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("breach-clock-notified")).not.toBeInTheDocument();
+  });
+
+  it("renders the OVERDUE chip (the alert style) on a lapsed window", () => {
+    __mocks.list.mockReturnValue({
+      data: {
+        results: [
+          {
+            ...ROW,
+            assessment_outcome: "NOTIFIABLE_PDPC",
+            status: "ASSESSED",
+            clock_status: "OVERDUE",
+            assessed_notifiable_at: "2026-12-01T10:00:00Z",
+            pdpc_due_at: "2026-12-04T15:59:59Z",
+          },
+        ],
+        count: 1,
+      },
+      isLoading: false,
+      isError: false,
+    });
+    renderCard();
+
+    const chip = screen.getByTestId("breach-clock-overdue");
+    expect(chip).toHaveTextContent(/OVERDUE — notify PDPC immediately/i);
+    expect(chip.className).toContain("text-alert");
+    // the due date rides the row (anchored — "OVERDUE" also contains "DUE ")
+    expect(screen.getByText(/^due /i)).toBeInTheDocument();
+  });
+
+  it("renders the running window chip with the day count", () => {
+    __mocks.list.mockReturnValue({
+      data: {
+        results: [
+          {
+            ...ROW,
+            assessment_outcome: "NOTIFIABLE_PDPC",
+            status: "ASSESSED",
+            clock_status: "DUE_IN_2_DAYS",
+            assessed_notifiable_at: "2026-12-01T10:00:00Z",
+            pdpc_due_at: "2026-12-06T15:59:59Z",
+          },
+        ],
+        count: 1,
+      },
+      isLoading: false,
+      isError: false,
+    });
+    renderCard();
+
+    expect(screen.getByTestId("breach-clock-running")).toHaveTextContent(
+      /due in 2 days/i
+    );
+  });
+
+  it("marks the due-tomorrow window urgent (the warning style)", () => {
+    __mocks.list.mockReturnValue({
+      data: {
+        results: [
+          {
+            ...ROW,
+            assessment_outcome: "NOTIFIABLE_PDPC_INDIVIDUALS",
+            status: "ASSESSED",
+            clock_status: "DUE_IN_1_DAYS",
+            assessed_notifiable_at: "2026-12-01T10:00:00Z",
+            pdpc_due_at: "2026-12-05T15:59:59Z",
+          },
+        ],
+        count: 1,
+      },
+      isLoading: false,
+      isError: false,
+    });
+    renderCard();
+
+    const chip = screen.getByTestId("breach-clock-running");
+    expect(chip).toHaveTextContent(/due in 1 day/i);
+    expect(chip.className).toContain("text-warning");
+  });
+
+  it("renders the NOTIFIED chip (the duty met) without the due date", () => {
+    __mocks.list.mockReturnValue({
+      data: {
+        results: [
+          {
+            ...ROW,
+            assessment_outcome: "NOTIFIABLE_PDPC",
+            status: "ASSESSED",
+            clock_status: "NOTIFIED",
+            assessed_notifiable_at: "2026-12-01T10:00:00Z",
+            pdpc_due_at: "2026-12-04T15:59:59Z",
+            pdpc_notified_at: "2026-12-02T09:00:00Z",
+          },
+        ],
+        count: 1,
+      },
+      isLoading: false,
+      isError: false,
+    });
+    renderCard();
+
+    expect(screen.getByTestId("breach-clock-notified")).toHaveTextContent(
+      /PDPC notified/i
+    );
+    expect(screen.queryByText(/^due /i)).not.toBeInTheDocument();
   });
 });

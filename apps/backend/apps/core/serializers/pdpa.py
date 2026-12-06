@@ -73,10 +73,15 @@ class SubjectAccessSerializer(serializers.Serializer):
 
 
 class BreachLogSerializer(serializers.ModelSerializer):
-    """P104/B — the s26 record row (the log + assessment envelope)."""
+    """P104/B — the s26 record row (the log + assessment envelope).
+
+    P107 — the clock pair + the derived ``clock_status`` (the DPO's
+    warning surface: NOT_RUNNING / NOTIFIED / OVERDUE / DUE_IN_N_DAYS).
+    """
 
     is_significant_scale = serializers.SerializerMethodField()
     reported_by_email = serializers.CharField(source="reported_by.email", read_only=True)
+    clock_status = serializers.SerializerMethodField()
 
     class Meta:
         model = PdpaBreachLog
@@ -92,6 +97,9 @@ class BreachLogSerializer(serializers.ModelSerializer):
             "assessment_outcome",
             "pdpc_notified_at",
             "individuals_notified_at",
+            "assessed_notifiable_at",
+            "pdpc_due_at",
+            "clock_status",
             "status",
             "created_at",
             "updated_at",
@@ -100,6 +108,9 @@ class BreachLogSerializer(serializers.ModelSerializer):
 
     def get_is_significant_scale(self, obj: PdpaBreachLog) -> bool:
         return obj.is_significant_scale
+
+    def get_clock_status(self, obj: PdpaBreachLog) -> str:
+        return obj.clock_status()
 
 
 class BreachLogCreateSerializer(serializers.Serializer):

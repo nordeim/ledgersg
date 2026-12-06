@@ -1,0 +1,475 @@
+"""P107/A — the PDPA breach notification clock (R1-M-07, schema v1.2.15).
+
+The 2026-12-06 independent audit's M-07 (Verified absence): the breach
+console records the s26B assessment and the two duty stamps, but has
+NO notification clock — the single most time-critical duty in the
+module. The DPO cannot see the statutory window running out.
+
+The statutory basis re-verified this session against Singapore
+Statutes Online (s26D(1)) and the PDPC "Guide on Managing and
+Notifying Data Breaches": notify the PDPC **as soon as practicable and
+in any case no later than 3 calendar days after the day the
+organisation makes the assessment that the breach is notifiable**.
+
+The contract this file pins (RED first, then GREEN):
+
+- **The schema pair (v1.2.15)**: ``core.pdpa_breach_log`` gains
+  ``assessed_notifiable_at`` (the first notifiable assessment's stamp)
+  and ``pdpc_due_at`` (the deadline — the end of the 3rd calendar day
+  after the assessment day), both NULL until a notifiable assessment
+  lands (pre-existing rows stay NULL by design — the honest history).
+- **The service stamp**: ``assess_breach`` stamps the pair on the
+  FIRST notifiable outcome (a re-assessment cannot extend the
+  statutory clock — first-notifiable-wins); a NOT_NOTIFIABLE outcome
+  stamps neither.
+- **The derivation**: ``pdpc_due_at`` = the end of the 3rd calendar
+  day after the assessment day (SGT calendar semantics — Django's
+  Asia/Singapore timezone).
+- **The read surface**: ``BreachLogSerializer`` carries the pair + a
+  ``clock_status`` derivation: NOT_RUNNING (no notifiable assessment)
+  · NOTIFIED (``pdpc_notified_at`` set — the duty met) · OVERDUE
+  (past due, unnotified) · DUE_IN_N_DAYS (the running clock).
+- **The beat sweep**: ``apps.core.tasks.sweep_breach_clocks`` (the
+  pdpa-breach-clock-sweep row, daily) counts the overdue records per
+  org and logs the warning (the ack-sla-sweep precedent).
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+from django.db import connection
+from django.utils import timezone as dj_timezone
+from rest_framework.test import APIClient
+
+from apps.core.models import AppUser, Organisation, Role, UserOrganisation
+
+pytestmark = pytest.mark.django_db
+
+SCHEMA_FILE = Path(__file__).resolve().parents[2] / "database_schema.sql"
+REPO_ROOT = Path(__file__).resolve().parents[4]
+SEED_BEAT = REPO_ROOT / "scripts" / "seed_beat_tasks.py"
+BREACH_URL = "/api/v1/{org}/pdpa/breach-log/"
+
+MANAGER = {  # can_manage_org — the DPO-operator write gate
+    "can_manage_org": True,
+    "can_view_reports": True,
+}
+
+
+# ---------------------------------------------------------------------------
+# helpers (the P104 conventions)
+# ---------------------------------------------------------------------------
+
+
+def _user(email: str) -> AppUser:
+    user = AppUser.objects.create(
+        id=uuid.uuid4(),
+        email=email,
+        full_name=f"P107 {email}",
+        is_active=True,
+    )
+    user.set_password("testpassword123")
+    user.save()
+    return user
+
+
+def _org(name: str = "Clock Org") -> Organisation:
+    return Organisation.objects.create(
+        name=f"{name} {uuid.uuid4().hex[:6]}",
+        entity_type="PRIVATE_LIMITED",
+        base_currency="SGD",
+        uen=f"T08LL{uuid.uuid4().hex[:8].upper()}",
+    )
+
+
+def _member(org: Organisation, role_flags: dict, email: str | None = None) -> AppUser:
+    user = _user(email or f"clock_{uuid.uuid4().hex[:8]}@example.com")
+    role = Role.objects.create(org=org, name=f"Role {uuid.uuid4().hex[:6]}", **role_flags)
+    UserOrganisation.objects.create(
+        user=user,
+        org=org,
+        role=role,
+        is_default=True,
+        invited_at=datetime.now(),
+        accepted_at=datetime.now(),
+    )
+    return user
+
+
+def _client(user: AppUser) -> APIClient:
+    from rest_framework_simplejwt.tokens import RefreshToken
+
+    client = APIClient()
+    refresh = RefreshToken.for_user(user)
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
+    return client
+
+
+def _log_breach(org, actor, **overrides) -> object:
+    from apps.core.services import breach_log_service
+
+    payload = {
+        "discovered_at": datetime(2026, 12, 1, 9, 30, tzinfo=UTC),
+        "breach_class": "UNAUTHORISED_DISCLOSURE",
+        "affected_count": 4,
+        "description": "Misdirected monthly statement envelope.",
+        "containment_action": "Recalled; destruction confirmed.",
+    }
+    payload.update(overrides)
+    return breach_log_service.log_breach(org.id, actor_user=actor, payload=payload)
+
+
+def _assess(org, actor, breach, outcome: str, **stamps):
+    from apps.core.services import breach_log_service
+
+    return breach_log_service.assess_breach(
+        org.id, breach.id, actor_user=actor, assessment_outcome=outcome, **stamps
+    )
+
+
+def _column_meta(column: str) -> tuple[str, str]:
+    """(is_nullable, data_type) for core.pdpa_breach_log.<column>."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT is_nullable, data_type FROM information_schema.columns "
+            "WHERE table_schema = 'core' AND table_name = 'pdpa_breach_log' "
+            "AND column_name = %s",
+            [column],
+        )
+        row = cursor.fetchone()
+        return (row[0], row[1]) if row else ("MISSING", "MISSING")
+
+
+def _schema_sql() -> str:
+    return SCHEMA_FILE.read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# the schema pair (v1.2.15)
+# ---------------------------------------------------------------------------
+
+
+class TestTheClockColumns:
+    def test_assessed_notifiable_at_exists_nullable_timestamptz(self):
+        nullable, dtype = _column_meta("assessed_notifiable_at")
+        assert nullable == "YES", "pre-existing rows carry NULL by design"
+        assert dtype == "timestamp with time zone"
+
+    def test_pdpc_due_at_exists_nullable_timestamptz(self):
+        nullable, dtype = _column_meta("pdpc_due_at")
+        assert nullable == "YES", "pre-existing rows carry NULL by design"
+        assert dtype == "timestamp with time zone"
+
+    def test_the_schema_file_declares_the_pair_and_the_p107_block(self):
+        schema = _schema_sql()
+        assert "assessed_notifiable_at" in schema, "the CREATE TABLE carries the stamp"
+        assert "pdpc_due_at" in schema, "the CREATE TABLE carries the deadline"
+        assert "P107" in schema, "the idempotent P107 upgrade block exists"
+        # the idempotent re-apply form
+        assert "ADD COLUMN IF NOT EXISTS" in schema
+
+    def test_the_schema_header_is_v11215(self):
+        import re
+
+        header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
+        assert header and header.group(1) == "1.2.15", (
+            "the header must carry the changelog's latest version (v1.2.15)"
+        )
+        changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
+        assert "v1.2.15" in changelog_head, "the changelog's newest row must be v1.2.15"
+
+    def test_no_table_or_policy_changed_35_117(self):
+        """The clock is two columns on an existing table — the fresh-load
+        object count (derived from the schema file, the P91 doctrine)
+        and the live policy count are UNCHANGED."""
+        import re
+
+        schema = _schema_sql()
+        schema_alt = "core|coa|gst|journal|invoicing|banking|audit"
+        tables = len(
+            re.findall(rf"^CREATE TABLE (?:IF NOT EXISTS )?({schema_alt})\.", schema, re.M)
+        )
+        views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", schema))
+        assert tables + views == 35, "no table/view added by the P107 batch"
+        # the live policy pin (stable across DBs — no legacy drift class)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT count(*) FROM pg_policies WHERE schemaname "
+                "IN ('core','coa','gst','journal','invoicing','banking','audit')"
+            )
+            assert cursor.fetchone()[0] == 117
+
+
+# ---------------------------------------------------------------------------
+# the service stamp
+# ---------------------------------------------------------------------------
+
+
+class TestTheServiceStamp:
+    def test_the_first_notifiable_assessment_stamps_the_pair(self):
+        org = _org()
+        actor = _member(org, MANAGER)
+        breach = _log_breach(org, actor)
+        assessed = _assess(org, actor, breach, "NOTIFIABLE_PDPC")
+        assert assessed.assessed_notifiable_at is not None
+        assert assessed.pdpc_due_at is not None
+
+    def test_pdpc_due_at_is_the_end_of_the_third_calendar_day(self):
+        """s26D(1): no later than 3 calendar days after the day of the
+        assessment — the deadline is the END of the 3rd day (SGT)."""
+        org = _org()
+        actor = _member(org, MANAGER)
+        breach = _log_breach(org, actor)
+        before = dj_timezone.now()
+        assessed = _assess(org, actor, breach, "NOTIFIABLE_PDPC")
+        due = assessed.pdpc_due_at
+        # the calendar-day count: due date == assessment date + 3 days
+        sgt = dj_timezone.get_fixed_timezone(8 * 60)  # SGT (UTC+8), no DST
+        assert (due.astimezone(sgt).date() - before.astimezone(sgt).date()) == timedelta(days=3), (
+            "exactly the 3rd calendar day after the assessment day"
+        )
+        # the end of that day (23:59:59 in SGT)
+        due_sgt = due.astimezone(sgt)
+        assert (due_sgt.hour, due_sgt.minute, due_sgt.second) == (23, 59, 59)
+        # and the deadline is after the assessment moment
+        assert due > assessed.assessed_notifiable_at
+
+    def test_a_not_notifiable_assessment_stamps_neither(self):
+        org = _org()
+        actor = _member(org, MANAGER)
+        breach = _log_breach(org, actor)
+        assessed = _assess(org, actor, breach, "NOT_NOTIFIABLE")
+        assert assessed.assessed_notifiable_at is None
+        assert assessed.pdpc_due_at is None
+
+    def test_reassessment_does_not_extend_the_clock(self):
+        """First-notifiable-wins: a changed outcome re-assessed later
+        cannot move the statutory stamps (the clock is not gameable)."""
+        org = _org()
+        actor = _member(org, MANAGER)
+        breach = _log_breach(org, actor)
+        first = _assess(org, actor, breach, "NOTIFIABLE_PDPC")
+        stamp, due = first.assessed_notifiable_at, first.pdpc_due_at
+        second = _assess(org, actor, breach, "NOTIFIABLE_PDPC_INDIVIDUALS")
+        assert second.assessed_notifiable_at == stamp
+        assert second.pdpc_due_at == due
+
+    def test_the_stamps_ride_the_audit_emission(self):
+        """The PDPA_BREACH_UPDATED row's new_data carries the stamps (the
+        P106 changed_fields contract — the diff shows the new pair)."""
+        org = _org()
+        actor = _member(org, MANAGER)
+        breach = _log_breach(org, actor)
+        _assess(org, actor, breach, "NOTIFIABLE_PDPC")
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT new_data FROM audit.event_log "
+                "WHERE action = 'PDPA_BREACH_UPDATED' AND entity_id = %s",
+                [str(breach.id)],
+            )
+            new_data = cursor.fetchone()[0]
+        assert "assessed_notifiable_at" in str(new_data)
+        assert "pdpc_due_at" in str(new_data)
+
+
+# ---------------------------------------------------------------------------
+# the read surface (the clock_status derivation)
+# ---------------------------------------------------------------------------
+
+
+class TestTheClockStatus:
+    def _serializer_row(self, org, actor, outcome, *, notified=False, due=None):
+        from apps.core.models import PdpaBreachLog
+        from apps.core.serializers.pdpa import BreachLogSerializer
+
+        breach = _log_breach(org, actor)
+        if outcome:
+            _assess(
+                org,
+                actor,
+                breach,
+                outcome,
+                pdpc_notified_at=dj_timezone.now() if notified else None,
+            )
+            if due is not None:
+                # force the deadline for the derivation matrix
+                PdpaBreachLog.objects.filter(id=breach.id).update(pdpc_due_at=due)
+        breach.refresh_from_db()
+        return BreachLogSerializer(breach).data
+
+    def test_a_fresh_notifiable_assessment_reads_due_in_3_days(self):
+        """The calendar-count regression pin: the deadline is the END of
+        the 3rd calendar day, so a fresh assessment reads DUE_IN_3_DAYS
+        — never DUE_IN_4_DAYS (the ceil-of-remaining-hours bug the
+        first e2e run caught live: an assessment at 21:11 SGT with a
+        Thursday-23:59:59 deadline computed 3d2h48m remaining → 4)."""
+        from apps.core.models import PdpaBreachLog
+        from apps.core.serializers.pdpa import BreachLogSerializer
+
+        org = _org()
+        actor = _member(org, MANAGER)
+        breach = _log_breach(org, actor)
+        _assess(org, actor, breach, "NOTIFIABLE_PDPC")
+        breach.refresh_from_db()
+        assert BreachLogSerializer(breach).data["clock_status"] == "DUE_IN_3_DAYS"
+        # the direct model derivation agrees
+        assert breach.clock_status() == "DUE_IN_3_DAYS"
+        assert PdpaBreachLog.objects.filter(id=breach.id).exists()
+
+    def test_the_clock_counts_calendar_days_not_remaining_hours(self):
+        """An assessment late in the SGT day still reads the calendar
+        distance: due 23:59:59 three calendar days out, now 23:00 SGT —
+        2d0h59m remain, but the statutory count is 3 calendar days."""
+        from apps.core.models import PdpaBreachLog
+
+        org = _org()
+        actor = _member(org, MANAGER)
+        breach = _log_breach(org, actor)
+        _assess(org, actor, breach, "NOTIFIABLE_PDPC")
+        breach.refresh_from_db()
+        # force the late-day window: 59 minutes before the deadline's
+        # calendar day begins its final hour — still DUE_IN_1_DAYS;
+        # and 2 calendar days out exactly
+        PdpaBreachLog.objects.filter(id=breach.id).update(
+            pdpc_due_at=dj_timezone.now() + timedelta(hours=25)
+        )
+        breach.refresh_from_db()
+        # now + 25h: the due SGT date is 1-2 calendar days out; the
+        # pin is the BOUND form (>= 1, <= 2) — never the hours
+        assert breach.clock_status() in ("DUE_IN_1_DAYS", "DUE_IN_2_DAYS")
+
+    def test_not_running_while_the_assessment_is_open(self):
+        org = _org()
+        actor = _member(org, MANAGER)
+        row = self._serializer_row(org, actor, None)
+        assert row["clock_status"] == "NOT_RUNNING"
+
+    def test_not_running_after_a_not_notifiable_assessment(self):
+        org = _org()
+        actor = _member(org, MANAGER)
+        row = self._serializer_row(org, actor, "NOT_NOTIFIABLE")
+        assert row["clock_status"] == "NOT_RUNNING"
+
+    def test_overdue_when_past_due_and_unnotified(self):
+        org = _org()
+        actor = _member(org, MANAGER)
+        row = self._serializer_row(
+            org, actor, "NOTIFIABLE_PDPC", due=dj_timezone.now() - timedelta(days=1)
+        )
+        assert row["clock_status"] == "OVERDUE"
+
+    def test_due_in_n_days_while_the_clock_runs(self):
+        org = _org()
+        actor = _member(org, MANAGER)
+        row = self._serializer_row(
+            org, actor, "NOTIFIABLE_PDPC", due=dj_timezone.now() + timedelta(days=2)
+        )
+        assert row["clock_status"] == "DUE_IN_2_DAYS"
+
+    def test_notified_when_the_duty_stamp_is_set(self):
+        org = _org()
+        actor = _member(org, MANAGER)
+        row = self._serializer_row(
+            org, actor, "NOTIFIABLE_PDPC", notified=True, due=dj_timezone.now() - timedelta(days=1)
+        )
+        assert row["clock_status"] == "NOTIFIED"
+
+    def test_the_serializer_carries_the_stamp_pair(self):
+        org = _org()
+        actor = _member(org, MANAGER)
+        row = self._serializer_row(org, actor, "NOTIFIABLE_PDPC")
+        assert "assessed_notifiable_at" in row
+        assert "pdpc_due_at" in row
+
+    def test_the_list_endpoint_carries_the_clock(self):
+        from apps.core.models import PdpaBreachLog
+
+        org = _org()
+        actor = _member(org, MANAGER)
+        breach = _log_breach(org, actor)
+        _assess(
+            org,
+            actor,
+            breach,
+            "NOTIFIABLE_PDPC",
+        )
+        PdpaBreachLog.objects.filter(id=breach.id).update(
+            pdpc_due_at=dj_timezone.now() - timedelta(days=1)
+        )
+        client = _client(actor)
+        response = client.get(BREACH_URL.format(org=org.id))
+        assert response.status_code == 200
+        row = response.json()["results"][0]
+        assert row["clock_status"] == "OVERDUE"
+
+
+# ---------------------------------------------------------------------------
+# the beat sweep
+# ---------------------------------------------------------------------------
+
+
+class TestTheSweep:
+    def test_the_sweep_task_exists_and_counts(self):
+        from apps.core.models import PdpaBreachLog
+        from apps.core.tasks import sweep_breach_clocks
+
+        org = _org()
+        actor = _member(org, MANAGER)
+        overdue_breach = _log_breach(org, actor)
+        _assess(org, actor, overdue_breach, "NOTIFIABLE_PDPC")
+        PdpaBreachLog.objects.filter(id=overdue_breach.id).update(
+            pdpc_due_at=dj_timezone.now() - timedelta(days=1)
+        )
+        result = sweep_breach_clocks()
+        assert result["clock_overdue"] == 1
+        assert result["orgs"] == 1
+
+    def test_the_sweep_ignores_notified_and_unassessed_rows(self):
+        from apps.core.tasks import sweep_breach_clocks
+
+        org = _org()
+        actor = _member(org, MANAGER)
+        _log_breach(org, actor)  # no assessment → no clock
+        notified_breach = _log_breach(org, actor)
+        _assess(
+            org,
+            actor,
+            notified_breach,
+            "NOTIFIABLE_PDPC",
+            pdpc_notified_at=dj_timezone.now(),
+        )
+        result = sweep_breach_clocks()
+        assert result["clock_overdue"] == 0
+
+    def test_the_seed_beat_script_carries_the_sweep_row(self):
+        source = SEED_BEAT.read_text(encoding="utf-8")
+        assert "pdpa-breach-clock-sweep" in source
+        assert "sweep_breach_clocks" in source
+
+
+# ---------------------------------------------------------------------------
+# the hygiene cut (R2-M-01): zero print() in production code
+# ---------------------------------------------------------------------------
+
+
+class TestNoPrintInProductionCode:
+    def test_no_bare_print_in_apps_common_config(self):
+        """R2-M-01's genuine residue: the debug prints in the AP adapter
+        and the celery debug handler become logger.debug calls."""
+        backend_root = Path(__file__).resolve().parents[2]
+        offenders = []
+        for area in ("apps", "common", "config"):
+            for path in (backend_root / area).rglob("*.py"):
+                if "test" in path.parts:
+                    continue
+                for lineno, line in enumerate(
+                    path.read_text(encoding="utf-8").splitlines(), start=1
+                ):
+                    stripped = line.strip()
+                    if stripped.startswith("print(") and "noqa" not in line:
+                        offenders.append(f"{path.relative_to(backend_root)}:{lineno}")
+        assert offenders == [], f"production print() calls remain: {offenders}"

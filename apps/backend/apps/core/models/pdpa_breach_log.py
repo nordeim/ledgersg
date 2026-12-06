@@ -18,6 +18,7 @@ Maps to core.pdpa_breach_log (managed = False, the SQL-First contract).
 """
 
 from django.db import models
+from django.utils import timezone as dj_timezone
 
 from common.models import TenantModel
 
@@ -96,6 +97,22 @@ class PdpaBreachLog(TenantModel):
         db_column="individuals_notified_at",
         help_text="the affected-individuals notification duty stamp",
     )
+    # P107 (v1.2.15): the s26D notification clock (audit 1's M-07) —
+    # the first notifiable assessment stamps the pair; the deadline is
+    # the END of the 3rd calendar day after the assessment day (SGT).
+    # First-notifiable-wins: a re-assessment cannot extend the window.
+    assessed_notifiable_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_column="assessed_notifiable_at",
+        help_text="the first notifiable assessment's stamp (the clock start)",
+    )
+    pdpc_due_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_column="pdpc_due_at",
+        help_text="the s26D(1) deadline — end of the 3rd calendar day (SGT)",
+    )
     status = models.CharField(
         max_length=10,
         choices=STATUSES,
@@ -118,3 +135,41 @@ class PdpaBreachLog(TenantModel):
     def is_significant_scale(self) -> bool:
         """The >= 500 individuals test — the PDPC-notification trigger."""
         return self.affected_count >= 500
+
+    # P107: the s26D statutory window (verified against Singapore
+    # Statutes Online + the PDPC breach guide this session): notify the
+    # PDPC no later than 3 calendar days after the assessment day.
+    PDPC_NOTIFICATION_DAYS = 3
+
+    # SGT (UTC+8, no DST — Asia/Singapore): the calendar-day arithmetic
+    # rides the statutory timezone, matching _pdpc_deadline's semantics.
+    SGT = dj_timezone.get_fixed_timezone(8 * 60)
+
+    def clock_status(self, *, now=None) -> str:
+        """The derived read-surface clock (the DPO's warning surface).
+
+        NOT_RUNNING — no notifiable assessment has landed (an OPEN
+        record, or a NOT_NOTIFIABLE conclusion — no statutory window).
+        NOTIFIED — ``pdpc_notified_at`` is set: the duty is met.
+        OVERDUE — past the deadline, unnotified (the s26 breach the
+        clock exists to prevent).
+        DUE_IN_N_DAYS — the window is running; N is the CALENDAR-day
+        distance (the due date minus today, SGT — the statutory
+        counting, never the raw remaining hours: an assessment at
+        23:00 Monday is due by Thursday 23:59:59 and stays
+        DUE_IN_3_DAYS through Monday, matching the deadline's own
+        calendar semantics).
+        """
+        if self.assessed_notifiable_at is None:
+            return "NOT_RUNNING"
+        if self.pdpc_notified_at is not None:
+            return "NOTIFIED"
+        if self.pdpc_due_at is None:  # defence-in-depth (stamped pair)
+            return "NOT_RUNNING"
+        now = now or dj_timezone.now()
+        if now > self.pdpc_due_at:
+            return "OVERDUE"
+        calendar_days = (
+            self.pdpc_due_at.astimezone(self.SGT).date() - now.astimezone(self.SGT).date()
+        ).days
+        return f"DUE_IN_{max(calendar_days, 1)}_DAYS"

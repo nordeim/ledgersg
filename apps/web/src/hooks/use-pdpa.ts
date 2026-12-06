@@ -144,6 +144,10 @@ export interface BreachLogRow {
   assessment_outcome: BreachOutcome | null;
   pdpc_notified_at: string | null;
   individuals_notified_at: string | null;
+  // P107 — the s26D notification clock (the backend derives both)
+  assessed_notifiable_at: string | null;
+  pdpc_due_at: string | null;
+  clock_status: string;
   status: "OPEN" | "ASSESSED" | "CLOSED";
   created_at: string;
   updated_at: string;

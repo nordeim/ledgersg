@@ -35,6 +35,10 @@ import {
  * operator's assessment — it does not detect breaches (the detection
  * class is a tenant-side process); the record is KEPT even when the
  * conclusion is not-notifiable (s26's own record-keeping duty).
+ *
+ * P107 — the s26D notification clock chip: the row carries the
+ * derived clock (OVERDUE / DUE_IN_N_DAYS / NOTIFIED / NOT_RUNNING) —
+ * the DPO's warning surface for the statutory 3-calendar-day window.
  */
 
 const selectClasses =
@@ -53,6 +57,48 @@ const OUTCOMES: BreachOutcome[] = [
   "NOTIFIABLE_PDPC",
   "NOTIFIABLE_PDPC_INDIVIDUALS",
 ];
+
+/**
+ * P107 — the s26D clock chip: the derived status maps to the honest
+ * copy (the overdue row is the alert — the platform never lets the
+ * statutory window lapse silently).
+ */
+function clockChip(row: BreachLogRow): {
+  label: string;
+  className: string;
+  testId: string;
+} {
+  switch (row.clock_status) {
+    case "OVERDUE":
+      return {
+        label: "s26D OVERDUE — notify PDPC immediately",
+        className: "border-alert text-alert",
+        testId: "breach-clock-overdue",
+      };
+    case "NOTIFIED":
+      return {
+        label: "PDPC notified",
+        className: "border-success text-success",
+        testId: "breach-clock-notified",
+      };
+    case "NOT_RUNNING":
+      return {
+        label: "No clock (not notifiable)",
+        className: "",
+        testId: "breach-clock-not-running",
+      };
+    default: {
+      // DUE_IN_N_DAYS — the running window
+      const days = row.clock_status.match(/DUE_IN_(\d+)_DAYS/)?.[1] ?? "?";
+      const urgent = Number(days) <= 1;
+      return {
+        label: `PDPC notification due in ${days} day${days === "1" ? "" : "s"}`,
+        className: urgent ? "border-warning text-warning" : "",
+        testId: "breach-clock-running",
+      };
+    }
+  }
+}
 
 export function BreachLogCard({ orgId }: { orgId: string }) {
   const { hasPermission } = useAuth();
@@ -204,6 +250,20 @@ export function BreachLogCard({ orgId }: { orgId: string }) {
                     <Badge variant="outline" className="rounded-sm text-xs">
                       {row.assessment_outcome}
                     </Badge>
+                  )}
+                  {row.clock_status !== "NOT_RUNNING" && (
+                    <Badge
+                      variant="outline"
+                      className={`rounded-sm text-xs ${clockChip(row).className}`}
+                      data-testid={clockChip(row).testId}
+                    >
+                      {clockChip(row).label}
+                    </Badge>
+                  )}
+                  {row.pdpc_due_at && row.clock_status !== "NOTIFIED" && (
+                    <span className="text-xs text-text-muted">
+                      due {new Date(row.pdpc_due_at).toLocaleString()}
+                    </span>
                   )}
                   {canManage && !row.assessment_outcome && (
                     <Button
