@@ -16,6 +16,9 @@ rootless, the venv + npm install + chromium-1208, the daemonised
 stack (:8000 dev, :8001 as ledgersg_app, :3000 web), the §9
 bootstrap substrate (login 200), and the full gate matrix (backend
 1748 ×2 · vitest 905/905 · e2e:full 74/74 · rls_smoke 13/13 · the
+P106 sprint — this revision carries the P107 re-verification: backend
+1779 ×2 · vitest 910/910 · e2e:full 77/77 · schema v1.2.15 (the
+breach-clock pair) — the counts live in scripts/status_manifest.json.
 mobile-nav live walk). The P106 headline: the two 2026-12-06
 independent audits' validated register — the GL↔F5 posting truth (RC
 self-charges post both sides with AP net-only; blocked input tax
@@ -409,7 +412,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-06 P106): 1748 passed, 0 failed, 0 skipped
+# expected (post-2026-12-06 P107): 1779 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1631,6 +1634,22 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              exclusion, the Peppol SGUEN participant-ID derivation,
 #              and the journal serializer's EXACT balance contract;
 #              schema + code ship together)
+#   v1.2.14  → apply v1.2.15 (P107 — the breach-clock batch: NO new
+#              tables, NO new policies [the counts stay 35 objects /
+#              117 policies — check_docker_health.py's pins
+#              unchanged]; core.pdpa_breach_log gains two nullable
+#              columns — assessed_notifiable_at + pdpc_due_at [the
+#              s26D(1) statutory deadline: notify the PDPC no later
+#              than 3 calendar days after the assessment day; the
+#              first-notifiable-wins stamp] through the P107
+#              idempotent block [ADD COLUMN IF NOT EXISTS ×2 — a
+#              re-run is a no-op]; deploy the service layer with it:
+#              the breach_log_service clock stamp + the
+#              clock_status read surface [NOT_RUNNING / NOTIFIED /
+#              OVERDUE / DUE_IN_N_DAYS] + the pdpa-breach-clock-sweep
+#              beat row + the audit-log CSV export [GET /orgs/{org}/
+#              audit-log/export/ — the SHA-256-anchored governance
+#              pack]; schema + code ship together)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate

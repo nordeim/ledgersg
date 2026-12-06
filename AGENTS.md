@@ -2,9 +2,44 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-06 — P106 remediated; see the sprint-patterns
+Current Status (2026-12-06 — P107 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P106 was THE GL-TRUTH + PEPPOL-IDENTITY +
+table for the live numbers. P107 was THE BREACH-CLOCK + AUDIT-EXPORT +
+HYGIENE BATCH [audit 1's M-07 + the P105 forward register]: the PDPA
+s26D breach-notification clock [the module's most time-critical duty —
+the console could record the s26B assessment but could NOT warn the
+DPO the statutory window was running out; schema v1.2.15: core.
+pdpa_breach_log gains the assessed_notifiable_at + pdpc_due_at pair —
+the FIRST notifiable assessment stamps both (first-notifiable-wins: a
+re-assessment never extends the statutory window, the clock is not
+gameable); pdpc_due_at is the END of the 3rd calendar day after the
+assessment day, SGT calendar semantics (PDPA s26D(1), re-verified this
+session against Singapore Statutes Online + the PDPC breach guide);
+every breach-log read surface carries the derived clock_status
+(NOT_RUNNING / NOTIFIED / OVERDUE / DUE_IN_N_DAYS — the calendar-day
+distance, never the raw remaining hours); the daily
+pdpa-breach-clock-sweep beat row logs the per-org overdue alert; the
+web breach card renders the clock chip (the red OVERDUE alert, the
+amber due-tomorrow, the green NOTIFIED)] + the audit-log CSV export
+[the P105 forward register's export/digest surface: GET /orgs/{org}/
+audit-log/export/ — can_manage_org-gated, the same action/
+entity_table filters, RFC 4180 CSV with the row-count + SHA-256-digest
+trailer (the P102 hash-anchored doctrine — an export is verifiable
+against a later re-run); the typed 400 export_too_large bound at
+10,000 rows; no audit emission of its own (the read doctrine)] + the
+bounded hygiene cut [audit 2's M-01: the two production print() calls
+became logger calls, pinned by the no-print standing gate; the 44
+unannotated broad excepts stay — the sampled sites are the documented
+fail-closed/fail-open/typed-re-raise patterns, the audit's own verdict
+"none is a defect"] + the two audit claims CLOSED AS ALREADY-FIXED
+with evidence [R2-H-04 part 2 (the posted-header freeze): the P95/A08
+trigger pins the FULL header + 5 pin tests + NO PATCH endpoint
+exists; R2-M-02 (the number-allocation backstop): uq_doc_org_type_
+number UNIQUE + the FOR UPDATE allocator + the P96 8x25 thread stress
+test + the P100 pins]; NO table or policy change [35 objects / 117
+policies UNCHANGED]; backend 1779 x2 · vitest 910 · e2e:full 77/77 ·
+mobile-nav 17/17 — the FORTY-FIFTH consecutive sprint, no TailwindCSS
+v4 bug. P106 was THE GL-TRUTH + PEPPOL-IDENTITY +
 AUDIT-DIFF + CLOUD-COMPLETION BATCH [the two 2026-12-06 independent
 audits' validated register]: the GL↔F5 posting truth [audit 1's
 H-01/H-02, both Verified-by-execution in the audit's own probe and

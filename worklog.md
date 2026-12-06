@@ -1,5 +1,119 @@
 # LedgerSG — Worklog
 
+## 2026-12-06 — Session 235 / P107 — The Breach-Clock + Audit-Export + Hygiene Batch
+
+**The environment (the surviving-stack re-entry):** the P106 stack
+survived the session restart — `git pull` clean (HEAD `44ebe4e0`, the
+session-234 log), PG 17 rootless live at :5432 with BOTH databases at
+v1.2.14 (35 objects / 117 policies, the changed_fields column contract
+probed live), Redis :6379, the venv + node_modules + both dev servers.
+The baselines reproduced BEFORE any change: pytest **1748 ×2**
+(44.97s + 45.82s) · vitest **905/905** (153s) — the exact P106-documented
+counts.
+
+**The register (the two 2026-12-06 independent audits, re-validated
+against the P106-remediated code):** the P106 fixes spot-verified in
+code (the RC posting split at journal_service L504-529, the SGUEN
+derivation, the CSP cap, the compose bind knob, the serializer EXACT
+contract). The re-validation closed two claims as ALREADY-FIXED with
+evidence — R2-H-04 part 2 (the posted-header freeze: the P95/A08
+trigger pins the FULL header + 5 pin tests + no PATCH endpoint exists)
+and R2-M-02 (the number-allocation backstop: uq_doc_org_type_number
+UNIQUE + the FOR UPDATE allocator + the P96 8×25 thread stress test +
+the P100 pins). The plan:
+`docs/REMEDIATION_PLAN_2026-12-06_P107.md` — saved under docs/ with
+the standing naming convention, validated against the codebase before
+execution.
+
+**P107-A/B/C/D (TDD RED-first — 29 RED captured across the two new
+test files → GREEN):**
+
+**A (the s26D breach notification clock — R1-M-07, schema v1.2.15):**
+`core.pdpa_breach_log` gains the nullable pair
+`assessed_notifiable_at` + `pdpc_due_at` (the idempotent P107 block —
+ADD COLUMN IF NOT EXISTS ×2; NO table/policy change — 35/117
+UNCHANGED). `assess_breach` stamps the pair on the FIRST notifiable
+outcome (first-notifiable-wins: a re-assessment never extends the
+statutory window — the clock is not gameable); the deadline is the
+END of the 3rd calendar day after the assessment day, SGT (the
+statutory basis re-verified this session against Singapore Statutes
+Online s26D(1) + the PDPC "Guide on Managing and Notifying Data
+Breaches"). The read surface carries the derived `clock_status`
+(NOT_RUNNING / NOTIFIED / OVERDUE / DUE_IN_N_DAYS — the CALENDAR-day
+distance). The `pdpa-breach-clock-sweep` beat row (the
+ack-sla-sweep precedent, seeded sixth by scripts/seed_beat_tasks.py)
+logs the per-org overdue alert daily. The web breach card renders the
+clock chip (the red OVERDUE, the amber due-tomorrow, the green
+NOTIFIED). (+23 backend · +5 vitest · +3 e2e)
+
+**B (the audit-log CSV export — the P105 forward register's
+"export/digest surface"):** `GET /orgs/{org}/audit-log/export/` —
+can_manage_org-gated (the list view's own gate), the same
+action/entity_table filters, RFC 4180 CSV with the attachment
+disposition; the trailer carries the row count + the SHA-256 digest
+of the canonical body (the P102 hash-anchored doctrine — an export is
+verifiable against a later re-run); the typed 400 `export_too_large`
+bound at 10,000 rows; no audit emission of its own (the read
+doctrine). (+8 backend)
+
+**C (the bounded hygiene cut — R2-M-01):** the two production
+`print()` calls (the AP adapter's docstring example + the Celery
+debug task) became logger calls — pinned by the no-print standing
+gate. The 44 unannotated broad excepts stay (the sampled sites are
+the documented fail-closed/fail-open/typed-re-raise patterns; the
+audit's own verdict: "none is a defect"). (+1 backend)
+
+**D (the breach-log e2e spec — the P105 forward register, carried):**
+`e2e/breach-clock.spec.ts` — the notifiable clock round-trip, the
+not-notifiable boundary, the settings chip walk (the per-run
+credentials convention). e2e:full **74 → 77**.
+
+**The session's own honest findings, fixed in-sprint:** the first e2e
+run caught the clock-count bug live — `DUE_IN_N_DAYS` was derived
+from the CEIL of the remaining hours (an assessment at 21:11 SGT with
+a Thursday-23:59:59 deadline read DUE_IN_4_DAYS); the fix derives the
+CALENDAR-day distance (the deadline's own semantics), pinned by two
+regression tests (the fresh-assessment DUE_IN_3_DAYS + the
+not-remaining-hours bound). The npm audit minimatch low advisory
+(dev-chain) closed in-range per the P70 precedent, proven inert.
+
+**The gate (post-change, all green):** backend **1779P/0F/0S ×2**
+(47.93s + 47.64s — 1748 + 31 the P107 batch) · vitest **910/910
+(113 files)** · tsc 0 · eslint 0 errors (1 warning, pre-existing) ·
+ruff 0 tree-wide · lint-mechanical 0 · format-check 0 · mypy ratchet
+**678/823** (unchanged — may never grow) · pip-audit 0 + npm audit 0 ·
+**e2e:full 77/77** · mobile-nav + translate + the live browser walk —
+the FORTY-FIFTH consecutive TailwindCSS-v4 verdict (the standalone
+`translate` property + `transition-property: transform, translate,
+visibility` probed live on the open AND closed drawer at 375px; the
+Escape close; PROBE PASS) · rls_smoke 13/13 as ledgersg_app · the
+corpus gate 4/4 (**1779 · 910 · 77 · badge 2766**) · the env sweep
+zero drift (zero new knobs — the clock is a domain constant, not a
+knob) · the Docker gates 35/35 (static — no daemon; the live build
+proof stays re-registered) · the schema gates (v1.2.15 — 35/117
+UNCHANGED) · the screenshots 976-982 pixel-verified (the money shot:
+the breach card's three clock chips — OVERDUE / running / NOTIFIED —
++ the standing trial-balance/GST-F5/invoices/dashboard/banking/
+mobile-nav set). Docs: the plan + this log; the README P107 milestone
++ the Current-Status rows (Backend 1779, Database v1.2.15) + the
+Frontend/E2E rows; the AGENTS/CLAUDE heads (CLAUDE 2.104.0); the
+corpus manifest + the six status surfaces; the DEPLOYMENT §13 ladder
+row (v1.2.14 → v1.2.15) + the §7 expected output 1779 + the revision
+preamble's P107 re-verification; the API guide 3.41.0 + the P107
+addendum (the s26D clock contract, the clock_status vocabulary, the
+export contract, the hygiene notes); both posters (ds1: the P107
+history line + the 1779 stat; qw4: the 2766/P107 counter + the
+107-sprint counter + the terminal's live count); the sandbox skill's
+§8 readiness numbers post-P107 (pytest 1779 / vitest 910 / mypy
+678/823); the root `.env.example` P107 re-verification (zero
+Django-settings drift — the sweep re-executed live). Registered
+forward: M-02 apportionment, M-03 TX-E semantics, M-04 time-of-supply
++ the manual-box cross-validation, M-08 F7/F8/IGDS, the official
+PINT-SG artefacts + the live AP round-trip, the broad-except
+narrowing batch, the date-line sweep, L-06 hermetic posture, the
+doc-corpus archival, the query budget, MFA, the live Docker build
+proof, F-13.
+
 ## 2026-12-06 — Session 233 / P106 — The GL-Truth + Peppol-Identity + Audit-Diff + Cloud-Completion Batch
 
 **The environment (the full-wipe re-entry):** the workspace was reset —
