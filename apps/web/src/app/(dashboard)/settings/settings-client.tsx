@@ -14,6 +14,9 @@ import { ChangePasswordCard } from "./components/change-password-card";
 import { InvoiceNowSettingsCard } from "./components/invoicenow-settings-card";
 import { MembersCard } from "./components/members-card";
 import { PrivacyCard } from "./components/privacy-card"; // P102/M-03
+import { BreachLogCard } from "./components/breach-log-card"; // P105-A
+import { AuditLogCard } from "./components/audit-log-card"; // P105/B
+import { SessionsCard } from "./components/sessions-card"; // P105/C
 import {
   useOrganisation,
   useUpdateOrganisation,
@@ -320,6 +323,15 @@ export function SettingsClient() {
           privacy card — the portability copy). */}
       <PrivacyCard orgId={currentOrg.id} />
 
+      {/* P105-A: the PDPA s26 data-breach log (the DPO console — the
+          P104/B backend's first web consumer). */}
+      <BreachLogCard orgId={currentOrg.id} />
+
+      {/* P105-B: the audit trail (the first web reader of
+          audit.event_log — the governance console, manager-gated in the
+          card AND the backend). */}
+      <AuditLogCard orgId={currentOrg.id} />
+
       {/* User Profile (read-only view of the signed-in user) */}
       <Card className="border-border bg-carbon rounded-sm">
         <CardHeader>
@@ -344,6 +356,10 @@ export function SettingsClient() {
       {/* P10/M-9: change password — the backend endpoint is real (revokes
           every session); this is its first consumer. */}
       <ChangePasswordCard />
+
+      {/* P105/C: the sessions console (the "where am I signed in"
+          surface — the per-device sign-out the bulk revoke never had). */}
+      <SessionsCard />
     </div>
   );
 }

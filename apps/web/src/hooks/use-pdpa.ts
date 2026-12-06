@@ -113,3 +113,91 @@ export function useSubjectAccess(orgId: string) {
       api.post<SubjectAccessReport>(endpoints.pdpa(orgId).subjectAccess, { email }),
   });
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// P105-A — the PDPA s26 breach-log console (the DPO web surface — the
+// P104/B backend's first web consumer: the list read, the OPEN-record log,
+// the s26B assessment PATCH)
+// ═══════════════════════════════════════════════════════════════════════════
+
+export type BreachClass =
+  | "UNAUTHORISED_ACCESS"
+  | "UNAUTHORISED_DISCLOSURE"
+  | "LOSS"
+  | "ALTERATION"
+  | "DESTRUCTION";
+
+export type BreachOutcome =
+  | "NOT_NOTIFIABLE"
+  | "NOTIFIABLE_PDPC"
+  | "NOTIFIABLE_PDPC_INDIVIDUALS";
+
+export interface BreachLogRow {
+  id: string;
+  reported_by_email: string;
+  discovered_at: string;
+  breach_class: BreachClass;
+  affected_count: number;
+  is_significant_scale: boolean;
+  description: string;
+  containment_action: string;
+  assessment_outcome: BreachOutcome | null;
+  pdpc_notified_at: string | null;
+  individuals_notified_at: string | null;
+  status: "OPEN" | "ASSESSED" | "CLOSED";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BreachLogListResponse {
+  results: BreachLogRow[];
+  count: number;
+}
+
+/** The org's breach records (the member read — newest first). */
+export function useBreachLog(orgId: string) {
+  return useQuery({
+    queryKey: ["pdpa", "breach-log", orgId],
+    queryFn: () => api.get<BreachLogListResponse>(endpoints.pdpa(orgId).breachLog),
+    enabled: Boolean(orgId),
+  });
+}
+
+export interface BreachLogInput {
+  discovered_at: string;
+  breach_class: BreachClass;
+  affected_count: number;
+  description: string;
+  containment_action?: string;
+}
+
+/** Log a suspected breach (the OPEN record — can_manage_org-gated). */
+export function useLogBreach(orgId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: BreachLogInput) =>
+      api.post<BreachLogRow>(endpoints.pdpa(orgId).breachLog, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["pdpa", "breach-log", orgId] });
+    },
+  });
+}
+
+export interface BreachAssessmentInput {
+  assessment_outcome: BreachOutcome;
+  pdpc_notified_at?: string | null;
+  individuals_notified_at?: string | null;
+}
+
+/** The s26B assessment (the PATCH — a CHANGED outcome supersedes and
+ * re-audits; the record is KEPT either way). */
+export function useAssessBreach(orgId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...payload }: BreachAssessmentInput & { id: string }) =>
+      api.patch<BreachLogRow>(endpoints.pdpa(orgId).breachLogDetail(id), payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["pdpa", "breach-log", orgId] });
+    },
+  });
+}

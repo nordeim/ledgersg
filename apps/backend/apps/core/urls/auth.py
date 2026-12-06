@@ -49,4 +49,13 @@ urlpatterns = [
         auth.verify_email_confirm_view,
         name="auth-verify-email-confirm",
     ),
+    # P105/C — the user-session read surface (the account-security
+    # console): the caller's own active sessions + the single-session
+    # revoke. The jti is uuid4().hex (no dashes) — the str converter.
+    path("sessions/", auth.sessions_list_view, name="auth-sessions"),
+    path(
+        "sessions/<str:jti>/",
+        auth.session_revoke_view,
+        name="auth-session-revoke",
+    ),
 ]

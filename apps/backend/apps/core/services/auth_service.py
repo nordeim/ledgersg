@@ -29,7 +29,7 @@ from apps.core.models import (
     Organisation,
     PasswordResetToken,
 )
-from common.exceptions import ValidationError
+from common.exceptions import ResourceNotFound, ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -253,6 +253,17 @@ def refresh_access_token(refresh_token: str) -> dict:
             new_refresh["default_org_id"] = default_org_id
         if default_org_name:
             new_refresh["default_org_name"] = default_org_name
+
+        # P105/C (the sprint's second live find): the successor must land in
+        # the outstanding list THE MOMENT it is minted — the simplejwt
+        # canonical rotation's own `outstand()` step. The pre-P105 seam
+        # minted a BARE token that stayed untracked until the lazy
+        # blacklist: the sessions surface could not see the live rotated
+        # token (the is_current marker could never match), and
+        # revoke_all_sessions (the password-change bulk revoke, H-05)
+        # iterates the outstanding list — an active rotated token SURVIVED
+        # a credential change.
+        new_refresh.outstand()
 
         access_lifetime = django_settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"]
         return {
@@ -719,3 +730,86 @@ def unlock_member_account(
         "user_locked": False,
         "user_locked_until": None,
     }
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# P105/C — the user-session read surface (the "where am I signed in" console)
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+def list_sessions(user, current_jti: str | None = None) -> list[dict]:
+    """The user's OWN active sessions (the outstanding refresh tokens).
+
+    Only the not-yet-blacklisted rows list (an active session is one
+    whose refresh token can still rotate); ``is_current`` marks the
+    row whose jti equals the caller's live refresh cookie (the marker
+    is display-only — the revoke path refuses it separately).
+
+    Args:
+        user: the caller — the listing is user-scoped by construction.
+        current_jti: the caller's live refresh token's jti (from the
+            HttpOnly cookie the browser sends on /api/v1/auth/ paths),
+            or None when no cookie rode the request.
+    """
+    from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+
+    sessions = []
+    outstanding = (
+        OutstandingToken.objects.filter(user=user)
+        .exclude(blacklistedtoken__isnull=False)
+        .order_by("-created_at")
+    )
+    for row in outstanding:
+        sessions.append(
+            {
+                "jti": row.jti,
+                "created_at": row.created_at,
+                "expires_at": row.expires_at,
+                "is_current": current_jti is not None and row.jti == current_jti,
+            }
+        )
+    return sessions
+
+
+def revoke_session(user, jti: str, current_jti: str | None = None) -> dict:
+    """Blacklist exactly ONE of the user's outstanding refresh tokens.
+
+    The revoke is user-scoped by construction (``filter(user=user,
+    jti=...)`` — a forged jti can only name one of the user's own
+    sessions, never another user's). The typed guards:
+
+    - ``session_not_found`` (404): the jti is not one of the user's
+      own outstanding rows.
+    - ``current_session_refused`` (400): the jti IS the caller's live
+      refresh cookie — the logout endpoint owns that flow (revoking
+      the current session through this surface would leave a dead
+      cookie plus a still-valid access token in the caller's
+      browser); the honest recourse is Sign out.
+
+    Idempotent-calm: re-revoking an already-blacklisted jti of the
+    user's returns the same ack (no error, no second row — the
+    blacklist is a get_or_create).
+    """
+    from rest_framework_simplejwt.token_blacklist.models import (
+        BlacklistedToken,
+        OutstandingToken,
+    )
+
+    if current_jti is not None and jti == current_jti:
+        raise ValidationError(
+            "This is the session you are signed in with — use Sign out "
+            "instead; revoking it here would leave a dead refresh cookie "
+            "and a still-valid access token in your browser.",
+            code="current_session_refused",
+        )
+
+    try:
+        outstanding = OutstandingToken.objects.get(user=user, jti=jti)
+    except OutstandingToken.DoesNotExist as exc:
+        raise ResourceNotFound(
+            "No such session for this account.",
+            code="session_not_found",
+        ) from exc
+
+    BlacklistedToken.objects.get_or_create(token=outstanding)
+    return {"jti": jti, "revoked": True}

@@ -102,6 +102,44 @@ vi.mock("@/hooks/use-peppol", () => ({
   }),
 }));
 
+// P105-A: the breach-log card's hooks (benign stubs, same reason — the
+// new useBreachLog is a QUERY and would auto-fire in jsdom; the
+// PrivacyCard's useSubjectAccess rides the same module mock).
+vi.mock("@/hooks/use-pdpa", () => ({
+  useConsents: vi.fn().mockReturnValue({ data: undefined, isLoading: false }),
+  useGrantConsent: vi.fn().mockReturnValue({ mutateAsync: vi.fn(), isPending: false }),
+  useWithdrawConsent: vi.fn().mockReturnValue({ mutateAsync: vi.fn(), isPending: false }),
+  useEraseContact: vi.fn().mockReturnValue({ mutateAsync: vi.fn(), isPending: false }),
+  useSubjectAccess: vi.fn().mockReturnValue({ mutateAsync: vi.fn(), isPending: false }),
+  useBreachLog: vi.fn().mockReturnValue({
+    data: { results: [], count: 0 },
+    isLoading: false,
+    isError: false,
+  }),
+  useLogBreach: vi.fn().mockReturnValue({ mutateAsync: vi.fn(), isPending: false }),
+  useAssessBreach: vi.fn().mockReturnValue({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
+// P105/B: the audit-log card's hook (benign stub — the card itself is
+// null for a no-permission actor, but the hook fires before the gate).
+vi.mock("@/hooks/use-audit-log", () => ({
+  useAuditLog: vi.fn().mockReturnValue({
+    data: undefined,
+    isLoading: false,
+    isError: false,
+  }),
+}));
+
+// P105/C: the sessions card's hooks (benign stubs, same reason).
+vi.mock("@/hooks/use-sessions", () => ({
+  useSessions: vi.fn().mockReturnValue({
+    data: undefined,
+    isLoading: false,
+    isError: false,
+  }),
+  useRevokeSession: vi.fn().mockReturnValue({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
 const mockMutation = () => ({
   mutate: vi.fn(),
   mutateAsync: vi.fn(),

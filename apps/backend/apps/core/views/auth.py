@@ -538,3 +538,61 @@ def verify_email_confirm_view(request: Request) -> Response:
             "email": user.email,
         }
     )
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# P105/C — the user-session read surface (the "where am I signed in" console)
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+def _cookie_jti(request: Request) -> str | None:
+    """The caller's live refresh cookie's jti, if a live one rode the request.
+
+    The refresh cookie travels on ``/api/v1/auth/`` paths (the cookie's
+    own path contract), so the sessions surface — same namespace —
+    receives it. A dead/expired/blacklisted cookie marks nothing: the
+    current-session marker is display-only, and a failed verification
+    is not an error for this read.
+    """
+    from rest_framework_simplejwt.tokens import RefreshToken
+
+    raw = get_refresh_cookie(request)
+    if not raw:
+        return None
+    try:
+        return RefreshToken(raw)["jti"]
+    except Exception:  # noqa: BLE001 — the marker is best-effort by design
+        return None
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def sessions_list_view(request: Request) -> Response:
+    """The caller's active sessions (the account-security console).
+
+    GET /api/v1/auth/sessions/
+
+    The outstanding refresh tokens of the CALLER (never another
+    user's — the listing is user-scoped by construction), only the
+    not-yet-blacklisted rows, with ``is_current`` marking the row
+    whose jti equals the caller's live refresh cookie.
+    """
+    sessions = auth_service.list_sessions(request.user, current_jti=_cookie_jti(request))
+    return Response({"results": sessions, "count": len(sessions)})
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def session_revoke_view(request: Request, jti: str) -> Response:
+    """Sign out ONE other session (the stale-device console).
+
+    DELETE /api/v1/auth/sessions/{jti}/
+
+    The typed guards (the service seam): ``session_not_found`` (404 —
+    a jti that is not one of the caller's own outstanding rows; the
+    revoke is user-scoped by construction) and
+    ``current_session_refused`` (400 — the jti IS the caller's live
+    refresh cookie; the logout endpoint owns that flow).
+    """
+    auth_service.revoke_session(request.user, jti, current_jti=_cookie_jti(request))
+    return Response({"message": "Session signed out", "jti": jti})

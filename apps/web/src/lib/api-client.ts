@@ -420,6 +420,11 @@ export const endpoints = {
     // P10/M-3: the org switcher persists the chosen org (the backend flips
     // is_default) so the choice survives reloads and devices.
     setDefault: "/api/v1/auth/set-default-org/",
+    // P105/C: the user-session read surface (auth-namespace, self-scoped —
+    // the "where am I signed in" console; the current marker derives
+    // from the HttpOnly refresh cookie the browser sends on this path)
+    sessions: "/api/v1/auth/sessions/",
+    sessionRevoke: (jti: string) => `/api/v1/auth/sessions/${jti}/`,
   },
 
   // Organisations
@@ -491,6 +496,17 @@ export const endpoints = {
   // P102/M-03: the subject-access export (org-scoped, POST never GET)
   pdpa: (orgId: string) => ({
     subjectAccess: `/api/v1/${orgId}/pdpa/subject-access/`,
+    // P105-A: the PDPA s26 breach-log console (the DPO surface — the
+    // P104/B backend's first web consumer)
+    breachLog: `/api/v1/${orgId}/pdpa/breach-log/`,
+    breachLogDetail: (id: string) => `/api/v1/${orgId}/pdpa/breach-log/${id}/`,
+  }),
+
+  // P105/B: the audit-log read surface (org-scoped, can_manage_org-gated
+  // in the view — the FIRST reader of audit.event_log; the P24 pagination
+  // contract: ?limit=N&offset=M → results/count/next/previous)
+  auditLog: (orgId: string) => ({
+    log: `/api/v1/${orgId}/audit-log/`,
   }),
 
   // Journal (org-scoped) - P6/C-5: flat line-level ledger rows
