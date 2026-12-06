@@ -286,16 +286,16 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 1611 passed, 0 failed, 0 skipped (post-P102)
+.venv/bin/python -m pytest -q        # 1642 passed, 0 failed, 0 skipped (post-P103 — the IRAS-ack batch x15 + the M-06 drift gate x8 + the export anchor x4 + the doc-truth extension x4)
 
 cd ../web
-npx vitest run                       # 875 passed (108 files) (post-P102 — the P102 web batch +10)
+npx vitest run                       # 877 passed (108 files) (post-P103 — the privacy card's integrity-digest pair +2)
 npx tsc --noEmit && npx eslint .     # 0 / 0
 
 cd /home/z/my-project/ledgersg
 node scripts/mobile-nav-audit.js     # 17/17 passed
 node scripts/translate-probe-session53.js   # PROBE PASS
-apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # 639/823 OK (post-P102 — the PDPA service/views/serializers follow their tiers' untyped conventions, the in-sprint views fix dropped one; run from the REPO ROOT with the venv python)
+apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # 651/823 OK (post-P103 — measured; the ack service/views/serializers follow their tiers' untyped conventions; run from the REPO ROOT with the venv python)
 apps/backend/.venv/bin/python scripts/env_example_sweep.py  # zero drift
 ```
 

@@ -8390,3 +8390,91 @@ console, the web re-send surface, the breach-notification surface
 daemon in this sandbox). Plan:
 docs/REMEDIATION_PLAN_2026-12-06_P102.md; report:
 docs/REMEDIATION_2026-12-06_P102_REPORT.md.
+
+---
+
+## 2026-12-06 — P103 (session 227): the IRAS-ack reconciliation + retention completion + schema hygiene (M-06/M-07/M-08, F-13 re-registered)
+
+**Scope:** the P102 forward register's top three M-class items closed in
+one batch (schema v1.2.11 → **v1.2.12** — DDL hygiene + the PEPPOL_ACK
+word + the entity whitelist; NO new tables). The baseline reproduced
+before any change (backend 1611 · vitest 875 · the stack live at
+v1.2.11 with 34 objects / 113 policies probed on both databases).
+
+**M-06 (the schema's two-source drift hazard):** the two dead duplicate
+policy blocks REMOVED — §12's organisation special-case (superseded by
+§17's hardened P95/A04 set on every fresh load) and §18's byte-identical
+re-creation of §17f's event_log SELECT+INSERT pair (the section keeps
+its rationale comment; §19's writer lifecycle unchanged). The
+fresh-load end-state is IDENTICAL (34/113, verified by reload before and
+after). The NEW standing single-source gate
+`tests/security/test_schema_rls_generator_drift_p103.py` (8 tests): one
+CREATE POLICY per (name, table) across the file, the §12 generator's
+VALUES list disjoint from the hand-written targets, every live org_id
+table RLS-enabled+forced+policed, and the two action-CHECK word lists
+pinned EQUAL.
+
+**M-07 (the retention completion + the tamper evidence):** the matrix's
+NEW §2b platform-wide financial schedule (the journal/GST/banking/
+document/Peppol-evidence classes under the IRAS 5-year floor + the
+operator's ack-SLA reconciliation duty + the framework tables — pinned
+by the extended pdpa-doc truth gate) + the subject-access export's NEW
+integrity block (the SHA-256 digest of the canonical subjects JSON riding
+the response AND the append-only DATA_EXPORT audit row; the public
+`verify_subject_access_export()` the later-dispute check; the
+stranger's export digests its empty list) + the PrivacyCard's digest
+line (+2 vitest).
+
+**M-08 (the IRAS acknowledgment reconciliation — the operational half):**
+`POST /orgs/{org}/peppol/acks/` (manager-gated, typed): the reference
+contract (both keys may ride one payload — the message id the lookup,
+the IRAS reference the stamp; cross-wired pairs resolving to different
+logs the typed `ack_reference_conflict`), ACCEPTED → DELIVERED /
+REJECTED → REJECTED, the mlr stamps + `iras_submission_id`'s first-ever
+writer, idempotent-calm re-ingest (no second audit row), the changed
+decision supersedes, the calm 404 `ack_not_found`;
+`GET /orgs/{org}/peppol/exception-queue/` (the live-derived ACK_OVERDUE /
+STUCK_TRANSMITTING / REJECTED_UNACTIONED classes with ages + the floors
+in the envelope); the `sweep_ack_overdue` beat task (the FIFTH seed —
+the P81 pin 4 → 5); the PEPPOL_ACK audit word on the transmission log's
+own org-bearing row. F-13 re-registered (the operator's own decisions).
+
+**The session's honest findings (each fixed + proven):** the first e2e
+run went 67/74 — the dev-server restart had redirected stdout off
+`/tmp/backend.log`, the canonical path the email-token specs read the
+delivered evidence from (+ 8 stale invitations breaking strict-mode
+locators); the canonical path + the residue cleanup + the rate flush →
+**74/74 on the clean re-run**. The whole-file reload IS a full wipe
+(DROP SCHEMA CASCADE ×7) — the demo substrate re-bootstrapped through
+the documented one-command path (the e2e suite never noticed: it
+bootstraps its own per-run substrate). The full-suite logger
+orphaning (a sibling's dictConfig) — the sweep test's capture now
+monkeypatches the tasks module's own logger attribute.
+
+**The gate (post-change, all green):** backend **1642P/0F/0S ×2** (1611
++ 31 the P103 batch: the IRAS-ack contract x15 + the M-06 drift gate x8
++ the export anchor x4 + the doc-truth extension x4) · vitest **877/877
+(108 files)** · tsc 0 · eslint 0/0 · ruff 0 tree-wide · lint-mechanical
+0 · format-check 0 · mypy ratchet **651/823** (measured) · **e2e:full
+74/74** · mobile-nav + translate — the FORTY-FIRST consecutive sprint,
+no TailwindCSS v4 bug · rls_smoke 13/13 as ledgersg_app · the
+corpus-truth gate 4/4 (**1642 · 877 · 74 · badge 2593**) · the env
+sweep zero drift (the SLA floors are service constants) · the Docker
+gates 22/22 + the orchestrator's version probe reading v1.2.12 · the
+schema gates (v1.2.12 header + changelog + the §13 ladder row + the §4
+count 34/113 unchanged) · the screenshots 881-884 pixel-verified (the
+privacy card's digest line — the M-07b money shot with the DOM truth
+asserted — + the standing set). Docs: the P103 plan + report + the
+session-227 log; the README/AGENTS/CLAUDE heads (CLAUDE 2.100.0) + the
+README P103 milestone; the corpus manifest + the six surfaces; the
+DEPLOYMENT §13 ladder row + the §7 expected output; the API guide
+3.37.0 + the P103 addendum (the two endpoints' contracts + the
+integrity block); the matrix's §2b; both posters (ds1: the P103
+history line + the 1642 stat; qw4: the 2593/P103 + 103-sprint
+counters); the dev-sandbox skill's §8 readiness numbers; the
+.env.example zero-knob re-verification. Registered forward: M-01 (the
+SECRET_KEY default), L-01 (digest-pinned base image — daemon-gated),
+MFA, the admin unlock console, the web re-send surface, the
+breach-notification surface, the live Docker build proof, F-13. Plan:
+docs/REMEDIATION_PLAN_2026-12-06_P103.md; report:
+docs/REMEDIATION_2026-12-06_P103_REPORT.md.

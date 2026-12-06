@@ -52,6 +52,40 @@ tables (session machinery, transient).
 | 6 | `audit.event_log` | **append-only, 5-year retention** (the schema's own doctrine: no UPDATE/DELETE grants) | the §17 RLS + the scoped-INSERT policy | never erased (the immutable trail); the DATA_ERASE row itself carries the redacted field LIST, never the values |
 | 7 | `core.app_user` (the operator's own account) | account lifetime + the P101 account-security records (password_changed_at, lockout state) | the H-05 session revocation at password reset | account deletion is an operator-side runbook act (the org Owner removes the membership; the user row is the login identity) |
 
+## 2b. The statutory financial retention schedule (P103/M-07a — the
+platform-wide rows)
+
+The classes below hold no individual's personal data (their PII
+linkage is the contact reference, row 3/4 above) — but the audit's
+M-07 asked for the **platform-wide** per-table schedule, so an
+operator reading ONE matrix sees every retention rule the platform
+enforces or documents. The statutory anchor is the same IRAS floor.
+
+| # | Data class | Retention rule | Enforcement | Erasure-request treatment |
+| --- | --- | --- | --- | --- |
+| 8 | `journal.entry` / `journal.line` (the general ledger) | **the IRAS floor: 5 years after the year of transaction** — the books are immutable once posted (no UPDATE/DELETE path exists) | the double-entry integrity triggers + the immutable-trail doctrine | retained (statutory accounting content) |
+| 9 | `gst.return` + `gst.threshold_snapshot` (the GST filings) | **the IRAS floor: 5 years after the year of transaction** (s. 48 GST Act) | the FILED state machine (no un-file path) | retained |
+| 10 | `banking.bank_account` / `banking.payment` / `banking.payment_allocation` / `banking.bank_transaction` | **the IRAS floor: 5 years after the year of transaction** (the payment trail) | the immutable-allocation doctrine + the reconciliation surface | retained |
+| 11 | `invoicing.document` / `document_line` / `document_attachment` + `gst.peppol_transmission_log` (the issued documents + the InvoiceNow delivery evidence) | **the IRAS floor: 5 years after the year of transaction** — the DELIVERED/REJECTED transmission rows ARE the delivery proof (the P81 cleanup task prunes only stale in-flight rows, never evidence) | the document status machine + the transmission-log's own retention-safe cleanup | retained |
+| 12 | `coa.account` / `core.fiscal_year` / `core.fiscal_period` (the books' skeleton) | **organisation lifetime** (the structure the 5-year floor hangs on) | the org-scoped lifecycle | closed-with-records; never erased while the floor runs |
+| 13 | `public.django_*` framework tables (sessions, admin log, beat) | **transient machinery** — session rows expire by the framework's own sweeper; the rest is operational state, not personal data | the framework's own expiry | n/a (not an individual's data) |
+
+**The operator's reconciliation duty (row 11):** an un-acked
+DELIVERED submission older than the **3-day ack SLA** surfaces in
+`GET /orgs/{org_id}/peppol/exception-queue/` as `ACK_OVERDUE` (the
+`peppol-ack-sla-sweep` beat task counts it daily) — the IRAS
+acknowledgment ingest `POST /orgs/{org_id}/peppol/acks/` reconciles
+it (the P103/M-08 surface; the MLR/IRAS reference stamps the log's
+`mlr_status` / `mlr_received_at` / `iras_submission_id`).
+
+**The export's tamper evidence (P103/M-07b):** the subject-access
+export carries an `integrity` block — the SHA-256 **digest** of the
+canonical JSON of the `subjects` list — and the same digest is
+anchored in the append-only `DATA_EXPORT` audit row (the 5-year
+immutable trail). The receiver re-derives the digest from the payload;
+`SubjectAccessService.verify_subject_access_export()` is the
+later-dispute check.
+
 ## 3. The operator's duties (documented, not built as product)
 
 - **The DNC Registry check**: before any telemarketing call/SMS to a

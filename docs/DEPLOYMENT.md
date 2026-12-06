@@ -402,7 +402,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-06 P102): 1611 passed, 0 failed, 0 skipped
+# expected (post-2026-12-06 P103): 1642 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1533,6 +1533,26 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              masking + the masked-echo guard, and the
 #              check_docker_health.py domain-object count moves 33 →
 #              34 in the same release; schema + code ship together)
+#   v1.2.11  → apply v1.2.12 (P103/M-06+M-07+M-08 — the reconciliation
+#              set: NO new tables [the domain-object count stays 34,
+#              check_docker_health.py unchanged]; the audit action
+#              vocabulary gains PEPPOL_ACK [the same double-name
+#              drop-list re-ADD pattern — the accumulated list now
+#              carries the P103 word] and append_event's entity
+#              whitelist admits ('gst', 'peppol_transmission_log')
+#              [CREATE OR REPLACE append_event — the log's own
+#              org-bearing row is the PEPPOL_ACK emission's org
+#              source]; the §12 generator's dead organisation block +
+#              §18's verbatim event_log repeat are REMOVED [pure DDL
+#              hygiene — the end-state on a fresh load is IDENTICAL:
+#              34 objects / 113 policies]; deploy the service layer
+#              with it: the acknowledgement_service seam [the IRAS/MLR
+#              ack ingest POST /peppol/acks/ + the exception queue GET
+#              /peppol/exception-queue/], the sweep_ack_overdue beat
+#              task [the fifth seed — re-run scripts/seed_beat_tasks.py
+#              to add peppol-ack-sla-sweep], and the subject-access
+#              export's integrity block [the SHA-256 digest anchored in
+#              the DATA_EXPORT audit row]; schema + code ship together)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate

@@ -2,9 +2,33 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-06 — P102 remediated; see the sprint-patterns
+Current Status (2026-12-06 — P103 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P102 was THE PDPA BATCH — the audits' M-03
+table for the live numbers. P103 was THE IRAS-ACK RECONCILIATION +
+RETENTION-COMPLETION + SCHEMA-HYGIENE BATCH [the audits' M-06/M-07/M-08
+register]: the IRAS/MLR acknowledgment ingest (POST /peppol/acks/ — the
+typed references, the idempotent-calm re-ingest, the calm 404, the
+manager gate) + the exception queue (GET /peppol/exception-queue/ — the
+live-derived ACK_OVERDUE / STUCK_TRANSMITTING / REJECTED_UNACTIONED
+classes with ages) + the sweep_ack_overdue beat task (the FIFTH seed,
+peppol-ack-sla-sweep — the daily SLA alert) + the PEPPOL_ACK audit word
+on the transmission log's own org-bearing row; the M-06 schema hygiene
+(the two dead duplicate policy DDL blocks REMOVED — §12's organisation
+set superseded by §17's hardened form, §18's verbatim event_log repeat —
+the fresh-load end-state IDENTICAL at 34 objects / 113 policies; the
+standing single-source drift gate test_schema_rls_generator_drift_p103.py:
+one CREATE POLICY per name+table, the §12 generator's list disjoint from
+the hand-written targets, every live org_id table enabled+forced+policed,
+the two action-CHECK word lists equal); the M-07 completion (the
+retention matrix's §2b platform-wide financial rows — the IRAS 5-year
+floor classes + the operator's ack-SLA reconciliation duty — + the
+hash-anchored subject-access export: the integrity block sha256 over the
+canonical subjects JSON, the digest anchored in the append-only
+DATA_EXPORT row, the public verify_subject_access_export; the privacy
+card's digest line); F-13 re-registered (the operator's own decisions).
+Backend **1642** tests passing (0 failed, 0 skipped), vitest **877**,
+e2e:full **74/74**, mobile-nav 17/17 — the FORTY-FIRST consecutive
+sprint, no TailwindCSS v4 bug. Prior — P102 was THE PDPA BATCH — the audits' M-03
 register item, TDD RED-first [schema v1.2.11: the subject-rights
 surface lands at every layer — core.consent_record (one live MARKETING
 consent per (contact, purpose, channel); a fresh grant supersedes, a
