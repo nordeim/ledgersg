@@ -400,7 +400,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-06 P99): 1536 passed, 0 failed, 0 skipped
+# expected (post-2026-12-06 P100): 1547 passed, 0 failed, 0 skipped
 # (1520 + the golden-test batch's 9 + the Docker gate's 6; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1440,6 +1440,25 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              deploy the service layer with it: generate_f5 /
 #              file_return write box18/box20 in the same release;
 #              schema + code ship together)
+#   v1.2.8   → apply v1.2.9 (P100/A18 — the number-at-approval set: the
+#              ALTER block first renumbers legacy DRAFT fiscal rows to
+#              their non-legal DRAFT-<hex12> references [their old
+#              creation-time numbers were never legally issued — no
+#              journal, no email PDF, no Peppol behind APPROVED; SENT
+#              rows are left untouched — both SENT histories are lawful],
+#              then adds chk_document_number_allocation [type-aware,
+#              status-gated — DROP CONSTRAINT IF EXISTS + ADD, safe to
+#              re-run]: a fiscal DRAFT must carry its reference, an
+#              APPROVED/settled row must carry its legal number, SENT and
+#              VOID accept either history; the sequence counters are NOT
+#              rewound — historical gaps stay explainable as pre-v1.2.9
+#              legacy — deploy the service layer with it:
+#              create_document mints the reference, approve_document /
+#              transition_status allocate the legal number before the
+#              journal posting, and the payment allocator refuses a
+#              reference-carrying SENT row [money settles only against
+#              issued documents] in the same release; schema + code ship
+#              together)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate

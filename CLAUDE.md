@@ -1,10 +1,23 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.96.0
+> **Version**: 2.97.0
 > **Last Updated**: 2026-12-06
-> **Status**: P99 Remediated 🟢 (the P99 headline — THE F5 COMPLETION
-> BATCH [the audits' A11/L-04]: schema v1.2.8 — the current IRAS F5
+> **Status**: P100 Remediated 🟢 (the P100 headline — THE
+> NUMBER-AT-APPROVAL BATCH [the audits' A18]: schema v1.2.9 — the
+> legal document number is allocated at APPROVAL for the six FISCAL
+> types [a DRAFT carries a non-legal DRAFT-<hex12> reference,
+> consuming nothing from the sequence — an abandoned draft can never
+> gap the issued series; the approval transition allocates the legal
+> number before the journal posting; QUOTES/PURCHASE ORDERS keep
+> creation-time numbering; chk_document_number_allocation enforces the
+> truth — type-aware, status-gated, SENT/VOID both histories; the
+> allocator refuses a reference-carrying SENT row — money settles
+> only against issued documents]; backend **1547**P ×2 · vitest 849 ·
+> e2e:full 63/63 [the CN-pin blind spot corrected in the credit-notes spec] · mobile-nav 17/17 — the
+> thirty-eighth consecutive sprint, no TailwindCSS v4 bug]. Prior —
+> P99 (THE F5 COMPLETION BATCH [the audits' A11/L-04]: schema v1.2.8
+> — the current IRAS F5
 > form's Boxes 16-21 land as typed gst.return columns [the LVG pair
 > 16/17, the DERIVED pair 18=box8 and 20=box18+box19, the manual
 > deferred-import pair 19/21] with the status-gated CHECKs
@@ -21,7 +34,7 @@
 > bootstraps the substrate under it, and blacklists the refresh token
 > at teardown; the specs' hardcoded demo fallback RETIRED through the
 > e2e/creds.ts seam; e2e:full 63/63 under the per-run user]: backend
-> **1536**P/0F/0S ×2 · vitest 849/849 · mobile-nav 17/17 — the
+> **1547**P/0F/0S ×2 · vitest 849/849 · mobile-nav 17/17 — the
 > THIRTY-SEVENTH consecutive sprint, no TailwindCSS v4 bug). Prior —
 > P98 (THE GOLDEN-TEST BATCH [the audits' M-02/M-04]: the fiscal-close
 > CONTRACT published
@@ -49,7 +62,7 @@
 > beat's redis dependency; the env-driven `POSTGRES_TEST_DB`; the
 > health check's both-databases probe — pinned by the NEW standing
 > gate tests/security/test_docker_backend_stack_p98.py]): backend
-> **1536** · web 849 ·
+> **1547** · web 849 ·
 > e2e:full 63/63 — the THIRTY-SIXTH consecutive sprint with
 > mobile-nav 17/17 + translate, no TailwindCSS v4 bug). Prior — P97
 > Remediated 🟢 (the P97 headline — THE EGRESS SEAM + THE

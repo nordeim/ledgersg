@@ -8089,3 +8089,87 @@ validated blast radius), M-03, M-06/07/08, F-13, the SECURITY DEFINER read
 functions, the live Docker proof. Plan:
 docs/REMEDIATION_PLAN_2026-12-06_P99.md; report:
 docs/REMEDIATION_2026-12-06_P99_REPORT.md.
+
+## 2026-12-06 — Session 220/221 / P100 — The Number-at-Approval Batch (A18: the Legal Number Lands at APPROVAL)
+
+**The environment (the SURVIVING-STACK re-entry):** PG 17 (31 domain
+objects / 103 policies — the documented state), Redis, both dev servers —
+the baseline reproduced first: pytest **1536P/0F/0S ×2** (41.3s, exactly
+the P99 record) with the P99 seams spot-verified in code (the six box
+columns + the derived CHECKs, F5_BOX_LABELS 21, the e2e creds seam, the
+API guide 3.33.0).
+
+**The audit:** A18 CONFIRMED at every layer — `create_document` consumed
+the legal sequence number at DRAFT creation (`document_service.py:263`
+pre-P100), an abandoned draft leaving a permanent unexplainable gap in
+the issued series (IRAS: tax invoices serially numbered, gaps
+explainable). The safety of the fix validated in code BEFORE the design:
+`send_email` gates on APPROVED+ (nothing customer-facing pre-approval),
+the journal narration embeds the number (the allocation must precede the
+posting), the update serializer never exposes the number, the web
+renders it as a bare string everywhere. **The blast radius measured
+before the change: the e2e pins sit on the non-fiscal carve-out
+(`QT-` at creation) or on APPROVED documents — ZERO spec changes
+predicted, and the full run proved it live.** The pytest blast radius:
+the shared `create_test_invoice` factory (22 consumer files) + the
+ORM-fixture classes (the direct approval flips, the forced-status
+downgrades).
+
+**The remediation (TDD RED-first — 7 RED → GREEN, 3 pre-green pins of
+the preserved behaviours):** schema **v1.2.9** — `chk_document_number_allocation`
+on `invoicing.document` (type-aware: QUOTE/PO keep creation-time
+numbering, their number IS the customer-facing identifier by design;
+status-gated: a fiscal DRAFT must carry `DRAFT-<hex12>`,
+APPROVED/settled must carry the legal number, **SENT/VOID accept BOTH
+histories** — the pre-approval reference population and the post-approval
+InvoiceNow-transmitted population) + the idempotent ALTER path (legacy
+DRAFT rows renumbered to references — their old numbers were never LEGALLY
+issued; the sequence counters NEVER rewound — historical gaps stay
+explainable as pre-v1.2.9 legacy and never recur). The service:
+`FISCAL_TYPES` + `_draft_reference()` (12 hex of the document's own id);
+`create_document` mints the reference (consuming NOTHING); the approval
+transitions (`approve_document` + the generic path) allocate the legal
+number under the row lock BEFORE the journal posting (the narration
+carries it). The allocator: a SENT row still carrying its reference is
+REFUSED with the typed "not yet issued" error (the H-1 class — money
+settles only against issued documents; the pre-A18 world held this by
+construction). **The honest mid-sprint correction:** the CHECK's first
+SENT branch was too strict — the failing tests (not the plan) surfaced
+the dual-history SENT truth, and the design bent to the domain: SENT
+joined VOID, and the allocator got the gate.
+
+**The sweep (the schema change's pin-shares — every fixture's intent
+unchanged):** the factory goes status-aware; the shared
+`issue_test_document` helper lands the number at the ORM approval flips;
+the downgrade fixtures carry the reference back explicitly (the
+post-approval SENT keeps its legal number); the `test_quotes_p8:207`
+convert pin moves to the DRAFT-reference truth; one real fixture bug
+found in passing (p40 asserted against the stale pre-approval instance —
+the returned object carries the allocated number).
+
+**The gate (POST-change):** pytest **1547P/0F/0S ×2** (1536 + 11 the A18
+batch) · vitest **849/849** (unchanged — zero web-code bytes: the number
+renders as a string on every surface) · **e2e:full 63/63 under the
+per-run credentials** (the INV/QT pins held exactly as the blast-radius
+measurement predicted; the measurement's own blind spot — the
+credit-notes spec's `CN-\d+` DRAFT-journey pins — surfaced in the first
+run [59/63] and was corrected to the reference contract in four places;
+the re-run is the proof) · tsc 0 · eslint 0/0 · ruff 0 ·
+lint-mechanical 0 · format-check 0 · mypy ratchet 595/823 FLAT ·
+mobile-nav 17/17 + translate (the THIRTY-EIGHTH consecutive sprint, no
+TailwindCSS v4 bug) · rls_smoke 13/13 · build:server + prod-CSP 5/5 ·
+the corpus manifest 1536 → 1547, badge 2448 → 2459 (the six surfaces in
+the same batch) · the schema gates (the v1.2.9 header + the changelog +
+the DEPLOYMENT §13 ladder row — the P91 drift gate bit until it landed,
+working as designed) · env sweep zero drift · screenshots 856-863
+pixel-verified (the A18 money shots: the DRAFT reference, the approved
+INV-, the unchanged quote flow). Docs: the P100 plan + report +
+session_220, the README/AGENTS/CLAUDE/PAD status surfaces + the P100
+milestone, the API guide 3.34.0 + the P100 addendum (the document_number
+VALUE semantics at the documents seam), both posters (the 2459/P100
+counters + the P100 history line), the dev-sandbox skill (the §8
+readiness numbers + the substrate-as-model-code-probe row), the root
+`.env.example` P100 re-verification entry. Registered forward: A14
+(account security), M-03 (PDPA), M-06/M-07/M-08, F-13, the live Docker
+proof. Plan: docs/REMEDIATION_PLAN_2026-12-06_P100.md; report:
+docs/REMEDIATION_2026-12-06_P100_REPORT.md.

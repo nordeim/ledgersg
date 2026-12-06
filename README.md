@@ -1,6 +1,6 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-2448%20passing%20(backend%201536%20%C2%B7%20web%20849%20%C2%B7%20e2e%2063)-success)]()
+[![Tests](https://img.shields.io/badge/tests-2459%20passing%20(backend%201547%20%C2%B7%20web%20849%20%C2%B7%20e2e%2063)-success)]()
 [![Security](https://img.shields.io/badge/security-audit%20findings%20closed-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
 [![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()
@@ -112,6 +112,14 @@ SQL-First • Service-Oriented • RLS-Enforced • Illuminated Carbon UI • IR
 | **Overall** | — | 🟢 **P0–P80 Remediated; all gates green (the zero-skip suite + the dead-seam + dead-contract + dead-settings + dead-migrations + dead-dependencies + dead-public-assets + dead-test-runner closures + the canonical-marker-backfill + sandbox-runbook-truth closures + the e2e run-stability + scratch-substrate-completeness + e2e mint-convention + canonical-profile + audit-orphan closures)** | See `docs/REMEDIATION_2026-11-21_REPORT.md`, `_P1…_P9_REPORT.md`, `docs/REMEDIATION_2026-11-22_P10_REPORT.md`, `docs/REMEDIATION_2026-11-23_P11_REPORT.md`, `docs/REMEDIATION_2026-11-23_P12_REPORT.md`, `docs/REMEDIATION_2026-11-24_P13_REPORT.md` and `docs/ledgersg-audit-report.md` |
 
 ### Latest Milestone
+
+#### 🎉 P100 Sprint: The Number-at-Approval Batch (A18 — the Legal Number Lands at APPROVAL) — 2026-12-06 (session 220/221)
+
+Source: `docs/REMEDIATION_PLAN_2026-12-06_P100.md` (validated against the codebase before execution — the audit finding re-verified at every layer, the blast radius measured BEFORE the change [the quote pins sit on the non-fiscal carve-out; the converted-invoice/credit-note-original pins sit on APPROVED documents], TDD RED-first). This sprint ran on the **surviving-stack re-entry** (PG 17, Redis, both dev servers — the baseline pytest 1536 ×2 reproduced exactly before any change).
+
+- ✅ **P100-M1 (the headline): the legal document number moves from DRAFT creation to APPROVAL — schema v1.2.9.** Pre-P100, `create_document` consumed a legal sequence number for a DRAFT row — an abandoned draft left a permanent, unexplainable gap in the issued series (IRAS expects tax invoices serially numbered with gaps explainable; the audit's own fix: "allocate the legal number on approval; keep a draft reference separate"). Now: the six FISCAL types (invoices/credit notes/debit notes, sales + purchase) carry a non-legal `DRAFT-<hex12>` reference at creation (derived from the document's own id, consuming NOTHING from the sequence), and the approval transition (`approve_document` + the generic status transition) allocates the legal number under the row lock, BEFORE the journal posting — the entry narration carries it. QUOTES and PURCHASE ORDERS keep creation-time numbering (their number IS the customer-facing identifier by design — `QT-00001` arrives at creation, as before). The DB enforces it: `chk_document_number_allocation` on `invoicing.document` (type-aware, status-gated; SENT/VOID accept both histories — the pre-approval reference population and the post-approval InvoiceNow-transmitted population); the existing-database ALTER path renumbers legacy DRAFT rows to references (their old numbers were never LEGALLY issued) and never rewinds the sequence counters.
+- ✅ **P100-M2: the payment allocator's honest gate.** A SENT document still carrying its pre-approval reference is refused with the typed "not yet issued" error — money settles only against issued documents (the pre-P100 world held this by construction; every SENT then carried its creation-time number). The gap thesis pinned end-to-end: two drafts, one abandoned, one approved → the issued series is gap-free.
+- ✅ **The gate (post-change)**: backend **1547P/0F/0S ×2** (1536 + 11) · vitest **849/849** (unchanged — zero web-code changes: the number renders as a string on every existing surface) · tsc 0 · eslint 0/0 · ruff 0 tree-wide · `make lint-mechanical` 0 · `make format-check` 0 · mypy ratchet **595/823 flat** · **e2e:full 63/63 under the per-run generated credentials** (the INV/QT pins held exactly as the blast-radius measurement predicted; the measurement's blind spot — the credit-notes spec's `CN-\d+` journey pins — was found by the first run and corrected to the reference contract in four places) · mobile-nav 17/17 + translate (the THIRTY-EIGHTH consecutive sprint, no TailwindCSS v4 bug) · rls_smoke 13/13 as `ledgersg_app` · the corpus-truth gate 4/4 (**1547 · 849 · 63 · badge 2459**) · the env sweep zero drift · build:server + prod-CSP 5/5 · 8 screenshots (856-863) pixel-verified.
 
 #### 🎉 P99 Sprint: The F5 Completion Batch (A11 — the Boxes 16–21 + the Whole-Dollar Filing Presentation; L-04 — the Per-Run E2E Credentials) — 2026-12-06 (session 218/219)
 
@@ -1092,13 +1100,13 @@ Source: the independent audit (`docs/ledgersg-audit-report.md`, every Critical/H
 
 ## 🧪 Test Suites & Execution
 
-LedgerSG employs comprehensive testing across multiple layers with **2,448 tests passing** (1536 backend + 849 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
+LedgerSG employs comprehensive testing across multiple layers with **2,459 tests passing** (1547 backend + 849 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
 
 ### Test Suite Breakdown
 
 | Suite | Count | Framework | Coverage | Status |
 |-------|-------|-----------|----------|--------|
-| **Backend Suite** | 1536 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
+| **Backend Suite** | 1547 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
 | **Frontend Unit Tests** | 845 passing (101 files) | Vitest + RTL | Components, hooks, pages, providers | ✅ 100% pass |
 | **Frontend Typecheck** | 0 errors | tsc --noEmit | All src + e2e + configs | ✅ Green |
 | **Frontend Coverage Gate** | thresholds at the measured floor | vitest --coverage | The honest ratchet (P10/M-13: the old 85% thresholds had never passed) | ✅ Green |
@@ -1125,7 +1133,7 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # 3. Run tests with reuse flags (ALWAYS these two)
 pytest --reuse-db --no-migrations -v
 
-# Expected output (post-2026-12-06 P99): 1536 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
+# Expected output (post-2026-12-06 P100): 1547 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
 # (1520 + the golden-test batch's 9 + the Docker ergonomics gate's 6; bump scripts/status_manifest.json WITH any suite change)
 # (unchanged by P73 — the web dead-surface sprint touches no backend file)
 ```

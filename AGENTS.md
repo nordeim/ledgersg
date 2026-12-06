@@ -2,11 +2,31 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-06 — P99 remediated; see the sprint-patterns
-sections at the bottom of this file for P0-P98 and the README status
-table for the live numbers. P99 was THE F5 COMPLETION BATCH — the
-audits' A11/L-04 register, TDD RED-first [schema v1.2.8: the current
-IRAS F5 form's Boxes 16-21 land as typed gst.return columns — the LVG
+Current Status (2026-12-06 — P100 remediated; see the sprint-patterns
+sections at the bottom of this file for P0-P99 and the README status
+table for the live numbers. P100 was THE NUMBER-AT-APPROVAL BATCH —
+the audits' A18 register item, TDD RED-first [schema v1.2.9: the legal
+document number is allocated at APPROVAL for the six FISCAL types —
+pre-P100 create_document consumed a legal sequence number for a DRAFT
+row, an abandoned draft leaving a permanent unexplainable gap in the
+issued series; now a DRAFT carries a non-legal DRAFT-<hex12> reference
+derived from its own id (consuming NOTHING from the sequence), the
+approval transition allocates the legal number under the row lock
+BEFORE the journal posting (the entry narration carries it), QUOTES/
+PURCHASE ORDERS keep creation-time numbering (the customer-facing
+identifier by design), chk_document_number_allocation enforces the
+truth (type-aware, status-gated — SENT/VOID accept both histories),
+and the payment allocator refuses a reference-carrying SENT row (the
+H-1 class: money settles only against issued documents)]: backend
+**1547**P/0F/0S ×2 · vitest 849/849 (unchanged — zero web-code
+changes) · ruff 0 tree-wide · `make lint-mechanical` 0 · `make
+format-check` 0 · mypy ratchet 595/823 flat · e2e:full 63/63 under the
+per-run credentials [the INV/QT pins held as predicted; the missed
+CN-pin class corrected in the credit-notes spec] · mobile-nav 17/17 +
+translate — the THIRTY-EIGHTH consecutive sprint, no TailwindCSS v4
+bug). Prior — P99 (THE F5 COMPLETION BATCH — the audits' A11/L-04
+register, TDD RED-first [schema v1.2.8: the current IRAS F5 form's
+Boxes 16-21 land as typed gst.return columns — the LVG
 pair (16 the redeliverer/marketplace value, 17 the own-supply value),
 the DERIVED pair (18 = box8 restated, 20 = box18 + box19), and the
 manual deferred-import pair (19/21) — plus the status-gated CHECKs
@@ -21,7 +41,7 @@ the web panel's full 21-box form; and the L-04 per-run E2E
 CREDENTIALS — the runner mints a fresh email/password/UEN per run,
 bootstraps the substrate under it, and blacklists the refresh token at
 teardown, the specs' hardcoded demo fallback RETIRED through the
-e2e/creds.ts seam]: backend **1536**P/0F/0S ×2 · vitest 849/849 ·
+e2e/creds.ts seam]: backend **1547**P/0F/0S ×2 · vitest 849/849 ·
 ruff 0 tree-wide · `make lint-mechanical` 0 · `make format-check` 0 ·
 mypy ratchet 595/823 flat · mobile-nav 17/17 +
 translate — the THIRTY-SEVENTH consecutive sprint, no TailwindCSS v4
