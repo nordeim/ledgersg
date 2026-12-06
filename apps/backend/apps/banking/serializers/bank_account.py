@@ -18,16 +18,7 @@ from rest_framework import serializers
 
 from apps.core.models import Account, BankAccount
 from common.currency import normalize_currency_code
-
-
-def _mask_paynow_id(paynow_type, paynow_id):
-    """H-04b: mask NRIC-type identifiers on read; others pass through."""
-    if paynow_type == "NRIC" and paynow_id:
-        cleaned = str(paynow_id)
-        if len(cleaned) >= 4:
-            return f"{cleaned[0]}{'*' * (len(cleaned) - 4)}{cleaned[-3:]}"
-        return "*" * len(cleaned)
-    return paynow_id
+from common.masking import mask_nric  # P102/M-03: the ONE masking module (the H-04b shape, moved)
 
 
 class BankAccountSerializer(serializers.ModelSerializer):
@@ -60,7 +51,11 @@ class BankAccountSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "org", "created_at", "updated_at"]
 
     def get_paynow_id(self, obj) -> str | None:
-        return _mask_paynow_id(obj.paynow_type, obj.paynow_id)
+        # P102/M-03: the H-04b shape now lives in common.masking — only
+        # NRIC-type identifiers mask; MOBILE/UEN round-trip unchanged.
+        if obj.paynow_type == "NRIC":
+            return mask_nric(obj.paynow_id)
+        return obj.paynow_id
 
 
 class BankAccountCreateSerializer(serializers.ModelSerializer):

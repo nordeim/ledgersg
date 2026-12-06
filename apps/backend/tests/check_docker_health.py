@@ -47,13 +47,14 @@ CELERY_CONTAINER = "ledgersg_celery"
 BEAT_CONTAINER = "ledgersg_beat"  # P94: the serving pair's other half
 
 # P98: the P62 both-databases doctrine, asserted inside the db container.
-# 33 domain objects = 32 product tables + the 1 domain view (P91; P101
-# adds the password_reset_token + email_verification_token tables).
+# 34 domain objects = 33 product tables + the 1 domain view (P91; P101
+# adds the password_reset_token + email_verification_token tables;
+# P102 adds the consent_record table).
 DOMAIN_OBJECTS_SQL = (
     "SELECT count(*) FROM information_schema.tables "
     "WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit')"
 )
-EXPECTED_DOMAIN_OBJECTS = 33
+EXPECTED_DOMAIN_OBJECTS = 34
 BOTH_DATABASES = ("ledgersg_dev", "test_ledgersg_dev")
 
 
@@ -203,9 +204,9 @@ class FakeContainer:
 
     def exec_run(self, cmd):
         # the psql both-databases probe — the fake answers with the
-        # seeded 33 (or a broken count when the test wants a failure)
+        # seeded 34 (or a broken count when the test wants a failure)
         if self._domain_objects is None:
-            return 0, b"33\n"
+            return 0, b"34\n"
         return 0, (self._domain_objects + "\n").encode()
 
 
@@ -244,7 +245,7 @@ def self_test() -> bool:
     if report.exit_code() != EXIT_UNHEALTHY:
         print("self-test FAIL: healthy containers + failed api must map to exit 1")
         return False
-    # P98: the both-databases check — a healthy db answers 33 in BOTH
+    # P98: the both-databases check — a healthy db answers 34 in BOTH
     broken_db = FakeClient(
         {
             DB_CONTAINER: FakeContainer("running", "healthy", domain_objects="12"),

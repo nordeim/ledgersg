@@ -25,6 +25,7 @@ from apps.core.views.organisations import (
     OrganisationSettingsView,
     OrganisationSummaryView,
 )
+from apps.core.views.pdpa import SubjectAccessView  # P102/M-03
 
 # Non-org-scoped URLs
 urlpatterns = [
@@ -69,6 +70,10 @@ org_scoped_urlpatterns = [
     ),
     # Organisation summary - mounted at api/v1/{org_id}/summary/
     path("summary/", OrganisationSummaryView.as_view(), name="org-summary"),
+    # P102/M-03 — the subject-access export (POST never GET: the
+    # individual's identifier never lands in a URL or the audit
+    # request_path; can_export_data-gated).
+    path("pdpa/subject-access/", SubjectAccessView.as_view(), name="org-pdpa-subject-access"),
     # Organisation settings - mounted at api/v1/{org_id}/settings/
     path("settings/", OrganisationSettingsView.as_view(), name="org-settings"),
     # P87 — the membership-management surface: the roster + invite,

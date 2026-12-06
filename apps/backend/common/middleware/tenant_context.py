@@ -302,6 +302,9 @@ class TenantContextMiddleware:
                 "can_file_gst": role.can_file_gst,
                 "can_view_reports": role.can_view_reports,
                 "can_export_data": role.can_export_data,
+                # P102/M-03: the PDPA masking flag (the contact serializers'
+                # pii_visible decision).
+                "can_view_contact_pii": role.can_view_contact_pii,
             }
         except Exception:
             return None

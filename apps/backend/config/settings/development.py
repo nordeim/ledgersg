@@ -164,6 +164,11 @@ REGISTER_RATELIMIT_IP = "120/hour"
 PASSWORD_RESET_RATELIMIT_IP = "120/hour"  # noqa: S105 — a rate expression, not a secret
 PASSWORD_RESET_CONFIRM_RATELIMIT_IP = "240/hour"  # noqa: S105 — a rate expression, not a secret
 VERIFY_EMAIL_RATELIMIT_IP = "120/hour"
+# P102/M-03: the PDPA pair — raised for the local e2e budget (the pdpa
+# spec exports + erases per run). Production posture in base is
+# unchanged (20/hour export, 10/hour erase).
+PDPA_EXPORT_RATELIMIT_IP = "120/hour"  # noqa: S105 — a rate expression, not a secret
+PDPA_ERASE_RATELIMIT_IP = "120/hour"  # noqa: S105 — a rate expression, not a secret
 
 REST_FRAMEWORK = {
     **REST_FRAMEWORK,

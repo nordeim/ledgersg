@@ -13,6 +13,7 @@ import { FiscalCard } from "./components/fiscal-card";
 import { ChangePasswordCard } from "./components/change-password-card";
 import { InvoiceNowSettingsCard } from "./components/invoicenow-settings-card";
 import { MembersCard } from "./components/members-card";
+import { PrivacyCard } from "./components/privacy-card"; // P102/M-03
 import {
   useOrganisation,
   useUpdateOrganisation,
@@ -314,6 +315,10 @@ export function SettingsClient() {
       {/* P10/M-8: fiscal years & periods — the control surface the
           invoice-approval error points at. */}
       <FiscalCard orgId={currentOrg.id} />
+
+      {/* P102/M-03: the PDPA subject-access export (the data &
+          privacy card — the portability copy). */}
+      <PrivacyCard orgId={currentOrg.id} />
 
       {/* User Profile (read-only view of the signed-in user) */}
       <Card className="border-border bg-carbon rounded-sm">

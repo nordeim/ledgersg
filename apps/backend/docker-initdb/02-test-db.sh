@@ -33,9 +33,17 @@ EOSQL
 
 echo "[02-test-db] loading database_schema.sql into ${TEST_DB}..."
 
+# P102: the schema VERSION the volume is booting on, echoed into
+# `docker compose logs db` — the stale-volume class (a volume that
+# first booted on an older schema file never re-runs initdb, and the
+# file version drift was invisible; the log line names what the
+# volume actually loaded at first boot).
+SCHEMA_VERSION=$(grep -m1 -oE 'Version:[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+' "$SCHEMA_FILE" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo "unknown")
+echo "[02-test-db] schema file version: v${SCHEMA_VERSION}"
+
 psql -v ON_ERROR_STOP=1 \
     --username "$POSTGRES_USER" \
     --dbname "$TEST_DB" \
     -f "$SCHEMA_FILE"
 
-echo "[02-test-db] done — both dev databases carry the SQL-First schema (${POSTGRES_DB} + ${TEST_DB})"
+echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${POSTGRES_DB} + ${TEST_DB})"

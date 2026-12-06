@@ -6,6 +6,15 @@ Routes for contacts and invoice documents.
 
 from django.urls import path
 
+# P102/M-03: the PDPA contact sub-resources (the views live at
+# apps/core/views/pdpa.py — the service seam is apps.core.services).
+from apps.core.views.pdpa import (
+    ContactConsentListCreateView,
+    ContactConsentWithdrawView,
+    ContactEraseView,
+    ContactMarketingClearanceView,
+)
+
 from .views import (
     ContactDetailView,
     ContactListCreateView,
@@ -32,6 +41,29 @@ urlpatterns = [
     # Contacts
     path("contacts/", ContactListCreateView.as_view(), name="contact-list-create"),
     path("contacts/<uuid:contact_id>/", ContactDetailView.as_view(), name="contact-detail"),
+    # P102/M-03 — the PDPA contact sub-resources: the consent history
+    # (GET/POST), the withdrawal, the DNC clearance probe, and the
+    # retention-floor-aware erasure.
+    path(
+        "contacts/<uuid:contact_id>/consents/",
+        ContactConsentListCreateView.as_view(),
+        name="contact-consents",
+    ),
+    path(
+        "contacts/<uuid:contact_id>/consents/<uuid:consent_id>/withdraw/",
+        ContactConsentWithdrawView.as_view(),
+        name="contact-consent-withdraw",
+    ),
+    path(
+        "contacts/<uuid:contact_id>/marketing-clearance/",
+        ContactMarketingClearanceView.as_view(),
+        name="contact-marketing-clearance",
+    ),
+    path(
+        "contacts/<uuid:contact_id>/erase/",
+        ContactEraseView.as_view(),
+        name="contact-erase",
+    ),
     # Documents
     path("documents/", InvoiceDocumentListCreateView.as_view(), name="document-list-create"),
     path("documents/summary/", DocumentSummaryView.as_view(), name="document-summary"),

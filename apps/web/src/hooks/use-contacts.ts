@@ -21,6 +21,8 @@ export interface Contact {
   payment_terms_days: number;
   currency: string;
   is_active: boolean;
+  // P102/M-03: the org-side DNC suppression flag (the data-subject dialog)
+  do_not_contact?: boolean;
   created_at: string;
   updated_at: string;
 }

@@ -132,11 +132,17 @@ class TestRolesList:
             "can_file_gst",
             "can_view_reports",
             "can_export_data",
+            "can_view_contact_pii",
             "is_system",
             "created_at",
             "updated_at",
         }
         assert row["can_manage_users"] is False
+        # P102/M-03: the PDPA masking flag rides the roster's serializer
+        # shape (the e2e pdpa spec's Viewer probe reads it live) — the
+        # fixture role keeps the model default (unmasked); the system
+        # seed's FALSE is pinned by the P102 schema-shape contract.
+        assert row["can_view_contact_pii"] is True
         assert row["id"] == str(system_role.id)
 
     def test_viewer_member_can_list(self):

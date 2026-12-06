@@ -476,6 +476,18 @@ export const endpoints = {
   contacts: (orgId: string) => ({
     list: `/api/v1/${orgId}/invoicing/contacts/`,
     detail: (id: string) => `/api/v1/${orgId}/invoicing/contacts/${id}/`,
+    // P102/M-03: the PDPA contact sub-resources
+    consents: (id: string) => `/api/v1/${orgId}/invoicing/contacts/${id}/consents/`,
+    consentWithdraw: (id: string, consentId: string) =>
+      `/api/v1/${orgId}/invoicing/contacts/${id}/consents/${consentId}/withdraw/`,
+    marketingClearance: (id: string, channel: string) =>
+      `/api/v1/${orgId}/invoicing/contacts/${id}/marketing-clearance/?channel=${channel}`,
+    erase: (id: string) => `/api/v1/${orgId}/invoicing/contacts/${id}/erase/`,
+  }),
+
+  // P102/M-03: the subject-access export (org-scoped, POST never GET)
+  pdpa: (orgId: string) => ({
+    subjectAccess: `/api/v1/${orgId}/pdpa/subject-access/`,
   }),
 
   // Journal (org-scoped) - P6/C-5: flat line-level ledger rows

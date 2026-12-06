@@ -10,6 +10,7 @@ from .app_user import AppUser
 from .audit_event_log import AuditEventLog
 from .bank_account import BankAccount
 from .bank_transaction import BankTransaction
+from .consent_record import ConsentRecord
 from .contact import Contact
 from .currency import Currency
 from .document_sequence import DocumentSequence
@@ -38,6 +39,7 @@ __all__ = [
     "EmailInvitation",
     "PasswordResetToken",
     "EmailVerificationToken",
+    "ConsentRecord",
     "FiscalYear",
     "FiscalPeriod",
     "TaxCode",

@@ -214,6 +214,8 @@ class TestBeatTaskSeeding:
                     "peppol-status-poll-sweep",
                     "peppol-transmission-cleanup",
                     "peppol-overdue-sweep",
+                    # P102/M-03: the retention purge joins the seeded set
+                    "pdpa-token-purge",
                 )
             ).values_list("name", flat=True)
         )
@@ -221,7 +223,8 @@ class TestBeatTaskSeeding:
             "peppol-status-poll-sweep",
             "peppol-transmission-cleanup",
             "peppol-overdue-sweep",
-        }, f"the three housekeeping rows must be seeded (got {names})"
-        assert created_first == 3 and created_second == 0, (
+            "pdpa-token-purge",
+        }, f"the four housekeeping rows must be seeded (got {names})"
+        assert created_first == 4 and created_second == 0, (
             "the second run must create nothing (idempotence)"
         )

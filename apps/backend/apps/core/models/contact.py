@@ -86,6 +86,11 @@ class Contact(TenantModel):
     # Other
     notes = models.TextField(blank=True, db_column="notes")
 
+    # P102/M-03: the org-side DNC suppression flag — when TRUE every
+    # marketing channel is blocked regardless of consent state (the
+    # seam the Singapore DNC-registry check starts from).
+    do_not_contact = models.BooleanField(default=False, db_column="do_not_contact")
+
     class Meta:
         managed = False
         db_table = 'invoicing"."contact'

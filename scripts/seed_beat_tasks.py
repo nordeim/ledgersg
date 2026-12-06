@@ -81,6 +81,17 @@ THE_TASKS = [
         "state machine's own transition, unreachable pre-P81 (audit "
         "F-10: no task ever produced OVERDUE).",
     ),
+    (
+        "pdpa-token-purge",
+        "apps.core.tasks.purge_expired_pdpa_tokens",
+        24 * 60,
+        "minutes",
+        "P102/M-03: the retention purge — password_reset_token + "
+        "email_verification_token rows expired more than 30 days past "
+        "are deleted daily (the first enforced purpose-expiry row of "
+        "docs/PDPA_RETENTION_MATRIX.md; the SECURITY DEFINER "
+        "core.purge_expired_pdpa_tokens is the only DELETE path).",
+    ),
 ]
 
 

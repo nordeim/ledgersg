@@ -256,6 +256,46 @@ stack_manage() {
     docker exec -it ledgersg_api python manage.py "${args[@]}"
 }
 
+# P102: the VERSION probe — the agent's "what am I running" answer
+# after a git pull. Reports the schema FILE's version header (what a
+# FRESH volume would boot), the expected domain-object count (the
+# health probe's own pin), the compose stack's live state (when the
+# daemon answers), and the API health endpoint. The stale-volume class
+# (a volume that first booted on an older schema) is exactly the drift
+# this surfaces: a live count that disagrees with the file's count
+# means the volume predates the file.
+stack_version() {
+    log_header "VERSION — what this checkout would boot"
+    local schema_file="$SCRIPT_DIR/database_schema.sql"
+    local schema_version
+    schema_version=$(grep -m1 -oE 'Version:[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+' "$schema_file" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo "unknown")
+    local expected_objects
+    expected_objects=$(grep -oE '^EXPECTED_DOMAIN_OBJECTS = [0-9]+' "$HEALTH_CHECK" 2>/dev/null | grep -oE '[0-9]+' || echo "unknown")
+    log_info "schema file:  v${schema_version} (database_schema.sql header — a fresh volume boots this)"
+    log_info "domain objects: ${expected_objects} expected (check_docker_health.py's own pin)"
+    log_info "api health:    $API_URL"
+    if docker info >/dev/null 2>&1; then
+        log_info "compose state:"
+        (cd "$SCRIPT_DIR" && docker compose ps) || true
+        # the LIVE count, straight from the running db container — the
+        # drift detector (a stale volume answers an older count)
+        if docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^${DB_CONTAINER}$"; then
+            local live_count
+            live_count=$(docker exec "$DB_CONTAINER" psql -U ledgersg -d ledgersg_dev -tAc \
+                "SELECT count(*) FROM information_schema.tables \
+                 WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit')" 2>/dev/null || echo "n/a")
+            log_info "live db count:  ${live_count} (ledgersg_dev, the seven domain schemas)"
+            if [[ "$live_count" =~ ^[0-9]+$ ]] && [[ "$live_count" != "$expected_objects" ]]; then
+                log_warning "DRIFT — the volume carries ${live_count} objects, the schema file expects ${expected_objects}: a stale volume (reinit re-provisions from the file)"
+            fi
+        else
+            log_info "live db count:  stack not running (up boots it)"
+        fi
+    else
+        log_warning "no docker daemon — the file-level truth above stands; the live count needs the daemon"
+    fi
+}
+
 show_help() {
     cat << EOF
 LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.3.0
@@ -271,6 +311,8 @@ COMMANDS:
     seed              Seed the canonical demo substrate through the published API (idempotent;
                       honours E2E_DEMO_EMAIL/E2E_DEMO_PASSWORD) — the agent-ergonomics companion to up
     manage CMD...     Run a manage.py command inside the api container (e.g. 'check', 'shell')
+    version           The what-am-I-running probe: the schema file version + the expected
+                      domain-object count + the live stack count (the stale-volume drift detector)
     restart           Restart the services
     status            docker compose ps + the health check
     logs [SVC] [N]    Tail logs (default: all services, 50 lines)
@@ -302,6 +344,7 @@ EXAMPLES (the AI-agent path):
     $SCRIPT_NAME db test_ledgersg_dev        # inspect the suite's database
     $SCRIPT_NAME manage 'showmigrations --list'
     $SCRIPT_NAME manage shell               # a Django shell inside the container
+    $SCRIPT_NAME version                     # the schema version + the live-count drift probe
     $SCRIPT_NAME reinit                      # re-provision from the schema (DESTROYS data)
     $SCRIPT_NAME down
 
@@ -325,6 +368,7 @@ case "${1:-}" in
     db)      shift; stack_db "${1:-}" ;;
     seed)    stack_seed ;;
     manage)  shift; stack_manage "$@" ;;
+    version) stack_version ;;
     restart) stack_restart ;;
     status)  stack_status ;;
     logs)    stack_logs "${2:-}" "${3:-50}" ;;

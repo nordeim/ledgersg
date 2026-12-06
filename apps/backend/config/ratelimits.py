@@ -87,3 +87,24 @@ def verify_email_ip(group: str, request: HttpRequest) -> str:
     shared by the request and confirm surfaces; the confirm is the rarer
     leg of the pair)."""
     return settings.VERIFY_EMAIL_RATELIMIT_IP
+
+
+def pdpa_export_ip(group: str, request: HttpRequest) -> str:
+    """Per-IP PDPA subject-access export rate (P102 settings knob;
+    default 20/hour).
+
+    The export is can_export_data-gated (already a privileged member),
+    so the limit is defense in depth against a scripted walk of the
+    org's contact corpus; development raises it for the local e2e
+    budget (the pdpa spec exports per run).
+    """
+    return settings.PDPA_EXPORT_RATELIMIT_IP
+
+
+def pdpa_erase_ip(group: str, request: HttpRequest) -> str:
+    """Per-IP PDPA erasure rate (P102 settings knob; default 10/hour).
+
+    The erase is can_manage_org-gated and idempotent-calm; the limit is
+    the same defense-in-depth posture (a redaction flood is a noisy
+    audit event at worst, but a bounded one)."""
+    return settings.PDPA_ERASE_RATELIMIT_IP

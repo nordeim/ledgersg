@@ -56,6 +56,16 @@ def require_permission(request, permission: str) -> None:
     raise UnauthorizedOrgAccess("Insufficient permissions")
 
 
+def _pii_visible(request) -> bool:
+    """P102/M-03: the role-based PII masking flag — the requesting
+    member's can_view_contact_pii (the tenant middleware's role dict;
+    a superadmin sees the true values)."""
+    if getattr(request.user, "is_superadmin", False):
+        return True
+    org_role = getattr(request, "org_role", {}) or {}
+    return bool(org_role.get("can_view_contact_pii", True))
+
+
 class ContactListCreateView(APIView):
     """
     GET: List contacts
@@ -97,9 +107,13 @@ class ContactListCreateView(APIView):
         from common.pagination import page_envelope, parse_limit_offset
 
         limit, offset = parse_limit_offset(request)
+        # P102/M-03: the role-based PII masking — the serializer masks
+        # email/phone when the requesting member's role lacks
+        # can_view_contact_pii (the Viewer system seed).
         serializer = ContactListSerializer(
             contacts if limit is None else contacts[offset : offset + limit],
             many=True,
+            context={"pii_visible": _pii_visible(request)},
         )
         if limit is None:
             return Response({"results": serializer.data, "count": len(serializer.data)})
@@ -140,7 +154,9 @@ class ContactDetailView(APIView):
         from uuid import UUID
 
         contact = ContactService.get_contact(UUID(str(org_id)), UUID(str(contact_id)))
-        return Response(ContactDetailSerializer(contact).data)
+        return Response(
+            ContactDetailSerializer(contact, context={"pii_visible": _pii_visible(request)}).data
+        )
 
     @wrap_response
     def patch(self, request, org_id: str, contact_id: str) -> Response:
@@ -157,7 +173,9 @@ class ContactDetailView(APIView):
             UUID(str(org_id)), UUID(str(contact_id)), **serializer.validated_data
         )
 
-        return Response(ContactDetailSerializer(contact).data)
+        return Response(
+            ContactDetailSerializer(contact, context={"pii_visible": _pii_visible(request)}).data
+        )
 
     @wrap_response
     def delete(self, request, org_id: str, contact_id: str) -> Response:
@@ -170,7 +188,12 @@ class ContactDetailView(APIView):
         contact = ContactService.deactivate_contact(UUID(str(org_id)), UUID(str(contact_id)))
 
         return Response(
-            {"message": "Contact deactivated", "contact": ContactDetailSerializer(contact).data}
+            {
+                "message": "Contact deactivated",
+                "contact": ContactDetailSerializer(
+                    contact, context={"pii_visible": _pii_visible(request)}
+                ).data,
+            }
         )
 
 

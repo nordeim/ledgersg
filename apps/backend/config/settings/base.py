@@ -358,6 +358,14 @@ PASSWORD_RESET_CONFIRM_RATELIMIT_IP = "10/hour"  # noqa: S105 — a rate express
 
 VERIFY_EMAIL_RATELIMIT_IP = "5/hour"
 
+# P102/M-03 — the PDPA surfaces' rate knobs (the same pattern): the
+# subject-access export (can_export_data-gated, production 20/hour) and
+# the erasure (can_manage_org-gated, production 10/hour). Development
+# raises both for the local e2e budget (development.py).
+PDPA_EXPORT_RATELIMIT_IP = "20/hour"  # noqa: S105 — a rate expression, not a secret
+
+PDPA_ERASE_RATELIMIT_IP = "10/hour"  # noqa: S105 — a rate expression, not a secret
+
 # P101/A14 — the rate-limit IP keying: the audit's finding was the
 # key="ip" → REMOTE_ADDR coupling with no trusted-proxy story. django-
 # ratelimit 4.1.0 consults RATELIMIT_IP_META_KEY natively (unset =

@@ -84,6 +84,13 @@ class Role(TenantModel):
         db_column="can_export_data",
         help_text="Can export data (CSV, Excel, PDF)",
     )
+    # P102/M-03: the PDPA masking flag — FALSE masks contact
+    # email/phone/fax on every read (the read-only Viewer system seed).
+    can_view_contact_pii = models.BooleanField(
+        default=True,
+        db_column="can_view_contact_pii",
+        help_text="Sees unmasked contact email/phone/fax (PDPA masking)",
+    )
 
     # System roles cannot be deleted or modified
     is_system = models.BooleanField(

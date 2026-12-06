@@ -1,0 +1,408 @@
+"""P102/M-03 — the PDPA service seam.
+
+The M-03 remediation's service layer (database_schema.sql §21, v1.2.11):
+
+- **Consent lifecycle**: ``grant_consent`` / ``withdraw_consent`` /
+  ``list_consents`` — one live MARKETING consent per
+  (contact, purpose, channel); a fresh grant supersedes the predecessor
+  (the P101 one-live-token doctrine), a withdrawal stamps the row
+  (records, not rows, are the lifecycle — consent history is itself
+  compliance evidence). The grant/withdraw emit the ``CONSENT_GRANT`` /
+  ``CONSENT_WITHDRAW`` audit rows on the consent entity.
+- **The DNC clearance seam**: ``marketing_clearance`` — cleared ONLY
+  with a live marketing consent for the channel AND the contact's
+  ``do_not_contact`` flag unset; the typed reasons
+  (``consent_missing`` / ``do_not_contact``) name whichever gate
+  blocked. The Singapore DNC Registry check itself is the operator's
+  statutory duty (documented in docs/PDPA_RETENTION_MATRIX.md); this
+  seam carries the org-side truth that check starts from.
+- **The subject-access export**: ``subject_access_report`` — the
+  individual's holdings (the PII profile, the consent history, the
+  document headers, the payment headers) + the ``DATA_EXPORT`` audit
+  row per matched contact. ALWAYS-CALM: a stranger's email returns
+  the same shape with an empty subject set (no enumeration).
+- **The retention-floor-aware erasure**: ``erase_contact`` — the PII
+  columns redacted, the IRAS 5-year floor keeps what it must (uen,
+  gst_reg_number, peppol_id, every anchored financial row); the
+  consents withdrawn en bloc; the ``DATA_ERASE`` audit row carries
+  the redacted field LIST, never the values (an audit trail that
+  re-stores the erased PII would defeat the erasure).
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from django.db import transaction
+from django.utils import timezone
+
+if TYPE_CHECKING:  # pragma: no cover — the import-sort doctrine (P101)
+    from uuid import UUID
+
+    from django.db.models import QuerySet
+
+from apps.core.models import ConsentRecord, Contact
+from apps.core.models.audit_event_log import AuditEventLog
+from common.exceptions import ValidationError
+
+# The redaction contract: these PII columns NULL out on erasure. The
+# IRAS floor keeps the business identifiers (uen, gst_reg_number,
+# peppol_id) — they ride every issued document for 5 years.
+ERASE_PII_FIELDS = (
+    "email",
+    "phone",
+    "fax",
+    "website",
+    "address_line_1",
+    "address_line_2",
+    "city",
+    "state_province",
+    "postal_code",
+    "notes",
+    "company_name",
+    "legal_name",
+)
+
+_PURPOSES = {"MARKETING"}
+_CHANNELS = {"EMAIL", "SMS", "PHONE"}
+
+
+class ConsentService:
+    """The consent lifecycle (the consent-obligation seam)."""
+
+    @staticmethod
+    def get_contact(org_id: UUID, contact_id: UUID) -> Contact:
+        from apps.invoicing.services.contact_service import ContactService
+
+        return ContactService.get_contact(org_id, contact_id)
+
+    @staticmethod
+    def grant_consent(
+        org_id: UUID,
+        contact_id: UUID,
+        *,
+        user_id: UUID | None,
+        purpose: str = "MARKETING",
+        channel: str,
+        source: str = "",
+    ) -> ConsentRecord:
+        """Grant a live consent for (contact, purpose, channel).
+
+        A live predecessor is superseded first (the one-live-consent
+        doctrine — the partial unique index backstops the race).
+        """
+        if purpose not in _PURPOSES:
+            raise ValidationError(f"unsupported consent purpose: {purpose}")
+        if channel not in _CHANNELS:
+            raise ValidationError(f"unsupported consent channel: {channel}")
+        contact = ConsentService.get_contact(org_id, contact_id)
+        with transaction.atomic():
+            now = timezone.now()
+            ConsentRecord.objects.filter(
+                org_id=org_id,
+                contact_id=contact.id,
+                purpose=purpose,
+                channel=channel,
+                withdrawn_at__isnull=True,
+                superseded_at__isnull=True,
+            ).update(superseded_at=now)
+            record = ConsentRecord.objects.create(
+                org_id=org_id,
+                contact=contact,
+                purpose=purpose,
+                channel=channel,
+                granted_at=now,
+                source=source or "",
+            )
+        _emit_pdpa_audit(
+            user_id=user_id,
+            action="CONSENT_GRANT",
+            entity_schema="core",
+            entity_table="consent_record",
+            entity_id=record.id,
+            new_data={"purpose": purpose, "channel": channel},
+        )
+        return record
+
+    @staticmethod
+    def withdraw_consent(
+        org_id: UUID,
+        consent_id: UUID,
+        *,
+        user_id: UUID | None,
+        reason: str = "",
+    ) -> ConsentRecord:
+        """Withdraw a live consent (a record, never a delete)."""
+        try:
+            record = ConsentRecord.objects.select_for_update().get(org_id=org_id, id=consent_id)
+        except ConsentRecord.DoesNotExist as exc:
+            from common.exceptions import ResourceNotFound
+
+            raise ResourceNotFound("consent record not found") from exc
+        if record.withdrawn_at is not None or record.superseded_at is not None:
+            # idempotent-calm: re-withdrawing a closed row is a no-op
+            return record
+        with transaction.atomic():
+            record.withdrawn_at = timezone.now()
+            record.withdrawn_reason = (reason or "")[:255]
+            record.save(update_fields=["withdrawn_at", "withdrawn_reason", "updated_at"])
+        _emit_pdpa_audit(
+            user_id=user_id,
+            action="CONSENT_WITHDRAW",
+            entity_schema="core",
+            entity_table="consent_record",
+            entity_id=record.id,
+            old_data={"channel": record.channel},
+        )
+        return record
+
+    @staticmethod
+    def list_consents(org_id: UUID, contact_id: UUID) -> QuerySet[ConsentRecord]:
+        """The consent history for a contact (live first, then closed)."""
+        ConsentService.get_contact(org_id, contact_id)  # the org-scoped 404
+        return ConsentRecord.objects.filter(org_id=org_id, contact_id=contact_id).order_by(
+            "-granted_at", "-created_at"
+        )
+
+    @staticmethod
+    def marketing_clearance(org_id: UUID, contact_id: UUID, channel: str) -> dict:
+        """The DNC clearance seam: is this marketing channel cleared?
+
+        The two-source gate: a LIVE marketing consent for the channel
+        AND the contact's do_not_contact flag unset. The typed reasons
+        name whichever gate blocked (the seam an operator's DNC-registry
+        check starts from — see docs/PDPA_RETENTION_MATRIX.md).
+        """
+        if channel not in _CHANNELS:
+            raise ValidationError(f"unsupported channel: {channel}")
+        contact = ConsentService.get_contact(org_id, contact_id)
+        reasons: list[str] = []
+        live = ConsentRecord.objects.filter(
+            org_id=org_id,
+            contact_id=contact.id,
+            purpose="MARKETING",
+            channel=channel,
+            withdrawn_at__isnull=True,
+            superseded_at__isnull=True,
+        ).exists()
+        if not live:
+            reasons.append("consent_missing")
+        if contact.do_not_contact:
+            reasons.append("do_not_contact")
+        return {
+            "contact_id": str(contact.id),
+            "channel": channel,
+            "cleared": not reasons,
+            "reasons": reasons,
+            "consent_granted": live,
+            "do_not_contact": contact.do_not_contact,
+        }
+
+
+class SubjectAccessService:
+    """The access + portability surface (the subject-access export)."""
+
+    @staticmethod
+    def subject_access_report(org_id: UUID, *, email: str, user_id: UUID | None) -> dict:
+        """The individual's holdings, ALWAYS-CALM.
+
+        A stranger's email returns the same 200 shape with an empty
+        subject set — no enumeration (the P101 always-calm doctrine).
+        Every matched contact emits one DATA_EXPORT audit row.
+        """
+        from apps.core.models import InvoiceDocument, Payment
+
+        contacts = list(
+            Contact.objects.filter(org_id=org_id, email__iexact=email).order_by("created_at")
+        )
+        subjects = []
+        for contact in contacts:
+            consents = [
+                _consent_row(record)
+                for record in ConsentRecord.objects.filter(contact=contact).order_by(
+                    "-granted_at", "-created_at"
+                )
+            ]
+            documents = [
+                {
+                    "id": str(doc.id),
+                    "document_type": doc.document_type,
+                    "document_number": doc.document_number,
+                    "status": doc.status,
+                    "issue_date": str(doc.issue_date),
+                    "due_date": str(doc.due_date),
+                    "total_amount": str(doc.total_incl or 0),
+                    "currency": doc.currency,
+                }
+                for doc in InvoiceDocument.objects.filter(contact=contact).order_by(
+                    "-issue_date", "-id"
+                )
+            ]
+            payments = [
+                {
+                    "id": str(payment.id),
+                    "payment_date": str(payment.payment_date),
+                    "amount": str(payment.amount),
+                    "payment_method": payment.payment_method,
+                }
+                for payment in Payment.objects.filter(contact=contact).order_by(
+                    "-payment_date", "-id"
+                )
+            ]
+            subjects.append(
+                {
+                    "contact": _contact_profile(contact),
+                    "consents": consents,
+                    "documents": documents,
+                    "payments": payments,
+                }
+            )
+            _emit_pdpa_audit(
+                user_id=user_id,
+                action="DATA_EXPORT",
+                entity_schema="invoicing",
+                entity_table="contact",
+                entity_id=contact.id,
+                new_data={"fields": _profile_field_names()},
+            )
+        return {
+            "email": email,
+            "generated_at": timezone.now().isoformat(),
+            "count": len(subjects),
+            "subjects": subjects,
+        }
+
+
+class ErasureService:
+    """The retention-floor-aware erasure (the erasure request surface)."""
+
+    @staticmethod
+    def erase_contact(org_id: UUID, contact_id: UUID, *, user_id: UUID | None) -> Contact:
+        """Redact the PII columns; keep what the IRAS floor requires.
+
+        Idempotent-calm: erasing an already-erased row is a no-op that
+        returns the same shape (one audit row, never two).
+        """
+        contact = ConsentService.get_contact(org_id, contact_id)
+        already = contact.name.startswith("Anonymised") and not (contact.email or contact.phone)
+        if already:
+            return contact
+        with transaction.atomic():
+            now = timezone.now()
+            ConsentRecord.objects.filter(contact=contact, withdrawn_at__isnull=True).update(
+                withdrawn_at=now, withdrawn_reason="contact erased (PDPA request)"
+            )
+            for field in ERASE_PII_FIELDS:
+                setattr(contact, field, None)
+            contact.name = f"Anonymised {str(contact.id)[:8]}"
+            contact.is_active = False
+            contact.save()
+        _emit_pdpa_audit(
+            user_id=user_id,
+            action="DATA_ERASE",
+            entity_schema="invoicing",
+            entity_table="contact",
+            entity_id=contact.id,
+            old_data={"redacted_fields": list(ERASE_PII_FIELDS)},
+            new_data={"name": contact.name, "is_active": False},
+        )
+        return contact
+
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+
+
+def _contact_profile(contact: Contact) -> dict:
+    """The full PII profile (the subject-access copy — never masked)."""
+    return {
+        "id": str(contact.id),
+        "name": contact.name,
+        "company_name": contact.company_name,
+        "legal_name": contact.legal_name,
+        "contact_type": contact.contact_type,
+        "uen": contact.uen,
+        "gst_reg_number": contact.gst_reg_number,
+        "email": contact.email,
+        "phone": contact.phone,
+        "fax": contact.fax,
+        "website": contact.website,
+        "address_line_1": contact.address_line_1,
+        "address_line_2": contact.address_line_2,
+        "city": contact.city,
+        "state_province": contact.state_province,
+        "postal_code": contact.postal_code,
+        "country": contact.country,
+        "peppol_id": contact.peppol_id,
+        "do_not_contact": contact.do_not_contact,
+        "is_active": contact.is_active,
+        "created_at": str(contact.created_at),
+        "updated_at": str(contact.updated_at),
+    }
+
+
+def _profile_field_names() -> list[str]:
+    return [
+        "name",
+        "company_name",
+        "legal_name",
+        "uen",
+        "gst_reg_number",
+        "email",
+        "phone",
+        "fax",
+        "website",
+        "address_line_1",
+        "address_line_2",
+        "city",
+        "state_province",
+        "postal_code",
+        "peppol_id",
+    ]
+
+
+def _consent_row(record: ConsentRecord) -> dict:
+    return {
+        "id": str(record.id),
+        "purpose": record.purpose,
+        "channel": record.channel,
+        "granted_at": str(record.granted_at),
+        "source": record.source,
+        "withdrawn_at": str(record.withdrawn_at) if record.withdrawn_at else None,
+        "withdrawn_reason": record.withdrawn_reason,
+        "superseded_at": str(record.superseded_at) if record.superseded_at else None,
+        "is_live": record.is_live,
+    }
+
+
+def _emit_pdpa_audit(
+    *,
+    user_id: UUID | None,
+    action: str,
+    entity_schema: str,
+    entity_table: str,
+    entity_id: UUID,
+    old_data: dict | None = None,
+    new_data: dict | None = None,
+) -> None:
+    """The P96 service-level emission discipline: append-only through the
+    SECURITY DEFINER writer (the org derived from the whitelisted entity
+    row), an emission failure logged — never raised into the caller."""
+    import logging
+
+    logger = logging.getLogger("ledgersg.pdpa")
+    try:
+        AuditEventLog.emit(
+            user_id=user_id,
+            action=action,
+            entity_schema=entity_schema,
+            entity_table=entity_table,
+            entity_id=entity_id,
+            old_data=old_data,
+            new_data=new_data,
+        )
+    except Exception:  # noqa: BLE001 — the emission contract: log, never raise
+        logger.exception(
+            "PDPA audit emission failed for %s on %s.%s", action, entity_schema, entity_table
+        )

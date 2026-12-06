@@ -2,6 +2,14 @@
 Invoicing serializers for LedgerSG.
 
 Serializers for Contact and InvoiceDocument models.
+
+P102/M-03 (the role-based PII masking): the read serializers mask
+contact email/phone/fax when the REQUESTING member's role lacks
+can_view_contact_pii (the Viewer system seed) — the masking decision is
+passed explicitly by the view through the serializer context
+(pii_visible), never guessed. The write serializers REJECT values
+containing '*' (the masked-echo guard — the H-04b doctrine, now
+enforced for contacts too).
 """
 
 from decimal import Decimal
@@ -9,10 +17,34 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from apps.core.models import Contact, InvoiceDocument, InvoiceLine
+from common.masking import contains_mask_characters, mask_email, mask_phone
+
+
+def _masked_or_true(value, context):
+    """The P102/M-03 read rule: masked unless the requesting member's
+    role carries can_view_contact_pii (the view passes pii_visible)."""
+    if not context.get("pii_visible", True):
+        return mask_email(value) if "@" in str(value or "") else mask_phone(value)
+    return value
 
 
 class ContactListSerializer(serializers.ModelSerializer):
-    """Lightweight serializer for contact list views."""
+    """Lightweight serializer for contact list views.
+
+    P102/M-03: email/phone are method fields — masked when the
+    requesting member's role lacks can_view_contact_pii (the pii
+    context flag the view passes).
+    """
+
+    # P102/M-03: the masked reads (the pii_visible context flag)
+    email = serializers.SerializerMethodField()
+    phone = serializers.SerializerMethodField()
+
+    def get_email(self, obj: Contact) -> str | None:
+        return _masked_or_true(obj.email, self.context)
+
+    def get_phone(self, obj: Contact) -> str | None:
+        return _masked_or_true(obj.phone, self.context)
 
     class Meta:
         model = Contact
@@ -38,7 +70,25 @@ class ContactListSerializer(serializers.ModelSerializer):
 
 
 class ContactDetailSerializer(serializers.ModelSerializer):
-    """Detailed serializer for contact views."""
+    """Detailed serializer for contact views.
+
+    P102/M-03: email/phone/fax are method fields — masked when the
+    requesting member's role lacks can_view_contact_pii.
+    """
+
+    # P102/M-03: the masked reads (the pii_visible context flag)
+    email = serializers.SerializerMethodField()
+    phone = serializers.SerializerMethodField()
+    fax = serializers.SerializerMethodField()
+
+    def get_email(self, obj: Contact) -> str | None:
+        return _masked_or_true(obj.email, self.context)
+
+    def get_phone(self, obj: Contact) -> str | None:
+        return _masked_or_true(obj.phone, self.context)
+
+    def get_fax(self, obj: Contact) -> str | None:
+        return _masked_or_true(obj.fax, self.context)
 
     class Meta:
         model = Contact
@@ -73,6 +123,9 @@ class ContactDetailSerializer(serializers.ModelSerializer):
             "peppol_id",
             "peppol_scheme_id",
             "notes",
+            # P102/M-03: the org-side DNC suppression flag (the edit
+            # dialog's do-not-contact switch).
+            "do_not_contact",
             "created_at",
             "updated_at",
         ]
@@ -97,6 +150,22 @@ class ContactCreateSerializer(serializers.Serializer):
     is_supplier = serializers.BooleanField(default=False)
     payment_terms_days = serializers.IntegerField(default=30)
 
+    def validate(self, attrs):
+        """P102/M-03 (the H-04b doctrine): a masked read echoed back
+        through the write path must never persist the mask characters
+        into the stored identifier."""
+        for field in ("email", "phone"):
+            if contains_mask_characters(attrs.get(field)):
+                raise serializers.ValidationError(
+                    {
+                        field: (
+                            "a masked display value cannot be saved — "
+                            "re-enter the full value, not the masked read."
+                        )
+                    }
+                )
+        return attrs
+
 
 class ContactUpdateSerializer(serializers.Serializer):
     """Serializer for updating a contact."""
@@ -120,6 +189,25 @@ class ContactUpdateSerializer(serializers.Serializer):
     # field — without this declaration DRF silently dropped it and the
     # save reported success while nothing persisted.
     gst_reg_number = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    # P102/M-03: the org-side DNC suppression flag (the edit dialog's
+    # do-not-contact switch).
+    do_not_contact = serializers.BooleanField(required=False)
+
+    def validate(self, attrs):
+        """P102/M-03 (the H-04b doctrine): a masked read echoed back
+        through the write path must never persist the mask characters
+        into the stored identifier."""
+        for field in ("email", "phone"):
+            if contains_mask_characters(attrs.get(field)):
+                raise serializers.ValidationError(
+                    {
+                        field: (
+                            "a masked display value cannot be saved — "
+                            "re-enter the full value, not the masked read."
+                        )
+                    }
+                )
+        return attrs
 
 
 class InvoiceLineSerializer(serializers.ModelSerializer):

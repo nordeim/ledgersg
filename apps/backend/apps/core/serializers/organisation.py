@@ -273,6 +273,7 @@ class RoleSerializer(serializers.ModelSerializer):
             "can_file_gst",
             "can_view_reports",
             "can_export_data",
+            "can_view_contact_pii",
             "is_system",
             "created_at",
             "updated_at",

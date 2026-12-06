@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Loader2, Pencil, Search, UserX, Users } from "lucide-react";
 import { useAuth } from "@/providers/auth-provider";
 import { toast } from "@/hooks/use-toast";
+import { DataSubjectDialog } from "./data-subject-dialog";
 import {
   useContact,
   useContacts,
@@ -51,6 +52,8 @@ export default function ContactsClient() {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [editing, setEditing] = useState<Contact | null>(null);
   const [deactivating, setDeactivating] = useState<Contact | null>(null);
+  // P102/M-03: the data-subject dialog (the PDPA surface)
+  const [dataSubject, setDataSubject] = useState<Contact | null>(null);
 
   // P11/M-3: debounce via useEffect with the cleanup — the old useMemo
   // "debounce" returned a cleanup that was never invoked (it is the memo
@@ -182,6 +185,7 @@ export default function ContactsClient() {
               contact={contact}
               onEdit={() => setEditing(contact)}
               onDeactivate={() => setDeactivating(contact)}
+              onDataSubject={() => setDataSubject(contact)}
             />
           ))}
         </div>
@@ -211,6 +215,18 @@ export default function ContactsClient() {
           contactName={editing.name}
           open={!!editing}
           onOpenChange={(open) => !open && setEditing(null)}
+        />
+      )}
+
+      {/* P102/M-03: the data-subject dialog (the consent channels + the
+          suppression switch + the erasure) */}
+      {dataSubject && (
+        <DataSubjectDialog
+          orgId={orgId}
+          contactId={dataSubject.id}
+          contactName={dataSubject.name}
+          open={!!dataSubject}
+          onOpenChange={(open) => !open && setDataSubject(null)}
         />
       )}
 
@@ -251,10 +267,12 @@ function ContactRow({
   contact,
   onEdit,
   onDeactivate,
+  onDataSubject,
 }: {
   contact: Contact;
   onEdit: () => void;
   onDeactivate: () => void;
+  onDataSubject: () => void;
 }) {
   // P11/L-1: corrections (edit/deactivate) are manager acts — members
   // saw the buttons and got 403 error toasts (the backend gates them).
@@ -293,6 +311,18 @@ function ContactRow({
         </div>
       </div>
       <div className="flex gap-1 shrink-0">
+        {canManage && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="rounded-sm border-border h-8"
+            aria-label={`Data subject settings for ${contact.name}`}
+            onClick={onDataSubject}
+          >
+            Data subject
+          </Button>
+        )}
         {canManage && (
           <Button
             type="button"

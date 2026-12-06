@@ -334,6 +334,9 @@ def my_organisations_view(request: Request) -> Response:
                     "can_file_gst": membership.role.can_file_gst,
                     "can_view_reports": membership.role.can_view_reports,
                     "can_export_data": membership.role.can_export_data,
+                    # P102/M-03: the PDPA masking flag (the contact
+                    # serializers' pii_visible decision).
+                    "can_view_contact_pii": membership.role.can_view_contact_pii,
                 },
                 "is_default": membership.is_default,
             }

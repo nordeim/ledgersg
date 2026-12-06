@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.10                                                      ║
+-- ║   Version:    1.2.11                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -344,6 +344,11 @@ CREATE TABLE core.role (
     can_file_gst        BOOLEAN NOT NULL DEFAULT FALSE,  -- GST returns
     can_view_reports    BOOLEAN NOT NULL DEFAULT FALSE,  -- Financial reports
     can_export_data     BOOLEAN NOT NULL DEFAULT FALSE,  -- Data export/download
+    -- P102/M-03 (v1.2.11): the PDPA masking flag — the read-scoped
+    -- control over contact PII (email/phone/fax). FALSE for the Viewer
+    -- system role (the read-only reports role never needs the
+    -- communication channels); TRUE for every other system seed.
+    can_view_contact_pii BOOLEAN NOT NULL DEFAULT TRUE,  -- Unmasked contact email/phone/fax
     is_system           BOOLEAN NOT NULL DEFAULT FALSE,  -- System-defined (cannot be deleted)
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -1613,7 +1618,11 @@ CREATE TABLE audit.event_log (
             -- P101/A14 (v1.2.10): the account-security vocabulary — the
             -- auth-shape rows audit.append_event admits on core.app_user
             -- (the P11 LOGIN/LOGOUT precedent, additive).
-            'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED'
+            'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED',
+            -- P102/M-03 (v1.2.11): the PDPA vocabulary — the consent
+            -- lifecycle and the subject-rights events on the entity-bearing
+            -- shapes (consent_record / contact), additive.
+            'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE'
         )),
     entity_schema       VARCHAR(30) NOT NULL,              -- 'invoicing', 'journal', 'gst', etc.
     entity_table        VARCHAR(50) NOT NULL,              -- 'document', 'entry', 'return', etc.
@@ -2746,18 +2755,18 @@ INSERT INTO core.role (name, description, is_system,
     can_manage_org, can_manage_users, can_manage_coa,
     can_create_invoices, can_approve_invoices, can_void_invoices,
     can_create_journals, can_manage_banking, can_file_gst,
-    can_view_reports, can_export_data
+    can_view_reports, can_export_data, can_view_contact_pii
 ) VALUES
     ('Owner', 'Business owner with full access',
-        TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE),
+        TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE),
     ('Admin', 'Administrator — manages settings and users',
-        TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE),
+        TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE),
     ('Accountant', 'Full accounting access without org management',
-        TRUE, FALSE, FALSE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE),
+        TRUE, FALSE, FALSE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE),
     ('Bookkeeper', 'Day-to-day transaction entry',
-        TRUE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, TRUE, TRUE, FALSE, TRUE, FALSE),
+        TRUE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, TRUE, TRUE, FALSE, TRUE, FALSE, TRUE),
     ('Viewer', 'Read-only access to reports and documents',
-        TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE);
+        TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE);
 
 
 -- ──────────────────────────────────────────────
@@ -4267,7 +4276,13 @@ BEGIN
             -- row the caller did not fabricate. The email-invitation
             -- grant emits on its own org-bearing row the same way.
             ('core', 'user_organisation'),
-            ('core', 'email_invitation')
+            ('core', 'email_invitation'),
+            -- P102/M-03 (v1.2.11): the PDPA entities — the consent
+            -- lifecycle rows and the subject-rights events on the
+            -- contact itself. Both carry org_id on their own row (the
+            -- org derivation stays a live whitelisted subject).
+            ('core', 'consent_record'),
+            ('invoicing', 'contact')
         ) THEN
             RAISE EXCEPTION 'audit append: %.% is not an emission-whitelisted table',
                 v_src_schema, v_src_table
@@ -4541,12 +4556,192 @@ ALTER TABLE audit.event_log
         'CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'VOID',
         'REVERSE', 'FILE', 'SEND', 'RECONCILE', 'LOGIN',
         'LOGOUT', 'EXPORT', 'IMPORT', 'SETTINGS_CHANGE',
-        'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED'
+        'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED',
+        'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE'
     ));
+
+-- ============================================================================
+-- §21  THE PDPA SURFACE (v1.2.11 — P102/M-03 remediation, 2026-12-06)
+-- ============================================================================
+-- The independent audit's M-03 ("No dedicated PDPA surface evidenced"):
+-- contacts hold names, emails, addresses, UENs — while no consent/DNC
+-- records, no subject-access export, no masking policy, and no PII
+-- retention schedule existed anywhere. This section lands the data layer
+-- of the PDPA batch: the consent records (one live consent per
+-- (contact, purpose, channel) — a fresh grant supersedes, a withdrawal
+-- stamps), the contact's do-not-contact suppression flag, the role's
+-- can_view_contact_pii masking flag (the read-scoped control over the
+-- communication channels; the Viewer system seed carries FALSE), and the
+-- audit vocabulary's four PDPA words above. The subject-access export,
+-- the retention-floor-aware erasure, and the token retention purge live
+-- at the service seam (apps/core/services/pdpa_service.py +
+-- apps/core/tasks.py); docs/PDPA_RETENTION_MATRIX.md is the inventory +
+-- the matrix (pinned by tests/security/test_pdpa_p102.py + the
+-- pdpa-doc truth gate).
+
+-- ──────────────────────────────────────────────
+-- P102a. The consent records
+-- ──────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS core.consent_record (
+    id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id            UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
+    contact_id        UUID NOT NULL REFERENCES invoicing.contact(id) ON DELETE CASCADE,
+    purpose           VARCHAR(20) NOT NULL
+        CHECK (purpose IN ('MARKETING')),          -- transactional purpose is statutory/by-contract (no consent needed)
+    channel           VARCHAR(10) NOT NULL
+        CHECK (channel IN ('EMAIL', 'SMS', 'PHONE')),
+    granted_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    source            VARCHAR(50),                   -- the capture channel ('web-form', 'import', …)
+    withdrawn_at      TIMESTAMPTZ,                   -- the data subject's (or manager's) withdrawal
+    withdrawn_reason  VARCHAR(255),
+    superseded_at     TIMESTAMPTZ,                   -- replaced by a fresher grant (the one-live-consent doctrine)
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- one LIVE consent per (contact, purpose, channel) while neither
+-- withdrawn nor superseded; the service marks the predecessor, the
+-- index backstops the race.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_consent_record_live
+    ON core.consent_record(contact_id, purpose, channel)
+    WHERE withdrawn_at IS NULL AND superseded_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_consent_record_contact
+    ON core.consent_record(contact_id);
+
+CREATE TRIGGER trg_consent_record_updated_at
+    BEFORE UPDATE ON core.consent_record
+    FOR EACH ROW EXECUTE FUNCTION core.set_updated_at();
+
+COMMENT ON TABLE core.consent_record
+    IS 'PDPA consent records (P102/M-03): one live MARKETING consent per (contact, purpose, channel) — a fresh grant supersedes the predecessor, a withdrawal stamps the row (records, not deletes, are the lifecycle); the audit vocabulary carries CONSENT_GRANT/CONSENT_WITHDRAW on this entity.';
+
+-- §17b-pattern RLS (the table is created here, after the §12 loop —
+-- the P96 end-of-file entity convention): enable + force (idempotent),
+-- then the four org-scoped policies (the §12 shape verbatim).
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'core' AND c.relname = 'consent_record'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE core.consent_record ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE core.consent_record FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§21: RLS enabled on core.consent_record';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_consent_record ON core.consent_record;
+DROP POLICY IF EXISTS rls_insert_consent_record ON core.consent_record;
+DROP POLICY IF EXISTS rls_update_consent_record ON core.consent_record;
+DROP POLICY IF EXISTS rls_delete_consent_record ON core.consent_record;
+
+CREATE POLICY rls_select_consent_record ON core.consent_record
+    FOR SELECT USING (org_id = core.current_org_id());
+CREATE POLICY rls_insert_consent_record ON core.consent_record
+    FOR INSERT WITH CHECK (org_id = core.current_org_id());
+CREATE POLICY rls_update_consent_record ON core.consent_record
+    FOR UPDATE USING (org_id = core.current_org_id());
+CREATE POLICY rls_delete_consent_record ON core.consent_record
+    FOR DELETE USING (org_id = core.current_org_id());
+
+-- ──────────────────────────────────────────────
+-- P102a-2. The retention purge (the first enforced matrix row)
+--
+-- The P101 token tables carry NO DELETE policy by design ("records,
+-- not rows, are the lifecycle") — but docs/PDPA_RETENTION_MATRIX.md
+-- row 1 makes the purpose-expiry class an enforced retention row: rows
+-- expired more than the grace window past are PURGED daily. The purge
+-- runs as this SECURITY DEFINER function (the §19 append_event
+-- precedent: owned by the schema owner, RLS-exempt by ownership,
+-- EXECUTE granted to the runtime role) — the app role can never DELETE
+-- the capability rows directly.
+-- ──────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION core.purge_expired_pdpa_tokens(p_grace_days INT DEFAULT 30)
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, core, public   -- the log_change discipline (M-6a)
+AS $$
+DECLARE
+    v_deleted INT := 0;
+    v_total   INT := 0;
+BEGIN
+    IF p_grace_days < 1 THEN
+        RAISE EXCEPTION 'purge_expired_pdpa_tokens: the grace window must be >= 1 day'
+            USING ERRCODE = '22023';
+    END IF;
+    DELETE FROM core.password_reset_token
+        WHERE expires_at < NOW() - make_interval(days => p_grace_days);
+    GET DIAGNOSTICS v_deleted = ROW_COUNT;
+    v_total := v_total + v_deleted;
+    DELETE FROM core.email_verification_token
+        WHERE expires_at < NOW() - make_interval(days => p_grace_days);
+    GET DIAGNOSTICS v_deleted = ROW_COUNT;
+    v_total := v_total + v_deleted;
+    RETURN v_total;
+END;
+$$;
+
+COMMENT ON FUNCTION core.purge_expired_pdpa_tokens IS
+    'P102/M-03 retention purge: deletes password_reset_token + email_verification_token rows expired more than p_grace_days past (default 30) — the first enforced purpose-expiry row of docs/PDPA_RETENTION_MATRIX.md. SECURITY DEFINER (the §19 writer precedent): the runtime role never DELETEs capability rows directly.';
+
+GRANT EXECUTE ON FUNCTION core.purge_expired_pdpa_tokens(INT) TO ledgersg_app;
+
+-- ──────────────────────────────────────────────
+-- P102b. The contact suppression flag + the role masking flag
+-- (idempotent ALTERs — the P99/P100/P101 convention)
+-- ──────────────────────────────────────────────
+ALTER TABLE invoicing.contact
+    ADD COLUMN IF NOT EXISTS do_not_contact BOOLEAN NOT NULL DEFAULT FALSE;
+COMMENT ON COLUMN invoicing.contact.do_not_contact
+    IS 'The org-side DNC suppression list (P102/M-03): when TRUE every marketing channel is blocked regardless of consent state — the seam the Singapore DNC-registry check starts from.';
+
+ALTER TABLE core.role
+    ADD COLUMN IF NOT EXISTS can_view_contact_pii BOOLEAN NOT NULL DEFAULT TRUE;
+COMMENT ON COLUMN core.role.can_view_contact_pii
+    IS 'The PDPA masking flag (P102/M-03): FALSE masks contact email/phone/fax on every read (the read-only Viewer system seed); the write path rejects masked echoes (the H-04b doctrine).';
+
+-- ──────────────────────────────────────────────
+-- P102c. The audit action vocabulary's existing-database upgrade path
+-- (fresh installs get the extended CHECK inline in the CREATE TABLE
+-- above; the pre-v1.2.11 database carries the v1.2.10 17-word list, so
+-- the drop list covers both constraint names as before).
+-- ──────────────────────────────────────────────
 
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.11 (2026-12-06) — the P102 PDPA batch
+-- ---------------------------------------------------------------------------
+-- M-03 (the independent audit's "No dedicated PDPA surface evidenced")
+-- remediated: core.consent_record lands (one live MARKETING consent per
+-- (contact, purpose, channel) — a fresh grant supersedes, a withdrawal
+-- stamps; the partial unique index uq_consent_record_live backstops the
+-- race; §12 tenant RLS; the org derived for append_event from the row
+-- itself — the entity whitelist gains ('core','consent_record') and
+-- ('invoicing','contact')). invoicing.contact gains do_not_contact (the
+-- org-side DNC suppression flag); core.role gains can_view_contact_pii
+-- (the read-scoped masking flag — FALSE for the Viewer system seed: the
+-- read-only reports role reads masked email/phone/fax). The audit action
+-- vocabulary admits CONSENT_GRANT / CONSENT_WITHDRAW / DATA_EXPORT /
+-- DATA_ERASE. The service seam: the consent grant/withdraw + the DNC
+-- marketing-clearance probe + the subject-access export (always-calm, no
+-- enumeration, can_export_data-gated) + the retention-floor-aware
+-- erasure (the PII redacted, the IRAS 5-year floor keeps uen/gst_reg/
+-- peppol_id and every anchored financial row; the audit row carries the
+-- field LIST, never the values) + the common/masking.py module (the NRIC
+-- mask moved from the bank serializer + mask_email/mask_phone) + the
+-- purge_expired_pdpa_tokens beat task (the first enforced
+-- purpose-expiry row of docs/PDPA_RETENTION_MATRIX.md).
+-- Standing gates: tests/security/test_pdpa_p102.py + the pdpa-doc truth
+-- gate + the P91 schema-doc drift set (DEPLOYMENT §4 count 33 -> 34).
+--
+-- Applied as §21 (idempotent; a v1.2.10 host applies §21 in place).
 
 -- v1.2.10 (2026-12-06) — the P101 account-security batch
 -- ---------------------------------------------------------------------------
