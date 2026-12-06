@@ -87,8 +87,12 @@ class TestDockerBackendStackP98:
         assert "bootstrap_demo_substrate_session40.sh" in seed_span, (
             "seed must run the repo's own canonical substrate bootstrap"
         )
-        assert "127.0.0.1:8000" in seed_span, (
-            "seed bootstraps through the compose-published API port"
+        # P106: the seed target routes through the env-driven API base
+        # (LEDGERSG_API_URL, default the compose-published loopback port) —
+        # the literal moved to the knob's default; the span names the base.
+        assert "$API_BASE" in seed_span, (
+            "seed bootstraps through the env-driven API base URL "
+            "(default: the compose-published loopback port)"
         )
         assert "$SCRIPT_NAME up" in seed_span, (
             "seed must name the up precondition when the stack is down"

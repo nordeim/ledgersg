@@ -493,21 +493,60 @@ class JournalService:
         doc_currency = invoice.currency or "SGD"
         doc_rate = ExchangeRateService.resolve_rate(org_id, doc_currency, invoice.issue_date)
 
+        # P106 (audit 1's H-01/H-02): the GST legs are split by the tax
+        # code's claimability and reverse-charge flags. The pre-P106
+        # posting summed EVERY line's GST into ONE GST-Input debit —
+        # capitalising blocked/denied input tax (BL/TX-E) into a fake
+        # IRAS receivable, and crediting AP for a self-assessed RC
+        # amount the overseas supplier never charged, with NOTHING to
+        # GST Output while F5 Box 6 carried it (the GL↔F5 divergence
+        # the reconciliation invariant now pins).
+        doc_lines = list(invoice.lines.select_related("tax_code").all())
         lines = []
         expense_revenue_accounts = {}
+        # the sales-side total (unchanged: output tax is always payable)
         gst_amount = Decimal("0.00")
+        # the purchase-side split
+        claimable_gst = Decimal("0.00")  # Dr 1600 — the recoverable input tax
+        rc_gst = Decimal("0.00")  # the FULL RC self-charge → Cr 2600
+        rc_claimable_gst = Decimal("0.00")  # the Dr 1600 portion of the RC GST
 
-        for line in invoice.lines.all():
+        for line in doc_lines:
             account_id = line.account_id
             amount = line.line_amount
+            line_gst = line.gst_amount or Decimal("0.00")
 
             if account_id not in expense_revenue_accounts:
                 expense_revenue_accounts[account_id] = Decimal("0.00")
             expense_revenue_accounts[account_id] += amount
 
-            gst_amount += line.gst_amount
+            gst_amount += line_gst
+
+            if not is_purchase:
+                continue  # the sales side posts output tax on the whole amount
+
+            tax_code = line.tax_code
+            if tax_code is not None and tax_code.is_reverse_charge:
+                # IRAS reverse charge: the supplier charged NO GST; the
+                # customer self-accounts BOTH sides. AP is NET only (the
+                # main-account leg below subtracts the RC amount).
+                rc_gst += line_gst
+                if tax_code.is_claimable:
+                    rc_claimable_gst += line_gst
+                else:
+                    # the non-claimable RC portion is a cost, not a credit
+                    expense_revenue_accounts[account_id] += line_gst
+            elif tax_code is not None and not tax_code.is_claimable:
+                # Blocked/denied input tax is capitalised into the line's
+                # expense/asset cost — never a receivable from IRAS.
+                expense_revenue_accounts[account_id] += line_gst
+            else:
+                claimable_gst += line_gst
 
         total_with_gst = invoice.total_incl
+        # P106/H-01: the RC self-charge is owed to IRAS, not to the
+        # supplier — AP carries the net amount only.
+        ap_amount = (total_with_gst - rc_gst) if is_purchase else total_with_gst
 
         # Main AR/AP line
         if is_purchase:
@@ -516,8 +555,8 @@ class JournalService:
             lines.append(
                 {
                     "account_id": main_account.id,
-                    "debit": total_with_gst if is_credit_note else Decimal("0.00"),
-                    "credit": Decimal("0.00") if is_credit_note else total_with_gst,
+                    "debit": ap_amount if is_credit_note else Decimal("0.00"),
+                    "credit": Decimal("0.00") if is_credit_note else ap_amount,
                     "description": f"AP for {invoice.document_number}",
                     "currency": doc_currency,
                     "exchange_rate": doc_rate,
@@ -567,35 +606,51 @@ class JournalService:
                 )
 
         # Tax lines
-        if gst_amount > 0:
-            if is_purchase:
-                # Input tax (Asset increases - Debit); a purchase credit
-                # note reverses it (Credit)
+        if is_purchase:
+            # P106/H-02: only the CLAIMABLE input tax debits 1600 (the
+            # blocked/denied portion was capitalised into the expense
+            # lines above); P106/H-01: the RC self-charge credits 2600
+            # in FULL — the statutory Box 6 figure and the books must
+            # agree for a reverse-charge business.
+            input_tax = claimable_gst + rc_claimable_gst
+            if input_tax > 0:
                 gst_account = JournalService._get_gst_input_account(org_id)
                 lines.append(
                     {
                         "account_id": gst_account.id,
-                        "debit": Decimal("0.00") if is_credit_note else gst_amount,
-                        "credit": gst_amount if is_credit_note else Decimal("0.00"),
+                        "debit": Decimal("0.00") if is_credit_note else input_tax,
+                        "credit": input_tax if is_credit_note else Decimal("0.00"),
                         "description": f"GST Input for {invoice.document_number}",
                         "currency": doc_currency,
                         "exchange_rate": doc_rate,
                     }
                 )
-            else:
-                # Output tax (Liability increases - Credit); a sales credit
-                # note reverses it (Debit)
+            if rc_gst > 0:
                 gst_account = JournalService._get_gst_output_account(org_id)
                 lines.append(
                     {
                         "account_id": gst_account.id,
-                        "debit": gst_amount if is_credit_note else Decimal("0.00"),
-                        "credit": Decimal("0.00") if is_credit_note else gst_amount,
-                        "description": f"GST Output for {invoice.document_number}",
+                        "debit": rc_gst if is_credit_note else Decimal("0.00"),
+                        "credit": Decimal("0.00") if is_credit_note else rc_gst,
+                        "description": f"RC self-charge for {invoice.document_number}",
                         "currency": doc_currency,
                         "exchange_rate": doc_rate,
                     }
                 )
+        elif gst_amount > 0:
+            # Output tax (Liability increases - Credit); a sales credit
+            # note reverses it (Debit)
+            gst_account = JournalService._get_gst_output_account(org_id)
+            lines.append(
+                {
+                    "account_id": gst_account.id,
+                    "debit": gst_amount if is_credit_note else Decimal("0.00"),
+                    "credit": Decimal("0.00") if is_credit_note else gst_amount,
+                    "description": f"GST Output for {invoice.document_number}",
+                    "currency": doc_currency,
+                    "exchange_rate": doc_rate,
+                }
+            )
 
         # Determine source_type
         source_type = invoice.document_type
@@ -619,7 +674,9 @@ class JournalService:
         invoice.base_subtotal = money((invoice.total_excl or Decimal("0.00")) * doc_rate)
         invoice.base_total_gst = money((invoice.gst_total or Decimal("0.00")) * doc_rate)
         invoice.base_total_amount = money((invoice.total_incl or Decimal("0.00")) * doc_rate)
-        for doc_line in invoice.lines.all():
+        # P106: reuse the select_related list — the pre-P106 code re-queried
+        # the lines here (two passes over the same rows; the N+1 discipline).
+        for doc_line in doc_lines:
             if hasattr(doc_line, "base_line_amount"):
                 doc_line.base_line_amount = money(doc_line.line_amount * doc_rate)
             if hasattr(doc_line, "base_gst_amount"):

@@ -79,7 +79,13 @@ class TestDockerBackendStackP93:
         mounts = [m for m in compose["services"]["db"]["volumes"] if "01-schema.sql" in m]
         assert mounts, "the SQL-First schema must load through the initdb hook"
         api = compose["services"]["api"]
-        assert "8000:8000" in api["ports"], "the api must publish :8000"
+        # P106/L-04: the api port binds LOOPBACK by default with the
+        # overridable bind host — the cloud knob. The pre-P106 shape
+        # published :8000 on every interface while db/redis were
+        # loopback-only.
+        assert any(str(p).endswith(":8000:8000") for p in api["ports"]), (
+            "the api must publish :8000 (bind host overridable, loopback default)"
+        )
         env = api["environment"]
         # P95 living contract: the serving role moved to the
         # least-privilege application role (A05 — the superuser never

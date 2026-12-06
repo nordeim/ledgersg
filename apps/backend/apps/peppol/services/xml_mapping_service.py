@@ -219,7 +219,15 @@ class XMLMappingService:
                 "postal_code": org.postal_code or "",
                 "country": org.country or "SG",
             },
-            "peppol_id": org.peppol_participant_id or f"0195:{org.uen}" if org.uen else None,
+            # P106 (audit 1's M-05, both defects): the explicit participant
+            # ID wins even when UEN is empty — the pre-P106 expression
+            # `A or B if org.uen else None` parsed as `(A or B) if org.uen
+            # else None`, silently DISCARDING an operator's explicit ID for
+            # exactly those orgs. The UEN fallback renders IMDA's Singapore
+            # form `0195:SGUEN<UEN>` (the scheme is 0195 = Singapore UEN,
+            # rendered with the SGUEN prefix — Peppol Directory/SAP guides;
+            # the unprefixed `0195:<UEN>` is not an addressable endpoint).
+            "peppol_id": org.peppol_participant_id or (f"0195:SGUEN{org.uen}" if org.uen else None),
         }
 
     @staticmethod

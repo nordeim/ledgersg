@@ -301,7 +301,7 @@ class ContactService:
         """
         Validate Peppol participant ID format.
 
-        Format: 0195:123456789A (scheme:identifier)
+        Format: 0195:SGUEN123456789A (scheme:identifier — the SGUEN-prefixed UEN)
 
         Args:
             peppol_id: Peppol ID to validate

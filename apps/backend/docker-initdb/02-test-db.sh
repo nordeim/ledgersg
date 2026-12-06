@@ -46,4 +46,10 @@ psql -v ON_ERROR_STOP=1 \
     --dbname "$TEST_DB" \
     -f "$SCHEMA_FILE"
 
-echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${POSTGRES_DB} + ${TEST_DB})"
+# P106: the POLICY count joins the version echo — the stale-volume drift
+# pair (a volume that first booted on an older schema file never re-runs
+# initdb; the log line names what the volume actually loaded).
+POLICY_COUNT=$(psql -tA --username "$POSTGRES_USER" --dbname "$TEST_DB" \
+    -c "SELECT count(*) FROM pg_policies" 2>/dev/null || echo "unknown")
+
+echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${POSTGRES_DB} + ${TEST_DB}) — ${POLICY_COUNT} RLS policies"

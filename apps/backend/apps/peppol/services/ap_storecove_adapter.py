@@ -47,7 +47,7 @@ class StorecoveAdapter(APAdapterBase):
         # Authenticate
         if adapter.authenticate():
             # Send invoice
-            result = adapter.send_invoice(xml_payload, "0195:202312345A")
+            result = adapter.send_invoice(xml_payload, "0195:SGUEN202312345A")
             if result.success:
                 print(f"Message ID: {result.message_id}")
     """
@@ -137,7 +137,7 @@ class StorecoveAdapter(APAdapterBase):
 
         Args:
             xml_payload: Complete UBL 2.1 XML invoice as string
-            peppol_id: Recipient's Peppol participant ID (e.g., "0195:202312345A")
+            peppol_id: Recipient's Peppol participant ID (e.g., "0195:SGUEN202312345A")
 
         Returns:
             TransmissionResult with status and message_id
@@ -246,7 +246,7 @@ class StorecoveAdapter(APAdapterBase):
         Args:
             xml_payload: UBL 2.1 XML invoice or credit note
             peppol_id: Recipient's full Peppol participant ID
-                (e.g. "0195:202312345A" — the scheme is parsed, not
+                (e.g. "0195:SGUEN202312345A" — the scheme is parsed, not
                 hardcoded; a "0088:..." EAN id routes with 0088)
             document_type: the document's type ("INVOICE" or
                 "SALES_CREDIT_NOTE" — the InvoiceDocument.type_code

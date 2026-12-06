@@ -375,7 +375,14 @@ PDPA_ERASE_RATELIMIT_IP = "10/hour"  # noqa: S105 — a rate expression, not a s
 # RATELIMIT_IP_META_KEY=common.ratelimit.client_ip_from_trusted_proxy —
 # the entry YOUR proxy observed, never the client-supplied first element.
 # See docs/DEPLOYMENT.md §"Reverse-proxy rate limiting".
-RATELIMIT_IP_META_KEY = config("RATELIMIT_IP_META_KEY", default=None)
+# P106/F-0: `or None` normalizes the BLANK value to unset —
+# apps/backend/.env.example ships `RATELIMIT_IP_META_KEY=` as its
+# documented "UNSET (the default — blank)" form, but python-decouple
+# resolves that line to "" (not the default above), so a fresh .env
+# built from the example turned the keying knob on with an empty
+# dotted path and tripped the P101 default-keying gate. Blank now
+# means unset, exactly as the template documents.
+RATELIMIT_IP_META_KEY = config("RATELIMIT_IP_META_KEY", default=None) or None
 
 CACHES = {
     "default": {

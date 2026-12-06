@@ -7,9 +7,9 @@ Viewer role — can_view_contact_pii FALSE, the masked-read shot's actor).
 demo@ledgersg.sg is never touched (the e2e doctrine). Prints the org id +
 the two emails the capture script needs (stdout contract, one per line).
 """
+import datetime
 import os
 import sys
-import datetime
 
 import django
 
@@ -60,9 +60,8 @@ def main() -> None:
         user=viewer, org=org, role=viewer_role, accepted_at=datetime.datetime.now()
     )
     # the two contacts + the live EMAIL consent, through the service layer
-    from apps.core.services.pdpa_service import ConsentService
-
     from apps.core.models import Contact
+    from apps.core.services.pdpa_service import ConsentService
 
     persona = Contact.objects.create(
         org=org,

@@ -41,6 +41,12 @@ class XMLGeneratorService:
     # CreditNote namespace
     NAMESPACE_CREDIT_NOTE = "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"
 
+    # P106: the server-side profile pin (audit 2's H-02) — matches
+    # XMLMappingService.PROFILE_ID; duplicated deliberately so the
+    # generator depends on NO mapping-layer import (its contract is the
+    # XML shape, not the mapper's dict).
+    PROFILE_ID = "urn:peppol:bis:billing"
+
     def __init__(self):
         """Initialize the XML generator service."""
         pass
@@ -67,7 +73,12 @@ class XMLGeneratorService:
         # Document Header
         self._add_element(invoice, "UBLVersionID", mapped_data.get("ubl_version"))
         self._add_element(invoice, "CustomizationID", mapped_data.get("customization_id"))
-        self._add_element(invoice, "ProfileID", mapped_data.get("profile_id"))
+        # P106 (audit 2's H-02, the cheap half): the ProfileID is a
+        # SERVER-side pin, never the caller's dict — a hand-built
+        # mapped_data cannot downgrade the document to a non-PINT
+        # profile. The value matches XMLMappingService.PROFILE_ID by
+        # construction (the P95 identity repair).
+        self._add_element(invoice, "ProfileID", self.PROFILE_ID)
         self._add_element(invoice, "ID", mapped_data.get("document_id"))
         self._add_element(invoice, "IssueDate", mapped_data.get("issue_date"))
 
@@ -168,7 +179,7 @@ class XMLGeneratorService:
         # Document Header
         self._add_element(credit_note, "UBLVersionID", mapped_data.get("ubl_version"))
         self._add_element(credit_note, "CustomizationID", mapped_data.get("customization_id"))
-        self._add_element(credit_note, "ProfileID", mapped_data.get("profile_id"))
+        self._add_element(credit_note, "ProfileID", self.PROFILE_ID)
         self._add_element(credit_note, "ID", mapped_data.get("document_id"))
         self._add_element(credit_note, "IssueDate", mapped_data.get("issue_date"))
         if mapped_data.get("due_date"):

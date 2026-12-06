@@ -163,8 +163,15 @@ def test_f5_boxes_are_sgd_base_amounts(test_organisation, fx_fixture):
         f"RC output tax (36.00), not the document-currency gst_amount "
         f"(90.00) — got {boxes['box6']}"
     )
-    # Box 13 = total value of supplies, also in SGD
-    assert boxes["box13"] == "1750.00", f"Box 13 must be the SGD base — got {boxes['box13']}"
+    # Box 13 = total value of supplies, also in SGD.
+    # P106/M-01 correction: Box 13 is REVENUE — the reverse-charged
+    # PURCHASE's 400.00 no longer feeds it (an RC purchase is not
+    # revenue; the pre-P106 query included it). Only the USD invoice's
+    # 1,350.00 base appears.
+    assert boxes["box13"] == "1350.00", (
+        f"Box 13 must be the SGD base of the SUPPLIES only — the RC "
+        f"purchase is not revenue (audit 1's M-01) — got {boxes['box13']}"
+    )
 
 
 @pytest.mark.django_db

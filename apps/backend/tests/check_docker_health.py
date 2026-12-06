@@ -56,7 +56,20 @@ DOMAIN_OBJECTS_SQL = (
     "WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit')"
 )
 EXPECTED_DOMAIN_OBJECTS = 35
+# P106: the drift pair's other half — the policy count rides the same
+# probe (the §17/§17b RLS set; unchanged at v1.2.14 — the P106 batch
+# adds no tables and no policies).
+POLICIES_SQL = "SELECT count(*) FROM pg_policies"
+EXPECTED_POLICIES = 117
 BOTH_DATABASES = ("ledgersg_dev", "test_ledgersg_dev")
+
+# P106: the least-privilege serving posture, proven INSIDE the db
+# container — the ledgersg_app role connects (the exec itself is the
+# connection proof over the container's local socket) and is NOT a
+# superuser, so FORCE ROW LEVEL SECURITY applies to every query the
+# api/celery/beat containers issue (the P95/A05 doctrine, now a health
+# gate instead of a settings-time-only guard).
+APP_ROLE_POSTURE_SQL = "SELECT rolsuper FROM pg_roles WHERE rolname = current_user"
 
 
 @dataclass
@@ -135,7 +148,8 @@ def _api_health(url: str = API_URL) -> CheckResult:
 def _both_databases(client) -> CheckResult:
     """P98: the P62 both-databases doctrine, asserted INSIDE the db
     container — ledgersg_dev AND test_ledgersg_dev each carry the
-    SQL-First schema. A broken initdb chain (a re-init volume, a
+    SQL-First schema (P106: the domain-object count AND the policy
+    count — the drift pair). A broken initdb chain (a re-init volume, a
     half-applied bootstrap) surfaces here as an unhealthy stack instead
     of at the first pytest run on the host."""
     name = "both dev databases carry the SQL-First schema"
@@ -161,7 +175,65 @@ def _both_databases(client) -> CheckResult:
             detail = f"{db_name}: {count!r} domain objects "
             detail += f"(expected {EXPECTED_DOMAIN_OBJECTS})"
             return CheckResult(name, False, detail)
-    return CheckResult(name, True, f"both databases carry {EXPECTED_DOMAIN_OBJECTS} domain objects")
+        # P106: the policy count rides the same probe
+        try:
+            code, out = container.exec_run(
+                ["psql", "-U", "ledgersg", "-d", db_name, "-tAc", POLICIES_SQL]
+            )
+        except Exception as exc:
+            return CheckResult(name, False, f"{db_name} policies: {exc.__class__.__name__}")
+        if isinstance(out, (bytes, bytearray)):
+            text = (out or b"").decode(errors="replace")
+        else:
+            text = str(out or "")
+        policies = text.strip().split()[-1] if text.strip() else ""
+        if code != 0 or policies != str(EXPECTED_POLICIES):
+            detail = f"{db_name}: {policies!r} policies (expected {EXPECTED_POLICIES})"
+            return CheckResult(name, False, detail)
+    return CheckResult(
+        name,
+        True,
+        f"both databases carry {EXPECTED_DOMAIN_OBJECTS} domain objects / "
+        f"{EXPECTED_POLICIES} policies",
+    )
+
+
+def _app_role_posture(client) -> CheckResult:
+    """P106: the RLS-serving posture proven in-container — the
+    ledgersg_app role connects and is not a superuser (FORCE RLS
+    applies). The superuser (POSTGRES_USER) may exist for bootstrap,
+    but it never serves; a stack where the app role is superuser or
+    missing is NOT the RLS-proving environment."""
+    name = "the serving role is least-privilege (ledgersg_app, not superuser)"
+    try:
+        container = client.containers.get(DB_CONTAINER)
+    except Exception as exc:
+        return CheckResult(name, False, f"db not found ({exc.__class__.__name__})")
+    try:
+        code, out = container.exec_run(
+            ["psql", "-U", "ledgersg_app", "-d", "ledgersg_dev", "-tAc", APP_ROLE_POSTURE_SQL]
+        )
+    except Exception as exc:
+        return CheckResult(name, False, f"{exc.__class__.__name__}: {exc}")
+    if isinstance(out, (bytes, bytearray)):
+        text = (out or b"").decode(errors="replace")
+    else:
+        text = str(out or "")
+    answer = text.strip().split()[-1] if text.strip() else ""
+    if code != 0:
+        return CheckResult(
+            name,
+            False,
+            f"the ledgersg_app role cannot connect (psql exit {code}: {text.strip()[:60]!r})",
+        )
+    if answer not in ("f", "false"):
+        return CheckResult(
+            name,
+            False,
+            f"rolsuper={answer!r} — a superuser serving role makes FORCE RLS inert "
+            "(the P95/A05 posture; 03-app-role.sh provisions the least-privilege role)",
+        )
+    return CheckResult(name, True, "ledgersg_app connects; rolsuper=false (FORCE RLS applies)")
 
 
 def check_stack(client=None, api_url: str = API_URL) -> StackReport:
@@ -186,6 +258,7 @@ def check_stack(client=None, api_url: str = API_URL) -> StackReport:
     report.results.append(_container_state(client, CELERY_CONTAINER))
     report.results.append(_container_state(client, BEAT_CONTAINER))
     report.results.append(_both_databases(client))
+    report.results.append(_app_role_posture(client))
     report.results.append(_api_health(api_url))
     return report
 
@@ -195,17 +268,34 @@ class _FakeAttrs(dict):
 
 
 class FakeContainer:
-    def __init__(self, status: str, health: str | None, domain_objects: str | None = None):
+    def __init__(
+        self,
+        status: str,
+        health: str | None,
+        domain_objects: str | None = None,
+        policies: str | None = None,
+        app_role_superuser: str | None = None,
+    ):
         state: dict = {"Status": status}
         if health is not None:
             state["Health"] = {"Status": health}
         self.attrs = {"State": state}
         self.status = status
         self._domain_objects = domain_objects
+        self._policies = policies
+        self._app_role_superuser = app_role_superuser
 
     def exec_run(self, cmd):
-        # the psql both-databases probe — the fake answers with the
-        # seeded 35 (or a broken count when the test wants a failure)
+        # the probes dispatch on the SQL the real health check sends:
+        # the psql both-databases probes (the domain-object + the policy
+        # counts), the app-role posture probe (P106), and the legacy
+        # domain-objects answer for the pre-P106 fakes.
+        joined = " ".join(str(part) for part in cmd)
+        if "pg_policies" in joined:
+            return 0, ((self._policies if self._policies is not None else "117") + "\n").encode()
+        if "pg_roles" in joined:
+            answer = self._app_role_superuser if self._app_role_superuser is not None else "f"
+            return 0, (answer + "\n").encode()
         if self._domain_objects is None:
             return 0, b"35\n"
         return 0, (self._domain_objects + "\n").encode()
@@ -265,6 +355,56 @@ def self_test() -> bool:
         )
         return False
 
+    # P106: the app-role posture — a superuser serving role must fail the
+    # probe (FORCE RLS inert), a healthy least-privilege role passes it.
+    superuser_serving = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer("running", "healthy", app_role_superuser="t"),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(superuser_serving, api_url="http://127.0.0.1:9")
+    posture = [r for r in report.results if "least-privilege" in r.name]
+    if len(posture) != 1 or posture[0].ok is not False or "rolsuper" not in posture[0].detail:
+        print(
+            "self-test FAIL: a superuser serving role must fail the posture probe naming rolsuper"
+        )
+        return False
+    least_privilege = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer("running", "healthy", policies="117"),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(least_privilege, api_url="http://127.0.0.1:9")
+    posture = [r for r in report.results if "least-privilege" in r.name]
+    if len(posture) != 1 or posture[0].ok is not True:
+        print("self-test FAIL: the least-privilege serving role must pass the posture probe")
+        return False
+    policy_drift = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer("running", "healthy", policies="99"),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(policy_drift, api_url="http://127.0.0.1:9")
+    both = [r for r in report.results if "both dev databases" in r.name]
+    if len(both) != 1 or both[0].ok is not False or "99" not in both[0].detail:
+        print(
+            "self-test FAIL: a wrong policy count must fail the both-databases "
+            "check naming the count"
+        )
+        return False
+
     class _NoDaemon:
         def containers(self):  # pragma: no cover — never reached
             raise RuntimeError("no daemon")
@@ -291,7 +431,8 @@ def self_test() -> bool:
         return False
     print(
         "self-test PASS — the five-service sweep, the both-databases "
-        "probe, the exit mapping and the daemonless skip all behave"
+        "probe (objects + policies), the app-role posture probe, the "
+        "exit mapping and the daemonless skip all behave"
     )
     return True
 

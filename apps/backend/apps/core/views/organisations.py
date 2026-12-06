@@ -131,9 +131,10 @@ class OrganisationDetailView(APIView):
         org.is_active = False
         org.save()
 
-        return Response(
-            {"message": "Organisation deactivated successfully"}, status=status.HTTP_204_NO_CONTENT
-        )
+        # P106 (audit 1's L-02): a 204 response carries NO body —
+        # RFC 9110 §9.3.5; clients and proxies may drop or choke on a
+        # body-carrying 204. The deactivated state is the response.
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     def _get_org(self, org_id: str) -> Organisation:
         """Get organisation by ID or raise 404."""

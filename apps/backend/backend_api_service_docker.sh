@@ -9,23 +9,16 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.3.0 (P94 — the P93 rewrite made this file the compose
-#           wrapper it was named to be [the v1.0.0 file managed a
-#           bare-metal /opt/venv service without invoking docker once];
-#           P94 adds reinit [the down -v footgun made deliberate], db
-#           [the psql exec the docs teach], and env-overridable smoke
-#           credentials. P95 adds the .docker.env generator: `up`/`reinit`
-#           mint the required secrets (SECRET_KEY, the DB superuser
-#           bootstrap password, the redis password) into a git-ignored
-#           .docker.env and pass --env-file — the compose carries NO
-#           credential literal [A05], and the app role [ledgersg_app]
-#           serves the stack. P98 adds the AI-agent ergonomics pair:
-#           `seed` [the canonical demo substrate, bootstrapped through
-#           the published API port — no host-side venv needed] and
-#           `manage` [arbitrary manage.py commands inside the api
-#           container] — the turnkey path `up && seed && smoke`. The
-#           non-Docker serving path remains docs/DEPLOYMENT.md §12.1
-#           systemd/gunicorn.)
+# Version : 2.5.0 (P106 — the cloud-completion pair: the api port binds
+#           loopback by default with the LEDGERSG_DOCKER_API_BIND cloud
+#           knob [audit 1's L-04], and the API base URL is env-driven
+#           [LEDGERSG_API_URL] so seed/smoke/health drive a cloud host's
+#           published endpoint — an off-host agent operates the stack
+#           without editing this file. P95 added the .docker.env secrets
+#           generator + the least-privilege app role; P98 added the
+#           AI-agent ergonomics pair [seed + manage]; P104 added reinit
+#           + the verification pair [test + shell]. The non-Docker
+#           serving path remains docs/DEPLOYMENT.md §12.1 systemd/gunicorn.)
 # Last Updated: 2026-12-06
 # ============================================================================
 
@@ -39,8 +32,13 @@ SCRIPT_NAME="$(basename "$0")"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COMPOSE_FILE="$SCRIPT_DIR/docker-compose.yml"
 HEALTH_CHECK="$SCRIPT_DIR/tests/check_docker_health.py"
-API_URL="http://127.0.0.1:8000/api/v1/health/"
-SMOKE_LOGIN_URL="http://127.0.0.1:8000/api/v1/auth/login/"
+# P106: the API base URL is ENV-DRIVEN (LEDGERSG_API_URL, default the
+# compose-published loopback port) — `seed`/`smoke`/`health` drive the
+# PUBLISHED endpoint, so a cloud host (LEDGERSG_DOCKER_API_BIND=0.0.0.0)
+# or an off-host operator drives the stack without editing this file.
+API_BASE="${LEDGERSG_API_URL:-http://127.0.0.1:8000}"
+API_URL="${API_BASE}/api/v1/health/"
+SMOKE_LOGIN_URL="${API_BASE}/api/v1/auth/login/"
 # P94: the smoke credentials are ENV-OVERRIDABLE with the canonical demo
 # defaults (the bootstrap substrate; see scripts/bootstrap_demo_substrate.py)
 # — a container stack seeded with different credentials needs no script
@@ -121,8 +119,9 @@ stack_up() {
     log_info "services: db (ledgersg_dev + test_ledgersg_dev) · redis · api · celery · beat"
     compose_cmd up -d --wait
     log_success "the stack is up and healthy"
-    log_info "API:        http://127.0.0.1:8000/api/v1/"
+    log_info "API:        ${API_BASE}/api/v1/  (the published bind: ${LEDGERSG_DOCKER_API_BIND:-127.0.0.1} — set LEDGERSG_DOCKER_API_BIND=0.0.0.0 for a cloud host)"
     log_info "Health:     $API_URL"
+    log_info "Off-host:   export LEDGERSG_API_URL=http://<host>:8000 — seed/smoke/health drive that endpoint"
     log_info "PostgreSQL: localhost:5432 — the SERVING role is ledgersg_app"
     log_info "             (least-privilege, FORCE RLS applies; the superuser never serves — A05)"
     log_info "Redis:      localhost:6379 (authenticated — the password is in .docker.env)"
@@ -193,7 +192,9 @@ run_health() {
     if [[ -x "$SCRIPT_DIR/.venv/bin/python" ]]; then
         python_bin="$SCRIPT_DIR/.venv/bin/python"
     fi
-    "$python_bin" "$HEALTH_CHECK"
+    # P106: the probe target rides the env-driven API base (the --api-url
+    # flag the health check itself supports)
+    "$python_bin" "$HEALTH_CHECK" --api-url "$API_URL"
 }
 
 run_smoke() {
@@ -239,8 +240,10 @@ stack_seed() {
         exit 1
     fi
     # the bootstrap is idempotent HTTP (register-or-login, reuse-what-exists)
-    # and honours E2E_DEMO_EMAIL/E2E_DEMO_PASSWORD for non-default credentials
-    bash "$bootstrap" "http://127.0.0.1:8000"
+    # and honours E2E_DEMO_EMAIL/E2E_DEMO_PASSWORD for non-default credentials.
+    # P106: the target is the env-driven API base (a cloud host's published
+    # endpoint, or an off-host operator driving this stack's port).
+    bash "$bootstrap" "$API_BASE"
     log_success "the demo substrate is seeded — a login roundtrip now works:"
     log_info "verify with: $SCRIPT_NAME smoke"
 }
@@ -341,7 +344,7 @@ stack_shell() {
 
 show_help() {
     cat << EOF
-LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.4.0
+LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.5.0
 
 USAGE:
     $SCRIPT_NAME [COMMAND]
@@ -369,11 +372,20 @@ COMMANDS:
 
 THE AI-AGENT TURNKEY PATH (P98 + P104):
     $SCRIPT_NAME up && $SCRIPT_NAME seed && $SCRIPT_NAME smoke
-    → a fully-working, data-carrying API on :8000 that an agent (or the
+    → a fully-working, data-carrying API that an agent (or the
       web frontend) can drive — no host-side venv, no node_modules.
     $SCRIPT_NAME test
-    → the whole 1673-test backend gate, contained — the stack SERVES the
+    → the whole backend gate, contained — the stack SERVES the
       suite (02-test-db.sh's database), not just the API.
+
+THE CLOUD DEPLOYMENT (P106):
+    LEDGERSG_DOCKER_API_BIND=0.0.0.0 $SCRIPT_NAME up
+    → the api publishes :8000 on every interface (front it with TLS /
+      reverse proxy per DEPLOYMENT.md §12.2; the port itself is plain
+      HTTP; db/redis stay loopback-only).
+    LEDGERSG_API_URL=http://<cloud-host>:8000 $SCRIPT_NAME seed|smoke|health
+    → the agent-facing commands drive the PUBLISHED endpoint — operate
+      a remote stack without editing this file.
 
 CONTAINED SERVICES (frontend apps/web excluded — run it natively per DEPLOYMENT.md §9):
     db      postgres:16-alpine   ledgersg_dev + test_ledgersg_dev (the SQL-First

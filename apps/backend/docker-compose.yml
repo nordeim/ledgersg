@@ -106,7 +106,13 @@ services:
     environment:
       <<: *backend-env
     ports:
-      - "8000:8000"
+      # P106/L-04 (audit 1): the api port binds LOOPBACK by default — the
+      # pre-P106 shape published :8000 on every interface while db/redis
+      # were loopback-only. For a CLOUD host where agents drive the API
+      # from other machines, export LEDGERSG_DOCKER_API_BIND=0.0.0.0
+      # deliberately (and front it with TLS/reverse proxy per DEPLOYMENT
+      # §12.2 — the published port itself is plain HTTP).
+      - "${LEDGERSG_DOCKER_API_BIND:-127.0.0.1}:8000:8000"
     volumes:
       - .:/app
     depends_on:

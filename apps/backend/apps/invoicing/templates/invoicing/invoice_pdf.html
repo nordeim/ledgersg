@@ -96,10 +96,22 @@
     <div class="header">
         <div class="org-name">{{ org.name }}</div>
         <div class="document-type">
-            {% if document.document_type == 'SALES_INVOICE' and org.gst_registered %}
-                TAX INVOICE
+            {% comment %}
+            P106 (audit 1's L-03): an explicit human label for EVERY posting
+            document type — the pre-P106 else-arm rendered the raw enum
+            (SALES_DEBIT_NOTE) on a statutory document. IRAS labels: a
+            GST-registered supplier's issues carry TAX INVOICE / TAX CREDIT
+            NOTE / TAX DEBIT NOTE; the non-GST and purchase-side shapes
+            carry the plain label.
+            {% endcomment %}
+            {% if document.document_type == 'SALES_INVOICE' %}
+                {% if org.gst_registered %}TAX INVOICE{% else %}INVOICE{% endif %}
             {% elif document.document_type == 'SALES_CREDIT_NOTE' or document.document_type == 'PURCHASE_CREDIT_NOTE' %}
-                CREDIT NOTE
+                {% if org.gst_registered %}TAX CREDIT NOTE{% else %}CREDIT NOTE{% endif %}
+            {% elif document.document_type == 'SALES_DEBIT_NOTE' or document.document_type == 'PURCHASE_DEBIT_NOTE' %}
+                {% if org.gst_registered %}TAX DEBIT NOTE{% else %}DEBIT NOTE{% endif %}
+            {% elif document.document_type == 'PURCHASE_INVOICE' %}
+                INVOICE
             {% else %}
                 {{ document.document_type }}
             {% endif %}

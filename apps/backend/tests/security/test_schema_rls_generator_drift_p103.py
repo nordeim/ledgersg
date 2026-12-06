@@ -217,11 +217,11 @@ class TestActionVocabularySingleSource:
 
 
 def test_the_version_header_is_v11213(schema_sql):
-    """The file stamps v1.2.13 (the P104 batch — the changelog's newest
+    """The file stamps v1.2.14 (the P106 batch — the changelog's newest
     row wins, the P91 derived-version doctrine)."""
     header = re.search(r"Version:\s+([\d.]+)", schema_sql)
-    assert header and header.group(1) == "1.2.13", (
-        "the header must carry the changelog's latest version (v1.2.13)"
+    assert header and header.group(1) == "1.2.14", (
+        "the header must carry the changelog's latest version (v1.2.14)"
     )
     changelog_head = schema_sql.split("VERSION CHANGELOG")[1][:120]
-    assert "v1.2.13" in changelog_head, "the changelog's newest row must be v1.2.13"
+    assert "v1.2.14" in changelog_head, "the changelog's newest row must be v1.2.14"

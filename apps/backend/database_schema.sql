@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.13                                                      ║
+-- ║   Version:    1.2.14                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -186,8 +186,8 @@ CREATE TABLE core.organisation (
     gst_filing_frequency VARCHAR(15) NOT NULL DEFAULT 'QUARTERLY'
         CHECK (gst_filing_frequency IN ('monthly', 'quarterly', 'semi_annual', 'MONTHLY', 'QUARTERLY', 'SEMI_ANNUAL')),
 
-    -- InvoiceNow / Peppol Configuration
-    peppol_participant_id VARCHAR(64),                -- Peppol network identifier (e.g., 0195:202301234A)
+    -- InvoiceNow / Peppol Configuration (P106: the SGUEN-prefixed IMDA form)
+    peppol_participant_id VARCHAR(64),                -- Peppol network identifier (e.g., 0195:SGUEN202301234A)
     peppol_scheme_id    VARCHAR(10) DEFAULT '0195',   -- 0195 = Singapore UEN scheme
     invoicenow_enabled  BOOLEAN NOT NULL DEFAULT FALSE,
     invoicenow_ap_id    VARCHAR(100),                 -- Access Point provider identifier
@@ -1641,7 +1641,12 @@ CREATE TABLE audit.event_log (
     -- Change data
     old_data            JSONB,                             -- Before state (NULL for CREATE)
     new_data            JSONB,                             -- After state (NULL for DELETE)
-    changed_fields      TEXT[],                            -- Array of field names that changed
+    -- P106/H-05: the diff is structurally present on every row — the
+    -- append_event writer computes it from old/new (single-sided
+    -- payloads land '{}'), and the NOT NULL + default pair makes the
+    -- pre-P106 NULL class impossible (the trigger path always wrote
+    -- its own v_changed loop).
+    changed_fields      TEXT[] NOT NULL DEFAULT '{}',      -- Array of field names that changed
 
     -- Context
     ip_address          INET,
@@ -4207,6 +4212,9 @@ DECLARE
     v_src_schema text;
     v_src_table  text;
     v_src_id     uuid;
+    -- P106/H-05: the changed-field diff, the trigger's own semantics
+    v_changed TEXT[] := '{}';
+    v_key     TEXT;
 BEGIN
     IF p_entity_schema = 'core' AND p_entity_table = 'app_user' THEN
         -- The auth shape: LOGIN/LOGOUT only; entity_id = the acting user;
@@ -4303,12 +4311,28 @@ BEGIN
         END IF;
     END IF;
 
+    -- P106/H-05: compute the changed-field diff from the old/new
+    -- payloads — the audit.log_change trigger has always done this for
+    -- UPDATE rows; the append_event writer's INSERT omitted the column
+    -- entirely (and it had no default), so every service-level emission
+    -- landed changed_fields NULL: who-changed-what unrecoverable for
+    -- exactly the investigator-critical rows (the P105 session counted
+    -- 246 live NULL rows). Single-sided payloads (CREATE/DELETE shapes)
+    -- land '{}' — the trigger's own convention.
+    IF p_old_data IS NOT NULL AND p_new_data IS NOT NULL THEN
+        FOR v_key IN SELECT jsonb_object_keys(p_new_data) LOOP
+            IF p_old_data->v_key IS DISTINCT FROM p_new_data->v_key THEN
+                v_changed := array_append(v_changed, v_key);
+            END IF;
+        END LOOP;
+    END IF;
+
     INSERT INTO audit.event_log (
         org_id, user_id, action, entity_schema, entity_table, entity_id,
-        old_data, new_data, ip_address, user_agent, request_path
+        old_data, new_data, changed_fields, ip_address, user_agent, request_path
     ) VALUES (
         v_org_id, p_user_id, p_action, p_entity_schema, p_entity_table,
-        p_entity_id, p_old_data, p_new_data,
+        p_entity_id, p_old_data, p_new_data, v_changed,
         p_ip_address, left(p_user_agent, 500), left(p_request_path, 500)
     )
     RETURNING id INTO v_id;
@@ -4325,7 +4349,37 @@ the LOGIN/LOGOUT auth shape — never a caller-supplied parameter, never
 the tenant context. Direct INSERT by non-superuser roles is policy-denied
 (no INSERT policy); this function is the only write path for the runtime
 role, alongside the audit.log_change trigger.
+
+P106 (v1.2.14): the writer computes the changed-field diff from the
+old/new payloads (the trigger's own semantics) and lands it in
+changed_fields — the pre-P106 INSERT omitted the column, and the
+column carried no default, so every service-level emission landed
+changed_fields NULL.
 $doc$;
+
+
+-- ──────────────────────────────────────────────
+-- P106c. The audit-trail diff's existing-database upgrade path
+-- (fresh installs get the NOT NULL DEFAULT '{}' column inline in the
+-- CREATE TABLE above + the diff-computing append_event above; a
+-- v1.2.13 host re-runs THIS block — every statement idempotent: the
+-- backfill is a no-op on a second pass, SET DEFAULT re-sets the same
+-- default, SET NOT NULL on an already-NOT-NULL column succeeds, and
+-- CREATE OR REPLACE re-installs the same function body).
+-- ──────────────────────────────────────────────
+
+-- the backfill first: the pre-P106 NULL rows (the P105 session's live
+-- count: 246) become the honest empty diff — nothing was knowable for
+-- them, and '{}' is the column's own convention for "no diff".
+UPDATE audit.event_log
+   SET changed_fields = '{}'
+ WHERE changed_fields IS NULL;
+
+ALTER TABLE audit.event_log
+    ALTER COLUMN changed_fields SET DEFAULT '{}';
+
+ALTER TABLE audit.event_log
+    ALTER COLUMN changed_fields SET NOT NULL;
 
 
 -- ============================================================================
@@ -4816,6 +4870,22 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.14 (2026-12-06) — the P106 audit-trail diff batch
+-- ---------------------------------------------------------------------------
+-- The 2026-12-06 independent audit's H-05 (report 2) closed at the source:
+-- audit.append_event — the SECURITY DEFINER writer every service-level
+-- emission rides — now computes the changed-field diff from its old/new
+-- payloads (the audit.log_change trigger's own semantics; single-sided
+-- payloads land '{}') and lands it in changed_fields; the column gains
+-- DEFAULT '{}' NOT NULL (the P106c block backfills the pre-P106 NULL
+-- rows — the P105 session counted 246 — then sets the contract), so the
+-- NULL class is structurally impossible. No table or policy change: a
+-- fresh load lands the SAME 35 domain objects / 117 policies as
+-- v1.2.13. (The sprint's other schema-adjacent edits — the
+-- peppol_participant_id comment's SGUEN form — ride the same version.)
+--
+-- Applied as the in-place edits + the P106c idempotent block above.
+
 -- v1.2.13 (2026-12-06) — the P104 admin-unlock + breach-log batch
 -- ---------------------------------------------------------------------------
 -- The P103 forward register's items landed: (A) the admin unlock
@@ -5126,5 +5196,5 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.13 — PostgreSQL 16 Database Initialization                 ║
--- ╚══════════════════════════════════════════════════════════════════════════════╝
+-- ║  LedgerSG v1.2.14 — PostgreSQL 16 Database Initialization                 ║
+-- ╚════════════════════════════════════════════════════════════════════════════╝

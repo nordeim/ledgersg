@@ -127,7 +127,11 @@ class JournalEntryDetailSerializer(serializers.ModelSerializer):
         return {
             "total_debits": str(total_debits),
             "total_credits": str(total_credits),
-            "balanced": abs(total_debits - total_credits) < Decimal("0.0001"),
+            # P106 (audit 2's H-04): EXACT — the DB contract since
+            # v1.2.7/P96-A17 (journal.validate_balance: v_diff <> 0
+            # raises). The pre-P106 0.0001 tolerance advertised
+            # balanced:true for entries the DB rejects at COMMIT.
+            "balanced": total_debits == total_credits,
         }
 
     def get_source_document(self, obj: JournalEntry) -> dict:
@@ -179,11 +183,14 @@ class JournalEntryCreateSerializer(serializers.Serializer):
         total_debits = sum(Decimal(str(line.get("debit", 0))) for line in lines)
         total_credits = sum(Decimal(str(line.get("credit", 0))) for line in lines)
 
-        # P19/BE-D1: 0.0001 — the service and DB-trigger boundary
-        # (P13/B-13, database_schema.sql trg_journal_line_balance); the
-        # old 0.001 let a 0.0002..0.001 imbalance pass here then die in
-        # the service with a differently-shaped error.
-        if abs(total_debits - total_credits) > Decimal("0.0001"):
+        # P106 (audit 2's H-04): EXACT equality — the DB contract since
+        # v1.2.7/P96-A17 (trg defers to journal.validate_balance, which
+        # raises on v_diff <> 0; the service layer posts FX residue as an
+        # explicit 6990 rounding line so entries balance to the cent).
+        # The pre-P106 0.0001 tolerance (P19/BE-D1's shape) predates that
+        # contract: it waved a subquantum imbalance through validation
+        # and surfaced it as a 500-class COMMIT failure.
+        if total_debits != total_credits:
             raise serializers.ValidationError(
                 f"Debits ({total_debits}) must equal credits ({total_credits})."
             )

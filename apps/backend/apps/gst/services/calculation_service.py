@@ -286,8 +286,12 @@ class GSTCalculationService:
                     # Boxes 5/7/14 only, understating Box 8 by the full
                     # RC GST amount for an RC business.
                     boxes["box1"] += amount
-                    boxes["box13"] += amount
                     boxes["box6"] += gst_amount
+                    # P106/M-01: Box 13 is REVENUE — a reverse-charged
+                    # PURCHASE is not revenue and must not feed it. The
+                    # pre-P106 branch carried `box13 += amount` here, so a
+                    # period containing only an RC purchase reported
+                    # phantom revenue (the GL↔F5 invariant pins the tie-out).
 
         # Derived boxes — the DB CHECKs (chk_box4_total, chk_box8_net)
         # enforce these identities for anything above DRAFT status.
