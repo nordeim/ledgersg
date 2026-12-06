@@ -1,18 +1,43 @@
 """
 Authentication service for LedgerSG.
 
-Handles user registration, login, and token management.
+Handles user registration, login, and token management — plus the P101/A14
+account-security batch: the password-reset flow, the email-verification
+flow, and the login lockout gate.
 """
 
+import hashlib
+import logging
+import math
+import secrets
 from datetime import timedelta
 
 from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.mail import EmailMessage
 from django.db import transaction
+from django.db.models import F
+from django.template.loader import render_to_string
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.core.models import AppUser
+from apps.core.models import AppUser, EmailVerificationToken, PasswordResetToken
 from common.exceptions import ValidationError
+
+logger = logging.getLogger(__name__)
+
+# ── P101/A14 constants (the service seam — domain rules, not knobs: the
+# P100 numbering doctrine; the rate LIMITS are knobs, the LOCK POLICY is
+# the domain) ─────────────────────────────────────────────────────────
+#: five consecutive failures lock the account
+LOCKOUT_THRESHOLD = 5
+#: the lock's duration in minutes
+LOCKOUT_MINUTES = 15
+#: the reset token's TTL in minutes (the standard short window)
+RESET_TOKEN_MINUTES = 30
+#: the verification token's TTL in hours (a registration email may sit)
+VERIFY_TOKEN_HOURS = 24
 
 
 def register_user(email: str, password: str, full_name: str, phone: str = "") -> AppUser:
@@ -46,12 +71,27 @@ def register_user(email: str, password: str, full_name: str, phone: str = "") ->
             user.phone = phone
             user.save()
 
+    # P101/A14: registration mints the FIRST email-verification token —
+    # the soft-flag contract (the register response is unchanged; the
+    # flag surfaces on the user object). Delivery failure never blocks
+    # registration (the availability doctrine) — and never leaks
+    # anything: the register response is identical either way. The
+    # /auth/verify-email/ surface re-sends on demand.
+    _deliver_verification_email_calmly(user)
+
     return user
 
 
 def login_user(email: str, password: str) -> tuple[AppUser, dict]:
     """
     Authenticate user and generate JWT tokens.
+
+    P101/A14: the login carries the lockout gate — five consecutive failed
+    attempts lock the account for fifteen minutes (the typed
+    ``account_locked`` error carrying the remaining minutes); a success or
+    a lock expiry resets the window. The gate precedes the password check
+    (a locked account refuses even the CORRECT password — and the counter
+    does not accumulate while locked: the lock expiry IS the gate).
 
     Args:
         email: User email address
@@ -61,16 +101,57 @@ def login_user(email: str, password: str) -> tuple[AppUser, dict]:
         Tuple of (user, token_dict)
 
     Raises:
-        ValidationError: If credentials invalid
+        ValidationError: If credentials invalid or the account is locked
     """
+    now = timezone.now()
+
+    # The lockout state rides on the user row — an unknown email has no
+    # row to lock (the standard no-enumeration shape: same error either
+    # way).
+    user = AppUser.objects.filter(email=email.lower()).first()
+    if user is not None and user.locked_until is not None:
+        if user.locked_until > now:
+            minutes = max(1, math.ceil((user.locked_until - now).total_seconds() / 60))
+            raise ValidationError(
+                f"Account locked. Try again in {minutes} minutes.",
+                code="account_locked",
+            )
+        # A stale lock expired into a fresh window (the counter resets —
+        # a new lockout needs a fresh run of consecutive failures)
+        AppUser.objects.filter(pk=user.pk).update(failed_login_attempts=0, locked_until=None)
+        user.refresh_from_db()
+
     # Authenticate
-    user = authenticate(email=email.lower(), password=password)
+    auth_user = authenticate(email=email.lower(), password=password)
 
-    if not user:
-        raise ValidationError("Invalid email or password.")
+    if not auth_user:
+        if user is not None:
+            # The atomic F() increment is race-safe (two concurrent
+            # failures may both land — conservative direction only)
+            AppUser.objects.filter(pk=user.pk).update(
+                failed_login_attempts=F("failed_login_attempts") + 1
+            )
+            user.refresh_from_db()
+            if user.failed_login_attempts >= LOCKOUT_THRESHOLD:
+                AppUser.objects.filter(pk=user.pk).update(
+                    locked_until=now + timedelta(minutes=LOCKOUT_MINUTES)
+                )
+                _emit_account_audit(user, "ACCOUNT_LOCKED")
+                raise ValidationError(
+                    f"Account locked. Try again in {LOCKOUT_MINUTES} minutes.",
+                    code="account_locked",
+                )
+        raise ValidationError("Invalid email or password.", code="invalid_credentials")
 
+    user = auth_user
     if not user.is_active:
         raise ValidationError("Account is disabled.")
+
+    # A success resets the failure window (the counter is consecutive,
+    # not cumulative)
+    AppUser.objects.filter(pk=user.pk, failed_login_attempts__gt=0).update(
+        failed_login_attempts=0, locked_until=None
+    )
 
     # Generate tokens
     tokens = generate_tokens(user)
@@ -187,6 +268,10 @@ def change_password(user: AppUser, old_password: str, new_password: str) -> None
     change after a suspected compromise must not leave the attacker's
     sessions valid for up to 7 days.
 
+    P101: stamps ``password_changed_at`` — the column the reset flow
+    introduced, on the change path that predates it (the audit sweep's
+    find: the stamp was never written here either).
+
     Args:
         user: AppUser instance
         old_password: Current password
@@ -201,7 +286,18 @@ def change_password(user: AppUser, old_password: str, new_password: str) -> None
 
     # Set new password
     user.set_password(new_password)
-    user.save()
+    user.password_changed_at = timezone.now()
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    user.save(
+        update_fields=[
+            "password",
+            "password_changed_at",
+            "failed_login_attempts",
+            "locked_until",
+            "updated_at",
+        ]
+    )
 
     # Revoke all outstanding refresh tokens for this user
     _blacklist_all_user_tokens(user)
@@ -271,3 +367,299 @@ def _blacklist_all_user_tokens(user: AppUser) -> int:
         if created:
             revoked += 1
     return revoked
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# P101/A14 — the account-security flows (the plan's T2 seam)
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+def _hash_token(token: str) -> str:
+    """The at-rest form: sha256 hex of the single-use token (the P89 form)."""
+    return hashlib.sha256(token.encode("ascii")).hexdigest()
+
+
+def _emit_account_audit(user: AppUser, action: str) -> None:
+    """Emit the auth-shape audit row for an account-security event.
+
+    The P11 LOGIN/LOGOUT emission contract (schema v1.2.10 extends the
+    vocabulary with PASSWORD_RESET / EMAIL_VERIFIED / ACCOUNT_LOCKED on
+    the auth shape): the org is derived from the user's default
+    membership (NULL pre-org), the row is append-only through the
+    SECURITY DEFINER writer, and an emission failure is logged — never
+    raised into the caller's flow (the L-04 discipline).
+    """
+    from apps.core.models import AuditEventLog
+
+    try:
+        AuditEventLog.emit(
+            user_id=user.id,
+            action=action,
+            entity_schema="core",
+            entity_table="app_user",
+            entity_id=user.id,
+            new_data={"email": user.email},
+        )
+    except Exception:
+        logger.warning(
+            "account audit emission failed for %s user=%s",
+            action,
+            user.id,
+            exc_info=True,
+        )
+
+
+def _auth_link(path: str, token: str) -> str:
+    """The single-use link delivered by email (the web origin is the P89
+    INVITATION_WEB_URL knob — the one web-base setting the repo carries;
+    auth emails share the origin by design)."""
+    from django.conf import settings as django_settings
+
+    return f"{django_settings.INVITATION_WEB_URL}{path}?token={token}"
+
+
+def _deliver_reset_email(user: AppUser, token: str) -> None:
+    """Deliver the raw reset token by email ONLY (the P89 doctrine)."""
+    from django.conf import settings as django_settings
+
+    body = render_to_string(
+        "core/email/password_reset_email.txt",
+        {
+            "user_name": user.full_name,
+            "email": user.email,
+            "reset_link": _auth_link("/reset-password", token),
+            "expires_on": (timezone.now() + timedelta(minutes=RESET_TOKEN_MINUTES)).strftime(
+                "%d %b %Y %H:%M"
+            ),
+        },
+    )
+    message = EmailMessage(
+        subject="Reset your LedgerSG password",
+        body=body,
+        from_email=django_settings.DEFAULT_FROM_EMAIL,
+        to=[user.email],
+    )
+    message.send()
+
+
+def _deliver_verification_email(user: AppUser, token: str) -> None:
+    """Deliver the raw verification token by email ONLY (the P89 doctrine)."""
+    from django.conf import settings as django_settings
+
+    body = render_to_string(
+        "core/email/email_verification_email.txt",
+        {
+            "user_name": user.full_name,
+            "email": user.email,
+            "verify_link": _auth_link("/verify-email", token),
+            "expires_on": (timezone.now() + timedelta(hours=VERIFY_TOKEN_HOURS)).strftime(
+                "%d %b %Y %H:%M"
+            ),
+        },
+    )
+    message = EmailMessage(
+        subject="Confirm your LedgerSG email address",
+        body=body,
+        from_email=django_settings.DEFAULT_FROM_EMAIL,
+        to=[user.email],
+    )
+    message.send()
+
+
+def _deliver_verification_email_calmly(user: AppUser) -> None:
+    """Registration's delivery: logged, never blocking, never leaking.
+
+    A delivery failure must not fail registration (the availability
+    doctrine) — and must not leak anything either: the register response
+    is byte-identical whether the email landed or not.
+    """
+    try:
+        _mint_verification_token(user)
+    except Exception:
+        logger.warning(
+            "verification email delivery failed for user=%s",
+            user.id,
+            exc_info=True,
+        )
+
+
+def _mint_verification_token(user: AppUser) -> EmailVerificationToken:
+    """Mint the live verification token for a user (revoking the
+    outstanding predecessor — one live token per user)."""
+    EmailVerificationToken.objects.filter(
+        user=user, used_at__isnull=True, revoked_at__isnull=True
+    ).update(revoked_at=timezone.now())
+    token = secrets.token_urlsafe(32)
+    row = EmailVerificationToken.objects.create(
+        user=user,
+        token_hash=_hash_token(token),
+        expires_at=timezone.now() + timedelta(hours=VERIFY_TOKEN_HOURS),
+    )
+    _deliver_verification_email(user, token)
+    return row
+
+
+def request_password_reset(email: str) -> None:
+    """The always-calm reset request (no user enumeration).
+
+    Whether or not the email is registered, the caller answers the SAME
+    200. A registered, active user gets the single-use 30-minute token
+    by email (a fresh request revokes the outstanding predecessor — one
+    live token per user). Delivery failure is logged and swallowed: a
+    stranger's 200 and a delivery-failed 200 must stay indistinguishable
+    (the no-leak doctrine).
+    """
+    user = AppUser.objects.filter(email=email.lower(), is_active=True).first()
+    if user is None:
+        return
+    try:
+        PasswordResetToken.objects.filter(
+            user=user, used_at__isnull=True, revoked_at__isnull=True
+        ).update(revoked_at=timezone.now())
+        token = secrets.token_urlsafe(32)
+        PasswordResetToken.objects.create(
+            user=user,
+            token_hash=_hash_token(token),
+            expires_at=timezone.now() + timedelta(minutes=RESET_TOKEN_MINUTES),
+        )
+        _deliver_reset_email(user, token)
+    except Exception:
+        logger.warning(
+            "password reset delivery failed for user=%s",
+            user.id,
+            exc_info=True,
+        )
+
+
+def confirm_password_reset(token: str, new_password: str) -> AppUser:
+    """Confirm a password reset: single-use token, new password, the
+    full-session revocation, the lockout cleared, the audit row.
+
+    Raises:
+        ValidationError: token_not_found / token_revoked / token_used /
+            token_expired / password_policy
+    """
+    row = (
+        PasswordResetToken.objects.select_related("user")
+        .filter(token_hash=_hash_token(token))
+        .first()
+    )
+    if row is None:
+        raise ValidationError(
+            "No password reset matches this link",
+            code="token_not_found",
+        )
+    if row.revoked_at is not None:
+        raise ValidationError(
+            "This reset link was superseded by a newer request",
+            code="token_revoked",
+        )
+    if row.used_at is not None:
+        raise ValidationError(
+            "This reset link has already been used",
+            code="token_used",
+        )
+    if row.expires_at <= timezone.now():
+        raise ValidationError(
+            "This reset link has expired",
+            code="token_expired",
+        )
+
+    user = row.user
+
+    # The password policy WITH the user instance (the similarity
+    # validators compare against the user's own attributes)
+    try:
+        validate_password(new_password, user=user)
+    except DjangoValidationError as e:
+        raise ValidationError("; ".join(e.messages), code="password_policy") from e
+
+    with transaction.atomic():
+        user.set_password(new_password)
+        user.password_changed_at = timezone.now()
+        user.failed_login_attempts = 0
+        user.locked_until = None
+        user.save(
+            update_fields=[
+                "password",
+                "password_changed_at",
+                "failed_login_attempts",
+                "locked_until",
+                "updated_at",
+            ]
+        )
+        row.used_at = timezone.now()
+        row.save(update_fields=["used_at", "updated_at"])
+        # H-05: a reset after suspected compromise leaves no attacker
+        # session alive — every outstanding refresh token is revoked
+        _blacklist_all_user_tokens(user)
+
+    _emit_account_audit(user, "PASSWORD_RESET")
+    return user
+
+
+def request_email_verification(email: str) -> None:
+    """The always-calm verification (re)send (no user enumeration).
+
+    A registered, active, UNVERIFIED user gets the single-use 24-hour
+    token by email (a fresh request revokes the outstanding
+    predecessor). Verified users and strangers get the same calm 200
+    with nothing delivered.
+    """
+    user = AppUser.objects.filter(email=email.lower(), is_active=True).first()
+    if user is None or user.email_verified_at is not None:
+        return
+    try:
+        _mint_verification_token(user)
+    except Exception:
+        logger.warning(
+            "verification email delivery failed for user=%s",
+            user.id,
+            exc_info=True,
+        )
+
+
+def confirm_email_verification(token: str) -> AppUser:
+    """Confirm an email verification: single-use token, the verified
+    stamp, the audit row.
+
+    Raises:
+        ValidationError: token_not_found / token_revoked / token_used /
+            token_expired
+    """
+    row = (
+        EmailVerificationToken.objects.select_related("user")
+        .filter(token_hash=_hash_token(token))
+        .first()
+    )
+    if row is None:
+        raise ValidationError(
+            "No verification matches this link",
+            code="token_not_found",
+        )
+    if row.revoked_at is not None:
+        raise ValidationError(
+            "This verification link was superseded by a newer request",
+            code="token_revoked",
+        )
+    if row.used_at is not None:
+        raise ValidationError(
+            "This verification link has already been used",
+            code="token_used",
+        )
+    if row.expires_at <= timezone.now():
+        raise ValidationError(
+            "This verification link has expired",
+            code="token_expired",
+        )
+
+    user = row.user
+
+    with transaction.atomic():
+        user.email_verified_at = timezone.now()
+        user.save(update_fields=["email_verified_at", "updated_at"])
+        row.used_at = timezone.now()
+        row.save(update_fields=["used_at", "updated_at"])
+
+    _emit_account_audit(user, "EMAIL_VERIFIED")
+    return user

@@ -55,3 +55,35 @@ def register_ip(group: str, request: HttpRequest) -> str:
     budget. Production posture (5/hour) is unchanged.
     """
     return settings.REGISTER_RATELIMIT_IP
+
+
+def password_reset_ip(group: str, request: HttpRequest) -> str:
+    """Per-IP password-reset request rate (P101 settings knob; default
+    5/hour).
+
+    The reset REQUEST is the email-flood vector (a stranger's request
+    mints nothing — the always-calm contract — but a registered user's
+    request DOES deliver an email). Production keeps the tight 5/hour
+    budget; development raises it for the local e2e suite (the new
+    password-reset spec requests a reset per run).
+    """
+    return settings.PASSWORD_RESET_RATELIMIT_IP
+
+
+def password_reset_confirm_ip(group: str, request: HttpRequest) -> str:
+    """Per-IP password-reset confirm rate (P101 settings knob; default
+    10/hour).
+
+    The confirm surface is a 256-bit single-use token — brute force is
+    computationally infeasible; the limit is defense in depth (and the
+    typed-error surface's own flood guard). Development raises it for
+    the e2e suite (the replay/revocation assertions confirm repeatedly).
+    """
+    return settings.PASSWORD_RESET_CONFIRM_RATELIMIT_IP
+
+
+def verify_email_ip(group: str, request: HttpRequest) -> str:
+    """Per-IP email-verification rate (P101 settings knob; default 5/hour —
+    shared by the request and confirm surfaces; the confirm is the rarer
+    leg of the pair)."""
+    return settings.VERIFY_EMAIL_RATELIMIT_IP

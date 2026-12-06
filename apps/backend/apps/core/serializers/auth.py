@@ -46,12 +46,22 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
-    """Serializer for user profile."""
+    """Serializer for user profile.
+
+    P101/A14: ``email_verified`` derives from ``email_verified_at`` (the
+    soft-flag contract — ADDITIVE value only; every consumer that ignores
+    it is unaffected).
+    """
+
+    email_verified = serializers.SerializerMethodField()
 
     class Meta:
         model = AppUser
-        fields = ["id", "email", "full_name", "phone", "created_at"]
+        fields = ["id", "email", "full_name", "phone", "created_at", "email_verified"]
         read_only_fields = ["id", "email", "created_at"]
+
+    def get_email_verified(self, obj: AppUser) -> bool:
+        return obj.email_verified_at is not None
 
 
 class ChangePasswordSerializer(serializers.Serializer):
@@ -66,3 +76,41 @@ class ChangePasswordSerializer(serializers.Serializer):
         except ValidationError as e:
             raise serializers.ValidationError(e.messages) from e
         return value
+
+
+# ── P101/A14: the account-security surfaces ─────────────────────────────────
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    """The always-calm reset request (the response carries nothing about
+    whether the email is registered — no user enumeration)."""
+
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    """The single-use reset confirmation."""
+
+    token = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True, min_length=12)
+
+    def validate_new_password(self, value):
+        # the user-level policy (similarity validators) re-runs in the
+        # service WITH the user instance; this is the shape-level gate
+        try:
+            validate_password(value)
+        except ValidationError as e:
+            raise serializers.ValidationError(e.messages) from e
+        return value
+
+
+class VerifyEmailRequestSerializer(serializers.Serializer):
+    """The always-calm verification (re)send."""
+
+    email = serializers.EmailField()
+
+
+class VerifyEmailConfirmSerializer(serializers.Serializer):
+    """The single-use verification confirmation."""
+
+    token = serializers.CharField(write_only=True)

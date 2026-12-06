@@ -155,6 +155,16 @@ REFRESH_RATELIMIT_IP = "240/minute"
 # spec off /register). Production posture in base is unchanged (5/hour).
 REGISTER_RATELIMIT_IP = "120/hour"
 
+# P101/A14: raise the account-security budgets for the local e2e suite —
+# the new password-reset spec registers a throwaway user, requests a
+# reset, confirms, replays the token (refused), re-confirms on the
+# superseding token, and walks the lockout journey per run. Production
+# posture in base is unchanged (5/hour reset, 10/hour confirm, 5/hour
+# verify).
+PASSWORD_RESET_RATELIMIT_IP = "120/hour"  # noqa: S105 — a rate expression, not a secret
+PASSWORD_RESET_CONFIRM_RATELIMIT_IP = "240/hour"  # noqa: S105 — a rate expression, not a secret
+VERIFY_EMAIL_RATELIMIT_IP = "120/hour"
+
 REST_FRAMEWORK = {
     **REST_FRAMEWORK,
     "DEFAULT_THROTTLE_RATES": {

@@ -54,7 +54,17 @@ export default function LoginPage() {
       if (err instanceof ApiError) {
         switch (err.status) {
           case 401:
-            setError("Invalid email or password. Please try again.");
+            // P101/A14: the lockout notice is user-actionable — it must
+            // NOT be masked as a generic wrong-password (a locked user
+            // who sees "invalid password" keeps failing and stays
+            // locked). The backend's account_locked message carries the
+            // remaining minutes; every other 401 keeps the normalized
+            // no-leak copy.
+            setError(
+              /account locked/i.test(err.message)
+                ? err.message
+                : "Invalid email or password. Please try again."
+            );
             break;
           case 429:
             setError("Too many login attempts. Please wait and try again later.");
@@ -163,11 +173,18 @@ export default function LoginPage() {
               )}
             </Button>
 
-            <div className="flex items-center justify-end text-sm">
-              {/* P10/H-2: "Forgot password?" removed truthfully — no reset
-                  endpoint exists in the backend yet (registered debt:
-                  needs an email-delivery design decision). "Create
-                  account" routes to the register page. */}
+            <div className="flex items-center justify-between text-sm">
+              {/* P101/A14: "Forgot password?" RESTORED — the reset
+                  endpoint is backend-real now (P10/H-2 removed the link
+                  truthfully when no reset flow existed; the P89
+                  email-token pattern + the P101 account-security batch
+                  close the registered debt). */}
+              <Link
+                href="/forgot-password"
+                className="text-accent-primary hover:text-accent-primary-dim underline-offset-4 hover:underline"
+              >
+                Forgot password?
+              </Link>
               <Link
                 href="/register"
                 className="text-accent-primary hover:text-accent-primary-dim underline-offset-4 hover:underline"

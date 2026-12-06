@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.9                                                        ║
+-- ║   Version:    1.2.10                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -293,7 +293,14 @@ CREATE TABLE core.app_user (
     password_changed_at TIMESTAMPTZ,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    deleted_at          TIMESTAMPTZ
+    deleted_at          TIMESTAMPTZ,
+    -- P101/A14 (v1.2.10): the account-security state — the lockout pair
+    -- (the consecutive-failure counter and the lock expiry the login
+    -- gate consults) and the email-verification stamp (NULL until the
+    -- user proves control of the mailbox via the verification token).
+    failed_login_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until         TIMESTAMPTZ,
+    email_verified_at    TIMESTAMPTZ
 );
 
 COMMENT ON TABLE core.app_user
@@ -302,6 +309,18 @@ COMMENT ON TABLE core.app_user
 CREATE TRIGGER trg_app_user_updated_at
     BEFORE UPDATE ON core.app_user
     FOR EACH ROW EXECUTE FUNCTION core.set_updated_at();
+
+-- ──────────────────────────────────────────────
+-- P101/A14 (v1.2.10): the existing-database upgrade path for the three
+-- account-security columns (fresh installs get them inline in the
+-- CREATE TABLE above). Idempotent by ADD COLUMN IF NOT EXISTS.
+-- ──────────────────────────────────────────────
+ALTER TABLE core.app_user
+    ADD COLUMN IF NOT EXISTS failed_login_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE core.app_user
+    ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ;
+ALTER TABLE core.app_user
+    ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
 
 
 -- ──────────────────────────────────────────────
@@ -1587,10 +1606,14 @@ CREATE TABLE audit.event_log (
 
     -- What happened
     action              VARCHAR(30) NOT NULL
-        CHECK (action IN (
+        CONSTRAINT chk_event_log_action CHECK (action IN (
             'CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'VOID',
             'REVERSE', 'FILE', 'SEND', 'RECONCILE', 'LOGIN',
-            'LOGOUT', 'EXPORT', 'IMPORT', 'SETTINGS_CHANGE'
+            'LOGOUT', 'EXPORT', 'IMPORT', 'SETTINGS_CHANGE',
+            -- P101/A14 (v1.2.10): the account-security vocabulary — the
+            -- auth-shape rows audit.append_event admits on core.app_user
+            -- (the P11 LOGIN/LOGOUT precedent, additive).
+            'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED'
         )),
     entity_schema       VARCHAR(30) NOT NULL,              -- 'invoicing', 'journal', 'gst', etc.
     entity_table        VARCHAR(50) NOT NULL,              -- 'document', 'entry', 'return', etc.
@@ -4191,8 +4214,8 @@ BEGIN
             RAISE EXCEPTION 'audit append: the auth shape requires the acting user'
                 USING ERRCODE = '42501';
         END IF;
-        IF p_action NOT IN ('LOGIN', 'LOGOUT') THEN
-            RAISE EXCEPTION 'audit append: the core.app_user shape is the LOGIN/LOGOUT auth row only'
+        IF p_action NOT IN ('LOGIN', 'LOGOUT', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED') THEN
+            RAISE EXCEPTION 'audit append: the core.app_user shape is the auth-shape vocabulary only (LOGIN/LOGOUT/PASSWORD_RESET/EMAIL_VERIFIED/ACCOUNT_LOCKED)'
                 USING ERRCODE = '42501';
         END IF;
         IF p_entity_id IS DISTINCT FROM p_user_id THEN
@@ -4382,8 +4405,170 @@ CREATE POLICY rls_delete_email_invitation ON core.email_invitation
     FOR DELETE USING (org_id = core.current_org_id());
 
 -- ============================================================================
+-- P101/A14 (v1.2.10) — THE ACCOUNT-SECURITY TABLES
+-- ============================================================================
+-- The A14 remediation's capability rows, the P89 email_invitation shape
+-- exactly: the single-use token stored as its sha256 hex (the raw token
+-- is delivered by email ONLY — never in any API payload), a short TTL,
+-- a one-live-token-per-user partial unique index (a fresh request
+-- REVOKES the outstanding row first — the service seam; the index
+-- backstops the race), and §17-pattern RLS scoped to the AUTH namespace
+-- (the request/confirm surfaces run AllowAny with no org context — the
+-- NULL-context reads and writes; the tenant context never touches these
+-- rows, so a tenant-scoped session can neither read nor forge a token).
+-- No DELETE policy: rows live as security records (used/revoked stamps
+-- are the lifecycle; the P89 doctrine).
+--
+-- The standing gates: apps/backend/tests/security/test_account_security_p101.py.
+
+-- ──────────────────────────────────────────────
+-- P101a. The password-reset capability
+-- ──────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS core.password_reset_token (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id      UUID NOT NULL REFERENCES core.app_user(id) ON DELETE CASCADE,
+    token_hash   CHAR(64) NOT NULL UNIQUE,             -- sha256 hex of the single-use token
+    expires_at   TIMESTAMPTZ NOT NULL,                 -- request time + 30 minutes (the service constant)
+    used_at      TIMESTAMPTZ,                          -- the single-use stamp
+    revoked_at   TIMESTAMPTZ,                          -- superseded by a fresher request
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- one LIVE token per user while unused + unrevoked; a fresh request
+-- revokes the predecessor at the service seam, the index backstops races
+CREATE UNIQUE INDEX IF NOT EXISTS uq_password_reset_live
+    ON core.password_reset_token(user_id)
+    WHERE used_at IS NULL AND revoked_at IS NULL;
+
+COMMENT ON TABLE core.password_reset_token
+    IS 'Password-reset capability rows (P101/A14): the sha256 token hash, the 30-minute TTL, the single-use stamp — the raw token is delivered by email only; a successful confirm revokes every outstanding refresh token (the H-05 doctrine).';
+
+-- §17-pattern RLS: enable + force (idempotent)
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'core' AND c.relname = 'password_reset_token'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE core.password_reset_token ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE core.password_reset_token FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§20: RLS enabled on core.password_reset_token';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_password_reset_token ON core.password_reset_token;
+DROP POLICY IF EXISTS rls_insert_password_reset_token ON core.password_reset_token;
+DROP POLICY IF EXISTS rls_update_password_reset_token ON core.password_reset_token;
+
+CREATE POLICY rls_select_password_reset_token ON core.password_reset_token
+    FOR SELECT USING (
+        core.current_org_id() IS NULL               -- the auth-namespace claim read
+        OR core.current_user_id() = user_id        -- the owner's own row
+    );
+CREATE POLICY rls_insert_password_reset_token ON core.password_reset_token
+    FOR INSERT WITH CHECK (core.current_org_id() IS NULL);
+CREATE POLICY rls_update_password_reset_token ON core.password_reset_token
+    FOR UPDATE USING (core.current_org_id() IS NULL);
+-- no DELETE policy — the residue doctrine (records, not rows, are the lifecycle)
+
+-- ──────────────────────────────────────────────
+-- P101b. The email-verification capability
+-- ──────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS core.email_verification_token (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id      UUID NOT NULL REFERENCES core.app_user(id) ON DELETE CASCADE,
+    token_hash   CHAR(64) NOT NULL UNIQUE,             -- sha256 hex of the single-use token
+    expires_at   TIMESTAMPTZ NOT NULL,                 -- request time + 24 hours (the service constant)
+    used_at      TIMESTAMPTZ,                          -- the single-use stamp
+    revoked_at   TIMESTAMPTZ,                          -- superseded by a fresher request
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- one LIVE verification token per user while unused + unrevoked
+CREATE UNIQUE INDEX IF NOT EXISTS uq_email_verification_live
+    ON core.email_verification_token(user_id)
+    WHERE used_at IS NULL AND revoked_at IS NULL;
+
+COMMENT ON TABLE core.email_verification_token
+    IS 'Email-verification capability rows (P101/A14): the sha256 token hash, the 24-hour TTL, the single-use stamp — the raw token is delivered by email only; registration mints the first, the confirm stamps core.app_user.email_verified_at (the soft-flag contract).';
+
+-- §17-pattern RLS: enable + force (idempotent)
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'core' AND c.relname = 'email_verification_token'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE core.email_verification_token ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE core.email_verification_token FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§20: RLS enabled on core.email_verification_token';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_email_verification_token ON core.email_verification_token;
+DROP POLICY IF EXISTS rls_insert_email_verification_token ON core.email_verification_token;
+DROP POLICY IF EXISTS rls_update_email_verification_token ON core.email_verification_token;
+
+CREATE POLICY rls_select_email_verification_token ON core.email_verification_token
+    FOR SELECT USING (
+        core.current_org_id() IS NULL               -- the auth-namespace claim read
+        OR core.current_user_id() = user_id         -- the owner's own row
+    );
+CREATE POLICY rls_insert_email_verification_token ON core.email_verification_token
+    FOR INSERT WITH CHECK (core.current_org_id() IS NULL);
+CREATE POLICY rls_update_email_verification_token ON core.email_verification_token
+    FOR UPDATE USING (core.current_org_id() IS NULL);
+-- no DELETE policy — the residue doctrine
+
+-- ──────────────────────────────────────────────
+-- P101c. The audit action vocabulary's existing-database upgrade path
+-- (fresh installs get the extended CHECK inline in the CREATE TABLE
+-- above; the pre-v1.2.10 database carries the unnamed constraint the
+-- DDL engine generated, so the drop list covers both shapes).
+-- ──────────────────────────────────────────────
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS event_log_action_check;
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS chk_event_log_action;
+ALTER TABLE audit.event_log
+    ADD CONSTRAINT chk_event_log_action CHECK (action IN (
+        'CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'VOID',
+        'REVERSE', 'FILE', 'SEND', 'RECONCILE', 'LOGIN',
+        'LOGOUT', 'EXPORT', 'IMPORT', 'SETTINGS_CHANGE',
+        'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED'
+    ));
+
+-- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.10 (2026-12-06) — the P101 account-security batch
+-- ---------------------------------------------------------------------------
+-- A14 (the independent audit's account-security gaps) remediated:
+-- core.app_user gains failed_login_attempts / locked_until (the lockout
+-- pair: five consecutive failed logins lock the account for fifteen
+-- minutes — the typed account_locked error; a success or a lock expiry
+-- resets the window) and email_verified_at (the soft-flag contract —
+-- login and register-returns-tokens are unchanged; the flag surfaces on
+-- every user object). core.password_reset_token + core.email_verification_token
+-- land as the P89 email_invitation shape (the sha256-hashed single-use
+-- capability, the raw token delivered by email ONLY, 30-minute/24-hour
+-- TTLs, one live token per user). The audit action vocabulary admits
+-- PASSWORD_RESET / EMAIL_VERIFIED / ACCOUNT_LOCKED on the append_event
+-- auth shape (the P11 LOGIN/LOGOUT precedent). The always-calm reset
+-- request (identical 200 for registered and unregistered emails — no
+-- user enumeration); the confirm revokes every outstanding refresh
+-- token (H-05) and clears the lockout state. The rate-limit keying:
+-- RATELIMIT_IP_META_KEY documented with the trusted-proxy resolver
+-- (the RIGHTMOST XFF entry — never the client-supplied first element);
+-- the default stays REMOTE_ADDR (spoof-resistant).
+-- -------------------------------------------------------------------------
 
 -- v1.2.9 (2026-12-06) — the P100 number-at-approval batch
 -- ---------------------------------------------------------------------------

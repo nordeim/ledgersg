@@ -164,8 +164,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // registration form and closed the self-serve loop (P10/H-2)).
       if (typeof window !== 'undefined') {
         const currentPath = window.location.pathname;
+        // P101/A14: the account-security surfaces join the public set —
+        // the reset REQUEST, the reset CONFIRM (the emailed link's
+        // landing page) and the verification landing page are all BY
+        // DESIGN reachable without a session (the token is the
+        // capability; the login page redirects would close the
+        // self-service recovery loop the A14 batch exists to open).
         const onPublicAuthPage =
-          currentPath.includes('/login') || currentPath.includes('/register');
+          currentPath.includes('/login') ||
+          currentPath.includes('/register') ||
+          currentPath.includes('/forgot-password') ||
+          currentPath.includes('/reset-password') ||
+          currentPath.includes('/verify-email');
         if (!onPublicAuthPage) {
           const returnUrl = currentPath !== '/' ? `?redirect=${encodeURIComponent(currentPath)}` : '';
           router.push(`/login${returnUrl}`);

@@ -139,7 +139,7 @@ describe("RegisterPage submit", () => {
   });
 });
 
-describe("LoginPage link truth (P10/H-2)", () => {
+describe("LoginPage link truth (P10/H-2, updated P101/A14)", () => {
   it("links Create account to the register route", () => {
     render(<LoginPage />);
 
@@ -147,11 +147,14 @@ describe("LoginPage link truth (P10/H-2)", () => {
     expect(create).toHaveAttribute("href", "/register");
   });
 
-  it("no longer renders the dead Forgot password link (no backend endpoint exists)", () => {
+  it("renders the RESTORED Forgot password link (P101 shipped the reset flow)", () => {
     render(<LoginPage />);
 
-    expect(
-      screen.queryByRole("link", { name: /forgot password/i })
-    ).toBeNull();
+    // The pin-share: P10/H-2 removed the link truthfully while no reset
+    // endpoint existed; the P101 account-security batch ships the flow
+    // (always-calm request + single-use confirm), so the link returns —
+    // the same fixture's truthfulness intent, the new truth.
+    const forgot = screen.getByRole("link", { name: /forgot password\?/i });
+    expect(forgot).toHaveAttribute("href", "/forgot-password");
   });
 });

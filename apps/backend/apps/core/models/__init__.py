@@ -3,6 +3,7 @@ Core models - Organisation, Users, Roles, Fiscal, Banking, Audit
 """
 
 from .account import Account
+from .account_security import EmailVerificationToken, PasswordResetToken
 from .account_sub_type import AccountSubType
 from .account_type import AccountType
 from .app_user import AppUser
@@ -35,6 +36,8 @@ __all__ = [
     "Role",
     "UserOrganisation",
     "EmailInvitation",
+    "PasswordResetToken",
+    "EmailVerificationToken",
     "FiscalYear",
     "FiscalPeriod",
     "TaxCode",

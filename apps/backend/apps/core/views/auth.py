@@ -13,8 +13,12 @@ from apps.core.permissions import IsAuthenticatedOrOptions
 from apps.core.serializers.auth import (
     ChangePasswordSerializer,
     LoginSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     RegisterSerializer,
     UserProfileSerializer,
+    VerifyEmailConfirmSerializer,
+    VerifyEmailRequestSerializer,
 )
 from apps.core.services import auth_service
 from apps.core.views._refresh_cookie import (
@@ -389,5 +393,145 @@ def set_default_org_view(request: Request) -> Response:
                 "id": str(user_org.org.id),
                 "name": user_org.org.name,
             },
+        }
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# P101/A14 — the account-security surfaces (AllowAny, the auth namespace)
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@ratelimit(key="ip", rate="config.ratelimits.password_reset_ip", block=True)
+def password_reset_request_view(request: Request) -> Response:
+    """Request a password reset (the always-calm surface).
+
+    POST /api/v1/auth/password-reset/  {"email": "user@example.com"}
+
+    The response is the SAME 200 whether or not the email is registered
+    (no user enumeration): a registered, active user gets the single-use
+    30-minute token by email — the raw token is delivered by email ONLY,
+    never in any API payload. A fresh request revokes the outstanding
+    predecessor (one live token per user).
+
+    Rate limit: 5/hour per IP (settings knob
+    PASSWORD_RESET_RATELIMIT_IP — the anti email-flood budget;
+    development raises it for the local e2e suite).
+    """
+    serializer = PasswordResetRequestSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    auth_service.request_password_reset(serializer.validated_data["email"])
+
+    return Response(
+        {"message": ("If that email is registered, a password reset link has been sent")}
+    )
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@ratelimit(key="ip", rate="config.ratelimits.password_reset_confirm_ip", block=True)
+def password_reset_confirm_view(request: Request) -> Response:
+    """Confirm a password reset (the single-use token surface).
+
+    POST /api/v1/auth/password-reset/confirm/  {"token": "...", "new_password": "..."}
+
+    The token is single-use and expires 30 minutes after its request; a
+    replay is refused with the typed ``token_used`` error. A successful
+    confirm changes the password, stamps ``password_changed_at``, revokes
+    EVERY outstanding refresh token (the H-05 doctrine — a reset after
+    suspected compromise leaves no attacker session alive), clears any
+    account lockout, and lands the ``PASSWORD_RESET`` audit row.
+
+    Rate limit: 10/hour per IP (PASSWORD_RESET_CONFIRM_RATELIMIT_IP — the
+    brute-force budget on a 256-bit token; defense in depth).
+    """
+    serializer = PasswordResetConfirmSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    try:
+        user = auth_service.confirm_password_reset(
+            token=serializer.validated_data["token"],
+            new_password=serializer.validated_data["new_password"],
+        )
+    except ValidationError as e:
+        return Response(
+            {"error": {"code": e.code, "message": e.message}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    return Response(
+        {
+            "message": "Password reset successfully",
+            "email": user.email,
+        }
+    )
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@ratelimit(key="ip", rate="config.ratelimits.verify_email_ip", block=True)
+def verify_email_request_view(request: Request) -> Response:
+    """(Re)send the email-verification link (the always-calm surface).
+
+    POST /api/v1/auth/verify-email/  {"email": "user@example.com"}
+
+    The response is the SAME 200 whether or not the email is registered
+    (and whether the user is already verified — nothing is delivered for
+    a verified user or a stranger). A registered, active, UNVERIFIED
+    user gets the single-use 24-hour token by email.
+
+    Rate limit: 5/hour per IP (VERIFY_EMAIL_RATELIMIT_IP).
+    """
+    serializer = VerifyEmailRequestSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    auth_service.request_email_verification(serializer.validated_data["email"])
+
+    return Response(
+        {
+            "message": (
+                "If that email is registered and unverified, a verification link has been sent"
+            )
+        }
+    )
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@ratelimit(key="ip", rate="config.ratelimits.verify_email_ip", block=True)
+def verify_email_confirm_view(request: Request) -> Response:
+    """Confirm an email verification (the single-use token surface).
+
+    POST /api/v1/auth/verify-email/confirm/  {"token": "..."}
+
+    The token is single-use and expires 24 hours after its request. A
+    successful confirm stamps ``email_verified_at`` (the soft-flag
+    contract: login and register-returns-tokens are unchanged — the
+    flag surfaces on every user object) and lands the
+    ``EMAIL_VERIFIED`` audit row.
+
+    Rate limit: 5/hour per IP (VERIFY_EMAIL_RATELIMIT_IP — shared with
+    the request surface; the confirm is the rarer leg).
+    """
+    serializer = VerifyEmailConfirmSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    try:
+        user = auth_service.confirm_email_verification(
+            token=serializer.validated_data["token"],
+        )
+    except ValidationError as e:
+        return Response(
+            {"error": {"code": e.code, "message": e.message}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    return Response(
+        {
+            "message": "Email verified successfully",
+            "email": user.email,
         }
     )

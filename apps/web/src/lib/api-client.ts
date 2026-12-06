@@ -410,6 +410,13 @@ export const endpoints = {
     refresh: "/api/v1/auth/refresh/",
     me: "/api/v1/auth/me/",
     changePassword: "/api/v1/auth/change-password/",
+    // P101/A14: the account-security surfaces — the always-calm reset
+    // request (identical 200 for registered and unregistered emails), the
+    // single-use confirm, and the email-verification pair.
+    passwordReset: "/api/v1/auth/password-reset/",
+    passwordResetConfirm: "/api/v1/auth/password-reset/confirm/",
+    verifyEmail: "/api/v1/auth/verify-email/",
+    verifyEmailConfirm: "/api/v1/auth/verify-email/confirm/",
     // P10/M-3: the org switcher persists the chosen org (the backend flips
     // is_default) so the choice survives reloads and devices.
     setDefault: "/api/v1/auth/set-default-org/",

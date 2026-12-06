@@ -1,0 +1,15 @@
+Hello {{ user_name }},
+
+Welcome to LedgerSG — please confirm the email address on your account
+({{ email }}).
+
+Confirming takes one click on this single-use link:
+
+{% autoescape off %}{{ verify_link }}{% endautoescape %}
+
+The link expires on {{ expires_on }}. It can only be used once.
+
+If you did not create a LedgerSG account, you can ignore this email —
+no account exists until you set a password on it.
+
+— LedgerSG

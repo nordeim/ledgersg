@@ -347,6 +347,28 @@ REFRESH_RATELIMIT_IP = "20/minute"
 # Production keeps 5/hour.
 REGISTER_RATELIMIT_IP = "5/hour"
 
+# P101/A14 — the account-security surfaces' rate knobs (the same pattern).
+# The reset REQUEST is the email-flood vector (production 5/hour); the
+# CONFIRM is the brute-force surface on a 256-bit token (production
+# 10/hour, defense in depth); the email-verification pair shares 5/hour.
+# Development raises all three for the local e2e budget (development.py).
+PASSWORD_RESET_RATELIMIT_IP = "5/hour"  # noqa: S105 — a rate expression, not a secret
+
+PASSWORD_RESET_CONFIRM_RATELIMIT_IP = "10/hour"  # noqa: S105 — a rate expression, not a secret
+
+VERIFY_EMAIL_RATELIMIT_IP = "5/hour"
+
+# P101/A14 — the rate-limit IP keying: the audit's finding was the
+# key="ip" → REMOTE_ADDR coupling with no trusted-proxy story. django-
+# ratelimit 4.1.0 consults RATELIMIT_IP_META_KEY natively (unset =
+# REMOTE_ADDR — the spoof-resistant DEFAULT: a client-supplied
+# X-Forwarded-For is IGNORED). Set it ONLY behind exactly one trusted
+# reverse proxy, to the dotted path of the rightmost-XFF resolver:
+# RATELIMIT_IP_META_KEY=common.ratelimit.client_ip_from_trusted_proxy —
+# the entry YOUR proxy observed, never the client-supplied first element.
+# See docs/DEPLOYMENT.md §"Reverse-proxy rate limiting".
+RATELIMIT_IP_META_KEY = config("RATELIMIT_IP_META_KEY", default=None)
+
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",

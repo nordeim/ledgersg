@@ -35,4 +35,18 @@ urlpatterns = [
         members.claim_email_invitation_view,
         name="auth-email-invitation-claim",
     ),
+    # P101/A14 — the account-security surfaces (the auth namespace, AllowAny:
+    # the caller has no session BY DESIGN — the token is the capability)
+    path("password-reset/", auth.password_reset_request_view, name="auth-password-reset"),
+    path(
+        "password-reset/confirm/",
+        auth.password_reset_confirm_view,
+        name="auth-password-reset-confirm",
+    ),
+    path("verify-email/", auth.verify_email_request_view, name="auth-verify-email"),
+    path(
+        "verify-email/confirm/",
+        auth.verify_email_confirm_view,
+        name="auth-verify-email-confirm",
+    ),
 ]

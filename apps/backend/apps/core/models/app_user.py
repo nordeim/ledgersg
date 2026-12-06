@@ -84,6 +84,27 @@ class AppUser(AbstractBaseUser, BaseModel):
         blank=True,
         db_column="password_changed_at",
     )
+    # P101/A14: the account-security state (schema v1.2.10) — the
+    # lockout pair (the counter + the lock expiry the login gate
+    # consults) and the email-verification stamp (NULL until the user
+    # proves control of the mailbox via the verification token).
+    failed_login_attempts = models.IntegerField(
+        default=0,
+        db_column="failed_login_attempts",
+        help_text="Consecutive failed logins since the last success",
+    )
+    locked_until = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_column="locked_until",
+        help_text="Lockout expiry; NULL when unlocked",
+    )
+    email_verified_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_column="email_verified_at",
+        help_text="NULL until the email-verification token is confirmed",
+    )
 
     objects = AppUserManager()
 
