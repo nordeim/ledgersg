@@ -17,7 +17,7 @@ stack (:8000 dev, :8001 as ledgersg_app, :3000 web), the §9
 bootstrap substrate (login 200), and the full gate matrix (backend
 1748 ×2 · vitest 905/905 · e2e:full 74/74 · rls_smoke 13/13 · the
 P106 sprint — this revision carries the P107 re-verification: backend
-1779 ×2 · vitest 910/910 · e2e:full 77/77 · schema v1.2.15 (the
+1807 ×2 · vitest 916/916 · e2e:full 79/79 · schema v1.2.16 (the
 breach-clock pair) — the counts live in scripts/status_manifest.json.
 mobile-nav live walk). The P106 headline: the two 2026-12-06
 independent audits' validated register — the GL↔F5 posting truth (RC
@@ -412,7 +412,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-06 P107): 1779 passed, 0 failed, 0 skipped
+# expected (post-2026-12-06 P108): 1807 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1650,6 +1650,30 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              beat row + the audit-log CSV export [GET /orgs/{org}/
 #              audit-log/export/ — the SHA-256-anchored governance
 #              pack]; schema + code ship together)
+#   v1.2.15  → apply v1.2.16 (P108 — the F5 statutory-truth batch: NO
+#              new tables, NO new policies [the counts stay 35
+#              objects / 117 policies — check_docker_health.py's pins
+#              unchanged]; invoicing.document gains the nullable
+#              tax_point_date [the IRAS earlier-of rule: invoice
+#              issuance or payment receipt, whichever is EARLIER —
+#              stamped at the issue date on approval; a pre-invoice
+#              deposit payment moves it back to the payment date at
+#              allocation; every F5 read aggregates on
+#              COALESCE(tax_point_date, document_date) — the Python
+#              get_f5_box_amounts AND the SQL function
+#              gst.compute_f5_return both switch, CREATE OR REPLACE
+#              re-installs the twin] through the P108 idempotent
+#              block [ADD COLUMN IF NOT EXISTS + the UPDATE — both
+#              no-ops on a re-run]; the TX-E seed's f5_purchase_box
+#              drops 5 → NULL [IRAS: disallowed-expense purchases do
+#              NOT enter Box 5 — the same UPDATE carries the fix to
+#              existing hosts]; deploy the service layer with it: the
+#              approve stamp + the allocate move + the serializer
+#              surfaces [tax_point_date on the document detail,
+#              net_gst_de_minimis + warnings on the F5 detail] + the
+#              filing review gate [boxes payloads require the
+#              REVIEWED transition first]; schema + code ship
+#              together)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate

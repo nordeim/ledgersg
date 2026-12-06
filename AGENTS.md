@@ -2,9 +2,41 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-06 — P107 remediated; see the sprint-patterns
+Current Status (2026-12-06 — P108 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P107 was THE BREACH-CLOCK + AUDIT-EXPORT +
+table for the live numbers. P108 was THE F5 STATUTORY-TRUTH BATCH
+[audit 1's M-04 + M-03 + audit 2's H-01 seams b/c, the P107 forward
+register's own pairing]: the IRAS time-of-supply basis [schema
+v1.2.16: invoicing.document gains tax_point_date — the earlier-of
+rule (invoice issuance or payment receipt, re-verified this session
+against the IRAS e-Tax Guide "GST: Time of Supply Rules"); the
+approval stamps the issue date; a pre-invoice deposit payment moves
+the point back to the payment date at allocation (the receipt period
+owns the output tax — the move never blocks cash settlement; a
+FILED-period crossing is logged with the amendment-flow remedy);
+BOTH F5 implementations (the Python get_f5_box_amounts + the SQL
+twin gst.compute_f5_return) aggregate on COALESCE(tax_point_date,
+document_date) — NULL rows keep the document_date basis, the honest
+history]; the TX-E Box 5 exclusion [audit 1's M-03: the seed's
+"Input Tax Denied" code drops f5_purchase_box 5 → NULL — IRAS's
+completing guide: disallowed-expense purchases do NOT belong in Box
+5; the idempotent UPDATE carries the fix to existing hosts; the
+TX-RE residual split stays forward with the apportionment table];
+the filing review gate [audit 2's H-01 seam c: filing with a boxes
+payload — filer-WRITTEN figures, computed-box divergences or the
+manual-only 9-12/15-21 fills — requires the REVIEWED transition
+first, a typed 400 naming the review route; plain filings of the
+computed figures stay review-free]; the read surfaces [the
+de-minimis flag — net GST under S$5 is not collected/refunded, the
+IRAS completing-guide rule re-verified this session — + the
+apportionment warning when exempt supplies mix with reverse charge
+(the partially-exempt population, audit 1's M-02 minimum cut)]; the
+statutory bases re-verified live this session against iras.gov.sg
+(the time-of-supply e-Tax Guide, the completing guide's de-minimis
++ Box 5 rules); NO table or policy change [35 objects / 117
+policies UNCHANGED]; backend 1807 x2 · vitest 916 · e2e:full 79/79 ·
+mobile-nav 17/17 — the FORTY-SIXTH consecutive sprint, no TailwindCSS
+v4 bug. P107 was THE BREACH-CLOCK + AUDIT-EXPORT +
 HYGIENE BATCH [audit 1's M-07 + the P105 forward register]: the PDPA
 s26D breach-notification clock [the module's most time-critical duty —
 the console could record the s26B assessment but could NOT warn the
@@ -37,7 +69,7 @@ trigger pins the FULL header + 5 pin tests + NO PATCH endpoint
 exists; R2-M-02 (the number-allocation backstop): uq_doc_org_type_
 number UNIQUE + the FOR UPDATE allocator + the P96 8x25 thread stress
 test + the P100 pins]; NO table or policy change [35 objects / 117
-policies UNCHANGED]; backend 1779 x2 · vitest 910 · e2e:full 77/77 ·
+policies UNCHANGED]; backend 1807 x2 · vitest 916 · e2e:full 79/79 ·
 mobile-nav 17/17 — the FORTY-FIFTH consecutive sprint, no TailwindCSS
 v4 bug. P106 was THE GL-TRUTH + PEPPOL-IDENTITY +
 AUDIT-DIFF + CLOUD-COMPLETION BATCH [the two 2026-12-06 independent

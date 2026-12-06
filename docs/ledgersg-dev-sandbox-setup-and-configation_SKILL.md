@@ -288,7 +288,7 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 1779 passed, 0 failed, 0 skipped (post-P107 — the breach-clock contracts x23 [the s26D schema pair, the first-notifiable-wins stamp, the clock_status derivation matrix, the beat sweep, the calendar-count regression pins] + the audit-log CSV export x8 + the no-print hygiene gate; carries the P106 batches verbatim)
+.venv/bin/python -m pytest -q        # 1807 passed, 0 failed, 0 skipped (post-P108 — the F5 statutory-truth contracts x28 [the tax-point schema/stamp/move/F5-basis pair, the TX-E Box 5 exclusion, the filing review gate, the de-minimis + apportionment warning surfaces] + the three in-step pin updates; carries the P107 batches verbatim)
 
 cd ../web
 npx vitest run                       # 910 passed (113 files) (post-P107 — +5 the breach card's clock-chip matrix; carries the P105 web batch)

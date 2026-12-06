@@ -1,5 +1,142 @@
 # LedgerSG — Worklog
 
+## 2026-12-06 — Session 237 / P108 — The F5 Statutory-Truth Batch
+
+**The environment (the interrupted-sprint continuation):** the P107
+stack survived the session restart — `git pull` brought HEAD to
+`3717301e` (the session-236 log) with BOTH databases already at
+**v1.2.16** (the `invoicing.document.tax_point_date` column + the
+TX-E `f5_purchase_box` NULL probed live; **117 policies** across 7
+schemas), Redis :6379, the backend :8000 (health 200, the P108 code —
+started 15:18 after the 14:58 code changes) and web :3000 live. The
+P108 sprint was found **in-flight in the working tree** (the
+interrupted session): the full implementation (A/B/C/D/E + the web
+batch) + the new test files + the docs batch + the corpus manifest
+bump — all unverified and uncommitted. This session completed the
+verification matrix, the mobile-nav probe, rls_smoke, the screenshots,
+the worklog/session log, and the commit+push. Baselines reproduced
+BEFORE any new change: pytest **1807 ×2** (48.75s + 48.18s) · vitest
+**916/916 (113 files)** (151.64s) — the manifest's own numbers.
+
+**The register (the two 2026-12-06 independent audits, re-validated
+against the P107-remediated code in the interrupted session):** the
+P107 fixes spot-verified (the breach-clock pair + clock_status, the
+audit-log export view, zero production `print()`). The plan:
+`docs/REMEDIATION_PLAN_2026-12-06_P108.md` — saved under docs/ with
+the standing naming convention, validated against the codebase before
+execution. The two audits' still-open seams confirmed as THIS sprint's
+scope: R1-M-04 + R2-H-01b (the F5 period basis — `document_date`, no
+tax-point concept) · R2-H-01c (the manual-box review gate —
+`file_return` accepted filer-written figures from COMPUTED with only
+the reason gate) · R1-M-03 (the TX-E seed's `f5_purchase_box = 5` —
+IRAS: disallowed-expense purchases do NOT belong in Box 5) ·
+R1-I-02/E-02 (the de-minimis + apportionment disclosures).
+
+**P108-A/B/C/D/E (TDD RED-first — the new test files landed with the
+implementation):**
+
+**A (the tax-point basis — R1-M-04 + R2-H-01b, schema v1.2.16):**
+`invoicing.document` gains `tax_point_date DATE NULL` (inline + the
+P108 idempotent block `ADD COLUMN IF NOT EXISTS` + the column comment;
+NO table/policy change — **35/117 UNCHANGED**). The statutory basis
+re-verified against the IRAS e-Tax Guide "GST: Time of Supply Rules":
+a supply is treated as made at the **earlier of invoice issuance or
+payment receipt**. `approve_document` stamps the point at the issue
+date (A2); `payment_service.allocate` moves a SALES document's point
+back to the payment date when the payment predates it (A3 — the
+deposit half; SALES-side only, never blocking cash settlement, the
+FILED-period crossing logged as the operator signal); BOTH F5
+implementations (the Python `get_f5_box_amounts` + the SQL twin
+`gst.compute_f5_return`, CREATE OR REPLACE) aggregate on
+`COALESCE(tax_point_date, document_date)` (A4); the invoice detail
+serializer + the web detail line render the point with the
+issue_date fallback (A5). The pure pre-invoice deposit (no supply yet)
+stays a documented limitation (the README register).
+
+**B (the filing review gate — R2-H-01c):** `file_return` with a
+`boxes` payload now requires status **REVIEWED** — a typed 400 naming
+the review route otherwise (enforced under the row lock; plain
+no-boxes filings of the computed figures remain review-free). The
+P14/P99 pins that filed overrides from COMPUTED transition REVIEWED
+first (the in-step updates preserve each test's intent). The API
+guide's 3.42.0 addendum calls the BREAKING contract change out
+explicitly.
+
+**C (the TX-E Box 5 exclusion — R1-M-03):** the seed's
+`f5_purchase_box` `5 → NULL` (inline + the idempotent per-org UPDATE
+keyed on the code/description pair — a renamed row is an operator
+decision, not drift). The tieout pin `250.00 → 150.00` (the old pin
+encoded the defect — the P106 Box-13 precedent). The README's
+tax-codes table row + the known-limitations register close.
+
+**D/E (the read surfaces — R1-I-02 + M-02's minimum cut):**
+`GSTReturnDetailSerializer` gains `net_gst_de_minimis`
+(`abs(box8) < 5.00` — IRAS: net GST under S$5 is not collected or
+refunded, and not carried forward) + the `warnings` list (the
+apportionment note when exempt supplies mix with reverse charge in one
+period — pure instance arithmetic, zero extra queries). The web F5
+panel renders the note chip + the warning banner.
+
+**F (the e2e + web batch):** `e2e/f5-statutory-notes.spec.ts` (the
+quiet-month flags round-trip + the review gate; the reports-page chip
+walk) — e2e:full **77 → 79**. The web vitest pins: the invoice
+tax-point pair + the F5 chips (910 → 916).
+
+**The session's own honest findings, handled in-sprint:** the first
+TWO e2e:full runs each failed ONE test — different tests, both
+`worker process exited unexpectedly (SIGKILL)`: the kernel OOM killer
+(dmesg: a 1.76GB process killed against the 4GB sandbox cgroup) — the
+warm Next.js dev server had accumulated 1.02GB of dev-compile memory.
+Root cause: infrastructure memory pressure, not code (the 78 other
+tests passed both runs, incl. every P108 spec). The fix: the leftover
+:8001 rls_smoke server killed + the dev server restarted fresh
+(2.5GB available restored) — the third run **79/79** clean. The
+screenshots' provision script hit the RS gap live (the
+org-creation seed stops at the 8 core codes — the RC row is
+bootstrap-substrate-only; `_ensure_rc_code` mirrors the schema's own
+RS seed) and the `approve_document(None)` user requirement — both
+fixed in the script, the captures then landed first-try.
+
+**The gate (post-change, all green):** backend **1807P/0F/0S ×2**
+(48.75s + 48.18s — 1779 + 28 the P108 batch) · vitest **916/916
+(113 files)** · tsc 0 · eslint 0 errors (1 warning, pre-existing) ·
+ruff 0 tree-wide · lint-mechanical 0 · format-check 0 · mypy ratchet
+**679/823 OK** (≥ the 678 floor — the count may never grow past 823) ·
+lint-scripts 0 (the three new capture scripts ride the gate) ·
+**e2e:full 79/79** (after the OOM fix) · mobile-nav probe **17/17 —
+the FORTY-SIXTH consecutive TailwindCSS-v4 verdict: NO BUG** (the
+375/800/1280 walk + the v4 trap sweep: the space-y explicit-margin
+trap, the closed-aside visibility, the overlay z-order, the X
+hit-target) · rls_smoke 13/13 as ledgersg_app (the :8001
+runtime-role server) · the corpus gate 4/4 (**1807 · 916 · 79 · badge
+2802**) · the schema gates (v1.2.16 header + the changelog + the §13
+ladder row + 35/117 UNCHANGED) · the screenshots 983-989
+pixel-verified (the money shots: the F5 panel's two statutory chips —
+the amber apportionment warning + the blue de-minimis note — and the
+deposit-funded invoice's Tax Point line `28 Nov 2026` with the
+earlier-of explanation; + the standing
+trial-balance/GST-F5/invoices/dashboard/mobile-nav set). Docs (the
+interrupted session's batch, verified this session): the plan + this
+log + the session-237 log; the README P108 milestone + the
+Current-Status rows (Backend 1807, Database v1.2.16, Frontend 916 +
+79 e2e) + the known-limitations re-write (the time-of-supply + TX-RE +
+de-minimis + apportionment entries); the AGENTS/CLAUDE heads; the
+corpus manifest + the six status surfaces; the DEPLOYMENT §13 ladder
+row (v1.2.15 → v1.2.16) + the §7 expected output 1807 + the revision
+preamble's P108 re-verification; the API guide 3.42.0 + the P108
+addendum (the tax-point contract, the FILING CONTRACT CHANGE callout,
+the read-surface fields); both posters (ds1: the P108 history line +
+the 1807 stat; qw4: the 2802/P108 counter + the 108-sprint counter +
+the terminal's live count); the sandbox skill's §8 readiness numbers
+post-P108 (pytest 1807); the root `.env.example` P108 re-verification
+(zero Django-settings drift — the statutory figures are domain
+constants, never knobs). Registered forward: M-02's attribution table
++ the TX-RE split, M-04's pure pre-invoice-deposit GST documents, M-08
+prescribed periods/F7/F8/IGDS, the official PINT-SG artefact vendoring
++ the live AP round-trip, the broad-except narrowing batch, the
+date-line sweep, L-06 hermetic posture, the doc-corpus archival
+refactor, the query budget, MFA, the live Docker build proof, F-13.
+
 ## 2026-12-06 — Session 235 / P107 — The Breach-Clock + Audit-Export + Hygiene Batch
 
 **The environment (the surviving-stack re-entry):** the P106 stack
