@@ -49,8 +49,8 @@ first — they are the mistakes that repeat.
 5. **`pytest --create-db` wipes the test DB** — after any `--create-db`,
    reload `database_schema.sql` into `test_ledgersg_dev` (documented in
    pytest.ini's own comment).
-6. **The schema count is 30 product tables + 1 domain view (the §3
-   information_schema query prints 31) / 103 policies** in the seven domain
+6. **The schema count is 32 product tables + 1 domain view (the §3
+   information_schema query prints 33) / 109 policies** in the seven domain
    schemas (`core,coa,gst,journal,invoicing,banking,audit`). Verify after
    every load; a lower count means the load hit the wrong database or a
    later DROP landed between your load and the suite run.
@@ -151,9 +151,10 @@ psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # the verification (DEPLOYMENT §4's own numbers):
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
-# 31 (30 product tables + the 1 domain view — P91)
+# 33 (32 product tables + the 1 domain view — P91; P101 adds the two
+# account-security token tables)
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -tAc "SELECT count(*) FROM pg_policies;"
-# 103 (the P89 §17b policy set included — P91)
+# 109 (the P89 §17b policy set + the P101 auth-namespace policies — P91/P101)
 ```
 
 The schema file's §15 provisions `ledgersg_app` itself with the
@@ -284,10 +285,10 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 1547 passed, 0 failed, 0 skipped (post-P100)
+.venv/bin/python -m pytest -q        # 1575 passed, 0 failed, 0 skipped (post-P101)
 
 cd ../web
-npx vitest run                       # 849 passed (102 files) (post-P100 — unchanged; the P100 sprint touched zero web-code bytes)
+npx vitest run                       # 865 passed (106 files) (post-P101 — the P101 auth-page batch +16)
 npx tsc --noEmit && npx eslint .     # 0 / 0
 
 cd /home/z/my-project/ledgersg
@@ -341,7 +342,7 @@ pkill -f "runserver 127.0.0.1:8001"
 | a long-running command (e2e:full, ~6 min) dies when its tool call ends | the sandbox reaps the process group at the tool-call boundary — plain `nohup ... &` does NOT survive | run it through the repo's own `scripts/daemonize.py` (the double-fork) or in a foreground tool call with a timeout that covers the run |
 | the per-run e2e bootstrap fails at step 2 (`no org`) with `uen: ["An organisation with this UEN already exists."]` | the org UEN is unique repo-wide — a second run's org collides with the static demo UEN | the runner mints a unique UEN per run (`E2E_DEMO_UEN` — the substrate script honours it; the documented default stays 202612345D) |
 | the substrate echoes "F5 return OK" but the return is DRAFT (the F5 e2e/capture surfaces see no boxes) | an interrupted prior run left a DRAFT return; the step-5 count guard used to skip the compute at count ≥ 1 (the P50 comment's own false-OK class) | P99 fixed the script — a pre-existing DRAFT return is COMPUTED on re-run; on any host predating P99, POST `/gst/returns/{id}/?force=true` manually |
-| a schema sprint reloads both databases while the dev server is up | the RUNNING server holds the OLD model code against the NEW schema (the `--noreload` convention) — the first write through a new column 500s (observed P99: the F5 compute against the new CHECKs; recurred P100: the substrate's invoice creation 500ing on chk_document_number_allocation under the pre-P100 creation-time allocation) | restart the backend daemon after any schema/code change; the health endpoint alone does not prove the model code is current — the substrate bootstrap is the de-facto model-code probe (its first document write exercises the new contract) |
+| a schema sprint reloads both databases while the dev server is up | the RUNNING server holds the OLD model code against the NEW schema (the `--noreload` convention) — the first write through a new column 500s (observed P99: the F5 compute against the new CHECKs; recurred P100: the substrate's invoice creation 500ing on chk_document_number_allocation under the pre-P100 creation-time allocation; recurred P101 in reverse — the schema loads v1.2.10 while the OLD server code still INSERTs app_user rows through the pre-P101 column list, the first register 500ing on failed_login_attempts) | restart the backend daemon after any schema/code change; the health endpoint alone does not prove the model code is current — the substrate bootstrap is the de-facto model-code probe (its first document write exercises the new contract; its first USER write exercises the auth-model contract) |
 | a Docker-facing sprint needs verification but the sandbox has no daemon (`docker`/`podman` absent, no socket) | the P11/P93 constraint: containers cannot be built or booted here | verify STATICALLY — the standing stack gates (`tests/security/test_docker_backend_stack_p93.py` + `_p94.py` + `_p95.py` + `_p98.py`: the compose service set, the both-database bootstrap, the Dockerfile/.dockerignore contracts, the health check's `--self-test`, the orchestrator's compose wrapping + `bash -n`, the least-privilege contracts, the seed/manage agent ergonomics), plus the health check's designed exit-2 SKIP in a daemonless environment (a designed skip, never a traceback — callers distinguish "all green" from "could not check"); the live build-and-boot proof stays registered for a daemon-equipped host |
 | a heredoc or tool-transport string silently loses `[m` (e.g. `matches[matches` became `matchesatches`, P89) | the host's command transport mangles the literal `[m` sequence in both input and output display | verify suspicious text with `python3 -c "open(...).read()"` probes (constructed needles, no literal `[m`), or use the file-edit tools; the file on disk is usually CORRECT — only the display lies |
 | an e2e spec passes standalone but fails in the full run — `strict mode violation: … resolved to 2 elements` on a table/list assertion, or a test withdrawing/asserting the WRONG row | the spec's locators/grabs are UNSCOPED: a bare `getByText(/…/)` over a table that renders one row per entity collides with any leftover row (a failed earlier run's un-cleaned fixture), and a `find((i) => i.id)` first-row grab is order-dependent (the P89 session's live find; reproduced deterministically with a seeded decoy at P90) | scope EVERY row assertion to the row carrying the test's OWN identity (`table.getByRole("row", { name: new RegExp(escapedEmail, "i") })`) and key API-side finds by the row's own field (`find((i) => i.email === email)`) — never `.first()` suppression, never the first-element grab (the P74/P47 run-stability doctrine, made structural at P90) |

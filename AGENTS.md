@@ -2,9 +2,36 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-06 — P100 remediated; see the sprint-patterns
-sections at the bottom of this file for P0-P99 and the README status
-table for the live numbers. P100 was THE NUMBER-AT-APPROVAL BATCH —
+Current Status (2026-12-06 — P101 remediated; see the sprint-patterns
+sections at the bottom of this file for P0-P100 and the README status
+table for the live numbers. P101 was THE ACCOUNT-SECURITY BATCH —
+the audits' A14 register item, TDD RED-first [schema v1.2.10: the
+password-reset + email-verification + account-lockout flows land at
+every layer — POST /auth/password-reset/ is ALWAYS-CALM (the identical
+200 for registered and unregistered emails — no user enumeration), the
+single-use 30-minute token delivered by email ONLY (the P89 sha256-hash
+capability-row pattern; a fresh request revokes the outstanding
+predecessor — one live token per user), the confirm changes the
+password + stamps password_changed_at + REVOKES every outstanding
+refresh token (the H-05 doctrine) + clears the lockout state; the
+email-verification soft-flag contract (register mints the first email,
+the confirm stamps core.app_user.email_verified_at, /me carries
+email_verified — login and register-returns-tokens unchanged); the
+account lockout (five consecutive failures lock for fifteen minutes —
+the typed account_locked error; a success or a lock expiry resets the
+window); the audit vocabulary gains PASSWORD_RESET / EMAIL_VERIFIED /
+ACCOUNT_LOCKED on the append_event auth shape; the rate-limit keying
+fix — RATELIMIT_IP_META_KEY documented with the rightmost-XFF
+trusted-proxy resolver, the default stays REMOTE_ADDR
+(spoof-resistant); the login page's "Forgot password?" link RESTORED
+(P10/H-2's registered debt) with the /forgot-password + /reset-password
++ /verify-email pages]: backend **1575**P/0F/0S ×2 · vitest 865/865
+(849 + 16 the P101 auth-page batch) · e2e:full 70/70 (63 + the
+password-reset spec's 7 journeys — the link, the calm copy, the full
+reset round-trip through the browser login, the replay refusal, the
+supersede contract, the verify-email journey, the lockout alert) ·
+mobile-nav 17/17 + translate — the THIRTY-NINTH consecutive sprint, no
+TailwindCSS v4 bug. Prior — P100 (THE NUMBER-AT-APPROVAL BATCH —
 the audits' A18 register item, TDD RED-first [schema v1.2.9: the legal
 document number is allocated at APPROVAL for the six FISCAL types —
 pre-P100 create_document consumed a legal sequence number for a DRAFT

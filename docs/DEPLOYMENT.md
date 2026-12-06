@@ -239,18 +239,19 @@ psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev     -f database_schema.sql
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 ```
 
-Verify (a fresh v1.2.5 load carries 30 domain tables + 1 view in the
-seven domain schemas this query counts = 31 (the P89 §20
-core.email_invitation is the 30th table); the token-blacklist (§15b)
+Verify (a fresh v1.2.10 load carries 32 domain tables + 1 view in the
+seven domain schemas this query counts = 33 (the P89 §20
+core.email_invitation + the P101 password_reset_token /
+email_verification_token are the 30th–32nd tables); the token-blacklist (§15b)
 and Django framework tables (§15c) live in `public` and are NOT counted
-here — the count is 31 on any schema-load-only host. A database that
+here — the count is 33 on any schema-load-only host. A database that
 ever ran `manage.py migrate` historically carries extra legacy rows in
-`core` and counts higher; only the 30 are required. Money at 19,4):
+`core` and counts higher; only the 32 are required. Money at 19,4):
 
 ```bash
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
-# 31 (30 product tables + the 1 domain view — the P91 gate derives this
+# 33 (32 product tables + the 1 domain view — the P91 gate derives this
 # from the schema file; the §4 prose above states the same count)
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.columns WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND data_type='numeric' AND numeric_precision=19 AND numeric_scale=4;"
@@ -400,7 +401,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-06 P100): 1547 passed, 0 failed, 0 skipped
+# expected (post-2026-12-06 P100): 1575 passed, 0 failed, 0 skipped
 # (1520 + the golden-test batch's 9 + the Docker gate's 6; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -874,8 +875,8 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 # 5) compute an F5 return:  POST /api/v1/{org}/gst/returns/
 #    {"filing_frequency":"MONTHLY","start_date":"<month>-01","periods":1}
 #    then POST /api/v1/{org}/gst/returns/{id}/?force=true
-npm run test:e2e:full       # 63 specs: 15 always + 48 backend-gated
-                           # (63/63 live-green on the FIRST run of a
+npm run test:e2e:full       # 70 specs: 15 always + 55 backend-gated
+                           # (70/70 live-green on the FIRST run of a
                            # fresh DB — re-proven P26: the new invoices
                            # pagination spec stocks its own fodder
                            # through the public API; re-proven P49: the
@@ -1210,6 +1211,37 @@ server {
 Issue certificates with certbot (`certbot --nginx -d api.ledgersg.sg`).
 Port 80 should redirect to 443 (Django also redirects at the app layer).
 
+**Reverse-proxy rate limiting (P101/A14 — the ip keying decision).**
+Every auth rate limit (login, register, refresh, and the P101
+account-security endpoints) keys `key="ip"`, which django-ratelimit
+resolves through `RATELIMIT_IP_META_KEY`:
+
+- **The default (unset) is the safe posture**: the key is `REMOTE_ADDR` —
+  the address your proxy connects FROM, i.e. one bucket for every client
+  behind the proxy. A client-supplied `X-Forwarded-For` header is IGNORED
+  (spoof-resistant — pinned by
+  `tests/security/test_account_security_p101.py`). The cost: behind the
+  nginx shape above, all clients share one login bucket (the audit's
+  self-inflicted-lockout class) — raise the budgets or accept the shared
+  throttle.
+- **Behind EXACTLY ONE trusted proxy**, set the resolver to the RIGHTMOST
+  XFF entry — the address YOUR proxy observed and appended, never the
+  client-supplied leading entries (a spoofing client controls only those):
+
+  ```bash
+  # apps/backend/.env
+  RATELIMIT_IP_META_KEY=common.ratelimit.client_ip_from_trusted_proxy
+  ```
+
+  With that key set, each real client gets its own bucket (and a spoofed
+  `X-Forwarded-For: 9.9.9.9` cannot shift it — the rightmost entry is
+  your own proxy's observation). Do NOT set it with more than one proxy
+  hop unaccounted for: the rightmost entry would then be a middle proxy's
+  address, not the client's — each unaccounted hop must be peeled from
+  the right (`X-Forwarded-For` appends rightward; with N trusted hops
+  take the Nth-from-right entry — adjust the resolver in
+  `common/ratelimit.py` to your chain, or collapse to one hop).
+
 ### 12.3 The runtime DB role's password
 
 `database_schema.sql` creates `ledgersg_app` with the placeholder password
@@ -1348,7 +1380,7 @@ RLS tests connect unchanged; delete the file and re-run `up` to rotate).
   subcommand): db + redis + api + celery containers AND the API's own
   `/api/v1/health/` over HTTP — and, since P98, the BOTH-DATABASES probe
   (inside the db container: `ledgersg_dev` AND `test_ledgersg_dev` each
-  carry the 31 SQL-First domain objects — a broken initdb chain surfaces
+  carry the 33 SQL-First domain objects — a broken initdb chain surfaces
   as an unhealthy stack instead of at the first pytest run). Exit 0 healthy
   · 1 unhealthy · **2 SKIPPED (no docker SDK/daemon — a designed skip,
   never a traceback)**; the `--self-test` mode runs the pure logic
@@ -1459,6 +1491,25 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              reference-carrying SENT row [money settles only against
 #              issued documents] in the same release; schema + code ship
 #              together)
+#   v1.2.9   → apply v1.2.10 (P101/A14 — the account-security set: the
+#              three core.app_user columns land via the idempotent
+#              ADD COLUMN IF NOT EXISTS block [failed_login_attempts,
+#              locked_until, email_verified_at], the two capability
+#              tables core.password_reset_token +
+#              core.email_verification_token arrive CREATE IF NOT
+#              EXISTS with their one-live-token partial unique indexes
+#              and auth-namespace RLS, and the audit action vocabulary
+#              gains PASSWORD_RESET / EMAIL_VERIFIED / ACCOUNT_LOCKED
+#              [the event_log CHECK re-created with both legacy names on
+#              the drop list — event_log_action_check AND
+#              chk_event_log_action — the pre-v1.2.10 database carries
+#              the engine-generated name; CREATE OR REPLACE append_event
+#              admits the three on the auth shape] — deploy the service
+#              layer with it: the lockout gate in login_user, the
+#              reset/verify flows in auth_service, the four
+#              /auth/password-reset/ + /auth/verify-email/ endpoints, and
+#              the check_docker_health.py domain-object count moves 31 →
+#              33 in the same release; schema + code ship together)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate

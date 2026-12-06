@@ -8173,3 +8173,108 @@ readiness numbers + the substrate-as-model-code-probe row), the root
 (account security), M-03 (PDPA), M-06/M-07/M-08, F-13, the live Docker
 proof. Plan: docs/REMEDIATION_PLAN_2026-12-06_P100.md; report:
 docs/REMEDIATION_2026-12-06_P100_REPORT.md.
+
+---
+
+## Session 223 — 2026-12-06 — The P101 Account-Security Batch (A14): password reset, email verification, account lockout, the rate-limit keying fix
+
+**The audit validation (A14, re-verified in code BEFORE the plan):** the
+independent audit report 1's Medium/Verified-absence finding — no
+password-reset, email-verification, or account-lockout code in the
+backend, and every auth rate limit keyed bare REMOTE_ADDR (behind a
+reverse proxy every client shares one bucket; the naive first-XFF fix
+would be spoofable). The frontend itself registered the debt: the
+login page's P10/H-2 comment ("removed truthfully — no reset endpoint
+exists… needs an email-delivery design decision" — the P89 email-token
+pattern had since answered it). The baseline reproduced before any
+change: pytest 1547 ×2 (42.4s).
+
+**The remediation (TDD RED-first — 26 RED + 2 pre-green pins → 28
+GREEN):** schema **v1.2.10** — core.app_user gains the lockout pair
+(failed_login_attempts / locked_until) + email_verified_at (the
+idempotent ALTER block); core.password_reset_token +
+core.email_verification_token land as the P89 email_invitation shape
+(the sha256-hashed single-use capability, the raw token delivered by
+email ONLY, 30-minute/24-hour TTLs, one live token per user — the
+partial unique index, the auth-namespace RLS, no DELETE policy). The
+audit action vocabulary admits PASSWORD_RESET / EMAIL_VERIFIED /
+ACCOUNT_LOCKED (the event_log CHECK re-created with both legacy
+constraint names on the drop list; append_event's auth-shape gate
+admits the three — the P11 LOGIN/LOGOUT precedent). The service: the
+lockout gate in login_user (the atomic F()-increment, the threshold
+lock + the ACCOUNT_LOCKED audit row, the success/expiry window reset,
+the gate BEFORE the password check); the always-calm reset request
+(the no-enumeration contract — a stranger's 200 and a
+delivery-failed 200 stay indistinguishable); the confirm (the typed
+token-error family; the password policy WITH the user instance;
+password_changed_at stamped — a live column the pre-P101
+change_password never wrote, swept in-batch; EVERY outstanding refresh
+token revoked — the H-05 doctrine; the lockout cleared). The verify
+pair (register mints the first email — delivery never blocks
+registration; the confirm stamps email_verified_at + the audit row).
+Four new endpoints (ADDITIVE only) + UserProfileSerializer's
+email_verified (the soft-flag contract: login and
+register-returns-tokens unchanged). The keying fix: the
+RATELIMIT_IP_META_KEY knob (default UNSET = REMOTE_ADDR,
+spoof-resistant — pinned by test: an XFF header is IGNORED) +
+common/ratelimit.py's client_ip_from_trusted_proxy (the RIGHTMOST XFF
+entry — your own proxy's observation, never the client-supplied first
+element); DEPLOYMENT §12.2 documents the one-hop decision. The three
+endpoints' budgets are settings values (production 5/hour reset,
+10/hour confirm, 5/hour verify — development raised for the e2e
+budget, the LOGIN_RATELIMIT doctrine).
+
+**The web surface (the P10/H-2 registered debt closed):** the login
+page's "Forgot password?" link restored + the three new pages —
+/forgot-password (the calm copy), /reset-password (the emailed token
+from the query string, the 12-char floor, the signed-out-everywhere
+copy), /verify-email (auto-confirm on landing). The auth-guard's
+public allowlist extends (the first e2e run proved the guard bounced
+anonymous visitors off the recovery pages — the loop the batch exists
+to open). The login page's 401 branch surfaces the account_locked
+message verbatim (the masked notice would keep a locked user failing).
+Sixteen new vitest cases; the register-page pin-share moved to the
+new truth.
+
+**The e2e proof (e2e/password-reset.spec.ts, 7 journeys — the
+throwaway-user doctrine, never the per-run credentials):** the restored
+link (the canonical trailing-slash href), the always-calm copy for a
+stranger, THE FULL RESET JOURNEY (the request → the token read from
+the delivered email [/tmp/backend.log — the P89 e2e channel] → the
+confirm → the browser login with the new password → the old password
+refused), the replay refusal (token_used), the one-live-token
+supersede contract, the verify-email journey (register → the log
+token → the confirm → /me email_verified: true), the lockout journey
+(five wrong passwords → the account-locked alert on the login form).
+**The honest recount:** the first full run 67/70 — three REAL
+integration defects the unit layers could not see (the stale-routes
+dev server [the runbook's new row], the guard's public set, the masked
+lockout notice) — each root-caused and fixed in-sprint; the re-run
+70/70 is the proof.
+
+**The gate (POST-change):** pytest **1575P/0F/0S ×2** (1547 + 28) ·
+vitest **865/865 (106 files)** (849 + 16) · **e2e:full 70/70 under
+the per-run credentials** (63 + 7) · tsc 0 · eslint 0/0 warnings ·
+ruff 0 tree-wide · lint-mechanical 0 · format-check 0 · mypy ratchet
+604/823 (+9 measured — the new serializers follow the file's own
+untyped convention) · mobile-nav 17/17 + translate (the THIRTY-NINTH
+consecutive sprint, no TailwindCSS v4 bug) · rls_smoke 13/13 as
+ledgersg_app · the corpus manifest 1547 → 1575 / 849 → 865 / 63 → 70,
+badge 2459 → **2510** (the six status surfaces in the same batch) ·
+the schema gates (the v1.2.10 header + changelog + the DEPLOYMENT §13
+ladder row; the §4 + runbook counts 31/103 → 33/109) · the Docker
+four-piece (check_docker_health.py EXPECTED_DOMAIN_OBJECTS 31 → 33 +
+the self-test + the P98 stack-gate pin) · the env sweep zero drift
+(ONE new knob — RATELIMIT_IP_META_KEY; 22 backend config() reads) ·
+screenshots pixel-verified. Docs: the P101 plan + report + the
+session-223 log; the README/AGENTS/CLAUDE status heads + the README
+P101 milestone (CLAUDE 2.98.0); the API guide 3.35.0 + the P101
+addendum (the four endpoints' contracts); both posters (ds1: the P101
+history line + the 1575 stat; qw4: the 2510/P101 counter); the
+dev-sandbox skill (the §8 readiness numbers + the stale-routes
+troubleshooting row). Registered forward: M-03 (PDPA — the next
+register item), M-06/M-07/M-08, F-13, MFA (long-term), the admin
+unlock console, the web re-send surface, the live Docker build proof
+(still no daemon in this sandbox). Plan:
+docs/REMEDIATION_PLAN_2026-12-06_P101.md; report:
+docs/REMEDIATION_2026-12-06_P101_REPORT.md.

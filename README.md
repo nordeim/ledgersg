@@ -1,6 +1,6 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-2459%20passing%20(backend%201547%20%C2%B7%20web%20849%20%C2%B7%20e2e%2063)-success)]()
+[![Tests](https://img.shields.io/badge/tests-2510%20passing%20(backend%201575%20%C2%B7%20web%20865%20%C2%B7%20e2e%2070)-success)]()
 [![Security](https://img.shields.io/badge/security-audit%20findings%20closed-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
 [![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()
@@ -112,6 +112,15 @@ SQL-First • Service-Oriented • RLS-Enforced • Illuminated Carbon UI • IR
 | **Overall** | — | 🟢 **P0–P80 Remediated; all gates green (the zero-skip suite + the dead-seam + dead-contract + dead-settings + dead-migrations + dead-dependencies + dead-public-assets + dead-test-runner closures + the canonical-marker-backfill + sandbox-runbook-truth closures + the e2e run-stability + scratch-substrate-completeness + e2e mint-convention + canonical-profile + audit-orphan closures)** | See `docs/REMEDIATION_2026-11-21_REPORT.md`, `_P1…_P9_REPORT.md`, `docs/REMEDIATION_2026-11-22_P10_REPORT.md`, `docs/REMEDIATION_2026-11-23_P11_REPORT.md`, `docs/REMEDIATION_2026-11-23_P12_REPORT.md`, `docs/REMEDIATION_2026-11-24_P13_REPORT.md` and `docs/ledgersg-audit-report.md` |
 
 ### Latest Milestone
+
+#### 🎉 P101 Sprint: The Account-Security Batch (A14 — Password Reset, Email Verification, Account Lockout, the Rate-Limit Keying Fix) — 2026-12-06 (session 223)
+
+Source: `docs/REMEDIATION_PLAN_2026-12-06_P101.md` (validated against the codebase before execution — the audit finding re-verified at every layer, the blast radius measured BEFORE the change [zero pytest failed-login loops; the e2e wrong-password spec does ONE attempt against the demo user; the register-page pin is a pin-share], TDD RED-first — 26 RED + 2 pre-green pins → 28 GREEN). This sprint ran on the **surviving-stack re-entry** (the baseline pytest 1547 ×2 reproduced exactly before any change).
+
+- ✅ **P101-M1 (the headline): the password-reset flow — schema v1.2.10.** `POST /api/v1/auth/password-reset/` is ALWAYS-CALM (the identical 200 for registered and unregistered emails — no user enumeration); the single-use 30-minute token is the P89 email_invitation pattern exactly (the sha256-hashed capability row in `core.password_reset_token`, the raw token delivered by email ONLY — never in any API payload, one live token per user — a fresh request revokes the predecessor). The confirm changes the password, stamps `password_changed_at`, **revokes every outstanding refresh token** (the H-05 doctrine — a reset after suspected compromise leaves no attacker session alive) and clears the lockout state. The login page's "Forgot password?" link — removed truthfully by P10/H-2 while no reset endpoint existed — is RESTORED, with the `/forgot-password` + `/reset-password` pages closing the registered frontend debt.
+- ✅ **P101-M2: the email-verification soft-flag + the account lockout.** Registration mints the first verification email (the response shape unchanged — ADDITIVE value only); the confirm stamps `core.app_user.email_verified_at`; `/me` carries `email_verified` (login and register-returns-tokens unchanged by design). The lockout: five consecutive failed logins lock the account for fifteen minutes (the typed `account_locked` error carrying the minutes); a success or a lock expiry resets the window; the lock emits the `ACCOUNT_LOCKED` audit row. The audit vocabulary extends (the P11 LOGIN/LOGOUT precedent): `PASSWORD_RESET` / `EMAIL_VERIFIED` / `ACCOUNT_LOCKED` on the append_event auth shape.
+- ✅ **P101-M3: the rate-limit keying fix.** `RATELIMIT_IP_META_KEY` is the documented knob (django-ratelimit consults it natively) with the rightmost-XFF trusted-proxy resolver (`common/ratelimit.py` — the entry YOUR proxy observed, never the client-supplied first element); the default stays REMOTE_ADDR (spoof-resistant — pinned by test: an XFF header is ignored). The three new endpoints carry their own rate knobs (production 5/hour reset, 10/hour confirm, 5/hour verify; development raised for the e2e budget).
+- ✅ **The gate (post-change)**: backend **1575P/0F/0S ×2** (1547 + 28 the account-security batch) · vitest **865/865** (849 + 16 the P101 auth-page batch) · tsc 0 · eslint 0/0 · ruff 0 tree-wide · `make lint-mechanical` 0 · `make format-check` 0 · mypy ratchet **604/823** (+9 measured — the new serializers follow the file's own untyped convention) · **e2e:full 70/70 under the per-run generated credentials** (63 + the password-reset spec's 7 journeys: the link, the calm copy, the full reset round-trip through the browser login, the replay refusal, the supersede contract, the verify-email journey, the lockout alert) · mobile-nav 17/17 + translate (the THIRTY-NINTH consecutive sprint, no TailwindCSS v4 bug) · rls_smoke 13/13 as `ledgersg_app` · the corpus-truth gate 4/4 (**1575 · 865 · 70 · badge 2510**) · the env sweep zero drift · build:server + prod-CSP 5/5 · screenshots (the session block) pixel-verified.
 
 #### 🎉 P100 Sprint: The Number-at-Approval Batch (A18 — the Legal Number Lands at APPROVAL) — 2026-12-06 (session 220/221)
 
@@ -1100,17 +1109,17 @@ Source: the independent audit (`docs/ledgersg-audit-report.md`, every Critical/H
 
 ## 🧪 Test Suites & Execution
 
-LedgerSG employs comprehensive testing across multiple layers with **2,459 tests passing** (1547 backend + 849 frontend unit + 63 e2e: 15 always + 48 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
+LedgerSG employs comprehensive testing across multiple layers with **2,510 tests passing** (1575 backend + 865 frontend unit + 70 e2e: 15 always + 55 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
 
 ### Test Suite Breakdown
 
 | Suite | Count | Framework | Coverage | Status |
 |-------|-------|-----------|----------|--------|
-| **Backend Suite** | 1547 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
+| **Backend Suite** | 1575 passing, 0 skipped (the ZERO-SKIP suite — every collected test executes) | pytest-django | Core, domain, integration, invariants, security | ✅ 100% pass |
 | **Frontend Unit Tests** | 845 passing (101 files) | Vitest + RTL | Components, hooks, pages, providers | ✅ 100% pass |
 | **Frontend Typecheck** | 0 errors | tsc --noEmit | All src + e2e + configs | ✅ Green |
 | **Frontend Coverage Gate** | thresholds at the measured floor | vitest --coverage | The honest ratchet (P10/M-13: the old 85% thresholds had never passed) | ✅ Green |
-| **E2E Specs** | 63 specs (15 always + 48 backend-gated) | Playwright | Auth, navigation, register self-serve loop, contacts, invoice picker, banking workflow, ledger, quotes, reports, session, settings, invoices, mobile-nav (overlay + a11y + the CI contract), P11 accounting truth (F5 boxes, contacts round-trip, dashboard GST), the credit-notes journey, the converted-link journey (+ the URL-prefill guard block with the self-sufficient bank account), the credit-note creation journey, the copy-lines pre-fill block | ✅ 63/63 live-green (re-proven on the first run of a fresh DB — the P25 substrate top-up + the P26 self-sufficient fodder spec + the P49 fresh-host substrate truth: the wiped-and-rebootstrapped database through the exact §2→§11 path) |
+| **E2E Specs** | 70 specs (15 always + 55 backend-gated) | Playwright | Auth, navigation, register self-serve loop, contacts, invoice picker, banking workflow, ledger, quotes, reports, session, settings, invoices, mobile-nav (overlay + a11y + the CI contract), P11 accounting truth (F5 boxes, contacts round-trip, dashboard GST), the credit-notes journey, the converted-link journey (+ the URL-prefill guard block with the self-sufficient bank account), the credit-note creation journey, the copy-lines pre-fill block, the P101 account-security journeys (the reset round-trip, the verify-email confirm, the lockout alert) | ✅ 63/63 live-green (re-proven on the first run of a fresh DB — the P25 substrate top-up + the P26 self-sufficient fodder spec + the P49 fresh-host substrate truth: the wiped-and-rebootstrapped database through the exact §2→§11 path) |
 
 ### Backend Test Execution
 
@@ -1133,7 +1142,7 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # 3. Run tests with reuse flags (ALWAYS these two)
 pytest --reuse-db --no-migrations -v
 
-# Expected output (post-2026-12-06 P100): 1547 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
+# Expected output (post-2026-12-06 P101): 1575 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
 # (1520 + the golden-test batch's 9 + the Docker ergonomics gate's 6; bump scripts/status_manifest.json WITH any suite change)
 # (unchanged by P73 — the web dead-surface sprint touches no backend file)
 ```
