@@ -128,8 +128,13 @@ class TestRemoveLineLocksDocumentP19:
 
         def racing_sfu():
             # The concurrent approval commits here — before remove_line's
-            # locked read observes the row.
-            Doc.objects.filter(id=invoice.id).update(status="APPROVED")
+            # locked read observes the row. P100/A18: the approval also
+            # lands the legal number (the raw update mirrors the service's
+            # own transition — a DRAFT-ref row reaching APPROVED would
+            # violate the allocation CHECK).
+            Doc.objects.filter(id=invoice.id).update(
+                status="APPROVED", document_number="INV-P19-001"
+            )
             return real_sfu()
 
         with (

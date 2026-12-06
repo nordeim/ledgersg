@@ -338,9 +338,16 @@ def create_test_contact(org: Organisation, **kwargs) -> "Contact":
 
 
 def create_test_invoice(org: Organisation, contact: "Contact", **kwargs) -> "InvoiceDocument":
-    """Create a test invoice for testing."""
+    """Create a test invoice for testing.
+
+    P100/A18: the number honours the new allocation contract when the
+    caller does not pin one — a DRAFT/SENT row carries a non-legal
+    DRAFT-<hex12> reference (unique per call), an APPROVED/settled row
+    carries the legal-shaped INV-00001 (the callers that create several
+    issued invoices in one org keep passing their own document_number,
+    as before). An explicit document_number kwarg is always honoured.
+    """
     from apps.core.models import InvoiceDocument
-    from apps.invoicing.services import DocumentService
 
     defaults = {
         "document_type": "SALES_INVOICE",
@@ -352,13 +359,27 @@ def create_test_invoice(org: Organisation, contact: "Contact", **kwargs) -> "Inv
     }
     defaults.update(kwargs)
 
-    # Use service to create with proper numbering
-    from unittest.mock import patch
+    if "document_number" not in defaults:
+        if defaults.get("status", "DRAFT") in ("DRAFT", "SENT"):
+            defaults["document_number"] = f"DRAFT-{uuid.uuid4().hex[:12]}"
+        else:
+            defaults["document_number"] = "INV-00001"
 
-    with patch.object(DocumentService, "_get_next_document_number", return_value="INV-00001"):
-        invoice = InvoiceDocument.objects.create(org=org, **defaults)
+    return InvoiceDocument.objects.create(org=org, **defaults)
 
-    return invoice
+
+def issue_test_document(document: "InvoiceDocument") -> "InvoiceDocument":
+    """P100/A18: the direct-ORM approval honouring the allocation contract.
+
+    The ORM fixtures that bypass ``approve_document`` flip status and post
+    directly; a document still carrying its DRAFT- reference must get the
+    legal-shaped number AT the flip (the service path allocates its own).
+    A legal-looking number is left untouched (the caller pinned one)."""
+    if document.document_number.startswith("DRAFT-"):
+        document.document_number = f"INV-{uuid.uuid4().int % 10**5:05d}"
+    document.status = "APPROVED"
+    document.save()
+    return document
 
 
 # =============================================================================

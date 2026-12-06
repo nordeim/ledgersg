@@ -204,7 +204,11 @@ class TestQuoteConvertEndpointEnvelopeP9:
         assert body["message"] == "Quote converted to invoice"
         invoice = body["invoice"]
         assert str(invoice["id"]) != str(quote.id), "a new invoice row"
-        assert invoice["document_number"].startswith("INV-")
+        # P100/A18: the converted invoice is created as a DRAFT — it
+        # carries the non-legal reference until the user approves it (the
+        # quote's own number — created at creation, the non-fiscal
+        # carve-out — flows into the invoice's reference text instead).
+        assert invoice["document_number"].startswith("DRAFT-"), invoice["document_number"]
         assert invoice["document_type"] == "SALES_INVOICE"
         # the two fields the frontend hook consumes for its toast + route
         assert invoice["document_number"]

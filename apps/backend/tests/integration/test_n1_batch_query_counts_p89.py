@@ -386,7 +386,8 @@ class TestDocumentSummaryQueryCountP89:
         _make("INV-P89-A", "APPROVED", "100.0000")
         _make("INV-P89-B", "APPROVED", "200.0000")
         _make("INV-P89-C", "PARTIALLY_PAID", "50.0000")
-        _make("INV-P89-D", "DRAFT", "999.0000")
+        # P100/A18: the DRAFT row carries its non-legal reference.
+        _make("DRAFT-P89-D", "DRAFT", "999.0000")
 
         url = f"/api/v1/{test_organisation.id}/invoicing/documents/summary/"
         with CaptureQueriesContext(connection) as ctx:

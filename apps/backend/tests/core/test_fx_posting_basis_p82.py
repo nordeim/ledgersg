@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 
@@ -121,7 +122,7 @@ class TestDocumentPostingBasis:
         doc = InvoiceDocument.objects.create(
             org=org,
             document_type="SALES_INVOICE",
-            document_number="P82-USD-001",
+            document_number=f"DRAFT-{uuid4().hex[:12]}",
             status="DRAFT",
             contact=contact,
             currency="USD",
@@ -173,8 +174,9 @@ class TestDocumentPostingBasis:
         assert account, "the fixture chart must carry the 4000 revenue account"
 
         doc = self._fx_invoice(test_organisation, contact, account, test_tax_codes["SR"])
-        doc.status = "APPROVED"
-        doc.save()
+        from tests.conftest import issue_test_document
+
+        issue_test_document(doc)
 
         entry = JournalService.post_invoice(str(test_organisation.id), doc, user_id=test_user.id)
 
@@ -226,8 +228,9 @@ class TestDocumentPostingBasis:
         ).first()
 
         doc = self._fx_invoice(test_organisation, contact, account, test_tax_codes["SR"])
-        doc.status = "APPROVED"
-        doc.save()
+        from tests.conftest import issue_test_document
+
+        issue_test_document(doc)
 
         JournalService.post_invoice(str(test_organisation.id), doc, user_id=test_user.id)
 
@@ -266,10 +269,13 @@ class TestDocumentPostingBasis:
 
         doc = self._fx_invoice(test_organisation, contact, account, test_tax_codes["SR"])
         doc.currency = "SGD"
+        # P100/A18: the legal number lands WITH the approval — one atomic
+        # save (an intermediate DRAFT+legal-number save would violate the
+        # allocation CHECK).
+
         doc.document_number = "P82-SGD-001"
-        doc.save()
         doc.status = "APPROVED"
-        doc.save()
+        doc.save(update_fields=["status", "document_number"])
 
         entry = JournalService.post_invoice(str(test_organisation.id), doc, user_id=test_user.id)
         for line in entry.lines.all():
@@ -302,8 +308,9 @@ class TestDocumentPostingBasis:
         ).first()
 
         doc = self._fx_invoice(test_organisation, contact, account, test_tax_codes["SR"])
-        doc.status = "APPROVED"
-        doc.save()
+        from tests.conftest import issue_test_document
+
+        issue_test_document(doc)
 
         with pytest.raises(ValidationError) as exc_info:
             JournalService.post_invoice(str(test_organisation.id), doc, user_id=test_user.id)

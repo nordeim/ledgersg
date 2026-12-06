@@ -16,6 +16,7 @@ BE-M2: unallocate()/unreconcile() take no locks — lost-update races
 
 from datetime import date
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 
@@ -386,8 +387,10 @@ class TestAddLineLocksDocumentP18:
 
         fx = payment_fixture
         # The fixture invoice is APPROVED; add_line only accepts DRAFT.
+        # P100/A18: the forced downgrade carries the reference with it.
         fx["invoice"].status = "DRAFT"
-        fx["invoice"].save(update_fields=["status"])
+        fx["invoice"].document_number = f"DRAFT-{uuid4().hex[:12]}"
+        fx["invoice"].save(update_fields=["status", "document_number"])
 
         with patch.object(
             InvoiceDocument.objects,
@@ -423,8 +426,10 @@ class TestAddLineLocksDocumentP18:
         from apps.invoicing.services import DocumentService
 
         fx = payment_fixture
+        # P100/A18: the forced downgrade carries the reference with it.
         fx["invoice"].status = "DRAFT"
-        fx["invoice"].save(update_fields=["status"])
+        fx["invoice"].document_number = f"DRAFT-{uuid4().hex[:12]}"
+        fx["invoice"].save(update_fields=["status", "document_number"])
 
         with (
             patch(

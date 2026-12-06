@@ -17,6 +17,7 @@ P32/BE-P32-M2: the `payment_fixture` substrate now lives in
 
 from datetime import date
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 
@@ -161,7 +162,9 @@ class TestInstalmentCycleP14:
     def test_allocation_to_draft_document_is_refused(self, payment_fixture):
         """H-1: DRAFT documents are not allocatable either."""
         fx = payment_fixture
+        # P100/A18: a forced DRAFT carries a non-legal reference.
         fx["invoice"].status = "DRAFT"
+        fx["invoice"].document_number = f"DRAFT-{uuid4().hex[:12]}"
         fx["invoice"].save()
 
         payment = _receive(fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("50.00"))
@@ -180,6 +183,9 @@ class TestInstalmentCycleP14:
         """H-2: SENT/OVERDUE invoices are allocatable (billed, awaiting
         money)."""
         fx = payment_fixture
+        # P100/A18: the forced SENT here is the post-approval population
+        # (legal number; the pre-approval reference-carrying SENT is the
+        # allocator's refusal class — pinned in the P100 invariant file).
         fx["invoice"].status = doc_status
         fx["invoice"].save()
 
@@ -248,6 +254,7 @@ class TestWireEndpointInstalmentContractP16:
         from apps.banking.serializers.allocation import BulkAllocationSerializer
 
         fx = payment_fixture
+        # P100/A18: the post-approval SENT population (legal number).
         fx["invoice"].status = "SENT"
         fx["invoice"].save(update_fields=["status"])
         payment = _receive(fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("109.00"))
@@ -271,8 +278,12 @@ class TestWireEndpointInstalmentContractP16:
         from apps.banking.serializers.allocation import BulkAllocationSerializer
 
         fx = payment_fixture
+        # P100/A18: a forced DRAFT carries the reference (the pre-approval
+        # population); SENT keeps its legal number (post-approval).
         fx["invoice"].status = doc_status
-        fx["invoice"].save(update_fields=["status"])
+        if doc_status == "DRAFT":
+            fx["invoice"].document_number = f"DRAFT-{uuid4().hex[:12]}"
+        fx["invoice"].save(update_fields=["status", "document_number"])
         payment = _receive(fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("109.00"))
         serializer = BulkAllocationSerializer(
             data={

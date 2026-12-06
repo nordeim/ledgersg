@@ -105,7 +105,7 @@ def _make_invoice(fx, issue_date):
         org=fx["org"],
         document_type="SALES_INVOICE",
         contact=fx["contact"],
-        document_number=f"INV-H3-{uuid.uuid4().hex[:6]}",
+        document_number=f"DRAFT-H3-{uuid.uuid4().hex[:6]}",
         issue_date=issue_date,
         due_date=issue_date + timedelta(days=30),
         status="DRAFT",

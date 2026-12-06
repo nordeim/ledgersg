@@ -10,6 +10,7 @@ Handles invoices, quotes, credit notes, debit notes including:
 """
 
 import io
+import uuid
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
@@ -67,6 +68,34 @@ STATUS_TRANSITIONS = {
     "VOID": [],
     "OVERDUE": ["PAID", "VOID"],
 }
+
+# P100/A18: the FISCAL document types — the legal number is allocated at
+# APPROVAL (an abandoned draft never consumes the issued series; IRAS
+# expects tax invoices serially numbered with gaps explainable). Their
+# pre-approval rows carry non-legal DRAFT-<hex12> references derived from
+# the document's own id. The NON-fiscal types (SALES_QUOTE, PURCHASE_ORDER)
+# keep creation-time numbering — their number is the customer-facing
+# identifier by design (the quote PDF heading, the conversion reference)
+# and no IRAS seriality duty attaches. The DB CHECK
+# chk_document_number_allocation (schema v1.2.9) enforces the same truth.
+FISCAL_TYPES = frozenset(
+    {
+        "SALES_INVOICE",
+        "SALES_CREDIT_NOTE",
+        "SALES_DEBIT_NOTE",
+        "PURCHASE_INVOICE",
+        "PURCHASE_CREDIT_NOTE",
+        "PURCHASE_DEBIT_NOTE",
+    }
+)
+
+
+def _draft_reference(document_id: UUID) -> str:
+    """P100/A18: the non-legal reference a pre-approval FISCAL document
+    carries — 12 hex chars of the document's own id (deterministic,
+    unique by construction; the UNIQUE(org, type, number) constraint
+    backstops it)."""
+    return f"DRAFT-{document_id.hex[:12]}"
 
 
 def _invalidate_dashboard_cache(org_id) -> None:
@@ -259,8 +288,19 @@ class DocumentService:
         if due_date is None:
             due_date = issue_date + timedelta(days=contact.payment_terms_days)
 
-        # Get next document number
-        document_number = DocumentService._get_next_document_number(org_id, document_type)
+        # P100/A18: the number-at-approval contract. A FISCAL document at
+        # creation is a DRAFT — it carries a non-legal reference derived from
+        # its own id and CONSUMES nothing from the legal sequence (an
+        # abandoned draft must never leave a gap in the issued series). The
+        # legal number is allocated at the approval transition. The
+        # NON-fiscal types (quotes, purchase orders) keep creation-time
+        # numbering — their number is the customer-facing identifier by
+        # design.
+        document_id = uuid.uuid4()
+        if document_type in FISCAL_TYPES:
+            document_number = _draft_reference(document_id)
+        else:
+            document_number = DocumentService._get_next_document_number(org_id, document_type)
 
         with transaction.atomic():
             # P14/H-4: a credit note is the CORRECTION of an original tax
@@ -283,6 +323,7 @@ class DocumentService:
                 )
             # Create document
             document = InvoiceDocument.objects.create(
+                id=document_id,
                 org_id=org_id,
                 document_type=document_type,
                 document_number=document_number,
@@ -565,6 +606,15 @@ class DocumentService:
                 document.approved_at = timezone.now()
                 document.approved_by_id = user_id
 
+                # P100/A18: the legal number lands HERE — the approval is
+                # the issuing act. The allocation runs under the row lock
+                # and BEFORE the journal posting so the entry's narration
+                # carries the legal number (the same transaction, ordered).
+                if document.document_type in FISCAL_TYPES:
+                    document.document_number = DocumentService._get_next_document_number(
+                        org_id, document.document_type
+                    )
+
                 # Post journal entry (for invoices/credit notes)
                 if document.document_type in [
                     "SALES_INVOICE",
@@ -611,7 +661,9 @@ class DocumentService:
             # reverted them).
             update_fields = ["status"]
             if new_status == "APPROVED":
-                update_fields += ["approved_at", "approved_by_id"]
+                # P100/A18: the allocated legal number persists with the
+                # transition (same transaction as the journal posting).
+                update_fields += ["approved_at", "approved_by_id", "document_number"]
             document.save(update_fields=update_fields)
 
         return document
@@ -977,6 +1029,15 @@ class DocumentService:
                 ) from exc
 
             # Update document status
+            # P100/A18: the legal number lands HERE — the approval is the
+            # issuing act (an abandoned draft never consumed a number; IRAS
+            # expects the issued series serially numbered). The allocation
+            # runs under the row lock and BEFORE the status save + journal
+            # posting so the entry's narration carries the legal number.
+            if document.document_type in FISCAL_TYPES:
+                document.document_number = DocumentService._get_next_document_number(
+                    org_id, document.document_type
+                )
             document.status = "APPROVED"
             document.approved_by = user
             document.approved_at = timezone.now()

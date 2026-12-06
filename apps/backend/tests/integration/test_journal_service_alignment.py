@@ -19,7 +19,7 @@ SQL Valid source_type values:
 
 from datetime import date
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -283,7 +283,8 @@ class TestJournalServiceFieldAlignment:
         invoice = InvoiceDocument.objects.create(
             org=test_organisation,
             document_type="SALES_INVOICE",
-            document_number="INV-TEST-001",
+            # P100/A18: a DRAFT carries the non-legal reference.
+            document_number=f"DRAFT-TEST-{uuid4().hex[:8]}",
             contact=contact,
             issue_date=date(2024, 1, 15),
             due_date=date(2024, 2, 15),

@@ -273,7 +273,7 @@ class TestAgedReceivablesNettingP47:
         _doc(
             org,
             alpha,
-            "CN-DRAFT",
+            "DRAFT-CN",
             date(2024, 3, 10),
             date(2024, 4, 15),
             doc_type="SALES_CREDIT_NOTE",

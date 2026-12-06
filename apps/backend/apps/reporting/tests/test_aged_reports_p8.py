@@ -139,7 +139,9 @@ class TestAgedReportsP8:
             total="50.0000",
             paid="50.0000",
         )  # excluded
-        _doc(org, alpha, "INV-A3", date(2024, 3, 1), date(2024, 4, 15), status="DRAFT")  # excluded
+        _doc(
+            org, alpha, "DRAFT-A3", date(2024, 3, 1), date(2024, 4, 15), status="DRAFT"
+        )  # excluded
         # partially paid: outstanding 59 of 109, current bucket
         _doc(org, alpha, "INV-A4", date(2024, 3, 1), date(2024, 4, 15), paid="50.0000")
         return user, org, alpha, beta, gamma

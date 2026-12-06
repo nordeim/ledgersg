@@ -231,7 +231,8 @@ class TestInvoiceOperationsBusinessLogic:
         # the emailed PDF is a rendered TAX INVOICE (IRAS labelling is
         # status-bound; the pre-P18 gate let VOID/DRAFT documents out).
         test_invoice.status = "APPROVED"
-        test_invoice.save(update_fields=["status"])
+        test_invoice.document_number = "INV-EMAIL-001"
+        test_invoice.save(update_fields=["status", "document_number"])
         invoice_id = test_invoice.id
 
         url = f"/api/v1/{org_id}/invoicing/documents/{invoice_id}/send/"
@@ -335,26 +336,26 @@ def period_invoice_with_lines(test_organisation, test_accounts, test_tax_codes, 
     """A DRAFT sales invoice with two lines dated inside the open fiscal period."""
     from datetime import date
     from decimal import Decimal
-    from unittest.mock import patch
 
     from apps.core.models import InvoiceDocument, InvoiceLine
-    from apps.invoicing.services import DocumentService
     from tests.conftest import create_test_contact
 
     contact = create_test_contact(test_organisation)
-    with patch.object(DocumentService, "_get_next_document_number", return_value="INV-00001"):
-        invoice = InvoiceDocument.objects.create(
-            org=test_organisation,
-            document_type="SALES_INVOICE",
-            contact=contact,
-            document_number="INV-00001",
-            issue_date=date(2024, 1, 15),
-            due_date=date(2024, 2, 15),
-            status="DRAFT",
-            total_excl=Decimal("1100.00"),
-            gst_total=Decimal("9.00"),
-            total_incl=Decimal("1109.00"),
-        )
+    # P100/A18: a DRAFT carries a non-legal reference (the approve tests
+    # consume this fixture through approve_document, which allocates the
+    # legal number itself).
+    invoice = InvoiceDocument.objects.create(
+        org=test_organisation,
+        document_type="SALES_INVOICE",
+        contact=contact,
+        document_number=f"DRAFT-{uuid4().hex[:12]}",
+        issue_date=date(2024, 1, 15),
+        due_date=date(2024, 2, 15),
+        status="DRAFT",
+        total_excl=Decimal("1100.00"),
+        gst_total=Decimal("9.00"),
+        total_incl=Decimal("1109.00"),
+    )
     InvoiceLine.objects.create(
         org=test_organisation,
         document=invoice,

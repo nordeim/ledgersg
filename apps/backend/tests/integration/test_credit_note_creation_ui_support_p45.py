@@ -78,8 +78,8 @@ class TestRelatedDocumentIdListFilter:
         contact = create_test_contact(test_organisation)
         original_a = _original_invoice(test_organisation, contact, "INV-90001")
         original_b = _original_invoice(test_organisation, contact, "INV-90002")
-        cn_a = _credit_note_for(test_organisation, original_a, contact, "CN-90001")
-        _credit_note_for(test_organisation, original_b, contact, "CN-90002")
+        cn_a = _credit_note_for(test_organisation, original_a, contact, "DRAFT-CN-90001")
+        _credit_note_for(test_organisation, original_b, contact, "DRAFT-CN-90002")
 
         url = (
             f"/api/v1/{test_organisation.id}/invoicing/documents/"
@@ -102,8 +102,8 @@ class TestRelatedDocumentIdListFilter:
         contact_2 = create_test_contact(test_organisation, email="p45-b@example.sg")
         original_1 = _original_invoice(test_organisation, contact_1, "INV-90011")
         original_2 = _original_invoice(test_organisation, contact_2, "INV-90012")
-        cn_1 = _credit_note_for(test_organisation, original_1, contact_1, "CN-90011")
-        _credit_note_for(test_organisation, original_2, contact_2, "CN-90012")
+        cn_1 = _credit_note_for(test_organisation, original_1, contact_1, "DRAFT-CN-90011")
+        _credit_note_for(test_organisation, original_2, contact_2, "DRAFT-CN-90012")
 
         url = (
             f"/api/v1/{test_organisation.id}/invoicing/documents/"
@@ -141,7 +141,7 @@ class TestRelatedDocumentIdListFilter:
         shape {results, count} (no pagination keys)."""
         contact = create_test_contact(test_organisation)
         original = _original_invoice(test_organisation, contact, "INV-90021")
-        _credit_note_for(test_organisation, original, contact, "CN-90021")
+        _credit_note_for(test_organisation, original, contact, "DRAFT-CN-90021")
 
         url = f"/api/v1/{test_organisation.id}/invoicing/documents/?type=SALES_CREDIT_NOTE"
         response = auth_client.get(url)

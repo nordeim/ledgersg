@@ -151,7 +151,10 @@ class TestRelatedDocumentOnDetailSerializer:
             ],
             user_id=test_user.id,
         )
-        DocumentService.approve_document(
+        # P100/A18: approve_document allocates the legal number and
+        # returns the fresh instance — the pre-approval local carries the
+        # stale reference.
+        original = DocumentService.approve_document(
             org_id=test_organisation.id,
             document_id=original.id,
             user=test_user,

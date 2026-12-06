@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.8                                                        ║
+-- ║   Version:    1.2.9                                                        ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1143,6 +1143,29 @@ CREATE TABLE invoicing.document (
     -- No CHECK constraint needed — PostgreSQL computes it automatically
     CONSTRAINT chk_void_reason CHECK (
         (status != 'VOID') OR (status = 'VOID' AND void_reason IS NOT NULL)
+    ),
+    -- P100/A18 (v1.2.9): the legal number is allocated at APPROVAL. A
+    -- DRAFT fiscal document carries a non-legal DRAFT-<hex> reference
+    -- (drafts never consume the issued series — IRAS expects tax
+    -- invoices serially numbered with gaps explainable); an
+    -- APPROVED/settled fiscal document MUST carry its legal number (the
+    -- journal, the emailed tax-invoice PDF, and the Peppol transmission
+    -- all sit behind these statuses). The NON-fiscal types (SALES_QUOTE,
+    -- PURCHASE_ORDER) keep creation-time numbering — their number is the
+    -- customer-facing identifier by design (the quote PDF heading, the
+    -- conversion reference) and no IRAS seriality duty attaches. SENT
+    -- and VOID each accept BOTH histories: pre-approval rows (the
+    -- DRAFT→SENT transition) carry their reference; post-approval rows
+    -- (an InvoiceNow-transmitted document restored to SENT on
+    -- unallocation, a voided-after-issue row) retain their legal number;
+    -- a voided-as-draft row never had one.
+    CONSTRAINT chk_document_number_allocation CHECK (
+        document_type IN ('SALES_QUOTE', 'PURCHASE_ORDER')
+        OR (status = 'DRAFT'
+            AND document_number LIKE 'DRAFT-%')
+        OR (status IN ('APPROVED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
+            AND document_number NOT LIKE 'DRAFT-%')
+        OR status IN ('SENT', 'VOID')
     )
 );
 
@@ -1156,6 +1179,43 @@ COMMENT ON COLUMN invoicing.document.invoicenow_status
 CREATE TRIGGER trg_document_updated_at
     BEFORE UPDATE ON invoicing.document
     FOR EACH ROW EXECUTE FUNCTION core.set_updated_at();
+
+-- ──────────────────────────────────────────────
+-- P100/A18 (v1.2.9): invoicing.document number-at-approval — the
+-- existing-database upgrade path (fresh installs get the constraint
+-- inline in the CREATE TABLE above). The DRAFT fiscal rows of a legacy
+-- database carry legal numbers (the pre-v1.2.9 draft-creation
+-- allocation) — those numbers were never LEGALLY issued (the journal,
+-- the emailed PDF, and the Peppol transmission are all gated behind
+-- APPROVED), so renumbering them to DRAFT- references loses nothing;
+-- SENT rows are LEFT UNTOUCHED (both histories are lawful — a legacy
+-- SENT row carries its creation-time number, a post-approval
+-- transmission keeps it); the sequence counter is NOT rewound
+-- (historical gaps stay explainable as pre-v1.2.9 legacy and never
+-- recur). The UPDATE is idempotent by its own WHERE; the constraint is
+-- (re-)added after the data honours it.
+-- ──────────────────────────────────────────────
+UPDATE invoicing.document
+SET    document_number = 'DRAFT-' || upper(substr(replace(id::text, '-', ''), 1, 12))
+WHERE  document_type IN (
+           'SALES_INVOICE', 'SALES_CREDIT_NOTE', 'SALES_DEBIT_NOTE',
+           'PURCHASE_INVOICE', 'PURCHASE_CREDIT_NOTE', 'PURCHASE_DEBIT_NOTE'
+       )
+  AND status = 'DRAFT'
+  AND document_number NOT LIKE 'DRAFT-%';
+
+ALTER TABLE invoicing.document
+    DROP CONSTRAINT IF EXISTS chk_document_number_allocation;
+ALTER TABLE invoicing.document
+    ADD CONSTRAINT chk_document_number_allocation CHECK (
+        document_type IN ('SALES_QUOTE', 'PURCHASE_ORDER')
+        OR (status = 'DRAFT'
+            AND document_number LIKE 'DRAFT-%')
+        OR (status IN ('APPROVED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
+            AND document_number NOT LIKE 'DRAFT-%')
+        OR status IN ('SENT', 'VOID')
+    );
+
 
 
 -- ──────────────────────────────────────────────
@@ -4324,6 +4384,34 @@ CREATE POLICY rls_delete_email_invitation ON core.email_invitation
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.9 (2026-12-06) — the P100 number-at-approval batch
+-- ---------------------------------------------------------------------------
+-- §7c: invoicing.document gains chk_document_number_allocation — the
+-- type-aware, status-gated CHECK enforcing audit A18: the legal number
+-- is allocated at APPROVAL for the six FISCAL types (SALES_INVOICE,
+-- SALES_CREDIT_NOTE, SALES_DEBIT_NOTE, PURCHASE_INVOICE,
+-- PURCHASE_CREDIT_NOTE, PURCHASE_DEBIT_NOTE); their pre-approval rows
+-- (DRAFT/SENT) carry non-legal DRAFT-<hex12> references so an abandoned
+-- draft never consumes the issued series (IRAS: tax invoices serially
+-- numbered, gaps explainable); their APPROVED/settled rows MUST carry
+-- the legal number (the journal, the emailed tax-invoice PDF, and the
+-- Peppol transmission all sit behind APPROVED). The NON-fiscal types
+-- (SALES_QUOTE, PURCHASE_ORDER) keep creation-time numbering — their
+-- number is the customer-facing identifier by design and no IRAS
+-- seriality duty attaches. SENT and VOID each accept BOTH histories
+-- (pre-approval rows carry their reference; post-approval rows — an
+-- InvoiceNow-transmitted document restored to SENT on unallocation, a
+-- voided-after-issue row — retain their legal number; a
+-- voided-as-draft row never had one). The payment allocator refuses a
+-- SENT row still carrying its pre-approval reference (unissued — the
+-- H-1 refusal class: money settles only against issued documents).
+-- The existing-database ALTER path renumbers legacy DRAFT fiscal rows
+-- to DRAFT- references (their old numbers were never legally issued)
+-- and then (re-)adds the constraint; the sequence counters are NOT
+-- rewound — historical gaps stay explainable as pre-v1.2.9 legacy and
+-- never recur.
+-- -------------------------------------------------------------------------
 
 -- v1.2.8 (2026-12-06) — the P99 F5 Boxes 16-21 set
 -- ---------------------------------------------------------------------------

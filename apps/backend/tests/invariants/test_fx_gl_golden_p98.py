@@ -92,8 +92,9 @@ def _usd_invoice(org, contact, account, tax_code, rate_row_date, rate, user_id):
         gst_amount=Decimal("0.0000"),
         total_amount=Decimal("100.0000"),
     )
-    invoice.status = "APPROVED"
-    invoice.save()
+    from tests.conftest import issue_test_document
+
+    issue_test_document(invoice)
     JournalService.post_invoice(org.id, invoice, user_id=user_id)
     invoice.refresh_from_db()
     return invoice
@@ -139,8 +140,9 @@ def _usd_purchase(org, contact, account, tax_code, rate_row_date, rate, user_id)
         gst_amount=Decimal("0.0000"),
         total_amount=Decimal("100.0000"),
     )
-    purchase.status = "APPROVED"
-    purchase.save()
+    from tests.conftest import issue_test_document
+
+    issue_test_document(purchase)
     JournalService.post_invoice(org.id, purchase, user_id=user_id)
     purchase.refresh_from_db()
     return purchase

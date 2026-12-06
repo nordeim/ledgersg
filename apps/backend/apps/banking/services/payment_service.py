@@ -660,10 +660,23 @@ class PaymentService:
             # here and APPROVED-only at the serializer; a SENT/OVERDUE
             # invoice is billed money-not-yet-received and MUST be
             # allocatable, and VOID/DRAFT never are).
+            # P100/A18: a SENT row may still carry its pre-approval
+            # DRAFT- reference (the DRAFT→SENT transition precedes the
+            # approval allocation) — unissued, unbilled, never journal-
+            # posted: the H-1 refusal class (money may only settle against
+            # an issued document carrying its legal number; the pre-A18
+            # world held this by construction — every SENT carried its
+            # creation-time INV- number).
             if document.status not in ("APPROVED", "SENT", "PARTIALLY_PAID", "OVERDUE"):
                 raise ValidationError(
                     f"Document {document.document_number} must be APPROVED, SENT, "
                     "PARTIALLY_PAID or OVERDUE for allocation."
+                )
+            if document.status == "SENT" and document.document_number.startswith("DRAFT-"):
+                raise ValidationError(
+                    f"Document {document.document_number} is SENT but not yet issued "
+                    "(no legal number — approve the document before allocating "
+                    "payments to it)."
                 )
 
             # P14/H-1: an allocation may never exceed the document's

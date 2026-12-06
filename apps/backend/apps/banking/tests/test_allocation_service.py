@@ -283,7 +283,8 @@ class TestPaymentAllocation:
         invoice = InvoiceDocument.objects.create(
             org=test_org,
             document_type="SALES_INVOICE",
-            document_number="INV-DRAFT",
+            # P100/A18: the DRAFT probe carries the non-legal reference.
+            document_number="DRAFT-ALLOC",
             contact=customer,
             issue_date=date(2024, 1, 1),
             due_date=date(2024, 1, 31),

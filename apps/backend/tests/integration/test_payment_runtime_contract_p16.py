@@ -148,6 +148,8 @@ class TestReleaseRestoresSentStatusP16:
         fx = payment_fixture
         fx["invoice"].invoicenow_sent_at = dt.datetime(2024, 1, 12, 10, 0, tzinfo=dt.UTC)
         fx["invoice"].save(update_fields=["invoicenow_sent_at"])
+        # P100/A18: this forced SENT models the POST-approval population
+        # (an InvoiceNow-transmitted document) — the legal number stays.
         fx["invoice"].status = "SENT"
         fx["invoice"].save(update_fields=["status"])
 

@@ -136,8 +136,8 @@ def f5_fixture(test_organisation, test_accounts, test_fiscal_period):
     void_doc.save()
     _line(void_doc, sr, Decimal("9999.00"), Decimal("900.00"))
 
-    # DRAFT document: excluded
-    draft_doc = _doc("SALES_INVOICE", "DRAFT", "INV-F5-DRAFT")
+    # DRAFT document: excluded (P100/A18: carries its non-legal reference)
+    draft_doc = _doc("SALES_INVOICE", "DRAFT", "DRAFT-F5-EXCL")
     _line(draft_doc, sr, Decimal("8888.00"), Decimal("800.00"))
 
     return {

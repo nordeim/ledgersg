@@ -96,8 +96,9 @@ def _usd_invoice(org, contact, account, tax_code, rate_row_date, rate, user_id):
         gst_amount=Decimal("0.0000"),
         total_amount=Decimal("100.0000"),
     )
-    invoice.status = "APPROVED"
-    invoice.save()
+    from tests.conftest import issue_test_document
+
+    issue_test_document(invoice)
 
     # the realistic path: an APPROVED invoice is POSTED before it can be
     # settled — post_invoice stamps the booked rate + base totals (the
@@ -362,8 +363,9 @@ class TestPaymentFxRecognition:
             gst_total=Decimal("0.00"),
             total_incl=Decimal("100.00"),
         )
-        invoice.status = "APPROVED"
-        invoice.save()
+        from tests.conftest import issue_test_document
+
+        issue_test_document(invoice)
         bank = BankAccount.objects.create(
             org=test_organisation,
             account_name="P82 Bank 4",

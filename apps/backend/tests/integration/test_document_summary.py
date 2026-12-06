@@ -52,7 +52,7 @@ def _seeded_documents(test_organisation):
             due_date=date.today() - timedelta(days=30),
             total_incl=Decimal("50.0000"),
         ),
-        "draft": _make("INV-SUM-003", status="DRAFT", total_incl=Decimal("999.0000")),
+        "draft": _make("DRAFT-SUM-003", status="DRAFT", total_incl=Decimal("999.0000")),
     }
 
 

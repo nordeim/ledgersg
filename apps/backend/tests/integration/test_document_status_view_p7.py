@@ -31,7 +31,11 @@ def _make_document(org, contact, doc_status="DRAFT"):
     doc = InvoiceDocument.objects.create(
         org=org,
         document_type="SALES_INVOICE",
-        document_number=f"INV-TEST-{InvoiceDocument.objects.filter(org=org).count() + 1:05d}",
+        document_number=(
+            f"INV-TEST-{InvoiceDocument.objects.filter(org=org).count() + 1:05d}"
+            if doc_status not in ("DRAFT", "SENT")
+            else f"DRAFT-TEST-{InvoiceDocument.objects.filter(org=org).count() + 1:05d}"
+        ),
         contact=contact,
         issue_date=date(2024, 1, 15),
         due_date=date(2024, 2, 15),

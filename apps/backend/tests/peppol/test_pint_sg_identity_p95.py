@@ -22,7 +22,6 @@ unknown-code path, and the Decimal rate.
 
 from datetime import date
 from decimal import Decimal
-from uuid import uuid4 as _uuid4
 
 import pytest
 
@@ -62,7 +61,8 @@ def test_profile_id_is_the_pint_sg_profile(pint_fixture):
     org = pint_fixture["org"]
     contact = create_test_contact(org)
     invoice = create_test_invoice(
-        org, contact, document_number=f"INV-P95-{_uuid4().hex[:6].upper()}"
+        org,
+        contact,
     )
     mapped = XMLMappingService.map_invoice_to_ubl(invoice)
     assert mapped["profile_id"] == "urn:peppol:bis:billing", (
@@ -128,7 +128,8 @@ def test_tax_totals_carry_decimal_rates(pint_fixture):
     org = pint_fixture["org"]
     contact = create_test_contact(org)
     invoice = create_test_invoice(
-        org, contact, document_number=f"INV-P95-{_uuid4().hex[:6].upper()}"
+        org,
+        contact,
     )
     sr = _tax_code(org, "SR")
     InvoiceLine.objects.create(
