@@ -568,6 +568,97 @@ describe("ReportsClient F5 — the de-minimis note + the apportionment warning (
   });
 });
 
+// ---------------------------------------------------------------------------
+// P124 — the FX-fallback count note (audit 2's H-02 "count + surface":
+// the count landed backend-side in P120; this is the surface half)
+// ---------------------------------------------------------------------------
+
+describe("ReportsClient F5 — the FX-fallback count note (P124)", () => {
+  const computedRow = {
+    id: "r-computed",
+    return_type: "F5",
+    period_start: "2024-01-01",
+    period_end: "2024-01-31",
+    filing_due_date: "2024-02-29",
+    status: "COMPUTED",
+    days_until_due: 12,
+    net_gst: "90.0000",
+  };
+
+  function mockGstP124(rows: unknown[]) {
+    vi.mocked(reportHooks.useFinancialReport).mockReturnValue(mockQuery({ data: undefined }));
+    vi.mocked(reportHooks.useAgedReport).mockReturnValue(mockQuery({ data: undefined }));
+    vi.mocked(reportHooks.useGSTReturns).mockReturnValue(
+      mockQuery({ data: { results: rows, count: rows.length } })
+    );
+    vi.mocked(reportHooks.useGSTDeadlines).mockReturnValue(
+      mockQuery({ data: { results: [computedRow], count: 1 } })
+    );
+  }
+
+  function mockDetailP124(legacyFallbackRows: number) {
+    vi.mocked(reportHooks.useGSTReturn).mockReturnValue(
+      mockQuery({
+        data: {
+          id: "r-computed",
+          return_type: "F5",
+          period_start: "2024-01-01",
+          period_end: "2024-01-31",
+          filing_due_date: "2024-02-29",
+          status: "COMPUTED",
+          notes: "",
+          boxes: {
+            box1_std_rated_supplies: "1000.0000",
+            box8_net_gst: "90.0000",
+          },
+          net_gst_de_minimis: false,
+          warnings: [],
+          // P124: the P120 FX-fallback disclosure's count (the
+          // serializer always sends it — gst/serializers.py:450).
+          legacy_fallback_rows: legacyFallbackRows,
+          computed_at: "2026-12-07T00:00:00Z",
+          filed_at: null,
+        },
+      })
+    );
+  }
+
+  it("renders the fallback note with the row count when legacy rows fell back", async () => {
+    mockGstP124([computedRow]);
+    mockDetailP124(3);
+
+    renderPage();
+    await userEvent.click(screen.getByRole("tab", { name: /gst f5/i }));
+    await userEvent.click(
+      (await screen.findAllByRole("button", { name: /view boxes/i }))[0]
+    );
+
+    const note = await screen.findByTestId("f5-fallback-note");
+    expect(note).toBeInTheDocument();
+    // the count is surfaced — the filer knows how many rows fell back
+    expect(note).toHaveTextContent(/3 document line/i);
+    // the consequence (audit 2's H-02: the fallback may misstate the
+    // SGD statutory boxes) + the action (re-stamp, then recompute)
+    expect(note).toHaveTextContent(/transaction-currency/i);
+    expect(note).toHaveTextContent(/misstat/i);
+    expect(note).toHaveTextContent(/recompute/i);
+  });
+
+  it("stays quiet when every row carried a stamped SGD base amount", async () => {
+    mockGstP124([computedRow]);
+    mockDetailP124(0);
+
+    renderPage();
+    await userEvent.click(screen.getByRole("tab", { name: /gst f5/i }));
+    await userEvent.click(
+      (await screen.findAllByRole("button", { name: /view boxes/i }))[0]
+    );
+
+    await screen.findByTestId("f5-boxes-panel");
+    expect(screen.queryByTestId("f5-fallback-note")).toBeNull();
+  });
+});
+
 describe("ReportsClient F5 — the partial-exemption apportionment card (P109)", () => {
   const computedRow = {
     id: "r-computed",

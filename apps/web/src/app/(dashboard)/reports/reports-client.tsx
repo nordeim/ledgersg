@@ -775,6 +775,27 @@ function F5BoxesPanel({ orgId, returnId }: { orgId: string; returnId: string }) 
           amount is not carried forward to the next return.
         </p>
       )}
+      {/* P124 (audit 2's H-02, "count + surface"): the FX-fallback
+          count note — the P120 backend half counts the document lines
+          with no stamped SGD base amount (legacy pre-P82 or
+          direct-created rows); the boxes fall back to the
+          transaction-currency amount for them, which may misstate the
+          SGD statutory boxes. The note surfaces the count so the
+          filer re-stamps the documents and recomputes before
+          filing. */}
+      {detail.data.legacy_fallback_rows > 0 && (
+        <p
+          data-testid="f5-fallback-note"
+          className="mb-2 rounded-sm border border-warning bg-warning/10 px-2 py-1 text-xs text-warning"
+        >
+          {detail.data.legacy_fallback_rows} document line
+          {detail.data.legacy_fallback_rows === 1 ? "" : "s"} in this period
+          had no stamped SGD base amount — the boxes fall back to the
+          transaction-currency amount for them, which may misstate the SGD
+          statutory boxes. Re-stamp the documents (or re-issue them), then
+          recompute the return.
+        </p>
+      )}
       {/* P109/D: the partial-exemption apportionment card — the stored
           workings of the standard method (IRAS e-Tax Guide "GST: Partial
           Exemption and Input Tax Recovery": residual input tax

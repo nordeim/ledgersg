@@ -6,6 +6,28 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P124] — 2026-12-07 — The F5-Panel FX-Fallback Note (the P120 Disclosure's Surface Half)
+
+**Web-only** — audit 2's H-02 ("make the fallback loud (count +
+surface)"): the count landed backend-side in P120 (the
+`legacy_fallback_rows` column, the compute's count + the disclosure
+log, the serializer field) but the F5 read surface never surfaced it.
+The first web-source sprint since P120 lands the surface half (+2
+vitest tests, 920 → **922**; the backend/schema UNTOUCHANGED —
+pytest **2059** holds, schema v1.2.24 holds, 35/117 unchanged):
+`GSTReturnDetail` gains the required `legacy_fallback_rows` field,
+and the F5 boxes panel (the reports page's GST F5 tab → "View
+boxes") renders a warning-class note when the count > 0 — the row
+count, the audit's own consequence wording (the transaction-currency
+fallback may misstate the SGD statutory boxes) and the action
+(re-stamp the documents, then recompute) — quiet at 0 for the normal
+stamped case. No e2e change: the trigger data (unstamped legacy rows)
+cannot be produced through the API surface legally (the P82/P95
+stamping covers every legal path — the audit's own note: only legacy
+rows and out-of-band writers produce the shape). The plan:
+docs/REMEDIATION_PLAN_2026-12-07_P124.md · the session log:
+docs/session_266.md.
+
 ## [P123] — 2026-12-07 — The Tax-Code Catalogue (Audit 1's M-01)
 
 **Schema [v1.2.24]** — audit 1's M-01: "Tax-code catalogue: gaps and

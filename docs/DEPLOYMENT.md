@@ -6,7 +6,15 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-07, session 265 / P123)** carries the
+**This revision (2026-12-07, session 266 / P124)** carries the
+F5-panel FX-fallback note (audit 2's H-02 "count + surface" — the
+surface half: the web `GSTReturnDetail` gains `legacy_fallback_rows`
+and the F5 boxes panel renders the warning-class count note; web-only,
++2 vitest tests → 922) on top of the P123 batch; the matrix: backend
+**2059 ×2** (untouched) · vitest **922/922** · e2e:full **81/81 ×2** ·
+rls_smoke 13/13 · ruff 0 · mypy 684≤823 · mobile-nav 17/17 (the
+SEVENTY-FIFTH consecutive verdict).
+**The prior revision (2026-12-07, session 265 / P123)** carries the
 tax-code catalogue (audit 1's M-01, schema **v1.2.24**: the SQL seed
 is the single source — the service's IRAS_TAX_CODES constant retired;
 the seed INSERTs set is_gst_charged + name explicitly + the
@@ -558,7 +566,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-07 P123): 2059 passed, 0 failed, 0 skipped
+# expected (post-2026-12-07 P124): 2059 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip

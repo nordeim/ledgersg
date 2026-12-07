@@ -2,9 +2,19 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-07 — P123 remediated; see the sprint-patterns
+Current Status (2026-12-07 — P124 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P123 was THE TAX-CODE CATALOGUE [audit 1's
+table for the live numbers. P124 was THE F5-PANEL FX-FALLBACK NOTE
+[audit 2's H-02 "count + surface" — the surface half; the count
+landed backend-side in P120: the web GSTReturnDetail gains
+legacy_fallback_rows; the F5 boxes panel (the reports page's GST F5
+tab → "View boxes") renders a warning-class note with the row count +
+the misstatement consequence + the re-stamp/recompute action when the
+count > 0 — quiet at 0; web-only, the backend/schema untouched];
+backend 2059 x2 (untouched) · vitest 922 · e2e:full 81/81 x2 ·
+rls_smoke 13/13 · ruff 0 · mypy 684<=823 · mobile-nav 17/17 — the
+SEVENTY-FIFTH consecutive sprint, no TailwindCSS v4 bug.
+P123 was THE TAX-CODE CATALOGUE [audit 1's
 M-01, schema v1.2.24: the SQL seed is the SINGLE source — the
 service's IRAS_TAX_CODES constant is retired (get_system_tax_codes
 reads the live current-band system rows; the reserved-code guard, the

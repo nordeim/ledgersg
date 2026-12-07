@@ -177,6 +177,11 @@ export interface GSTReturnDetail {
   net_gst_de_minimis: boolean;
   // P108/E: the statutory warnings (the apportionment mixing note).
   warnings: string[];
+  // P124 (audit 2's H-02, "count + surface"): the FX-fallback count —
+  // document lines with no stamped SGD base amount, which the F5
+  // boxes fall back to the transaction-currency amount for (the
+  // serializer always sends it; 0 is the normal stamped case).
+  legacy_fallback_rows: number;
   // P109/D: the partial-exemption apportionment block — the stored
   // workings of the standard method (the residual pool, the basis
   // values, the WHOLE-percent recovery rate, the apportioned claim,

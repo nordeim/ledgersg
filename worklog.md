@@ -10259,3 +10259,82 @@ audit-2 M-04/M-05/M-07 · F-13 · the IRAS primary-source
 re-verification of the catalogue (when the sandbox can reach IRAS) ·
 the live Docker build proof · the live InvoiceNow AP round-trip ·
 IRAS API filing.
+
+---
+
+## Session 266 / P124 — the F5-panel FX-fallback note (the P120 disclosure's surface half)
+
+**The task:** the standing template — refresh (pulled `2d1826cd`: the
+session_266 log + the P123 summary), review the core docs + the session
+logs + the P123 plan + the worklog, confirm the stack (the workspace
+SURVIVED with its processes — the thirteenth consecutive session),
+reproduce the baselines, re-validate the audits against the v1.2.24
+tree, write + execute the P124 plan (TDD RED-first), the screenshots,
+the docs batch, the commit + the push.
+
+**The baselines (reproduced before any change):** backend 2059 (run 1,
+58.08s) · tsc 0 · mobile-nav **17/17 — the SEVENTY-FOURTH consecutive
+verdict: NO TailwindCSS v4 bug**.
+
+**The register:** audit 2's H-02 / audit 1's L-02 — "make the
+fallback loud (count + surface)". The P120 sprint landed the count
+half backend-side (the `legacy_fallback_rows` column, the compute's
+count + the disclosure log, the serializer field at
+gst/serializers.py:450); the forward register's top item since P122
+was the surface half — the F5 panel never showed it. The first
+web-source sprint since P120.
+
+**The sprint (P124, TDD RED-first, +2 vitest tests → 922):** the web
+`GSTReturnDetail` (hooks/use-reports.ts) gains the required
+`legacy_fallback_rows` field, and the F5 boxes panel (the reports
+page's GST F5 tab → "View boxes") renders a warning-class note when
+the count > 0 — the row count, the audit's own consequence wording
+(the transaction-currency fallback may misstate the SGD statutory
+boxes) and the action (re-stamp the documents, then recompute) —
+quiet at 0 for the normal stamped case. RED 1 failed / 20 passed
+(the note missing; the quiet case a design pin), GREEN 21/21 after
+the two edits + the four standalone-payload in-steps. No e2e change:
+the trigger data (unstamped legacy rows) cannot be produced through
+the API surface legally (the P82/P95 stamping covers every legal
+path — the audit's own note). The backend/schema UNTOUCHED: pytest
+2059 holds, schema v1.2.24 holds, 35/117 unchanged.
+
+**The docs-surface honesty note (this session's one stumble):** the
+corpus-truth gate family caught me twice — I guessed surface wordings
+(the README's sentence structure, the architecture doc's row text,
+CLAUDE.md's frontend row) instead of reading them first; the gate
+held (exactly its purpose) and every surface now reads the measured
+truth (3062 = 2059 + 922 + 81). The lesson reaffirmed: read the exact
+line before the sub, assert count==1, and run the corpus gate
+immediately after any manifest bump.
+
+**The verification matrix (all green):** backend **2059 ×2** (50.77s
+run 2 — untouched) · vitest **922/922** (clean first run) · tsc 0 ·
+eslint clean · ruff **0** · mypy **684≤823** (unchanged) ·
+**e2e:full 81/81 ×2** (both first-run clean) · rls_smoke **13/13 as
+ledgersg_app** · corpus gate 4/4 (manifest web_unit 922 / badge
+**3062**) · the Docker static gates 14/14 · env sweep zero drift ·
+mobile-nav **17/17 — the SEVENTY-FIFTH consecutive verdict: NO
+TailwindCSS v4 bug** · screenshots **1232-1239 pixel-verified** (the
+session-266 set) · the doc-truth gates 27/27.
+
+**The docs batch:** the P124 plan
+(docs/REMEDIATION_PLAN_2026-12-07_P124.md); CHANGELOG.md; the
+manifest + the six surfaces; the README Frontend row (v0.4.1 / 922 +
+the P124 note) + the badge; the AGENTS/CLAUDE heads (CLAUDE 2.121.0);
+DEPLOYMENT (the P124 revision preamble); the API guide 3.58.0 (the
+API surface unchanged — the field already documented); both posters;
+the sandbox skill's §8 numbers; the .env.example P124 re-verification
+entry; this worklog entry + the session_266 log.
+
+**The forward register (P125 candidates):** the fallback-row
+exclusion/gating legs (data remediation) · H-03 MFA/TOTP + step-up
+(the long-term register) · M-02 the BDR/Tourist-Refund disclosure
+decision · M-03 the audit-coverage extension (audit 1's next roadmap
+Medium) · M-04 the superadmin central helper · the
+stamp-before-status reorder (the §11e full-freeze enabler) · the
+M-06/L-06 doc archival · H-05 the changed_fields window disclosure
+(audit 2's remaining P1) · audit-2 M-04/M-05/M-07 · F-13 · the IRAS
+primary-source re-verification of the catalogue (when the sandbox can
+reach IRAS) · the live Docker build proof · the live InvoiceNow AP
+round-trip · IRAS API filing.
