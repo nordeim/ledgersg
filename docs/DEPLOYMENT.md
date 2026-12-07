@@ -6,7 +6,18 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-07, session 266 / P124)** carries the
+**This revision (2026-12-07, session 267 / P125)** carries the
+fallback-filing REVIEWED gate + the v1.2.25 SGD base-amount backfill
+rung (audit 2's H-02 final legs: file_return refuses a plain filing
+of a fallback-riding return unless REVIEWED — the P108 house pattern;
+the §13 ladder rung stamps the unstamped SGD lines' provably-correct
+base amounts; FX rows deliberately left for the count+gate; +10
+backend tests → 2069; the §13 upgrade ladder documents the v1.2.24 →
+v1.2.25 step) on top of the P124 batch; the matrix: backend **2069
+×2** · vitest **922/922** · e2e:full **81/81 ×2** · rls_smoke 13/13 ·
+ruff 0 · mypy 684≤823 · mobile-nav 17/17 (the SEVENTY-SEVENTH
+consecutive verdict).
+**The prior revision (2026-12-07, session 266 / P124)** carries the
 F5-panel FX-fallback note (audit 2's H-02 "count + surface" — the
 surface half: the web `GSTReturnDetail` gains `legacy_fallback_rows`
 and the F5 boxes panel renders the warning-class count note; web-only,
@@ -566,7 +577,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-07 P124): 2059 passed, 0 failed, 0 skipped
+# expected (post-2026-12-07 P125): 2069 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1930,6 +1941,21 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              code ship together], generate_f5's IGDS gate, the F7
 #              request path + the F8 final-return path + their
 #              disclosure blocks)
+#   v1.2.24  → apply v1.2.25 (P125 — the SGD base-amount backfill
+#              [audit 2's H-02 "backfilling history" leg]: the §13
+#              ladder rung stamps base_line_amount / base_gst_amount /
+#              base_total_amount for the unstamped lines on SGD
+#              documents [the provably-correct 1.0 rate — line_amount
+#              IS the SGD base; idempotent by construction — a
+#              stamped row no longer matches the WHERE]; FX
+#              documents' unstamped lines are deliberately NOT
+#              stamped [the historical rate is unknowable post-hoc —
+#              those rows stay governed by the legacy_fallback_rows
+#              count + the P125 REVIEWED filing gate in
+#              return_service.file_return]; NO new tables, NO new
+#              policies [35/117 unchanged — data DML only]; the
+#              gates: tests/gst/test_fallback_filing_gate_p125.py +
+#              tests/gst/test_sgd_base_backfill_p125.py)
 #   v1.2.23  → apply v1.2.24 (P123 — the tax-code catalogue
 #              [audit 1's M-01]: the SQL seed becomes the SINGLE
 #              source — the service's IRAS_TAX_CODES constant is

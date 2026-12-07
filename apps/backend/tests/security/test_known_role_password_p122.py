@@ -102,11 +102,11 @@ class TestSchemaHardeningP122:
     def test_the_schema_header_is_v1223(self) -> None:
         sql = SCHEMA.read_text(encoding="utf-8")
         header = re.search(r"Version:\s+([\d.]+)", sql)
-        assert header and header.group(1) == "1.2.24", (
+        assert header and header.group(1) == "1.2.25", (
             "the header must carry the changelog's latest version "
             "(v1.2.23 — the P122 known-role-password hardening)"
         )
-        assert "v1.2.24 (2026-12-07)" in sql, "the changelog's newest row"
+        assert "v1.2.25 (2026-12-07)" in sql, "the changelog's newest row"
 
     @pytest.mark.django_db
     def test_no_table_or_policy_changed_35_117(self) -> None:

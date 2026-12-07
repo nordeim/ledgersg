@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.24                                                      ║
+-- ║   Version:    1.2.25                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -5120,6 +5120,36 @@ ALTER TABLE audit.event_log
     ALTER COLUMN changed_fields SET NOT NULL;
 
 
+-- ──────────────────────────────────────────────
+-- P125. The SGD base-amount history backfill (v1.2.25 — audit 2's
+-- H-02 "backfilling history" leg; fresh installs get every line
+-- stamped at posting — the P82 journal path — so this block is a
+-- no-op on a fresh host; a pre-P82/v1.2.24 host re-runs THIS block:
+-- the UPDATE is idempotent by construction — once a row is stamped,
+-- the WHERE no longer matches it).
+-- ──────────────────────────────────────────────
+
+-- P125 (v1.2.25): an unstamped line (base_line_amount NULL/0 with a
+-- non-zero line_amount — the exact row the F5 compute's COALESCE
+-- fallback reads, the legacy_fallback_rows count) on an SGD document
+-- carries its OWN correct SGD base amounts (the 1.0 rate:
+-- line_amount IS the base). Unstamped lines on FX documents are
+-- deliberately NOT stamped — the historical rate is unknowable
+-- post-hoc, and inventing one would misstate history the other way;
+-- those rows stay governed by the legacy_fallback_rows count + the
+-- P125 REVIEWED filing gate.
+UPDATE invoicing.document_line dl
+   SET base_line_amount  = dl.line_amount,
+       base_gst_amount   = COALESCE(dl.gst_amount, 0),
+       base_total_amount = COALESCE(dl.total_amount, 0)
+ WHERE COALESCE(dl.base_line_amount, 0) = 0
+   AND COALESCE(dl.line_amount, 0) <> 0
+   AND EXISTS (SELECT 1
+                 FROM invoicing.document d
+                WHERE d.id = dl.document_id
+                  AND d.currency = 'SGD');
+
+
 -- ============================================================================
 -- §20  EMAIL-TOKEN INVITATIONS (v1.2.5 — P89 remediation, 2026-12-04)
 -- ============================================================================
@@ -5615,6 +5645,24 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.25 (2026-12-07) — the P125 SGD base-amount backfill (audit 2's H-02)
+-- ---------------------------------------------------------------------------
+-- The H-02 fix's final registered legs: "excluding fallback rows or
+-- gating behind REVIEWED, adding a regression test, and backfilling
+-- history". P125 lands the gate (file_return refuses a plain filing
+-- of a return whose legacy_fallback_rows > 0 unless the status is
+-- REVIEWED — return_service.py, the P108 house pattern) + this rung
+-- (the history backfill): the unstamped lines on SGD documents get
+-- their provably-correct base amounts (the 1.0 rate — line_amount IS
+-- the SGD base); FX documents' unstamped lines are deliberately NOT
+-- stamped (the historical rate is unknowable post-hoc — those rows
+-- stay governed by the count + the gate). Idempotent by construction
+-- (a stamped row no longer matches the WHERE). The gates:
+-- tests/gst/test_fallback_filing_gate_p125.py +
+-- tests/gst/test_sgd_base_backfill_p125.py. **No table, no view, no
+-- policy change: 35 domain objects / 117 policies UNCHANGED (data
+-- DML only).** A v1.2.24 host re-runs this block via the §13 ladder.
 
 -- v1.2.24 (2026-12-07) — the P123 tax-code catalogue (audit 1's M-01)
 -- ---------------------------------------------------------------------------

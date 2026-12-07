@@ -222,8 +222,8 @@ def test_the_version_header_is_v11213(schema_sql):
     this pin v1.2.13 → v1.2.14, P107 to v1.2.15, P108 to v1.2.16,
     P109 to v1.2.17, P110 to v1.2.18)."""
     header = re.search(r"Version:\s+([\d.]+)", schema_sql)
-    assert header and header.group(1) == "1.2.24", (
+    assert header and header.group(1) == "1.2.25", (
         "the header must carry the changelog's latest version (v1.2.23)"
     )
     changelog_head = schema_sql.split("VERSION CHANGELOG")[1][:120]
-    assert "v1.2.24" in changelog_head, "the changelog's newest row must be v1.2.24"
+    assert "v1.2.25" in changelog_head, "the changelog's newest row must be v1.2.24"

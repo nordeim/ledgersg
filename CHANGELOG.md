@@ -6,6 +6,42 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P125] — 2026-12-07 — The Fallback-Filing REVIEWED Gate + the SGD History Backfill (audit 2's H-02 final legs)
+
+P120 made the F5 fallback loud (the count), P124 surfaced it (the
+panel note) — but the filing path was unchanged: a return riding
+legacy fallback rows could still be filed straight from COMPUTED with
+no human review. P125 lands audit 2's H-02 remaining legs ("excluding
+fallback rows or gating behind REVIEWED, adding a regression test,
+and backfilling history") as two legs (+10 backend tests, 2059 →
+**2069**; schema **v1.2.25** — 35/117 unchanged, data DML only; the
+web tree untouched — vitest 922 holds):
+
+- **The gate** — `return_service.file_return` refuses a plain filing
+  of a return whose stored `legacy_fallback_rows > 0` unless the
+  status is REVIEWED (the P108 house pattern: the review transition is
+  the explicit human acknowledgment; box-override filings were
+  already REVIEWED-gated; the count-0 normal path stays review-free).
+  The gate is satisfiable two ways: review the return, or re-stamp the
+  documents + recompute (the count shrinks to 0 and the plain path
+  reopens).
+- **The backfill** — the v1.2.25 §13-ladder rung stamps
+  `base_line_amount`/`base_gst_amount`/`base_total_amount` for the
+  unstamped lines on SGD documents (the provably-correct 1.0 rate —
+  line_amount IS the SGD base; idempotent by construction). FX
+  documents' unstamped lines are deliberately NOT stamped (the
+  historical rate is unknowable post-hoc) — those rows stay governed
+  by the count + the new gate, the honest conservative cut.
+
+The gates: tests/gst/test_fallback_filing_gate_p125.py +
+tests/gst/test_sgd_base_backfill_p125.py (the rung is executed against
+fixture rows, extracted from the schema file by its anchor — the
+drift pin). The dev DB is fully stamped (0 unstamped rows, verified
+live) — the rung is the legacy-host remediation, exactly the audit's
+"backfilling history" leg. The plan:
+docs/REMEDIATION_PLAN_2026-12-07_P125.md · the session log:
+docs/session_267.md.
+
 ## [P124] — 2026-12-07 — The F5-Panel FX-Fallback Note (the P120 Disclosure's Surface Half)
 
 **Web-only** — audit 2's H-02 ("make the fallback loud (count +

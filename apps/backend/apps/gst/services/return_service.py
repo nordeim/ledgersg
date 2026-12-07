@@ -486,6 +486,33 @@ class GSTReturnService:
                     "figures need no review)."
                 )
 
+            # P125 (audit 2's H-02 "gating behind REVIEWED" leg): a
+            # return whose computed figures ride legacy fallback data
+            # (unstamped document lines — for FX documents the SGD
+            # statutory boxes may be misstated) must pass the explicit
+            # review transition before ANY filing, plain or
+            # overridden. The P108 gate above covers filer-written
+            # figures; this closes the plain path for fallback-riding
+            # returns. The normal stamped case (count 0) is unchanged.
+            # The gate is satisfable two ways: the review transition
+            # (the human acknowledgment) or re-stamping the documents
+            # and recomputing (the count shrinks to 0 and the plain
+            # path reopens).
+            if (
+                (gst_return.legacy_fallback_rows or 0) > 0
+                and gst_return.status != "REVIEWED"
+            ):
+                raise ValidationError(
+                    f"Cannot file return with status "
+                    f"'{gst_return.status}' — its computed figures ride "
+                    f"{gst_return.legacy_fallback_rows} legacy fallback "
+                    "row(s) (unstamped document lines; for FX documents "
+                    "the SGD statutory boxes may be misstated). Review "
+                    "the return first (POST /gst/returns/{id}/review/ "
+                    "transitions it to REVIEWED) or re-stamp the "
+                    "documents and recompute."
+                )
+
             # P14/H-05b: snapshot the computed values BEFORE the overrides
             # apply — the delta trail needs what the subledger said.
             computed_snapshot = {

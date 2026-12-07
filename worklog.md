@@ -10338,3 +10338,84 @@ M-06/L-06 doc archival · H-05 the changed_fields window disclosure
 primary-source re-verification of the catalogue (when the sandbox can
 reach IRAS) · the live Docker build proof · the live InvoiceNow AP
 round-trip · IRAS API filing.
+
+---
+
+## Session 267 / P125 — the fallback-filing REVIEWED gate + the SGD history backfill (audit 2's H-02 final legs)
+
+**The task:** the standing template — refresh (pulled `06000fb3`: the
+session_267 log + the P124 summary), review the core docs + the
+session logs + the P124 plan + the worklog, confirm the stack (the
+workspace SURVIVED with its processes — the fourteenth consecutive
+session), reproduce the baselines, re-validate the audits against the
+v1.2.24 tree, write + execute the P125 plan (TDD RED-first), the
+screenshots, the docs batch, the commit + the push.
+
+**The baselines (reproduced before any change):** backend 2059 (run 1,
+59.35s) · tsc 0 · mobile-nav **17/17 — the SEVENTY-SIXTH consecutive
+verdict: NO TailwindCSS v4 bug**.
+
+**The register:** audit 2's H-02 — "make the fallback loud (count +
+surface), excluding fallback rows or **gating behind REVIEWED**, adding
+a regression test, and **backfilling history**". P120 landed the count,
+P124 the surface; the register's top item since P121 was the remaining
+two legs — the filing path was still unchanged (a fallback-riding
+return could be filed straight from COMPUTED with no human review).
+
+**The sprint (P125, TDD RED-first, +10 backend tests → 2069; schema
+v1.2.25):**
+- **The gate:** `file_return` refuses a plain filing when the stored
+  `legacy_fallback_rows > 0` and the status is not REVIEWED (the P108
+  house pattern — the review transition is the explicit human
+  acknowledgment; box-override filings were already REVIEWED-gated; the
+  count-0 normal path stays review-free). Satisfiable two ways: review,
+  or re-stamp + recompute (the count shrinks to 0).
+- **The backfill:** the v1.2.25 §13-ladder rung stamps
+  base_line_amount/base_gst_amount/base_total_amount for the unstamped
+  lines on SGD documents (the provably-correct 1.0 rate — line_amount
+  IS the SGD base; idempotent by construction). FX documents'
+  unstamped lines are deliberately NOT stamped (the historical rate is
+  unknowable post-hoc — those rows stay governed by the count + the
+  gate, the honest conservative cut).
+- **The validation ledger:** the currency split confirmed at the
+  stamping site (journal_service.py:680 — base_* = amount × doc_rate;
+  the document model's currency default 'SGD'); the dev DB verified
+  live to be fully stamped (0 unstamped rows — the rung is the
+  legacy-host remediation, exactly the audit's "backfilling history").
+- **The RED:** the gate file (2 failures — the refusals — + 3 design
+  pins: REVIEWED files, count-0 files, the boxes path unchanged) + the
+  backfill file (5 failures — the anchor pin + the semantics). GREEN
+  10/10 after the gate edit + the rung. The blast radius was exactly
+  the expected 11 version/doc in-steps (the 10 schema-header gates +
+  the §13 doc-drift gate — DEPLOYMENT's upgrade ladder documents the
+  v1.2.24 → v1.2.25 step); the full suite went green at **2069**.
+
+**The verification matrix (all green):** backend **2069 ×2** (69.65s
+run 2) · vitest **922/922** (the web tree untouched) · tsc 0 · eslint
+clean · ruff **0** · mypy **684≤823** · **e2e:full 81/81 ×2** ·
+rls_smoke **13/13 as ledgersg_app** · corpus gate 4/4 (manifest backend
+2069 / badge **3072**) · the Docker static gates 14/14 · the doc-truth
+gates 27/27 · env sweep zero drift · mobile-nav **17/17 — the
+SEVENTY-SEVENTH consecutive verdict: NO TailwindCSS v4 bug** ·
+screenshots **1240-1247 pixel-verified** (the session-267 set).
+
+**The docs batch:** the P125 plan
+(docs/REMEDIATION_PLAN_2026-12-07_P125.md); CHANGELOG.md; the manifest
++ the surfaces; the README Backend row (v0.8.9 / 2069 + the P125 note)
++ the badge + the test-suites table; the AGENTS/CLAUDE heads (CLAUDE
+2.122.0); DEPLOYMENT (the P125 revision preamble + the §13 ladder's
+v1.2.25 step); the API guide 3.59.0 (the file endpoint's 400
+contract); both posters; the sandbox skill's §8 numbers; the
+.env.example P125 re-verification entry; this worklog entry + the
+session_267 log.
+
+**The forward register (P126 candidates):** H-03 MFA/TOTP + step-up
+(the long-term register) · M-02 the BDR/Tourist-Refund disclosure
+decision · M-03 the audit-coverage extension (audit 1's next roadmap
+Medium) · M-04 the superadmin central helper · the
+stamp-before-status reorder (the §11e full-freeze enabler) · the
+M-06/L-06 doc archival · H-05 the changed_fields window disclosure
+(audit 2's remaining P1) · audit-2 M-04/M-05/M-07 · F-13 · the IRAS
+primary-source re-verification of the catalogue (when the sandbox can
+reach IRAS) · the live Docker build proof · the live InvoiceNow AP
+round-trip · IRAS API filing.

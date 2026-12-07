@@ -1,9 +1,23 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.121.0
+> **Version**: 2.122.0
 > **Last Updated**: 2026-12-07
-> **Status**: P124 Remediated 🟢 (the P124 headline — THE F5-PANEL
+> **Status**: P125 Remediated 🟢 (the P125 headline — THE
+FALLBACK-FILING REVIEWED GATE + THE SGD HISTORY BACKFILL [audit 2's
+H-02 final legs: `file_return` refuses a plain filing of a return
+whose `legacy_fallback_rows > 0` unless the status is REVIEWED — the
+explicit human review transition is the gate's designed exit (the
+P108 house pattern); the schema's v1.2.25 §13-ladder rung backfills
+the unstamped lines on SGD documents with their provably-correct 1.0-
+rate base amounts (line_amount IS the SGD base; idempotent by
+construction) while FX documents' unstamped lines are deliberately
+left (the historical rate is unknowable post-hoc — those rows stay
+governed by the count + the gate, the honest conservative cut); +10
+backend tests → 2069; the web tree untouched — vitest 922 holds];
+backend **2069** ×2 · vitest **922** · e2e:full 81/81 ×2 · rls_smoke
+13/13 · ruff 0 · mypy 684≤823 · mobile-nav 17/17 (the SEVENTY-SEVENTH
+consecutive verdict). Prior — the P124 headline — THE F5-PANEL
 FX-FALLBACK NOTE [audit 2's H-02 "count + surface" — the surface
 half; the count landed backend-side in P120: the web GSTReturnDetail
 gains the required legacy_fallback_rows field, and the F5 boxes panel
