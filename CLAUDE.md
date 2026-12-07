@@ -1,31 +1,41 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.114.0
+> **Version**: 2.115.0
 > **Last Updated**: 2026-12-07
-> **Status**: P117 Remediated 🟢 (the P117 headline — THE
-TOKEN-THEFT RUNBOOK + THE HONEST BLAST-RADIUS MANDATE [R2-M-03,
-the audit's own remedy: "Reword mandate; add token-theft
-runbook" — the CSP leg was already enforced (P97/A15 + the P106
-hardening, pinned); the two doc legs closed: (1)
-docs/TOKEN_THEFT_RUNBOOK.md — the operator's triage table (which
-artifact was stolen × the blast radius × the immediate action:
-the ≤15-minute in-memory access window vs the 7-day revocable
-refresh session), the response ladder wired to the LIVE P105
-endpoints (GET /api/v1/auth/sessions/ · POST
-/api/v1/auth/sessions/<jti>/ · POST /api/v1/auth/logout/ —
-revokes every outstanding token · the password-change
-revocation), the detection surfaces (the audit event log, the
-sessions console, the CSP report sink) + the tripwires (the
-Trusted-Types/DOMPurify condition, the storage invariant, the
-rotation invariant); (2) the mandate reword — the
-zero-JWT-exposure mandate is zero exposure AT REST; the README
-claim site + the Architecture doc state the honest
-refresh-vs-access blast radius with the runbook link; the 9-pin
-doc-truth suite (test_token_theft_runbook_p117.py) pins the
-runbook's endpoints against the urlconf (drift-proof) + the
-claim sites' 'at rest' scope; the runbook's endpoints
-live-verified against the running backend (sessions 200 +
+> **Status**: P118 Remediated 🟢 (the P118 headline — THE
+CLAIMS-REGISTRY DRIFT GATE + THE CHANGELOG SEED [R2-M-06, the
+audit's own remedy: "extend drift gate to Complete-markers→proof
+links; move sprint notes to CHANGELOG links"]: (1)
+docs/CLAIMS_REGISTRY.md — the machine-checked claim→proof map,
+21 claim rows across the README's BOTH claims tables (§Compliance
+Features 10 rows + §IRAS 2026 Compliance 7 rows + the technical
+bullet subset + the status-headline claims), every proof path a
+live repo file (the 11-file tests/peppol/ tree, the invariants
+F5 suite, the axe-scanned e2e flows, the P105 audit gates…),
+each row naming the gate that re-executes it; the preamble
+carries the AUTHORITATIVE-SOURCES PRECEDENCE (the live suites >
+the manifest > the registry > the audit reports [report 2 carries
+the open-items authority] > the plans; older docs are historical
+narrative) — the audit's "promote this report as authoritative"
+leg landed lightweight; (2) CHANGELOG.md seeded P110→P118 — the
+sprint-notes landing surface; (3) the 9-pin gate
+(test_claims_registry_p118.py): the census — every ✅ Complete
+row registered (the RED run caught the SECOND claims table live,
+the exact overlapping-tables drift the audit names); every proof
+path exists (a stale schema path caught + fixed); the README
+claims section links the registry; backend **1961** ×2 · vitest
+920 · e2e:full 81/81 ×2 (both first-run clean — the §7a lesson
+applied: the log truncated BEFORE the run) · mobile-nav 17/17
+(the SIXTY-THIRD consecutive verdict)]. Prior — the P117
+headline — THE TOKEN-THEFT RUNBOOK + THE HONEST BLAST-RADIUS
+MANDATE [R2-M-03, the audit's own remedy: "Reword mandate; add
+token-theft runbook" — the CSP leg was already enforced (P97/A15
++ the P106 hardening, pinned); the two doc legs closed:
+docs/TOKEN_THEFT_RUNBOOK.md (the triage table + the response
+ladder wired to the live P105 endpoints) + the mandate reword
+(the zero-JWT-exposure mandate is zero exposure AT REST); the
+9-pin doc-truth suite; the endpoints live-verified (sessions 200 +
 logout 200); backend **1952** ×2 · vitest 920 · e2e:full 81/81
 ×2 (after the honest OOM root-cause: the 150 MB unrotated
 /tmp/backend.log — readBackendLog's readFileSync + 2×replace =

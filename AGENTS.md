@@ -2,10 +2,18 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-07 — P117 remediated; see the sprint-patterns
+Current Status (2026-12-07 — P118 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P117 was THE TOKEN-THEFT RUNBOOK + THE
-HONEST BLAST-RADIUS MANDATE [R2-M-03's two executable doc legs:
+table for the live numbers. P118 was THE CLAIMS-REGISTRY DRIFT GATE +
+THE CHANGELOG SEED [R2-M-06: docs/CLAIMS_REGISTRY.md — the
+Complete-markers→proof map, 21 rows across BOTH README claims tables,
+every proof path a live repo file, the authoritative-sources
+precedence note; CHANGELOG.md seeded P110-P118; the 9-pin census gate
+— the RED run caught the second claims table live]; backend 1961 x2 ·
+vitest 920 · e2e:full 81/81 x2 (both first-run clean — the §7a log
+lesson applied) · mobile-nav 17/17 — the SIXTY-THIRD consecutive
+sprint, no TailwindCSS v4 bug.
+P117 was THE TOKEN-THEFT RUNBOOK + THE HONEST BLAST-RADIUS MANDATE [R2-M-03's two executable doc legs:
 docs/TOKEN_THEFT_RUNBOOK.md (the triage table + the response ladder
 wired to the live P105 session-revocation endpoints + the tripwires)
 + the mandate reword (zero-JWT-exposure = zero exposure AT REST; the

@@ -6,7 +6,14 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-07, session 258 / P117)** carries the
+**This revision (2026-12-07, session 260 / P118)** carries the
+claims-registry drift gate + the CHANGELOG seed (R2-M-06:
+docs/CLAIMS_REGISTRY.md + CHANGELOG.md; NO schema change —
+v1.2.19 stands) on top of the P117 batch; the matrix: backend
+**1961 ×2** · vitest 920/920 · e2e:full **81/81 ×2** (both
+first-run clean — the §7a log lesson applied) · mobile-nav
+17/17 (the SIXTY-THIRD consecutive verdict).
+**The prior revision (2026-12-07, session 258 / P117)** carries the
 token-theft runbook + the honest blast-radius mandate (R2-M-03's
 two doc legs: docs/TOKEN_THEFT_RUNBOOK.md + the claim-site
 rewords; NO schema change — v1.2.19 stands) on top of the P116
@@ -480,7 +487,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-07 P117): 1952 passed, 0 failed, 0 skipped
+# expected (post-2026-12-07 P118): 1961 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip

@@ -1,5 +1,73 @@
 # LedgerSG — Worklog
 
+## 2026-12-07 — Session 260 / P118 — The Claims-Registry Drift Gate + the CHANGELOG Seed
+
+**The environment (the survived-workspace shape, eight sessions
+running):** the sandbox kept the full tree + PG + Redis + the venv +
+node_modules AND the running processes. HEAD `2f950bf9` = P117
+complete + the session-259 log; this session is the next standing
+sprint (260 / P118). Baselines reproduced BEFORE any change: pytest
+**1952 ×2** (58.03s / 49.30s) · vitest **920/920** · tsc 0 ·
+mobile-nav **17/17 — the 62nd consecutive verdict: NO TailwindCSS v4
+bug** · the stack live (backend.log at 15 MB — the §7a lesson already
+healthy).
+
+**The register (audit 2's M-06 — "~1.2 MB doc corpus outgrows its
+6-surface drift gate"; the remedy: "Promote this report as
+authoritative; archive the rest; extend drift gate to
+Complete-markers→proof links; move sprint notes to CHANGELOG
+links"):** re-validated leg by leg — the corpus has GROWN to ~1.64 MB
+across 5 surfaces + 598 docs/ files (the audit's numbers were 15
+sprints younger); the load-bearing claim tables carry ZERO proof
+links while their proof surfaces exist and are green (the 11-file
+tests/peppol/ tree, the invariants F5 suite, the axe-scanned e2e
+flows); the P84 count-pin gate is effective for its class but cannot
+see the marker→proof mapping. The honest scoping decision: the FULL
+archival (223 remediation reports + 259 session logs) is a
+destabilizing multi-sprint surface — this sprint executed the two
+safe, self-contained legs (the claims-registry gate + the CHANGELOG
+seed) and landed the precedence note lightweight; the archival itself
+stays registered forward, now with its landing surfaces in place.
+
+**P118 (TDD RED-first — 9 pins):** docs/CLAIMS_REGISTRY.md (the
+machine-checked claim→proof map: 10 §Compliance rows + 7 §IRAS-2026
+rows + the technical-bullet subset + the status-headline claims —
+every proof path a live repo file, each row naming the gate that
+re-executes it; the preamble's AUTHORITATIVE-SOURCES PRECEDENCE: the
+live suites > the manifest > the registry > the audit reports
+[report 2 carries the open-items authority] > the plans — older docs
+are historical narrative); CHANGELOG.md seeded P110→P118 (the
+sprint-notes landing surface, each entry linking its plan + session
+log); the README claims section links the registry; the 9-pin gate
+(test_claims_registry_p118.py): the census (every ✅ Complete row
+registered), every proof path exists, every named gate exists, the
+technical claims, the README link, the precedence note, the
+CHANGELOG contract. **The RED run caught real drift live**: the
+census pin found the SECOND claims table (§IRAS 2026 — the exact
+overlapping-tables competition the audit names) and a stale
+`database/schema.sql` path — both fixed before GREEN.
+
+**The verification gate (POST-change):** backend **1961 ×2**
+(54.11s / 50.51s) · vitest **920/920** · tsc 0 · ruff 0 (one F401
+caught + fixed) · mypy 690≤823 · **e2e:full 81/81 ×2 — both
+first-run clean** (the §7a lesson applied: the log truncated BEFORE
+the runs) · rls_smoke 13/13 · the corpus gate 4/4 (manifest 1952 →
+**1961**, badge 2953 → **2962**, six surfaces) · the Docker static
+gates + the edited suites 51/51 · the env sweep zero drift ·
+mobile-nav 17/17 re-verified post-change (the 63rd verdict) · the
+screenshots **1184-1191 pixel-verified**.
+
+**The docs batch:** the P118 plan; the corpus manifest + six
+surfaces; the README/AGENTS/CLAUDE status heads (CLAUDE 2.115.0) +
+the README row (v0.8.3, 1961) + the claims section's registry block;
+the DEPLOYMENT revision preamble; the API guide 3.52.0 (a docs-truth
+sprint — ZERO consumer-visible API change); both posters (ds1: the
+P118 history line + the 1961 stat; qw4: the 2962/P118 counter + the
+118-sprint counter); the sandbox skill's §8 numbers; the root
+.env.example's P118 re-verification entry (zero Django-settings
+drift); this worklog entry.
+
+
 ## 2026-12-07 — Session 258 / P117 — The Token-Theft Runbook + the Honest Blast-Radius Mandate
 
 **The environment (the survived-workspace shape, seven sessions
