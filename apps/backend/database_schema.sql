@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.21                                                      ║
+-- ║   Version:    1.2.22                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -2887,6 +2887,83 @@ CREATE TRIGGER trg_document_number_immutable
     FOR EACH ROW EXECUTE FUNCTION invoicing.prevent_number_mutation_when_posted();
 
 
+-- ──────────────────────────────────────────────
+-- 11f. The GST Period-Lock DB Trigger (P121, v1.2.22)
+-- ──────────────────────────────────────────────
+-- Audit 2 (2026-12-07) finding H-04 (High): "The GST period lock is
+-- application code, not a database trigger — any writer that skips
+-- the guard can back-post into a filed period." The service guard
+-- (apps/gst/services/period_lock.py::assert_not_gst_locked) covers the
+-- three posting paths (JournalService.create_entry, document approve,
+-- document void; the payment void transitively); THIS layer is the
+-- storage backstop: a writer that skips the guard (a shell, a
+-- migration, a future service that forgets the guard) can no longer
+-- change the ledger basis inside a FILED/AMENDED period — the filed
+-- F5's statutory figures keep matching its ledger. The privileged
+-- override is the §11e bypass pattern: a session GUC the service
+-- layer NEVER sets (SET ledgersg.period_lock_override = 'on' — the
+-- documented operator path for maintenance / voluntary-disclosure
+-- corrections). Every statement is idempotent (CREATE OR REPLACE +
+-- DROP TRIGGER IF EXISTS) — a v1.2.21 host re-runs this block (the
+-- §13 ladder rung in docs/DEPLOYMENT.md).
+CREATE OR REPLACE FUNCTION core.enforce_gst_period_lock()
+RETURNS trigger AS $$
+DECLARE
+    v_org_id uuid;
+    v_date date;
+BEGIN
+    -- the privileged seam (the §11e bypass pattern): the application
+    -- layer never sets this GUC — only a maintenance session does
+    IF current_setting('ledgersg.period_lock_override', true) = 'on' THEN
+        RETURN NEW;
+    END IF;
+
+    IF TG_TABLE_NAME = 'entry' THEN
+        v_org_id := NEW.org_id;
+        v_date := NEW.entry_date;
+    ELSE
+        SELECT e.org_id, e.entry_date
+          INTO v_org_id, v_date
+          FROM journal.entry e
+         WHERE e.id = NEW.entry_id;
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM gst.return r
+         WHERE r.org_id = v_org_id
+           AND r.status IN ('FILED', 'AMENDED')
+           AND v_date BETWEEN r.period_start AND r.period_end
+    ) THEN
+        RAISE EXCEPTION
+            'GST-locked: the period containing % is covered by a FILED/AMENDED F5 return — corrections go through the amendment flow, not back-posting (journal.%.%)',
+            v_date, TG_TABLE_NAME, NEW.id
+            USING ERRCODE = 'check_violation';
+    END IF;
+
+    RETURN NEW;
+END $$ LANGUAGE plpgsql;
+
+-- every posting fact: a new line, or a change to an existing line,
+-- dated inside a locked period re-bases the ledger — refused
+DROP TRIGGER IF EXISTS tg_enforce_gst_period_lock ON journal.line;
+CREATE TRIGGER tg_enforce_gst_period_lock
+    BEFORE INSERT OR UPDATE ON journal.line
+    FOR EACH ROW
+    EXECUTE FUNCTION core.enforce_gst_period_lock();
+
+-- the entry itself: creating an entry dated inside a locked period
+-- is refused at the header (no orphan headers — the earliest write
+-- fails, so a skipped-guard writer leaves nothing behind); re-dating
+-- / re-orging an existing entry re-bases its whole posting — the same
+-- refusal
+DROP TRIGGER IF EXISTS tg_enforce_gst_period_lock ON journal.entry;
+CREATE TRIGGER tg_enforce_gst_period_lock
+    BEFORE INSERT OR UPDATE OF entry_date, org_id ON journal.entry
+    FOR EACH ROW
+    EXECUTE FUNCTION core.enforce_gst_period_lock();
+
+
 -- ============================================================================
 -- §12  ROW-LEVEL SECURITY POLICIES
 -- ============================================================================
@@ -5406,6 +5483,27 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.22 (2026-12-07) — the P121 period-lock DB trigger (audit 2
+-- ---------------------------------------------------------------------------
+-- H-04, High, the registered P15 hardening item): "The GST period
+-- lock is application code, not a database trigger — any writer that
+-- skips the guard can back-post into a filed period." The service
+-- guard covers the three posting paths; THIS is the storage backstop:
+-- core.enforce_gst_period_lock() (a BEFORE trigger function with the
+-- §11e privileged-bypass GUC seam — ledgersg.period_lock_override, a
+-- session setting the service layer never sets) + two trigger
+-- attachments: BEFORE INSERT OR UPDATE on journal.line (every posting
+-- fact) and BEFORE INSERT OR UPDATE OF entry_date, org_id on
+-- journal.entry (the earliest refusal — no orphan headers — and the
+-- re-basing path). A FILED/AMENDED gst.return covering the posting
+-- date refuses the write at the DB level (check_violation) — the
+-- filed F5's statutory figures keep matching its ledger basis.
+--
+-- **No table, no view, no policy change: 35 domain objects / 117
+-- policies UNCHANGED** (one function + two triggers). A v1.2.21 host
+-- re-runs the idempotent §11f block (the §13 ladder row documents
+-- the step).
 
 -- v1.2.21 (2026-12-07) — the P120 reverse-charge attribution (audit 1
 -- ---------------------------------------------------------------------------

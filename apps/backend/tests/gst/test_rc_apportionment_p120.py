@@ -155,12 +155,13 @@ class TestRCSchemaP120:
     def test_the_schema_header_is_v1221(self):
         import re
 
+        # P121 in-step: v1.2.21 -> v1.2.22 (the period-lock DB trigger).
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
-        assert header and header.group(1) == "1.2.21", (
-            "the header must carry the changelog's latest version (v1.2.21 — "
-            "the P120 reverse-charge attribution)"
+        assert header and header.group(1) == "1.2.22", (
+            "the header must carry the changelog's latest version (v1.2.22 — "
+            "the P121 period-lock DB trigger)"
         )
-        assert "v1.2.21 (2026-12-07)" in _schema_sql(), "the changelog's newest row"
+        assert "v1.2.22 (2026-12-07)" in _schema_sql(), "the changelog's newest row"
 
     def test_the_rs_seed_is_non_claimable(self):
         """The seed row itself: is_claimable FALSE (the audit's

@@ -2,9 +2,24 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-07 — P120 remediated; see the sprint-patterns
+Current Status (2026-12-07 — P121 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P120 was THE F5 STATUTORY-CORRECTNESS
+table for the live numbers. P121 was THE PERIOD-LOCK DB TRIGGER
+[audit 2's H-04, the registered P15 hardening item, schema v1.2.22:
+the §11f storage backstop — core.enforce_gst_period_lock() + two
+trigger attachments (journal.line BEFORE INSERT OR UPDATE; journal.entry
+BEFORE INSERT OR UPDATE OF entry_date, org_id) — so a writer that
+skips the service guard (a shell, a migration, a future service) can
+no longer back-post into a FILED/AMENDED period: the filed F5's
+statutory figures keep matching its ledger basis; the privileged
+override seam is the ledgersg.period_lock_override GUC (the §11e
+bypass pattern — the application layer never sets it); zero
+behavioral fallout — the three guarded service paths still raise
+their typed 409 first]; backend 2019 x2 · vitest 920 · e2e:full
+81/81 x2 (both first-run clean — the §7a log lesson applied) ·
+rls_smoke 13/13 · ruff 0 · mypy 695<=823 · mobile-nav 17/17 — the
+SIXTY-NINTH consecutive sprint, no TailwindCSS v4 bug.
+P120 was THE F5 STATUTORY-CORRECTNESS
 COMPLETION [audit 1's H-01, the roadmap's top remaining item, schema
 v1.2.21: the RS reverse-charge attribution — the seed flips
 is_claimable FALSE + is_residual_input_tax TRUE via the idempotent

@@ -9982,3 +9982,92 @@ reorder (the §11e full-freeze enabler) · the M-06/L-06 doc archival ·
 H-05 the changed_fields window disclosure · audit-2 M-04/M-05/M-07 ·
 F-13 · the live Docker build proof (daemon-equipped host) · the live
 InvoiceNow AP round-trip · IRAS API filing.
+
+---
+
+## Session 263 / P121 — the period-lock DB trigger (audit 2's H-04, the registered P15 hardening item)
+
+**The task:** the standing template — refresh (pulled `baea4fea`: the
+session_263 log + the P120 summary), review the core docs + the session
+logs + the P120 plan + the worklog, confirm the stack (the workspace
+SURVIVED with its processes — the tenth consecutive session), reproduce
+the baselines, re-validate the audits against the v1.2.21 tree, write +
+execute the P121 plan (TDD RED-first), the screenshots, the docs batch,
+the commit + the push.
+
+**The baselines (reproduced before any change):** backend 2009 (run 1,
+59.37s) · tsc 0 · mobile-nav **17/17 — the SIXTY-EIGHTH consecutive
+verdict: NO TailwindCSS v4 bug**.
+
+**The register:** audit 2's H-04 (High) — "The GST period lock is
+application code, not a database trigger — any writer that skips the
+guard can back-post into a filed period" — the registered P15 hardening
+item. The guard (`assert_not_gst_locked`) was verified enforced at
+exactly three service sites (JournalService.create_entry, document
+approve, document void — the payment void transitively), and the
+amendment flow verified to post NOTHING inside the locked period
+(FILED→AMENDED is a status change only — no override needed for it).
+
+**The sprint (P121, TDD RED-first, +10 backend tests → 2019):** schema
+**v1.2.22** — the new §11f: `core.enforce_gst_period_lock()` (a BEFORE
+trigger function with the §11e privileged-bypass GUC seam —
+`ledgersg.period_lock_override='on'`, a session setting the application
+layer NEVER sets) + two trigger attachments: BEFORE INSERT OR UPDATE on
+`journal.line` (every posting fact) and BEFORE INSERT OR UPDATE OF
+`entry_date, org_id` on `journal.entry` (the earliest refusal — no
+orphan headers — and the re-basing path). A FILED/AMENDED `gst.return`
+covering the posting date refuses the write at the DB level
+(`check_violation`): the filed F5's statutory figures keep matching its
+ledger basis.
+
+**The RED→GREEN cycle:** the RED suite failed on exactly the audit's
+gaps (the v1.2.22 header, the function/triggers, the three behavioral
+refusals [the direct-ORM back-post — the audit's exact threat model —
+succeeded today, the line UPDATE inside a locked period, the entry
+re-dating], the docstring pin); the four design pins (the override
+seam, the unlocked-period freedom, the service-guard 409 contract, the
+35/117 counts) were green at RED. The GREEN path fixed two test-side
+seams (the naive 35/117 counting method → the house schema-scoped
+method + the live pg_policies pin; the nested-atomic pattern for the
+DB-refusal assertions — the trigger's CheckViolation poisons the
+transaction) and widened the entry trigger to INSERT (the orphan-header
+finding). The blast radius was exactly the seven derived-version pins
+(now including the P120 suite's own pin) + the §13 ladder gate — zero
+behavioral fallout across the whole suite.
+
+**The verification matrix (all green):** backend **2019 ×2** (51.18s /
+79.24s) · vitest **920/920** (zero web-source change) · tsc 0 ·
+eslint 0 errors · ruff **0 tree-wide** (two findings in the new test
+file fixed — the unused import + the SIM117/long-line pair) · mypy
+ratchet **695≤823** · **e2e:full 81/81 ×2** (both first-run clean —
+the trigger does not bite any legitimate e2e flow) · rls_smoke **13/13
+as ledgersg_app** · corpus gate 4/4 (manifest 2019 / badge **3020**) ·
+the Docker static gates 14/14 · env sweep zero drift (no new Django
+settings — the override seam is a PostgreSQL GUC, not a Django setting)
+· mobile-nav **17/17 — the SIXTY-NINTH consecutive verdict: NO
+TailwindCSS v4 bug** · screenshots **1208-1215 pixel-verified** (the
+session-263 set, auto-numbered from the last set) · the schema gates
+(v1.2.22 header + changelog + the §13 ladder rung; 35/117 unchanged —
+one function + two triggers).
+
+**The docs batch:** the P121 plan
+(docs/REMEDIATION_PLAN_2026-12-07_P121.md); CHANGELOG.md; the manifest
++ the six surfaces (2019 / badge 3020); the README row (v0.8.6) + the
+badge + the heads (AGENTS + CLAUDE 2.118.0); DEPLOYMENT (the P121
+revision preamble + the §13 v1.2.22 rung); the API guide 3.55.0 (no
+endpoint change — the guard's 409 fires before any write, the trigger
+is the backstop); both posters; the sandbox skill's §8 numbers; the
+.env.example P121 re-verification entry; this worklog entry + the
+session_263 log.
+
+**The forward register (P122 candidates):** the F5-panel UI note for
+the fallback count · the fallback-row exclusion/gating legs (data
+remediation) · H-03 MFA/TOTP + step-up (the long-term register) · M-01
+the tax-code catalogue parity (one source + the IRAS catalogue
+re-fetch) · M-03 the audit-coverage extension · M-04 the superadmin
+central helper · M-05 the role-password hardening · the
+stamp-before-status reorder (the §11e full-freeze enabler) · the
+M-06/L-06 doc archival · H-05 the changed_fields window disclosure ·
+audit-2 M-04/M-05/M-07 · F-13 · the live Docker build proof
+(daemon-equipped host) · the live InvoiceNow AP round-trip · IRAS API
+filing.

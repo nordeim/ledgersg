@@ -6,7 +6,20 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-07, session 262 / P120)** carries the F5
+**This revision (2026-12-07, session 263 / P121)** carries the
+period-lock DB trigger (audit 2's H-04, the registered P15 hardening
+item, schema **v1.2.22** — the new §11f: `core.enforce_gst_period_lock()`
++ two trigger attachments [journal.line BEFORE INSERT OR UPDATE;
+journal.entry BEFORE INSERT OR UPDATE OF entry_date, org_id] — so a
+writer that skips the service guard (a shell, a migration, a future
+service) can no longer back-post into a FILED/AMENDED period; the
+privileged override seam is the `ledgersg.period_lock_override` GUC
+[the §11e bypass pattern — the application layer never sets it])
+on top of the P120 batch; the matrix: backend **2019 ×2** · vitest
+920/920 · e2e:full **81/81 ×2** (both first-run clean — the §7a log
+lesson applied) · rls_smoke 13/13 · ruff 0 · mypy 695≤823 · mobile-nav
+17/17 (the SIXTY-NINTH consecutive verdict).
+**The prior revision (2026-12-07, session 262 / P120)** carries the F5
 statutory-correctness completion (audit 1's H-01, the roadmap's top
 remaining item, schema **v1.2.21** — the reverse-charge attribution:
 the RS seed flips is_claimable FALSE + is_residual_input_tax TRUE via
@@ -523,7 +536,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-07 P120): 2009 passed, 0 failed, 0 skipped
+# expected (post-2026-12-07 P121): 2019 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1887,6 +1900,21 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              code ship together], generate_f5's IGDS gate, the F7
 #              request path + the F8 final-return path + their
 #              disclosure blocks)
+#   v1.2.21  → apply v1.2.22 (P121 — the period-lock DB trigger [audit
+#              2's H-04, the registered P15 hardening item]: re-run the
+#              idempotent §11f block in database_schema.sql on BOTH
+#              databases — CREATE OR REPLACE FUNCTION
+#              core.enforce_gst_period_lock() + the two DROP TRIGGER IF
+#              EXISTS / CREATE TRIGGER attachments [journal.line BEFORE
+#              INSERT OR UPDATE; journal.entry BEFORE INSERT OR UPDATE
+#              OF entry_date, org_id] — so a writer that skips the
+#              service guard can no longer back-post into a
+#              FILED/AMENDED period; the privileged override seam is
+#              the session GUC ledgersg.period_lock_override='on' [the
+#              application layer never sets it]; ONE function + TWO
+#              triggers, NO new tables/policies [35/117 unchanged];
+#              deploy with the same release: the schema + the service
+#              docstring land together)
 #   v1.2.20  → apply v1.2.21 (P120 — the reverse-charge attribution
 #              [audit 1 H-01] + the FX-fallback disclosure [audit 2
 #              H-02]: re-run the idempotent P120 UPDATE block —

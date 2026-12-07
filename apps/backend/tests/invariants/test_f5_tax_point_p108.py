@@ -232,11 +232,12 @@ class TestTheSchemaV1216:
         doctrine)."""
         header = re.search(r"Version:\s+([0-9.]+)", _schema_sql())
         # P120 in-step: v1.2.20 -> v1.2.21 (the reverse-charge
-        # attribution).
-        assert header and header.group(1) == "1.2.21", (
-            "the header must carry the changelog's latest version (v1.2.21)"
+        # attribution). P121 in-step: v1.2.21 -> v1.2.22 (the period-lock
+        # DB trigger).
+        assert header and header.group(1) == "1.2.22", (
+            "the header must carry the changelog's latest version (v1.2.22)"
         )
-        assert "v1.2.21 (2026-12-07)" in _schema_sql(), "the changelog's newest row"
+        assert "v1.2.22 (2026-12-07)" in _schema_sql(), "the changelog's newest row"
 
     def test_no_table_or_policy_changed_35_117(self, test_organisation):
         """The P108 batch is a column + a data-level seed fix: the

@@ -1,0 +1,291 @@
+"""P121 — the period-lock DB trigger (audit 2's H-04, the registered
+P15 hardening item).
+
+The 2026-12-07 independent audit (finding H-04, High): "The GST
+period lock is application code, not a database trigger — any writer
+that skips the guard can back-post into a filed period." The guard
+(`assert_not_gst_locked`) is enforced at exactly three service sites;
+a direct-ORM writer (a shell, a migration, a future service that
+forgets the guard) back-posts into a filed period with no DB-level
+refusal — the filed F5's statutory figures no longer match the ledger
+basis. The audit's fix: "Fix with a BEFORE INSERT/UPDATE trigger (+
+privileged override) and a RED-first direct-ORM back-post test.
+Compliance: IRAS record integrity."
+
+P121 lands the storage-layer enforcement (schema v1.2.22):
+
+- ``core.enforce_gst_period_lock()`` — the trigger function: the
+  ``ledgersg.period_lock_override`` GUC (the §11e privileged-bypass
+  pattern, a session setting the service layer never sets) allows a
+  documented operator path; otherwise a FILED/AMENDED ``gst.return``
+  covering the posting date refuses the write
+  (``check_violation``-grade).
+- BEFORE INSERT OR UPDATE on ``journal.line`` (every posting fact)
+  + BEFORE UPDATE OF ``entry_date, org_id`` on ``journal.entry``
+  (re-dating/re-orging re-bases the whole posting).
+"""
+
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from django.db import connection, transaction
+from django.db.utils import DatabaseError
+from django.utils import timezone
+
+from apps.core.models import (
+    FiscalPeriod,
+    FiscalYear,
+    GSTReturn,
+    JournalEntry,
+    JournalLine,
+)
+from apps.journal.services import JournalService
+from common.exceptions import ValidationError
+
+pytestmark = pytest.mark.django_db
+
+SCHEMA_FILE = Path(__file__).resolve().parents[2] / "database_schema.sql"
+
+
+def _schema_sql() -> str:
+    return SCHEMA_FILE.read_text(encoding="utf-8")
+
+
+def _filed_return(org, start=date(2024, 1, 1), end=date(2024, 1, 31)):
+    return GSTReturn.objects.create(
+        org=org,
+        return_type="F5",
+        period_start=start,
+        period_end=end,
+        filing_due_date=date(2024, 2, 29),
+        status="FILED",
+    )
+
+
+def _fy(org, start=date(2024, 1, 1), end=date(2024, 12, 31)):
+    fy = FiscalYear.objects.create(
+        org=org, label="FY2024", start_date=start, end_date=end, is_closed=False,
+    )
+    FiscalPeriod.objects.create(
+        org=org, fiscal_year=fy, label="Jan 2024", period_number=1,
+        start_date=date(2024, 1, 1), end_date=date(2024, 1, 31), is_open=True,
+    )
+    FiscalPeriod.objects.create(
+        org=org, fiscal_year=fy, label="Mar 2024", period_number=3,
+        start_date=date(2024, 3, 1), end_date=date(2024, 3, 31), is_open=True,
+    )
+    FiscalPeriod.objects.create(
+        org=org, fiscal_year=fy, label="May 2024", period_number=5,
+        start_date=date(2024, 5, 1), end_date=date(2024, 5, 31), is_open=True,
+    )
+    return fy
+
+
+def _direct_entry(org, the_date, account, poster, entry_number=1):
+    """A SHELL-GRADE writer: direct ORM, bypassing every service
+    guard — the audit's exact threat model."""
+    fy = FiscalYear.objects.filter(
+        org=org, start_date__lte=the_date, end_date__gte=the_date
+    ).first()
+    if fy is None:
+        fy = _fy(org)
+    period = FiscalPeriod.objects.filter(
+        org=org, fiscal_year=fy, start_date__lte=the_date, end_date__gte=the_date
+    ).first()
+    entry = JournalEntry.objects.create(
+        org=org,
+        fiscal_year=fy,
+        fiscal_period=period,
+        entry_number=entry_number,
+        entry_date=the_date,
+        source_type="MANUAL",
+        narration="P121 direct-ORM back-post",
+        posted_by=poster,
+        posted_at=timezone.now(),
+    )
+    JournalLine.objects.create(
+        org=org,
+        entry=entry,
+        line_number=1,
+        account=account,
+        description="P121 direct line",
+        debit=Decimal("100.00"),
+        credit=Decimal("0.00"),
+    )
+    return entry
+
+
+# ---------------------------------------------------------------------------
+# 1. the schema (v1.2.22) — the function + both triggers
+# ---------------------------------------------------------------------------
+
+
+class TestPeriodLockTriggerSchemaP121:
+    def test_the_schema_header_is_v1222(self):
+        import re
+
+        header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
+        assert header and header.group(1) == "1.2.22", (
+            "the header must carry the changelog's latest version (v1.2.22 — "
+            "the P121 period-lock DB trigger)"
+        )
+        assert "v1.2.22 (2026-12-07)" in _schema_sql(), "the changelog's newest row"
+
+    def test_the_trigger_function_and_both_triggers_ship(self):
+        sql = _schema_sql()
+        assert "enforce_gst_period_lock" in sql, (
+            "the P121 trigger function must exist in the schema file"
+        )
+        assert "period_lock_override" in sql, (
+            "the privileged override GUC (the §11e bypass pattern) must be "
+            "the documented seam"
+        )
+        assert sql.count("tg_enforce_gst_period_lock") >= 2, (
+            "BOTH trigger attachments must ship: journal.line (BEFORE "
+            "INSERT OR UPDATE — every posting fact) and journal.entry "
+            "(BEFORE UPDATE OF entry_date, org_id — the re-basing path)"
+        )
+
+    def test_no_table_or_policy_changed_35_117(self):
+        """The P121 batch is a function + two triggers: no table, view,
+        or policy changes (the P108 counting doctrine)."""
+        import re
+
+        sql = _schema_sql()
+        schema_alt = "core|coa|gst|journal|invoicing|banking|audit"
+        tables = len(
+            re.findall(rf"^CREATE TABLE (?:IF NOT EXISTS )?({schema_alt})\.", sql, re.M)
+        )
+        views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", sql))
+        assert tables + views == 35, f"35 domain objects — got {tables + views}"
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT count(*) FROM pg_policies WHERE schemaname "
+                "IN ('core','coa','gst','journal','invoicing','banking','audit')"
+            )
+            policies = cursor.fetchone()[0]
+        assert policies == 117, f"117 policies — got {policies}"
+
+
+# ---------------------------------------------------------------------------
+# 2. the storage-layer enforcement — the audit's RED-first back-post
+# ---------------------------------------------------------------------------
+
+
+class TestPeriodLockTriggerP121:
+    def test_the_direct_orm_back_post_is_refused(
+        self, test_organisation, test_accounts, test_user
+    ):
+        """H-04's exact threat: a shell-grade writer (direct ORM,
+        bypassing every service guard) back-posts into a FILED period.
+        The DB must refuse it."""
+        org = test_organisation
+        _filed_return(org)
+        # the nested atomic absorbs the aborted sub-transaction (the
+        # DB-level refusal poisons it — the standard Django pattern)
+        with pytest.raises(DatabaseError, match="GST-locked"), transaction.atomic():
+            _direct_entry(org, date(2024, 1, 15), test_accounts["1200"], test_user)
+        assert not JournalEntry.objects.filter(
+            org=org, entry_date__range=("2024-01-01", "2024-01-31")
+        ).exists(), "the refused entry must not partially land"
+
+    def test_the_direct_orm_line_update_is_refused(
+        self, test_organisation, test_accounts, test_user
+    ):
+        """An entry legitimately posted BEFORE the filing, then a line
+        mutated after it: changing the ledger basis inside a locked
+        period is refused at the storage layer."""
+        org = test_organisation
+        entry = _direct_entry(org, date(2024, 1, 10), test_accounts["1200"], test_user)
+        _filed_return(org)  # the filing locks the period afterwards
+        line = entry.lines.first()
+        line.debit = Decimal("999.00")
+        with pytest.raises(DatabaseError, match="GST-locked"):
+            line.save()
+
+    def test_the_entry_re_dating_into_a_locked_period_is_refused(
+        self, test_organisation, test_accounts, test_user
+    ):
+        """Re-dating an existing entry (UPDATE journal.entry) re-bases
+        its whole posting — moving it INTO a locked period is refused."""
+        org = test_organisation
+        entry = _direct_entry(org, date(2024, 3, 10), test_accounts["1200"], test_user)
+        _filed_return(org)
+        entry.entry_date = date(2024, 1, 20)
+        with pytest.raises(DatabaseError, match="GST-locked"):
+            entry.save()
+
+    def test_the_privileged_override_allows_the_write(
+        self, test_organisation, test_accounts, test_user
+    ):
+        """The §11e privileged-bypass pattern: the documented operator
+        GUC (a session setting the service layer never sets) allows a
+        maintenance/voluntary-disclosure write."""
+        org = test_organisation
+        _filed_return(org)
+        with connection.cursor() as cursor:
+            cursor.execute("SET ledgersg.period_lock_override = 'on'")
+            try:
+                _direct_entry(
+                    org, date(2024, 1, 25), test_accounts["1200"], test_user, entry_number=2
+                )
+            finally:
+                cursor.execute("SET ledgersg.period_lock_override = 'off'")
+
+    def test_unlocked_periods_flow_freely(
+        self, test_organisation, test_accounts, test_user
+    ):
+        """The negative case: no FILED/AMENDED return covers the date —
+        direct-ORM posting flows freely (the trigger is not a general
+        write barrier)."""
+        org = test_organisation
+        entry = _direct_entry(org, date(2024, 5, 15), test_accounts["1200"], test_user)
+        assert JournalLine.objects.filter(entry=entry).exists()
+
+    def test_the_service_guard_contract_is_unchanged(
+        self, test_organisation, test_accounts, test_user
+    ):
+        """The typed 409 contract: the service-layer guard still fires
+        BEFORE the DB write (the three guarded paths are unchanged —
+        the trigger is the backstop, not the replacement)."""
+        org = test_organisation
+        _fy(org)
+        _filed_return(org)
+        with pytest.raises(ValidationError, match="GST-locked"):
+            JournalService.create_entry(
+                org_id=org.id,
+                entry_date=date(2024, 1, 15),
+                source_type="MANUAL",
+                narration="P121 service path",
+                lines=[
+                    {
+                        "account_id": str(test_accounts["1200"].id),
+                        "debit": Decimal("100.00"),
+                        "credit": Decimal("0.00"),
+                        "description": "P121 service line",
+                    },
+                    {
+                        "account_id": str(test_accounts["4000"].id),
+                        "debit": Decimal("0.00"),
+                        "credit": Decimal("100.00"),
+                        "description": "P121 service line",
+                    },
+                ],
+            )
+
+    def test_the_guard_helper_still_queries_the_same_predicate(self):
+        """The service helper keeps its predicate (FILED/AMENDED covers
+        the date) — the trigger mirrors it, not replaces it."""
+        sql = _schema_sql()
+        assert "status IN ('FILED', 'AMENDED')" in sql, (
+            "the trigger's predicate must mirror the service guard's"
+        )
+        doc = Path(
+            __file__).resolve().parents[2] / "apps/gst/services/period_lock.py"
+        text = doc.read_text(encoding="utf-8")
+        assert "P121" in text, (
+            "the period_lock docstring must record the landed P121 layer "
+            "(the DB backstop) and its GUC seam"
+        )

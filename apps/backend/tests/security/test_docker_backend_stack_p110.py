@@ -234,8 +234,9 @@ class TestSchemaFreshBootOrderingP110:
         # P119 in-step: v1.2.19 -> v1.2.20 (the statutory-record
         # immutability layer). P120 in-step: v1.2.20 -> v1.2.21 (the
         # reverse-charge attribution + the FX-fallback disclosure).
+        # P121 in-step: v1.2.21 -> v1.2.22 (the period-lock DB trigger).
         text = SCHEMA.read_text()
-        assert "Version:    1.2.21" in text, "the header must carry v1.2.21"
+        assert "Version:    1.2.22" in text, "the header must carry v1.2.22"
         assert "v1.2.19 (2026-12-07)" in text, "the changelog must carry the P110 row"
 
 

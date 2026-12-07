@@ -13,8 +13,19 @@ this docstring previously claimed it did).
 
 Design note: the lock is DERIVED (a runtime check against FILED/AMENDED
 returns covering the date) rather than a persisted flag — no schema
-change, no enum churn, and it stays correct for backdated filings. A
-DB-trigger enforcement layer is the registered P15 hardening item.
+change, no enum churn, and it stays correct for backdated filings.
+
+P121 (v1.2.22, audit 2's H-04 — the registered P15 hardening item,
+LANDED): this guard is the FIRST line of defence (the typed 409 fires
+before any DB write); the storage backstop is the §11f DB trigger —
+core.enforce_gst_period_lock() on journal.line (BEFORE INSERT OR
+UPDATE) and journal.entry (BEFORE UPDATE OF entry_date, org_id) — so
+a writer that skips this guard (a shell, a migration, a future
+service) is still refused at the DB level. The trigger's privileged
+override seam is the session GUC ledgersg.period_lock_override='on'
+(the §11e bypass pattern — the application layer NEVER sets it; it is
+the documented operator path for maintenance/voluntary-disclosure
+corrections).
 """
 
 from datetime import date

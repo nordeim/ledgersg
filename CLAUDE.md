@@ -1,9 +1,27 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.117.0
+> **Version**: 2.118.0
 > **Last Updated**: 2026-12-07
-> **Status**: P120 Remediated 🟢 (the P120 headline — THE F5
+> **Status**: P121 Remediated 🟢 (the P121 headline — THE PERIOD-LOCK
+DB TRIGGER [audit 2's H-04, the registered P15 hardening item, schema
+v1.2.22: the §11f storage backstop — core.enforce_gst_period_lock()
+(a BEFORE trigger function with the §11e privileged-bypass GUC seam,
+ledgersg.period_lock_override, a session setting the application layer
+never sets) + two trigger attachments: BEFORE INSERT OR UPDATE on
+journal.line (every posting fact) and BEFORE INSERT OR UPDATE OF
+entry_date, org_id on journal.entry (the earliest refusal — no orphan
+headers — and the re-basing path)] — a writer that skips the service
+guard (a shell, a migration, a future service that forgets the guard)
+can no longer back-post into a FILED/AMENDED period: the filed F5's
+statutory figures keep matching its ledger basis; the direct-ORM
+back-post RED test failed first (the audit's exact threat model);
+zero behavioral fallout across the whole suite — the three guarded
+service paths still raise their typed 409 first; 35/117 unchanged
+[one function + two triggers]; backend **2019** ×2 · vitest 920 ·
+e2e:full 81/81 ×2 (both first-run clean — the §7a lesson applied) ·
+rls_smoke 13/13 · ruff 0 · mypy 695≤823 · mobile-nav 17/17 (the
+SIXTY-NINTH consecutive verdict). Prior — the P120 headline — THE F5
 STATUTORY-CORRECTNESS COMPLETION [audit 1's H-01, the roadmap's top
 remaining item, schema v1.2.21: the RS reverse-charge attribution —
 the seed flips is_claimable FALSE + is_residual_input_tax TRUE via
@@ -20,7 +38,7 @@ COALESCE fallback, computed by the engine, stored at compute, WARNed
 on the operator channel, surfaced in the detail serializer's
 apportionment block — the silent FX-history misstatement risk is now
 a visible figure (disclosure only; the arithmetic unchanged); 35/117
-unchanged]; backend **2009** ×2 · vitest 920 · e2e:full 81/81 ×2
+unchanged]; backend **2019** ×2 · vitest 920 · e2e:full 81/81 ×2
 (both first-run clean — the §7a lesson applied) · rls_smoke 13/13 ·
 ruff 0 · mypy 695≤823 · mobile-nav 17/17 (the SIXTY-SEVENTH
 consecutive verdict). Prior — the P119 headline — THE
@@ -54,7 +72,7 @@ variable" under set -u on every daemon-equipped host; bash -n
 cannot see the class — fixed, v2.7.0, with the undefined-reference
 census gate), the LEDGERSG_DOCKER_DB_BIND/REDIS_BIND knobs joining
 the P106 API pair (loopback-only by default), the health check's
---json machine-readable output]; backend **2009** ×2 · vitest 920
+--json machine-readable output]; backend **2019** ×2 · vitest 920
 · e2e:full 81/81 ×2 (both first-run clean — the §7a lesson
 applied) · rls_smoke 13/13 · ruff 0 · mypy 690≤823 · mobile-nav
 17/17 (the SIXTY-FIFTH consecutive verdict). Prior — the P118
@@ -79,7 +97,7 @@ sprint-notes landing surface; (3) the 9-pin gate
 row registered (the RED run caught the SECOND claims table live,
 the exact overlapping-tables drift the audit names); every proof
 path exists (a stale schema path caught + fixed); the README
-claims section links the registry; backend **2009** ×2 · vitest
+claims section links the registry; backend **2019** ×2 · vitest
 920 · e2e:full 81/81 ×2 (both first-run clean — the §7a lesson
 applied: the log truncated BEFORE the run) · mobile-nav 17/17
 (the SIXTY-THIRD consecutive verdict)]. Prior — the P117

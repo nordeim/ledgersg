@@ -6,6 +6,29 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P121] — 2026-12-07 — The Period-Lock DB Trigger (Audit 2's H-04, the Registered P15 Hardening Item)
+
+**Schema [v1.2.22]** — audit 2's H-04: "The GST period lock is
+application code, not a database trigger — any writer that skips the
+guard can back-post into a filed period." The service guard
+(`assert_not_gst_locked`) covers the three posting paths; the new §11f
+layer is the storage backstop: `core.enforce_gst_period_lock()` (a
+BEFORE trigger function with the §11e privileged-bypass GUC seam —
+`ledgersg.period_lock_override`, a session setting the application
+layer never sets) + two trigger attachments — BEFORE INSERT OR UPDATE
+on `journal.line` (every posting fact) and BEFORE INSERT OR UPDATE OF
+`entry_date, org_id` on `journal.entry` (the earliest refusal — no
+orphan headers — and the re-basing path). A FILED/AMENDED `gst.return`
+covering the posting date refuses the write at the DB level
+(`check_violation`) — the filed F5's statutory figures keep matching
+its ledger basis. The direct-ORM back-post RED test failed first
+(the audit's exact threat model); zero behavioral fallout across the
+whole suite. Backend 2009 → **2019** (+10); vitest 920 and e2e 81
+unchanged (zero web-source change). 35/117 UNCHANGED (one function +
+two triggers). The plan:
+docs/REMEDIATION_PLAN_2026-12-07_P121.md · the session log:
+docs/session_263.md.
+
 ## [P120] — 2026-12-07 — The F5 Statutory-Correctness Completion: the Reverse-Charge Attribution + the FX-Fallback Disclosure
 
 **Schema [v1.2.21]** — audit 1's H-01 (the roadmap's top remaining

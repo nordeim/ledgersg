@@ -69,10 +69,11 @@ class TestSchemaP111:
     def test_the_schema_header_is_v1219(self):
         # P119 in-step: v1.2.19 -> v1.2.20 (the statutory-record
         # immutability layer). P120 in-step: v1.2.20 -> v1.2.21 (the
-        # reverse-charge attribution — the derived-version doctrine).
+        # reverse-charge attribution). P121 in-step: v1.2.21 -> v1.2.22 (the
+        # period-lock DB trigger — the derived-version doctrine).
         header = re.search(r"Version:\s+([\d.]+)", SCHEMA_SQL)
-        assert header and header.group(1) == "1.2.21", (
-            "the header must carry the changelog's latest version (v1.2.21)"
+        assert header and header.group(1) == "1.2.22", (
+            "the header must carry the changelog's latest version (v1.2.22)"
         )
         assert "v1.2.19 (2026-12-07)" in SCHEMA_SQL, "the P111 changelog row"
 
