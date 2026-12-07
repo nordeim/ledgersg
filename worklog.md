@@ -10521,3 +10521,102 @@ M-06/L-06 doc archival · H-05 the changed_fields window disclosure
 primary-source re-verification of the catalogue (when the sandbox can
 reach IRAS) · the live Docker build proof · the live InvoiceNow AP
 round-trip · IRAS API filing.
+
+---
+
+## Session 269 / P127 — the changed_fields window disclosure (audit 2's H-05)
+
+**The task:** the standing template — refresh (pulled `a9565f8a`: the
+session_269 log + the P126 summary), review the core docs + the
+session logs + the P126 plan + the worklog, confirm the stack (the
+workspace SURVIVED with its processes — the sixteenth consecutive
+session), reproduce the baselines, re-validate the audits against the
+P126 tree, write + execute the P127 plan (TDD RED-first), the
+screenshots, the docs batch, the commit + the push.
+
+**The baselines (reproduced before any change):** backend 2085 (run 1,
+61.56s) · tsc 0 · mobile-nav **17/17 — the EIGHTIETH consecutive
+verdict: NO TailwindCSS v4 bug**.
+
+**The register:** audit 2's H-05 is the register's last single-sprint
+P1 ("246 historical audit rows permanently lack field-level deltas …
+Fix by disclosing the window in docs + UI banner and gating new rows" —
+PDPA access/correction, IRAS 5-year records) — severity-first over
+audit 1's M-04 (a Medium).
+
+**The sprint (TDD RED-first, +7 backend tests → 2092; +2 web tests →
+924; NO schema change — the app-level fix, the schema stays v1.2.26):**
+- **The host-level cutoff** — the `AUDIT_CHANGED_FIELDS_FROM` setting
+  (an ISO-8601 instant, blank = unset = full coverage) read via the
+  decouple idiom; each host pins its own P105/P106 deployment boundary;
+  the dev sandbox pins `2026-12-06T00:00:00+00:00`.
+- **The read surface** — `GET /api/v1/{org}/audit-log/` carries
+  `field_level_deltas_from` in BOTH envelope shapes (the no-limit P24
+  shape AND the paginated one via `page_envelope`'s P26/BE-M4 additive
+  `extra` hook — every other endpoint byte-identical). The CSV export
+  stays byte-identical (a leading comment line would break strict CSV
+  consumers).
+- **The UI banner** — the settings Audit-trail card renders a
+  `role="note"` disclosure when the cutoff is non-null; verified LIVE
+  end-to-end (the screenshot 1264: "Events before 2026-12-06 do not
+  include field-level change details — change tracking shipped later,
+  and the earlier rows were backfilled as empty.").
+- **The gating pins** — every NEW event row carries a NON-NULL
+  changed_fields; a raw NULL insert is refused by the P106 NOT-NULL
+  constraint; the append_event writer computes the diff.
+- **The TDD discipline:** backend RED 3 + 4 pins → GREEN 7/7; web RED
+  (the banner test) → GREEN 8/8. My own test-side fixes along the way:
+  the ambient-dev-.env leak (decouple reads apps/backend/.env — the
+  "unset" test now pins `override_settings(None)` explicitly), ruff's
+  F841/SIM117, the corpus gate's CLAUDE.md Frontend row.
+
+**The live lesson (the dev host-split cookie quirk):** the banner's
+one-off capture initially timed out — the settings capture used a full
+`page.goto` after login, which boots unauthenticated. Root-caused
+live: the page is served at `127.0.0.1:3000` while the web
+`.env.local` points the browser API at `localhost:8000` — a CROSS-SITE
+pair, so Chromium drops the `SameSite=Lax` refresh cookie
+(`ctx.cookies()` is empty after login; `headersArray()` shows the
+backend DID set both cookies). The SPA survives on the in-memory
+access token + client-side navigation (why every existing script —
+the capture set, the mobile-nav probe — uses link clicks, never a full
+goto). The fix for the capture: navigate client-side (the Settings
+nav link) — the banner landed. REGISTERED FORWARD: the dev host-split
+(`127.0.0.1` page vs `localhost` API) breaks cross-reload session
+persistence in dev — aligning the hosts (the API at `127.0.0.1:8000`)
+would make the cookie same-site; a candidate for a future sandbox
+sprint (the e2e + the unit suites are unaffected — they never reload).
+
+**The verification matrix (all green):** backend **2092 ×2** (the
+52.52s + the 52.97s runs; the intermediate run's single failure was
+the corpus gate correctly catching CLAUDE.md's Frontend row before
+the docs batch landed) · vitest **924/924** (+2) · tsc 0 · eslint
+clean · ruff **0 tree-wide** · mypy **684≤823** · **e2e:full 81/81
+×2** · rls_smoke **13/13 as ledgersg_app** · corpus gate green
+(manifest backend 2092 / web 924 / badge **3097**) · the Docker static
+gates + the doc-truth gates **27/27** · env sweep zero drift (the new
+variable in BOTH templates — the root description + the backend
+executable line) · mobile-nav **17/17 — the EIGHTY-FIRST consecutive
+verdict: NO TailwindCSS v4 bug** · screenshots **1256-1263
+pixel-verified + the banner shot 1264** (the standing set + the
+disclosure surface, both pixel-verified).
+
+**The docs batch:** the P127 plan
+(docs/REMEDIATION_PLAN_2026-12-07_P127.md); CHANGELOG.md; the manifest
++ the surfaces (the README badge/suites/Backend row v0.9.1 / the
+architecture / DEPLOYMENT expected-count); the AGENTS/CLAUDE heads
+(CLAUDE 2.124.0, incl. the deep Frontend row); DEPLOYMENT (the P127
+revision preamble + the host-setting guide); the API guide 3.61.0 (the
+audit-log envelope key + the disclosure semantics); both posters; the
+sandbox skill's §8 numbers; the root + backend `.env.example` entries
+(the P127 re-verification); this worklog entry + the session_269 log.
+
+**The forward register (P128 candidates):** H-03 MFA/TOTP + step-up
+(the long-term register) · M-02 the BDR/Tourist-Refund disclosure
+decision · M-04 the superadmin central helper (audit 1's M-04) · the
+dev host-split cookie alignment (the new observation) · the
+stamp-before-status reorder (the §11e full-freeze enabler) · the
+M-06/L-06 doc archival · audit-2 M-01 (the 43 broad excepts) /
+M-04/M-05/M-07 · F-13 · the IRAS primary-source re-verification of
+the catalogue (when the sandbox can reach IRAS) · the live Docker
+build proof · the live InvoiceNow AP round-trip · IRAS API filing.

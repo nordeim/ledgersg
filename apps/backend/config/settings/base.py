@@ -384,6 +384,19 @@ PDPA_ERASE_RATELIMIT_IP = "10/hour"  # noqa: S105 — a rate expression, not a s
 # means unset, exactly as the template documents.
 RATELIMIT_IP_META_KEY = config("RATELIMIT_IP_META_KEY", default=None) or None
 
+# P127/H-05 (audit report 2): the host-level changed_fields disclosure
+# window. The changed_fields column shipped at P105; rows created
+# before this instant may carry an EMPTY changed_fields (backfilled at
+# P106 — the pre-P105 NULLs are unrecoverable), so a reader of the
+# historical window cannot distinguish "no fields changed" from "the
+# column did not exist". Each host pins its own P105/P106 deployment
+# boundary here (ISO-8601); blank/absent = full coverage (no
+# disclosure). The audit-log read surface (AuditLogListView) surfaces
+# it as `field_level_deltas_from` in both envelope shapes; the CSV
+# export stays byte-identical (the disclosure lives in the list
+# envelope, the UI banner, and the docs).
+AUDIT_CHANGED_FIELDS_FROM = config("AUDIT_CHANGED_FIELDS_FROM", default=None) or None
+
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",

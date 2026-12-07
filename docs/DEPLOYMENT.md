@@ -6,7 +6,23 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-07, session 268 / P126)** carries the
+**This revision (2026-12-07, session 269 / P127)** carries the
+changed_fields window disclosure (audit 2's H-05, the register's last
+single-sprint P1: the host-level `AUDIT_CHANGED_FIELDS_FROM` setting +
+`field_level_deltas_from` in both audit-log envelope shapes + the
+settings card's disclosure banner + the gating pins; NO schema change
+— the app-level fix, the schema stays v1.2.26; +7 backend tests →
+2092, +2 web tests → 924) on top of the P126 batch; the matrix:
+backend **2092 ×2** · vitest **924/924** · e2e:full **81/81 ×2** ·
+rls_smoke 13/13 · ruff 0 · mypy 684≤823 · mobile-nav 17/17 (the
+EIGHTY-FIRST consecutive verdict).
+**Setting for hosts carrying pre-P105 data** — set
+`AUDIT_CHANGED_FIELDS_FROM` to YOUR deployment's P105/P106 boundary
+(the instant the changed_fields column went live): events before it
+may carry an EMPTY `changed_fields`, and the audit-log API + the
+settings card disclose the window (PDPA access/correction, IRAS
+5-year records). A fresh host with no pre-P105 data leaves it blank.
+**The prior revision (2026-12-07, session 268 / P126)** carries the
 audit-coverage extension (audit 1's M-03: the six audit triggers —
 COA, tax codes, fiscal year/period, memberships, roles — extend the DB
 audit coverage from 8 to 14 tables, schema v1.2.26, 35/117 unchanged;
@@ -587,7 +603,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-07 P126): 2085 passed, 0 failed, 0 skipped
+# expected (post-2026-12-07 P127): 2092 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip

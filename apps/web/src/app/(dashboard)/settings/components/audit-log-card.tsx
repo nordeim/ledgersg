@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, ScrollText } from "lucide-react";
+import { Info, Loader2, ScrollText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,12 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
 
   const rows = data?.results ?? [];
   const count = data?.count ?? 0;
+  // P127/H-05 (audit 2): the host-level changed_fields disclosure
+  // window — non-null means the org's history spans a period where the
+  // change-tracking column did not exist (the rows were backfilled as
+  // empty), and an auditor reading that window cannot distinguish "no
+  // fields changed" from "not tracked then". The banner discloses it.
+  const cutoff = data?.field_level_deltas_from ?? null;
   const hasPrev = (data?.previous ?? null) !== null;
   const hasNext = (data?.next ?? null) !== null;
 
@@ -58,6 +64,20 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
           corrections are reversals, never edits). Who approved what, when the
           void landed, who unlocked the member — the governance read.
         </p>
+        {cutoff && (
+          <div
+            role="note"
+            aria-label="changed fields disclosure"
+            className="flex items-start gap-2 rounded-sm border border-border bg-surface p-2 text-xs text-text-secondary"
+          >
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-primary" aria-hidden />
+            <p>
+              Events before <span className="font-medium text-text-primary">{cutoff.slice(0, 10)}</span>{" "}
+              do not include field-level change details — change tracking
+              shipped later, and the earlier rows were backfilled as empty.
+            </p>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2 items-end">
           <div className="space-y-1 w-40">
             <label htmlFor="audit-action-filter" className="text-xs text-text-secondary">

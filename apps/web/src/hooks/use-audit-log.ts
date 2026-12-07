@@ -34,6 +34,10 @@ export interface AuditLogResponse {
   count: number;
   next: string | null;
   previous: string | null;
+  // P127/H-05 (audit 2): the host-level changed_fields disclosure
+  // window (the backend setting AUDIT_CHANGED_FIELDS_FROM, surfaced in
+  // BOTH envelope shapes). null = full coverage (no disclosure).
+  field_level_deltas_from?: string | null;
 }
 
 export interface AuditLogFilters {

@@ -2,9 +2,18 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-07 — P126 remediated; see the sprint-patterns
+Current Status (2026-12-07 — P127 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P126 was THE AUDIT-COVERAGE EXTENSION
+table for the live numbers. P127 was THE CHANGED_FIELDS WINDOW
+DISCLOSURE [audit 2's H-05, the register's last single-sprint P1: the
+host-level AUDIT_CHANGED_FIELDS_FROM setting (the P105/P106
+deployment boundary, blank = full coverage) + field_level_deltas_from
+in both audit-log envelope shapes + the settings card's disclosure
+banner + the gating pins sealing P106's NOT-NULL posture; backend
+2092 x2 (+7) · vitest 924 (+2) · e2e:full 81/81 x2 · rls_smoke
+13/13 · ruff 0 · mypy 684<=823 · mobile-nav 17/17 — the EIGHTY-FIRST
+consecutive sprint, no TailwindCSS v4 bug.
+P126 was THE AUDIT-COVERAGE EXTENSION
 [audit 1's M-03: the six audit triggers — coa.account, gst.tax_code,
 core.fiscal_year, core.fiscal_period, core.user_organisation,
 core.role — extend the DB audit coverage from 8 to 14 tables (schema

@@ -6,6 +6,42 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P127] — 2026-12-07 — The changed_fields Window Disclosure (audit 2's H-05)
+
+"246 historical audit rows permanently lack field-level deltas …
+Forward posture correct; UI crash fixed defensively. Fix by
+disclosing the window in docs + UI banner and gating new rows." The
+pre-P105 NULLs were backfilled to `'{}'` at P106 (unrecoverable) —
+P127 lands the DISCLOSURE remedy (+7 backend tests, 2085 → **2092**;
++2 web tests, 922 → **924**; NO schema change — the app-level fix;
+schema stays v1.2.26):
+
+- **The host-level cutoff** — the `AUDIT_CHANGED_FIELDS_FROM` setting
+  (an ISO-8601 instant, blank = unset = full coverage): each host pins
+  its own P105/P106 deployment boundary; the dev sandbox pins
+  `2026-12-06T00:00:00+00:00`.
+- **The read surface** — `GET /api/v1/{org}/audit-log/` carries
+  `field_level_deltas_from` in BOTH envelope shapes (the no-limit
+  P24 back-compat shape AND the paginated one via `page_envelope`'s
+  P26/BE-M4 additive `extra` hook — every other caller
+  byte-identical). The CSV export stays byte-identical: a leading
+  comment line would break strict CSV consumers, so the disclosure
+  lives in the list envelope, the UI, and the docs.
+- **The UI banner** — the settings Audit-trail card renders a
+  disclosure note (`role="note"`) when the cutoff is non-null:
+  "Events before <date> do not include field-level change details —
+  change tracking shipped later, and the earlier rows were backfilled
+  as empty." (PDPA access/correction + IRAS 5-year records.)
+- **The gating pins** — every NEW event row carries a NON-NULL
+  changed_fields (the writers' diff); a raw NULL insert is refused by
+  the P106 NOT-NULL constraint (sealed by test); the app-level writer
+  computes the diff.
+
+The gates: tests/audit/test_changed_fields_disclosure_p127.py + the
+card's banner tests. The plan:
+docs/REMEDIATION_PLAN_2026-12-07_P127.md · the session log:
+docs/session_269.md.
+
 ## [P126] — 2026-12-07 — The Audit-Coverage Extension (audit 1's M-03)
 
 The DB audit triggers covered only 8 of 36 tables — chart-of-accounts

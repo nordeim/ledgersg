@@ -102,6 +102,34 @@ describe("P105-B: the audit-log card (the governance console)", () => {
     expect(within(createRow).getByText(/system/)).toBeInTheDocument();
   });
 
+  // ── P127/H-05 (audit 2): the changed_fields disclosure banner ──────
+
+  it("renders the disclosure banner when the host carries the cutoff", () => {
+    __useAuditLog.mockReturnValue({
+      data: { ...PAGE, field_level_deltas_from: "2026-12-06T00:00:00+00:00" },
+      isLoading: false,
+      isError: false,
+    });
+    renderCard();
+
+    const banner = screen.getByRole("note");
+    expect(
+      within(banner).getByText(/do not include field-level change details/i)
+    ).toBeInTheDocument();
+    expect(within(banner).getByText(/2026-12-06/)).toBeInTheDocument();
+  });
+
+  it("renders no banner when the cutoff is null (full coverage)", () => {
+    __useAuditLog.mockReturnValue({
+      data: { ...PAGE, field_level_deltas_from: null },
+      isLoading: false,
+      isError: false,
+    });
+    renderCard();
+
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
   it("renders the immutability copy (corrections are reversals)", () => {
     renderCard();
 

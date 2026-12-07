@@ -24,6 +24,7 @@ import hashlib
 import io
 import logging
 
+from django.conf import settings
 from django.http import HttpResponse
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -60,10 +61,27 @@ class AuditLogListView(APIView):
             offset=offset,
         )
         data = [AuditEventSerializer(row).data for row in rows]
+
+        # P127/H-05 (audit report 2): the host-level changed_fields
+        # disclosure window. The audit-log read surface is the FIRST
+        # (and only) web reader of audit.event_log, so it carries the
+        # cutoff in BOTH envelope shapes — `page_envelope`'s P26/BE-M4
+        # `extra` hook is additive (every other caller byte-identical);
+        # unset (None) = full coverage = no disclosure. The CSV export
+        # stays byte-identical: a leading comment line would break
+        # strict CSV consumers, so the disclosure lives here, in the
+        # UI banner, and in the docs.
+        cutoff = getattr(settings, "AUDIT_CHANGED_FIELDS_FROM", None)
         if limit is None:
             # The P24 back-compat contract: no limit -> {results, count}
-            return Response({"results": data, "count": total})
-        return page_envelope(request, limit, offset, data, total)
+            return Response(
+                {"results": data, "count": total,
+                 "field_level_deltas_from": cutoff}
+            )
+        return page_envelope(
+            request, limit, offset, data, total,
+            extra={"field_level_deltas_from": cutoff},
+        )
 
 
 # ---------------------------------------------------------------------------
