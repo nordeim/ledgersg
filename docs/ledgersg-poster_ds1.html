@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P116 (2026-12-07): the CI test-evidence artifact (M-07's logs-attached leg): both CI test jobs emit junit + the teed console, uploaded if:always() — release-time confidence provable from the artifact record; pipefail keeps the tee fail-closed; the 8-pin gate suite (the vacuous-PASS drift-breaker). 1943 backend tests.
 <!-- P115 (2026-12-07): the hermetic test posture (L-06, the audit's own remedy): every test helper spawned via sys.executable — the five .venv/bin/python spawn expressions across the four docker-stack suites replaced (any venv name, a system or a container Python works); TESTING.md's prerequisites truth-up — Redis's run-vs-skip doctrine, the native-PG path, the no-Pango note, the --self-test exit-2 contract; the doc-truth + drift-breaker pin suite. 1935 backend tests.
 <!-- P114 (2026-12-07): the PDPA erasure fail-closed gate (R2-M-04, the audit's exact remedy): the erase endpoint's mode=delete hard-erase request fail-closes with 409 + retention_until + the blocking documents while any anchored document is inside the IRAS 5-years-after-year-of-transaction floor; only a fully past-floor contact is hard-deleted (the append-only DELETE audit row as the surviving evidence); the anonymise default unchanged + the retention-until transparency. 1927 backend tests.
 <!-- P113 (2026-12-07): the repo-wide query budget (R2-L-02, the audit's own remedy — "top-10 endpoint query-count smoke with ratcheting budgets"): the top-10 org-scoped list endpoints pinned to absolute SELECT budgets (SHRINK-ONLY, +1 headroom); the MAIDEN MEASUREMENT caught a live N+1 — accounts/ issued a per-account child-existence SELECT through the serializer's has_children method field (18 SELECTs at 15 rows) — FIXED by the correlated-EXISTS annotation in AccountService.list_accounts (18 → 5 fixed, response byte-identical). 1914 backend tests.
@@ -208,7 +209,7 @@
       <div class="stat" role="listitem"><b>34</b><span>domain tables</span></div>
       <div class="stat" role="listitem"><b>7</b><span>PostgreSQL schemas</span></div>
       <div class="stat" role="listitem"><b>96+</b><span>API endpoints</span></div>
-      <div class="stat" role="listitem"><b>1935</b><span>backend tests · zero skips</span></div>
+      <div class="stat" role="listitem"><b>1943</b><span>backend tests · zero skips</span></div>
     </div>
   </div>
 </header>

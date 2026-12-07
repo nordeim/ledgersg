@@ -1,25 +1,27 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.112.0
+> **Version**: 2.113.0
 > **Last Updated**: 2026-12-07
-> **Status**: P115 Remediated 🟢 (the P115 headline — THE
-HERMETIC TEST POSTURE [L-06, the audit's own remedy: "skip-with-
-reason when the interpreter/service is absent, or document
-prerequisites in TESTING.md"]: every test helper now spawns via
-sys.executable — the FIVE .venv/bin/python spawn expressions
-across the four docker-stack suites (p93/p94/p98/p110) replaced,
-so any venv name, a system or a container Python works
-identically [the fresh-clone FileNotFoundError seam is gone];
-TESTING.md's prerequisites truth-up — Redis's run-vs-skip
-doctrine [the P66 guard's documented reason], the native-PG path
-[docs/setup_pg_z.sh] alongside docker-compose, the no-Pango note
-[every PDF test mocks at the render_to_string seam — no test
-reaches HTML().write_pdf(), pinned], the --self-test exit-2
-degradation contract [a skip is the contract, never a traceback];
-the doc-truth + drift-breaker pin suite [8 tests,
-test_hermetic_posture_p115.py — the P102 doc-truth precedent];
-backend **1935** ×4 · vitest 920 · e2e:full 81/81]. Prior — the
+> **Status**: P116 Remediated 🟢 (the P116 headline — THE CI
+TEST-EVIDENCE ARTIFACT [M-07's logs-attached leg, the audit's own
+remedy: "Fail-closed runner; P104 contained test path in CI with
+logs attached to releases" — the fail-closed + contained legs
+were ALREADY true (pinned now: zero continue-on-error in the
+workflow, no || true on test invocations); the REAL gap closed:
+the backend CI job ended at pytest with NO log artifact while
+playwright/bandit uploaded theirs]: both CI test jobs now emit
+--junitxml + the teed console log [set -o pipefail guards the
+tee — the artifact must never swallow a red run's exit code],
+uploaded as backend-test-report / frontend-test-report under
+if: always() [a red run is exactly the run whose evidence
+matters — release-time confidence provable from the artifact
+record, not asserted]; the 8-pin gate suite pins the artifact
+shape + the fail-closed posture [the vacuous-PASS
+drift-breaker]; the live junit round-trip proven locally
+[tests/failures/skips/time parsed from a real --junitxml run];
+backend **1943** ×2 · vitest 920 · e2e:full 81/81 ×2]. Prior — the
+P115 headline — THE HERMETIC TEST POSTURE — the
 P114 headline — THE PDPA — the P113 headline — THE REPO-WIDE
 QUERY BUDGET [R2-L-02, the audit's own remedy: "top-10
 endpoint query-count smoke in CI with ratcheting budgets"]:

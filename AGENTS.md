@@ -2,9 +2,21 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-07 — P115 remediated; see the sprint-patterns
+Current Status (2026-12-07 — P116 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P115 was THE HERMETIC TEST POSTURE
+table for the live numbers. P116 was THE CI TEST-EVIDENCE ARTIFACT
+[M-07's logs-attached leg, the audit's own remedy — "Fail-closed
+runner; P104 contained test path in CI with logs attached to
+releases"; the fail-closed + contained legs were ALREADY true and
+are now PINNED; the real gap closed: both CI test jobs (backend
+pytest + frontend vitest) emit --junitxml + the teed console log
+under set -o pipefail, uploaded as backend-test-report /
+frontend-test-report with if: always() — release-time confidence
+provable from the artifact record]; 8 RED-first pins
+(tests/security/test_ci_evidence_p116.py); backend 1943 x2 ·
+vitest 920 · e2e:full 81/81 x2 · mobile-nav 17/17 — the
+FIFTY-NINTH consecutive sprint, no TailwindCSS v4 bug.
+P115 was THE HERMETIC TEST POSTURE
 [L-06, the audit's own remedy — "skip-with-reason when the
 interpreter/service is absent, or document prerequisites in
 TESTING.md"]: every test helper now spawns via sys.executable —

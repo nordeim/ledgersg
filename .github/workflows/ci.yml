@@ -258,9 +258,31 @@ jobs:
           # Run tests avoiding migrations and reusing our precisely built schema
           # --no-migrations: Prevents Django from trying to run migrations (schema already loaded)
           # --reuse-db: Forces pytest to use our manually created test_ledgersg_dev database
-          pytest --reuse-db --no-migrations -v --tb=short
+          # P116/M-07 ("logs attached to releases"): the run emits BOTH
+          # records — the junit XML (the machine-readable count:
+          # tests/failures/skips/time, natively summarized by GitHub) and
+          # the teed console (the human traceback record). pipefail keeps
+          # the step fail-closed: the tee must never swallow a red run's
+          # exit code (the M-07 leg-1 contract stays intact).
+          set -o pipefail
+          pytest --reuse-db --no-migrations -v --tb=short \
+            --junitxml=pytest-report.xml 2>&1 | tee pytest-console.log
           
           echo "✅ Backend tests completed"
+
+      # P116/M-07: the backend suite's evidence artifact. The playwright
+      # and bandit jobs already attach theirs; the single most important
+      # release artifact — the backend run log — must not vanish with the
+      # ephemeral runner. if: always() — a red run is exactly the run
+      # whose evidence matters (release-time confidence must be provable,
+      # not asserted).
+      - name: 📤 Upload Backend Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-report
+          path: apps/backend/pytest-report.xml, apps/backend/pytest-console.log
+          retention-days: 30
 
   # ============================================================================
   # FRONTEND TESTS: Next.js 16 / TypeScript / Vitest
@@ -315,8 +337,22 @@ jobs:
           echo "🧪 Running frontend tests with the coverage ratchet..."
           # P11/M-9: npm test could never fail on coverage — the P10/M-13
           # ratchet (npm run test:coverage) is the REAL gate; CI runs it.
-          npm run test:coverage
+          # P116/M-07 (the frontend twin): the same junit evidence
+          # contract as the backend job — the count is provable from the
+          # artifact record, not only the console scrollback.
+          npx vitest run --coverage \
+            --reporter=junit --outputFile=vitest-report.xml 2>&1 | tee vitest-console.log
           echo "✅ Frontend tests completed at the ratchet"
+
+      # P116/M-07: the frontend suite's evidence artifact (the backend
+      # job's twin — if: always() so a red run attaches its evidence).
+      - name: 📤 Upload Frontend Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-test-report
+          path: apps/web/vitest-report.xml, apps/web/vitest-console.log
+          retention-days: 30
 
       - name: 🏗️ Build Verification
         working-directory: ./apps/web

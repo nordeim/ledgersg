@@ -35,6 +35,13 @@ coverage/
 test-results/
 playwright-report/
 
+# P116/M-07: the CI evidence artifacts (produced by the CI run
+# steps — the junit XML + the teed console logs; never committed)
+pytest-report.xml
+pytest-console.log
+vitest-report.xml
+vitest-console.log
+
 # Local lockfiles & key material (P11/M-10 + the DEPLOYMENT.md claim):
 # the backend venv is built via `uv sync` — the generated lock is a
 # local artifact (never committed by repo convention); *.key finally
