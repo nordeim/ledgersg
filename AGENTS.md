@@ -2,9 +2,31 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-07 — P118 remediated; see the sprint-patterns
+Current Status (2026-12-07 — P119 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P118 was THE CLAIMS-REGISTRY DRIFT GATE +
+table for the live numbers. P119 was THE STATUTORY-RECORD
+DB-IMMUTABILITY LAYER + THE PEPPOL-IDENTITY RECONCILIATION + THE
+SMALL-FIXES + THE DOCKER CLOUD-ERGONOMICS BATCH [audit 1's H-02, the
+roadmap's #1 item, schema v1.2.20: a FILED/AMENDED gst.return row is
+DB-immutable except the amendment transition and refuses direct
+deletes while org-cascades pass (the pg_trigger_depth seam);
+journal.entry headers refuse direct deletes; posted document lines
+are frozen (the FX base-stamp trio stays the legitimate writer); the
+legal number is frozen after approval; the serving role's DELETE on
+gst.return + journal.entry is REVOKED; audit 2's H-01: the p34
+fixture's ProfileID aligned to the primary-source pair
+(docs.peppol.eu/poac/sg/pint-sg/bis + IMDA's TX2 annex) + the
+equality gate; audit 1's L-01: timezone.localdate() at the overdue
+sweep + the PDPA retention floor; L-03: the members-view defensive
+403 envelope; M-06: the lazy WeasyPrint import; the Docker batch: the
+orchestrator's API_CONTAINER/DB_CONTAINER were referenced but never
+defined — the shell/version entries died with "unbound variable"
+under set -u on every daemon host (fixed, v2.7.0) + the DB/Redis
+bind knobs + the health check's --json]; backend 1997 x2 · vitest
+920 · e2e:full 81/81 x2 (both first-run clean — the §7a log lesson
+applied) · rls_smoke 13/13 · ruff 0 · mypy 690<=823 · mobile-nav
+17/17 — the SIXTY-FIFTH consecutive sprint, no TailwindCSS v4 bug.
+P118 was THE CLAIMS-REGISTRY DRIFT GATE +
 THE CHANGELOG SEED [R2-M-06: docs/CLAIMS_REGISTRY.md — the
 Complete-markers→proof map, 21 rows across BOTH README claims tables,
 every proof path a live repo file, the authoritative-sources

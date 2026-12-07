@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.19                                                      ║
+-- ║   Version:    1.2.20                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -2626,9 +2626,13 @@ CREATE TRIGGER trg_audit_journal_line
     AFTER INSERT ON journal.line
     FOR EACH ROW EXECUTE FUNCTION audit.log_change();
 
--- GST returns
+-- GST returns (P119: DELETE coverage too — a statutory row's delete is
+-- refused by the §11e guard before it ever reaches here, so every
+-- surviving DELETE audit row is a legitimately deletable non-statutory
+-- row, and its audit row is the surviving evidence)
+DROP TRIGGER IF EXISTS trg_audit_gst_return ON gst.return;
 CREATE TRIGGER trg_audit_gst_return
-    AFTER INSERT OR UPDATE ON gst.return
+    AFTER INSERT OR UPDATE OR DELETE ON gst.return
     FOR EACH ROW EXECUTE FUNCTION audit.log_change();
 
 -- Payments
@@ -2737,6 +2741,149 @@ CREATE CONSTRAINT TRIGGER trg_journal_line_balance_check
     DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW
     EXECUTE FUNCTION journal.validate_entry_balance_on_line();
+
+
+-- ──────────────────────────────────────────────
+-- 11e. The Statutory-Record DB-Immutability Layer (P119, v1.2.20)
+-- ──────────────────────────────────────────────
+-- Audit 1 (2026-12-07) finding H-02 (High, Verified at the DB layer):
+-- the journal's immutability triggers stopped at the journal — a FILED
+-- gst.return row could be rewritten and deleted at SQL level (with no
+-- DELETE audit row), journal.entry HEADERS were deletable (only the
+-- lines were protected), and posted invoicing documents carried only
+-- application-layer protection. This section extends the same
+-- DB-enforced contract to every statutory record. Every statement is
+-- idempotent (CREATE OR REPLACE + DROP TRIGGER IF EXISTS) — a v1.2.19
+-- host re-runs this block and the §15 REVOKE pair (the §13 ladder rung
+-- in docs/DEPLOYMENT.md).
+
+-- (1) gst.return — the filed record is the statutory truth of what was
+-- submitted to IRAS. UPDATE: only the amendment transition may touch a
+-- FILED/AMENDED row (FILED→AMENDED + the notes trail, byte-identical
+-- otherwise — amend_return's own write shape). DELETE: a direct
+-- statement is refused for a statutory row; the org-level FK CASCADE
+-- (test/GC cleanup) still passes — separated by pg_trigger_depth(),
+-- verified live on PG 16/17: a direct DELETE fires this trigger at
+-- depth 1, an FK-cascade delete at depth ≥ 2.
+CREATE OR REPLACE FUNCTION gst.prevent_filed_return_mutation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        IF OLD.status IN ('FILED', 'AMENDED') AND pg_trigger_depth() <= 1 THEN
+            RAISE EXCEPTION
+                'A % gst.return row is the statutory record of what was filed with IRAS; it cannot be deleted (corrections go through the amendment flow).', OLD.status;
+        END IF;
+        RETURN OLD;
+    END IF;
+
+    -- UPDATE on a statutory row: the amendment transition only. The
+    -- row-minus-(status, notes, updated_at) comparison is robust to
+    -- future column additions (no column list to drift).
+    IF OLD.status IN ('FILED', 'AMENDED') THEN
+        IF OLD.status = 'FILED'
+           AND NEW.status = 'AMENDED'
+           AND (to_jsonb(OLD) - 'status' - 'notes' - 'updated_at')
+               IS NOT DISTINCT FROM
+              (to_jsonb(NEW) - 'status' - 'notes' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
+        RAISE EXCEPTION
+            'A % gst.return row is the statutory record; only the amendment transition (FILED to AMENDED + the notes trail) may touch it.', OLD.status;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_gst_return_statutory_immutable ON gst.return;
+CREATE TRIGGER trg_gst_return_statutory_immutable
+    BEFORE UPDATE OR DELETE ON gst.return
+    FOR EACH ROW EXECUTE FUNCTION gst.prevent_filed_return_mutation();
+
+-- (2) journal.entry headers join their lines in the immutability
+-- contract — a correction is a reversal entry, never a delete. The
+-- journal.line org FK is RESTRICT (an org carrying entries cannot be
+-- deleted at all), so no legitimate cascade path exists; the depth
+-- check keeps the guard future-proof for any that arrives.
+CREATE OR REPLACE FUNCTION journal.prevent_entry_deletion()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF pg_trigger_depth() <= 1 THEN
+        RAISE EXCEPTION
+            'Journal entries are immutable, headers included — a correction is a reversal entry, never a delete.';
+    END IF;
+    RETURN OLD;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_journal_entry_no_delete ON journal.entry;
+CREATE TRIGGER trg_journal_entry_no_delete
+    BEFORE DELETE ON journal.entry
+    FOR EACH ROW EXECUTE FUNCTION journal.prevent_entry_deletion();
+
+-- (3) posted document lines are frozen — once the document leaves
+-- DRAFT its figures are the issued record (tax invoice, credit note),
+-- EXCEPT the FX base-stamping pair (base_line_amount/base_gst_amount):
+-- the P82 stamp in JournalService.post_invoice runs after the header's
+-- APPROVED save, so the base columns are the one legitimate
+-- post-approval line writer (freezing them too needs the
+-- stamp-before-status reorder — registered forward). Everything else
+-- (the line's own amounts, tax code, quantity, description) is
+-- immutable once issued.
+CREATE OR REPLACE FUNCTION invoicing.prevent_line_mutation_when_posted()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF (to_jsonb(OLD) - 'base_line_amount' - 'base_gst_amount' - 'base_total_amount' - 'updated_at')
+       IS DISTINCT FROM
+       (to_jsonb(NEW) - 'base_line_amount' - 'base_gst_amount' - 'base_total_amount' - 'updated_at')
+       AND EXISTS (
+        SELECT 1 FROM invoicing.document d
+        WHERE d.id = NEW.document_id AND d.status <> 'DRAFT'
+    ) THEN
+        RAISE EXCEPTION
+            'Document lines are frozen once the document leaves DRAFT — a correction is a credit note, never a line edit.';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_document_line_posted_immutable ON invoicing.document_line;
+CREATE TRIGGER trg_document_line_posted_immutable
+    BEFORE UPDATE ON invoicing.document_line
+    FOR EACH ROW EXECUTE FUNCTION invoicing.prevent_line_mutation_when_posted();
+
+-- (4) the legal document number is allocated at approval and is
+-- immutable afterwards (IRAS sequential numbering). The status machine,
+-- payment columns and void fields stay free — only the number is
+-- frozen.
+CREATE OR REPLACE FUNCTION invoicing.prevent_number_mutation_when_posted()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF OLD.document_number IS DISTINCT FROM NEW.document_number
+       AND NOT (
+           NEW.status = 'APPROVED'
+           AND OLD.status IN ('DRAFT', 'SENT')
+       )
+    THEN
+        RAISE EXCEPTION
+            'The legal document number is allocated at approval and is immutable afterwards (IRAS sequentiality).';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_document_number_immutable ON invoicing.document;
+CREATE TRIGGER trg_document_number_immutable
+    BEFORE UPDATE ON invoicing.document
+    FOR EACH ROW EXECUTE FUNCTION invoicing.prevent_number_mutation_when_posted();
 
 
 -- ============================================================================
@@ -3559,6 +3706,17 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA audit
 
 ALTER DEFAULT PRIVILEGES IN SCHEMA core, coa, gst, journal, invoicing, banking, audit
     GRANT USAGE, SELECT ON SEQUENCES TO ledgersg_app;
+
+-- P119 (v1.2.20) — the statutory-record DELETE privileges: the serving
+-- role can never delete a filed return or a journal entry, even before
+-- the §11e triggers are consulted (audit 1 H-02's fix leg 3 —
+-- belt-and-braces under the triggers; a REVOKE beats a trigger for the
+-- "no privilege at all" posture). invoicing.document's DELETE stays
+-- granted: the P114 PDPA hard-erase path legitimately deletes
+-- past-retention-floor documents as this role (retention-gated and
+-- fail-closed in the application layer).
+REVOKE DELETE ON gst.return FROM ledgersg_app;
+REVOKE DELETE ON journal.entry FROM ledgersg_app;
 
 
 -- ============================================================================
@@ -5218,6 +5376,36 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.20 (2026-12-07) — the P119 statutory-record DB-immutability layer
+-- ---------------------------------------------------------------------------
+-- Audit 1 (docs/Independent_Code_Review_Audit_Report_2026-12-07_1.md)
+-- finding H-02 (High, Verified at the DB layer): the journal's
+-- immutability triggers stopped at the journal — a FILED gst.return row
+-- could be rewritten and deleted at SQL level with no exception and no
+-- DELETE audit row, journal.entry headers were deletable (lines were
+-- protected, headers not), and posted invoicing documents carried only
+-- application-layer protection.
+--
+-- The fix (§11e): (1) gst.prevent_filed_return_mutation — a
+-- FILED/AMENDED row is immutable except the amendment transition
+-- (FILED→AMENDED + notes, byte-identical otherwise) and a direct DELETE
+-- is refused (org-level FK cascades pass via the pg_trigger_depth()
+-- seam, verified live: direct depth 1, cascade depth ≥ 2); (2)
+-- journal.prevent_entry_deletion — headers join the lines' contract;
+-- (3) invoicing.prevent_line_mutation_when_posted — posted document
+-- lines are frozen (the approval flow's FX stamping runs pre-status-
+-- save, so the legal path passes); (4)
+-- invoicing.prevent_number_mutation_when_posted — the legal number is
+-- frozen after approval (IRAS sequentiality). Plus the §15 pair:
+-- REVOKE DELETE ON gst.return, journal.entry FROM ledgersg_app (the
+-- serving credential cannot delete statutory records at all; the
+-- document DELETE stays granted for the P114 PDPA retention-floor
+-- erasure path), and trg_audit_gst_return gains DELETE coverage
+-- (audit.log_change already handled it). No table, no column, no
+-- policy change: **35 domain objects / 117 policies UNCHANGED.** A
+-- v1.2.19 host re-runs the idempotent §11e block + the §15 REVOKE
+-- pair (the §13 ladder row in docs/DEPLOYMENT.md).
 
 -- v1.2.19 (2026-12-07) — the P111 prescribed-periods + F7/F8 + IGDS batch
 -- ---------------------------------------------------------------------------

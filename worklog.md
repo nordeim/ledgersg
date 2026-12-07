@@ -9805,3 +9805,88 @@ the dev-sandbox skill's §3/§8 numbers; the .env.example zero-knob
 re-verification. Registered forward: MFA (long-term), the DPO web
 console, the user-session/audit read surface, the live Docker build
 proof (no daemon), F-13.
+
+---
+
+## Session 261 / P119 — the statutory-record DB-immutability layer + the Peppol-identity reconciliation + the small-fixes + the Docker cloud-ergonomics batch
+
+**The task:** the standing template — refresh (cloned `3c7a2ea4`: P118
+complete), review the core docs + the session logs + the P118 plan + the
+worklog, rebuild the FULL-WIPE sandbox (PG 17 + Redis 7.2.5 from source +
+the venv + node_modules + chromium — the four legs in parallel, ~25 min),
+reproduce the baselines, validate BOTH 2026-12-07 audit reports against
+the codebase + the live DB, write + execute the P119 remediation plan
+(TDD RED-first), the screenshots, the docs batch, the commit + the push.
+
+**The baselines (reproduced before any change):** backend 1961 ×2
+(87.75s / 47.30s) · vitest 920/920 (113 files) · tsc 0 · **mobile-nav
+17/17 — the SIXTY-FOURTH consecutive verdict: NO TailwindCSS v4 bug** ·
+the translate probe PASS · the stack live (both DBs 35/117, backend
+health 200 + demo login 200, web 307).
+
+**The audits validated leg by leg (all findings confirmed against the
+live tree/DB; audit-2's M-06 resolved as mostly false positive —
+production.py hardcodes `DEBUG = False` + E095 guards the superuser
+role); the PINT-SG direction settled by the primary sources fetched
+live (docs.peppol.eu/poac/sg/pint-sg/bis + IMDA's TX2 annex:
+ProfileID urn:peppol:bis:billing, CustomizationID
+urn:peppol:pint:billing-1@sg-1 — the CODE pin was right, the p34
+FIXTURE was the drift).**
+
+**The sprint (P119, TDD RED-first, +36 backend tests → 1997):**
+schema **v1.2.20** (audit 1's H-02, the roadmap's #1 item) — §11e:
+FILED/AMENDED gst.return rows DB-immutable except the amendment
+transition + direct-DELETE refusal with org-cascades passing (the
+pg_trigger_depth seam, verified live on PG 17: direct 1, cascade ≥ 2);
+journal.entry headers refuse direct deletes; posted document lines
+frozen (the P82 FX base-stamp trio exempted — the honest scoping, the
+stamp-before-status reorder registered forward); the legal number
+frozen after approval (the DRAFT/SENT→APPROVED allocation passes);
+REVOKE DELETE ON gst.return, journal.entry FROM ledgersg_app; the
+gst.return audit trigger gains DELETE coverage. The RED→GREEN cycle
+caught real drift live: the base_total_amount stamp column, the
+DRAFT→SENT→APPROVED number-allocation path, five forced-downgrade
+test-debt sites (now native DRAFT fixtures), the p111 cleanup's entry
+deletes, and the redundant FILED-row edit in the f7_f8 setup. Plus the
+PINT-SG identity gate (5), the Singapore date-line fixes (3 — frozen
+clock at the 00:00–08:00 SGT window), the members-view defensive 403
+(3), the lazy WeasyPrint import (2), and the Docker cloud-ergonomics
+gate (9 — **the orchestrator's API_CONTAINER/DB_CONTAINER were
+referenced but NEVER DEFINED: the shell/version entries died with
+"unbound variable" under set -u on every daemon host** — fixed,
+v2.7.0, with the undefined-reference census gate; the DB/Redis bind
+knobs; the health check's --json).
+
+**The verification matrix (all green):** backend **1997 ×2** (49.07s /
+48.92s) · vitest **920/920** (zero web-source change) · tsc 0 · eslint
+0 errors (1 pre-existing warning) · ruff **0 tree-wide** (12 new-code
+findings caught + fixed) · mypy ratchet **690/823** · **e2e:full
+81/81 ×2 — both first-run clean** (the §7a log lesson applied) ·
+rls_smoke **13/13 as ledgersg_app** (the REVOKE didn't break serving)
+· corpus gate 4/4 (manifest 1997 / badge **2998**) · the Docker static
+gates (51 + the new 9) · env sweep zero drift · mobile-nav **17/17 —
+the SIXTY-FIFTH consecutive verdict: NO TailwindCSS v4 bug** ·
+screenshots **1192-1199 pixel-verified** · the schema gates (v1.2.20
+header + changelog + the §13 ladder rung; 35/117 unchanged).
+
+**The docs batch:** the P119 plan
+(docs/REMEDIATION_PLAN_2026-12-07_P119.md); CHANGELOG.md; the
+manifest + the six surfaces (1997 / badge 2998); the README row
+(v0.8.4) + the badge + the heads (AGENTS + CLAUDE 2.116.0); DEPLOYMENT
+(the P119 revision preamble + the §13 v1.2.20 rung + the Docker-route
+cloud section: the bind knobs + --json + the orchestrator v2.7.0);
+the API guide 3.53.0 (a backstop-layer sprint — ZERO consumer-visible
+API change); both posters; the sandbox skill's §8 numbers + the new
+§8b (the full-wipe rebuild note); this worklog entry + the session_261
+log.
+
+**The forward register (P120 candidates):** H-01 (audit 1) the RS
+reverse-charge attribution (the residual re-seed + the S$5,000/70%
+RED example — it changes filed statutory numbers) · H-02 (audit 2)
+the FX-fallback-loud serializer/UI surface · H-04 (audit 2) the
+period-lock DB trigger (the P15 item) · M-01 the tax-code catalogue
+parity · M-03 the audit-coverage extension · M-04 the superadmin
+central helper · M-05 the role-password hardening · the M-06/L-06
+doc archival · MFA/TOTP (long-term) · F-13 · the live Docker
+build-and-boot proof (daemon-equipped host) · the live InvoiceNow AP
+round-trip.

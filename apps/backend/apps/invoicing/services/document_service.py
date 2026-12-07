@@ -21,7 +21,6 @@ from django.db.models import Prefetch, QuerySet
 from django.db.utils import IntegrityError
 from django.template.loader import render_to_string
 from django.utils import timezone
-from weasyprint import HTML
 
 from apps.core.models import Account, Contact, InvoiceDocument, InvoiceLine, Organisation, TaxCode
 from apps.gst.services import GSTCalculationService, TaxCodeService
@@ -1193,6 +1192,13 @@ class DocumentService:
 
         # Render HTML string
         html_string = render_to_string(template, context)
+
+        # P119 (audit M-06): WeasyPrint imports LAZILY — the import loads
+        # the native Pango/cairo stack, and a module-level import failed
+        # at COLLECTION time on every Pango-less host (32 test modules
+        # that merely imported this tree). Only the PDF call needs it
+        # (and Pango — inherent to rendering; see TESTING.md).
+        from weasyprint import HTML
 
         # Create PDF in memory
         output = io.BytesIO()

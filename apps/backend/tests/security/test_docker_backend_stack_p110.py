@@ -231,8 +231,10 @@ class TestSchemaFreshBootOrderingP110:
         """The schema header + changelog carry the latest version (the
         every-change-ships-a-version convention; P111 in-step: the pin
         moved v1.2.18 → v1.2.19)."""
+        # P119 in-step: v1.2.19 -> v1.2.20 (the statutory-record
+        # immutability layer).
         text = SCHEMA.read_text()
-        assert "Version:    1.2.19" in text, "the header must carry v1.2.19"
+        assert "Version:    1.2.20" in text, "the header must carry v1.2.20"
         assert "v1.2.19 (2026-12-07)" in text, "the changelog must carry the P110 row"
 
 
@@ -411,5 +413,6 @@ class TestOrchestratorAgentErgonomicsP110:
         )
 
     def test_the_version_banner_moved_to_2_6_0(self):
+        # P119 in-step: 2.6.0 -> 2.7.0 (the cloud-ergonomics batch)
         script = ORCHESTRATOR.read_text()
-        assert "v2.6.0" in script, "the orchestrator version banner must read 2.6.0"
+        assert "v2.7.0" in script, "the orchestrator version banner must read 2.7.0"

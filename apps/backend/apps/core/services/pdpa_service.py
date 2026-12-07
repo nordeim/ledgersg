@@ -460,7 +460,10 @@ class ErasureService:
             )
 
         # the IRAS floor: every blocking document, named
-        today = timezone.now().date()
+        # P119 (audit L-01): the Singapore date — the retention floor
+        # must not lapse eight hours early (the UTC date is yesterday
+        # between 00:00 and 08:00 SGT).
+        today = timezone.localdate()
         blocked = [
             {
                 "document_number": d.document_number,

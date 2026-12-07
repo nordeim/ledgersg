@@ -95,9 +95,15 @@ class TestDockerCloudStackP106:
         compose = yaml.safe_load(COMPOSE.read_text())
         for svc in ("db", "redis"):
             ports = compose["services"][svc]["ports"]
-            assert all(str(p).startswith("127.0.0.1:") for p in ports), (
-                f"{svc} stays loopback-only (infrastructure plumbing, not a served surface)"
-            )
+            # P119: the knob shape "${VAR:-IP}:host:container" resolves
+            # to its DEFAULT bind — the loopback (a bare `up` publishes
+            # exactly the P95 loopback shape; the knob is the deliberate
+            # cloud opt-in, never the default)
+            for p in ports:
+                resolved = re.sub(r"^\$\{[A-Z_]+:-([^}]+)\}", r"\1", str(p))
+                assert resolved.startswith("127.0.0.1:"), (
+                    f"{svc} stays loopback-only (infrastructure plumbing, not a served surface)"
+                )
 
     def test_the_orchestrator_api_url_is_env_driven(self):
         """E2: seed/smoke/health drive LEDGERSG_API_URL, not a hardwired

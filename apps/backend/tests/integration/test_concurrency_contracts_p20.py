@@ -289,12 +289,23 @@ class TestTransitionStatusLockP20:
         from apps.core.models import InvoiceDocument as Doc
 
         fx = payment_fixture
-        # P100/A18: the forced downgrade carries the reference; the
-        # racing approval lands the legal number with the status (the
-        # service's own transition does the same).
-        fx["invoice"].status = "DRAFT"
-        fx["invoice"].document_number = f"DRAFT-{uuid4().hex[:12]}"
-        fx["invoice"].save(update_fields=["status", "document_number"])
+        # P100/A18: the racing approval lands the legal number with the
+        # status (the service's own transition does the same). P119: the
+        # forced downgrade of an issued row is DB-refused (§11e) — mint
+        # a native DRAFT carrying the fixture's shape instead.
+        fx["invoice"] = InvoiceDocument.objects.create(
+            org=fx["org"],
+            document_type="SALES_INVOICE",
+            contact=fx["contact"],
+            document_number=f"DRAFT-{uuid4().hex[:12]}",
+            issue_date=date(2024, 1, 10),
+            due_date=date(2024, 2, 10),
+            status="DRAFT",
+            total_excl=Decimal("100.00"),
+            gst_total=Decimal("9.00"),
+            total_incl=Decimal("109.00"),
+            amount_paid=Decimal("0.0000"),
+        )
 
         real_sfu = Doc.objects.select_for_update
 

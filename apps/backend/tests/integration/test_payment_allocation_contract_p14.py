@@ -162,10 +162,24 @@ class TestInstalmentCycleP14:
     def test_allocation_to_draft_document_is_refused(self, payment_fixture):
         """H-1: DRAFT documents are not allocatable either."""
         fx = payment_fixture
-        # P100/A18: a forced DRAFT carries a non-legal reference.
-        fx["invoice"].status = "DRAFT"
-        fx["invoice"].document_number = f"DRAFT-{uuid4().hex[:12]}"
-        fx["invoice"].save()
+        # P100/A18: a DRAFT carries a non-legal reference. P119: the
+        # forced downgrade of an issued row is DB-refused (§11e) — mint
+        # a native DRAFT carrying the fixture's shape instead.
+        from apps.core.models import InvoiceDocument
+
+        fx["invoice"] = InvoiceDocument.objects.create(
+            org=fx["org"],
+            document_type="SALES_INVOICE",
+            contact=fx["contact"],
+            document_number=f"DRAFT-{uuid4().hex[:12]}",
+            issue_date=date(2024, 1, 10),
+            due_date=date(2024, 2, 10),
+            status="DRAFT",
+            total_excl=Decimal("100.00"),
+            gst_total=Decimal("9.00"),
+            total_incl=Decimal("109.00"),
+            amount_paid=Decimal("0.0000"),
+        )
 
         payment = _receive(fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("50.00"))
         with pytest.raises(ValidationError):
@@ -278,12 +292,29 @@ class TestWireEndpointInstalmentContractP16:
         from apps.banking.serializers.allocation import BulkAllocationSerializer
 
         fx = payment_fixture
-        # P100/A18: a forced DRAFT carries the reference (the pre-approval
-        # population); SENT keeps its legal number (post-approval).
-        fx["invoice"].status = doc_status
+        # P100/A18: a DRAFT carries the reference (the pre-approval
+        # population); a VOID keeps its legal number (post-approval).
+        # P119: the forced downgrade of an issued row is DB-refused
+        # (§11e) — mint the native DRAFT; the VOID flip keeps the number.
         if doc_status == "DRAFT":
-            fx["invoice"].document_number = f"DRAFT-{uuid4().hex[:12]}"
-        fx["invoice"].save(update_fields=["status", "document_number"])
+            from apps.core.models import InvoiceDocument
+
+            fx["invoice"] = InvoiceDocument.objects.create(
+                org=fx["org"],
+                document_type="SALES_INVOICE",
+                contact=fx["contact"],
+                document_number=f"DRAFT-{uuid4().hex[:12]}",
+                issue_date=date(2024, 1, 10),
+                due_date=date(2024, 2, 10),
+                status="DRAFT",
+                total_excl=Decimal("100.00"),
+                gst_total=Decimal("9.00"),
+                total_incl=Decimal("109.00"),
+                amount_paid=Decimal("0.0000"),
+            )
+        else:
+            fx["invoice"].status = doc_status
+            fx["invoice"].save(update_fields=["status"])
         payment = _receive(fx["org"], fx["user"], fx["bank"], fx["contact"], Decimal("109.00"))
         serializer = BulkAllocationSerializer(
             data={

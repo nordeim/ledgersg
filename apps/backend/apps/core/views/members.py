@@ -177,7 +177,20 @@ class MemberDetailView(APIView):
         # P96/A09: the actor's membership for the hierarchy guards
         # (narrowed: request.user is AppUser under IsAuthenticated).
         actor_user = request.user if isinstance(request.user, AppUser) else None
-        assert actor_user is not None  # noqa: S101 — the IsAuthenticated gate upstream
+        # P119 (audit L-03): the production assert vanished under
+        # python -O and the branch fell into a 500 — the explicit 403
+        # envelope (the view's own permission-denied shape) fails closed
+        # in every optimisation mode.
+        if actor_user is None:
+            return Response(
+                {
+                    "error": {
+                        "code": "permission_denied",
+                        "message": "You do not have permission to manage members.",
+                    }
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
         actor = UserOrganisation.objects.select_related("role").get(user=actor_user, org=org)
         updated = membership_service.change_member_role(
             org=org,
@@ -205,7 +218,20 @@ class MemberDetailView(APIView):
         # P96/A09: the actor's membership for the hierarchy guards
         # (narrowed: request.user is AppUser under IsAuthenticated).
         actor_user = request.user if isinstance(request.user, AppUser) else None
-        assert actor_user is not None  # noqa: S101 — the IsAuthenticated gate upstream
+        # P119 (audit L-03): the production assert vanished under
+        # python -O and the branch fell into a 500 — the explicit 403
+        # envelope (the view's own permission-denied shape) fails closed
+        # in every optimisation mode.
+        if actor_user is None:
+            return Response(
+                {
+                    "error": {
+                        "code": "permission_denied",
+                        "message": "You do not have permission to manage members.",
+                    }
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
         actor = UserOrganisation.objects.select_related("role").get(user=actor_user, org=org)
         membership_service.revoke_membership(org=org, membership=membership, actor=actor)
         return Response(status=status.HTTP_204_NO_CONTENT)

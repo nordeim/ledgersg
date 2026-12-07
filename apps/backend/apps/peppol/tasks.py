@@ -341,7 +341,11 @@ def mark_overdue_documents_task() -> dict[str, int]:
         with tenant_context(str(org.id)):
             qs = InvoiceDocument.objects.filter(
                 status="APPROVED",
-                due_date__lt=timezone.now().date(),
+                # P119 (audit L-01): the Singapore date, never the UTC
+                # date — between 00:00 and 08:00 SGT the UTC date is
+                # yesterday and the sweep would leave a due document
+                # unmarked for eight hours (the P84 date-line doctrine).
+                due_date__lt=timezone.localdate(),
             )
             for doc in qs.iterator():
                 doc.status = "OVERDUE"

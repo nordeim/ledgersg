@@ -125,7 +125,13 @@ class TestDockerBackendStackP95:
         for ports, name in ((db_ports, "db"), (redis_ports, "redis")):
             for mapping in ports:
                 # "127.0.0.1:5432:5432" (ip:host:container) or
-                # "5432:5432" (host:container — NOT loopback-bound)
+                # "5432:5432" (host:container — NOT loopback-bound) or
+                # P119: "${LEDGERSG_DOCKER_*_BIND:-127.0.0.1}:5432:5432"
+                # (the knob shape — the DEFAULT bind is the loopback;
+                # the knob resolves here to what a bare `up` publishes)
+                knob = re.match(r"\$\{[A-Z_]+:-([^}]+)\}", mapping)
+                if knob:
+                    mapping = knob.group(1) + mapping[mapping.index("}") + 1:]
                 parts = mapping.split(":")
                 if len(parts) == 3:
                     bind_ip, container = parts[0], parts[2]

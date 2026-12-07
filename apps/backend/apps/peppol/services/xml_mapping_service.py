@@ -54,6 +54,18 @@ class XMLMappingService:
     # billing profile (urn:peppol:bis:billing); the customization
     # carries the SG-1 variant. The pre-P95 shape set ProfileID equal
     # to the customization id, which a conformant Access Point rejects.
+    #
+    # P119 (audit 2 H-01 — the identity reconciled to the primary
+    # sources, fetched live 2026-12-07): the OpenPeppol PINT-SG
+    # rulebook — https://docs.peppol.eu/poac/sg/pint-sg/bis — "Element
+    # cbc:CustomizationID, Element cbc:ProfileID. Invoice and credit
+    # note. urn:peppol:pint:billing-1@sg-1 / urn:peppol:bis:billing";
+    # and IMDA's own InvoiceNow TX2 data-specification annex
+    # (imda.gov.sg — tx2-annex-data-specifications.pdf) carries the same
+    # pair. The p34 fixture now matches (it had repeated the
+    # customization id in the ProfileID slot — the audit's internal
+    # inconsistency); tests/peppol/test_pint_sg_identity_p119.py gates
+    # the equality.
     PROFILE_ID = "urn:peppol:bis:billing"
     CUSTOMIZATION_ID = "urn:peppol:pint:billing-1@sg-1"
 

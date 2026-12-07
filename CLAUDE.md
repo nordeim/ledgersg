@@ -1,12 +1,47 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.115.0
+> **Version**: 2.116.0
 > **Last Updated**: 2026-12-07
-> **Status**: P118 Remediated 🟢 (the P118 headline — THE
-CLAIMS-REGISTRY DRIFT GATE + THE CHANGELOG SEED [R2-M-06, the
-audit's own remedy: "extend drift gate to Complete-markers→proof
-links; move sprint notes to CHANGELOG links"]: (1)
+> **Status**: P119 Remediated 🟢 (the P119 headline — THE
+STATUTORY-RECORD DB-IMMUTABILITY LAYER + THE PEPPOL-IDENTITY
+RECONCILIATION + THE SMALL-FIXES + THE DOCKER CLOUD-ERGONOMICS BATCH
+[audit 1's H-02, the roadmap's #1 item, schema v1.2.20 — the §11e
+guards: a FILED/AMENDED gst.return row is DB-immutable except the
+amendment transition (FILED→AMENDED + the notes trail,
+byte-identical otherwise — the to_jsonb row-minus-keys comparison)
+and refuses direct DELETEs while org-level FK cascades pass (the
+pg_trigger_depth seam, verified live on PG 17: direct depth 1,
+cascade depth ≥ 2); journal.entry headers refuse direct deletes;
+posted document lines are frozen (the P82 FX base-stamp trio stays
+the legitimate writer); the legal number is frozen after approval
+(the DRAFT/SENT→APPROVED allocation transition passes); the §15
+pair: REVOKE DELETE ON gst.return, journal.entry FROM ledgersg_app
++ the gst.return audit trigger's DELETE coverage — no tables, no
+columns, no policies: 35/117 unchanged; audit 2's H-01: the PINT-SG
+identity reconciled to the primary sources (the OpenPeppol PINT-SG
+rulebook + IMDA's TX2 annex — ProfileID urn:peppol:bis:billing,
+CustomizationID urn:peppol:pint:billing-1@sg-1), the p34 fixture
+aligned + the three-surface equality gate; audit 1's L-01:
+timezone.localdate() at the overdue sweep + the PDPA retention
+floor (the 00:00–08:00 SGT window, frozen-clock pinned); L-03: the
+members-view defensive 403 envelope over the two production
+asserts; M-06: the lazy WeasyPrint import (a Pango-less host
+imports the service tree clean); the Docker cloud-ergonomics batch
+— the orchestrator's API_CONTAINER/DB_CONTAINER were referenced but
+NEVER DEFINED (the shell/version entries died with "unbound
+variable" under set -u on every daemon-equipped host; bash -n
+cannot see the class — fixed, v2.7.0, with the undefined-reference
+census gate), the LEDGERSG_DOCKER_DB_BIND/REDIS_BIND knobs joining
+the P106 API pair (loopback-only by default), the health check's
+--json machine-readable output]; backend **1997** ×2 · vitest 920
+· e2e:full 81/81 ×2 (both first-run clean — the §7a lesson
+applied) · rls_smoke 13/13 · ruff 0 · mypy 690≤823 · mobile-nav
+17/17 (the SIXTY-FIFTH consecutive verdict). Prior — the P118
+headline — THE CLAIMS-REGISTRY DRIFT GATE + THE CHANGELOG SEED
+[R2-M-06, the audit's own remedy: "extend drift gate to
+Complete-markers→proof links; move sprint notes to CHANGELOG
+links"]: (1)
 docs/CLAIMS_REGISTRY.md — the machine-checked claim→proof map,
 21 claim rows across the README's BOTH claims tables (§Compliance
 Features 10 rows + §IRAS 2026 Compliance 7 rows + the technical
@@ -24,7 +59,7 @@ sprint-notes landing surface; (3) the 9-pin gate
 row registered (the RED run caught the SECOND claims table live,
 the exact overlapping-tables drift the audit names); every proof
 path exists (a stale schema path caught + fixed); the README
-claims section links the registry; backend **1961** ×2 · vitest
+claims section links the registry; backend **1997** ×2 · vitest
 920 · e2e:full 81/81 ×2 (both first-run clean — the §7a lesson
 applied: the log truncated BEFORE the run) · mobile-nav 17/17
 (the SIXTY-THIRD consecutive verdict)]. Prior — the P117

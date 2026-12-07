@@ -113,14 +113,10 @@ class TestRequestF7P111:
     def test_the_source_figures_are_not_copied(self, test_organisation, filed_period):
         """Fail-closed: an F7 carries REVISED figures the operator
         computes (with the IRAS calculator) — the platform refuses to
-        invent them by copying the erroneous source."""
-        filed_period.box1_std_rated_supplies = Decimal("10000.0000")
-        filed_period.box6_output_tax = Decimal("900.0000")
-        filed_period.box4_total_supplies = Decimal("10000.0000")
-        filed_period.box8_net_gst = Decimal("900.0000")
-        filed_period.box18_net_gst_copy = Decimal("900.0000")
-        filed_period.box20_total_tax = Decimal("900.0000")
-        filed_period.save()
+        invent them by copying the erroneous source. (P119: the source
+        row's figures are the fixture's own — a FILED row's boxes are
+        DB-immutable now (§11e), and this setup's rewrite was always the
+        fixture's own values restated.)"""
         f7 = GSTReturnService.request_f7(
             org_id=test_organisation.id,
             return_id=filed_period.id,

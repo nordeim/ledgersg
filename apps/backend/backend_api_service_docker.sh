@@ -9,19 +9,23 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.6.0 (P110 — the agent-ergonomics completion: the
-#           TTY-agnostic exec seam [db/manage/shell work without a
-#           TTY — the AI-agent contract], the `query` one-shot psql
-#           probe, the `update` one-command upgrade path [ff-only
-#           pull + rebuild + wait + the drift report], the version
-#           probe's policy-count + schema-marker extensions, and
-#           `test` minting .docker.env before reading it. P106 added
-#           the cloud pair [LEDGERSG_DOCKER_API_BIND + LEDGERSG_API_URL];
-#           P95 the .docker.env secrets generator + the least-privilege
-#           app role; P98 the agent-ergonomics pair [seed + manage];
-#           P104 reinit + the verification pair [test + shell]. The
-#           non-Docker serving path remains docs/DEPLOYMENT.md §12.1
-#           systemd/gunicorn.)
+# Version : 2.7.0 (P119 — the cloud-ergonomics batch: the API/DB
+#           container-name constants DEFINED [the shell/version entries
+#           referenced them undefined — an "unbound variable" death
+#           under set -u on every daemon host], the DB + Redis bind
+#           knobs joining the P106 API pair [LEDGERSG_DOCKER_DB_BIND /
+#           LEDGERSG_DOCKER_REDIS_BIND — a cloud host deliberately
+#           publishes the backend services for off-host agents,
+#           loopback-only by default], and the health check's --json
+#           output [machine-readable, the AI-agent contract]. P110 was
+#           the agent-ergonomics completion [the TTY-agnostic exec
+#           seam, `query`, `update`, the version probe's drift
+#           extensions]; P106 the cloud pair [LEDGERSG_DOCKER_API_BIND
+#           + LEDGERSG_API_URL]; P95 the .docker.env secrets generator
+#           + the least-privilege app role; P98 the agent-ergonomics
+#           pair [seed + manage]; P104 reinit + the verification pair
+#           [test + shell]. The non-Docker serving path remains
+#           docs/DEPLOYMENT.md §12.1 systemd/gunicorn.)
 # Last Updated: 2026-12-07
 # ============================================================================
 
@@ -35,6 +39,14 @@ SCRIPT_NAME="$(basename "$0")"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COMPOSE_FILE="$SCRIPT_DIR/docker-compose.yml"
 HEALTH_CHECK="$SCRIPT_DIR/tests/check_docker_health.py"
+# P119: the container names the exec paths address. The shell/version
+# entries referenced these UNDEFINED before this sprint — an "unbound
+# variable" death under set -euo pipefail on every daemon-equipped host
+# (bash -n cannot see the class; the standing gate
+# tests/security/test_docker_cloud_ergonomics_p119.py now pins both the
+# definitions and the undefined-reference census).
+API_CONTAINER="ledgersg_api"
+DB_CONTAINER="ledgersg_db"
 # P106: the API base URL is ENV-DRIVEN (LEDGERSG_API_URL, default the
 # compose-published loopback port) — `seed`/`smoke`/`health` drive the
 # PUBLISHED endpoint, so a cloud host (LEDGERSG_DOCKER_API_BIND=0.0.0.0)
@@ -140,7 +152,9 @@ stack_up() {
     log_info "Off-host:   export LEDGERSG_API_URL=http://<host>:8000 — seed/smoke/health drive that endpoint"
     log_info "PostgreSQL: localhost:5432 — the SERVING role is ledgersg_app"
     log_info "             (least-privilege, FORCE RLS applies; the superuser never serves — A05)"
+    log_info "             (the published bind: ${LEDGERSG_DOCKER_DB_BIND:-127.0.0.1} — set LEDGERSG_DOCKER_DB_BIND=0.0.0.0 for a cloud host)"
     log_info "Redis:      localhost:6379 (authenticated — the password is in .docker.env)"
+    log_info "             (the published bind: ${LEDGERSG_DOCKER_REDIS_BIND:-127.0.0.1})"
     log_info "Verify with: $SCRIPT_NAME health ; $SCRIPT_NAME smoke"
 }
 
@@ -204,6 +218,9 @@ stack_logs() {
 }
 
 run_health() {
+    # P119: extra args forward to the health check (``health --json``
+    # prints the machine-readable payload — the AI-agent contract)
+    local extra_args=("$@")
     require_daemon
     log_header "CONTAINED BACKEND STACK HEALTH"
     local python_bin="python3"
@@ -212,7 +229,7 @@ run_health() {
     fi
     # P106: the probe target rides the env-driven API base (the --api-url
     # flag the health check itself supports)
-    "$python_bin" "$HEALTH_CHECK" --api-url "$API_URL"
+    "$python_bin" "$HEALTH_CHECK" --api-url "$API_URL" "${extra_args[@]}"
 }
 
 run_smoke() {
@@ -436,7 +453,7 @@ stack_update() {
 
 show_help() {
     cat << EOF
-LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.6.0
+LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.7.0
 
 USAGE:
     $SCRIPT_NAME [COMMAND]
@@ -459,7 +476,8 @@ COMMANDS:
     restart           Restart the services
     status            docker compose ps + the health check
     logs [SVC] [N]    Tail logs (default: all services, 50 lines)
-    health            tests/check_docker_health.py — all five services (exit 0/1/2)
+    health            tests/check_docker_health.py — all five services (exit 0/1/2;
+                      --json prints machine-readable output)
     smoke             health 200 + a login roundtrip (SMOKE_EMAIL/SMOKE_PASSWORD override the demo credentials)
     test              The contained pytest suite (a throw-away api container auto-starts db+redis; the dev
                       group installs in the throw-away layer — no host venv; P104/D1)
@@ -482,14 +500,25 @@ THE AI-AGENT TURNKEY PATH (P98 + P104 + P110):
 TTY-NOTE (P110): db/manage/shell pass docker exec -it ONLY when a TTY
     exists; piped/agent sessions run cleanly without one.
 
-THE CLOUD DEPLOYMENT (P106):
+THE CLOUD DEPLOYMENT (P106 + P119):
     LEDGERSG_DOCKER_API_BIND=0.0.0.0 $SCRIPT_NAME up
     → the api publishes :8000 on every interface (front it with TLS /
       reverse proxy per DEPLOYMENT.md §12.2; the port itself is plain
-      HTTP; db/redis stay loopback-only).
+      HTTP).
+    LEDGERSG_DOCKER_DB_BIND=0.0.0.0 LEDGERSG_DOCKER_REDIS_BIND=0.0.0.0
+    → P119: the db (5432) and redis (6379) ports publish the same way —
+      for a cloud host whose AI agents operate the backend services
+      DIRECTLY (psql as ledgersg_app, authenticated redis). The default
+      is 127.0.0.1 (loopback-only, the least-privilege posture): each
+      knob is a DELIBERATE per-service exposure — the db carries the
+      schema's CHANGE_ME password unless rotated, redis its requirepass.
     LEDGERSG_API_URL=http://<cloud-host>:8000 $SCRIPT_NAME seed|smoke|health
     → the agent-facing commands drive the PUBLISHED endpoint — operate
       a remote stack without editing this file.
+    $SCRIPT_NAME health --json   (or: python tests/check_docker_health.py --json)
+    → machine-readable health — the per-check rows + the exit code as
+      one JSON object (the AI-agent contract; --self-test stays
+      daemonless).
 
 CONTAINED SERVICES (frontend apps/web excluded — run it natively per DEPLOYMENT.md §9):
     db      postgres:16-alpine   ledgersg_dev + test_ledgersg_dev (the SQL-First
@@ -542,7 +571,7 @@ case "${1:-}" in
     restart) stack_restart ;;
     status)  stack_status ;;
     logs)    stack_logs "${2:-}" "${3:-50}" ;;
-    health)  run_health ;;
+    health)  shift; run_health "$@" ;;
     smoke)   run_smoke ;;
     test)    stack_test ;;
     shell)   stack_shell ;;

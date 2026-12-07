@@ -36,7 +36,7 @@ def _usd_credit_note_mapped_data() -> dict:
     return {
         "ubl_version": "2.1",
         "customization_id": "urn:peppol:pint:billing-1@sg-1",
-        "profile_id": "urn:peppol:pint:billing-1@sg-1",
+        "profile_id": "urn:peppol:bis:billing",  # P119: the primary-source ProfileID
         "document_id": "CN-USD-001",
         "issue_date": "2026-11-28",
         "due_date": "2026-12-28",
@@ -205,7 +205,7 @@ class TestCreditNoteValidationTruth:
             xmlns:cbc="{NS_CBC}">
   <cbc:UBLVersionID>2.1</cbc:UBLVersionID>
   <cbc:CustomizationID>urn:peppol:pint:billing-1@sg-1</cbc:CustomizationID>
-  <cbc:ProfileID>urn:peppol:pint:billing-1@sg-1</cbc:ProfileID>
+  <cbc:ProfileID>urn:peppol:bis:billing</cbc:ProfileID>
   <cbc:ID>CN-WRONG-LINE</cbc:ID>
   <cbc:IssueDate>2026-11-28</cbc:IssueDate>
   <cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>

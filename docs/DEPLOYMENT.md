@@ -6,11 +6,31 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-07, session 260 / P118)** carries the
+**This revision (2026-12-07, session 261 / P119)** carries the
+statutory-record DB-immutability layer (audit 1's H-02, the roadmap's
+#1 item, schema **v1.2.20** — the §11e guards: a FILED/AMENDED
+gst.return row is DB-immutable except the amendment transition and
+refuses direct deletes while org-cascades pass; journal.entry headers
+refuse direct deletes; posted document lines are frozen (the FX
+base-stamp trio stays the legitimate writer); the legal number is
+frozen after approval; the serving role's DELETE on gst.return +
+journal.entry is REVOKED) + the PINT-SG identity reconciliation (audit
+2's H-01: the p34 fixture aligned to the primary-source ProfileID
+urn:peppol:bis:billing + the equality gate) + the Singapore date-line
+fixes (L-01: localdate at the overdue sweep + the PDPA retention
+floor) + the members-view defensive 403 (L-03) + the lazy WeasyPrint
+import (M-06) + the Docker cloud-ergonomics batch (the orchestrator's
+unbound container-name constants fixed — v2.7.0; the DB/Redis bind
+knobs; the health check's --json) on top of the P118 batch; the
+matrix: backend **1997 ×2** · vitest 920/920 · e2e:full **81/81 ×2**
+(both first-run clean — the §7a log lesson applied) · rls_smoke 13/13
+· ruff 0 · mypy 690/823 · mobile-nav 17/17 (the SIXTY-FIFTH
+consecutive verdict).
+**The prior revision (2026-12-07, session 260 / P118)** carries the
 claims-registry drift gate + the CHANGELOG seed (R2-M-06:
 docs/CLAIMS_REGISTRY.md + CHANGELOG.md; NO schema change —
 v1.2.19 stands) on top of the P117 batch; the matrix: backend
-**1961 ×2** · vitest 920/920 · e2e:full **81/81 ×2** (both
+**1997 ×2** · vitest 920/920 · e2e:full **81/81 ×2** (both
 first-run clean — the §7a log lesson applied) · mobile-nav
 17/17 (the SIXTY-THIRD consecutive verdict).
 **The prior revision (2026-12-07, session 258 / P117)** carries the
@@ -487,7 +507,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-07 P118): 1961 passed, 0 failed, 0 skipped
+# expected (post-2026-12-07 P119): 1997 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1481,9 +1501,24 @@ for every backend service:
 cd apps/backend
 LEDGERSG_DOCKER_API_BIND=0.0.0.0 ./backend_api_service_docker.sh up
 ./backend_api_service_docker.sh seed && ./backend_api_service_docker.sh smoke
-# → the api publishes :8000 on every interface (db/redis stay loopback-only);
-#   front it with TLS/reverse proxy per §12.2 — the published port itself is
-#   plain HTTP.
+# → the api publishes :8000 on every interface; front it with TLS/reverse
+#   proxy per §12.2 — the published port itself is plain HTTP.
+#
+# P119: the db + redis ports publish the same deliberate way when the
+# cloud host's AI agents operate the backend services DIRECTLY (psql as
+# ledgersg_app over the network, authenticated redis):
+#   LEDGERSG_DOCKER_DB_BIND=0.0.0.0 LEDGERSG_DOCKER_REDIS_BIND=0.0.0.0 \
+#       ./backend_api_service_docker.sh up
+# → each knob is a DELIBERATE per-service exposure (the default is
+#   127.0.0.1 loopback-only, the least-privilege posture); the db
+#   carries the schema's CHANGE_ME password unless rotated (§12.3),
+#   redis its requirepass (.docker.env).
+#
+# The machine-readable health probe (the AI-agent contract):
+./backend_api_service_docker.sh health --json
+# → one JSON object: the per-check rows + the exit code (0/1/2 — the
+#   same contract as the human output; daemonless hosts answer the
+#   all-skipped payload, never a traceback).
 
 # FROM ANY OTHER MACHINE (the off-host agent/operator):
 LEDGERSG_API_URL=http://<cloud-host>:8000 ./backend_api_service_docker.sh smoke
@@ -1836,6 +1871,24 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              code ship together], generate_f5's IGDS gate, the F7
 #              request path + the F8 final-return path + their
 #              disclosure blocks)
+#   v1.2.19  → apply v1.2.20 (P119 — the statutory-record
+#              DB-immutability layer, audit 1 H-02: re-run the §11e
+#              block [idempotent — CREATE OR REPLACE + DROP TRIGGER
+#              IF EXISTS] on BOTH databases, then the §15 REVOKE pair
+#              [REVOKE DELETE ON gst.return, journal.entry FROM
+#              ledgersg_app]; the four guards: gst.return FILED/
+#              AMENDED rows are immutable except the amendment
+#              transition [FILED→AMENDED + notes] and refuse direct
+#              DELETEs [org-cascades pass via pg_trigger_depth],
+#              journal.entry headers refuse direct deletes, posted
+#              document lines are frozen [the FX base-stamp trio is
+#              the exempted legitimate writer], the legal number is
+#              frozen after approval [the DRAFT/SENT→APPROVED
+#              allocation transition passes], and the gst.return
+#              audit trigger gains DELETE coverage; NO new tables,
+#              NO new columns, NO new policies [35/117 unchanged];
+#              no code ships with it — the guards are backstops for
+#              guards the service layer already carries)
 cd ../web && npm install
 npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate

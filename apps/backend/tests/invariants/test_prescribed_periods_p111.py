@@ -67,11 +67,13 @@ SCHEMA_SQL = (Path(__file__).resolve().parents[2] / "database_schema.sql").read_
 
 class TestSchemaP111:
     def test_the_schema_header_is_v1219(self):
+        # P119 in-step: v1.2.19 -> v1.2.20 (the statutory-record
+        # immutability layer — the derived-version doctrine).
         header = re.search(r"Version:\s+([\d.]+)", SCHEMA_SQL)
-        assert header and header.group(1) == "1.2.19", (
-            "the header must carry the changelog's latest version (v1.2.19)"
+        assert header and header.group(1) == "1.2.20", (
+            "the header must carry the changelog's latest version (v1.2.20)"
         )
-        assert "v1.2.19 (2026-12-07)" in SCHEMA_SQL, "the changelog's newest row"
+        assert "v1.2.19 (2026-12-07)" in SCHEMA_SQL, "the P111 changelog row"
 
     def test_the_columns_exist_inline(self):
         assert "gst_prescribed_offset_months" in SCHEMA_SQL, "the offset column"

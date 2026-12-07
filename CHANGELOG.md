@@ -6,6 +6,37 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P119] — 2026-12-07 — The Statutory-Record DB-Immutability Layer + the Peppol-Identity Reconciliation + the Small-Fixes + the Docker Cloud-Ergonomics Batch
+
+**Schema [v1.2.20]** — audit 1's H-02 (the roadmap's #1 item): a
+FILED/AMENDED `gst.return` row is DB-immutable except the amendment
+transition (FILED→AMENDED + the notes trail, byte-identical otherwise —
+`to_jsonb` row-minus-keys) and refuses direct DELETEs (org-level FK
+cascades pass via `pg_trigger_depth()` — verified live on PG 17:
+direct depth 1, cascade depth ≥ 2); `journal.entry` headers refuse
+direct deletes; posted document lines are frozen (the P82 FX
+base-stamp trio stays the legitimate writer); the legal number is
+frozen after approval (the DRAFT/SENT→APPROVED allocation transition
+passes); `REVOKE DELETE ON gst.return, journal.entry FROM
+ledgersg_app`; the gst.return audit trigger gains DELETE coverage.
+**Audit 2's H-01** — the PINT-SG identity reconciled to the primary
+sources (docs.peppol.eu/poac/sg/pint-sg/bis + IMDA's TX2 annex:
+ProfileID `urn:peppol:bis:billing`, CustomizationID
+`urn:peppol:pint:billing-1@sg-1`): the p34 fixture aligned + the
+equality gate. **The small-fixes batch**: timezone.localdate() at the
+overdue sweep + the PDPA retention floor (audit 1 L-01, frozen-clock
+pinned); the members-view defensive 403 envelope over the two
+production asserts (L-03); the lazy WeasyPrint import (M-06 — a
+Pango-less host imports the service tree clean). **The Docker
+cloud-ergonomics batch**: the orchestrator's `API_CONTAINER`/
+`DB_CONTAINER` were referenced but never defined (the shell/version
+entries died with "unbound variable" under `set -u` — fixed,
+v2.7.0); the DB/Redis bind knobs join the P106 API pair; the health
+check's `--json` output. Backend 1961 → **1997** (+36); vitest 920
+and e2e 81 unchanged (zero web-source change). The plan:
+docs/REMEDIATION_PLAN_2026-12-07_P119.md · the session log:
+docs/session_261.md.
+
 ## [P118] — 2026-12-07 — The claims-registry drift gate + the CHANGELOG seed
 
 - **The sprint (audit 2's M-06, the two safe legs):**

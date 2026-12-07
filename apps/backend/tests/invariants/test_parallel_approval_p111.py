@@ -80,7 +80,18 @@ class ParallelApprovalP111(TransactionTestCase):
                     "ALTER TABLE journal.line ENABLE TRIGGER trg_journal_line_immutable"
                 )
             cursor.execute("DELETE FROM invoicing.document WHERE org_id = %s", [str(org_id)])
-            cursor.execute("DELETE FROM journal.entry WHERE org_id = %s", [str(org_id)])
+            # P119: the same scoped-disable for the entry-header guard
+            # (§11e — the throwaway rows go, the contract itself stays
+            # pinned by test_statutory_immutability_p119.py)
+            cursor.execute(
+                "ALTER TABLE journal.entry DISABLE TRIGGER trg_journal_entry_no_delete"
+            )
+            try:
+                cursor.execute("DELETE FROM journal.entry WHERE org_id = %s", [str(org_id)])
+            finally:
+                cursor.execute(
+                    "ALTER TABLE journal.entry ENABLE TRIGGER trg_journal_entry_no_delete"
+                )
             cursor.execute("DELETE FROM invoicing.contact WHERE org_id = %s", [str(org_id)])
             cursor.execute("DELETE FROM core.document_sequence WHERE org_id = %s", [str(org_id)])
             cursor.execute("DELETE FROM core.fiscal_period WHERE org_id = %s", [str(org_id)])

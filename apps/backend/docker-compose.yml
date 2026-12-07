@@ -45,11 +45,15 @@ services:
       # both databases; default keeps the schema's documented parity
       # password so the 13 RLS tests connect unchanged).
       POSTGRES_APP_PASSWORD: ${LEDGERSG_DOCKER_APP_PASSWORD:-CHANGE_ME_IN_PRODUCTION}
-    # P95/A05: infrastructure ports bind loopback ONLY — the database is
-    # host-local plumbing, not a served surface (the P94 shape exposed
-    # 5432 on every interface).
+    # P95/A05 + P119: infrastructure ports bind loopback ONLY by default —
+    # the database is host-local plumbing, not a served surface (the P94
+    # shape exposed 5432 on every interface). A cloud host whose AI
+    # agents operate the backend services DIRECTLY (psql as
+    # ledgersg_app over the network) exports
+    # LEDGERSG_DOCKER_DB_BIND=0.0.0.0 deliberately — a per-service
+    # exposure decision, never a default.
     ports:
-      - "127.0.0.1:5432:5432"
+      - "${LEDGERSG_DOCKER_DB_BIND:-127.0.0.1}:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # SQL-First: the schema loads through postgres' first-boot initdb
@@ -93,14 +97,16 @@ services:
     image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: ledgersg_redis
     restart: unless-stopped
-    # P95/A05: authenticated Redis (the requirepass credential matches
-    # REDIS_URL in the backend anchor); loopback-only publishing.
+    # P95/A05 + P119: authenticated Redis (the requirepass credential
+    # matches REDIS_URL in the backend anchor); loopback-only publishing
+    # by default — cloud-publishable deliberately via
+    # LEDGERSG_DOCKER_REDIS_BIND (the db service's P119 note applies).
     command: >
       sh -c "redis-server --requirepass \"$$REDIS_PASSWORD\""
     environment:
       REDIS_PASSWORD: "${REDIS_PASSWORD:?set REDIS_PASSWORD (the orchestrator's `up` generates one into .docker.env)}"
     ports:
-      - "127.0.0.1:6379:6379"
+      - "${LEDGERSG_DOCKER_REDIS_BIND:-127.0.0.1}:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:

@@ -303,7 +303,7 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 1961 passed, 0 failed, 0 skipped (post-P118 — +9 the claims-registry census pins [docs/CLAIMS_REGISTRY.md's gate]; carries the P117 — +8 the CI-evidence pins; carries the P115 — +8 the hermetic-posture pins; carries the P114 — +13 the PDPA erasure gate; carries the P113 — +10 the query-budget ratchet; carries the P112 — +9 the typed-handler narrowing batch; carries the P111 — +35 the prescribed-periods + F7/F8 + IGDS batch; carries the P110 contained-stack reliability batch [the LIVE ON_ERROR_STOP fresh-boot gate — the schema load test that would have caught the P110 forward-reference abort; the initdb/compose/orchestrator contracts]; carries the P109 partial-exemption contracts x39 [the residual flag + TX-RE schema pins, the standard-method rate math, the reg-28 de-minimis matrix, the residual-pool aggregation, the generate_f5 application + the twin parity + the residual-aware GL invariant, the serializer surfaces, the no-bare-today gate] + the two in-step version-pin updates; carries the P108 batches verbatim)
+.venv/bin/python -m pytest -q        # 1997 passed, 0 failed, 0 skipped (post-P119 — +36 the statutory-record DB-immutability layer [schema v1.2.20 — a v1.2.19 host re-runs the §11e block + the §15 REVOKE pair: the idempotent ladder rung lives in database_schema.sql and docs/DEPLOYMENT.md §13]; +5 the PINT-SG identity pins; +3 the Singapore date-line pins; +3 the members-view defensive-branch pins; +2 the lazy-weasyprint pins; +9 the Docker cloud-ergonomics gate [the orchestrator's undefined-container-name census — bash -n cannot see the class]; carries the P118 — +9 the claims-registry census pins [docs/CLAIMS_REGISTRY.md's gate]; carries the P117 — +8 the CI-evidence pins; carries the P115 — +8 the hermetic-posture pins; carries the P114 — +13 the PDPA erasure gate; carries the P113 — +10 the query-budget ratchet; carries the P112 — +9 the typed-handler narrowing batch; carries the P111 — +35 the prescribed-periods + F7/F8 + IGDS batch; carries the P110 contained-stack reliability batch [the LIVE ON_ERROR_STOP fresh-boot gate — the schema load test that would have caught the P110 forward-reference abort; the initdb/compose/orchestrator contracts]; carries the P109 partial-exemption contracts x39 [the residual flag + TX-RE schema pins, the standard-method rate math, the reg-28 de-minimis matrix, the residual-pool aggregation, the generate_f5 application + the twin parity + the residual-aware GL invariant, the serializer surfaces, the no-bare-today gate] + the two in-step version-pin updates; carries the P108 batches verbatim)
 
 cd ../web
 npx vitest run                       # 920 passed (113 files) (unchanged by P110 — zero web-code changes; carries the P109 F5 apportionment card batch)
@@ -332,6 +332,24 @@ apps/backend/.venv/bin/python scripts/rls_smoke.py --base http://127.0.0.1:8001
 # → 13/13 steps green as ledgersg_app
 pkill -f "runserver 127.0.0.1:8001"
 ```
+
+## 8b. The P119 full-wipe rebuild note (session 261's own walk)
+
+This session rebuilt on the FULL-WIPE shape and §1-§8 held verbatim, with
+three observations worth keeping: (1) the four independent legs (PG via
+setup_pg_z.sh, the Redis 7.2.5 source build, the backend venv, npm
+install + the chromium download AFTER the version resolve) ran as
+background legs in parallel — the whole rebuild is ~25 minutes wall
+clock; (2) the pg_trigger_depth() seam (direct DELETE fires a row
+trigger at depth 1, an FK-cascade delete at depth ≥ 2 — verified live on
+PG 17 with a two-table probe before the §11e guards were designed
+around it) is the pattern for any future guard that must refuse direct
+statement deletes while org-cascade cleanup passes; (3) the
+journal.line org FK is RESTRICT — an org carrying journal entries
+cannot be deleted at all, so the entry-header delete guard's depth
+check is belt-and-braces, not load-bearing. The §7a OOM lesson held:
+the /tmp/backend.log was truncated BEFORE the two e2e:full runs — both
+first-run clean (81/81 ×2).
 
 ## 9. Troubleshooting (the failure shapes and their one-line fixes)
 

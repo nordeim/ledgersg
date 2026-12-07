@@ -28,6 +28,7 @@ asserts it.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import urllib.error
@@ -105,6 +106,22 @@ class StackReport:
         if all(r.ok is True for r in self.results):
             return EXIT_OK
         return EXIT_UNHEALTHY
+
+
+def report_to_json(report: StackReport) -> str:
+    """P119: the machine-readable shape — one JSON object an AI agent
+    parses with json.loads (per-check rows + the exit code), instead of
+    scraping the human-readable table. The row shape mirrors the human
+    output exactly: name, ok (true/false/null = the skip), detail."""
+    return json.dumps(
+        {
+            "exit_code": report.exit_code(),
+            "results": [
+                {"name": r.name, "ok": r.ok, "detail": r.detail}
+                for r in report.results
+            ],
+        }
+    )
 
 
 def _docker_client():
@@ -451,6 +468,27 @@ def self_test() -> bool:
         print("self-test FAIL: a daemonless run must SKIP (exit 2)")
         return False
 
+    # P119: the JSON shape — the agent contract (json.loads round-trip,
+    # the per-check rows, the exit code, the skip rendered as null)
+    payload = json.loads(report_to_json(report))
+    if payload["exit_code"] != EXIT_SKIPPED:
+        print("self-test FAIL: the JSON payload must carry the exit code")
+        return False
+    rows = payload["results"]
+    if not rows or any(set(r) < {"name", "ok", "detail"} for r in rows):
+        print("self-test FAIL: the JSON rows must carry name/ok/detail")
+        return False
+    if rows[0]["ok"] is not None:
+        print("self-test FAIL: a skipped check must render ok=null in JSON")
+        return False
+    json_report = check_stack(healthy, api_url="http://127.0.0.1:9")
+    healthy_payload = json.loads(report_to_json(json_report))
+    # the healthy fake's api HTTP check against :9 is False — exit 1 must
+    # serialize
+    if healthy_payload["exit_code"] != EXIT_UNHEALTHY:
+        print("self-test FAIL: the JSON exit code must map exit 1")
+        return False
+
     broken = FakeClient(
         {
             DB_CONTAINER: FakeContainer("exited", "unhealthy"),
@@ -470,7 +508,7 @@ def self_test() -> bool:
         "self-test PASS — the five-service sweep, the both-databases "
         "probe (objects + policies), the app-role posture probe, the "
         "env-driven POSTGRES_TEST_DB pair (renamed test-db case), the "
-        "exit mapping and the daemonless skip all behave"
+        "exit mapping, the daemonless skip and the JSON shape all behave"
     )
     return True
 
@@ -487,6 +525,12 @@ def main(argv: list[str] | None = None) -> int:
         default=API_URL,
         help="the API health endpoint (default: the compose-published :8000)",
     )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="machine-readable output (the AI-agent contract): one JSON "
+        "object with the per-check rows and the exit code",
+    )
     args = parser.parse_args(argv)
 
     if args.self_test:
@@ -494,16 +538,24 @@ def main(argv: list[str] | None = None) -> int:
 
     client = _docker_client()
     if client is None:
-        print(
-            "SKIP — no docker SDK or daemon available; the contained stack "
-            "cannot be checked here (exit 2 is the designed SKIP, not a failure)"
-        )
+        if args.json:
+            # P119: the daemonless SKIP is machine-readable too — the
+            # all-skipped report serializes (ok=null rows, exit 2)
+            print(report_to_json(check_stack(None, api_url=args.api_url)))
+        else:
+            print(
+                "SKIP — no docker SDK or daemon available; the contained stack "
+                "cannot be checked here (exit 2 is the designed SKIP, not a failure)"
+            )
         return EXIT_SKIPPED
 
     report = check_stack(client, api_url=args.api_url)
-    for result in report.results:
-        mark = {True: "OK  ", False: "FAIL", None: "SKIP"}[result.ok]
-        print(f"[{mark}] {result.name}: {result.detail}")
+    if args.json:
+        print(report_to_json(report))
+    else:
+        for result in report.results:
+            mark = {True: "OK  ", False: "FAIL", None: "SKIP"}[result.ok]
+            print(f"[{mark}] {result.name}: {result.detail}")
     code = report.exit_code()
     verdict = {
         EXIT_OK: "HEALTHY",
