@@ -97,6 +97,7 @@ class AuditEventLog(models.Model):
         ip_address: str | None = None,
         user_agent: str | None = None,
         request_path: str | None = None,
+        critical: bool = False,
     ) -> int | None:
         """Append one audit row through the SECURITY DEFINER writer.
 
@@ -109,6 +110,15 @@ class AuditEventLog(models.Model):
         Returns the landed row's id (or None — never raises into the
         caller's flow: emission failures are logged, matching the
         _emit_auth_audit contract the sites already honor).
+
+        P126 (audit 1's M-03, the fail-open leg): pass ``critical=True``
+        for SECURITY-RELEVENT emissions (the audit's "role changes" —
+        the membership mutations). A critical emission that cannot land
+        is logged at ERROR and RE-RAISED: the caller's transaction rolls
+        back, so the privileged mutation and its audit row are ATOMIC —
+        a role change that cannot be audited does not happen. The
+        default stays fail-open (an observability row must never break
+        the operation it observes).
         """
         import json
 
@@ -142,15 +152,23 @@ class AuditEventLog(models.Model):
                 )
                 row = cursor.fetchone()
                 return row[0] if row else None
-        except Exception:  # noqa: BLE001 — audit emission must never break the caller's transaction (the row is observability, not the operation); the warning carries the failure
-            logger.warning(
-                "audit emission failed for %s on %s.%s %s",
+        except Exception:  # noqa: BLE001 — the fail-open default: audit emission must never break the caller's transaction (the row is observability, not the operation); the warning carries the failure
+            # P126 (audit 1's M-03): a CRITICAL emission re-raises — the
+            # security-relevant mutation and its audit row are atomic.
+            log = logger.error if critical else logger.warning
+            log(
+                "audit emission failed (%s) for %s on %s.%s %s",
+                "CRITICAL — the caller's transaction rolls back"
+                if critical
+                else "fail-open — the row is observability",
                 action,
                 entity_schema,
                 entity_table,
                 entity_id,
                 exc_info=True,
             )
+            if critical:
+                raise
             return None
 
     class Meta:

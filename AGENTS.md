@@ -2,10 +2,20 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-07 — P125 remediated; see the sprint-patterns
+Current Status (2026-12-07 — P126 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P125 was THE FALLBACK-FILING REVIEWED GATE
-+ THE SGD HISTORY BACKFILL [audit 2's H-02 final legs: file_return
+table for the live numbers. P126 was THE AUDIT-COVERAGE EXTENSION
+[audit 1's M-03: the six audit triggers — coa.account, gst.tax_code,
+core.fiscal_year, core.fiscal_period, core.user_organisation,
+core.role — extend the DB audit coverage from 8 to 14 tables (schema
+v1.2.26, 35/117 unchanged, triggers only); AuditEventLog.emit's
+critical=True makes security-relevant emissions atomic with the
+mutation (the membership audit helper passes it for every privileged
+mutation; the fail-open default unchanged for observability rows)];
+backend 2085 x2 (+16) · vitest 922 · e2e:full 81/81 x2 · rls_smoke
+13/13 · ruff 0 · mypy 684<=823 · mobile-nav 17/17 — the SEVENTY-NINTH
+consecutive sprint, no TailwindCSS v4 bug.
+P125 was THE FALLBACK-FILING REVIEWED GATE + THE SGD HISTORY BACKFILL [audit 2's H-02 final legs: file_return
 refuses a plain filing of a return whose legacy_fallback_rows > 0
 unless REVIEWED — the P108 house pattern; the v1.2.25 §13-ladder rung
 stamps the unstamped SGD lines' provably-correct base amounts — FX

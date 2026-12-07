@@ -6,7 +6,17 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-07, session 267 / P125)** carries the
+**This revision (2026-12-07, session 268 / P126)** carries the
+audit-coverage extension (audit 1's M-03: the six audit triggers —
+COA, tax codes, fiscal year/period, memberships, roles — extend the DB
+audit coverage from 8 to 14 tables, schema v1.2.26, 35/117 unchanged;
+`AuditEventLog.emit`'s `critical=True` makes security-relevant
+emissions atomic with the mutation; +16 backend tests → 2085; the §13
+upgrade ladder documents the v1.2.25 → v1.2.26 step) on top of the
+P125 batch; the matrix: backend **2085 ×2** · vitest **922/922** ·
+e2e:full **81/81 ×2** · rls_smoke 13/13 · ruff 0 · mypy 684≤823 ·
+mobile-nav 17/17 (the SEVENTY-NINTH consecutive verdict).
+**The prior revision (2026-12-07, session 267 / P125)** carries the
 fallback-filing REVIEWED gate + the v1.2.25 SGD base-amount backfill
 rung (audit 2's H-02 final legs: file_return refuses a plain filing
 of a fallback-riding return unless REVIEWED — the P108 house pattern;
@@ -577,7 +587,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-07 P125): 2069 passed, 0 failed, 0 skipped
+# expected (post-2026-12-07 P126): 2085 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1671,6 +1681,19 @@ fully verified one.
 
 ## 13. Updating an existing deployment
 
+> **⚠ NEVER re-run `psql -f database_schema.sql` against a LIVE
+> database.** The file's §1 fresh-load path begins with
+> `DROP SCHEMA IF EXISTS … CASCADE` ×7 (lines 78-84) — it is the
+> FRESH-INSTALL file; applying it to `ledgersg_dev` (or any host with
+> data) destroys every schema and every row. Upgrading a live host =
+> the versioned RUNGS below (the idempotent blocks the schema's §13
+> ladder section carries), nothing else. The full-file load is only
+> for a fresh `test_ledgersg_dev` (disposable, re-seeded by the test
+> suite) or a brand-new database (session 268's live lesson: an
+> accidental full-file reload of the dev DB wiped the demo substrate;
+> it was re-bootstrapped via
+> `scripts/bootstrap_demo_substrate_session40.sh` and re-verified).
+
 ```bash
 git pull
 cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
@@ -1941,6 +1964,22 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              code ship together], generate_f5's IGDS gate, the F7
 #              request path + the F8 final-return path + their
 #              disclosure blocks)
+#   v1.2.25  → apply v1.2.26 (P126 — the audit-coverage extension
+#              [audit 1's M-03]: the six audit triggers [coa.account,
+#              gst.tax_code, core.fiscal_year, core.fiscal_period,
+#              core.user_organisation, core.role] extend the DB audit
+#              coverage from 8 to 14 tables — the same generic
+#              SECURITY DEFINER audit.log_change(), each re-added via
+#              DROP+CREATE [the §13 idempotence pattern]; PLUS the
+#              service-side leg: AuditEventLog.emit gains
+#              critical=True — a security-relevant emission that
+#              cannot land is logged at ERROR and re-raised, so the
+#              privileged mutation and its audit row are ATOMIC [the
+#              membership audit helper passes it for every privileged
+#              mutation]; NO new tables, NO new policies [35/117
+#              unchanged — triggers only]; the gates:
+#              tests/audit/test_trigger_coverage_p126.py +
+#              tests/audit/test_emit_fail_closed_p126.py)
 #   v1.2.24  → apply v1.2.25 (P125 — the SGD base-amount backfill
 #              [audit 2's H-02 "backfilling history" leg]: the §13
 #              ladder rung stamps base_line_amount / base_gst_amount /

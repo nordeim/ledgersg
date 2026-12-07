@@ -250,7 +250,7 @@ class TestSchemaP109:
         # reverse-charge attribution). P121 in-step: v1.2.21 -> v1.2.22
         # (the period-lock DB trigger).
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
-        assert header and header.group(1) == "1.2.25", (
+        assert header and header.group(1) == "1.2.26", (
             "the header must carry the changelog's latest version (v1.2.23)"
         )
 

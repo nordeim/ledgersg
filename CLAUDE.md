@@ -1,10 +1,26 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.122.0
+> **Version**: 2.123.0
 > **Last Updated**: 2026-12-07
-> **Status**: P125 Remediated 🟢 (the P125 headline — THE
-FALLBACK-FILING REVIEWED GATE + THE SGD HISTORY BACKFILL [audit 2's
+> **Status**: P126 Remediated 🟢 (the P126 headline — THE
+AUDIT-COVERAGE EXTENSION [audit 1's M-03: the six audit triggers —
+coa.account, gst.tax_code, core.fiscal_year, core.fiscal_period,
+core.user_organisation, core.role — extend the DB audit coverage
+from 8 to 14 tables, riding the same generic SECURITY DEFINER
+audit.log_change() [schema v1.2.26, 35/117 unchanged, triggers only;
+each re-added via DROP+CREATE, the P119 §13-ladder idempotence
+pattern]; PLUS the fail-closed leg — AuditEventLog.emit gains
+critical=True: a security-relevant emission that cannot land is
+logged at ERROR and re-raised, so the privileged mutation and its
+audit row are ATOMIC (the membership audit helper passes it for every
+privileged mutation; the fail-open default is unchanged for
+observability rows); +16 backend tests → 2085; the web tree untouched
+— vitest 922 holds]; backend **2085** ×2 · vitest **922** · e2e:full
+81/81 ×2 · rls_smoke 13/13 · ruff 0 · mypy 684≤823 · mobile-nav
+17/17 (the SEVENTY-NINTH consecutive verdict). Prior — the P125
+headline — THE FALLBACK-FILING REVIEWED GATE + THE SGD HISTORY
+BACKFILL [audit 2's
 H-02 final legs: `file_return` refuses a plain filing of a return
 whose `legacy_fallback_rows > 0` unless the status is REVIEWED — the
 explicit human review transition is the gate's designed exit (the

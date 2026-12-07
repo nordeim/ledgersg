@@ -6,6 +6,43 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P126] — 2026-12-07 — The Audit-Coverage Extension (audit 1's M-03)
+
+The DB audit triggers covered only 8 of 36 tables — chart-of-accounts
+edits, tax-code edits, fiscal year/period state, memberships and roles
+had NO audit row — and the app-level `AuditEventLog.emit` swallowed
+every failure. P126 lands both M-03 halves (+16 backend tests, 2069 →
+**2085**; schema **v1.2.26** — 35/117 unchanged, triggers only; the web
+tree untouched — vitest 922 holds):
+
+- **The trigger leg** — the six audit triggers the audit named
+  (`coa.account`, `gst.tax_code`, `core.fiscal_year`,
+  `core.fiscal_period`, `core.user_organisation`, `core.role`) ride
+  the SAME generic SECURITY DEFINER `audit.log_change()` (no function
+  change; the org-less fallback covers system rows; each re-added via
+  DROP+CREATE — the P119 §13-ladder idempotence pattern). The DB
+  coverage goes 8 → 14 tables: an auditor can now reconstruct who
+  changed an account type, a tax rate, a period's state, a membership
+  or a role.
+- **The fail-closed leg** — `AuditEventLog.emit` gains
+  `critical=True`: a security-relevant emission that cannot land is
+  logged at ERROR and RE-RAISED, so the privileged mutation and its
+  audit row are ATOMIC (a role change that cannot be audited does not
+  happen — the audit's own "fail closed" remedy). The membership audit
+  helper passes it for every privileged mutation; the fail-open
+  default is unchanged for observability rows (auth/PDPA/breach/
+  Peppol).
+
+The blast radius honestly handled: the P96 membership-audit count
+tests updated to the new +2 reality (the app emit + the trigger row —
+complementary: the trigger gives the what, the app emit the actor);
+the emission-whitelist vocabulary and the event_log action CHECK both
+verified unchanged. The gates:
+tests/audit/test_trigger_coverage_p126.py +
+tests/audit/test_emit_fail_closed_p126.py. The plan:
+docs/REMEDIATION_PLAN_2026-12-07_P126.md · the session log:
+docs/session_268.md.
+
 ## [P125] — 2026-12-07 — The Fallback-Filing REVIEWED Gate + the SGD History Backfill (audit 2's H-02 final legs)
 
 P120 made the F5 fallback loud (the count), P124 surfaced it (the

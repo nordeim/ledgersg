@@ -10419,3 +10419,105 @@ M-06/L-06 doc archival · H-05 the changed_fields window disclosure
 primary-source re-verification of the catalogue (when the sandbox can
 reach IRAS) · the live Docker build proof · the live InvoiceNow AP
 round-trip · IRAS API filing.
+
+---
+
+## Session 268 / P126 — the audit-coverage extension (audit 1's M-03)
+
+**The task:** the standing template — refresh (pulled `64e1606c`: the
+session_268 log + the P125 summary), review the core docs + the
+session logs + the P125 plan + the worklog, confirm the stack (the
+workspace SURVIVED with its processes — the fifteenth consecutive
+session), reproduce the baselines, re-validate the audits against the
+v1.2.25 tree, write + execute the P126 plan (TDD RED-first), the
+screenshots, the docs batch, the commit + the push.
+
+**The baselines (reproduced before any change):** backend 2069 (run 1,
+61.24s) · tsc 0 · mobile-nav **17/17 — the SEVENTY-EIGHTH consecutive
+verdict: NO TailwindCSS v4 bug**.
+
+**The register:** audit 1's own roadmap order (M-05 → P122, M-01 →
+P123) puts M-03 next — "Audit-trail coverage is partial and app-level
+emission is fail-open … DB triggers on 8 of 36 tables … Fix by
+extending audit.log_change to coa.account, gst.tax_code,
+core.fiscal_year/period, core.user_organisation, core.role. For
+security-relevant emissions (role changes, filing), fail closed."
+
+**The sprint (P126, TDD RED-first, +16 backend tests → 2085; schema
+v1.2.26, 35/117 unchanged — triggers only; the web tree untouched):**
+- **The trigger leg:** the six audit triggers the audit named, riding
+  the SAME generic SECURITY DEFINER `audit.log_change()` (no function
+  change; the org-less fallback covers system rows; each re-added via
+  DROP+CREATE — the P119 §13-ladder idempotence pattern). The DB audit
+  coverage goes 8 → 14 tables.
+- **The fail-closed leg:** `AuditEventLog.emit` gains `critical=True`
+  — a security-relevant emission that cannot land is logged at ERROR
+  and RE-RAISED (the caller's transaction rolls back: the privileged
+  mutation and its audit row are ATOMIC). The membership audit helper
+  passes it for every privileged mutation; the fail-open default is
+  unchanged for observability rows (auth/PDPA/breach/Peppol).
+- **The RED:** 14 failures + 2 design pins across
+  tests/audit/test_trigger_coverage_p126.py +
+  tests/audit/test_emit_fail_closed_p126.py — my own test-side errors
+  (wrong fixtures, the UserOrganisation/Role/FiscalPeriod field names,
+  the event_log action vocabulary, the org-source whitelist's
+  membership-id requirement) were fixed to reach honest RED before
+  any production edit. GREEN 16/16 after the two legs.
+- **The blast radius:** the P96 membership-audit count tests updated
+  to the new +2 reality (the app emit + the trigger row — the design's
+  complementary evidence), the 11 version/doc in-steps (the 10
+  schema-header gates + the §13 doc-drift gate — DEPLOYMENT's upgrade
+  ladder documents the v1.2.25 → v1.2.26 step), ruff's 5 SIM/E501s
+  fixed. Full suite: **2085**.
+
+**The live lesson (the honest incident):** I re-ran
+`psql -f database_schema.sql` against `ledgersg_dev` believing the §13
+ladder made the file idempotent for hosts with data — it does NOT:
+the file's §1 fresh-load path DROPs all seven schemas CASCADE (lines
+78-84), so the reload WIPED the dev DB (the demo substrate, the aged
+data — everything). Caught by the mobile-nav probe's login 401 (the
+demo user gone); root-caused via the backend DEBUG log (no API
+deletes, the substrate's 401 predating the e2e) + the DB timeline
+(every dev row post-dating the reload). Restored via
+`scripts/bootstrap_demo_substrate_session40.sh` (the canonical
+substrate: user, org, contact, bank, invoice + CN-00001 APPROVED,
+fodder, the F5 return), re-verified: mobile-nav 17/17 + the
+screenshot truths. The prevention: the ⚠ warnings now head DEPLOYMENT
+§13 + the sandbox skill's reload note (the full-file load is ONLY for
+the disposable test DB; a live DB upgrades via the rungs; a wiped
+substrate is re-bootstrapped by the script). The TEST-DB reload (the
+same command against test_ledgersg_dev) was correct — it carried the
+v1.2.26 triggers the new tests needed.
+
+**The verification matrix (all green):** backend **2085 ×2** (the
+pre-docs run 51.79s + the post-docs run 54.43s; run 2's single failure
+was the corpus gate correctly catching the manifest-bumped-before-
+surfaces order, resolved by the docs batch) · vitest **922/922** (the
+web tree untouched) · tsc 0 · eslint clean · ruff **0** · mypy
+**684≤823** · **e2e:full 81/81 ×2** · rls_smoke **13/13 as
+ledgersg_app** · corpus gate 4/4 (manifest backend 2085 / badge
+**3088**) · the Docker static gates 14/14 · the doc-truth gates 27/27
+· env sweep zero drift · mobile-nav **17/17 — the SEVENTY-NINTH
+consecutive verdict: NO TailwindCSS v4 bug** (on the restored
+substrate) · screenshots **1248-1255 pixel-verified** (the session-268
+set).
+
+**The docs batch:** the P126 plan
+(docs/REMEDIATION_PLAN_2026-12-07_P126.md); CHANGELOG.md; the manifest
++ the surfaces; the README Backend row (v0.9.0 / 2085 + the P126
+note) + the badge + the test-suites table; the AGENTS/CLAUDE heads
+(CLAUDE 2.123.0); DEPLOYMENT (the P126 revision preamble + the §13
+ladder's v1.2.26 step + the destructive-load warning); the API guide
+3.60.0 (the audit endpoints' new coverage); both posters; the sandbox
+skill's §8 numbers + the reload warning; the `.env.example` P126
+re-verification entry; this worklog entry + the session_268 log.
+
+**The forward register (P127 candidates):** H-03 MFA/TOTP + step-up
+(the long-term register) · M-02 the BDR/Tourist-Refund disclosure
+decision · M-04 the superadmin central helper (audit 1's M-04) · the
+stamp-before-status reorder (the §11e full-freeze enabler) · the
+M-06/L-06 doc archival · H-05 the changed_fields window disclosure
+(audit 2's remaining P1) · audit-2 M-04/M-05/M-07 · F-13 · the IRAS
+primary-source re-verification of the catalogue (when the sandbox can
+reach IRAS) · the live Docker build proof · the live InvoiceNow AP
+round-trip · IRAS API filing.

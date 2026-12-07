@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.25                                                      ║
+-- ║   Version:    1.2.26                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -2644,6 +2644,55 @@ CREATE TRIGGER trg_audit_payment
 -- Contact changes
 CREATE TRIGGER trg_audit_contact
     AFTER INSERT OR UPDATE OR DELETE ON invoicing.contact
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- P126 (v1.2.26, audit 1's M-03): the audit-coverage extension —
+-- the six tables the audit named ("Chart-of-accounts edits, tax-code
+-- edits, fiscal year/period state, and organisation GST settings …
+-- have no audit trigger"). Each rides the SAME generic SECURITY
+-- DEFINER audit.log_change() (action, snapshots, the changed-field
+-- diff, the org resolved from the row, the actor from the request
+-- GUCs) and re-adds via DROP+CREATE — the §13 ladder's re-run
+-- idempotence contract (the P119 pattern). No function change: the
+-- org-less fallback already covers system rows (NULL org_id audits
+-- as NULL — the tax-code and role system rows).
+
+-- Chart-of-accounts edits (the auditor's who-changed-the-account-type)
+DROP TRIGGER IF EXISTS trg_audit_account ON coa.account;
+CREATE TRIGGER trg_audit_account
+    AFTER INSERT OR UPDATE OR DELETE ON coa.account
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- Tax-code edits (the rate table behind every statutory box)
+DROP TRIGGER IF EXISTS trg_audit_tax_code ON gst.tax_code;
+CREATE TRIGGER trg_audit_tax_code
+    AFTER INSERT OR UPDATE OR DELETE ON gst.tax_code
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- Fiscal year state
+DROP TRIGGER IF EXISTS trg_audit_fiscal_year ON core.fiscal_year;
+CREATE TRIGGER trg_audit_fiscal_year
+    AFTER INSERT OR UPDATE OR DELETE ON core.fiscal_year
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- Fiscal period state (the audit's own "who closed a period")
+DROP TRIGGER IF EXISTS trg_audit_fiscal_period ON core.fiscal_period;
+CREATE TRIGGER trg_audit_fiscal_period
+    AFTER INSERT OR UPDATE OR DELETE ON core.fiscal_period
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- Memberships (grants, role changes, removals — the security
+-- surface; complementary to the app-level critical emission, which
+-- carries the actor + IP through the SECURITY DEFINER writer)
+DROP TRIGGER IF EXISTS trg_audit_user_organisation ON core.user_organisation;
+CREATE TRIGGER trg_audit_user_organisation
+    AFTER INSERT OR UPDATE OR DELETE ON core.user_organisation
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- Roles (the permission definitions themselves)
+DROP TRIGGER IF EXISTS trg_audit_role ON core.role;
+CREATE TRIGGER trg_audit_role
+    AFTER INSERT OR UPDATE OR DELETE ON core.role
     FOR EACH ROW EXECUTE FUNCTION audit.log_change();
 
 
@@ -5645,6 +5694,26 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.26 (2026-12-07) — the P126 audit-coverage extension (audit 1's M-03)
+-- ---------------------------------------------------------------------------
+-- "Audit-trail coverage is partial and app-level emission is fail-open …
+-- Fix by extending audit.log_change to coa.account, gst.tax_code,
+-- core.fiscal_year/period, core.user_organisation, core.role." Both
+-- halves: (1) the six triggers above extend the DB audit coverage
+-- from 8 to 14 tables (the same generic SECURITY DEFINER function —
+-- no function change; the org-less fallback covers system rows; each
+-- trigger re-adds via DROP+CREATE, the P119 §13-ladder idempotence
+-- pattern); (2) AuditEventLog.emit gains critical=True — a
+-- security-relevant emission that cannot land is logged at ERROR and
+-- re-raised, so the privileged mutation and its audit row are ATOMIC
+-- (the membership audit helper passes it for every privileged
+-- mutation; the fail-open default is unchanged for observability
+-- rows). The gates: tests/audit/test_trigger_coverage_p126.py +
+-- tests/audit/test_emit_fail_closed_p126.py. **No table, no view, no
+-- policy change: 35 domain objects / 117 policies UNCHANGED
+-- (triggers only).** A v1.2.25 host re-runs this block via the §13
+-- ladder.
 
 -- v1.2.25 (2026-12-07) — the P125 SGD base-amount backfill (audit 2's H-02)
 -- ---------------------------------------------------------------------------

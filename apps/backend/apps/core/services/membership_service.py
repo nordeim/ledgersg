@@ -165,8 +165,12 @@ def _emit_membership_audit(
     """P96/A13 — the membership audit trail: every privileged membership
     mutation lands in the immutable log through the SECURITY DEFINER
     writer (entity core.user_organisation — the audited row itself
-    carries org_id, the v1.2.7 emission-whitelist entry). Never raises
-    into the caller's flow (the helper's own contract)."""
+    carries org_id, the v1.2.7 emission-whitelist entry).
+
+    P126 (audit 1's M-03): the emission is CRITICAL — a membership
+    mutation that cannot be audited does not happen (the caller's
+    transaction rolls back with the failed emission; the mutation and
+    its audit row are atomic)."""
     AuditEventLog.emit(
         user_id=user_id,
         action=action,
@@ -175,6 +179,7 @@ def _emit_membership_audit(
         entity_id=membership.id,
         old_data=old_data,
         new_data=new_data,
+        critical=True,
     )
 
 

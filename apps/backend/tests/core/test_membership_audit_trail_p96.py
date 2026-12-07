@@ -57,7 +57,7 @@ class TestMembershipAuditTrail:
             role_id=role.id,
             actor=owner_bundle,
         )
-        assert AuditEventLog.objects.count() == before + 1, (
+        assert AuditEventLog.objects.count() == before + 2, (  # P126: the app emit + the trigger
             "the invite must land in the immutable audit log (A13)"
         )
         row = AuditEventLog.objects.order_by("-id").first()
@@ -96,7 +96,7 @@ class TestMembershipAuditTrail:
             new_role_id=admin_role.id,
             actor=owner_bundle,
         )
-        assert AuditEventLog.objects.count() == before + 1
+        assert AuditEventLog.objects.count() == before + 2  # P126: the app emit + the trigger row
         row = AuditEventLog.objects.order_by("-id").first()
         assert row.action == "UPDATE"
         assert row.entity_table == "user_organisation"
@@ -123,7 +123,7 @@ class TestMembershipAuditTrail:
         membership_service.revoke_membership(
             org=test_organisation, membership=membership, actor=owner_bundle
         )
-        assert AuditEventLog.objects.count() == before + 1
+        assert AuditEventLog.objects.count() == before + 2  # P126: the app emit + the trigger row
         row = AuditEventLog.objects.order_by("-id").first()
         assert row.action == "DELETE"
         assert str(row.entity_id) == str(membership.id)
@@ -146,7 +146,7 @@ class TestMembershipAuditTrail:
             role_id=_member_role(test_organisation).id,
             actor=owner_bundle,
         )
-        assert AuditEventLog.objects.count() == before + 1
+        assert AuditEventLog.objects.count() == before + 2  # P126: the app emit + the trigger row
         row = AuditEventLog.objects.order_by("-id").first()
         assert row.action == "CREATE"
         assert row.entity_schema == "core"
@@ -169,7 +169,7 @@ class TestMembershipAuditTrail:
 
         before = AuditEventLog.objects.count()
         membership_service.accept_membership(membership, invitee)
-        assert AuditEventLog.objects.count() == before + 1
+        assert AuditEventLog.objects.count() == before + 2  # P126: the app emit + the trigger row
         row = AuditEventLog.objects.order_by("-id").first()
         assert row.action == "UPDATE"
         assert str(row.entity_id) == str(membership.id)
