@@ -127,6 +127,20 @@ class AccountService:
         else:
             queryset = queryset.order_by("code")
 
+        # P113 (R2-L-02, the query-budget ratchet's maiden find): the
+        # list serializer's has_children method field issued a
+        # per-account EXISTS probe (a SELECT per row — 18 at 15
+        # accounts, scaling with N). The annotation folds the probe
+        # into this query as a correlated EXISTS; the serializer reads
+        # the annotated attribute first (byte-identical response).
+        from django.db.models import Exists, OuterRef
+
+        queryset = queryset.annotate(
+            has_children=Exists(
+                Account.objects.filter(parent_id=OuterRef("id")).values("id")
+            )
+        )
+
         return list(queryset)
 
     @staticmethod

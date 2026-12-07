@@ -2,9 +2,26 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-07 — P112 remediated; see the sprint-patterns
+Current Status (2026-12-07 — P113 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P112 was THE TYPED-HANDLER NARROWING BATCH
+table for the live numbers. P113 was THE REPO-WIDE QUERY BUDGET
+[R2-L-02, the audit's own remedy — "top-10 endpoint query-count
+smoke in CI with ratcheting budgets"]: the top-10 org-scoped list
+endpoints (mapped from the e2e suite's own hit counts: documents 62
+· contacts 46 · returns 32 · accounts 24 · tax-codes 18 · members 16
+· breach-log 14 · roles · bank-accounts · fiscal-years) each pinned
+to an absolute SELECT budget on a FIXED substrate
+(tests/performance/test_top_endpoint_query_budgets_p113.py, 10
+tests, SHRINK-ONLY, +1 headroom, measured provenance per budget);
+the MAIDEN MEASUREMENT caught a live N+1 — accounts/ issued a
+per-account child-existence SELECT through the serializer's
+has_children method field (18 SELECTs at 15 rows, scaling with N) —
+FIXED by the correlated-EXISTS annotation in
+AccountService.list_accounts (18 → 5 fixed, response byte-identical,
+all 99 COA tests + the full tree unchanged); backend 1914 x2 ·
+vitest 920 · e2e:full 81/81 · mobile-nav 17/17 — the FIFTY-THIRD
+consecutive sprint, no TailwindCSS v4 bug. P112 was THE
+TYPED-HANDLER NARROWING BATCH
 [R2-M-01, the audits' largest open hygiene item, re-validated
 finding-by-finding this session]: the auth error-text leak FIXED [the
 refresh path's four catch sites narrowed to SimpleJWT's TokenError

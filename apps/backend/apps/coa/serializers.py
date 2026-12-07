@@ -42,7 +42,17 @@ class AccountListSerializer(serializers.ModelSerializer):
         return None
 
     def get_has_children(self, obj: Account) -> bool:
-        """Check if account has children."""
+        """Check if account has children.
+
+        P113 (the query-budget ratchet's maiden find): the list path
+        annotates ``has_children`` on the queryset (a correlated EXISTS
+        folded into the list query — no per-row probes). This method
+        runs only for callers that did NOT annotate (the detail path,
+        ad-hoc serializer use) and keeps its per-row probe semantics.
+        """
+        annotated = getattr(obj, "has_children", None)
+        if annotated is not None:
+            return bool(annotated)
         return Account.objects.filter(parent=obj).exists()
 
 

@@ -1,5 +1,81 @@
 # LedgerSG — Worklog
 
+## 2026-12-07 — Session 250 / P113 — The Repo-Wide Query Budget
+
+**The environment (the survived-workspace shape, three sessions
+running):** the sandbox kept the full tree + PG + Redis + the venv +
+node_modules AND the running processes (PG PID 1442, backend :8000
+login 200, web :3000 307). HEAD `74a80864` = P112 complete + the
+session-249 log; this session is the next standing sprint (250 /
+P113). Baselines reproduced BEFORE any change: pytest **1904 ×2**
+(106.85s / 85.76s) · vitest **920/920** · tsc 0 · **e2e:full 81/81**
+(4.8m) · mobile-nav **17/17 — the 53rd consecutive verdict: NO
+TailwindCSS v4 bug** · rls_smoke 13/13 · the corpus gate 4/4 · the
+Docker static gates 57/57 · ruff 0 · the mypy ratchet 682/823 · the
+env sweep zero drift.
+
+**The register (R2-L-02 — the audit's own remedy: "Top-10 endpoint
+query-count smoke in CI with ratcheting budgets"):** re-validated —
+the P28/P29/P30/P89 per-path gates stand (the N+1-class invariants),
+zero `assertNumQueries` tree-wide, and the top endpoints the product
+actually drives (mapped from the e2e suite's own hit counts:
+documents 62 · contacts 46 · returns 32 · accounts 24 · tax-codes 18
+· members 16 · breach-log 14 · roles · bank-accounts · fiscal-years)
+had NO absolute budget outside the P28 pair.
+
+**P113 (TDD RED-first — 10 tests):** the ratchet suite
+`tests/performance/test_top_endpoint_query_budgets_p113.py` — a
+FIXED substrate per endpoint (the P28 pushdown_fx convention:
+service-layer seeding), the absolute SELECT count per request
+(CaptureQueriesContext, the whole SELECT set so a serializer JOIN
+added anywhere counts), and the BUDGETS dict: SHRINK-ONLY, +1
+headroom over the measured count, each budget carrying its measured
+provenance; the failure message names the endpoint, both numbers,
+and the doctrine (a legitimate new cost needs a plan note, not a
+budget bump; a count scaling with the seeded N means downgrade to a
+count-independence gate — the P89 doctrine).
+
+**The maiden-measurement find (the ratchet's first run caught a live
+N+1 — the audit's exact scenario):** `GET /api/v1/{org}/accounts/`
+issued a per-account child-existence SELECT through the list
+serializer's `has_children` method field
+(`Account.objects.filter(parent=obj).exists()` per row — 18 SELECTs
+at 15 accounts, scaling with N). **FIXED**: the correlated-EXISTS
+annotation in `AccountService.list_accounts` (the annotation lives
+in the service, before the `list()` materialization — the view's
+first attempt at the annotation hit the materialized list and 500'd;
+the service is the right seam); the serializer reads the annotated
+attribute first and keeps its per-row fallback for non-annotated
+callers (the detail path). **18 → 5 fixed**; the response
+byte-identical (all 99 COA tests + the full tree unchanged).
+
+**The mid-session DB incident (recurring, recovered per the skill):**
+the test DB `test_ledgersg_dev` was found WIPED again (zero domain
+schemas + the malformed django_content_type — the §-table signature);
+recovered per the documented remedy (DROP CASCADE + the schema
+reload: 35 objects / 117 policies, 0 errors, verified live), the dev
+DB untouched, the suites re-ran green.
+
+**The gate (POST-change):** backend **1914 ×2** (44.57s / 84.42s) ·
+vitest **920/920** · tsc 0 · eslint 0 errors (1 pre-existing
+warning) · ruff 0 · mypy 682/823 (unchanged) · **e2e:full 81/81**
+(4.8m) · rls_smoke 13/13 · the corpus gate 4/4 (manifest 1904 →
+**1914**, badge 2905 → **2915**, six surfaces) · the Docker static
+gates 57/57 · the env sweep zero drift · mobile-nav 17/17
+re-verified post-change · the screenshots **1104-1111
+pixel-verified** (the session-250 set on the reset canonical state).
+
+**The docs batch:** the P113 plan; the corpus manifest + six
+surfaces; the README/AGENTS/CLAUDE status heads (CLAUDE 2.110.0) +
+the README row (v0.7.8, 1914); the DEPLOYMENT revision preamble; the
+API guide 3.47.0 + the P113 addendum (the one consumer-visible
+delta: accounts/ is faster; no API change); both posters (ds1: the
+P113 history line + the 1914 stat; qw4: the 2915/P113 counter + the
+113-sprint counter); the sandbox skill's §8 numbers; the root
+.env.example's P113 re-verification entry (zero Django-settings
+drift — query budgets are test constants, never configuration).
+
+
 ## 2026-12-07 — Session 248 / P112 — The Typed-Handler Narrowing Batch
 
 **The environment (the survived-workspace shape, twice over):** the

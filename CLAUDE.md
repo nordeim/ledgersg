@@ -1,10 +1,26 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.109.0
+> **Version**: 2.110.0
 > **Last Updated**: 2026-12-07
-> **Status**: P112 Remediated 🟢 (the P112 headline — THE
-TYPED-HANDLER NARROWING BATCH [R2-M-01, the audits' largest open
+> **Status**: P113 Remediated 🟢 (the P113 headline — THE
+REPO-WIDE QUERY BUDGET [R2-L-02, the audit's own remedy: "top-10
+endpoint query-count smoke in CI with ratcheting budgets"]:
+tests/performance/test_top_endpoint_query_budgets_p113.py — the
+top-10 org-scoped list endpoints (mapped from the e2e suite's own
+hit counts) each pinned to an absolute SELECT budget on a FIXED
+substrate, SHRINK-ONLY with +1 headroom, each budget carrying its
+measured provenance; the MAIDEN MEASUREMENT caught a live N+1 —
+accounts/ issued a per-account child-existence SELECT through the
+serializer's has_children method field [Account.objects.filter(
+parent=obj).exists() per row — 18 SELECTs at 15 rows, scaling with
+N]; FIXED by the correlated-EXISTS annotation in
+AccountService.list_accounts [18 → 5 fixed; the response
+byte-identical — all 99 COA tests + the full tree unchanged]; the
+serializer reads the annotation first, keeping its per-row fallback
+for non-annotated callers; backend **1914** ×2 · vitest 920 ·
+e2e:full 81/81]. Prior — the P112 headline — THE TYPED-HANDLER
+NARROWING BATCH [R2-M-01, the audits' largest open
 hygiene item, re-validated finding-by-finding this session]: the auth
 error-text leak FIXED [the refresh path's four catch sites narrowed
 to SimpleJWT's TokenError; the client sees a FIXED message

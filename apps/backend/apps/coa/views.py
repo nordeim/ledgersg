@@ -74,6 +74,9 @@ class AccountListCreateView(APIView):
             order_by=order_by,
         )
 
+        # P113: the has_children annotation is applied inside
+        # AccountService.list_accounts (the correlated EXISTS folds the
+        # per-row probe into the one list query).
         serializer = AccountListSerializer(
             accounts, many=True, context={"include_balance": include_balance}
         )
