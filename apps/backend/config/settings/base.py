@@ -384,6 +384,18 @@ PDPA_ERASE_RATELIMIT_IP = "10/hour"  # noqa: S105 — a rate expression, not a s
 # means unset, exactly as the template documents.
 RATELIMIT_IP_META_KEY = config("RATELIMIT_IP_META_KEY", default=None) or None
 
+# P130/audit-2 M-04 — the trusted-proxy list: the per-request trust
+# gate for the rightmost-XFF resolver above. The resolver honours the
+# X-Forwarded-For chain ONLY when the request's REMOTE_ADDR is in this
+# list (a request from anywhere else keys on its own REMOTE_ADDR — a
+# spoofed chain is ignored); an EMPTY list never trusts the chain.
+# Production refuses to boot with the meta key set and this list empty
+# (config/settings/production.py — the spoofable shape).
+# Comma-separated IPs in the env: TRUSTED_PROXIES=10.0.0.1,10.0.0.2
+TRUSTED_PROXIES = [
+    ip.strip() for ip in config("TRUSTED_PROXIES", default="").split(",") if ip.strip()
+]
+
 # P127/H-05 (audit report 2): the host-level changed_fields disclosure
 # window. The changed_fields column shipped at P105; rows created
 # before this instant may carry an EMPTY changed_fields (backfilled at

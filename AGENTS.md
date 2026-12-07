@@ -2,9 +2,23 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-08 — P129 remediated; see the sprint-patterns
+Current Status (2026-12-08 — P130 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P129 was THE PEPPOL IDENTITY
+table for the live numbers. P130 was THE PDPA HARD-ERASE PAYMENTS
+PRE-CHECK + THE TAX-POINT FILED-PERIOD TYPED WARNING + THE RATE-LIMIT
+PROXY FAIL-CLOSED [the P129 forward register's first two legs + the
+audit-2 rider — audit 1's F-04: the payments pre-check in
+_hard_delete raises the typed 409 with the payment count/dates + the
+same 5-year derivation, the RestrictedError-to-500 era closed, the
+stale SET_NULL comment corrected; audit 1's F-01: the filed-period
+crossing's typed warning — the allocate response's warnings array +
+the audit row on the whitelisted payment entity + the web warning
+toast, the logging-only era closed, the move never blocked; audit 2's
+M-04: the TRUSTED_PROXIES per-request trust gate + the production
+boot check refusing the meta key with an empty list; +22 backend tests
+-> 2134, +2 web -> 932, e2e 81 unchanged; NO schema change — v1.2.26
+holds; the mypy ratchet shrunk 684 -> 682]. Prior — P129 was THE
+PEPPOL IDENTITY
 SINGLE-SOURCING + THE FULL TAX-INVOICE COMPLETENESS GATE [the P128
 forward register's first item — the two strongest remaining
 single-sprint legs of the 2026-12-08 audit register: audit 2's H-01
@@ -471,7 +485,7 @@ sprint, no TailwindCSS v4 bug.
 
 **The contained backend stack (the alternative deployment, P93-P98 +
 P104's completion + P106's cloud pair + P110's reliability batch +
-P128's orchestrator repair — v2.8.0, the six truncated colour codes
+P128's orchestrator repair — v2.8.0, the six truncated colour codes (P130 re-reviewed the four deployment files against the P93–P129 posture: intact, 58/58 static gates)
 restored so log output renders cleanly; P129 re-reviewed the four
 deployment files — compose, 02-test-db, the orchestrator, the health
 check — against the P93-P128 posture: intact, byte-verified, all 58

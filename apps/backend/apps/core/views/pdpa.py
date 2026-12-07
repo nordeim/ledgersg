@@ -196,7 +196,7 @@ class ContactEraseView(APIView):
             )
         except RetentionFloorBlockedError as blocked:
             # the audit's exact ask: 409 + retention-until on blocked erase
-            payload = {
+            payload: dict[str, object] = {
                 "retention_until": str(blocked.retention_until)
                 if blocked.retention_until
                 else None,
@@ -206,6 +206,17 @@ class ContactEraseView(APIView):
             if blocked.reason == "payment_allocations":
                 payload["blocked_reason"] = "payment_allocations"
                 payload["allocation_count"] = blocked.allocation_count
+            elif blocked.reason == "payments":
+                # P130/audit-1 F-04: the payment-FK hazard — the same
+                # typed 409, with the blocking payments' count + dates +
+                # the payment-derived retention floor (payments are
+                # financial records: the same 5-year derivation).
+                payload["blocked_reason"] = "payments"
+                payload["payment_count"] = blocked.payment_count
+                payload["payment_dates"] = list(blocked.payment_dates)
+                payload["retention_until"] = (
+                    str(blocked.retention_until) if blocked.retention_until else None
+                )
             return Response(
                 {
                     "error": {

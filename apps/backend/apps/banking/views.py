@@ -391,7 +391,16 @@ class PaymentAllocateView(APIView):
         )
 
         response_serializer = PaymentSerializer(payment)
-        return Response(response_serializer.data)
+        # P130/audit-1 F-01: the allocation response's typed warning —
+        # when the earlier-of rule moved a document's tax point into an
+        # already-FILED return's period, the operator sees it HERE (the
+        # logging-only era closed). Additive key: the no-warning envelope
+        # is byte-identical.
+        tax_point_warnings = getattr(payment, "tax_point_warnings", None)
+        body = dict(response_serializer.data)
+        if tax_point_warnings:
+            body["warnings"] = tax_point_warnings
+        return Response(body)
 
 
 class PaymentVoidView(APIView):

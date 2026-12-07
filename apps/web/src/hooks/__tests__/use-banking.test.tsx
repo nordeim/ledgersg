@@ -817,6 +817,114 @@ describe("Banking Hooks", () => {
         })
       );
     });
+
+    it("should surface the tax-point filed-period warning toast (P130/F-01)", async () => {
+      // the allocate response carrying the typed warning — the earlier-of
+      // rule moved the document's tax point into an already-FILED GST
+      // period; the operator must SEE it (the logging-only era closed).
+      const mockPayment = {
+        id: validPaymentId,
+        is_reconciled: false,
+        warnings: [
+          {
+            code: "tax_point_crosses_filed_return",
+            message:
+              "This payment moved the document's tax point into the FILED GST period (2024-01-01 to 2024-01-31).",
+            document_id: "550e8400-e29b-41d4-a716-446655440010",
+            document_number: "INV-P130-001",
+            tax_point_moved_to: "2024-01-05",
+            filed_period: {
+              period_start: "2024-01-01",
+              period_end: "2024-01-31",
+              status: "FILED",
+              return_type: "F5",
+            },
+          },
+        ],
+      };
+
+      vi.mocked(apiClient.api.post).mockResolvedValueOnce(mockPayment);
+
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      });
+
+      const { result } = renderHook(
+        () => useAllocatePayment(validOrgId, validPaymentId),
+        { wrapper: createWrapper(queryClient) }
+      );
+
+      await act(async () => {
+        result.current.mutate({
+          allocations: [
+            {
+              document_id: "550e8400-e29b-41d4-a716-446655440010",
+              allocated_amount: "500.0000",
+            },
+          ],
+        });
+      });
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+      // the success toast AND the typed warning toast both fire
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Payment allocated",
+          variant: "success",
+        })
+      );
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Tax point moved into a filed GST period",
+          description: expect.stringContaining("FILED GST period"),
+          variant: "warning",
+        })
+      );
+    });
+
+    it("should fire no warning toast when the response carries no warnings (P130/F-01)", async () => {
+      const mockPayment = {
+        id: validPaymentId,
+        is_reconciled: false,
+      };
+
+      vi.mocked(apiClient.api.post).mockResolvedValueOnce(mockPayment);
+
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      });
+
+      const { result } = renderHook(
+        () => useAllocatePayment(validOrgId, validPaymentId),
+        { wrapper: createWrapper(queryClient) }
+      );
+
+      await act(async () => {
+        result.current.mutate({
+          allocations: [
+            {
+              document_id: "550e8400-e29b-41d4-a716-446655440010",
+              allocated_amount: "500.0000",
+            },
+          ],
+        });
+      });
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Payment allocated",
+          variant: "success",
+        })
+      );
+      expect(toast).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Tax point moved into a filed GST period",
+        })
+      );
+    });
   });
 
   describe("useVoidPayment", () => {

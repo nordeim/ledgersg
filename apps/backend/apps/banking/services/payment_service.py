@@ -21,6 +21,7 @@ from apps.core.models import (
     BankAccount,
     Contact,
     FiscalPeriod,
+    GSTReturn,
     InvoiceDocument,
     JournalEntry,
     Payment,
@@ -640,6 +641,12 @@ class PaymentService:
                 id=doc_id, org_id=org_id
             )
 
+        # P130/audit-1 F-01: the typed warning collector — one entry per
+        # document whose tax-point move crosses a FILED/AMENDED return
+        # (stashed on the returned instance; the response envelope reads
+        # it — the logging.warning was the audit's "only signal").
+        tax_point_warnings: list[dict[str, str | dict[str, str]]] = []
+
         for alloc_data in allocations:
             document_id = str(alloc_data["document_id"])
             allocated_amount = money(alloc_data["allocated_amount"])
@@ -747,9 +754,68 @@ class PaymentService:
                 document.tax_point_date or document.issue_date
             ):
                 document.tax_point_date = payment.payment_date
-                PaymentService._warn_tax_point_crosses_filed_return(
+                # P130/audit-1 F-01: the crossing's TYPED warning — the
+                # beat-log warning stays (log, don't block); the
+                # response envelope + the audit row are the disclosure
+                # the audit asked for (the logging-only gap closed).
+                crossing = PaymentService._warn_tax_point_crosses_filed_return(
                     org_id, document, payment.payment_date
                 )
+                if crossing is not None:
+                    tax_point_warnings.append(
+                        {
+                            "code": "tax_point_crosses_filed_return",
+                            "message": (
+                                "This payment moved the document's tax point "
+                                f"into the {crossing.status} GST period "
+                                f"({crossing.period_start.isoformat()} to "
+                                f"{crossing.period_end.isoformat()}). The "
+                                "figures of that return are locked — the "
+                                "supply and its output tax now feed no "
+                                "filable return; the IRAS remedy is the "
+                                "amendment flow (F7)."
+                            ),
+                            "document_id": str(document.id),
+                            "document_number": document.document_number,
+                            "tax_point_moved_to": payment.payment_date.isoformat(),
+                            "filed_period": {
+                                "period_start": crossing.period_start.isoformat(),
+                                "period_end": crossing.period_end.isoformat(),
+                                "status": crossing.status,
+                                "return_type": crossing.return_type,
+                            },
+                        }
+                    )
+                    # the audit row rides the whitelisted live payment row
+                    # (the org derivation's own ground truth — the P96
+                    # live-row doctrine; invoicing.document is not an
+                    # emission-whitelisted table, and this leg is
+                    # app-level: NO schema change)
+                    AuditEventLog.emit(
+                        user_id=user_id,
+                        action="UPDATE",
+                        entity_schema="banking",
+                        entity_table="payment",
+                        entity_id=payment.id,
+                        new_data={
+                            "operation": "TAX_POINT_MOVE_INTO_FILED_PERIOD",
+                            "document_id": str(document.id),
+                            "document_number": document.document_number,
+                            "tax_point_moved_to": payment.payment_date.isoformat(),
+                            "filed_period": {
+                                "period_start": crossing.period_start.isoformat(),
+                                "period_end": crossing.period_end.isoformat(),
+                                "status": crossing.status,
+                                "return_type": crossing.return_type,
+                            },
+                            "disclosure": (
+                                "The earlier-of rule moved this supply's tax "
+                                "point into an already-filed period — the "
+                                "locked figures exclude it; correct via the "
+                                "amendment flow (F7)."
+                            ),
+                        },
+                    )
 
             document.save()
 
@@ -857,6 +923,13 @@ class PaymentService:
         )
 
         _invalidate_dashboard_cache(org_id)
+        # P130/audit-1 F-01: the typed warning stash — the view folds it
+        # into the response envelope (the additive ``warnings`` key); the
+        # internal create_*_with_allocations callers keep their signatures.
+        # setattr: the transient response-payload contract on the returned
+        # instance (NOT a model field; the view reads it with getattr).
+        if tax_point_warnings:
+            payment.tax_point_warnings = tax_point_warnings
         return payment
 
     @staticmethod
@@ -1434,7 +1507,7 @@ class PaymentService:
     @staticmethod
     def _warn_tax_point_crosses_filed_return(
         org_id: UUID, document: InvoiceDocument, payment_date: date
-    ) -> None:
+    ) -> GSTReturn | None:
         """P108 (R1-M-04): the tax-point move's operator signal.
 
         The earlier-of rule just moved a supply's statutory period back
@@ -1445,17 +1518,19 @@ class PaymentService:
         blocked (a statutory timing nuance must not block cash
         settlement); the warning is the disclosure (the beat-log
         doctrine: log, don't block).
+
+        P130/audit-1 F-01: returns the crossing GSTReturn (or None) —
+        the caller builds the TYPED warning object (the response
+        envelope + the audit row; the logging-only era closed).
         """
         import logging
-
-        from apps.core.models import GSTReturn
 
         crossing = GSTReturn.objects.filter(
             org_id=org_id,
             status__in=("FILED", "AMENDED"),
             period_start__lte=payment_date,
             period_end__gte=payment_date,
-        ).exists()
+        ).first()
         if crossing:
             logging.getLogger(__name__).warning(
                 "P108 tax-point move crosses a FILED return: org=%s document=%s "
@@ -1466,6 +1541,7 @@ class PaymentService:
                 document.document_number,
                 payment_date.isoformat(),
             )
+        return crossing
 
     @staticmethod
     def _deposit_flows(org_id: UUID, payment: Payment) -> tuple[Decimal, Decimal]:

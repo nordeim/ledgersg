@@ -18,6 +18,7 @@ import type {
   BankAccountInput,
   BankAccountUpdate,
   Payment,
+  PaymentAllocateResponse,
   PaymentDetail,
   PaymentReceiveInput,
   PaymentMakeInput,
@@ -320,18 +321,30 @@ export function useAllocatePayment(orgId: string, paymentId: string) {
 
   return useMutation({
     mutationFn: async (data: { allocations: Array<{ document_id: string; allocated_amount: string }> }) => {
-      const response = await api.post<Payment>(
+      const response = await api.post<PaymentAllocateResponse>(
         endpoints.banking(orgId).allocatePayment(paymentId),
         data
       );
       return response;
     },
-    onSuccess: () => {
+    onSuccess: (response) => {
       toast({
         title: "Payment allocated",
         description: "The payment has been allocated successfully.",
         variant: "success",
       });
+      // P130/audit-1 F-01: the tax-point filed-period crossing's
+      // operator surface — the allocate response's typed warnings (the
+      // earlier-of rule can move a supply's statutory period into an
+      // already-FILED return; the supply then feeds no filable return
+      // and the IRAS remedy is the F7 amendment flow).
+      for (const warning of response.warnings ?? []) {
+        toast({
+          title: "Tax point moved into a filed GST period",
+          description: warning.message,
+          variant: "warning",
+        });
+      }
       queryClient.invalidateQueries({ queryKey: [orgId, "payments", paymentId] });
       queryClient.invalidateQueries({ queryKey: [orgId, "payments"] });
       queryClient.invalidateQueries({ queryKey: [orgId, "invoices"] });

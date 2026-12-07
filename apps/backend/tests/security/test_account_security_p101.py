@@ -394,18 +394,24 @@ class TestRateLimitKeying:
         assert _get_ip(request) == "127.0.0.1"
 
     def test_the_trusted_proxy_resolver_takes_the_rightmost_entry(self):
+        from django.test import override_settings
+
         from common.ratelimit import client_ip_from_trusted_proxy
 
-        spoofed = RequestFactory().post(
-            "/x", HTTP_X_FORWARDED_FOR="9.9.9.9, 1.2.3.4", REMOTE_ADDR="127.0.0.1"
-        )
-        assert client_ip_from_trusted_proxy(spoofed) == "1.2.3.4"
-        single = RequestFactory().post(
-            "/x", HTTP_X_FORWARDED_FOR="1.2.3.4", REMOTE_ADDR="127.0.0.1"
-        )
-        assert client_ip_from_trusted_proxy(single) == "1.2.3.4"
-        none = RequestFactory().post("/x", REMOTE_ADDR="127.0.0.1")
-        assert client_ip_from_trusted_proxy(none) == "127.0.0.1"
+        # P130/audit-2 M-04: the rightmost entry is taken only when the
+        # request ARRIVES from the trusted proxy — REMOTE_ADDR gates the
+        # chain (the spoofed-chain rows live in the P130 suite).
+        with override_settings(TRUSTED_PROXIES=["127.0.0.1"]):
+            spoofed = RequestFactory().post(
+                "/x", HTTP_X_FORWARDED_FOR="9.9.9.9, 1.2.3.4", REMOTE_ADDR="127.0.0.1"
+            )
+            assert client_ip_from_trusted_proxy(spoofed) == "1.2.3.4"
+            single = RequestFactory().post(
+                "/x", HTTP_X_FORWARDED_FOR="1.2.3.4", REMOTE_ADDR="127.0.0.1"
+            )
+            assert client_ip_from_trusted_proxy(single) == "1.2.3.4"
+            none = RequestFactory().post("/x", REMOTE_ADDR="127.0.0.1")
+            assert client_ip_from_trusted_proxy(none) == "127.0.0.1"
 
 
 # ---------------------------------------------------------------------------

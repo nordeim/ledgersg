@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P130 (2026-12-08): the PDPA hard-erase payments pre-check (audit 1's F-04: the unallocated-deposit class now the typed 409 with the payment count/dates/floor, the opaque-500 era closed) + the tax-point filed-period typed warning (audit 1's F-01: the allocate response's warnings array + the audit row + the web warning toast, the logging-only era closed) + the rate-limit proxy fail-closed (audit 2's M-04: the TRUSTED_PROXIES per-request trust gate + the production boot check). 2134 backend tests · 932 web tests.
 <!-- P129 (2026-12-08): the Peppol identity single-sourcing (audit 2's H-01 code half: ONE shared constant module both generator and mapper import, the values IRAS/IMDA pin, gated by PARSED-XML element assertions) + the full tax-invoice completeness gate (audit 1's F-03: the customer name+address requirement above S$1,000 incl. GST at approval, the typed 400, the 1000.00/1000.01 boundary rows). 2112 backend tests · 930 web tests.
 <!-- P128 (2026-12-08): the HALF_UP line-rounding alignment (audit 1's F-02/F-07): add_line's three bare .quantize() sites are now explicitly ROUND_HALF_UP (the ambient default was banker's HALF_EVEN) + the web gst-engine mirrors the server's 2-dp arithmetic — the preview IS the persisted tax invoice, pinned by the shared backend/vitest boundary table. 2099 backend tests · 930 web tests.
 <!-- P117 (2026-12-07): the token-theft runbook + the honest blast-radius mandate (R2-M-03): docs/TOKEN_THEFT_RUNBOOK.md — the triage table + the response ladder wired to the live session-revocation endpoints; the zero-JWT-exposure mandate scoped to AT REST; the 9-pin doc-truth suite. 1952 backend tests.
@@ -212,7 +213,7 @@
       <div class="stat" role="listitem"><b>34</b><span>domain tables</span></div>
       <div class="stat" role="listitem"><b>7</b><span>PostgreSQL schemas</span></div>
       <div class="stat" role="listitem"><b>96+</b><span>API endpoints</span></div>
-      <div class="stat" role="listitem"><b>2112</b><span>backend tests · zero skips</span></div>
+      <div class="stat" role="listitem"><b>2134</b><span>backend tests · zero skips</span></div>
     </div>
   </div>
 </header>

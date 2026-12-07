@@ -170,8 +170,36 @@ export const paymentAllocationInputSchema = z.object({
  * Matches PaymentVoidSerializer from backend
  */
 export const paymentVoidInputSchema = z.object({
-  reason: z.string().min(1, "Void reason is required").max(500),
+  reason: z.string().min(1).max(500),
 });
+
+/**
+ * P130/audit-1 F-01: the allocation response's TYPED warning — when the
+ * earlier-of rule moves a document's tax point into an already-FILED
+ * GST period, the allocate response carries the disclosure here (the
+ * additive ``warnings`` array; the backend reference is
+ * apps/banking/services/payment_service.py — the logging-only era
+ * closed).
+ */
+export const taxPointFiledPeriodWarningSchema = z.object({
+  code: z.literal("tax_point_crosses_filed_return"),
+  message: z.string(),
+  document_id: z.string().uuid(),
+  document_number: z.string(),
+  tax_point_moved_to: z.string(),
+  filed_period: z.object({
+    period_start: z.string(),
+    period_end: z.string(),
+    status: z.string(),
+    return_type: z.string(),
+  }),
+});
+
+/** The POST /payments/{id}/allocate/ payload: the payment plus the
+ * optional typed warnings (present only on a filed-period crossing). */
+export type PaymentAllocateResponse = Payment & {
+  warnings?: z.infer<typeof taxPointFiledPeriodWarningSchema>[];
+};
 
 // Export types
 export type Payment = z.infer<typeof paymentSchema>;

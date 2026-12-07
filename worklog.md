@@ -1,5 +1,125 @@
 # LedgerSG — Worklog
 
+## 2026-12-08 — Session 273 / P130 — The PDPA Hard-Erase Payments Pre-Check + the Tax-Point Filed-Period Typed Warning + the Rate-Limit Proxy Fail-Closed (audit 1's F-04 + F-01, audit 2's M-04)
+
+**The environment (the survived-sandbox shape):** the sandbox kept the
+full tree + PG 17 data (both databases, the app schema intact across
+its seven schemas, the canonical substrate verified by the demo login
+200) + the redis binary + the venv + node_modules + chromium; the
+servers were already up (the backend :8000 login 200, the web :3000
+308, redis on :6379). HEAD `7939c157` = P129 complete + the user's
+session-log commits (session_273 + the narrative + the P129 summary +
+prompt-to-review-4). Baselines reproduced BEFORE any change: pytest
+**2112** (54.56s) · vitest **930/930** (151.44s) · tsc 0 · eslint
+0/0 · mobile-nav **17/17 — the EIGHTY-SIXTH consecutive verdict: NO
+TailwindCSS v4 bug** · mypy ratchet **684≤823** · env sweep zero
+drift.
+
+**The sprint (the P129 forward register's first two legs + the
+audit-2 rider; TDD RED-first):**
+
+- **F-04 (audit 1, Medium)** — the PDPA hard-erase payments
+  pre-check. RED first: the unallocated-deposit row (a payment
+  referencing the contact with NO documents, NO allocations — the
+  audit's own instrument) reproduced the audit's exact evidence live
+  — `RestrictedError: Cannot delete some instances of model 'Contact'
+  because they are referenced through restricted foreign keys:
+  'Payment.contact'` surfacing as the opaque **500**. The GREEN: the
+  `Payment.objects.filter(contact=…)` pre-check in `_hard_delete`,
+  AFTER the two document gates and BEFORE the atomic delete — the
+  typed 409 with `blocked_reason="payments"` + `payment_count` +
+  `payment_dates` + the SAME "5 years after the year of transaction"
+  derivation from the EARLIEST payment (payments are financial
+  records). The error class gained the payment kwargs (and a TYPED
+  signature — see the mypy shrink below); the view's 409 branch
+  carries the payment payload (the DPO sees exactly the blockers —
+  fail-CLEAN). The stale "journal entries SET_NULL" comment corrected
+  to the actual semantics (the entries survive with a plain
+  `source_id` UUID — NO FK, the immutability doctrine's own design).
+  +5 tests (3 hazard rows incl. the two-payment floor derivation +
+  2 inertness pins).
+- **F-01 (audit 1, Medium)** — the tax-point filed-period typed
+  warning. RED first: the crossing row (a pre-invoice payment landing
+  inside a FILED January return) proved the allocate result carried
+  NOTHING (the logging.warning was the only signal) and the audit row
+  count was ZERO. The GREEN: `_warn_tax_point_crosses_filed_return`
+  now RETURNS the crossing GSTReturn (the beat-log warning stays —
+  log, don't block); the allocate response carries the ADDITIVE
+  `warnings` array (code `tax_point_crosses_filed_return` + the
+  document + the moved-to date + the filed period — the no-warning
+  envelope is byte-identical); the audit row lands on the WHITELISTED
+  live payment entity (`TAX_POINT_MOVE_INTO_FILED_PERIOD` —
+  invoicing.document is not an emission-whitelisted, and this leg is
+  app-level: NO schema change — the P96 live-row doctrine held); the
+  web `useAllocatePayment` fires the warning toast per entry (the
+  payment-UI surface the audit asked for; the paymentSchema gains
+  the typed warning object). The move itself is NEVER blocked (the
+  P108 doctrine pinned by test). +7 backend tests + 2 vitest.
+- **M-04 (audit 2, Medium)** — the rate-limit proxy fail-closed. RED
+  first: the spoofed-XFF row (REMOTE_ADDR 203.0.113.9 + forged chain)
+  proved the resolver took the rightmost FORGED entry. The GREEN: the
+  `TRUSTED_PROXIES` setting (comma-separated, default empty —
+  templated in `.env.example`, the env sweep's own contract) + the
+  per-request TRUST GATE in `client_ip_from_trusted_proxy` (the chain
+  honoured ONLY when REMOTE_ADDR ∈ the list; anything else — or an
+  empty list — keys on its own REMOTE_ADDR) + the production boot
+  check (the SECRET_KEY fail-fast precedent's form: the meta key set
+  with an empty list REFUSES TO BOOT — the spoofable-intent shape).
+  The P101 resolver tests updated to the gated contract (the
+  rightmost entry is taken only when the request ARRIVES from the
+  trusted proxy). +10 tests.
+- **The Docker-stack review round:** the four deployment files
+  re-reviewed against the P93–P129 posture — intact (the P128 colour
+  repair byte-verified via od; `bash -n` clean; all 58 docker-named
+  static gates green; no new defect).
+
+**The verification matrix (all green):** backend **2134 ×2** (+22) ·
+vitest **932/932** (+2) · tsc 0 · eslint 0 errors / 0 warnings ·
+ruff 0 tree-wide · mypy ratchet **682≤823 — the count SHRANK 684 →
+682** (the typed `RetentionFloorBlockedError.__init__` retired the
+untyped-call class at the source — the fix-at-source precedent) ·
+e2e:full **81/81 ×2** · rls_smoke 13/13 · corpus gate green (manifest
+backend 2134 / web 932 / badge **3147**) · the Docker static gates
+58/58 · the doc-truth gates green (re-run AFTER the doc batch) · env
+sweep zero drift (the ONE deliberate new key: `TRUSTED_PROXIES`) ·
+mobile-nav **17/17 — the EIGHTY-SIXTH consecutive verdict: NO
+TailwindCSS v4 bug** (re-proven POST-change) · screenshots — the
+session-273 pair, pixel-verified.
+
+**The docs batch:** the P130 plan
+(`docs/REMEDIATION_PLAN_2026-12-08_P130.md` — §0 carries this
+session's finding-by-finding validation ledger, §4 the forward
+register) · CHANGELOG · the manifest + the corpus surfaces (README
+badge/suites/Backend Suite row + the Frontend Unit row's stale 924
+cell — audit 1's I-01 class, the gate does NOT pin it — re-bumped to
+932; CLAUDE Frontend row; PAD Test Coverage row; DEPLOYMENT's
+expected-count; the sandbox skill §8) · the AGENTS/CLAUDE heads
+(CLADE 2.127.0) · DEPLOYMENT (the P130 revision preamble + the
+reverse-proxy section's TRUSTED_PROXIES requirement + the §12.2
+cross-reference) · the API guide 3.64.0 (the erase 409's payments
+reason + the allocate response's additive warnings key — the P114
+addendum updated with the unallocated-deposit curl row) · both
+posters (2134/932/3147, 119 remediation sprints) · the Docker
+review-round note in README/AGENTS/CLAUDE · this worklog entry + the
+session_273 log.
+
+**The forward register (P131 candidates):** audit 1's F-06 — the
+historical rate bands for every positive-rate system code (schema
+v1.2.27 §13 rung + the parity test) · audit 2's M-03 (the
+period-lock override audit/alert seam) · M-01's ladder (the next four
+audit-coverage tables) · M-06 (the AP-secret rotation runbook) · M-07
+(the CSV companion disclosure) · M-02 (the emit classification table)
+· F-01's option (2) — the stronger blocking semantics
+(`acknowledge_filed_period=true` or the open-period pin; the typed
+disclosure landed this sprint, the block is a behavioral change
+deserving its own sprint) · F-05 (the request-transaction I/O
+deferral) · F-08 (CI permissions + SHA pins) · F-09 (the demo-image
+hardening) · I-01's remainder · I-03 · the dev host-split cookie
+alignment (audit 2's M-05) · the stamp-before-status reorder · the
+H-01 live half (the sandbox DELIVERED receipt — needs a
+daemon/network-equipped host) · the long-term H-02 MFA register ·
+the live Docker build proof · IRAS API filing.
+
 ## 2026-12-08 — Session 272 / P129 — The Peppol Identity Single-Sourcing + the Full Tax-Invoice Completeness Gate
 
 **The environment (the survived-sandbox shape):** the sandbox kept the

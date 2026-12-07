@@ -49,6 +49,25 @@ if (
         "would allow anyone to mint valid tokens."
     )
 
+# P130/audit-2 M-04 — the rate-limit proxy fail-closed boot check: the
+# XFF resolver active (RATELIMIT_IP_META_KEY set) with an EMPTY
+# TRUSTED_PROXIES list means every client could dictate its own throttle
+# key by forging X-Forwarded-For (the resolver's per-request trust gate
+# would key on REMOTE_ADDR, but the deployment INTENT was proxy
+# keying — the misconfiguration is a silent posture change, not an
+# error). Refuse to boot into the spoofable-intent shape: either
+# trust the proxy list, or leave the meta key unset (REMOTE_ADDR
+# keying — the spoof-resistant default).
+if RATELIMIT_IP_META_KEY and not TRUSTED_PROXIES:
+    raise ImproperlyConfigured(
+        "RATELIMIT_IP_META_KEY is set but TRUSTED_PROXIES is empty — the "
+        "XFF resolver would never trust any proxy, so the deployment is "
+        "either mis-deployed (keying silently degrades to REMOTE_ADDR) or "
+        "directly exposed (clients could dictate their own throttle key "
+        "via X-Forwarded-For). Set TRUSTED_PROXIES to your proxy's "
+        "address, or unset RATELIMIT_IP_META_KEY (REMOTE_ADDR keying)."
+    )
+
 DEBUG = False
 
 # Force HTTPS

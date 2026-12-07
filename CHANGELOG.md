@@ -6,6 +6,70 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P130] — 2026-12-08 — The PDPA Hard-Erase Payments Pre-Check + the Tax-Point Filed-Period Typed Warning + the Rate-Limit Proxy Fail-Closed (audit 1's F-04 + F-01, audit 2's M-04)
+
+The P129 forward register's first two legs plus the audit-2 rider
+(+22 backend tests, 2112 → **2134**; +2 web tests, 930 → **932**;
+NO schema change — the schema stays v1.2.26; e2e 81 holds):
+
+- **F-04 (audit 1, Medium)** — "PDPA hard-erase checks documents and
+  allocations, not payments … `contact.delete()` then raises Django's
+  `RestrictedError` … the likely result is an HTTP 500 rather than the
+  designed 409 … fails safe but is not fail-clean." The payments
+  pre-check in `_hard_delete`: a `Payment.objects.filter(contact=…)`
+  scan before the atomic delete — a payment still referencing the
+  contact (an unallocated deposit, or a payment on a contact with no
+  documents) now raises `RetentionFloorBlockedError(reason="payments")`
+  with the payment count + dates + the SAME retention derivation
+  (payments are financial records — the matrix's own "5 years after
+  the year of transaction" rule, derived from the earliest payment).
+  The view's 409 branch carries `blocked_reason="payments"` +
+  `payment_count` + `payment_dates` + the payment-derived
+  `retention_until` — the DPO sees exactly the blockers (fail-CLEAN,
+  the opaque-500 era closed). The stale "journal entries SET_NULL"
+  comment is corrected to the actual semantics (the entries survive
+  with a plain `source_id` UUID — NO FK, the immutability doctrine).
+- **F-01 (audit 1, Medium)** — "The only signal is a
+  `logging.warning` — the API response and UI carry nothing." The
+  typed warning: `_warn_tax_point_crosses_filed_return` now RETURNS
+  the crossing GSTReturn (the logging.warning stays — the beat-log
+  doctrine: log, don't block); the allocate response carries the
+  additive `warnings` array (code `tax_point_crosses_filed_return` +
+  the document + the moved-to date + the filed period), the audit row
+  lands on the whitelisted live payment entity
+  (`TAX_POINT_MOVE_INTO_FILED_PERIOD`, the org derivation's own ground
+  truth — invoicing.document is not an emission-whitelisted table, and
+  this leg is app-level: NO schema change), and the web
+  `useAllocatePayment` fires the warning toast per warning entry (the
+  payment UI surface the audit asked for). The move itself is NEVER
+  blocked (the P108 doctrine pinned).
+- **M-04 (audit 2, Medium)** — "Rate-limit IP from trusted-proxy
+  header depends on proxy discipline … direct exposure or
+  misconfigured trusted list lets clients dictate the key via
+  X-Forwarded-For." The per-request TRUST GATE: the rightmost-XFF
+  resolver honours the chain ONLY when the request's REMOTE_ADDR is in
+  the new `TRUSTED_PROXIES` setting (anything else — or an empty
+  list — keys on its own REMOTE_ADDR; a spoofed chain is ignored);
+  production refuses to boot with `RATELIMIT_IP_META_KEY` set and the
+  list empty (the spoofable-intent shape — the SECRET_KEY fail-fast
+  precedent's form); the knob is templated in
+  `apps/backend/.env.example` (the env sweep gate's own contract; the
+  P101 resolver tests updated to the gated contract).
+
+The verification matrix (all green): pytest **2134 ×2** · vitest
+**932/932** · tsc 0 · eslint 0/0 · ruff 0 · mypy ratchet **682 ≤ 823**
+(the count SHRANK 684 → 682 — the typed `RetentionFloorBlockedError`
+signature retired the untyped-call class at the source) · e2e:full
+**81/81 ×2** · rls_smoke 13/13 · corpus gate green (badge **3147**) ·
+the Docker static gates 58/58 (the review round: the P93–P129 posture
+intact, the P128 colour codes byte-verified) · the doc-truth gates ·
+env sweep zero drift (the ONE deliberate new key: `TRUSTED_PROXIES`)
+· mobile-nav 17/17 — the EIGHTY-SIXTH consecutive verdict: NO
+TailwindCSS v4 bug.
+
+Plan: `docs/REMEDIATION_PLAN_2026-12-08_P130.md` · session log:
+`docs/session_273.md`.
+
 ## [P129] — 2026-12-08 — The Peppol Identity Single-Sourcing + the Full Tax-Invoice Completeness Gate (audit 2's H-01 code half + audit 1's F-03)
 
 The P128 forward register's first item — the two strongest remaining

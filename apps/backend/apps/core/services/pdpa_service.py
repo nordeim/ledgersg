@@ -40,6 +40,7 @@ from django.db import transaction
 from django.utils import timezone
 
 if TYPE_CHECKING:  # pragma: no cover — the import-sort doctrine (P101)
+    from collections.abc import Sequence
     from uuid import UUID
 
     from django.db.models import QuerySet
@@ -324,12 +325,25 @@ class RetentionFloorBlockedError(Exception):
     retention-until derivation and the blocking documents, never a
     silent partial delete."""
 
-    def __init__(self, retention_until, blocked_by, *, reason="retention_floor",
-                 allocation_count=0):
+    def __init__(
+        self,
+        retention_until: date | None,
+        blocked_by: list[dict[str, str]],
+        *,
+        reason: str = "retention_floor",
+        allocation_count: int = 0,
+        payment_count: int = 0,
+        payment_dates: Sequence[str] = (),
+    ) -> None:
         self.retention_until = retention_until
         self.blocked_by = blocked_by
         self.reason = reason
         self.allocation_count = allocation_count
+        # P130/audit-1 F-04: the payments hazard's own payload — the
+        # count + the dates of the banking.payment rows referencing the
+        # contact (the DPO sees exactly the blockers).
+        self.payment_count = payment_count
+        self.payment_dates = list(payment_dates)
         super().__init__(f"hard erase blocked: {reason}")
 
 
@@ -439,11 +453,12 @@ class ErasureService:
     def _hard_delete(contact, *, user_id, retention_until) -> None:
         """The fail-closed gate + the past-floor hard delete.
 
-        Never a silent partial delete: any in-window document or any
-        surviving payment allocation raises RetentionFloorBlockedError and
-        the transaction never opens.
+        Never a silent partial delete: any in-window document, any
+        surviving payment allocation, or any payment still referencing
+        the contact raises RetentionFloorBlockedError and the
+        transaction never opens.
         """
-        from apps.core.models import InvoiceDocument, PaymentAllocation
+        from apps.core.models import InvoiceDocument, Payment, PaymentAllocation
 
         docs = list(
             InvoiceDocument.objects.filter(org_id=contact.org_id, contact=contact)
@@ -478,6 +493,32 @@ class ErasureService:
                 retention_until, blocked, reason="retention_floor"
             )
 
+        # P130/audit-1 F-04: the payments pre-check. The two gates above
+        # cover ALLOCATIONS on the contact's documents and the documents'
+        # own floor — but banking.payment.contact_id is a plain FK (NO
+        # ACTION at the DDL, RESTRICT at the model): a payment still
+        # referencing the contact (an unallocated deposit, or a payment
+        # on a contact with no documents) would make contact.delete()
+        # raise the collector's RestrictedError as an opaque 500. The
+        # gate fails CLEAN: the same typed 409 with the payment
+        # count/dates and the SAME retention derivation — payments are
+        # financial records, so the matrix's own "5 years after the
+        # year of transaction" rule applies, derived from the EARLIEST
+        # payment.
+        payments = list(
+            Payment.objects.filter(org_id=contact.org_id, contact=contact)
+            .only("payment_date")
+            .order_by("payment_date")
+        )
+        if payments:
+            raise RetentionFloorBlockedError(
+                date(payments[0].payment_date.year + 5, 12, 31),
+                [],
+                reason="payments",
+                payment_count=len(payments),
+                payment_dates=[p.payment_date.isoformat() for p in payments],
+            )
+
         # past-floor: the hard delete, one transaction. The audit row
         # lands BEFORE the delete — append_event derives the org from a
         # LIVE whitelisted entity row (the P96 live-row doctrine), so
@@ -504,9 +545,12 @@ class ErasureService:
             )
             InvoiceDocument.objects.filter(
                 org_id=contact.org_id, contact=contact
-            ).delete()  # lines CASCADE; journal entries SET_NULL; the
-            # transmission log rows survive (raw document_id, no FK —
-            # matrix row 11: the delivery evidence IS the record)
+            ).delete()  # lines CASCADE; the journal entries SURVIVE with
+            # their plain source_id UUID (NO FK by design — the
+            # immutability doctrine: the GL truth outlives the document
+            # row, the reference dangles by design); the transmission
+            # log rows survive (raw document_id, no FK — matrix row 11:
+            # the delivery evidence IS the record)
             contact.delete()
 
 

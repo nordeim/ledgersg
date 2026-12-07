@@ -6,7 +6,30 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-08, session 272 / P129)** carries the Peppol
+**This revision (2026-12-08, session 273 / P130)** carries the PDPA
+hard-erase payments pre-check + the tax-point filed-period typed
+warning + the rate-limit proxy fail-closed (the P129 forward register's
+first two legs + the audit-2 rider): audit 1's F-04 — a payment still
+referencing the contact (an unallocated deposit, or a payment on a
+contact with no documents) now raises the TYPED 409 with
+`blocked_reason="payments"` + the payment count/dates + the same
+5-year derivation, BEFORE the atomic delete (the RestrictedError→500
+era closed; the stale "journal entries SET_NULL" comment corrected to
+the no-FK survival truth); audit 1's F-01 — the filed-period crossing's
+typed warning: the allocate response carries the additive `warnings`
+array + the audit row on the whitelisted payment entity + the web
+warning toast (the logging-only era closed; the move itself never
+blocked — the P108 doctrine); audit 2's M-04 — the
+`TRUSTED_PROXIES` per-request trust gate (the rightmost-XFF resolver
+honours the chain ONLY when the request's REMOTE_ADDR is in the list;
+anything else keys on its own REMOTE_ADDR) + the production boot check
+refusing `RATELIMIT_IP_META_KEY` with an empty list (see §12.2 below);
++22 backend tests → 2134, +2 web → 932, e2e 81 unchanged; NO schema
+change — the schema stays v1.2.26; the matrix: backend **2134 ×2** ·
+vitest **932/932** · e2e:full **81/81 ×2** · rls_smoke 13/13 · ruff 0 ·
+mypy 682≤823 (the ratchet SHRUNK) · mobile-nav 17/17 (the
+EIGHTY-SIXTH consecutive verdict).
+**The prior revision (2026-12-08, session 272 / P129)** carries the Peppol
 identity single-sourcing + the full tax-invoice completeness gate (the
 two strongest remaining single-sprint legs of the 2026-12-08 audit
 register): audit 2's H-01 code half — `apps/peppol/peppol_profiles.py`
@@ -638,7 +661,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-08 P128): 2112 passed, 0 failed, 0 skipped
+# expected (post-2026-12-08 P130): 2134 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1468,16 +1491,24 @@ resolves through `RATELIMIT_IP_META_KEY`:
   throttle.
 - **Behind EXACTLY ONE trusted proxy**, set the resolver to the RIGHTMOST
   XFF entry — the address YOUR proxy observed and appended, never the
-  client-supplied leading entries (a spoofing client controls only those):
+  client-supplied leading entries (a spoofing client controls only those),
+  AND name the proxy in `TRUSTED_PROXIES` (P130/audit-2 M-04: the
+  per-request trust gate — the chain is honoured ONLY when the request's
+  `REMOTE_ADDR` is in the list; anything else keys on its own
+  `REMOTE_ADDR`, so a directly-exposed host's forged XFF is inert):
 
   ```bash
   # apps/backend/.env
   RATELIMIT_IP_META_KEY=common.ratelimit.client_ip_from_trusted_proxy
+  TRUSTED_PROXIES=10.0.0.1   # the address YOUR requests arrive from
   ```
 
-  With that key set, each real client gets its own bucket (and a spoofed
-  `X-Forwarded-For: 9.9.9.9` cannot shift it — the rightmost entry is
-  your own proxy's observation). Do NOT set it with more than one proxy
+  The production settings REFUSE TO BOOT with the meta key set and
+  `TRUSTED_PROXIES` empty (the spoofable-intent shape — you meant proxy
+  keying but never said which proxy to trust). With both set, each real
+  client gets its own bucket (and a spoofed `X-Forwarded-For: 9.9.9.9`
+  cannot shift it — the rightmost entry is your own proxy's observation).
+  Do NOT set it with more than one proxy
   hop unaccounted for: the rightmost entry would then be a middle proxy's
   address, not the client's — each unaccounted hop must be peeled from
   the right (`X-Forwarded-For` appends rightward; with N trusted hops
