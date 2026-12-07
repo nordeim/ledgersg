@@ -2,9 +2,24 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-07 — P119 remediated; see the sprint-patterns
+Current Status (2026-12-07 — P120 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P119 was THE STATUTORY-RECORD
+table for the live numbers. P120 was THE F5 STATUTORY-CORRECTNESS
+COMPLETION [audit 1's H-01, the roadmap's top remaining item, schema
+v1.2.21: the RS reverse-charge attribution — the seed flips
+is_claimable FALSE + is_residual_input_tax TRUE via the idempotent
+P120 UPDATE (the system row + every org-scoped RS copy), the RC input
+tax rides the P109 residual pool and the standard method apportions
+the claim — the audit's own example pinned: rate 70% -> Box 7 = 315,
+never the raw 450; the self-charge Boxes 14/1/6 unchanged; + audit 2's
+H-02: the FX-fallback disclosure — gst.return.legacy_fallback_rows,
+the count of unstamped rows read via the transaction-currency
+fallback, stored + WARNed + surfaced; disclosure only]; backend 2009
+x2 · vitest 920 · e2e:full 81/81 x2 (both first-run clean — the §7a
+log lesson applied) · rls_smoke 13/13 · ruff 0 · mypy 695<=823 ·
+mobile-nav 17/17 — the SIXTY-SEVENTH consecutive sprint, no
+TailwindCSS v4 bug.
+P119 was THE STATUTORY-RECORD
 DB-IMMUTABILITY LAYER + THE PEPPOL-IDENTITY RECONCILIATION + THE
 SMALL-FIXES + THE DOCKER CLOUD-ERGONOMICS BATCH [audit 1's H-02, the
 roadmap's #1 item, schema v1.2.20: a FILED/AMENDED gst.return row is

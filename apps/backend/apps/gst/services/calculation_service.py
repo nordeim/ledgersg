@@ -226,7 +226,11 @@ class GSTCalculationService:
                      THEN 'PURCHASE' ELSE 'SALES' END AS side,
                 CASE WHEN d.document_type::text LIKE '%%CREDIT_NOTE' THEN -1 ELSE 1 END AS sign,
                 SUM(COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)) AS total_amount,
-                SUM(COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)) AS total_gst
+                SUM(COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)) AS total_gst,
+                COUNT(*) FILTER (
+                    WHERE COALESCE(dl.base_line_amount, 0) = 0
+                      AND COALESCE(dl.line_amount, 0) <> 0
+                ) AS legacy_fallback_rows
             FROM invoicing.document_line dl
             JOIN invoicing.document d ON d.id = dl.document_id
             JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
@@ -258,6 +262,12 @@ class GSTCalculationService:
             # apportions (a residual code is is_claimable = FALSE, so
             # raw Box 7 never includes it — the fail-closed posture)
             "residual_input_tax": Decimal("0.00"),
+            # P120 (audit 2 H-02): the FX-fallback disclosure — the
+            # count of contributing rows whose base amount is missing
+            # while the line amount is non-zero (the rows the
+            # transaction-currency COALESCE fallback reads). DISCLOSURE
+            # ONLY — the fallback arithmetic is unchanged.
+            "legacy_fallback_rows": 0,
         }
 
         for (
@@ -271,9 +281,11 @@ class GSTCalculationService:
             sign,
             amount,
             gst_amount,
+            fallback_rows,
         ) in rows:
             amount = Decimal(str(amount or 0)) * sign
             gst_amount = Decimal(str(gst_amount or 0)) * sign
+            boxes["legacy_fallback_rows"] += int(fallback_rows or 0)
 
             if side == "SALES":
                 # Supplies feed Boxes 1/2/3 (net amounts, excluding GST)
@@ -318,7 +330,15 @@ class GSTCalculationService:
         boxes["box4"] = boxes["box1"] + boxes["box2"] + boxes["box3"]
         boxes["box8"] = boxes["box6"] - boxes["box7"]
 
-        return {box: str(value.quantize(Decimal("0.01"))) for box, value in boxes.items()}
+        # P120: the fallback count is an int — it rides alongside the
+        # money strings, never through the 2-dp quantize
+        payload = {
+            box: str(value.quantize(Decimal("0.01")))
+            for box, value in boxes.items()
+            if box != "legacy_fallback_rows"
+        }
+        payload["legacy_fallback_rows"] = boxes["legacy_fallback_rows"]
+        return payload
 
     # ------------------------------------------------------------------
     # P109 (v1.2.17) — the partial-exemption apportionment (the standard

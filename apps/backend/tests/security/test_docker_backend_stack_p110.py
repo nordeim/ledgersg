@@ -232,9 +232,10 @@ class TestSchemaFreshBootOrderingP110:
         every-change-ships-a-version convention; P111 in-step: the pin
         moved v1.2.18 → v1.2.19)."""
         # P119 in-step: v1.2.19 -> v1.2.20 (the statutory-record
-        # immutability layer).
+        # immutability layer). P120 in-step: v1.2.20 -> v1.2.21 (the
+        # reverse-charge attribution + the FX-fallback disclosure).
         text = SCHEMA.read_text()
-        assert "Version:    1.2.20" in text, "the header must carry v1.2.20"
+        assert "Version:    1.2.21" in text, "the header must carry v1.2.21"
         assert "v1.2.19 (2026-12-07)" in text, "the changelog must carry the P110 row"
 
 

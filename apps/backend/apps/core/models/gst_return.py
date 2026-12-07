@@ -123,6 +123,12 @@ class GSTReturn(TenantModel):
     apportioned_input_tax = models.DecimalField(
         max_digits=19, decimal_places=4, default=0, db_column="apportioned_input_tax"
     )
+    # P120 (audit 2 H-02): the FX-fallback disclosure — the count of
+    # contributing rows read via the transaction-currency fallback
+    # (unstamped base amounts). Disclosure only.
+    legacy_fallback_rows = models.IntegerField(
+        default=0, db_column="legacy_fallback_rows"
+    )
     de_minimis_satisfied = models.BooleanField(
         default=False, db_column="de_minimis_satisfied"
     )

@@ -10,6 +10,7 @@ Field names follow the model exactly (filing_due_date, iras_confirmation,
 box5_total_taxable_purchases, box6_output_tax, box7_input_tax_claimable).
 """
 
+import logging
 from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal
@@ -337,6 +338,23 @@ class GSTReturnService:
             gst_return.residual_input_tax = residual
             gst_return.apportionment_rate = rate
             gst_return.apportioned_input_tax = apportioned
+            # P120 (audit 2 H-02): the FX-fallback disclosure — the
+            # count persists on the row (the serializer surfaces it)
+            # and a non-zero count WARNs: the period's SGD figures ride
+            # legacy unstamped rows read via the transaction-currency
+            # fallback (audit 2: "make the fallback loud").
+            fallback_rows = int(boxes.get("legacy_fallback_rows", 0) or 0)
+            gst_return.legacy_fallback_rows = fallback_rows
+            if fallback_rows:
+                logging.getLogger(__name__).warning(
+                    "[f5-compute] %s legacy fallback row(s) in period %s..%s — "
+                    "unstamped base amounts read via the transaction-currency "
+                    "fallback; the SGD statutory boxes may be misstated "
+                    "(re-stamp the rows or file with care)",
+                    fallback_rows,
+                    gst_return.period_start,
+                    gst_return.period_end,
+                )
             if apportioned:
                 # Box 7 grows by the apportioned residual; the derived
                 # identities (box8, and the 18/20 pair above) recompute

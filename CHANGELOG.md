@@ -6,6 +6,33 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P120] — 2026-12-07 — The F5 Statutory-Correctness Completion: the Reverse-Charge Attribution + the FX-Fallback Disclosure
+
+**Schema [v1.2.21]** — audit 1's H-01 (the roadmap's top remaining
+item): the `RS` code claimed 100 % of reverse-charge input tax in F5
+Box 7, but reverse charge applies only to partially-exempt filers —
+the full code-claim overstated Box 7 and understated Box 8. The fix
+(the audit's own wording): "Default RC input tax to not claimable
+until attributed, and feed the residual part into the existing
+standard-method apportionment" — the seed flips `is_claimable FALSE`
+(fail-closed) + `is_residual_input_tax TRUE` (the idempotent P120
+UPDATE re-seeds the system row AND every org-scoped RS copy), the RC
+GST rides the P109 residual pool, and the standard method apportions
+the claim. The audit's own example, pinned by test:
+SR 5,500 + ES 4,500 + an RS service 5,000 → rate 70 % → **Box 7 =
+315** (never the raw 450). The self-charge Boxes 14/1/6 are
+unchanged. **Audit 2's H-02 / audit 1's L-02** — the FX-fallback
+disclosure: `gst.return.legacy_fallback_rows` (one additive column)
+— the count of unstamped rows read via the transaction-currency
+COALESCE fallback, computed by the engine, stored at compute, WARNed
+on the operator channel, surfaced in the detail serializer's
+apportionment block. Disclosure only; the arithmetic unchanged.
+Backend 1997 → **2009** (+12); vitest 920 and e2e 81 unchanged (zero
+web-source change). 35/117 UNCHANGED (one data-level UPDATE + one
+additive column). The plan:
+docs/REMEDIATION_PLAN_2026-12-07_P120.md · the session log:
+docs/session_262.md.
+
 ## [P119] — 2026-12-07 — The Statutory-Record DB-Immutability Layer + the Peppol-Identity Reconciliation + the Small-Fixes + the Docker Cloud-Ergonomics Batch
 
 **Schema [v1.2.20]** — audit 1's H-02 (the roadmap's #1 item): a

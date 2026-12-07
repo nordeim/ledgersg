@@ -9890,3 +9890,95 @@ central helper · M-05 the role-password hardening · the M-06/L-06
 doc archival · MFA/TOTP (long-term) · F-13 · the live Docker
 build-and-boot proof (daemon-equipped host) · the live InvoiceNow AP
 round-trip.
+
+---
+
+## Session 262 / P120 — the F5 statutory-correctness completion: the reverse-charge attribution + the FX-fallback disclosure
+
+**The task:** the standing template — refresh (pulled `4b54d6cb`: the
+session_262 log + the P119 summary), review the core docs + the session
+logs + the P119 plan + the worklog, confirm the stack (the workspace
+SURVIVED with its processes — the ninth consecutive session: PG 17,
+Redis, backend health 200, web 307, /tmp/backend.log 15 MB), reproduce
+the baselines, re-validate both audit reports against the v1.2.20
+tree, write + execute the P120 plan (TDD RED-first), the screenshots,
+the docs batch, the commit + the push.
+
+**The baselines (reproduced before any change):** backend 1997 (run 1,
+56.70s) · tsc 0 · mobile-nav **17/17 — the SIXTY-SIXTH consecutive
+verdict: NO TailwindCSS v4 bug**.
+
+**The register:** the audits' two remaining F5 statutory items —
+audit 1's H-01 (the RS reverse-charge over-claim: the seed carried
+is_claimable TRUE, so Box 7 claimed 100 % of RC input tax while
+reverse charge applies only to partially-exempt filers) and audit 2's
+H-02 / audit 1's L-02 (the silent FX fallback: unstamped rows read the
+transaction-currency COALESCE with no signal to the filer). The P109
+apportionment machinery was verified as the seam (the residual pool +
+the return-level standard method), and the RS surface confirmed
+SQL-only (the Python IRAS_TAX_CODES org-seed deliberately excludes
+RS).
+
+**The sprint (P120, TDD RED-first, +12 backend tests → 2009):** schema
+**v1.2.21** — (A) the RS reverse-charge attribution: the seed flips
+is_claimable FALSE (fail-closed — the audit's own fix wording) and the
+idempotent P120 UPDATE block re-seeds the system row AND every
+org-scoped RS copy (is_residual_input_tax TRUE); the RC input tax rides
+the P109 residual pool and the standard method apportions the claim —
+**the audit's own example pinned: SR 5,500 + ES 4,500 + an RS service
+5,000 → rate 70 % → Box 7 = 315, never the raw 450** (a partially-
+exempt filer no longer under-declares Box 8); the self-charge Boxes
+14/1/6 unchanged; the p106/GOLDEN suites hand-set their own RS flags
+and were verified unaffected (a seed-only fix — the engine already
+handled both shapes). (B) The FX-fallback disclosure:
+gst.return.legacy_fallback_rows (one additive column) — the count of
+unstored/unstamped rows read via the transaction-currency fallback,
+computed by the engine (a FILTER clause), stored at compute, WARNed on
+the operator channel, surfaced in the detail serializer's apportionment
+block — the silent FX-history misstatement risk is now a visible
+figure (disclosure only; the arithmetic unchanged).
+
+**The RED→GREEN cycle:** the RS suite 6-failed on the exact gaps
+(the v1.2.21 header, the seed shape, the missing P120 block, the live
+catalogue row, the audit's example, the fail-closed default); the FX
+suite 5-failed on the missing count surface; the GREEN path fixed two
+test-side names (the Box 14 field, the serializer block path) and
+three implementation seams (the int count's quantize exclusion, the
+module-level logging import, the logger call). The blast radius was
+exactly the seven derived-version pins + the §13 ladder gate — zero
+behavioral fallout.
+
+**The verification matrix (all green):** backend **2009 ×2** (50.17s /
+56.97s) · vitest **920/920** (zero web-source change) · tsc 0 ·
+eslint 0 errors · ruff **0 tree-wide** · mypy ratchet **695≤823** (no
+new finding on the sprint's lines — the per-file grep is clean) ·
+**e2e:full 81/81 ×2** (both first-run clean — the §7a log lesson
+applied) · rls_smoke **13/13 as ledgersg_app** · corpus gate 4/4
+(manifest 2009 / badge **3010**) · the Docker static gates · env sweep
+zero drift (no new Django settings) · mobile-nav **17/17 — the
+SIXTY-SEVENTH consecutive verdict: NO TailwindCSS v4 bug** ·
+screenshots **1200-1207 pixel-verified** (the canonical state
+confirmed: 12 documents) · the schema gates (v1.2.21 header +
+changelog + the §13 ladder rung; 35/117 unchanged — one data-level
+UPDATE + one additive column).
+
+**The docs batch:** the P120 plan
+(docs/REMEDIATION_PLAN_2026-12-07_P120.md); CHANGELOG.md; the manifest
++ the six surfaces (2009 / badge 3010); the README row (v0.8.5) + the
+badge + the heads (AGENTS + CLAUDE 2.117.0); DEPLOYMENT (the P120
+revision preamble + the §13 v1.2.21 rung); the API guide 3.54.0 (the
+apportionment block gains legacy_fallback_rows — no endpoint change);
+both posters; the sandbox skill's §8 numbers; the .env.example P120
+re-verification entry; this worklog entry + the session_262 log.
+
+**The forward register (P121 candidates):** the F5-panel UI note for
+the fallback count · the fallback-row exclusion/gating legs (data
+remediation) · H-04 (audit 2) the period-lock DB trigger (the P15
+item) · H-03 MFA/TOTP + step-up (the long-term register) · M-01 the
+tax-code catalogue parity (one source + the IRAS catalogue re-fetch)
+· M-03 the audit-coverage extension · M-04 the superadmin central
+helper · M-05 the role-password hardening · the stamp-before-status
+reorder (the §11e full-freeze enabler) · the M-06/L-06 doc archival ·
+H-05 the changed_fields window disclosure · audit-2 M-04/M-05/M-07 ·
+F-13 · the live Docker build proof (daemon-equipped host) · the live
+InvoiceNow AP round-trip · IRAS API filing.

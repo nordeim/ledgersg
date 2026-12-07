@@ -444,6 +444,10 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
                 (obj.apportioned_input_tax or Decimal("0")).quantize(Decimal("0.01"))
             ),
             "de_minimis_satisfied": obj.de_minimis_satisfied,
+            # P120 (audit 2 H-02): the FX-fallback disclosure — the
+            # filer sees when a period's figures ride legacy
+            # transaction-currency fallback rows
+            "legacy_fallback_rows": obj.legacy_fallback_rows,
         }
 
     def get_error_disclosure(self, obj: GSTReturn) -> dict | None:

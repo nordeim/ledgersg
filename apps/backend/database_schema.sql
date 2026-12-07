@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.20                                                      ║
+-- ║   Version:    1.2.21                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -822,6 +822,7 @@ CREATE TABLE gst.return (
     apportionment_rate              SMALLINT,                          -- The standard-method recovery rate: the WHOLE percent (IRAS para 7.2). NULL = no supplies, no basis (fail-closed)
     apportioned_input_tax           NUMERIC(19,4) NOT NULL DEFAULT 0,  -- residual × rate/100 — the claimable portion feeding Box 7
     de_minimis_satisfied            BOOLEAN NOT NULL DEFAULT FALSE,     -- The reg-28 flag (disclosure only)
+    legacy_fallback_rows           INTEGER NOT NULL DEFAULT 0,        -- P120: unstamped rows read via the transaction-currency fallback (disclosure only)
 
     -- STATUS & AUDIT
     status              VARCHAR(20) NOT NULL DEFAULT 'DRAFT'
@@ -3270,9 +3271,16 @@ INSERT INTO gst.tax_code (
      NULL, NULL, NULL,
      90),
 
-    -- Reverse Charge (imported services by RC businesses)
+    -- Reverse Charge (imported services by RC businesses). P120
+    -- (v1.2.21, audit 1 H-01): is_claimable FALSE — reverse charge
+    -- applies ONLY to businesses not entitled to full input-tax
+    -- recovery, so the RC input tax is NEVER claimable by code (the
+    -- fail-closed default); it rides the P109 residual pool (the
+    -- idempotent P120 block below sets is_residual_input_tax TRUE for
+    -- fresh installs) and the standard method apportions the claim.
+    -- The self-charge mechanics (Box 14 / Box 1 / Box 6) are unchanged.
     ('RS',   'Reverse Charge (9%)',                            0.0900,
-     TRUE, FALSE, TRUE, TRUE,
+     TRUE, FALSE, FALSE, TRUE,
      '2024-01-01', NULL,
      NULL, 5, 7,
      95);
@@ -3298,6 +3306,26 @@ INSERT INTO gst.tax_code (
      '2024-01-01', NULL,
      NULL, 5, 7,
      57);
+
+-- ── P120 (v1.2.21): the RS reverse-charge attribution — audit 1 H-01 ──
+-- Reverse charge applies ONLY to businesses not entitled to full
+-- input-tax recovery (a partially-exempt filer): the RC input tax is
+-- NEVER claimable by code (is_claimable FALSE, fail-closed — the
+-- audit's own fix wording: "default RC input tax to not claimable
+-- until attributed") and rides the P109 residual pool, apportioned at
+-- return compute by the standard method (gst.return.apportionment_rate:
+-- taxable/total supplies, the whole-percent rate). The self-charge
+-- mechanics (Box 14 the RC amount, Box 1 the deemed supply, Box 6 the
+-- output tax) are UNCHANGED. The seed above plants is_claimable FALSE
+-- for fresh installs; THIS block re-seeds the system row AND every
+-- org-scoped RS copy on existing hosts (a v1.2.20 host re-runs it via
+-- the §13 ladder rung in docs/DEPLOYMENT.md; the WHERE makes the
+-- second pass a no-op).
+UPDATE gst.tax_code
+   SET is_claimable = FALSE,
+       is_residual_input_tax = TRUE
+ WHERE code = 'RS'
+   AND (is_claimable = TRUE OR is_residual_input_tax = FALSE);
 
 -- ── SPECIAL: Non-Applicable (for non-GST-registered businesses) ──
 INSERT INTO gst.tax_code (
@@ -4841,6 +4869,8 @@ ALTER TABLE gst.return
     ADD COLUMN IF NOT EXISTS apportioned_input_tax NUMERIC(19,4) NOT NULL DEFAULT 0;
 ALTER TABLE gst.return
     ADD COLUMN IF NOT EXISTS de_minimis_satisfied BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE gst.return
+    ADD COLUMN IF NOT EXISTS legacy_fallback_rows INTEGER NOT NULL DEFAULT 0;  -- P120 (v1.2.21): audit 2's H-02 — the FX-fallback disclosure
 
 -- the whole-percent bound (a no-op re-add on hosts that already
 -- carry it from the CREATE TABLE; PostgreSQL has no
@@ -5376,6 +5406,44 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.21 (2026-12-07) — the P120 reverse-charge attribution (audit 1
+-- ---------------------------------------------------------------------------
+-- H-01, High, Verified): the RS code claimed 100 % of reverse-charge
+-- input tax in F5 Box 7, but reverse charge applies ONLY to businesses
+-- not entitled to full input-tax recovery — the full code-claim
+-- overstated Box 7 and understated Box 8 (net GST under-declared). The
+-- audit's fix, verbatim: "Default RC input tax to not claimable until
+-- attributed, and feed the residual part into the existing
+-- standard-method apportionment."
+--
+-- The fix (data-level, no DDL): the RS seed flips is_claimable FALSE
+-- (fail-closed) and the idempotent P120 UPDATE block re-seeds the
+-- system row AND every org-scoped RS copy (is_claimable FALSE +
+-- is_residual_input_tax TRUE) — the RC GST then rides the P109
+-- residual pool, apportioned at return compute by the standard method.
+-- The self-charge mechanics (Boxes 14/1/6) are UNCHANGED. The audit's
+-- own example, pinned by tests/gst/test_rc_apportionment_p120.py:
+-- SR 5,500 + ES 4,500 + an RS service 5,000 → rate 70 %, RC GST 450 →
+-- Box 6 = 945 incl. the self-charge, Box 7 = 315 (the apportioned
+-- claim — never the raw 450).
+--
+-- The sprint's second leg (audit 2's H-02 / audit 1's L-02): the
+-- FX-fallback disclosure — gst.return gains legacy_fallback_rows
+-- (INTEGER NOT NULL DEFAULT 0, the idempotent ALTER above): the count
+-- of contributing document lines whose base amount is missing while
+-- the line amount is non-zero (the exact rows the transaction-currency
+-- COALESCE fallback reads). get_f5_box_amounts returns the count,
+-- generate_f5 stores it and WARNs when it fires (the operator
+-- channel), and the detail serializer surfaces it — the silent
+-- FX-history misstatement risk becomes a visible figure. The fallback
+-- ARITHMETIC is unchanged (disclosure only; the exclusion/gating legs
+-- are registered forward).
+--
+-- **No table, no policy change: 35 domain objects / 117 policies
+-- UNCHANGED** (one data-level UPDATE + one additive column). A v1.2.20
+-- host re-runs the P120 UPDATE block + the ALTER (the §13 ladder row
+-- documents the step).
 
 -- v1.2.20 (2026-12-07) — the P119 statutory-record DB-immutability layer
 -- ---------------------------------------------------------------------------

@@ -6,7 +6,23 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-07, session 261 / P119)** carries the
+**This revision (2026-12-07, session 262 / P120)** carries the F5
+statutory-correctness completion (audit 1's H-01, the roadmap's top
+remaining item, schema **v1.2.21** — the reverse-charge attribution:
+the RS seed flips is_claimable FALSE + is_residual_input_tax TRUE via
+the idempotent P120 UPDATE [the system row + every org-scoped RS
+copy], so the RC input tax rides the P109 residual pool and the
+standard method apportions the claim — the audit's own example
+pinned: rate 70 % → Box 7 = 315, never the raw 450; the self-charge
+Boxes 14/1/6 unchanged; + audit 2's H-02: the FX-fallback disclosure
+— gst.return.legacy_fallback_rows, the count of unstamped rows read
+via the transaction-currency fallback, stored at compute + WARNed +
+surfaced by the detail serializer) on top of the P119 batch; the
+matrix: backend **2009 ×2** · vitest 920/920 · e2e:full **81/81 ×2**
+(both first-run clean — the §7a log lesson applied) · rls_smoke 13/13
+· ruff 0 · mypy 695≤823 · mobile-nav 17/17 (the SIXTY-SEVENTH
+consecutive verdict).
+**The prior revision (2026-12-07, session 261 / P119)** carries the
 statutory-record DB-immutability layer (audit 1's H-02, the roadmap's
 #1 item, schema **v1.2.20** — the §11e guards: a FILED/AMENDED
 gst.return row is DB-immutable except the amendment transition and
@@ -507,7 +523,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-07 P119): 1997 passed, 0 failed, 0 skipped
+# expected (post-2026-12-07 P120): 2009 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1871,6 +1887,27 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              code ship together], generate_f5's IGDS gate, the F7
 #              request path + the F8 final-return path + their
 #              disclosure blocks)
+#   v1.2.20  → apply v1.2.21 (P120 — the reverse-charge attribution
+#              [audit 1 H-01] + the FX-fallback disclosure [audit 2
+#              H-02]: re-run the idempotent P120 UPDATE block —
+#              UPDATE gst.tax_code SET is_claimable = FALSE,
+#              is_residual_input_tax = TRUE WHERE code = 'RS' AND
+#              (is_claimable = TRUE OR is_residual_input_tax = FALSE)
+#              — on BOTH databases [it re-seeds the system row AND
+#              every org-scoped RS copy: the RC input tax is NEVER
+#              claimable by code, it rides the P109 residual pool and
+#              the standard method apportions the claim; the
+#              self-charge Boxes 14/1/6 are UNCHANGED], then the
+#              single idempotent ALTER — ALTER TABLE gst.return ADD
+#              COLUMN IF NOT EXISTS legacy_fallback_rows INTEGER NOT
+#              NULL DEFAULT 0 [the count of unstamped rows read via
+#              the transaction-currency fallback, surfaced by the
+#              detail serializer; disclosure only]; ONE new column,
+#              NO new tables, NO new policies [35/117 unchanged];
+#              deploy the service layer with it: the engine's
+#              legacy_fallback_rows count + generate_f5's WARNING +
+#              the serializer field ship in the same release — schema
+#              + code together)
 #   v1.2.19  → apply v1.2.20 (P119 — the statutory-record
 #              DB-immutability layer, audit 1 H-02: re-run the §11e
 #              block [idempotent — CREATE OR REPLACE + DROP TRIGGER

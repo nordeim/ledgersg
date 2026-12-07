@@ -1,0 +1,307 @@
+"""P120 — the reverse-charge input-tax attribution (audit 1, H-01).
+
+The 2026-12-07 independent audit (finding H-01, High, Verified):
+the ``RS`` code claims 100 % of reverse-charge input tax in F5 Box 7.
+But reverse charge applies **only to businesses that are not entitled
+to full input-tax recovery** — a partially-exempt filer. The full
+code-claim overstates Box 7 and understates Box 8 (net GST
+under-declared). The audit's fix: "Default RC input tax to not
+claimable until attributed, and feed the residual part into the
+existing standard-method apportionment."
+
+This suite pins the attribution end to end (schema v1.2.21):
+
+- the SEED: ``RS`` carries ``is_claimable = FALSE`` (fail-closed) +
+  ``is_residual_input_tax = TRUE`` (the RC GST flows to the P109
+  residual pool), re-seeded by the idempotent P120 UPDATE block
+  (the system row AND every org-scoped RS copy);
+- the audit's own example, exactly constructible: SR sales 5,500 +
+  ES sales 4,500 + an RS purchase 5,000 → Box 1 = 10,500 (incl. the
+  5,000 deemed supply), Box 3 = 4,500, taxable = 10,500, total =
+  15,000 → **rate = 70 %**; RC GST 450 → Box 6 = 450, residual pool
+  = 450 → **Box 7 = 315** (the audit's own numbers);
+- the self-charge mechanics unchanged (Boxes 14/1/6);
+- the fully-taxable case: rate 100 % → the full 450 recovered
+  THROUGH the apportionment, never by code.
+"""
+
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from apps.core.models import GSTReturn, InvoiceLine, TaxCode
+from apps.gst.services import GSTCalculationService, GSTReturnService
+from tests.conftest import create_test_contact, create_test_invoice
+
+pytestmark = pytest.mark.django_db
+
+SCHEMA_FILE = Path(__file__).resolve().parents[2] / "database_schema.sql"
+
+
+def _schema_sql() -> str:
+    return SCHEMA_FILE.read_text(encoding="utf-8")
+
+
+def _hex() -> str:
+    import uuid
+
+    return uuid.uuid4().hex[:6]
+
+
+def _rs_code(org, **kwargs) -> TaxCode:
+    """The org-scoped RS mirror — created THE CATALOGUE'S OWN SHAPE
+    (the live system row copied at adoption, so the suite exercises the
+    seeded flags, not hand-set ones)."""
+    system = TaxCode.objects.filter(org=None, code="RS").order_by("-effective_from").first()
+    assert system is not None, (
+        "the system catalogue must carry the RS template row "
+        "(database_schema.sql's seed — orgs adopt it from there)"
+    )
+    return TaxCode.objects.create(
+        org=org,
+        code="RS",
+        name=system.name,
+        description=system.description,
+        rate=system.rate,
+        is_gst_charged=True,
+        is_input=system.is_input,
+        is_output=system.is_output,
+        is_claimable=system.is_claimable,
+        is_reverse_charge=system.is_reverse_charge,
+        is_residual_input_tax=system.is_residual_input_tax,
+        f5_supply_box=system.f5_supply_box,
+        f5_purchase_box=system.f5_purchase_box,
+        f5_tax_box=system.f5_tax_box,
+        is_active=True,
+        effective_from=date(2024, 1, 1),
+        **kwargs,
+    )
+
+
+def _line(org, doc, tax_code, account, amount, gst) -> InvoiceLine:
+    return InvoiceLine.objects.create(
+        org=org,
+        document=doc,
+        line_number=doc.lines.count() + 1,
+        description="P120 line",
+        account=account,
+        quantity=Decimal("1"),
+        unit_price=amount,
+        tax_code=tax_code,
+        tax_rate=tax_code.rate,
+        line_amount=amount,
+        gst_amount=gst,
+        total_amount=amount + gst,
+        base_line_amount=amount,
+        base_gst_amount=gst,
+    )
+
+
+def _sale(org, contact, tax_code, account, net, gst, issue=date(2024, 1, 15)):
+    doc = create_test_invoice(
+        org,
+        contact,
+        document_type="SALES_INVOICE",
+        issue_date=issue,
+        due_date=date(2024, 2, 15),
+        status="APPROVED",
+        total_excl=net,
+        gst_total=gst,
+        total_incl=net + gst,
+        document_number=f"INV-P120-{_hex()}",
+        currency="SGD",
+    )
+    _line(org, doc, tax_code, account, net, gst)
+    return doc
+
+
+def _purchase(org, contact, tax_code, account, net, gst, issue=date(2024, 1, 10)):
+    doc = create_test_invoice(
+        org,
+        contact,
+        document_type="PURCHASE_INVOICE",
+        issue_date=issue,
+        due_date=date(2024, 2, 10),
+        status="APPROVED",
+        total_excl=net,
+        gst_total=gst,
+        total_incl=net + gst,
+        document_number=f"PUR-P120-{_hex()}",
+        currency="SGD",
+    )
+    _line(org, doc, tax_code, account, net, gst)
+    return doc
+
+
+def _draft_return(org, start=date(2024, 1, 1), end=date(2024, 1, 31)) -> GSTReturn:
+    return GSTReturn.objects.create(
+        org=org,
+        return_type="F5",
+        period_start=start,
+        period_end=end,
+        filing_due_date=date(2024, 2, 29),
+        status="DRAFT",
+    )
+
+
+# ---------------------------------------------------------------------------
+# 1. the schema (v1.2.21) — the seed + the idempotent P120 block
+# ---------------------------------------------------------------------------
+
+
+class TestRCSchemaP120:
+    def test_the_schema_header_is_v1221(self):
+        import re
+
+        header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
+        assert header and header.group(1) == "1.2.21", (
+            "the header must carry the changelog's latest version (v1.2.21 — "
+            "the P120 reverse-charge attribution)"
+        )
+        assert "v1.2.21 (2026-12-07)" in _schema_sql(), "the changelog's newest row"
+
+    def test_the_rs_seed_is_non_claimable(self):
+        """The seed row itself: is_claimable FALSE (the audit's
+        fail-closed default)."""
+        assert "('RS',   'Reverse Charge (9%)'" in _schema_sql(), (
+            "the RS seed row must stay findable in the catalogue seed"
+        )
+        import re
+
+        m = re.search(
+            r"\('RS',\s+'Reverse Charge \(9%\)',\s*0\.0900,\s*"
+            r"(TRUE|FALSE),\s*(TRUE|FALSE),\s*(TRUE|FALSE),\s*(TRUE|FALSE),",
+            _schema_sql(),
+        )
+        assert m, "the RS seed row must carry the four boolean flags in order"
+        is_input, is_output, is_claimable, is_reverse_charge = m.groups()
+        assert is_claimable == "FALSE", (
+            "the RS seed must be non-claimable (audit 1 H-01: reverse charge "
+            "applies only to businesses not entitled to full input-tax "
+            "recovery — the claim is the standard method's, never the code's)"
+        )
+        assert is_reverse_charge == "TRUE", "the self-charge mechanics stay"
+
+    def test_the_idempotent_p120_update_block_ships(self):
+        """The upgrade path: the P120 UPDATE re-seeds the system row AND
+        every org-scoped RS copy (a v1.2.20 host re-runs it via the §13
+        ladder; the WHERE makes the second pass a no-op)."""
+        sql = _schema_sql()
+        assert "P120" in sql, "the P120 block must exist in the schema file"
+        assert (
+            "SET is_claimable = FALSE," in sql
+            and "is_residual_input_tax = TRUE" in sql
+        ), "the P120 UPDATE block flips both flags"
+        assert "WHERE code = 'RS'" in sql, (
+            "the UPDATE covers the system row and every org-scoped RS copy"
+        )
+
+
+# ---------------------------------------------------------------------------
+# 2. the attribution — the audit's own example, through the live catalogue
+# ---------------------------------------------------------------------------
+
+
+class TestRCApportionmentP120:
+    def test_the_audits_example_box7_is_315_at_70_percent(
+        self, test_organisation, test_accounts, test_tax_codes
+    ):
+        """H-01's own numbers: SR 5,500 + ES 4,500 + an RS service
+        5,000 → rate 70 %, RC GST 450 → Box 6 = 450, Box 7 = 315 (the
+        apportioned claim — never the raw 450)."""
+        org = test_organisation
+        contact = create_test_contact(org, is_customer=False)
+        rs = _rs_code(org)
+        _sale(org, contact, test_tax_codes["SR"], test_accounts["4000"],
+              Decimal("5500.00"), Decimal("495.00"))
+        _sale(org, contact, test_tax_codes["ES"], test_accounts["4000"],
+              Decimal("4500.00"), Decimal("0.00"))
+        _purchase(org, contact, rs, test_accounts["5000"],
+                  Decimal("5000.00"), Decimal("450.00"))
+        ret = _draft_return(org)
+        computed = GSTReturnService.generate_f5(
+            org_id=org.id, return_id=ret.id
+        )
+        assert computed.box1_std_rated_supplies == Decimal("10500.00"), (
+            "Box 1 carries the SR sales + the 5,000 deemed supply "
+            f"(got {computed.box1_std_rated_supplies})"
+        )
+        assert computed.box3_exempt_supplies == Decimal("4500.00")
+        assert computed.box14_reverse_charge_supplies == Decimal("5000.00")
+        assert computed.box6_output_tax == Decimal("450.00") + Decimal("495.00"), (
+            "Box 6 carries the SR output tax + the RC self-charge output tax"
+        )
+        assert computed.apportionment_rate == 70, (
+            f"the standard-method rate (10500/15000) — got {computed.apportionment_rate}"
+        )
+        assert computed.residual_input_tax == Decimal("450.00"), (
+            "the RC GST rides the residual pool"
+        )
+        assert computed.box7_input_tax_claimable == Decimal("315.00"), (
+            "H-01: Box 7 carries the APPORTIONED RC input tax (70% of 450), "
+            "never the full code-claim (the audit's under-declared Box 8 "
+            "hazard) — got "
+            f"{computed.box7_input_tax_claimable}"
+        )
+        assert computed.box8_net_gst == (Decimal("495.00") + Decimal("450.00")) - Decimal("315.00")
+
+    def test_the_fail_closed_default_excludes_rc_input_tax(
+        self, test_organisation, test_accounts, test_tax_codes
+    ):
+        """The audit's fix wording: 'default RC input tax to not
+        claimable until attributed'. The raw compute (no apportionment
+        context) never claims the RC GST by code — a fully-taxable
+        fixture shows the pool, not a raw Box 7 claim."""
+        org = test_organisation
+        contact = create_test_contact(org, is_customer=False)
+        rs = _rs_code(org)
+        _sale(org, contact, test_tax_codes["SR"], test_accounts["4000"],
+              Decimal("10000.00"), Decimal("900.00"))
+        _purchase(org, contact, rs, test_accounts["5000"],
+                  Decimal("5000.00"), Decimal("450.00"))
+        boxes = GSTCalculationService.get_f5_box_amounts(
+            org_id=org.id, period_start="2024-01-01", period_end="2024-01-31"
+        )
+        assert boxes["residual_input_tax"] == "450.00", (
+            "the RC GST rides the P109 residual pool"
+        )
+        assert boxes["box14"] == "5000.00", "Box 14 unchanged"
+        assert boxes["box6"] == "1350.00", "the self-charge output tax stays"
+
+    def test_a_fully_taxable_filer_recovers_through_the_apportionment(
+        self, test_organisation, test_accounts, test_tax_codes
+    ):
+        """The 100 % recovery case: rate 100 % → the full 450 recovered
+        THROUGH the standard method, never by code (the engine's raw
+        Box 7 stays empty)."""
+        org = test_organisation
+        contact = create_test_contact(org, is_customer=False)
+        rs = _rs_code(org)
+        _sale(org, contact, test_tax_codes["SR"], test_accounts["4000"],
+              Decimal("10000.00"), Decimal("900.00"))
+        _purchase(org, contact, rs, test_accounts["5000"],
+                  Decimal("5000.00"), Decimal("450.00"))
+        ret = _draft_return(org)
+        computed = GSTReturnService.generate_f5(
+            org_id=org.id, return_id=ret.id
+        )
+        assert computed.apportionment_rate == 100
+        assert computed.box7_input_tax_claimable == Decimal("450.00"), (
+            "the fully-taxable case: the apportionment recovers the full "
+            "RC input tax (rate 100%) — the code never claims it"
+        )
+
+    def test_the_system_catalogue_rs_row_is_the_attribution_shape(self):
+        """The live catalogue itself (the row orgs adopt): the P120
+        block re-seeds it — the engine test above exercises a COPY of
+        this row, this pin names the source."""
+        system = TaxCode.objects.filter(org=None, code="RS").first()
+        assert system is not None
+        assert system.is_claimable is False, (
+            "the system RS row must be non-claimable (v1.2.21)"
+        )
+        assert system.is_residual_input_tax is True, (
+            "the system RS row must feed the residual pool"
+        )

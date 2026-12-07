@@ -246,10 +246,11 @@ class TestSchemaP109:
         # P110 in-step: v1.2.17 -> v1.2.18 (the fresh-boot ordering fix —
         # the derived-version doctrine). P111 in-step: v1.2.18 ->
         # v1.2.19. P119 in-step: v1.2.19 -> v1.2.20 (the statutory-record
-        # immutability layer).
+        # immutability layer). P120 in-step: v1.2.20 -> v1.2.21 (the
+        # reverse-charge attribution).
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
-        assert header and header.group(1) == "1.2.20", (
-            "the header must carry the changelog's latest version (v1.2.20)"
+        assert header and header.group(1) == "1.2.21", (
+            "the header must carry the changelog's latest version (v1.2.21)"
         )
 
     def test_the_changelog_carries_the_v1217_row(self):
