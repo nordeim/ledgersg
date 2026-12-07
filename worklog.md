@@ -1,5 +1,89 @@
 # LedgerSG — Worklog
 
+## 2026-12-07 — Session 258 / P117 — The Token-Theft Runbook + the Honest Blast-Radius Mandate
+
+**The environment (the survived-workspace shape, seven sessions
+running):** the sandbox kept the full tree + PG + Redis + the venv +
+node_modules AND the running processes. HEAD `983543c6` = P116
+complete + the session-257 log; this session is the next standing
+sprint (258 / P117). Baselines reproduced BEFORE any change: pytest
+**1943 ×2** (55.10s / 48.05s) · vitest **920/920** · tsc 0 ·
+mobile-nav **17/17 — the 60th consecutive verdict: NO TailwindCSS v4
+bug** · the stack live (test DB 37 domain tables).
+
+**The register (audit 2's M-03 — "access token in JS memory
+(15-min XSS window) — scope the mandate"; the remedy: "Reword
+mandate; add token-theft runbook; keep enforced CSP"):**
+re-validated leg by leg — the CSP leg was already enforced and
+pinned (P97/A15 + the P106 hardening); the Trusted-Types sub-leg is
+conditional on an HTML rendering surface that does not exist (zero
+dangerouslySetInnerHTML — the audit's own static verification); the
+TWO REAL LEGS were the doc gaps: (1) no surface stated the honest
+blast radius (the docs stated the DESIGN — in-memory only, never
+storage — but never what each artifact's theft actually grants);
+(2) no token-theft runbook existed, despite the P105
+session-revocation surface it needs being fully built.
+
+**The neighboring findings re-validated and confirmed CLOSED:** M-08
+in full (the prescribed-period offset + the F7 request path + the F8
+final-return + the IGDS Box 18-21 gating — all four legs verified in
+code, P111/A-D). The non-executable forward items (the live Docker
+build proof — no daemon; the PINT-SG artefacts + the IRAS API
+filing — external) stay registered; M-06 (the doc corpus) stays
+open as the deliberate multi-sprint surface.
+
+**P117 (TDD RED-first — 9 pins):** docs/TOKEN_THEFT_RUNBOOK.md (the
+triage table [which artifact × the blast radius × the immediate
+action: the ≤15-minute in-memory access window vs the 7-day
+revocable refresh session], the response ladder wired to the LIVE
+P105 endpoints [GET /api/v1/auth/sessions/ · POST
+/api/v1/auth/sessions/<jti>/ · POST /api/v1/auth/logout/ — revokes
+every outstanding token · the password-change revocation], the
+detection surfaces [the audit event log, the sessions console, the
+CSP report sink], the tripwires [the Trusted-Types/DOMPurify
+condition, the storage invariant, the rotation invariant]); the
+mandate reword (the zero-JWT-exposure mandate is zero exposure AT
+REST — the README claim site + the Architecture doc state the honest
+refresh-vs-access blast radius with the runbook link); the 9-pin
+doc-truth suite (test_token_theft_runbook_p117.py) pinning the
+runbook's endpoints against the urlconf (drift-proof) + the claim
+sites' 'at rest' scope + the runbook link. The runbook's endpoints
+live-verified against the running backend (the sessions list 200 +
+the logout 200).
+
+**The honest OOM incident recount:** five consecutive e2e:full runs
+printed 80/81 with ONE DIFFERENT late-suite test killed at 0ms each
+time (`worker process exited unexpectedly (signal=SIGKILL)`) —
+dmesg showed the host OOM killer firing at a ~1.9 GB chromium
+MainThread. Root cause: MY OWN unrotated /tmp/backend.log — 150 MB
+accumulated over the seven survived sessions; the password-reset
+spec's readBackendLog does readFileSync + two .replace() passes
+(≈450 MB of transient strings per call, ×3 calls per test). The fix
+was operational: `truncate -s 0 /tmp/backend.log` (the live writer
+keeps its fd) — then e2e:full was **81/81 ×2**. Not a code
+regression; the OOM lesson is recorded in the sandbox skill's new
+§7a so the next session checks the log FIRST when a worker dies at
+SIGKILL.
+
+**The gate (POST-change):** backend **1952 ×2** (51.97s / 50.77s) ·
+vitest **920/920** · tsc 0 · ruff 0 · mypy 690≤823 · **e2e:full
+81/81 ×2** (after the OOM root-cause) · rls_smoke 13/13 · the
+corpus gate 4/4 (manifest 1943 → **1952**, badge 2944 → **2953**,
+six surfaces) · the Docker static gates + the edited suites 51/51 ·
+the env sweep zero drift · mobile-nav 17/17 re-verified post-change
+(the 61st verdict) · the screenshots **1168-1175 pixel-verified**.
+
+**The docs batch:** the P117 plan; the corpus manifest + six
+surfaces; the README/AGENTS/CLAUDE status heads (CLAUDE 2.114.0) +
+the README row (v0.8.2, 1952) + the README security table's M-03
+row; the DEPLOYMENT revision preamble; the API guide 3.51.0 (a
+docs-truth sprint — ZERO consumer-visible API change); both posters
+(ds1: the P117 history line + the 1952 stat; qw4: the 2953/P117
+counter + the 117-sprint counter); the sandbox skill's §8 numbers +
+the NEW §7a (the e2e OOM lesson); the root .env.example's P117
+re-verification entry (zero Django-settings drift).
+
+
 ## 2026-12-07 — Session 256 / P116 — The CI Test-Evidence Artifact
 
 **The environment (the survived-workspace shape, six sessions
