@@ -52,6 +52,7 @@ The P110 fixes this gate pins:
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2]
@@ -306,7 +307,10 @@ class TestHealthCheckParityP110:
         """The self-test walks the env-driven pair: a renamed test
         database is probed by NAME, not the hardcoded default."""
         proc = subprocess.run(  # noqa: S603 — the repo's own file, trusted
-            [str(BACKEND / ".venv" / "bin" / "python"), str(HEALTH_CHECK), "--self-test"],
+            # P115/L-06: spawn through the interpreter already
+            # running the suite (the .venv-layout assumption was
+            # the non-hermetic seam).
+            [sys.executable, str(HEALTH_CHECK), "--self-test"],
             capture_output=True,
             text=True,
             timeout=60,

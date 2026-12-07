@@ -1,5 +1,66 @@
 # LedgerSG — Worklog
 
+## 2026-12-07 — Session 254 / P115 — The Hermetic Test Posture
+
+**The environment (the survived-workspace shape, five sessions
+running):** the sandbox kept the full tree + PG + Redis + the venv +
+node_modules AND the running processes. HEAD `9ef816b1` = P114
+complete + the session-253 log; this session is the next standing
+sprint (254 / P115). Baselines reproduced BEFORE any change: pytest
+**1927 ×2** (54.72s / 48.39s) · vitest **920/920** · tsc 0 ·
+mobile-nav **17/17 — the 56th consecutive verdict: NO TailwindCSS v4
+bug** · the stack live (test DB 37 domain tables).
+
+**The register (audit 1's L-06 — "Test suite is not hermetic: 4
+tests hard-code apps/backend/.venv/bin/python; 21 require a live
+Redis; PDF tests require system Pango; fresh-clone pytest produced
+38 failures"; the remedy: "skip-with-reason when the interpreter/
+service is absent, or document prerequisites in TESTING.md")**:
+re-validated leg by leg — the Redis leg is ALREADY the P66 guard
+(`_redis_cache_available()` + the documented skip-reason in
+test_rate_limiting.py); the Pango leg is ALREADY mocked at the seam
+(the definitive cross-check: every `generate_pdf` caller patches
+`render_to_string`; no test in the tree reaches
+`HTML().write_pdf()`); the REAL remaining gaps: the venv-python
+spawn sites + TESTING.md's stale prerequisites (docker-compose db
+only — no Redis, no native-PG path, no degradation contracts).
+
+**P115 (TDD RED-first — 8 pins):** the five `.venv/bin/python`
+spawn expressions across the four docker-stack suites
+(p93/p94/p98/p110 — the RED run's drift-breaker caught p98's TWO
+extra sites the plan's inventory missed; the audit's "4 tests" was
+exact) replaced with `sys.executable` (the interpreter already
+running the suite — any venv name, a system or a container Python
+works; the fresh-clone FileNotFoundError seam is gone); TESTING.md's
+prerequisites truth-up (Redis's run-vs-skip doctrine, the native-PG
+path via docs/setup_pg_z.sh, the no-Pango note, the --self-test
+exit-2 SKIP contract); the doc-truth + drift-breaker pin suite
+(tests/security/test_hermetic_posture_p115.py — the P102
+doc-truth precedent: the spawn-expression grep, the P66-guard pin,
+the Pango-seam pin, the TESTING.md pins, the live
+sys.executable --self-test proof).
+
+**The gate (POST-change):** backend **1935 ×4** (45.66s / 46.08s /
+47.20s / 45.89s — run 1's single transient never reproduced across
+four clean full runs) · vitest **920/920** · tsc 0 · ruff 0 · mypy
+690≤823 · **e2e:full 81/81** (4.9m) · rls_smoke 13/13 · the corpus
+gate 4/4 (manifest 1927 → **1935**, badge 2928 → **2936**, six
+surfaces) · the Docker static gates + the edited suites 51/51 · the
+env sweep zero drift · mobile-nav 17/17 re-verified post-change
+(the 57th verdict) · the screenshots **1136-1143 pixel-verified**.
+
+**The docs batch:** the P115 plan (with the honest p98 correction);
+the corpus manifest + six surfaces; the README/AGENTS/CLAUDE status
+heads (CLAUDE 2.112.0) + the README row (v0.8.0, 1935); the
+DEPLOYMENT revision preamble; the API guide 3.49.0 (a
+test-infrastructure sprint — ZERO consumer-visible API change);
+both posters (ds1: the P115 history line + the 1935 stat; qw4: the
+2936/P115 counter + the 115-sprint counter); the sandbox skill's §8
+numbers; the root .env.example's P115 re-verification entry (zero
+Django-settings drift); TESTING.md itself (the sprint's own
+deliverable).
+
+
 ## 2026-12-07 — Session 252 / P114 — The PDPA Erasure Fail-Closed Gate
 
 **The environment (the survived-workspace shape, four sessions

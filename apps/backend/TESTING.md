@@ -37,15 +37,46 @@ tests/
 
 ### Prerequisites
 
-1. Database running:
+The suite is hermetic-by-design (P115/L-06): every helper is
+spawned through `sys.executable` — the interpreter already running
+the suite — so ANY virtualenv name, a system Python, or a
+container Python works identically. What the suite needs:
+
+1. **PostgreSQL** — either shape:
+   - the native rootless path (the sandbox shape the suite runs
+     in CI): `docs/setup_pg_z.sh` creates PG 17 + both databases
+     (`ledgersg_dev`, `test_ledgersg_dev`) with the `ledgersg`
+     owner and the `ledgersg_app` RLS role;
+   - or docker-compose: `docker-compose up -d db`.
+   The test database is (re)created by the e2e globalSetup or
+   `manage.py migrate` — never needed by hand.
+
+2. **Redis** — REQUIRED for the 11 rate-limit tests to RUN
+   (`tests/security/test_rate_limiting.py`); without a reachable
+   Redis they **skip with the documented reason** ("Redis
+   unreachable — the rate-limit counters need the cache backend",
+   the P66 guard) — a skip is designed behavior, never a failure.
+   The full-environment doctrine is ZERO skips: run Redis for the
+   complete matrix.
+
+3. **Virtual environment** (any name — see the hermeticity note
+   above):
 ```bash
-docker-compose up -d db
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
 ```
 
-2. Virtual environment activated:
-```bash
-source .venv/bin/activate
-```
+4. **No system Pango needed** — every PDF assertion mocks at the
+   `render_to_string` seam; no test in the tree reaches
+   WeasyPrint's `HTML().write_pdf()` layer (pinned by
+   `tests/security/test_hermetic_posture_p115.py`).
+
+5. **The health check's degradation contract** — the Docker-stack
+   tests spawn `tests/check_docker_health.py --self-test` (pure
+   logic, exit 0 everywhere); WITHOUT a Docker daemon the full
+   check exits **2 (SKIP) — never a traceback**. A skip is the
+   contract, not breakage.
 
 ### Run All Tests
 

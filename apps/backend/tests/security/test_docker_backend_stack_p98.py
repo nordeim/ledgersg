@@ -33,6 +33,7 @@ Docker-equipped host).
 
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2]
@@ -164,7 +165,10 @@ class TestDockerBackendStackP98:
         assert "ledgersg_dev" in text and "test_ledgersg_dev" in text
         proc = subprocess.run(  # noqa: S603 — the repo's own file, trusted
             [
-                str(BACKEND / ".venv" / "bin" / "python"),
+                # P115/L-06: spawn through the interpreter already
+                # running the suite (the .venv-layout assumption was
+                # the non-hermetic seam).
+                sys.executable,
                 str(HEALTH_CHECK),
                 "--self-test",
             ],
@@ -184,7 +188,10 @@ class TestDockerBackendStackP98:
         → the designed SKIP (exit 2), never a traceback."""
         proc = subprocess.run(  # noqa: S603 — the repo's own file, trusted
             [
-                str(BACKEND / ".venv" / "bin" / "python"),
+                # P115/L-06: spawn through the interpreter already
+                # running the suite (the .venv-layout assumption was
+                # the non-hermetic seam).
+                sys.executable,
                 str(HEALTH_CHECK),
             ],
             capture_output=True,

@@ -6,7 +6,15 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-07, session 252 / P114)** carries the PDPA
+**This revision (2026-12-07, session 254 / P115)** carries the
+hermetic test posture (L-06: every test helper spawned via
+sys.executable — the five .venv/bin/python spawn expressions
+across the four docker-stack suites replaced; TESTING.md's
+prerequisites truth-up; the doc-truth pin suite; NO schema change
+— v1.2.19 stands) on top of the P114 batch; the matrix: backend
+**1935 ×4** · vitest 920/920 · e2e:full **81/81** · mobile-nav
+17/17 (the FIFTY-SEVENTH consecutive verdict).
+**The prior revision (2026-12-07, session 252 / P114)** carries the PDPA
 erasure fail-closed gate (R2-M-04: the erase endpoint's mode=delete
 hard-erase request — 409 + retention_until while the IRAS floor
 applies, the past-floor hard delete with the DELETE audit row as the
@@ -458,7 +466,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-07 P114): 1927 passed, 0 failed, 0 skipped
+# expected (post-2026-12-07 P115): 1935 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip

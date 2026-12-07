@@ -1,27 +1,26 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.111.0
+> **Version**: 2.112.0
 > **Last Updated**: 2026-12-07
-> **Status**: P114 Remediated 🟢 (the P114 headline — THE PDPA
-ERASURE FAIL-CLOSED GATE [R2-M-04, the audit's exact remedy: "409 +
-retention-until date on blocked erase; anonymise-in-place
-alternative; RED-first tests"]: the erase endpoint's two modes —
-mode=anonymise (the default, the P102 behavior byte-identical, now
-also reporting retention_until) + mode=delete (the hard-erase
-request: the IRAS floor EVALUATED, not assumed — any anchored
-document still inside "5 years after the year of transaction"
-[the matrix's own rule; tax_point_date the P108 basis] blocks with
-409 + retention_until + blocked_by; the payment-allocation RESTRICT
-hazard mapped to the same 409 with the allocation count; only a
-fully past-floor contact is hard-deleted — documents CASCADE their
-lines, journal entries survive via SET_NULL, the DELETE audit row
-[the constraint's own vocabulary] rides the still-live contact per
-the P96 live-row doctrine and survives as the evidence trail; the
-transmission-log document FK is ON DELETE CASCADE at the DB level —
-the plan's "survives" premise corrected against pg_constraint, the
-DB's own semantics pinned honestly]; backend **1927** ×2 · vitest
-920 · e2e:full 81/81]. Prior — the P113 headline — THE REPO-WIDE
+> **Status**: P115 Remediated 🟢 (the P115 headline — THE
+HERMETIC TEST POSTURE [L-06, the audit's own remedy: "skip-with-
+reason when the interpreter/service is absent, or document
+prerequisites in TESTING.md"]: every test helper now spawns via
+sys.executable — the FIVE .venv/bin/python spawn expressions
+across the four docker-stack suites (p93/p94/p98/p110) replaced,
+so any venv name, a system or a container Python works
+identically [the fresh-clone FileNotFoundError seam is gone];
+TESTING.md's prerequisites truth-up — Redis's run-vs-skip
+doctrine [the P66 guard's documented reason], the native-PG path
+[docs/setup_pg_z.sh] alongside docker-compose, the no-Pango note
+[every PDF test mocks at the render_to_string seam — no test
+reaches HTML().write_pdf(), pinned], the --self-test exit-2
+degradation contract [a skip is the contract, never a traceback];
+the doc-truth + drift-breaker pin suite [8 tests,
+test_hermetic_posture_p115.py — the P102 doc-truth precedent];
+backend **1935** ×4 · vitest 920 · e2e:full 81/81]. Prior — the
+P114 headline — THE PDPA — the P113 headline — THE REPO-WIDE
 QUERY BUDGET [R2-L-02, the audit's own remedy: "top-10
 endpoint query-count smoke in CI with ratcheting budgets"]:
 tests/performance/test_top_endpoint_query_budgets_p113.py — the

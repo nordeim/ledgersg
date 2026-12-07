@@ -2,9 +2,22 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-07 — P114 remediated; see the sprint-patterns
+Current Status (2026-12-07 — P115 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P114 was THE PDPA ERASURE FAIL-CLOSED
+table for the live numbers. P115 was THE HERMETIC TEST POSTURE
+[L-06, the audit's own remedy — "skip-with-reason when the
+interpreter/service is absent, or document prerequisites in
+TESTING.md"]: every test helper now spawns via sys.executable —
+the five .venv/bin/python spawn expressions across the four
+docker-stack suites (p93/p94/p98/p110) replaced (any venv name,
+a system or a container Python works; the fresh-clone
+FileNotFoundError seam is gone); TESTING.md's prerequisites
+truth-up (Redis's run-vs-skip doctrine, the native-PG path, the
+no-Pango note, the --self-test exit-2 contract); 8 RED-first
+pin tests (tests/security/test_hermetic_posture_p115.py);
+backend 1935 x4 · vitest 920 · e2e:full 81/81 · mobile-nav 17/17
+— the FIFTY-SEVENTH consecutive sprint, no TailwindCSS v4 bug.
+P114 was THE PDPA ERASURE FAIL-CLOSED
 GATE [R2-M-04, the audit's exact remedy — "409 + retention-until
 date on blocked erase; anonymise-in-place alternative; RED-first
 tests"]: the erase endpoint's mode=delete hard-erase request

@@ -20,6 +20,7 @@ against a fake docker client, runnable — and asserted here — everywhere.
 
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2]
@@ -161,7 +162,11 @@ class TestDockerBackendStackP93:
         assert HEALTH_CHECK.exists()
         proc = subprocess.run(  # noqa: S603 — the repo's own files, trusted
             [
-                str(BACKEND / ".venv" / "bin" / "python"),
+                # P115/L-06: spawn through the interpreter already
+                # running the suite — any venv name, a system or a
+                # container Python all work (the .venv-layout
+                # assumption was the non-hermetic seam).
+                sys.executable,
                 str(HEALTH_CHECK),
                 "--self-test",
             ],
