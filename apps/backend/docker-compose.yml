@@ -40,11 +40,12 @@ services:
       POSTGRES_DB: ledgersg_dev
       POSTGRES_USER: ledgersg
       POSTGRES_PASSWORD: ${LEDGERSG_DOCKER_DB_PASSWORD:?set LEDGERSG_DOCKER_DB_PASSWORD (the superuser bootstrap password; the orchestrator's `up` generates one into .docker.env)}
-      # P95/A05: the serving role's password, consumed by
-      # docker-initdb/03-app-role.sh on first boot (cluster-wide —
-      # both databases; default keeps the schema's documented parity
-      # password so the 13 RLS tests connect unchanged).
-      POSTGRES_APP_PASSWORD: ${LEDGERSG_DOCKER_APP_PASSWORD:-CHANGE_ME_IN_PRODUCTION}
+      # P122/M-05 (audit 1): REQUIRED — the DB side must not fall back
+      # to the published placeholder while the API side (:? above)
+      # requires the real one. The orchestrator's `up` mints a random
+      # into .docker.env; docker-initdb/03-app-role.sh consumes it on
+      # first boot (cluster-wide — both databases).
+      POSTGRES_APP_PASSWORD: ${LEDGERSG_DOCKER_APP_PASSWORD:?set LEDGERSG_DOCKER_APP_PASSWORD (the ledgersg_app serving password; the orchestrator's `up` mints one into .docker.env)}
     # P95/A05 + P119: infrastructure ports bind loopback ONLY by default —
     # the database is host-local plumbing, not a served surface (the P94
     # shape exposed 5432 on every interface). A cloud host whose AI

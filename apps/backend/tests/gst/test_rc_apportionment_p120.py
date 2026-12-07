@@ -156,12 +156,14 @@ class TestRCSchemaP120:
         import re
 
         # P121 in-step: v1.2.21 -> v1.2.22 (the period-lock DB trigger).
+        # P122 in-step: v1.2.22 -> v1.2.23 (the known-role-password
+        # hardening — §15 NOLOGIN + the psql bootstrap seam).
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
-        assert header and header.group(1) == "1.2.22", (
+        assert header and header.group(1) == "1.2.23", (
             "the header must carry the changelog's latest version (v1.2.22 — "
             "the P121 period-lock DB trigger)"
         )
-        assert "v1.2.22 (2026-12-07)" in _schema_sql(), "the changelog's newest row"
+        assert "v1.2.23 (2026-12-07)" in _schema_sql(), "the changelog's newest row"
 
     def test_the_rs_seed_is_non_claimable(self):
         """The seed row itself: is_claimable FALSE (the audit's

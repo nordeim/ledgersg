@@ -6,6 +6,34 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P122] — 2026-12-07 — The Known Database-Role Password (Audit 1's M-05)
+
+**Schema [v1.2.23]** — audit 1's M-05: "Known database-role password
+shipped in the schema and compose defaults … A deployment that loads
+the schema without rotating leaves the roles reachable by anyone who
+can reach port 5432." All four legs, TDD RED-first (+12 backend tests,
+2019 → **2031**): the §15 roles are created **NOLOGIN** — the
+placeholder string is GONE from the schema file — and the passwords
+arrive ONLY from the bootstrap seam (psql meta-variables:
+`--set=app_password=…` / `--set=owner_password=…`; the Docker path:
+`docker-initdb/03-app-role.sh` from the required
+`POSTGRES_APP_PASSWORD`): absent variables leave the roles NOLOGIN —
+the deployment is unreachable (fail-closed), never open with a known
+password. `docker-compose.yml`'s POSTGRES_APP_PASSWORD is
+`:?`-required (the DB side no longer falls back to the published one
+while the API side requires the real one — the audit's exact drift).
+The orchestrator (`backend_api_service_docker.sh`) mints a RANDOM app
+password into `.docker.env` (the same /dev/urandom recipe as the other
+secrets). And the **`ledgersg.E096` production boot guard** (the E095
+precedent): a login probe with the placeholder as the configured
+serving role — PostgreSQL cannot verify a SCRAM verifier in SQL
+(`pg_authid` is superuser-only), so ATTEMPTING the known password IS
+the check; a successful probe fails the boot. The DEV-PARITY sandbox
+convention (the seven RLS/audit test files' connects + the P80 runbook
+line) is intentional and gated — unchanged. 35/117 UNCHANGED (role DDL
+only). The plan: docs/REMEDIATION_PLAN_2026-12-07_P122.md · the
+session log: docs/session_264.md.
+
 ## [P121] — 2026-12-07 — The Period-Lock DB Trigger (Audit 2's H-04, the Registered P15 Hardening Item)
 
 **Schema [v1.2.22]** — audit 2's H-04: "The GST period lock is

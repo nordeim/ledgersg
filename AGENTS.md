@@ -2,9 +2,26 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-07 — P121 remediated; see the sprint-patterns
+Current Status (2026-12-07 — P122 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P121 was THE PERIOD-LOCK DB TRIGGER
+table for the live numbers. P122 was THE KNOWN-ROLE-PASSWORD
+HARDENING [audit 1's M-05, schema v1.2.23: the §15 roles are created
+NOLOGIN — the published placeholder is GONE from the schema file —
+and the passwords arrive ONLY from the bootstrap seam (psql
+--set=app_password=…; docker-initdb/03-app-role.sh from the required
+POSTGRES_APP_PASSWORD): absent variables leave the roles NOLOGIN
+(fail-closed); docker-compose.yml's POSTGRES_APP_PASSWORD is
+:?-required; the orchestrator mints a RANDOM app password into
+.docker.env; and the ledgersg.E096 production boot guard (the E095
+precedent) refuses to serve when the placeholder still authenticates
+— a login probe is the operational test of 'rolpassword matches the
+placeholder' (pg_authid is superuser-only); the dev-parity sandbox
+convention is documented and gated (P80), unchanged]; backend 2031
+x2 · vitest 920 · e2e:full 81/81 x2 (both first-run clean — the §7a
+log lesson applied) · rls_smoke 13/13 · ruff 0 · mypy 695<=823
+(zero findings on the sprint's lines) · mobile-nav 17/17 — the
+SEVENTY-FIRST consecutive sprint, no TailwindCSS v4 bug.
+P121 was THE PERIOD-LOCK DB TRIGGER
 [audit 2's H-04, the registered P15 hardening item, schema v1.2.22:
 the §11f storage backstop — core.enforce_gst_period_lock() + two
 trigger attachments (journal.line BEFORE INSERT OR UPDATE; journal.entry

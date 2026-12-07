@@ -10071,3 +10071,95 @@ M-06/L-06 doc archival · H-05 the changed_fields window disclosure ·
 audit-2 M-04/M-05/M-07 · F-13 · the live Docker build proof
 (daemon-equipped host) · the live InvoiceNow AP round-trip · IRAS API
 filing.
+
+---
+
+## Session 264 / P122 — the known database-role password (audit 1's M-05)
+
+**The task:** the standing template — refresh (pulled `0815fe6d`: the
+session_264 log + the P121 summary), review the core docs + the session
+logs + the P121 plan + the worklog, confirm the stack (the workspace
+SURVIVED with its processes — the eleventh consecutive session),
+reproduce the baselines, re-validate the audits against the v1.2.22
+tree, write + execute the P122 plan (TDD RED-first), the screenshots,
+the docs batch, the commit + the push.
+
+**The baselines (reproduced before any change):** backend 2019 (run 1,
+59.69s) · tsc 0 · mobile-nav **17/17 — the SEVENTIETH consecutive
+verdict: NO TailwindCSS v4 bug**.
+
+**The register:** audit 1's M-05 (Medium) — the known database-role
+password ships in the schema §15 (both roles created `WITH LOGIN
+PASSWORD 'CHANGE_ME_IN_PRODUCTION'`), the compose default
+(`POSTGRES_APP_PASSWORD: ${…:-CHANGE_ME_IN_PRODUCTION}` — the API side
+`:?`-required, the DB side falling back: the audit's exact drift), the
+orchestrator's mint (it WRITES the placeholder into `.docker.env`),
+and no known-password boot guard (E095 checks only the superuser
+shape). The sandbox honesty note: this dev environment's own
+`ledgersg_app` runs on the placeholder — the seven RLS/audit test
+files connect with it and the P80 runbook gate pins the convention
+line (the documented DEV parity, intentional and gated — it stays).
+
+**The sprint (P122, TDD RED-first, +12 backend tests → 2031):** schema
+**v1.2.23** — (1) §15 creates both roles **NOLOGIN** (the placeholder
+string GONE from the schema file) + the psql bootstrap seam
+(`\if :{?owner_password}` / `\if :{?app_password}` → `ALTER ROLE …
+WITH LOGIN PASSWORD :'…'`): absent variables leave the roles NOLOGIN —
+fail-closed; (2) the compose line is `:?`-required; (3) the
+orchestrator mints a RANDOM app password (the /dev/urandom recipe);
+(4) the **`ledgersg.E096` production boot guard** (the E095 precedent):
+a login probe with the placeholder as the configured serving role —
+PostgreSQL cannot verify a SCRAM verifier in SQL (`pg_authid` is
+superuser-only), so ATTEMPTING the known password IS the check; a
+successful probe fails the boot. Existing deployments are untouched
+(IF NOT EXISTS skips; no forced rotation — E096 catches an unrotated
+production).
+
+**The RED→GREEN cycle:** the RED suite failed on exactly the audit's
+gaps (the placeholder still in the schema, the LOGIN+password
+creation, the absent seam, the v1.2.23 header, the compose fallback,
+the placeholder mint, the absent guard + its three behaviors) with
+the two design pins green (35/117 + the dev-parity convention). The
+test-side fixes on the way: the cached-base SECRET_KEY fixture seam
+(monkeypatch `base.SECRET_KEY` — the star-import re-reads it), the
+django_db mark, the REPO_ROOT path (backend.parent.parent), the
+orchestrator-mint regex (one backslash, not two). The blast radius
+was exactly the eight derived-version pins + the §13 ladder gate —
+zero behavioral fallout.
+
+**The verification matrix (all green):** backend **2031 ×2** (50.69s /
+57.40s) · vitest **920/920** (the FIRST run had one flaky failure —
+never reproduced across two clean re-runs; zero web-source change
+this sprint) · tsc 0 · eslint 0 errors · ruff **0 tree-wide** (the
+S105 on the placeholder constant is the detection target — noqa'd
+with the reason; the I001 auto-fixed) · mypy ratchet **695≤823** (the
+sprint's own lines carry ZERO findings — the new code is annotated
+cleaner than its E095 precedent) · **e2e:full 81/81 ×2** (both
+first-run clean) · rls_smoke **13/13 as ledgersg_app** · corpus gate
+4/4 (manifest 2031 / badge **3032** — corrected from a 3031
+arithmetic slip the gate itself caught) · the Docker static gates
+14/14 · env sweep zero drift · mobile-nav **17/17 — the SEVENTY-FIRST
+consecutive verdict: NO TailwindCSS v4 bug** · screenshots **1216-1223
+pixel-verified** (the session-264 set) · the schema gates (v1.2.23
+header + changelog + the §13 ladder rung; 35/117 unchanged — role DDL
+only).
+
+**The docs batch:** the P122 plan
+(docs/REMEDIATION_PLAN_2026-12-07_P122.md); CHANGELOG.md; the
+manifest + the six surfaces; the README row (v0.8.7) + the badge + the
+heads (AGENTS + CLAUDE 2.119.0); DEPLOYMENT (the P122 revision
+preamble + the §13 v1.2.23 rung with the fresh-host bootstrap step);
+the API guide 3.56.0 (boot-time only — no endpoint change); both
+posters; the sandbox skill's §8 numbers; the .env.example P122
+re-verification entry; this worklog entry + the session_264 log.
+
+**The forward register (P123 candidates):** the F5-panel UI note for
+the fallback count · the fallback-row exclusion/gating legs (data
+remediation) · H-03 MFA/TOTP + step-up (the long-term register) · M-01
+the tax-code catalogue parity (one source + the IRAS catalogue
+re-fetch) · M-03 the audit-coverage extension · M-04 the superadmin
+central helper · the stamp-before-status reorder (the §11e full-freeze
+enabler) · the M-06/L-06 doc archival · H-05 the changed_fields window
+disclosure · audit-2 M-04/M-05/M-07 · F-13 · the live Docker build
+proof (daemon-equipped host) · the live InvoiceNow AP round-trip ·
+IRAS API filing.

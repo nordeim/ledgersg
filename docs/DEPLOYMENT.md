@@ -6,7 +6,19 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-07, session 263 / P121)** carries the
+**This revision (2026-12-07, session 264 / P122)** carries the
+known-role-password hardening (audit 1's M-05, schema **v1.2.23**:
+the §15 roles are created NOLOGIN with the placeholder GONE from the
+schema file + the psql `--set=app_password=…` bootstrap seam;
+POSTGRES_APP_PASSWORD is `:?`-required in the compose; the
+orchestrator mints a RANDOM app password; the `ledgersg.E096`
+production boot guard refuses the known placeholder) on top of the
+P121 batch; the matrix: backend **2031 ×2** · vitest 920/920 ·
+e2e:full **81/81 ×2** (both first-run clean — the §7a log lesson
+applied) · rls_smoke 13/13 · ruff 0 · mypy 695≤823 (zero findings on
+the sprint's lines) · mobile-nav 17/17 (the SEVENTY-FIRST consecutive
+verdict).
+**The prior revision (2026-12-07, session 263 / P121)** carries the
 period-lock DB trigger (audit 2's H-04, the registered P15 hardening
 item, schema **v1.2.22** — the new §11f: `core.enforce_gst_period_lock()`
 + two trigger attachments [journal.line BEFORE INSERT OR UPDATE;
@@ -536,7 +548,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-07 P121): 2019 passed, 0 failed, 0 skipped
+# expected (post-2026-12-07 P122): 2031 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1900,6 +1912,23 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              code ship together], generate_f5's IGDS gate, the F7
 #              request path + the F8 final-return path + their
 #              disclosure blocks)
+#   v1.2.22  → apply v1.2.23 (P122 — the known-role-password hardening
+#              [audit 1's M-05]: the §15 block is UNCHANGED for existing
+#              hosts (IF NOT EXISTS skips; no forced rotation — the
+#              E096 boot guard is what catches an unrotated
+#              production); the change ships in the schema file's §15
+#              [NOLOGIN role creation + the psql --set=app_password=…
+#              bootstrap seam], docker-compose.yml [POSTGRES_APP_
+#              PASSWORD is now :?-required], backend_api_service_
+#              docker.sh [the orchestrator mints a RANDOM app password
+#              into .docker.env], and config/settings/production.py
+#              [the ledgersg.E096 boot guard: a login probe with the
+#              known placeholder fails the boot]; a FRESH bare-metal
+#              host must pass the passwords at schema load: psql
+#              --set=app_password=… --set=owner_password=… -f
+#              database_schema.sql [absent variables leave the roles
+#              NOLOGIN — fail-closed]; 35/117 unchanged [role DDL
+#              only])
 #   v1.2.21  → apply v1.2.22 (P121 — the period-lock DB trigger [audit
 #              2's H-04, the registered P15 hardening item]: re-run the
 #              idempotent §11f block in database_schema.sql on BOTH

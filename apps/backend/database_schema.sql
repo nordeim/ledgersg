@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.22                                                      ║
+-- ║   Version:    1.2.23                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -3767,16 +3767,38 @@ COMMENT ON FUNCTION core.seed_default_chart_of_accounts
 -- The app role gets DML access but no DDL.
 -- RLS policies ensure tenant isolation.
 
--- Create roles (idempotent)
+-- Create roles (idempotent, P122 / audit 1's M-05): NOLOGIN — the
+-- schema file ships NO password at all (the published placeholder is
+-- GONE; a deployment that loaded it unrotated left the roles
+-- reachable by anyone who could reach port 5432). The login
+-- capability + the password arrive ONLY from the bootstrap seam
+-- below (psql meta-variables): without them the roles stay NOLOGIN —
+-- the deployment is unreachable (fail-closed), never open with a
+-- known password. The production boot guard (ledgersg.E096) refuses
+-- to serve when the placeholder still authenticates.
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'ledgersg_owner') THEN
-        CREATE ROLE ledgersg_owner WITH LOGIN PASSWORD 'CHANGE_ME_IN_PRODUCTION';
+        CREATE ROLE ledgersg_owner NOLOGIN;
     END IF;
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'ledgersg_app') THEN
-        CREATE ROLE ledgersg_app WITH LOGIN PASSWORD 'CHANGE_ME_IN_PRODUCTION';
+        CREATE ROLE ledgersg_app NOLOGIN;
     END IF;
 END $$;
+
+-- The bootstrap seam (P122): pass the passwords AT LOAD TIME —
+--   LEDGERSG_APP_PASSWORD=… LEDGERSG_OWNER_PASSWORD=… \
+--   psql --set=app_password="$LEDGERSG_APP_PASSWORD" \
+--        --set=owner_password="$LEDGERSG_OWNER_PASSWORD" -f this_file.sql
+-- (the Docker path: docker-initdb/03-app-role.sh from the required
+-- POSTGRES_APP_PASSWORD). Both blocks are psql meta-commands —
+-- absent variables skip the ALTERs and the roles stay NOLOGIN.
+\if :{?owner_password}
+ALTER ROLE ledgersg_owner WITH LOGIN PASSWORD :'owner_password';
+\endif
+\if :{?app_password}
+ALTER ROLE ledgersg_app WITH LOGIN PASSWORD :'app_password';
+\endif
 
 -- Schema usage grants
 GRANT USAGE ON SCHEMA core, coa, gst, journal, invoicing, banking, audit
@@ -5483,6 +5505,28 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.23 (2026-12-07) — the P122 known-role-password hardening
+-- ---------------------------------------------------------------------------
+-- (audit 1's M-05, Medium): "Known database-role password shipped in
+-- the schema and compose defaults … A deployment that loads the
+-- schema without rotating leaves the roles reachable by anyone who
+-- can reach port 5432." The §15 roles are created NOLOGIN — the
+-- placeholder string is GONE from this file — and the passwords
+-- arrive ONLY from the bootstrap seam (psql meta-variables: --set=
+-- app_password=… / --set=owner_password=…; the Docker path:
+-- docker-initdb/03-app-role.sh from the required POSTGRES_APP_
+-- PASSWORD): absent variables leave the roles NOLOGIN (fail-closed).
+-- The companion boot guard (ledgersg.E096, config/settings/
+-- production.py — the E095 precedent) refuses to serve when the
+-- placeholder still authenticates. Existing deployments are
+-- untouched (IF NOT EXISTS skips; no forced rotation — E096 is what
+-- catches an unrotated production).
+--
+-- **No table, no view, no policy change: 35 domain objects / 117
+-- policies UNCHANGED** (role DDL only). A v1.2.22 host re-runs the
+-- idempotent §15 block unchanged (the §13 ladder row documents the
+-- step).
 
 -- v1.2.22 (2026-12-07) — the P121 period-lock DB trigger (audit 2
 -- ---------------------------------------------------------------------------

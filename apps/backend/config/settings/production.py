@@ -220,3 +220,62 @@ def check_runtime_db_role(app_configs, **kwargs):  # noqa: ARG001 — the checks
             )
         ]
     return []
+
+
+# The known published placeholder (database_schema.sql pre-v1.2.23 /
+# the compose default pre-P122) — a deployment that loaded either
+# without rotating leaves the serving role reachable by anyone who
+# can reach the database port.
+_KNOWN_PLACEHOLDER_PASSWORD = "CHANGE_ME_IN_PRODUCTION"  # noqa: S105 — the published placeholder this guard DETECTS, not a credential
+
+
+@checks.register("database")
+def check_runtime_db_known_password(
+    app_configs: object, **kwargs: object
+) -> list[checks.Error]:  # noqa: ARG001 — the checks contract
+    """Refuse to boot when the serving role still authenticates with
+    the published placeholder password (audit 1's M-05, P122).
+
+    PostgreSQL cannot verify a SCRAM verifier in SQL (`pg_authid` is
+    superuser-only), so ATTEMPTING the known password IS the check: a
+    successful login probe as the configured serving role means the
+    deployment loaded the schema (or the compose default) without
+    rotating. Conservative: only a positive placeholder-auth fails the
+    boot — a probe that cannot authenticate (rotated) or cannot reach
+    the server (the boot fails elsewhere) returns no finding.
+    """
+    import psycopg
+    from django.conf import settings
+
+    db = settings.DATABASES["default"]
+    user = db.get("USER")
+    if not user:
+        return []
+    try:
+        conn = psycopg.connect(
+            host=db.get("HOST") or "localhost",
+            port=db.get("PORT") or 5432,
+            user=user,
+            password=_KNOWN_PLACEHOLDER_PASSWORD,
+            dbname=db.get("NAME"),
+            connect_timeout=3,
+        )
+    except psycopg.OperationalError:
+        # the placeholder did NOT authenticate — rotated (or
+        # unreachable: the app's own connection fails the boot there)
+        return []
+    conn.close()
+    return [
+        checks.Error(
+            "The serving database role still authenticates with the "
+            "published placeholder password (CHANGE_ME_IN_PRODUCTION) — "
+            "anyone who can reach the database port can log in as the "
+            "application role. Rotate it (docker-initdb/03-app-role.sh "
+            "/ the schema §15 bootstrap seam) before serving.",
+            id="ledgersg.E096",
+            hint="Set the password from a required env var "
+            "(LEDGERSG_DOCKER_APP_PASSWORD in the contained stack; "
+            "psql --set=app_password=… for a bare-metal host — "
+            "docs/DEPLOYMENT.md §13).",
+        )
+    ]

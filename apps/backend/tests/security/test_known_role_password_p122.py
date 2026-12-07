@@ -1,0 +1,287 @@
+"""P122 — the known database-role password (audit 1's M-05).
+
+The 2026-12-07 independent audit (finding M-05, Medium): "Known
+database-role password shipped in the schema and compose defaults …
+The API container *requires* the real password (`:?`), but the DB side
+falls back to the published one, and the schema creates both login
+roles with it. The only production guard in code rejects a *superuser*
+role (`ledgersg.E095`), not a *known password*. A deployment that
+loads the schema without rotating leaves the roles reachable by anyone
+who can reach port 5432."
+
+The audit's fix: "Create the roles `NOLOGIN` in the schema and set
+passwords in the bootstrap script from required env vars (`:?`, no
+default). Add a deploy check that fails if `rolpassword` matches the
+placeholder."
+
+P122 lands all four legs (schema v1.2.23):
+
+- §15 creates both roles NOLOGIN — the placeholder string disappears
+  from the schema file; the bootstrap seam is psql meta-variables
+  (``\\if :{?owner_password}`` / ``\\if :{?app_password}`` → ALTER
+  ROLE … LOGIN PASSWORD :'…'), so no variables means NOLOGIN roles:
+  the deployment is unreachable (fail-closed), never open with a
+  known password.
+- docker-compose.yml:47 requires the app password (`:?`) — no
+  published fallback.
+- backend_api_service_docker.sh mints a RANDOM app password into
+  .docker.env (the placeholder write is gone).
+- The production boot guard `ledgersg.E096` (the E095 precedent):
+  a login probe with the placeholder; a successful probe fails the
+  boot.
+
+The DEV-PARITY convention (this sandbox's ledgersg_app password —
+the seven RLS/audit test files' direct psycopg connects + the P80
+runbook line) is intentional, documented and gated: it stays, but the
+schema/compose/orchestrator stop being its source.
+"""
+
+import re
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import pytest
+
+if TYPE_CHECKING:
+    from types import ModuleType
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = BACKEND_ROOT.parent.parent  # apps/backend -> apps -> the repo root
+SCHEMA = BACKEND_ROOT / "database_schema.sql"
+COMPOSE = BACKEND_ROOT / "docker-compose.yml"
+ORCHESTRATOR = BACKEND_ROOT / "backend_api_service_docker.sh"
+RUNBOOK = REPO_ROOT / "docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md"
+RLS_TEST = BACKEND_ROOT / "tests/security/test_rls_transaction_isolation.py"
+
+PLACEHOLDER = "CHANGE_ME_IN_PRODUCTION"
+
+
+# ---------------------------------------------------------------------------
+# 1. the schema (v1.2.23) — NOLOGIN roles + the psql bootstrap seam
+# ---------------------------------------------------------------------------
+
+
+class TestSchemaHardeningP122:
+    def test_the_placeholder_is_gone_from_the_schema(self) -> None:
+        sql = SCHEMA.read_text(encoding="utf-8")
+        assert sql.count(PLACEHOLDER) == 0, (
+            "the published password must not ship in the schema file — "
+            "a deployment that loads it unrotated leaves the roles "
+            "reachable by anyone who can reach port 5432 (audit 1's M-05)"
+        )
+
+    def test_the_roles_are_created_nologin(self) -> None:
+        sql = SCHEMA.read_text(encoding="utf-8")
+        assert "CREATE ROLE ledgersg_owner NOLOGIN;" in sql
+        assert "CREATE ROLE ledgersg_app NOLOGIN;" in sql, (
+            "both §15 roles are created NOLOGIN — the login capability + "
+            "the password arrive ONLY from the bootstrap seam"
+        )
+
+    def test_the_psql_bootstrap_seam_ships(self) -> None:
+        sql = SCHEMA.read_text(encoding="utf-8")
+        assert "\\if :{?owner_password}" in sql, (
+            "the owner bootstrap seam (a psql meta-variable) must ship"
+        )
+        assert "\\if :{?app_password}" in sql, (
+            "the app bootstrap seam (a psql meta-variable) must ship"
+        )
+        assert (
+            "ALTER ROLE ledgersg_owner WITH LOGIN PASSWORD :'owner_password';"
+            in sql
+        )
+        assert (
+            "ALTER ROLE ledgersg_app WITH LOGIN PASSWORD :'app_password';"
+            in sql
+        ), (
+            "the seam turns NOLOGIN roles into LOGIN ones ONLY when the "
+            "deployer passes the passwords (--set=app_password=…) — "
+            "fail-closed: absent variables leave the roles NOLOGIN"
+        )
+
+    def test_the_schema_header_is_v1223(self) -> None:
+        sql = SCHEMA.read_text(encoding="utf-8")
+        header = re.search(r"Version:\s+([\d.]+)", sql)
+        assert header and header.group(1) == "1.2.23", (
+            "the header must carry the changelog's latest version "
+            "(v1.2.23 — the P122 known-role-password hardening)"
+        )
+        assert "v1.2.23 (2026-12-07)" in sql, "the changelog's newest row"
+
+    @pytest.mark.django_db
+    def test_no_table_or_policy_changed_35_117(self) -> None:
+        """The P122 batch is role DDL + a boot check: no table, view, or
+        policy changes (the P108 counting doctrine)."""
+        from django.db import connection
+
+        sql = SCHEMA.read_text(encoding="utf-8")
+        schema_alt = "core|coa|gst|journal|invoicing|banking|audit"
+        tables = len(
+            re.findall(rf"^CREATE TABLE (?:IF NOT EXISTS )?({schema_alt})\.", sql, re.M)
+        )
+        views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", sql))
+        assert tables + views == 35, f"35 domain objects — got {tables + views}"
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT count(*) FROM pg_policies WHERE schemaname "
+                "IN ('core','coa','gst','journal','invoicing','banking','audit')"
+            )
+            policies = cursor.fetchone()[0]
+        assert policies == 117, f"117 policies — got {policies}"
+
+
+# ---------------------------------------------------------------------------
+# 2. the compose + the orchestrator — no published fallback anywhere
+# ---------------------------------------------------------------------------
+
+
+class TestComposeAndOrchestratorP122:
+    def test_the_compose_requires_the_app_password(self) -> None:
+        compose = COMPOSE.read_text(encoding="utf-8")
+        assert f":-{PLACEHOLDER}" not in compose, (
+            "the DB side must not fall back to the published password "
+            "while the API side requires the real one (the audit's exact "
+            "drift)"
+        )
+        m = re.search(
+            r"POSTGRES_APP_PASSWORD: \$\{LEDGERSG_DOCKER_APP_PASSWORD:\?[^}]*\}",
+            compose,
+        )
+        assert m, (
+            "POSTGRES_APP_PASSWORD must be ${LEDGERSG_DOCKER_APP_PASSWORD:?…} "
+            "— required, no default"
+        )
+
+    def test_the_orchestrator_mints_a_random_app_password(self) -> None:
+        text = ORCHESTRATOR.read_text(encoding="utf-8")
+        assert text.count(PLACEHOLDER) == 0, (
+            "the orchestrator must not mint the published placeholder "
+            "into .docker.env"
+        )
+        m = re.search(
+            r"LEDGERSG_DOCKER_APP_PASSWORD=\$\(head -c 24 /dev/urandom \| "
+            r"base64 \| tr -d '\\n' \| tr -d '=\+/'\)",
+            text,
+        )
+        assert m, (
+            "the app password is minted with the same /dev/urandom recipe "
+            "as the other secrets (SECRET_KEY / DB_PASSWORD / REDIS_PASSWORD)"
+        )
+
+
+# ---------------------------------------------------------------------------
+# 3. the boot guard — ledgersg.E096 (the E095 precedent)
+# ---------------------------------------------------------------------------
+
+
+class TestTheKnownPasswordBootGuardP122:
+    @pytest.fixture()
+    def production(self, monkeypatch: pytest.MonkeyPatch) -> "ModuleType":
+        """Import config.settings.production with a boot-shaped SECRET_KEY
+        (≥ 50 chars, not a known default — the H-06 gate). base.py is
+        already imported in the test process with the dev .env's key, so
+        the patch rides the cached module's attribute — the star-import
+        re-reads it."""
+        strong_key = "P122-guard-test-secret-key-" + "x" * 40
+        monkeypatch.setenv("SECRET_KEY", strong_key)
+        import config.settings.base as base
+
+        monkeypatch.setattr(base, "SECRET_KEY", strong_key)
+        import importlib
+
+        import config.settings.production as mod
+
+        return importlib.reload(mod)
+
+    def test_the_check_is_registered_in_production(
+        self, production: "ModuleType"
+    ) -> None:
+        assert hasattr(production, "check_runtime_db_known_password"), (
+            "the E096 boot guard (check_runtime_db_known_password) must "
+            "live in config/settings/production.py beside E095"
+        )
+        source = (BACKEND_ROOT / "config/settings/production.py").read_text(
+            encoding="utf-8"
+        )
+        assert '@checks.register("database")' in source, (
+            "the guard rides the same registration channel as E095"
+        )
+        assert "ledgersg.E096" in source, "the guard's check id"
+
+    def test_the_guard_fails_the_boot_when_the_placeholder_authenticates(
+        self, production: "ModuleType", monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A successful login probe with the placeholder = the deployment
+        loaded the schema (or the compose default) without rotating —
+        the boot fails with E096."""
+        import psycopg
+
+        class _ProbeConn:
+            def close(self) -> None:
+                pass
+
+        monkeypatch.setattr(psycopg, "connect", lambda **kw: _ProbeConn())
+        result = production.check_runtime_db_known_password(None)
+        assert len(result) == 1 and result[0].id == "ledgersg.E096", (
+            "a probe that AUTHENTICATES with the placeholder must fail "
+            "the boot (a single E096 error)"
+        )
+        assert "rotate" in result[0].msg.lower()
+
+    def test_the_guard_passes_when_the_placeholder_is_rotated(
+        self, production: "ModuleType", monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The probe cannot authenticate (the password was rotated) — no
+        finding. The guard is conservative: only a positive
+        placeholder-auth fails the boot."""
+        import psycopg
+
+        def _refused(**kw: object) -> None:
+            raise psycopg.OperationalError(
+                "fe_sendauth: no password supplied / authentication failed"
+            )
+
+        monkeypatch.setattr(psycopg, "connect", _refused)
+        assert production.check_runtime_db_known_password(None) == []
+
+    def test_the_guard_probes_the_configured_serving_role(
+        self, production: "ModuleType", monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The probe targets the configured host/port/USER with the
+        placeholder — the operational test of 'rolpassword matches the
+        placeholder' (pg_authid is superuser-only; a login probe is
+        the only in-container test)."""
+        import psycopg
+
+        seen = {}
+
+        def _probe(**kw: object) -> None:
+            seen.update(kw)
+            raise psycopg.OperationalError("refused")
+
+        monkeypatch.setattr(psycopg, "connect", _probe)
+        production.check_runtime_db_known_password(None)
+        assert seen["password"] == PLACEHOLDER, "the probe's password"
+        assert "user" in seen and seen["user"], "the configured serving role"
+
+
+# ---------------------------------------------------------------------------
+# 4. the dev-parity convention — intentional, gated, NOT schema-sourced
+# ---------------------------------------------------------------------------
+
+
+class TestDevParityP122:
+    def test_the_dev_parity_convention_stays_intact(self) -> None:
+        """The sandbox's ledgersg_app dev password (the seven RLS/audit
+        test files' direct psycopg connects + the P80 runbook line) is
+        the documented DEV parity — P122 changes its SOURCE (the
+        schema/compose/orchestrator), never the convention itself."""
+        rls = RLS_TEST.read_text(encoding="utf-8")
+        m = re.search(r'user="ledgersg_app",\s*\n\s*password="([^"]+)"', rls)
+        assert m and m.group(1) == PLACEHOLDER, (
+            "the RLS test's app-role connect — the P80 gate's own anchor"
+        )
+        runbook = RUNBOOK.read_text(encoding="utf-8")
+        assert f"role password is `{PLACEHOLDER}`" in runbook, (
+            "the runbook's §0 convention line (the P80 gate)"
+        )

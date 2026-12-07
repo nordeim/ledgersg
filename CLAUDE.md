@@ -1,9 +1,31 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.118.0
+> **Version**: 2.119.0
 > **Last Updated**: 2026-12-07
-> **Status**: P121 Remediated 🟢 (the P121 headline — THE PERIOD-LOCK
+> **Status**: P122 Remediated 🟢 (the P122 headline — THE
+KNOWN-ROLE-PASSWORD HARDENING [audit 1's M-05, schema v1.2.23: the
+§15 roles are created NOLOGIN — the published placeholder is GONE from
+the schema file — and the passwords arrive ONLY from the bootstrap
+seam (psql --set=app_password=… for a bare-metal host;
+docker-initdb/03-app-role.sh from the required POSTGRES_APP_PASSWORD
+in the contained stack): absent variables leave the roles NOLOGIN —
+the deployment is unreachable (fail-closed), never open with a known
+password; docker-compose.yml's POSTGRES_APP_PASSWORD is :?-required
+(the DB side no longer falls back to the published one — the audit's
+exact drift); the orchestrator mints a RANDOM app password into
+.docker.env; and the ledgersg.E096 production boot guard (the E095
+precedent) refuses to serve when the placeholder still authenticates
+— PostgreSQL cannot verify a SCRAM verifier in SQL (pg_authid is
+superuser-only), so ATTEMPTING the known password IS the check: a
+successful login probe as the configured serving role fails the
+boot; the DEV-PARITY sandbox convention (the seven RLS/audit test
+files' connects + the P80 runbook line) is intentional, documented
+and gated — unchanged]; backend **2031** ×2 · vitest 920 · e2e:full
+81/81 ×2 (both first-run clean — the §7a lesson applied) · rls_smoke
+13/13 · ruff 0 · mypy 695≤823 (zero findings on the sprint's lines) ·
+mobile-nav 17/17 (the SEVENTY-FIRST consecutive verdict). Prior — the
+P121 headline — THE PERIOD-LOCK
 DB TRIGGER [audit 2's H-04, the registered P15 hardening item, schema
 v1.2.22: the §11f storage backstop — core.enforce_gst_period_lock()
 (a BEFORE trigger function with the §11e privileged-bypass GUC seam,
@@ -18,7 +40,7 @@ statutory figures keep matching its ledger basis; the direct-ORM
 back-post RED test failed first (the audit's exact threat model);
 zero behavioral fallout across the whole suite — the three guarded
 service paths still raise their typed 409 first; 35/117 unchanged
-[one function + two triggers]; backend **2019** ×2 · vitest 920 ·
+[one function + two triggers]; backend **2031** ×2 · vitest 920 ·
 e2e:full 81/81 ×2 (both first-run clean — the §7a lesson applied) ·
 rls_smoke 13/13 · ruff 0 · mypy 695≤823 · mobile-nav 17/17 (the
 SIXTY-NINTH consecutive verdict). Prior — the P120 headline — THE F5
@@ -38,7 +60,7 @@ COALESCE fallback, computed by the engine, stored at compute, WARNed
 on the operator channel, surfaced in the detail serializer's
 apportionment block — the silent FX-history misstatement risk is now
 a visible figure (disclosure only; the arithmetic unchanged); 35/117
-unchanged]; backend **2019** ×2 · vitest 920 · e2e:full 81/81 ×2
+unchanged]; backend **2031** ×2 · vitest 920 · e2e:full 81/81 ×2
 (both first-run clean — the §7a lesson applied) · rls_smoke 13/13 ·
 ruff 0 · mypy 695≤823 · mobile-nav 17/17 (the SIXTY-SEVENTH
 consecutive verdict). Prior — the P119 headline — THE
@@ -72,7 +94,7 @@ variable" under set -u on every daemon-equipped host; bash -n
 cannot see the class — fixed, v2.7.0, with the undefined-reference
 census gate), the LEDGERSG_DOCKER_DB_BIND/REDIS_BIND knobs joining
 the P106 API pair (loopback-only by default), the health check's
---json machine-readable output]; backend **2019** ×2 · vitest 920
+--json machine-readable output]; backend **2031** ×2 · vitest 920
 · e2e:full 81/81 ×2 (both first-run clean — the §7a lesson
 applied) · rls_smoke 13/13 · ruff 0 · mypy 690≤823 · mobile-nav
 17/17 (the SIXTY-FIFTH consecutive verdict). Prior — the P118
@@ -97,7 +119,7 @@ sprint-notes landing surface; (3) the 9-pin gate
 row registered (the RED run caught the SECOND claims table live,
 the exact overlapping-tables drift the audit names); every proof
 path exists (a stale schema path caught + fixed); the README
-claims section links the registry; backend **2019** ×2 · vitest
+claims section links the registry; backend **2031** ×2 · vitest
 920 · e2e:full 81/81 ×2 (both first-run clean — the §7a lesson
 applied: the log truncated BEFORE the run) · mobile-nav 17/17
 (the SIXTY-THIRD consecutive verdict)]. Prior — the P117

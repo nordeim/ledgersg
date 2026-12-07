@@ -122,12 +122,15 @@ ensure_docker_env() {
             echo "LEDGERSG_DOCKER_SECRET_KEY=$(head -c 64 /dev/urandom | base64 | tr -d '\n' | tr -d '=+/')"
             echo "LEDGERSG_DOCKER_DB_PASSWORD=$(head -c 24 /dev/urandom | base64 | tr -d '\n' | tr -d '=+/')"
             echo "REDIS_PASSWORD=$(head -c 24 /dev/urandom | base64 | tr -d '\n' | tr -d '=+/')"
-            # the parity default (the schema's documented placeholder) —
-            # override in the file for a seeded substrate
-            echo "LEDGERSG_DOCKER_APP_PASSWORD=CHANGE_ME_IN_PRODUCTION"
+            # P122/M-05 (audit 1): the app password is minted RANDOM —
+            # the same recipe as the other secrets. The published
+            # placeholder never lands in a fresh stack; the E096 boot
+            # guard would refuse to serve it. Override in the file for
+            # a seeded substrate (the dev parity password).
+            echo "LEDGERSG_DOCKER_APP_PASSWORD=$(head -c 24 /dev/urandom | base64 | tr -d '\n' | tr -d '=+/')"
         } > "$DOCKER_ENV_FILE"
         chmod 600 "$DOCKER_ENV_FILE"
-        log_success "secrets minted (the app role keeps the parity default: ledgersg_app / CHANGE_ME_IN_PRODUCTION)"
+        log_success "secrets minted (random app password — read it from $DOCKER_ENV_FILE for direct psql as ledgersg_app)"
     fi
 }
 
@@ -511,7 +514,7 @@ THE CLOUD DEPLOYMENT (P106 + P119):
       DIRECTLY (psql as ledgersg_app, authenticated redis). The default
       is 127.0.0.1 (loopback-only, the least-privilege posture): each
       knob is a DELIBERATE per-service exposure — the db carries the
-      schema's CHANGE_ME password unless rotated, redis its requirepass.
+      minted app password from .docker.env, redis its requirepass.
     LEDGERSG_API_URL=http://<cloud-host>:8000 $SCRIPT_NAME seed|smoke|health
     → the agent-facing commands drive the PUBLISHED endpoint — operate
       a remote stack without editing this file.
