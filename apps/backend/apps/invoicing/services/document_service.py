@@ -12,7 +12,7 @@ Handles invoices, quotes, credit notes, debit notes including:
 import io
 import uuid
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
@@ -445,10 +445,21 @@ class DocumentService:
                     f"discount_pct must be between 0 and 100 (got {discount_pct})."
                 )
             gross_amount = quantity * unit_price
+            # P128 (audit 1's F-02): the quantize sites are EXPLICITLY
+            # ROUND_HALF_UP — the bare .quantize() rode the ambient
+            # context's default (ROUND_HALF_EVEN), so an exact-half
+            # amount with an even kept digit (3 x 33.335 = 100.005)
+            # persisted 100.00 while the client preview, money(), and
+            # calculate_line_gst all said 100.01 — a statutory base that
+            # depended on the rounding mode the rest of the system does
+            # not use. The house HALF_UP discipline, stated at every
+            # site now.
             discount_amount = (gross_amount * discount_pct / Decimal("100")).quantize(
-                Decimal("0.0001")
+                Decimal("0.0001"), rounding=ROUND_HALF_UP
             )
-            amount = (gross_amount - discount_amount).quantize(Decimal("0.01"))
+            amount = (gross_amount - discount_amount).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
 
             # Get tax code and calculate GST
             tax_code = TaxCodeService.get_tax_code(org_id, tax_code_id)
@@ -473,9 +484,15 @@ class DocumentService:
             # the cent — the pre-P5 code stored a 4dp line_amount (gross -
             # discount) next to a 2dp GST base, so printed subtotals and totals
             # could disagree with the GST by fractions of a cent.
+            # P128 (audit 1's F-02): HALF_UP stated here too — line_amount
+            # and gst_amount are both 2dp so the sum is exact, but the mode
+            # is pinned so no future edit re-derives an ambient-context
+            # rounding at this site.
             line_amount = amount
             gst_amount = gst_result["gst_amount"]
-            total_amount = (line_amount + gst_amount).quantize(Decimal("0.01"))
+            total_amount = (line_amount + gst_amount).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
 
             try:
                 line = InvoiceLine.objects.create(

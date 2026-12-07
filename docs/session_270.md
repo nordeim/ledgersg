@@ -1,77 +1,113 @@
-Continuing the standing sprint — now **session 269 / P127**. Checking workspace survival and pulling the user's `session_269.md` commit.
-The workspace survived (sixteenth consecutive session) and the pull brought `session_269.md`. Reading it to confirm the session numbering.
-`session_269.md` is my P126 narrative log — this is **session 269 / P127**. Setting up the sprint: baselines first, then reading audit 2's H-05 (the register's remaining single-sprint P1).
-Mobile-nav: **17/17 — the 80th consecutive verdict: NO TailwindCSS v4 bug**. TSC 0. Reading audit 2's H-05 from the repo root.
-**H-05 confirmed** (audit 2's remaining single-sprint P1): "disclose the window in docs + UI banner and gate new rows" (PDPA access/correction + IRAS 5-year records). Validating the seam: the audit events API surface and the web audit page.
-The web side has the audit-log card + hook. Finding the API it calls and the backend's audit endpoint.
-Found the seam. Reading the backend view + the web card to design the cutoff surface + banner.
-The seam is fully clear. Reading the web card + hook types and the backend settings structure to finalize the design.
-`page_envelope` already carries an `extra` hook (P26/BE-M4) — the design is clean. Checking the env-reading idiom, then writing the plan.
-**Baseline: pytest 2085 (61.56s)** — matches P126. The seam is fully validated. Writing the P127 plan.
-我正在检查现有的 audit-log endpoint 测试模式（身份验证 + 响应结构），以匹配内部规范。
-The P105 pattern is fully reusable. Writing the P127 RED suite.
-**RED correct: 3 failed + 4 pins** (the gating/export posture already sealed by P106). GREEN: the setting + the view's two envelope shapes.
-正在添加缺失的 `settings` import，然后重新运行。
-Backend GREEN: 7/7. Now the web RED: the banner. Reading the card's existing test + render section.
-The backend leg is done (7/7). Adding the web RED tests to the card's existing test file.
-**RED: 1 failed** — the banner doesn't render yet. GREEN: the type + the card's banner.
-**Web GREEN: 8/8.** Now the dev-backend `.env` disclosure value + the `.env.example` entry, then the full matrix.
-现在正在重启 dev backend 以应用新的设置，随后运行完整测试矩阵。
-后端已重启。正在验证实时信封是否携带了公开内容。
-The live envelope carries the disclosure. Launching the full matrix: pytest (background) + the web gates.
-Vitest 924/924 (+2), TSC 0, eslint 已通过。后端 quality gates + env sweep（必须识别出新变量）。
-Two fixes needed: the sweep wants a real `AUDIT_CHANGED_FIELDS_FROM=` template line, and ruff has 1 finding. Checking the template's key section.
-ruff has 1 hidden finding left, and the sweep reads `apps/backend/.env.example` (a second template). Checking both.
-扫描通过，但有一个测试现在失败了。我正在检查原因。
-The dev `.env` value leaks through decouple as the ambient default — the "unset" test must explicitly override to None. Fixing both findings.
-Ruff clean, audit 23/23. Full-suite re-run (the fixed test included).
-**Full suite: 2092** (2085 + 7). E2e run 1 + the corpus bump (backend 2092 / web 924 / badge 3097).
-E2e 81/81. Corpus surfaces batch (README, architecture, DEPLOYMENT, sandbox skill).
-The README's web-suite label differs from my assumption — checking it, then re-running the batch.
-Redoing the batch with the correct README labels.
-Doc-truth gates + e2e run 2 + mobile-nav (the 81st verdict).
-E2e 81/81 ×2, mobile-nav **17/17 — the 81st verdict**. One doc-gate failure to fix.
-CLAUDE.md 的 Frontend 行需要更新 —— 剩余的完整文档批次会处理这个问题。我正在检查当前的 head，然后应用完整批次。
-Re-running the corpus gate + the full suite.
-第 1336 行 —— CLAUDE.md 中深处的 Frontend 表行。正在修复。
-所有 27 个 doc gates 均已通过。完整测试套件已完成，且全部通过。
-Full suite **2092 green**. Capturing the session-269 screenshots (checking whether the settings/audit surface is among the shots).
-已修复 8 张截图，但不包含设置/审计界面。我正在运行标准捕获，并添加一个一次性的横幅捕获。
-横幅未渲染。正在检查 Web 服务器的模式（dev 还是构建的 bundle）以及该卡片的挂载点。
-开发模式（热重载 ✓）。正在检查标签页结构 —— 该卡片很可能位于特定的标签页内。
-The card is mounted inline — no tabs. Debugging: dumping what the settings page actually renders.
-`/tmp` 脚本无法解析 `playwright`。我正将其移动至仓库的 `scripts/` 中（与正常运行的那个 capture 脚本处于同一位置）。
-The settings goto landed back on the login page — the session isn't persisting there. Isolating: probing the URL + cookie state step by step.
-Login reached the dashboard but **no cookies** and the next load 401s — a storage/race question. Dumping localStorage after login.
-即使在登录后，`localStorage` 也是空的。我正在读取 `auth-provider`，查看会话实际存储的位置。
-The session is HttpOnly-cookie based. Testing whether the standing capture still works right now — isolating probe vs environment.
-The standing capture works — the difference must be in my probe's flow. Diffing the two scripts' login blocks.
-The capture uses client-side navigation (link clicks), never a full goto — my probe's full goto needs the cookie boot. Checking whether the login response even sets a cookie in my context.
-Login goes cross-origin (`localhost:8000`) and sets **no cookie at all**. Reading the api-client's token storage to understand the session model.
-The refresh supposedly rides an HttpOnly cookie — re-checking with `headersArray()` (which doesn't flatten multiple Set-Cookie headers).
-**Root cause found:** the dev setup is host-split (`localhost:8000` API vs `127.0.0.1:3000` page — cross-site), so Chromium drops the `SameSite=Lax` refresh cookie; the SPA survives on the in-memory access token and client-side navigation. Rewriting the banner capture to click through instead of a full goto.
-The banner is captured live. Cleaning up the diagnostic artifacts (the probe set + the debug script), then the worklog + session log.
-9 session-269 shots (the standard 8 + the banner). Writing the worklog + session log.
-Final commit and push.
-The Session 269 / P127 sprint is complete and pushed. Final report:
+# Session 270 — P128: the HALF_UP line-rounding alignment (audit 1's F-02/F-07)
 
-## Session 269 / P127 — the changed_fields window disclosure (audit 2's H-05) — pushed to `main` @ `b8c61013`
+**The task:** the standing template — re-clone (the workspace was
+FULL-WIPE — the seventeenth session), review the core docs + the
+session logs + the P127 plan + the worklog, re-validate the two NEW
+independent audits (`Independent_Code_Review_Audit_Report_2026-12-08_1.md`
++ `_2.md`, committed `b8e097fc`, auditing HEAD `314620ed` = the P127
+tree) against the codebase, write + execute the P128 plan (TDD
+RED-first), the screenshots, the docs batch, the commit + the push.
 
-**Push:** a clean fast-forward `a9565f8a..b8c61013` via the SSH wrapper (remote verified `refs/heads/main @ b8c6101 == local HEAD`; both key copies — mine and the wrapper's temp file — shredded). The workspace survived with all processes (the sixteenth consecutive session).
+**The baselines (reproduced on the fresh-wipe rebuild before any
+change):** backend **2092** (run 1, 58.81s) · vitest **924/924** ·
+tsc 0 · eslint **0 errors / 1 warning** (the F-11 warning, exactly as
+audit 1 measured it) · mobile-nav **17/17 — the EIGHTY-SECOND
+consecutive verdict: NO TailwindCSS v4 bug** · mypy 684≤823 · env
+sweep zero drift. The full-wipe rebuild walked the sandbox skill
+end-to-end (rootless PostgreSQL 17 via setup_pg_z.sh, both databases +
+the 35/117 schema pair, Redis 7.2.5 from source, the venv, npm + the
+chromium re-download — the cached build was one version stale, the
+§0 convention #8 trap avoided), both dev servers via daemonize.py,
+the canonical substrate + the compactor.
 
-**The remediation — audit 2's H-05, the register's last single-sprint P1** ("246 historical audit rows permanently lack field-level deltas … Fix by disclosing the window in docs + UI banner and gating new rows" — PDPA access/correction, IRAS 5-year records). The remedy is disclosure, not data surgery — TDD RED-first (+7 backend tests → **2092**; +2 web tests → **924**; no schema change — the app-level fix, the schema stays v1.2.26):
+**The sprint (TDD RED-first, +7 backend tests → 2099; +6 web tests →
+930; NO schema change — v1.2.26 holds):** audit 1's F-02 — "Server
+line rounding is banker's rounding (HALF_EVEN), the client and GST
+engine use HALF_UP … A 1-cent difference between the preview the user
+approves and the persisted tax invoice, plus a statutory base
+(`line_amount`, hence GST and F5 Box 1/6) that depends on a rounding
+mode the rest of the system doesn't use." The remedy:
 
-- **The host-level cutoff:** the `AUDIT_CHANGED_FIELDS_FROM` setting (ISO-8601 instant, blank = full coverage) — each host pins its own P105/P106 deployment boundary; the dev sandbox pins `2026-12-06T00:00:00+00:00`.
-- **The read surface:** `GET /api/v1/{org}/audit-log/` carries `field_level_deltas_from` in both envelope shapes (the paginated one rides `page_envelope`'s existing additive `extra` hook — every other endpoint byte-identical; the CSV export stays byte-identical, pinned by test).
-- **The UI banner:** the settings Audit-trail card renders the disclosure when the cutoff is non-null — verified live end-to-end and screenshotted: *"Events before 2026-12-06 do not include field-level change details — change tracking shipped later, and the earlier rows were backfilled as empty."*
-- **The gating pins:** every new event row carries a non-null `changed_fields`; a raw NULL insert is refused by the P106 NOT-NULL constraint; the app-level writer computes the diff.
+- **The backend leg** — `DocumentService.add_line`'s three bare
+  `.quantize()` sites (the 4dp discount, the 2dp line amount, the 2dp
+  total) are explicitly `ROUND_HALF_UP`: the ambient context's default
+  was HALF_EVEN, so an exact-half amount with an even kept digit (the
+  audit's own probe: 3 × 33.335 = 100.005) persisted `line_amount`
+  **100.00** while `money()`, `calculate_line_gst` and the client
+  preview all said **100.01**.
+- **The client leg** — the web `gst-engine.ts` mirrors the server's
+  exact arithmetic (discount 4dp HALF_UP → line 2dp HALF_UP → GST 2dp
+  on that base): the preview the user approves IS the persisted tax
+  invoice, to the cent, at every boundary.
+- **The shared boundary table** — ONE table executed by BOTH suites
+  (`tests/invariants/test_half_up_line_rounding_p128.py` + the
+  engine's vitest block, row-for-row): the audit's discriminating rows
+  and the both-modes pins — the table-driven evidence the audit itself
+  prescribed.
+- **RED → GREEN:** backend RED 4 failed (the audit's exact evidence
+  reproduced live) → GREEN 7/7; web RED 7 failed → GREEN 63/63; full
+  suites after: pytest **2099** ×2 · vitest **930/930**.
+- **The trivial lows riding the sprint** — F-10 (`money()`/
+  `display_money()` drop the `float` their bodies reject — the mypy
+  ratchet re-measured, 684 unchanged) · F-11 (the tree's single
+  eslint warning, the unused `expect` in `e2e/pdpa.spec.ts`, removed —
+  the PAD's "ESLint 0 errors / 0 warnings" register row is true
+  again).
 
-**A live environment finding, root-caused:** the one-off banner capture initially timed out because the dev setup is host-split (`127.0.0.1:3000` page calling `localhost:8000` API — a cross-site pair), so Chromium drops the `SameSite=Lax` refresh cookie and a full page reload boots unauthenticated. The capture now navigates client-side (the same pattern every existing script uses); the host-split alignment is registered forward for a future sprint.
+**The Docker-stack repair:** the static review of the four
+deployment files (docker-compose.yml · docker-initdb/02-test-db.sh ·
+backend_api_service_docker.sh · tests/check_docker_health.py) found
+the P93-P122 posture intact and ONE real defect: all six orchestrator
+colour constants carried ONLY the ESC escape text with no styling
+sequence (RED='\\033' instead of RED='\\033[0;31m') — every log line
+rendered escape junk on a daemon host. Restored verbatim
+(byte-verified via od), the orchestrator bumped 2.7.0 → 2.8.0 with
+the in-step p110 gate pin update. The live lesson: the six colour
+bytes were applied through a file-based patch script after the shell
+transport mangled two earlier inline attempts — the `[m`-class
+truncation, the sandbox skill's own §9 documented trap, re-confirmed
+live this session.
 
-**Your mobile-nav question:** working as expected — **17/17, the 81st consecutive verdict: NO TailwindCSS v4 bug**.
+**The verification matrix (all green):**
 
-**Verification matrix (all green):** pytest **2092 ×2** · vitest **924/924** · tsc 0 · eslint clean · ruff **0 tree-wide** · mypy **684≤823** · **e2e:full 81/81 ×2** · rls_smoke **13/13 as `ledgersg_app`** · corpus gate green (badge **3097**) · Docker static gates 14/14 · doc-truth gates 27/27 · env sweep zero drift (the new variable in both templates) · screenshots **1256-1263 + the live banner shot 1264** — all pixel-verified.
+| Gate | Result |
+|---|---|
+| Backend pytest (double run) | **2099 ×2** (53.44s + 54.94s; 2092 + 7 new) |
+| Web vitest / tsc / eslint | **930/930** (+6) / 0 / **0 errors, 0 warnings** (the F-11 closure) |
+| e2e:full (the runner) | **81/81 ×2 — both first-run clean** |
+| Mobile-nav probe | **17/17 — the 83rd consecutive verdict: NO TailwindCSS v4 bug** |
+| rls_smoke (`ledgersg_app`) | **13/13** |
+| Corpus gate / Docker static gates / doc-truth gates | green (badge **3110**) / green (p110's 14/14 with the 2.8.0 pin) / green |
+| ruff / mypy | **0 tree-wide** / 684≤823 (unchanged, post-F-10) |
+| DB schema | **v1.2.26 (unchanged — the app-level fix)** |
+| Env sweep | zero drift (no new variables) |
+| Screenshots | **1264-1271 — all pixel-verified** (the remediated backend restarted first) |
 
-**Docs batch:** the P127 plan, CHANGELOG, the manifest + all corpus surfaces (README Backend row v0.9.1), the AGENTS/CLAUDE heads (CLAUDE 2.124.0, including the deep Frontend row the corpus gate pins), DEPLOYMENT (the P127 preamble + the host-setting guide), the API guide 3.61.0, both posters, the sandbox skill, both `.env.example` templates, the worklog, and the session_269 log.
+**The docs batch:** the P128 plan
+(`docs/REMEDIATION_PLAN_2026-12-08_P128.md` — its §0 validation
+ledger re-validates BOTH audits finding-by-finding at the P127 tree,
+its §4 register carries the prioritized forward queue); CHANGELOG.md;
+the manifest + the corpus surfaces (the README badge/suites/Backend
+Suite row; audit 1's I-01 — the Component-status Backend row's stale
+**2069** cell the corpus gate does NOT pin — re-bumped to 2099; the
+CLAUDE Frontend row; the PAD Test Coverage row; DEPLOYMENT's
+expected-count; the sandbox skill's §8 numbers); the AGENTS/CLAUDE
+heads (CLAUDE 2.125.0); DEPLOYMENT (the P128 revision preamble; the
+from-clone step-by-step guide re-verified against this session's own
+fresh-host walk); the API guide 3.62.0 (the line-calc HALF_UP
+semantics — no envelope change; the boundary-class value delta
+documented); both posters (2099/930/3110); the Docker orchestrator
+2.8.0 note in README/AGENTS/CLAUDE; the worklog entry + this log.
 
-Report copies: [P127_SESSION_269_SUMMARY.md](/home/z/my-project/download/P127_SESSION_269_SUMMARY.md) · [REMEDIATION_PLAN_2026-12-07_P127.md](/home/z/my-project/download/REMEDIATION_PLAN_2026-12-07_P127.md). The remediated codebase lives at https://github.com/nordeim/ledgersg (main @ `b8c61013`).
+**The forward register (P129 candidates):** audit 2's H-01 code half
+(the Peppol ProfileID reconcile — the live sandbox `DELIVERED` receipt
+needs a daemon/network-equipped host) + audit 1's F-03 (the
+tax-invoice completeness gate > S$1,000) · F-04 (the PDPA hard-erase
+payments pre-check + typed 409) · F-01 (the tax-point filed-period
+typed warning) · F-06 (the historical rate bands — schema v1.2.27
+rung) · audit-2 M-04 (the proxy fail-closed boot check) · M-03 (the
+override alert seam) · M-01's ladder · F-05 (the request-transaction
+I/O deferral) · F-08 (CI permissions + SHA pins) · I-01's remainder ·
+the dev host-split cookie alignment · H-02 MFA/TOTP (the long-term
+register) · the live Docker build proof · the live InvoiceNow AP
+round-trip · IRAS API filing.

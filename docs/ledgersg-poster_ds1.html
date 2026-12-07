@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<!-- P127 (2026-12-07): the changed_fields window disclosure (audit 2's H-05): the host-level AUDIT_CHANGED_FIELDS_FROM setting + field_level_deltas_from in both audit-log envelope shapes + the settings card's disclosure banner + the gating pins. 2092 backend tests · 924 web tests.
+<!-- P128 (2026-12-08): the HALF_UP line-rounding alignment (audit 1's F-02/F-07): add_line's three bare .quantize() sites are now explicitly ROUND_HALF_UP (the ambient default was banker's HALF_EVEN) + the web gst-engine mirrors the server's 2-dp arithmetic — the preview IS the persisted tax invoice, pinned by the shared backend/vitest boundary table. 2099 backend tests · 930 web tests.
 <!-- P117 (2026-12-07): the token-theft runbook + the honest blast-radius mandate (R2-M-03): docs/TOKEN_THEFT_RUNBOOK.md — the triage table + the response ladder wired to the live session-revocation endpoints; the zero-JWT-exposure mandate scoped to AT REST; the 9-pin doc-truth suite. 1952 backend tests.
 <!-- P116 (2026-12-07): the CI test-evidence artifact (M-07's logs-attached leg): both CI test jobs emit junit + the teed console, uploaded if:always() — release-time confidence provable from the artifact record; pipefail keeps the tee fail-closed; the 8-pin gate suite (the vacuous-PASS drift-breaker). 1943 backend tests.
 <!-- P115 (2026-12-07): the hermetic test posture (L-06, the audit's own remedy): every test helper spawned via sys.executable — the five .venv/bin/python spawn expressions across the four docker-stack suites replaced (any venv name, a system or a container Python works); TESTING.md's prerequisites truth-up — Redis's run-vs-skip doctrine, the native-PG path, the no-Pango note, the --self-test exit-2 contract; the doc-truth + drift-breaker pin suite. 1935 backend tests.
@@ -211,7 +211,7 @@
       <div class="stat" role="listitem"><b>34</b><span>domain tables</span></div>
       <div class="stat" role="listitem"><b>7</b><span>PostgreSQL schemas</span></div>
       <div class="stat" role="listitem"><b>96+</b><span>API endpoints</span></div>
-      <div class="stat" role="listitem"><b>2092</b><span>backend tests · zero skips</span></div>
+      <div class="stat" role="listitem"><b>2099</b><span>backend tests · zero skips</span></div>
     </div>
   </div>
 </header>

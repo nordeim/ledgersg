@@ -40,12 +40,12 @@ const GST_RATES: Record<TaxCode, Decimal> = {
 export const GST_FRACTION = new Decimal("9").div(new Decimal("109"));
 
 export interface LineGSTResult {
-  line_subtotal: string; // Net before GST (4dp internal)
-  gst_amount: string; // GST component (4dp internal)
-  line_total: string; // Gross including GST (4dp internal)
-  display_subtotal: string; // 2dp for display
-  display_gst: string; // 2dp for display
-  display_total: string; // 2dp for display
+  line_subtotal: string; // Net before GST — the server-aligned 2dp statutory base (P128: the preview IS the persisted figure)
+  gst_amount: string; // GST component — the 2dp figure the server persists
+  line_total: string; // Gross including GST — 2dp, exact sum of the two
+  display_subtotal: string; // 2dp for display (the same figure)
+  display_gst: string; // 2dp for display (the same figure)
+  display_total: string; // 2dp for display (the same figure)
   is_bcrs_exempt: boolean; // BCRS deposit not subject to GST
 }
 
@@ -97,11 +97,22 @@ export function calculateLineGST(
     rate = GST_RATES[tax_code] || new Decimal("0");
   }
 
-  // Line amount = qty × price × (1 - discount/100)
-  const line_subtotal = qty
-    .mul(price)
-    .mul(new Decimal("1").minus(discount.div("100")))
+  // P128 (audit 1's F-02/F-07 — the server-aligned contract): the
+  // engine mirrors the server's EXACT arithmetic order instead of a
+  // private 4-dp preview — gross = qty x price; discount_amount at
+  // 4dp HALF_UP; the line base at 2dp HALF_UP; GST on that 2-dp base
+  // at 2dp HALF_UP. The preview the user approves IS the persisted
+  // tax invoice, to the cent, at every boundary (the shared boundary
+  // table in this suite's tests and the backend's
+  // test_half_up_line_rounding_p128.py execute the same rows).
+  const gross = qty.mul(price);
+  const discountAmount = gross
+    .mul(discount)
+    .div("100")
     .toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
+  const line_subtotal = gross
+    .minus(discountAmount)
+    .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 
   let gst_amount: Decimal;
   let line_total: Decimal;
@@ -115,10 +126,11 @@ export function calculateLineGST(
     gst_amount = new Decimal("0");
     line_total = line_subtotal;
   } else {
-    // Standard GST calculation
+    // Standard GST calculation — on the 2dp statutory base, at 2dp
+    // (the server's calculate_line_gst: amount x rate, HALF_UP)
     gst_amount = line_subtotal
       .mul(rate)
-      .toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
+      .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
     line_total = line_subtotal.add(gst_amount);
   }
 

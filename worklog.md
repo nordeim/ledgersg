@@ -10620,3 +10620,123 @@ M-06/L-06 doc archival · audit-2 M-01 (the 43 broad excepts) /
 M-04/M-05/M-07 · F-13 · the IRAS primary-source re-verification of
 the catalogue (when the sandbox can reach IRAS) · the live Docker
 build proof · the live InvoiceNow AP round-trip · IRAS API filing.
+
+## Session 270 / P128 — the HALF_UP line-rounding alignment (audit 1's F-02/F-07)
+
+**The task:** the standing template — re-clone (the workspace was
+FULL-WIPE — the seventeenth session, the first full rebuild since the
+P119 note), review the core docs + the session logs + the P127 plan +
+the worklog, re-validate the two NEW independent audits (committed
+`b8e097fc`: `Independent_Code_Review_Audit_Report_2026-12-08_1.md` +
+`_2.md`, both auditing HEAD `314620ed` = the P127 tree) against the
+codebase, write + execute the P128 plan (TDD RED-first), the
+screenshots, the docs batch, the commit + the push.
+
+**The baselines (reproduced on the fresh-wipe rebuild, BEFORE any
+change):** backend **2092** (run 1, 58.81s) · vitest **924/924** · tsc
+0 · eslint **0 errors / 1 warning** (the F-11 warning, reproduced
+exactly as audit 1 measured it) · mobile-nav **17/17 — the EIGHTY-
+SECOND consecutive verdict: NO TailwindCSS v4 bug** · mypy ratchet
+684≤823 · env sweep zero drift · translate probe PASS. The full-wipe
+rebuild walked the sandbox skill end-to-end: rootless PostgreSQL 17
+(setup_pg_z.sh), both databases + the schema (35/117 verified on BOTH),
+Redis 7.2.5 from source, the venv, npm + the chromium re-download
+(the cached 1200 was one build stale — the §0 convention #8 trap,
+avoided), both dev servers via daemonize.py, the canonical substrate
++ the compactor.
+
+**The sprint (TDD RED-first, +7 backend tests → 2099; +6 web tests →
+930; NO schema change — v1.2.26 holds):** audit 1's F-02 — "Server
+line rounding is banker's rounding (HALF_EVEN), the client and GST
+engine use HALF_UP … A 1-cent difference between the preview the user
+approves and the persisted tax invoice, plus a statutory base
+(line_amount, hence GST and F5 Box 1/6) that depends on a rounding
+mode the rest of the system doesn't use":
+
+- **The backend leg** — `DocumentService.add_line`'s three bare
+  `.quantize()` sites (the 4dp discount, the 2dp line amount, the 2dp
+  total) are explicitly `ROUND_HALF_UP`: the ambient decimal context's
+  default was HALF_EVEN, so an exact-half amount with an even kept
+  digit (the audit's own probe: 3 × 33.335 = 100.005) persisted
+  `line_amount` **100.00** while `money()`, `calculate_line_gst` and
+  the client preview all said **100.01**.
+- **The client leg** — the web `gst-engine.ts` mirrors the server's
+  exact arithmetic order (discount 4dp HALF_UP → line 2dp HALF_UP →
+  GST 2dp on that base): the preview the user approves IS the
+  persisted tax invoice, to the cent, at every boundary.
+- **The shared boundary table** — ONE table executed by BOTH suites
+  (`tests/invariants/test_half_up_line_rounding_p128.py` + the
+  engine's vitest block, row-for-row): the audit's discriminating rows
+  (100.005 → 100.01) and the both-modes rows (33.335 → 33.34; the
+  P5-era 90.00/8.10/98.10 pin) — the table-driven evidence the audit
+  itself prescribed.
+- **RED → GREEN:** backend RED 4 failed (the audit's exact evidence
+  reproduced live) / 3 passed → GREEN 7/7; web RED 7 failed → GREEN
+  63/63; the full suites after: pytest **2099** (twice: 53.44s +
+  54.94s) · vitest **930/930**.
+- **The trivial lows riding the sprint** — F-10: `money()`/
+  `display_money()` drop the `float` their bodies reject (the
+  annotation now agrees with the NO-FLOATS runtime rule; the mypy
+  ratchet re-measured — 684, unchanged) · F-11: the tree's single
+  eslint warning (the unused `expect` in `e2e/pdpa.spec.ts`) is gone —
+  the PAD's "ESLint 0 errors / 0 warnings (src+e2e)" register row is
+  true again.
+
+**The Docker-stack repair (the orchestrator's colour codes):** the
+static review of the four deployment files (docker-compose.yml ·
+docker-initdb/02-test-db.sh · backend_api_service_docker.sh ·
+tests/check_docker_health.py) found the P93-P122 posture intact and
+ONE real defect: all six orchestrator colour constants carried ONLY
+the ESC escape text with no styling sequence (RED='\033' instead of
+RED='\033[0;31m') — every log line rendered escape junk on a daemon
+host. Restored verbatim (byte-verified via od), the orchestrator
+bumped 2.7.0 → 2.8.0 (header + help banner) with the in-step p110
+gate pin update; the six colour bytes were applied through a
+file-based patch script after the shell transport mangled two earlier
+inline attempts (the `[m`-class truncation, the sandbox skill's own
+§9 documented trap — re-confirmed live this session).
+
+**The verification matrix (all green):** backend **2099 ×2** · vitest
+**930/930** · tsc 0 · eslint **0 errors / 0 warnings** (the F-11
+closure) · ruff **0 tree-wide** · mypy **684≤823** · e2e:full **81/81
+×2 — both first-run clean** (the backend.log truncated before each
+run, the §7a OOM lesson) · rls_smoke **13/13 as ledgersg_app** ·
+corpus gate green (manifest backend 2099 / web 930 / badge **3110**)
+· the Docker static gates green (58 docker-named tests; p110's
+14/14 with the 2.8.0 pin) · the doc-truth gates green (the full
+suite carries them) · env sweep zero drift (no new variables — the
+templates hold) · mobile-nav **17/17 — the EIGHTY-THIRD consecutive
+verdict: NO TailwindCSS v4 bug** · screenshots **1264-1271 — all
+pixel-verified** (the standing 8 surfaces on the reset canonical
+substrate, captured against the RESTARTED remediated backend).
+
+**The docs batch:** the P128 plan
+(`docs/REMEDIATION_PLAN_2026-12-08_P128.md` — the §0 validation
+ledger re-validates BOTH audits finding-by-finding at the P127 tree,
+the §4 register carries the prioritized forward queue); CHANGELOG.md;
+the manifest + the corpus surfaces (the README badge/suites/Backend
+Suite row; audit 1's I-01 — the Component-status Backend row's stale
+**2069** cell the corpus gate does NOT pin — re-bumped to 2099 with
+the P128 note; CLAUDE's Frontend row; PAD's Test Coverage row;
+DEPLOYMENT's expected-count; the sandbox skill's §8 numbers); the
+AGENTS/CLAUDE heads (CLAUDE 2.125.0); DEPLOYMENT (the P128 revision
+preamble; the from-clone step-by-step guide re-verified against this
+session's own fresh-host walk); the API guide 3.62.0 (the line-calc
+HALF_UP semantics — no envelope change, the boundary-class value
+delta documented); both posters (2099/930/3110); the Docker
+orchestrator 2.8.0 note in README/AGENTS/CLAUDE; this worklog entry +
+the session_270 log rewrite.
+
+**The forward register (P129 candidates):** audit 2's H-01 code half
+(the Peppol ProfileID reconcile — the live sandbox `DELIVERED` receipt
+needs a daemon/network-equipped host) + audit 1's F-03 (the
+tax-invoice completeness gate > S$1,000) · F-04 (the PDPA hard-erase
+payments pre-check + typed 409) · F-01 (the tax-point filed-period
+typed warning: response field + audit row + the UI surface) · F-06
+(the historical rate bands — schema v1.2.27 rung) · audit-2 M-04 (the
+proxy fail-closed boot check) · M-03 (the override alert seam) ·
+M-01's ladder · F-05 (the request-transaction I/O deferral) · F-08
+(CI permissions + SHA pins) · I-01's remainder · the dev host-split
+cookie alignment · H-02 MFA/TOTP (the long-term register) · the live
+Docker build proof · the live InvoiceNow AP round-trip · IRAS API
+filing.

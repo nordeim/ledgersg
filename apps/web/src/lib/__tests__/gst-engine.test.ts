@@ -69,12 +69,74 @@ describe("GST Engine", () => {
         expect(result.line_total).toBe("0.0000");
       });
 
-      it("rounds correctly to 4 decimal places internally", () => {
+      it("rounds the GST to the 2dp statutory base (P128 — the server-aligned contract)", () => {
         const result = calculateLineGST("1", "33.33", "0", "SR");
 
-        // 33.33 * 0.09 = 2.9997 (4dp internal)
-        expect(result.gst_amount).toBe("2.9997");
-        expect(result.display_gst).toBe("3.00"); // Rounded to 2dp for display
+        // P128 (audit 1's F-02/F-07): the preview computes the SAME
+        // 2-dp line amount the server persists, and the GST on that
+        // amount — 33.33 x 0.09 = 2.9997 rounds to 3.00 (HALF_UP), the
+        // figure the persisted line carries. The old 4-dp internal
+        // preview (2.9997 "displayed as" 3.00) is retired: the preview
+        // IS the persisted invoice now.
+        expect(result.line_subtotal).toBe("33.3300");
+        expect(result.gst_amount).toBe("3.0000");
+        expect(result.display_gst).toBe("3.00");
+      });
+    });
+
+    describe("server-aligned HALF_UP boundary table (P128 — audit 1's F-02/F-07)", () => {
+      // The SAME table the backend suite executes
+      // (tests/invariants/test_half_up_line_rounding_p128.py) — row
+      // for row: the preview the user approves must equal the
+      // persisted tax invoice at EVERY boundary (the audit's own
+      // prescription: "a table-driven test over the boundary values
+      // shared by the backend and vitest suites").
+      it.each([
+        // the audit's own row: 3 x 33.335 = 100.005 — the exact-half
+        // with an EVEN kept digit; HALF_UP is 100.01 (banker's gave 100.00)
+        ["3", "33.335", "0", "100.0100", "9.0000", "109.0100"],
+        // the same discriminator, single unit
+        ["1", "100.005", "0", "100.0100", "9.0000", "109.0100"],
+        // exact-half with an ODD kept digit: both modes round up —
+        // the fix must change nothing here
+        ["1", "33.335", "0", "33.3400", "3.0000", "36.3400"],
+        // the P5-era discount pin: discount 10.0005 exact at 4dp;
+        // 89.9995 -> 90.00 (both modes)
+        ["3", "33.335", "10", "90.0000", "8.1000", "98.1000"],
+        // the 4dp discount boundary: 100.0005 x 10% -> discount
+        // 10.0001 (HALF_UP); the line lands 90.00 either way
+        ["1", "100.0005", "10", "90.0000", "8.1000", "98.1000"],
+      ])(
+        "row %s x %s at %s%% -> line %s, gst %s, total %s",
+        (quantity, unitPrice, discountPct, lineSubtotal, gstAmount, lineTotal) => {
+          const result = calculateLineGST(quantity, unitPrice, discountPct, "SR");
+
+          expect(result.line_subtotal).toBe(lineSubtotal);
+          expect(result.gst_amount).toBe(gstAmount);
+          expect(result.line_total).toBe(lineTotal);
+          // the display renderings are the SAME figures — the preview
+          // contract has no separate rounding tier any more
+          expect(result.display_subtotal).toBe(
+            new Decimal(lineSubtotal).toDecimalPlaces(2).toFixed(2)
+          );
+          expect(result.display_total).toBe(
+            new Decimal(lineTotal).toDecimalPlaces(2).toFixed(2)
+          );
+        }
+      );
+
+      it("mirrors the server's arithmetic order (discount 4dp, then the 2dp base)", () => {
+        // F-07's contract statement: the engine computes
+        // discount_amount FIRST (4dp HALF_UP), then the 2-dp line on
+        // the discounted gross — the server's exact two-step formula,
+        // not a direct (1 - pct/100) multiply (the shapes can differ
+        // at the 3rd-4th decimals; the server is the authority).
+        const result = calculateLineGST("1", "100.0005", "10", "SR");
+
+        // gross 100.0005; discount 10.00005 -> 10.0001 (HALF_UP);
+        // line = 100.0005 - 10.0001 = 90.0004 -> 90.00
+        expect(result.line_subtotal).toBe("90.0000");
+        expect(result.gst_amount).toBe("8.1000");
       });
     });
 

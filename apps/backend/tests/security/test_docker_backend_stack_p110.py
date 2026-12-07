@@ -416,6 +416,9 @@ class TestOrchestratorAgentErgonomicsP110:
         )
 
     def test_the_version_banner_moved_to_2_6_0(self):
-        # P119 in-step: 2.6.0 -> 2.7.0 (the cloud-ergonomics batch)
+        # P119 in-step: 2.6.0 -> 2.7.0 (the cloud-ergonomics batch);
+        # P128 in-step: 2.7.0 -> 2.8.0 (the colour-code repair — all six
+        # log colours carried only the ESC escape text, no styling
+        # sequence; restored verbatim this sprint)
         script = ORCHESTRATOR.read_text()
-        assert "v2.7.0" in script, "the orchestrator version banner must read 2.7.0"
+        assert "v2.8.0" in script, "the orchestrator version banner must read 2.8.0"

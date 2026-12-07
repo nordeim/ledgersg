@@ -20,7 +20,7 @@ RATE_PLACES = Decimal("0.000001")  # 6 decimal places for exchange rates
 # million)
 
 
-def money(value: str | int | float | Decimal) -> Decimal:
+def money(value: str | int | Decimal) -> Decimal:
     """
     Convert any numeric input to a Decimal at 4 decimal places.
 
@@ -108,7 +108,7 @@ def rate(value: str | int | Decimal) -> Decimal:
         return converted.quantize(RATE_PLACES)
 
 
-def display_money(value: str | int | float | Decimal) -> str:
+def display_money(value: str | int | Decimal) -> str:
     """
     Format a monetary value to 2 decimal places for display.
 

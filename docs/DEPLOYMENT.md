@@ -6,7 +6,25 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-07, session 269 / P127)** carries the
+**This revision (2026-12-08, session 270 / P128)** carries the HALF_UP
+line-rounding alignment (audit 1's F-02/F-07 of the two 2026-12-08
+independent audits: `add_line`'s three bare `.quantize()` sites — the
+4dp discount, the 2dp `line_amount` (the statutory base, hence GST and
+F5 Box 1/6), the 2dp total — are now EXPLICITLY `ROUND_HALF_UP`; the
+ambient-context default was HALF_EVEN, so an exact-half amount with an
+even kept digit (3 × 33.335 = 100.005) persisted 100.00 while
+`money()`, `calculate_line_gst` and the client preview all said
+100.01; the web gst-engine now mirrors the server's 2-dp arithmetic —
+the preview the user approves IS the persisted tax invoice, pinned by
+the shared backend/vitest boundary table; NO schema change — the
+app-level fix, the schema stays v1.2.26; +7 backend tests → 2099, +6
+web tests → 930; the trivial lows ride the sprint — `money()`/
+`display_money()` drop the `float` their bodies reject (F-10) and the
+tree's single eslint warning is gone (F-11)) on top of the P127 batch;
+the matrix: backend **2099 ×2** · vitest **930/930** · e2e:full
+**81/81 ×2** · rls_smoke 13/13 · ruff 0 · mypy 684≤823 · mobile-nav
+17/17 (the EIGHTY-SECOND consecutive verdict).
+**The prior revision (2026-12-07, session 269 / P127)** carries the
 changed_fields window disclosure (audit 2's H-05, the register's last
 single-sprint P1: the host-level `AUDIT_CHANGED_FIELDS_FROM` setting +
 `field_level_deltas_from` in both audit-log envelope shapes + the
@@ -603,7 +621,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-07 P127): 2092 passed, 0 failed, 0 skipped
+# expected (post-2026-12-08 P128): 2099 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip

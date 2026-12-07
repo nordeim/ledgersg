@@ -6,6 +6,48 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P128] — 2026-12-08 — The HALF_UP Line-Rounding Alignment (audit 1's F-02/F-07)
+
+"Server line rounding is banker's rounding (HALF_EVEN), the client and
+GST engine use HALF_UP … A 1-cent difference between the preview the
+user approves and the persisted tax invoice, plus a statutory base
+(`line_amount`, hence GST and F5 Box 1/6) that depends on a rounding
+mode the rest of the system doesn't use." P128 lands the alignment
+(+7 backend tests, 2092 → **2099**; +6 web tests, 924 → **930**; NO
+schema change — the app-level fix, schema stays v1.2.26):
+
+- **The backend leg** — `DocumentService.add_line`'s three bare
+  `.quantize()` sites (the 4dp discount, the 2dp line amount, the 2dp
+  total) are explicitly `ROUND_HALF_UP`: the ambient decimal context's
+  default was `HALF_EVEN`, so an exact-half amount with an even kept
+  digit (the audit's own probe: 3 × 33.335 = 100.005) persisted
+  `line_amount` **100.00** while `money()`, `calculate_line_gst` and
+  the client preview all said **100.01**.
+- **The client leg** — the web `gst-engine.ts` mirrors the server's
+  exact arithmetic (discount 4dp HALF_UP → line 2dp HALF_UP → GST 2dp
+  on that base): the preview the user approves IS the persisted tax
+  invoice, to the cent, at every boundary.
+- **The shared boundary table** — ONE table of boundary rows executed
+  by BOTH suites (`tests/invariants/test_half_up_line_rounding_p128.py`
+  + the engine's vitest block, row-for-row): the audit's discriminating
+  rows (100.005 → 100.01) and the both-modes rows (33.335 → 33.34; the
+  P5-era 90.00/8.10/98.10 pin) — the table-driven evidence the audit
+  itself prescribed.
+- **The trivial lows riding the sprint** — `money()`/`display_money()`
+  drop the `float` their bodies reject (F-10 — the annotation now
+  agrees with the NO-FLOATS runtime rule and mypy can catch float
+  callers) · the tree's single eslint warning (the unused `expect` in
+  `e2e/pdpa.spec.ts`, F-11) is gone — the PAD's "ESLint 0 errors / 0
+  warnings (src+e2e)" register row is true again.
+- **The docs leg** — audit 1's I-01 README Backend-row cell (the
+  2069-vs-2092 stale count the corpus gate does not pin) re-bumped to
+  the live count; the corpus surfaces (badge 3110, README/CLAUDE/PAD/
+  DEPLOYMENT/sandbox-skill); the API guide's line-calculation
+  semantics; both posters; the worklog + the session_270 log.
+
+Plan: [docs/REMEDIATION_PLAN_2026-12-08_P128.md](docs/REMEDIATION_PLAN_2026-12-08_P128.md) ·
+Session log: [docs/session_270.md](docs/session_270.md)
+
 ## [P127] — 2026-12-07 — The changed_fields Window Disclosure (audit 2's H-05)
 
 "246 historical audit rows permanently lack field-level deltas …

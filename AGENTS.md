@@ -2,6 +2,29 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-08 — P128 remediated; see the sprint-patterns
+sections at the bottom of this file for P0-P100 and the README status
+table for the live numbers. P128 was THE HALF_UP LINE-ROUNDING
+ALIGNMENT [audit 1's F-02/F-07 of the two 2026-12-08 independent
+audits: add_line's three bare .quantize() sites rode the ambient
+context's HALF_EVEN default — an exact-half amount with an even kept
+digit (3 x 33.335 = 100.005) persisted line_amount 100.00 while the
+client preview, money() and calculate_line_gst all said 100.01, a
+statutory base (line_amount, hence GST and F5 Box 1/6) depending on
+a rounding mode the rest of the system does not use. The fix: the
+three sites are explicitly ROUND_HALF_UP + the web gst-engine mirrors
+the server's 2-dp arithmetic, pinned by ONE shared boundary table
+executed by BOTH suites — the preview IS the persisted invoice;
++the trivial lows F-10 (money()/display_money() drop the float their
+bodies reject) and F-11 (the tree's single eslint warning, the
+unused expect in e2e/pdpa.spec.ts, removed)]; backend 2099 x2 (+7) ·
+vitest 930 (+6) · e2e:full 81/81 x2 · rls_smoke 13/13 · ruff 0 ·
+mypy 684<=823 · mobile-nav 17/17 — the EIGHTY-SECOND consecutive
+sprint, no TailwindCSS v4 bug.
+P127 was THE CHANGED_FIELDS WINDOW DISCLOSURE [audit 2's H-05 of the
+2026-12-07 audits; see below] — backend 2092 x2, vitest 924, e2e:full
+81/81 x2, rls_smoke 13/13, ruff 0, mypy 684<=823, mobile-nav 17/17
+— the EIGHTY-FIRST consecutive sprint, no TailwindCSS v4 bug.
 Current Status (2026-12-07 — P127 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
 table for the live numbers. P127 was THE CHANGED_FIELDS WINDOW
@@ -421,7 +444,9 @@ e2e:full **74/74**, mobile-nav 17/17 — the FORTY-FOURTH consecutive
 sprint, no TailwindCSS v4 bug.
 
 **The contained backend stack (the alternative deployment, P93-P98 +
-P104's completion + P106's cloud pair + P110's reliability batch):**
+P104's completion + P106's cloud pair + P110's reliability batch +
+P128's orchestrator repair — v2.8.0, the six truncated colour codes
+restored so log output renders cleanly):**
 `cd apps/backend && ./backend_api_service_docker.sh up` boots db
 (PostgreSQL 16 with BOTH dev databases through the initdb hooks) +
 redis + api + celery + beat — a fully-contained backend environment

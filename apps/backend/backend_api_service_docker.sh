@@ -9,7 +9,11 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.7.0 (P119 — the cloud-ergonomics batch: the API/DB
+# Version : 2.8.0 (P128 — the colour-code repair: all six log
+#           colours carried ONLY the ESC escape text with no styling
+#           sequence — every log line rendered escape junk on a
+#           daemon host; the sequences are restored verbatim).
+#           P119 was the cloud-ergonomics batch: the API/DB
 #           container-name constants DEFINED [the shell/version entries
 #           referenced them undefined — an "unbound variable" death
 #           under set -u on every daemon host], the DB + Redis bind
@@ -26,7 +30,7 @@
 #           pair [seed + manage]; P104 reinit + the verification pair
 #           [test + shell]. The non-Docker serving path remains
 #           docs/DEPLOYMENT.md §12.1 systemd/gunicorn.)
-# Last Updated: 2026-12-07
+# Last Updated: 2026-12-08
 # ============================================================================
 
 set -euo pipefail  # Exit on error, undefined variables, and pipe failures
@@ -456,7 +460,7 @@ stack_update() {
 
 show_help() {
     cat << EOF
-LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.7.0
+LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.8.0
 
 USAGE:
     $SCRIPT_NAME [COMMAND]
