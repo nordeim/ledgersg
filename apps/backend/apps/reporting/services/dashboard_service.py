@@ -57,8 +57,8 @@ class DashboardService:
             if cached_data is not None:
                 logger.debug(f"Cache hit for dashboard:{org_id}")
                 return cached_data
-        except Exception as e:
-            logger.warning(f"Cache get failed for org {org_id}: {e}")
+        except Exception as e:  # noqa: BLE001 — a cache-backend failure must serve the DB compute (fail-open); the warning carries the cause
+            logger.warning("Cache get failed for org %s: %s", org_id, e)
 
         logger.debug(f"Cache miss for dashboard:{org_id}")
 
@@ -69,8 +69,8 @@ class DashboardService:
         try:
             cache.set(cache_key, data, timeout=self.CACHE_TIMEOUT)
             logger.debug(f"Cached dashboard data for org:{org_id}")
-        except Exception as e:
-            logger.warning(f"Failed to cache dashboard data: {e}")
+        except Exception as e:  # noqa: BLE001 — a cache.set failure must never fail the dashboard answer (the DB compute stands)
+            logger.warning("Failed to cache dashboard data: %s", e)
 
         return data
 
@@ -159,8 +159,8 @@ class DashboardService:
                 "last_updated": timezone.now().isoformat(),
             }
 
-        except Exception as e:
-            logger.error(f"Error computing dashboard data for org {org_id}: {e}")
+        except Exception as e:  # noqa: BLE001 — the dashboard degrades to the empty shape rather than 500 (the availability doctrine); the error names the org for forensics
+            logger.error("Error computing dashboard data for org %s: %s", org_id, e)
             return self._get_empty_dashboard()
 
     def _get_empty_dashboard(self) -> dict:

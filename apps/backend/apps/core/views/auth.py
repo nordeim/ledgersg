@@ -102,9 +102,7 @@ def _emit_auth_audit(user, action: str, request: Request) -> None:
             user_agent=(request.META.get("HTTP_USER_AGENT") or "")[:500],
             request_path=request.path[:500],
         )
-    except Exception:
-        # Audit emission must not break the auth flow — but losing the row
-        # is a real defect, so log it (the L-04 discipline).
+    except Exception:  # noqa: BLE001 — audit emission must not break the auth flow — but losing the row is a real defect, so log it (the L-04 discipline)
         import logging
 
         logging.getLogger(__name__).warning(

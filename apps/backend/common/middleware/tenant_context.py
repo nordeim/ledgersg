@@ -78,8 +78,8 @@ class TenantContextMiddleware:
                         cursor.execute("SET LOCAL app.current_user_id = ''")
                         logger.debug("RLS context set to NULL for unauthenticated request")
                     return self.get_response(request)
-            except Exception as e:
-                logger.error(f"Failed to set RLS context: {e}")
+            except Exception as e:  # noqa: BLE001 — the RLS context must fail LOUD (the raise) whatever the backend error; the log names it first
+                logger.error("Failed to set RLS context: %s", e)
                 raise
 
         # Set user on request for downstream use
@@ -244,7 +244,7 @@ class TenantContextMiddleware:
                 access_token = AccessToken(token)
                 user_id = access_token["user_id"]
                 return User.objects.get(id=user_id)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 — any token/user rejection here is the anonymous 401 path (the view's own gate); the debug line makes the reason visible
                 # Invalid token - let the view handle it (the 401 path);
                 # the debug line makes the rejection reason visible.
                 logger.debug("tenant_context: token rejected: %s", exc)
@@ -269,7 +269,7 @@ class TenantContextMiddleware:
 
         try:
             return verify_membership(user.id, org_id)
-        except Exception:
+        except Exception:  # noqa: BLE001 — an unverifiable membership DENIES (fail secure, the RLS posture); the DB errors below decide, never a silent pass
             # If we can't verify, deny access (fail secure)
             return False
 
@@ -306,5 +306,7 @@ class TenantContextMiddleware:
                 # pii_visible decision).
                 "can_view_contact_pii": role.can_view_contact_pii,
             }
-        except Exception:
+        except UserOrganisation.DoesNotExist:
+            return None
+        except Exception:  # noqa: BLE001 — a role fetch failure degrades to no-role (the permission gate denies); never a 500 from the middleware
             return None

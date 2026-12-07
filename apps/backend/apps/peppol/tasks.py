@@ -93,7 +93,7 @@ def transmit_peppol_invoice_task(self, transmission_log_id: str, org_id: str) ->
 
         return result
 
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — the task's terminal catch: every failure retries with backoff (the FAILED/RETRY state machine)
         logger.exception(f"Peppol transmission task failed: {exc}")
 
         # Retry on exception
@@ -180,7 +180,7 @@ def retry_failed_transmission_task(self, transmission_log_id: str, org_id: str) 
         logger.error(f"Retry not possible: {e}")
         return {"success": False, "message_id": None, "status": "FAILED", "error": str(e)}
 
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — the task's terminal catch: every failure retries with backoff (the FAILED/RETRY state machine)
         logger.exception(f"Retry task failed: {exc}")
 
         if self.request.retries < self.max_retries:
@@ -251,7 +251,7 @@ def check_transmission_status_task(message_id: str, org_id: str) -> dict | None:
             service = TransmissionService()
             adapter = service.get_adapter_for_org(str(log.org_id))
             result = adapter.check_status(message_id)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — the status probe must answer with the log's current status whatever failed (an observability call, never a crash)
             logger.exception(f"Status check for message {message_id} failed: {exc}")
             return {
                 "message_id": message_id,

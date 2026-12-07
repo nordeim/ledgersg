@@ -63,8 +63,8 @@ def send_invoice_email_task(
             "error": f"Resource no longer exists: {exc}",
             "terminal": True,
         }
-    except Exception as exc:
-        logger.error(f"Error sending invoice email {document_id}: {exc}")
+    except Exception as exc:  # noqa: BLE001 — the task's terminal catch: EVERY failure retries (the celery contract); the typed set above handles the known classes
+        logger.error("Error sending invoice email %s: %s", document_id, exc)
         raise self.retry(exc=exc, countdown=60) from exc
 
 

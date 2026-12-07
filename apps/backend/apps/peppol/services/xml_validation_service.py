@@ -59,7 +59,7 @@ class XMLValidationService:
         try:
             schema_doc = etree.parse(self.INVOICE_SCHEMA_PATH, self._hardened_parser())
             self._invoice_schema = etree.XMLSchema(schema_doc)
-        except Exception as exc:
+        except (etree.XMLSyntaxError, etree.XMLSchemaParseError, OSError) as exc:
             # Schema loading failed — the fail-closed posture at
             # _validate_xsd reports the ABSENCE; this debug line carries
             # the root cause (P59/BE-P59-M4: no silent swallow).
@@ -69,7 +69,7 @@ class XMLValidationService:
         try:
             schema_doc = etree.parse(self.CREDIT_NOTE_SCHEMA_PATH, self._hardened_parser())
             self._credit_note_schema = etree.XMLSchema(schema_doc)
-        except Exception as exc:
+        except (etree.XMLSyntaxError, etree.XMLSchemaParseError, OSError) as exc:
             # Schema loading failed — same posture as the invoice schema
             # above (fail-closed one level up, root cause here).
             logging.getLogger(__name__).debug("credit-note XSD schema load failed: %s", exc)
@@ -78,7 +78,8 @@ class XMLValidationService:
         try:
             sch_doc = etree.parse(self.SCHEMATRON_SCHEMA_PATH, self._hardened_parser())
             self._schematron_schema = isoschematron.Schematron(sch_doc, store_report=True)
-        except Exception:
+        except (etree.XMLSyntaxError, etree.XMLSchemaParseError, etree.XSLTApplyError, OSError):  # noqa: BLE001 — any schematron compile failure must land in the fail-closed None (the P9/S-3 posture one level up), never abort the loader
+
             # Load failure -> the fail-closed posture in
             # _validate_schematron reports it, never silence (the P9/S-3
             # contract mirrored one layer up).
@@ -99,7 +100,7 @@ class XMLValidationService:
             return xml_doc, None
         except etree.XMLSyntaxError as e:
             return None, str(e)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — the parse seam's escape (ValueError on bad encodings, MemoryError on hostile sizes); the caller gets the error string either way
             return None, str(e)
 
     def _validate_xsd(self, xml_doc: etree.Element, schema) -> list[dict[str, Any]]:
@@ -140,7 +141,7 @@ class XMLValidationService:
                             "column": error.column,
                         }
                     )
-        except Exception as e:
+        except etree.XMLSchemaValidateError as e:
             errors.append(
                 {
                     "message": str(e),
@@ -330,7 +331,7 @@ class XMLValidationService:
                             "location": failed_assert.get("location") or "/",
                         }
                     )
-        except Exception as e:
+        except etree.XSLTApplyError as e:
             errors.append(
                 {
                     "message": f"Schematron validation error: {e}",

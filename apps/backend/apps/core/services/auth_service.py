@@ -218,10 +218,29 @@ def refresh_access_token(refresh_token: str) -> dict:
     """
     from django.conf import settings as django_settings
 
+    # P112 (R2-M-01): the token seams are TYPED — SimpleJWT raises
+    # TokenError (its own base for malformed / expired / wrong-type
+    # tokens) — and the client sees a FIXED message. The pre-P112
+    # shape interpolated {str(e)} into the ValidationError: the
+    # library's own text (token-structure hints) leaked into the API
+    # response body. The `from e` chain keeps the root cause in the
+    # server log; the response never carries it.
+    from rest_framework_simplejwt.exceptions import TokenError
+
     try:
         refresh = RefreshToken(refresh_token)
-    except Exception as e:
-        raise ValidationError(f"Invalid refresh token: {str(e)}") from e
+    except TokenError as e:
+        # P112: the typed base distinguishes the two platform messages —
+        # a BLACKLISTED token (SimpleJWT's check_blacklist fires inside
+        # the constructor) keeps the explicit revocation text (the
+        # logout / password-change story the user understands); every
+        # other token error answers the fixed generic message. The raw
+        # library text never reaches the response in either branch.
+        if "blacklisted" in str(e).lower():
+            logger.warning("refresh rejected (token blacklisted)")
+            raise ValidationError("Refresh token has been revoked.") from e
+        logger.warning("refresh rejected (token error): %s", e)
+        raise ValidationError("Invalid or expired refresh token.") from e
 
     # Reject already-blacklisted tokens (logout / password change / reuse)
     try:
@@ -231,8 +250,9 @@ def refresh_access_token(refresh_token: str) -> dict:
             raise ValidationError("Refresh token has been revoked.")
     except ValidationError:
         raise
-    except Exception as e:
-        raise ValidationError(f"Invalid refresh token: {str(e)}") from e
+    except TokenError as e:
+        logger.warning("refresh rejected (blacklist lookup token error): %s", e)
+        raise ValidationError("Invalid or expired refresh token.") from e
 
     try:
         # Preserve the org context claims across rotation
@@ -273,8 +293,12 @@ def refresh_access_token(refresh_token: str) -> dict:
         }
     except ValidationError:
         raise
-    except Exception as e:
-        raise ValidationError(f"Invalid refresh token: {str(e)}") from e
+    except TokenError as e:
+        # P112: the rotation block's token operations (blacklist /
+        # outstand / claim copy) raise the typed base — fixed message,
+        # the root cause chained for the server log only.
+        logger.warning("refresh rejected (rotation token error): %s", e)
+        raise ValidationError("Invalid or expired refresh token.") from e
 
 
 def change_password(user: AppUser, old_password: str, new_password: str) -> None:
@@ -357,13 +381,17 @@ def logout_user(refresh_token: str) -> None:
 
     logger = logging.getLogger(__name__)
 
+    from rest_framework_simplejwt.exceptions import TokenError
+
     try:
         token = RefreshToken(refresh_token)
         token.blacklist()
-    except Exception as e:
+    except TokenError as e:
         # Token may already be blacklisted or invalid — that is acceptable
         # for logout idempotency, but it must be visible, not silent (L-04).
-        logger.warning("logout_user: could not blacklist token: %s", e)
+        logger.warning("logout_user: could not blacklist token (typed): %s", e)
+    except Exception as e:  # noqa: BLE001 — logout idempotency must never fail the caller (L-04); the typed base covers the known domain, this is the escape that keeps logout 200
+        logger.warning("logout_user: could not blacklist token: %s", e, exc_info=True)
 
 
 def _blacklist_all_user_tokens(user: AppUser) -> int:
@@ -417,7 +445,7 @@ def _emit_account_audit(user: AppUser, action: str) -> None:
             entity_id=user.id,
             new_data={"email": user.email},
         )
-    except Exception:
+    except Exception:  # noqa: BLE001 — audit emission must never fail the account action (the availability doctrine); the warning carries the failure for forensics
         logger.warning(
             "account audit emission failed for %s user=%s",
             action,
@@ -492,7 +520,7 @@ def _deliver_verification_email_calmly(user: AppUser) -> None:
     """
     try:
         _mint_verification_token(user)
-    except Exception:
+    except Exception:  # noqa: BLE001 — registration delivery must never fail registration nor leak (the response stays byte-identical; the doctrine in the docstring)
         logger.warning(
             "verification email delivery failed for user=%s",
             user.id,
@@ -540,7 +568,7 @@ def request_password_reset(email: str) -> None:
             expires_at=timezone.now() + timedelta(minutes=RESET_TOKEN_MINUTES),
         )
         _deliver_reset_email(user, token)
-    except Exception:
+    except Exception:  # noqa: BLE001 — a delivery-failed 200 and a stranger's 200 must stay indistinguishable (the no-enumeration doctrine)
         logger.warning(
             "password reset delivery failed for user=%s",
             user.id,
@@ -628,7 +656,7 @@ def request_email_verification(email: str) -> None:
         return
     try:
         _mint_verification_token(user)
-    except Exception:
+    except Exception:  # noqa: BLE001 — the resend answer must stay uniform whether or not delivery succeeded (the no-leak doctrine)
         logger.warning(
             "verification email delivery failed for user=%s",
             user.id,

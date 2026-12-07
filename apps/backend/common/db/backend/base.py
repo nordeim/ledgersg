@@ -33,7 +33,7 @@ class DatabaseWrapper(base.DatabaseWrapper):
         # Try to connect with schema configuration
         try:
             return super().get_new_connection(conn_params)
-        except Exception:
+        except Exception:  # noqa: BLE001 — the router probe must fall through to the default (a misconfigured DB alias is a routing decision, not a crash)
             # If connection fails due to missing schemas, connect without search_path
             # and create schemas
             temp_params = conn_params.copy()

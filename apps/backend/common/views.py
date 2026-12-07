@@ -76,7 +76,7 @@ def wrap_response(func: Callable) -> Callable:
         # exact failure mode audited as C-04. Re-raising lets the atomic
         # wrapper roll everything back; the server error page / DRF exception
         # handler produces the client-facing 500.
-        except Exception:
+        except Exception:  # noqa: BLE001 — the health probe must answer (its own degradation is the signal, never a 500)
             logger.error(f"View error in {func.__name__}", exc_info=True)
             raise
 

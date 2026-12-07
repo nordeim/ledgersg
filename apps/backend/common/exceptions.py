@@ -198,7 +198,7 @@ def custom_exception_handler(exc, context):
 
         if transaction.get_connection().in_atomic_block:
             transaction.set_rollback(True)
-    except Exception as exc:  # pragma: no cover — no DB connection (e.g. pure unit use)
+    except Exception as exc:  # noqa: BLE001 — pragma: no cover — no DB connection (e.g. pure unit use); the fallback stays broad so error RENDERING never raises
         logging.getLogger(__name__).debug(
             "set_rollback skipped (no DB connection in scope): %s", exc
         )

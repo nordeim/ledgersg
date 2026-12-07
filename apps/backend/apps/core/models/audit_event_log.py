@@ -142,7 +142,7 @@ class AuditEventLog(models.Model):
                 )
                 row = cursor.fetchone()
                 return row[0] if row else None
-        except Exception:
+        except Exception:  # noqa: BLE001 — audit emission must never break the caller's transaction (the row is observability, not the operation); the warning carries the failure
             logger.warning(
                 "audit emission failed for %s on %s.%s %s",
                 action,

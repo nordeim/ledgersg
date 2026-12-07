@@ -160,7 +160,7 @@ class ReconciliationService:
         except UnicodeDecodeError:
             try:
                 decoded_file = raw_bytes.decode("latin-1")
-            except Exception as e:
+            except UnicodeDecodeError as e:
                 raise ValidationError(f"Could not decode file: {e}") from None
 
         reader = csv.DictReader(io.StringIO(decoded_file))
@@ -306,11 +306,11 @@ class ReconciliationService:
                             external_id=external_id[:100],
                         )
                     imported += 1
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 — a per-row failure is SKIPPED with its error string (the import contract: one bad row never aborts the file)
                     errors.append(f"Row {row_num}: {str(e)}")
                     skipped += 1
 
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 — the row-level parse guards land here (the savepoint above handles the DB-level class); a bad row is skipped, the file continues
                 # The row-level parse guards land here (the savepoint above
                 # handles the DB-level class).
                 errors.append(f"Row {row_num}: {str(e)}")

@@ -63,7 +63,7 @@ def verify_membership(user_id: uuid.UUID | int | str, org_id: uuid.UUID | str) -
     key = _key(user_id, org_id)
     try:
         cached = cache.get(key)
-    except Exception:
+    except Exception:  # noqa: BLE001 — any cache-backend failure must fail-open (re-read the DB; never deny a member)
         cached = None  # cache down → re-read (fail-open, never deny a member)
     if cached is not None:
         return bool(cached)
@@ -83,7 +83,7 @@ def verify_membership(user_id: uuid.UUID | int | str, org_id: uuid.UUID | str) -
     if is_member:
         try:
             cache.set(key, True, MEMBERSHIP_CACHE_TTL)
-        except Exception:
+        except Exception:  # noqa: BLE001 — a cache.set failure must never fail the membership answer (the DB truth stands)
             logger.warning("membership_cache: cache.set failed (continuing uncached)")
     return is_member
 
@@ -92,7 +92,7 @@ def invalidate(user_id: uuid.UUID | int | str, org_id: uuid.UUID | str) -> None:
     """Drop ONE membership key (the single revoke seam). Idempotent."""
     try:
         cache.delete(_key(user_id, org_id))
-    except Exception:
+    except Exception:  # noqa: BLE001 — invalidation is idempotent best-effort (the TTL bound backstops a missed delete)
         logger.warning(
             "membership_cache: invalidate failed for %s/%s (the TTL bound applies)",
             user_id,
@@ -107,7 +107,7 @@ def invalidate_user(user_id: uuid.UUID | int | str) -> None:
         keys = _scan_keys(f"user_org:{user_id}:*")
         for key in keys:
             cache.delete(key)
-    except Exception:
+    except Exception:  # noqa: BLE001 — the user-wide sweep is best-effort (the TTL bound backstops a missed delete)
         logger.warning(
             "membership_cache: invalidate_user failed for %s (the TTL bound applies)",
             user_id,
@@ -121,7 +121,7 @@ def invalidate_org(org_id: uuid.UUID | str) -> None:
         keys = _scan_keys(f"user_org:*:{org_id}")
         for key in keys:
             cache.delete(key)
-    except Exception:
+    except Exception:  # noqa: BLE001 — the org-wide sweep is best-effort (the TTL bound backstops a missed delete)
         logger.warning(
             "membership_cache: invalidate_org failed for %s (the TTL bound applies)",
             org_id,

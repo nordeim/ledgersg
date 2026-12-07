@@ -48,7 +48,7 @@ class AuditContextMiddleware:
 
                 # Proceed with the request
                 return self.get_response(request)
-        except Exception:
+        except Exception:  # noqa: BLE001 — the audit context must never break the request it observes
             # Audit metadata must not break the request, but a failure to
             # set it is a real defect (audit rows lose their context) —
             # log it rather than silently swallowing (L-04 discipline).

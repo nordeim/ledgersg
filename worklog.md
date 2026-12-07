@@ -1,5 +1,84 @@
 # LedgerSG — Worklog
 
+## 2026-12-07 — Session 248 / P112 — The Typed-Handler Narrowing Batch
+
+**The environment (the survived-workspace shape, twice over):** the
+sandbox kept the full tree + PG + Redis + the venv + node_modules AND
+the running processes (PG PID 1442, backend :8000 login 200, web :3000
+307 — only the web server needed one restart mid-session after a PID
+linger). HEAD `983b323e` = P111 complete + the session-247 log; this
+session is the next standing sprint (248 / P112). Baselines reproduced
+BEFORE any change: pytest **1895 ×2** (100.90s / 87.90s) · vitest
+**920/920** · tsc 0 · eslint 0 errors · **e2e:full 81/81** (5.4m) ·
+mobile-nav **17/17 — the 52nd consecutive verdict: NO TailwindCSS v4
+bug** · rls_smoke 13/13 · the corpus gate 4/4 · the Docker static
+gates 57/57 · ruff 0 · the mypy ratchet 682/823 · the env sweep zero
+drift.
+
+**The register (R2-M-01 — the audits' largest open hygiene item,
+re-validated against the P111 code):** the prod `assert` was fixed by
+P95; `print()` was cut by P107; the LIVE residue was **44 unannotated
+`except Exception` sites** — and ONE REAL DEFECT validated live:
+`refresh_access_token`'s four catch sites interpolated `{str(e)}` into
+the ValidationError — SimpleJWT's own text ("Token is invalid",
+token-structure hints) leaked into the API response body.
+
+**P112 (TDD RED-first — 9 tests):** **A** — the auth leak fixed: the
+token seams narrowed to SimpleJWT's `TokenError` with a FIXED client
+message ("Invalid or expired refresh token."; the blacklisted case
+keeps "Refresh token has been revoked." — the constructor's
+check_blacklist raises TokenError, so the typed handler distinguishes
+it by the blacklist reason); the `from e` chain keeps the root cause
+server-side. **B** — the 44 sites treated per the failure domain:
+TYPED where knowable (TokenError at the token seams; lxml's
+XMLSyntaxError/XMLSchemaParseError/XSLTApplyError at the XSD/Schematron
+seams; UnicodeDecodeError at the CSV decode seam; DoesNotExist at the
+role seam) and ANNOTATED `noqa: BLE001` with the WHY where the seam is
+genuinely never-fail-the-caller (the auth audit/email/logout trio, the
+membership + dashboard cache seams, the middleware's fail-secure
+RLS/fail-open membership paths, the peppol FAILED/RETRY state
+machine's terminal catches, the CSV row guards, the health probe, the
+CSP report sink, the URLconf loader); the f-string log interpolation
+moved to the %s discipline. **C** — the standing gate:
+`test_typed_handlers_p112.py` pins the leak fix (malformed/garbage/
+base64/blocked tokens answer the fixed messages; no library internals
+in the body), the typed-handler contract, the TREE-WIDE
+zero-unannotated gate, and the 44-freeze (shrink-only).
+
+**The mid-session incident (recovered live):** the test DB
+`test_ledgersg_dev` was found WIPED (zero domain schemas — a
+`manage.py test`/migrate class event had recreated it with a
+malformed `django_content_type`; the sandbox skill's §-table line 328
+documents the exact failure signature
+`null value in column "name" of relation "django_content_type"`).
+Recovered per the documented remedy: `DROP TABLE public.
+django_content_type CASCADE` + the schema reload (35 objects / 117
+policies, 0 errors, verified live) — then the full suites re-ran
+green. The dev DB (ledgersg_dev) was untouched throughout.
+
+**The gate (POST-change):** backend **1904 ×2** (45.79s / 88.39s) ·
+vitest **920/920** · tsc 0 · eslint 0 errors (1 pre-existing warning)
+· ruff 0 · mypy 682/823 (unchanged) · **e2e:full 81/81** (5.1m — the
+leak fix's only observable delta, the malformed-token error text,
+breaks nothing) · rls_smoke 13/13 · the corpus gate 4/4 (manifest
+1895 → **1904**, badge 2896 → **2905**, six surfaces) · the Docker
+static gates 57/57 · the env sweep zero drift · mobile-nav 17/17
+re-verified post-change · the screenshots **1088-1095
+pixel-verified** (the session-248 set on the reset canonical state —
+the compactor confirmed the 12-document story).
+
+**The docs batch:** the P112 plan; the corpus manifest + six
+surfaces; the README/AGENTS/CLAUDE status heads (CLAUDE 2.109.0) +
+the README row (v0.7.7, 1904); the DEPLOYMENT revision preamble; the
+API guide 3.46.0 + the P112 addendum (the FIXED error messages — the
+one observable API delta, called out for script authors); both
+posters (ds1: the P112 history line + the 1904 stat; qw4: the
+2905/P112 counter + the 112-sprint counter); the sandbox skill's §8
+numbers; the root .env.example's P112 re-verification entry (zero
+Django-settings drift — exception taxonomies are code-level domains,
+never configuration).
+
+
 ## 2026-12-07 — Session 246 / P111 — The Prescribed-Periods + F7/F8 + IGDS Batch
 
 **The environment (the survived-workspace shape):** the sandbox kept

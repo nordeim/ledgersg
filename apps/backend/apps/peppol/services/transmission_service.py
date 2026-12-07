@@ -129,7 +129,7 @@ class TransmissionService:
             )
             self._update_log_with_result(log, result)
             return log
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — the FAILED-state terminal catch: the transmission contract records EVERY failure on the log row (the typed set above handles the known classes)
             log.status = "FAILED"
             log.error_code = "INTERNAL_ERROR"
             log.error_message = str(e)
@@ -206,7 +206,7 @@ class TransmissionService:
 
             return log
 
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — the FAILED-state terminal catch: the transmission contract records EVERY failure on the log row (the typed set above handles the known classes)
             # Handle unexpected errors
             log.status = "FAILED"
             log.error_code = "INTERNAL_ERROR"
@@ -487,7 +487,7 @@ class TransmissionService:
             result = self._execute_transmission(invoice, org, log, settings)
             self._update_log_with_result(log, result)
             return log
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — the FAILED-state terminal catch: the transmission contract records EVERY failure on the log row (the typed set above handles the known classes)
             log.status = "FAILED"
             log.error_code = "INTERNAL_ERROR"
             log.error_message = str(e)

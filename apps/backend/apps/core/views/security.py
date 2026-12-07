@@ -100,7 +100,7 @@ def csp_report_view(request: Request) -> HttpResponse:
             },
         )
 
-    except Exception as e:
-        logger.error(f"Error processing CSP report: {e}")
+    except Exception as e:  # noqa: BLE001 — a malformed CSP report answers 204 (the browser contract); the error is logged, never surfaced
+        logger.error("Error processing CSP report: %s", e)
 
     return HttpResponse(status=204)

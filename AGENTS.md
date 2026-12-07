@@ -2,11 +2,33 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-07 — P111 remediated; see the sprint-patterns
+Current Status (2026-12-07 — P112 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P111 was THE PRESCRIBED-PERIODS + F7/F8 +
-IGDS BATCH [R1-M-08, the audits' open statutory register, every basis
-re-verified against the PRIMARY IRAS sources this session — the F7
+table for the live numbers. P112 was THE TYPED-HANDLER NARROWING BATCH
+[R2-M-01, the audits' largest open hygiene item, re-validated
+finding-by-finding this session]: the auth error-text leak FIXED [the
+refresh path's four catch sites narrowed to SimpleJWT's TokenError
+with a FIXED client message ("Invalid or expired refresh token." /
+"Refresh token has been revoked." for the blacklist case) — the
+pre-P112 shape interpolated {str(e)}: the library's own text leaked
+into the API response body]; the 44 unannotated broad excepts
+TREATED [typed to the real failure domain where knowable — TokenError
+at the token seams, etree's XMLSyntaxError/XMLSchemaParseError/
+XSLTApplyError at the lxml seams, UnicodeDecodeError at the CSV
+decode seam, DoesNotExist at the role seam — or annotated
+noqa: BLE001 with the WHY where the seam is genuinely
+never-fail-the-caller: the auth audit/email/logout trio, the
+membership + dashboard cache seams, the middleware's fail-secure
+RLS/fail-open membership paths, the peppol FAILED/RETRY state
+machine's terminal catches, the CSV row guards, the health probe,
+the CSP report sink, the URLconf loader]; the f-string log
+interpolation moved to the %s discipline; the tree-wide
+ZERO-UNANNOTATED gate + the 44-freeze standing; backend 1904 x2 ·
+vitest 920 · e2e:full 81/81 · mobile-nav 17/17 — the FIFTY-SECOND
+consecutive sprint, no TailwindCSS v4 bug. P111 was THE
+PRESCRIBED-PERIODS + F7/F8 + IGDS BATCH [R1-M-08, the audits' open
+statutory register, every basis re-verified against the PRIMARY IRAS
+sources this session — the F7
 page ("Correcting Errors Made in GST Return": the $3,000 net-error +
 5%-of-Box-4 concession, the 5-year window, the 14-day issue window),
 the F8 page ("Cancelling GST Registration": the 1-month due rule, the

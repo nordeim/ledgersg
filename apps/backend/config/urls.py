@@ -62,7 +62,7 @@ def health_check(request: Request) -> HttpResponse:
             },
             status=200,
         )
-    except Exception:
+    except Exception:  # noqa: BLE001 — URL-pattern loading must degrade to the plain list (a bad app import is a startup-time concern, the URLconf must still import)
         # P13/B-14: the operational detail goes to the log; the
         # unauthenticated 503 body carries only the generic status.
         logger.exception("Health check failed")

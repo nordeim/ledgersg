@@ -1,10 +1,33 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.108.0
+> **Version**: 2.109.0
 > **Last Updated**: 2026-12-07
-> **Status**: P111 Remediated 🟢 (the P111 headline — THE
-PRESCRIBED-PERIODS + F7/F8 + IGDS BATCH [R1-M-08, the audits' open
+> **Status**: P112 Remediated 🟢 (the P112 headline — THE
+TYPED-HANDLER NARROWING BATCH [R2-M-01, the audits' largest open
+hygiene item, re-validated finding-by-finding this session]: the auth
+error-text leak FIXED [the refresh path's four catch sites narrowed
+to SimpleJWT's TokenError; the client sees a FIXED message
+("Invalid or expired refresh token." / "Refresh token has been
+revoked." for the blacklist case) — the pre-P112 shape interpolated
+{str(e)}: the library's own text ("Token is invalid", token-structure
+hints) leaked into the API response body; the `from e` chain keeps
+the root cause server-side]; the 44 unannotated broad excepts
+TREATED [typed to the real failure domain where knowable — TokenError
+at the token seams, etree's XMLSyntaxError/XMLSchemaParseError/
+XSLTApplyError at the lxml seams, UnicodeDecodeError at the CSV
+decode seam, DoesNotExist at the role seam — or annotated
+`noqa: BLE001` with the WHY where the seam is genuinely
+never-fail-the-caller: the auth audit/email/logout trio, the
+membership + dashboard cache seams, the middleware's fail-secure
+RLS/fail-open membership paths, the peppol FAILED/RETRY state
+machine's terminal catches, the CSV row guards, the health probe,
+the CSP report sink, the URLconf loader]; the f-string log
+interpolation moved to the %s discipline; the tree-wide
+ZERO-UNANNOTATED gate + the 44-freeze now standing
+(tests/invariants/test_typed_handlers_p112.py, 9 tests RED-first);
+backend **1904** ×2 · vitest 920 · e2e:full 81/81]. Prior — the P111
+headline — THE PRESCRIBED-PERIODS + F7/F8 + IGDS BATCH [R1-M-08, the audits' open
 statutory register, every basis re-verified against the PRIMARY IRAS
 sources this session]: schema v1.2.19 — core.organisation gains
 gst_prescribed_offset_months [SMALLINT NULL, CHECK 0-11 — the

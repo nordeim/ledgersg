@@ -1,0 +1,215 @@
+"""P112 — the typed-handler narrowing batch (audit 2's M-01).
+
+R2-M-01 (re-validated 2026-12-07 against the P111 code): the audits'
+signal-hygiene finding — "39 broad excepts · 1 prod assert · 1
+print()"; the remedy named by the auditor: "Typed handlers +
+structured logs on payment/transmission/auth". Re-validation this
+session: the prod `assert` (payment_service) was fixed by P95's
+typed guard; `print()` was cut by P107; the LIVE residue is **44
+unannotated `except Exception` sites** across `apps/` + `common/` +
+`config/` — and ONE REAL DEFECT hiding inside them:
+
+**The auth error-text leak.** `refresh_access_token` catches bare
+`Exception` at four sites and re-raises
+`ValidationError(f"Invalid refresh token: {str(e)}")` — the raw
+SimpleJWT `TokenError` internals (algorithm details, token-structure
+hints) leak into the API response body. The client must see a FIXED
+message; the root cause belongs in the server log (the `from e`
+chain), never in the response.
+
+The contract this file pins (RED first, then GREEN):
+
+- **A — the leak fix**: a malformed refresh token returns the FIXED
+  message ("Invalid or expired refresh token."), never the library's
+  own text; same for an expired token and a structurally-broken one.
+- **B — the typed-handler contract**: the known failure domains carry
+  TYPED handlers (SimpleJWT TokenError at the token seams; the
+  genuinely never-fail-the-caller seams [audit emission, email
+  delivery, cache] keep the broad catch WITH the `# noqa: BLE001`
+  annotation + the structured `logger.warning` — the P107 pattern).
+- **C — the tree-wide gate**: ZERO unannotated `except Exception` in
+  `apps/` + `common/` + `config/` (test code excluded — the proof
+  files may catch broadly to name failures); the annotated set is
+  frozen at its post-P112 count (it may only shrink).
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from apps.core.services.auth_service import refresh_access_token
+from common.exceptions import ValidationError
+
+pytestmark = pytest.mark.django_db
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+
+# the production-code trees the gate sweeps (test code excluded)
+_PROD_TREES = ["apps", "common", "config"]
+
+
+def _unannotated_broad_excepts() -> list[tuple[str, int]]:
+    """Every `except Exception` in the production trees WITHOUT a
+    `noqa: BLE001` annotation on the same line (the P107 discipline:
+    a surviving broad catch must carry its WHY as a lint annotation)."""
+    findings: list[tuple[str, int]] = []
+    for tree in _PROD_TREES:
+        for path in (BACKEND_ROOT / tree).rglob("*.py"):
+            if "__pycache__" in str(path):
+                continue
+            for lineno, line in enumerate(path.read_text().splitlines(), 1):
+                if re.search(r"except\s+Exception(\s+as\s+\w+)?\s*:", line) and "noqa" not in line:
+                    findings.append((str(path.relative_to(BACKEND_ROOT)), lineno))
+    return findings
+
+
+def _annotated_broad_excepts() -> list[tuple[str, int]]:
+    findings: list[tuple[str, int]] = []
+    for tree in _PROD_TREES:
+        for path in (BACKEND_ROOT / tree).rglob("*.py"):
+            if "__pycache__" in str(path):
+                continue
+            for lineno, line in enumerate(path.read_text().splitlines(), 1):
+                if re.search(r"except\s+Exception(\s+as\s+\w+)?\s*:", line) and "noqa" in line:
+                    findings.append((str(path.relative_to(BACKEND_ROOT)), lineno))
+    return findings
+
+
+# ---------------------------------------------------------------------------
+# A — the auth error-text leak
+# ---------------------------------------------------------------------------
+
+
+class TestRefreshTokenLeakP112:
+    """R2-M-01's real defect: the refresh path must answer a FIXED
+    message, never the library's own error text."""
+
+    def test_malformed_token_returns_the_fixed_message(self):
+        with pytest.raises(ValidationError) as exc_info:
+            refresh_access_token("not-a-jwt-at-all")
+        message = str(exc_info.value)
+        assert message == "Invalid or expired refresh token.", (
+            f"the client must see the FIXED message, got: {message!r}"
+        )
+
+    def test_garbage_token_never_leaks_library_internals(self):
+        """The pre-P112 shape interpolated {str(e)} — a malformed token
+        leaked SimpleJWT's own text (algorithm/structure hints)."""
+        with pytest.raises(ValidationError) as exc_info:
+            refresh_access_token("garbage.token.value")
+        message = str(exc_info.value).lower()
+        for leaked_fragment in ["algorithm", "decode", "not enough segments", "signature"]:
+            assert leaked_fragment not in message, (
+                f"library internals leaked into the response: {message!r}"
+            )
+
+    def test_structurally_broken_base64_returns_the_fixed_message(self):
+        # valid base64 shape, broken JWT semantics — still the fixed message
+        with pytest.raises(ValidationError) as exc_info:
+            refresh_access_token("aaa.bbb.ccc")
+        assert str(exc_info.value) == "Invalid or expired refresh token."
+
+    def test_revoked_token_message_is_unchanged(self, test_user):
+        """The explicit revocation message is the platform's own text
+        (not a library leak) — it stays."""
+        from rest_framework_simplejwt.tokens import RefreshToken
+
+        refresh = RefreshToken.for_user(test_user)
+        refresh.blacklist()
+        with pytest.raises(ValidationError) as exc_info:
+            refresh_access_token(str(refresh))
+        assert "revoked" in str(exc_info.value).lower(), (
+            f"expected the platform's revocation message, got: {str(exc_info.value)!r}"
+        )
+
+
+# ---------------------------------------------------------------------------
+# B — the typed-handler contract (the known domains)
+# ---------------------------------------------------------------------------
+
+
+class TestTypedHandlersP112:
+    def test_auth_service_token_seams_are_typed(self):
+        """The token-parsing seams catch TokenError (SimpleJWT's base
+        for malformed/expired/blacklisted), not bare Exception."""
+        source = (BACKEND_ROOT / "apps/core/services/auth_service.py").read_text()
+        # the refresh path: TokenError is caught before any broad escape
+        assert "from rest_framework_simplejwt.exceptions import TokenError" in source, (
+            "auth_service must import SimpleJWT's TokenError for the typed handlers"
+        )
+        assert 'except TokenError as e:' in source, (
+            "the token seams must catch TokenError (the typed handler)"
+        )
+        # the leak shape is gone: no {str(e)} interpolation into a
+        # refresh-path ValidationError (comments excluded — the code
+        # lines only)
+        refresh_block = source.split("def refresh_access_token")[1].split("def ")[0]
+        code_lines = [
+            line
+            for line in refresh_block.splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        ]
+        interpolating = [ln for ln in code_lines if "{str(e)}" in ln]
+        assert not interpolating, (
+            f"the refresh path must not interpolate library error text: {interpolating}"
+        )
+
+    def test_xml_validation_seams_are_typed(self):
+        """The lxml seams catch etree's typed errors (XMLSyntaxError +
+        XMLSchemaError + the Schematron escape), not bare Exception."""
+        source = (
+            BACKEND_ROOT / "apps/peppol/services/xml_validation_service.py"
+        ).read_text()
+        assert "XMLSyntaxError" in source or "etree.XMLSyntaxError" in source, (
+            "the XML-parse seam must catch lxml's typed XMLSyntaxError"
+        )
+
+    def test_never_fail_caller_seams_carry_the_annotation(self):
+        """The genuinely-broad seams (audit emission, email delivery,
+        logout idempotency) keep the broad catch WITH the noqa: BLE001
+        annotation — the WHY is machine-checkable."""
+        source = (BACKEND_ROOT / "apps/core/services/auth_service.py").read_text()
+        annotated = [
+            line
+            for line in source.splitlines()
+            if re.search(r"except\s+Exception(\s+as\s+\w+)?\s*:", line) and "noqa" in line
+        ]
+        assert len(annotated) >= 5, (
+            "the never-fail-the-caller seams (audit emission x2, email delivery x2, "
+            f"logout blacklist) must carry the annotation — found {len(annotated)}"
+        )
+
+
+# ---------------------------------------------------------------------------
+# C — the tree-wide gate (zero unannotated; the annotated set frozen)
+# ---------------------------------------------------------------------------
+
+
+class TestTreeGateP112:
+    def test_zero_unannotated_broad_excepts_in_production_trees(self):
+        findings = _unannotated_broad_excepts()
+        assert not findings, (
+            "P112/C: every `except Exception` in apps/ + common/ + config/ must "
+            "either be TYPED to the real failure domain or carry `# noqa: BLE001` "
+            f"with its WHY. Unannotated residue ({len(findings)}): "
+            f"{[f'{p}:{n}' for p, n in findings[:12]]}"
+        )
+
+    def test_the_annotated_set_is_frozen_at_post_p112(self):
+        """The annotated (deliberately-broad) set may only SHRINK after
+        P112: 44 sites across 24 files (the post-sweep tally — the
+        never-fail-the-caller seams: the auth audit/email/logout trio,
+        the cache seams [membership + dashboard], the middleware RLS/
+        token/membership/role paths, the peppol FAILED/RETRY state
+        machine's terminal catches, the CSV row guards, the health
+        probe, the CSP report sink, the URLconf loader). Growth means a
+        new unexamined broad catch slipped in: re-examine it, TYPE it
+        if the domain is knowable, then bump the freeze DOWNWARD only."""
+        annotated = _annotated_broad_excepts()
+        assert len(annotated) <= 44, (
+            "the annotated broad-except set grew beyond the post-P112 freeze "
+            f"(now {len(annotated)}): {annotated}"
+        )
