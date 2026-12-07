@@ -140,10 +140,10 @@ footer a{color:var(--green);text-decoration:none}
 
 <div class="wrap">
   <div class="stats">
-    <div class="stat reveal"><div class="num" data-n="2944">0</div><small>tests passing · P116</small></div>
+    <div class="stat reveal"><div class="num" data-n="2953">0</div><small>tests passing · P117</small></div>
     <div class="stat reveal"><div class="num" data-n="117">0</div><small>RLS policies live</small></div>
     <div class="stat reveal"><div class="num" data-n="34">0</div><small>domain tables · 7 schemas</small></div>
-    <div class="stat reveal"><div class="num" data-n="116">0</div><small>remediation sprints</small></div>
+    <div class="stat reveal"><div class="num" data-n="117">0</div><small>remediation sprints</small></div>
   </div>
 </div>
 
@@ -236,7 +236,7 @@ const lines=[
 ['p','$ make substrate-reset-full'],['ok','[substrate] bootstrap idempotent — demo book canonical'],
 ['ok','RESET OK — 12 documents · 0 payments · 1 bank account · 4 contacts · audit orphans 0'],
 ['p','$ npm run test:e2e:full'],['ok','53 passed (53) — live backend + UI'],['p','$ pytest -q'],
-['ok','1943 passed, 0 skipped — the ZERO-SKIP suite'],['oc','agent@ledgersg:~$ ready for your first RED test █']];
+['ok','1952 passed, 0 skipped — the ZERO-SKIP suite'],['oc','agent@ledgersg:~$ ready for your first RED test █']];
 const term=document.getElementById('term');let li=0;
 function typeLine(){if(li>=lines.length){const c=document.createElement('span');c.className='cursor';term.lastChild.appendChild(c);return}
 const [cls,txt]=lines[li],d=document.createElement('div');d.className=cls;term.appendChild(d);let ci=0;

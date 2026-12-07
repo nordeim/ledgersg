@@ -281,6 +281,21 @@ curl -s -o /dev/null -w "%{http_code}\n" -m 8 http://127.0.0.1:3000/  # 307
 (The `manage.py check` may print `django_ratelimit.W001` — the
 RedisCache detection warning; it is the known-benign standing state.)
 
+## 7a. The e2e OOM lesson (P117, the seventh-session shape)
+
+The sandbox survives between sessions WITH its processes — and the
+dev backend keeps appending to /tmp/backend.log across all of them.
+The password-reset e2e spec reads that log (`readBackendLog`:
+`readFileSync` + two `.replace()` passes ≈ 3× the file size per
+call, ×3 calls per test). At 150 MB accumulated over seven sessions
+the worker's ~1.9 GB ceiling trips the host OOM killer — the
+signature: one DIFFERENT late-suite test SIGKILLed at 0ms per run
+(80/81 ×5). The fix is operational, not code: truncate the log
+before an e2e run — `truncate -s 0 /tmp/backend.log` (the live
+writer keeps its fd) — then `npm run test:e2e:full` is 81/81. If a
+run shows `worker process exited unexpectedly (signal=SIGKILL)`,
+check `ls -la /tmp/backend.log` FIRST.
+
 ## 8. The readiness gate (run this before trusting the sandbox)
 
 The fastest proof the whole stack is correct — the numbers are the
@@ -288,7 +303,7 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 1943 passed, 0 failed, 0 skipped (post-P116 — +8 the CI-evidence pins; carries the P115 — +8 the hermetic-posture pins; carries the P114 — +13 the PDPA erasure gate; carries the P113 — +10 the query-budget ratchet; carries the P112 — +9 the typed-handler narrowing batch; carries the P111 — +35 the prescribed-periods + F7/F8 + IGDS batch; carries the P110 contained-stack reliability batch [the LIVE ON_ERROR_STOP fresh-boot gate — the schema load test that would have caught the P110 forward-reference abort; the initdb/compose/orchestrator contracts]; carries the P109 partial-exemption contracts x39 [the residual flag + TX-RE schema pins, the standard-method rate math, the reg-28 de-minimis matrix, the residual-pool aggregation, the generate_f5 application + the twin parity + the residual-aware GL invariant, the serializer surfaces, the no-bare-today gate] + the two in-step version-pin updates; carries the P108 batches verbatim)
+.venv/bin/python -m pytest -q        # 1952 passed, 0 failed, 0 skipped (post-P117 — +9 the token-theft-runbook doc-truth pins; carries the P116 — +8 the CI-evidence pins; carries the P115 — +8 the hermetic-posture pins; carries the P114 — +13 the PDPA erasure gate; carries the P113 — +10 the query-budget ratchet; carries the P112 — +9 the typed-handler narrowing batch; carries the P111 — +35 the prescribed-periods + F7/F8 + IGDS batch; carries the P110 contained-stack reliability batch [the LIVE ON_ERROR_STOP fresh-boot gate — the schema load test that would have caught the P110 forward-reference abort; the initdb/compose/orchestrator contracts]; carries the P109 partial-exemption contracts x39 [the residual flag + TX-RE schema pins, the standard-method rate math, the reg-28 de-minimis matrix, the residual-pool aggregation, the generate_f5 application + the twin parity + the residual-aware GL invariant, the serializer surfaces, the no-bare-today gate] + the two in-step version-pin updates; carries the P108 batches verbatim)
 
 cd ../web
 npx vitest run                       # 920 passed (113 files) (unchanged by P110 — zero web-code changes; carries the P109 F5 apportionment card batch)

@@ -1,26 +1,36 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.113.0
+> **Version**: 2.114.0
 > **Last Updated**: 2026-12-07
-> **Status**: P116 Remediated 🟢 (the P116 headline — THE CI
-TEST-EVIDENCE ARTIFACT [M-07's logs-attached leg, the audit's own
-remedy: "Fail-closed runner; P104 contained test path in CI with
-logs attached to releases" — the fail-closed + contained legs
-were ALREADY true (pinned now: zero continue-on-error in the
-workflow, no || true on test invocations); the REAL gap closed:
-the backend CI job ended at pytest with NO log artifact while
-playwright/bandit uploaded theirs]: both CI test jobs now emit
---junitxml + the teed console log [set -o pipefail guards the
-tee — the artifact must never swallow a red run's exit code],
-uploaded as backend-test-report / frontend-test-report under
-if: always() [a red run is exactly the run whose evidence
-matters — release-time confidence provable from the artifact
-record, not asserted]; the 8-pin gate suite pins the artifact
-shape + the fail-closed posture [the vacuous-PASS
-drift-breaker]; the live junit round-trip proven locally
-[tests/failures/skips/time parsed from a real --junitxml run];
-backend **1943** ×2 · vitest 920 · e2e:full 81/81 ×2]. Prior — the
+> **Status**: P117 Remediated 🟢 (the P117 headline — THE
+TOKEN-THEFT RUNBOOK + THE HONEST BLAST-RADIUS MANDATE [R2-M-03,
+the audit's own remedy: "Reword mandate; add token-theft
+runbook" — the CSP leg was already enforced (P97/A15 + the P106
+hardening, pinned); the two doc legs closed: (1)
+docs/TOKEN_THEFT_RUNBOOK.md — the operator's triage table (which
+artifact was stolen × the blast radius × the immediate action:
+the ≤15-minute in-memory access window vs the 7-day revocable
+refresh session), the response ladder wired to the LIVE P105
+endpoints (GET /api/v1/auth/sessions/ · POST
+/api/v1/auth/sessions/<jti>/ · POST /api/v1/auth/logout/ —
+revokes every outstanding token · the password-change
+revocation), the detection surfaces (the audit event log, the
+sessions console, the CSP report sink) + the tripwires (the
+Trusted-Types/DOMPurify condition, the storage invariant, the
+rotation invariant); (2) the mandate reword — the
+zero-JWT-exposure mandate is zero exposure AT REST; the README
+claim site + the Architecture doc state the honest
+refresh-vs-access blast radius with the runbook link; the 9-pin
+doc-truth suite (test_token_theft_runbook_p117.py) pins the
+runbook's endpoints against the urlconf (drift-proof) + the
+claim sites' 'at rest' scope; the runbook's endpoints
+live-verified against the running backend (sessions 200 +
+logout 200); backend **1952** ×2 · vitest 920 · e2e:full 81/81
+×2 (after the honest OOM root-cause: the 150 MB unrotated
+/tmp/backend.log — readBackendLog's readFileSync + 2×replace =
+~450 MB/call — truncated, then 81/81 twice)]. Prior — the P116
+headline — THE — the
 P115 headline — THE HERMETIC TEST POSTURE — the
 P114 headline — THE PDPA — the P113 headline — THE REPO-WIDE
 QUERY BUDGET [R2-L-02, the audit's own remedy: "top-10
