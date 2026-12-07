@@ -365,7 +365,14 @@ async function resolveMarkerOriginal(page: import("@playwright/test").Page) {
       `${apiUrl}/api/v1/${orgId}/invoicing/contacts/`,
       {
         headers: { ...auth, "Content-Type": "application/json" },
-        data: { name: MARKER, is_customer: true },
+        // P129: the address keeps the >S$1,000 original approvable
+        // under the full tax-invoice gate.
+        data: {
+          name: MARKER,
+          is_customer: true,
+          address_line_1: "1 Raffles Place",
+          city: "Singapore",
+        },
       }
     );
     test.expect(createdContact.ok()).toBeTruthy();

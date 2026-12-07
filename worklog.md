@@ -1,5 +1,98 @@
 # LedgerSG — Worklog
 
+## 2026-12-08 — Session 272 / P129 — The Peppol Identity Single-Sourcing + the Full Tax-Invoice Completeness Gate
+
+**The environment (the survived-sandbox shape):** the sandbox kept the
+full tree + PG data + the redis binary + the venv + node_modules +
+chromium; only the servers were restarted (pg_ctl already running,
+Redis PONG, the backend + web daemons relaunched via daemonize.py
+against the intact canonical substrate). HEAD `aaa37b3d` = P128
+complete + the user's session-log commits (session_271/272 + the four
+setup_leg scripts). Baselines reproduced BEFORE any change: pytest
+**2099** (54.31s) · vitest **930/930** · tsc 0 · eslint 0/0 ·
+mobile-nav **17/17 — the EIGHTY-FOURTH consecutive verdict: NO
+TailwindCSS v4 bug** · mypy ratchet **684≤823** · env sweep zero
+drift.
+
+**The sprint (the P128 forward register's first item — the two
+strongest remaining single-sprint legs; TDD RED-first):**
+
+- **H-01's code half (audit 2, High)** — the Peppol identity
+  single-sourcing. The primary sources re-fetched live this session
+  (IRAS's e-Tax guide "For PINT SG: urn:peppol:bis:billing
+  (Auto-populated by software)"; IRAS's API spec's sample UBL pair;
+  IMDA's TX2 annex) CONFIRM the repo's values were already correct —
+  the remaining defects were the two-file duplication, the fixture
+  inconsistency, and the missing element-level gate.
+  `apps/peppol/peppol_profiles.py` is now the ONE shared constant
+  (the citations in the module); both `xml_generator_service.py` and
+  `xml_mapping_service.py` import it (the generator keeps its
+  no-mapper-import posture — the shared module is a leaf constants
+  file); the 9 fixture files' `profile_id` slots flipped from the
+  CustomizationID value to the canonical ProfileID; the P129
+  identity suite gates the single-sourcing by IDENTITY + the audit's
+  prescribed XML-ELEMENT equality (PARSED assertions on
+  `cbc:ProfileID`/`cbc:CustomizationID` text, both the Invoice and
+  CreditNote legs) + the fixture sweep. RED first: 5 failures (the
+  missing module, the identity, the fixture sweep). The live sandbox
+  `DELIVERED` receipt (H-01's live half) stays registered forward.
+- **F-03 (audit 1, Medium)** — the full tax-invoice completeness
+  gate. `_validate_full_tax_invoice_details` at `approve_document`:
+  a GST-registered org's SALES_INVOICE whose total incl. GST exceeds
+  S$1,000 requires the customer's name AND address (IRAS "Invoicing
+  Customers"; the simplified invoice, ≤ S$1,000, is the carve-out) —
+  the typed 400, INSIDE the atomic block and BEFORE the legal-number
+  allocation (a refused document never consumes a serial). The
+  boundary rows: 1 × 917.43 at SR → 1000.00 exactly (allowed without
+  an address) vs 1 × 917.44 → 1000.01 (refused); the non-registered
+  org, credit-note, and whitespace-name rows. The downstream
+  consumers healed at the source: the conftest contact's canonical
+  address, the bootstrap's POST+PATCH, the compactor's restored
+  profile, and the two e2e spec contacts (credit-notes P45 marker +
+  f5-apportionment makeContact). RED first: 2 failures proving the
+  missing gate.
+- **The Docker-stack review round (the standing ask):** the four
+  deployment files re-reviewed against the P93–P128 posture — intact
+  (the P128 colour repair byte-verified via od; `bash -n` clean; all
+  58 docker-named static gates green). No new defect; the live
+  build-and-boot proof stays registered (no daemon in this sandbox).
+
+**The verification matrix (all green):** backend **2112 ×2** (54.35s
+/ 58.62s; +13: 7 Peppol identity + 6 tax-invoice completeness) ·
+vitest **930/930** (the web unit tree untouched) · tsc **0** ·
+eslint **0 errors / 0 warnings** (re-run after the e2e spec edits) ·
+ruff **0 tree-wide** · mypy **684≤823** · e2e:full **81/81 ×2** (the
+first post-fix run + its confirmation; the substrate bootstrap's
+address fix re-proven live) · rls_smoke **13/13 as `ledgersg_app`** ·
+corpus gate green (manifest backend 2112 / web 930 / badge **3123**)
+· the Docker static gates **58/58** · the doc-truth gates green
+(29+12 re-run AFTER the doc batch) · env sweep zero drift ·
+mobile-nav **17/17 — the EIGHTY-FIFTH consecutive verdict: NO
+TailwindCSS v4 bug** · screenshots **1280-1287 — all
+pixel-verified** (the standing 8 surfaces on the reset canonical
+substrate, captured against the remediated backend).
+
+**The docs batch:** the P129 plan
+(`docs/REMEDIATION_PLAN_2026-12-08_P129.md` — §0 carries this
+session's validation ledger; §4 the prioritized forward register) ·
+CHANGELOG · the manifest + the corpus surfaces (README
+badge/intro/Backend Suite row/expected-output + the Component-status
+Backend row v0.9.3; PAD Test Coverage row; DEPLOYMENT expected-count;
+the sandbox skill §8 numbers) · the AGENTS/CLAUDE heads (CLAUDE
+2.126.0) · DEPLOYMENT (the P129 revision preamble) · the API guide
+3.63.0 (the F-03 gate note at the approve example + the Peppol
+single-sourcing banner paragraph) · both posters (2112/3123) · the
+Docker review-round note in README/AGENTS/CLAUDE · this worklog
+entry + the session_272 log rewrite.
+
+**The forward register (P130 candidates):** audit 1's F-04 (the PDPA
+hard-erase payments pre-check + the typed 409) · F-01 (the tax-point
+filed-period typed warning) · F-06 (the historical rate bands,
+schema v1.2.27) · audit 2's M-04 (the proxy fail-closed boot check)
+· M-03 (the period-lock override alert seam) · M-01's ladder · H-01's
+live half (the sandbox DELIVERED receipt — needs a daemon host) · the
+long-term H-02 MFA register.
+
 ## 2026-12-07 — Session 260 / P118 — The Claims-Registry Drift Gate + the CHANGELOG Seed
 
 **The environment (the survived-workspace shape, eight sessions

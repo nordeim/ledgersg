@@ -40,7 +40,7 @@ class TestXMLValidationService:
         mapped_data = {
             "ubl_version": "2.1",
             "customization_id": "urn:peppol:pint:billing-1@sg-1",
-            "profile_id": "urn:peppol:pint:billing-1@sg-1",
+            "profile_id": "urn:peppol:bis:billing",
             "document_id": "INV-001",
             "issue_date": "2026-03-09",
             "due_date": "2026-04-09",
@@ -107,7 +107,7 @@ class TestXMLValidationService:
         mapped_data = {
             "ubl_version": "2.1",
             "customization_id": "urn:peppol:pint:billing-1@sg-1",
-            "profile_id": "urn:peppol:pint:billing-1@sg-1",
+            "profile_id": "urn:peppol:bis:billing",
             "document_id": "",  # Missing document ID
             "issue_date": "2026-03-09",
             "document_type": "INVOICE",
@@ -152,7 +152,7 @@ class TestXMLValidationService:
         mapped_data = {
             "ubl_version": "2.1",
             "customization_id": "urn:peppol:pint:billing-1@sg-1",
-            "profile_id": "urn:peppol:pint:billing-1@sg-1",
+            "profile_id": "urn:peppol:bis:billing",
             "document_id": "CN-001",
             "issue_date": "2026-03-09",
             "due_date": "2026-04-09",
@@ -248,7 +248,7 @@ class TestXMLValidationService:
         mapped_data = {
             "ubl_version": "2.1",
             "customization_id": "urn:peppol:pint:billing-1@sg-1",
-            "profile_id": "urn:peppol:pint:billing-1@sg-1",
+            "profile_id": "urn:peppol:bis:billing",
             "document_id": "INV-001",
             "issue_date": "2026-03-09",
             "document_type": "INVOICE",
@@ -295,7 +295,7 @@ class TestXMLValidationService:
         mapped_data = {
             "ubl_version": "2.1",
             "customization_id": "urn:peppol:pint:billing-1@sg-1",
-            "profile_id": "urn:peppol:pint:billing-1@sg-1",
+            "profile_id": "urn:peppol:bis:billing",
             "document_id": "INV-SCH-001",
             "issue_date": "2026-11-28",
             "currency": "SGD",

@@ -1,9 +1,30 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.125.0
+> **Version**: 2.126.0
 > **Last Updated**: 2026-12-08
-> **Status**: P128 Remediated 🟢 (the P128 headline — THE
+> **Status**: P129 Remediated 🟢 (the P129 headline — THE PEPPOL
+IDENTITY SINGLE-SOURCING + THE FULL TAX-INVOICE COMPLETENESS GATE
+[the P128 forward register's first item — the two strongest
+remaining single-sprint legs of the 2026-12-08 audit register: audit
+2's H-01 code half — apps/peppol/peppol_profiles.py is the ONE shared
+constant module both the XML generator and the mapper import
+(ProfileID urn:peppol:bis:billing + CustomizationID
+urn:peppol:pint:billing-1@sg-1 — the values IRAS's e-Tax guide, IRAS's
+API spec and IMDA's TX2 annex pin, re-fetched live this session; the
+pre-P129 two-file duplication and the 9 fixtures' profile-slot
+inconsistency are structurally gone, gated by the P129 identity
+suite's PARSED-XML element assertions on both the Invoice and
+CreditNote legs; the live sandbox DELIVERED receipt needs a
+daemon/network-equipped host — registered forward) + audit 1's F-03 —
+the approval gate: a GST-registered supplier's SALES_INVOICE whose
+total incl. GST exceeds S$1,000 requires the customer's name AND
+address (IRAS "Invoicing Customers"; the simplified invoice, ≤ S$1,000,
+is the carve-out) — the typed 400 at approve_document, inside the
+atomic block and BEFORE the legal-number allocation, with the
+1000.00/1000.01 boundary rows; the canonical substrates now mint the
+address; +13 backend tests -> 2112, web 930 + e2e 81 unchanged; NO
+schema change — v1.2.26 holds. Prior — the P128 headline — THE
 HALF_UP LINE-ROUNDING ALIGNMENT [audit 1's F-02/F-07 of the 2026-12-08
 independent audits: "Server line rounding is banker's rounding
 (HALF_EVEN), the client and GST engine use HALF_UP … A 1-cent
@@ -432,8 +453,10 @@ M-02's real cut +
 > an agent can drive with or without the frontend web app (frontend
 > apps/web deliberately excluded; run it natively per DEPLOYMENT §9).
 > The orchestrator is at v2.8.0 (P128 repaired its six truncated
-> colour codes — every log line rendered escape junk on a daemon host;
-> restored verbatim, byte-verified).
+> colour codes — every log line rendered escape junk on a daemon host,
+> restored verbatim, byte-verified; the P129 review round re-verified
+> the four deployment files' posture — intact, 58/58 static gates
+> green, no new defect).
 > The turnkey path: `up && seed && smoke` (a working, data-carrying
 > API on :8000); the verification path (P104): `test` — the whole
 > pytest suite contained in a throw-away api container

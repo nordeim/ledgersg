@@ -328,7 +328,11 @@ def compact(org, dry_run: bool) -> int:
                 "peppol_id": "0195:519234567K",
                 "email": "billing@demotrading.example.sg",
                 "phone": "",
-                "address_line_1": "",
+                # P129: the bootstrap's canonical shape now mints the
+                # address (the full tax-invoice gate above S$1,000) —
+                # the restore carries it; phone + postal_code stay the
+                # model blank (still unminted).
+                "address_line_1": "1 Raffles Place",
                 "postal_code": "",
             }
             profile_drift = {

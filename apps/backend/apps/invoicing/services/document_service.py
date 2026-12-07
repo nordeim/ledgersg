@@ -752,6 +752,67 @@ class DocumentService:
         return invoice
 
     @staticmethod
+    def _validate_full_tax_invoice_details(
+        org: Organisation, document: InvoiceDocument
+    ) -> None:
+        """P129 — audit 1's F-03: the IRAS full tax-invoice gate.
+
+        For a GST-registered supplier approving a SALES_INVOICE whose
+        total including GST exceeds S$1,000, the customer must carry a
+        name and a first address line (IRAS "Invoicing Customers"; the
+        simplified tax invoice, ≤ S$1,000, is the carve-out). The PDF
+        prints ``address_line_1|default:""`` — without this gate a
+        missing address renders silently as a blank line under "Bill
+        To" and the invoice cannot support the customer's input-tax
+        claim.
+
+        The threshold comparison reads the SGD-equivalent total:
+        ``total_incl`` for SGD documents; ``base_total_amount`` for
+        foreign-currency documents when the stamp is already present,
+        falling back to the document-currency total (an approximation
+        for pre-stamp FX drafts — registered in the P129 plan's §4; the
+        REVIEWED-gate FX path remains the backstop).
+
+        Raises:
+            ValidationError (the house typed 400): when the customer's
+            name or address is missing on a full tax invoice.
+        """
+        if document.document_type != "SALES_INVOICE":
+            # Credit notes carry their own P37 reference contract; the
+            # IRAS rule speaks to tax invoices.
+            return
+        if not org.gst_registered:
+            # An unregistered org cannot charge GST (the P14 gate) — its
+            # invoice is not a tax invoice at all.
+            return
+
+        threshold = Decimal("1000.00")
+        if document.currency and document.currency != "SGD":
+            total_incl = document.base_total_amount or document.total_incl
+        else:
+            total_incl = document.total_incl
+        if total_incl <= threshold:
+            # The simplified-invoice carve-out (≤ S$1,000): the current
+            # layout holds (the audit's own "or keep the current layout"
+            # option).
+            return
+
+        contact = document.contact
+        if not (contact.name and contact.name.strip()):
+            raise ValidationError(
+                "A full tax invoice (total incl. GST above S$1,000) "
+                "requires the customer's name — add it to the contact "
+                "before approving."
+            )
+        if not (contact.address_line_1 and contact.address_line_1.strip()):
+            raise ValidationError(
+                "A full tax invoice (total incl. GST above S$1,000) "
+                "requires the customer's address — add it to the contact "
+                "before approving. (IRAS: simplified invoices are allowed "
+                "only up to S$1,000.)"
+            )
+
+    @staticmethod
     def _get_next_document_number(org_id: UUID, document_type: str) -> str:
         """
         Get next document number from sequence.
@@ -1021,6 +1082,7 @@ class DocumentService:
             document = InvoiceDocument.objects.select_for_update().get(
                 id=document_id, org_id=org_id
             )
+            org = Organisation.objects.get(id=org_id)
 
             if document.status != "DRAFT":
                 raise ValidationError(
@@ -1043,6 +1105,16 @@ class DocumentService:
                     "No open fiscal period found for the invoice date. "
                     "Please open the fiscal period or change the invoice date."
                 ) from exc
+
+            # P129 (audit 1's F-03): the full tax-invoice completeness
+            # gate — IRAS "Invoicing Customers": a full tax invoice
+            # must carry the customer's name and address; the
+            # simplified invoice (no customer details) is allowed only
+            # when the total incl. GST does not exceed S$1,000. The
+            # gate runs INSIDE the atomic block and BEFORE the legal
+            # number allocation — a refused document must not consume a
+            # serial (the P100/A18 posture).
+            DocumentService._validate_full_tax_invoice_details(org, document)
 
             # Update document status
             # P100/A18: the legal number lands HERE — the approval is the

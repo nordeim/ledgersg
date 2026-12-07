@@ -54,7 +54,7 @@ CONTACT_ID=$(jsonget "$CONTACTS" '(d.get("results") or [])[0]["id"] if (d.get("r
 if [ -z "$CONTACT_ID" ] || [ "$CONTACT_ID" = "None" ]; then
   CONTACT_ID=$(jsonget "$(curl -s -X POST "$API/invoicing/contacts/" \
     "${AUTH[@]}" \
-    -d '{"name":"Demo Trading Pte Ltd","contact_type":"CUSTOMER","email":"billing@demotrading.example.sg","uen":"519234567K"}')" \
+    -d '{"name":"Demo Trading Pte Ltd","contact_type":"CUSTOMER","email":"billing@demotrading.example.sg","uen":"519234567K","address_line_1":"1 Raffles Place","city":"Singapore","country":"SG"}')" \
     'd.get("id","")')
 fi
 [ -n "$CONTACT_ID" ] && [ "$CONTACT_ID" != "None" ] || { echo "FAIL: no contact"; exit 1; }
@@ -71,8 +71,11 @@ fi
 # contacts spec never noticed because it PATCHes its own valid values over
 # the same contact. The identifier is now the contact's own UEN in the
 # documented 0195 scheme:identifier form.
+# P129: the address rides the profile PATCH too — a pre-P129 contact
+# (minted without one) is healed on the idempotent re-run, so the
+# canonical contact satisfies the full tax-invoice gate above S$1,000.
 PATCH_BODY=$(curl -s -X PATCH "$API/invoicing/contacts/$CONTACT_ID/" "${AUTH[@]}" \
-  -d '{"uen":"519234567K","gst_reg_number":"M9123456X","peppol_id":"0195:519234567K"}')
+  -d '{"uen":"519234567K","gst_reg_number":"M9123456X","peppol_id":"0195:519234567K","address_line_1":"1 Raffles Place","city":"Singapore","country":"SG"}')
 PATCH_ID=$(jsonget "$PATCH_BODY" 'd.get("id","")')
 if [ -z "$PATCH_ID" ] || [ "$PATCH_ID" = "None" ]; then
   echo "FAIL: contact profile PATCH rejected — $PATCH_BODY"

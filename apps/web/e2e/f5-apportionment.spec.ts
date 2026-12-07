@@ -136,6 +136,10 @@ test.describe("F5 apportionment (P109 — the standard method, the stored workin
             is_supplier: type === "SUPPLIER",
             email: `p109-${type.toLowerCase()}-${Date.now()}@example.com`,
             phone: "91234567",
+            // P129: the address keeps the >S$1,000 standard-rated
+            // fixture approvable under the full tax-invoice gate.
+            address_line_1: "1 Raffles Place",
+            city: "Singapore",
             payment_terms_days: 30,
           },
         }

@@ -2,6 +2,32 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
+Current Status (2026-12-08 — P129 remediated; see the sprint-patterns
+sections at the bottom of this file for P0-P100 and the README status
+table for the live numbers. P129 was THE PEPPOL IDENTITY
+SINGLE-SOURCING + THE FULL TAX-INVOICE COMPLETENESS GATE [the P128
+forward register's first item — the two strongest remaining
+single-sprint legs of the 2026-12-08 audit register: audit 2's H-01
+code half — apps/peppol/peppol_profiles.py is the ONE shared constant
+module both the XML generator and the mapper import (ProfileID
+urn:peppol:bis:billing + CustomizationID
+urn:peppol:pint:billing-1@sg-1 — the values IRAS's e-Tax guide, IRAS's
+API spec and IMDA's TX2 annex pin, re-fetched live this session; the
+pre-P129 two-file duplication and the 9 fixtures' profile-slot
+inconsistency are structurally gone, gated by the P129 identity
+suite's PARSED-XML element assertions on both the Invoice and
+CreditNote legs; the live sandbox DELIVERED receipt needs a
+daemon/network-equipped host — registered forward) + audit 1's F-03 —
+the approval gate: a GST-registered supplier's SALES_INVOICE whose
+total incl. GST exceeds S$1,000 requires the customer's name AND
+address (IRAS "Invoicing Customers"; the simplified invoice, ≤ S$1,000,
+is the carve-out) — the typed 400 at approve_document, inside the
+atomic block and BEFORE the legal-number allocation, with the
+1000.00/1000.01 boundary rows; the canonical substrates now mint the
+address; backend 2112 x2 (+13) · vitest 930 · e2e:full 81/81 x2 ·
+rls_smoke 13/13 · ruff 0 · mypy 684<=823 · mobile-nav 17/17 — the
+EIGHTY-FOURTH consecutive sprint, no TailwindCSS v4 bug. NO schema
+change — v1.2.26 holds.]
 Current Status (2026-12-08 — P128 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
 table for the live numbers. P128 was THE HALF_UP LINE-ROUNDING
@@ -446,7 +472,10 @@ sprint, no TailwindCSS v4 bug.
 **The contained backend stack (the alternative deployment, P93-P98 +
 P104's completion + P106's cloud pair + P110's reliability batch +
 P128's orchestrator repair — v2.8.0, the six truncated colour codes
-restored so log output renders cleanly):**
+restored so log output renders cleanly; P129 re-reviewed the four
+deployment files — compose, 02-test-db, the orchestrator, the health
+check — against the P93-P128 posture: intact, byte-verified, all 58
+docker-named static gates green, no new defect):**
 `cd apps/backend && ./backend_api_service_docker.sh up` boots db
 (PostgreSQL 16 with BOTH dev databases through the initdb hooks) +
 redis + api + celery + beat — a fully-contained backend environment

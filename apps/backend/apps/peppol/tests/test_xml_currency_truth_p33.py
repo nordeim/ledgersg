@@ -21,7 +21,7 @@ def _usd_mapped_data() -> dict:
     return {
         "ubl_version": "2.1",
         "customization_id": "urn:peppol:pint:billing-1@sg-1",
-        "profile_id": "urn:peppol:pint:billing-1@sg-1",
+        "profile_id": "urn:peppol:bis:billing",
         "document_id": "INV-USD-001",
         "issue_date": "2026-11-28",
         "due_date": "2026-12-28",

@@ -6,24 +6,41 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-08, session 270 / P128)** carries the HALF_UP
-line-rounding alignment (audit 1's F-02/F-07 of the two 2026-12-08
-independent audits: `add_line`'s three bare `.quantize()` sites — the
-4dp discount, the 2dp `line_amount` (the statutory base, hence GST and
-F5 Box 1/6), the 2dp total — are now EXPLICITLY `ROUND_HALF_UP`; the
-ambient-context default was HALF_EVEN, so an exact-half amount with an
-even kept digit (3 × 33.335 = 100.005) persisted 100.00 while
-`money()`, `calculate_line_gst` and the client preview all said
-100.01; the web gst-engine now mirrors the server's 2-dp arithmetic —
-the preview the user approves IS the persisted tax invoice, pinned by
-the shared backend/vitest boundary table; NO schema change — the
-app-level fix, the schema stays v1.2.26; +7 backend tests → 2099, +6
-web tests → 930; the trivial lows ride the sprint — `money()`/
-`display_money()` drop the `float` their bodies reject (F-10) and the
-tree's single eslint warning is gone (F-11)) on top of the P127 batch;
-the matrix: backend **2099 ×2** · vitest **930/930** · e2e:full
-**81/81 ×2** · rls_smoke 13/13 · ruff 0 · mypy 684≤823 · mobile-nav
-17/17 (the EIGHTY-SECOND consecutive verdict).
+**This revision (2026-12-08, session 272 / P129)** carries the Peppol
+identity single-sourcing + the full tax-invoice completeness gate (the
+two strongest remaining single-sprint legs of the 2026-12-08 audit
+register): audit 2's H-01 code half — `apps/peppol/peppol_profiles.py`
+is the ONE shared constant module both the XML generator and the
+mapper import (ProfileID `urn:peppol:bis:billing` + CustomizationID
+`urn:peppol:pint:billing-1@sg-1`, the values IRAS's own e-Tax guide +
+API spec + IMDA's TX2 annex pin; the pre-P129 two-file duplication and
+the 9 fixtures' profile-slot inconsistency are structurally gone,
+gated by the P129 identity suite's PARSED-XML element assertions on
+both the Invoice and CreditNote legs; the live sandbox DELIVERED
+receipt needs a daemon/network-equipped host — registered forward) +
+audit 1's F-03 — the approval gate: a GST-registered supplier's
+SALES_INVOICE whose total incl. GST exceeds S$1,000 requires the
+customer's name AND address (IRAS "Invoicing Customers": the
+simplified invoice, ≤ S$1,000, is the carve-out) — the typed 400 at
+`approve_document`, INSIDE the atomic block and BEFORE the legal-number
+allocation (a refused document never consumes a serial), with the
+1000.00/1000.01 boundary rows; the canonical substrates (the demo
+contact, the e2e marker contacts) now mint the address; NO schema
+change — the schema stays v1.2.26; +13 backend tests → 2112, web 930 +
+e2e 81 unchanged. The matrix: backend **2112 ×2** · vitest
+**930/930** · e2e:full **81/81 ×2** · rls_smoke 13/13 · ruff 0 ·
+mypy 684≤823 · mobile-nav 17/17 (the EIGHTY-FOURTH consecutive
+verdict).
+**The prior revision (2026-12-08, session 270 / P128)** carried the
+HALF_UP line-rounding alignment (audit 1's F-02/F-07: `add_line`'s
+three bare `.quantize()` sites are EXPLICITLY `ROUND_HALF_UP` — the
+ambient HALF_EVEN default diverged at the exact-half/even-kept
+boundary; the web gst-engine mirrors the server's 2-dp arithmetic,
+pinned by the shared boundary table; +7 backend tests → 2099, +6 web
+tests → 930; the trivial lows F-10/F-11; NO schema change, v1.2.26
+holds; the matrix: backend **2099 ×2** · vitest **930/930** ·
+e2e:full **81/81 ×2** · rls_smoke 13/13 · ruff 0 · mypy 684≤823 ·
+mobile-nav 17/17 (the EIGHTY-SECOND consecutive verdict)).
 **The prior revision (2026-12-07, session 269 / P127)** carries the
 changed_fields window disclosure (audit 2's H-05, the register's last
 single-sprint P1: the host-level `AUDIT_CHANGED_FIELDS_FROM` setting +
@@ -621,7 +638,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-08 P128): 2099 passed, 0 failed, 0 skipped
+# expected (post-2026-12-08 P128): 2112 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip

@@ -6,6 +6,53 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P129] — 2026-12-08 — The Peppol Identity Single-Sourcing + the Full Tax-Invoice Completeness Gate (audit 2's H-01 code half + audit 1's F-03)
+
+The P128 forward register's first item — the two strongest remaining
+single-sprint legs (+13 backend tests, 2099 → **2112**; NO schema
+change — the schema stays v1.2.26; the web tree untouched, vitest
+930 + e2e 81 hold):
+
+- **H-01's code half (audit 2, High)** — "Both generator and mapper
+  pin `PROFILE_ID` as a server-side constant, while every checked-in
+  caller fixture feeds `urn:peppol:pint:billing-1@sg-1` … documents
+  can carry a PINT-SG CustomizationID beside a BIS ProfileID."
+  `apps/peppol/peppol_profiles.py` is now the ONE shared constant
+  (ProfileID `urn:peppol:bis:billing` + CustomizationID
+  `urn:peppol:pint:billing-1@sg-1` — the values IRAS's e-Tax guide,
+  IRAS's API spec, and IMDA's TX2 annex all pin; re-fetched live this
+  session). Both services import it (the generator keeps its
+  no-mapper-import posture — the shared module is a leaf constants
+  file); the 9 fixture files' profile_id slots flipped from the
+  CustomizationID value to the canonical ProfileID; the P129 identity
+  suite gates the single-sourcing by IDENTITY plus the audit's
+  prescribed XML-ELEMENT equality — PARSED assertions on
+  `cbc:ProfileID`/`cbc:CustomizationID` text, both the Invoice and the
+  CreditNote legs. The live sandbox `DELIVERED` receipt (H-01's live
+  half) stays registered forward — it needs a daemon/network-equipped
+  host with a route to a Peppol access point.
+- **F-03 (audit 1, Medium)** — "No tax-invoice completeness check at
+  approval … the PDF prints `address_line_1|default:""`, so a missing
+  address renders silently as a blank line." The gate at
+  `approve_document`: a GST-registered supplier's SALES_INVOICE whose
+  total incl. GST exceeds **S$1,000** requires the customer's name AND
+  address (IRAS "Invoicing Customers"; the simplified invoice, ≤
+  S$1,000, is the carve-out) — the typed 400, INSIDE the atomic block
+  and BEFORE the legal-number allocation (a refused document never
+  consumes a serial), with the 1000.00/1000.01 boundary rows, the
+  non-registered-org, credit-note, and whitespace-name rows. The
+  canonical substrates (the bootstrap's demo contact POST+PATCH, the
+  compactor's restored profile, the e2e marker contacts) now mint the
+  address.
+- **The Docker-stack review round** — the four deployment files
+  re-reviewed against the P93–P128 posture: intact (the P128
+  colour-code repair byte-verified; `bash -n` clean; all 58
+  docker-named static gates green). No new defect; no live
+  daemon-available proof (the standing sandbox constraint).
+
+Plan: `docs/REMEDIATION_PLAN_2026-12-08_P129.md` · Session log:
+`docs/session_272.md`.
+
 ## [P128] — 2026-12-08 — The HALF_UP Line-Rounding Alignment (audit 1's F-02/F-07)
 
 "Server line rounding is banker's rounding (HALF_EVEN), the client and

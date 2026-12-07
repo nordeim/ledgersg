@@ -7,6 +7,11 @@ Maps LedgerSG InvoiceDocument to UBL 2.1 PINT-SG data structure.
 from decimal import Decimal
 from typing import Any
 
+from apps.peppol.peppol_profiles import (
+    CUSTOMIZATION_ID as _SHARED_CUSTOMIZATION_ID,
+)
+from apps.peppol.peppol_profiles import PROFILE_ID as _SHARED_PROFILE_ID
+
 
 class XMLMappingService:
     """
@@ -66,8 +71,15 @@ class XMLMappingService:
     # customization id in the ProfileID slot — the audit's internal
     # inconsistency); tests/peppol/test_pint_sg_identity_p119.py gates
     # the equality.
-    PROFILE_ID = "urn:peppol:bis:billing"
-    CUSTOMIZATION_ID = "urn:peppol:pint:billing-1@sg-1"
+    #
+    # P129 (audit 2's H-01, the code half): the pair is SINGLE-SOURCED
+    # from apps.peppol.peppol_profiles (the audit's "reconcile to the
+    # primary source in ONE shared constant" fix) — the pre-P129
+    # two-file duplication is structurally gone; the P129 identity
+    # gate (tests/peppol/test_peppol_profile_identity_p129.py) pins
+    # the identity to the shared module.
+    PROFILE_ID = _SHARED_PROFILE_ID
+    CUSTOMIZATION_ID = _SHARED_CUSTOMIZATION_ID
 
     @staticmethod
     def map_invoice_to_ubl(invoice) -> dict[str, Any]:

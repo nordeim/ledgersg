@@ -36,7 +36,7 @@ def _sgd_invoice_mapped_data() -> dict:
     return {
         "ubl_version": "2.1",
         "customization_id": "urn:peppol:pint:billing-1@sg-1",
-        "profile_id": "urn:peppol:pint:billing-1@sg-1",
+        "profile_id": "urn:peppol:bis:billing",
         "document_id": "INV-SGD-P36",
         "issue_date": "2026-11-28",
         "due_date": "2026-12-28",

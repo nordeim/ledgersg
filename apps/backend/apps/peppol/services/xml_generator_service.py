@@ -10,6 +10,8 @@ from typing import Any
 
 from lxml import etree
 
+from apps.peppol.peppol_profiles import PROFILE_ID as _SHARED_PROFILE_ID
+
 
 def _format_percent_text(rate) -> str:
     """Format a tax rate (0-1 scale) as the cbc:Percent canonical form.
@@ -41,11 +43,14 @@ class XMLGeneratorService:
     # CreditNote namespace
     NAMESPACE_CREDIT_NOTE = "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"
 
-    # P106: the server-side profile pin (audit 2's H-02) — matches
-    # XMLMappingService.PROFILE_ID; duplicated deliberately so the
-    # generator depends on NO mapping-layer import (its contract is the
-    # XML shape, not the mapper's dict).
-    PROFILE_ID = "urn:peppol:bis:billing"
+    # P106 + P129 (audit 2's H-01): the server-side profile pin —
+    # SINGLE-SOURCED from apps.peppol.peppol_profiles (the audit's
+    # "reconcile to the primary source in ONE shared constant" fix:
+    # the pre-P129 duplication across the generator and the mapper
+    # is structurally gone; the generator still depends on NO
+    # mapping-layer import — its contract is the XML shape, and the
+    # shared module is a leaf constants file).
+    PROFILE_ID = _SHARED_PROFILE_ID
 
     def __init__(self):
         """Initialize the XML generator service."""

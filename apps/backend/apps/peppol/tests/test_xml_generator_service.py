@@ -54,7 +54,7 @@ class TestXMLGeneratorService:
         mapped_data = {
             "ubl_version": "2.1",
             "customization_id": "urn:peppol:pint:billing-1@sg-1",
-            "profile_id": "urn:peppol:pint:billing-1@sg-1",
+            "profile_id": "urn:peppol:bis:billing",
             "document_id": "INV-001",
             "issue_date": "2026-03-09",
             "due_date": "2026-04-09",
@@ -123,7 +123,7 @@ class TestXMLGeneratorService:
         mapped_data = {
             "ubl_version": "2.1",
             "customization_id": "urn:peppol:pint:billing-1@sg-1",
-            "profile_id": "urn:peppol:pint:billing-1@sg-1",
+            "profile_id": "urn:peppol:bis:billing",
             "document_id": "INV-001",
             "issue_date": "2026-03-09",
             "document_type": "INVOICE",
@@ -156,7 +156,7 @@ class TestXMLGeneratorService:
         mapped_data = {
             "ubl_version": "2.1",
             "customization_id": "urn:peppol:pint:billing-1@sg-1",
-            "profile_id": "urn:peppol:pint:billing-1@sg-1",
+            "profile_id": "urn:peppol:bis:billing",
             "document_id": "INV-001",
             "issue_date": "2026-03-09",
             "document_type": "INVOICE",

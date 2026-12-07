@@ -327,6 +327,13 @@ def create_test_contact(org: Organisation, **kwargs) -> "Contact":
         "name": "Test Contact",
         "company_name": "Test Company",
         "email": "contact@example.com",
+        # P129 (audit 1's F-03): the canonical test contact carries an
+        # address — the full tax-invoice gate requires it above S$1,000,
+        # and a compliant-by-default fixture keeps every approval-path
+        # consumer green without per-test overrides.
+        "address_line_1": "1 Test Street",
+        "city": "Singapore",
+        "country": "SG",
         "is_customer": True,
         "is_supplier": False,
         "payment_terms_days": 30,
