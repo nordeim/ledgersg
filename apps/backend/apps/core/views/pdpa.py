@@ -45,6 +45,7 @@ from apps.core.serializers.pdpa import (
 from apps.core.services.pdpa_service import (
     ConsentService,
     ErasureService,
+    RetentionFloorBlockedError,
     SubjectAccessService,
 )
 from apps.invoicing.views import require_permission  # the shared role-flag gate
@@ -177,13 +178,68 @@ class ContactEraseView(APIView):
             request, ContactEraseView.post, "pdpa_erase", "config.ratelimits.pdpa_erase_ip"
         )
         require_permission(request, "can_manage_org")
-        contact = ErasureService.erase_contact(
-            UUID(str(org_id)), UUID(str(contact_id)), user_id=request.user.id
-        )
+
+        # P114/M-04: the two-mode erasure — mode=anonymise (the default,
+        # the P102 behavior) or mode=delete (the fail-closed hard erase)
+        mode = request.data.get("mode", "anonymise") if hasattr(request, "data") else "anonymise"
+        if mode not in ("anonymise", "delete"):
+            from common.exceptions import ValidationError
+
+            raise ValidationError(
+                {"mode": "mode must be 'anonymise' or 'delete'"}
+            )
+
+        try:
+            result = ErasureService.erase_contact(
+                UUID(str(org_id)), UUID(str(contact_id)),
+                user_id=request.user.id, mode=mode,
+            )
+        except RetentionFloorBlockedError as blocked:
+            # the audit's exact ask: 409 + retention-until on blocked erase
+            payload = {
+                "retention_until": str(blocked.retention_until)
+                if blocked.retention_until
+                else None,
+                "blocked_by": blocked.blocked_by,
+                "alternative": "anonymise",
+            }
+            if blocked.reason == "payment_allocations":
+                payload["blocked_reason"] = "payment_allocations"
+                payload["allocation_count"] = blocked.allocation_count
+            return Response(
+                {
+                    "error": {
+                        "code": "retention_floor_blocked",
+                        "message": "Hard delete is blocked: the IRAS 5-year"
+                        " retention floor (5 years after the year of"
+                        " transaction) still applies. Use mode=anonymise"
+                        " now, or retry the hard delete after the"
+                        " retention-until date.",
+                    },
+                    **payload,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        if result["mode"] == "delete":
+            return Response(
+                {
+                    "message": "Contact hard-deleted (past the IRAS floor):"
+                    " the contact row and its anchored documents are gone;"
+                    " the journal entries, the transmission evidence and"
+                    " the audit trail survive.",
+                    "mode": "delete",
+                    "deleted": True,
+                    "retention_until": result["retention_until"],
+                }
+            )
+        contact = result["contact"]
         return Response(
             {
                 "message": "Contact PII redacted (the IRAS 5-year floor retains the"
                 " business identifiers and every anchored financial row)",
+                "mode": "anonymise",
+                "retention_until": result["retention_until"],
                 "contact": {
                     "id": str(contact.id),
                     "name": contact.name,

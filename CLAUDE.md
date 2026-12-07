@@ -1,10 +1,28 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.110.0
+> **Version**: 2.111.0
 > **Last Updated**: 2026-12-07
-> **Status**: P113 Remediated 🟢 (the P113 headline — THE
-REPO-WIDE QUERY BUDGET [R2-L-02, the audit's own remedy: "top-10
+> **Status**: P114 Remediated 🟢 (the P114 headline — THE PDPA
+ERASURE FAIL-CLOSED GATE [R2-M-04, the audit's exact remedy: "409 +
+retention-until date on blocked erase; anonymise-in-place
+alternative; RED-first tests"]: the erase endpoint's two modes —
+mode=anonymise (the default, the P102 behavior byte-identical, now
+also reporting retention_until) + mode=delete (the hard-erase
+request: the IRAS floor EVALUATED, not assumed — any anchored
+document still inside "5 years after the year of transaction"
+[the matrix's own rule; tax_point_date the P108 basis] blocks with
+409 + retention_until + blocked_by; the payment-allocation RESTRICT
+hazard mapped to the same 409 with the allocation count; only a
+fully past-floor contact is hard-deleted — documents CASCADE their
+lines, journal entries survive via SET_NULL, the DELETE audit row
+[the constraint's own vocabulary] rides the still-live contact per
+the P96 live-row doctrine and survives as the evidence trail; the
+transmission-log document FK is ON DELETE CASCADE at the DB level —
+the plan's "survives" premise corrected against pg_constraint, the
+DB's own semantics pinned honestly]; backend **1927** ×2 · vitest
+920 · e2e:full 81/81]. Prior — the P113 headline — THE REPO-WIDE
+QUERY BUDGET [R2-L-02, the audit's own remedy: "top-10
 endpoint query-count smoke in CI with ratcheting budgets"]:
 tests/performance/test_top_endpoint_query_budgets_p113.py — the
 top-10 org-scoped list endpoints (mapped from the e2e suite's own

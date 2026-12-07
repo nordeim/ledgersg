@@ -2,9 +2,25 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-07 — P113 remediated; see the sprint-patterns
+Current Status (2026-12-07 — P114 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P113 was THE REPO-WIDE QUERY BUDGET
+table for the live numbers. P114 was THE PDPA ERASURE FAIL-CLOSED
+GATE [R2-M-04, the audit's exact remedy — "409 + retention-until
+date on blocked erase; anonymise-in-place alternative; RED-first
+tests"]: the erase endpoint's mode=delete hard-erase request
+fail-closes while any anchored document is inside the IRAS
+"5 years after the year of transaction" floor (409 + retention_until
++ the blocking documents; the allocation RESTRICT hazard mapped the
+same way); a fully past-floor contact is hard-deleted with the
+append-only DELETE audit row as the surviving evidence (the emission
+rides the still-live contact per the P96 live-row doctrine; the
+action name is the event_log CHECK's own 'DELETE' vocabulary);
+mode=anonymise stays the default (the P102 behavior byte-identical,
+now also reporting retention_until); 13 RED-first tests
+(tests/security/test_pdpa_erasure_gate_p114.py); backend 1927 x2 ·
+vitest 920 · e2e:full 81/81 · mobile-nav 17/17 — the FIFTY-FOURTH
+consecutive sprint, no TailwindCSS v4 bug. P113 was THE REPO-WIDE
+QUERY BUDGET
 [R2-L-02, the audit's own remedy — "top-10 endpoint query-count
 smoke in CI with ratcheting budgets"]: the top-10 org-scoped list
 endpoints (mapped from the e2e suite's own hit counts: documents 62

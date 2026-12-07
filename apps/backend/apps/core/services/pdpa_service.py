@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import date
 from typing import TYPE_CHECKING
 
 from django.db import transaction
@@ -317,20 +318,79 @@ class SubjectAccessService:
         }
 
 
+class RetentionFloorBlockedError(Exception):
+    """P114/M-04: the hard-erase request is INSIDE the IRAS floor (or
+    hits the allocation RESTRICT hazard) — fail-closed with the
+    retention-until derivation and the blocking documents, never a
+    silent partial delete."""
+
+    def __init__(self, retention_until, blocked_by, *, reason="retention_floor",
+                 allocation_count=0):
+        self.retention_until = retention_until
+        self.blocked_by = blocked_by
+        self.reason = reason
+        self.allocation_count = allocation_count
+        super().__init__(f"hard erase blocked: {reason}")
+
+
+def _document_retention_until(doc) -> date:
+    """The IRAS floor for ONE document (the matrix's own rule: "5 years
+    after the year of transaction") — P108's tax_point_date is the
+    transaction basis when present, else the issue date."""
+    basis = doc.tax_point_date or doc.issue_date
+    return date(basis.year + 5, 12, 31)
+
+
 class ErasureService:
     """The retention-floor-aware erasure (the erasure request surface)."""
 
     @staticmethod
-    def erase_contact(org_id: UUID, contact_id: UUID, *, user_id: UUID | None) -> Contact:
-        """Redact the PII columns; keep what the IRAS floor requires.
+    def erase_contact(
+        org_id: UUID,
+        contact_id: UUID,
+        *,
+        user_id: UUID | None,
+        mode: str = "anonymise",
+    ) -> dict:
+        """P114/M-04: the two-mode erasure.
 
-        Idempotent-calm: erasing an already-erased row is a no-op that
-        returns the same shape (one audit row, never two).
+        ``mode="anonymise"`` (the default — the P102 behavior, unchanged):
+        redact the PII columns; keep what the IRAS floor requires.
+
+        ``mode="delete"`` (the hard-erase request — fail-closed): the
+        IRAS floor is EVALUATED, not assumed — any anchored document
+        still inside "5 years after the year of transaction" blocks the
+        delete (RetentionFloorBlockedError → 409 with the blocking documents
+        and the retention-until date); only a fully past-floor contact
+        is hard-deleted (documents + contact row; the journal entries
+        survive via SET_NULL; the transmission evidence survives — the
+        matrix's row-11 doctrine).
+
+        Returns a dict: ``{"contact", "mode", "deleted",
+        "retention_until"}`` — the retention-until is derived in BOTH
+        modes so the DPO console can always show the clock.
         """
         contact = ConsentService.get_contact(org_id, contact_id)
+        retention_until = ErasureService.contact_retention_until(contact)
+
+        if mode == "delete":
+            ErasureService._hard_delete(contact, user_id=user_id,
+                                        retention_until=retention_until)
+            return {
+                "contact": None,
+                "mode": "delete",
+                "deleted": True,
+                "retention_until": retention_until,
+            }
+
         already = contact.name.startswith("Anonymised") and not (contact.email or contact.phone)
         if already:
-            return contact
+            return {
+                "contact": contact,
+                "mode": "anonymise",
+                "deleted": False,
+                "retention_until": retention_until,
+            }
         with transaction.atomic():
             now = timezone.now()
             ConsentRecord.objects.filter(contact=contact, withdrawn_at__isnull=True).update(
@@ -350,7 +410,101 @@ class ErasureService:
             old_data={"redacted_fields": list(ERASE_PII_FIELDS)},
             new_data={"name": contact.name, "is_active": False},
         )
-        return contact
+        return {
+            "contact": contact,
+            "mode": "anonymise",
+            "deleted": False,
+            "retention_until": retention_until,
+        }
+
+    # -----------------------------------------------------------------
+    # P114: the hard-delete path + the floor derivation
+    # -----------------------------------------------------------------
+
+    @staticmethod
+    def contact_retention_until(contact) -> date | None:
+        """The contact's IRAS floor: the MAX retention-until across its
+        anchored documents (None when no documents anchor it)."""
+        from apps.core.models import InvoiceDocument
+
+        until = None
+        docs = InvoiceDocument.objects.filter(org_id=contact.org_id, contact=contact)
+        for doc in docs.only("tax_point_date", "issue_date"):
+            d = _document_retention_until(doc)
+            if until is None or d > until:
+                until = d
+        return until
+
+    @staticmethod
+    def _hard_delete(contact, *, user_id, retention_until) -> None:
+        """The fail-closed gate + the past-floor hard delete.
+
+        Never a silent partial delete: any in-window document or any
+        surviving payment allocation raises RetentionFloorBlockedError and
+        the transaction never opens.
+        """
+        from apps.core.models import InvoiceDocument, PaymentAllocation
+
+        docs = list(
+            InvoiceDocument.objects.filter(org_id=contact.org_id, contact=contact)
+            .only("id", "document_number", "tax_point_date", "issue_date")
+        )
+
+        # the allocation RESTRICT hazard FIRST (a paid document's trail
+        # can never be hard-deleted, past-floor or not)
+        alloc_count = PaymentAllocation.objects.filter(document__in=docs).count()
+        if alloc_count:
+            raise RetentionFloorBlockedError(
+                retention_until, [], reason="payment_allocations",
+                allocation_count=alloc_count,
+            )
+
+        # the IRAS floor: every blocking document, named
+        today = timezone.now().date()
+        blocked = [
+            {
+                "document_number": d.document_number,
+                "document_date": (d.tax_point_date or d.issue_date).isoformat(),
+                "retention_until": _document_retention_until(d).isoformat(),
+            }
+            for d in docs
+            if _document_retention_until(d) >= today
+        ]
+        if blocked:
+            raise RetentionFloorBlockedError(
+                retention_until, blocked, reason="retention_floor"
+            )
+
+        # past-floor: the hard delete, one transaction. The audit row
+        # lands BEFORE the delete — append_event derives the org from a
+        # LIVE whitelisted entity row (the P96 live-row doctrine), so
+        # the DATA_DELETE emission must ride the still-live contact;
+        # the append-only audit.event_log row itself then SURVIVES the
+        # delete (its own table is never touched) — the trail outlives
+        # the rows it records.
+        with transaction.atomic():
+            _emit_pdpa_audit(
+                user_id=user_id,
+                # 'DELETE' — the audit.event_log action CHECK's own
+                # vocabulary (DATA_ERASE is the P102 anonymise; the hard
+                # delete is the plain DELETE action, the unallocate
+                # precedent's choice for its own delete emission).
+                action="DELETE",
+                entity_schema="invoicing",
+                entity_table="contact",
+                entity_id=contact.id,
+                old_data={
+                    "operation": "PDPA_HARD_DELETE",
+                    "deleted_documents": [d.document_number for d in docs],
+                },
+                new_data={"mode": "delete", "retention_until": str(retention_until)},
+            )
+            InvoiceDocument.objects.filter(
+                org_id=contact.org_id, contact=contact
+            ).delete()  # lines CASCADE; journal entries SET_NULL; the
+            # transmission log rows survive (raw document_id, no FK —
+            # matrix row 11: the delivery evidence IS the record)
+            contact.delete()
 
 
 # ---------------------------------------------------------------------------

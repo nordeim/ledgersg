@@ -1,5 +1,87 @@
 # LedgerSG — Worklog
 
+## 2026-12-07 — Session 252 / P114 — The PDPA Erasure Fail-Closed Gate
+
+**The environment (the survived-workspace shape, four sessions
+running):** the sandbox kept the full tree + PG + Redis + the venv +
+node_modules AND the running processes. HEAD `87274f2d` = P113
+complete + the session-251 log; this session is the next standing
+sprint (252 / P114). Baselines reproduced BEFORE any change: pytest
+**1914 ×2** (97.58s / 119.91s) · vitest **920/920** · tsc 0 ·
+mobile-nav **17/17 — the 54th consecutive verdict: NO TailwindCSS v4
+bug** · the stack live.
+
+**The register (R2-M-04 — "PDPA erasure vs IRAS 5-year floor:
+blocking rule not evidenced"; the audit's remedy: "409 +
+retention-until date on blocked erase; anonymise-in-place
+alternative; RED-first tests"):** re-validated —
+`ErasureService.erase_contact` always anonymises (sound under PDPA
+s25; the P102 tests pin it), but no mode argument, no blocking
+branch, no retention-until derivation exists; the matrix documents
+the floor ("5 years after the year of transaction") without
+enforcing it. Docker absent (the live build proof stays forward);
+the PINT-SG official artefacts need verified sources (stays
+forward); R2-M-03's code leg is a reword/runbook ask, not a sprint.
+
+**P114 (TDD RED-first — 13 tests):** the two-mode erase endpoint —
+`mode=anonymise` (the default, the P102 behavior byte-identical,
+now also reporting `retention_until`) and `mode=delete` (the
+fail-closed hard erase): the floor rule derived from the matrix's
+own words (5 years after the year of `tax_point_date`-or-
+`issue_date`, the contact's = the MAX); in-window → **409** with
+`retention_until` + `blocked_by` (each blocking document named) +
+`alternative: anonymise`; the payment-allocation RESTRICT hazard
+mapped to the same 409 (`blocked_reason: payment_allocations` +
+`allocation_count`); fully past-floor → the hard delete (documents
+CASCADE lines; journal entries survive via SET_NULL; the
+append-only DELETE audit row as the surviving evidence trail; a
+repeat call is the honest 404).
+
+**The execution-time corrections (the honest ledger):** (1) the
+plan's "transmission log survives" premise was WRONG at the DB
+level — the raw SQL FK is `ON DELETE CASCADE` (the Django
+UUIDField hides it; validated against pg_constraint) — the DB's own
+semantics pinned honestly, the DELETE audit row's old_data is the
+surviving evidence; (2) the `DATA_DELETE` action name is not in the
+event_log CHECK constraint's vocabulary — the emission uses the
+constraint's own `DELETE` (the unallocate precedent); (3) the audit
+emission rides the still-live contact (the P96 live-row
+org-derivation doctrine — emitting after the delete aborts the
+transaction); (4) the service's return type changed `Contact` →
+dict (the retention-until transparency surface) with the view
+adapted; (5) `RetentionFloorBlocked` renamed
+`RetentionFloorBlockedError` (ruff N818).
+
+**The incidents recovered live:** (1) my direct-Django probes left
+committed org/user rows in the shared test DB (the empty-UEN UNIQUE
+collision — 66 failures); purged, the suite re-ran green; **(2) the
+recurring test-DB wipe ROOT-CAUSED: the e2e:full globalSetup
+recreates the test DB — running pytest concurrently with e2e:full
+(both in background) wipes pytest's schema mid-run (602 failures);
+the rule: never run them concurrently** (this also explains the
+cross-session wipes after e2e sessions).
+
+**The gate (POST-change):** backend **1927 ×2** (45.45s / 45.91s) ·
+vitest **920/920** · tsc 0 · eslint 0 · ruff 0 · mypy 690≤823 ·
+**e2e:full 81/81** (7.9m) · rls_smoke 13/13 · the corpus gate 4/4
+(manifest 1914 → **1927**, badge 2915 → **2928**, six surfaces) ·
+the Docker static gates 57/57 · the env sweep zero drift ·
+mobile-nav 17/17 re-verified post-change (the 55th verdict) · the
+screenshots **1120-1127 pixel-verified**.
+
+**The docs batch:** the P114 plan (with the honest corrections
+section); the matrix's row-4 note (the floor now ENFORCED, not
+described); the corpus manifest + six surfaces; the README/AGENTS/
+CLAUDE status heads (CLAUDE 2.111.0) + the README row (v0.7.9,
+1927); the DEPLOYMENT revision preamble; the API guide 3.48.0 + the
+P114 addendum (the erase endpoint's mode parameter, with curl
+examples); both posters (ds1: the P114 history line + the 1927
+stat; qw4: the 2928/P114 counter + the 114-sprint counter); the
+sandbox skill's §8 numbers; the root .env.example's P114
+re-verification entry (zero Django-settings drift — the IRAS floor
+is derived from the data, never configured).
+
+
 ## 2026-12-07 — Session 250 / P113 — The Repo-Wide Query Budget
 
 **The environment (the survived-workspace shape, three sessions
