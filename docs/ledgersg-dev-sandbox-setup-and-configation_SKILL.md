@@ -46,19 +46,31 @@ first — they are the mistakes that repeat.
    reload, and the `TransactionTestCase` reseed cycle dies with
    `null value in column "name"`. If that ever happens, DROP the stray
    table and reload the schema (§4 below).
-5. **`pytest --create-db` wipes the test DB** — after any `--create-db`,
+5. **`psql -f database_schema.sql` on the DEV DB wipes ALL data** —
+   the schema opens with `DROP SCHEMA IF EXISTS … CASCADE` ×7: every
+   re-run is a full reset (the §14e catalogue re-seeds itself, but the
+   demo user/org/documents are GONE — the P123 session's mobile-nav
+   probe timed out on the demo login until the substrate bootstrap +
+   compactor re-ran). After ANY dev-DB schema load, re-run
+   `bash scripts/bootstrap_demo_substrate_session40.sh` +
+   `scripts/compact_demo_substrate.py` BEFORE any login-dependent
+   probe (mobile-nav, screenshots). And NEVER pipe a schema load
+   through `head`/`tail` — SIGPIPE kills psql mid-file and leaves a
+   partial state that LOOKS loaded (the P123 lesson: `… | head -4`
+   silently died around the DROP block, and the count read stale).
+6. **`pytest --create-db` wipes the test DB** — after any `--create-db`,
    reload `database_schema.sql` into `test_ledgersg_dev` (documented in
    pytest.ini's own comment).
-6. **The schema count is 34 product tables + 1 domain view (the §3
+7. **The schema count is 34 product tables + 1 domain view (the §3
    information_schema query prints 35) / 117 policies** in the seven domain
    schemas (`core,coa,gst,journal,invoicing,banking,audit`). Verify after
    every load; a lower count means the load hit the wrong database or a
    later DROP landed between your load and the suite run.
-7. **Playwright chromium must match `@playwright/test` exactly** (repo
+8. **Playwright chromium must match `@playwright/test` exactly** (repo
    pins `^1.58.2` → chromium-1208). The sandbox cache may hold an older
    build (1200) that survived a recycle; a version mismatch kills every
    browser-driven gate with "Executable doesn't exist".
-8. **Run probes sequentially, never while suites are running** — the
+9. **Run probes sequentially, never while suites are running** — the
    substrate probes (p53/p54/p55) reset the dev database and race any
    concurrent run (observed: a transient p53 S2 "marker journeys" FAIL
    that vanished on a clean sequential re-run).
@@ -303,7 +315,7 @@ P79-era expectations; a mismatch localizes the broken layer:
 
 ```bash
 cd /home/z/my-project/ledgersg/apps/backend
-.venv/bin/python -m pytest -q        # 2031 passed, 0 failed, 0 skipped (post-P122 — +12 the known-role-password hardening [schema v1.2.23: §15 NOLOGIN roles + the psql --set bootstrap seam + the E096 boot guard — the published placeholder is gone from the schema file, the compose default and the orchestrator's mint; the sandbox's own dev-parity password is documented and gated, unchanged]; carries the P121 — +10 the period-lock DB trigger [schema v1.2.22: the §11f block — CREATE OR REPLACE FUNCTION core.enforce_gst_period_lock() + the two DROP TRIGGER IF EXISTS / CREATE TRIGGER attachments; a v1.2.21 host re-runs the block per the §13 ladder]; carries the P120 — +12 the F5 statutory-correctness batch [schema v1.2.21: the RS attribution — the P120 UPDATE block re-seeds the system + org RS rows; the FX-fallback disclosure column; a v1.2.20 host re-runs the block + the ALTER per the §13 ladder]; carries the P119 — +36 the statutory-record DB-immutability layer [schema v1.2.20 — a v1.2.19 host re-runs the §11e block + the §15 REVOKE pair: the idempotent ladder rung lives in database_schema.sql and docs/DEPLOYMENT.md §13]; +5 the PINT-SG identity pins; +3 the Singapore date-line pins; +3 the members-view defensive-branch pins; +2 the lazy-weasyprint pins; +9 the Docker cloud-ergonomics gate [the orchestrator's undefined-container-name census — bash -n cannot see the class]; carries the P118 — +9 the claims-registry census pins [docs/CLAIMS_REGISTRY.md's gate]; carries the P117 — +8 the CI-evidence pins; carries the P115 — +8 the hermetic-posture pins; carries the P114 — +13 the PDPA erasure gate; carries the P113 — +10 the query-budget ratchet; carries the P112 — +9 the typed-handler narrowing batch; carries the P111 — +35 the prescribed-periods + F7/F8 + IGDS batch; carries the P110 contained-stack reliability batch [the LIVE ON_ERROR_STOP fresh-boot gate — the schema load test that would have caught the P110 forward-reference abort; the initdb/compose/orchestrator contracts]; carries the P109 partial-exemption contracts x39 [the residual flag + TX-RE schema pins, the standard-method rate math, the reg-28 de-minimis matrix, the residual-pool aggregation, the generate_f5 application + the twin parity + the residual-aware GL invariant, the serializer surfaces, the no-bare-today gate] + the two in-step version-pin updates; carries the P108 batches verbatim)
+.venv/bin/python -m pytest -q        # 2059 passed, 0 failed, 0 skipped (post-P123 — +28 the tax-code catalogue [schema v1.2.24: the SQL seed is the single source, the IRAS_TAX_CODES constant retired, is_gst_charged + name set explicitly, IM/DS/ES33/ESN33/ME join the system catalogue]; carries the P122 — +12 the known-role-password hardening [schema v1.2.23: §15 NOLOGIN roles + the psql --set bootstrap seam + the E096 boot guard — the published placeholder is gone from the schema file, the compose default and the orchestrator's mint; the sandbox's own dev-parity password is documented and gated, unchanged]; carries the P121 — +10 the period-lock DB trigger [schema v1.2.22: the §11f block — CREATE OR REPLACE FUNCTION core.enforce_gst_period_lock() + the two DROP TRIGGER IF EXISTS / CREATE TRIGGER attachments; a v1.2.21 host re-runs the block per the §13 ladder]; carries the P120 — +12 the F5 statutory-correctness batch [schema v1.2.21: the RS attribution — the P120 UPDATE block re-seeds the system + org RS rows; the FX-fallback disclosure column; a v1.2.20 host re-runs the block + the ALTER per the §13 ladder]; carries the P119 — +36 the statutory-record DB-immutability layer [schema v1.2.20 — a v1.2.19 host re-runs the §11e block + the §15 REVOKE pair: the idempotent ladder rung lives in database_schema.sql and docs/DEPLOYMENT.md §13]; +5 the PINT-SG identity pins; +3 the Singapore date-line pins; +3 the members-view defensive-branch pins; +2 the lazy-weasyprint pins; +9 the Docker cloud-ergonomics gate [the orchestrator's undefined-container-name census — bash -n cannot see the class]; carries the P118 — +9 the claims-registry census pins [docs/CLAIMS_REGISTRY.md's gate]; carries the P117 — +8 the CI-evidence pins; carries the P115 — +8 the hermetic-posture pins; carries the P114 — +13 the PDPA erasure gate; carries the P113 — +10 the query-budget ratchet; carries the P112 — +9 the typed-handler narrowing batch; carries the P111 — +35 the prescribed-periods + F7/F8 + IGDS batch; carries the P110 contained-stack reliability batch [the LIVE ON_ERROR_STOP fresh-boot gate — the schema load test that would have caught the P110 forward-reference abort; the initdb/compose/orchestrator contracts]; carries the P109 partial-exemption contracts x39 [the residual flag + TX-RE schema pins, the standard-method rate math, the reg-28 de-minimis matrix, the residual-pool aggregation, the generate_f5 application + the twin parity + the residual-aware GL invariant, the serializer surfaces, the no-bare-today gate] + the two in-step version-pin updates; carries the P108 batches verbatim)
 
 cd ../web
 npx vitest run                       # 920 passed (113 files) (unchanged by P110 — zero web-code changes; carries the P109 F5 apportionment card batch)

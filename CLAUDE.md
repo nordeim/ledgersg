@@ -1,9 +1,30 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.119.0
+> **Version**: 2.120.0
 > **Last Updated**: 2026-12-07
-> **Status**: P122 Remediated 🟢 (the P122 headline — THE
+> **Status**: P123 Remediated 🟢 (the P123 headline — THE TAX-CODE
+CATALOGUE [audit 1's M-01, schema v1.2.24: the SQL seed is the SINGLE
+source — the service's IRAS_TAX_CODES constant is retired;
+get_system_tax_codes reads the live current-band system rows, and the
+reserved-code guard, the org-creation seed and the IRAS-info accessor
+all read it (the guard now covers EVERY system code — an org can no
+longer create a custom RS / TX-RE that shadows the system row); the
+seed INSERTs set is_gst_charged + name EXPLICITLY — the audit's ES
+mismatch was one symptom of a systemic blind DEFAULT TRUE that
+landed on EVERY system row (the ?is_gst_charged=false API filter
+returned nothing; name was NULL everywhere) — plus the idempotent
+per-code correction UPDATE for existing hosts (the §13 ladder rung);
+IM joins the system catalogue; DS / ES33 / ESN33 / ME join as
+VENDOR-VERIFIED additions (NetSuite's Singapore GST implementation of
+the IRAS list — the IRAS primary page is not fetchable from this
+sandbox; NG is NOT added: it does not exist in the sourced catalogue,
+matching the audit's own "Assumed pending confirmation" caveat); the
+parity gate tests/gst/test_tax_code_catalogue_parity_p123.py pins the
+live DB against the literal 18-code catalogue spec]; backend **2059**
+×2 · vitest 920 · e2e:full 81/81 ×2 · rls_smoke 13/13 · ruff 0 · mypy
+684≤823 (the sprint REMOVED 11 findings) · mobile-nav 17/17 (the
+SEVENTY-THIRD consecutive verdict). Prior — the P122 headline — THE
 KNOWN-ROLE-PASSWORD HARDENING [audit 1's M-05, schema v1.2.23: the
 §15 roles are created NOLOGIN — the published placeholder is GONE from
 the schema file — and the passwords arrive ONLY from the bootstrap
@@ -21,7 +42,7 @@ superuser-only), so ATTEMPTING the known password IS the check: a
 successful login probe as the configured serving role fails the
 boot; the DEV-PARITY sandbox convention (the seven RLS/audit test
 files' connects + the P80 runbook line) is intentional, documented
-and gated — unchanged]; backend **2031** ×2 · vitest 920 · e2e:full
+and gated — unchanged]; backend **2059** ×2 · vitest 920 · e2e:full
 81/81 ×2 (both first-run clean — the §7a lesson applied) · rls_smoke
 13/13 · ruff 0 · mypy 695≤823 (zero findings on the sprint's lines) ·
 mobile-nav 17/17 (the SEVENTY-FIRST consecutive verdict). Prior — the
@@ -40,7 +61,7 @@ statutory figures keep matching its ledger basis; the direct-ORM
 back-post RED test failed first (the audit's exact threat model);
 zero behavioral fallout across the whole suite — the three guarded
 service paths still raise their typed 409 first; 35/117 unchanged
-[one function + two triggers]; backend **2031** ×2 · vitest 920 ·
+[one function + two triggers]; backend **2059** ×2 · vitest 920 ·
 e2e:full 81/81 ×2 (both first-run clean — the §7a lesson applied) ·
 rls_smoke 13/13 · ruff 0 · mypy 695≤823 · mobile-nav 17/17 (the
 SIXTY-NINTH consecutive verdict). Prior — the P120 headline — THE F5
@@ -60,7 +81,7 @@ COALESCE fallback, computed by the engine, stored at compute, WARNed
 on the operator channel, surfaced in the detail serializer's
 apportionment block — the silent FX-history misstatement risk is now
 a visible figure (disclosure only; the arithmetic unchanged); 35/117
-unchanged]; backend **2031** ×2 · vitest 920 · e2e:full 81/81 ×2
+unchanged]; backend **2059** ×2 · vitest 920 · e2e:full 81/81 ×2
 (both first-run clean — the §7a lesson applied) · rls_smoke 13/13 ·
 ruff 0 · mypy 695≤823 · mobile-nav 17/17 (the SIXTY-SEVENTH
 consecutive verdict). Prior — the P119 headline — THE
@@ -94,7 +115,7 @@ variable" under set -u on every daemon-equipped host; bash -n
 cannot see the class — fixed, v2.7.0, with the undefined-reference
 census gate), the LEDGERSG_DOCKER_DB_BIND/REDIS_BIND knobs joining
 the P106 API pair (loopback-only by default), the health check's
---json machine-readable output]; backend **2031** ×2 · vitest 920
+--json machine-readable output]; backend **2059** ×2 · vitest 920
 · e2e:full 81/81 ×2 (both first-run clean — the §7a lesson
 applied) · rls_smoke 13/13 · ruff 0 · mypy 690≤823 · mobile-nav
 17/17 (the SIXTY-FIFTH consecutive verdict). Prior — the P118
@@ -119,7 +140,7 @@ sprint-notes landing surface; (3) the 9-pin gate
 row registered (the RED run caught the SECOND claims table live,
 the exact overlapping-tables drift the audit names); every proof
 path exists (a stale schema path caught + fixed); the README
-claims section links the registry; backend **2031** ×2 · vitest
+claims section links the registry; backend **2059** ×2 · vitest
 920 · e2e:full 81/81 ×2 (both first-run clean — the §7a lesson
 applied: the log truncated BEFORE the run) · mobile-nav 17/17
 (the SIXTY-THIRD consecutive verdict)]. Prior — the P117

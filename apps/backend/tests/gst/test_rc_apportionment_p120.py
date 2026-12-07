@@ -159,27 +159,31 @@ class TestRCSchemaP120:
         # P122 in-step: v1.2.22 -> v1.2.23 (the known-role-password
         # hardening — §15 NOLOGIN + the psql bootstrap seam).
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
-        assert header and header.group(1) == "1.2.23", (
+        assert header and header.group(1) == "1.2.24", (
             "the header must carry the changelog's latest version (v1.2.22 — "
             "the P121 period-lock DB trigger)"
         )
-        assert "v1.2.23 (2026-12-07)" in _schema_sql(), "the changelog's newest row"
+        assert "v1.2.24 (2026-12-07)" in _schema_sql(), "the changelog's newest row"
 
     def test_the_rs_seed_is_non_claimable(self):
         """The seed row itself: is_claimable FALSE (the audit's
         fail-closed default)."""
-        assert "('RS',   'Reverse Charge (9%)'" in _schema_sql(), (
-            "the RS seed row must stay findable in the catalogue seed"
+        assert "('RS',   'Reverse Charge'," in _schema_sql(), (
+            "the RS seed row must stay findable in the catalogue seed "
+            "(P123: the catalogue column order gained name + is_gst_charged)"
         )
         import re
 
         m = re.search(
-            r"\('RS',\s+'Reverse Charge \(9%\)',\s*0\.0900,\s*"
-            r"(TRUE|FALSE),\s*(TRUE|FALSE),\s*(TRUE|FALSE),\s*(TRUE|FALSE),",
+            r"\('RS',\s+'Reverse Charge',\s+'Reverse Charge \(9%\)',"
+            r"\s*0\.0900,\s*"
+            r"(TRUE|FALSE),\s*(TRUE|FALSE),\s*(TRUE|FALSE),\s*(TRUE|FALSE),"
+            r"\s*(TRUE|FALSE),",
             _schema_sql(),
         )
-        assert m, "the RS seed row must carry the four boolean flags in order"
-        is_input, is_output, is_claimable, is_reverse_charge = m.groups()
+        assert m, "the RS seed row must carry the five boolean flags in order"
+        (_charged, is_input, is_output,
+         is_claimable, is_reverse_charge) = m.groups()
         assert is_claimable == "FALSE", (
             "the RS seed must be non-claimable (audit 1 H-01: reverse charge "
             "applies only to businesses not entitled to full input-tax "

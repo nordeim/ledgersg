@@ -6,6 +6,14 @@ Manages GST tax codes including:
 - Creating custom tax codes
 - Validating tax codes for invoices
 - Getting current GST rate
+
+P123 (audit 1's M-01): the SQL-seeded SYSTEM rows are the single
+source of truth for the IRAS catalogue — this module no longer carries
+its own constant dict (the pre-P123 IRAS_TAX_CODES drifted from the
+schema seed: IM was per-org only, ZP/EP/OP/RS/TX-RE/TX-E were
+SQL-only, and the two sources disagreed on ES). Every consumer — the
+reserved-code guard, the org-creation seed and the IRAS-info accessor
+— reads the system rows via :func:`get_system_tax_codes`.
 """
 
 from datetime import date
@@ -18,83 +26,44 @@ from django.utils import timezone
 from apps.core.models import TaxCode
 from common.exceptions import DuplicateResource, ResourceNotFound, ValidationError
 
-# IRAS-defined tax codes (seeded)
-IRAS_TAX_CODES = {
-    "SR": {
-        "name": "Standard-Rated Supply",
-        "rate": Decimal("0.0900"),
-        "is_gst_charged": True,
-        "is_input": False,
-        "is_output": True,
-        "description": "Standard-rated supplies (9% GST)",
-        "f5_supply_box": 1,
-        "f5_tax_box": 6,
-    },
-    "ZR": {
-        "name": "Zero-Rated Supply",
-        "rate": Decimal("0.0000"),
-        "is_gst_charged": True,
-        "is_input": False,
-        "is_output": True,
-        "description": "Zero-rated supplies (exports, international services)",
-        "f5_supply_box": 2,
-    },
-    "ES": {
-        "name": "Exempt Supply",
-        "rate": Decimal("0.0000"),
-        "is_gst_charged": False,
-        "is_input": False,
-        "is_output": True,
-        "description": "Exempt supplies (financial services, residential rent)",
-        "f5_supply_box": 3,
-    },
-    "OS": {
-        "name": "Out-of-Scope Supply",
-        "rate": Decimal("0.0000"),
-        "is_gst_charged": False,
-        "is_input": False,
-        "is_output": True,
-        "description": "Out-of-scope supplies (asset sales, private transactions)",
-    },
-    "TX": {
-        "name": "Taxable Purchase",
-        "rate": Decimal("0.0900"),
-        "is_gst_charged": True,
-        "is_input": True,
-        "is_output": False,
-        "description": "Taxable purchases with GST incurred",
-        "f5_purchase_box": 5,
-        "f5_tax_box": 7,
-    },
-    "IM": {
-        "name": "Import Supply",
-        "rate": Decimal("0.0900"),
-        "is_gst_charged": True,
-        "is_input": True,
-        "is_output": False,
-        "description": "Imported goods (GST paid at customs)",
-        "f5_purchase_box": 5,
-        "f5_tax_box": 7,
-    },
-    "BL": {
-        "name": "Blocked Input Tax",
-        "rate": Decimal("0.0900"),
-        "is_gst_charged": True,
-        "is_input": True,
-        "is_output": False,
-        "is_claimable": False,
-        "description": "GST incurred but blocked from claiming (e.g. motor vehicles)",
-        "f5_purchase_box": 5,
-    },
-    "NA": {
-        "name": "Not Applicable",
-        "rate": Decimal("0.0000"),
-        "is_gst_charged": False,
-        "is_input": True,
-        "is_output": True,
-        "description": "Transactions where GST is not applicable",
-    },
-}
+# The org-creation seed's deliberate 8-code core (the P109 scope note:
+# partially-exempt filers opt in to the residual / reverse-charge
+# codes by using them — the seed stops here).
+ORG_SEED_CORE_CODES = ("SR", "ZR", "ES", "OS", "TX", "IM", "BL", "NA")
+
+
+def get_system_tax_codes() -> dict[str, dict[str, Any]]:
+    """The current system tax-code catalogue (the single source).
+
+    The SQL seed (database_schema.sql §14e) is authoritative; this
+    accessor reads the live current-band system rows (``org_id IS
+    NULL``, open-ended, active, not deleted) — never a hand-listed
+    constant — so the catalogue and its F5 box mappings can only
+    change through the schema (and the parity gate
+    tests/gst/test_tax_code_catalogue_parity_p123.py fails when
+    either the seed or the DB drifts).
+    """
+    catalogue: dict[str, dict[str, Any]] = {}
+    rows = TaxCode.objects.filter(
+        org_id__isnull=True,
+        effective_to__isnull=True,
+        is_active=True,
+        deleted_at__isnull=True,
+    ).order_by("display_order", "code")
+    for row in rows:
+        catalogue[row.code] = {
+            "name": row.name or row.code,
+            "rate": row.rate or Decimal("0.0000"),
+            "is_gst_charged": row.is_gst_charged,
+            "is_input": row.is_input,
+            "is_output": row.is_output,
+            "is_claimable": row.is_claimable,
+            "description": row.description or "",
+            "f5_supply_box": row.f5_supply_box,
+            "f5_purchase_box": row.f5_purchase_box,
+            "f5_tax_box": row.f5_tax_box,
+        }
+    return catalogue
 
 
 class TaxCodeService:
@@ -102,7 +71,7 @@ class TaxCodeService:
 
     @staticmethod
     def list_tax_codes(
-        org_id: UUID,
+        org_id: UUID | None,
         is_active: bool | None = None,
         is_gst_charged: bool | None = None,
         include_system: bool = True,
@@ -110,7 +79,8 @@ class TaxCodeService:
         effective_on: date | None = None,
     ) -> list[TaxCode]:
         """
-        List tax codes for an organisation.
+        List tax codes for an organisation — ``org_id=None`` reads the
+        system rows only (the P123 parity gate's view).
 
         ``effective_on`` filters to the rows in force on that date (one row
         per code for a typical history) — without it, every history row is
@@ -282,7 +252,11 @@ class TaxCodeService:
         if not code:
             raise ValidationError("Tax code is required.")
 
-        if code in IRAS_TAX_CODES:
+        # P123/M-01: the reservation covers EVERY system code (the
+        # pre-P123 hand-list covered only the 8 Python-constant codes,
+        # so an org could create a custom RS / TX-RE that shadowed the
+        # system row — the audit's exact gap).
+        if TaxCode.objects.filter(org_id__isnull=True, code=code).exists():
             raise ValidationError(f"Tax code '{code}' is reserved.")
 
         if not (is_input or is_output or code == "NA"):
@@ -354,27 +328,42 @@ class TaxCodeService:
     def seed_default_tax_codes(org_id: UUID) -> list[TaxCode]:
         """
         Seed default IRAS tax codes for a new organisation.
+
+        P123/M-01: the copies are seeded FROM the system rows (the
+        single source) — same deliberate 8-code core, values carried
+        from the catalogue the schema seeds, so an org's copy can
+        never disagree with the system row it shadows.
         """
         created = []
-        for code, config in IRAS_TAX_CODES.items():
+        system_rows = {
+            row.code: row
+            for row in TaxCode.objects.filter(
+                org_id__isnull=True,
+                code__in=ORG_SEED_CORE_CODES,
+                effective_to__isnull=True,
+                is_active=True,
+                deleted_at__isnull=True,
+            )
+        }
+        for code in ORG_SEED_CORE_CODES:
             if TaxCode.objects.filter(org_id=org_id, code=code).exists():
                 continue
-
+            source = system_rows[code]
             tax_code = TaxCode.objects.create(
                 org_id=org_id,
                 code=code,
-                name=config["name"],
-                rate=config["rate"],
-                is_gst_charged=config["is_gst_charged"],
-                is_input=config.get("is_input", False),
-                is_output=config.get("is_output", False),
-                is_claimable=config.get("is_claimable", True),
-                description=config["description"],
-                f5_supply_box=config.get("f5_supply_box"),
-                f5_purchase_box=config.get("f5_purchase_box"),
-                f5_tax_box=config.get("f5_tax_box"),
+                name=source.name or code,
+                rate=source.rate,
+                is_gst_charged=source.is_gst_charged,
+                is_input=source.is_input,
+                is_output=source.is_output,
+                is_claimable=source.is_claimable,
+                description=source.description or "",
+                f5_supply_box=source.f5_supply_box,
+                f5_purchase_box=source.f5_purchase_box,
+                f5_tax_box=source.f5_tax_box,
                 is_active=True,
-                effective_from=date(2024, 1, 1),
+                effective_from=source.effective_from or date(2024, 1, 1),
             )
             created.append(tax_code)
         return created
@@ -383,9 +372,13 @@ class TaxCodeService:
     def get_iras_tax_codes_info() -> dict[str, Any]:
         """
         Get information about IRAS-defined tax codes.
+
+        P123/M-01: the map covers the WHOLE current system catalogue
+        (from :func:`get_system_tax_codes`) — the pre-P123 constant
+        served only its own 8 codes.
         """
         info = {}
-        for code, config in IRAS_TAX_CODES.items():
+        for code, config in get_system_tax_codes().items():
             entry = {
                 "name": config["name"],
                 "rate": str(config["rate"].quantize(Decimal("0.01"))),

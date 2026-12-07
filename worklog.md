@@ -10163,3 +10163,99 @@ enabler) · the M-06/L-06 doc archival · H-05 the changed_fields window
 disclosure · audit-2 M-04/M-05/M-07 · F-13 · the live Docker build
 proof (daemon-equipped host) · the live InvoiceNow AP round-trip ·
 IRAS API filing.
+
+---
+
+## Session 265 / P123 — the tax-code catalogue (audit 1's M-01)
+
+**The task:** the standing template — refresh (pulled `191cd64c`: the
+session_265 log + the P122 summary), review the core docs + the session
+logs + the P122 plan + the worklog, confirm the stack (the workspace
+SURVIVED with its processes — the twelfth consecutive session),
+reproduce the baselines, re-validate the audits against the v1.2.23
+tree, write + execute the P123 plan (TDD RED-first), the screenshots,
+the docs batch, the commit + the push.
+
+**The baselines (reproduced before any change):** backend 2031 (run 1,
+60.95s) · tsc 0 · mobile-nav **17/17 — the SEVENTY-SECOND consecutive
+verdict: NO TailwindCSS v4 bug**.
+
+**The register:** audit 1's M-01 (Medium) — the tax-code catalogue:
+gaps and two sources of truth. Re-validated LIVE and found WORSE than
+filed: besides the 8-Python-code vs 13-SQL-code split (IM per-org
+only; ZP/EP/OP/RS/TX-RE/TX-E SQL-only; the reserved guard covering
+only the 8), **every** current system row carries the blind
+`is_gst_charged DEFAULT TRUE` (the CREATE TABLE line 701 "Added for
+model alignment" — no seed INSERT ever set it, so the audit's ES
+mismatch was one symptom and the `?is_gst_charged=false` API filter
+returned nothing), and **name is NULL** on all 13 rows. The
+missing-codes leg: the IRAS primary page is not fetchable from this
+sandbox; NetSuite's Singapore GST implementation of the IRAS list
+(quoted definitions) verifies DS / ES33 / ESN33 / ME; **NG does not
+exist in the sourced catalogue** — NOT added, matching the audit's
+own "Assumed pending confirmation" caveat.
+
+**The sprint (P123, TDD RED-first, +28 backend tests → 2059):** schema
+**v1.2.24** — (1) the SQL seed is the SINGLE source: the service's
+module-level IRAS_TAX_CODES constant retired;
+`get_system_tax_codes()` reads the live current-band system rows, and
+the reserved-code guard (now EVERY system code), the org-creation
+seed (the same deliberate 8-code core, values from the system rows)
+and the IRAS-info accessor (all 18 codes) read it; (2) the seed
+INSERTs set is_gst_charged + name EXPLICITLY + the idempotent per-code
+correction UPDATE for existing hosts (the §13 rung; org copies
+untouched); (3) IM joins the system catalogue; (4) DS (Box 1/6 — the
+repo's own P120 RC doctrine boxes), ES33/ESN33 (Box 3, the Peppol
+split), ME (Box 5, GST suspended) join as vendor-verified additions.
+The parity gate tests/gst/test_tax_code_catalogue_parity_p123.py:
+the literal 18-code catalogue spec pinned against the live DB.
+
+**The RED→GREEN cycle:** RED 26 failed / 2 passed (the org-seed
+design pin + the 35/117 pin — the Python constant's semantics were
+already right for its 8). The blast radius: exactly the ten
+version/§13 gates + the RS/TX-RE seed-text pins (the restructured
+column lists) — in-stepped with the semantics preserved (the RS
+is_claimable-FALSE assertion survives in the new column order).
+
+**The environment lessons (both now in the sandbox skill's lessons
+list):** (1) the schema is a full DROP-AND-RECREATE (`DROP SCHEMA …
+CASCADE` ×7) — the dev-DB re-run wiped the demo substrate; the
+mobile-nav probe timed out on the demo login until the substrate
+bootstrap + compactor re-ran (the login-dependent probes must follow
+the documented bootstrap sequence); (2) NEVER pipe a schema load
+through `head` — SIGPIPE killed psql mid-file and left a
+plausible-looking partial state.
+
+**The verification matrix (all green):** backend **2059 ×2** (49.38s /
+79.92s) · vitest **920/920** (clean first run) · tsc 0 · eslint clean
+· ruff **0 tree-wide** (one E501 wrapped) · mypy ratchet **684≤823 —
+the sprint REMOVED 11 findings** (retiring the dict) · **e2e:full
+81/81 ×2** (both first-run clean) · rls_smoke **13/13 as ledgersg_app**
+· corpus gate 4/4 (manifest 2059 / badge **3060**) · the Docker static
+gates 14/14 · env sweep zero drift · mobile-nav **17/17 — the
+SEVENTY-THIRD consecutive verdict: NO TailwindCSS v4 bug** ·
+screenshots **1224-1231 pixel-verified** (the session-265 set) · the
+schema gates (v1.2.24 header + changelog + the §13 rung; 35/117
+unchanged — seed DML only).
+
+**The docs batch:** the P123 plan
+(docs/REMEDIATION_PLAN_2026-12-07_P123.md); CHANGELOG.md; the manifest
++ the six surfaces; the README row (v0.8.8) + the badge + the heads
+(AGENTS + CLAUDE 2.120.0); DEPLOYMENT (the P123 revision preamble +
+the §13 v1.2.24 rung); the API guide 3.57.0 (the iras-info coverage,
+the working is_gst_charged filter, the shadow-refusal); both posters;
+the sandbox skill's §8 numbers + the two new lessons (5: the
+schema-load wipe + the SIGPIPE trap; renumbered 6-9); the .env.example
+P123 re-verification entry; this worklog entry + the session_265 log.
+
+**The forward register (P124 candidates):** the F5-panel UI note for
+the fallback count · the fallback-row exclusion/gating legs (data
+remediation) · H-03 MFA/TOTP + step-up (the long-term register) · M-02
+the BDR/Tourist-Refund disclosure decision · M-03 the audit-coverage
+extension · M-04 the superadmin central helper · the
+stamp-before-status reorder (the §11e full-freeze enabler) · the
+M-06/L-06 doc archival · H-05 the changed_fields window disclosure ·
+audit-2 M-04/M-05/M-07 · F-13 · the IRAS primary-source
+re-verification of the catalogue (when the sandbox can reach IRAS) ·
+the live Docker build proof · the live InvoiceNow AP round-trip ·
+IRAS API filing.

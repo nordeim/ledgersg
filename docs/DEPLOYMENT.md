@@ -6,7 +6,17 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-07, session 264 / P122)** carries the
+**This revision (2026-12-07, session 265 / P123)** carries the
+tax-code catalogue (audit 1's M-01, schema **v1.2.24**: the SQL seed
+is the single source — the service's IRAS_TAX_CODES constant retired;
+the seed INSERTs set is_gst_charged + name explicitly + the
+idempotent correction UPDATE; IM joins the system catalogue; DS /
+ES33 / ESN33 / ME join as vendor-verified additions; the reserved
+guard covers every system code) on top of the P122 batch; the matrix:
+backend **2059 ×2** · vitest 920/920 · e2e:full **81/81 ×2** ·
+rls_smoke 13/13 · ruff 0 · mypy 684≤823 (the sprint REMOVED 11
+findings) · mobile-nav 17/17 (the SEVENTY-THIRD consecutive verdict).
+**The prior revision (2026-12-07, session 264 / P122)** carries the
 known-role-password hardening (audit 1's M-05, schema **v1.2.23**:
 the §15 roles are created NOLOGIN with the placeholder GONE from the
 schema file + the psql `--set=app_password=…` bootstrap seam;
@@ -548,7 +558,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-07 P122): 2031 passed, 0 failed, 0 skipped
+# expected (post-2026-12-07 P123): 2059 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1912,6 +1922,25 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              code ship together], generate_f5's IGDS gate, the F7
 #              request path + the F8 final-return path + their
 #              disclosure blocks)
+#   v1.2.23  → apply v1.2.24 (P123 — the tax-code catalogue
+#              [audit 1's M-01]: the SQL seed becomes the SINGLE
+#              source — the service's IRAS_TAX_CODES constant is
+#              retired (get_system_tax_codes reads the system rows; the
+#              reserved-code guard, the org-creation seed and the
+#              IRAS-info accessor all read it); the seed INSERTs set
+#              is_gst_charged + name EXPLICITLY (the blind DEFAULT
+#              TRUE had landed on every system row and name was NULL
+#              everywhere) + the idempotent per-code correction UPDATE
+#              repairs existing hosts [a v1.2.23 host re-runs the
+#              file; org-scoped copies untouched]; IM joins the system
+#              catalogue; DS / ES33 / ESN33 / ME join as
+#              vendor-verified additions [NetSuite's Singapore GST
+#              implementation of the IRAS list; NG does not exist in
+#              the sourced catalogue — NOT added, the audit's own
+#              "Assumed pending confirmation" caveat holds]; the
+#              parity gate tests/gst/test_tax_code_catalogue_parity_
+#              p123.py pins the live DB against the literal 18-code
+#              catalogue spec; 35/117 unchanged [seed DML only])
 #   v1.2.22  → apply v1.2.23 (P122 — the known-role-password hardening
 #              [audit 1's M-05]: the §15 block is UNCHANGED for existing
 #              hosts (IF NOT EXISTS skips; no forced rotation — the

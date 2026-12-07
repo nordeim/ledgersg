@@ -250,7 +250,7 @@ class TestSchemaP109:
         # reverse-charge attribution). P121 in-step: v1.2.21 -> v1.2.22
         # (the period-lock DB trigger).
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
-        assert header and header.group(1) == "1.2.23", (
+        assert header and header.group(1) == "1.2.24", (
             "the header must carry the changelog's latest version (v1.2.23)"
         )
 
@@ -275,8 +275,10 @@ class TestSchemaP109:
         assert "'TX-RE'" in sql, "the TX-RE residual code must be seeded"
         # the seed carries the Box 5 purchase box (unlike TX-E's NULL —
         # residual purchases BELONG in Box 5) and the residual flag
+        # P123 in-step: the catalogue seed gained the name column (the
+        # pre-P123 rows carried only code + description before the rate)
         txre_block = re.search(
-            r"\('TX-RE',\s*'[^']+',\s*0\.0900,.*?\);", sql, re.DOTALL
+            r"\('TX-RE',\s*'[^']+',\s*'[^']+',\s*0\.0900,.*?\);", sql, re.DOTALL
         )
         assert txre_block, "the TX-RE seed row must parse"
 

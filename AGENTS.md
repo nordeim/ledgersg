@@ -2,9 +2,26 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-07 — P122 remediated; see the sprint-patterns
+Current Status (2026-12-07 — P123 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P122 was THE KNOWN-ROLE-PASSWORD
+table for the live numbers. P123 was THE TAX-CODE CATALOGUE [audit 1's
+M-01, schema v1.2.24: the SQL seed is the SINGLE source — the
+service's IRAS_TAX_CODES constant is retired (get_system_tax_codes
+reads the live current-band system rows; the reserved-code guard, the
+org-creation seed and the IRAS-info accessor all read it); the seed
+INSERTs set is_gst_charged + name EXPLICITLY (the audit's ES mismatch
+was one symptom of a systemic blind DEFAULT TRUE that landed on every
+system row; name was NULL everywhere) + the idempotent correction
+UPDATE for existing hosts; IM joins the system catalogue; DS / ES33 /
+ESN33 / ME join as vendor-verified additions (NG is NOT added — it
+does not exist in the sourced catalogue, the audit's own 'Assumed
+pending confirmation' caveat holds); the 18-code parity gate
+tests/gst/test_tax_code_catalogue_parity_p123.py pins the live DB
+against the literal catalogue spec]; backend 2059 x2 · vitest 920 ·
+e2e:full 81/81 x2 · rls_smoke 13/13 · ruff 0 · mypy 684<=823 (the
+sprint REMOVED 11 findings) · mobile-nav 17/17 — the SEVENTY-THIRD
+consecutive sprint, no TailwindCSS v4 bug.
+P122 was THE KNOWN-ROLE-PASSWORD
 HARDENING [audit 1's M-05, schema v1.2.23: the §15 roles are created
 NOLOGIN — the published placeholder is GONE from the schema file —
 and the passwords arrive ONLY from the bootstrap seam (psql

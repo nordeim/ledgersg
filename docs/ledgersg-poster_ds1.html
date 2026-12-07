@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<!-- P122 (2026-12-07): the known-role-password hardening (audit 1's M-05, schema v1.2.23: §15 NOLOGIN roles + the bootstrap seam + the E096 boot guard — the published placeholder is gone from the schema, the compose and the orchestrator). 2031 backend tests.
+<!-- P123 (2026-12-07): the tax-code catalogue (audit 1's M-01, schema v1.2.24: the SQL seed is the single source — the IRAS_TAX_CODES constant retired; is_gst_charged + name set explicitly + the correction UPDATE; IM joins the system catalogue; DS/ES33/ESN33/ME join as vendor-verified additions). 2059 backend tests.
 <!-- P117 (2026-12-07): the token-theft runbook + the honest blast-radius mandate (R2-M-03): docs/TOKEN_THEFT_RUNBOOK.md — the triage table + the response ladder wired to the live session-revocation endpoints; the zero-JWT-exposure mandate scoped to AT REST; the 9-pin doc-truth suite. 1952 backend tests.
 <!-- P116 (2026-12-07): the CI test-evidence artifact (M-07's logs-attached leg): both CI test jobs emit junit + the teed console, uploaded if:always() — release-time confidence provable from the artifact record; pipefail keeps the tee fail-closed; the 8-pin gate suite (the vacuous-PASS drift-breaker). 1943 backend tests.
 <!-- P115 (2026-12-07): the hermetic test posture (L-06, the audit's own remedy): every test helper spawned via sys.executable — the five .venv/bin/python spawn expressions across the four docker-stack suites replaced (any venv name, a system or a container Python works); TESTING.md's prerequisites truth-up — Redis's run-vs-skip doctrine, the native-PG path, the no-Pango note, the --self-test exit-2 contract; the doc-truth + drift-breaker pin suite. 1935 backend tests.
@@ -211,7 +211,7 @@
       <div class="stat" role="listitem"><b>34</b><span>domain tables</span></div>
       <div class="stat" role="listitem"><b>7</b><span>PostgreSQL schemas</span></div>
       <div class="stat" role="listitem"><b>96+</b><span>API endpoints</span></div>
-      <div class="stat" role="listitem"><b>2031</b><span>backend tests · zero skips</span></div>
+      <div class="stat" role="listitem"><b>2059</b><span>backend tests · zero skips</span></div>
     </div>
   </div>
 </header>

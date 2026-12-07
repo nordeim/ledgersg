@@ -1,71 +1,72 @@
-Starting **session 264 / P122** — the next standing sprint. Checking workspace survival and pulling the user's `session_264.md` commit.
-The workspace survived (eleventh consecutive session) and the pull brought `session_264.md`. Reading it, then setting up the sprint.
-`session_264.md` is the narrative log of my completed P121 sprint — this is **session 264 / P122**. The register's top item in audit 1's roadmap order: **M-05 — the role-password hardening**. Setting up the sprint, starting baselines, and re-validating the finding.
-Mobile-nav: **17/17 — the 70th consecutive verdict: NO TailwindCSS v4 bug**. TSC 0. Now re-validating audit 1's M-05 finding and the password seams.
-M-05 is the **known database-role password** issue — the schema §15 ships both login roles with the published password, and no guard rejects a *known password*. Reading the §15 seam, the compose defaults, and the E095 boot guard.
-The E095 guard checks only *superuser status* — no *known-password* check, exactly as the audit says. Now surveying the full blast radius: the Docker initdb path, `setup_pg_z.sh`'s role handling, and the P110 fresh-boot expectations.
-The Docker path already has `03-app-role.sh` (required in-script) — but the compose default `:-CHANGE_ME_IN_PRODUCTION` still ships the placeholder, and the schema §15 embeds it directly. Surveying the remaining seams.
-The full seam map is clear. Checking the remaining blast radius: tests referencing the placeholder, the E095 test shape to mirror, and the background baseline.
-**Baseline: pytest 2019 (59.69s)** — matches P121. Seven test files reference the placeholder — examining how each uses it.
-Critical finding: my sandbox's `ledgersg_app` **actually runs on the placeholder password** — the tests connect with it (the audit's exact "unrotated deployment" shape, in dev). The P80 runbook-truth test is the key blast-radius item. Reading it.
-P80 self-consistently gates the runbook↔test password (not the schema) — the dev-parity password stays. Now reading the orchestrator's mint block and production.py's import sensitivity to finalize the design.
-The design is complete. Writing the P122 plan.
-Plan saved. Writing the RED suite.
-8 failed + 4 errors — let me see the full picture (the head was cut): the two unexpected failures and the fixture error.
-Two test-side issues: the fixture's SECRET_KEY doesn't reach base.py's reader, and the 35/117 test needs the `django_db` mark. Diagnosing both.
-The import works standalone — the fixture error is the cached `base` module (the dev SECRET_KEY leaks through the star-import). Fixing the fixture (patch `base.SECRET_KEY`), adding the `django_db` mark, then re-running.
-11 failed + 1 passed — the head was cut. Checking the full list and the persistent dev-parity failure.
-The `REPO_ROOT` path is one level short (`apps/backend.parent` = `apps`, not the repo). Fixing.
-**RED is exactly right: 10 failed (the gaps), 2 passed (the design pins).** Now implementing all four legs.
-Now the E096 boot guard in production.py (after E095).
-The heredoc missed the `Path` import — the E096 edit didn't apply. Re-applying.
-11 passed — only the orchestrator mint test remains. Checking the actual line vs my regex.
-The file has one backslash (`'\n'`); my regex expects two. Fixing the test pattern.
-**P122 suite GREEN: 12/12.** Now the blast-radius arbiter — the full suite (the version pins + any production-boot interaction with the new guard).
-9 failures = exactly the 8 version pins + the §13 gate — zero behavioral fallout (the production-boot tests don't trip the new guard). Applying the 8 pin in-steps + the §13 v1.2.23 rung.
-The batch stopped at p109 (a comment-wrap mismatch) — p120 applied, the rest didn't. Reading each file's actual pin text and patching individually.
-Applying the version-pin in-steps with the exact per-file strings.
-All pins green — only the §13 ladder gate remains (the earlier batch died before the rung). Adding it.
-**FULL SUITE GREEN: 2031** (2019 + 12). Now the verification matrix — run 2 in the background, the quality gates in the foreground.
-Ruff has 1 fixable finding and mypy grew 695→697. Checking both.
-Fixing both: the ruff I001 auto-fix and the missing `-> None` annotations in my test file.
-Ruff still reports one hidden finding and mypy stayed at 697. Checking both precisely.
-The remaining 8 are multi-line signatures my regex missed. Fixing those + the TC003, and checking the run-2 result.
-**Run 2: 2031 (57.40s) — the ×2 is green.** Ruff 0. The mypy regex still missed — inspecting the actual signature shape.
-The three multi-line defs need direct `-> None` on their closing line.
-Still 8 — listing them directly to see what they actually are.
-The 8 findings are the *params* and inner defs — annotating them all.
-Down to 2 — checking lines 231 and 247.
-My file is clean, but the ratchet is still 697 (2 above P121's 695). Checking production.py's new lines.
-My E096 mirrors E095's two findings — but I can do better: annotate it cleanly and drop the unused ignore, returning to 695.
-Ratchet back to **695** (zero findings on the sprint's lines), full suite 2031 twice. Now vitest + e2e ×2 with the §7a log discipline.
-e2e 81/81 — but vitest shows 1 failed test, with zero web-source changes. Investigating.
-920/920 on the re-run — the first run's single failure was flaky. One more run to confirm stability and capture the name if it recurs.
-Vitest stable (920/920 ×2 after one flaky first run — reported honestly below). Now e2e run 2 + mobile-nav.
-**e2e 81/81 ×2 · mobile-nav 17/17 (the 71st verdict).** Now the Docker gates + the corpus manifest bump (2031 / badge 3031) + the six surfaces.
-Docker 14/14, but one corpus check failed — finding the missed surface.
-The badge math: 2031+920+81 = **3032**, not 3031. Fixing the manifest + all surfaces.
-Corpus green. Now the README milestone row (v0.8.7) + the screenshots.
-Screenshots 1216-1223 pixel-verified. Now the full docs batch.
-All gates green. Now the worklog entry + the session_264 final log, then the commit + push.
-Now the final commit and push.
-**PUSH SUCCEEDED — remote verified: `main @ 3895183 == local HEAD`** (clean fast-forward, both key copies shredded).
-The Session 264 / P122 sprint is complete and pushed. Final report:
+# Session 265 — P123: the tax-code catalogue (audit 1's M-01)
 
-## Session 264 / P122 — the known database-role password — pushed to `main` @ `38951835`
+**The task:** the standing template — refresh (pulled `191cd64c`: the
+session_265 log + the P122 summary), review the core docs + the session
+logs + the P122 plan + the worklog, confirm the stack (the workspace
+SURVIVED with its processes — the twelfth consecutive session),
+reproduce the baselines, re-validate the audits against the v1.2.23
+tree, write + execute the P123 plan (TDD RED-first), the screenshots,
+the docs batch, the commit + the push.
 
-**Push:** a clean fast-forward `0815fe6d..38951835` via the SSH wrapper (remote verified `refs/heads/main @ 3895183 == local HEAD`; both key copies — mine and the wrapper's temp file — shredded). The workspace survived with all processes (the eleventh consecutive session), so no rebuild was needed.
+**The baselines (reproduced before any change):** backend 2031 (run 1,
+60.95s) · tsc 0 · mobile-nav **17/17 — the SEVENTY-SECOND consecutive
+verdict: NO TailwindCSS v4 bug**.
 
-**The remediation — audit 1's M-05 (Medium), schema v1.2.23, TDD RED-first (+12 backend tests, 2019 → 2031):**
+**The sprint (TDD RED-first, +28 backend tests → 2059):** audit 1's
+M-01 — "Tax-code catalogue: gaps and two sources of truth." All four
+fix legs, schema **v1.2.24** (seed DML only — 35/117 unchanged): (1)
+the SQL seed is the **single source** — the service's module-level
+IRAS_TAX_CODES constant is retired; `get_system_tax_codes()` reads the
+live current-band system rows, and the reserved-code guard, the
+org-creation seed and the IRAS-info accessor all read it (the guard
+now covers EVERY system code — an org can no longer create a custom
+RS / TX-RE that shadows the system row); (2) the seed INSERTs set
+is_gst_charged + name EXPLICITLY — the audit's ES mismatch was one
+symptom of a systemic blind `DEFAULT TRUE` that landed on **every**
+system row (the `?is_gst_charged=false` API filter returned nothing;
+name was NULL everywhere) — plus the idempotent per-code correction
+UPDATE for existing hosts; (3) IM joins the system catalogue; (4) DS /
+ES33 / ESN33 / ME join as **vendor-verified** additions (NetSuite's
+Singapore GST implementation of the IRAS list; **NG is NOT added** — it
+does not exist in the sourced catalogue, the audit's own "Assumed
+pending confirmation" caveat). The parity gate pins the literal
+18-code catalogue spec (flags, F5 boxes, names) against the live DB.
 
-- **The finding:** "Known database-role password shipped in the schema and compose defaults … A deployment that loads the schema without rotating leaves the roles reachable by anyone who can reach port 5432." Verified live in four places: the schema §15 (both roles created `WITH LOGIN PASSWORD 'CHANGE_ME_IN_PRODUCTION'`), the compose's `:-CHANGE_ME_IN_PRODUCTION` fallback (the API side `:?`-required, the DB side falling back — the audit's exact drift), the orchestrator's placeholder mint into `.docker.env`, and no known-password boot guard (E095 checks only the superuser shape).
-- **The fix, all four legs:** (1) §15 creates both roles **NOLOGIN** — the placeholder string is gone from the schema file — with a psql bootstrap seam (`--set=app_password=…`): absent variables leave the roles NOLOGIN (fail-closed — the deployment is unreachable, never open with a known password); (2) the compose password is `:?`-required; (3) the orchestrator mints a random; (4) the **`ledgersg.E096` production boot guard** (the E095 precedent): since PostgreSQL can't verify a SCRAM verifier in SQL (`pg_authid` is superuser-only), *attempting* the known password **is** the check — a successful login probe as the serving role fails the boot.
-- **The dev-parity note:** this sandbox's own `ledgersg_app` runs on the placeholder — the documented, P80-gated dev convention, left intact; the schema/compose/orchestrator simply stop being its source.
+**The environment lessons (now in the sandbox skill):** the schema is
+a full DROP-AND-RECREATE — the dev-DB re-run wiped the demo substrate
+(the mobile-nav probe timed out on the demo login until the substrate
+bootstrap + compactor re-ran); and never pipe a schema load through
+`head` — SIGPIPE killed psql mid-file leaving a plausible partial
+state.
 
-**Your mobile-nav question:** working as expected — **17/17, the 71st consecutive verdict: NO TailwindCSS v4 bug** (the repo's v4 setup is CSS-first and clean; the historical "bug" was correct CSS per the validation report).
+**The verification matrix (all green):**
 
-**Verification matrix (all green):** pytest **2031 ×2** (50.69s / 57.40s) · vitest **920/920** (one flaky first-run failure that never reproduced across two clean re-runs — reported honestly; zero web-source change) · tsc 0 · eslint 0 errors · ruff **0 tree-wide** · mypy **695≤823** (zero findings on the sprint's lines) · **e2e:full 81/81 ×2** (both first-run clean) · rls_smoke **13/13 as `ledgersg_app`** · corpus gate 4/4 (manifest 2031 / badge **3032**) · Docker static gates 14/14 · env sweep zero drift · screenshots **1216-1223** pixel-verified · schema gates: **v1.2.23** with 35/117 unchanged (role DDL only).
+| Gate | Result |
+|---|---|
+| Backend pytest (double run) | **2059 ×2** (49.38s / 79.92s) |
+| Web vitest | **920/920** (clean first run) |
+| e2e:full (the runner) | **81/81 ×2 — both first-run clean** |
+| Mobile-nav probe | **17/17 — the 73rd consecutive verdict: NO TailwindCSS v4 bug** |
+| rls_smoke (`ledgersg_app`) | **13/13** |
+| Corpus gate / Docker static gates | 4/4 (manifest 2059 / badge **3060**) / 14/14 |
+| tsc / eslint / ruff / mypy | 0 / clean / **0 tree-wide** / 684≤823 (**the sprint removed 11 findings**) |
+| DB schema | **v1.2.24** (35/117 unchanged — seed DML only) |
+| Screenshots | **1224-1231 pixel-verified** |
 
-**Docs batch:** the P122 plan, CHANGELOG, the manifest + six surfaces, README row (v0.8.7), AGENTS/CLAUDE heads (CLAUDE 2.119.0), DEPLOYMENT (P122 preamble + §13 v1.2.23 rung with the fresh-host bootstrap step), API guide 3.56.0 (boot-time only — no endpoint change), both posters, the sandbox skill §8, the `.env.example` P122 re-verification entry, the worklog, and the session_264 log.
+**The docs batch:** the P123 plan
+(`docs/REMEDIATION_PLAN_2026-12-07_P123.md`); CHANGELOG.md; the
+manifest + the six surfaces; the README row (v0.8.8) + the badge + the
+AGENTS/CLAUDE heads (CLAUDE 2.120.0); DEPLOYMENT (the P123 revision
+preamble + the §13 v1.2.24 rung); the API guide 3.57.0; both posters;
+the sandbox skill's §8 numbers + the two new lessons (the schema-load
+wipe + the SIGPIPE trap); the .env.example P123 re-verification entry;
+the worklog entry + this log.
 
-Report copies: [P122_SESSION_264_SUMMARY.md](/home/z/my-project/download/P122_SESSION_264_SUMMARY.md) · [REMEDIATION_PLAN_2026-12-07_P122.md](/home/z/my-project/download/REMEDIATION_PLAN_2026-12-07_P122.md). The remediated codebase lives at https://github.com/nordeim/ledgersg (main @ `38951835`).
+**The forward register (P124 candidates):** the F5-panel UI note for
+the fallback count · the fallback-row exclusion/gating legs · H-03
+MFA/TOTP + step-up · M-02 the BDR disclosure decision · M-03 the
+audit-coverage extension · M-04 the superadmin central helper · the
+stamp-before-status reorder · the M-06/L-06 doc archival · H-05 the
+changed_fields window disclosure · audit-2 M-04/M-05/M-07 · F-13 ·
+the IRAS primary-source re-verification · the live Docker build proof
+· the live InvoiceNow AP round-trip · IRAS API filing.

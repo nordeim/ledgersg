@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.23                                                      ║
+-- ║   Version:    1.2.24                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -3258,55 +3258,110 @@ INSERT INTO core.currency (code, name, symbol, decimal_places, is_active) VALUES
 -- Historical rates preserved for audit compliance.
 
 -- ── OUTPUT (Sales) Tax Codes ──
+-- P123 (v1.2.24, audit 1's M-01): every seed row sets is_gst_charged
+-- and name EXPLICITLY — the blind NOT NULL DEFAULT TRUE on
+-- is_gst_charged landed on every pre-P123 system row (the exempt and
+-- out-of-scope codes were indistinguishable from the 9% ones, and the
+-- ?is_gst_charged=false API filter returned nothing), and name was
+-- NULL everywhere. DS/ES33/ESN33 are the vendor-verified additions
+-- (NetSuite's Singapore GST implementation of the IRAS list — the
+-- IRAS primary page is not fetchable from this sandbox; NG does NOT
+-- exist in the sourced catalogue and is not added, matching the
+-- audit's own "Assumed pending confirmation" caveat).
 INSERT INTO gst.tax_code (
-    code, description, rate,
-    is_input, is_output, is_claimable, is_reverse_charge,
+    code, name, description, rate,
+    is_gst_charged, is_input, is_output, is_claimable, is_reverse_charge,
     effective_from, effective_to,
     f5_supply_box, f5_purchase_box, f5_tax_box,
     display_order
 ) VALUES
     -- Standard-Rated Supply @ 9%
-    ('SR',   'Standard-Rated Supply (9%)',                     0.0900,
-     FALSE, TRUE, TRUE, FALSE,
+    ('SR',   'Standard-Rated Supply',
+            'Standard-Rated Supply (9%)',                      0.0900,
+     TRUE, FALSE, TRUE, TRUE, FALSE,
      '2024-01-01', NULL,
      1, NULL, 6,
      10),
 
+    -- Deemed Supply (P123: a supply the GST Act deems to have taken
+    -- place with no goods/services provided — gift, disposal without
+    -- consideration. A standard-rated supply in the return: the P120
+    -- RC doctrine's own boxes — Box 1 the deemed supply, Box 6 the
+    -- output tax)
+    ('DS',   'Deemed Supply',
+            'Deemed Supply (9%)',                              0.0900,
+     TRUE, FALSE, TRUE, TRUE, FALSE,
+     '2024-01-01', NULL,
+     1, NULL, 6,
+     15),
+
     -- Zero-Rated Supply (exports, international services)
-    ('ZR',   'Zero-Rated Supply (0%)',                         0.0000,
-     FALSE, TRUE, TRUE, FALSE,
+    ('ZR',   'Zero-Rated Supply',
+            'Zero-Rated Supply (0%)',                          0.0000,
+     TRUE, FALSE, TRUE, TRUE, FALSE,
      '2024-01-01', NULL,
      2, NULL, NULL,
      20),
 
     -- Exempt Supply (financial services, residential property)
-    ('ES',   'Exempt Supply',                                  0.0000,
-     FALSE, TRUE, TRUE, FALSE,
+    ('ES',   'Exempt Supply',
+            'Exempt Supply',                                  0.0000,
+     FALSE, FALSE, TRUE, TRUE, FALSE,
      '2024-01-01', NULL,
      3, NULL, NULL,
      30),
 
+    -- Exempt Supply under Regulation 33 (P123: the Peppol mapper's
+    -- ES33/ESN33 split, vendor-verified — Reg 33 exempt supplies)
+    ('ES33', 'Exempt Supply (Regulation 33)',
+            'Exempt Supply under Regulation 33',              0.0000,
+     FALSE, FALSE, TRUE, TRUE, FALSE,
+     '2024-01-01', NULL,
+     3, NULL, NULL,
+     32),
+
+    -- Exempt Supply NOT under Regulation 33 (P123)
+    ('ESN33','Exempt Supply (Non-Regulation 33)',
+            'Exempt Supply not covered under Regulation 33',  0.0000,
+     FALSE, FALSE, TRUE, TRUE, FALSE,
+     '2024-01-01', NULL,
+     3, NULL, NULL,
+     34),
+
     -- Out-of-Scope Supply (not subject to GST)
-    ('OS',   'Out-of-Scope Supply',                            0.0000,
-     FALSE, TRUE, TRUE, FALSE,
+    ('OS',   'Out-of-Scope Supply',
+            'Out-of-Scope Supply',                            0.0000,
+     FALSE, FALSE, TRUE, TRUE, FALSE,
      '2024-01-01', NULL,
      NULL, NULL, NULL,
      40);
 
 -- ── INPUT (Purchase) Tax Codes ──
 INSERT INTO gst.tax_code (
-    code, description, rate,
-    is_input, is_output, is_claimable, is_reverse_charge,
+    code, name, description, rate,
+    is_gst_charged, is_input, is_output, is_claimable, is_reverse_charge,
     effective_from, effective_to,
     f5_supply_box, f5_purchase_box, f5_tax_box,
     display_order
 ) VALUES
     -- Taxable Purchase @ 9% (claimable)
-    ('TX',   'Taxable Purchase (9%)',                          0.0900,
-     TRUE, FALSE, TRUE, FALSE,
+    ('TX',   'Taxable Purchase',
+            'Taxable Purchase (9%)',                          0.0900,
+     TRUE, TRUE, FALSE, TRUE, FALSE,
      '2024-01-01', NULL,
      NULL, 5, 7,
      50),
+
+    -- Import Supply (P123: IM joins the SYSTEM catalogue — audit 1's
+    -- M-01: "IM exists only in the Python seed, so it is created per
+    -- org and is absent from the system rows" — importers no longer
+    -- depend on the org-creation seed to have a code)
+    ('IM',   'Import Supply',
+            'Imported goods (GST paid at customs)',           0.0900,
+     TRUE, TRUE, FALSE, TRUE, FALSE,
+     '2024-01-01', NULL,
+     NULL, 5, 7,
+     52),
 
     -- Taxable Purchase — Input Tax Denied (non-claimable)
     -- P108 (v1.2.16, R1-M-03): f5_purchase_box drops 5 → NULL —
@@ -3314,36 +3369,52 @@ INSERT INTO gst.tax_code (
     -- belong in Box 5; the label's semantics win (the TX-RE residual
     -- split for partially-exempt filers stays forward with the
     -- apportionment table)
-    ('TX-E', 'Taxable Purchase — Input Tax Denied',            0.0900,
-     TRUE, FALSE, FALSE, FALSE,
+    ('TX-E', 'Taxable Purchase — Input Tax Denied',
+            'Taxable Purchase — Input Tax Denied',            0.0900,
+     TRUE, TRUE, FALSE, FALSE, FALSE,
      '2024-01-01', NULL,
      NULL, NULL, NULL,
      55),
 
     -- Blocked Input Tax (motor car, medical, etc.)
-    ('BL',   'Blocked Input Tax (Reg 26/27)',                  0.0900,
-     TRUE, FALSE, FALSE, FALSE,
+    ('BL',   'Blocked Input Tax',
+            'Blocked Input Tax (Reg 26/27)',                  0.0900,
+     TRUE, TRUE, FALSE, FALSE, FALSE,
      '2024-01-01', NULL,
      NULL, NULL, NULL,
      60),
 
     -- Zero-Rated Purchase (imports under approved schemes)
-    ('ZP',   'Zero-Rated Purchase',                            0.0000,
-     TRUE, FALSE, TRUE, FALSE,
+    ('ZP',   'Zero-Rated Purchase',
+            'Zero-Rated Purchase',                            0.0000,
+     TRUE, TRUE, FALSE, TRUE, FALSE,
      '2024-01-01', NULL,
      NULL, 5, NULL,
      70),
 
+    -- Major Exporter Scheme import (P123: goods imported under the
+    -- Major Exporter / Third Party Logistics schemes — the GST is
+    -- SUSPENDED at customs, so no charge event: Box 5 the purchase,
+    -- no tax box)
+    ('ME',   'Major Exporter Scheme Import',
+            'Import under Major Exporter Scheme (GST suspended)', 0.0000,
+     FALSE, TRUE, FALSE, TRUE, FALSE,
+     '2024-01-01', NULL,
+     NULL, 5, NULL,
+     72),
+
     -- Exempt Purchase
-    ('EP',   'Exempt Purchase',                                0.0000,
-     TRUE, FALSE, FALSE, FALSE,
+    ('EP',   'Exempt Purchase',
+            'Exempt Purchase',                                0.0000,
+     FALSE, TRUE, FALSE, FALSE, FALSE,
      '2024-01-01', NULL,
      NULL, NULL, NULL,
      80),
 
     -- Out-of-Scope Purchase
-    ('OP',   'Out-of-Scope Purchase',                          0.0000,
-     TRUE, FALSE, FALSE, FALSE,
+    ('OP',   'Out-of-Scope Purchase',
+            'Out-of-Scope Purchase',                          0.0000,
+     FALSE, TRUE, FALSE, FALSE, FALSE,
      '2024-01-01', NULL,
      NULL, NULL, NULL,
      90),
@@ -3356,8 +3427,9 @@ INSERT INTO gst.tax_code (
     -- idempotent P120 block below sets is_residual_input_tax TRUE for
     -- fresh installs) and the standard method apportions the claim.
     -- The self-charge mechanics (Box 14 / Box 1 / Box 6) are unchanged.
-    ('RS',   'Reverse Charge (9%)',                            0.0900,
-     TRUE, FALSE, FALSE, TRUE,
+    ('RS',   'Reverse Charge',
+            'Reverse Charge (9%)',                             0.0900,
+     TRUE, TRUE, FALSE, FALSE, TRUE,
      '2024-01-01', NULL,
      NULL, 5, 7,
      95);
@@ -3370,15 +3442,16 @@ INSERT INTO gst.tax_code (
 -- NULL): the org-creation seed deliberately stops at its 8 core codes;
 -- partially-exempt filers opt in by using the code.
 INSERT INTO gst.tax_code (
-    code, description, rate,
-    is_input, is_output, is_claimable, is_reverse_charge,
+    code, name, description, rate,
+    is_gst_charged, is_input, is_output, is_claimable, is_reverse_charge,
     is_residual_input_tax,
     effective_from, effective_to,
     f5_supply_box, f5_purchase_box, f5_tax_box,
     display_order
 ) VALUES
-    ('TX-RE', 'Residual Input Tax (Apportioned)',              0.0900,
-     TRUE, FALSE, FALSE, FALSE,
+    ('TX-RE', 'Residual Input Tax',
+              'Residual Input Tax (Apportioned)',              0.0900,
+     TRUE, TRUE, FALSE, FALSE, FALSE,
      TRUE,
      '2024-01-01', NULL,
      NULL, 5, 7,
@@ -3406,17 +3479,54 @@ UPDATE gst.tax_code
 
 -- ── SPECIAL: Non-Applicable (for non-GST-registered businesses) ──
 INSERT INTO gst.tax_code (
-    code, description, rate,
-    is_input, is_output, is_claimable, is_reverse_charge,
+    code, name, description, rate,
+    is_gst_charged, is_input, is_output, is_claimable, is_reverse_charge,
     effective_from, effective_to,
     f5_supply_box, f5_purchase_box, f5_tax_box,
     display_order
 ) VALUES
-    ('NA',   'Not Applicable (Non-GST Registered)',            0.0000,
-     FALSE, FALSE, FALSE, FALSE,
+    ('NA',   'Not Applicable',
+            'Not Applicable (Non-GST Registered)',            0.0000,
+     FALSE, FALSE, FALSE, FALSE, FALSE,
      '2024-01-01', NULL,
      NULL, NULL, NULL,
      100);
+
+-- ── P123 (v1.2.24): the catalogue correction — audit 1's M-01 ──
+-- Existing hosts re-run this block via the §13 ladder rung: the blind
+-- is_gst_charged DEFAULT TRUE landed on EVERY pre-P123 system row and
+-- name was NULL everywhere. The per-code VALUES join repairs both
+-- (org-scoped copies were seeded from the service constant with the
+-- correct values — untouched). Idempotent: the WHERE makes the
+-- second pass a no-op. Historical rate bands join by code and share
+-- the code's semantics.
+UPDATE gst.tax_code AS t
+   SET is_gst_charged = v.is_gst_charged,
+       name = v.name
+  FROM (VALUES
+    ('SR',    TRUE,  'Standard-Rated Supply'),
+    ('DS',    TRUE,  'Deemed Supply'),
+    ('ZR',    TRUE,  'Zero-Rated Supply'),
+    ('ES',    FALSE, 'Exempt Supply'),
+    ('ES33',  FALSE, 'Exempt Supply (Regulation 33)'),
+    ('ESN33', FALSE, 'Exempt Supply (Non-Regulation 33)'),
+    ('OS',    FALSE, 'Out-of-Scope Supply'),
+    ('TX',    TRUE,  'Taxable Purchase'),
+    ('IM',    TRUE,  'Import Supply'),
+    ('TX-E',  TRUE,  'Taxable Purchase — Input Tax Denied'),
+    ('BL',    TRUE,  'Blocked Input Tax'),
+    ('ZP',    TRUE,  'Zero-Rated Purchase'),
+    ('ME',    FALSE, 'Major Exporter Scheme Import'),
+    ('EP',    FALSE, 'Exempt Purchase'),
+    ('OP',    FALSE, 'Out-of-Scope Purchase'),
+    ('RS',    TRUE,  'Reverse Charge'),
+    ('TX-RE', TRUE,  'Residual Input Tax'),
+    ('NA',    FALSE, 'Not Applicable')
+  ) AS v(code, is_gst_charged, name)
+ WHERE t.code = v.code
+   AND t.org_id IS NULL
+   AND (t.is_gst_charged IS DISTINCT FROM v.is_gst_charged
+        OR t.name IS DISTINCT FROM v.name);
 
 -- ── HISTORICAL: 8% rate (1 Jan 2023 to 31 Dec 2023) for retrospective lookups ──
 INSERT INTO gst.tax_code (
@@ -5505,6 +5615,29 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.24 (2026-12-07) — the P123 tax-code catalogue (audit 1's M-01)
+-- ---------------------------------------------------------------------------
+-- "Tax-code catalogue: gaps and two sources of truth … IM exists only
+-- in the Python seed … ZP, EP, OP, RS, TX-RE, TX-E exist only as
+-- system rows … ES differs … The reserved-code guard covers only the 8
+-- Python codes." All four fix legs: (1) the SQL seed is the SINGLE
+-- source — the service's module-level IRAS_TAX_CODES dict is retired;
+-- the reserved guard, the org-creation seed and the IRAS-info
+-- accessor read the system rows; (2) the seed INSERTs set
+-- is_gst_charged + name EXPLICITLY (the blind DEFAULT TRUE had
+-- landed on every system row — the ?is_gst_charged=false API filter
+-- returned nothing; name was NULL everywhere) + the idempotent
+-- correction UPDATE above repairs existing hosts; (3) IM joins the
+-- system catalogue; (4) DS / ES33 / ESN33 / ME join as
+-- vendor-verified additions (NetSuite's Singapore GST implementation
+-- of the IRAS list; NG does not exist in the sourced catalogue —
+-- not added, matching the audit's "Assumed pending confirmation").
+-- The parity gate: tests/gst/test_tax_code_catalogue_parity_p123.py
+-- pins the live DB's current system rows against the literal
+-- catalogue spec. **No table, no view, no policy change: 35 domain
+-- objects / 117 policies UNCHANGED (seed DML only).** A v1.2.23 host
+-- re-runs this block via the §13 ladder rung.
 
 -- v1.2.23 (2026-12-07) — the P122 known-role-password hardening
 -- ---------------------------------------------------------------------------

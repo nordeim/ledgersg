@@ -128,11 +128,11 @@ class TestPeriodLockTriggerSchemaP121:
 
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
         # P122 in-step: v1.2.22 -> v1.2.23 (the known-role-password hardening).
-        assert header and header.group(1) == "1.2.23", (
+        assert header and header.group(1) == "1.2.24", (
             "the header must carry the changelog's latest version (v1.2.23 — "
             "the P121 period-lock DB trigger)"
         )
-        assert "v1.2.23 (2026-12-07)" in _schema_sql(), "the changelog's newest row"
+        assert "v1.2.24 (2026-12-07)" in _schema_sql(), "the changelog's newest row"
 
     def test_the_trigger_function_and_both_triggers_ship(self):
         sql = _schema_sql()

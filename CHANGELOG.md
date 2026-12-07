@@ -6,6 +6,37 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P123] — 2026-12-07 — The Tax-Code Catalogue (Audit 1's M-01)
+
+**Schema [v1.2.24]** — audit 1's M-01: "Tax-code catalogue: gaps and
+two sources of truth … ``IM`` exists only in the Python seed … ``ZP``,
+``EP``, ``OP``, ``RS``, ``TX-RE``, ``TX-E`` exist only as system rows …
+``ES`` differs … The reserved-code guard covers only the 8 Python
+codes." All four fix legs, TDD RED-first (+28 backend tests, 2031 →
+**2059**): (1) the SQL seed is the **single source** — the service's
+module-level `IRAS_TAX_CODES` constant is retired;
+`get_system_tax_codes()` reads the live current-band system rows, and
+the reserved-code guard, the org-creation seed and the IRAS-info
+accessor all read it (the guard now covers EVERY system code — an org
+can no longer create a custom `RS`/`TX-RE` that shadows the system
+row); (2) the seed INSERTs set `is_gst_charged` + `name` EXPLICITLY —
+the audit's ES mismatch was one symptom of a systemic blind `DEFAULT
+TRUE` that landed on **every** system row (the `?is_gst_charged=false`
+API filter returned nothing; `name` was NULL everywhere) — plus an
+idempotent per-code correction UPDATE for existing hosts (the §13
+ladder rung; org-scoped copies untouched); (3) `IM` joins the system
+catalogue (importers no longer depend on the org-creation seed);
+(4) `DS` / `ES33` / `ESN33` / `ME` join as **vendor-verified**
+additions (NetSuite's Singapore GST implementation of the IRAS list —
+the IRAS primary page is not fetchable from this sandbox; **NG is NOT
+added**: it does not exist in the sourced catalogue, matching the
+audit's own "Assumed pending confirmation" caveat). The parity gate:
+`tests/gst/test_tax_code_catalogue_parity_p123.py` — the literal
+18-code catalogue spec (flags, F5 boxes, names) pinned against the
+live DB. 35/117 UNCHANGED (seed DML only). The plan:
+docs/REMEDIATION_PLAN_2026-12-07_P123.md · the session log:
+docs/session_265.md.
+
 ## [P122] — 2026-12-07 — The Known Database-Role Password (Audit 1's M-05)
 
 **Schema [v1.2.23]** — audit 1's M-05: "Known database-role password
