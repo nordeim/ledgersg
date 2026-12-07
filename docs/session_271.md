@@ -1,0 +1,38 @@
+Continuing the standing sprint — now **session 270 / P128**. The workspace was FULL-WIPE; re-cloning and reviewing the core docs + the session logs.
+The rebuild walked the sandbox skill end-to-end: rootless PostgreSQL 17 (setup_pg_z.sh), both databases + the 35/117 schema pair verified on BOTH, Redis 7.2.5 from source, the venv, npm install + the chromium re-download (the cached 1200 build was one version stale — the §0 convention #8 trap avoided).
+Both dev servers up via daemonize.py; the canonical substrate + the compactor. Baselines: backend 2092 (58.81s) · vitest 924/924 · tsc 0 · eslint 0 errors/1 warning · mobile-nav 17/17 (the 82nd verdict) · mypy 684 · env sweep zero drift.
+Reading the two NEW audits (committed b8e097fc): audit 1 carries F-01..F-11 + I-01..I-05; audit 2 carries H-01..H-03 + M-01..M-07 + L-01..L-03. Validating both finding-by-finding against the P127 tree — the P128 plan's §0 ledger records every probe.
+The severity-first single-sprint P1 is audit 1's F-02/F-07 (the HALF_EVEN line rounding): the only remaining Medium that is both fully-verifiable here and deterministic. Writing the plan.
+RED first: the boundary table through add_line — 4 failures reproducing the audit's exact evidence (3 × 33.335 → 100.00 under the ambient HALF_EVEN default).
+GREEN: the three explicit ROUND_HALF_UP quantize sites. Backend 7/7.
+The web RED: the mirrored boundary table in the engine's suite — 7 failures against the 4-dp preview arithmetic. GREEN: the engine mirrors the server's order (discount 4dp → line 2dp → GST 2dp). 63/63.
+The trivial lows: F-10 (money()/display_money() drop the float) + F-11 (the unused expect import — eslint returns to the documented 0/0).
+The Docker static review of the four deployment files: the posture is intact; ONE real defect found — all six orchestrator colour constants carry only the ESC escape text (no styling sequence) — every log line renders escape junk on a daemon host. Applying the fix through a file-based patch script after the shell transport mangled two inline attempts (the `[m`-class truncation, the sandbox skill's own §9 trap, re-confirmed live). Byte-verified via od; orchestrator 2.7.0 → 2.8.0; the in-step p110 gate pin updated.
+The full matrix: pytest 2099 ×2 · vitest 930/930 · e2e:full 81/81 ×2 (backend.log truncated before each run — the §7a OOM lesson) · rls_smoke 13/13 · corpus gate green (badge 3110) · Docker static gates green · env sweep zero drift · mobile-nav 17/17 (the 83rd verdict).
+Audit 1's I-01: the README Component-status Backend row still says 2069 — the corpus gate pins OTHER cells but not this one. Re-bumped to 2099 with the P128 note in the corpus batch.
+The corpus batch: the manifest (2099/930/3110) + the README badge/suites/Backend Suite row + CLAUDE Frontend row + PAD Test Coverage row + DEPLOYMENT expected-count + the sandbox skill §8 numbers, all in this commit.
+The docs batch: the P128 plan · CHANGELOG · AGENTS/CLAUDE heads (CLAUDE 2.125.0) · DEPLOYMENT preamble · the API guide 3.62.0 · both posters · the Docker 2.8.0 note in README/AGENTS/CLAUDE.
+Restarting the backend with the remediated code, unlocking the demo account (the e2e negative-login specs lock it after a clean run — the §9 row), re-running the compactor, then the session-270 screenshots: 1264-1271, all pixel-verified.
+The worklog entry + the session_270 log rewrite. Final commit and push.
+The Session 270 / P128 sprint is complete and pushed. Final report:
+
+## Session 270 / P128 — the HALF_UP line-rounding alignment (audit 1's F-02/F-07) — pushed to `main`
+
+**Push:** via the SSH wrapper (remote verified `refs/heads/main == local HEAD`; both key copies — mine and the wrapper's temp file — shredded). The workspace rebuilt from full-wipe this session (the seventeenth session; the first full rebuild since the P119 note — the sandbox skill's §1-§8 held verbatim, ~25 minutes wall clock with the four legs in parallel).
+
+**The remediation — audit 1's F-02 + F-07:** "Server line rounding is banker's rounding (HALF_EVEN), the client and GST engine use HALF_UP … A 1-cent difference between the preview the user approves and the persisted tax invoice, plus a statutory base (`line_amount`, hence GST and F5 Box 1/6) that depends on a rounding mode the rest of the system doesn't use." The remedy is the ALIGNMENT, not a workaround (+7 backend tests → **2099**; +6 web tests → **930**; NO schema change — the schema stays v1.2.26):
+
+- **The backend leg:** `DocumentService.add_line`'s three bare `.quantize()` sites (the 4dp discount, the 2dp line amount, the 2dp total) are explicitly `ROUND_HALF_UP` — the ambient context's default was HALF_EVEN, so an exact-half amount with an even kept digit (3 × 33.335 = 100.005) persisted `line_amount` **100.00** while `money()`, `calculate_line_gst` and the client preview all said **100.01**.
+- **The client leg:** the web `gst-engine.ts` mirrors the server's exact arithmetic order (discount 4dp HALF_UP → line 2dp HALF_UP → GST 2dp on that base) — the preview the user approves IS the persisted tax invoice, to the cent, at every boundary.
+- **The shared boundary table:** ONE table executed by BOTH suites, row-for-row — the audit's discriminating rows and the both-modes pins (the table-driven evidence the audit itself prescribed).
+- **The trivial lows riding the sprint:** F-10 (`money()`/`display_money()` drop the `float` their bodies reject; the mypy ratchet re-measured, 684 unchanged) · F-11 (the tree's single eslint warning removed — the PAD's "ESLint 0 errors / 0 warnings" register row is true again).
+
+**A live environment finding, root-caused:** the Docker orchestrator's six colour constants carried ONLY the ESC escape text with no styling sequence — every log line rendered escape junk on a daemon host (the static review's one real defect; byte-verified via od, restored verbatim, orchestrator 2.7.0 → 2.8.0 with the in-step p110 gate pin). The fix was applied through a file-based patch script after the shell transport mangled two earlier inline attempts — the `[m`-class truncation, the sandbox skill's own §9 documented trap, re-confirmed live.
+
+**Your mobile-nav question:** working as expected — **17/17, the 83rd consecutive verdict: NO TailwindCSS v4 bug**.
+
+**Verification matrix (all green):** pytest **2099 ×2** · vitest **930/930** (+6) · tsc 0 · eslint **0 errors / 0 warnings** (the F-11 closure) · ruff **0 tree-wide** · mypy **684≤823** · e2e:full **81/81 ×2 — both first-run clean** · rls_smoke **13/13 as `ledgersg_app`** · corpus gate green (badge **3110**) · Docker static gates green (p110's 14/14 with the 2.8.0 pin) · doc-truth gates green · env sweep zero drift · screenshots **1264-1271 — all pixel-verified** (captured against the restarted remediated backend).
+
+**Docs batch:** the P128 plan (its §0 ledger re-validates BOTH audits finding-by-finding; its §4 register carries the prioritized forward queue — H-01's code half + F-03 first) · CHANGELOG · the corpus surfaces (README badge/suites/Backend Suite row + audit 1's I-01 stale **2069** cell re-bumped to 2099 · CLAUDE Frontend row · PAD Test Coverage row · DEPLOYMENT expected-count · the sandbox skill's §8 numbers) · the AGENTS/CLAUDE heads (CLAUDE 2.125.0) · DEPLOYMENT (the P128 revision preamble) · the API guide 3.62.0 (the line-calc HALF_UP semantics) · both posters (2099/930/3110) · the Docker orchestrator 2.8.0 note in README/AGENTS/CLAUDE · the worklog + the session_270 log.
+
+Report copies: [P128_SESSION_270_SUMMARY.md](/home/z/my-project/download/P128_SESSION_270_SUMMARY.md) · [REMEDIATION_PLAN_2026-12-08_P128.md](/home/z/my-project/download/REMEDIATION_PLAN_2026-12-08_P128.md). The remediated codebase lives at https://github.com/nordeim/ledgersg (main @ the P128 commit).
