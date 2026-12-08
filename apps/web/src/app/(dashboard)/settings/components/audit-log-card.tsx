@@ -1,12 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Info, Loader2, ScrollText } from "lucide-react";
+import { Download, Info, Loader2, ScrollText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/providers/auth-provider";
+import { api, ApiError, endpoints } from "@/lib/api-client";
 import { useAuditLog, type AuditEventRow } from "@/hooks/use-audit-log";
+// P137/H-02 (the second leg): the export's step-up surface — the
+// typed 403 refusal renders the prompt; the verified retry re-fires
+// the same download.
+import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
 
 /**
  * P105/B — the Settings "Audit trail" card: the first web reader of
@@ -29,6 +34,12 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
   const [action, setAction] = useState("");
   const [entityTable, setEntityTable] = useState("");
   const [offset, setOffset] = useState(0);
+  // P137/H-02 (the second leg): the export's step-up state — the
+  // governance export (the org's whole trail as CSV) is one of the
+  // audit's named sensitive surfaces; the typed 403 refusal renders
+  // the prompt, the verified retry re-fires the same download.
+  const [exportStepUp, setExportStepUp] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const { data, isLoading, isError } = useAuditLog(orgId, {
     action: action || undefined,
@@ -36,6 +47,40 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
     limit: PAGE_SIZE,
     offset,
   });
+
+  // P137/H-02 (the second leg): the governance export — the org's
+  // whole trail as CSV (the audit's named export surface). The typed
+  // 403 mfa_step_up_required refusal (an MFA-enabled actor without a
+  // fresh window) renders the prompt; the verified retry re-fires
+  // this same download. The filters ride the query (the backend's
+  // own action/entity_table filter pair).
+  const handleExport = async () => {
+    setExporting(true);
+    setExportStepUp(false);
+    const query = new URLSearchParams();
+    if (action) query.set("action", action);
+    if (entityTable) query.set("entity_table", entityTable);
+    const qs = query.toString();
+    try {
+      const blob = await api.blob(
+        qs ? `${endpoints.auditLog(orgId).export}?${qs}` : endpoints.auditLog(orgId).export
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ledgersg-audit-log-${orgId}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+        setExportStepUp(true);
+      }
+    } finally {
+      setExporting(false);
+    }
+  };
 
   if (!canManage) return null;
 
@@ -56,9 +101,39 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
         <CardTitle className="text-base font-medium text-text-primary">
           Audit trail
         </CardTitle>
-        <ScrollText className="h-4 w-4 text-text-muted" aria-hidden />
+        <div className="flex items-center gap-2">
+          {/* P137/H-02 (the second leg): the governance export — the
+              audit's named export surface (the org's whole trail as
+              CSV), step-up-gated server-side for MFA-enabled actors. */}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-sm border-border"
+            disabled={exporting}
+            onClick={() => void handleExport()}
+          >
+            {exporting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            ) : (
+              <Download className="h-3.5 w-3.5" aria-hidden />
+            )}
+            Export CSV
+          </Button>
+          <ScrollText className="h-4 w-4 text-text-muted" aria-hidden />
+        </div>
       </CardHeader>
       <CardContent className="space-y-3">
+        {/* P137/H-02 (the second leg): the export's step-up prompt — the
+            typed 403 refusal's own surface; the verified retry re-fires
+            the same download. */}
+        {exportStepUp && (
+          <StepUpPrompt
+            scope="exports"
+            onVerified={() => void handleExport()}
+            onCancel={() => setExportStepUp(false)}
+          />
+        )}
         <p className="text-xs text-text-muted">
           The organisation&rsquo;s immutable event trail (append-only —
           corrections are reversals, never edits). Who approved what, when the

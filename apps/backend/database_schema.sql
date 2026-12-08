@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.31                                                      ║
+-- ║   Version:    1.2.32                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1721,7 +1721,11 @@ CREATE TABLE audit.event_log (
             -- P136/H-02 (v1.2.31): the MFA vocabulary — the TOTP
             -- lifecycle words on the auth shape (the P101 precedent,
             -- additive).
-            'MFA_ENABLED', 'MFA_DISABLED'
+            'MFA_ENABLED', 'MFA_DISABLED',
+            -- P137/H-02 (v1.2.32): the step-up window's word + the
+            -- breach-alert screen's word (the auth shape, the P101
+            -- precedent, additive).
+            'MFA_STEP_UP', 'BREACH_ALERT'
         )),
     entity_schema       VARCHAR(30) NOT NULL,              -- 'invoicing', 'journal', 'gst', etc.
     entity_table        VARCHAR(50) NOT NULL,              -- 'document', 'entry', 'return', etc.
@@ -5233,8 +5237,8 @@ BEGIN
             RAISE EXCEPTION 'audit append: the auth shape requires the acting user'
                 USING ERRCODE = '42501';
         END IF;
-        IF p_action NOT IN ('LOGIN', 'LOGOUT', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED', 'MFA_ENABLED', 'MFA_DISABLED') THEN
-            RAISE EXCEPTION 'audit append: the core.app_user shape is the auth-shape vocabulary only (LOGIN/LOGOUT/PASSWORD_RESET/EMAIL_VERIFIED/ACCOUNT_LOCKED/ACCOUNT_UNLOCKED/MFA_ENABLED/MFA_DISABLED)'
+        IF p_action NOT IN ('LOGIN', 'LOGOUT', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED', 'MFA_ENABLED', 'MFA_DISABLED', 'MFA_STEP_UP', 'BREACH_ALERT') THEN
+            RAISE EXCEPTION 'audit append: the core.app_user shape is the auth-shape vocabulary only (LOGIN/LOGOUT/PASSWORD_RESET/EMAIL_VERIFIED/ACCOUNT_LOCKED/ACCOUNT_UNLOCKED/MFA_ENABLED/MFA_DISABLED/MFA_STEP_UP/BREACH_ALERT)'
                 USING ERRCODE = '42501';
         END IF;
         IF p_entity_id IS DISTINCT FROM p_user_id THEN
@@ -5899,7 +5903,8 @@ ALTER TABLE audit.event_log
         'PEPPOL_ACK',
         'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED',
         'PERIOD_LOCK_OVERRIDE',
-        'MFA_ENABLED', 'MFA_DISABLED'
+        'MFA_ENABLED', 'MFA_DISABLED',
+        'MFA_STEP_UP', 'BREACH_ALERT'
     ));
 
 -- ============================================================================
@@ -6397,9 +6402,83 @@ CREATE TRIGGER trg_audit_totp_recovery_code
     AFTER INSERT OR UPDATE OR DELETE ON core.totp_recovery_code
     FOR EACH ROW EXECUTE FUNCTION audit.log_change();
 
+-- P138 (the session-284 live catch, re-landed): the explicit app-role
+-- grants for the two totp tables — a rung is SELF-CONTAINED regardless
+-- of the applying role. A fresh full-file load is covered by §15's
+-- ALTER DEFAULT PRIVILEGES (the creator-role doctrine), but a rung
+-- applied to a live database by a one-shot script can land the tables
+-- without ledgersg_app privileges (observed live: rls_smoke caught the
+-- serving role 500ing at the login seam) — the explicit pair below is
+-- the belt-and-braces that makes every application path equal.
+GRANT SELECT, INSERT, UPDATE, DELETE ON core.totp_device, core.totp_recovery_code TO ledgersg_app;
+
+-- ============================================================================
+-- §P137  THE PER-OPERATION MFA STEP-UP + THE BREACH-ALERT ONCE-STAMP
+-- (v1.2.32 — audit 2's H-02's second leg, 2026-12-08)
+-- ============================================================================
+-- Columns + vocabulary ONLY — the domain census is UNCHANGED (37
+-- objects / 123 policies / 32 covered tables). The step-up window's
+-- stamp: a fresh authenticator code opens the 5-minute window
+-- (MFA_STEP_UP_TTL_SECONDS, the service constant); every gate reads
+-- the stamp. The breach-alert once-stamp: the login-path screen's
+-- dedup — NULL = the user has not yet been alerted for the current
+-- corpus. Both words are auth-shape on core.app_user (the P101
+-- precedent — the CHECK list + the append_event gate + the re-ADD
+-- ladder blocks above).
+
+ALTER TABLE core.totp_device
+    ADD COLUMN IF NOT EXISTS last_step_up_at TIMESTAMPTZ;
+COMMENT ON COLUMN core.totp_device.last_step_up_at
+    IS 'the per-operation step-up window stamp (P137/H-02): set by the step-up verify, read by every seam gate — NULL or older than MFA_STEP_UP_TTL_SECONDS means the gate refuses the typed 403.';
+
+ALTER TABLE core.app_user
+    ADD COLUMN IF NOT EXISTS breach_alerted_at TIMESTAMPTZ;
+COMMENT ON COLUMN core.app_user.breach_alerted_at
+    IS 'the breach-corpus alert once-stamp (P137/H-02): NULL = the user has not yet been alerted for the current corpus — the dedup for the login-path screen + the daily sweep.';
+
+-- the re-ADD ladder (the P101c/P136 doctrine): an existing database
+-- whose CHECK constraint predates the two words re-derives the
+-- constraint with the vocabulary complete (the drop list covers both
+-- named shapes).
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS event_log_action_check;
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS chk_event_log_action;
+ALTER TABLE audit.event_log
+    ADD CONSTRAINT chk_event_log_action CHECK (action IN (
+        'CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'VOID',
+        'REVERSE', 'FILE', 'SEND', 'RECONCILE', 'LOGIN',
+        'LOGOUT', 'EXPORT', 'IMPORT', 'SETTINGS_CHANGE',
+        'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED',
+        'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE',
+        'PEPPOL_ACK',
+        'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED',
+        'PERIOD_LOCK_OVERRIDE',
+        'MFA_ENABLED', 'MFA_DISABLED',
+        'MFA_STEP_UP', 'BREACH_ALERT'
+    ));
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.32 (2026-12-08) — the P137 step-up window + the breach-alert
+-- once-stamp (audit 2's H-02's second leg, part 1)
+-- ---------------------------------------------------------------------------
+-- "No step-up for filing/payments/exports/role grants, no
+-- breach-corpus screening … one phished password yields full
+-- filing/payment/export control." The second leg's first part lands
+-- its data layer here (columns + vocabulary only — the domain census
+-- is UNCHANGED at 37 objects / 123 policies / 32 covered tables):
+-- core.totp_device.last_step_up_at (the 5-minute re-verification
+-- window's stamp — the GitHub-sudo pattern riding the P136 TOTP core)
+-- + core.app_user.breach_alerted_at (the breach-alert once-stamp —
+-- the login-screen's dedup) + the audit vocabulary's MFA_STEP_UP /
+-- BREACH_ALERT words (auth-shape on core.app_user, the P101
+-- precedent). The §P136 section additionally carries the explicit
+-- app-role GRANTs for the two totp tables (the session-284 live
+-- catch, re-landed by P138: a rung is self-contained regardless of
+-- the applying role). The gates:
+-- tests/security/test_mfa_step_up_p137.py +
+-- tests/security/test_breach_screening_p137.py. The WebAuthn/passkey
+-- leg rides the next sprint (the audit's own "1-2 sprints" roadmap).
 
 -- v1.2.31 (2026-12-08) — the P136 MFA/TOTP core (audit 2's H-02's
 -- first leg: opt-in TOTP)

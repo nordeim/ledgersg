@@ -179,6 +179,14 @@ def login_user(
             )
         mfa_service.verify_login_code(user, totp_code)
 
+    # P137/H-02 (the second leg): the login-path breach screen — the
+    # calm rider (a corpus-hit user gets the security-alert email ONCE,
+    # the once-stamp dedups; the screen NEVER blocks the login and its
+    # own failure never surfaces — the availability doctrine).
+    from apps.core.services import breach_screening_service
+
+    breach_screening_service.screen_login(user)
+
     # Generate tokens
     tokens = generate_tokens(user)
 

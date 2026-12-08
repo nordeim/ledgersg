@@ -359,6 +359,16 @@ def change_member_role(
     membership = _load_membership(membership.id, org)
     role = _load_role(new_role_id, org)
 
+    # P137/H-02 (the second leg): the role-grants step-up gate — the
+    # audit's "role grants" seam: an MFA-enabled actor changing a
+    # member's role needs the fresh re-verification window before the
+    # mutation (the hierarchy guards keep their own precedence below).
+    # The non-MFA actor is untouched — the opt-in contract.
+    if actor is not None:
+        from apps.core.services import mfa_service
+
+        mfa_service.require_step_up(actor.user_id, scope="role_grants")
+
     # P96/A09: the actor-hierarchy guards (both directions — the target
     # outranking the actor, and the new role outranking the actor).
     if actor is not None:

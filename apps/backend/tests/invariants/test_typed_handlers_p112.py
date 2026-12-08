@@ -213,9 +213,16 @@ class TestTreeGateP112:
         the two DOCUMENTED classes (mfa_service's audit-emission
         never-break-the-flow seam, the _emit_auth_audit pattern; the
         E098 boot gate's census catch, the E096/E097 conservative
-        precedent) — examined, deliberate, freeze bumped honestly."""
+        precedent) — examined, deliberate, freeze bumped honestly.
+
+        P137 in-step: 45 -> 47 — the breach-screening service's two
+        new catches ride the two DOCUMENTED classes (the screen_login
+        calm rider — the availability doctrine: the screen NEVER breaks
+        the login, pinned by test; the sweep's per-user calm hold, the
+        same doctrine at the beat-task layer) — examined, deliberate,
+        freeze bumped honestly."""
         annotated = _annotated_broad_excepts()
-        assert len(annotated) <= 45, (
-            "the annotated broad-except set grew beyond the post-P136 freeze "
+        assert len(annotated) <= 47, (
+            "the annotated broad-except set grew beyond the post-P137 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

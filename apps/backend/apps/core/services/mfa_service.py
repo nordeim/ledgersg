@@ -27,6 +27,9 @@ import time
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    import uuid
+
 from django.contrib.auth import authenticate
 from django.utils import timezone
 
@@ -312,3 +315,92 @@ def verify_login_code(user: AppUser, code: str) -> None:
     if device.last_used_counter is not None and matched <= device.last_used_counter:
         raise ValidationError("Invalid two-factor code.", code="invalid_totp")
     _record_success(device, matched)
+
+
+# ---------------------------------------------------------------------------
+# P137/H-02 (the second leg) — the per-operation step-up window
+# ---------------------------------------------------------------------------
+
+# the step-up window's TTL (the P100 numbering doctrine: the window is
+# a domain rule, not a knob — the GitHub-sudo / Google-re-auth pattern)
+MFA_STEP_UP_TTL_SECONDS = 300
+
+
+def step_up(user: AppUser, code: str) -> dict[str, str]:
+    """Open the per-operation re-verification window (the second leg of
+    audit 2's H-02): a fresh authenticator code stamps the window on
+    the device row — every sensitive seam within the window proceeds,
+    every seam past it refuses the typed 403.
+
+    Rides the login gate's machinery verbatim (one shared failure
+    budget, one doctrine): ``_gate_locked`` (the device lockout),
+    ``_matched_counter`` (the ±1-step skew window), the anti-replay
+    counter check, ``_record_success`` — plus the window stamp + the
+    MFA_STEP_UP audit row (auth-shape on core.app_user).
+
+    Returns ``{"step_up_expires_at": <iso>}`` — the window's expiry.
+    """
+    from common.exceptions import ValidationError
+
+    device = _confirmed_device(user)
+    if device is None:
+        raise ValidationError(
+            "Multi-factor authentication is not enabled on this account — "
+            "there is no second factor to verify with.",
+            code="mfa_not_enabled",
+        )
+
+    _gate_locked(device)
+    matched = _matched_counter(unseal(device.secret), code)
+    if matched is None:
+        _record_wrong_code(device)
+        raise ValidationError("Invalid two-factor code.", code="invalid_totp")
+    if device.last_used_counter is not None and matched <= device.last_used_counter:
+        raise ValidationError("Invalid two-factor code.", code="invalid_totp")
+
+    _record_success(device, matched)
+    now = timezone.now()
+    device.last_step_up_at = now
+    device.save(
+        update_fields=["last_step_up_at", "failed_attempts", "locked_until", "updated_at"]
+    )
+    _emit_mfa_audit(user, "MFA_STEP_UP")
+    from datetime import timedelta
+
+    return {
+        "step_up_expires_at": (
+            now + timedelta(seconds=MFA_STEP_UP_TTL_SECONDS)
+        ).isoformat()
+    }
+
+
+def require_step_up(user_id: uuid.UUID, scope: str) -> None:
+    """The seam gate: an MFA-enabled actor needs a fresh window for the
+    sensitive operation at hand; a non-MFA actor passes silently (the
+    opt-in zero-regression contract — MFA is never forced on).
+
+    The TTL boundary: ``now - last_step_up_at <= TTL`` passes; one
+    second past refuses (the typed ``MfaStepUpRequired`` 403 whose
+    ``details`` carry the TTL + the scope — the refusal IS the
+    disclosure).
+    """
+    from datetime import timedelta
+
+    from common.exceptions import MfaStepUpRequired
+
+    device = TotpDevice.objects.filter(
+        user_id=user_id, revoked_at=None, confirmed_at__isnull=False
+    ).first()
+    if device is None:
+        # the opt-in surface: no confirmed device, no gate
+        return
+
+    stamp = device.last_step_up_at
+    if stamp is not None and (
+        timezone.now() - stamp
+    ) <= timedelta(seconds=MFA_STEP_UP_TTL_SECONDS):
+        return
+
+    raise MfaStepUpRequired(
+        details={"ttl_seconds": MFA_STEP_UP_TTL_SECONDS, "scope": scope}
+    )

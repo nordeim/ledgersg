@@ -238,3 +238,114 @@ describe("MakePaymentForm — P134 filed-period confirm-retry", () => {
     expect(p134MutateAsync).toHaveBeenCalledTimes(1);
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// P137/H-02 (the second leg) — the payments step-up branch
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("MakePaymentForm — P137 step-up prompt (the payments seam)", () => {
+  const p137MutateAsync = vi.fn().mockResolvedValue({});
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockMakePayment.mockReturnValue({
+      mutateAsync: p137MutateAsync,
+      isError: false,
+      isLoading: false,
+      error: null,
+    });
+    mockBankAccounts.mockReturnValue({
+      data: { results: [BANK_ACCOUNT], count: 1 },
+      isLoading: false,
+      error: null,
+    });
+    mockContacts.mockReturnValue({
+      data: { results: [SUPPLIER], count: 1 }, isLoading: false,
+    });
+  });
+
+  /** The shared submit prep (the P134 describe's own shape). */
+  async function prepareSubmit() {
+    const user = userEvent.setup();
+    render(<MakePaymentForm orgId="550e8400-e29b-41d4-a716-446655440001" />);
+
+    fireEvent.focus(screen.getByRole("combobox", { name: /search supplier/i }));
+    fireEvent.mouseDown(await screen.findByRole("option", { name: /Globex Supplies/i }));
+    await waitFor(() =>
+      expect(screen.getByText(/Globex Supplies/)).toBeInTheDocument()
+    );
+
+    await user.click(screen.getByRole("combobox", { name: /bank account/i }));
+    await user.keyboard("{ArrowDown}{Enter}");
+    await user.type(screen.getByLabelText("Payment amount"), "250");
+    return user;
+  }
+
+  const typed403 = new ApiError(
+    403,
+    "This action needs a fresh two-factor code — verify with an authenticator code.",
+    undefined,
+    "mfa_step_up_required",
+    { ttl_seconds: 300, scope: "payments" }
+  );
+
+  it("the typed 403 refusal renders the step-up prompt (the refusal IS the disclosure)", async () => {
+    p137MutateAsync.mockClear();
+    p137MutateAsync.mockRejectedValueOnce(typed403);
+
+    const user = await prepareSubmit();
+    await user.click(screen.getByRole("button", { name: /make payment/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+    expect(screen.getByText(/payments action needs a fresh/i)).toBeInTheDocument();
+  });
+
+  it("the verified retry re-fires the same mutation (no flags ride the retry)", async () => {
+    p137MutateAsync.mockClear();
+    p137MutateAsync.mockRejectedValueOnce(typed403);
+    p137MutateAsync.mockResolvedValueOnce({});
+
+    const user = await prepareSubmit();
+    await user.click(screen.getByRole("button", { name: /make payment/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+
+    // the prompt posts the step-up itself (the component suite pins
+    // that seam); here the verified retry re-fires the payment
+    await user.type(screen.getByTestId("step-up-code"), "123456");
+
+    // stub the step-up POST through the api module the prompt uses
+    const apiMod = await import("@/lib/api-client");
+    const postSpy = vi.spyOn(apiMod.api, "post").mockResolvedValueOnce({});
+    try {
+      await user.click(screen.getByTestId("step-up-verify"));
+      await waitFor(() => {
+        expect(p137MutateAsync).toHaveBeenCalledTimes(2);
+      });
+    } finally {
+      postSpy.mockRestore();
+    }
+  });
+
+  it("cancel dismisses the prompt (nothing re-fired)", async () => {
+    p137MutateAsync.mockClear();
+    p137MutateAsync.mockRejectedValueOnce(typed403);
+
+    const user = await prepareSubmit();
+    await user.click(screen.getByRole("button", { name: /make payment/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+    await user.click(screen.getByTestId("step-up-cancel"));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("step-up-prompt")).not.toBeInTheDocument();
+    });
+    expect(p137MutateAsync).toHaveBeenCalledTimes(1);
+  });
+});

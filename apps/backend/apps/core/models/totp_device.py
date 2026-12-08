@@ -74,6 +74,15 @@ class TotpDevice(BaseModel):
         db_column="locked_until",
         help_text="the device lockout (5 wrong codes / 15 minutes)",
     )
+    # P137/H-02 (v1.2.32): the per-operation step-up window's stamp —
+    # set by the step-up verify, read by every seam gate (NULL or
+    # older than MFA_STEP_UP_TTL_SECONDS means the gate refuses).
+    last_step_up_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_column="last_step_up_at",
+        help_text="the step-up window stamp (5 minutes; NULL = no window open)",
+    )
 
     class Meta:
         managed = False

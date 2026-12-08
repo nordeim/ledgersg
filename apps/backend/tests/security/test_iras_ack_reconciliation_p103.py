@@ -462,4 +462,8 @@ class TestTheFifthBeatTask:
         assert "pdpa-breach-clock-sweep" in names, (
             f"the sixth beat task missing (got {sorted(names)})"
         )
-        assert len(mod.THE_TASKS) == 6
+        # P137 (audit 2's H-02, the second leg): the breach-corpus sweep
+        assert "breach-corpus-sweep" in names, (
+            f"the seventh beat task missing (got {sorted(names)})"
+        )
+        assert len(mod.THE_TASKS) == 7

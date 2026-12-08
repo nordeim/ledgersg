@@ -6,7 +6,70 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
-## [P136] — 2026-12-08 — The MFA/TOTP Core (audit 2's H-02's first leg — the opt-in TOTP enrollment + the login second factor + the recovery-code set + the E098 secret envelope)
+## [P137/P138] — 2026-12-08 — The Per-Operation MFA Step-Up + the Breach-Corpus Screening (audit 2's H-02's second leg — the re-verification window + the four seam gates + the security-alert emails)
+
+The P137 register re-executed (the sprint was planned in session
+284 and executed to the e2e gate, but the sandbox reset before the
+commit — the working tree was lost; P138/session 286 re-landed and
+executed it whole; +48 backend tests, 2350 → **2398**; web 961 →
+**973** — the shared StepUpPrompt component + the four mounts; e2e
+81 unchanged; the ONE schema rung **v1.2.32** — columns +
+vocabulary only, the domain census UNCHANGED at **37 / 123 / 32**):
+
+- **A. The backend step-up core** — the schema rung v1.2.32
+  (`core.totp_device.last_step_up_at` — the 5-minute window's stamp;
+  `core.app_user.breach_alerted_at` — the alert once-stamp; the
+  `MFA_STEP_UP` / `BREACH_ALERT` vocabulary words) + the
+  `mfa_service.step_up` / `require_step_up` pair (riding the P136
+  machinery verbatim — the shared lockout/anti-replay budget) + the
+  typed `MfaStepUpRequired` **403** (deliberately never 401 — the
+  api-client's refresh flow would swallow it; the refusal IS the
+  disclosure: the details carry the TTL + the scope) + the POST
+  `/auth/mfa/step-up/` endpoint (ratelimited through the
+  `MFA_STEPUP_RATELIMIT_USER` knob) + the four seam gates:
+  `file_return` (filing), `PaymentService.allocate` (payments), the
+  audit-log CSV export (exports), `change_member_role` (role
+  grants); the non-MFA actor byte-identical (the opt-in
+  zero-regression pin, all four seams). The §P136 section gains the
+  explicit app-role GRANTs for the two totp tables (the session-284
+  live catch re-landed — a rung is self-contained regardless of
+  the applying role; rls_smoke had caught the serving role 500ing
+  at the login seam when the one-shot rung landed the tables
+  without `ledgersg_app` privileges).
+- **B. The breach-corpus screening + the security-alert emails** —
+  the `breach_screening_service` (the HIBP-shape corpus readers —
+  sha1-hex passwords / sha256-hex emails — with the mtime cache;
+  unset or missing corpus = screening OFF, the availability
+  doctrine: never a boot gate, never a login blocker) + the calm
+  login screen (a corpus-hit user gets the one-time
+  security-alert email — the once-stamp dedups; the screen's own
+  failure NEVER breaks the login) + the daily
+  `sweep_breach_corpus` beat task + the
+  `BreachCorpusPasswordValidator` wired into
+  `AUTH_PASSWORD_VALIDATORS` (the NIST-800-63B breached-password
+  rejection at BOTH consumption sites — register + change-password)
+  + the `core/email/breach_alert_email.txt` template + the two
+  corpus knobs (`BREACH_PASSWORD_CORPUS_FILE` /
+  `BREACH_EMAIL_CORPUS_FILE`, templated in `.env.example`).
+- **C. The web half** — the shared `StepUpPrompt` component (the
+  typed-403 surface: the scope copy, the 6-digit input, the verify
+  POST, the cancel, the `invalid_totp` inline refusal) + the four
+  mounts: the two payment forms (make/receive — the P134
+  filed-period precedent mount points), the reports page's filing
+  action, the audit-log card's export button (the card's own new
+  Export CSV affordance), and the members card's role-change
+  dialog.
+- **D. The docs batch** — DEPLOYMENT §12.10 (the step-up + corpus
+  runbook) + §13's v1.2.32 ladder rung + the P138 revision
+  preamble; the API guide 3.71.0 (the P137 Addendum — the step-up
+  endpoint + the four gates' 403 contract + the corpus posture);
+  the manifest bump (2398 / 973 / 81 / badge **3452**) + the six
+  pinned surfaces; the screenshots; the worklog + the session log.
+  The gates: `tests/security/test_mfa_step_up_p137.py` +
+  `tests/security/test_breach_screening_p137.py` (48 tests) + the
+  web suites (12 tests).
+
+## [P136] — 2026-12-08 — The MFA/TOTP Core (audit 2's H-02's first leg — the opt-in TOTP enrollment + the login second factor + the recovery-code set + the E098 secret envelope) (audit 2's H-02's first leg — the opt-in TOTP enrollment + the login second factor + the recovery-code set + the E098 secret envelope)
 
 The P135 forward register's head (+48 backend tests, 2302 →
 **2350**; web 950 → **961** — the login second-factor step + the

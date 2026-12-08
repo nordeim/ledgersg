@@ -220,6 +220,9 @@ class TestBeatTaskSeeding:
                     "peppol-ack-sla-sweep",
                     # P107 (audit 1's M-07): the breach-clock alert joins
                     "pdpa-breach-clock-sweep",
+                    # P137 (audit 2's H-02, the second leg): the breach-corpus
+                    # alert sweep joins the seeded set
+                    "breach-corpus-sweep",
                 )
             ).values_list("name", flat=True)
         )
@@ -230,7 +233,8 @@ class TestBeatTaskSeeding:
             "pdpa-token-purge",
             "peppol-ack-sla-sweep",
             "pdpa-breach-clock-sweep",
-        }, f"the six housekeeping rows must be seeded (got {names})"
-        assert created_first == 6 and created_second == 0, (
+            "breach-corpus-sweep",
+        }, f"the seven housekeeping rows must be seeded (got {names})"
+        assert created_first == 7 and created_second == 0, (
             "the second run must create nothing (idempotence)"
         )

@@ -4,7 +4,20 @@ LedgerSG is a production-grade, double-entry accounting platform purpose-built f
 ---
 Current Status (2026-12-08 — P135 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P136 was THE MFA/TOTP CORE [audit 2's H-02's
+table for the live numbers. P137/P138 was THE PER-OPERATION MFA
+STEP-UP + THE BREACH-CORPUS SCREENING [audit 2's H-02's second leg —
+the P137 register re-executed whole by session 286/P138 after the
+session-284 tree was lost to the sandbox reset, riding the schema
+rung v1.2.32 — columns + vocabulary only, the census UNCHANGED at
+37/123/32: the 5-minute step-up window (the typed 403
+mfa_step_up_required at the four seams — filing / payments /
+exports / role grants — the refusal IS the disclosure) + the POST
+/auth/mfa/step-up/ endpoint + the breach-corpus screening (the
+HIBP-shape readers + the calm login screen + the daily sweep + the
+NIST-800-63B validator at both consumption sites) + the
+security-alert email + the §P136 app-role grants belt-and-braces;
++48 backend tests → 2398, +12 web tests → 973, e2e 81 unchanged].
+P136 was THE MFA/TOTP CORE [audit 2's H-02's
 first leg — the opt-in TOTP enrollment + the login second factor + the
 recovery-code set + the E098 secret envelope, riding the schema rung
 v1.2.31 — the first new TABLES since v1.2.10 (core.totp_device +

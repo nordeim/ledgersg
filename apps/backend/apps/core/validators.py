@@ -56,3 +56,36 @@ def validate_gst_reg_number(value: str) -> bool:
     if _GST_M_FORM.match(cleaned):
         return True
     return validate_uen(cleaned)
+
+
+class BreachCorpusPasswordValidator:
+    """P137/H-02 (audit 2's second leg) — the NIST-800-63B
+    breached-password rejection as a Django ``validate_password``
+    validator (wired into ``AUTH_PASSWORD_VALIDATORS`` at position 5).
+
+    A password whose sha1 hits the configured corpus is refused with
+    the standard Django ``ValidationError`` message — closing the
+    rejection at BOTH consumption sites (the register serializer's
+    ``validate_password`` + the change-password path's) with ONE
+    validator. The corpus unset or missing skips silently (the
+    availability doctrine: screening off, never a boot gate).
+    """
+
+    def validate(self, password: str, user: object | None = None) -> None:  # noqa: ARG002 — the Django validator contract
+        from django.core.exceptions import ValidationError as DjangoVE
+
+        from apps.core.services import breach_screening_service
+
+        if breach_screening_service.is_breached_password(password):
+            raise DjangoVE(
+                "This password appears in a known data breach — choose a "
+                "different password.",
+                code="password_breached",
+            )
+
+    def get_help_text(self) -> str:
+        return "Your password can't be a commonly-used or breached password."
+
+    def password_changed(self, password: str, user: object | None = None) -> None:  # noqa: ARG002 — the Django validator contract
+        # the corpus cache is mtime-driven; nothing to reset per change
+        return None

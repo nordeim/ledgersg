@@ -108,3 +108,16 @@ def pdpa_erase_ip(group: str, request: HttpRequest) -> str:
     the same defense-in-depth posture (a redaction flood is a noisy
     audit event at worst, but a bounded one)."""
     return settings.PDPA_ERASE_RATELIMIT_IP
+
+
+def mfa_stepup_user(group: str, request: HttpRequest) -> str:
+    """Per-user MFA step-up rate (P137 settings knob; default 5/minute).
+
+    The one NEW surface of the step-up sprint gets the gate at birth
+    (posture parity with the P136 trio is a registered-forward row —
+    their brute-force surface is already covered by the device-scoped
+    5x/15-min lockout, so this knob is the new endpoint's own budget).
+    Production keeps the tight 5/minute default; development raises it
+    for the local e2e budget.
+    """
+    return settings.MFA_STEPUP_RATELIMIT_USER

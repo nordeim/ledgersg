@@ -15,6 +15,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/providers/auth-provider";
+// P137/H-02 (the second leg): the role-grant step-up surface — the
+// typed 403 refusal renders the prompt; the verified retry re-fires
+// the same role change.
+import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
+import { ApiError } from "@/lib/api-client";
 import {
   useMembers,
   useRoles,
@@ -94,8 +99,41 @@ export function MembersCard({ orgId }: { orgId: string }) {
     }
   };
 
+  // P137/H-02 (the second leg): the role-grant step-up state — the
+  // audit's "role grants" seam (any membership role change by an
+  // MFA-enabled actor); the typed 403 refusal renders the prompt
+  // inside the dialog, the verified retry re-fires the same change.
+  const [roleStepUp, setRoleStepUp] = useState(false);
+
   const handleRoleSave = async () => {
     if (!roleTarget || !rolePick) return;
+    setRoleStepUp(false);
+    let stepUpRefusal = false;
+    try {
+      await changeRole.mutateAsync({
+        membershipId: roleTarget.id,
+        roleId: rolePick,
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+        stepUpRefusal = true;
+        setRoleStepUp(true);
+        return;
+      }
+      // a non-step-up failure closes the dialog as before
+    } finally {
+      if (!stepUpRefusal) {
+        setRoleTarget(null);
+        setRolePick("");
+      }
+    }
+  };
+
+  // P137 (the second leg): the verified retry — the window is open,
+  // the same role change re-fires unchanged.
+  const handleRoleStepUpVerified = async () => {
+    if (!roleTarget || !rolePick) return;
+    setRoleStepUp(false);
     try {
       await changeRole.mutateAsync({
         membershipId: roleTarget.id,
@@ -420,6 +458,16 @@ export function MembersCard({ orgId }: { orgId: string }) {
               ))}
             </select>
           </div>
+          {/* P137/H-02 (the second leg): the role-grant step-up prompt —
+              the typed 403 refusal's own surface, in-dialog; the verified
+              retry re-fires the same role change. */}
+          {roleStepUp && (
+            <StepUpPrompt
+              scope="role_grants"
+              onVerified={() => void handleRoleStepUpVerified()}
+              onCancel={() => setRoleStepUp(false)}
+            />
+          )}
           <DialogFooter className="gap-2">
             <Button
               variant="outline"

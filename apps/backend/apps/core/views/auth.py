@@ -16,6 +16,7 @@ from apps.core.serializers.auth import (
     LoginSerializer,
     MFAConfirmSerializer,
     MFADeactivateSerializer,
+    MFAStepUpSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
     RegisterSerializer,
@@ -704,3 +705,42 @@ def mfa_deactivate_view(request: Request) -> Response:
     return Response(
         {"message": "Multi-factor authentication disabled"}
     )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+@ratelimit(key="user_or_ip", rate="config.ratelimits.mfa_stepup_user", block=True)  # type: ignore[untyped-decorator]
+def mfa_step_up_view(request: Request) -> Response:  # the login_view sibling's own accepted class
+    """Open the per-operation re-verification window (P137/H-02 — the
+    second leg).
+
+    POST /api/v1/auth/mfa/step-up/  {"totp_code": "123456"}
+    → 200 {"step_up_expires_at": "<iso>"}
+
+    A fresh authenticator code stamps the 5-minute window on the
+    caller's device row — every sensitive seam (filing / payments /
+    exports / role grants) within the window proceeds. The typed
+    refusals ride the P136 trio's pattern: ``mfa_not_enabled`` (no
+    confirmed device — you cannot step up without the factor),
+    ``invalid_totp`` (a wrong/spent code; the shared device counter
+    increments), ``mfa_locked`` (the device-scoped lockout).
+
+    Rate limits (the one NEW surface gated at birth): the
+    MFA_STEPUP_RATELIMIT_USER knob (default 5/min per user_or_ip;
+    raised in the development settings for the local e2e budget).
+    """
+    from apps.core.services import mfa_service
+
+    serializer = MFAStepUpSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    try:
+        payload = mfa_service.step_up(
+            _mfa_caller(request), serializer.validated_data["totp_code"]
+        )
+    except ValidationError as e:
+        return Response(
+            {"error": {"code": e.code, "message": e.message}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    return Response(payload)

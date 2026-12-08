@@ -1,5 +1,90 @@
 # LedgerSG — Worklog
 
+## 2026-12-08 — Session 286 / P138 — The P137 Register Re-Executed: the Per-Operation MFA Step-Up + the Breach-Corpus Screening + the Security-Alert Email + the P136 App-Role Grants Belt-and-Braces (audit 2's H-02's second leg, schema rung v1.2.32)
+
+**The environment (the twice-reset shape):** the P137 sprint was planned
+in session 284 and executed to the e2e round-1 gate, but the first
+sandbox reset ate the working tree before the commit — only the plan +
+the session logs were pushed (`d0bd55e1`). Session 286 (P138) re-landed
+the register whole from the P137 plan, then a SECOND context cut
+mid-screenshot-capture; this completion session restarted the two dev
+servers against the standing tree (PG 5432 + Redis 6379 had survived
+the recycle; both databases at v1.2.32), finished the one in-flight
+item (the blob-path error-code transport), captured the screenshots,
+completed the docs corpus, and ran the final verification matrix.
+Baselines reproduced before any change: backend **2350** baseline →
+**2398** post-sprint · vitest **961 → 973** · e2e:full 81/81 · the
+mobile-nav probe 17/17 — verdict #99/#100: **NO TailwindCSS v4 bug**
+(the user-surfaced concern, closed GREEN — the documented v4 fixes
+(`transition-[transform,translate,visibility]` on the mobile nav +
+the CSS-first `@import "tailwindcss"` setup) intact and re-proven).
+
+**The schema rung (v1.2.32 — columns + vocabulary only, the census
+UNCHANGED at 37 objects / 123 policies / 32 covered tables):**
+`core.totp_device.last_step_up_at` (the 5-minute step-up window's
+stamp) + `core.app_user.breach_alerted_at` (the alert once-stamp) +
+the `MFA_STEP_UP`/`BREACH_ALERT` audit vocabulary words + **the §P136
+app-role grants belt-and-braces** (the session-284 live catch: the
+rung's tables lacked explicit `ledgersg_app` GRANTs — §15's ALTER
+DEFAULT PRIVILEGES covers a full-file load but a one-shot rung applied
+to a live DB can land the tables without serving privileges; the
+self-contained-rung doctrine closes it, with a fresh-load test pin).
+The rung applied to BOTH databases (the idempotent uncommitted one-shot
+`scripts/apply_p137_rung.py`, the P133 convention); the in-step version
+pins moved across 17 test/doc surfaces.
+
+**The sprint (TDD RED-first — 45 RED reproduced before the GREEN):**
+
+- **A — the backend step-up core.** The `mfa_service` pair —
+  `step_up` (the password-verdict-less code check riding the P136
+  lockout/anti-replay machinery, stamping the device row's window)
+  + `require_step_up` (the seam gate: an MFA-enabled actor without a
+  fresh window answers the typed **403** `mfa_step_up_required` whose
+  refusal IS the disclosure — the details carry the TTL + the scope;
+  the non-MFA actor byte-identical, the opt-in zero-regression pin);
+  the `POST /auth/mfa/step-up/` endpoint (ratelimited through
+  the `MFA_STEPUP_RATELIMIT_USER` knob); the typed
+  `MfaStepUpRequired` exception.
+- **B — the four seam gates.** `file_return` (the filing act) ·
+  `PaymentService.allocate` (the payments) · the audit-log CSV export
+  (the exports) · `change_member_role` (the role grants) — each reads
+  the stamp; each refusal discloses the window's TTL + the scope.
+- **C — the breach-corpus screening.** The `breach_screening_service`
+  (the HIBP-shape sha1/sha256 corpus readers + the mtime cache + the
+  availability doctrine — an unset knob or missing file is OFF, never a
+  boot gate, never a login blocker) + the calm login screen (the
+  matched actor gets the alert email ONCE — `breach_alerted_at` —
+  with no envelope difference for the unmatched) + the daily sweep
+  beat task + the `BreachCorpusPasswordValidator` at
+  `AUTH_PASSWORD_VALIDATORS` position 5 (the NIST-800-63B rejection
+  at both consumption sites: register + change-password). 48 tests.
+- **D — the web half.** The `mfaStepUp` endpoint + the shared
+  **StepUpPrompt** component + the four mounts (the two payment forms'
+  allocate actions, the reports filing action, the audit-log export —
+  via the blob-path error-code transport this session completed — and
+  the members role-change) + the settings page's Export CSV affordance.
+  12 vitest tests. tsc 0 · eslint 0.
+- **E — the verification + docs corpus.** Backend **2398 ×2** ·
+  vitest **973/973** · e2e:full **81/81** (×2 across the sprint, ×1
+  final after the transport fix) · rls_smoke 13/13 as ledgersg_app ·
+  ruff 0 · mypy ratchet **683≤823 — ZERO growth** (the new exception's
+  `Literal[403]` + the class-level `details` dict triaged to
+  annotation-clean shape) · the Docker static gates 14/14 · the corpus
+  gate 4/4 (manifest: backend 2398 / web 973 / badge **3452**) ·
+  mobile-nav **17/17 — the ONE-HUNDREDTH consecutive verdict: NO
+  TailwindCSS v4 bug** · env sweep zero drift. Screenshots
+  **1344–1351** (8 surfaces, pixel-verified — the step-up prompt
+  captured from the REAL typed-403 refusal; the mobile nav open). Docs:
+  the P138 plan + CHANGELOG + the manifest + the corpus surfaces
+  (README badge/Backend row/Frontend row, AGENTS/CLAUDE heads, the PAD,
+  DEPLOYMENT §2 env + §12.10 step-up/breach posture + the §13 ladder
+  v1.2.32 row) + the API guide 3.71.0 (the step-up endpoint + the
+  four typed 403s + the corpus knobs) + both posters (2398/973) +
+  the sandbox skill §8 numbers + the rebuild lessons + the .env.example
+  P137 knobs + the p110 Docker pin to v1.2.32 + this worklog +
+  the session_286 log. The commit on main, pushed through the SSH
+  wrapper (`docs/ssh_git_wrapper_v3.py`).
+
 ## 2026-12-08 — Session 283 / P136 — The MFA/TOTP Core (audit 2's H-02's first leg — the opt-in TOTP enrollment + the login second factor + the recovery-code set + the E098 secret envelope)
 
 **The environment (the survived-sandbox shape):** the sandbox kept the

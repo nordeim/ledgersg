@@ -37,6 +37,11 @@ import {
   type FinancialReportLine,
 } from "@/hooks/use-reports";
 import { ApiError } from "@/lib/api-client";
+// P137/H-02 (the second leg): the per-operation step-up surface — the
+// filing action's typed 403 branch (the MFA-enabled filer without a
+// fresh window) renders the prompt; the verified retry re-fires the
+// same mutation.
+import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
 
 /**
  * Real reports page (P8/R-7 — replaced the static Generate-button shell).
@@ -137,6 +142,21 @@ export function ReportsClient() {
   const [amending, setAmending] = React.useState<string | null>(null);
   const [showCreatePeriods, setShowCreatePeriods] = React.useState(false);
   const [expandedBoxes, setExpandedBoxes] = React.useState<string | null>(null);
+  // P137/H-02 (the second leg): the filing action's step-up state —
+  // the typed 403 refusal renders the prompt (the refusal IS the
+  // disclosure); the verified retry re-fires the same file mutation.
+  const [filingStepUp, setFilingStepUp] = React.useState(false);
+  const [filingStepUpReturnId, setFilingStepUpReturnId] = React.useState<string | null>(null);
+
+  // P137 (the second leg): the verified retry — the window is open, the
+  // same filing mutation re-fires unchanged.
+  const handleFilingStepUpVerified = () => {
+    const pending = filingStepUpReturnId;
+    setFilingStepUp(false);
+    if (pending) {
+      fileReturn.mutate({ returnId: pending });
+    }
+  };
 
   if (authLoading) {
     return (
@@ -472,6 +492,20 @@ export function ReportsClient() {
                 </p>
               )}
 
+              {/* P137/H-02 (the second leg): the filing action's step-up
+                  prompt — the typed 403 refusal's own surface; the
+                  verified retry re-fires the same file mutation. */}
+              {filingStepUp && (
+                <StepUpPrompt
+                  scope="filing"
+                  onVerified={handleFilingStepUpVerified}
+                  onCancel={() => {
+                    setFilingStepUp(false);
+                    setFilingStepUpReturnId(null);
+                  }}
+                />
+              )}
+
               {gstReturns.isLoading ? (
                 <div role="status" aria-live="polite" className="flex items-center justify-center gap-2 py-16 text-text-secondary">
                   <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
@@ -564,7 +598,26 @@ export function ReportsClient() {
                                   size="sm"
                                   className="h-8 rounded-sm border-border"
                                   disabled={fileReturn.isPending || row.status === "FILED"}
-                                  onClick={() => fileReturn.mutate({ returnId: row.id })}
+                                  onClick={() =>
+                                    // P137 (the second leg): the filing step-up
+                                    // branch — the typed 403 refusal (an MFA-enabled
+                                    // filer without a fresh window) renders the
+                                    // prompt instead of the generic failure toast.
+                                    fileReturn.mutate(
+                                      { returnId: row.id },
+                                      {
+                                        onError: (error: Error) => {
+                                          if (
+                                            error instanceof ApiError &&
+                                            error.code === "mfa_step_up_required"
+                                          ) {
+                                            setFilingStepUpReturnId(row.id);
+                                            setFilingStepUp(true);
+                                          }
+                                        },
+                                      }
+                                    )
+                                  }
                                 >
                                   File
                                 </Button>

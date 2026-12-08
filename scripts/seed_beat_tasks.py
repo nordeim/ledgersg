@@ -113,6 +113,17 @@ THE_TASKS = [
         "is the alert surface; the breach console at "
         "/settings is the read surface).",
     ),
+    (
+        "breach-corpus-sweep",
+        "apps.core.tasks.sweep_breach_corpus",
+        24 * 60,
+        "minutes",
+        "P137 (audit 2's H-02, the second leg): the breach-corpus alert "
+        "sweep — every not-yet-alerted user whose email hits the "
+        "configured corpus gets the security-alert email ONCE (the "
+        "once-stamp dedups; the missing-corpus posture is the quiet "
+        "zero — screening off is the disclosed availability doctrine).",
+    ),
 ]
 
 

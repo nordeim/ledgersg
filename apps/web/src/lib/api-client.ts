@@ -404,7 +404,14 @@ export const api = {
           errorData,
           envelope?.message,
           `Download failed: ${response.statusText}`
-        )
+        ),
+        undefined,
+        // P137/H-02 (the second leg): the typed code + the details ride
+        // the blob path too — the step-up branch on the audit-log
+        // export reads them straight from the 403 envelope.
+        (errorData as { error?: { code?: string } }).error?.code,
+        (errorData as { error?: { details?: Record<string, unknown> } }).error
+          ?.details
       );
     }
     return response.blob();
@@ -443,6 +450,10 @@ export const endpoints = {
     mfa: "/api/v1/auth/mfa/",
     mfaConfirm: "/api/v1/auth/mfa/confirm/",
     mfaDeactivate: "/api/v1/auth/mfa/deactivate/",
+    // P137/H-02 (the second leg): the per-operation re-verification
+    // window's front door — the four seam gates (filing / payments /
+    // exports / role grants) read the stamp this POST writes.
+    mfaStepUp: "/api/v1/auth/mfa/step-up/",
     sessionRevoke: (jti: string) => `/api/v1/auth/sessions/${jti}/`,
   },
 
@@ -526,6 +537,10 @@ export const endpoints = {
   // contract: ?limit=N&offset=M → results/count/next/previous)
   auditLog: (orgId: string) => ({
     log: `/api/v1/${orgId}/audit-log/`,
+    // P137/H-02 (the second leg): the governance export — the org's
+    // whole trail as CSV (the audit's named export surface; the step-up
+    // gate rides the GET).
+    export: `/api/v1/${orgId}/audit-log/export/`,
   }),
 
   // Journal (org-scoped) - P6/C-5: flat line-level ledger rows

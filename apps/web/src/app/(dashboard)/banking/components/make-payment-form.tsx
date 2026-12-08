@@ -19,6 +19,11 @@ import {
 } from "@/shared/schemas";
 import type { PaymentMakeInput } from "@/shared/schemas";
 import { FiledPeriodConfirm } from "./filed-period-confirm";
+// P137/H-02 (the second leg): the per-operation step-up surface — the
+// typed 403 mfa_step_up_required branch renders the prompt; the
+// verified retry re-fires the same mutation (the 5-minute window is
+// open).
+import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
 import { ContactPicker } from "@/components/contact-picker";
 import { AllocationSection } from "./allocation-section";
 import type { PaymentAllocationEntry } from "@/shared/schemas/payment";
@@ -72,6 +77,11 @@ export function MakePaymentForm({ orgId, onSuccess, onCancel }: MakePaymentFormP
   // refusal disclosure (rendered by FiledPeriodConfirm) until the
   // operator acknowledges or cancels.
   const [ackDetails, setAckDetails] = useState<TaxPointFiledPeriodAckDetails | null>(null);
+  // P137/H-02 (the second leg): the typed-403 step-up state — the
+  // MFA-enabled actor's refusal (the refusal IS the disclosure: the
+  // body carries the TTL + the scope) renders the prompt until the
+  // operator verifies or cancels.
+  const [needStepUp, setNeedStepUp] = useState(false);
 
   const handleChange = (field: keyof PaymentMakeInput, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -124,10 +134,19 @@ export function MakePaymentForm({ orgId, onSuccess, onCancel }: MakePaymentFormP
 
     setIsSubmitting(true);
     setAckDetails(null);
+    setNeedStepUp(false);
 
     try {
       await submitPayment(false);
     } catch (error) {
+      // P137/H-02 (the second leg): the typed 403 step-up refusal — an
+      // MFA-enabled actor without a fresh window; the prompt's verify
+      // re-fires this same mutation.
+      if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+        setNeedStepUp(true);
+        setIsSubmitting(false);
+        return;
+      }
       // P134 (F-01 option (2)): the typed 409 refusal — the confirm
       // dialog renders the refusal's own disclosure (the filed period
       // the tax point would move into; the refusal IS the disclosure).
@@ -158,6 +177,18 @@ export function MakePaymentForm({ orgId, onSuccess, onCancel }: MakePaymentFormP
     }
   };
 
+  // P137 (the second leg): the verified retry — the window is open,
+  // the same mutation re-fires unchanged (no flags ride the retry).
+  const handleStepUpVerified = async () => {
+    setIsSubmitting(true);
+    setNeedStepUp(false);
+    try {
+      await submitPayment(false);
+    } catch {
+      setIsSubmitting(false);
+    }
+  };
+
   const bankAccounts = accountsData?.results || [];
 
   return (
@@ -178,6 +209,17 @@ export function MakePaymentForm({ orgId, onSuccess, onCancel }: MakePaymentFormP
               onConfirm={handleAcknowledge}
               onCancel={() => setAckDetails(null)}
               disabled={isSubmitting}
+            />
+          )}
+
+          {/* P137/H-02 (the second leg): the typed-403 step-up prompt —
+              the MFA-enabled actor's fresh-code surface; the verified
+              retry re-fires the same mutation. */}
+          {needStepUp && (
+            <StepUpPrompt
+              scope="payments"
+              onVerified={() => void handleStepUpVerified()}
+              onCancel={() => setNeedStepUp(false)}
             />
           )}
 

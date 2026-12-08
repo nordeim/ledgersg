@@ -283,11 +283,11 @@ class TestTheSchemaP123:
         # security-artifact rung — the ladder's close + the token_hash redaction).
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
-        assert header and header.group(1) == "1.2.31", (
+        assert header and header.group(1) == "1.2.32", (
             "the header must carry the changelog's latest version "
             "(v1.2.31 — the P136 MFA rung)"
         )
-        assert "v1.2.31 (2026-12-08)" in sql, "the changelog's newest row"
+        assert "v1.2.32 (2026-12-08)" in sql, "the changelog's newest row"
 
     @pytest.mark.django_db
     def test_no_table_or_policy_changed_35_117(self) -> None:

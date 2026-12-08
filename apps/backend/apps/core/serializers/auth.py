@@ -53,6 +53,13 @@ class MFAConfirmSerializer(serializers.Serializer[dict[str, Any]]):
     code = serializers.CharField(write_only=True, trim_whitespace=True)
 
 
+class MFAStepUpSerializer(serializers.Serializer[dict[str, Any]]):
+    """P137/H-02 — the per-operation re-verification code (the write-only
+    6-digit shape of the login serializer's ``totp_code``)."""
+
+    totp_code = serializers.CharField(write_only=True, trim_whitespace=True)
+
+
 class MFADeactivateSerializer(serializers.Serializer[dict[str, Any]]):
     """P136/H-02 — the password re-auth for the deactivation (a stolen
     access token alone cannot strip the factor)."""

@@ -1,0 +1,28 @@
+Hello {{ user_name }},
+
+Our security screening found the email address {{ email }} in a
+third-party data breach corpus — a service unrelated to LedgerSG was
+compromised, and the address was among the exposed records.
+
+What this means: someone may try the password from that breach
+against your account here. If you reuse that password anywhere, this
+is the moment to change it.
+
+What to do now:
+
+  1. Change your LedgerSG password today:
+     {% autoescape off %}{{ reset_link }}{% endautoescape %}
+     (if the link does not work, open the /forgot-password page in
+     the app and use the "Forgot password" flow)
+  2. Use a password you do not use anywhere else.
+  3. If multi-factor authentication is available on your plan, turn it
+     on (Settings -> Security).
+
+We will never email you asking you to click a link to "unlock" or
+"verify" an account, and we never ask for your password by email.
+When in doubt, sign in by typing the site address yourself.
+
+This is a one-time notice for the current screening corpus; you will
+not receive it again on later sign-ins.
+
+— LedgerSG Security

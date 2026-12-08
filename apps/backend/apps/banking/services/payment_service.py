@@ -615,6 +615,17 @@ class PaymentService:
         # already_allocated = 0 and can jointly exceed the payment amount.
         payment = Payment.objects.select_for_update().get(id=payment_id, org_id=org_id)
 
+        # P137/H-02 (the second leg): the payments step-up gate — an
+        # MFA-enabled allocating actor needs the fresh re-verification
+        # window BEFORE the allocation mutation (the P134 ack gate keeps
+        # its own precedence below: an unverified actor never reaches the
+        # acknowledgement decision). The non-MFA actor (or the create-path
+        # rider with no user_id) is untouched — the opt-in contract.
+        if user_id is not None:
+            from apps.core.services import mfa_service
+
+            mfa_service.require_step_up(user_id, scope="payments")
+
         if payment.is_voided:
             raise ValidationError("Cannot allocate a voided payment.")
 

@@ -2,7 +2,31 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.70.0 (the P136 sprint is the MFA/TOTP core [audit
+> **Version**: 3.71.0 (the P137/P138 sprint is the per-operation MFA
+step-up + the breach-corpus screening [audit 2's H-02's second leg;
+schema rung v1.2.32]. The API observables: (a) ONE new endpoint —
+`POST /api/v1/auth/mfa/step-up/` (`{"totp_code": "123456"}` → 200
+`{"step_up_expires_at": "…"}` — a fresh authenticator code opens the
+5-minute re-verification window; ratelimited at 5/minute per
+user-or-IP). (b) The FOUR sensitive seams now answer the TYPED 403
+`mfa_step_up_required` to an MFA-enabled actor without a fresh
+window — `POST /api/v1/{org}/gst/returns/{return_id}/file/`
+(filing), the payment allocation flow (payments), `GET
+/api/v1/{org}/audit-log/export/` (exports), and the membership
+role-change path (role grants). The refusal's own body IS the
+disclosure: `{"error": {"code": "mfa_step_up_required", "message":
+…, "details": {"ttl_seconds": 300, "scope": "<filing|payments|
+exports|role_grants>"}}}` — a CLI/agent verifies via the step-up
+endpoint and re-fires the original request UNCHANGED within the
+window. Actors WITHOUT a confirmed device are byte-identical
+(opt-in, zero regression). (c) The breach-corpus screening is
+fail-open by posture (the availability doctrine): the
+`BREACH_PASSWORD_CORPUS_FILE` / `BREACH_EMAIL_CORPUS_FILE` knobs
+default to empty (screening OFF — never a boot gate, never a login
+blocker); with a corpus set, a corpus-hit password is refused at
+register/change-password and a corpus-hit user receives the
+one-time security-alert email at login. See the P137 Addendum for
+the curl journeys). Prior — the P136 sprint is the MFA/TOTP core [audit
 2's H-02's first leg; schema rung v1.2.31]. The API observables:
 (a) `POST /api/v1/auth/login/` gains the optional `totp_code`
 (write-only) — a user with a confirmed TOTP device who logs in
@@ -3178,6 +3202,64 @@ The 44 unannotated broad excepts stay (the sampled sites are the
 documented fail-closed/fail-open/typed-re-raise patterns — the audit's
 own verdict: none is a defect); the narrowing batch stays registered
 forward.
+
+
+## P137 Addendum (2026-12-08) — the per-operation MFA step-up + the breach-corpus screening (audit 2's H-02's second leg)
+
+**The step-up endpoint** — `POST /api/v1/auth/mfa/step-up/`
+(authenticated; ratelimited 5/minute per user-or-IP):
+
+```bash
+TOKEN="eyJ…"   # a normal login token
+curl -s -X POST "$BASE/api/v1/auth/mfa/step-up/"   -H "Content-Type: application/json"   -H "Authorization: Bearer $TOKEN"   -d '{"totp_code": "123456"}'
+# 200 {"step_up_expires_at": "2026-12-08T12:34:56.789+08:00"}
+#      — the 5-minute re-verification window is OPEN: every sensitive
+#      seam within it proceeds.
+# 400 {"error": {"code": "invalid_totp", …}} — a wrong/spent code (the
+#      shared device counter increments; five wrong codes lock the
+#      device for 15 minutes: "mfa_locked")
+# 400 {"error": {"code": "mfa_not_enabled", …}} — the caller has no
+#      confirmed device (you cannot step up without the factor)
+```
+
+**The four gated seams** — an MFA-enabled actor WITHOUT a fresh
+window answers the typed 403 (the refusal IS the disclosure — the
+`details` carry the window TTL + the seam's scope; the operator/agent
+verifies via the step-up endpoint and re-fires the SAME request
+unchanged):
+
+```bash
+# 1. FILING — POST /api/v1/{org}/gst/returns/{return_id}/file/
+curl -s -X POST "$BASE/api/v1/$ORG/gst/returns/$RETURN_ID/file/"   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}'
+# 403 {"error": {"code": "mfa_step_up_required",
+#      "message": "This action needs a fresh two-factor code — …",
+#      "details": {"ttl_seconds": 300, "scope": "filing"}}}
+
+# 2. PAYMENTS — the allocation path (POST /payments/ + allocations,
+#    or POST /payments/{id}/allocate/): scope "payments"
+# 3. EXPORTS — GET /api/v1/{org}/audit-log/export/: scope "exports"
+# 4. ROLE GRANTS — the membership role-change path: scope "role_grants"
+
+# the verified re-fire (byte-identical request, the window is open):
+curl -s -X POST "$BASE/api/v1/auth/mfa/step-up/"   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json"   -d '{"totp_code": "654321"}'        # → 200
+curl -s -X POST "$BASE/api/v1/$ORG/gst/returns/$RETURN_ID/file/"   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}'
+# → the normal 200 filing envelope
+```
+
+Actors WITHOUT a confirmed device are byte-identical at every seam
+(opt-in, zero regression — the mandatory enforcement for privileged
+roles is the WebAuthn sprint's register).
+
+**The breach-corpus posture** (an operator note, not an API change):
+with `BREACH_PASSWORD_CORPUS_FILE` set (sha1-hex per line, the HIBP
+export shape), a corpus-hit password is refused at
+`POST /api/v1/auth/register/` and at change-password with the
+standard Django validation error; with `BREACH_EMAIL_CORPUS_FILE`
+set (sha256-hex per line), a corpus-hit user receives the one-time
+security-alert email at login. Both knobs default to empty —
+screening OFF (never a boot gate, never a login blocker; the
+`Docker`/systemd operator mounts the corpus files read-only —
+DEPLOYMENT §12.10).
 
 ## P136 Addendum (2026-12-08) — the MFA/TOTP core (audit 2's H-02's first leg)
 

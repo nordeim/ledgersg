@@ -47,6 +47,15 @@ AP_ENCRYPTION_KEY_PREVIOUS = config("AP_ENCRYPTION_KEY_PREVIOUS", default="")
 # gate is ledgersg.E098 (production.py) + the runbook DEPLOYMENT §12.9.
 MFA_ENCRYPTION_KEY = config("MFA_ENCRYPTION_KEY", default="")
 MFA_ENCRYPTION_KEY_PREVIOUS = config("MFA_ENCRYPTION_KEY_PREVIOUS", default="")
+# P137/H-02 (the second leg): the breach-corpus screening knobs — the
+# HIBP-style corpus files (sha1-hex per line for passwords,
+# sha256-hex for emails). UNSET (the default "") or a missing file
+# means screening is OFF — the availability doctrine: never a boot
+# gate, never a login blocker (the DEPLOYMENT §12.10 runbook documents
+# the operator's corpus posture; the dev profile may point at the
+# repo's data/ sample pair as the demonstrated posture).
+BREACH_PASSWORD_CORPUS_FILE = config("BREACH_PASSWORD_CORPUS_FILE", default="")
+BREACH_EMAIL_CORPUS_FILE = config("BREACH_EMAIL_CORPUS_FILE", default="")
 AP_URL_ALLOWLIST = config(
     "AP_URL_ALLOWLIST",
     default="api.storecove.com,api-sandbox.storecove.com",
@@ -189,6 +198,13 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
+    },
+    # P137/H-02 (audit 2's second leg): the NIST-800-63B breached-password
+    # rejection — the corpus-hit password is refused at BOTH consumption
+    # sites (register + change-password) with ONE validator. The corpus
+    # unset/missing skips silently (the availability doctrine).
+    {
+        "NAME": "apps.core.validators.BreachCorpusPasswordValidator",
     },
 ]
 
@@ -346,6 +362,12 @@ RATELIMIT_HEADERS_ENABLE = True
 LOGIN_RATELIMIT_IP = "10/minute"
 
 LOGIN_RATELIMIT_USER = "30/minute"
+
+# P137/H-02: the step-up endpoint's own budget (the one NEW surface of
+# the sprint, gated at birth). Production keeps the tight 5/minute
+# default; the development profile raises it for the local e2e budget
+# (the same knob pattern as the login pair above).
+MFA_STEPUP_RATELIMIT_USER = "5/minute"
 
 # Refresh endpoint throttle (P6/E-1) — same knob pattern. The full e2e
 # suite legitimately issues ~37 refreshes against the local dev server

@@ -153,6 +153,15 @@ class AuditLogExportView(APIView):
 
         require_permission(request, "can_manage_org")
 
+        # P137/H-02 (the second leg): the exports step-up gate — the
+        # audit's named export surface (the org's whole trail walks out
+        # as CSV): an MFA-enabled actor needs the fresh re-verification
+        # window (the GitHub-sudo pattern) before the stream is built.
+        # The non-MFA actor is untouched — the opt-in contract.
+        from apps.core.services import mfa_service
+
+        mfa_service.require_step_up(request.user.id, scope="exports")
+
         rows, total = audit_read_service.list_events(
             org_id,
             action=request.query_params.get("action") or None,

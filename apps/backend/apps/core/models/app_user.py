@@ -105,6 +105,15 @@ class AppUser(AbstractBaseUser, BaseModel):
         db_column="email_verified_at",
         help_text="NULL until the email-verification token is confirmed",
     )
+    # P137/H-02 (v1.2.32): the breach-corpus alert once-stamp — the
+    # login-path screen's dedup (NULL = the user has not yet been
+    # alerted for the current corpus; the daily sweep re-screens).
+    breach_alerted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_column="breach_alerted_at",
+        help_text="the breach-alert once-stamp (NULL = not yet alerted for this corpus)",
+    )
 
     objects = AppUserManager()
 

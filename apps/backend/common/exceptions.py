@@ -129,6 +129,47 @@ class TaxPointFiledPeriodAckRequired(LedgerSGException):
     status_code = status.HTTP_409_CONFLICT
 
 
+class MfaStepUpRequired(LedgerSGException):
+    """P137/P138 (audit 2's H-02, the second leg): an AUTHENTICATED,
+    MFA-enabled actor attempted one of the four sensitive operations
+    (filing / payments / exports / role grants) without a fresh
+    step-up window — the per-operation re-verification the GitHub-sudo
+    pattern names.
+
+    Deliberately **403, never 401** (the P134 doctrine): the caller is
+    authenticated — a 401 would be swallowed by the web api-client's
+    refresh flow and bounce the user to /login mid-operation. The
+    typed envelope is the retry contract: the refusal body IS the
+    disclosure — a client renders the step-up prompt straight from
+    ``details`` (the window TTL + the scope), collects a fresh
+    authenticator code, POSTs /auth/mfa/step-up/, and re-fires the
+    original operation unchanged.
+    """
+
+    default_message = (
+        "This action needs a fresh two-factor code — verify with an "
+        "authenticator code (POST /api/v1/auth/mfa/step-up/) and re-send "
+        "the request; the verification window is 5 minutes."
+    )
+    default_code = "mfa_step_up_required"
+    status_code = status.HTTP_403_FORBIDDEN  # type: ignore[assignment]
+    # (the ten siblings' own accepted class — the P134 precedent)
+
+    def __init__(
+        self,
+        message: str | None = None,
+        code: str | None = None,
+        details: dict[str, object] | None = None,
+    ) -> None:
+        # the refusal's own disclosure: the caller's scope rides
+        # details (the TTL stays the domain constant) — no class-level
+        # attr (the instance dict is the only shape)
+        merged: dict[str, object] = {"ttl_seconds": 300, "scope": "filing"}
+        if details:
+            merged.update(details)
+        super().__init__(message, code, merged)
+
+
 def rate_limit_exceeded_view(request, exception):
     """
     Custom view for rate limit exceeded responses.

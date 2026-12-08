@@ -320,3 +320,105 @@ describe("ReceivePaymentForm — P134 filed-period confirm-retry", () => {
     expect(p134MutateAsync).toHaveBeenCalledTimes(1);
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// P137/H-02 (the second leg) — the payments step-up branch
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("ReceivePaymentForm — P137 step-up prompt (the payments seam)", () => {
+  const p137MutateAsync = vi.fn();
+  const orgId = "550e8400-e29b-41d4-a716-446655440001";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUseBankAccounts.mockReturnValue({
+      data: {
+        results: [
+          {
+            id: "55555555-5555-4555-8555-555555555551",
+            account_name: "DBS Operating Account",
+            bank_name: "DBS",
+          },
+        ],
+        count: 1,
+      },
+      isLoading: false,
+      error: null,
+    });
+    mockUseReceivePayment.mockReturnValue({
+      mutateAsync: p137MutateAsync,
+      isError: false,
+      isLoading: false,
+      error: null,
+    });
+    p137MutateAsync.mockResolvedValue({});
+  });
+
+  const typed403 = new ApiError(
+    403,
+    "This action needs a fresh two-factor code — verify with an authenticator code.",
+    undefined,
+    "mfa_step_up_required",
+    { ttl_seconds: 300, scope: "payments" }
+  );
+
+  /** The shared submit prep (the P134 describe's own shape). */
+  async function prepareSubmit() {
+    render(
+      <ReceivePaymentForm
+        orgId={orgId}
+        initialContactId="11111111-1111-4111-8111-111111111111"
+        initialAllocations={[
+          {
+            document_id: "d-55555555-5555-4555-8555-555555555555",
+            allocated_amount: "5000.00",
+          },
+        ]}
+      />
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: /bank account/i }));
+    await user.keyboard("{ArrowDown}{Enter}");
+    await user.type(screen.getByLabelText("Payment amount"), "5000");
+    return user;
+  }
+
+  test("the typed 403 refusal renders the step-up prompt", async () => {
+    p137MutateAsync.mockRejectedValueOnce(typed403);
+
+    await prepareSubmit();
+    fireEvent.submit(screen.getByRole("button", { name: /receive payment/i }).closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+    expect(screen.getByText(/payments action needs a fresh/i)).toBeInTheDocument();
+  });
+
+  test("the verified retry re-fires the same mutation (no flags ride the retry)", async () => {
+    p137MutateAsync.mockRejectedValueOnce(typed403);
+    p137MutateAsync.mockResolvedValueOnce({});
+
+    const user = await prepareSubmit();
+    fireEvent.submit(screen.getByRole("button", { name: /receive payment/i }).closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+
+    // the prompt posts the step-up itself; here the verified retry
+    // re-fires the payment through the api spy
+    await user.type(screen.getByTestId("step-up-code"), "123456");
+    const apiMod = await import("@/lib/api-client");
+    const postSpy = vi.spyOn(apiMod.api, "post").mockResolvedValueOnce({});
+    try {
+      await user.click(screen.getByTestId("step-up-verify"));
+      await waitFor(() => {
+        expect(p137MutateAsync).toHaveBeenCalledTimes(2);
+      });
+    } finally {
+      postSpy.mockRestore();
+    }
+  });
+});

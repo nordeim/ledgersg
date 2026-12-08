@@ -6,6 +6,48 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
+**This revision (2026-12-08, session 286 / P138)** carries the
+per-operation MFA step-up + the breach-corpus screening (audit 2's
+H-02's second leg — the P137 register re-executed: the sprint was
+planned in session 284 and executed to the e2e gate, but the sandbox
+reset before the commit; see §13's newest rung v1.2.32): the schema
+rung **v1.2.32** — columns + vocabulary ONLY, the domain census
+UNCHANGED at 37 objects / 123 policies / 32 covered tables —
+`core.totp_device.last_step_up_at` (the 5-minute re-verification
+window's stamp — the GitHub-sudo pattern riding the P136 TOTP core)
++ `core.app_user.breach_alerted_at` (the breach-alert once-stamp) +
+the audit vocabulary's `MFA_STEP_UP` / `BREACH_ALERT` words; the
+`mfa_service.step_up` / `require_step_up` pair + the typed
+`MfaStepUpRequired` **403** (the refusal IS the disclosure — the
+details carry the window TTL + the scope; deliberately 403 never 401,
+which the web api-client's refresh flow would swallow) + the POST
+`/api/v1/auth/mfa/step-up/` endpoint (ratelimited through the
+`MFA_STEPUP_RATELIMIT_USER` knob — the one new surface gated at
+birth); the four seam gates (an MFA-enabled actor without a fresh
+window is refused at `file_return` [filing] /
+`PaymentService.allocate` [payments] / the audit-log CSV export
+[exports] / `change_member_role` [role grants]; the non-MFA actor
+byte-identical — the opt-in zero-regression contract); the
+`breach_screening_service` (the HIBP-shape corpus readers with the
+mtime cache + the calm login screen [a corpus-hit user gets the
+security-alert email ONCE — the once-stamp dedups; the screen NEVER
+blocks a login] + the daily `sweep_breach_corpus` beat task) + the
+`BreachCorpusPasswordValidator` wired into
+`AUTH_PASSWORD_VALIDATORS` (the NIST-800-63B breached-password
+rejection at BOTH consumption sites) + the two corpus knobs
+`BREACH_PASSWORD_CORPUS_FILE` / `BREACH_EMAIL_CORPUS_FILE` (unset or
+missing = screening OFF — the availability doctrine, §12.10); the
+§P136 section's explicit app-role GRANTs for the two totp tables
+(the session-284 live catch re-landed — a rung is self-contained
+regardless of the applying role); the web half — the shared
+`StepUpPrompt` component + the four mounts (the two payment forms,
+the reports filing action, the audit-log export button, the members
+role-change dialog) + the **§12.10 step-up + corpus runbook**; +48
+backend tests → 2398, +12 web tests → 973, e2e 81 unchanged; the
+matrix: backend **2398 ×2** · vitest **973/973** · e2e:full
+**81/81 ×2** · rls_smoke 13/13 · ruff 0 · mypy 683≤823 (ZERO
+growth) · mobile-nav 17/17 (the HUNDREDTH consecutive verdict).
+
 **This revision (2026-12-08, session 283 / P136)** carries the
 MFA/TOTP core (audit 2's H-02's first leg — the opt-in TOTP
 enrollment + the login second factor + the recovery-code set + the
@@ -561,7 +603,9 @@ cd ledgersg
 ```
 
 Nothing is read from the repo root `.env` — each app has its own audited
-template (backend: 17 settings-read vars, all listed — ENABLE_ADMIN and LOG_DIR included; web: live vars +
+template (backend: 30 settings-read vars, all listed — ENABLE_ADMIN and
+LOG_DIR included, the two MFA envelope keys [§12.9] and the two
+breach-corpus knobs [§12.10, screening OFF by default]; web: live vars +
 a clearly-marked reserved section):
 
 ```bash
@@ -689,14 +733,16 @@ psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev     -f database_schema.sql
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 ```
 
-Verify (a fresh v1.2.31 load carries 36 domain tables + 1 view in the
+Verify (a fresh v1.2.32 load carries 36 domain tables + 1 view in the
 seven domain schemas this query counts = 37 — the P89
 core.email_invitation, the P101 password_reset_token /
 email_verification_token, the P102 core.consent_record and the P104
 core.pdpa_breach_log are the 31st–34th tables; the P136 MFA/TOTP core
 rung (v1.2.31) adds core.totp_device + core.totp_recovery_code as the
-35th–36th tables and carries the policy set to 123; the P106 batch adds NO
-table and NO policy: 117 policies, unchanged); the token-blacklist
+35th–36th tables and carries the policy set to 123; the P137 step-up
+rung (v1.2.32) adds NO table and NO policy — two columns on existing
+tables + two vocabulary words only: the census holds at 37 / 123 / 32
+covered tables); the token-blacklist
 (§15b) and Django framework tables (§15c) live in `public` and are NOT
 counted here — the count is 37 on any schema-load-only host. A database
 that ever ran `manage.py migrate` historically carries extra legacy
@@ -858,7 +904,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-08 P136): 2350 passed, 0 failed, 0 skipped
+# expected (post-2026-12-08 P137/P138): 2398 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -2187,6 +2233,55 @@ The operator duties:
    `MFA_DISABLED` auth-shape rows on the trail; the totp tables' own
    trigger rows redact `secret` / `code_hash` from every payload.
 
+### 12.10 The per-operation step-up + the breach-corpus posture (P137 / audit 2's H-02, the second leg)
+
+The four sensitive seams answer the typed **403
+`mfa_step_up_required`** to an MFA-enabled actor without a fresh
+verification window — filing a GST return, allocating a payment, the
+audit-log CSV export, and a membership role change. The refusal's own
+body IS the disclosure (`{"ttl_seconds": 300, "scope": ...}`) — the
+web's `StepUpPrompt` renders straight from it, the operator enters a
+current authenticator code, POSTs
+`/api/v1/auth/mfa/step-up/` (ratelimited at
+`MFA_STEPUP_RATELIMIT_USER`, default 5/minute per user-or-IP), and
+re-fires the original operation unchanged within the 5-minute window.
+
+Operator notes:
+
+1. **MFA stays opt-in**: an actor WITHOUT a confirmed device is
+   untouched at every seam (the zero-regression contract, pinned by
+   test) — the mandatory enforcement for privileged roles is the
+   WebAuthn sprint's register (audit's own roadmap).
+2. **The window semantics**: a fresh authenticator code stamps
+   `core.totp_device.last_step_up_at`; every gate reads the stamp
+   (`now - stamp <= 300s` passes; one second past refuses). A wrong
+   step-up code increments the device's shared lockout counter (5
+   wrong codes / 15 minutes — one failure budget, one doctrine with
+   the login path).
+3. **The breach-corpus posture** — screening is OFF by default: both
+   `BREACH_PASSWORD_CORPUS_FILE` and `BREACH_EMAIL_CORPUS_FILE`
+   default to empty (never a boot gate, never a login blocker — the
+   availability doctrine). An operator with HIBP-style exports sets
+   both knobs to the corpus files' paths:
+   - the password corpus is **sha1-hex per line** (the HIBP export
+     shape); a corpus-hit password is refused at registration AND at
+     password-change (the `BreachCorpusPasswordValidator`, wired into
+     `AUTH_PASSWORD_VALIDATORS`);
+   - the email corpus is **sha256-hex of the trimmed-lowercased
+     address per line**; a corpus-hit user logging in receives the
+     one-time security-alert email (the once-stamp
+     `core.app_user.breach_alerted_at` is the dedup), and the daily
+     `sweep_breach_corpus` beat task catches up users who have not
+     logged in since (seeded as `breach-corpus-sweep` by
+     `scripts/seed_beat_tasks.py`).
+4. **The corpus files are read-only inputs**: mount them (or their
+   directory) read-only in the container/systemd unit; the readers
+   cache by mtime — a refreshed corpus file takes effect on the next
+   request without a restart. Comments (`#`) and blank lines are
+   tolerated.
+5. **Audit**: every step-up verification lands the `MFA_STEP_UP`
+   auth-shape row; every delivered alert lands `BREACH_ALERT`.
+
 ## 13. Updating an existing deployment
 
 > **⚠ NEVER re-run `psql -f database_schema.sql` against a LIVE
@@ -2549,6 +2644,49 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              tests/security/test_ap_secret_rotation_p132.py +
 #              tests/security/test_audit_log_export_companion_p132.py
 #              + tests/audit/test_emit_classification_p132.py)
+#   v1.2.31  → apply v1.2.32 (P137/P138 — the per-operation MFA
+#              step-up + the breach-corpus screening [audit 2's H-02's
+#              second leg, part 1; the P137 sprint planned in session
+#              284, its tree lost to the sandbox reset, re-landed and
+#              executed by session 286/P138]: columns + vocabulary
+#              ONLY — the domain census is UNCHANGED at 37 objects /
+#              123 policies / 32 covered tables; core.totp_device
+#              gains last_step_up_at [the 5-minute re-verification
+#              window's stamp — the GitHub-sudo pattern riding the
+#              P136 TOTP core; set by the step-up verify, read by the
+#              four seam gates: file_return / PaymentService.allocate /
+#              the audit-log CSV export / change_member_role] +
+#              core.app_user gains breach_alerted_at [the breach-alert
+#              once-stamp — the login-path screen's dedup] + the audit
+#              vocabulary's MFA_STEP_UP / BREACH_ALERT words [the
+#              CHECK list + the append_event IN-list + the re-ADD
+#              ladder; the applied rung re-creates append_event with
+#              the extended gate] + the §P136 section's explicit
+#              app-role GRANTs for the two totp tables [the session-284
+#              live catch re-landed: a rung is self-contained
+#              regardless of the applying role — rls_smoke caught the
+#              serving role 500ing at the login seam when the one-shot
+#              rung had landed the tables without ledgersg_app
+#              privileges]; the app-level legs ship with the same
+#              deploy: the mfa_service step_up / require_step_up pair +
+#              the typed MfaStepUpRequired 403 [the refusal IS the
+#              disclosure — details carry the TTL + the scope] + the
+#              POST /auth/mfa/step-up/ endpoint [ratelimited through
+#              the MFA_STEPUP_RATELIMIT_USER knob] + the four seam
+#              gates + the breach_screening_service [the HIBP-shape
+#              corpus readers + the mtime cache + the calm login
+#              screen + the daily sweep_breach_corpus beat task] + the
+#              BreachCorpusPasswordValidator [wired at
+#              AUTH_PASSWORD_VALIDATORS position 5 — the
+#              NIST-800-63B rejection at BOTH consumption sites] + the
+#              security-alert email + the two corpus knobs
+#              BREACH_PASSWORD_CORPUS_FILE / BREACH_EMAIL_CORPUS_FILE
+#              [unset/missing = screening OFF — the availability
+#              doctrine, DEPLOYMENT §12.10]; the rung's one-shot
+#              application script is deliberately uncommitted [the
+#              P133 convention]; the gates:
+#              tests/security/test_mfa_step_up_p137.py +
+#              tests/security/test_breach_screening_p137.py)
 #   v1.2.30  → apply v1.2.31 (P136 — the MFA/TOTP core [audit 2's
 #              H-02's first leg]: the TWO new tables —
 #              core.totp_device + core.totp_recovery_code [the first

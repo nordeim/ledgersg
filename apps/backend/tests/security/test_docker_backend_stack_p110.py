@@ -243,7 +243,12 @@ class TestSchemaFreshBootOrderingP110:
         # P135: no schema change (read-time computed surfaces — v1.2.30 holds).
         # P136 in-step: v1.2.30 -> v1.2.31 (the MFA/TOTP core rung —
         # audit 2's H-02's first leg).
-        assert "Version:    1.2.31" in text, "the header must carry v1.2.31"
+        # P137 in-step: v1.2.31 -> v1.2.32 (the step-up window + the
+        # breach-alert clock rung — audit 2's H-02's second leg).
+        assert "Version:    1.2.32" in text, "the header must carry v1.2.32"
+        assert "v1.2.32 (2026-12-08)" in text, (
+            "the changelog must carry the P137 row"
+        )
         assert "v1.2.31 (2026-12-08)" in text, (
             "the changelog must carry the P136 row"
         )

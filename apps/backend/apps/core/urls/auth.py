@@ -64,4 +64,7 @@ urlpatterns = [
     path("mfa/", auth.mfa_view, name="auth-mfa"),
     path("mfa/confirm/", auth.mfa_confirm_view, name="auth-mfa-confirm"),
     path("mfa/deactivate/", auth.mfa_deactivate_view, name="auth-mfa-deactivate"),
+    # P137/H-02 — the per-operation re-verification window's front
+    # door (the four seam gates read the stamp this endpoint writes)
+    path("mfa/step-up/", auth.mfa_step_up_view, name="auth-mfa-step-up"),
 ]

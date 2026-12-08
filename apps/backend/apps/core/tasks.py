@@ -104,3 +104,26 @@ def sweep_breach_clocks() -> dict[str, int]:
         orgs_with_overdue,
     )
     return {"orgs": orgs_with_overdue, "clock_overdue": total_overdue}
+
+
+@shared_task  # type: ignore[untyped-decorator]
+def sweep_breach_corpus() -> dict[str, int]:  # the sibling pair's own accepted class (zero growth)
+    """P137/H-02 (the second leg): the breach-corpus alert sweep (daily).
+
+    The login-path screen's catch-up: every not-yet-alerted user whose
+    email hits the configured corpus gets the alert trio (the
+    security-alert email + the BREACH_ALERT audit row + the once-stamp
+    — the same trio screen_login lands synchronously). The once-stamp
+    dedups; the missing-corpus posture returns the quiet zero (the
+    availability doctrine). Seeded by scripts/seed_beat_tasks.py as
+    the breach-corpus-sweep PeriodicTask (daily).
+    """
+    from apps.core.services import breach_screening_service
+
+    result = breach_screening_service.sweep_corpus()
+    if result["alerted"]:
+        logger.info(
+            "[breach-corpus] sweep alerted %d not-yet-alerted user(s)",
+            result["alerted"],
+        )
+    return result

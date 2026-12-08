@@ -470,6 +470,16 @@ class GSTReturnService:
             # notes lost-update).
             gst_return = GSTReturn.objects.select_for_update().get(org_id=org_id, id=return_id)
 
+            # P137/H-02 (the second leg): the step-up gate — the MFA-enabled
+            # filer needs a fresh 5-minute re-verification window (the
+            # GitHub-sudo pattern) before the FILED mutation; the non-MFA
+            # actor is untouched (the opt-in zero-regression contract).
+            # AFTER the row lock (no TOCTOU against the status reads below),
+            # BEFORE the FILED mutation.
+            from apps.core.services import mfa_service
+
+            mfa_service.require_step_up(filed_by_id, scope="filing")
+
             if gst_return.status not in FILEABLE_STATUSES:
                 raise ValidationError(f"Cannot file return with status '{gst_return.status}'")
 
