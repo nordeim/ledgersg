@@ -2,7 +2,20 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.76.0 (the P143 sprint is the TWO REGISTERED E2E
+> **Version**: 3.77.0 (the P144 sprint is the READ-ONLY-TRANSACTION
+DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
+PDF route's named closure; CODE-ONLY middleware seam, zero API
+contract changes; the API surface is UNCHANGED from 3.76.0: the same
+endpoints, the same typed-refusal families, the same envelope
+shapes] — the one API-visible semantics change is INVISIBLE to every
+correct consumer: GET / HEAD / OPTIONS requests now execute inside
+a SET TRANSACTION READ ONLY transaction, so a GET request can never
+write and never take a row lock; no current API consumer can
+observe the change because no GET endpoint in the tree writes —
+the only new observable is a hypothetical future bug class: a
+GET-shaped write surfaces as the PostgreSQL typed 25006
+read_only_sql_transaction refusal, never a silent write. Prior —
+the P143 sprint is the TWO REGISTERED E2E
 JOURNEYS [posture-only — zero API changes; the API surface is
 UNCHANGED from 3.75.0: the same endpoints, the same typed-refusal
 families, the same envelope shapes; the sprint's observables are
@@ -4242,3 +4255,41 @@ curl -s "$API/api/v1/$ORG/gst/returns/$RETURN_ID/" \
 
 The reports page renders both (the amber warning banner + the blue
 de-minimis note on the F5 boxes panel).
+
+---
+
+## P144 Addendum — the read-only-transaction doctrine for safe-method requests (2026-12-09, session 298)
+
+The P144 sprint closed audit 1's F-05 deeper half (the read-only
+half; P134 closed the executable timeouts half). The doctrine:
+
+- **Every GET / HEAD / OPTIONS request** now executes inside a
+  `SET TRANSACTION READ ONLY` transaction — the middleware's C-03
+  request-spanning transaction is marked read-only as its first
+  statement. A GET can never write, never take a row lock, and is
+  bounded by the P134 role timeouts.
+- **Every POST / PUT / PATCH / DELETE request** keeps the
+  read-write transaction exactly as before.
+
+**What an API consumer sees: nothing.** No GET endpoint in the
+tree writes (the audit-log CSV export, the banking reads, the
+reporting/coa reads, the PDPA GET trio are all reads), so every
+correct consumer's behavior is byte-identical. The doctrine's
+value is the failure-loud guarantee:
+
+```bash
+# a hypothetical future bug — a view that writes inside a GET
+# handler — now fails at the DB level, never silently:
+curl -s "$API/api/v1/$ORG/invoicing/documents/$DOC_ID/pdf/" \
+  -H "Authorization: Bearer $TOKEN"
+# 200 — the PDF GET renders inside the provably read-only,
+# time-bounded transaction (the audit's named exhibit)
+```
+
+The refusal class a future GET-shaped write would surface is the
+PostgreSQL typed `25006 read_only_sql_transaction` error — the
+same class the doctrine's own suite pins
+(`tests/security/test_read_only_transaction_doctrine_p144.py`:
+the GET/POST read-only pair, the GET-shaped write's DB refusal,
+the POST write-completes pin, the auxiliary branches, and the
+static four-call-site source gate).

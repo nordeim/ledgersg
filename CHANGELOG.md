@@ -6,6 +6,85 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P144] — 2026-12-09 — The Read-Only-Transaction Doctrine for Safe-Method Requests (audit 1's F-05 deeper half — the register's head; the PDF route's named closure; CODE-ONLY, NO schema change, v1.2.35 holds, the census UNCHANGED at 39/129/34)
+
+The P143 plan's §4 register row 1 — the read-only-transaction
+doctrine the audit's deeper half prescribes ("render PDFs in a
+read-only view using SET with a short-lived transaction"; P134
+closed the executable timeouts half). Backend 2515 → **2522** (+7
+the doctrine suite `tests/security/test_read_only_transaction_
+doctrine_p144.py`); web 1005 + e2e 85 UNCHANGED:
+
+- **The doctrine** — every safe-method HTTP request (GET / HEAD /
+  OPTIONS) now runs inside a `SET TRANSACTION READ ONLY`
+  transaction at the `TenantContextMiddleware`'s C-03
+  request-spanning seam: the FIRST statement inside each of the
+  middleware's FOUR transaction sites (the unauthenticated
+  org-scoped branch, the authenticated non-org-scoped branch, the
+  no-org-id branch, the main org-scoped branch) marks the
+  transaction read-only for safe methods. A GET can never write,
+  never take a row lock, and is bounded by the P134 role timeouts
+  (`statement_timeout` 30s + `idle_in_transaction_session_timeout`
+  60s on `ledgersg_app`); write methods (POST / PUT / PATCH /
+  DELETE) keep the read-write shape unchanged.
+- **The PDF route** — the audit's named surface, a GET — is the
+  doctrine's exhibit A: the read-gather + the template render +
+  the WeasyPrint `write_pdf` all execute inside a provably
+  read-only, time-bounded transaction (no PDF-route code changes:
+  the doctrine closes the class at the middleware seam).
+- **The doctrine's suite** (7 tests): the GET/POST read-only pair
+  (the transaction's own `current_setting('transaction_read_only')`
+  probe read from inside the middleware's get_response — `on` for
+  GET, `off` for POST), the GET-shaped write's typed **25006
+  read_only_sql_transaction** DB refusal (a `CREATE TEMP TABLE`
+  attempt inside a GET request's transaction — the live-probe
+  class, reproduced through the middleware), the POST
+  write-completes pin (an ORM write inside a POST request
+  succeeds — the write path is provably intact), the two
+  auxiliary branches (the NULL-RLS unauthenticated GET + the
+  non-org-scoped authenticated GET — the doctrine is uniform
+  across every transaction the middleware opens), and the static
+  four-call-site source gate (the byte-pin pattern — a fifth
+  transaction site appearing without the branch, or one of the
+  four dropping it, goes RED).
+- **The live-probe design ground** (PG-17, probed before the
+  design): `SET TRANSACTION READ ONLY` honors first-statement
+  placement (a write is refused with "cannot execute CREATE TABLE
+  in a read-only transaction"); `SET LOCAL` still lands inside a
+  read-only transaction (the RLS GUC pair keeps working); inside
+  a SAVEPOINT the read-only attribute scopes to the subtransaction
+  only — the pytest shape: the middleware's atomic nests as a
+  savepoint inside the TestCase transaction, so the doctrine
+  reproduces faithfully under test while the outer test
+  transaction stays read-write.
+- **The write-shape census** (the doctrine's blast radius,
+  validated at HEAD): no GET view in the tree writes — the
+  audit-log CSV export is a read by its own doctrine
+  (audit_log.py:142), the banking suggest-matches GET, the
+  reporting/coa reads, and the PDPA GET trio are all reads; the
+  auth namespace is not org-scoped and never opens a middleware
+  transaction. The full 2522-test suite is the systematic
+  backstop — and ZERO existing tests moved: the census found no
+  GET-writing surface.
+- **The verification matrix**: pytest **2522 ×2** (the +7 doctrine
+  file; zero existing-test movement) · vitest **1005/1005** ·
+  e2e:full **85/85 ×2** (the live GET-shaped journeys ride the
+  read-only transaction unchanged) · tsc 0 · eslint 0/0 · ruff 0 ·
+  mypy **683 = 683 ZERO growth** (the helper's cursor annotation
+  fixed at the source) · rls_smoke **13/13 as ledgersg_app** (the
+  GET-shaped probe steps ride the read-only transaction) · the
+  Docker static gates (the doctrine is code-level — the contained
+  backend carries it) · the env sweep zero drift (no new knobs) ·
+  the mobile-nav probe (the verdict #106 re-run) · the schema
+  v1.2.35 header/census pins UNCHANGED.
+
+Plan: `docs/REMEDIATION_PLAN_2026-12-09_P144.md` · Session:
+`docs/session_298.md` · Register forward: audit 1's I-03
+cash-discount half (the product decision + the schema rung) · the
+H-01 live half (the standing no-daemon/no-credentials constraint)
+· the long-term register (the live Docker build proof, the IRAS
+API filing).
+
 ## [P143] — 2026-12-09 — The Two Registered E2E Journeys (the passkey passwordless e2e journey — the register's head + the forced-reset e2e journey — the P141-registered dedicated-pair + corpus-minted shape; posture-only, NO schema change, v1.2.35 holds, the census UNCHANGED at 39/129/34)
 
 The P142 plan's §4 register rows 1 + 5, both executed: the two e2e

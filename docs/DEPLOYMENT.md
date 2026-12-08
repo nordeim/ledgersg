@@ -27,9 +27,39 @@ restore; `e2e/forced-reset.spec.ts`: the corpus-hit FIRST login completes
 escalation copy → the forgot-password cure (the log-channel token → the
 confirm → the new-password login) — the P141 semantics proven
 end-to-end through the real corpus screen); e2e 83 → **85** (15 always +
-70 backend-gated); the matrix: backend **2515 ×2 UNCHANGED** (the
-posture-only proof) · vitest **1005/1005** · e2e:full **85/85** · ruff 0
-· mypy 683≤823 (ZERO growth) · mobile-nav 17/17 (the verdict #105).
+70 backend-gated).
+
+**This revision (2026-12-09, session 298 / P144)** carries the
+READ-ONLY-TRANSACTION DOCTRINE for safe-method requests (audit 1's
+F-05 deeper half — the PDF route's named closure; CODE-ONLY, the
+schema rung v1.2.35 holds, the census UNCHANGED at 39/129/34):
+every GET / HEAD / OPTIONS request now runs inside a `SET TRANSACTION
+READ ONLY` transaction at the TenantContextMiddleware's C-03
+request-spanning seam — the first statement inside each of the
+middleware's four transaction sites (the unauthenticated org-scoped
+branch, the authenticated non-org-scoped branch, the no-org-id
+branch, the main org-scoped branch) marks the transaction read-only
+for safe methods: a GET can never write, never take a row lock, and
+is bounded by the P134 role timeouts (`statement_timeout` 30s +
+`idle_in_transaction_session_timeout` 60s on `ledgersg_app`);
+write methods (POST / PUT / PATCH / DELETE) keep the read-write shape
+unchanged. The PDF route — the audit's named surface, a GET — is the
+doctrine's exhibit A: reads + the WeasyPrint render inside a provably
+read-only, time-bounded transaction. The doctrine applies IDENTICALLY
+in the contained Docker stack (the middleware code is the same in the
+container) and in the rls_smoke app-role serving path: the GET-shaped
+probe steps ride the read-only transaction, the POST-shaped ones keep
+read-write. The matrix: backend **2522 ×2** (+7 the doctrine suite,
+zero existing tests moved — the write-shape census's proof) · vitest
+**1005/1005** · e2e:full **85/85** · ruff 0 · mypy 683≤823 (ZERO
+growth) · mobile-nav 17/17 (the verdict #106).
+
+The prior revision (2026-12-09, session 296 / P143) carried the two
+registered e2e journeys (the passkey passwordless journey + the
+forced-reset journey); the matrix was: backend **2515 ×2 UNCHANGED**
+(the posture-only proof) · vitest **1005/1005** · e2e:full **85/85** ·
+ruff 0 · mypy 683≤823 (ZERO growth) · mobile-nav 17/17 (the verdict
+#105).
 
 **This revision (2026-12-09, session 294 / P142)** carries the passkey
 PASSWORDLESS login (the register's head) + the WebAuthn login-path
@@ -1016,7 +1046,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-09 P143): 2515 passed, 0 failed, 0 skipped (the posture-only proof — P143 added ZERO backend tests by design)
+# expected (post-2026-12-09 P144): 2522 passed, 0 failed, 0 skipped (+7 the P144 read-only-transaction doctrine suite; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip

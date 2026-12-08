@@ -1,8 +1,19 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.76.0
-> **Last Updated**: 2026-12-04
+> **Version**: 3.77.0
+> **Last Updated**: 2026-12-09
+> **P144 note**: the read-only-transaction doctrine for safe-method
+> requests (audit 1's F-05 deeper half — the PDF route's named closure;
+> CODE-ONLY, the schema rung v1.2.35 HOLDS, the census UNCHANGED at
+> 39/129/34): every GET/HEAD/OPTIONS request now runs inside a SET
+> TRANSACTION READ ONLY transaction at the TenantContextMiddleware's
+> C-03 request-spanning seam — the first statement inside each of the
+> middleware's four transaction sites marks the transaction read-only
+> for safe methods (a GET can never write, never take a row lock, and
+> is bounded by the P134 role timeouts; write methods keep the
+> read-write shape). +7 backend tests → 2522; vitest 1005 + e2e 85
+> UNCHANGED.
 > **P89 note**: the email-token invitations pass (the P87 invite model's
 > registered boundary, closed) + the N+1 perf batch (the P87 sweep's
 > registered notes): schema §20 (v1.2.5) — core.email_invitation
@@ -549,7 +560,7 @@
 ### Key Metrics (P57, 2026-11-30)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **3,605 Tests Passing** | 2515 Backend + 1005 Frontend unit + 85 e2e (15 always + 70 backend-gated; 85/85 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
+| **Test Coverage** | **3,612 Tests Passing** | 2522 Backend + 1005 Frontend unit + 85 e2e (15 always + 70 backend-gated; 85/85 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 33 Tables + 1 View (+2 public token tables), Row-Level Security Enforced |

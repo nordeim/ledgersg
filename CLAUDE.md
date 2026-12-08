@@ -1,9 +1,39 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.139.0
+> **Version**: 2.140.0
 > **Last Updated**: 2026-12-09
-> **Status**: P143 Remediated 🟢 (the P143 headline — THE TWO REGISTERED
+> **Status**: P144 Remediated 🟢 (the P144 headline — THE READ-ONLY-
+> TRANSACTION DOCTRINE for safe-method requests [audit 1's F-05 deeper
+> half — the register's head, the PDF route's named closure; CODE-ONLY,
+> NO schema change — v1.2.35 holds, the census UNCHANGED at 39/129/34;
+> backend 2515 → **2522** (+7 the doctrine suite
+> `tests/security/test_read_only_transaction_doctrine_p144.py`), web
+> 1005 + e2e 85 UNCHANGED: every safe-method HTTP request (GET / HEAD /
+> OPTIONS) now runs inside a SET TRANSACTION READ ONLY transaction at
+> the middleware's C-03 request-spanning seam — the FIRST statement
+> inside each of the middleware's FOUR transaction sites (the
+> unauthenticated org-scoped branch, the authenticated non-org-scoped
+> branch, the no-org-id branch, the main org-scoped branch) marks the
+> transaction read-only for safe methods: a GET can never write, never
+> take a row lock, and is bounded by the P134 role timeouts
+> (statement_timeout 30s + idle_in_transaction_session_timeout 60s);
+> write methods (POST / PUT / PATCH / DELETE) keep the read-write shape
+> unchanged; the PDF route — the audit's named surface, a GET — is the
+> doctrine's exhibit A: reads + the WeasyPrint render inside a provably
+> read-only, time-bounded transaction; the doctrine's suite: the GET/POST
+> read-only pair (the transaction's own `current_setting` probe from
+> inside the middleware's get_response), the GET-shaped write's typed
+> **25006 read_only_sql_transaction** DB refusal (the live-probe class),
+> the POST write-completes pin, the two auxiliary branches, and the
+> static four-call-site source gate; the live PG-17 probes pinned the
+> mechanics: SET TRANSACTION READ ONLY honors first-statement placement,
+> SET LOCAL still lands inside a read-only transaction (the RLS GUC pair
+> keeps working), and inside a SAVEPOINT the read-only attribute scopes
+> to the subtransaction (the pytest shape — the doctrine reproduces
+> faithfully under test); the write-shape census: no GET view in the tree
+> writes — the full 2522-test suite is the systematic backstop, and ZERO
+> existing tests moved]). Prior — the P143 headline — THE TWO REGISTERED
 > E2E JOURNEYS [posture-only — NO schema change, v1.2.35 holds, the
 > census UNCHANGED at 39/129/34; backend 2515 + web 1005 UNCHANGED
 > (the posture-only proof — zero production-code changes), e2e 83 →
@@ -780,7 +810,13 @@ M-02's real cut +
 > redis + api + celery + beat — a fully-contained backend environment
 > an agent can drive with or without the frontend web app (frontend
 > apps/web deliberately excluded; run it natively per DEPLOYMENT §9).
-> The orchestrator is at v2.8.0 (P141 repaired the contained stack's
+> The orchestrator is at v2.8.0 (the P144 session re-reviewed the
+> four deployment files against the P93-P141 posture — intact, the
+> 66 docker-named static gates green, no new defect, and the P144
+> read-only-transaction doctrine rides the contained backend
+> code-level: every GET an agent drives against the published API
+> executes inside a SET TRANSACTION READ ONLY transaction exactly
+> as on the bare-metal path; P141 repaired the contained stack's
 > fail-closed census cluster — the initdb EXPECTED pair + the health
 > check's constants + their pins sat TWO RUNGS STALE at 37/123 while the
 > live census sat at 39/129 since the P139 rung: a fresh container

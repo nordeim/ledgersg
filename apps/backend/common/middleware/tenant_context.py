@@ -20,6 +20,7 @@ import uuid
 
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
+from django.db.backends.utils import CursorWrapper
 from django.http import HttpRequest, HttpResponse, JsonResponse
 
 User = get_user_model()
@@ -30,6 +31,20 @@ logger = logging.getLogger(__name__)
 _current_org_id: contextvars.ContextVar[uuid.UUID | None] = contextvars.ContextVar(
     "current_org_id", default=None
 )
+
+
+# P144 (audit 1's F-05 deeper half): the READ-ONLY-TRANSACTION doctrine.
+# The safe HTTP methods cannot carry write semantics under DRF (a HEAD
+# mirrors its GET; OPTIONS is the metadata preflight) — every
+# request-spanning transaction this middleware opens for them is
+# marked SET TRANSACTION READ ONLY as the transaction's FIRST
+# statement: a GET can never write, never take a row lock, and is
+# bounded by the P134 role timeouts. Write methods (POST / PUT /
+# PATCH / DELETE) keep the read-write shape unchanged. The PDF
+# route — the audit's named surface, a GET — is the doctrine's
+# exhibit A: reads + the WeasyPrint render inside a provably
+# read-only, time-bounded transaction.
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 def get_current_org_id() -> uuid.UUID | None:
@@ -43,6 +58,22 @@ class TenantContextMiddleware:
 
     Must be placed AFTER AuthenticationMiddleware in MIDDLEWARE list.
     """
+
+    def _mark_read_only_if_safe(
+        self, cursor: CursorWrapper, request: HttpRequest
+    ) -> None:
+        """P144: mark the transaction READ ONLY for safe methods.
+
+        Must be the FIRST statement inside the atomic block —
+        PostgreSQL requires SET TRANSACTION to precede the
+        transaction's first query (the live-probe-validated shape;
+        SET LOCAL — the RLS GUC pair — still lands inside a
+        read-only transaction, and under a nested savepoint the
+        read-only attribute scopes to the subtransaction only, so
+        the doctrine reproduces faithfully under pytest).
+        """
+        if request.method in _SAFE_METHODS:
+            cursor.execute("SET TRANSACTION READ ONLY")
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -74,6 +105,7 @@ class TenantContextMiddleware:
             try:
                 with transaction.atomic():
                     with connection.cursor() as cursor:
+                        self._mark_read_only_if_safe(cursor, request)
                         cursor.execute("SET LOCAL app.current_org_id = ''")
                         cursor.execute("SET LOCAL app.current_user_id = ''")
                         logger.debug("RLS context set to NULL for unauthenticated request")
@@ -100,6 +132,7 @@ class TenantContextMiddleware:
             # context — the same C-03 transaction doctrine as below.
             with transaction.atomic():
                 with connection.cursor() as cursor:
+                    self._mark_read_only_if_safe(cursor, request)
                     cursor.execute(
                         "SET LOCAL app.current_user_id = %s",
                         [str(user.id)],
@@ -116,6 +149,7 @@ class TenantContextMiddleware:
             logger.warning(f"No org_id extracted from {request.path}")
             with transaction.atomic():
                 with connection.cursor() as cursor:
+                    self._mark_read_only_if_safe(cursor, request)
                     cursor.execute(
                         "SET LOCAL app.current_user_id = %s",
                         [str(user.id)],
@@ -138,6 +172,7 @@ class TenantContextMiddleware:
                 # policies (P95/A04) require it at the membership read
                 # below (the cache-miss path queries user_organisation).
                 with connection.cursor() as cursor:
+                    self._mark_read_only_if_safe(cursor, request)
                     cursor.execute(
                         "SET LOCAL app.current_user_id = %s",
                         [str(user.id)],

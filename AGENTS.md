@@ -2,9 +2,52 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-09 — P143 remediated; see the sprint-patterns
+Current Status (2026-12-09 — P144 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P143 was THE TWO REGISTERED E2E JOURNEYS
+table for the live numbers. P144 was THE READ-ONLY-TRANSACTION DOCTRINE
+FOR SAFE-METHOD REQUESTS [audit 1's F-05 deeper half — the register's
+head, the PDF route's named closure; CODE-ONLY, NO schema change —
+v1.2.35 holds, the census UNCHANGED at 39 objects / 129 policies /
+34 covered tables; backend 2515 → 2522 (+7 the doctrine suite
+tests/security/test_read_only_transaction_doctrine_p144.py), web 1005
++ e2e 85 UNCHANGED: every safe-method HTTP request (GET / HEAD /
+OPTIONS) now runs inside a SET TRANSACTION READ ONLY transaction at
+the TenantContextMiddleware's C-03 request-spanning seam — the FIRST
+statement inside each of the middleware's FOUR transaction sites
+(the unauthenticated org-scoped branch, the authenticated
+non-org-scoped branch, the no-org-id branch, the main org-scoped
+branch) marks the transaction read-only for safe methods: a GET can
+never write, never take a row lock, and is bounded by the P134 role
+timeouts (statement_timeout 30s + idle_in_transaction_session_timeout
+60s on ledgersg_app); write methods (POST / PUT / PATCH / DELETE)
+keep the read-write shape unchanged; the PDF route — the audit's
+named surface, a GET — is the doctrine's exhibit A: the read-gather
++ the template render + the WeasyPrint write_pdf all execute inside
+a provably read-only, time-bounded transaction (no PDF-route code
+changes — the doctrine closes the class at the middleware seam, the
+audit's own fix text: "render PDFs in a read-only view using SET with
+a short-lived transaction"); the doctrine's suite: the GET/POST
+read-only pair (the transaction's own current_setting probe read
+from inside the middleware's get_response), the GET-shaped write's
+typed 25006 read_only_sql_transaction DB refusal (the live-probe
+class reproduced through the middleware), the POST write-completes
+pin, the two auxiliary branches (the NULL-RLS unauthenticated GET +
+the non-org-scoped authenticated GET — the doctrine is uniform
+across every transaction the middleware opens), and the static
+four-call-site source gate (the byte-pin pattern); the live PG-17
+probes pinned the design ground: SET TRANSACTION READ ONLY honors
+first-statement placement, SET LOCAL still lands inside a read-only
+transaction (the RLS GUC pair keeps working), and inside a SAVEPOINT
+the read-only attribute scopes to the subtransaction only (the
+pytest shape — the doctrine reproduces faithfully under test while
+the outer test transaction stays read-write); the write-shape
+census validated at HEAD: no GET view in the tree writes (the
+audit-log CSV export is a read by its own doctrine — audit_log.py:142;
+the banking suggest-matches GET, the reporting/coa reads, the PDPA
+GET trio are all reads; the auth namespace is not org-scoped and
+never opens a middleware transaction) — the full 2522-test suite is
+the systematic backstop and ZERO existing tests moved: the census
+found no GET-writing surface]. P143 was THE TWO REGISTERED E2E JOURNEYS
 [the P142 plan's §4 register rows 1 + 5, posture-only — NO schema
 change, v1.2.35 holds, the census UNCHANGED at 39/129/34: THE PASSKEY
 PASSWORDLESS E2E JOURNEY — the register's head, the
@@ -791,7 +834,7 @@ sprint, no TailwindCSS v4 bug.
 
 **The contained backend stack (the alternative deployment, P93-P98 +
 P104's completion + P106's cloud pair + P110's reliability batch +
-P141's container-cluster repair — the census pair 37/123 → 39/129 across 02-test-db.sh + check_docker_health.py + the p98/p104/p106 pins + the new cross-cluster coherence gate (a fresh container first-boot of the current schema would have ABORTED on a correctly-loaded database); P128's orchestrator repair — v2.8.0, the six truncated colour codes (P130 re-reviewed the four deployment files against the P93–P129 posture: intact, 58/58 static gates)
+P141's container-cluster repair — the census pair 37/123 → 39/129 across 02-test-db.sh + check_docker_health.py + the p98/p104/p106 pins + the new cross-cluster coherence gate (a fresh container first-boot of the current schema would have ABORTED on a correctly-loaded database); P128's orchestrator repair — v2.8.0, the six truncated colour codes (the P144 session re-reviewed the four deployment files against the P93-P141 posture: intact, the 66 docker-named static gates green, no new defect — and the P144 read-only-transaction doctrine rides the contained backend code-level: every GET an agent drives against the published API executes inside a SET TRANSACTION READ ONLY transaction exactly as on the bare-metal path; P130's own re-review: intact, 58/58 static gates)
 restored so log output renders cleanly; P129 re-reviewed the four
 deployment files — compose, 02-test-db, the orchestrator, the health
 check — against the P93-P128 posture: intact, byte-verified, all 58
