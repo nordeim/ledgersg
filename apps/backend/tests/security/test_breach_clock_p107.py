@@ -186,11 +186,13 @@ class TestTheClockColumns:
         # reverse-charge attribution). P121 in-step: v1.2.21 -> v1.2.22 (the
         # period-lock DB trigger).
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
-        assert header and header.group(1) == "1.2.26", (
-            "the header must carry the changelog's latest version (v1.2.23)"
+        # P131 in-step: v1.2.26 -> v1.2.27 (the rate bands + the
+        # override seam + the audit-coverage rung).
+        assert header and header.group(1) == "1.2.27", (
+            "the header must carry the changelog's latest version (v1.2.27)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
-        assert "v1.2.26" in changelog_head, "the changelog's newest row must be v1.2.24"
+        assert "v1.2.27" in changelog_head, "the changelog's newest row must be v1.2.27"
 
     def test_no_table_or_policy_changed_35_117(self):
         """The clock is two columns on an existing table — the fresh-load

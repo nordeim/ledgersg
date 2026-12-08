@@ -2,9 +2,34 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-08 — P130 remediated; see the sprint-patterns
+Current Status (2026-12-08 — P131 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P130 was THE PDPA HARD-ERASE PAYMENTS
+table for the live numbers. P131 was THE HISTORICAL RATE BANDS + THE
+PERIOD-LOCK OVERRIDE AUDIT SEAM + THE AUDIT-COVERAGE BANKING/INVOICING
+RUNG [the P130 forward register's first legs, all riding the ONE
+schema rung v1.2.27 — audit 1's F-06: the six missing positive-rate
+codes' 8%/7% historical bands (DS, IM, TX-E, BL, RS, TX-RE — every
+row mirroring its code's current-row semantics, the P120 residual
+posture for RS included) + the guarded idempotent rung (the P109
+WHERE NOT EXISTS anti-join) + the parity gate extending the P123
+catalogue — a back-dated document on ANY positive-rate code now
+resolves its historical rate; audit 2's M-03: the override is now an
+ATTRIBUTED, EVIDENCED path — the ticket GUC gate (an override without
+a non-empty ledgersg.period_lock_override_ticket is REFUSED
+fail-closed; the operator contract is the GUC pair) + the
+audit.period_lock_override_evidence() AFTER-trigger pair emitting the
+dedicated PERIOD_LOCK_OVERRIDE row per override write (org-anchored
+on the journal entry via the whitelist's new ('journal','entry')
+entry; the vocabulary word via the P101c re-ADD; the NULL-safe IS
+DISTINCT FROM guard — the live catch: a bare <> 'on' comparison is
+NULL when the GUC is unset and fell through, emitting a bogus row on
+every ordinary journal write, caught by this sprint's own full-suite
+run); audit 2's M-01's first ladder rung: the four banking/invoicing
+audit triggers (bank_account, bank_transaction, payment_allocation,
+document_attachment) extend the DB audit coverage 14 -> 18 tables;
++58 backend tests -> 2192, web 932 + e2e 81 unchanged; schema
+v1.2.27 — 35/117 UNCHANGED (seed DML + triggers + one CHECK re-ADD +
+one function CREATE + the whitelist CREATE OR REPLACE)]. Prior — P130 was THE PDPA HARD-ERASE PAYMENTS
 PRE-CHECK + THE TAX-POINT FILED-PERIOD TYPED WARNING + THE RATE-LIMIT
 PROXY FAIL-CLOSED [the P129 forward register's first two legs + the
 audit-2 rider — audit 1's F-04: the payments pre-check in

@@ -6,7 +6,35 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-08, session 273 / P130)** carries the PDPA
+**This revision (2026-12-08, session 274 / P131)** carries the
+historical rate bands + the period-lock override audit seam + the
+audit-coverage banking/invoicing rung (the P130 forward register's
+first legs, all riding the ONE schema rung v1.2.27 — see §13's newest
+rung): audit 1's F-06 — every positive-rate system code (DS, IM,
+TX-E, BL, RS, TX-RE — the six that carried no history) now carries
+the 8% band (2023) and the 7% band (2007–2022), each row mirroring
+its code's current-row semantics (the IO/claim/RC flags, the F5 boxes,
+the P120 residual posture for RS), plus the guarded idempotent §13
+rung — a back-dated document on ANY positive-rate code now resolves
+a rate row in force on its document date (the P123 parity gate's
+extension pins the census); audit 2's M-03 — the period-lock override
+is now an ATTRIBUTED, EVIDENCED path: the operator contract is the
+GUC PAIR (`SET ledgersg.period_lock_override = 'on'; SET
+ledgersg.period_lock_override_ticket = '<ticket>'` — an override
+without a ticket is REFUSED fail-closed), and every write landing
+under the override emits a dedicated `PERIOD_LOCK_OVERRIDE`
+audit.event_log row (org-anchored on the journal entry, the ticket +
+the write facts in new_data) through the SECURITY DEFINER writer;
+audit 2's M-01's first ladder rung — the four banking/invoicing
+audit triggers (bank_account, bank_transaction, payment_allocation,
+document_attachment) extend the DB audit coverage 14 → 18 tables;
++58 backend tests → 2192, web 932 + e2e 81 unchanged; schema
+v1.2.27 (seed DML + triggers + one CHECK re-ADD + one function CREATE
++ the whitelist CREATE OR REPLACE — 35 domain objects / 117 policies
+UNCHANGED); the matrix: backend **2192 ×2** · vitest **932/932** ·
+e2e:full **81/81 ×2** · rls_smoke 13/13 · ruff 0 · mypy 682≤823 ·
+mobile-nav 17/17 (the EIGHTY-EIGHTH consecutive verdict).
+**The prior revision (2026-12-08, session 273 / P130)** carries the PDPA
 hard-erase payments pre-check + the tax-point filed-period typed
 warning + the rate-limit proxy fail-closed (the P129 forward register's
 first two legs + the audit-2 rider): audit 1's F-04 — a payment still
@@ -661,7 +689,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-08 P130): 2134 passed, 0 failed, 0 skipped
+# expected (post-2026-12-08 P130): 2192 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1586,7 +1614,42 @@ Django's default SMTP backend with no host. Configure an SMTP relay via
 (extend `config/settings/production.py` when you wire them) — or leave
 email tasks unwired and rely on the UI/Peppol channels.
 
-### Optional: the Docker route (the contained backend stack — P93–P98 + P104 + P106's cloud pair)
+### 12.5 The period-lock override (maintenance corrections — P131/M-03)
+
+The §11f DB trigger refuses every write that would re-base the ledger
+inside a FILED/AMENDED GST period (the storage backstop behind the
+service guard). The documented operator path for a legitimate
+correction (a voluntary-disclosure re-post, an onboarding back-fill)
+is the **override GUC pair** — a session-level setting the application
+layer NEVER sets:
+
+```sql
+-- as the maintenance role (psql), inside ONE session:
+SET ledgersg.period_lock_override = 'on';
+SET ledgersg.period_lock_override_ticket = '<your ticket reference>';
+-- ...the correction writes (every one is recorded, see below)...
+SET ledgersg.period_lock_override = 'off';
+RESET ledgersg.period_lock_override_ticket;
+```
+
+Two hard rules (schema v1.2.27, audit 2's M-03):
+
+1. **The ticket is REQUIRED** — an override session without a
+   non-empty `ledgersg.period_lock_override_ticket` is REFUSED
+   (`GST-locked: the period-lock override requires a ticket reference`).
+   An unattributable override never reaches the ledger: use the
+   ticket/case reference for the correction (an IRAS VDP case number,
+   a support ticket, an onboarding task id).
+2. **Every override write is RECORDED** — each journal row written
+   under the override lands a dedicated `PERIOD_LOCK_OVERRIDE` row in
+   the audit trail (org-anchored, the ticket + the write facts in
+   `new_data`), visible org-scoped in the audit-log API/UI. The
+   evidence is atomic with the write — a rolled-back correction leaves
+   no evidence rows, a committed one leaves its full record. The
+   override does NOT lift the P95 header freeze (journal headers stay
+   immutable — corrections go through reversal entries, not re-dating).
+
+## Optional: the Docker route (the contained backend stack — P93–P98 + P104 + P106's cloud pair)
 
 `apps/backend/Dockerfile` + `apps/backend/docker-compose.yml` +
 `apps/backend/backend_api_service_docker.sh` ship the CONTAINED backend
@@ -2046,6 +2109,46 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              code ship together], generate_f5's IGDS gate, the F7
 #              request path + the F8 final-return path + their
 #              disclosure blocks)
+#   v1.2.26  → apply v1.2.27 (P131 — the historical rate bands +
+#              the period-lock override seam + the audit-coverage
+#              banking/invoicing rung [audit 1's F-06 + audit 2's
+#              M-03 + M-01's first ladder rung]: the six missing
+#              positive-rate codes' historical bands [DS, IM, TX-E,
+#              BL, RS, TX-RE — the 8% era 2023-01-01→2023-12-31 and
+#              the 7% era 2007-07-01→2022-12-31, every row mirroring
+#              its code's current-row semantics, through the guarded
+#              INSERT…SELECT WHERE NOT EXISTS rung — the P109
+#              idempotence pattern, a re-run is a no-op] land in BOTH
+#              databases [a back-dated document on any positive-rate
+#              code now resolves its historical rate — the P123
+#              parity gate's extension pins the 16-band census];
+#              the override's ticket gate + evidence pair:
+#              core.enforce_gst_period_lock's override branch
+#              requires the non-empty
+#              ledgersg.period_lock_override_ticket GUC [an
+#              unattributable override is refused fail-closed — the
+#              operator contract is now the GUC PAIR], and the new
+#              audit.period_lock_override_evidence() AFTER-trigger
+#              pair on journal.line/journal.entry emits a dedicated
+#              PERIOD_LOCK_OVERRIDE audit row for every override
+#              write [org-anchored on the journal entry via
+#              append_event's newly-whitelisted ('journal','entry');
+#              the event_log action vocabulary gains the word via the
+#              P101c double-name drop-list re-ADD; the NULL-safe IS
+#              DISTINCT FROM guard — a bare <> 'on' comparison is NULL
+#              when the GUC is unset and fell through, emitting a
+#              bogus row on every ordinary journal write, caught live
+#              by this sprint's own test matrix]; the four
+#              banking/invoicing audit triggers [trg_audit_
+#              bank_account / bank_transaction / payment_allocation /
+#              document_attachment — DROP+CREATE, the P126 pattern]
+#              extend the DB audit coverage 14 → 18 tables; NO new
+#              tables, NO new policies [35/117 unchanged — seed DML +
+#              triggers + one CHECK re-ADD + one function CREATE +
+#              the whitelist CREATE OR REPLACE]; the gates:
+#              tests/gst/test_historical_rate_bands_p131.py +
+#              tests/security/test_period_lock_override_seam_p131.py
+#              + tests/audit/test_trigger_coverage_p131.py)
 #   v1.2.25  → apply v1.2.26 (P126 — the audit-coverage extension
 #              [audit 1's M-03]: the six audit triggers [coa.account,
 #              gst.tax_code, core.fiscal_year, core.fiscal_period,

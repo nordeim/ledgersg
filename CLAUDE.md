@@ -1,11 +1,38 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.127.0
+> **Version**: 2.128.0
 > **Last Updated**: 2026-12-08
-> **Status**: P130 Remediated 🟢 (the P130 headline — THE PDPA HARD-ERASE
-PAYMENTS PRE-CHECK + THE TAX-POINT FILED-PERIOD TYPED WARNING + THE
-RATE-LIMIT PROXY FAIL-CLOSED [the P129 forward register's first two
+> **Status**: P131 Remediated 🟢 (the P131 headline — THE HISTORICAL RATE
+BANDS + THE PERIOD-LOCK OVERRIDE AUDIT SEAM + THE AUDIT-COVERAGE
+BANKING/INVOICING RUNG [the P130 forward register's first legs, all
+riding the ONE schema rung v1.2.27: audit 1's F-06 — every
+positive-rate system code (the six that carried no history: DS, IM,
+TX-E, BL, RS, TX-RE) now carries the 8% band (2023) and the 7% band
+(2007–2022), each row mirroring its code's current-row semantics,
+plus the guarded idempotent §13 rung — a back-dated document on ANY
+positive-rate code now resolves a rate row in force on its document
+date, pinned by the P123 parity gate's extension [the 16-band
+census]; audit 2's M-03 — the period-lock override is now an
+ATTRIBUTED, EVIDENCED path: the ticket GUC gate
+(ledgersg.period_lock_override_ticket — an override without a
+non-empty ticket is REFUSED fail-closed; the operator contract is the
+GUC pair) + the audit.period_lock_override_evidence() AFTER-trigger
+pair emitting the dedicated PERIOD_LOCK_OVERRIDE audit row per
+override write, org-anchored on the journal entry through
+append_event's newly-whitelisted ('journal','entry'), the vocabulary
+word via the P101c re-ADD, the NULL-safe IS DISTINCT FROM guard (the
+live catch — the bare <> 'on' comparison is NULL when the GUC is
+unset and fell through, emitting a bogus row on every ordinary
+journal write); audit 2's M-01's first ladder rung — the four
+banking/invoicing audit triggers [bank_account, bank_transaction,
+payment_allocation, document_attachment] extend the DB audit coverage
+14 → 18 tables; +58 backend tests → 2192, web 932 + e2e 81 unchanged;
+schema v1.2.27 — 35/117 UNCHANGED [seed DML + triggers + one CHECK
+re-ADD + one function CREATE + the whitelist CREATE OR REPLACE]).
+Prior — the P130 headline — THE PDPA HARD-ERASE PAYMENTS PRE-CHECK +
+THE TAX-POINT FILED-PERIOD TYPED WARNING + THE RATE-LIMIT PROXY
+FAIL-CLOSED [the P129 forward register's first two
 legs + the audit-2 rider: audit 1's F-04 — a payment still referencing
 the contact (an unallocated deposit, or a payment on a contact with no
 documents) now raises the typed 409 with blocked_reason=payments + the

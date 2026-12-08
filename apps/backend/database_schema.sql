@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.26                                                      ║
+-- ║   Version:    1.2.27                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1713,7 +1713,11 @@ CREATE TABLE audit.event_log (
             -- core.app_user auth shape, the P101 precedent) and the
             -- breach-log pair on core.pdpa_breach_log's own org-bearing
             -- row (additive).
-            'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED'
+            'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED',
+            -- P131/M-03 (v1.2.27): the period-lock override evidence
+            -- word — the dedicated action the §11f override-evidence
+            -- trigger emits through audit.append_event (additive).
+            'PERIOD_LOCK_OVERRIDE'
         )),
     entity_schema       VARCHAR(30) NOT NULL,              -- 'invoicing', 'journal', 'gst', etc.
     entity_table        VARCHAR(50) NOT NULL,              -- 'document', 'entry', 'return', etc.
@@ -2695,6 +2699,43 @@ CREATE TRIGGER trg_audit_role
     AFTER INSERT OR UPDATE OR DELETE ON core.role
     FOR EACH ROW EXECUTE FUNCTION audit.log_change();
 
+-- P131 (v1.2.27, audit 2's M-01 — the first ladder rung): the four
+-- banking/invoicing tables the audit's own ladder named next. The
+-- banking domain closes here (payment was covered since the P11 era):
+-- bank_account (the reconciliation anchor — every import + statement
+-- mutation now reconstructable), bank_transaction (the imported
+-- statement rows — direct writers leave evidence now), and
+-- payment_allocation (the cash-application mutations — the
+-- allocate/unallocate movements). The invoicing remainder:
+-- document_attachment (the document's supporting files). Each rides
+-- the SAME generic SECURITY DEFINER audit.log_change() and re-adds via
+-- DROP+CREATE — the §13 ladder's re-run idempotence contract (the
+-- P119/P126 pattern). DB audit coverage: 14 → 18 tables.
+
+-- Bank accounts (the import + reconciliation anchor)
+DROP TRIGGER IF EXISTS trg_audit_bank_account ON banking.bank_account;
+CREATE TRIGGER trg_audit_bank_account
+    AFTER INSERT OR UPDATE OR DELETE ON banking.bank_account
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- Imported statement rows (the bank_transaction feed)
+DROP TRIGGER IF EXISTS trg_audit_bank_transaction ON banking.bank_transaction;
+CREATE TRIGGER trg_audit_bank_transaction
+    AFTER INSERT OR UPDATE OR DELETE ON banking.bank_transaction
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- Payment allocations (the cash-application movements)
+DROP TRIGGER IF EXISTS trg_audit_payment_allocation ON banking.payment_allocation;
+CREATE TRIGGER trg_audit_payment_allocation
+    AFTER INSERT OR UPDATE OR DELETE ON banking.payment_allocation
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- Document attachments (the invoicing remainder)
+DROP TRIGGER IF EXISTS trg_audit_document_attachment ON invoicing.document_attachment;
+CREATE TRIGGER trg_audit_document_attachment
+    AFTER INSERT OR UPDATE OR DELETE ON invoicing.document_attachment
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
 
 -- ──────────────────────────────────────────────
 -- 11c. Prevent Journal Entry Mutation Trigger
@@ -2955,6 +2996,33 @@ CREATE TRIGGER trg_document_number_immutable
 -- corrections). Every statement is idempotent (CREATE OR REPLACE +
 -- DROP TRIGGER IF EXISTS) — a v1.2.21 host re-runs this block (the
 -- §13 ladder rung in docs/DEPLOYMENT.md).
+--
+-- P131 (v1.2.27, audit 2's M-03): the override seam gained its
+-- attribution + evidence pair (the "dedicated alerting seam" the
+-- audit asked for):
+--   (1) the TICKET — ledgersg.period_lock_override_ticket, a session
+--       GUC the override session MUST set to a non-empty ticket
+--       reference; an override without a ticket is REFUSED (an
+--       unattributable override never reaches the ledger). The
+--       operator contract is the GUC PAIR:
+--         SET ledgersg.period_lock_override = 'on';
+--         SET ledgersg.period_lock_override_ticket = '<ticket>';
+--   (2) the EVIDENCE — trg_period_lock_override_evidence (AFTER
+--       INSERT OR UPDATE on journal.line + AFTER INSERT OR UPDATE OF
+--       entry_date, org_id on journal.entry — the same event set the
+--       gate covers): when the override GUC is on, every written row
+--       emits a dedicated audit.event_log row (action
+--       PERIOD_LOCK_OVERRIDE) through the SECURITY DEFINER writer
+--       audit.append_event, org-anchored on the journal entry (the
+--       live org-bearing subject — for a line its parent entry, for
+--       an entry itself; the AFTER timing makes the row visible to
+--       the org-source SELECT — the BEFORE timing would not see an
+--       INSERT's row), new_data carrying the ticket + the write
+--       facts, the actor from core.current_user_id() (NULL for a
+--       pure psql maintenance session — the honest shape). The
+--       emission is ATOMIC with the write (the same transaction —
+--       the P126 critical-emission doctrine by construction); the
+--       GUC-off path is a no-op (one current_setting read per row).
 CREATE OR REPLACE FUNCTION core.enforce_gst_period_lock()
 RETURNS trigger AS $$
 DECLARE
@@ -2964,6 +3032,16 @@ BEGIN
     -- the privileged seam (the §11e bypass pattern): the application
     -- layer never sets this GUC — only a maintenance session does
     IF current_setting('ledgersg.period_lock_override', true) = 'on' THEN
+        -- P131/M-03: the attribution gate — an override session MUST
+        -- carry a ticket reference; an unattributable override is
+        -- refused (fail-closed: legitimate correction and misuse must
+        -- be distinguishable, which requires the record to exist)
+        IF NULLIF(btrim(current_setting(
+                'ledgersg.period_lock_override_ticket', true)), '') IS NULL THEN
+            RAISE EXCEPTION
+                'GST-locked: the period-lock override requires a ticket reference — SET ledgersg.period_lock_override_ticket = ''<ticket>'' alongside the override (an unattributable override is refused; the override write is recorded in the audit trail with its ticket)'
+                USING ERRCODE = 'check_violation';
+        END IF;
         RETURN NEW;
     END IF;
 
@@ -3011,6 +3089,93 @@ CREATE TRIGGER tg_enforce_gst_period_lock
     BEFORE INSERT OR UPDATE OF entry_date, org_id ON journal.entry
     FOR EACH ROW
     EXECUTE FUNCTION core.enforce_gst_period_lock();
+
+-- P131 (v1.2.27, audit 2's M-03): the override EVIDENCE emission —
+-- fires on the same event set the gate covers, AFTER the row lands
+-- (the org-anchor SELECT must see the row). The function is a no-op
+-- when the override GUC is off.
+CREATE OR REPLACE FUNCTION audit.period_lock_override_evidence()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_ticket  text;
+    v_entry_id uuid;
+    v_org_id  uuid;
+    v_entry_date date;
+    v_moved_from date;
+BEGIN
+    -- the no-op path: the GUC is UNSET for every ordinary session, and
+    -- current_setting(..., true) returns NULL there — a bare <> 'on'
+    -- comparison is NULL (not TRUE) and falls THROUGH the guard, emitting
+    -- a bogus evidence row on every ordinary journal write. IS DISTINCT
+    -- FROM is the NULL-safe form (the P131 test matrix's own live catch).
+    IF current_setting('ledgersg.period_lock_override', true) IS DISTINCT FROM 'on' THEN
+        RETURN NULL;  -- the no-op path: no override, no evidence row
+    END IF;
+
+    v_ticket := NULLIF(btrim(current_setting(
+        'ledgersg.period_lock_override_ticket', true)), '');
+
+    IF TG_TABLE_NAME = 'line' THEN
+        -- the line has no entry_date of its own — the parent entry is
+        -- the write's org-bearing subject (and its date is the fact)
+        v_entry_id := NEW.entry_id;
+        SELECT e.org_id, e.entry_date INTO v_org_id, v_entry_date
+          FROM journal.entry e
+         WHERE e.id = NEW.entry_id;
+    ELSE
+        v_entry_id  := NEW.id;
+        v_org_id    := NEW.org_id;
+        v_entry_date := NEW.entry_date;
+        -- OLD exists only on UPDATE firings — an INSERT has no prior
+        -- row to move from (the written date IS the fact)
+        IF TG_OP = 'UPDATE' THEN
+            v_moved_from := OLD.entry_date;  -- the re-dating pair
+        ELSE
+            v_moved_from := NULL;
+        END IF;
+    END IF;
+
+    -- the dedicated row: action PERIOD_LOCK_OVERRIDE on the written
+    -- row, org-anchored on the journal entry (the live org-bearing
+    -- subject), the ticket + the write facts in new_data. The
+    -- append_event writer derives the org from the SAME entry row —
+    -- the attribution is always TRUE to a live subject.
+    PERFORM audit.append_event(
+        core.current_user_id(),
+        'PERIOD_LOCK_OVERRIDE',
+        'journal', TG_TABLE_NAME, NEW.id,
+        'journal', 'entry', v_entry_id,
+        NULL,
+        jsonb_build_object(
+            'ticket', v_ticket,
+            'table', TG_TABLE_NAME,
+            'row_id', NEW.id,
+            'entry_id', v_entry_id,
+            'entry_date', to_jsonb(v_entry_date),
+            'moved_from', to_jsonb(v_moved_from),
+            'override_guc', 'on'
+        )
+    );
+    RETURN NULL;  -- an AFTER trigger: nothing to return
+END;
+$$;
+
+COMMENT ON FUNCTION audit.period_lock_override_evidence()
+    IS 'P131/M-03: the period-lock override evidence emitter — every write that lands under the ledgersg.period_lock_override GUC emits a dedicated PERIOD_LOCK_OVERRIDE audit row (with the ticket reference) through the SECURITY DEFINER writer; a no-op when the override is off.';
+
+DROP TRIGGER IF EXISTS trg_period_lock_override_evidence ON journal.line;
+CREATE TRIGGER trg_period_lock_override_evidence
+    AFTER INSERT OR UPDATE ON journal.line
+    FOR EACH ROW
+    EXECUTE FUNCTION audit.period_lock_override_evidence();
+
+DROP TRIGGER IF EXISTS trg_period_lock_override_evidence ON journal.entry;
+CREATE TRIGGER trg_period_lock_override_evidence
+    AFTER INSERT OR UPDATE OF entry_date, org_id ON journal.entry
+    FOR EACH ROW
+    EXECUTE FUNCTION audit.period_lock_override_evidence();
 
 
 -- ============================================================================
@@ -3614,6 +3779,100 @@ INSERT INTO gst.tax_code (
      '2007-07-01', '2022-12-31',
      NULL, 5, 7,
      50);
+
+-- ── P131 (v1.2.27): the historical bands for EVERY positive-rate system
+-- code (audit 1's F-06) — the 8% era. The seed above plants the bands for
+-- SR and TX only; these two blocks complete the census for the six
+-- remaining positive-rate codes: DS, IM, TX-E, BL, RS, TX-RE. Every row
+-- mirrors its code's current-row semantics (the IO/claim/RC flags, the
+-- F5 boxes, the P120 residual posture for RS — a back-dated RC line
+-- still rides the residual pool, never claimable by code) at the
+-- historical rate: a back-dated document on ANY positive-rate code now
+-- resolves a rate row in force on its document date (the
+-- get_tax_code_by_code sibling-band rule: org rows win, else system,
+-- the latest in-force effective_from). A v1.2.26 host re-runs the
+-- guarded §13-ladder rung in the P131 block near the end of this file
+-- (the WHERE NOT EXISTS anti-join is the idempotence — the
+-- UNIQUE(org_id, code, effective_from) constraint does NOT catch
+-- duplicate system rows: NULL org_id rows are distinct).
+INSERT INTO gst.tax_code (
+    code, description, rate,
+    is_input, is_output, is_claimable, is_reverse_charge,
+    is_residual_input_tax,
+    effective_from, effective_to,
+    f5_supply_box, f5_purchase_box, f5_tax_box,
+    display_order
+) VALUES
+    ('DS',   'Deemed Supply (8%)',                             0.0800,
+     FALSE, TRUE, TRUE, FALSE, FALSE,
+     '2023-01-01', '2023-12-31',
+     1, NULL, 6,
+     15),
+    ('IM',   'Import Supply (8%)',                             0.0800,
+     TRUE, FALSE, TRUE, FALSE, FALSE,
+     '2023-01-01', '2023-12-31',
+     NULL, 5, 7,
+     52),
+    ('TX-E', 'Taxable Purchase — Input Tax Denied (8%)',       0.0800,
+     TRUE, FALSE, FALSE, FALSE, FALSE,
+     '2023-01-01', '2023-12-31',
+     NULL, NULL, NULL,
+     55),
+    ('BL',   'Blocked Input Tax (8%)',                         0.0800,
+     TRUE, FALSE, FALSE, FALSE, FALSE,
+     '2023-01-01', '2023-12-31',
+     NULL, NULL, NULL,
+     60),
+    ('RS',   'Reverse Charge (8%)',                            0.0800,
+     TRUE, FALSE, FALSE, TRUE, TRUE,
+     '2023-01-01', '2023-12-31',
+     NULL, 5, 7,
+     95),
+    ('TX-RE','Residual Input Tax (8%)',                        0.0800,
+     TRUE, FALSE, FALSE, FALSE, TRUE,
+     '2023-01-01', '2023-12-31',
+     NULL, 5, 7,
+     57);
+
+-- ── P131 (v1.2.27): the 7% era — the same six codes ──
+INSERT INTO gst.tax_code (
+    code, description, rate,
+    is_input, is_output, is_claimable, is_reverse_charge,
+    is_residual_input_tax,
+    effective_from, effective_to,
+    f5_supply_box, f5_purchase_box, f5_tax_box,
+    display_order
+) VALUES
+    ('DS',   'Deemed Supply (7%)',                             0.0700,
+     FALSE, TRUE, TRUE, FALSE, FALSE,
+     '2007-07-01', '2022-12-31',
+     1, NULL, 6,
+     15),
+    ('IM',   'Import Supply (7%)',                             0.0700,
+     TRUE, FALSE, TRUE, FALSE, FALSE,
+     '2007-07-01', '2022-12-31',
+     NULL, 5, 7,
+     52),
+    ('TX-E', 'Taxable Purchase — Input Tax Denied (7%)',       0.0700,
+     TRUE, FALSE, FALSE, FALSE, FALSE,
+     '2007-07-01', '2022-12-31',
+     NULL, NULL, NULL,
+     55),
+    ('BL',   'Blocked Input Tax (7%)',                         0.0700,
+     TRUE, FALSE, FALSE, FALSE, FALSE,
+     '2007-07-01', '2022-12-31',
+     NULL, NULL, NULL,
+     60),
+    ('RS',   'Reverse Charge (7%)',                            0.0700,
+     TRUE, FALSE, FALSE, TRUE, TRUE,
+     '2007-07-01', '2022-12-31',
+     NULL, 5, 7,
+     95),
+    ('TX-RE','Residual Input Tax (7%)',                        0.0700,
+     TRUE, FALSE, FALSE, FALSE, TRUE,
+     '2007-07-01', '2022-12-31',
+     NULL, 5, 7,
+     57);
 
 
 -- ──────────────────────────────────────────────
@@ -4924,7 +5183,15 @@ BEGIN
             -- own org-bearing row is the PDPA_BREACH_LOGGED/UPDATED
             -- emission's org source (the same live-row doctrine; the
             -- log carries org_id on its own row).
-            ('core', 'pdpa_breach_log')
+            ('core', 'pdpa_breach_log'),
+            -- P131/M-03 (v1.2.27): the journal entry — the live
+            -- org-bearing subject of the period-lock override evidence
+            -- (the §11f override-evidence trigger's org anchor: an
+            -- entry's own org_id, the same live-row doctrine; the
+            -- dedicated PERIOD_LOCK_OVERRIDE row's entity is the
+            -- written line/entry, the org always derives from the
+            -- real entry row the caller did not fabricate).
+            ('journal', 'entry')
         ) THEN
             RAISE EXCEPTION 'audit append: %.% is not an emission-whitelisted table',
                 v_src_schema, v_src_table
@@ -5199,6 +5466,82 @@ UPDATE invoicing.document_line dl
                   AND d.currency = 'SGD');
 
 
+-- ──────────────────────────────────────────────
+-- P131. The historical rate bands' existing-database upgrade path
+-- (v1.2.27 — audit 1's F-06; fresh installs get the six codes' bands
+-- inline in the §14e seed blocks above — a v1.2.26 host re-runs THIS
+-- block: the guarded INSERT's WHERE NOT EXISTS anti-join is the
+-- idempotence — the UNIQUE(org_id, code, effective_from) constraint
+-- does NOT catch duplicate system rows because NULL org_id rows are
+-- distinct in PostgreSQL, so the anti-join IS the guard).
+-- ──────────────────────────────────────────────
+
+-- the 8% era (1 Jan 2023 → 31 Dec 2023) for the six codes that
+-- previously carried no history
+INSERT INTO gst.tax_code (
+    code, description, rate,
+    is_input, is_output, is_claimable, is_reverse_charge,
+    is_residual_input_tax,
+    effective_from, effective_to,
+    f5_supply_box, f5_purchase_box, f5_tax_box,
+    display_order
+)
+SELECT v.code, v.description, v.rate,
+       v.is_input, v.is_output, v.is_claimable, v.is_reverse_charge,
+       v.is_residual,
+       v.effective_from, v.effective_to,
+       v.s_box, v.p_box, v.t_box,
+       v.display_order
+  FROM (VALUES
+    ('DS',    'Deemed Supply (8%)',                       0.0800,
+     FALSE, TRUE, TRUE, FALSE, FALSE,
+     DATE '2023-01-01', DATE '2023-12-31', 1, NULL, 6, 15),
+    ('IM',    'Import Supply (8%)',                       0.0800,
+     TRUE, FALSE, TRUE, FALSE, FALSE,
+     DATE '2023-01-01', DATE '2023-12-31', NULL, 5, 7, 52),
+    ('TX-E',  'Taxable Purchase — Input Tax Denied (8%)', 0.0800,
+     TRUE, FALSE, FALSE, FALSE, FALSE,
+     DATE '2023-01-01', DATE '2023-12-31', NULL, NULL, NULL, 55),
+    ('BL',    'Blocked Input Tax (8%)',                  0.0800,
+     TRUE, FALSE, FALSE, FALSE, FALSE,
+     DATE '2023-01-01', DATE '2023-12-31', NULL, NULL, NULL, 60),
+    ('RS',    'Reverse Charge (8%)',                     0.0800,
+     TRUE, FALSE, FALSE, TRUE, TRUE,
+     DATE '2023-01-01', DATE '2023-12-31', NULL, 5, 7, 95),
+    ('TX-RE', 'Residual Input Tax (8%)',                 0.0800,
+     TRUE, FALSE, FALSE, FALSE, TRUE,
+     DATE '2023-01-01', DATE '2023-12-31', NULL, 5, 7, 57),
+    -- the 7% era (1 Jul 2007 → 31 Dec 2022) — the same six codes
+    ('DS',    'Deemed Supply (7%)',                       0.0700,
+     FALSE, TRUE, TRUE, FALSE, FALSE,
+     DATE '2007-07-01', DATE '2022-12-31', 1, NULL, 6, 15),
+    ('IM',    'Import Supply (7%)',                       0.0700,
+     TRUE, FALSE, TRUE, FALSE, FALSE,
+     DATE '2007-07-01', DATE '2022-12-31', NULL, 5, 7, 52),
+    ('TX-E',  'Taxable Purchase — Input Tax Denied (7%)', 0.0700,
+     TRUE, FALSE, FALSE, FALSE, FALSE,
+     DATE '2007-07-01', DATE '2022-12-31', NULL, NULL, NULL, 55),
+    ('BL',    'Blocked Input Tax (7%)',                  0.0700,
+     TRUE, FALSE, FALSE, FALSE, FALSE,
+     DATE '2007-07-01', DATE '2022-12-31', NULL, NULL, NULL, 60),
+    ('RS',    'Reverse Charge (7%)',                     0.0700,
+     TRUE, FALSE, FALSE, TRUE, TRUE,
+     DATE '2007-07-01', DATE '2022-12-31', NULL, 5, 7, 95),
+    ('TX-RE', 'Residual Input Tax (7%)',                 0.0700,
+     TRUE, FALSE, FALSE, FALSE, TRUE,
+     DATE '2007-07-01', DATE '2022-12-31', NULL, 5, 7, 57)
+  ) AS v(code, description, rate,
+         is_input, is_output, is_claimable, is_reverse_charge,
+         is_residual, effective_from, effective_to,
+         s_box, p_box, t_box, display_order)
+ WHERE NOT EXISTS (
+     SELECT 1 FROM gst.tax_code t
+      WHERE t.code = v.code
+        AND t.org_id IS NULL
+        AND t.effective_from = v.effective_from
+ );
+
+
 -- ============================================================================
 -- §20  EMAIL-TOKEN INVITATIONS (v1.2.5 — P89 remediation, 2026-12-04)
 -- ============================================================================
@@ -5435,7 +5778,8 @@ ALTER TABLE audit.event_log
         'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED',
         'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE',
         'PEPPOL_ACK',
-        'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED'
+        'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED',
+        'PERIOD_LOCK_OVERRIDE'
     ));
 
 -- ============================================================================
@@ -5694,6 +6038,47 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.27 (2026-12-08) — the P131 historical-rate-bands + override-seam
+-- + audit-coverage rung (audit 1's F-06, audit 2's M-03 + M-01's first
+-- ladder rung)
+-- ---------------------------------------------------------------------------
+-- "Only ``SR`` and ``TX`` have 8 %/7 % rows. Other positive-rate codes
+-- (``BL``, ``IM``, ``DS``, ``RC``, ``TX-E``, ``TX-RE``, …) are seeded
+-- at 9 % from 2024-01-01 only … back-dated entry or migration of
+-- 2023-or-earlier transactions using those codes is impossible." The
+-- fix: the six missing codes' bands in BOTH eras (8 %: 2023; 7 %:
+-- 2007–2022), every row mirroring its code's current-row semantics
+-- (the IO/claim/RC flags, the F5 boxes, the P120 residual posture for
+-- RS), plus the §13-ladder rung (the guarded INSERT … SELECT with the
+-- WHERE NOT EXISTS anti-join — the P109 idempotence pattern). The
+-- gates: tests/gst/test_historical_rate_bands_p131.py.
+-- Audit 2's M-03: "Period-lock override GUC lacks a dedicated alerting
+-- seam … operator override … with no described alert/approval/audit
+-- row … legitimate correction indistinguishable from misuse without
+-- voluntary record." The fix: the ticket GUC
+-- (ledgersg.period_lock_override_ticket — an override without a
+-- non-empty ticket reference is REFUSED, fail-closed) + the
+-- audit.period_lock_override_evidence() AFTER trigger pair on
+-- journal.line / journal.entry (every write landing under the
+-- override emits a dedicated PERIOD_LOCK_OVERRIDE audit row through
+-- the SECURITY DEFINER writer, org-anchored on the journal entry —
+-- append_event's entity whitelist gains ('journal', 'entry'), the
+-- live-row doctrine; the event_log action vocabulary gains the word
+-- via the P101c double-name drop-list re-ADD) + the P121 test's
+-- gated-contract update. The gates:
+-- tests/security/test_period_lock_override_seam_p131.py.
+-- Audit 2's M-01's first ladder rung: the four banking/invoicing
+-- triggers — trg_audit_bank_account, trg_audit_bank_transaction,
+-- trg_audit_payment_allocation, trg_audit_document_attachment —
+-- extend the DB audit coverage from 14 to 18 tables (the same
+-- generic SECURITY DEFINER audit.log_change(), DROP+CREATE — the
+-- §13 idempotence pattern). The gates:
+-- tests/audit/test_trigger_coverage_p131.py.
+-- **No table, no view, no policy change: 35 domain objects / 117
+-- policies UNCHANGED (seed DML + triggers + one CHECK re-ADD + one
+-- function CREATE + the whitelist CREATE OR REPLACE).** A v1.2.26
+-- host re-runs this block via the §13 ladder.
 
 -- v1.2.26 (2026-12-07) — the P126 audit-coverage extension (audit 1's M-03)
 -- ---------------------------------------------------------------------------

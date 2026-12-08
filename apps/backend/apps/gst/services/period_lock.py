@@ -26,6 +26,24 @@ override seam is the session GUC ledgersg.period_lock_override='on'
 (the §11e bypass pattern — the application layer NEVER sets it; it is
 the documented operator path for maintenance/voluntary-disclosure
 corrections).
+
+P131 (v1.2.27, audit 2's M-03 — the override's alerting seam, LANDED):
+the override is now an ATTRIBUTED, EVIDENCED path — the operator
+contract is the GUC PAIR (both session-level, never app-set):
+
+    SET ledgersg.period_lock_override = 'on';
+    SET ledgersg.period_lock_override_ticket = '<ticket>';
+
+- The TICKET gate (fail-closed): an override session without a
+  non-empty ticket reference is REFUSED at the trigger — an
+  unattributable override never reaches the ledger.
+- The EVIDENCE emission: audit.period_lock_override_evidence() (the
+  AFTER trigger pair on journal.line/journal.entry) emits a dedicated
+  PERIOD_LOCK_OVERRIDE audit.event_log row for every written row —
+  org-anchored on the journal entry, the ticket + the write facts in
+  new_data — so a legitimate correction and a misuse are
+  distinguishable BY RECORD (the audit's exact remedy). The rows
+  surface org-scoped in the audit-log API/UI.
 """
 
 from datetime import date

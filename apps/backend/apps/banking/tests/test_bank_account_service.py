@@ -187,7 +187,13 @@ class TestBankAccountServiceCreate:
         assert account2.is_default is True
 
     def test_create_bank_account_audit_logged(self, test_org, gl_account, test_user):
-        """Test that bank account creation is audit logged."""
+        """Test that bank account creation is audit logged.
+
+        P131 in-step: the DB trigger (trg_audit_bank_account) lands a
+        trigger-path CREATE row (org-attributed, user NULL — the
+        shell-writer coverage); the service emission carries the acting
+        user. The two rows are complementary (the P126 double-coverage
+        doctrine) — the assertion reads BOTH."""
         data = {
             "account_name": "Audited Account",
             "bank_name": "DBS Bank",
@@ -201,16 +207,21 @@ class TestBankAccountServiceCreate:
             user_id=test_user.id,
         )
 
-        audit_log = AuditEventLog.objects.filter(
-            org_id=test_org.id,
-            entity_table="bank_account",
-            entity_id=bank_account.id,
-            action="CREATE",
-        ).first()
-
-        assert audit_log is not None
-        assert audit_log.user == test_user
-        assert audit_log.new_data["account_name"] == "Audited Account"
+        logs = list(
+            AuditEventLog.objects.filter(
+                org_id=test_org.id,
+                entity_table="bank_account",
+                entity_id=bank_account.id,
+                action="CREATE",
+            )
+        )
+        assert logs, "the CREATE evidence rows must exist"
+        # the trigger-path row (the P131 shell-writer coverage)
+        assert any(row.user_id is None for row in logs)
+        # the service emission carries the acting user + the payload
+        service_rows = [row for row in logs if row.user_id == test_user.id]
+        assert service_rows
+        assert service_rows[0].new_data["account_name"] == "Audited Account"
 
 
 class TestBankAccountServiceList:

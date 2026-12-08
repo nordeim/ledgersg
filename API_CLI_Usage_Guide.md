@@ -2,10 +2,25 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.64.0 (the P130 sprint is the PDPA hard-erase payments
-pre-check + the tax-point filed-period typed warning + the rate-limit
-proxy fail-closed [the P129 forward register's first two legs + the
-audit-2 rider]: (a) audit 1's F-04 — `POST
+> **Version**: 3.65.0 (the P131 sprint is the historical rate bands +
+the period-lock override audit seam + the audit-coverage
+banking/invoicing rung [the P130 forward register's first legs, all
+riding the ONE schema rung v1.2.27 — NO endpoint, request or response
+shape change anywhere; the only observables: (a) the audit-trail
+vocabulary gains the `PERIOD_LOCK_OVERRIDE` action word —
+`GET /api/v1/{org}/audit-log/` can now carry rows for it (every
+journal write made under the DB-override GUC pair lands its
+dedicated, ticket-attributed evidence row, org-scoped like every
+other row; `?action=PERIOD_LOCK_OVERRIDE` filters them); (b) the
+audit-log's `entity_table` values gain the four newly-triggered
+tables — `bank_account`, `bank_transaction`, `payment_allocation`,
+`document_attachment` — whose direct writes now land CREATE/UPDATE/DELETE
+rows through the same `audit.log_change()` trigger (the `?entity_table=`
+filter accepts the new values); (c) the tax-code catalogue's historical
+band rows (the six missing codes' 8%/7% eras) are visible through the
+existing tax-code reads' effective-window semantics — a back-dated
+document on ANY positive-rate code now resolves its historical rate].
+Prior — the P130 sprint is the PDPA hard-erase payments (a) audit 1's F-04 — `POST
 /api/v1/{org_id}/invoicing/contacts/{contact_id}/erase/` with
 `{"mode": "delete"}` on a contact a PAYMENT still references (an
 unallocated deposit, or a payment on a contact with no documents) now

@@ -127,12 +127,13 @@ class TestPeriodLockTriggerSchemaP121:
         import re
 
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
-        # P122 in-step: v1.2.22 -> v1.2.23 (the known-role-password hardening).
-        assert header and header.group(1) == "1.2.26", (
-            "the header must carry the changelog's latest version (v1.2.23 — "
-            "the P121 period-lock DB trigger)"
+        # P131 in-step: v1.2.26 -> v1.2.27 (the historical rate bands +
+        # the override seam + the audit-coverage rung).
+        assert header and header.group(1) == "1.2.27", (
+            "the header must carry the changelog's latest version (v1.2.27 — "
+            "the P131 rate bands + override seam)"
         )
-        assert "v1.2.26 (2026-12-07)" in _schema_sql(), "the changelog's newest row"
+        assert "v1.2.27 (2026-12-08)" in _schema_sql(), "the changelog's newest row"
 
     def test_the_trigger_function_and_both_triggers_ship(self):
         sql = _schema_sql()
@@ -222,18 +223,27 @@ class TestPeriodLockTriggerP121:
         self, test_organisation, test_accounts, test_user
     ):
         """The §11e privileged-bypass pattern: the documented operator
-        GUC (a session setting the service layer never sets) allows a
-        maintenance/voluntary-disclosure write."""
+        GUC pair (session settings the service layer never sets) allows
+        a maintenance/voluntary-disclosure write. P131 in-step: the
+        override contract is the GUC PAIR — the ticket reference is
+        required (audit 2's M-03: the override without a ticket is the
+        unattributable shape, refused; with the pair the write lands
+        AND the PERIOD_LOCK_OVERRIDE evidence rows land — the dedicated
+        seam pinned in test_period_lock_override_seam_p131.py)."""
         org = test_organisation
         _filed_return(org)
         with connection.cursor() as cursor:
             cursor.execute("SET ledgersg.period_lock_override = 'on'")
+            cursor.execute(
+                "SET ledgersg.period_lock_override_ticket = 'P121-TICKET'"
+            )
             try:
                 _direct_entry(
                     org, date(2024, 1, 25), test_accounts["1200"], test_user, entry_number=2
                 )
             finally:
                 cursor.execute("SET ledgersg.period_lock_override = 'off'")
+                cursor.execute("RESET ledgersg.period_lock_override_ticket")
 
     def test_unlocked_periods_flow_freely(
         self, test_organisation, test_accounts, test_user

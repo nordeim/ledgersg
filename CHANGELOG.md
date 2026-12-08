@@ -6,6 +6,60 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P131] — 2026-12-08 — The Historical Rate Bands + the Period-Lock Override Audit Seam + the Audit-Coverage Banking/Invoicing Rung (audit 1's F-06, audit 2's M-03 + M-01's first ladder rung)
+
+The P130 forward register's first legs, all riding the ONE schema
+rung **v1.2.27** (+58 backend tests, 2134 → **2192**; web 932 +
+e2e 81 unchanged; 35 domain objects / 117 policies UNCHANGED — seed
+DML + triggers + one CHECK re-ADD + one function CREATE + the
+whitelist CREATE OR REPLACE):
+
+- **F-06 (audit 1, Low)** — "Only `SR` and `TX` have 8 %/7 % rows.
+  Other positive-rate codes (`BL`, `IM`, `DS`, `RC`, `TX-E`,
+  `TX-RE`, …) are seeded at 9 % from 2024-01-01 only … back-dated
+  entry or migration of 2023-or-earlier transactions using those
+  codes is impossible." The six missing codes' bands land in BOTH
+  eras (8 %: 2023; 7 %: 2007–2022), every row mirroring its code's
+  current-row semantics (the IO/claim/RC flags, the F5 boxes, the
+  P120 residual posture for RS) + the guarded idempotent §13 rung
+  (the P109 WHERE NOT EXISTS anti-join pattern). A back-dated
+  document on ANY positive-rate code now resolves a rate row in
+  force on its document date. The gate:
+  `tests/gst/test_historical_rate_bands_p131.py` (the P123 parity
+  gate's extension — the 16-band census).
+- **M-03 (audit 2, Medium)** — "Period-lock override GUC lacks a
+  dedicated alerting seam … legitimate correction indistinguishable
+  from misuse without voluntary record." The override is now an
+  ATTRIBUTED, EVIDENCED path: the **ticket gate** (the
+  `ledgersg.period_lock_override_ticket` GUC — an override without a
+  non-empty ticket reference is REFUSED fail-closed; the operator
+  contract is the GUC pair, documented in DEPLOYMENT §12.5) + the
+  **evidence emission** (`audit.period_lock_override_evidence()`, the
+  AFTER-trigger pair on journal.line/journal.entry: every write
+  landing under the override emits a dedicated `PERIOD_LOCK_OVERRIDE`
+  audit row — org-anchored on the journal entry via
+  `append_event`'s newly-whitelisted `('journal','entry')`, the
+  ticket + the write facts in `new_data`, atomic with the write).
+  The vocabulary word lands via the P101c double-name drop-list
+  re-ADD; the P121 gated-contract update follows the P101 precedent.
+  **The live catch:** the evidence guard's bare `<> 'on'` comparison
+  is NULL (not TRUE) when the GUC is unset — it fell through and
+  emitted a bogus row on EVERY ordinary journal write; the NULL-safe
+  `IS DISTINCT FROM` form is the fix, caught by this sprint's own
+  full-suite run (the concurrency tests' committed rows) and pinned
+  by the strengthened inertness row. The gate:
+  `tests/security/test_period_lock_override_seam_p131.py`.
+- **M-01's first ladder rung (audit 2, Medium)** — the four
+  banking/invoicing audit triggers
+  (`trg_audit_bank_account`, `trg_audit_bank_transaction`,
+  `trg_audit_payment_allocation`, `trg_audit_document_attachment`)
+  extend the DB audit coverage **14 → 18 tables** (the P126
+  DROP+CREATE pattern on the shared `audit.log_change()`); the
+  banking domain is fully covered now. The gate:
+  `tests/audit/test_trigger_coverage_p131.py`.
+
+Plan: [docs/REMEDIATION_PLAN_2026-12-08_P131.md](docs/REMEDIATION_PLAN_2026-12-08_P131.md) · Log: [docs/session_274.md](docs/session_274.md)
+
 ## [P130] — 2026-12-08 — The PDPA Hard-Erase Payments Pre-Check + the Tax-Point Filed-Period Typed Warning + the Rate-Limit Proxy Fail-Closed (audit 1's F-04 + F-01, audit 2's M-04)
 
 The P129 forward register's first two legs plus the audit-2 rider
