@@ -104,6 +104,10 @@ export function MembersCard({ orgId }: { orgId: string }) {
   // MFA-enabled actor); the typed 403 refusal renders the prompt
   // inside the dialog, the verified retry re-fires the same change.
   const [roleStepUp, setRoleStepUp] = useState(false);
+  // P139/H-02: the refusal's own factor disclosure (details.factor)
+  const [roleStepUpFactor, setRoleStepUpFactor] = useState<"totp" | "webauthn">(
+    "totp"
+  );
 
   const handleRoleSave = async () => {
     if (!roleTarget || !rolePick) return;
@@ -118,6 +122,9 @@ export function MembersCard({ orgId }: { orgId: string }) {
       if (error instanceof ApiError && error.code === "mfa_step_up_required") {
         stepUpRefusal = true;
         setRoleStepUp(true);
+        setRoleStepUpFactor(
+          error.details?.factor === "webauthn" ? "webauthn" : "totp"
+        );
         return;
       }
       // a non-step-up failure closes the dialog as before
@@ -463,6 +470,7 @@ export function MembersCard({ orgId }: { orgId: string }) {
               retry re-fires the same role change. */}
           {roleStepUp && (
             <StepUpPrompt
+              factor={roleStepUpFactor}
               scope="role_grants"
               onVerified={() => void handleRoleStepUpVerified()}
               onCancel={() => setRoleStepUp(false)}

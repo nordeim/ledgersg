@@ -42,6 +42,10 @@ dependencies = [
     # P136/H-02: the TOTP (RFC-6238) second factor — the maintained
     # library (no hand-rolled HMAC).
     "pyotp==2.12.4",
+    # P139/H-02: the WebAuthn/passkey second factor — the maintained
+    # duvet-webauthn library (no hand-rolled CBOR/attestation parsing;
+    # verification rides its verify_registration/authentication_response).
+    "webauthn==3.0.1",
     "redis==6.4.0",
     # Rate limiting (SEC-002) — settings import django_ratelimit (A-6)
     "django-ratelimit>=4.1,<5",

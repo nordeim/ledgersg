@@ -1,5 +1,132 @@
 # LedgerSG — Worklog
 
+## 2026-12-08 — Session 287+288 / P139 — The WebAuthn/Passkey Surface for Approvers/Admins + the Privileged-Role Enforcement (audit 2's H-02's third and final leg — the browser-credential core, the assertion login/step-up factors, schema rung v1.2.33)
+
+**The environment (the thrice-cut shape):** session 287 planned P139
+(the de-risking probes — the software authenticator against the real
+`webauthn` 3.0.1 verifier, the Playwright CDP virtual authenticator —
+the RED suites, and the GREEN phase through the schema rung and the
+backend core), then the third sandbox recycle ate the tree before any
+commit — only session 287's own log reached the remote (`38789658`,
+doc-only). Session 288 re-derived the plan
+(`docs/REMEDIATION_PLAN_2026-12-08_P139.md` — re-validated finding-by-
+finding at HEAD), re-executed the whole sprint RED-first, and hit the
+context cut AGAIN mid-screenshot-capture (the web dev server died
+under the capture run). This completion leg restored the environment
+(the PG postmaster had survived the recycle — the pid file
+reconstructed; Redis restarted from the surviving 7.2.5 binary; both
+dev servers restarted via `scripts/daemonize.py`), fixed the capture
+script's own two bugs (the mobile-leg doctrine contradiction + the
+logout-redirect normalization), and closed the sprint out.
+
+**The schema rung v1.2.33 (the first two tables since v1.2.31):**
+`core.webauthn_credential` (the COSE public key — public by design,
+never sealed; the sign_count monotonic counter — a non-increasing
+counter is the clone refusal; the revoke residue; one row per browser
+credential, many per user) + `core.webauthn_challenge` (the
+Fernet-SEALED server challenge — single-use, 120s expiry, the
+Fernet-SEALED server challenge under MFA_ENCRYPTION_KEY — the E098
+key discipline), both in the P133 token-artifact class (audit
+triggers + the payload redaction + the RLS owner scope). The
+`app_user.mfa_step_up_at` column joins the step-up window's
+`mfa_device_at` (the step-up stamps the USER row for the passkey
+factor — the gate reads the max of both). The census: 37 → 39 domain
+objects, 123 → 129 policies, 32 → 34 covered tables (all pinned in the
+fresh-load gates). The append_event whitelist gate gains the webauthn
+auth shape; the action vocabulary gains WEBAUTHN_REGISTERED /
+WEBAUTHN_REMOVED.
+
+**The backend core (TDD, RED-first — 41 new tests):** the
+`webauthn==3.0.1` pin lands in pyproject with the audit-comment
+convention (a MAINTAINED crypto library — no hand-rolled CBOR). The
+`webauthn_service` wraps the library's own verification (ES256, the
+`none` attestation, the challenge seal/unseal, the sign-count
+monotonicity — the library enforces it; the pre-check reads
+authenticatorData for the crisp typed code). The SEVEN
+`/auth/webauthn/` endpoints: the credential list (GET), the
+registration begin/finish (the add-a-passkey ceremony), the
+login/assertion begin/finish (the login factor), the password
+re-auth'd removal (DELETE) — each ratelimited under the new
+WEBAUTHN_RATELIMIT_IP / WEBAUTHN_RATELIMIT_USER knobs. The login
+factor: a passkey-only user's password login answers the TYPED 401
+`webauthn_required` — AFTER the password verdict, never a password
+oracle (the P136 `mfa_required` mirror; the refusal's `details.factor`
+drives the prompt). The step-up factor: the passkey satisfies the
+per-operation step-up window exactly like the TOTP (the P137
+`require_step_up` seam — `mfa_service` reads the max of the two
+stamps; the window TTL/anti-replay contract unchanged). The settings
+knobs WEBAUTHN_RP_ID / WEBAUTHN_ORIGIN (the dev defaults templated;
+the production runbook in DEPLOYMENT §12.11); the env sweep green.
+
+**The mandatory-privileged-role enforcement (15 tests):** the audit's
+own wording — "WebAuthn for approvers/admins" — is the roles whose
+phished password yields filing/payment/export CONTROL, not data entry.
+`Role.PRIVILEGED_FLAGS` (the seven CONTROL flags: manage-org /
+manage-users / approve / void / file / banking / export — the
+creation tier deliberately NOT privileged) + the `is_privileged`
+property; `membership_service.change_member_role` gates the GRANT: a
+privileged target without a second factor (TOTP or passkey) is refused
+with the typed 403 — the grant-time gate, after the hierarchy guards
+(the actor's authority precedes the target's posture), the existing
+privileged users deliberately grandfathered (the 40 standing demo
+roles — the enforcement is forward-only at the escalation seam, the
+doctrine note in the plan). Five success-expecting historical tests
+gained the factor-enrollment helper in-step (the gate's own
+blast-radius honored — never weakened).
+
+**The web half (+14 tests):** `src/lib/webauthn.ts` (the browser
+ceremony helpers — the b64url codecs, the availability probe); the
+api-client's seven endpoints + the delete-with-body seam; the
+Security-keys-&-passkeys card (the live list + the add ceremony + the
+typed refusals + the password re-auth'd removal — the TOTP card's own
+mirror); the login page's passkey step (the `webauthn_required`
+branch — the passkey-use button + the API-less copy); the
+StepUpPrompt's webauthn mode (the refusal's `details.factor` drives
+the passkey ceremony when the user carries one). The e2e passkey spec
+(the 82nd): the FULL CDP virtual-authenticator journey — register
+through the real UI → logout → the typed `webauthn_required` → the
+assertion ceremony → the settings landing (the redirect param honored)
+→ the credential teardown restore (the shared per-run user's plain
+login restored for the later specs — the contamination lesson live).
+
+**The verification matrix (all green, the post-restore round):**
+backend **2454 ×2** (2398 + 56; the round-2 re-run on the restored
+environment) · vitest **987/987** (973 + 14; the manifest's own
+number) · e2e:full **82/82** · tsc 0 · eslint 0/0 · ruff 0 tree-wide ·
+mypy **683 = 683 — ZERO growth** (the 16 new-code errors fixed in-tree:
+the `| None` unions + the finish view's object indexing) · the corpus
+gate (the manifest bumped FIRST: backend 2454 / web_unit 987 / e2e 82 /
+badge 3523) · the Docker static pins at v1.2.33 · the env sweep zero
+drift · the schema fresh-load gates (the census + the app-role GRANTs
+pin — the session-284 lesson) · the mobile-nav probe **17/17 — verdict
+#101: NO TailwindCSS v4 bug** · the screenshots **1352-1359, all
+pixel-verified** (1352 the passkey card with a REAL registered passkey
+via the virtual authenticator; 1353 the login passkey step under the
+REAL typed refusal; the canonical standing set; 1359 the mobile nav) —
+the capture script's own two bugs found and fixed by re-running it
+(the mobile-leg doctrine contradiction + the logout's
+`?redirect=/banking` residue — the deterministic `/login?redirect=
+%2Fsettings` normalization, the e2e spec's own lesson).
+
+**The docs batch:** the P139 plan + this worklog entry + the session
+287/288 logs; the corpus surfaces (README/AGENTS/CLAUDE/PAD + the
+badge); the DEPLOYMENT preamble + the §12.11 WebAuthn production
+runbook (the RP_ID/Origin pair); the AGENTS/CLAUDE heads (the P139
+status); the API guide **3.72.0** (the P139 addendum — the seven
+endpoints' curl contracts + the typed refusal shapes); both posters
+(the P139 row); the sandbox skill §8 numbers + the §9 recycle-rebuild
+lesson; the `.env.example` knobs; the CHANGELOG row.
+
+**The forward register (P140 candidates):** the plan §4 — the MFA e2e
+journey (the TOTP walk) · the P136 MFA-trio ratelimit retrofit · the
+forced-reset escalation for breach-alert hits · the passkey
+passwordless login (the discoverable-credential flow — a product
+decision away) · the H-01 live half (the sandbox DELIVERED receipt) ·
+audit 1's F-05 deeper half (the read-only-transaction doctrine for the
+PDF route). With H-02's third leg landed, the audit's own fix list is
+CLOSED — the register now runs on the M/L ladder and the product
+register.
+
 ## 2026-12-08 — Session 286 / P138 — The P137 Register Re-Executed: the Per-Operation MFA Step-Up + the Breach-Corpus Screening + the Security-Alert Email + the P136 App-Role Grants Belt-and-Braces (audit 2's H-02's second leg, schema rung v1.2.32)
 
 **The environment (the twice-reset shape):** the P137 sprint was planned

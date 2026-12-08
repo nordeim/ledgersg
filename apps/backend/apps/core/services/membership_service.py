@@ -383,6 +383,31 @@ def change_member_role(
     ):
         raise ValidationError("Cannot change the last owner's role", code="last_owner")
 
+    # P139/H-02 (the third leg): the mandatory-privileged-role
+    # enforcement — the TARGET gate: a member escalated into the
+    # privileged class (the seven control flags) must ALREADY carry a
+    # confirmed second factor (a TOTP device or a passkey — the
+    # audit's "WebAuthn for approvers/admins" doctrine). The
+    # invitation bootstrap is deliberately grandfathered (a
+    # brand-new user cannot have a second factor yet; the escalation
+    # seam is where the doctrine bites).
+    from apps.core.models import TotpDevice, WebauthnCredential
+
+    if role.is_privileged:
+        has_second_factor = TotpDevice.objects.filter(
+            user_id=membership.user_id, revoked_at=None, confirmed_at__isnull=False
+        ).exists() or WebauthnCredential.objects.filter(
+            user_id=membership.user_id, revoked_at=None
+        ).exists()
+        if not has_second_factor:
+            raise ValidationError(
+                "The member must enable two-factor authentication "
+                "(an authenticator app or a passkey) before being granted the "
+                f"'{role.name}' role — the approvers/admins doctrine.",
+                code="privileged_mfa_required",
+            )
+
+
     old_role_name = membership.role.name if membership.role else None
     membership.role = role
     membership.save(update_fields=["role_id", "updated_at"])

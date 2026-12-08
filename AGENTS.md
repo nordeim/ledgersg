@@ -4,7 +4,32 @@ LedgerSG is a production-grade, double-entry accounting platform purpose-built f
 ---
 Current Status (2026-12-08 — P135 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P137/P138 was THE PER-OPERATION MFA
+table for the live numbers. P139 was THE WEBAUTHN/PASSKEY SURFACE
+[audit 2's H-02's THIRD leg — the audit fix list's LAST auth leg,
+"WebAuthn for approvers/admins", riding the schema rung v1.2.33 —
+two tables + one column + two vocabulary words (the census 37 → 39
+objects / 123 → 129 policies / 32 → 34 covered): core.webauthn_credential
+[the COSE public key — public by design, never sealed; the sign_count
+monotonic counter — the clone-detection doctrine; the revoke residue]
++ core.webauthn_challenge [the Fernet-SEALED server challenge —
+single-use, 120s TTL, the registration/login/step_up kinds] +
+core.app_user.mfa_step_up_at [the user-level step-up stamp, written by
+BOTH factor paths] + the MFA_PASSKEY_ADDED/MFA_PASSKEY_REMOVED
+vocabulary words; the webauthn_service (the maintained
+webauthn==3.0.1 verifier — no hand-rolled CBOR) + the seven
+/auth/webauthn/ endpoints + the login factor (the typed
+webauthn_required 401 — AFTER the password verdict, never an oracle;
+a confirmed TOTP device WINS the precedence) + the step-up window via
+the passkey (the refusal's details.factor drives the prompt) + the
+MANDATORY-PRIVILEGED-ROLE ENFORCEMENT (the seven control flags —
+the grant-time gate privileged_mfa_required: the target member must
+ALREADY carry a confirmed second factor; the invitation bootstrap
+deliberately grandfathered); the web half — the Security-keys-&-passkeys
+card + the login page's passkey step + the StepUpPrompt webauthn mode;
+the e2e posture — the CDP virtual-authenticator journey (register →
+logout → the typed refusal → the assertion ceremony → the teardown
+restore); +56 backend tests → 2454, +14 web tests → 987, e2e 81 → 82].
+P137/P138 was THE PER-OPERATION MFA
 STEP-UP + THE BREACH-CORPUS SCREENING [audit 2's H-02's second leg —
 the P137 register re-executed whole by session 286/P138 after the
 session-284 tree was lost to the sandbox reset, riding the schema

@@ -91,6 +91,10 @@ CONVENTION_TOKENS: dict[str, tuple[str, ...]] = {
     # P136/H-02: the TOTP (RFC-6238) second factor — the mfa_service's
     # pyotp imports (the maintained library; verified at the seam).
     "pyotp": ("pyotp",),
+    # P139/H-02: the WebAuthn/passkey second factor — the
+    # webauthn_service's webauthn imports (the maintained library;
+    # verified at the seam, both ceremonies probe-verified live).
+    "webauthn": ("webauthn",),
     "redis": ("redis",),
     "django-ratelimit": ("django_ratelimit",),
     # serialization / validation / PDF / XML

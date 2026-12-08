@@ -364,6 +364,10 @@ def step_up(user: AppUser, code: str) -> dict[str, str]:
     device.save(
         update_fields=["last_step_up_at", "failed_attempts", "locked_until", "updated_at"]
     )
+    # P139/H-02 (the third leg): the user-level stamp TOO (the gate reads
+    # both — the passkey-only actor has no device row; the device stamp
+    # stays for the P137 pins/back-compat)
+    AppUser.objects.filter(pk=user.pk).update(mfa_step_up_at=now, updated_at=now)
     _emit_mfa_audit(user, "MFA_STEP_UP")
     from datetime import timedelta
 
@@ -375,14 +379,22 @@ def step_up(user: AppUser, code: str) -> dict[str, str]:
 
 
 def require_step_up(user_id: uuid.UUID, scope: str) -> None:
-    """The seam gate: an MFA-enabled actor needs a fresh window for the
-    sensitive operation at hand; a non-MFA actor passes silently (the
-    opt-in zero-regression contract — MFA is never forced on).
+    """The seam gate: an actor holding ANY confirmed second factor (a
+    confirmed TOTP device or a live passkey — the P139 extension) needs
+    a fresh window for the sensitive operation at hand; a factor-less
+    actor passes silently (the opt-in zero-regression contract — MFA
+    is never forced on).
 
-    The TTL boundary: ``now - last_step_up_at <= TTL`` passes; one
-    second past refuses (the typed ``MfaStepUpRequired`` 403 whose
-    ``details`` carry the TTL + the scope — the refusal IS the
-    disclosure).
+    The TTL boundary: ``now - stamp <= TTL`` passes; one second past
+    refuses (the typed ``MfaStepUpRequired`` 403 whose ``details``
+    carry the TTL + the scope + the FACTOR — the refusal IS the
+    disclosure: the client renders the totp prompt or the passkey
+    ceremony on it).
+
+    The window stamp: the user-level ``app_user.mfa_step_up_at``
+    (written by BOTH factor paths) OR the P137 device-row stamp
+    (written by the totp path; kept for back-compat — the gate reads
+    whichever is fresher).
     """
     from datetime import timedelta
 
@@ -391,16 +403,38 @@ def require_step_up(user_id: uuid.UUID, scope: str) -> None:
     device = TotpDevice.objects.filter(
         user_id=user_id, revoked_at=None, confirmed_at__isnull=False
     ).first()
-    if device is None:
-        # the opt-in surface: no confirmed device, no gate
-        return
+    if device is not None:
+        factor = "totp"
+    else:
+        from apps.core.models import WebauthnCredential
 
-    stamp = device.last_step_up_at
-    if stamp is not None and (
-        timezone.now() - stamp
-    ) <= timedelta(seconds=MFA_STEP_UP_TTL_SECONDS):
-        return
+        if WebauthnCredential.objects.filter(
+            user_id=user_id, revoked_at=None
+        ).exists():
+            factor = "webauthn"
+        else:
+            # the opt-in surface: no second factor at all, no gate
+            return
+
+    stamps = []
+    if device is not None and device.last_step_up_at is not None:
+        stamps.append(device.last_step_up_at)
+    user_stamp = (
+        AppUser.objects.filter(pk=user_id)
+        .values_list("mfa_step_up_at", flat=True)
+        .first()
+    )
+    if user_stamp is not None:
+        stamps.append(user_stamp)
+    if stamps:
+        stamp = max(stamps)
+        if (timezone.now() - stamp) <= timedelta(seconds=MFA_STEP_UP_TTL_SECONDS):
+            return
 
     raise MfaStepUpRequired(
-        details={"ttl_seconds": MFA_STEP_UP_TTL_SECONDS, "scope": scope}
+        details={
+            "ttl_seconds": MFA_STEP_UP_TTL_SECONDS,
+            "scope": scope,
+            "factor": factor,
+        }
     )

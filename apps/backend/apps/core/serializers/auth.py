@@ -67,6 +67,42 @@ class MFADeactivateSerializer(serializers.Serializer[dict[str, Any]]):
     password = serializers.CharField(write_only=True)
 
 
+# ── P139/H-02: the WebAuthn/passkey surfaces ────────────────────────────────
+
+
+class WebauthnLoginBeginSerializer(serializers.Serializer[dict[str, Any]]):
+    """P139/H-02 — the login-path challenge mint's own pair (the
+    password verdict FIRST — the P136 login-gate placement: never an
+    oracle; the challenge follows the verdict)."""
+
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True)
+
+
+class WebauthnBrowserPayloadSerializer(serializers.Serializer[dict[str, Any]]):
+    """P139/H-02 — the browser ceremony's own payload shape (the
+    ``navigator.credentials.create/get`` resolution: id/rawId/type/
+    response{clientDataJSON, attestationObject | authenticatorData,
+    signature, userHandle}) — validated structurally, verified by the
+    library (no hand-rolled parsing)."""
+
+    id = serializers.CharField()
+    type = serializers.CharField(default="public-key")
+    response = serializers.DictField(child=serializers.JSONField())
+
+    def to_internal_value(self, data: Any) -> dict[str, Any]:
+        # the browser payload passes through verbatim (the rawId key
+        # rides alongside; the library reads the dict itself)
+        return dict(data)
+
+
+class WebauthnRemoveSerializer(serializers.Serializer[dict[str, Any]]):
+    """P139/H-02 — the password re-auth for the passkey removal (the
+    deactivate mirror)."""
+
+    password = serializers.CharField(write_only=True)
+
+
 class UserSerializer(serializers.ModelSerializer):
     """Serializer for user (read-only)."""
 

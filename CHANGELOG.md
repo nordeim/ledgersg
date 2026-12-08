@@ -6,6 +6,55 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P139] — 2026-12-08 — The WebAuthn/Passkey Surface (audit 2's H-02's third leg — the browser-credential core + the assertion login/step-up factors + the privileged-role enforcement + the passkey e2e posture)
+
+The audit fix list's LAST auth leg ("WebAuthn for approvers/admins")
+— the browser-credential second factor beside the P136 TOTP and the
+P137/P138 step-up window; +56 backend tests, 2398 → **2454**; web
+973 → **987** (+14: the passkey card + the login passkey step + the
+StepUpPrompt webauthn mode); e2e 81 → **82** (the passkey spec's
+CDP virtual-authenticator journey); the ONE schema rung **v1.2.33**
+— two tables + one column + two vocabulary words (the domain census
+37 → **39** objects / 123 → **129** policies / 32 → **34** covered
+tables):
+
+- **A. The WebAuthn core** — the rung v1.2.33
+  (`core.webauthn_credential` [the COSE public key — PUBLIC by
+  design, never sealed; the sign_count monotonic counter — the
+  clone-detection doctrine; the revoke residue] +
+  `core.webauthn_challenge` [the Fernet-SEALED server challenge —
+  single-use, 120s TTL, the registration/login/step_up kinds] +
+  `core.app_user.mfa_step_up_at` [the user-level step-up stamp,
+  written by BOTH factor paths] + the `MFA_PASSKEY_ADDED` /
+  `MFA_PASSKEY_REMOVED` vocabulary words) + the `webauthn_service`
+  (the register pair + the login/assertion pairs + the
+  password-re-auth'd removal — the maintained `webauthn==3.0.1`
+  verifier, no hand-rolled CBOR) + the seven `/auth/webauthn/`
+  endpoints + the login factor (the typed `webauthn_required` 401 —
+  AFTER the password verdict, never an oracle; a confirmed TOTP
+  device WINS the precedence) + the step-up window via the passkey
+  (the refusal's `details.factor` carries the factor — the prompt
+  branches on it).
+- **B. The privileged-role enforcement** — the seven control flags
+  (manage-org / manage-users / approve / void / file / banking /
+  export) form the privileged class; `change_member_role` refuses the
+  typed `privileged_mfa_required` when the TARGET member holds no
+  confirmed second factor (TOTP or passkey); the invitation bootstrap
+  deliberately grandfathered.
+- **C. The web half** — the settings Security-keys-&-passkeys card
+  (the list + the add ceremony + the password-re-auth'd removal) +
+  the login page's passkey step + the StepUpPrompt's webauthn mode +
+  the api-client's webauthn endpoint family.
+- **D. The e2e posture** — the CDP virtual-authenticator journey
+  (register → logout → the typed `webauthn_required` → the assertion
+  ceremony → the settings page) + the teardown doctrine (the
+  credential removal restores the single-factor substrate for the
+  later specs).
+- **The gates** — `tests/security/test_webauthn_p139.py` (41) +
+  `tests/security/test_privileged_role_enforcement_p139.py` (15) +
+  the web trio + `e2e/passkey.spec.ts`; the plan:
+  `docs/REMEDIATION_PLAN_2026-12-08_P139.md`.
+
 ## [P137/P138] — 2026-12-08 — The Per-Operation MFA Step-Up + the Breach-Corpus Screening (audit 2's H-02's second leg — the re-verification window + the four seam gates + the security-alert emails)
 
 The P137 register re-executed (the sprint was planned in session

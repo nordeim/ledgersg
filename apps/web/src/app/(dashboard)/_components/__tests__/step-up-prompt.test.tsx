@@ -30,7 +30,20 @@ vi.mock("@/lib/api-client", () => ({
       super(message);
     }
   },
-  endpoints: { auth: { mfaStepUp: "/api/v1/auth/mfa/step-up/" } },
+  endpoints: {
+    auth: {
+      mfaStepUp: "/api/v1/auth/mfa/step-up/",
+      webauthnAssertionBegin: "/api/v1/auth/webauthn/assertion/begin/",
+      webauthnAssertionFinish: "/api/v1/auth/webauthn/assertion/finish/",
+    },
+  },
+}));
+
+const assertionMock = vi.fn();
+
+vi.mock("@/lib/webauthn", () => ({
+  parseAssertionOptions: (options: unknown) => options,
+  getPasskeyAssertion: (...args: unknown[]) => assertionMock(...args),
 }));
 
 describe("StepUpPrompt (P137/H-02, the second leg)", () => {
@@ -129,5 +142,91 @@ describe("StepUpPrompt (P137/H-02, the second leg)", () => {
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(onVerified).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("StepUpPrompt's webauthn mode (P139/H-02, the third leg)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("the webauthn factor renders the passkey copy (no code input)", () => {
+    render(
+      <StepUpPrompt
+        scope="payments"
+        factor="webauthn"
+        onVerified={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId("step-up-passkey-verify")).toBeInTheDocument();
+    expect(screen.getByText(/use your passkey — verification/i)).toBeInTheDocument();
+    expect(screen.queryByTestId("step-up-code")).not.toBeInTheDocument();
+  });
+
+  it("the passkey ceremony: begin → assertion → finish → onVerified", async () => {
+    const onVerified = vi.fn();
+    const user = userEvent.setup();
+    postMock.mockImplementation((url: string) => {
+      if (url.includes("assertion/begin")) {
+        return Promise.resolve({ public_key: { challenge: "challenge" } });
+      }
+      return Promise.resolve({ step_up_expires_at: "soon" });
+    });
+    assertionMock.mockResolvedValueOnce({
+      id: "cred",
+      rawId: "cred",
+      type: "public-key",
+      response: {},
+    });
+    render(
+      <StepUpPrompt
+        scope="filing"
+        factor="webauthn"
+        onVerified={onVerified}
+        onCancel={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByTestId("step-up-passkey-verify"));
+
+    await waitFor(() => {
+      expect(postMock).toHaveBeenCalledWith(
+        "/api/v1/auth/webauthn/assertion/begin/"
+      );
+      expect(assertionMock).toHaveBeenCalledTimes(1);
+      expect(postMock).toHaveBeenCalledWith(
+        "/api/v1/auth/webauthn/assertion/finish/",
+        expect.objectContaining({ id: "cred" })
+      );
+    });
+    expect(onVerified).toHaveBeenCalledTimes(1);
+  });
+
+  it("the ceremony's refusal renders inline", async () => {
+    const user = userEvent.setup();
+    postMock.mockRejectedValueOnce(
+      new (class extends Error {
+        code = "webauthn_challenge_expired";
+      })("The sign-in challenge has expired — start the ceremony again.")
+    );
+    render(
+      <StepUpPrompt
+        scope="exports"
+        factor="webauthn"
+        onVerified={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByTestId("step-up-passkey-verify"));
+
+    expect(await screen.findByText(/challenge has expired/i)).toBeInTheDocument();
+  });
+
+  it("the totp default is unchanged (the P137 surface holds)", () => {
+    render(<StepUpPrompt scope="exports" onVerified={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByTestId("step-up-code")).toBeInTheDocument();
+    expect(screen.queryByTestId("step-up-passkey-verify")).not.toBeInTheDocument();
   });
 });

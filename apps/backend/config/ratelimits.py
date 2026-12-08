@@ -110,6 +110,20 @@ def pdpa_erase_ip(group: str, request: HttpRequest) -> str:
     return settings.PDPA_ERASE_RATELIMIT_IP
 
 
+def webauthn_login_ip(group: str, request: HttpRequest) -> str:
+    """Per-IP webauthn login/begin rate (P139 settings knob; default
+    10/minute — the login pair's own posture: the endpoint takes
+    email+password)."""
+    return settings.WEBAUTHN_RATELIMIT_IP
+
+
+def webauthn_login_user(group: str, request: HttpRequest) -> str:
+    """Per-user webauthn login/begin rate (P139 settings knob; default
+    5/minute — the challenge mint's own budget; the ceremony TTL is
+    120s single-use, so the brute-force surface is the begin itself)."""
+    return settings.WEBAUTHN_RATELIMIT_USER
+
+
 def mfa_stepup_user(group: str, request: HttpRequest) -> str:
     """Per-user MFA step-up rate (P137 settings knob; default 5/minute).
 

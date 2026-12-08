@@ -85,6 +85,9 @@ export function ReceivePaymentForm({
   // MFA-enabled actor's refusal renders the prompt until the operator
   // verifies or cancels.
   const [needStepUp, setNeedStepUp] = useState(false);
+  // P139/H-02: the refusal's own factor disclosure (details.factor —
+  // the prompt branches on it: the code input vs the passkey ceremony)
+  const [stepUpFactor, setStepUpFactor] = useState<"totp" | "webauthn">("totp");
 
   const handleChange = (field: keyof PaymentReceiveInput, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -149,6 +152,9 @@ export function ReceivePaymentForm({
       // re-fires this same mutation.
       if (error instanceof ApiError && error.code === "mfa_step_up_required") {
         setNeedStepUp(true);
+        setStepUpFactor(
+          error.details?.factor === "webauthn" ? "webauthn" : "totp"
+        );
         setIsSubmitting(false);
         return;
       }
@@ -224,6 +230,7 @@ export function ReceivePaymentForm({
               retry re-fires the same mutation. */}
           {needStepUp && (
             <StepUpPrompt
+              factor={stepUpFactor}
               scope="payments"
               onVerified={() => void handleStepUpVerified()}
               onCancel={() => setNeedStepUp(false)}

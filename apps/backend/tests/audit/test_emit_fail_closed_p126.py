@@ -125,6 +125,16 @@ class TestTheMembershipAtomicRollback:
             org=test_organisation, user=member, role=viewer,
             accepted_at=timezone.now(),
         )
+        # P139 in-step: the privileged-role grant needs the target's
+        # confirmed second factor (enrolled BEFORE the writer goes down
+        # — the enrollment's own audit row rides the healthy writer)
+        import pyotp
+
+        from apps.core.services import mfa_service
+
+        mfa_service.confirm_enrollment(
+            member, pyotp.TOTP(mfa_service.begin_enrollment(member)["secret"]).now()
+        )
 
         with mock.patch.object(
             AuditEventLog,
@@ -169,6 +179,15 @@ class TestTheMembershipAtomicRollback:
         )
         admin = Role.objects.create(
             org=test_organisation, name=f"p126-a-{uid.hex[:6]}", can_manage_users=True,
+        )
+        # P139 in-step: the privileged-role grant needs the target's
+        # confirmed second factor (the approvers/admins doctrine)
+        import pyotp
+
+        from apps.core.services import mfa_service
+
+        mfa_service.confirm_enrollment(
+            member, pyotp.TOTP(mfa_service.begin_enrollment(member)["secret"]).now()
         )
         changed = membership_service.change_member_role(
             org=test_organisation,

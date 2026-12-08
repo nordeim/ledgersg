@@ -217,12 +217,12 @@ class TestSchemaFreshBootOrderingP110:
                 "SELECT count(*) FROM information_schema.tables WHERE "
                 "table_schema IN ('core','coa','gst','journal','invoicing','banking','audit')",
             )
-            assert objs.stdout.strip() == "37", (
-                f"expected 37 domain objects (the P136 MFA rung), got {objs.stdout.strip()!r}"
+            assert objs.stdout.strip() == "39", (
+                f"expected 39 domain objects (the P139 webauthn rung), got {objs.stdout.strip()!r}"
             )
             pols = run_psql("-d", scratch, "-tAc", "SELECT count(*) FROM pg_policies")
-            assert pols.stdout.strip() == "123", (
-                f"expected 123 policies (the P136 MFA rung), got {pols.stdout.strip()!r}"
+            assert pols.stdout.strip() == "129", (
+                f"expected 129 policies (the P139 webauthn rung), got {pols.stdout.strip()!r}"
             )
         finally:
             run_psql("-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {scratch}")
@@ -243,11 +243,14 @@ class TestSchemaFreshBootOrderingP110:
         # P135: no schema change (read-time computed surfaces — v1.2.30 holds).
         # P136 in-step: v1.2.30 -> v1.2.31 (the MFA/TOTP core rung —
         # audit 2's H-02's first leg).
-        # P137 in-step: v1.2.31 -> v1.2.32 (the step-up window + the
+        # P137/P138 in-step: v1.2.31 -> v1.2.32 (the step-up window + the
         # breach-alert clock rung — audit 2's H-02's second leg).
-        assert "Version:    1.2.32" in text, "the header must carry v1.2.32"
-        assert "v1.2.32 (2026-12-08)" in text, (
-            "the changelog must carry the P137 row"
+        # P139 in-step: v1.2.32 -> v1.2.33 (the webauthn/passkey rung —
+        # the fresh-boot census moves with it: 37 -> 39 domain objects,
+        # 123 -> 129 policies).
+        assert "Version:    1.2.33" in text, "the header must carry v1.2.33"
+        assert "v1.2.33 (2026-12-08)" in text, (
+            "the changelog must carry the P139 row"
         )
         assert "v1.2.31 (2026-12-08)" in text, (
             "the changelog must carry the P136 row"

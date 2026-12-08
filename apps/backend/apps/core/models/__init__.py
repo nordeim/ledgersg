@@ -32,6 +32,7 @@ from .role import Role
 from .tax_code import TaxCode
 from .totp_device import TotpDevice, TotpRecoveryCode
 from .user_organisation import UserOrganisation
+from .webauthn import WebauthnChallenge, WebauthnCredential
 
 __all__ = [
     "AppUser",
@@ -45,6 +46,8 @@ __all__ = [
     "PdpaBreachLog",
     "TotpDevice",
     "TotpRecoveryCode",
+    "WebauthnCredential",
+    "WebauthnChallenge",
     "FiscalYear",
     "FiscalPeriod",
     "TaxCode",

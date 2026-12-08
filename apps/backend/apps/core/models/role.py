@@ -112,5 +112,29 @@ class Role(TenantModel):
         verbose_name_plural = "roles"
         unique_together = [["org", "name"]]
 
+    # P139/H-02 (v1.2.33): the privileged-class flag set — the seven
+    # CONTROL flags (manage-org / manage-users / approve / void / file /
+    # banking / export). The creation tier (create-invoices /
+    # create-journals / view-reports / view-pii) is deliberately NOT
+    # privileged: the audit's own wording names "approvers/admins" —
+    # the roles whose phished password yields filing/payment/export
+    # CONTROL, not merely data entry.
+    PRIVILEGED_FLAGS = (
+        "can_manage_org",
+        "can_manage_users",
+        "can_approve_invoices",
+        "can_void_invoices",
+        "can_file_gst",
+        "can_manage_banking",
+        "can_export_data",
+    )
+
+    @property
+    def is_privileged(self) -> bool:
+        """Whether this role is in the privileged class (the
+        mandatory-second-factor doctrine at the escalation seam —
+        membership_service.change_member_role gates on it)."""
+        return any(getattr(self, flag) for flag in self.PRIVILEGED_FLAGS)
+
     def __str__(self) -> str:
         return f"{self.name} ({self.org.name})"

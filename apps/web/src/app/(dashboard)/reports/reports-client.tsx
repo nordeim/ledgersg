@@ -146,6 +146,10 @@ export function ReportsClient() {
   // the typed 403 refusal renders the prompt (the refusal IS the
   // disclosure); the verified retry re-fires the same file mutation.
   const [filingStepUp, setFilingStepUp] = React.useState(false);
+  // P139/H-02: the refusal's own factor disclosure (details.factor)
+  const [filingStepUpFactor, setFilingStepUpFactor] = React.useState<
+    "totp" | "webauthn"
+  >("totp");
   const [filingStepUpReturnId, setFilingStepUpReturnId] = React.useState<string | null>(null);
 
   // P137 (the second leg): the verified retry — the window is open, the
@@ -497,6 +501,7 @@ export function ReportsClient() {
                   verified retry re-fires the same file mutation. */}
               {filingStepUp && (
                 <StepUpPrompt
+                  factor={filingStepUpFactor}
                   scope="filing"
                   onVerified={handleFilingStepUpVerified}
                   onCancel={() => {
@@ -613,6 +618,12 @@ export function ReportsClient() {
                                           ) {
                                             setFilingStepUpReturnId(row.id);
                                             setFilingStepUp(true);
+                                            setFilingStepUpFactor(
+                                              error.details?.factor ===
+                                                "webauthn"
+                                                ? "webauthn"
+                                                : "totp"
+                                            );
                                           }
                                         },
                                       }

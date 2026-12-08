@@ -240,7 +240,7 @@ class TestTheSchemaV1216:
         # rung — audit 1's F-05 executable half).
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
-        assert header and header.group(1) == "1.2.32", (
+        assert header and header.group(1) == "1.2.33", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.31 (2026-12-08)" in _schema_sql(), "the changelog's newest row"
@@ -255,14 +255,14 @@ class TestTheSchemaV1216:
             re.findall(rf"^CREATE TABLE (?:IF NOT EXISTS )?({schema_alt})\.", schema, re.M)
         )
         views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", schema))
-        assert tables + views == 37, "no table/view added by the P108 batch"
+        assert tables + views == 39, "the P139 webauthn rung's census (39 objects)"
         # the live policy pin (stable across DBs — no legacy drift class)
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
                 "IN ('core','coa','gst','journal','invoicing','banking','audit')"
             )
-            assert cursor.fetchone()[0] == 123, "117 policies — no policy change"
+            assert cursor.fetchone()[0] == 129, "the P139 webauthn rung's census (129 policies)"
 
     def test_the_seed_txe_carries_no_purchase_box(self):
         """C1: the seed's TX-E row must drop f5_purchase_box (the label's

@@ -384,7 +384,14 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
-  delete: <T>(endpoint: string) => request<T>(endpoint, { method: "DELETE" }),
+  // P139/H-02: the optional body (the passkey removal carries the
+  // password re-auth) — additive; every existing delete call is
+  // bodyless and unaffected.
+  delete: <T>(endpoint: string, data?: unknown) =>
+    request<T>(endpoint, {
+      method: "DELETE",
+      body: data ? JSON.stringify(data) : undefined,
+    }),
   /**
    * Authorized binary download (PDF, CSV, …) — same in-memory token and
    * 401-refresh path as the JSON helpers. Never reads tokens from
@@ -454,7 +461,22 @@ export const endpoints = {
     // window's front door — the four seam gates (filing / payments /
     // exports / role grants) read the stamp this POST writes.
     mfaStepUp: "/api/v1/auth/mfa/step-up/",
+    // P139/H-02 (the third leg): the WebAuthn/passkey surfaces — the
+    // management list + the register pair (authenticated) + the login
+    // begin (email+password — the password verdict first) + the
+    // assertion begin/finish pair (the finish branches on the
+    // challenge's kind: login tokens vs the step-up window) + the
+    // password-re-auth'd removal.
+    webauthn: "/api/v1/auth/webauthn/",
+    webauthnRegisterBegin: "/api/v1/auth/webauthn/register/begin/",
+    webauthnRegisterFinish: "/api/v1/auth/webauthn/register/finish/",
+    webauthnLoginBegin: "/api/v1/auth/webauthn/login/begin/",
+    webauthnAssertionBegin: "/api/v1/auth/webauthn/assertion/begin/",
+    webauthnAssertionFinish: "/api/v1/auth/webauthn/assertion/finish/",
     sessionRevoke: (jti: string) => `/api/v1/auth/sessions/${jti}/`,
+    // the passkey removal takes the b64url credential id in the path
+    webauthnRemove: (credentialId: string) =>
+      `/api/v1/auth/webauthn/${credentialId}/`,
   },
 
   // Organisations

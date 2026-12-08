@@ -89,6 +89,16 @@ class TestMembershipAuditTrail:
             accepted_at=datetime.now(),
         )
 
+        # P139 in-step: the privileged-role grant needs the target's
+        # confirmed second factor (the approvers/admins doctrine)
+        import pyotp
+
+        from apps.core.services import mfa_service
+
+        mfa_service.confirm_enrollment(
+            invitee, pyotp.TOTP(mfa_service.begin_enrollment(invitee)["secret"]).now()
+        )
+
         before = AuditEventLog.objects.count()
         membership_service.change_member_role(
             org=test_organisation,

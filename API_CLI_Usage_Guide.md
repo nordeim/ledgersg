@@ -2,7 +2,31 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.71.0 (the P137/P138 sprint is the per-operation MFA
+> **Version**: 3.72.0 (the P139 sprint is the WebAuthn/passkey surface
+[audit 2's H-02's THIRD leg — the audit fix list's LAST auth leg,
+"WebAuthn for approvers/admins"; schema rung v1.2.33]. The API
+observables: (a) SEVEN new endpoints — the passkey family under
+`/api/v1/auth/webauthn/`: `GET` (the live credential list),
+`POST register/begin|finish/` (the enrollment pair — the options
+JSON for `navigator.credentials.create`, then the attestation
+payload), `POST login/begin/` (`{email, password}` — the password
+verdict first; the assertion options), `POST assertion/begin|finish/`
+(the step-up factor's pair; the finish branches on the challenge's
+kind — login mints the JWT pair, step_up opens the window), and
+`DELETE /api/v1/auth/webauthn/<credential_id>/` (the password
+re-auth'd removal). (b) A passkey-only user's password login answers
+the TYPED 401 `webauthn_required` (the `mfa_required` mirror — AFTER
+the password verdict, never an oracle; a confirmed TOTP device WINS
+the precedence; the resubmit is the browser ceremony, not a code).
+(c) The step-up refusal's `details` now carry `factor: "totp" |
+"webauthn"` — the client renders the code input or the passkey
+ceremony on it. (d) The privileged-role doctrine: the membership
+role-change path refuses the TYPED 400 `privileged_mfa_required`
+when the TARGET member holds no confirmed second factor (TOTP or
+passkey) and the new role carries any of the seven control flags
+(manage-org / manage-users / approve / void / file / banking /
+export). See the P139 Addendum for the curl journeys). Prior — the
+P137/P138 sprint is the per-operation MFA
 step-up + the breach-corpus screening [audit 2's H-02's second leg;
 schema rung v1.2.32]. The API observables: (a) ONE new endpoint —
 `POST /api/v1/auth/mfa/step-up/` (`{"totp_code": "123456"}` → 200
@@ -3202,6 +3226,81 @@ The 44 unannotated broad excepts stay (the sampled sites are the
 documented fail-closed/fail-open/typed-re-raise patterns — the audit's
 own verdict: none is a defect); the narrowing batch stays registered
 forward.
+
+
+## P139 Addendum (2026-12-08) — the WebAuthn/passkey surface (audit 2's H-02's third leg)
+
+**The enrollment** (authenticated) — the register pair:
+
+```bash
+TOKEN="eyJ…"   # a normal login token
+# the begin: the options JSON feeds navigator.credentials.create
+curl -s -X POST "$BASE/api/v1/auth/webauthn/register/begin/"   -H "Authorization: Bearer $TOKEN"
+# 200 {"public_key": {"challenge": "…b64url…", "rp": {"id": "localhost", …},
+#      "user": {"id": "…", "name": "user@…"}, "pubKeyCredParams": […], …}}
+# the finish: the browser ceremony's resolution (the b64url payload)
+curl -s -X POST "$BASE/api/v1/auth/webauthn/register/finish/"   -H "Content-Type: application/json"   -H "Authorization: Bearer $TOKEN"   -d '{"id": "…", "rawId": "…", "type": "public-key", "response": {"clientDataJSON": "…", "attestationObject": "…", "transports": ["internal"]}}'
+# 200 {"credential": {"id": "…"}}   — the row lands + the MFA_PASSKEY_ADDED audit row
+# 400 {"error": {"code": "webauthn_challenge_expired", …}}  — a stale begin (>120s)
+# 400 {"error": {"code": "webauthn_credential_exists", …}}  — the passkey is already registered
+```
+
+**The login factor** — a passkey-only user's password login:
+
+```bash
+curl -s -X POST "$BASE/api/v1/auth/login/"   -H "Content-Type: application/json"   -d '{"email": "…", "password": "…"}'
+# 401 {"error": {"code": "webauthn_required", "message": "This account
+#      signs in with a passkey — the browser-credential ceremony is
+#      required to complete the sign-in."}}   — the password verdict
+#      ALREADY happened (never an oracle); the CLI-equivalent client
+#      runs the ceremony:
+curl -s -X POST "$BASE/api/v1/auth/webauthn/login/begin/"   -H "Content-Type: application/json"   -d '{"email": "…", "password": "…"}'
+# 200 {"public_key": {"challenge": "…", "allowCredentials": […], …}}
+#      (401 invalid_credentials on a wrong password — the verdict first)
+curl -s -X POST "$BASE/api/v1/auth/webauthn/assertion/finish/"   -H "Content-Type: application/json"   -d '{"id": "…", "rawId": "…", "type": "public-key", "response": {"clientDataJSON": "…", "authenticatorData": "…", "signature": "…", "userHandle": "…"}}'
+# 200 {"user": {...}, "tokens": {"access": "…", "refresh": "…", …}}   — the
+#      login_view's own response shape (+ the session cookies)
+# 400 webauthn_sign_count_stale — a non-increasing counter (the clone shape)
+# 400 webauthn_credential_revoked — the passkey was removed
+```
+
+**The step-up factor** (authenticated) — the assertion pair opens the
+same 5-minute window the totp code does:
+
+```bash
+curl -s -X POST "$BASE/api/v1/auth/webauthn/assertion/begin/"   -H "Authorization: Bearer $TOKEN"
+# 200 {"public_key": {"challenge": "…", "allowCredentials": […]}}
+# … the browser ceremony … then the SAME assertion/finish (the row's
+# kind is step_up):
+# 200 {"step_up_expires_at": "…"}   — the four gated seams proceed within it
+```
+
+**The removal** — the password re-auth (a stolen access token alone
+cannot strip the factor):
+
+```bash
+curl -s -X DELETE "$BASE/api/v1/auth/webauthn/<credential_id>/"   -H "Content-Type: application/json"   -H "Authorization: Bearer $TOKEN"   -d '{"password": "…"}'
+# 200 {"message": "Passkey removed"}   — + the MFA_PASSKEY_REMOVED audit row
+# 400 {"error": {"code": "invalid_credentials", …}} — the re-auth failed
+```
+
+**The privileged-role doctrine** — the grant-time gate (a CLI-visible
+refusal):
+
+```bash
+curl -s -X POST "$BASE/api/v1/$ORG/members/<membership_id>/role/"   -H "Authorization: Bearer $TOKEN"   -H "Content-Type: application/json"   -d '{"role_id": "<a privileged role id>"}'
+# 400 {"error": {"code": "privileged_mfa_required", "message": "The member
+#      must enable two-factor authentication (an authenticator app or a
+#      passkey) before being granted the 'Admin' role — the
+#      approvers/admins doctrine."}}
+```
+
+**The posture knobs** (the operator's environment — dev/testing
+default to localhost): `WEBAUTHN_RP_ID` (the passkey's scope) +
+`WEBAUTHN_ORIGIN` (the ceremony's pinned origin) + the
+`WEBAUTHN_RATELIMIT_IP`/`_USER` pair (the login begin's budget). A
+mismatched pair refuses the ceremony typed — never a boot gate (see
+DEPLOYMENT §12.11).
 
 
 ## P137 Addendum (2026-12-08) — the per-operation MFA step-up + the breach-corpus screening (audit 2's H-02's second leg)

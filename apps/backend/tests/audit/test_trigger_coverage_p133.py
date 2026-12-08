@@ -142,7 +142,7 @@ class TestTheSchemaCensusP133:
                 """
             )
             covered = cursor.fetchone()[0]
-        assert covered == 32, (
+        assert covered == 34, (
             f"the closed ladder + the MFA rung — 32 covered tables expected, got {covered}"
         )
 

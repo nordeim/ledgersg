@@ -6,11 +6,24 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { KeyRound, Loader2 } from "lucide-react";
 import { api, ApiError, endpoints } from "@/lib/api-client";
+import {
+  getPasskeyAssertion,
+  parseAssertionOptions,
+  type AssertionOptionsJson,
+} from "@/lib/webauthn";
 
 interface StepUpPromptProps {
   /** The scope the backend refusal named (filing / payments /
    * exports / role_grants) — carried for the copy + the aria label. */
   scope: string;
+  /**
+   * P139/H-02: the refusal's own factor disclosure (details.factor —
+   * "totp" | "webauthn"). The totp factor renders the code input;
+   * the webauthn factor runs the browser's passkey ceremony (the
+   * authenticated assertion pair opens the same window).
+   * Defaults to "totp" (the P137 surface).
+   */
+  factor?: "totp" | "webauthn";
   /** Fired after a successful verification — the host re-fires its
    * original mutation unchanged (the window is open). */
   onVerified: () => void;
@@ -37,12 +50,41 @@ function refusalMessage(err: unknown, fallback: string): string {
  * proceeds). The non-MFA actor never sees this surface: the 403 only
  * fires server-side for an MFA-enabled actor.
  */
-export function StepUpPrompt({ scope, onVerified, onCancel }: StepUpPromptProps) {
+export function StepUpPrompt({
+  scope,
+  factor = "totp",
+  onVerified,
+  onCancel,
+}: StepUpPromptProps) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const scopeLabel = scope.replace("_", " ");
+
+  // P139/H-02: the webauthn factor's own ceremony — the authenticated
+  // begin mints the step_up-kind challenge, the browser asserts, the
+  // finish stamps the window (the same 5-minute TTL); the host re-fires
+  // its mutation unchanged.
+  async function handlePasskeyVerify() {
+    setBusy(true);
+    setError(null);
+    try {
+      const begin = await api.post<{ public_key: AssertionOptionsJson }>(
+        endpoints.auth.webauthnAssertionBegin
+      );
+      const assertion = await getPasskeyAssertion(
+        parseAssertionOptions(begin.public_key)
+      );
+      await api.post(endpoints.auth.webauthnAssertionFinish, assertion);
+      onVerified();
+    } catch (err) {
+      setError(
+        refusalMessage(err, "The passkey verification failed — try again.")
+      );
+      setBusy(false);
+    }
+  }
 
   async function handleVerify() {
     const trimmed = code.trim();
@@ -70,43 +112,71 @@ export function StepUpPrompt({ scope, onVerified, onCancel }: StepUpPromptProps)
         <p className="font-medium">
           This {scopeLabel} action needs a fresh two-factor code.
         </p>
-        <p className="mt-1 text-sm">
-          Enter the current code from your authenticator app — verification
-          opens a 5-minute window for this kind of action.
-        </p>
+        {factor === "webauthn" ? (
+          <p className="mt-1 text-sm">
+            Use your passkey — verification opens a 5-minute window for this
+            kind of action.
+          </p>
+        ) : (
+          <p className="mt-1 text-sm">
+            Enter the current code from your authenticator app — verification
+            opens a 5-minute window for this kind of action.
+          </p>
+        )}
         <div className="mt-3 flex items-center gap-2">
-          <Input
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void handleVerify();
-            }}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="123456"
-            aria-label="Two-factor code"
-            maxLength={6}
-            className="w-36 rounded-sm font-mono"
-            disabled={busy}
-            autoFocus
-            data-testid="step-up-code"
-          />
-          <Button
-            type="button"
-            onClick={() => void handleVerify()}
-            disabled={busy}
-            className="rounded-sm bg-accent-primary text-void hover:bg-accent-primary/90"
-            data-testid="step-up-verify"
-          >
-            {busy ? (
-              <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Verifying...
-              </>
-            ) : (
-              "Verify & continue"
-            )}
-          </Button>
+          {factor === "webauthn" ? (
+            <Button
+              type="button"
+              onClick={() => void handlePasskeyVerify()}
+              disabled={busy}
+              className="rounded-sm bg-accent-primary text-void hover:bg-accent-primary/90"
+              data-testid="step-up-passkey-verify"
+            >
+              {busy ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Waiting for your passkey...
+                </>
+              ) : (
+                "Use your passkey"
+              )}
+            </Button>
+          ) : (
+            <>
+              <Input
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void handleVerify();
+                }}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="123456"
+                aria-label="Two-factor code"
+                maxLength={6}
+                className="w-36 rounded-sm font-mono"
+                disabled={busy}
+                autoFocus
+                data-testid="step-up-code"
+              />
+              <Button
+                type="button"
+                onClick={() => void handleVerify()}
+                disabled={busy}
+                className="rounded-sm bg-accent-primary text-void hover:bg-accent-primary/90"
+                data-testid="step-up-verify"
+              >
+                {busy ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Verifying...
+                  </>
+                ) : (
+                  "Verify & continue"
+                )}
+              </Button>
+            </>
+          )}
           <Button
             type="button"
             variant="outline"

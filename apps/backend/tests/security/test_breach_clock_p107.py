@@ -193,11 +193,11 @@ class TestTheClockColumns:
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
         # P136 in-step: v1.2.30 -> v1.2.31 (the MFA/TOTP core rung).
-        assert header and header.group(1) == "1.2.32", (
+        assert header and header.group(1) == "1.2.33", (
             "the header must carry the changelog's latest version (v1.2.32)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
-        assert "v1.2.32" in changelog_head, "the changelog's newest row must be v1.2.32"
+        assert "v1.2.33" in changelog_head, "the changelog's newest row must be v1.2.33"
 
     def test_no_table_or_policy_changed_35_117(self):
         """The clock is two columns on an existing table — the fresh-load
@@ -211,9 +211,10 @@ class TestTheClockColumns:
             re.findall(rf"^CREATE TABLE (?:IF NOT EXISTS )?({schema_alt})\.", schema, re.M)
         )
         views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", schema))
-        assert tables + views == 37, (
-            "the P136 MFA rung moved the census (37 objects) — "
-            "the P107-era 35 held through v1.2.30"
+        # P136 in-step: 35 -> 37 (the MFA rung's two tables).
+        # P139 in-step: 37 -> 39 (the webauthn rung's two tables, v1.2.33)
+        assert tables + views == 39, (
+            "the P139 webauthn rung moved the census (39 objects)"
         )
         # the live policy pin (stable across DBs — no legacy drift class)
         with connection.cursor() as cursor:
@@ -221,7 +222,8 @@ class TestTheClockColumns:
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
                 "IN ('core','coa','gst','journal','invoicing','banking','audit')"
             )
-            assert cursor.fetchone()[0] == 123
+            # P139 in-step: 123 -> 129 (the webauthn rung's six policies)
+            assert cursor.fetchone()[0] == 129
 
 
 # ---------------------------------------------------------------------------

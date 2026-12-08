@@ -19,6 +19,7 @@ import { AuditLogCard } from "./components/audit-log-card"; // P105/B
 import { PeriodLockOverrideCard } from "./components/period-lock-override-card"; // P133/B — audit 2's M-03 surface
 import { SessionsCard } from "./components/sessions-card"; // P105/C
 import { MfaCard } from "./components/mfa-card"; // P136/H-02 — the opt-in TOTP console
+import { PasskeyCard } from "./components/passkey-card"; // P139/H-02 — the passkey console
 import {
   useOrganisation,
   useUpdateOrganisation,
@@ -372,6 +373,13 @@ export function SettingsClient() {
           leg) — the enroll/confirm/recovery-code/deactivate flows ride
           the /auth/mfa/ endpoints. */}
       <MfaCard />
+
+      {/* P139/H-02: the passkey console (audit 2's H-02 third leg) —
+          the add/remove flows ride the /auth/webauthn/ endpoints; the
+          ceremony itself runs through the browser's Web Authentication
+          API (the CDP virtual authenticator in the e2e layer proves the
+          whole journey). */}
+      <PasskeyCard />
     </div>
   );
 }

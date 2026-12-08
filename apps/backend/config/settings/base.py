@@ -369,6 +369,22 @@ LOGIN_RATELIMIT_USER = "30/minute"
 # (the same knob pattern as the login pair above).
 MFA_STEPUP_RATELIMIT_USER = "5/minute"
 
+# P139/H-02: the WebAuthn posture pair — the RP id (the passkey's
+# scope; the browser only offers credentials bound to it) + the origin
+# (the ceremony's clientData origin the verifier pins). Dev/testing
+# default to localhost; production sets its own (the DEPLOYMENT §12.11
+# runbook). A mismatched pair simply refuses the ceremony — never a
+# boot gate (no secret involved).
+WEBAUTHN_RP_ID = config("WEBAUTHN_RP_ID", default="localhost")
+WEBAUTHN_ORIGIN = config("WEBAUTHN_ORIGIN", default="http://localhost:3000")
+
+# P139/H-02: the webauthn login/begin budget (the login pair's own
+# posture — the endpoint takes email+password). The register/assertion
+# begins ride the authenticated budget already; the step-up sibling's
+# brute-force surface is the challenge TTL itself (120s, single-use).
+WEBAUTHN_RATELIMIT_IP = "10/minute"
+WEBAUTHN_RATELIMIT_USER = "5/minute"
+
 # Refresh endpoint throttle (P6/E-1) — same knob pattern. The full e2e
 # suite legitimately issues ~37 refreshes against the local dev server
 # (session-persistence specs + token rotation); development.py raises the

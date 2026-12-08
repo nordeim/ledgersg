@@ -6,47 +6,41 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-08, session 286 / P138)** carries the
-per-operation MFA step-up + the breach-corpus screening (audit 2's
-H-02's second leg — the P137 register re-executed: the sprint was
-planned in session 284 and executed to the e2e gate, but the sandbox
-reset before the commit; see §13's newest rung v1.2.32): the schema
-rung **v1.2.32** — columns + vocabulary ONLY, the domain census
-UNCHANGED at 37 objects / 123 policies / 32 covered tables —
-`core.totp_device.last_step_up_at` (the 5-minute re-verification
-window's stamp — the GitHub-sudo pattern riding the P136 TOTP core)
-+ `core.app_user.breach_alerted_at` (the breach-alert once-stamp) +
-the audit vocabulary's `MFA_STEP_UP` / `BREACH_ALERT` words; the
-`mfa_service.step_up` / `require_step_up` pair + the typed
-`MfaStepUpRequired` **403** (the refusal IS the disclosure — the
-details carry the window TTL + the scope; deliberately 403 never 401,
-which the web api-client's refresh flow would swallow) + the POST
-`/api/v1/auth/mfa/step-up/` endpoint (ratelimited through the
-`MFA_STEPUP_RATELIMIT_USER` knob — the one new surface gated at
-birth); the four seam gates (an MFA-enabled actor without a fresh
-window is refused at `file_return` [filing] /
-`PaymentService.allocate` [payments] / the audit-log CSV export
-[exports] / `change_member_role` [role grants]; the non-MFA actor
-byte-identical — the opt-in zero-regression contract); the
-`breach_screening_service` (the HIBP-shape corpus readers with the
-mtime cache + the calm login screen [a corpus-hit user gets the
-security-alert email ONCE — the once-stamp dedups; the screen NEVER
-blocks a login] + the daily `sweep_breach_corpus` beat task) + the
-`BreachCorpusPasswordValidator` wired into
-`AUTH_PASSWORD_VALIDATORS` (the NIST-800-63B breached-password
-rejection at BOTH consumption sites) + the two corpus knobs
-`BREACH_PASSWORD_CORPUS_FILE` / `BREACH_EMAIL_CORPUS_FILE` (unset or
-missing = screening OFF — the availability doctrine, §12.10); the
-§P136 section's explicit app-role GRANTs for the two totp tables
-(the session-284 live catch re-landed — a rung is self-contained
-regardless of the applying role); the web half — the shared
-`StepUpPrompt` component + the four mounts (the two payment forms,
-the reports filing action, the audit-log export button, the members
-role-change dialog) + the **§12.10 step-up + corpus runbook**; +48
-backend tests → 2398, +12 web tests → 973, e2e 81 unchanged; the
-matrix: backend **2398 ×2** · vitest **973/973** · e2e:full
-**81/81 ×2** · rls_smoke 13/13 · ruff 0 · mypy 683≤823 (ZERO
-growth) · mobile-nav 17/17 (the HUNDREDTH consecutive verdict).
+**This revision (2026-12-08, session 288 / P139)** carries the
+WebAuthn/passkey surface (audit 2's H-02's THIRD leg — the audit fix
+list's LAST auth leg, "WebAuthn for approvers/admins"; see §13's newest
+rung v1.2.33): the schema rung **v1.2.33** — two NEW tables in the P133
+token-artifact class + one column + two vocabulary words (the domain
+census 37 → 39 objects / 123 → 129 policies / 32 → 34 covered tables):
+`core.webauthn_credential` (the COSE public key — PUBLIC by design,
+never sealed; the sign_count monotonic counter — the clone-detection
+doctrine; the revoke residue; one live row per credential id, many per
+user) + `core.webauthn_challenge` (the Fernet-SEALED server challenge
+under `MFA_ENCRYPTION_KEY` — single-use, the 120s TTL, the
+registration/login/step_up kinds) + `core.app_user.mfa_step_up_at` (the
+user-level step-up stamp — the P137 window opened by EITHER factor) +
+the audit vocabulary's `MFA_PASSKEY_ADDED` / `MFA_PASSKEY_REMOVED`
+words; the explicit app-role GRANTs for the two webauthn tables (the
+self-contained-rung doctrine); the app-level legs: the `webauthn_service`
+(the register pair + the login/assertion pairs + the password-re-auth'd
+removal — the maintained `webauthn==3.0.1` verifier, never hand-rolled
+CBOR) + the seven `/auth/webauthn/` endpoints + the login factor (a
+passkey-only user gets the typed `webauthn_required` 401 — AFTER the
+password verdict, no oracle; a confirmed TOTP device WINS the
+precedence) + the step-up window via the passkey (the authenticated
+assertion pair stamps the user row — the same 300s TTL) + the
+**mandatory-privileged-role enforcement** (the seven control flags —
+the grant-time gate `privileged_mfa_required`: the member must ALREADY
+carry a confirmed second factor; the invitation bootstrap deliberately
+grandfathered) + the **§12.11 passkey posture runbook**; the web half —
+the settings page's Security-keys-&-passkeys card + the login page's
+passkey step + the StepUpPrompt's webauthn mode (the refusal's
+`details.factor` drives the surface) + the **e2e posture** (the CDP
+virtual-authenticator journey — register → logout → the typed refusal →
+the assertion ceremony → the teardown restore); +56 backend tests →
+2454, +14 web tests → 987, e2e 81 → 82; the matrix: backend **2454 ×2**
+· vitest **987/987** · e2e:full **82/82** · ruff 0 · mypy 683≤823
+(ZERO growth) · mobile-nav 17/17 (the verdict #101).
 
 **This revision (2026-12-08, session 283 / P136)** carries the
 MFA/TOTP core (audit 2's H-02's first leg — the opt-in TOTP
@@ -603,10 +597,12 @@ cd ledgersg
 ```
 
 Nothing is read from the repo root `.env` — each app has its own audited
-template (backend: 30 settings-read vars, all listed — ENABLE_ADMIN and
-LOG_DIR included, the two MFA envelope keys [§12.9] and the two
-breach-corpus knobs [§12.10, screening OFF by default]; web: live vars +
-a clearly-marked reserved section):
+template (backend: 34 settings-read vars, all listed — ENABLE_ADMIN and
+LOG_DIR included, the two MFA envelope keys [§12.9], the two
+breach-corpus knobs [§12.10, screening OFF by default], and the
+WebAuthn posture pair [§12.11 — WEBAUTHN_RP_ID + WEBAUTHN_ORIGIN:
+production MUST set its own, the dev defaults are localhost]; web:
+live vars + a clearly-marked reserved section):
 
 ```bash
 cp apps/backend/.env.example apps/backend/.env
@@ -733,20 +729,22 @@ psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev     -f database_schema.sql
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 ```
 
-Verify (a fresh v1.2.32 load carries 36 domain tables + 1 view in the
-seven domain schemas this query counts = 37 — the P89
+Verify (a fresh v1.2.33 load carries 38 domain tables + 1 view in the
+seven domain schemas this query counts = 39 — the P89
 core.email_invitation, the P101 password_reset_token /
 email_verification_token, the P102 core.consent_record and the P104
 core.pdpa_breach_log are the 31st–34th tables; the P136 MFA/TOTP core
 rung (v1.2.31) adds core.totp_device + core.totp_recovery_code as the
 35th–36th tables and carries the policy set to 123; the P137 step-up
 rung (v1.2.32) adds NO table and NO policy — two columns on existing
-tables + two vocabulary words only: the census holds at 37 / 123 / 32
-covered tables); the token-blacklist
+tables + two vocabulary words only; the P139 WebAuthn rung (v1.2.33)
+adds core.webauthn_credential + core.webauthn_challenge as the
+37th–38th tables and carries the policy set to 129 and the covered
+census to 34); the token-blacklist
 (§15b) and Django framework tables (§15c) live in `public` and are NOT
-counted here — the count is 37 on any schema-load-only host. A database
+counted here — the count is 39 on any schema-load-only host. A database
 that ever ran `manage.py migrate` historically carries extra legacy
-rows in `core` and counts higher; only the 36 are required. Money at
+rows in `core` and counts higher; only the 38 are required. Money at
 19,4). The P106c block is idempotent — re-running the whole file on a
 v1.2.13 host applies the append_event diff contract in place (the
 documented §13 upgrade path):
@@ -754,8 +752,9 @@ documented §13 upgrade path):
 ```bash
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
-# 37 (36 product tables + the 1 domain view — the P91 gate derives this
-# from the schema file; the §4 prose above states the same count)
+# 39 (38 product tables + the 1 domain view — the P91 gate derives this
+# from the schema file; the §4 prose above states the same count; the
+# P139 WebAuthn rung moved 37 -> 39)
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.columns WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND data_type='numeric' AND numeric_precision=19 AND numeric_scale=4;"
 # 47
@@ -904,7 +903,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-08 P137/P138): 2398 passed, 0 failed, 0 skipped
+# expected (post-2026-12-08 P137/P138): 2454 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -2282,6 +2281,54 @@ Operator notes:
 5. **Audit**: every step-up verification lands the `MFA_STEP_UP`
    auth-shape row; every delivered alert lands `BREACH_ALERT`.
 
+### 12.11 The WebAuthn/passkey posture + the privileged-role doctrine (P139 / audit 2's H-02, the third leg)
+
+The browser-credential second factor: a user with a registered passkey
+signs in with password + the browser's WebAuthn ceremony (the typed
+**401 `webauthn_required`** — the `mfa_required` mirror: AFTER the
+password verdict, never an oracle), and the step-up window opens by
+EITHER factor (the refusal's `details.factor` tells the client which
+surface to render — the code input or the passkey button).
+
+Operator notes:
+
+1. **The posture knobs** (production MUST set both — dev/test default
+   to `localhost:3000`):
+   - `WEBAUTHN_RP_ID` — the passkey's scope (e.g.
+     `app.ledgersg.example`); the browser only offers credentials
+     bound to it;
+   - `WEBAUTHN_ORIGIN` — the ceremony's clientData origin (e.g.
+     `https://app.ledgersg.example`), pinned by the verifier.
+   A mismatched pair refuses the ceremony typed
+   (`webauthn_verification_failed`) — never a boot gate (no secret
+   involved).
+2. **The challenge lifecycle**: the server challenge ships in the
+   same Fernet envelope as the TOTP secret (`MFA_ENCRYPTION_KEY`,
+   §12.9) — single-use, 120s TTL, one outstanding per user (a fresh
+   begin supersedes the predecessor of ANY kind).
+3. **The login flow for a passkey user**: POST
+   `/api/v1/auth/webauthn/login/begin/` with `{email, password}` (the
+   password verdict first; ratelimited through
+   `WEBAUTHN_RATELIMIT_IP`/`_USER`) → the assertion options JSON →
+   the browser's `navigator.credentials.get` → POST
+   `/api/v1/auth/webauthn/assertion/finish/` → the JWT pair + the
+   session cookies (the login_view's own response shape).
+4. **The privileged-role doctrine**: a member escalated into the
+   privileged class (the seven control flags — manage-org /
+   manage-users / approve / void / file / banking / export) must
+   ALREADY carry a confirmed second factor (TOTP or passkey) — the
+   typed `privileged_mfa_required` refusal at the role-grant seam.
+   The invitation bootstrap is deliberately grandfathered (a
+   brand-new user cannot have a second factor yet).
+5. **The removal**: the passkey's removal (DELETE
+   `/api/v1/auth/webauthn/<credential_id>/`) requires the password
+   re-auth — a stolen access token alone cannot strip the factor
+   (the TOTP deactivate's own mirror).
+6. **Audit**: every registration lands the `MFA_PASSKEY_ADDED`
+   auth-shape row; every removal lands `MFA_PASSKEY_REMOVED`; the
+   webauthn step-up lands the same `MFA_STEP_UP` row as the totp
+   path.
+
 ## 13. Updating an existing deployment
 
 > **⚠ NEVER re-run `psql -f database_schema.sql` against a LIVE
@@ -2905,6 +2952,44 @@ npm run build:server       # cold build for production
 node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 # restart gunicorn / node / celery
 ```
+#   v1.2.32  → apply v1.2.33 (P139 — the WebAuthn/passkey surface
+#              [audit 2's H-02's third leg — the audit fix list's LAST
+#              auth leg, "WebAuthn for approvers/admins"]: two NEW
+#              tables + one column + two vocabulary words — the domain
+#              census 37 -> 39 objects / 123 -> 129 policies / 32 ->
+#              34 covered tables: core.webauthn_credential [the COSE
+#              public key — PUBLIC by design, never sealed; the
+#              sign_count monotonic counter — the clone-detection
+#              doctrine; the revoke residue; one live row per
+#              credential id, many per user] + core.webauthn_challenge
+#              [the Fernet-SEALED server challenge under
+#              MFA_ENCRYPTION_KEY — single-use, the 120s TTL, the
+#              registration/login/step_up kinds; a fresh begin
+#              supersedes the predecessor] + core.app_user.mfa_step_up_at
+#              [the user-level step-up stamp — the P137 window opened
+#              by EITHER factor; the totp device-row stamp kept] + the
+#              audit vocabulary's MFA_PASSKEY_ADDED /
+#              MFA_PASSKEY_REMOVED words [the CHECK list + the
+#              append_event IN-list + the re-ADD ladders; the applied
+#              rung re-creates log_change with the webauthn redaction +
+#              append_event with the extended gate] + the explicit
+#              app-role GRANTs for the two webauthn tables [the
+#              self-contained-rung doctrine]; the app-level legs ship
+#              with the same deploy: the webauthn_service [the register
+#              pair + the login/assertion pairs + the password-re-auth'd
+#              removal — the webauthn 3.0.1 verifier, never hand-rolled
+#              CBOR] + the seven /auth/webauthn/ endpoints + the login
+#              factor [a passkey-only user gets the typed
+#              webauthn_required 401 — AFTER the password verdict, no
+#              oracle; a confirmed TOTP device WINS the precedence] +
+#              the step-up window via the passkey [the authenticated
+#              assertion pair stamps the user row] + the mandatory
+#              privileged-role enforcement [the seven control flags —
+#              the privileged grant needs the target's confirmed
+#              second factor; the typed privileged_mfa_required]; the
+#              gates: tests/security/test_webauthn_p139.py +
+#              tests/security/test_privileged_role_enforcement_p139.py)
+
 
 Then re-run the §7/§11 checklists; the invariant gates
 (`pytest tests/invariants -q`) are the fastest signal that schema, models

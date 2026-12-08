@@ -39,6 +39,10 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
   // audit's named sensitive surfaces; the typed 403 refusal renders
   // the prompt, the verified retry re-fires the same download.
   const [exportStepUp, setExportStepUp] = useState(false);
+  // P139/H-02: the refusal's own factor disclosure (details.factor)
+  const [exportStepUpFactor, setExportStepUpFactor] = useState<
+    "totp" | "webauthn"
+  >("totp");
   const [exporting, setExporting] = useState(false);
 
   const { data, isLoading, isError } = useAuditLog(orgId, {
@@ -76,6 +80,9 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
     } catch (error) {
       if (error instanceof ApiError && error.code === "mfa_step_up_required") {
         setExportStepUp(true);
+        setExportStepUpFactor(
+          error.details?.factor === "webauthn" ? "webauthn" : "totp"
+        );
       }
     } finally {
       setExporting(false);
@@ -129,6 +136,7 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
             the same download. */}
         {exportStepUp && (
           <StepUpPrompt
+            factor={exportStepUpFactor}
             scope="exports"
             onVerified={() => void handleExport()}
             onCancel={() => setExportStepUp(false)}

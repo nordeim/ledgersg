@@ -63,6 +63,17 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string, totpCode?: string) => Promise<void>;
+  /**
+   * P139/H-02: the passkey login's second half — the assertion finish
+   * answers the login_view's own {user, tokens} shape (the password
+   * verdict already happened at the begin; the browser's assertion
+   * completes the two factors). The login page drives the ceremony,
+   * the provider owns the session setup.
+   */
+  completeLogin: (response: {
+    user: User;
+    tokens: { access: string; refresh: string; access_expires: string };
+  }) => Promise<void>;
   /** P10/H-2: register a brand-new account. The backend returns the same
    * {user, tokens} + P4 session cookies as login; a fresh registration
    * has no organisation — the caller routes to the org-creation page. */
@@ -231,6 +242,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       totpCode ? { email, password, totp_code: totpCode } : { email, password }
     );
 
+    await completeLogin(response);
+  };
+
+  // P139/H-02: the shared session-setup half (login's own tail — the
+  // passkey finish answers the identical {user, tokens} envelope).
+  const completeLogin = async (response: {
+    user: User;
+    tokens: {
+      access: string;
+      refresh: string;
+      access_expires: string;
+    };
+  }) => {
     // Store access token in memory
     setAccessToken(response.tokens.access);
     setUser(response.user);
@@ -345,6 +369,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isLoading,
     isAuthenticated,
     login,
+    completeLogin,
     register,
     logout,
     switchOrg,

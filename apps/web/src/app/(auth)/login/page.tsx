@@ -15,7 +15,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, KeyRound, Lock, Mail } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
-import { ApiError } from "@/lib/api-client";
+import { api, ApiError, endpoints } from "@/lib/api-client";
+import {
+  getPasskeyAssertion,
+  parseAssertionOptions,
+  webAuthnAvailable,
+  type AssertionOptionsJson,
+} from "@/lib/webauthn";
 
 export default function LoginPage() {
   const [error, setError] = React.useState<string | null>(null);
@@ -24,8 +30,19 @@ export default function LoginPage() {
   // second-factor step (the email + password stay — the resubmit rides
   // the same credentials plus the code)
   const [mfaStep, setMfaStep] = React.useState(false);
+  // P139/H-02: the typed webauthn_required 401 branches the form into
+  // the passkey step (the same credentials stay — the ceremony runs
+  // through the browser's Web Authentication API, the finish mints the
+  // session)
+  const [passkeyStep, setPasskeyStep] = React.useState(false);
+  // the passkey ceremony needs the (already password-verified)
+  // credentials at button-click time — the form inputs are uncontrolled
+  const [passkeyCredentials, setPasskeyCredentials] = React.useState<{
+    email: string;
+    password: string;
+  } | null>(null);
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, completeLogin } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -71,6 +88,27 @@ export default function LoginPage() {
           );
           return;
         }
+        // P139/H-02: the passkey factor — the ceremony branch. The
+        // browser's Web Authentication API carries the second factor:
+        // begin (the password verdict mints the challenge) → the
+        // browser's assertion → the finish mints the session.
+        if (err.code === "webauthn_required") {
+          if (!webAuthnAvailable()) {
+            setError(
+              "This account signs in with a passkey — this browser does " +
+                "not expose the Web Authentication API. Use a " +
+                "passkey-capable browser, or disable the passkey from " +
+                "another signed-in device."
+            );
+            return;
+          }
+          setPasskeyStep(true);
+          setPasskeyCredentials({ email, password });
+          setError(
+            "This account signs in with a passkey — use yours to complete the sign-in."
+          );
+          return;
+        }
         if (mfaStep && (err.code === "invalid_totp" || err.code === "mfa_locked")) {
           setError(err.message);
           return;
@@ -102,6 +140,55 @@ export default function LoginPage() {
       setIsSubmitting(false);
     }
   };
+
+  // P139/H-02: the passkey ceremony — begin (the password verdict
+  // already happened; the backend mints the assertion challenge for
+  // this account) → the browser's assertion → the finish (the JWT pair
+  // + the session cookies land; the same redirect the plain login
+  // takes).
+  async function handlePasskey() {
+    if (!passkeyCredentials) return;
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const begin = await api.post<{ public_key: AssertionOptionsJson }>(
+        endpoints.auth.webauthnLoginBegin,
+        passkeyCredentials
+      );
+      const assertion = await getPasskeyAssertion(
+        parseAssertionOptions(begin.public_key)
+      );
+      const response = await api.post<{
+        user: {
+          id: string;
+          email: string;
+          full_name: string;
+          phone?: string;
+          is_active: boolean;
+          last_login_at?: string;
+        };
+        tokens: { access: string; refresh: string; access_expires: string };
+      }>(endpoints.auth.webauthnAssertionFinish, assertion);
+      await completeLogin(response);
+      const params = new URLSearchParams(window.location.search);
+      const requested = params.get("redirect") || "/dashboard";
+      router.push(
+        requested.startsWith("/") && !requested.startsWith("//")
+          ? requested
+          : "/dashboard"
+      );
+    } catch (err) {
+      if (err instanceof ApiError) {
+        // the typed refusals: webauthn_challenge_expired (restart the
+        // ceremony) / the browser's own NotAllowedError shapes
+        setError(err.message || "The passkey sign-in failed — try again.");
+      } else {
+        setError("The passkey sign-in failed — try again.");
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-void p-4">
@@ -179,6 +266,39 @@ export default function LoginPage() {
                 />
               </div>
             </div>
+
+            {/* P139/H-02: the passkey step — revealed by the typed
+                webauthn_required refusal; the button runs the browser's
+                Web Authentication ceremony (begin → assertion → finish) */}
+            {passkeyStep && (
+              <div
+                className="space-y-3 rounded-sm border border-border bg-surface p-4"
+                aria-label="the passkey sign-in step"
+                data-testid="passkey-step"
+              >
+                <p className="text-sm text-text-secondary">
+                  Use your passkey to finish signing in — the browser will ask
+                  you to confirm it.
+                </p>
+                <Button
+                  type="button"
+                  className="w-full rounded-sm bg-accent-primary text-void hover:bg-accent-primary-dim"
+                  onClick={() => void handlePasskey()}
+                  disabled={isSubmitting}
+                  aria-busy={isSubmitting}
+                  data-testid="passkey-use"
+                >
+                  {isSubmitting ? (
+                    <span className="flex items-center gap-2">
+                      <span className="w-4 h-4 border-2 border-void/30 border-t-void rounded-full animate-spin" />
+                      Waiting for your passkey...
+                    </span>
+                  ) : (
+                    "Use your passkey"
+                  )}
+                </Button>
+              </div>
+            )}
 
             {/* P136/H-02: the second-factor step — revealed by the typed
                 mfa_required refusal; the resubmit carries totp_code */}

@@ -220,9 +220,17 @@ class TestTreeGateP112:
         calm rider — the availability doctrine: the screen NEVER breaks
         the login, pinned by test; the sweep's per-user calm hold, the
         same doctrine at the beat-task layer) — examined, deliberate,
+        freeze bumped honestly.
+
+        P139 in-step: 47 -> 50 — the WebAuthn rung's three new catches
+        ride the DOCUMENTED classes (the passkey audit-emission
+        never-break-the-flow seam, the _emit_mfa_audit pattern; the
+        two library-verification catches — webauthn.WebAuthnException's
+        own family is a single base, the translation to the typed
+        ValidationError IS the examination) — examined, deliberate,
         freeze bumped honestly."""
         annotated = _annotated_broad_excepts()
-        assert len(annotated) <= 47, (
+        assert len(annotated) <= 50, (
             "the annotated broad-except set grew beyond the post-P137 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

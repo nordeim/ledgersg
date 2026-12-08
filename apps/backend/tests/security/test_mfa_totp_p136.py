@@ -185,7 +185,7 @@ class TestSchemaRung:
         assert "v1.2.31 (2026-12-08)" in text, (
             "the v1.2.31 changelog entry is missing"
         )
-        assert "Version:    1.2.32" in text, "the header version is stale"
+        assert "Version:    1.2.33" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -228,14 +228,14 @@ class TestSchemaRung:
             re.findall(rf"^CREATE TABLE (?:IF NOT EXISTS )?({schema_alt})\.", sql, re.M)
         )
         views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", sql))
-        assert tables + views == 37, f"37 domain objects — got {tables + views}"
+        assert tables + views == 39, f"39 domain objects — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
                 "IN ('core','coa','gst','journal','invoicing','banking','audit')"
             )
             policies = cursor.fetchone()[0]
-        assert policies == 123, f"123 policies — got {policies}"
+        assert policies == 129, f"129 policies — got {policies}"
 
     def test_the_live_census_is_32_covered_tables(self) -> None:
         """The covered-table census 30 → 32 (both MFA tables carry
@@ -256,7 +256,7 @@ class TestSchemaRung:
                 """
             )
             covered = cursor.fetchone()[0]
-        assert covered == 32, f"the MFA rung census — got {covered}"
+        assert covered == 34, f"the MFA rung census — got {covered}"
 
     def test_the_live_db_carries_both_tables(self) -> None:
         with connection.cursor() as cursor:

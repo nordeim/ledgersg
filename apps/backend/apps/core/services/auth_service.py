@@ -178,6 +178,19 @@ def login_user(
                 code="mfa_required",
             )
         mfa_service.verify_login_code(user, totp_code)
+    else:
+        # P139/H-02 (the third leg): the passkey factor — a user with a
+        # live WebAuthn credential and NO confirmed TOTP device gets the
+        # typed webauthn_required (the mfa_required mirror: AFTER the
+        # password verdict, never an oracle; the client runs the browser
+        # ceremony — POST /auth/webauthn/login/begin/ then the finish).
+        from apps.core.services import webauthn_service
+
+        if not totp_code and webauthn_service.has_live_credential(user.id):
+            raise ValidationError(
+                webauthn_service.WEBAUTHN_REQUIRED_MESSAGE,
+                code="webauthn_required",
+            )
 
     # P137/H-02 (the second leg): the login-path breach screen — the
     # calm rider (a corpus-hit user gets the security-alert email ONCE,

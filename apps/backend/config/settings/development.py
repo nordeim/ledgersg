@@ -144,6 +144,12 @@ LOGIN_RATELIMIT_IP = "60/minute"
 # development budget only; production (base settings) keeps 30/minute.
 LOGIN_RATELIMIT_USER = "120/minute"
 
+# P139/H-02: the webauthn login/begin budgets raised for the local e2e
+# suite (the passkey spec's ceremony round-trips — the same knob
+# pattern as the login pair above).
+WEBAUTHN_RATELIMIT_IP = "60/minute"
+WEBAUTHN_RATELIMIT_USER = "60/minute"
+
 # P6/E-1: raise the refresh + DRF throttle budgets for the local e2e
 # suite (npm run test:e2e:full legitimately issues ~37 refreshes and
 # ~25 logins per run; the DRF anonymous 20/min budget stacked on the

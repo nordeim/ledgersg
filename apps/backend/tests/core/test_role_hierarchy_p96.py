@@ -66,6 +66,18 @@ def _member_and_membership(org, role: Role, email: str):
     return user, membership
 
 
+def _second_factor(user):
+    """P139 in-step: the privileged-role grant needs the target's
+    confirmed second factor (the approvers/admins doctrine) — enroll
+    one through the service seam."""
+    import pyotp
+
+    from apps.core.services import mfa_service
+
+    secret = mfa_service.begin_enrollment(user)["secret"]
+    mfa_service.confirm_enrollment(user, pyotp.TOTP(secret).now())
+
+
 @pytest.fixture
 def owner_bundle(test_organisation, test_user):
     """The org's Owner membership (the fixture wires test_user as the
@@ -146,6 +158,7 @@ class TestRoleHierarchy:
         member_user, member_membership = _member_and_membership(
             test_organisation, plain, "member@example.com"
         )
+        _second_factor(member_user)  # P139: the privileged grant's target
 
         # Owner promotes a member to Admin — allowed
         updated = membership_service.change_member_role(
@@ -182,6 +195,7 @@ class TestRoleHierarchy:
         member_user, member_membership = _member_and_membership(
             test_organisation, plain, "member@example.com"
         )
+        _second_factor(member_user)  # P139: the privileged grant's target
 
         updated = membership_service.change_member_role(
             org=test_organisation,

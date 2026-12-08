@@ -1,0 +1,433 @@
+"""P139 (audit 2's H-02, the third leg) — the WebAuthn/passkey service.
+
+The passkey lifecycle, riding the P136/P137 machinery verbatim where
+the doctrine is shared:
+
+- **The envelope**: the server challenge is a SECRET — it ships in
+  the same ``mfa_crypto`` Fernet envelope as the TOTP secret (the
+  sealed value never rides the audit trail; the shared writer's
+  redaction). The COSE public key is public by design and rides
+  unsealed.
+- **The challenge lifecycle**: single-use, the 120s TTL; a fresh
+  begin of ANY kind supersedes the user's live challenge rows (the
+  ceremonies are sequential per user — one outstanding challenge
+  is the doctrine, which also makes the finish's kind unambiguous).
+- **The registration** (authenticated begin/finish): the options JSON
+  for ``navigator.credentials.create``, the ``none``-format
+  attestation verified by the maintained library against the row's
+  unsealed challenge, the credential row landed with the monotonic
+  ``sign_count`` (the clone-detection doctrine — a non-increasing
+  counter is the typed clone refusal), the ``MFA_PASSKEY_ADDED``
+  audit row (auth-shape on core.app_user — the P101 precedent).
+- **The login factor** (``begin_login`` — email+password, the
+  password verdict first: never an oracle): mints the assertion
+  challenge; ``finish_assertion`` verifies the signature and mints
+  the JWT pair (the login_view's own response shape).
+- **The step-up factor** (authenticated ``begin_step_up`` +
+  finish): opens the P137 per-operation window by stamping the
+  USER-level ``mfa_step_up_at`` (the same 300s TTL — every seam
+  gate reads it).
+- **The removal**: the password re-auth (the deactivate mirror — a
+  stolen access token alone cannot strip the factor) + the
+  ``MFA_PASSKEY_REMOVED`` audit row + the revoke residue.
+
+The verification rides ``webauthn`` (the maintained duvet-webauthn
+library — no hand-rolled CBOR/attestation parsing). The RP id + the
+origin come from the settings knobs (the dev/testing defaults are
+localhost; production sets its own — the DEPLOYMENT runbook).
+"""
+
+from __future__ import annotations
+
+import json
+import secrets
+from datetime import timedelta
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    import uuid
+
+    from webauthn.helpers.structs import (
+        PublicKeyCredentialCreationOptions,
+        PublicKeyCredentialRequestOptions,
+    )
+
+from django.utils import timezone
+
+from apps.core.models import (
+    AppUser,
+    AuditEventLog,
+    WebauthnChallenge,
+    WebauthnCredential,
+)
+from common.exceptions import ValidationError
+from common.mfa_crypto import seal, unseal
+
+# the domain-rule constants (the P100 numbering doctrine: neither the
+# TTL nor the RP name is a knob — the posture knobs are in settings)
+WEBAUTHN_CHALLENGE_TTL_SECONDS = 120
+RP_NAME = "LedgerSG"
+
+WEBAUTHN_REQUIRED_MESSAGE = (
+    "This account signs in with a passkey — the browser-credential "
+    "ceremony is required to complete the sign-in."
+)
+
+
+def _posture() -> tuple[str, str]:
+    """The (rp_id, origin) pair off the settings (the knobs)."""
+    from django.conf import settings as dj_settings
+
+    return dj_settings.WEBAUTHN_RP_ID, dj_settings.WEBAUTHN_ORIGIN
+
+
+def _b64url(raw: bytes) -> str:
+    import base64
+
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def _b64url_decode(value: str) -> bytes:
+    import base64
+
+    padding = "=" * (-len(value) % 4)
+    return base64.urlsafe_b64decode(value + padding)
+
+
+def _emit_audit(user: AppUser, action: str) -> None:
+    """The auth-shape row on core.app_user (the P101 precedent — the
+    service-level emission without request context)."""
+    try:
+        AuditEventLog.emit(
+            user_id=user.id,
+            action=action,
+            entity_schema="core",
+            entity_table="app_user",
+            entity_id=user.id,
+            new_data={"email": user.email},
+        )
+    except Exception:  # noqa: BLE001 — audit emission must not break the MFA flow
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "audit emission failed for %s user=%s",
+            action,
+            user.id,
+            exc_info=True,
+        )
+
+
+def has_live_credential(user_id: uuid.UUID) -> bool:
+    """Whether the user holds ANY live passkey (the login-gate
+    precedence check + the privileged-role enforcement read)."""
+    return WebauthnCredential.objects.filter(user_id=user_id, revoked_at=None).exists()
+
+
+def _mint_challenge(user: AppUser, kind: str) -> bytes:
+    """Supersede the user's live challenge rows (any kind — the
+    ceremonies are sequential per user), mint a fresh sealed row,
+    return the RAW challenge for the options builder."""
+    now = timezone.now()
+    WebauthnChallenge.objects.filter(user=user, consumed_at=None, expires_at__gt=now).update(
+        consumed_at=now, updated_at=now
+    )
+    raw = secrets.token_bytes(32)
+    WebauthnChallenge.objects.create(
+        user=user,
+        challenge=seal(_b64url(raw)),
+        kind=kind,
+        expires_at=now + timedelta(seconds=WEBAUTHN_CHALLENGE_TTL_SECONDS),
+    )
+    return raw
+
+
+def _live_challenge(user: AppUser) -> WebauthnChallenge:
+    """The user's single live (unconsumed, unexpired) challenge row —
+    or the typed refusal when there is none / it is stale."""
+    now = timezone.now()
+    rows = list(
+        WebauthnChallenge.objects.filter(user=user, consumed_at=None).order_by("created_at")
+    )
+    fresh = [row for row in rows if row.expires_at > now]
+    if not fresh:
+        if rows:
+            raise ValidationError(
+                "The sign-in challenge has expired — start the ceremony again.",
+                code="webauthn_challenge_expired",
+            )
+        raise ValidationError(
+            "No live challenge — begin the passkey ceremony first.",
+            code="webauthn_challenge_required",
+        )
+    return fresh[-1]
+
+
+def _options_json(
+    options: PublicKeyCredentialCreationOptions | PublicKeyCredentialRequestOptions,
+) -> dict[str, object]:
+    """The options as the JSON-shaped dict the frontend feeds to
+    ``navigator.credentials.create/get`` (options_to_json + parse)."""
+    from typing import cast
+
+    from webauthn import options_to_json
+
+    return cast("dict[str, object]", json.loads(options_to_json(options)))
+
+
+# ---------------------------------------------------------------------------
+# the registration lifecycle
+# ---------------------------------------------------------------------------
+
+
+def begin_registration(user: AppUser) -> dict[str, object]:
+    """The authenticated enrollment front door: the options JSON for
+    ``navigator.credentials.create`` — the RP id, the user's handle,
+    the fresh sealed challenge, the excluded live credentials."""
+    from webauthn import generate_registration_options
+    from webauthn.helpers.structs import PublicKeyCredentialDescriptor
+
+    challenge = _mint_challenge(user, kind="registration")
+    # exclude the live credentials (the browser will not offer an
+    # already-registered passkey — the duplicate refusal's UX half)
+    exclude = [
+        PublicKeyCredentialDescriptor(id=_b64url_decode(row.credential_id))
+        for row in WebauthnCredential.objects.filter(user=user, revoked_at=None)
+    ]
+    options = generate_registration_options(
+        rp_id=_posture()[0],
+        rp_name=RP_NAME,
+        user_name=user.email,
+        user_id=user.id.bytes,
+        challenge=challenge,
+        exclude_credentials=exclude,
+    )
+    return {"public_key": _options_json(options)}
+
+
+def finish_registration(user: AppUser, payload: dict[str, object]) -> dict[str, object]:
+    """Verify the attestation against the row's unsealed challenge and
+    land the credential row + the MFA_PASSKEY_ADDED audit row."""
+    from webauthn import verify_registration_response
+
+    row = _live_challenge(user)
+    raw_challenge = _b64url_decode(unseal(row.challenge))
+    try:
+        verified = verify_registration_response(
+            credential=payload,
+            expected_challenge=raw_challenge,
+            expected_rp_id=_posture()[0],
+            expected_origin=_posture()[1],
+        )
+    except Exception as exc:  # noqa: BLE001 — the library's own typed family
+        raise ValidationError(
+            f"The passkey registration could not be verified — {exc}",
+            code="webauthn_verification_failed",
+        ) from exc
+
+    credential_id = _b64url(verified.credential_id)
+    if WebauthnCredential.objects.filter(credential_id=credential_id, revoked_at=None).exists():
+        raise ValidationError(
+            "This passkey is already registered on the account.",
+            code="webauthn_credential_exists",
+        )
+
+    response = cast("dict[str, object]", payload.get("response") or {})
+    transports = cast("list[str]", response.get("transports") or [])
+    now = timezone.now()
+    WebauthnCredential.objects.create(
+        user=user,
+        credential_id=credential_id,
+        public_key=_b64url(verified.credential_public_key),
+        sign_count=verified.sign_count or 0,
+        transports=",".join(transports) or None,
+    )
+    WebauthnChallenge.objects.filter(pk=row.pk).update(consumed_at=now, updated_at=now)
+    _emit_audit(user, "MFA_PASSKEY_ADDED")
+    return {"credential": {"id": credential_id}}
+
+
+# ---------------------------------------------------------------------------
+# the assertion lifecycle (login + step-up)
+# ---------------------------------------------------------------------------
+
+
+def begin_login(email: str, password: str) -> dict[str, object]:
+    """The login-path challenge mint — the password verdict FIRST (the
+    P136 login-gate placement: never an oracle), then the assertion
+    options carrying the user's live credentials as the allow-list."""
+    from django.contrib.auth import authenticate
+    from webauthn import generate_authentication_options
+    from webauthn.helpers.structs import PublicKeyCredentialDescriptor
+
+    user = authenticate(email=email.lower(), password=password)
+    if user is None or not user.is_active:
+        raise ValidationError("Invalid email or password.", code="invalid_credentials")
+    if not has_live_credential(user.id):
+        raise ValidationError(
+            "This account has no registered passkey — register one in the security settings first.",
+            code="webauthn_no_credential",
+        )
+    challenge = _mint_challenge(user, kind="login")
+    allow = [
+        PublicKeyCredentialDescriptor(id=_b64url_decode(row.credential_id))
+        for row in WebauthnCredential.objects.filter(user=user, revoked_at=None)
+    ]
+    options = generate_authentication_options(
+        rp_id=_posture()[0], challenge=challenge, allow_credentials=allow
+    )
+    return {"public_key": _options_json(options)}
+
+
+def begin_step_up(user: AppUser) -> dict[str, object]:
+    """The authenticated step-up challenge mint (the passkey's own
+    window opener — the P137 window via the second factor)."""
+    from webauthn import generate_authentication_options
+    from webauthn.helpers.structs import PublicKeyCredentialDescriptor
+
+    if not has_live_credential(user.id):
+        raise ValidationError(
+            "This account has no registered passkey — register one in the security settings first.",
+            code="webauthn_no_credential",
+        )
+    challenge = _mint_challenge(user, kind="step_up")
+    allow = [
+        PublicKeyCredentialDescriptor(id=_b64url_decode(row.credential_id))
+        for row in WebauthnCredential.objects.filter(user=user, revoked_at=None)
+    ]
+    options = generate_authentication_options(
+        rp_id=_posture()[0], challenge=challenge, allow_credentials=allow
+    )
+    return {"public_key": _options_json(options)}
+
+
+def finish_assertion(payload: dict[str, object]) -> dict[str, object]:
+    """Verify the assertion against the row's challenge + the stored
+    public key, then branch on the challenge's kind:
+
+    - ``login`` → mint the JWT pair (the login_view's own response
+      shape — the password verdict already happened at the begin).
+    - ``step_up`` → open the per-operation window (the user-level
+      stamp — the same 300s TTL as the totp path).
+    """
+    from webauthn import verify_authentication_response
+
+    credential_id = payload.get("id") or ""
+    if not credential_id:
+        raise ValidationError(
+            "The passkey assertion payload is malformed.",
+            code="webauthn_verification_failed",
+        )
+    try:
+        row = WebauthnCredential.objects.get(credential_id=credential_id)
+    except WebauthnCredential.DoesNotExist:
+        raise ValidationError(
+            "The passkey is not registered on this server.",
+            code="webauthn_credential_unknown",
+        ) from None
+    if row.revoked_at is not None:
+        raise ValidationError(
+            "This passkey has been removed from the account.",
+            code="webauthn_credential_revoked",
+        )
+
+    user = row.user
+    challenge_row = _live_challenge(user)
+    raw_challenge = _b64url_decode(unseal(challenge_row.challenge))
+
+    # the clone-detection pre-check (the library refuses it too — the
+    # pre-read maps it to the crisp typed code): the counter is bytes
+    # 33..37 of the authenticatorData
+    response = cast("dict[str, object]", payload.get("response") or {})
+    adata_b64 = cast("str", response.get("authenticatorData") or "")
+    if adata_b64:
+        adata = _b64url_decode(adata_b64)
+        counter = int.from_bytes(adata[33:37], "big")
+        if counter <= row.sign_count:
+            raise ValidationError(
+                "The passkey's signature counter did not increase — the "
+                "credential may have been cloned.",
+                code="webauthn_sign_count_stale",
+            )
+
+    try:
+        verified = verify_authentication_response(
+            credential=payload,
+            expected_challenge=raw_challenge,
+            expected_rp_id=_posture()[0],
+            expected_origin=_posture()[1],
+            credential_public_key=_b64url_decode(row.public_key),
+            credential_current_sign_count=row.sign_count,
+        )
+    except Exception as exc:  # noqa: BLE001 — the library's own typed family
+        raise ValidationError(
+            f"The passkey assertion could not be verified — {exc}",
+            code="webauthn_verification_failed",
+        ) from exc
+
+    now = timezone.now()
+    WebauthnCredential.objects.filter(pk=row.pk).update(
+        sign_count=verified.new_sign_count,
+        last_used_at=now,
+        updated_at=now,
+    )
+    WebauthnChallenge.objects.filter(pk=challenge_row.pk).update(consumed_at=now, updated_at=now)
+
+    if challenge_row.kind == "login":
+        from apps.core.services.auth_service import generate_tokens
+
+        _emit_audit(user, "LOGIN")
+        return {"user": user, "tokens": generate_tokens(user)}
+
+    # the step-up window (the P137 TTL + the audit word)
+    from apps.core.services import mfa_service
+
+    AppUser.objects.filter(pk=user.pk).update(mfa_step_up_at=now, updated_at=now)
+    _emit_audit(user, "MFA_STEP_UP")
+    return {
+        "step_up_expires_at": (
+            now + timedelta(seconds=mfa_service.MFA_STEP_UP_TTL_SECONDS)
+        ).isoformat()
+    }
+
+
+# ---------------------------------------------------------------------------
+# the management surface (the list + the removal)
+# ---------------------------------------------------------------------------
+
+
+def list_credentials(user: AppUser) -> list[dict[str, object]]:
+    """The caller's live passkeys (the settings card's list)."""
+    rows = WebauthnCredential.objects.filter(user=user, revoked_at=None).order_by("created_at")
+    return [
+        {
+            "id": row.credential_id,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "last_used_at": (row.last_used_at.isoformat() if row.last_used_at else None),
+            "transports": (row.transports or "").split(",") if row.transports else [],
+        }
+        for row in rows
+    ]
+
+
+def remove_credential(user: AppUser, credential_id: str, password: str) -> None:
+    """The password re-auth'd removal (a stolen access token alone
+    cannot strip the factor) — the revoke residue + the audit row."""
+    from django.contrib.auth import authenticate
+
+    if not authenticate(email=user.email, password=password):
+        raise ValidationError(
+            "Invalid password — the password re-auth is required to remove a passkey.",
+            code="invalid_credentials",
+        )
+    try:
+        row = WebauthnCredential.objects.get(
+            user=user, credential_id=credential_id, revoked_at=None
+        )
+    except WebauthnCredential.DoesNotExist:
+        raise ValidationError(
+            "That passkey is not registered on this account.",
+            code="webauthn_credential_unknown",
+        ) from None
+    row.revoked_at = timezone.now()
+    row.save(update_fields=["revoked_at", "updated_at"])
+    _emit_audit(user, "MFA_PASSKEY_REMOVED")

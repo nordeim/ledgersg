@@ -143,10 +143,10 @@ def _schema_live_columns(db_table: str, columns: list[str]) -> bool:
 class TestSchemaRung:
     def test_the_changelog_names_v132(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "v1.2.32 (2026-12-08)" in text, (
+        assert "v1.2.33 (2026-12-08)" in text, (
             "the v1.2.32 changelog entry is missing"
         )
-        assert "Version:    1.2.32" in text, "the header version is stale"
+        assert "Version:    1.2.33" in text, "the header version is stale"
 
     def test_the_two_columns_ship_in_the_rung_section(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -185,9 +185,11 @@ class TestSchemaRung:
                 "SELECT count(*) FROM pg_trigger WHERE tgname LIKE 'trg_audit_%'"
             )
             triggers = int(cursor.fetchone()[0])
-        assert objects == 37, f"domain objects moved: {objects}"
-        assert policies == 123, f"policies moved: {policies}"
-        assert triggers == 32, f"covered tables moved: {triggers}"
+        # P139 in-step: the webauthn rung moved the census
+        # (37/123/32 -> 39/129/34 — two tables + six policies)
+        assert objects == 39, f"domain objects moved: {objects}"
+        assert policies == 129, f"policies moved: {policies}"
+        assert triggers == 34, f"covered tables moved: {triggers}"
 
     def test_the_live_databases_carry_the_columns(self) -> None:
         assert _schema_live_columns("core.totp_device", ["last_step_up_at"])

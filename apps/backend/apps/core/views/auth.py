@@ -2,6 +2,8 @@
 Authentication views for LedgerSG.
 """
 
+from typing import cast
+
 from django_ratelimit.decorators import ratelimit
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -23,6 +25,9 @@ from apps.core.serializers.auth import (
     UserProfileSerializer,
     VerifyEmailConfirmSerializer,
     VerifyEmailRequestSerializer,
+    WebauthnBrowserPayloadSerializer,
+    WebauthnLoginBeginSerializer,
+    WebauthnRemoveSerializer,
 )
 from apps.core.services import auth_service
 from apps.core.views._refresh_cookie import (
@@ -744,3 +749,210 @@ def mfa_step_up_view(request: Request) -> Response:  # the login_view sibling's 
             status=status.HTTP_400_BAD_REQUEST,
         )
     return Response(payload)
+
+# ═══════════════════════════════════════════════════════════════════════════
+# P139/H-02 — the WebAuthn/passkey surfaces (the browser-credential
+# second factor: the register/assertion pairs + the management list)
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def webauthn_list_view(request: Request) -> Response:
+    """The caller's live passkeys (the settings card's list).
+
+    GET /api/v1/auth/webauthn/  → {"credentials": [...]}
+    """
+    from apps.core.services import webauthn_service
+
+    try:
+        return Response(
+            {"credentials": webauthn_service.list_credentials(_mfa_caller(request))}
+        )
+    except ValidationError as e:
+        return Response(
+            {"error": {"code": e.code, "message": e.message}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def webauthn_register_begin_view(request: Request) -> Response:
+    """Start a passkey enrollment: the options JSON for
+    ``navigator.credentials.create`` (the RP id + the fresh sealed
+    challenge — the row is kind='registration').
+
+    POST /api/v1/auth/webauthn/register/begin/  {}
+    → 200 {"public_key": {…the options…}}
+    """
+    from apps.core.services import webauthn_service
+
+    try:
+        payload = webauthn_service.begin_registration(_mfa_caller(request))
+    except ValidationError as e:
+        return Response(
+            {"error": {"code": e.code, "message": e.message}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    return Response(payload)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def webauthn_register_finish_view(request: Request) -> Response:
+    """Finish the enrollment: the browser's attestation payload verified
+    against the row's challenge → the credential row + the
+    MFA_PASSKEY_ADDED audit row.
+
+    POST /api/v1/auth/webauthn/register/finish/
+      {id, rawId, type, response: {clientDataJSON, attestationObject, …}}
+    → 200 {"credential": {"id": …}}
+    """
+    from apps.core.services import webauthn_service
+
+    serializer = WebauthnBrowserPayloadSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    try:
+        payload = webauthn_service.finish_registration(
+            _mfa_caller(request), serializer.validated_data
+        )
+    except ValidationError as e:
+        return Response(
+            {"error": {"code": e.code, "message": e.message}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    return Response(payload)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@ratelimit(key="ip", rate="config.ratelimits.webauthn_login_ip", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_login_user", block=True)  # type: ignore[untyped-decorator]
+def webauthn_login_begin_view(request: Request) -> Response:
+    """The login-path challenge mint (the password verdict FIRST —
+    the P136 login-gate placement: never an oracle) → the assertion
+    options JSON (the user's live credentials as the allow-list).
+
+    POST /api/v1/auth/webauthn/login/begin/  {"email", "password"}
+    → 200 {"public_key": {…the options…}}
+    → 401 {"error": {"code": "invalid_credentials", …}}
+
+    Rate limits (the login pair's own posture, the P4 doctrine):
+    WEBAUTHN_RATELIMIT_IP / WEBAUTHN_RATELIMIT_USER (the knobs).
+    """
+    from apps.core.services import webauthn_service
+
+    serializer = WebauthnLoginBeginSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    try:
+        payload = webauthn_service.begin_login(
+            email=serializer.validated_data["email"],
+            password=serializer.validated_data["password"],
+        )
+    except ValidationError as e:
+        code_status = (
+            status.HTTP_401_UNAUTHORIZED
+            if e.code == "invalid_credentials"
+            else status.HTTP_400_BAD_REQUEST
+        )
+        return Response(
+            {"error": {"code": e.code, "message": e.message}},
+            status=code_status,
+        )
+    return Response(payload)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_login_user", block=True)  # type: ignore[untyped-decorator]
+def webauthn_assertion_begin_view(request: Request) -> Response:
+    """The authenticated step-up challenge mint (the passkey's own
+    window opener — the P137 window via the second factor): the
+    assertion options JSON for ``navigator.credentials.get``.
+
+    POST /api/v1/auth/webauthn/assertion/begin/  {}
+    → 200 {"public_key": {…the options…}}
+    """
+    from apps.core.services import webauthn_service
+
+    try:
+        payload = webauthn_service.begin_step_up(_mfa_caller(request))
+    except ValidationError as e:
+        return Response(
+            {"error": {"code": e.code, "message": e.message}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    return Response(payload)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def webauthn_assertion_finish_view(request: Request) -> Response:
+    """Finish the assertion — the challenge row's KIND decides the
+    branch:
+
+    - ``login`` → the JWT pair + the session cookies (the login_view's
+      own response shape — the password verdict already happened at
+      the begin; the possession proof completes the two factors).
+    - ``step_up`` → the per-operation window opened (the user-level
+      stamp; the response carries ``step_up_expires_at``).
+
+    POST /api/v1/auth/webauthn/assertion/finish/
+      {id, rawId, type, response: {clientDataJSON, authenticatorData,
+                                  signature, userHandle}}
+    """
+    from apps.core.services import webauthn_service
+
+    serializer = WebauthnBrowserPayloadSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    try:
+        payload = webauthn_service.finish_assertion(serializer.validated_data)
+    except ValidationError as e:
+        return Response(
+            {"error": {"code": e.code, "message": e.message}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if "tokens" in payload:
+        # the login branch — the login_view's own response + cookies.
+        # The typed shapes the service's dict[str, object] hides:
+        tokens = cast("dict[str, str]", payload["tokens"])
+        response = Response(
+            {
+                "user": UserProfileSerializer(
+                    cast("AppUser", payload["user"])
+                ).data,
+                "tokens": tokens,
+            }
+        )
+        set_session_cookies(response, tokens["refresh"])
+        return response
+    return Response(payload)
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def webauthn_remove_view(request: Request, credential_id: str) -> Response:
+    """Remove a passkey (the password re-auth — the deactivate mirror:
+    a stolen access token alone cannot strip the factor).
+
+    DELETE /api/v1/auth/webauthn/<credential_id>/  {"password"}
+    → 200 {"message": "Passkey removed"}
+    """
+    from apps.core.services import webauthn_service
+
+    serializer = WebauthnRemoveSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    try:
+        webauthn_service.remove_credential(
+            _mfa_caller(request),
+            credential_id,
+            serializer.validated_data["password"],
+        )
+    except ValidationError as e:
+        return Response(
+            {"error": {"code": e.code, "message": e.message}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    return Response({"message": "Passkey removed"})

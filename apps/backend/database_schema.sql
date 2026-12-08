@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.32                                                      ║
+-- ║   Version:    1.2.33                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1725,7 +1725,11 @@ CREATE TABLE audit.event_log (
             -- P137/H-02 (v1.2.32): the step-up window's word + the
             -- breach-alert screen's word (the auth shape, the P101
             -- precedent, additive).
-            'MFA_STEP_UP', 'BREACH_ALERT'
+            'MFA_STEP_UP', 'BREACH_ALERT',
+            -- P139/H-02 (v1.2.33): the passkey lifecycle words — the
+            -- registration + removal rows on the auth shape (the P101
+            -- precedent, additive).
+            'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED'
         )),
     entity_schema       VARCHAR(30) NOT NULL,              -- 'invoicing', 'journal', 'gst', etc.
     entity_table        VARCHAR(50) NOT NULL,              -- 'document', 'entry', 'return', etc.
@@ -2622,6 +2626,21 @@ BEGIN
     IF TG_TABLE_NAME = 'totp_recovery_code' THEN
         v_old_data := v_old_data - 'code_hash';
         v_new_data := v_new_data - 'code_hash';
+    END IF;
+
+    -- P139/H-02: the passkey redaction — the SEALED server challenge
+    -- never lands in the immutable trail (a challenge at rest is a
+    -- live secret until its ceremony consumes it); the COSE public key
+    -- rides redacted too (it is public by design, but it is bulk and
+    -- useless to the trail — the consumption FACTS ride
+    -- changed_fields on the FULL rows above).
+    IF TG_TABLE_NAME = 'webauthn_challenge' THEN
+        v_old_data := v_old_data - 'challenge';
+        v_new_data := v_new_data - 'challenge';
+    END IF;
+    IF TG_TABLE_NAME = 'webauthn_credential' THEN
+        v_old_data := v_old_data - 'public_key';
+        v_new_data := v_new_data - 'public_key';
     END IF;
 
     -- Insert audit record
@@ -5237,8 +5256,8 @@ BEGIN
             RAISE EXCEPTION 'audit append: the auth shape requires the acting user'
                 USING ERRCODE = '42501';
         END IF;
-        IF p_action NOT IN ('LOGIN', 'LOGOUT', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED', 'MFA_ENABLED', 'MFA_DISABLED', 'MFA_STEP_UP', 'BREACH_ALERT') THEN
-            RAISE EXCEPTION 'audit append: the core.app_user shape is the auth-shape vocabulary only (LOGIN/LOGOUT/PASSWORD_RESET/EMAIL_VERIFIED/ACCOUNT_LOCKED/ACCOUNT_UNLOCKED/MFA_ENABLED/MFA_DISABLED/MFA_STEP_UP/BREACH_ALERT)'
+        IF p_action NOT IN ('LOGIN', 'LOGOUT', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED', 'MFA_ENABLED', 'MFA_DISABLED', 'MFA_STEP_UP', 'BREACH_ALERT', 'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED') THEN
+            RAISE EXCEPTION 'audit append: the core.app_user shape is the auth-shape vocabulary only (LOGIN/LOGOUT/PASSWORD_RESET/EMAIL_VERIFIED/ACCOUNT_LOCKED/ACCOUNT_UNLOCKED/MFA_ENABLED/MFA_DISABLED/MFA_STEP_UP/BREACH_ALERT/MFA_PASSKEY_ADDED/MFA_PASSKEY_REMOVED)'
                 USING ERRCODE = '42501';
         END IF;
         IF p_entity_id IS DISTINCT FROM p_user_id THEN
@@ -5904,7 +5923,8 @@ ALTER TABLE audit.event_log
         'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED',
         'PERIOD_LOCK_OVERRIDE',
         'MFA_ENABLED', 'MFA_DISABLED',
-        'MFA_STEP_UP', 'BREACH_ALERT'
+        'MFA_STEP_UP', 'BREACH_ALERT',
+        'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED'
     ));
 
 -- ============================================================================
@@ -6453,11 +6473,206 @@ ALTER TABLE audit.event_log
         'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED',
         'PERIOD_LOCK_OVERRIDE',
         'MFA_ENABLED', 'MFA_DISABLED',
-        'MFA_STEP_UP', 'BREACH_ALERT'
+        'MFA_STEP_UP', 'BREACH_ALERT',
+        'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED'
+    ));
+-- ============================================================================
+-- §P139  THE WEBAUTHN/PASSKEY SURFACE (v1.2.33 — audit 2's H-02's third
+-- leg, 2026-12-08)
+-- ============================================================================
+-- The independent audit (report 2, H-02, High): "No
+-- TOTP/WebAuthn/passkey … one phished password yields full
+-- filing/payment/export control; weakens the PDPA s24
+-- reasonable-protection story for privileged roles." The fix list's
+-- LAST auth leg — WebAuthn for approvers/admins — lands its data
+-- layer here: the browser-credential table (the COSE public key —
+-- PUBLIC by design, never sealed; the sign_count monotonic counter —
+-- the clone-detection doctrine; the revoke residue) + the
+-- challenge table (the Fernet-SEALED server challenge under
+-- MFA_ENCRYPTION_KEY — single-use, the 120s TTL, the
+-- registration/login/step_up kinds) + the user-level step-up stamp
+-- (core.app_user.mfa_step_up_at — the P137 window opened by EITHER
+-- factor; the totp device-row stamp stays, written by the totp path).
+--
+-- Both tables are the P133 token-artifact class: the audit trigger
+-- rides each (the covered census 32 -> 34) + the shared writer's
+-- redaction (the sealed challenge + the COSE public key never ride
+-- the immutable trail). The action vocabulary gains
+-- MFA_PASSKEY_ADDED / MFA_PASSKEY_REMOVED (the auth shape on
+-- core.app_user — the P101 precedent). Domain census: 37 -> 39
+-- objects / 123 -> 129 policies.
+
+CREATE TABLE IF NOT EXISTS core.webauthn_credential (
+    id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id            UUID NOT NULL REFERENCES core.app_user(id) ON DELETE CASCADE,
+    credential_id      TEXT NOT NULL,                  -- the b64url credential id (the browser's handle)
+    public_key         TEXT NOT NULL,                  -- the COSE key, b64url — PUBLIC by design, never sealed
+    sign_count         BIGINT NOT NULL DEFAULT 0,     -- the monotonic counter (the clone-detection doctrine)
+    transports         TEXT,                           -- the comma list (internal/hybrid/usb…) — advisory
+    last_used_at       TIMESTAMPTZ,                    -- the last successful assertion
+    revoked_at         TIMESTAMPTZ,                    -- the removal stamp (the residue doctrine — no DELETE)
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- a credential id binds ONE live row (a re-registration of the same
+-- browser credential is the duplicate refusal); revoked rows keep
+-- their residue
+CREATE UNIQUE INDEX IF NOT EXISTS uq_webauthn_credential_live
+    ON core.webauthn_credential(credential_id)
+    WHERE revoked_at IS NULL;
+
+COMMENT ON TABLE core.webauthn_credential
+    IS 'WebAuthn credential rows (P139/H-02): the COSE public key (public by design — never sealed), the sign_count monotonic counter (a non-increasing counter is the clone refusal), the revoke residue — one passkey row per browser credential, many per user.';
+
+CREATE TABLE IF NOT EXISTS core.webauthn_challenge (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id       UUID NOT NULL REFERENCES core.app_user(id) ON DELETE CASCADE,
+    challenge     TEXT NOT NULL,                   -- the Fernet envelope (enc:<token>) — the server challenge is a secret
+    kind          TEXT NOT NULL CHECK (kind IN ('registration', 'login', 'step_up')),
+    expires_at    TIMESTAMPTZ NOT NULL,            -- the 120s TTL (WEBAUTHN_CHALLENGE_TTL_SECONDS)
+    consumed_at   TIMESTAMPTZ,                      -- the single-use stamp (a finished ceremony consumes)
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+
+COMMENT ON TABLE core.webauthn_challenge
+    IS 'WebAuthn challenge rows (P139/H-02): the Fernet-SEALED server challenge — single-use, 120s TTL, the kind gate (registration/login/step_up); a fresh begin supersedes the predecessor of its kind.';
+
+-- §17-pattern RLS: enable + force (idempotent)
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'core' AND c.relname = 'webauthn_credential'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE core.webauthn_credential ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE core.webauthn_credential FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§20: RLS enabled on core.webauthn_credential';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_webauthn_credential ON core.webauthn_credential;
+DROP POLICY IF EXISTS rls_insert_webauthn_credential ON core.webauthn_credential;
+DROP POLICY IF EXISTS rls_update_webauthn_credential ON core.webauthn_credential;
+
+CREATE POLICY rls_select_webauthn_credential ON core.webauthn_credential
+    FOR SELECT USING (
+        core.current_org_id() IS NULL               -- the auth-namespace claim read (the pre-auth login path)
+        OR core.current_user_id() = user_id        -- the owner's own rows
+    );
+CREATE POLICY rls_insert_webauthn_credential ON core.webauthn_credential
+    FOR INSERT WITH CHECK (core.current_org_id() IS NULL);
+CREATE POLICY rls_update_webauthn_credential ON core.webauthn_credential
+    FOR UPDATE USING (core.current_org_id() IS NULL);
+-- no DELETE policy — the residue doctrine
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'core' AND c.relname = 'webauthn_challenge'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE core.webauthn_challenge ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE core.webauthn_challenge FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§20: RLS enabled on core.webauthn_challenge';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_webauthn_challenge ON core.webauthn_challenge;
+DROP POLICY IF EXISTS rls_insert_webauthn_challenge ON core.webauthn_challenge;
+DROP POLICY IF EXISTS rls_update_webauthn_challenge ON core.webauthn_challenge;
+
+CREATE POLICY rls_select_webauthn_challenge ON core.webauthn_challenge
+    FOR SELECT USING (
+        core.current_org_id() IS NULL
+        OR core.current_user_id() = user_id
+    );
+CREATE POLICY rls_insert_webauthn_challenge ON core.webauthn_challenge
+    FOR INSERT WITH CHECK (core.current_org_id() IS NULL);
+CREATE POLICY rls_update_webauthn_challenge ON core.webauthn_challenge
+    FOR UPDATE USING (core.current_org_id() IS NULL);
+-- no DELETE policy — the residue doctrine
+
+-- The token-artifact class triggers (the P133 doctrine: a security
+-- artifact's lifecycle lands the DB trail; the shared writer's
+-- redaction carries the sealed challenge + the COSE key)
+DROP TRIGGER IF EXISTS trg_audit_webauthn_credential ON core.webauthn_credential;
+CREATE TRIGGER trg_audit_webauthn_credential
+    AFTER INSERT OR UPDATE OR DELETE ON core.webauthn_credential
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+DROP TRIGGER IF EXISTS trg_audit_webauthn_challenge ON core.webauthn_challenge;
+CREATE TRIGGER trg_audit_webauthn_challenge
+    AFTER INSERT OR UPDATE OR DELETE ON core.webauthn_challenge
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- The P138 doctrine (the session-284 live catch): a rung is
+-- SELF-CONTAINED regardless of the applying role — the explicit
+-- app-role GRANTs for the two webauthn tables.
+GRANT SELECT, INSERT, UPDATE, DELETE ON core.webauthn_credential, core.webauthn_challenge TO ledgersg_app;
+
+-- the user-level step-up stamp: BOTH factor paths write it (the totp
+-- path keeps the P137 device-row stamp too — the back-compat
+-- artifact); require_step_up reads it when the actor holds ANY
+-- confirmed second factor.
+ALTER TABLE core.app_user
+    ADD COLUMN IF NOT EXISTS mfa_step_up_at TIMESTAMPTZ;
+COMMENT ON COLUMN core.app_user.mfa_step_up_at
+    IS 'the user-level step-up window stamp (P139/H-02): written by BOTH factor paths (the totp path also keeps the P137 device-row stamp); read by every seam gate when the actor holds any confirmed second factor — NULL or older than the TTL means the gate refuses.';
+
+-- the re-ADD ladder (the P101c/P136 doctrine): an existing database
+-- whose CHECK constraint predates the passkey words re-derives the
+-- constraint with the vocabulary complete.
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS event_log_action_check;
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS chk_event_log_action;
+ALTER TABLE audit.event_log
+    ADD CONSTRAINT chk_event_log_action CHECK (action IN (
+        'CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'VOID',
+        'REVERSE', 'FILE', 'SEND', 'RECONCILE', 'LOGIN',
+        'LOGOUT', 'EXPORT', 'IMPORT', 'SETTINGS_CHANGE',
+        'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED',
+        'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE',
+        'PEPPOL_ACK',
+        'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED',
+        'PERIOD_LOCK_OVERRIDE',
+        'MFA_ENABLED', 'MFA_DISABLED',
+        'MFA_STEP_UP', 'BREACH_ALERT',
+        'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED'
     ));
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.33 (2026-12-08) — the P139 WebAuthn/passkey surface (audit
+-- 2's H-02's third leg: the browser-credential core)
+-- ---------------------------------------------------------------------------
+-- "No TOTP/WebAuthn/passkey … one phished password yields full
+-- filing/payment/export control; weakens the PDPA s24
+-- reasonable-protection story for privileged roles." The fix list's
+-- LAST auth leg — WebAuthn for approvers/admins — lands the data
+-- layer: core.webauthn_credential (the COSE public key — public by
+-- design, never sealed; the sign_count monotonic counter — the
+-- clone-detection doctrine; the revoke residue; one live row per
+-- credential id, many per user) + core.webauthn_challenge (the
+-- Fernet-SEALED server challenge under MFA_ENCRYPTION_KEY —
+-- single-use, 120s TTL, the registration/login/step_up kinds) +
+-- core.app_user.mfa_step_up_at (the user-level step-up stamp — the
+-- P137 window opened by EITHER factor, the totp device-row stamp
+-- kept) — both tables in the P133 token-artifact class (the audit
+-- trigger + the redaction ride each: the covered census 32 -> 34;
+-- the domain census 37 -> 39 / 123 -> 129) + the vocabulary's
+-- MFA_PASSKEY_ADDED / MFA_PASSKEY_REMOVED words. The gates:
+-- tests/security/test_webauthn_p139.py +
+-- tests/security/test_privileged_role_enforcement_p139.py (the
+-- grant-time enforcement for the seven control flags).
 
 -- v1.2.32 (2026-12-08) — the P137 step-up window + the breach-alert
 -- once-stamp (audit 2's H-02's second leg, part 1)

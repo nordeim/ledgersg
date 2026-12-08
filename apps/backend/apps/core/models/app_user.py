@@ -114,6 +114,19 @@ class AppUser(AbstractBaseUser, BaseModel):
         db_column="breach_alerted_at",
         help_text="the breach-alert once-stamp (NULL = not yet alerted for this corpus)",
     )
+    # P139/H-02 (v1.2.33): the user-level step-up window stamp — written
+    # by BOTH factor paths (the totp path also keeps the P137
+    # device-row stamp); read by every seam gate when the actor holds
+    # any confirmed second factor.
+    mfa_step_up_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_column="mfa_step_up_at",
+        help_text=(
+            "the user-level step-up stamp (5 minutes; NULL = no window open) — "
+            "both factor paths write it"
+        ),
+    )
 
     objects = AppUserManager()
 

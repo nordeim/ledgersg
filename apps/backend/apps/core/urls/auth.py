@@ -67,4 +67,39 @@ urlpatterns = [
     # P137/H-02 — the per-operation re-verification window's front
     # door (the four seam gates read the stamp this endpoint writes)
     path("mfa/step-up/", auth.mfa_step_up_view, name="auth-mfa-step-up"),
+    # P139/H-02 — the WebAuthn/passkey surfaces (the browser-credential
+    # second factor: the register pair + the login/assertion pairs +
+    # the management list; the remove takes the b64url credential id —
+    # a path segment of [A-Za-z0-9_-] only, the b64url alphabet)
+    path("webauthn/", auth.webauthn_list_view, name="auth-webauthn-list"),
+    path(
+        "webauthn/register/begin/",
+        auth.webauthn_register_begin_view,
+        name="auth-webauthn-register-begin",
+    ),
+    path(
+        "webauthn/register/finish/",
+        auth.webauthn_register_finish_view,
+        name="auth-webauthn-register-finish",
+    ),
+    path(
+        "webauthn/login/begin/",
+        auth.webauthn_login_begin_view,
+        name="auth-webauthn-login-begin",
+    ),
+    path(
+        "webauthn/assertion/begin/",
+        auth.webauthn_assertion_begin_view,
+        name="auth-webauthn-assertion-begin",
+    ),
+    path(
+        "webauthn/assertion/finish/",
+        auth.webauthn_assertion_finish_view,
+        name="auth-webauthn-assertion-finish",
+    ),
+    path(
+        "webauthn/<str:credential_id>/",
+        auth.webauthn_remove_view,
+        name="auth-webauthn-remove",
+    ),
 ]

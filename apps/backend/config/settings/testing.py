@@ -34,6 +34,12 @@ AP_ENCRYPTION_KEY = "dGVzdC1vbmx5LXRocm93YXdheS1hcC1rZXktMDAwMDA="  # noqa: S105
 # test profile).
 MFA_ENCRYPTION_KEY = "dGVzdC1vbmx5LXRocm93YXdheS1tZmEta2V5LTAwMDA="  # noqa: S105 — the intentional test-only throwaway, documented
 
+# P139/H-02: the WebAuthn posture — the dev/test pair (the software
+# authenticator in the suites + the CDP virtual authenticator in the
+# e2e spec both sign against these).
+WEBAUTHN_RP_ID = "localhost"
+WEBAUTHN_ORIGIN = "http://localhost:3000"
+
 # Allow testserver for Django test client
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
 

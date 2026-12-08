@@ -133,7 +133,7 @@ class TestPeriodLockTriggerSchemaP121:
         # rung — audit 1's F-05 executable half).
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
-        assert header and header.group(1) == "1.2.32", (
+        assert header and header.group(1) == "1.2.33", (
             "the header must carry the changelog's latest version (v1.2.30 — "
             "the P132 audit-coverage core/gst rung)"
         )
@@ -165,14 +165,14 @@ class TestPeriodLockTriggerSchemaP121:
             re.findall(rf"^CREATE TABLE (?:IF NOT EXISTS )?({schema_alt})\.", sql, re.M)
         )
         views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", sql))
-        assert tables + views == 37, f"37 domain objects — got {tables + views}"
+        assert tables + views == 39, f"39 domain objects — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
                 "IN ('core','coa','gst','journal','invoicing','banking','audit')"
             )
             policies = cursor.fetchone()[0]
-        assert policies == 123, f"123 policies — got {policies}"
+        assert policies == 129, f"129 policies — got {policies}"
 
 
 # ---------------------------------------------------------------------------
