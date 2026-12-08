@@ -67,6 +67,13 @@ class BulkAllocationSerializer(serializers.Serializer):
         child=serializers.DictField(),
         allow_empty=False,
     )
+    # P134 (audit 1's F-01 option (2)): the explicit acknowledgement —
+    # False (the default) makes a crossing allocation answer the typed
+    # 409 refusal (details = the filed-period disclosure); True retries
+    # the move with the warning + the acknowledged audit marker.
+    # Additive: the no-flag request behaves as today until the crossing
+    # fires.
+    acknowledge_filed_period = serializers.BooleanField(required=False, default=False)
 
     def validate_payment_id(self, value):
         org_id = self.context.get("org_id")

@@ -28,7 +28,11 @@ from apps.core.models import (
     PaymentAllocation,
 )
 from common.decimal_utils import money
-from common.exceptions import ResourceNotFound, ValidationError
+from common.exceptions import (
+    ResourceNotFound,
+    TaxPointFiledPeriodAckRequired,
+    ValidationError,
+)
 
 
 def _invalidate_dashboard_cache(org_id) -> None:
@@ -571,6 +575,7 @@ class PaymentService:
         allocations: builtins.list[dict[str, Any]],
         user_id: UUID | None = None,
         initial: bool = False,
+        acknowledge_filed_period: bool = False,
     ) -> Payment:
         """
         Allocate a payment to one or more documents.
@@ -589,12 +594,20 @@ class PaymentService:
                 at creation and once as the clearing). The allocation
                 rows, document recomputes, audit log, and cache
                 invalidation all still run.
+            acknowledge_filed_period: P134 (audit 1's F-01 option (2)) —
+                the explicit operator acknowledgement for a crossing
+                that would move a supply's tax point into an
+                already-FILED/AMENDED GST period. False (the default)
+                REFUSES the crossing with the typed 409 disclosure;
+                True proceeds with the move + the warning envelope +
+                the audit row carrying the acknowledged marker.
 
         Returns:
             Updated Payment instance
 
         Raises:
             ValidationError: If validation fails
+            TaxPointFiledPeriodAckRequired: the unacknowledged crossing
         """
         # P16/BE-M1: lock the PAYMENT row for the payment-level cap check —
         # the document rows are locked below, but without this lock two
@@ -762,6 +775,36 @@ class PaymentService:
                     org_id, document, payment.payment_date
                 )
                 if crossing is not None:
+                    filed_period = {
+                        "period_start": crossing.period_start.isoformat(),
+                        "period_end": crossing.period_end.isoformat(),
+                        "status": crossing.status,
+                        "return_type": crossing.return_type,
+                    }
+                    # P134 (audit 1's F-01 option (2)): the BLOCKING
+                    # semantics — the unacknowledged crossing REFUSES
+                    # (the typed 409; the refusal body IS the
+                    # disclosure: the same filed-period payload the
+                    # P130 warning carries, so a client renders the
+                    # confirm dialog straight from the 409). The
+                    # atomic transaction rolls back — no allocation
+                    # row, no recompute, no tax-point move. The design
+                    # call (the P133 §4 register): the ACKNOWLEDGEMENT
+                    # over the earliest-open-period rewrite — the
+                    # earlier-of rule is the IRAS statutory rule (the
+                    # tax point FOLLOWS the payment; re-dating it to
+                    # the open period would misstate the supply date);
+                    # the block makes the operator's F7-amendment duty
+                    # explicit instead.
+                    if not acknowledge_filed_period:
+                        raise TaxPointFiledPeriodAckRequired(
+                            details={
+                                "document_id": str(document.id),
+                                "document_number": document.document_number,
+                                "tax_point_moved_to": payment.payment_date.isoformat(),
+                                "filed_period": filed_period,
+                            }
+                        )
                     tax_point_warnings.append(
                         {
                             "code": "tax_point_crosses_filed_return",
@@ -778,12 +821,7 @@ class PaymentService:
                             "document_id": str(document.id),
                             "document_number": document.document_number,
                             "tax_point_moved_to": payment.payment_date.isoformat(),
-                            "filed_period": {
-                                "period_start": crossing.period_start.isoformat(),
-                                "period_end": crossing.period_end.isoformat(),
-                                "status": crossing.status,
-                                "return_type": crossing.return_type,
-                            },
+                            "filed_period": filed_period,
                         }
                     )
                     # the audit row rides the whitelisted live payment row
@@ -802,17 +840,15 @@ class PaymentService:
                             "document_id": str(document.id),
                             "document_number": document.document_number,
                             "tax_point_moved_to": payment.payment_date.isoformat(),
-                            "filed_period": {
-                                "period_start": crossing.period_start.isoformat(),
-                                "period_end": crossing.period_end.isoformat(),
-                                "status": crossing.status,
-                                "return_type": crossing.return_type,
-                            },
+                            "filed_period": filed_period,
+                            "acknowledged": True,
                             "disclosure": (
                                 "The earlier-of rule moved this supply's tax "
                                 "point into an already-filed period — the "
                                 "locked figures exclude it; correct via the "
-                                "amendment flow (F7)."
+                                "amendment flow (F7). The operator explicitly "
+                                "acknowledged this move (F-01 option (2), "
+                                "P134)."
                             ),
                         },
                     )
@@ -951,12 +987,18 @@ class PaymentService:
             # P48/BE-P48-M1: initial=True — these allocations' AR leg is
             # posted by the creation entry (the allocation-aware posting);
             # the clearing would double-count it.
+            # P134 (F-01 option (2)): the create path reads the same
+            # acknowledge_filed_period flag the dedicated endpoint reads
+            # (blocking only the bulk endpoint would leave the CREATE
+            # path — the web's own allocation UI rides it — as a bypass
+            # hole).
             PaymentService.allocate(
                 org_id=org_id,
                 payment_id=payment.id,
                 allocations=data["allocations"],
                 user_id=user_id,
                 initial=True,
+                acknowledge_filed_period=bool(data.get("acknowledge_filed_period", False)),
             )
         return payment
 
@@ -971,13 +1013,16 @@ class PaymentService:
         payment = PaymentService.create_made(org_id=org_id, data=data, user_id=user_id)
         if data.get("allocations"):
             # P48/BE-P48-M1: initial=True — the MADE twin (see the
-            # receive path's note).
+            # receive path's note). P134 (F-01 option (2)): the MADE
+            # twin carries the same acknowledge flag (the bypass-hole
+            # discipline — every allocate() call site reads it).
             PaymentService.allocate(
                 org_id=org_id,
                 payment_id=payment.id,
                 allocations=data["allocations"],
                 user_id=user_id,
                 initial=True,
+                acknowledge_filed_period=bool(data.get("acknowledge_filed_period", False)),
             )
         return payment
 

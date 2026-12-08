@@ -1,5 +1,132 @@
 # LedgerSG — Worklog
 
+## 2026-12-08 — Session 279 / P134 — The Request-Transaction Guardrails + the Filed-Period Blocking Semantics + the Audit-Emit Metrics Seam (audit 1's F-05 executable half + F-01 option (2) + audit 2's M-02 rider)
+
+**The environment (the survived-sandbox shape):** the sandbox kept the
+full tree + PG 17 data (both databases, the v1.2.29 schema intact, the
+app-role timeouts ALREADY live from this sprint's own rung) + the
+redis binary + the venv + node_modules + chromium; all four services
+re-verified up (PG 5432, Redis 6379, backend :8000 health 200, web
+:3000). HEAD `66573f50` = P133 complete + the user's session-log
+commits (session_277/278). Baselines reproduced BEFORE any change:
+pytest **2266** · vitest **939/939** · tsc 0 · eslint 0/0 · ruff 0 ·
+mypy ratchet **682≤823** · env sweep zero drift · mobile-nav **17/17
+— the NINETY-THIRD consecutive verdict: NO TailwindCSS v4 bug**.
+
+**The sprint (the P133 forward register's first three items, executed
+whole; the F-05 leg rides the ONE schema rung v1.2.30 — role-level
+guards only, NO DDL on any table; TDD RED-first):**
+
+- **F-05's executable half (audit 1, Medium) — the app-role DB
+  timeouts rung** — RED first (5 failures: the live `pg_roles.
+  rolconfig` for `ledgersg_app` EMPTY; the schema file carrying no
+  ALTER ROLE). The GREEN: `ALTER ROLE ledgersg_app SET
+  statement_timeout = '30s'` + `idle_in_transaction_session_timeout =
+  '60s'` — the C-03 request-spanning transaction (the RLS doctrine
+  the audit says to KEEP) is bounded by something now. The I/O
+  census re-validated this session: SMTP/AP are ALREADY
+  Celery-deferred (`send_invoice_email_task` / the Peppol transmit /
+  `queue_task`'s own `transaction.on_commit`) — the rung bounds every
+  in-transaction statement; the live dev DB got the two ALTERs
+  directly (never the full file — the §13 discipline). The PDF-route
+  time-budget tripwire (the audit's named third half): a 30s
+  wall-clock ceiling on `generate_pdf` + the deferral-census pin. +7
+  tests.
+- **F-01 option (2) (audit 1, Medium) — the filed-period BLOCKING
+  semantics** — RED first (9 failures: no typed exception, no flag,
+  no gate). The GREEN: `TaxPointFiledPeriodAckRequired` (the typed
+  **409** `tax_point_filed_period_ack_required` whose `details`
+  carry the SAME filed-period disclosure the P130 warning carries —
+  the refusal IS the disclosure; the whole allocate transaction
+  rolls back — the rollback pin: no row, no recompute, no tax-point
+  move) + the `acknowledge_filed_period` flag on the three
+  serializer surfaces (`BulkAllocationSerializer` + the receive/make
+  pair) + the service gate + the acknowledged audit row's
+  `acknowledged: true` marker (the operator's F7 duty explicit, the
+  move never silent). **THE DISCOVERY (pinned as the contract):**
+  the plan's "CREATE-path bypass hole" premise is FALSE at this tree
+  — the payment's creation entry posts at `entry_date =
+  payment_date` and `JournalService.create_entry` refuses every
+  entry dated inside a FILED/AMENDED period (`assert_not_gst_locked`,
+  the P133-era first line of defence), and the crossing helper's
+  window predicate is IDENTICAL to the lock's — so the
+  create-with-allocations crossing is refused one gate EARLIER (the
+  whole create rolls back, no orphaned payment); the flag's
+  create-path plumbing stays as defense-in-depth so the service
+  contract is total. The P130 doctrine tests updated in-step (the
+  warning/audit/move surfaces now pinned on the ACKNOWLEDGED retry;
+  the refusal world is the P134 suite's own). The web half: the
+  ApiError gains the typed `code` + structured `details`; both
+  payment forms catch the typed 409 → render the
+  `FiledPeriodConfirm` surface (the refusal's own disclosure — the
+  filed period + the F7-remedy copy) → retry with the flag; the
+  hooks skip the generic failure toast for the typed 409. +11
+  backend tests + 6 web tests.
+- **M-02's rider (audit 2, Medium) — the emit-metrics seam** — RED
+  first (8 errors: no `common/audit_metrics`). The GREEN: the
+  process-local counter registry (`emit_total` / `emit_failed` /
+  `emit_failed_critical`, a closed three-counter surface with
+  `snapshot()` returning a copy + `reset()` for test isolation) +
+  `emit()`'s three outcome legs wired + the health endpoint's
+  additive `audit_emit` block on BOTH the 200 and the 503 bodies.
+  The observability-outage trap honored by design: NO DB-backed
+  metric (a DB-backed counter dies with the DB outage it measures —
+  emit failures cluster exactly when the writer is down);
+  process-local counters read by the health surface is the honest
+  seam for this stack (no Prometheus today). The alarm convention:
+  `emit_failed` growth > 0; immediately on `emit_failed_critical`
+  (a critical failure already rolled a privileged mutation back).
+  +8 tests.
+
+**The in-step pin updates:** the TWELVE standing version pins across
+the tree ride the rung (p103/p107/p108/p109/p110/p111/p120/p121/
+p122/p123/p131 + the p91 ladder + the P133-era files) — the same
+closed class every schema-version sprint walks.
+
+**The Docker-stack review round (the standing ask):** the four
+deployment files re-reviewed against the P93–P133 posture — INTACT
+(the 25 static-gate tests in this run green; the 58/58 full count
+includes the audit suites; the p110 schema-header pin now at v1.2.30;
+nothing in P134's legs touches the stack's runtime behavior — the
+rung rides the initdb-loaded schema; the live build proof stays
+forward, no Docker daemon here).
+
+**The verification matrix (all green):** backend **2292 ×2** (2266 +
+26; both runs clean post-docs) · vitest **945/945** (939 + 6) · tsc 0
+· eslint 0/0 · ruff 0 tree-wide · mypy ratchet **683≤823** (the +1:
+the new exception's status_code Literal assignment — the same
+accepted error class as its ten siblings in the file; the touched
+modules type clean, the new audit_metrics module is strict-clean) ·
+e2e:full **81/81 ×2 — both runs clean** (the /tmp/backend.log
+truncated BEFORE each run, the §7a discipline; the teardown's
+refresh-token blacklisted after each) · rls_smoke **13/13 as
+ledgersg_app** (the dedicated :8001 instance — the LIVE proof the
+30s/60s bounds never bite the smoke's sub-second queries) · corpus
+gate green (manifest backend 2292 / web 945 / badge **3318**) · the
+Docker static gates green · the doc-truth gates green
+(claims-registry 9/9 + schema-doc 4/4 + corpus 4/4 + hermetic 8/8) ·
+env sweep zero drift (NO new key) · mobile-nav **17/17 — the
+NINETY-FOURTH consecutive verdict: NO TailwindCSS v4 bug** ·
+screenshots **1320–1327 pixel-verified** (the 8 standing surfaces on
+the canonical state — the capture script:
+`scripts/capture-screenshots-session279.js`).
+
+**The docs batch:** the P134 plan, CHANGELOG, manifest + corpus
+surfaces (README badge/intro/suite rows, CLAUDE Frontend row, PAD,
+DEPLOYMENT §7 expected-count), AGENTS/CLAUDE heads (CLAUDE 2.131.0),
+DEPLOYMENT (the P134 preamble + the §13 ladder rung v1.2.29 →
+v1.2.30 + the §12.7 metrics-seam re-write), API guide 3.68.0 (the
+typed-409 + acknowledge_filed_period + audit_emit addendum with the
+round-trip examples), both posters (ds1 + qw4), the sandbox skill
+(§8's readiness numbers), worklog, session log.
+
+**Next steps (the P135 register):** the **H-01 live half** (the
+sandbox DELIVERED receipt — needs a daemon/network-equipped host) ·
+audit 2's **H-02 MFA/TOTP/WebAuthn + step-up** for
+filing/payments/exports · the F-05 deeper half (a read-only-
+transaction doctrine for the PDF route) · the dev host-split cookie
+alignment (M-05) · the live Docker build proof · IRAS API filing.
+
 ## 2026-12-08 — Session 277 / P133 — The Audit-Coverage Close (30/34) + the CI + Demo-Image Hardening + the Override Surface Rider (audit 2's M-01's third rung + audit 1's F-08 + F-09 + audit 2's M-03's UI half)
 
 **The environment (the survived-sandbox shape):** the sandbox kept the

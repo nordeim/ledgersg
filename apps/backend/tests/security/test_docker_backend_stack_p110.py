@@ -238,7 +238,9 @@ class TestSchemaFreshBootOrderingP110:
         text = SCHEMA.read_text()
         # P133 in-step: v1.2.29 -> v1.2.29 (the audit-coverage transient
         # security-artifact rung — the ladder's close + the token_hash redaction).
-        assert "Version:    1.2.29" in text, "the header must carry v1.2.29"
+        # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
+        # rung — audit 1's F-05 executable half).
+        assert "Version:    1.2.30" in text, "the header must carry v1.2.30"
         assert "v1.2.19 (2026-12-07)" in text, "the changelog must carry the P110 row"
 
 

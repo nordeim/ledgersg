@@ -9,9 +9,16 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
 import { MoneyInput } from "@/components/ui/money-input";
 import { useMakePayment, useBankAccounts } from "@/hooks/use-banking";
+import { ApiError } from "@/lib/api-client";
 import { localTodayISO } from "@/shared/format";
 import { paymentMakeInputSchema } from "@/shared/schemas";
+import {
+  TAX_POINT_FILED_PERIOD_ACK_REQUIRED_CODE,
+  taxPointFiledPeriodAckDetailsSchema,
+  type TaxPointFiledPeriodAckDetails,
+} from "@/shared/schemas";
 import type { PaymentMakeInput } from "@/shared/schemas";
+import { FiledPeriodConfirm } from "./filed-period-confirm";
 import { ContactPicker } from "@/components/contact-picker";
 import { AllocationSection } from "./allocation-section";
 import type { PaymentAllocationEntry } from "@/shared/schemas/payment";
@@ -61,6 +68,10 @@ export function MakePaymentForm({ orgId, onSuccess, onCancel }: MakePaymentFormP
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // P134 (F-01 option (2)): the typed-409 confirm state — the parsed
+  // refusal disclosure (rendered by FiledPeriodConfirm) until the
+  // operator acknowledges or cancels.
+  const [ackDetails, setAckDetails] = useState<TaxPointFiledPeriodAckDetails | null>(null);
 
   const handleChange = (field: keyof PaymentMakeInput, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -93,19 +104,55 @@ export function MakePaymentForm({ orgId, onSuccess, onCancel }: MakePaymentFormP
     }
   };
 
+  const submitPayment = async (acknowledge_filed_period: boolean) => {
+    await makePayment.mutateAsync({
+      ...(formData as PaymentMakeInput),
+      // P9/B-3b: settle the supplier's open bills (PAY- documents
+      // populate aged payables).
+      ...(allocations.length > 0 ? { allocations } : {}),
+      // P134 (F-01 option (2)): the acknowledged retry carries the
+      // flag (the first attempt omits it — the backend refuses the
+      // crossing with the typed 409 the confirm surface renders).
+      acknowledge_filed_period,
+    });
+    onSuccess?.();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateForm()) return;
 
     setIsSubmitting(true);
+    setAckDetails(null);
+
     try {
-      await makePayment.mutateAsync({
-        ...(formData as PaymentMakeInput),
-        // P9/B-3b: settle the supplier's open bills (PAY- documents
-        // populate aged payables).
-        ...(allocations.length > 0 ? { allocations } : {}),
-      });
-      onSuccess?.();
+      await submitPayment(false);
+    } catch (error) {
+      // P134 (F-01 option (2)): the typed 409 refusal — the confirm
+      // dialog renders the refusal's own disclosure (the filed period
+      // the tax point would move into; the refusal IS the disclosure).
+      if (
+        error instanceof ApiError &&
+        error.code === TAX_POINT_FILED_PERIOD_ACK_REQUIRED_CODE &&
+        error.details
+      ) {
+        const parsed = taxPointFiledPeriodAckDetailsSchema.safeParse(error.details);
+        if (parsed.success) {
+          setAckDetails(parsed.data);
+          setIsSubmitting(false);
+          return;
+        }
+      }
+      setIsSubmitting(false);
+    }
+  };
+
+  // P134: the acknowledged retry — the flag rides the same payload.
+  const handleAcknowledge = async () => {
+    setIsSubmitting(true);
+    setAckDetails(null);
+    try {
+      await submitPayment(true);
     } catch {
       setIsSubmitting(false);
     }
@@ -123,6 +170,17 @@ export function MakePaymentForm({ orgId, onSuccess, onCancel }: MakePaymentFormP
         </CardHeader>
 
         <CardContent className="space-y-4">
+          {/* P134 (F-01 option (2)): the typed-409 confirm — the refusal
+              body's own disclosure, retried with the acknowledgement. */}
+          {ackDetails && (
+            <FiledPeriodConfirm
+              details={ackDetails}
+              onConfirm={handleAcknowledge}
+              onCancel={() => setAckDetails(null)}
+              disabled={isSubmitting}
+            />
+          )}
+
           {makePayment.isError && (
             <Alert variant="destructive" className="rounded-sm">
               <AlertCircle className="h-4 w-4" />

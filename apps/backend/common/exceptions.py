@@ -108,6 +108,27 @@ class RateLimitExceeded(LedgerSGException):
     status_code = status.HTTP_429_TOO_MANY_REQUESTS
 
 
+class TaxPointFiledPeriodAckRequired(LedgerSGException):
+    """P134 (audit 1's F-01 option (2)): a payment allocation that
+    moves a supply's tax point into an already-FILED/AMENDED GST
+    period requires the explicit ``acknowledge_filed_period=true``
+    acknowledgement — the operator confirms the F7-amendment duty.
+
+    The refusal IS the disclosure: ``details`` carries the same
+    filed-period payload the P130 typed warning carries (document_id,
+    document_number, tax_point_moved_to, the filed_period dict), so a
+    client can render the confirm dialog straight from the 409 body.
+    """
+
+    default_message = (
+        "This allocation moves the document's tax point into an "
+        "already-filed GST period — re-send with acknowledge_filed_period "
+        "= true to confirm the amendment-flow (F7) duty."
+    )
+    default_code = "tax_point_filed_period_ack_required"
+    status_code = status.HTTP_409_CONFLICT
+
+
 def rate_limit_exceeded_view(request, exception):
     """
     Custom view for rate limit exceeded responses.

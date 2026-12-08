@@ -47,7 +47,21 @@ def health_check(request: Request) -> HttpResponse:
     Returns:
         200 OK if database and services are healthy
         503 Service Unavailable if any dependency is down
+
+    P134 (audit 2's M-02 rider): both bodies carry the additive
+    ``audit_emit`` block — the process-local emission counters
+    (total / failed / failed_critical). The counts are meaningful
+    EXACTLY when the DB is down (the outage class they measure — a
+    DB-backed metric would die with it); the operator / Docker
+    healthcheck / uptime poller alarms on ``emit_failed`` growth.
+    Aggregate integers only (the P13/B-14 unauthenticated hygiene:
+    no payloads, no org identifiers).
     """
+    # P134: read ONCE, outside the try — the unhealthy body must
+    # carry the block too (the DB-down world is when it matters most).
+    from common.audit_metrics import snapshot
+
+    audit_emit = snapshot()
     try:
         # Test database connection
         with connection.cursor() as cursor:
@@ -59,6 +73,11 @@ def health_check(request: Request) -> HttpResponse:
                 "status": "healthy",
                 "database": "connected",
                 "version": "1.0.0",
+                "audit_emit": {
+                    "emit_total": audit_emit["emit_total"],
+                    "emit_failed": audit_emit["emit_failed"],
+                    "emit_failed_critical": audit_emit["emit_failed_critical"],
+                },
             },
             status=200,
         )
@@ -71,6 +90,11 @@ def health_check(request: Request) -> HttpResponse:
                 "status": "unhealthy",
                 "database": "disconnected",
                 "error": "A database error occurred. Check server logs for details.",
+                "audit_emit": {
+                    "emit_total": audit_emit["emit_total"],
+                    "emit_failed": audit_emit["emit_failed"],
+                    "emit_failed_critical": audit_emit["emit_failed_critical"],
+                },
             },
             status=503,
         )

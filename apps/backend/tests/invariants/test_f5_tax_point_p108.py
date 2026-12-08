@@ -236,10 +236,14 @@ class TestTheSchemaV1216:
         # DB trigger).
         # P133 in-step: v1.2.29 -> v1.2.29 (the audit-coverage transient
         # security-artifact rung — the ladder's close + the token_hash redaction).
-        assert header and header.group(1) == "1.2.29", (
-            "the header must carry the changelog's latest version (v1.2.29)"
+        # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
+        # rung — audit 1's F-05 executable half).
+        # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
+        # rung — audit 1's F-05 executable half).
+        assert header and header.group(1) == "1.2.30", (
+            "the header must carry the changelog's latest version (v1.2.30)"
         )
-        assert "v1.2.29 (2026-12-08)" in _schema_sql(), "the changelog's newest row"
+        assert "v1.2.30 (2026-12-08)" in _schema_sql(), "the changelog's newest row"
 
     def test_no_table_or_policy_changed_35_117(self, test_organisation):
         """The P108 batch is a column + a data-level seed fix: the

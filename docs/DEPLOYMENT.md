@@ -6,7 +6,45 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-08, session 276 / P133)** carries the
+**This revision (2026-12-08, session 279 / P134)** carries the
+request-transaction guardrails + the filed-period blocking semantics +
+the audit-emit metrics seam (the P133 forward register's first three
+items, executed whole — see §13's newest rung): audit 1's F-05's
+executable half — the app-role DB timeouts rung
+(`ALTER ROLE ledgersg_app SET statement_timeout = '30s'` +
+`idle_in_transaction_session_timeout = '60s'`, schema v1.2.30 — the
+C-03 request-spanning transaction is bounded by something now; the
+I/O census re-verified: SMTP/AP already Celery-deferred, the rung
+bounds every in-transaction statement) + the PDF-route time-budget
+tripwire (a 30s regression ceiling on `generate_pdf` — a WeasyPrint
+dependency regression trips it, an honest dev render never does);
+audit 1's F-01 option (2) — the filed-period BLOCKING semantics: the
+unacknowledged crossing allocation now answers the TYPED 409
+`tax_point_filed_period_ack_required` whose refusal body IS the
+disclosure (the same filed-period payload the P130 warning carries —
+the client renders the confirm dialog straight from the 409); the
+acknowledged retry carries `acknowledge_filed_period: true` (the
+three serializer surfaces + the service gate + the audit row's
+`acknowledged: true` marker — the operator's F7 duty explicit, the
+move never silent); the CREATE path's statutory-lock discovery pinned
+(the period lock refuses the whole create before the allocation leg —
+the plan's bypass-hole premise false at this tree, the tests document
+the anatomy); the web confirm-retry on both payment forms; audit 2's
+M-02's rider — the emit-metrics seam: the process-local counter
+registry (`common/audit_metrics.py`) + the `emit()` wiring + the
+health endpoint's `audit_emit` block on BOTH bodies (the
+observability-outage trap honored: a DB-backed metric dies with the
+DB outage it measures — process-local + the health surface is the
+honest seam; the operator/poller alarms on `emit_failed` growth);
++26 backend tests → 2292, +6 web tests → 945, e2e 81 unchanged;
+schema v1.2.30 (role-level guards only — NO DDL on any table, 35
+domain objects / 117 policies UNCHANGED); the matrix: backend
+**2292 ×2** · vitest **945/945** · e2e:full **81/81 ×2** · rls_smoke
+13/13 · ruff 0 · mypy 683≤823 (the +1: the new exception's
+status_code Literal assignment — the same accepted error class as its
+ten siblings) · mobile-nav 17/17 (the NINETY-FOURTH consecutive
+verdict).
+**The prior revision (2026-12-08, session 276 / P133)** carries the
 audit-coverage close + the CI + demo-image hardening + the override
 surface rider (the P132 forward register's first item, executed whole
 — see §13's newest rung): audit 2's M-01's third ladder rung — THE
@@ -758,7 +796,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-08 P133): 2266 passed, 0 failed, 0 skipped
+# expected (post-2026-12-08 P134): 2292 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1792,14 +1830,25 @@ privilege-granting, destructive, or compliance-mandated mutation starts
 `critical=True`; observability emissions stay fail-open. When in
 doubt, classify BEFORE shipping — the table above is the register.
 
-**The alerting convention (the audit's "metric/alert" leg):** the
-tree carries no metrics seam — the honest implementation is the
-documented log-keyed pattern. Every emit failure logs the structured
-marker `"audit emission failed"`: at **ERROR** for a critical emission
-(a mutation rolled back — page on this), at **WARNING** for an
-observability row that was dropped (a real defect — alert on a
-sustained rate). A log ingest keyed on that marker is the operator's
-emit-failure alarm.
+**The alerting convention (the audit's "metric/alert" leg — the P134
+metrics seam):** the health endpoint (`/api/v1/health/`) carries the
+additive `audit_emit` block — the process-local counters
+(`{"emit_total": N, "emit_failed": M, "emit_failed_critical": K}`,
+`common/audit_metrics.py`) wired into `emit()`'s three outcome legs
+(success / fail-open / critical). The DESIGN (the
+observability-outage trap): the counters are PROCESS-LOCAL, never
+DB-backed — a DB-backed metric dies with the DB outage it measures,
+and emit failures cluster exactly when the writer is down; both the
+healthy AND the unhealthy health bodies carry the block (the counts
+are meaningful precisely when the DB is down). The operator /
+Docker-healthcheck / uptime-poller alarm convention: page on
+`emit_failed` growth > 0, page IMMEDIATELY on any
+`emit_failed_critical` growth (a critical failure already rolled a
+privileged mutation back — the log-keyed ERROR marker carries the
+cause). The structured log markers remain the CAUSE surface ("audit
+emission failed" at ERROR/WARNING per the P132 doctrine); the health
+block is the COUNT surface — a log ingest keyed on the marker stays
+the second alarm path.
 
 ## Optional: the Docker route (the contained backend stack — P93–P98 + P104 + P106's cloud pair)
 
@@ -2338,6 +2387,31 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              tests/security/test_ap_secret_rotation_p132.py +
 #              tests/security/test_audit_log_export_companion_p132.py
 #              + tests/audit/test_emit_classification_p132.py)
+#   v1.2.29  → apply v1.2.30 (P134 — the request-transaction
+#              guardrails [audit 1's F-05 executable half]: the TWO
+#              role-level guards — ALTER ROLE ledgersg_app SET
+#              statement_timeout = '30s'; ALTER ROLE ledgersg_app SET
+#              idle_in_transaction_session_timeout = '60s' [the
+#              rung rides at the schema file's end-of-file ladder
+#              position, AFTER the P133 transient-trigger blocks — the
+#              p110 fresh-boot ordering gate; the ALTER references NO
+#              table and the role exists from the §15 grants block;
+#              role-level SETs are connection defaults for the app
+#              role ONLY — the dev `ledgersg` superuser and the test
+#              suite are untouched]; the app-level legs ship with the
+#              same deploy: the typed 409 refusal + the
+#              acknowledge_filed_period flag [audit 1's F-01 option
+#              (2) — common/exceptions.py::TaxPointFiledPeriodAckRequired
+#              + the service gate + the three serializer surfaces +
+#              the acknowledged audit marker] + the emit-metrics seam
+#              [audit 2's M-02 rider — common/audit_metrics.py + the
+#              emit wiring + the health endpoint's audit_emit block];
+#              NO new tables, NO new policies [35/117 unchanged —
+#              role-level guards only]; the gates:
+#              tests/security/test_app_role_timeouts_p134.py +
+#              tests/performance/test_pdf_route_time_budget_p134.py +
+#              tests/banking/test_filed_period_ack_p134.py +
+#              tests/core/test_audit_emit_metrics_p134.py)
 #   v1.2.28  → apply v1.2.29 (P133 — the audit-coverage transient
 #              security-artifact rung + the M-03 surface rider + the
 #              CI hardening + the demo-image hardening [audit 2's

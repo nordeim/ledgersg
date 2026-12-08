@@ -9,6 +9,7 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MakePaymentForm } from "../components/make-payment-form";
 import { useMakePayment, useBankAccounts } from "@/hooks/use-banking";
+import { ApiError } from "@/lib/api-client";
 import { useContacts } from "@/hooks/use-contacts";
 
 vi.mock("@/hooks/use-banking", () => ({
@@ -107,5 +108,133 @@ describe("MakePaymentForm (P9/B-5)", () => {
       );
     });
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+  });
+});
+
+// ---------------------------------------------------------------------------
+// P134 / audit-1 F-01 option (2): the typed-409 confirm-retry flow
+// ---------------------------------------------------------------------------
+
+describe("MakePaymentForm — P134 filed-period confirm-retry", () => {
+  // the first describe's mutateAsync is scoped INSIDE it — this block
+  // owns its own mutateAsync wired through the same module-level
+  // mockMakePayment.
+  const p134MutateAsync = vi.fn().mockResolvedValue({});
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockMakePayment.mockReturnValue({
+      mutateAsync: p134MutateAsync,
+      isError: false,
+      isLoading: false,
+      error: null,
+    });
+    mockBankAccounts.mockReturnValue({
+      data: { results: [BANK_ACCOUNT], count: 1 },
+      isLoading: false,
+      error: null,
+    });
+    mockContacts.mockReturnValue({ data: { results: [SUPPLIER], count: 1 }, isLoading: false });
+  });
+
+  const ackDetails = {
+    document_id: "77777777-7777-4777-8777-777777777777",
+    document_number: "BILL-000010",
+    tax_point_moved_to: "2026-02-02",
+    filed_period: {
+      period_start: "2026-02-01",
+      period_end: "2026-02-28",
+      status: "FILED",
+      return_type: "F5",
+    },
+  };
+
+  const typed409 = new ApiError(
+    409,
+    "This allocation moves the document's tax point into an already-filed GST period.",
+    undefined,
+    "tax_point_filed_period_ack_required",
+    ackDetails
+  );
+
+  /** The shared submit prep: render + pick supplier + pick bank + type
+   * the amount — the form is then one click from the mutation. */
+  async function prepareSubmit() {
+    const user = userEvent.setup();
+    render(<MakePaymentForm orgId="550e8400-e29b-41d4-a716-446655440001" />);
+
+    fireEvent.focus(screen.getByRole("combobox", { name: /search supplier/i }));
+    fireEvent.mouseDown(await screen.findByRole("option", { name: /Globex Supplies/i }));
+    await waitFor(() =>
+      expect(screen.getByText(/Globex Supplies/)).toBeInTheDocument()
+    );
+
+    await user.click(screen.getByRole("combobox", { name: /bank account/i }));
+    await user.keyboard("{ArrowDown}{Enter}");
+    await user.type(screen.getByLabelText("Payment amount"), "250");
+    return user;
+  }
+
+  it("the typed 409 renders the confirm surface (the refusal IS the disclosure)", async () => {
+    p134MutateAsync.mockClear();
+    p134MutateAsync.mockRejectedValueOnce(typed409);
+
+    const user = await prepareSubmit();
+    await user.click(screen.getByRole("button", { name: /make payment/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("filed-period-confirm")).toBeInTheDocument();
+    });
+    expect(screen.getByText(/BILL-000010/)).toBeInTheDocument();
+    expect(screen.getByText(/2026-02-02/)).toBeInTheDocument();
+    expect(screen.getByText(/2026-02-01 to 2026-02-28/)).toBeInTheDocument();
+    expect(screen.getByText(/amendment flow \(F7\)/)).toBeInTheDocument();
+    // the first attempt carried NO acknowledgement flag
+    expect(p134MutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ acknowledge_filed_period: false })
+    );
+  });
+
+  it("the acknowledged retry carries acknowledge_filed_period: true", async () => {
+    p134MutateAsync.mockClear();
+    p134MutateAsync.mockRejectedValueOnce(typed409);
+    p134MutateAsync.mockResolvedValueOnce({});
+
+    const user = await prepareSubmit();
+    await user.click(screen.getByRole("button", { name: /make payment/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("filed-period-confirm")).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByTestId("filed-period-confirm-acknowledge"));
+
+    await waitFor(() => {
+      expect(p134MutateAsync).toHaveBeenCalledTimes(2);
+    });
+    expect(p134MutateAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({ acknowledge_filed_period: true })
+    );
+    await waitFor(() => {
+      expect(screen.queryByTestId("filed-period-confirm")).not.toBeInTheDocument();
+    });
+  });
+
+  it("cancel dismisses the confirm — nothing retried", async () => {
+    p134MutateAsync.mockClear();
+    p134MutateAsync.mockRejectedValueOnce(typed409);
+
+    const user = await prepareSubmit();
+    await user.click(screen.getByRole("button", { name: /make payment/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("filed-period-confirm")).toBeInTheDocument();
+    });
+    await user.click(screen.getByTestId("filed-period-confirm-cancel"));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("filed-period-confirm")).not.toBeInTheDocument();
+    });
+    expect(p134MutateAsync).toHaveBeenCalledTimes(1);
   });
 });

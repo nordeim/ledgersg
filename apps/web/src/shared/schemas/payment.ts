@@ -86,6 +86,14 @@ export const paymentReceiveInputSchema = z
         })
       )
       .optional(),
+    // P134 (audit 1's F-01 option (2)): the explicit acknowledgement for
+    // a crossing that moves a supply's tax point into an
+    // already-FILED/AMENDED GST period — absent/false makes the crossing
+    // allocation answer the typed 409 refusal (the forms render the
+    // confirm dialog from the refusal's details); true retries with the
+    // move + the warning + the acknowledged audit marker. Additive: the
+    // no-flag payload behaves as today until a crossing fires.
+    acknowledge_filed_period: z.boolean().optional(),
   })
   .refine(
     (data) => {
@@ -132,6 +140,14 @@ export const paymentMakeInputSchema = z
         })
       )
       .optional(),
+    // P134 (audit 1's F-01 option (2)): the explicit acknowledgement for
+    // a crossing that moves a supply's tax point into an
+    // already-FILED/AMENDED GST period — absent/false makes the crossing
+    // allocation answer the typed 409 refusal (the forms render the
+    // confirm dialog from the refusal's details); true retries with the
+    // move + the warning + the acknowledged audit marker. Additive: the
+    // no-flag payload behaves as today until a crossing fires.
+    acknowledge_filed_period: z.boolean().optional(),
   })
   .refine(
     (data) => {
@@ -200,6 +216,33 @@ export const taxPointFiledPeriodWarningSchema = z.object({
 export type PaymentAllocateResponse = Payment & {
   warnings?: z.infer<typeof taxPointFiledPeriodWarningSchema>[];
 };
+/**
+ * P134 (audit 1's F-01 option (2)): the typed 409 refusal's details —
+ * the refusal IS the disclosure (the same filed-period payload the
+ * warning carries). The forms parse the ApiError's details with this
+ * to render the confirm dialog straight from the 409 body.
+ */
+export const taxPointFiledPeriodAckDetailsSchema = z.object({
+  document_id: z.string().uuid(),
+  document_number: z.string(),
+  tax_point_moved_to: z.string(),
+  filed_period: z.object({
+    period_start: z.string(),
+    period_end: z.string(),
+    status: z.string(),
+    return_type: z.string(),
+  }),
+});
+
+/** The typed refusal code the backend answers on the unacknowledged
+ * crossing (common/exceptions.py::TaxPointFiledPeriodAckRequired). */
+export const TAX_POINT_FILED_PERIOD_ACK_REQUIRED_CODE =
+  "tax_point_filed_period_ack_required" as const;
+
+export type TaxPointFiledPeriodAckDetails = z.infer<
+  typeof taxPointFiledPeriodAckDetailsSchema
+>;
+
 
 // Export types
 export type Payment = z.infer<typeof paymentSchema>;

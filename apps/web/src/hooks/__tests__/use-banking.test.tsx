@@ -38,15 +38,23 @@ import * as apiClient from "@/lib/api-client";
 import { toast } from "@/hooks/use-toast";
 
 // Mock API client
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    get: vi.fn(),
-    post: vi.fn(),
-    postForm: vi.fn(),
-    patch: vi.fn(),
-    delete: vi.fn(),
-  },
-  endpoints: {
+vi.mock("@/lib/api-client", async (importOriginal) => {
+  // P134 (F-01 option (2)): the REAL ApiError class must ride through
+  // the mock — the banking hooks' onError branches on
+  // `error instanceof ApiError` for the typed-409 skip (a stub module
+  // leaves ApiError undefined and the instanceof throws, killing the
+  // generic toast too).
+  const actual = await importOriginal<typeof import("@/lib/api-client")>();
+  return {
+    ...actual,
+    api: {
+      get: vi.fn(),
+      post: vi.fn(),
+      postForm: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    },
+    endpoints: {
     banking: (orgId: string) => ({
       accounts: `/api/v1/${orgId}/banking/bank-accounts/`,
       accountDetail: (id: string) => `/api/v1/${orgId}/banking/bank-accounts/${id}/`,
@@ -60,10 +68,11 @@ vi.mock("@/lib/api-client", () => ({
       transactionImport: `/api/v1/${orgId}/banking/bank-transactions/import/`,
       transactionReconcile: (id: string) => `/api/v1/${orgId}/banking/bank-transactions/${id}/reconcile/`,
       transactionUnreconcile: (id: string) => `/api/v1/${orgId}/banking/bank-transactions/${id}/unreconcile/`,
-      transactionSuggestMatches: (id: string) => `/api/v1/${orgId}/banking/bank-transactions/${id}/suggest-matches/`,
-    }),
-  },
-}));
+        transactionSuggestMatches: (id: string) => `/api/v1/${orgId}/banking/bank-transactions/${id}/suggest-matches/`,
+      }),
+    },
+  };
+});
 
 // Mock toast
 vi.mock("@/hooks/use-toast", () => ({

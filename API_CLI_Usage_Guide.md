@@ -2,7 +2,40 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.67.0 (the P133 sprint is the audit-coverage close +
+> **Version**: 3.68.0 (the P134 sprint is the filed-period blocking
+semantics + the health audit_emit observability [audit 1's F-01 option
+(2) + audit 2's M-02 rider; ONE schema rung v1.2.30 that touches NO
+table — role-level guards only]. The API observables: (a) `POST
+/api/v1/{org}/banking/payments/{payment_id}/allocate/` — a payment
+allocation that would move a supply's tax point into an
+already-FILED/AMENDED GST period (the earlier-of rule, a pre-invoice
+deposit landing inside a filed return) now REFUSES with the TYPED
+**409** `tax_point_filed_period_ack_required` whose `error.details`
+carry the full disclosure (document_id, document_number,
+tax_point_moved_to, filed_period {period_start, period_end, status,
+return_type}) — the refusal IS the disclosure; the allocation and its
+recompute roll back whole (nothing lands). Retry with the explicit
+acknowledgement `{"acknowledge_filed_period": true, "allocations":
+[...]}` in the SAME request body: the move then lands, the response
+carries the P130 `warnings` array, and the audit row carries
+`acknowledged: true` (the operator's F7-amendment duty made explicit —
+a CLI agent surfaces the filed period from the 409 details and lets
+the human decide). The flag is optional on every other request (the
+no-crossing world never requires it — byte-identical responses);
+(b) `POST /api/v1/{org}/banking/payments/receive/` + `make/` accept
+the same optional `acknowledge_filed_period` in their payloads —
+NOTING the create-with-allocations crossing is ALREADY refused one
+gate earlier by the statutory period lock (a payment dated inside a
+FILED period answers the typed 400 `validation_error` "GST-locked"
+BEFORE any allocation leg — the create rolls back whole, no orphaned
+payment; the crossing-specific 409 from the create path is
+defense-in-depth plumbing, unreachable at today's tree); (c) `GET
+/api/v1/health/` — both the 200 and the 503 bodies now carry the
+additive `audit_emit` block `{"emit_total": N, "emit_failed": M,
+"emit_failed_critical": K}` (process-local counters; the counts are
+meaningful exactly when the DB is down — poll `emit_failed` growth >
+0 as the emit-failure alarm). NO other endpoint, request or response
+shape changes anywhere]. Prior — the P133 sprint is the audit-coverage close +
 the CI + demo-image hardening + the override surface rider [audit 2's
 M-01's third ladder rung — THE CLOSE — + audit 1's F-08 + F-09 +
 audit 2's M-03's UI half; NO endpoint, request or response shape
@@ -3098,6 +3131,81 @@ The 44 unannotated broad excepts stay (the sampled sites are the
 documented fail-closed/fail-open/typed-re-raise patterns — the audit's
 own verdict: none is a defect); the narrowing batch stays registered
 forward.
+
+## P134 Addendum (2026-12-08) — the filed-period blocking semantics + the health audit_emit observability
+
+**`POST /api/v1/{org}/banking/payments/{payment_id}/allocate/`** —
+audit 1's F-01 option (2), the P130 warning's stronger sibling. When
+the earlier-of rule would move a supply's tax point into an
+already-FILED/AMENDED GST period (a pre-invoice deposit landing
+inside a filed return — the P130 crossing world), the allocation now
+REFUSES instead of silently moving:
+
+```bash
+curl -s -X POST "$BASE/api/v1/$ORG/banking/payments/$PAYMENT_ID/allocate/" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"allocations": [{"document_id": "$DOC_ID", "allocated_amount": "109.00"}]}'
+# 409 — the refusal IS the disclosure:
+# {"error": {"code": "tax_point_filed_period_ack_required",
+#            "message": "This allocation moves the document's tax point into an
+#                        already-filed GST period — re-send with
+#                        acknowledge_filed_period = true to confirm the
+#                        amendment-flow (F7) duty.",
+#            "details": {"document_id": "...", "document_number": "INV-000041",
+#                        "tax_point_moved_to": "2024-01-05",
+#                        "filed_period": {"period_start": "2024-01-01",
+#                                          "period_end": "2024-01-31",
+#                                          "status": "FILED",
+#                                          "return_type": "F5"}}}}
+# ROLLBACK PIN: nothing landed — no allocation row, no amount_paid
+# recompute, no tax-point move (the whole allocate transaction rolled
+# back; GET the payment's detail to confirm $PAYMENT_ID unchanged).
+```
+
+The acknowledged retry — the SAME body plus the explicit flag; a CLI
+agent surfaces the 409's `details` to the human and lets them decide:
+
+```bash
+curl -s -X POST "$BASE/api/v1/$ORG/banking/payments/$PAYMENT_ID/allocate/" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"acknowledge_filed_period": true,
+#       "allocations": [{"document_id": "$DOC_ID", "allocated_amount": "109.00"}]}'
+# 200 — the move landed + the P130 warnings envelope rides the response:
+# {"id": "...", ..., "warnings": [{"code": "tax_point_crosses_filed_return",
+#   "message": "...the IRAS remedy is the amendment flow (F7).",
+#   "document_number": "INV-000041", "tax_point_moved_to": "2024-01-05",
+#   "filed_period": {...}}]}
+# The audit row for the move carries "acknowledged": true (the trail
+# distinguishes the acknowledged move from a silent one).
+```
+
+The optional `acknowledge_filed_period` flag is also accepted by
+`POST /payments/receive/` and `POST /payments/make/` (the
+create-with-allocations paths) — with the practical note that a
+payment dated INSIDE a filed period is refused one gate earlier by
+the statutory period lock (the typed 400 `validation_error`
+"GST-locked", the whole create rolled back, no orphaned payment);
+the create-path 409 plumbing is defense-in-depth, unreachable at
+today's tree.
+
+**`GET /api/v1/health/`** — audit 2's M-02 rider, the emit
+observability:
+
+```bash
+curl -s "$BASE/api/v1/health/"
+# 200 {"status": "healthy", "database": "connected", "version": "1.0.0",
+#       "audit_emit": {"emit_total": 128, "emit_failed": 0,
+#                      "emit_failed_critical": 0}}
+# the 503 body carries the SAME audit_emit block (the counters are
+# process-local — they are meaningful exactly when the DB is down):
+# {"status": "unhealthy", ..., "audit_emit": {...}}
+```
+
+The operator convention: alarm on `emit_failed` growth > 0 (a silent
+fail-open audit drop became a number); page immediately on any
+`emit_failed_critical` growth (a critical emission already rolled a
+privileged mutation back — check the ERROR "audit emission failed"
+log marker for the cause).
 
 ## P114 Addendum (2026-12-07) — the PDPA erasure fail-closed gate
 

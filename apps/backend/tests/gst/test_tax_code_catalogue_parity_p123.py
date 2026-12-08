@@ -281,11 +281,13 @@ class TestTheSchemaP123:
         header = re.search(r"Version:\s+([\d.]+)", sql)
         # P133 in-step: v1.2.29 -> v1.2.29 (the audit-coverage transient
         # security-artifact rung — the ladder's close + the token_hash redaction).
-        assert header and header.group(1) == "1.2.29", (
+        # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
+        # rung — audit 1's F-05 executable half).
+        assert header and header.group(1) == "1.2.30", (
             "the header must carry the changelog's latest version "
-            "(v1.2.29 — the P132 audit-coverage core/gst rung)"
+            "(v1.2.30 — the P134 app-role timeouts rung)"
         )
-        assert "v1.2.29 (2026-12-08)" in sql, "the changelog's newest row"
+        assert "v1.2.30 (2026-12-08)" in sql, "the changelog's newest row"
 
     @pytest.mark.django_db
     def test_no_table_or_policy_changed_35_117(self) -> None:

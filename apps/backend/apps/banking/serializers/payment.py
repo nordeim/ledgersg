@@ -141,6 +141,14 @@ class PaymentReceiveSerializer(serializers.Serializer):
     payment_reference = serializers.CharField(max_length=100, required=False, allow_blank=True)
     notes = serializers.CharField(required=False, allow_blank=True)
     allocations = PaymentAllocationInputSerializer(many=True, required=False)
+    # P134 (audit 1's F-01 option (2)): the explicit acknowledgement for a
+    # crossing that moves a supply's tax point into an already-FILED/AMENDED
+    # GST period — False (the default) makes the crossing allocation
+    # refuse with the typed 409 (the create rolls back WHOLE — no orphaned
+    # payment, P16/BE-M4 atomicity); True retries with the move + the
+    # warning + the acknowledged audit marker. Additive: the no-flag
+    # payload behaves as today until a crossing fires.
+    acknowledge_filed_period = serializers.BooleanField(required=False, default=False)
 
     def validate_currency(self, value):
         # P34/BE-P34-M1: the shared ISO-4217 vocabulary — the pre-P34
@@ -246,6 +254,14 @@ class PaymentMakeSerializer(serializers.Serializer):
     payment_reference = serializers.CharField(max_length=100, required=False, allow_blank=True)
     notes = serializers.CharField(required=False, allow_blank=True)
     allocations = PaymentAllocationInputSerializer(many=True, required=False)
+    # P134 (audit 1's F-01 option (2)): the explicit acknowledgement for a
+    # crossing that moves a supply's tax point into an already-FILED/AMENDED
+    # GST period — False (the default) makes the crossing allocation
+    # refuse with the typed 409 (the create rolls back WHOLE — no orphaned
+    # payment, P16/BE-M4 atomicity); True retries with the move + the
+    # warning + the acknowledged audit marker. Additive: the no-flag
+    # payload behaves as today until a crossing fires.
+    acknowledge_filed_period = serializers.BooleanField(required=False, default=False)
 
     def validate_currency(self, value):
         # P34/BE-P34-M1: the shared ISO-4217 vocabulary — the pre-P34

@@ -129,8 +129,12 @@ class TestPeriodLockTriggerSchemaP121:
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
         # P133 in-step: v1.2.29 -> v1.2.29 (the audit-coverage transient
         # security-artifact rung — the ladder's close + the token_hash redaction).
-        assert header and header.group(1) == "1.2.29", (
-            "the header must carry the changelog's latest version (v1.2.29 — "
+        # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
+        # rung — audit 1's F-05 executable half).
+        # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
+        # rung — audit 1's F-05 executable half).
+        assert header and header.group(1) == "1.2.30", (
+            "the header must carry the changelog's latest version (v1.2.30 — "
             "the P132 audit-coverage core/gst rung)"
         )
         assert "v1.2.27 (2026-12-08)" in _schema_sql(), "the changelog's newest row"

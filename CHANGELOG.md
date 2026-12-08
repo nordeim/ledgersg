@@ -6,6 +6,66 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P134] — 2026-12-08 — The Request-Transaction Guardrails + the Filed-Period Blocking Semantics + the Audit-Emit Metrics Seam (audit 1's F-05 executable half + F-01 option (2) + audit 2's M-02 rider)
+
+The P133 forward register's first three items, executed whole (+26
+backend tests, 2266 → **2292**; web 939 → **945** — the two payment
+forms' confirm-retry flows; e2e 81 unchanged; the F-05 leg rides the
+ONE schema rung **v1.2.30** — role-level guards only, NO DDL on any
+table; 35 domain objects / 117 policies UNCHANGED):
+
+- **F-05's executable half (audit 1, Medium)** — the app-role DB
+  timeouts rung: `ALTER ROLE ledgersg_app SET statement_timeout =
+  '30s'` + `idle_in_transaction_session_timeout = '60s'` — the
+  C-03 request-spanning transaction (the RLS doctrine the audit says
+  to KEEP) is bounded by something now. The I/O census re-verified
+  this sprint: SMTP/AP are already Celery-deferred
+  (`transaction.on_commit`); the rung bounds every in-transaction
+  statement. Plus the PDF-route time-budget tripwire — a 30s
+  regression ceiling on `generate_pdf` (a WeasyPrint dependency
+  regression trips it; an honest dev render never does). +7 tests.
+- **F-01 option (2) (audit 1, Medium)** — the filed-period BLOCKING
+  semantics: the unacknowledged crossing allocation answers the
+  TYPED **409** `tax_point_filed_period_ack_required` whose refusal
+  body IS the disclosure (the same filed-period payload the P130
+  warning carries — the client renders the confirm dialog straight
+  from the 409); the whole transaction rolls back (no allocation
+  row, no recompute, no tax-point move). The acknowledged retry
+  carries `acknowledge_filed_period: true` (the three serializer
+  surfaces + the service gate + the audit row's `acknowledged: true`
+  marker — the operator's F7-amendment duty explicit, the move never
+  silent). **The create-path statutory-lock discovery** (pinned as
+  the contract): the plan's "CREATE-path bypass hole" premise is
+  FALSE at this tree — the payment's creation entry posts at
+  `entry_date = payment_date` and `JournalService.create_entry`
+  refuses every entry dated inside a FILED/AMENDED period, so the
+  create-with-allocations crossing is refused one gate EARLIER (the
+  whole create rolls back, no orphaned payment); the flag's
+  create-path plumbing stays as defense-in-depth. The web
+  confirm-retry on both payment forms (the `FiledPeriodConfirm`
+  surface). +11 backend tests + 6 web tests.
+- **M-02's rider (audit 2, Medium)** — the emit-metrics seam: the
+  process-local counter registry (`common/audit_metrics.py`) +
+  `emit()`'s three outcome legs (success / fail-open / critical) +
+  the health endpoint's additive `audit_emit` block on BOTH bodies.
+  The observability-outage trap honored by design: a DB-backed
+  metric dies with the DB outage it measures — process-local
+  counters + the health surface is the honest seam (the
+  Docker-healthcheck / uptime-poller alarm convention: page on
+  `emit_failed` growth, immediately on `emit_failed_critical`). +8
+  tests.
+
+The verification matrix: backend **2292 ×2** · vitest **945/945** ·
+e2e:full **81/81 ×2** · rls_smoke 13/13 · ruff 0 · mypy 683≤823
+(the +1: the new exception's status_code Literal assignment — the
+same accepted error class as its ten siblings) · the corpus gate
+green after the manifest bump (badge 3318) · the Docker static
+gates green · the env sweep zero drift (no new key) · mobile-nav
+17/17 — the NINETY-FOURTH consecutive verdict: NO TailwindCSS v4
+bug. The plan:
+`docs/REMEDIATION_PLAN_2026-12-08_P134.md`; the session log:
+`docs/session_279.md`.
+
 ## [P133] — 2026-12-08 — The Audit-Coverage Close (30/34) + the CI + Demo-Image Hardening + the Override Surface Rider (audit 2's M-01's third rung + audit 1's F-08 + F-09 + audit 2's M-03's UI half)
 
 The P132 forward register's first item, executed whole (+31 backend

@@ -122,6 +122,8 @@ class AuditEventLog(models.Model):
         """
         import json
 
+        from common.audit_metrics import increment as _increment
+
         params = [
             str(user_id) if user_id is not None else None,
             action,
@@ -151,6 +153,9 @@ class AuditEventLog(models.Model):
                     params,
                 )
                 row = cursor.fetchone()
+                # P134 (audit 2's M-02 rider): the success leg of the
+                # metrics seam — the landed row counts toward total.
+                _increment("emit_total")
                 return row[0] if row else None
         except Exception:  # noqa: BLE001 — the fail-open default: audit emission must never break the caller's transaction (the row is observability, not the operation); the warning carries the failure
             # P126 (audit 1's M-03): a CRITICAL emission re-raises — the
@@ -167,6 +172,16 @@ class AuditEventLog(models.Model):
                 entity_id,
                 exc_info=True,
             )
+            # P134 (audit 2's M-02 rider): the failure legs of the
+            # metrics seam — the silent fail-open drop becomes an
+            # operations-visible number on the health surface (the
+            # observability-outage trap is honored: process-local
+            # counters, never a DB-backed metric — a DB-backed counter
+            # dies with the writer outage it measures).
+            _increment("emit_total")
+            _increment("emit_failed")
+            if critical:
+                _increment("emit_failed_critical")
             if critical:
                 raise
             return None

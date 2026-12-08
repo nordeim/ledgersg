@@ -280,13 +280,15 @@ class TestTheSchemaShipsTheBandsP131:
 
         # P133 in-step: v1.2.28 -> v1.2.29 (the audit-coverage transient
         # security-artifact rung — the ladder's close + the token_hash
+        # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
+        # rung — audit 1's F-05 executable half).
         # redaction).
         header = re.search(r"Version:\s+([\d.]+)", SCHEMA.read_text(encoding="utf-8"))
-        assert header and header.group(1) == "1.2.29", (
-            "the header must carry the changelog's latest version (v1.2.29 — "
+        assert header and header.group(1) == "1.2.30", (
+            "the header must carry the changelog's latest version (v1.2.30 — "
             "the P133 audit-coverage transient security-artifact rung)"
         )
-        assert "v1.2.29 (2026-12-08)" in SCHEMA.read_text(encoding="utf-8"), (
+        assert "v1.2.30 (2026-12-08)" in SCHEMA.read_text(encoding="utf-8"), (
             "the changelog's newest row"
         )
 

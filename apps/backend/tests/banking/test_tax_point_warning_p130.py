@@ -60,13 +60,20 @@ def _receive(fx, payment_date, amount):
     )
 
 
-def _allocate(fx, payment, document, amount):
+def _allocate(fx, payment, document, amount, acknowledge=True):
     from apps.banking.services import PaymentService
 
+    # P134 in-step contract update (the P133 §4 deliberate product
+    # call): the crossing now requires the explicit acknowledgement —
+    # the P130 surfaces (the warning, the audit row, the move) are
+    # pinned on the ACKNOWLEDGED retry; the refusal world is the P134
+    # suite's own (test_filed_period_ack_p134.py). The default True
+    # keeps every P130 body reading as the P130 world.
     return PaymentService.allocate(
         org_id=fx["org"].id,
         payment_id=payment.id,
         allocations=[{"document_id": str(document.id), "allocated_amount": amount}],
+        acknowledge_filed_period=acknowledge,
     )
 
 
@@ -229,9 +236,11 @@ class TestTheTaxPointFiledPeriodWarning:
         assert nd["filed_period"]["period_start"] == "2024-01-01", nd
 
     def test_the_move_itself_still_happens(self, filed_crossing_fixture):
-        """The P108 doctrine pin: the warning NEVER blocks the move (a
-        statutory timing nuance must not block cash settlement) — the
-        tax point still lands at the payment date."""
+        """The P108 doctrine pin, P134-anchored: the acknowledged move
+        NEVER blocks (a statutory timing nuance must not block cash
+        settlement — the acknowledgement makes the operator's F7 duty
+        explicit; it does NOT re-introduce a silent move) — the tax
+        point still lands at the payment date."""
         fx = filed_crossing_fixture
         payment = _receive(fx, date(2024, 1, 5), Decimal("109.00"))
         _filed_jan_return(fx["org"])
@@ -304,6 +313,10 @@ class TestTheAllocateEndpointWarning:
         response = api_client.post(
             url,
             {
+                # P134 in-step contract update: the crossing retry
+                # carries the acknowledgement (the refusal world is
+                # the P134 suite's own).
+                "acknowledge_filed_period": True,
                 "allocations": [
                     {
                         "document_id": str(fx["invoice"].id),

@@ -4,7 +4,28 @@ LedgerSG is a production-grade, double-entry accounting platform purpose-built f
 ---
 Current Status (2026-12-08 — P133 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P133 was THE AUDIT-COVERAGE CLOSE (30/34)
+table for the live numbers. P134 was THE REQUEST-TRANSACTION
+GUARDRAILS + THE FILED-PERIOD BLOCKING SEMANTICS + THE AUDIT-EMIT
+METRICS SEAM [audit 1's F-05 executable half + F-01 option (2) +
+audit 2's M-02 rider, riding the ONE schema rung v1.2.30 — role-level
+guards only, NO DDL on any table, 35/117 UNCHANGED: F-05's executable
+half — the app-role DB timeouts rung (ALTER ROLE ledgersg_app SET
+statement_timeout = '30s' + idle_in_transaction_session_timeout =
+'60s' — the C-03 request-spanning transaction is bounded by something
+now) + the PDF-route time-budget tripwire; F-01 option (2) — the
+filed-period BLOCKING semantics: the unacknowledged crossing answers
+the TYPED 409 tax_point_filed_period_ack_required whose refusal body
+IS the disclosure; the acknowledged retry carries
+acknowledge_filed_period: true (three serializer surfaces + the
+service gate + the acknowledged audit marker); the CREATE path's
+statutory-lock discovery pinned (the period lock refuses the whole
+create before the allocation leg — the bypass premise false at this
+tree); the web confirm-retry on both payment forms; M-02's rider —
+the emit-metrics seam: the process-local counter registry + the emit
+wiring + the health endpoint's audit_emit block on BOTH bodies (the
+observability-outage trap honored); +26 backend tests -> 2292, web
+939 -> 945 (the two payment forms' confirm-retry flows), e2e 81
+unchanged]. P133 was THE AUDIT-COVERAGE CLOSE (30/34)
 + THE CI + DEMO-IMAGE HARDENING + THE OVERRIDE SURFACE RIDER [audit
 2's M-01's third ladder rung — THE CLOSE — + audit 1's F-08 + F-09 +
 audit 2's M-03's surface rider, all riding the ONE schema rung

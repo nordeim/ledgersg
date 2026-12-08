@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.29                                                      ║
+-- ║   Version:    1.2.30                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -6181,6 +6181,42 @@ CREATE TRIGGER trg_audit_peppol_transmission_log
     FOR EACH ROW EXECUTE FUNCTION audit.log_change();
 
 -- ──────────────────────────────────────────────
+-- P134 (v1.2.30, audit 1's F-05 — the app-role DB timeouts, the
+-- executable half of the request-transaction guardrails)
+-- ──────────────────────────────────────────────
+-- "One DB transaction spans the entire org-scoped request … Slow
+-- external calls hold locks and connections … Fix: KEEP the
+-- middleware, but move non-DB I/O to transaction.on_commit hooks or
+-- Celery tasks … Set statement_timeout / idle_in_transaction_
+-- session_timeout on the app role. Add a query/time budget test for
+-- the PDF route." The honest scope census (the P134 §0 ledger):
+-- the SMTP half (send_invoice_email_task) and the Peppol AP half
+-- (transmit_peppol_invoice_task) already ride Celery, and queue_task
+-- itself defers via transaction.on_commit — the P7/P18 groundwork
+-- covers the audit's deferral half. This rung lands the DB-level
+-- bound the audit names for the KEPT middleware (the C-03 doctrine:
+-- SET LOCAL is transaction-scoped, so the request-spanning
+-- transaction stays — bounded, now):
+--   statement_timeout = '30s'                     — any single OLTP
+--     statement beyond 30s is a pathological query (the heaviest
+--     live shape — the F5 compute at dev-catalogue scale — completes
+--     in well under a second); a FAILURE bound, not a latency target.
+--   idle_in_transaction_session_timeout = '60s'  — the request-
+--     spanning transaction held across a hung PDF render or an
+--     abandoned connection is bounded (an honest WeasyPrint render
+--     completes in ~1-3s in dev; 60s catches the pathology).
+-- The rung is ROLE-LEVEL ONLY: no table DDL, no policy change (35
+-- domain objects / 117 policies unchanged). The dev backend connects
+-- as the superuser (ledgersg) — the rung touches only the deployed
+-- app-role posture (the rls_smoke stack + the Docker app container,
+-- whose queries are sub-second — the generous bounds never bite the
+-- honest path). The PDF-route time budget test rides
+-- tests/performance/test_pdf_route_time_budget_p134.py; the rung's
+-- gates ride tests/security/test_app_role_timeouts_p134.py.
+ALTER ROLE ledgersg_app SET statement_timeout = '30s';
+ALTER ROLE ledgersg_app SET idle_in_transaction_session_timeout = '60s';
+
+-- ──────────────────────────────────────────────
 -- P102b. The contact suppression flag + the role masking flag
 -- (idempotent ALTERs — the P99/P100/P101 convention)
 -- ──────────────────────────────────────────────
@@ -6207,6 +6243,26 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.30 (2026-12-08) — the P134 app-role DB timeouts (audit 1's
+-- F-05, the executable half — the request-transaction guardrails)
+-- ---------------------------------------------------------------------------
+-- "One DB transaction spans the entire org-scoped request … Fix: keep
+-- the middleware, but move non-DB I/O to on_commit hooks or Celery
+-- tasks, set statement_timeout / idle_in_transaction_session_timeout
+-- on the app role, and add a query/time budget test for the PDF route."
+-- The executable half this rung: ALTER ROLE ledgersg_app SET
+-- statement_timeout = '30s' + idle_in_transaction_session_timeout =
+-- '60s' — the request-spanning C-03 transaction (kept, per the audit's
+-- own fix) is now bounded; a hung render or pathological statement
+-- releases its locks + connection in bounded time. The SMTP/AP
+-- deferral groundwork already stood (send_invoice_email_task +
+-- transmit_peppol_invoice_task via queue_task's on_commit — the
+-- P7/P18 legs, verified in the P134 §0 ledger). ROLE-LEVEL ONLY: no
+-- table DDL, no policy change — 35 domain objects / 117 policies
+-- unchanged. The gates: tests/security/test_app_role_timeouts_p134.py
+-- + tests/performance/test_pdf_route_time_budget_p134.py (the
+-- PDF-route time budget — the audit's third named half).
 
 -- v1.2.29 (2026-12-08) — the P133 audit-coverage transient
 -- security-artifact rung (audit 2's M-01, the third ladder rung —

@@ -29,7 +29,14 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public message: string,
-    public errors?: Record<string, string[]>
+    public errors?: Record<string, string[]>,
+    // P134 (audit 1's F-01 option (2)): the backend envelope's typed
+    // ``code`` (e.g. "tax_point_filed_period_ack_required") + the
+    // structured ``details`` the typed codes carry (the 409 refusal's
+    // filed-period disclosure) — the forms branch on them to render
+    // the confirm-retry surface instead of the generic failure toast.
+    public code?: string,
+    public details?: Record<string, unknown>
   ) {
     super(message);
     this.name = "ApiError";
@@ -207,7 +214,7 @@ async function handleResponse<T>(response: Response): Promise<T> {
     // matched neither shape, so every business-rule failure surfaced as the
     // generic "Request failed: Bad Request" — hiding messages like
     // "Void reason is required." from users.
-    const envelope = (errorData as { error?: { message?: string; details?: Record<string, string[]> } })
+    const envelope = (errorData as { error?: { code?: string; message?: string; details?: Record<string, unknown> } })
       .error;
     const message = resolveErrorMessage(
       errorData,
@@ -218,7 +225,12 @@ async function handleResponse<T>(response: Response): Promise<T> {
     throw new ApiError(
       response.status,
       message,
-      envelope?.details ?? (errorData as { errors?: Record<string, string[]> }).errors
+      (envelope?.details as Record<string, string[]> | undefined) ??
+        (errorData as { errors?: Record<string, string[]> }).errors,
+      // P134: the typed code + the structured details ride the thrown
+      // ApiError — the forms branch on them (the 409 confirm-retry).
+      envelope?.code,
+      envelope?.details
     );
   }
 

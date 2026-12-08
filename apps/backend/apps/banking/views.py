@@ -378,6 +378,15 @@ class PaymentAllocateView(APIView):
             data={
                 "payment_id": payment_id,
                 "allocations": request.data.get("allocations", []),
+                # P134 (F-01 option (2)): the explicit acknowledgement rides
+                # the same wire the dedicated endpoint owns — the unflagged
+                # crossing answers the typed 409 (the refusal body IS the
+                # disclosure: the filed period the tax point would move
+                # into); the acknowledged retry proceeds with the warning
+                # envelope + the acknowledged audit marker.
+                "acknowledge_filed_period": request.data.get(
+                    "acknowledge_filed_period", False
+                ),
             },
             context={"org_id": org_id},
         )
@@ -388,6 +397,9 @@ class PaymentAllocateView(APIView):
             payment_id=UUID(str(payment_id)),
             allocations=serializer.validated_data["allocations"],
             user_id=request.user.id if request.user else None,
+            acknowledge_filed_period=serializer.validated_data.get(
+                "acknowledge_filed_period", False
+            ),
         )
 
         response_serializer = PaymentSerializer(payment)

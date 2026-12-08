@@ -11,7 +11,7 @@
  */
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, endpoints } from "@/lib/api-client";
+import { api, endpoints, ApiError } from "@/lib/api-client";
 import { toast } from "@/hooks/use-toast";
 import type {
   BankAccount,
@@ -24,6 +24,7 @@ import type {
   PaymentMakeInput,
   PaymentVoidInput,
 } from "@/shared/schemas";
+import { TAX_POINT_FILED_PERIOD_ACK_REQUIRED_CODE } from "@/shared/schemas";
 
 // ============================================
 // BANK ACCOUNTS
@@ -271,6 +272,15 @@ export function useReceivePayment(orgId: string) {
       queryClient.invalidateQueries({ queryKey: [orgId, "invoices"] });
     },
     onError: (error: Error) => {
+      // P134 (F-01 option (2)): the typed 409 refusal is NOT a failure
+      // toast — the form renders the confirm-retry dialog from the
+      // refusal's details (the acknowledged retry proceeds here).
+      if (
+        error instanceof ApiError &&
+        error.code === TAX_POINT_FILED_PERIOD_ACK_REQUIRED_CODE
+      ) {
+        return;
+      }
       toast({
         title: "Failed to receive payment",
         description: error.message || "An error occurred while receiving the payment.",
@@ -304,6 +314,15 @@ export function useMakePayment(orgId: string) {
       queryClient.invalidateQueries({ queryKey: [orgId, "dashboard"] });
     },
     onError: (error: Error) => {
+      // P134 (F-01 option (2)): the typed 409 refusal is NOT a failure
+      // toast — the form renders the confirm-retry dialog from the
+      // refusal's details (the acknowledged retry proceeds here).
+      if (
+        error instanceof ApiError &&
+        error.code === TAX_POINT_FILED_PERIOD_ACK_REQUIRED_CODE
+      ) {
+        return;
+      }
       toast({
         title: "Failed to make payment",
         description: error.message || "An error occurred while making the payment.",
@@ -320,7 +339,14 @@ export function useAllocatePayment(orgId: string, paymentId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: { allocations: Array<{ document_id: string; allocated_amount: string }> }) => {
+    mutationFn: async (data: {
+      allocations: Array<{ document_id: string; allocated_amount: string }>;
+      // P134 (F-01 option (2)): the explicit acknowledgement — the
+      // typed-409 confirm-retry carries it (the unacknowledged crossing
+      // refuses; the acknowledged retry proceeds with the warning
+      // toast below + the acknowledged audit marker).
+      acknowledge_filed_period?: boolean;
+    }) => {
       const response = await api.post<PaymentAllocateResponse>(
         endpoints.banking(orgId).allocatePayment(paymentId),
         data
@@ -350,6 +376,15 @@ export function useAllocatePayment(orgId: string, paymentId: string) {
       queryClient.invalidateQueries({ queryKey: [orgId, "invoices"] });
     },
     onError: (error: Error) => {
+      // P134 (F-01 option (2)): the typed 409 refusal is NOT a failure
+      // toast — the allocate consumer renders the confirm-retry dialog
+      // from the refusal's details.
+      if (
+        error instanceof ApiError &&
+        error.code === TAX_POINT_FILED_PERIOD_ACK_REQUIRED_CODE
+      ) {
+        return;
+      }
       toast({
         title: "Failed to allocate payment",
         description: error.message || "An error occurred while allocating the payment.",
