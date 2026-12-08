@@ -2,9 +2,29 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-08 — P133 remediated; see the sprint-patterns
+Current Status (2026-12-08 — P134 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P134 was THE REQUEST-TRANSACTION
+table for the live numbers. P135 was THE WARNING-ENVELOPE PROPAGATION
+[audit 2's H-03's envelope legs + M-05's UI half + audit 1's I-03 —
+NO schema change (read-time computed surfaces only, v1.2.30 holds):
+H-03's envelope legs — the GST detail serializer's statutory warnings
+list gains the legacy-fallback hard warning (every API consumer —
+detail GET / generate-recompute POST (the audit's named
+"recompute-time hard warning") / file POST / review / pay envelopes —
+carries the count + the misstatement consequence + the two remedies;
+quiet at 0; the FILED record's disclosure persists on every later
+read) + the filer-runbook note (DEPLOYMENT §12.8); M-05's UI half —
+the OriginMismatchWarning guard on the web Shell (the P127 dev
+host-split cookie quirk's operator-facing guard: the http-guard —
+production https shapes never fire; the canonical-host guidance
+banner; + the DEPLOYMENT §9 canonical-host paragraph + the
+.env.example note); I-03 — the tax-invoice issuance-duty disclosure
+on the invoice detail serializer's new warnings surface (the >30-day
+approved_at-vs-tax-point lag discloses the IRAS 30-day issuance-duty
+breach — DISCLOSURE ONLY, never a block; quiet within 30 days + quiet
+unissued; the cash-discount half registered forward — no data-model
+field exists, not fakeable); +10 backend tests -> 2302, web 945 -> 950
+(the origin-mismatch guard), e2e 81 unchanged]. P134 was THE REQUEST-TRANSACTION
 GUARDRAILS + THE FILED-PERIOD BLOCKING SEMANTICS + THE AUDIT-EMIT
 METRICS SEAM [audit 1's F-05 executable half + F-01 option (2) +
 audit 2's M-02 rider, riding the ONE schema rung v1.2.30 — role-level

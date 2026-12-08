@@ -372,6 +372,18 @@ class InvoiceDocumentDetailSerializer(serializers.ModelSerializer):
     # reference without a second fetch). get_document select_relateds the
     # FK so the reference rides the detail SELECT (no extra round trip).
     related_document = RelatedDocumentSerializer(read_only=True)
+    # P135 (audit 1's I-03): the statutory warnings list (the GST
+    # serializer's P108/E shape — an always-present list of plain
+    # strings, empty in the normal case). Today's one entry: the
+    # tax-invoice issuance-duty disclosure — IRAS GST requires a tax
+    # invoice to be ISSUED within 30 days of the time of supply; the
+    # approval IS the issuing act (P100/A18), so a >30-day lag between
+    # approved_at and the tax point (the P108 fallback
+    # tax_point_date or issue_date) is disclosed. DISCLOSURE ONLY —
+    # the duty is already breached at issuance; blocking approval
+    # would not cure it (the P130/P124 doctrine). Pure instance
+    # arithmetic — zero extra queries.
+    warnings = serializers.SerializerMethodField()
 
     class Meta:
         model = InvoiceDocument
@@ -399,6 +411,7 @@ class InvoiceDocumentDetailSerializer(serializers.ModelSerializer):
             "voided_at",
             "status_history",
             "related_document",
+            "warnings",
             "created_at",
             "updated_at",
         ]
@@ -438,6 +451,31 @@ class InvoiceDocumentDetailSerializer(serializers.ModelSerializer):
         issue_date fallback — NULL tax points (pre-P108 rows, drafts)
         read the document basis."""
         return obj.tax_point_date or obj.issue_date
+
+    def get_warnings(self, obj: InvoiceDocument) -> list[str]:
+        """P135 (audit 1's I-03): the statutory warnings, pure instance
+        arithmetic (zero extra queries — the query-budget doctrine).
+        The issuance-duty disclosure: IRAS GST (e-Tax Guide: Tax
+        Invoice) requires issuance within 30 days of the time of
+        supply; the approval is the issuing act (P100/A18), so the
+        lag measures approved_at against the tax point (the same
+        P108 fallback the read surface carries). Quiet in the normal
+        case (issued within 30 days, or not yet issued).
+        """
+        warnings: list[str] = []
+        if obj.approved_at:
+            tax_point = obj.tax_point_date or obj.issue_date
+            days_late = (obj.approved_at.date() - tax_point).days
+            if days_late > 30:
+                warnings.append(
+                    f"This tax invoice was issued {days_late} days after "
+                    "its time of supply — IRAS GST requires a tax invoice "
+                    "to be issued within 30 days of the time of supply. "
+                    "The duty is already breached at issuance; this "
+                    "disclosure stands for the audit trail (the timestamps "
+                    "ride the approved_at/tax_point_date fields)."
+                )
+        return warnings
 
 
 class InvoiceDocumentCreateSerializer(serializers.Serializer):

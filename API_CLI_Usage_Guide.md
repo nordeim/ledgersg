@@ -2,7 +2,36 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.68.0 (the P134 sprint is the filed-period blocking
+> **Version**: 3.69.0 (the P135 sprint is the warning-envelope
+propagation [audit 2's H-03's envelope legs + M-05's UI half + audit
+1's I-03; NO schema change — read-time computed surfaces only,
+v1.2.30 holds]. The API observables: (a) `POST
+/api/v1/{org}/gst/returns/{return_id}/generate/` — the
+generate/recompute envelope's `warnings` list now carries the
+legacy-fallback hard warning whenever `legacy_fallback_rows > 0`
+(the audit's named "recompute-time hard warning"): `"{N} legacy
+fallback row(s) in this period — unstamped document lines read via
+the transaction-currency fallback; the SGD statutory boxes may be
+misstated. Re-stamp the documents and recompute, or pass the
+REVIEWED transition before filing …"` — the SAME entry rides every
+return envelope (`GET …/{return_id}/` detail, `POST …/file/`,
+`POST …/review/`, `POST …/pay/`): a CLI agent reading the count off
+the apportionment block now has the actionable instruction inline;
+quiet at 0 (the normal stamped case adds nothing); the FILED
+fallback-riding return keeps the entry on every later read (the
+disclosure persists); (b) `GET/POST
+/api/v1/{org}/invoicing/documents/{document_id}/…` — the invoice
+detail payload (the detail GET, and the approve POST's
+`InvoiceDocumentDetailSerializer` payload on both
+`POST …/approve/` and `POST …/status/` with APPROVED) gains the
+additive `warnings` array (empty in the normal case): an issued
+document whose `approved_at` lags its tax point by MORE than 30 days
+carries the IRAS tax-invoice issuance-duty disclosure ("IRAS GST
+requires a tax invoice to be issued within 30 days of the time of
+supply; the duty is already breached at issuance …") — DISCLOSURE
+ONLY, never a block; quiet within 30 days and quiet for unissued
+drafts. NO other endpoint, request or response shape changes
+anywhere]. Prior — the P134 sprint is the filed-period blocking
 semantics + the health audit_emit observability [audit 1's F-01 option
 (2) + audit 2's M-02 rider; ONE schema rung v1.2.30 that touches NO
 table — role-level guards only]. The API observables: (a) `POST
@@ -3131,6 +3160,71 @@ The 44 unannotated broad excepts stay (the sampled sites are the
 documented fail-closed/fail-open/typed-re-raise patterns — the audit's
 own verdict: none is a defect); the narrowing batch stays registered
 forward.
+
+## P135 Addendum (2026-12-08) — the warning-envelope propagation
+
+**`POST /api/v1/{org}/gst/returns/{return_id}/generate/`** — audit
+2's H-03's envelope legs, the F5 FX-fallback disclosure's API half.
+The generate/recompute envelope's statutory `warnings` list now
+carries the legacy-fallback hard warning whenever
+`legacy_fallback_rows > 0` (the audit's named "recompute-time hard
+warning"):
+
+```bash
+curl -s -X POST "$BASE/api/v1/$ORG/gst/returns/$RETURN_ID/generate/" \
+  -H "Authorization: Bearer $TOKEN"
+# 200 — the envelope's warnings list (alongside the boxes) carries:
+# {"warnings": [
+#   "1 legacy fallback row(s) in this period — unstamped document
+#    lines read via the transaction-currency fallback; the SGD
+#    statutory boxes may be misstated. Re-stamp the documents and
+#    recompute, or pass the REVIEWED transition before filing
+#    (filing with a non-zero count requires it) — never file the
+#    bare figure blind."],
+#  "boxes": {...}, "apportionment": {"legacy_fallback_rows": 1, ...}, ...}
+```
+
+The SAME entry rides EVERY return envelope — the detail `GET
+…/{return_id}/`, the `POST …/file/` body's `return` block, the
+`POST …/review/` and `POST …/pay/` responses: a CLI agent that only
+reads the generate envelope or only the detail GET now has the
+actionable instruction inline (previously the count was a bare int
+inside the apportionment block and the warning a log line only).
+Quiet at 0 — a fully-stamped period's `warnings` list stays empty
+(or carries only the unrelated statutory notes: the
+partially-exempt / reg-28 entries). The FILED fallback-riding
+return KEEPS the entry on every later read (the disclosure
+persists on the statutory record). The filing gate itself is
+unchanged (P125: `legacy_fallback_rows > 0` requires the REVIEWED
+transition before any filing) — the filer runbook:
+`docs/DEPLOYMENT.md` §12.8.
+
+**`GET /api/v1/{org}/invoicing/documents/{document_id}/`** (and the
+approve POSTs' payloads) — audit 1's I-03, the tax-invoice
+issuance-duty disclosure. The invoice detail payload gains the
+additive `warnings` array (empty in the normal case):
+
+```bash
+curl -s "$BASE/api/v1/$ORG/invoicing/documents/$DOC_ID/" \
+  -H "Authorization: Bearer $TOKEN"
+# 200 — an invoice issued >30 days after its tax point carries:
+# {"warnings": [
+#   "This tax invoice was issued 46 days after its time of supply —
+#    IRAS GST requires a tax invoice to be issued within 30 days of
+#    the time of supply. The duty is already breached at issuance;
+#    this disclosure stands for the audit trail (the timestamps ride
+#    the approved_at/tax_point_date fields)."],
+#  "approved_at": "...", "tax_point_date": "...", ...}
+```
+
+The predicate: `approved_at` (the issuing act — the approval is
+where the legal number lands, P100/A18) lags the tax point
+(`tax_point_date`, falling back to `issue_date` — the P108
+earlier-of semantics) by more than 30 days. DISCLOSURE ONLY — never
+a block (the duty is already breached when the predicate fires);
+quiet within 30 days and quiet for unissued drafts. The same array
+rides the `POST …/approve/` and `POST …/status/` (APPROVED)
+responses' document payloads.
 
 ## P134 Addendum (2026-12-08) — the filed-period blocking semantics + the health audit_emit observability
 

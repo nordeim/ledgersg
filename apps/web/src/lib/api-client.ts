@@ -22,7 +22,9 @@
 
 import { QueryClient } from "@tanstack/react-query";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// P135 (audit 2's M-05): exported — the origin-mismatch warning derives
+// the API host from this ONE seam (no second derivation of the base).
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 // Custom error class for API errors
 export class ApiError extends Error {

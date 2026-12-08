@@ -416,6 +416,25 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
                 "keeps the apportioned figure; claim the full amount via "
                 "the box override with workings."
             )
+        # P135 (audit 2's H-03, the envelope legs): the FX-fallback hard
+        # warning. The count already rides the row + the compute log (P120),
+        # the web F5-panel note (P124) and the REVIEWED filing gate (P125);
+        # this list is the API half — every consumer of this serializer
+        # (detail GET / generate POST — the audit's named "recompute-time
+        # hard warning" / file POST / review / pay envelopes) carries the
+        # entry, never just the bare int inside the apportionment block.
+        # Instance arithmetic on the stored column only — zero extra
+        # queries; quiet at 0 (the P124 design pin).
+        fallback_rows = int(obj.legacy_fallback_rows or 0)
+        if fallback_rows:
+            warnings.append(
+                f"{fallback_rows} legacy fallback row(s) in this period — "
+                "unstamped document lines read via the transaction-currency "
+                "fallback; the SGD statutory boxes may be misstated. "
+                "Re-stamp the documents and recompute, or pass the REVIEWED "
+                "transition before filing (filing with a non-zero count "
+                "requires it) — never file the bare figure blind."
+            )
         return warnings
 
     def get_apportionment(self, obj: GSTReturn) -> dict:

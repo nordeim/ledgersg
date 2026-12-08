@@ -6,7 +6,37 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-08, session 279 / P134)** carries the
+**This revision (2026-12-08, session 281 / P135)** carries the
+warning-envelope propagation (the P134 forward register's executable
+remainder — see §13's unchanged v1.2.30): audit 2's H-03's envelope
+legs — the F5 FX-fallback hard warning on every API consumer: the
+detail serializer's statutory `warnings` list gains the
+legacy-fallback entry, so the detail GET, the generate/recompute POST
+(the audit's named "recompute-time hard warning"), the file POST, and
+the review/pay envelopes ALL carry the count + the consequence + the
+two remedies (re-stamp and recompute, or the REVIEWED transition
+before filing) — the bare int and the logger line were the only
+surfaces before; quiet at 0; the FILED record's disclosure persists
+on every later read; + the filer-runbook note (§12.8); audit 2's
+M-05's UI half — the `OriginMismatchWarning` guard on the web Shell:
+an http:// API base whose hostname differs from the page's renders
+the canonical-host guidance banner (the P127 dev host-split cookie
+quirk's operator-facing guard; the http-guard: production https
+shapes never fire); + the dev canonical-host runbook note (§9's
+canonical-host paragraph); audit 1's I-03 — the tax-invoice
+issuance-duty disclosure: the invoice detail serializer's new
+`warnings` surface discloses the IRAS 30-day issuance-duty breach (a
+>30-day lag between `approved_at` — the issuing act, P100/A18 — and
+the tax point, the P108 fallback semantics); DISCLOSURE ONLY, never a
+block; the cash-discount display half registered forward (no
+invoice-level cash-discount field exists in the data model);
++10 backend tests → 2302, +5 web tests → 950, e2e 81 unchanged;
+NO schema change (read-time computed surfaces only — v1.2.30 holds,
+35 domain objects / 117 policies UNCHANGED); the matrix: backend
+**2302 ×2** · vitest **950/950** · e2e:full **81/81 ×2** · rls_smoke
+13/13 · ruff 0 · mypy 683≤823 · mobile-nav 17/17 (the NINETY-FIFTH
+consecutive verdict).
+**The prior revision (2026-12-08, session 279 / P134)** carries the
 request-transaction guardrails + the filed-period blocking semantics +
 the audit-emit metrics seam (the P133 forward register's first three
 items, executed whole — see §13's newest rung): audit 1's F-05's
@@ -796,7 +826,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-08 P134): 2292 passed, 0 failed, 0 skipped
+# expected (post-2026-12-08 P135): 2302 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -953,6 +983,24 @@ Development server (hot reload; expects the backend on :8000):
 ```bash
 npm run dev          # http://localhost:3000
 ```
+
+
+**P135/M-05 — the canonical dev host pair (the origin-mismatch rule).**
+Open the dev app at `http://localhost:3000` and let it call the API at
+`http://localhost:8000` (the `NEXT_PUBLIC_API_URL` default). The pair
+MUST share the hostname FORM: `127.0.0.1` and `localhost` are
+DIFFERENT sites to a browser (the port is irrelevant to SameSite), so
+opening the app at `http://127.0.0.1:3000` against a
+`http://localhost:8000` API makes every API call cross-site — the
+SameSite=Lax refresh cookie is dropped on XHR, the SPA survives on
+its in-memory token alone, and a cold reload looks like a session
+expiry (the P127 quirk). The `OriginMismatchWarning` guard (P135)
+renders the canonical-host guidance banner on the Shell when the page
+hostname differs from an `http://` API base's hostname — production
+https shapes never fire it (web and API legitimately live on
+different hosts there). (The e2e suite's `E2E_API_URL=http://127.0.0.1:8000` override in
+`apps/web/.env.example` is unaffected: those are node-side
+backend-direct calls, no browser cookie involved.)
 
 Production server build (standalone — the ONLY supported build since
 P10/M-12; the static-export mode was retired because API-driven detail
@@ -1849,6 +1897,48 @@ cause). The structured log markers remain the CAUSE surface ("audit
 emission failed" at ERROR/WARNING per the P132 doctrine); the health
 block is the COUNT surface — a log ingest keyed on the marker stays
 the second alarm path.
+
+
+### 12.8 The F5 legacy-fallback count — the filer runbook (P135 / audit 2's H-03)
+
+A GST return computed over **legacy unstamped document lines** carries
+`legacy_fallback_rows > 0`: some contributing document lines have no
+stamped SGD base amount (`base_line_amount` NULL/0 with a non-zero line
+amount — pre-P82 rows or direct-created history), so the F5 computation
+reads them through the transaction-currency COALESCE fallback. For FX
+documents that means the SGD statutory boxes may be **misstated** (the
+row contributes its transaction-currency figure, not an SGD one).
+
+**Where the count surfaces (every consumer, P120→P135):**
+
+- the return row itself (`gst.return.legacy_fallback_rows`) + the
+  detail API (the bare int rides the apportionment block);
+- the API **`warnings` list on every return envelope** (P135 — the
+  generate/recompute POST is the audit's named "recompute-time hard
+  warning"; the detail GET, the file POST, the review and pay
+  envelopes all carry it; the FILED record keeps it on every later
+  read);
+- the compute log (`[f5-compute] … legacy fallback row(s)` at
+  WARNING) and the DB audit trail (the trigger rows);
+- the web F5 boxes panel's warning-class note (P124).
+
+**The two remedies (the runbook):**
+
+1. **Re-stamp and recompute (the clean fix):** stamp the SGD base
+   amounts on the affected document lines (a back-dated document
+   resolves its correct base; the v1.2.25 rung already stamped the
+   provably-correct SGD lines — only genuinely-FX history remains),
+   then re-run the generate/recompute — the count shrinks to 0 and
+   the plain (review-free) filing path reopens.
+2. **Review and file (the acknowledgment):** the filing gate REFUSES
+   a plain filing while the count is non-zero (`file_return` demands
+   the REVIEWED transition — P125). Run
+   `POST /gst/returns/{id}/review/`, then file. The REVIEWED
+   transition is the operator's acknowledgment that the SGD boxes
+   were eyeballed against the fallback disclosure.
+
+Never file a fallback-riding return blind: the count is the
+disclosure, the warning is the instruction.
 
 ## Optional: the Docker route (the contained backend stack — P93–P98 + P104 + P106's cloud pair)
 

@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/providers/auth-provider";
+import { OriginMismatchWarning } from "@/components/layout/origin-mismatch-warning";
 
 /*
  * BRUTALIST LAYOUT SHELL
@@ -501,7 +502,13 @@ export function Shell({ children }: ShellProps) {
 
         {/* Page Content */}
         <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl space-y-6">{children}</div>
+          <div className="mx-auto max-w-7xl space-y-6">
+            {/* P135 (audit 2's M-05): the origin-mismatch warning —
+                the dev host-split cookie quirk's UI guard (renders
+                nothing on every matched/production shape). */}
+            <OriginMismatchWarning />
+            {children}
+          </div>
         </main>
       </div>
     </div>

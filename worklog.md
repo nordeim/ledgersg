@@ -1,5 +1,117 @@
 # LedgerSG — Worklog
 
+## 2026-12-08 — Session 281 / P135 — The Warning-Envelope Propagation (audit 2's H-03's envelope legs + M-05's UI half + audit 1's I-03)
+
+**The environment (the survived-sandbox shape):** the sandbox kept the
+full tree + PG 17 data (both databases, the v1.2.30 schema intact —
+the app-role timeouts standing from the P134 rung) + the redis binary
++ the venv + node_modules + chromium; all four services re-verified
+up (PG 5432, Redis 6379, backend :8000 health 200, web :3000). HEAD
+`ce0acd3a` = P134 complete + pushed (the user's session-log commit
+carrying session_280.md). Baselines reproduced BEFORE any change:
+pytest **2292** · vitest **945/945** · tsc 0 · eslint 0/0 · ruff 0 ·
+mypy ratchet **683≤823** (the canonical `scripts/mypy_ratchet.py`
+invocation — the plain `--exclude 'tests/**'` shape UNDERCOUNTS at
+675, the ratchet script is the authority) · env sweep zero drift ·
+mobile-nav **17/17 — the NINETY-FIFTH consecutive verdict: NO
+TailwindCSS v4 bug**.
+
+**The sprint (the P134 forward register's executable remainder; all
+three legs read-time computed surfaces — NO schema rung, v1.2.30
+holds, 35/117 UNCHANGED; TDD RED-first):**
+
+- **H-03's envelope legs (audit 2, High residual)** — the F5
+  FX-fallback disclosure's API half: RED first (4 failed — the
+  serializer's statutory `warnings` list carries NO fallback entry;
+  the quiet-at-zero pin a design pin). The GREEN: the
+  `GSTReturnDetailSerializer.get_warnings` append (the one-seam edit)
+  — when `legacy_fallback_rows > 0` the entry names the count + the
+  misstatement consequence + the two remedies (re-stamp + recompute,
+  or the REVIEWED transition before filing); EVERY consumer of the
+  serializer rides it (detail GET / generate-recompute POST — the
+  audit's named "recompute-time hard warning" / file POST / review /
+  pay envelopes); quiet at 0 (the P124 design pin); the FILED
+  record's disclosure persists on every later read. The consumer
+  census documented in the plan's §0 (row/log/int/panel-note/gate/
+  envelope/trail/CSV — the only gap was the warning semantics).
+  + the filer-runbook note (DEPLOYMENT §12.8 — the count's meaning +
+  the two remedies). +5 tests.
+- **M-05's UI half (audit 2, Medium)** — RED first (the import
+  itself: the component does not exist). The GREEN: the
+  `OriginMismatchWarning` guard on the web Shell — an `http://` API
+  base whose hostname differs from the page's renders the
+  canonical-host guidance banner (the P127 dev host-split cookie
+  quirk's operator-facing guard; the http-guard: production https
+  shapes NEVER fire; the hydration-safe `useSyncExternalStore` browser
+  read — the React-19 lint caught the effect-setState shape on the
+  first cut, the blessed store pattern is the clean shape).
+  `API_BASE_URL` exported from `api-client.ts` (the ONE seam). + the
+  DEPLOYMENT §9 canonical-host paragraph + the `.env.example` note
+  (comment-only — the sweep stays zero-drift). +5 vitest tests.
+- **I-03 (audit 1, Informational)** — the tax-invoice
+  issuance-duty disclosure: RED first (5 failed — the invoice detail
+  serializer has NO warnings surface). The GREEN: the
+  `warnings` SerializerMethodField (the GST serializer's P108/E
+  shape — always-present plain-string list, empty normally) — an
+  issued document whose `approved_at` lags its tax point by MORE
+  than 30 days carries the IRAS 30-day issuance-duty disclosure
+  (the P108 fallback semantics `tax_point_date or issue_date`; the
+  approval IS the issuing act, P100/A18); DISCLOSURE ONLY — never a
+  block (the duty is already breached at issuance; the P130/P124
+  doctrine); quiet within 30 days + quiet unissued; both approve
+  surfaces serialize the same payload. The cash-discount half
+  registered forward honestly (no invoice-level cash-discount field
+  exists in the data model — a product decision + schema rung, not
+  fakeable). +5 tests (one stumble: the DRAFT fixture first carried
+  an INV-prefixed number — the DB CHECK `chk_document_number_allocation`
+  refused it; the P100/A18 DRAFT-vs-legal number contract honored).
+
+**The verification matrix (all green, executed):** backend **2302
+×2** (61.62s / 63.84s) · vitest **950/950** (156.68s) · tsc **0** ·
+eslint **0/0** · ruff **0 tree-wide** · mypy ratchet **683≤823
+(ZERO growth)** · **e2e:full 81/81 ×2 — both first-run clean** (the
+`/tmp/backend.log` truncation before each run, the §7a/§9 lesson) ·
+**rls_smoke 13/13 as ledgersg_app** (the :8001 app-role instance —
+the live proof the P134 30s/60s role bounds never bite the smoke's
+sub-second queries, standing) · the corpus gate (manifest bumped
+FIRST: 2292→2302 / 945→950 / badge 3318→**3333**) · the Docker
+static gates **59 green** + the p110 pins **14/14** (no Docker
+change this sprint — no daemon in the sandbox, the standing
+constraint; the static gates remain the verification surface) · the
+doc-truth gates (corpus-drift 8 + claims/schema-doc/hermetic/pdpa/
+sandbox 37 — re-run AFTER the doc batch) · env sweep **zero drift**
+· mobile-nav **17/17 — the NINETY-SIXTH consecutive verdict: NO
+TailwindCSS v4 bug** · screenshots **1328-1335 — all pixel-verified**
+(the standing 8 surfaces on the canonical demo state; the P135
+surfaces render unchanged — the byte-level proof the corpus claims
+rest on).
+
+**The docs batch:** the P135 plan
+(`docs/REMEDIATION_PLAN_2026-12-08_P135.md` — the §0 ledger
+re-validates all three findings finding-by-finding at the P134 tree
++ the consumer census + the §4 forward register); DEPLOYMENT (the
+P135 revision preamble + **§12.8 the filer runbook** — the fallback
+count's meaning + surfaces + the two remedies + **the §9
+canonical-host paragraph** — the M-05 docs half); API guide 3.69.0
+(the generate/file envelopes' `warnings` surface + the invoice
+detail's `warnings` field — the P135 addendum with the concrete curl
+round-trips); CHANGELOG; the manifest + the seven pinned corpus
+surfaces + the sandbox skill §8 numbers (2302/950); AGENTS/CLAUDE
+heads (CLAUDE 2.132.0); both posters (2302/950/3333); the
+`.env.example` canonical-host note; this worklog entry + the
+session_281 log.
+
+**The forward register (P136 candidates):** audit 2's **H-02** —
+the MFA/TOTP/WebAuthn + step-up + breach-corpus sprint(s) (the
+long-term register's head; per the audit's own roadmap 1-2 sprints —
+its own dedicated plan, auth being the most sensitive surface) ·
+H-01's live half (needs Storecove AP credentials) · F-05's deeper
+half (the PDF read-only-transaction doctrine) · I-03's
+cash-discount display half (needs the product decision + schema
+rung) · the M-05 enforcement deep-half (the alias auto-redirect) ·
+the live Docker build proof (the no-daemon constraint, standing) ·
+IRAS API filing (the long-term register).
+
 ## 2026-12-08 — Session 279 / P134 — The Request-Transaction Guardrails + the Filed-Period Blocking Semantics + the Audit-Emit Metrics Seam (audit 1's F-05 executable half + F-01 option (2) + audit 2's M-02 rider)
 
 **The environment (the survived-sandbox shape):** the sandbox kept the

@@ -6,6 +6,50 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P135] — 2026-12-08 — The Warning-Envelope Propagation (audit 2's H-03's envelope legs + M-05's UI half + audit 1's I-03)
+
+The P134 forward register's executable remainder (+10 backend tests,
+2292 → **2302**; web 945 → **950** — the OriginMismatchWarning guard;
+e2e 81 unchanged; **NO schema change** — read-time computed surfaces
+only, v1.2.30 holds):
+
+- **H-03's envelope legs (audit 2, High residual)** — the F5
+  FX-fallback disclosure's API half: the GST detail serializer's
+  statutory `warnings` list (the P108/E surface) gains the
+  legacy-fallback entry when `legacy_fallback_rows > 0` — every API
+  consumer (detail GET / generate-recompute POST — the audit's named
+  "recompute-time hard warning" / file POST / review / pay envelopes)
+  carries the count + the misstatement consequence + the two
+  remedies; quiet at 0 (the P124 design pin); the FILED record's
+  disclosure persists on every later read. The prior legs re-verified
+  standing (P120 count+log, P124 web panel note, P125 REVIEWED gate
+  + the from-COMPUTED test). + the filer-runbook note
+  (DEPLOYMENT §12.8). +5 tests.
+- **M-05's UI half (audit 2, Medium)** — the `OriginMismatchWarning`
+  guard on the web Shell: an `http://` API base whose hostname
+  differs from the page's renders the canonical-host guidance banner
+  (the P127 dev host-split refresh-cookie quirk's operator-facing
+  guard: `127.0.0.1` vs `localhost` are different sites — the port
+  is irrelevant to SameSite). The http-guard: production https
+  shapes never fire. Hydration-safe (`useSyncExternalStore`); the
+  canonical-host pair documented (DEPLOYMENT §9's canonical-host
+  paragraph + the `.env.example` note). +5 vitest tests.
+- **I-03 (audit 1, Informational)** — the tax-invoice
+  issuance-duty disclosure: the invoice detail serializer's new
+  `warnings` surface discloses the IRAS 30-day issuance-duty breach
+  (a >30-day lag between `approved_at` — the issuing act, P100/A18
+  — and the tax point, the P108 fallback semantics); DISCLOSURE
+  ONLY, never a block; quiet within 30 days + quiet unissued. The
+  cash-discount display half registered forward honestly (no
+  invoice-level cash-discount field exists in the data model — a
+  product decision + schema rung, not fakeable). +5 tests.
+
+The plan: `docs/REMEDIATION_PLAN_2026-12-08_P135.md` · the session
+log: `docs/session_281.md`. The matrix: backend **2302 ×2** ·
+vitest **950/950** · tsc 0 · eslint 0/0 · ruff 0 · mypy 683≤823 ·
+e2e:full **81/81 ×2** · rls_smoke 13/13 · corpus badge **3333** ·
+mobile-nav 17/17 (the NINETY-SIXTH consecutive verdict).
+
 ## [P134] — 2026-12-08 — The Request-Transaction Guardrails + the Filed-Period Blocking Semantics + the Audit-Emit Metrics Seam (audit 1's F-05 executable half + F-01 option (2) + audit 2's M-02 rider)
 
 The P133 forward register's first three items, executed whole (+26
