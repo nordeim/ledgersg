@@ -471,6 +471,9 @@ export const endpoints = {
     webauthnRegisterBegin: "/api/v1/auth/webauthn/register/begin/",
     webauthnRegisterFinish: "/api/v1/auth/webauthn/register/finish/",
     webauthnLoginBegin: "/api/v1/auth/webauthn/login/begin/",
+    // P142 (the register's head) — the passwordless begin: the email
+    // identifies, the possession proof authenticates, no password
+    webauthnPasswordlessBegin: "/api/v1/auth/webauthn/passwordless/begin/",
     webauthnAssertionBegin: "/api/v1/auth/webauthn/assertion/begin/",
     webauthnAssertionFinish: "/api/v1/auth/webauthn/assertion/finish/",
     sessionRevoke: (jti: string) => `/api/v1/auth/sessions/${jti}/`,

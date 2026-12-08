@@ -2,9 +2,37 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-09 — P141 remediated; see the sprint-patterns
+Current Status (2026-12-09 — P142 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P141 was THE BREACH-ALERT FORCED-RESET
+table for the live numbers. P142 was THE PASSKEY PASSWORDLESS LOGIN +
+THE WEBAUTHN LOGIN-PATH GATE REPAIR + THE ORCHESTRATOR COLOUR-CONSTANT
+BYTE PIN [the register's head + this session's own live find + the
+display-mangling trap's structural closure, riding the schema rung
+v1.2.35 CONSTRAINT-ONLY (core.webauthn_challenge.kind's CHECK admits
+'passwordless' — the domain census UNCHANGED at 39 objects / 129
+policies / 34 covered tables): the email-identified, password-free
+ceremony — the email identifies, the passkey's possession proof
+authenticates, the password is never involved; the no-enumeration
+synthesized options (unknown emails / inactive accounts / passkey-less
+users ALL answer the SAME 200 decoy shape, no challenge row minted —
+the request_password_reset always-calm doctrine applied at the ceremony
+boundary); the login_user gate family at the begin (the lockout gate
++ the P141 forced-reset gate); the finish's passwordless kind mints the
+JWT pair + the LOGIN audit row + the breach-screen rider; + THE LIVE
+FIND: begin_login re-verified the password through authenticate()
+DIRECTLY — never login_user's gate family — so the P101 lockout and
+the P141 forced-reset escalation were BYPASSABLE through the direct
+passkey two-factor path (proven live on the dev stack: the locked demo
+account's password login refuses account_locked while the direct
+webauthn begin passes the verdict); the gates now ride begin_login +
+screen_login now fires at finish_assertion's login mint (the calm
+rider at EVERY login-path session mint) + THE DISPLAY-MANGLING
+TRAP'S CLOSURE: the planning walk's "P128 colour regression" was
+itself a display artifact (the shell transport eats the literal
+styling sequences — the constants were always styled, verified
+transport-safe against the P128 parent); the p110 gate's new byte pin
+asserts the true on-disk bytes so a mangled display checks the gate
+instead of investigating a phantom. P141 was THE BREACH-ALERT FORCED-RESET
 ESCALATION + THE DOCKER CENSUS-COHERENCE REPAIR [the P140 plan's §4
 register row 1 — the P138 breach-corpus screening's escalation half,
 riding the schema rung v1.2.34 COLUMN-ONLY (core.app_user.

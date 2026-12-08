@@ -3,6 +3,23 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P142 (2026-12-09): the passkey passwordless login (the register's
+     head) + the WebAuthn login-path gate repair + the colour-constant
+     byte pin (the schema rung v1.2.35, constraint-only, the census
+     UNCHANGED at 39/129/34): the email-identified, password-free
+     ceremony — the email identifies, the passkey's possession proof
+     authenticates, the password never involved; the no-enumeration
+     synthesized options (unknown emails / inactive accounts /
+     passkey-less users all answer the SAME 200 decoy shape, no
+     challenge row minted) + the login_user gate family at the begin
+     + the finish's login mint with the breach-screen rider + THE
+     LIVE FIND: begin_login re-verified the password through
+     authenticate() directly — never login_user's gate family — so
+     the P101 lockout and the P141 escalation were BYPASSABLE
+     through the direct passkey two-factor path (proven live on the
+     dev stack); the gates now ride begin_login + the rider fires at
+     the finish's mint.
+     2515 backend tests · 1005 web tests · 83 e2e tests. -->
 <!-- P141 (2026-12-09): the breach-alert forced-reset escalation +
      the Docker census-coherence repair (the P140 plan's §4 register
      row 1 — the P138 screening's escalation half; the schema rung
@@ -280,7 +297,7 @@
       <div class="stat" role="listitem"><b>39</b><span>domain objects</span></div>
       <div class="stat" role="listitem"><b>7</b><span>PostgreSQL schemas</span></div>
       <div class="stat" role="listitem"><b>96+</b><span>API endpoints</span></div>
-      <div class="stat" role="listitem"><b>2486</b><span>backend tests · zero skips</span></div>
+      <div class="stat" role="listitem"><b>2515</b><span>backend tests · zero skips</span></div>
     </div>
   </div>
 </header>

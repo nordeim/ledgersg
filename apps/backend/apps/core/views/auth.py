@@ -27,6 +27,7 @@ from apps.core.serializers.auth import (
     VerifyEmailRequestSerializer,
     WebauthnBrowserPayloadSerializer,
     WebauthnLoginBeginSerializer,
+    WebauthnPasswordlessBeginSerializer,
     WebauthnRemoveSerializer,
 )
 from apps.core.services import auth_service
@@ -855,14 +856,58 @@ def webauthn_login_begin_view(request: Request) -> Response:
             password=serializer.validated_data["password"],
         )
     except ValidationError as e:
+        # P142: the gate family's typed refusals ride the 401 family —
+        # account_locked / password_reset_required are login refusals
+        # (the login_view's own mapping), the ceremony errors stay 400
         code_status = (
             status.HTTP_401_UNAUTHORIZED
-            if e.code == "invalid_credentials"
+            if e.code
+            in ("invalid_credentials", "account_locked", "password_reset_required")
             else status.HTTP_400_BAD_REQUEST
         )
         return Response(
             {"error": {"code": e.code, "message": e.message}},
             status=code_status,
+        )
+    return Response(payload)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@ratelimit(key="ip", rate="config.ratelimits.webauthn_login_ip", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_login_user", block=True)  # type: ignore[untyped-decorator]
+def webauthn_passwordless_begin_view(request: Request) -> Response:
+    """P142 (the register's head) — the passkey PASSWORDLESS login's
+    begin: the email identifies, the passkey's possession proof
+    authenticates, the password is never involved.
+
+    POST /api/v1/auth/webauthn/passwordless/begin/  {"email"}
+    → 200 {"public_key": {…the options…}}  (the REAL begin for a
+    passkey holder; the SYNTHESIZED no-enumeration decoy — identical
+    shape, no challenge row minted — for unknown emails, inactive
+    accounts, and passkey-less users)
+    → 401 {"error": {"code": "account_locked" | "password_reset_required"}}
+
+    The finish reuses POST /api/v1/auth/webauthn/assertion/finish/ —
+    the challenge row's ``kind="passwordless"`` branch mints the JWT
+    pair (the login_view's own response shape) and fires the breach
+    screen rider.
+
+    Rate limits (the login family's own pair — no new knobs):
+    WEBAUTHN_RATELIMIT_IP / WEBAUTHN_RATELIMIT_USER.
+    """
+    from apps.core.services import webauthn_service
+
+    serializer = WebauthnPasswordlessBeginSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    try:
+        payload = webauthn_service.begin_passwordless(
+            email=serializer.validated_data["email"],
+        )
+    except ValidationError as e:
+        return Response(
+            {"error": {"code": e.code, "message": e.message}},
+            status=status.HTTP_401_UNAUTHORIZED,
         )
     return Response(payload)
 

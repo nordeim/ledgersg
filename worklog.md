@@ -1,5 +1,140 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 294 / P142 — The Passkey Passwordless Login (the register's head) + the WebAuthn Login-Path Gate Repair (this session's live find) + the Orchestrator Colour-Constant Byte Pin (the display-mangling trap's closure; the schema rung v1.2.35 constraint-only, the census UNCHANGED at 39/129/34)
+
+**The environment (the RECOVERED-DATA rebuild — the session-288 shape):**
+the PG data directory survived the recycle with BOTH databases at
+v1.2.34 (the honest census 39/129 on both, the demo substrate intact)
+— recovered through the §9 housekeeping-dir repair (mkdir the twelve
+empty subdirs, rm the stale postmaster.pid, pg_ctl start, the WAL
+recovery finished on its own; ZERO data loss). Redis 7.2.5, the
+backend venv, and node_modules were rebuilt from source (the three
+setup legs as parallel daemons, ~20 min). Both dev servers
+re-daemonized; the demo login 200 immediately (the substrate
+survived). The standing baselines reproduced EXACTLY before any
+change: backend **2486** · vitest **1000/1000** · tsc/eslint/ruff 0 ·
+mypy 683/823 · the env sweep zero drift · mobile-nav **17/17 (the
+verdict #104 — NO TailwindCSS v4 bug)** · the translate probe PASS.
+
+**The sprint selection:** the P141 plan's §4 register row 1 — the
+passkey passwordless login (the register's head) — plus TWO live
+finds of this session's own audit walk:
+
+1. **The WebAuthn login-path gate bypass (a real High, proven
+   live):** `webauthn_service.begin_login` re-verified the password
+   through `authenticate()` DIRECTLY — never `login_user`'s gate
+   family — so the P101 lockout and the P141 forced-reset escalation
+   were BYPASSABLE through the direct `POST /auth/webauthn/login/
+   begin/` path: a LOCKED or breach-flagged passkey holder minted a
+   full session. The live proof on the dev stack: the demo account
+   locked for 9 minutes — the password login answers `account_locked`
+   while the direct webauthn begin passes the password verdict and
+   proceeds to the no-credential check; the `password_reset_
+   required_at` flag probes identically. Additionally the passkey
+   two-factor path's session mint NEVER ran the P138 breach screen
+   (`screen_login`'s only caller was `login_user`).
+2. **The "P128 colour regression" — a PHANTOM (the display-mangling
+   trap, closed with a byte pin):** the planning walk found the six
+   orchestrator colour constants "still the bare-ESC bug shape"
+   (every grep/python display read `RED='\033'`) — the transport-safe
+   probe (booleans only, never printing the constants) proved the
+   constants were ALWAYS the styled CSI form (at the working tree,
+   HEAD, the P128 commit, AND its parent — the P128 session's own
+   "colour-code repair" was a repair of a phantom: its 3-hunk patch
+   carried only the banner hunks because nothing was wrong). The
+   shell transport EATS the literal `[0;31m` sequences in displayed
+   output — the sandbox skill's own §9 lesson, now biting its SECOND
+   session. The real gap: no gate pinned the bytes. The p110 gate's
+   NEW byte pin closes the class.
+
+**A — the passwordless login (+19 backend tests, RED-first):** the
+email-identified, password-free ceremony (the register's product
+decision resolved: the allow-list approach serves BOTH discoverable
+and non-discoverable credentials — an email-less flow would need the
+challenge FK nullable AND would exclude security-key users). The
+schema rung **v1.2.35 CONSTRAINT-ONLY** — discovered RED: the sprint's
+first GREEN attempt hit `webauthn_challenge_kind_check` (the kind
+column's CHECK didn't admit 'passwordless'); the rung (the CHECK +
+the header + the changelog + the §13 ladder row) applied to both live
+DBs, the census UNCHANGED at 39/129/34. The begin: the `login_user`
+gate family (the lockout gate first — the stale-lock reset; the P141
+forced-reset gate — a flagged account mints no session on ANY factor
+path) + the NO-ENUMERATION synthesized options (unknown emails /
+inactive accounts / passkey-less users ALL answer the SAME 200 decoy
+shape — a random challenge + ONE dummy descriptor, NO challenge row
+minted; the `request_password_reset` always-calm doctrine applied at
+the ceremony boundary). The finish: the challenge row's kind
+dispatch extends to `"passwordless"` — the login branch's own mint
+(the JWT pair + the LOGIN audit row + the breach-screen rider). The
+route: `POST /api/v1/auth/webauthn/passwordless/begin/` (the login
+family's own ratelimit pair — no new knobs). The web half: the login
+page's "Use a passkey instead" alternate submit (the shared email
+field, the bypassed password, the typed refusals' actionable copy,
+the API-less honest copy) +5 vitest (RED-first; the button name
+deliberately avoids the existing suites' `/sign in/i` locator — the
+strict-mode collision class).
+
+**B — the gate repair (+9 backend tests, RED-first):** the gates
+lifted to `begin_login` (the lockout gate BEFORE the password verdict
+— a locked user with a WRONG password sees the lock, not
+invalid_credentials, the `login_user` order; the P141 gate AFTER the
+verdict) + `screen_login` now fires at `finish_assertion`'s login
+mint (the calm rider at EVERY login-path session mint: the password
+path, the passkey two-factor path, and the passwordless path — a
+corpus-hit passkey login now writes the alert trio at the mint).
+The 401 family mapping for the begin refusals (the view's own
+`account_locked`/`password_reset_required` → 401).
+
+**C — the byte pin (+1 test):** the p110 gate's
+`test_the_colour_constants_carry_styling_sequences` — the six
+constants must match the styled CSI shape, with the docstring naming
+the trap ("if this reads as the bare-ESC shape, suspect the DISPLAY
+transport, not the file"). This is the pin that would have saved both
+the P128 phantom repair and this session's phantom investigation.
+
+**The in-step version-pin sweep:** the 17 test files pinning the
+schema header at v1.2.34 → v1.2.35 (the house convention; four were
+caught by the full-suite run — the sweep is never complete on the
+first pass).
+
+**The verification matrix (all green):** backend **2515 ×2** (rounds
+2+3; round 1's six failures were the in-sweep version pins + one
+transient scratch-DB race — the p110 live gate's fresh-boot load
+collided with a concurrently-running suite, the §0-9 doctrine
+re-confirmed live) · vitest **1005/1005** · tsc 0 · eslint 0/0 · ruff
+0 tree-wide (the 4 lint finds in the new code fixed mechanically) ·
+mypy **683 = 683 ZERO growth** · e2e:full **83/83 ×2** (both rounds
+first-run clean) · rls_smoke **13/13 as ledgersg_app** · the corpus
+gate (manifest FIRST: 2515 / 1005 / 83 / badge **3603**; the six
+surfaces updated) · the Docker static gates (p93/p94/p95/p98/p104/
+p106/p110/p141 — 29 re-run green) · the doc-truth gates · the env
+sweep zero drift (no new knobs) · mobile-nav **17/17 (the verdict
+#104)** · the translate probe PASS · the screenshots **1456-1464,
+all pixel-verified** (the canonical 8 + the sprint's own surface:
+1464 the login page's passwordless alternate submit, no state
+mutated).
+
+**The docs batch:** the P142 plan + the CHANGELOG row + the corpus
+surfaces (README badge/intro/Backend row/expected-comment, CLAUDE
+2.138.0 + the Frontend row, the PAD Test Coverage row, DEPLOYMENT's
+preamble + §7 + §13-ladder-v1.2.35) · the API guide **3.75.0** (the
+passwordless begin + the gate-repair semantics + the P142 Addendum's
+curl journeys) · both posters (the P142 note + the numbers; the qw4
+sprint count 126 → 127) · the sandbox skill §8 numbers + the
+session-294 recovered-data note + the §9 display-mangling lesson row
+· the AGENTS/CLAUDE heads (CLAUDE 2.138.0) · the `.env.example`
+re-verified (the sweep zero drift — the passwordless rode the
+existing WEBAUTHN knobs; all three templates tracked).
+
+**The forward register (P143 candidates):** the passwordless e2e
+journey (the virtual-authenticator shape — a runner-level capability
+change, registered) · the H-01 live half (the no-daemon constraint)
+· audit 1's F-05 deeper half (the read-only-transaction doctrine for
+the PDF route) · the I-03 cash-discount half · the forced-reset e2e
+journey (the dedicated-pair corpus shape, registered P141) · the
+long-term register (the live Docker build proof, the IRAS API
+filing).
+
 ## 2026-12-09 — Session 292 / P141 — The Breach-Alert Forced-Reset Escalation + the Docker Census-Coherence Repair (the P140 plan's §4 register row 1 — the P138 screening's escalation half; the schema rung v1.2.34 column-only, the census UNCHANGED at 39/129/34)
 
 **The environment (the FULL-SURVIVAL recycle):** everything alive —

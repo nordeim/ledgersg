@@ -247,27 +247,147 @@ def finish_registration(user: AppUser, payload: dict[str, object]) -> dict[str, 
 
 
 # ---------------------------------------------------------------------------
-# the assertion lifecycle (login + step-up)
+# the assertion lifecycle (login + passwordless + step-up)
 # ---------------------------------------------------------------------------
+
+
+def _locked_gate(email: str) -> AppUser | None:
+    """P142 (the live find): the ``login_user`` LOCKOUT gate lifted to
+    the passkey paths — the lockout gate FIRST (account state, never a
+    password verdict): a live lock refuses with the typed
+    ``account_locked`` (the minutes copy); a stale lock resets the
+    counter (the ``login_user`` shape verbatim). Returns the user row
+    (or None for an unknown email — the caller's verdict handles it)."""
+    import math
+
+    now = timezone.now()
+    user = AppUser.objects.filter(email=email.lower()).first()
+    if user is not None and user.locked_until is not None:
+        if user.locked_until > now:
+            minutes = max(1, math.ceil((user.locked_until - now).total_seconds() / 60))
+            raise ValidationError(
+                f"Account locked. Try again in {minutes} minutes.",
+                code="account_locked",
+            )
+        # a stale lock expired into a fresh window (the counter resets)
+        AppUser.objects.filter(pk=user.pk).update(failed_login_attempts=0, locked_until=None)
+    return user
+
+
+def _reset_gate(user: AppUser) -> None:
+    """P142 (the live find): the P141 forced-reset gate lifted to the
+    passkey paths — a flagged account mints no session on ANY factor
+    path (the conservative doctrine: the suspect password must not
+    buy a passkey ceremony on the two-factor path either)."""
+    from apps.core.services.auth_service import PASSWORD_RESET_REQUIRED_MESSAGE
+
+    if user.password_reset_required_at is not None:
+        raise ValidationError(
+            PASSWORD_RESET_REQUIRED_MESSAGE, code="password_reset_required"
+        )
 
 
 def begin_login(email: str, password: str) -> dict[str, object]:
     """The login-path challenge mint — the password verdict FIRST (the
     P136 login-gate placement: never an oracle), then the assertion
-    options carrying the user's live credentials as the allow-list."""
+    options carrying the user's live credentials as the allow-list.
+
+    P142 (the live find): the ``login_user`` gate family now rides
+    this path too — the LOCKOUT gate before the password verdict and
+    the P141 forced-reset gate after it. ``begin_login`` previously
+    re-verified the password through ``authenticate()`` DIRECTLY —
+    Django's ModelBackend never checks ``locked_until`` — so a LOCKED
+    or breach-flagged passkey holder minted a full session through
+    the direct passkey two-factor path, bypassing the P101 lockout
+    and the P141 escalation (proven live on the dev stack)."""
     from django.contrib.auth import authenticate
     from webauthn import generate_authentication_options
     from webauthn.helpers.structs import PublicKeyCredentialDescriptor
 
+    _locked_gate(email)
+
     user = authenticate(email=email.lower(), password=password)
     if user is None or not user.is_active:
         raise ValidationError("Invalid email or password.", code="invalid_credentials")
+    # the P141 forced-reset gate — AFTER the password verdict (never an
+    # oracle) and BEFORE the challenge mint
+    _reset_gate(user)
     if not has_live_credential(user.id):
         raise ValidationError(
             "This account has no registered passkey — register one in the security settings first.",
             code="webauthn_no_credential",
         )
     challenge = _mint_challenge(user, kind="login")
+    allow = [
+        PublicKeyCredentialDescriptor(id=_b64url_decode(row.credential_id))
+        for row in WebauthnCredential.objects.filter(user=user, revoked_at=None)
+    ]
+    options = generate_authentication_options(
+        rp_id=_posture()[0], challenge=challenge, allow_credentials=allow
+    )
+    return {"public_key": _options_json(options)}
+
+
+def _synthesized_options() -> dict[str, object]:
+    """P142: the no-enumeration decoy — the SAME 200 options shape a
+    real single-passkey user would get (a fresh random challenge, ONE
+    dummy allow-credential descriptor), with NO challenge row minted:
+    the browser fails to find the passkey and the ceremony dies
+    client-side. The ``request_password_reset`` always-calm precedent
+    applied at the ceremony boundary."""
+    from webauthn import generate_authentication_options
+    from webauthn.helpers.structs import PublicKeyCredentialDescriptor
+
+    options = generate_authentication_options(
+        rp_id=_posture()[0],
+        challenge=secrets.token_bytes(32),
+        allow_credentials=[
+            # ONE dummy descriptor — the single-passkey user's shape
+            PublicKeyCredentialDescriptor(id=secrets.token_bytes(16))
+        ],
+    )
+    return {"public_key": _options_json(options)}
+
+
+def begin_passwordless(email: str) -> dict[str, object]:
+    """P142 (the register's head) — the passkey PASSWORDLESS login's
+    begin: the email identifies the user, the passkey's possession
+    proof authenticates, the password is NEVER involved.
+
+    The gate order (the ``login_user`` family, minus the password
+    verdict — the passkey is the only factor):
+
+    1. the LOCKOUT gate — a live lock refuses the typed
+       ``account_locked`` (a stale lock resets the counter);
+    2. the P141 forced-reset gate — a flagged account mints no
+       session on ANY factor path (the suspect password must not buy
+       a passwordless ceremony either);
+    3. the NO-ENUMERATION tier — an unknown email, an inactive
+       account, or a known email with no live passkey ALL answer the
+       SAME synthesized 200 options payload (no challenge row minted;
+       indistinguishable from a real single-passkey user's answer —
+       the ``request_password_reset`` always-calm precedent);
+    4. the gates pass → the challenge row minted ``kind="passwordless"``
+       + the assertion options with the user's live credentials as
+       the allow-list (the maximally-compatible shape — serves BOTH
+       discoverable and non-discoverable credentials).
+    """
+    from webauthn import generate_authentication_options
+    from webauthn.helpers.structs import PublicKeyCredentialDescriptor
+
+    _locked_gate(email)
+
+    user = AppUser.objects.filter(email=email.lower(), is_active=True).first()
+    if user is not None:
+        _reset_gate(user)
+        if not has_live_credential(user.id):
+            # the no-credential tier answers the synthesized decoy —
+            # indistinguishable from the unknown-email answer
+            return _synthesized_options()
+    else:
+        return _synthesized_options()
+
+    challenge = _mint_challenge(user, kind="passwordless")
     allow = [
         PublicKeyCredentialDescriptor(id=_b64url_decode(row.credential_id))
         for row in WebauthnCredential.objects.filter(user=user, revoked_at=None)
@@ -372,9 +492,18 @@ def finish_assertion(payload: dict[str, object]) -> dict[str, object]:
     )
     WebauthnChallenge.objects.filter(pk=challenge_row.pk).update(consumed_at=now, updated_at=now)
 
-    if challenge_row.kind == "login":
+    if challenge_row.kind in ("login", "passwordless"):
+        # P142 (the live find): the breach-screen rider now fires at
+        # EVERY login-path session mint (the login_user placement
+        # verbatim — the calm rider: a corpus-hit user's trio fires
+        # mid-login, never blocks the mint, its own failure never
+        # surfaces). Previously screen_login's ONLY caller was
+        # login_user — the passkey two-factor path's session mint
+        # skipped the calm screen entirely.
+        from apps.core.services import breach_screening_service
         from apps.core.services.auth_service import generate_tokens
 
+        breach_screening_service.screen_login(user)
         _emit_audit(user, "LOGIN")
         return {"user": user, "tokens": generate_tokens(user)}
 

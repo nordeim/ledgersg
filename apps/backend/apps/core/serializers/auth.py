@@ -79,6 +79,15 @@ class WebauthnLoginBeginSerializer(serializers.Serializer[dict[str, Any]]):
     password = serializers.CharField(write_only=True)
 
 
+class WebauthnPasswordlessBeginSerializer(serializers.Serializer[dict[str, Any]]):
+    """P142 (the register's head) — the passkey passwordless begin: the
+    email identifies the user, the passkey's possession proof
+    authenticates, the password is NEVER involved (a stray password
+    field is ignored — never a required input)."""
+
+    email = serializers.EmailField()
+
+
 class WebauthnBrowserPayloadSerializer(serializers.Serializer[dict[str, Any]]):
     """P139/H-02 — the browser ceremony's own payload shape (the
     ``navigator.credentials.create/get`` resolution: id/rawId/type/

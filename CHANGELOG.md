@@ -6,6 +6,55 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P142] — 2026-12-09 — The Passkey Passwordless Login (the register's head) + the WebAuthn Login-Path Gate Repair (this session's live find) + the Orchestrator Colour-Constant Byte Pin (the display-mangling trap's closure; the schema rung v1.2.35, constraint-only, the census UNCHANGED at 39/129/34)
+
+The register's head: the email-identified, password-free ceremony —
+the email identifies the user, the passkey's possession proof
+authenticates, the password is never involved. Plus this session's
+own live find (the WebAuthn login-path gate bypass — proven live on
+the dev stack) and the display-mangling trap's structural closure.
++29 backend tests, 2486 → **2515**; web 1000 → **1005** (+5 the login
+page's passwordless alternate submit); e2e unchanged at **83**:
+
+- **A. The passwordless login** (schema rung **v1.2.35**,
+  constraint-only — `core.webauthn_challenge.kind`'s CHECK admits
+  `'passwordless'`; the census UNCHANGED at 39 objects / 129
+  policies / 34 covered tables): `begin_passwordless(email)` — the
+  `login_user` gate family at the begin (the lockout gate first, the
+  P141 forced-reset gate after; the no-enumeration synthesized
+  options for unknown emails / inactive accounts / passkey-less
+  users — the `request_password_reset` always-calm doctrine applied
+  at the ceremony boundary); the finish's `"passwordless"` kind
+  mints the JWT pair + the LOGIN audit row + the breach-screen
+  rider; the endpoint `POST /api/v1/auth/webauthn/passwordless/begin/`
+  (the login family's own ratelimit pair — no new knobs); the web
+  login page's "Use a passkey instead" alternate submit.
+- **B. The WebAuthn login-path gate repair** (this session's live
+  find): `begin_login` re-verified the password through
+  `authenticate()` DIRECTLY — never `login_user`'s gate family — so
+  the P101 lockout and the P141 forced-reset escalation were
+  BYPASSABLE through the direct `POST /auth/webauthn/login/begin/`
+  path (proven live: the demo account locked for 9 minutes — the
+  password login refuses `account_locked` while the direct webauthn
+  begin passes the password verdict). The gates now ride
+  `begin_login` + `screen_login` now fires at `finish_assertion`'s
+  login mint (the calm rider at EVERY login-path session mint —
+  the passkey two-factor path previously skipped it entirely).
+- **C. The orchestrator colour-constant byte pin** (the
+  display-mangling trap's structural closure): the planning walk's
+  "P128 colour regression" was itself a DISPLAY artifact — the
+  shell transport eats the literal styling sequences, so a displayed
+  `RED='\033[0;31m'` reads as the bare-ESC "bug" (the P128 commit
+  message's own bug claim was the same artifact — its patch carried
+  only the banner hunks because nothing was wrong). The
+  transport-safe probe proved the constants ALWAYS styled (the
+  working tree, HEAD, the P128 commit, the P128 parent). The p110
+  gate's new byte pin asserts the true on-disk bytes so the next
+  agent checks the gate instead of investigating a phantom.
+
+Schema: **v1.2.35** (the §P142 rung — constraint-only; the census
+39/129/34 UNCHANGED). Plan: `docs/REMEDIATION_PLAN_2026-12-09_P142.md`.
+
 ## [P141] — 2026-12-09 — The Breach-Alert Forced-Reset Escalation + the Docker Census-Coherence Repair (the P140 plan's §4 register row 1 — the P138 screening's escalation half; the schema rung v1.2.34, column-only, the census UNCHANGED at 39/129/34)
 
 The register's head — the P138 breach-corpus screening's escalation

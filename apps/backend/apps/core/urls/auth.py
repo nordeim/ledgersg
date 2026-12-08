@@ -87,6 +87,15 @@ urlpatterns = [
         auth.webauthn_login_begin_view,
         name="auth-webauthn-login-begin",
     ),
+    # P142 (the register's head) — the passkey passwordless login's
+    # begin: the email identifies, the possession proof authenticates,
+    # the password is never involved (the finish reuses the shared
+    # assertion/finish route — the challenge kind's own branch)
+    path(
+        "webauthn/passwordless/begin/",
+        auth.webauthn_passwordless_begin_view,
+        name="auth-webauthn-passwordless-begin",
+    ),
     path(
         "webauthn/assertion/begin/",
         auth.webauthn_assertion_begin_view,

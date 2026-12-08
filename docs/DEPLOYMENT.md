@@ -6,6 +6,35 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
+**This revision (2026-12-09, session 294 / P142)** carries the passkey
+PASSWORDLESS login (the register's head) + the WebAuthn login-path
+gate repair + the orchestrator colour-constant byte pin (see §13's
+newest rung **v1.2.35**, constraint-only — the census UNCHANGED at 39
+objects / 129 policies / 34 covered tables): **the passwordless
+begin** — `POST /api/v1/auth/webauthn/passwordless/begin/` takes the
+email ONLY (a passkey holder gets the REAL assertion options; unknown
+emails / inactive accounts / passkey-less users ALL get the SAME
+synthesized 200 decoy — the no-enumeration doctrine; a locked account
+answers the typed `account_locked`, a flagged account the typed
+`password_reset_required`), the finish reuses the shared assertion
+route (the challenge row's `kind="passwordless"` branch mints the JWT
+pair + fires the breach-screen rider) + the web login page's "Use a
+passkey instead" alternate submit + **the gate repair** (this
+session's own live find: `begin_login` re-verified the password
+through `authenticate()` DIRECTLY — never `login_user`'s gate family
+— so the P101 lockout and the P141 forced-reset escalation were
+BYPASSABLE through the direct passkey two-factor path, proven live on
+the dev stack; the gates now ride `begin_login` + the breach-screen
+rider now fires at `finish_assertion`'s login mint) + **the
+colour-constant byte pin** (the display-mangling trap's structural
+closure — the p110 gate's new test pins the six styled CSI
+constants: the "P128 regression" was itself a display artifact, the
+constants were always styled, verified transport-safe); +29 backend
+tests → **2515**, +5 web tests → **1005**, e2e unchanged at **83**;
+the matrix: backend **2515 ×2** · vitest **1005/1005** · e2e:full
+**83/83** · ruff 0 · mypy 683≤823 (ZERO growth) · mobile-nav 17/17
+(the verdict #104).
+
 **This revision (2026-12-09, session 292 / P141)** carries the
 breach-alert FORCED-RESET escalation (the P140 plan's §4 register row
 1 — the P138 breach-corpus screening's escalation half; see §13's
@@ -33,7 +62,7 @@ fresh container first-boot of the current schema would ABORT in
 repaired to 39/129 + the new cross-cluster coherence gate
 `test_docker_backend_stack_p141.py`); +23 backend tests → **2486**,
 +3 web tests → **1000**, e2e unchanged at **83**; the matrix: backend
-**2486** · vitest **1000/1000** · e2e:full **83/83** · ruff 0 · mypy
+**2515** · vitest **1005/1005** · e2e:full **83/83** · ruff 0 · mypy
 683≤823 (ZERO growth) · mobile-nav 17/17 (the verdict #103).
 
 **This revision (2026-12-09, session 290 / P140)** carries the MFA
@@ -962,7 +991,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-09 P141): 2486 passed, 0 failed, 0 skipped
+# expected (post-2026-12-09 P142): 2515 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -3084,6 +3113,35 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              drift class structurally]; the gates:
 #              tests/security/test_forced_reset_p141.py +
 #              tests/security/test_docker_backend_stack_p141.py)
+#   v1.2.34  → apply v1.2.35 (P142 — the passkey PASSWORDLESS login
+#              [the register's head]: CONSTRAINT ONLY — the domain
+#              census is UNCHANGED at 39 objects / 129 policies / 34
+#              covered tables: apply the idempotent constraint swap
+#              on BOTH databases — ALTER TABLE
+#              core.webauthn_challenge DROP CONSTRAINT IF EXISTS
+#              webauthn_challenge_kind_check; ALTER TABLE
+#              core.webauthn_challenge ADD CONSTRAINT
+#              webauthn_challenge_kind_check CHECK (kind IN
+#              ('registration', 'login', 'step_up',
+#              'passwordless')) [the challenge row's newest kind —
+#              minted by begin_passwordless, consumed by the shared
+#              finish's login mint]; the app-level legs ship with
+#              the same deploy: the passwordless begin endpoint
+#              [POST /api/v1/auth/webauthn/passwordless/begin/ —
+#              email only, the no-enumeration synthesized options for
+#              unknown emails / inactive accounts / passkey-less
+#              users, the login_user gate family at the begin] + the
+#              WEBAUTHN LOGIN-PATH GATE REPAIR [this session's own
+#              live find: begin_login re-verified the password
+#              through authenticate() DIRECTLY — never login_user's
+#              gate family — so the P101 lockout and the P141
+#              forced-reset escalation were BYPASSABLE through the
+#              direct passkey two-factor path; the gates now ride
+#              begin_login + the breach-screen rider now fires at
+#              finish_assertion's login mint] + the web login page's
+#              "Use a passkey instead" alternate submit; the gates:
+#              tests/security/test_passwordless_login_p142.py +
+#              tests/security/test_webauthn_login_gates_p142.py)
 
 
 Then re-run the §7/§11 checklists; the invariant gates

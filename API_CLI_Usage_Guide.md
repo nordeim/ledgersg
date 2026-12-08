@@ -2,7 +2,32 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.74.0 (the P141 sprint is the breach-alert
+> **Version**: 3.75.0 (the P142 sprint is the passkey passwordless
+login [the register's head] + the WebAuthn login-path gate repair
+[this session's live find]; the schema rung v1.2.35, constraint-only
+— core.webauthn_challenge.kind's CHECK admits 'passwordless']. The
+API observables: (a) THE PASSWORDLESS BEGIN —
+`POST /api/v1/auth/webauthn/passwordless/begin/` takes the email
+ONLY (no password ever): a passkey holder gets the REAL assertion
+options (mint the browser ceremony against them, then the SAME
+`POST /api/v1/auth/webauthn/assertion/finish/` mints the JWT pair);
+unknown emails, inactive accounts, and passkey-less users ALL get
+the SAME synthesized 200 decoy shape (a random challenge + one dummy
+allow-credential, NO challenge row — the no-enumeration doctrine:
+the ceremony simply fails client-side; never distinguishes account
+existence); a LOCKED account answers the typed 401 `account_locked`
+and a breach-FLAGGED account answers the typed 401
+`password_reset_required` (the P141 conservative doctrine — a
+flagged account mints no session on ANY factor path). (b) THE GATE
+REPAIR — the two-factor `POST /api/v1/auth/webauthn/login/begin/`
+now carries the `login_user` gate family: a LOCKED passkey holder
+with the CORRECT password answers the typed `account_locked` 401
+(previously the begin passed the verdict and minted a challenge —
+the P101 lockout and the P141 escalation were bypassable through
+the direct path, proven live), and the finish's login mint now
+fires the breach-screen rider (a corpus-hit passkey login writes the
+alert trio at the mint — the calm rider never blocks it). Prior —
+the P141 sprint is the breach-alert
 forced-reset escalation [the P140 plan's §4 register row 1 — the
 P138 breach-corpus screening's escalation half; the schema rung
 v1.2.34, column-only]). The API observables: (a) A breach-flagged
@@ -3328,6 +3353,50 @@ login page renders the same escalation copy with its forgot-password
 link. The full contract lives in
 `tests/security/test_forced_reset_p141.py`.
 
+
+## P142 Addendum (2026-12-09) — the passkey passwordless login (the register's head)
+
+**The passwordless begin** — the email identifies, the possession proof
+authenticates, the password is NEVER involved:
+
+```bash
+curl -s -X POST "$BASE/api/v1/auth/webauthn/passwordless/begin/"   -H "Content-Type: application/json"   -d '{"email": "…"}'
+# 200 {"public_key": {"challenge": "…", "allowCredentials": [{"id": "…", …}], …}}
+#      — a REAL begin for a passkey holder (the challenge row is minted
+#        kind="passwordless"; the browser ceremony runs against these
+#        options, then the SAME assertion/finish mints the JWT pair)
+#      — the SAME 200 shape (a random challenge + ONE dummy
+#        allow-credential, NO challenge row) for unknown emails,
+#        inactive accounts, and passkey-less users — the
+#        no-enumeration decoy: the ceremony fails client-side,
+#        nothing distinguishes account existence
+# 401 {"error": {"code": "account_locked", "message": "Account locked. Try again in N minutes."}}
+# 401 {"error": {"code": "password_reset_required", "…"}} — the P141 doctrine on every factor path
+```
+
+**The finish** — the shared assertion route (the challenge row's kind
+decides the branch):
+
+```bash
+curl -s -X POST "$BASE/api/v1/auth/webauthn/assertion/finish/"   -H "Content-Type: application/json"   -d '{"id": "…", "rawId": "…", "type": "public-key", "response": {"clientDataJSON": "…", "authenticatorData": "…", "signature": "…", "userHandle": "…"}}'
+# 200 {"user": {…}, "tokens": {"access": "…", "refresh": "…", …}}
+#      — the login branch's own shape (+ the session cookies + the
+#        LOGIN audit row + the breach-screen rider at the mint)
+```
+
+**The gate repair** — the two-factor login begin now carries the
+`login_user` gate family (this session's live find — the direct path
+previously bypassed the P101 lockout and the P141 escalation):
+
+```bash
+curl -s -X POST "$BASE/api/v1/auth/webauthn/login/begin/"   -H "Content-Type: application/json"   -d '{"email": "…", "password": "…"}'
+# 401 {"error": {"code": "account_locked", …}}   — a locked passkey
+#      holder with the CORRECT password (previously minted a challenge)
+# 401 {"error": {"code": "password_reset_required", …}}   — a flagged
+#      user (previously minted a challenge; the escalation now holds
+#      on the two-factor path too)
+# 200 {"public_key": …}   — the unlocked, unflagged shape unchanged
+```
 
 ## P139 Addendum (2026-12-08) — the WebAuthn/passkey surface (audit 2's H-02's third leg)
 

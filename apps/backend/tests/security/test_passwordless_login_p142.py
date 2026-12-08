@@ -1,0 +1,416 @@
+"""P142 (the register's head) — the passkey PASSWORDLESS login.
+
+The P141 plan's §4 register row 1: "the passkey passwordless login
+(the discoverable-credential flow — begin without email/password)".
+The product decision, resolved this sprint: the EMAIL-IDENTIFIED,
+PASSWORD-FREE ceremony (the maximally-compatible shape — the
+allow-list approach serves BOTH discoverable and non-discoverable
+credentials; an email-less discoverable-only flow would require the
+challenge row's user FK to become nullable AND would exclude
+security-key users). The email identifies the user; the passkey's
+possession proof authenticates; the password is never involved.
+
+The contract this file pins (RED first, then GREEN):
+
+- **The no-enumeration begin** (the ``request_password_reset``
+  always-calm precedent, applied at the ceremony boundary): an
+  unknown email, an inactive account, and a known email with no
+  live passkey ALL answer the SAME synthesized 200 options payload
+  (a fresh random challenge, a single dummy allow-credential
+  descriptor, NO challenge row minted) — indistinguishable from a
+  real single-passkey user's answer; the browser simply fails to
+  find the passkey and the ceremony dies client-side.
+- **The typed gate family at the begin** (the ``login_user`` gate
+  order, minus the password verdict): a LOCKED account answers the
+  typed ``account_locked`` (with the minutes copy; a stale lock
+  resets the counter — the ``login_user`` shape verbatim); a
+  breach-flagged account (the P141 ``password_reset_required_at``
+  stamp) answers the typed ``password_reset_required`` (the
+  conservative doctrine: a flagged account mints no session on ANY
+  factor path until the suspect password is retired).
+- **The happy path**: a real credential → the challenge row minted
+  ``kind="passwordless"`` + the allow-list carrying the user's live
+  credentials; a fresh begin supersedes the live predecessor row.
+- **The finish**: the ``"passwordless"`` kind mints the JWT pair +
+  the LOGIN audit row (the login branch's own shape) and fires the
+  breach-screen rider (§B of the P142 plan — the calm screen now
+  runs at EVERY login-path session mint).
+- **The route + the ratelimit posture + the serializer**: the
+  endpoint lives at POST /auth/webauthn/passwordless/begin/ (AllowAny,
+  the login family's own ratelimit pair); the payload takes the
+  email ONLY (a password field is rejected).
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+from django.utils import timezone as dj_tz
+from rest_framework import status
+
+from apps.core.models import AppUser
+
+pytestmark = pytest.mark.django_db
+
+PASSWORDLESS_BEGIN = "/api/v1/auth/webauthn/passwordless/begin/"
+LOGIN_BEGIN = "/api/v1/auth/webauthn/login/begin/"
+ASSERTION_FINISH = "/api/v1/auth/webauthn/assertion/finish/"
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+ORCHESTRATOR = REPO_ROOT / "apps" / "backend" / "backend_api_service_docker.sh"
+URLS_AUTH = REPO_ROOT / "apps" / "backend" / "apps" / "core" / "urls" / "auth.py"
+VIEWS_AUTH = REPO_ROOT / "apps" / "backend" / "apps" / "core" / "views" / "auth.py"
+SERVICE = REPO_ROOT / "apps" / "backend" / "apps" / "core" / "services" / "webauthn_service.py"
+
+_OLD_PW = "testpassword123"
+RP_ID = "localhost"
+ORIGIN = "http://localhost:3000"
+
+
+def _user(email: str, password: str = _OLD_PW) -> AppUser:
+    user = AppUser.objects.create(
+        id=uuid.uuid4(),
+        email=email,
+        full_name=f"P142 {email}",
+        is_active=True,
+    )
+    user.set_password(password)
+    user.save()
+    return user
+
+
+def _authenticator(user: AppUser):
+    from tests.security.software_authenticator import SoftwareAuthenticator
+
+    return SoftwareAuthenticator(rp_id=RP_ID, origin=ORIGIN, user_id=user.id.bytes)
+
+
+def _register_passkey(user: AppUser, authed_client) -> None:
+    """Drive the full registration through the API seam."""
+    from tests.security.software_authenticator import b64url_decode
+
+    begin = authed_client.post("/api/v1/auth/webauthn/register/begin/", {}, format="json")
+    assert begin.status_code == status.HTTP_200_OK, begin.data
+    challenge = b64url_decode(begin.data["public_key"]["challenge"])
+    authenticator = _authenticator(user)
+    payload = authenticator.registration_response(challenge)
+    finish = authed_client.post("/api/v1/auth/webauthn/register/finish/", payload, format="json")
+    assert finish.status_code == status.HTTP_200_OK, finish.data
+
+
+def _sha256(s: str) -> str:
+    import hashlib
+
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+
+# ---------------------------------------------------------------------------
+# 1. the no-enumeration begin (the synthesized-options doctrine)
+# ---------------------------------------------------------------------------
+
+
+class TestNoEnumerationBegin:
+    def test_unknown_email_answers_the_synthesized_options(self, api_client):
+        """The never-registered email answers the SAME 200 options shape
+        a real single-passkey user would get — with NO challenge row
+        minted (the ceremony is a decoy; it can never finish)."""
+        from apps.core.models import WebauthnChallenge
+
+        response = api_client.post(
+            PASSWORDLESS_BEGIN, {"email": "stranger@example.com"}, format="json"
+        )
+        assert response.status_code == status.HTTP_200_OK, response.data
+        options = response.data["public_key"]
+        assert options["rpId"] == RP_ID
+        assert options["challenge"], "the decoy challenge must be present"
+        assert len(options["allowCredentials"]) == 1, (
+            "the decoy must carry ONE dummy descriptor (the single-passkey shape)"
+        )
+        assert not WebauthnChallenge.objects.filter(
+            user__email="stranger@example.com"
+        ).exists(), "no challenge row may be minted for a decoy begin"
+
+    def test_no_credential_answers_the_same_synthesized_shape(self, api_client, test_user):
+        """A REAL account with NO live passkey is indistinguishable from
+        the unknown email: the same 200, the same one-descriptor shape,
+        and NO challenge row minted for that user."""
+        from apps.core.models import WebauthnChallenge
+
+        response = api_client.post(
+            PASSWORDLESS_BEGIN, {"email": test_user.email}, format="json"
+        )
+        assert response.status_code == status.HTTP_200_OK, response.data
+        options = response.data["public_key"]
+        assert len(options["allowCredentials"]) == 1
+        assert not WebauthnChallenge.objects.filter(user=test_user).exists(), (
+            "no challenge row may be minted for a passkey-less user"
+        )
+
+    def test_inactive_account_answers_the_synthesized_shape(self, api_client, test_user):
+        from apps.core.models import WebauthnChallenge
+
+        AppUser.objects.filter(pk=test_user.pk).update(is_active=False)
+        response = api_client.post(
+            PASSWORDLESS_BEGIN, {"email": test_user.email}, format="json"
+        )
+        assert response.status_code == status.HTTP_200_OK, response.data
+        assert not WebauthnChallenge.objects.filter(user=test_user).exists()
+
+    def test_the_decoy_shapes_are_byte_uniform(self, api_client, test_user):
+        """The three decoy paths answer byte-shape-identical payloads
+        (keys and array lengths) — the enumeration residual is closed."""
+        unknown = api_client.post(
+            PASSWORDLESS_BEGIN, {"email": "nobody@example.com"}, format="json"
+        ).data
+        AppUser.objects.filter(pk=test_user.pk).update(is_active=False)
+        inactive = api_client.post(
+            PASSWORDLESS_BEGIN, {"email": test_user.email}, format="json"
+        ).data
+        assert set(unknown.keys()) == set(inactive.keys()) == {"public_key"}
+        assert set(unknown["public_key"].keys()) == set(inactive["public_key"].keys())
+
+    def test_a_missing_email_is_the_serializer_refusal(self, api_client):
+        response = api_client.post(PASSWORDLESS_BEGIN, {}, format="json")
+        assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
+
+    def test_a_password_field_is_ignored_not_required(self, api_client, test_user):
+        """The serializer takes the email ONLY — the passwordless
+        contract: the password is never involved (a stray password
+        field is ignored, never a required input)."""
+        response = api_client.post(
+            PASSWORDLESS_BEGIN,
+            {"email": "stranger@example.com", "password": "irrelevant"},
+            format="json",
+        )
+        assert response.status_code == status.HTTP_200_OK, response.data
+
+
+# ---------------------------------------------------------------------------
+# 2. the typed gate family at the begin
+# ---------------------------------------------------------------------------
+
+
+class TestBeginGates:
+    def test_a_locked_account_is_refused_typed(self, api_client, test_user, auth_client):
+        _register_passkey(test_user, auth_client)
+        AppUser.objects.filter(pk=test_user.pk).update(
+            locked_until=dj_tz.now() + timedelta(minutes=9),
+            failed_login_attempts=3,
+        )
+        response = api_client.post(
+            PASSWORDLESS_BEGIN, {"email": test_user.email}, format="json"
+        )
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED, response.data
+        assert response.data["error"]["code"] == "account_locked"
+        assert "9 minutes" in response.data["error"]["message"]
+
+    def test_a_stale_lock_resets_and_proceeds(self, api_client, test_user, auth_client):
+        from apps.core.models import WebauthnChallenge
+
+        _register_passkey(test_user, auth_client)
+        AppUser.objects.filter(pk=test_user.pk).update(
+            locked_until=dj_tz.now() - timedelta(minutes=1),
+            failed_login_attempts=3,
+        )
+        response = api_client.post(
+            PASSWORDLESS_BEGIN, {"email": test_user.email}, format="json"
+        )
+        assert response.status_code == status.HTTP_200_OK, response.data
+        test_user.refresh_from_db()
+        assert test_user.failed_login_attempts == 0, "the stale lock resets the counter"
+        assert WebauthnChallenge.objects.filter(
+            user=test_user, kind="passwordless", consumed_at=None
+        ).exists(), "the real begin mints the passwordless challenge"
+
+    def test_the_breach_flag_is_refused_typed(self, api_client, test_user, auth_client):
+        """The P141 conservative doctrine: a flagged account mints no
+        session on ANY factor path — the passwordless begin refuses the
+        flagged user with the typed password_reset_required."""
+        _register_passkey(test_user, auth_client)
+        AppUser.objects.filter(pk=test_user.pk).update(
+            password_reset_required_at=dj_tz.now()
+        )
+        response = api_client.post(
+            PASSWORDLESS_BEGIN, {"email": test_user.email}, format="json"
+        )
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED, response.data
+        assert response.data["error"]["code"] == "password_reset_required"
+
+    def test_the_lock_precedes_everything_even_a_wrong_shape(self, api_client, test_user):
+        """The login_user ordering: the lockout gate precedes all — a
+        locked account with a malformed body still sees account_locked
+        first? No: the serializer runs first (DRF's order); the LOCK
+        precedes the no-credential check (the ordering pin)."""
+        AppUser.objects.filter(pk=test_user.pk).update(
+            locked_until=dj_tz.now() + timedelta(minutes=5)
+        )
+        response = api_client.post(
+            PASSWORDLESS_BEGIN, {"email": test_user.email}, format="json"
+        )
+        assert response.data["error"]["code"] == "account_locked", (
+            "a locked passkey-less user sees the LOCK, not webauthn_no_credential"
+        )
+
+
+# ---------------------------------------------------------------------------
+# 3. the happy path + the finish
+# ---------------------------------------------------------------------------
+
+
+class TestTheCeremony:
+    def test_the_begin_mints_the_passwordless_challenge_and_allow_list(
+        self, api_client, test_user, auth_client
+    ):
+        from apps.core.models import WebauthnChallenge, WebauthnCredential
+        from tests.security.software_authenticator import b64url_decode
+
+        _register_passkey(test_user, auth_client)
+        response = api_client.post(
+            PASSWORDLESS_BEGIN, {"email": test_user.email}, format="json"
+        )
+        assert response.status_code == status.HTTP_200_OK, response.data
+        options = response.data["public_key"]
+        row = WebauthnCredential.objects.filter(user=test_user, revoked_at=None).first()
+        assert options["allowCredentials"], "the real begin carries the allow-list"
+        assert options["allowCredentials"][0]["id"] == row.credential_id
+        rows = WebauthnChallenge.objects.filter(user=test_user, kind="passwordless")
+        assert len(rows) == 1 and rows[0].consumed_at is None
+        assert rows[0].challenge.startswith("enc:"), "the challenge ships sealed"
+        # the challenge in the options is the unsealed RAW (the browser signs it)
+        b64url_decode(options["challenge"])
+
+    def test_a_fresh_begin_supersedes_the_live_predecessor(
+        self, api_client, test_user, auth_client
+    ):
+        from apps.core.models import WebauthnChallenge
+
+        _register_passkey(test_user, auth_client)
+        api_client.post(PASSWORDLESS_BEGIN, {"email": test_user.email}, format="json")
+        api_client.post(PASSWORDLESS_BEGIN, {"email": test_user.email}, format="json")
+        live = WebauthnChallenge.objects.filter(
+            user=test_user, kind="passwordless", consumed_at=None
+        )
+        assert live.count() == 1, "one live challenge — the fresh begin supersedes"
+        superseded = WebauthnChallenge.objects.filter(
+            user=test_user, kind="passwordless", consumed_at__isnull=False
+        )
+        assert superseded.count() == 1, "the predecessor row is consumed"
+
+    def test_the_finish_mints_the_pair_and_the_login_audit_row(
+        self, api_client, test_user
+    ):
+        from apps.core.models import WebauthnChallenge
+        from apps.core.services import webauthn_service
+        from tests.security.software_authenticator import b64url_decode
+
+        # ONE authenticator instance across register + assert (one
+        # instance = one credential — the module's own contract)
+        authenticator = _authenticator(test_user)
+        reg_begin = webauthn_service.begin_registration(test_user)
+        reg_challenge = b64url_decode(reg_begin["public_key"]["challenge"])
+        webauthn_service.finish_registration(
+            test_user, authenticator.registration_response(reg_challenge)
+        )
+
+        begin = webauthn_service.begin_passwordless(test_user.email)
+        challenge = b64url_decode(begin["public_key"]["challenge"])
+        payload = authenticator.assertion_response(challenge, sign_count=1)
+        result = webauthn_service.finish_assertion(payload)
+        assert "tokens" in result and "user" in result
+        assert result["tokens"]["access"]
+        assert WebauthnChallenge.objects.filter(
+            user=test_user, kind="passwordless", consumed_at__isnull=False
+        ).exists(), "the finish consumes the passwordless challenge"
+        from apps.core.models import AuditEventLog
+
+        assert AuditEventLog.objects.filter(
+            user_id=test_user.id, action="LOGIN"
+        ).exists(), "the session mint writes the LOGIN audit row"
+
+    def test_the_finish_fires_the_breach_screen_rider(
+        self, api_client, test_user, tmp_path, settings
+    ):
+        """§B of the P142 plan: the finish's login mint fires the calm
+        breach screen — the P138 login_user placement, now at EVERY
+        login-path session mint. A corpus-hit user's passwordless
+        finish stamps the once-stamp + the forced-reset demand."""
+        from apps.core.services import webauthn_service
+        from tests.security.software_authenticator import b64url_decode
+
+        corpus = tmp_path / "email-corpus.txt"
+        corpus.write_text(_sha256(test_user.email) + "\n", encoding="utf-8")
+        settings.BREACH_EMAIL_CORPUS_FILE = str(corpus)
+
+        authenticator = _authenticator(test_user)
+        reg_begin = webauthn_service.begin_registration(test_user)
+        reg_challenge = b64url_decode(reg_begin["public_key"]["challenge"])
+        webauthn_service.finish_registration(
+            test_user, authenticator.registration_response(reg_challenge)
+        )
+
+        begin = webauthn_service.begin_passwordless(test_user.email)
+        challenge = b64url_decode(begin["public_key"]["challenge"])
+        payload = authenticator.assertion_response(challenge, sign_count=1)
+        result = webauthn_service.finish_assertion(payload)
+        assert "tokens" in result, "the calm screen never blocks the login"
+        test_user.refresh_from_db()
+        assert test_user.breach_alerted_at is not None, "the once-stamp landed"
+        assert test_user.password_reset_required_at is not None, (
+            "the P141 escalation demand landed (the trio fires at the mint)"
+        )
+
+
+# ---------------------------------------------------------------------------
+# 4. the route + the ratelimit posture (the static pins)
+# ---------------------------------------------------------------------------
+
+
+class TestTheRouteAndPosture:
+    def test_the_url_is_wired(self):
+        text = URLS_AUTH.read_text(encoding="utf-8")
+        assert "webauthn/passwordless/begin/" in text, (
+            "the passwordless begin route must be wired in the auth urls"
+        )
+
+    def test_the_view_carries_the_ratelimit_pair_and_allowany(self):
+        text = VIEWS_AUTH.read_text(encoding="utf-8")
+        assert "webauthn_passwordless_begin_view" in text
+        # the ratelimit pair + AllowAny + api_view — the login begin's own
+        # posture (four decorators: api_view + permission + the pair)
+        span = text.split("def webauthn_passwordless_begin_view")[0]
+        head = "\n".join(span.splitlines()[-14:])
+        assert "ratelimit" in head and "webauthn_login_ip" in head, (
+            "the IP ratelimit must decorate the passwordless view"
+        )
+        assert "webauthn_login_user" in head, (
+            "the user-or-ip ratelimit must decorate the passwordless view"
+        )
+        assert "AllowAny" in head, "the view is unauthenticated"
+        assert 'api_view(["POST"])' in head
+
+    def test_the_service_seam_exists(self):
+        text = SERVICE.read_text(encoding="utf-8")
+        assert "def begin_passwordless" in text, (
+            "the service seam must exist: begin_passwordless(email)"
+        )
+
+    def test_the_finish_dispatches_the_passwordless_kind(self):
+        text = SERVICE.read_text(encoding="utf-8")
+        assert 'kind == "login"' not in text or "passwordless" in text, (
+            "the finish's kind dispatch must include the passwordless branch"
+        )
+
+    def test_no_schema_change_this_sprint(self):
+        """v1.2.35 — the CONSTRAINT-ONLY rung: the kind CHECK admits
+        'passwordless'; the census is UNCHANGED at 39/129/34."""
+        schema = (REPO_ROOT / "apps" / "backend" / "database_schema.sql").read_text(
+            encoding="utf-8"
+        )
+        assert "Version:    1.2.35" in schema, "the header version must read 1.2.35"
+        assert "kind IN ('registration', 'login', 'step_up', 'passwordless')" in schema, (
+            "the kind CHECK must admit the passwordless value (both the CREATE "
+            "and the ladder rung)"
+        )

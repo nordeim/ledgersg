@@ -205,6 +205,78 @@ export default function LoginPage() {
     }
   }
 
+  // P142 (the register's head): the passwordless path — the email
+  // field is shared, the password is bypassed (the passkey's possession
+  // proof is the ONLY factor; the begin POST carries ONLY the email)
+  const [passwordlessBusy, setPasswordlessBusy] = React.useState(false);
+
+  // P142: the alternate submit — begin (the email-only POST; the
+  // no-enumeration doctrine's synthesized options make decoy begins
+  // die client-side) → the browser's assertion → the finish (the JWT
+  // pair + the session cookies land; the same redirect the plain
+  // login takes).
+  async function handlePasswordless() {
+    if (!webAuthnAvailable()) {
+      setError(
+        "This browser does not expose the Web Authentication API — a " +
+          "passkey sign-in needs a passkey-capable browser."
+      );
+      return;
+    }
+    const form = document.getElementById("email") as HTMLInputElement | null;
+    const email = form?.value?.trim();
+    if (!email) {
+      setError("Enter your email address first — the passkey sign-in needs it to find your account.");
+      return;
+    }
+    setPasswordlessBusy(true);
+    setError(null);
+    try {
+      const begin = await api.post<{ public_key: AssertionOptionsJson }>(
+        endpoints.auth.webauthnPasswordlessBegin,
+        { email }
+      );
+      const assertion = await getPasskeyAssertion(
+        parseAssertionOptions(begin.public_key)
+      );
+      const response = await api.post<{
+        user: {
+          id: string;
+          email: string;
+          full_name: string;
+          phone?: string;
+          is_active: boolean;
+          last_login_at?: string;
+        };
+        tokens: { access: string; refresh: string; access_expires: string };
+      }>(endpoints.auth.webauthnAssertionFinish, assertion);
+      await completeLogin(response);
+      const params = new URLSearchParams(window.location.search);
+      const requested = params.get("redirect") || "/dashboard";
+      router.push(
+        requested.startsWith("/") && !requested.startsWith("//")
+          ? requested
+          : "/dashboard"
+      );
+    } catch (err) {
+      if (err instanceof ApiError) {
+        // the typed refusals: account_locked / password_reset_required
+        // carry the backend's actionable copy (the P101/P141 doctrine
+        // — never masked as a generic failure); every other refusal
+        // gets the calm retry copy
+        setError(
+          err.code === "account_locked" || err.code === "password_reset_required"
+            ? err.message
+            : err.message || "The passkey sign-in failed — try again."
+        );
+      } else {
+        setError("The passkey sign-in failed — try again.");
+      }
+    } finally {
+      setPasswordlessBusy(false);
+    }
+  }
+
   return (
     <main className="min-h-screen flex items-center justify-center bg-void p-4">
       <Card className="w-full max-w-md border-border bg-carbon rounded-sm">
@@ -365,6 +437,29 @@ export default function LoginPage() {
                 </span>
               ) : (
                 "Sign In"
+              )}
+            </Button>
+
+            {/* P142 (the register's head): the alternate submit — the
+                passkey-only path (the email field is shared; the
+                password is bypassed; the possession proof is the only
+                factor) */}
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full rounded-sm border-border bg-surface text-text-primary hover:bg-surface-dim"
+              onClick={() => void handlePasswordless()}
+              disabled={passwordlessBusy || isSubmitting}
+              aria-busy={passwordlessBusy}
+              data-testid="passwordless-use"
+            >
+              {passwordlessBusy ? (
+                <span className="flex items-center gap-2">
+                  <span className="w-4 h-4 border-2 border-border border-t-accent-primary rounded-full animate-spin" />
+                  Waiting for your passkey...
+                </span>
+              ) : (
+                "Use a passkey instead"
               )}
             </Button>
 

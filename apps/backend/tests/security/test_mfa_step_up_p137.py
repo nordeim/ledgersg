@@ -143,10 +143,10 @@ def _schema_live_columns(db_table: str, columns: list[str]) -> bool:
 class TestSchemaRung:
     def test_the_changelog_names_v132(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "v1.2.34 (2026-12-09)" in text, (
-            "the v1.2.32 changelog entry is missing"
+        assert "v1.2.35 (2026-12-09)" in text, (
+            "the newest changelog row (v1.2.35) is missing"
         )
-        assert "Version:    1.2.34" in text, "the header version is stale"
+        assert "Version:    1.2.35" in text, "the header version is stale"
 
     def test_the_two_columns_ship_in_the_rung_section(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")

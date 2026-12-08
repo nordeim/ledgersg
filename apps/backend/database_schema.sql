@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.34                                                      ║
+-- ║   Version:    1.2.35                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -6529,7 +6529,7 @@ CREATE TABLE IF NOT EXISTS core.webauthn_challenge (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id       UUID NOT NULL REFERENCES core.app_user(id) ON DELETE CASCADE,
     challenge     TEXT NOT NULL,                   -- the Fernet envelope (enc:<token>) — the server challenge is a secret
-    kind          TEXT NOT NULL CHECK (kind IN ('registration', 'login', 'step_up')),
+    kind          TEXT NOT NULL CHECK (kind IN ('registration', 'login', 'step_up', 'passwordless')),
     expires_at    TIMESTAMPTZ NOT NULL,            -- the 120s TTL (WEBAUTHN_CHALLENGE_TTL_SECONDS)
     consumed_at   TIMESTAMPTZ,                      -- the single-use stamp (a finished ceremony consumes)
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -6673,9 +6673,39 @@ ALTER TABLE core.app_user
     ADD COLUMN IF NOT EXISTS password_reset_required_at TIMESTAMPTZ;
 COMMENT ON COLUMN core.app_user.password_reset_required_at
     IS 'the breach-alert escalation stamp (P141/register-row-1): NULL = no forced reset demanded; non-NULL = every login is refused with the typed password_reset_required until a password change clears it — written by the alert trio (the login screen + the daily sweep), cleared by BOTH password-change paths (the reset token + the settings change), never by the operator unlock.';
+
+-- v1.2.35 — the P142 passkey passwordless login's rung (constraint-
+-- only: core.webauthn_challenge.kind's CHECK admits 'passwordless' —
+-- the challenge row's newest kind, minted by begin_passwordless and
+-- consumed by the shared finish's login mint; the domain census
+-- UNCHANGED at 39 objects / 129 policies / 34 covered tables — no
+-- tables, no columns, no policies; the P137 constraint-class
+-- precedent). The idempotent ladder rung for existing hosts:
+ALTER TABLE core.webauthn_challenge
+    DROP CONSTRAINT IF EXISTS webauthn_challenge_kind_check;
+ALTER TABLE core.webauthn_challenge
+    ADD CONSTRAINT webauthn_challenge_kind_check
+    CHECK (kind IN ('registration', 'login', 'step_up', 'passwordless'));
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.35 (2026-12-09) — the P142 passkey passwordless login (the register's
+-- ---------------------------------------------------------------------------
+-- head). The email-identified, password-free ceremony: the email
+-- identifies the user, the passkey's possession proof authenticates,
+-- the password is never involved. This rung is CONSTRAINT-ONLY:
+-- core.webauthn_challenge.kind's CHECK admits 'passwordless' (the
+-- challenge row's newest kind — minted by begin_passwordless,
+-- consumed by the shared finish's login mint). The domain census
+-- UNCHANGED at 39 objects / 129 policies / 34 covered tables — no
+-- tables, no columns, no policies (the P137 constraint-class
+-- precedent). The gates: tests/security/
+-- test_passwordless_login_p142.py + test_webauthn_login_gates_p142.py
+-- (this session's live find: the webauthn login-begin path carried NO
+-- login_user gate family — the P101 lockout and the P141 forced-reset
+-- escalation were bypassable through the direct passkey two-factor
+-- path; repaired in the same sprint).
 
 -- v1.2.34 (2026-12-09) — the P141 breach-alert forced-reset escalation
 -- ---------------------------------------------------------------------------

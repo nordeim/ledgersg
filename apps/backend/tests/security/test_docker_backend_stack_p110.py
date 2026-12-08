@@ -248,9 +248,17 @@ class TestSchemaFreshBootOrderingP110:
         # P139 in-step: v1.2.32 -> v1.2.33 (the webauthn/passkey rung —
         # the fresh-boot census moves with it: 37 -> 39 domain objects,
         # 123 -> 129 policies).
-        assert "Version:    1.2.34" in text, "the header must carry v1.2.34"
+        # P141 in-step: v1.2.33 -> v1.2.34 (the breach-alert forced-reset
+        # column-only rung).
+        # P142 in-step: v1.2.34 -> v1.2.35 (the passkey passwordless login
+        # CONSTRAINT-ONLY rung — the kind CHECK admits 'passwordless';
+        # the census UNCHANGED at 39/129).
+        assert "Version:    1.2.35" in text, "the header must carry v1.2.35"
+        assert "v1.2.35 (2026-12-09)" in text, (
+            "the changelog must carry the P142 row"
+        )
         assert "v1.2.34 (2026-12-09)" in text, (
-            "the changelog must carry the P139 row"
+            "the changelog must carry the P141 row"
         )
         assert "v1.2.31 (2026-12-08)" in text, (
             "the changelog must carry the P136 row"
@@ -439,3 +447,35 @@ class TestOrchestratorAgentErgonomicsP110:
         # sequence; restored verbatim this sprint)
         script = ORCHESTRATOR.read_text()
         assert "v2.8.0" in script, "the orchestrator version banner must read 2.8.0"
+
+    def test_the_colour_constants_carry_styling_sequences(self):
+        """P142 (the display-mangling trap's structural closure): the
+        six colour constants on disk are STYLED (the CSI shape
+        ``\\033[<params>m``) — and they always were (verified against
+        the P128 parent, the P128 commit, and HEAD with a
+        transport-safe probe). The trap: the shell tool's display
+        transport EATS the literal ``[0;31m`` sequences, so a bare
+        display of ``RED='\\033[0;31m'`` reads as ``RED='\\033'`` (the
+        bare-ESC "bug") — TWO sessions (P128 and the P142 planning
+        walk) each mistook the mangled display for a real defect
+        (P128's own commit message documents a repair of a bug that
+        never existed — its patch carries only the banner hunks,
+        consistent with nothing having been wrong). This byte pin
+        closes the class: the gate asserts the TRUE on-disk bytes, so
+        the next agent who sees a mangled display checks THIS gate
+        instead of investigating a phantom. Read the file from disk
+        (the gate's own read is transport-safe) — never trust a
+        displayed copy of these lines."""
+        script = ORCHESTRATOR.read_text()
+        constants = re.findall(r"^(RED|GREEN|YELLOW|BLUE|PURPLE|NC)='([^']*)'", script, re.M)
+        found = dict(constants)
+        assert set(found) == {"RED", "GREEN", "YELLOW", "BLUE", "PURPLE", "NC"}, (
+            f"the six colour constants must exist — got {sorted(found)}"
+        )
+        for name, value in found.items():
+            assert re.fullmatch(r"\\033\[[0-9;]*m", value), (
+                f"{name} must carry the styled CSI sequence (got {value!r} — "
+                "if this reads as the bare-ESC shape, suspect the DISPLAY "
+                "transport, not the file: verify with od or a transport-safe "
+                "probe before 'fixing' anything)"
+            )
