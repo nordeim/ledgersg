@@ -1,5 +1,20 @@
 • Meticulous Analysis: Optimized Single-Stage Dockerfile for HF Spaces
 
+> **P133/F-09 — the demo-only doctrine (audit 1's finding, closed):**
+> This image is the **demo surface** — a single HF Space container that
+> runs every service (PG, Redis, backend, frontend) under one roof with
+> dev-shaped settings. It is **NOT the hardened §15 deployment posture**
+> (that path is `docs/DEPLOYMENT.md`'s own ladder: the dedicated PG host,
+> the §15 owner/app role split, the proxy front). Two hardening rules
+> shipped with P133: (1) **`DB_PASSWORD` is REQUIRED at start** — the
+> entrypoint fails closed when it is unset, empty, or the historical
+> default `ledgersg_secret_to_change`; set a real secret through the
+> Space's *Variables/secrets* (Repository settings → Variables and
+> secrets) before the container starts; (2) the role-creation SQL uses
+> `psql -v pw=… :'pw'` placeholder quoting (the password never rides the
+> SQL text) and the local `trust` line is scoped to the `postgres` OS
+> user only.
+
 Based on your clarifications, here's the comprehensive analysis and optimized configuration:
 
 Architecture Clarification

@@ -3,6 +3,20 @@ set -e
 echo "=== LedgerSG Development Space Starting ==="
 
 # ─────────────────────────────────────────────────────────────────
+# P133/F-08 (audit 1's F-09): the fail-closed password gate — the
+# image no longer bakes a default (a published credential is a
+# copy-paste invitation); the operator sets DB_PASSWORD through the
+# Space's secrets (see docker/HF_docker_config.md — demo-only image).
+# ─────────────────────────────────────────────────────────────────
+if [ -z "$DB_PASSWORD" ] || [ "$DB_PASSWORD" = "ledgersg_secret_to_change" ]; then
+    echo "✗ ERROR: DB_PASSWORD is unset, empty, or the historical default —"
+    echo "  set a real secret through the Space's Variables/secrets before start"
+    echo "  (this image is the DEMO surface, not the hardened §15 posture —"
+    echo "  see docker/HF_docker_config.md)."
+    exit 1
+fi
+
+# ─────────────────────────────────────────────────────────────────
 # CRITICAL FIX: Detect PostgreSQL version and set binary path
 # ─────────────────────────────────────────────────────────────────
 # PostgreSQL binaries are in version-specific directories on Debian
@@ -51,12 +65,15 @@ if [ ! -f "$PGDATA/PG_VERSION" ]; then
     # Configure PostgreSQL for password authentication
     echo "Configuring PostgreSQL authentication..."
     
-    # Allow local connections with password
+    # Configure PostgreSQL authentication (P133/F-09: the trust
+    # scope narrowed to the postgres OS user; local app connections
+    # authenticate with the password — the audit's own fix)
     cat >> $PGDATA/pg_hba.conf << 'PGHBA'
 # TYPE  DATABASE        USER            ADDRESS                 METHOD
-local   all             all                                     trust
-host    all             all             127.0.0.1/32            md5
-host    all             all             ::1/128                 md5
+local   all             postgres                                trust
+local   all             all                                     scram-sha-256
+host    all             all             127.0.0.1/32            scram-sha-256
+host    all             all             ::1/128                 scram-sha-256
 PGHBA
     
     # Configure listen addresses
@@ -100,11 +117,15 @@ done
 # ─────────────────────────────────────────────────────────────────
 echo "Setting up database user and database..."
 
+# P133/F-09: the password never rides the SQL text — psql -v with
+# :'pw' placeholder quoting (the shell-interpolation injection class
+# the audit named: a quote in the env broke the statement, whoever
+# controls the env could inject into the CREATE ROLE SQL).
 # CRITICAL: Use full path to psql
-sudo -u user ${PG_BIN}/psql -h localhost -p 5432 -d postgres -c \
+sudo -u user ${PG_BIN}/psql -h localhost -p 5432 -d postgres -tAc \
     "SELECT 1 FROM pg_roles WHERE rolname='$DB_USER'" | grep -q 1 || \
-sudo -u user ${PG_BIN}/psql -h localhost -p 5432 -d postgres -c \
-    "CREATE ROLE $DB_USER WITH LOGIN PASSWORD '$DB_PASSWORD';"
+sudo -u user ${PG_BIN}/psql -h localhost -p 5432 -d postgres -v pw="$DB_PASSWORD" -c \
+    "CREATE ROLE $DB_USER WITH LOGIN PASSWORD :'pw';"
 
 sudo -u user ${PG_BIN}/psql -h localhost -p 5432 -d postgres -c \
     "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" | grep -q 1 || \

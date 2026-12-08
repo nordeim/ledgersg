@@ -16,6 +16,7 @@ import { MembersCard } from "./components/members-card";
 import { PrivacyCard } from "./components/privacy-card"; // P102/M-03
 import { BreachLogCard } from "./components/breach-log-card"; // P105-A
 import { AuditLogCard } from "./components/audit-log-card"; // P105/B
+import { PeriodLockOverrideCard } from "./components/period-lock-override-card"; // P133/B — audit 2's M-03 surface
 import { SessionsCard } from "./components/sessions-card"; // P105/C
 import {
   useOrganisation,
@@ -331,6 +332,11 @@ export function SettingsClient() {
           audit.event_log — the governance console, manager-gated in the
           card AND the backend). */}
       <AuditLogCard orgId={currentOrg.id} />
+
+      {/* Period-lock overrides (P133/B — audit 2's M-03's UI half): the
+          PERIOD_LOCK_OVERRIDE evidence rows with their tickets, the
+          operator-contract governance read, manager-gated). */}
+      <PeriodLockOverrideCard orgId={currentOrg.id} />
 
       {/* User Profile (read-only view of the signed-in user) */}
       <Card className="border-border bg-carbon rounded-sm">

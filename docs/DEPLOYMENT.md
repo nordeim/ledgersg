@@ -6,7 +6,38 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-08, session 275 / P132)** carries the
+**This revision (2026-12-08, session 276 / P133)** carries the
+audit-coverage close + the CI + demo-image hardening + the override
+surface rider (the P132 forward register's first item, executed whole
+— see §13's newest rung): audit 2's M-01's third ladder rung — THE
+CLOSE — the six transient security-artifact audit triggers
+(email_invitation — org-anchored; the org-less password_reset_token +
+email_verification_token — the name-guarded NULL anchor;
+consent_record, pdpa_breach_log, peppol_transmission_log) extend the
+DB audit coverage 24 → 30 tables, THE LADDER CLOSED at 30/34 with the
+four documented exclusions (audit.event_log — the trail itself — +
+the non-UUID PK static catalogues core.currency, coa.account_type,
+coa.account_sub_type) named as the FINAL design posture; the shared
+writer's token_hash REDACTION extension (the sha256 hex never rides a
+payload — the consumption/expiry facts ride changed_fields); the §17g
+search_path re-pin rides the rung (the P132 live-catch lesson
+institutionalized); the p110 fresh-boot gate's ordering catch (the
+rung rides after the P104 end-of-file table blocks); audit 1's F-08 —
+the CI workflow's top-level `permissions: contents: read` + all 16
+`uses:` lines SHA-pinned with the Dependabot-readable `# vN`
+comments; audit 1's F-09 — the demo image's fail-closed `DB_PASSWORD`
+gate (unset/empty/historical default each refuse start) + the
+`psql -v` placeholder quoting + the `trust` scoped to the postgres OS
+user + the demo-only doctrine in the HF doc; audit 2's M-03's surface
+rider — the web PeriodLockOverrideCard + the audit-log-card
+PERIOD_LOCK_OVERRIDE filter option + the backend filter regression;
++31 backend tests → 2266, web 939 + e2e 81 unchanged; schema v1.2.29
+(triggers + the function CREATE OR REPLACE + the search_path re-pin —
+35 domain objects / 117 policies UNCHANGED); the matrix: backend
+**2266 ×2** · vitest **939/939** · e2e:full **81/81 ×2** · rls_smoke
+13/13 · ruff 0 · mypy 682≤823 · mobile-nav 17/17 (the NINETY-SECOND
+consecutive verdict).
+**The prior revision (2026-12-08, session 275 / P132)** carries the
 AP-secret rotation runbook + the CSV companion disclosure + the emit
 classification table + the audit-coverage core/gst rung (the P131
 forward register's first item, executed whole — see §13's newest
@@ -727,7 +758,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-08 P132): 2235 passed, 0 failed, 0 skipped
+# expected (post-2026-12-08 P133): 2266 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -2307,6 +2338,45 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              tests/security/test_ap_secret_rotation_p132.py +
 #              tests/security/test_audit_log_export_companion_p132.py
 #              + tests/audit/test_emit_classification_p132.py)
+#   v1.2.28  → apply v1.2.29 (P133 — the audit-coverage transient
+#              security-artifact rung + the M-03 surface rider + the
+#              CI hardening + the demo-image hardening [audit 2's
+#              M-01's third ladder rung — THE LADDER'S CLOSE + M-03's
+#              UI half + audit 1's F-08 + F-09]: the SIX new audit
+#              triggers [trg_audit_email_invitation /
+#              password_reset_token / email_verification_token /
+#              consent_record / pdpa_breach_log /
+#              peppol_transmission_log — DROP+CREATE, the
+#              P126/P131/P132 pattern, riding AFTER the P104
+#              end-of-file table blocks: the p110 fresh-boot
+#              ordering gate caught the first placement live] extend
+#              the DB audit coverage 24 → 30 tables; the shared
+#              writer audit.log_change() is CREATE OR REPLACE'd with
+#              the token_hash REDACTION [the three token-artifact
+#              tables' payload pair drops the sha256 hex — the P97
+#              envelope doctrine; the consumption/expiry FACTS ride
+#              changed_fields; peppol_transmission_log.request_hash
+#              is a payload DIGEST, not a credential — unredacted by
+#              design]; THE LADDER'S CLOSE: the four deliberate
+#              exclusions are named and pinned as the final design
+#              posture [audit.event_log — the trail itself; core.
+#              currency / coa.account_type / coa.account_sub_type —
+#              the non-UUID PK static catalogues] — 30 of 34 domain
+#              tables, the register CLOSED; NO new tables, NO new
+#              policies [35/117 unchanged — triggers + the function
+#              CREATE OR REPLACE + the inline search_path re-pin];
+#              the app-level legs ship with the same deploy: the
+#              settings page's PeriodLockOverrideCard + the
+#              audit-log-card filter option [audit 2's M-03's UI
+#              half — the PERIOD_LOCK_OVERRIDE evidence rows with
+#              their tickets] + the CI workflow's permissions +
+#              SHA pins [audit 1's F-08] + the demo image's
+#              fail-closed DB_PASSWORD gate + psql -v quoting +
+#              postgres-scoped trust [audit 1's F-09]; the gates:
+#              tests/audit/test_trigger_coverage_p133.py +
+#              tests/security/test_audit_override_filter_p133.py +
+#              tests/security/test_ci_hardening_p133.py +
+#              tests/security/test_demo_image_hardening_p133.py)
 #   v1.2.25  → apply v1.2.26 (P126 — the audit-coverage extension
 #              [audit 1's M-03]: the six audit triggers [coa.account,
 #              gst.tax_code, core.fiscal_year, core.fiscal_period,

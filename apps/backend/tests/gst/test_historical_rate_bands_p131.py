@@ -278,12 +278,15 @@ class TestTheSchemaShipsTheBandsP131:
     def test_the_schema_header_is_v1228(self) -> None:
         import re
 
+        # P133 in-step: v1.2.28 -> v1.2.29 (the audit-coverage transient
+        # security-artifact rung — the ladder's close + the token_hash
+        # redaction).
         header = re.search(r"Version:\s+([\d.]+)", SCHEMA.read_text(encoding="utf-8"))
-        assert header and header.group(1) == "1.2.28", (
-            "the header must carry the changelog's latest version (v1.2.28 — "
-            "the P132 audit-coverage core/gst rung)"
+        assert header and header.group(1) == "1.2.29", (
+            "the header must carry the changelog's latest version (v1.2.29 — "
+            "the P133 audit-coverage transient security-artifact rung)"
         )
-        assert "v1.2.28 (2026-12-08)" in SCHEMA.read_text(encoding="utf-8"), (
+        assert "v1.2.29 (2026-12-08)" in SCHEMA.read_text(encoding="utf-8"), (
             "the changelog's newest row"
         )
 

@@ -146,7 +146,9 @@ class TestMembershipAuditTrail:
             role_id=_member_role(test_organisation).id,
             actor=owner_bundle,
         )
-        assert AuditEventLog.objects.count() == before + 2  # P126: the app emit + the trigger row
+        # P126: the app emit + the app_user trigger row;
+        # P133: + the email_invitation trigger row
+        assert AuditEventLog.objects.count() == before + 3
         row = AuditEventLog.objects.order_by("-id").first()
         assert row.action == "CREATE"
         assert row.entity_schema == "core"

@@ -119,6 +119,11 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
                 "PEPPOL_ACK",
                 "PDPA_BREACH_LOGGED",
                 "PDPA_BREACH_UPDATED",
+                // P133/B: the P131 override-evidence action joins the
+                // ad-hoc filter path (the dedicated card is the
+                // curated surface; this option is the auditor's own
+                // drill-down beside it)
+                "PERIOD_LOCK_OVERRIDE",
               ].map((a) => (
                 <option key={a} value={a}>
                   {a}

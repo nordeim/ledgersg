@@ -164,6 +164,20 @@ describe("P105-B: the audit-log card (the governance console)", () => {
     );
   });
 
+  it("offers the PERIOD_LOCK_OVERRIDE action in the filter dropdown (P133/B)", async () => {
+    // the P131 evidence action joins the ad-hoc filter path — the
+    // auditor's own drill-down beside the dedicated override card
+    renderCard();
+    const user = userEvent.setup();
+
+    await user.selectOptions(screen.getByLabelText(/Action/), "PERIOD_LOCK_OVERRIDE");
+
+    expect(__useAuditLog).toHaveBeenLastCalledWith(
+      ORG_ID,
+      expect.objectContaining({ action: "PERIOD_LOCK_OVERRIDE" })
+    );
+  });
+
   it("renders the honest empty state", () => {
     __useAuditLog.mockReturnValue({
       data: { results: [], count: 0, next: null, previous: null },

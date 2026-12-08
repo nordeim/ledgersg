@@ -6,6 +6,61 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P133] — 2026-12-08 — The Audit-Coverage Close (30/34) + the CI + Demo-Image Hardening + the Override Surface Rider (audit 2's M-01's third rung + audit 1's F-08 + F-09 + audit 2's M-03's UI half)
+
+The P132 forward register's first item, executed whole (+31 backend
+tests, 2235 → **2266**; web 932 → **939** — the override card's 6 +
+the dropdown row; e2e 81 unchanged; the M-01 leg rides the ONE schema
+rung **v1.2.29** — triggers + the shared writer's CREATE OR REPLACE +
+the search_path re-pin; 35 domain objects / 117 policies UNCHANGED):
+
+- **M-01's third ladder rung (audit 2, Medium) — THE CLOSE** — the
+  six transient security-artifact audit triggers
+  (`core.email_invitation` — org-anchored; the org-less
+  `core.password_reset_token` + `core.email_verification_token` —
+  the name-guarded NULL anchor; `core.consent_record`;
+  `core.pdpa_breach_log`; `gst.peppol_transmission_log`): the DB
+  audit coverage **24 → 30 tables**. THE LADDER'S CLOSE: the four
+  deliberate exclusions are named and pinned as the FINAL design
+  posture — `audit.event_log` (the trail itself) + the non-UUID PK
+  static catalogues `core.currency`, `coa.account_type`,
+  `coa.account_sub_type`. The shared writer's `token_hash` REDACTION extension — the sha256 hex never
+  rides a payload (the P132 app_user-password pattern extended to
+  the token artifacts). The §17g search_path re-pin rides the rung
+  (the P132 live-catch lesson institutionalized); the p110
+  fresh-boot gate's ordering catch — the rung rides AFTER the P104
+  end-of-file table blocks. +17 tests.
+- **F-08 (audit 1, Low)** — "CI hardening gaps … no `permissions:`
+  block; all actions pinned to mutable tags." The remedy, both
+  legs: the workflow's top-level `permissions: contents: read` +
+  ALL 16 `uses:` lines SHA-pinned to the live-resolved commits with
+  the Dependabot-readable `# vN` comments (the resolved SHAs
+  dereferenced live from the GitHub API this session). +6 tests.
+- **F-09 (audit 1, Low)** — "Single-container (Hugging Face) image
+  diverges from the documented hardened posture … published default
+  DB password baked into the image; `trust` on local sockets; the
+  password concatenated into SQL." The remedy, all four named legs:
+  (a) the fail-closed `DB_PASSWORD` gate — unset/empty/historical
+  default each refuse to start; (b) the `psql -v pw=…` +
+  `:'pw'` placeholder quoting (the injection surface gone); (c) the
+  `trust` scoping to the postgres OS user only; (d) the
+  demo-only doctrine stated in the HF doc. Both the Dockerfile's
+  inline copy and `docker/entrypoint.sh` carry the gate. +6 tests.
+- **M-03's surface rider (audit 2, Medium)** — the UI half of the
+  P131 seam: the web `PeriodLockOverrideCard` (the operator's
+  GUC-pair contract surfaced — the ticket + the override, the
+  calm-copy posture) + the audit-log-card's
+  `PERIOD_LOCK_OVERRIDE` filter option (the dedicated evidence row
+  now filterable like every other action) + the backend filter
+  regression (the seam pinned, 2/2).
+
+The gates: `tests/audit/test_trigger_coverage_p133.py` +
+`tests/security/test_audit_override_filter_p133.py` +
+`tests/security/test_ci_hardening_p133.py` +
+`tests/security/test_demo_image_hardening_p133.py` + the web
+`settings/__tests__/period-lock-override-card.test.tsx`. The plan:
+`docs/REMEDIATION_PLAN_2026-12-08_P133.md`.
+
 ## [P132] — 2026-12-08 — The AP-Secret Rotation Runbook + the CSV Companion Disclosure + the Emit Classification Table + the Audit-Coverage Core/Gst Rung (audit 2's M-06 + M-07 + M-02 + M-01's second ladder rung)
 
 The P131 forward register's first item, executed whole (+43 backend

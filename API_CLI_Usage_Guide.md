@@ -2,7 +2,24 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.66.0 (the P132 sprint is the AP-secret rotation runbook +
+> **Version**: 3.67.0 (the P133 sprint is the audit-coverage close +
+the CI + demo-image hardening + the override surface rider [audit 2's
+M-01's third ladder rung — THE CLOSE — + audit 1's F-08 + F-09 +
+audit 2's M-03's UI half; NO endpoint, request or response shape
+change anywhere; the only API observable: the audit-log's
+`entity_table` values gain the six newly-triggered transient
+security-artifact tables — `email_invitation`,
+`password_reset_token`, `email_verification_token`, `consent_record`,
+`pdpa_breach_log`, `peppol_transmission_log` — whose direct writes
+now land CREATE/UPDATE/DELETE rows through the same
+`audit.log_change()` trigger (the `?entity_table=` filter accepts
+the new values; the org-less token rows anchor `org_id: null` —
+the name-guarded fallback — and their payloads carry NO `token_hash`
+key: the artifact FACTS ride `changed_fields`, the sha256 hex is
+redacted); the web settings surface gains the PeriodLockOverrideCard
++ the audit-log action dropdown's PERIOD_LOCK_OVERRIDE option —
+frontend only, the `?action=PERIOD_LOCK_OVERRIDE` filter itself
+already shipped in P131]. Prior — the P132 sprint is the AP-secret rotation runbook +
 the CSV companion disclosure + the emit classification table + the
 audit-coverage core/gst rung [audit 2's M-06 + M-07 + M-02 + M-01's
 second ladder rung, riding the ONE schema rung v1.2.28 — NO endpoint,

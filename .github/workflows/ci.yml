@@ -43,6 +43,11 @@
 #   flags, now redundant-but-harmless])
 # Last Updated: 2026-12-01
 
+# P133/F-08 — the action pins: every `uses:` is commit-SHA pinned
+# (the tags are mutable — the supply-chain exposure audit 1 named);
+# the # vN trailing comment is the Dependabot-readable convention —
+# Dependabot rewrites the pin AND the comment when it bumps.
+
 name: LedgerSG Enterprise CI
 
 # P10/M-11 (corrected, P11/L-7 comment rewritten cleanly): the P10 audit
@@ -56,6 +61,12 @@ name: LedgerSG Enterprise CI
 # only (the repo's single-branch convention; develop does not exist) and
 # moved the npm cache key to the lockfile. Lesson recorded: verify
 # surprising file contents byte-level before remediating.
+# P133/F-08 (audit 1's CI hardening): the least-privilege default
+# — no job in this workflow writes, so the GITHUB_TOKEN carries
+# exactly contents: read (never the repo-level default scope).
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -107,10 +118,10 @@ jobs:
 
     steps:
       - name: 📥 Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: 🐍 Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
           cache: "pip"
@@ -278,7 +289,7 @@ jobs:
       # not asserted).
       - name: 📤 Upload Backend Test Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: backend-test-report
           path: apps/backend/pytest-report.xml, apps/backend/pytest-console.log
@@ -293,10 +304,10 @@ jobs:
 
     steps:
       - name: 📥 Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: 🟢 Set up Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: "npm"
@@ -348,7 +359,7 @@ jobs:
       # job's twin — if: always() so a red run attaches its evidence).
       - name: 📤 Upload Frontend Test Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: frontend-test-report
           path: apps/web/vitest-report.xml, apps/web/vitest-console.log
@@ -390,10 +401,10 @@ jobs:
 
     steps:
       - name: 📥 Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: 🟢 Set up Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: "npm"
@@ -422,7 +433,7 @@ jobs:
 
       - name: 📤 Upload Playwright Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: playwright-report
           path: apps/web/playwright-report/
@@ -484,17 +495,17 @@ jobs:
 
     steps:
       - name: 📥 Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: 🟢 Set up Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: "npm"
           cache-dependency-path: "apps/web/package-lock.json"
 
       - name: 🐍 Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
 
@@ -590,7 +601,7 @@ jobs:
 
       - name: 📤 Upload Live Playwright Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: playwright-report-live
           path: apps/web/playwright-report/
@@ -611,14 +622,14 @@ jobs:
 
     steps:
       - name: 📥 Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: 🐍 Set up Python 3.12
         # P72 follow-up 3: the job previously had NO setup-python — the
         # audit ran on the runner's SYSTEM python, whatever the drifting
         # image bakes. 3.12 is the version the entire backend suite is
         # tested against (the backend-tests job's own convention).
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
           cache: "pip"
@@ -688,7 +699,7 @@ jobs:
 
       - name: 📤 Upload Bandit Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: bandit-report
           path: apps/backend/bandit-report.json

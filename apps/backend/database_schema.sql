@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.28                                                      ║
+-- ║   Version:    1.2.29                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -2587,6 +2587,20 @@ BEGIN
     IF TG_TABLE_NAME = 'app_user' THEN
         v_old_data := v_old_data - 'password';
         v_new_data := v_new_data - 'password';
+    END IF;
+
+    -- P133/M-01: the token_hash redaction — the same doctrine for the
+    -- single-use token artifacts: the sha256 hex of a claim/reset/
+    -- verification token never lands in the immutable trail (the
+    -- consumption/expiry FACTS ride changed_fields, computed on the
+    -- FULL rows above). gst.peppol_transmission_log.request_hash is a
+    -- payload DIGEST, not a credential — it rides unredacted by
+    -- design (the rung comment names the distinction).
+    IF TG_TABLE_NAME IN ('email_invitation',
+                         'password_reset_token',
+                         'email_verification_token') THEN
+        v_old_data := v_old_data - 'token_hash';
+        v_new_data := v_new_data - 'token_hash';
     END IF;
 
     -- Insert audit record
@@ -6099,6 +6113,73 @@ CREATE POLICY rls_update_pdpa_breach_log ON core.pdpa_breach_log
 CREATE POLICY rls_delete_pdpa_breach_log ON core.pdpa_breach_log
     FOR DELETE USING (org_id = core.current_org_id());
 
+-- P133 (v1.2.29, audit 2's M-01 — the third ladder rung, THE CLOSE):
+-- the transient security-artifact tables the P132 §4 register named
+-- next. The token artifacts (email_invitation — org-anchored; the
+-- org-less password_reset_token + email_verification_token — the
+-- name-guarded NULL anchor) ride the token_hash REDACTION the
+-- CREATE OR REPLACE above gained this rung (the sha256 hex never
+-- lands in the immutable trail — the P97 envelope doctrine; the
+-- consumption/expiry FACTS ride changed_fields). The compliance
+-- artifacts: consent_record (the PDPA consent history — grant and
+-- withdrawal evidence), pdpa_breach_log (the s26 statutory trail),
+-- peppol_transmission_log (the InvoiceNow delivery evidence — its
+-- request_hash is a payload DIGEST, not a credential, and rides the
+-- payload unredacted by design).
+--
+-- THE LADDER'S CLOSE — the deliberate exclusions (the final design
+-- posture, 30 of 34 domain tables covered):
+--   audit.event_log       — the trail itself; auditing the trail would recurse
+--   core.currency         — CHAR(3) PK, the static ISO-4217 catalogue (rare admin mutations)
+--   coa.account_type      — SMALLINT PK, the static reference catalogue (seed data)
+--   coa.account_sub_type  — SMALLINT PK, the static reference catalogue (seed data)
+-- Their mutations are rare admin operations covered by the app-emit
+-- layer; the non-UUID PK shapes would churn the immutable trail's
+-- entity_id UUID NOT NULL invariant for one static catalogue each.
+-- The register is CLOSED, not parked.
+
+-- The CREATE OR REPLACE above re-creates the shared writer for the
+-- P133 token_hash redaction: the §17g search_path PIN rides with it
+-- here (idempotent — the P132 lesson: the rung's CREATE OR REPLACE
+-- drops the proconfig unless the ALTER is carried inline).
+ALTER FUNCTION audit.log_change() SET search_path = pg_catalog, audit, public;
+
+-- Email invitations (the privilege-grant artifact — token_hash redacted)
+DROP TRIGGER IF EXISTS trg_audit_email_invitation ON core.email_invitation;
+CREATE TRIGGER trg_audit_email_invitation
+    AFTER INSERT OR UPDATE OR DELETE ON core.email_invitation
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- Password reset tokens (org-less, token_hash redacted)
+DROP TRIGGER IF EXISTS trg_audit_password_reset_token ON core.password_reset_token;
+CREATE TRIGGER trg_audit_password_reset_token
+    AFTER INSERT OR UPDATE OR DELETE ON core.password_reset_token
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- Email verification tokens (org-less, token_hash redacted)
+DROP TRIGGER IF EXISTS trg_audit_email_verification_token ON core.email_verification_token;
+CREATE TRIGGER trg_audit_email_verification_token
+    AFTER INSERT OR UPDATE OR DELETE ON core.email_verification_token
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- PDPA consent records (the consent history)
+DROP TRIGGER IF EXISTS trg_audit_consent_record ON core.consent_record;
+CREATE TRIGGER trg_audit_consent_record
+    AFTER INSERT OR UPDATE OR DELETE ON core.consent_record
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- PDPA breach log (the s26 statutory trail)
+DROP TRIGGER IF EXISTS trg_audit_pdpa_breach_log ON core.pdpa_breach_log;
+CREATE TRIGGER trg_audit_pdpa_breach_log
+    AFTER INSERT OR UPDATE OR DELETE ON core.pdpa_breach_log
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- Peppol transmission log (the delivery evidence)
+DROP TRIGGER IF EXISTS trg_audit_peppol_transmission_log ON gst.peppol_transmission_log;
+CREATE TRIGGER trg_audit_peppol_transmission_log
+    AFTER INSERT OR UPDATE OR DELETE ON gst.peppol_transmission_log
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
 -- ──────────────────────────────────────────────
 -- P102b. The contact suppression flag + the role masking flag
 -- (idempotent ALTERs — the P99/P100/P101 convention)
@@ -6126,6 +6207,27 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.29 (2026-12-08) — the P133 audit-coverage transient
+-- security-artifact rung (audit 2's M-01, the third ladder rung —
+-- THE LADDER'S CLOSE) + the log_change token_hash redaction
+-- ---------------------------------------------------------------------------
+-- "DB audit coverage 14 of ~36 mutating tables … Fix: continue ladder
+-- documents → journals → payments → banking, each with a RED-first
+-- direct-SQL test." The third rung: the six transient
+-- security-artifact tables — core.email_invitation,
+-- core.password_reset_token, core.email_verification_token,
+-- core.consent_record, core.pdpa_breach_log,
+-- gst.peppol_transmission_log — DB audit coverage 24 → 30 tables.
+-- THE LADDER'S CLOSE: the four deliberate exclusions are named and
+-- pinned as the final design posture (audit.event_log — the trail
+-- itself; core.currency / coa.account_type / coa.account_sub_type —
+-- the non-UUID PK static catalogues) — 30 of 34 domain tables, the
+-- register CLOSED. One shared-writer extension rides the same rung:
+-- the token_hash REDACTION (the three token-artifact tables' payload
+-- pair drops the sha256 hex — the P97 envelope doctrine; the
+-- consumption/expiry FACTS ride changed_fields). The gates:
+-- tests/audit/test_trigger_coverage_p133.py.
 
 -- v1.2.28 (2026-12-08) — the P132 audit-coverage core/gst rung
 -- (audit 2's M-01, the second ladder rung) + the log_change

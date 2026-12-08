@@ -2,9 +2,36 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-08 — P132 remediated; see the sprint-patterns
+Current Status (2026-12-08 — P133 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P132 was THE AP-SECRET ROTATION RUNBOOK +
+table for the live numbers. P133 was THE AUDIT-COVERAGE CLOSE (30/34)
++ THE CI + DEMO-IMAGE HARDENING + THE OVERRIDE SURFACE RIDER [audit
+2's M-01's third ladder rung — THE CLOSE — + audit 1's F-08 + F-09 +
+audit 2's M-03's surface rider, all riding the ONE schema rung
+v1.2.29 — M-01's third rung: the six transient security-artifact
+audit triggers (core.email_invitation — org-anchored; the org-less
+password_reset_token + email_verification_token — the name-guarded
+NULL anchor; core.consent_record; core.pdpa_breach_log;
+gst.peppol_transmission_log) extend the DB audit coverage 24 -> 30
+tables — THE LADDER'S CLOSE: the four deliberate exclusions (audit.event_log
+— the trail itself — + the non-UUID PK static catalogues core.currency,
+coa.account_type, coa.account_sub_type) are the FINAL design posture;
+the audit.log_change token_hash REDACTION extension
+(the sha256 hex never rides a payload); the §17g search_path re-pin
+rides the rung (the P132 live-catch lesson institutionalized); the
+p110 fresh-boot gate's ordering catch (the rung rides AFTER the P104
+end-of-file table blocks); F-08: the CI workflow's top-level
+permissions: contents: read + all 16 uses: lines SHA-pinned with the
+Dependabot-readable # vN comments; F-09: the demo image's fail-closed
+DB_PASSWORD gate (unset/empty/historical default each refuse start) +
+the psql -v pw=… :'pw' placeholder quoting + the trust scoped to the
+postgres OS user + the HF doc's demo-only doctrine; M-03's surface
+rider: the web PeriodLockOverrideCard + the audit-log-card
+PERIOD_LOCK_OVERRIDE filter option + the backend filter regression
+seam; +31 backend tests -> 2266, web 932 -> 939 (the card's 6 + the
+dropdown row) + e2e 81 unchanged; schema v1.2.29 — 35/117 UNCHANGED
+(triggers + the function CREATE OR REPLACE + the search_path
+re-pin)]. Prior — P132 was THE AP-SECRET ROTATION RUNBOOK +
 THE CSV COMPANION DISCLOSURE + THE EMIT CLASSIFICATION TABLE + THE
 AUDIT-COVERAGE CORE/GST RUNG [audit 2's M-06 + M-07 + M-02 + M-01's
 second ladder rung, all riding the ONE schema rung v1.2.28 — M-06:

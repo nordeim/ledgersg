@@ -39,9 +39,12 @@ ENV PGHOST=/tmp
 ENV PGPORT=5432
 
 # Database Configuration
+# P133/F-09 (audit 1): no baked default — the entrypoint fails closed
+# when DB_PASSWORD is unset/empty/the historical default; the HF Space
+# operator sets the real secret through Variables/secrets.
 ENV DB_NAME=ledgersg_dev
 ENV DB_USER=ledgersg
-ENV DB_PASSWORD=ledgersg_secret_to_change
+ENV DB_PASSWORD=
 ENV DB_HOST=localhost
 ENV DB_PORT=5432
 ENV REDIS_URL=redis://localhost:6379/0
@@ -374,6 +377,17 @@ echo "   LedgerSG HF Space Starting"
 echo "════════════════════════════════════════════════════════════════"
 echo "🕐 Startup time: $(date -Iseconds)"
 
+# P133/F-09 (audit 1): the fail-closed password gate — no baked default
+# ships with the image; the Space operator sets DB_PASSWORD through
+# Variables/secrets (docker/HF_docker_config.md — demo-only image).
+if [ -z "$DB_PASSWORD" ] || [ "$DB_PASSWORD" = "ledgersg_secret_to_change" ]; then
+    echo "✗ ERROR: DB_PASSWORD is unset, empty, or the historical default —"
+    echo "  set a real secret through the Space's Variables/secrets before start"
+    echo "  (this image is the DEMO surface, not the hardened §15 posture —"
+    echo "  see docker/HF_docker_config.md)."
+    exit 1
+fi
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # FIX #7: Verify netcat availability before use
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -416,10 +430,14 @@ chmod 777 /var/run/postgresql
 if [ ! -f "$PGDATA/PG_VERSION" ]; then
     echo "📦 Initializing PostgreSQL cluster..."
     sudo -u user ${PG_BIN}/initdb -D $PGDATA
+    # Configure PostgreSQL authentication (P133/F-09: the trust scope
+    # narrowed to the postgres OS user; local app connections
+    # authenticate with the password — the audit's own fix)
     cat >> $PGDATA/pg_hba.conf << 'PGHBA'
-local   all             all                                     trust
-host    all             all             127.0.0.1/32            md5
-host    all             all             ::1/128                 md5
+local   all             postgres                                trust
+local   all             all                                     scram-sha-256
+host    all             all             127.0.0.1/32            scram-sha-256
+host    all             all             ::1/128                 scram-sha-256
 PGHBA
     echo "listen_addresses = 'localhost'" >> $PGDATA/postgresql.conf
     echo "port = 5432" >> $PGDATA/postgresql.conf
@@ -460,9 +478,19 @@ done
 # ═══════════════════════════════════════════════════════════════════════════════
 echo ""
 echo "🗄️  Setting up database..."
-if ! sudo -u user ${PG_BIN}/psql -h localhost -p 5432 -d postgres -c "SELECT 1 FROM pg_roles WHERE rolname='${DB_USER}';" | grep -q 1; then
+# P133/F-09: the fail-closed guard + the psql -v :'pw' quoting — the
+# password never rides the SQL text, and the start refuses the
+# unset/empty/historical-default shapes.
+if [ -z "$DB_PASSWORD" ] || [ "$DB_PASSWORD" = "ledgersg_secret_to_change" ]; then
+    echo "✗ ERROR: DB_PASSWORD is unset, empty, or the historical default —"
+    echo "  set a real secret through the Space's Variables/secrets before start"
+    echo "  (this image is the DEMO surface, not the hardened §15 posture —"
+    echo "  see docker/HF_docker_config.md)."
+    exit 1
+fi
+if ! sudo -u user ${PG_BIN}/psql -h localhost -p 5432 -d postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname='${DB_USER}';" | grep -q 1; then
     echo "  → Creating user: ${DB_USER}"
-    sudo -u user ${PG_BIN}/psql -h localhost -p 5432 -d postgres -c "CREATE ROLE ${DB_USER} WITH LOGIN CREATEDB PASSWORD '${DB_PASSWORD}';"
+    sudo -u user ${PG_BIN}/psql -h localhost -p 5432 -d postgres -v pw="${DB_PASSWORD}" -c "CREATE ROLE ${DB_USER} WITH LOGIN CREATEDB PASSWORD :'pw';"
 else
     echo "  ✓ User ${DB_USER} exists"
 fi
