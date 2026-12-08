@@ -6,6 +6,31 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
+**This revision (2026-12-09, session 296 / P143)** carries the TWO
+REGISTERED E2E JOURNEYS (the P142 plan's §4 register rows 1 + 5 —
+posture-only, NO schema change; **v1.2.35 holds**, the census UNCHANGED
+at 39/129/34): **the passkey passwordless e2e journey** (the register's
+head — `e2e/passwordless.spec.ts`: the CDP virtual-authenticator ceremony
+through the real UI — the password login, the settings passkey add, the
+logout, then the email-ONLY "Use a passkey instead" alternate submit (the
+password field never touched — the possession proof is the only factor)
+→ the assertion → the finish's JWT pair → the honored-redirect landing,
+then the P139 teardown doctrine's passkey removal + the plain-login
+re-verify) + **the forced-reset e2e journey** (the P141-registered
+dedicated-pair + corpus-minted shape at last executed — the
+e2e-full-runner's forced-reset legs: the DEDICATED per-run pair whose
+email is the corpus's single sha256 line, the corpus-equipped backend
+restart (`BREACH_EMAIL_CORPUS_FILE` — the env overrides the .env's
+empty knob), the fail-soft restart contract, the teardown's plain-backend
+restore; `e2e/forced-reset.spec.ts`: the corpus-hit FIRST login completes
+(the trio fires mid-login) → the SECOND login's typed refusal with the
+escalation copy → the forgot-password cure (the log-channel token → the
+confirm → the new-password login) — the P141 semantics proven
+end-to-end through the real corpus screen); e2e 83 → **85** (15 always +
+70 backend-gated); the matrix: backend **2515 ×2 UNCHANGED** (the
+posture-only proof) · vitest **1005/1005** · e2e:full **85/85** · ruff 0
+· mypy 683≤823 (ZERO growth) · mobile-nav 17/17 (the verdict #105).
+
 **This revision (2026-12-09, session 294 / P142)** carries the passkey
 PASSWORDLESS login (the register's head) + the WebAuthn login-path
 gate repair + the orchestrator colour-constant byte pin (see §13's
@@ -991,7 +1016,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-09 P142): 2515 passed, 0 failed, 0 skipped
+# expected (post-2026-12-09 P143): 2515 passed, 0 failed, 0 skipped (the posture-only proof — P143 added ZERO backend tests by design)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1218,6 +1243,19 @@ committed demo pair was retired in P99; export `E2E_DEMO_EMAIL` /
 account — the pre-P99 defaults `demo@ledgersg.sg` / `demo1234pass` were
 already at the 12-char register floor; the pre-P19 8-char fallback could
 never actually log in, X-P19-L2).
+P143 adds the runner's FORCED-RESET legs (the P141-registered
+dedicated-pair + corpus-minted shape): the runner additionally mints a
+DEDICATED second pair (`e2e-fr-…@ledgersg.sg`) whose email is the
+breach corpus's single sha256 line (`/tmp/ledgersg-e2e-breach-corpus.txt`),
+restarts the daemonized backend with `BREACH_EMAIL_CORPUS_FILE` pointed
+at it (the env overrides the `.env`'s empty knob — decouple reads
+`os.environ` first), registers the pair, and RESTORES the plain
+corpus-off backend at teardown (removing the minted corpus file). The
+`e2e/forced-reset.spec.ts` journey runs ONLY when the legs armed —
+on a host whose backend was not started the daemonized-runserver way
+the legs fail soft and the spec skips visibly (the green-by-default
+`E2E_API_URL` philosophy). The main pair, the demo pair, and every
+throwaway stay OUTSIDE the corpus — their logins are unaffected.
 Bootstrap through the public API (idempotent — reuse what exists), then run
 the suite serially:
 

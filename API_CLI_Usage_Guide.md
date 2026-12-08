@@ -2,7 +2,19 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.75.0 (the P142 sprint is the passkey passwordless
+> **Version**: 3.76.0 (the P143 sprint is the TWO REGISTERED E2E
+JOURNEYS [posture-only — zero API changes; the API surface is
+UNCHANGED from 3.75.0: the same endpoints, the same typed-refusal
+families, the same envelope shapes; the sprint's observables are
+e2e-layer: the `e2e/passwordless.spec.ts` journey proves the 3.75.0
+passwordless begin + the assertion finish through the real browser
+ceremony (the CDP virtual authenticator), and the
+`e2e/forced-reset.spec.ts` journey proves the P141 escalation +
+cure through a corpus-equipped backend — the runner's
+`BREACH_EMAIL_CORPUS_FILE` restart arms the corpus for the
+dedicated pair alone; see the P143 Addendum at the tail for the
+curl-level reproduction of both journeys). Prior — the P142 sprint
+is the passkey passwordless
 login [the register's head] + the WebAuthn login-path gate repair
 [this session's live find]; the schema rung v1.2.35, constraint-only
 — core.webauthn_challenge.kind's CHECK admits 'passwordless']. The
@@ -3353,6 +3365,65 @@ login page renders the same escalation copy with its forgot-password
 link. The full contract lives in
 `tests/security/test_forced_reset_p141.py`.
 
+
+## P143 Addendum (2026-12-09) — the two registered e2e journeys (posture-only; NO API-surface change)
+
+The sprint's observables are e2e-layer: the API surface is UNCHANGED
+from 3.75.0 (the same endpoints, the same typed-refusal families, the
+same envelope shapes). The two new journeys and their curl-level
+reproduction:
+
+**The passwordless journey** (`e2e/passwordless.spec.ts` — the register's
+head, the CDP virtual-authenticator shape) — the 3.75.0 endpoints proven
+through the real browser ceremony. The curl skeleton (a headless
+ceremony needs a WebAuthn-capable client — the e2e layer's CDP virtual
+authenticator is that client):
+
+```bash
+# the password login first (the per-run pair):
+curl -s -X POST "$BASE/api/v1/auth/login/" -H "Content-Type: application/json"   -d '{"email": "e2e-…@ledgersg.sg", "password": "…"}'
+# 200 → then the settings passkey add (P142 Addendum's register pair),
+#       then the logout — then the passwordless ceremony itself:
+curl -s -X POST "$BASE/api/v1/auth/webauthn/passwordless/begin/" -H "Content-Type: application/json" -d '{"email": "e2e-…@ledgersg.sg"}'
+# 200 {"public_key": {…}} — the REAL allow-list (the browser's
+#      navigator.credentials.get answers against it; the finish below
+#      mints the JWT pair — the password was NEVER involved)
+curl -s -X POST "$BASE/api/v1/auth/webauthn/assertion/finish/" -H "Content-Type: application/json" -d '{"id": "…", "rawId": "…", …}'
+# 200 {"user": {…}, "tokens": {…}} — the P142 finish branch verbatim
+```
+
+**The forced-reset journey** (`e2e/forced-reset.spec.ts` — the
+P141-registered dedicated-pair + corpus-minted shape) — the corpus
+arming and the cure, curl-level (the runner does the arming for the
+e2e; an operator reproduces it the same way):
+
+```bash
+# the corpus arming (the runner's own legs): mint the dedicated pair,
+# write the ONE-line corpus (the sha256 of the email — the service's
+# own derivation), restart the backend with the knob, register:
+echo -n "e2e-fr-…@ledgersg.sg" | tr -d '\n' | tr '[:upper:]' '[:lower:]' | sha256sum | cut -d' ' -f1 > /tmp/ledgersg-e2e-breach-corpus.txt
+# then restart the backend with BREACH_EMAIL_CORPUS_FILE=/tmp/ledgersg-e2e-breach-corpus.txt
+# (the env overrides the .env's empty knob) and register the pair.
+
+# the FIRST login COMPLETES (the trio fires mid-login — the P141 doctrine):
+curl -s -X POST "$BASE/api/v1/auth/login/" -H "Content-Type: application/json"   -d '{"email": "e2e-fr-…@ledgersg.sg", "password": "…"}'
+# 200 {"user": {…}, "tokens": {…}} — AND the alert trio fired:
+#      the BREACH_ALERT audit row + breach_alerted_at +
+#      password_reset_required_at are stamped on the user
+
+# the SECOND login is refused with the typed escalation:
+curl -s -X POST "$BASE/api/v1/auth/login/" -H "Content-Type: application/json"   -d '{"email": "e2e-fr-…@ledgersg.sg", "password": "…"}'
+# 401 {"error": {"code": "password_reset_required", "message": "Your email address appeared in a known data breach and a password reset is required before you can sign in. …"}}
+
+# the cure (the P141 semantics): request → the email token (the console
+# backend's log channel) → the confirm with the new password:
+curl -s -X POST "$BASE/api/v1/auth/password-reset/" -H "Content-Type: application/json" -d '{"email": "e2e-fr-…@ledgersg.sg"}'
+# 200 (the always-calm shape); the token: the delivered email in the
+# dev server's log; then:
+curl -s -X POST "$BASE/api/v1/auth/password-reset/confirm/" -H "Content-Type: application/json"   -d '{"token": "…", "new_password": "P143-…x"}'
+# 200 → the flag cleared; the NEW-password login now completes; the
+#      old password is refused (the changed credential, not a bypassed flag)
+```
 
 ## P142 Addendum (2026-12-09) — the passkey passwordless login (the register's head)
 

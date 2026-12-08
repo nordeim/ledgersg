@@ -1,5 +1,124 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 296 / P143 — The Two Registered E2E Journeys (the passkey PASSWORDLESS e2e journey [the register's head] + the forced-reset e2e journey [the P141-registered dedicated-pair + corpus-minted shape at last executed]; posture-only, NO schema change, v1.2.35 holds, the census UNCHANGED at 39/129/34)
+
+**The environment (the RECOVERED-DATA rebuild — the session-288/294
+shape):** the PG data directory survived the recycle with BOTH
+databases at v1.2.35 (the honest census 39/129 on both, the demo
+substrate intact — the login 200 immediately after the §9
+housekeeping-dir repair, ZERO data loss). Redis 7.2.5, the backend
+venv, and node_modules were rebuilt from source as three parallel
+daemon legs (~20 min; the chromium-1208 re-pulled after the version
+resolve — the cached 1200 was one build stale, the §0 convention-8
+trap avoided). The standing baselines reproduced EXACTLY before any
+change: backend **2515** (92.49s) · vitest **1005/1005** · tsc 0 ·
+eslint 0/0 · ruff 0 · mypy ratchet 683/823 · the env sweep zero
+drift · mobile-nav **17/17 (the verdict #105: NO TailwindCSS v4
+bug)** · the translate probe PASS (mid-flight 7, sequential). The
+two 2026-12-08 audits' fix lists re-validated CLOSED at HEAD (the
+spot probes: F-01/F-03/F-04/F-08 + the Docker static gates 52 green
+— the displayed `RED='\033'` in every Bash read of the orchestrator
+was NOT re-investigated: the p110 byte pin holds the transport-safe
+truth, the §9 lesson's discipline).
+
+**The sprint selection:** the P142 plan's §4 register rows 1 + 5 —
+the two e2e-journey rows deliberately left registered: the
+passwordless e2e journey (the register's head — the
+virtual-authenticator shape) + the forced-reset e2e journey (the
+P141 register's own named shape: "a dedicated pair + a corpus-minted
+email + the backend restart" — the shared-pair corpus would flag
+every later spec's login, which is why it sat three sprints).
+
+**A — the passwordless e2e journey (`e2e/passwordless.spec.ts`):**
+the CDP virtual authenticator (the passkey.spec.ts options verbatim)
+carries the whole ceremony against the REAL backend verifier: the
+password login → the settings passkey add → the logout → **the
+passwordless ceremony proper** — the login page with ONLY the email
+filled (the password field NEVER touched, pinned by its own
+toHaveValue("") invariant), the "Use a passkey instead" alternate
+submit → the email-only begin → the browser's assertion against the
+allow-list → the finish's JWT pair → the honored-redirect landing →
+the P139 teardown doctrine (the password-re-auth'd passkey removal +
+the plain-login re-verify). **The sprint's live catch (a spec-shape
+bug, honestly labelled):** the first run asserted `/dashboard` after
+the ceremony — the passwordless login honors the same-app redirect
+param exactly as the plain and passkey logins do (the P16/FE-M1
+doctrine; the logout-from-settings journey carries ?redirect=/settings/,
+so the session lands BACK on the settings page — the passkey.spec.ts
+step-5 precedent my first draft missed). Fixed in the spec (the
+assertion + the teardown ride the settings landing); the CODE was
+always correct.
+
+**B — the forced-reset e2e journey (the runner legs +
+`e2e/forced-reset.spec.ts`):** the P141 register's named shape
+delivered in the e2e-full-runner: the DEDICATED second per-run pair
+(`e2e-fr-…@ledgersg.sg` — never the run pair: the shared-pair
+corpus would flag every later spec's login) + the corpus mint (ONE
+sha256 line, the service's own derivation,
+`/tmp/ledgersg-e2e-breach-corpus.txt`) + the corpus-equipped backend
+restart (the pkill/re-daemonize/re-poll cycle with
+`BREACH_EMAIL_CORPUS_FILE` injected through the env prefix —
+decouple reads os.environ first, verified live before the design) +
+the registration + the teardown's plain-backend RESTORE (removing the
+minted corpus file). Everything FAIL-SOFT: a host whose backend was
+not started the daemonized-runserver way exports no
+forced-reset env and the spec SKIPS visibly (the green-by-default
+philosophy — the sandbox skill's §9 row documents the skip shape).
+The restart also truncates the canonical `/tmp/backend.log` before
+the fresh daemon — the §7a OOM doctrine now rides the runner itself.
+The journey: the corpus-hit FIRST login COMPLETES (the P141 doctrine
+— the trio fires mid-login) → the SECOND login refused with the
+typed `password_reset_required` (the escalation copy verbatim, never
+the generic wrong-password mask, the Forgot-password link beside it)
+→ the CURE (the always-calm request → the log-channel token → the
+confirm with the new password) → the new-password login completes →
+the old password refused — the P141 semantics proven end-to-end
+through the REAL corpus screen. **The second live catch:** tsc
+rejected the spec's first draft (`string | undefined` into
+`fill()`) — fixed through the creds.ts seam (the P99 pattern's own
+`forcedResetEmail()`/`forcedResetPassword()` throwing helpers, the
+type-narrowed body), the standalone armed re-run green after the
+refactor.
+
+**The verification matrix (all green):** backend **2515 ×2**
+(66.28s + 85.48s — UNCHANGED, the posture-only proof; the corpus
+gate 4/4 green inside both rounds) · vitest **1005/1005** (174.71s)
+· e2e:full **85/85 ×2** (5.8m + 5.5m, both first-run clean; the
+runner's forced-reset legs armed + restored cleanly in both — "the
+plain backend restored (corpus off, the minted corpus file
+removed)") · tsc 0 · eslint 0/0 · ruff 0 tree-wide · mypy **683 =
+683 ZERO growth** · rls_smoke **13/13 as ledgersg_app** · the Docker
+static gates (52 re-run green) · the doc-truth gates · the env
+sweep zero drift (no new knobs) · mobile-nav **17/17 (the verdict
+#105)** · the translate probe PASS · the screenshots **1472-1480,
+all pixel-verified** (the canonical 8 + the sprint's own surface:
+1480 the login page's forced-reset escalation copy — the demo user
+flagged for the shot and restored after, the P141 1448 precedent).
+
+**The docs batch:** the P143 plan
+(`docs/REMEDIATION_PLAN_2026-12-09_P143.md` — the §0 validation
+ledger + the §4 register) + the CHANGELOG P143 row + the corpus
+surfaces (the manifest bumped FIRST: 2515 / 1005 / **85** / badge
+**3605**; the README badge/intro/E2E row; the CLAUDE Frontend row;
+the PAD Test Coverage row; the DEPLOYMENT preamble + §7 + the
+e2e-runner's forced-reset-legs documentation) + the API guide
+**3.76.0** (the version head's posture-only note + the P143
+Addendum: both journeys' curl-level reproduction) + both posters (the
+P143 comment row + the numbers; the qw4 sprint count 127 → 128) +
+the sandbox skill §8 numbers + the session-296 recovered-data note +
+the runner's §9 skip row + the AGENTS/CLAUDE heads (CLAUDE 2.139.0) +
+the `.env.example` re-verified (the sweep zero drift — no new knobs;
+the sprint rode the existing corpus knob).
+
+**The forward register (P144 candidates):** audit 1's F-05 deeper
+half (the read-only-transaction doctrine for the PDF route —
+architectural; P134 closed the executable timeouts half) · audit 1's
+I-03 cash-discount half (the product decision + the schema rung) ·
+the H-01 live half (the standing no-daemon/no-credentials constraint)
+· the long-term register (the live Docker build proof, the IRAS API
+filing).
+
+
 ## 2026-12-09 — Session 294 / P142 — The Passkey Passwordless Login (the register's head) + the WebAuthn Login-Path Gate Repair (this session's live find) + the Orchestrator Colour-Constant Byte Pin (the display-mangling trap's closure; the schema rung v1.2.35 constraint-only, the census UNCHANGED at 39/129/34)
 
 **The environment (the RECOVERED-DATA rebuild — the session-288 shape):**

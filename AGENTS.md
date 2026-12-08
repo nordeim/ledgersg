@@ -2,9 +2,44 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-09 — P142 remediated; see the sprint-patterns
+Current Status (2026-12-09 — P143 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P142 was THE PASSKEY PASSWORDLESS LOGIN +
+table for the live numbers. P143 was THE TWO REGISTERED E2E JOURNEYS
+[the P142 plan's §4 register rows 1 + 5, posture-only — NO schema
+change, v1.2.35 holds, the census UNCHANGED at 39/129/34: THE PASSKEY
+PASSWORDLESS E2E JOURNEY — the register's head, the
+virtual-authenticator shape: the CDP virtual authenticator carries the
+whole ceremony through the real UI — the password login, the settings
+passkey add, the logout, then the email-ONLY "Use a passkey instead"
+alternate submit (the password field NEVER touched — the possession
+proof is the only factor) → the email-only begin → the browser's
+assertion against the allow-list → the finish's JWT pair → the
+honored-redirect landing (the P16/FE-M1 doctrine: the
+logout-from-settings journey carries ?redirect=/settings/ and the
+passwordless login honors it exactly as the plain and passkey logins
+do) → the P139 teardown doctrine's password-re-auth'd passkey removal
++ the plain-login re-verify (every later spec's login stays
+single-factor) + THE FORCED-RESET E2E JOURNEY — the P141-registered
+dedicated-pair + corpus-minted shape at last executed: the
+e2e-full-runner's forced-reset legs mint a DEDICATED second per-run
+pair (e2e-fr-…@ledgersg.sg) whose email is the breach corpus's single
+sha256 line (/tmp/ledgersg-e2e-breach-corpus.txt), restart the
+daemonized backend corpus-equipped (BREACH_EMAIL_CORPUS_FILE — the
+env overrides the .env's empty knob), register the pair, and RESTORE
+the plain corpus-off backend at teardown (removing the minted corpus
+file; a host whose backend was not started the daemonized-runserver
+way fails SOFT — the spec skips visibly); the journey: the corpus-hit
+FIRST login COMPLETES (the P141 doctrine — the trio fires mid-login)
+→ the SECOND login refused with the typed password_reset_required
+(escalation copy verbatim, never the generic wrong-password mask) →
+the forgot-password cure (the log-channel token → the confirm) → the
+new-password login completes → the old password refused (the P141
+semantics proven end-to-end through the REAL corpus screen); the
+runner's restart also truncates /tmp/backend.log before the fresh
+daemon (the §7a OOM doctrine now rides the runner itself); backend
+2515 + web 1005 UNCHANGED (the posture-only proof — zero
+production-code changes), e2e 83 → 85 (15 always + 70 backend-gated)].
+P142 was THE PASSKEY PASSWORDLESS LOGIN +
 THE WEBAUTHN LOGIN-PATH GATE REPAIR + THE ORCHESTRATOR COLOUR-CONSTANT
 BYTE PIN [the register's head + this session's own live find + the
 display-mangling trap's structural closure, riding the schema rung

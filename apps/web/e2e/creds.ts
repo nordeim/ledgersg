@@ -45,3 +45,36 @@ export function runPassword(env: NodeJS.ProcessEnv = process.env): string {
   }
   return password;
 }
+
+/**
+ * P143 — the forced-reset dedicated pair's seam (the runner's corpus
+ * legs mint it; the same contract as the run pair above: a missing pair
+ * is a VISIBLE error, never a silent undefined — the spec's skip is
+ * driven by the same env presence, this seam narrows the type for the
+ * journey body).
+ */
+export function forcedResetEmail(env: NodeJS.ProcessEnv = process.env): string {
+  const email = env.E2E_FORCED_RESET_EMAIL;
+  if (!email) {
+    throw new Error(
+      "E2E_FORCED_RESET_EMAIL is not set — the forced-reset journey " +
+        "requires the runner's dedicated corpus pair (the runner arms " +
+        "the corpus-equipped backend before the suite; run via npm run " +
+        "test:e2e:full)."
+    );
+  }
+  return email;
+}
+
+export function forcedResetPassword(env: NodeJS.ProcessEnv = process.env): string {
+  const password = env.E2E_FORCED_RESET_PASSWORD;
+  if (!password) {
+    throw new Error(
+      "E2E_FORCED_RESET_PASSWORD is not set — the forced-reset journey " +
+        "requires the runner's dedicated corpus pair (the runner arms " +
+        "the corpus-equipped backend before the suite; run via npm run " +
+        "test:e2e:full)."
+    );
+  }
+  return password;
+}

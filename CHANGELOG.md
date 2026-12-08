@@ -6,6 +6,62 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P143] — 2026-12-09 — The Two Registered E2E Journeys (the passkey passwordless e2e journey — the register's head + the forced-reset e2e journey — the P141-registered dedicated-pair + corpus-minted shape; posture-only, NO schema change, v1.2.35 holds, the census UNCHANGED at 39/129/34)
+
+The P142 plan's §4 register rows 1 + 5, both executed: the two e2e
+journeys over ALREADY-LIVE surfaces (the P142 passwordless backend +
+web legs; the P141 escalation + cure). Backend 2515 UNCHANGED, web
+1005 UNCHANGED (the posture-only proof — zero production-code
+changes); e2e 83 → **85** (+2):
+
+- **A. The passwordless e2e journey** (`e2e/passwordless.spec.ts` —
+  the register's head, the virtual-authenticator shape): the CDP
+  virtual authenticator (the passkey.spec.ts options verbatim)
+  carries the whole ceremony against the REAL backend verifier —
+  the password login, the settings page's passkey add, the logout,
+  then **the passwordless ceremony proper**: the login page with
+  ONLY the email filled (the password field never touched — the
+  possession proof is the only factor), the "Use a passkey
+  instead" alternate submit → the email-only begin → the browser's
+  assertion against the begin's allow-list → the finish's JWT pair
+  → the honored-redirect landing (the P16/FE-M1 doctrine — the
+  logout-from-settings journey carries ?redirect=/settings/ and
+  the passwordless login honors it exactly as the plain and
+  passkey logins do), then the P139 teardown doctrine (the
+  password-re-auth'd passkey removal + the plain-login re-verify —
+  every later spec's login stays single-factor).
+- **B. The forced-reset e2e journey** (the P141 register's named
+  shape at last executed — the dedicated pair + the corpus mint +
+  the corpus-equipped backend restart): the e2e-full-runner's
+  forced-reset legs mint a DEDICATED second per-run pair
+  (`e2e-fr-…@ledgersg.sg`) whose email is the breach corpus's
+  single sha256 line (`/tmp/ledgersg-e2e-breach-corpus.txt`),
+  restart the daemonized backend with `BREACH_EMAIL_CORPUS_FILE`
+  pointed at it (the env overrides the .env's empty knob —
+  decouple reads os.environ first, verified live), register the
+  pair, and RESTORE the plain corpus-off backend at teardown
+  (removing the minted corpus file); a host whose backend was not
+  started the daemonized-runserver way fails SOFT — no
+  forced-reset env exported, the spec skips visibly (the
+  green-by-default E2E_API_URL philosophy). The journey
+  (`e2e/forced-reset.spec.ts`): the corpus-hit FIRST login
+  COMPLETES (the P141 doctrine — the trio fires mid-login) → the
+  SECOND login is refused with the typed `password_reset_required`
+  (the escalation copy rendered verbatim, never masked as the
+  generic wrong-password, the Forgot-password link beside it) →
+  the CURE (the always-calm request → the log-channel token → the
+  confirm with the new password) → the new-password login
+  COMPLETES → the old password refused (the P141 semantics proven
+  end-to-end through the real corpus screen, not a mocked refusal).
+- **The runner-level detail**: the restart truncates the canonical
+  `/tmp/backend.log` before the fresh daemon starts (the §7a OOM
+  doctrine now rides the runner itself — every e2e:full run starts
+  with a fresh backend log).
+
+Plan: `docs/REMEDIATION_PLAN_2026-12-09_P143.md` · session log:
+`docs/session_296.md` · the corpus manifest:
+`scripts/status_manifest.json` (2515 / 1005 / 85 / badge **3605**).
+
 ## [P142] — 2026-12-09 — The Passkey Passwordless Login (the register's head) + the WebAuthn Login-Path Gate Repair (this session's live find) + the Orchestrator Colour-Constant Byte Pin (the display-mangling trap's closure; the schema rung v1.2.35, constraint-only, the census UNCHANGED at 39/129/34)
 
 The register's head: the email-identified, password-free ceremony —
