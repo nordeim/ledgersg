@@ -256,8 +256,8 @@ class TestSchemaP109:
         # rung — audit 1's F-05 executable half).
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
-        assert header and header.group(1) == "1.2.30", (
-            "the header must carry the changelog's latest version (v1.2.30)"
+        assert header and header.group(1) == "1.2.31", (
+            "the header must carry the changelog's latest version (v1.2.31)"
         )
 
     def test_the_changelog_carries_the_v1217_row(self):
@@ -323,13 +323,13 @@ class TestSchemaP109:
             re.findall(rf"^CREATE TABLE (?:IF NOT EXISTS )?({schema_alt})\.", schema, re.M)
         )
         views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", schema))
-        assert tables + views == 35, "no table/view added by the P109 batch"
+        assert tables + views == 37, "no table/view added by the P109 batch"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
                 "IN ('core','coa','gst','journal','invoicing','banking','audit')"
             )
-            assert cursor.fetchone()[0] == 117, "117 policies — no policy change"
+            assert cursor.fetchone()[0] == 123, "117 policies — no policy change"
 
     def test_the_idempotent_block_ships_the_upgrade_path(self):
         sql = _schema_sql()

@@ -431,3 +431,130 @@ def check_ap_encryption_key(
             )
         ]
     return []
+
+
+# P136/H-02 — the MFA-secret envelope's boot gate (the E097 mirror):
+# ledgersg.E098. The TOTP device rows hold Fernet-sealed secrets; a
+# deployment holding sealed rows with a missing/invalid/drifted
+# MFA_ENCRYPTION_KEY would pass boot and fail confusingly at the first
+# login with a second factor. The three refusal shapes: (1) an invalid
+# key when set; (2) sealed rows with no key; (3) rotation drift (rows
+# un-sealable under the pair). No sealed rows + no key is CLEAN (MFA
+# unused — the platform runs; ``seal`` still fails closed at use). An
+# unreachable/uninitialized database returns no finding (the E096
+# conservative precedent).
+@checks.register("database")  # type: ignore[unused-ignore]
+def check_mfa_encryption_key(
+    app_configs: object, **kwargs: object  # noqa: ARG001 — the checks contract
+) -> list[checks.Error]:
+    """Refuse to boot into a broken MFA-secret envelope posture."""
+    from django.conf import settings as dj_settings
+    from django.db import connection
+
+    _key: object = kwargs.pop("_key", None)
+    if _key is None:
+        _key = getattr(dj_settings, "MFA_ENCRYPTION_KEY", "") or ""
+    _previous: object = kwargs.pop("_previous", None)
+    if _previous is None:
+        _previous = getattr(dj_settings, "MFA_ENCRYPTION_KEY_PREVIOUS", "") or ""
+    # the kwargs contract (the tests' injection seam)
+    assert isinstance(_key, str) and isinstance(_previous, str)
+
+    def _error(msg: str, hint: str = "") -> checks.Error:
+        return checks.Error(msg, id="ledgersg.E098", hint=hint or None)
+
+    # (1) the key must be a valid Fernet key when set
+    if _key:
+        from cryptography.fernet import Fernet
+
+        try:
+            primary = Fernet(_key.encode())
+        except (ValueError, TypeError):
+            return [
+                _error(
+                    "MFA_ENCRYPTION_KEY is set but is not a valid Fernet "
+                    "key — every TOTP secret seal/unseal would fail at use "
+                    "(generate one with `python -c \"from "
+                    "cryptography.fernet import Fernet; "
+                    "print(Fernet.generate_key().decode())\"`).",
+                    "The rotation runbook is docs/DEPLOYMENT.md §12.9.",
+                )
+            ]
+    else:
+        primary = None
+
+    # the census: the sealed TOTP device rows
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT secret FROM core.totp_device "
+                "WHERE secret LIKE 'enc:%'"
+            )
+            sealed = [row[0] for row in cursor.fetchall()]
+    except Exception:  # noqa: BLE001 — the E096 conservative precedent: an unreachable/uninitialized DB returns no finding (the app's own connection fails the boot there)
+        return []
+
+    if not sealed:
+        return []
+
+    # (2) sealed rows with no key: the deployment holds MFA devices it
+    # cannot unseal
+    if not _key:
+        return [
+            _error(
+                f"The database holds {len(sealed)} TOTP device(s) with "
+                "sealed secrets (core.totp_device) but MFA_ENCRYPTION_KEY "
+                "is empty — every second-factor login would fail with the "
+                "typed envelope error (the secret cannot be unsealed "
+                "without the key).",
+                "Set MFA_ENCRYPTION_KEY to the envelope key that sealed "
+                "the devices (the rotation runbook: DEPLOYMENT §12.9).",
+            )
+        ]
+
+    # (3) the rotation-drift probe: every sealed row must decrypt under
+    # the primary or the previous key
+    from cryptography.fernet import InvalidToken
+
+    previous = None
+    if _previous:
+        try:
+            from cryptography.fernet import Fernet as _Fernet
+
+            previous = _Fernet(_previous.encode())
+        except (ValueError, TypeError):
+            return [
+                _error(
+                    "MFA_ENCRYPTION_KEY_PREVIOUS is set but is not a valid "
+                    "Fernet key — the decrypt-only rotation window is "
+                    "misconfigured (unset it if there is no rotation in "
+                    "flight)."
+                )
+            ]
+    undecryptable = 0
+    for stored in sealed:
+        token = stored[len("enc:") :].encode()
+        for fernet in (primary, previous):
+            if fernet is None:
+                continue
+            try:
+                fernet.decrypt(token)
+                break
+            except InvalidToken:
+                continue
+        else:
+            undecryptable += 1
+    if undecryptable:
+        return [
+            _error(
+                f"{undecryptable} sealed TOTP secret(s) cannot be "
+                "decrypted by MFA_ENCRYPTION_KEY (or "
+                "MFA_ENCRYPTION_KEY_PREVIOUS, if set) — an incomplete "
+                "rotation: the drift surfaces here, at boot, instead of "
+                "at the first second-factor login.",
+                "Complete the rotation (the devices re-seal at "
+                "re-enrollment) or restore the key that sealed them — "
+                "the runbook is docs/DEPLOYMENT.md §12.9.",
+            )
+        ]
+    return []

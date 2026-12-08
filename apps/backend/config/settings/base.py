@@ -40,6 +40,13 @@ SECRET_KEY = config("SECRET_KEY")
 # §12.6; the boot gate: ledgersg.E097 (production.py).
 AP_ENCRYPTION_KEY = config("AP_ENCRYPTION_KEY", default="")
 AP_ENCRYPTION_KEY_PREVIOUS = config("AP_ENCRYPTION_KEY_PREVIOUS", default="")
+# P136/H-02: the MFA-secret envelope (the P97 doctrine applied to the
+# TOTP secret): MFA_ENCRYPTION_KEY seals core.totp_device.secret at
+# write; MFA_ENCRYPTION_KEY_PREVIOUS is the same decrypt-only rotation
+# window. The dev/testing profiles set labelled throwaways; the boot
+# gate is ledgersg.E098 (production.py) + the runbook DEPLOYMENT §12.9.
+MFA_ENCRYPTION_KEY = config("MFA_ENCRYPTION_KEY", default="")
+MFA_ENCRYPTION_KEY_PREVIOUS = config("MFA_ENCRYPTION_KEY_PREVIOUS", default="")
 AP_URL_ALLOWLIST = config(
     "AP_URL_ALLOWLIST",
     default="api.storecove.com,api-sandbox.storecove.com",

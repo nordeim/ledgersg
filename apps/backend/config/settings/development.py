@@ -29,6 +29,9 @@ SECRET_KEY = "django-insecure-development-only-throwaway-key-0000000001"  # noqa
 # P97/A15: the AP-secret envelope key (a labelled throwaway for the dev
 # profile — production takes it from the environment).
 AP_ENCRYPTION_KEY = "ZGV2LW9ubHktdGhyb3dhd2F5LWFwLWtleS0wMDAwMDA="  # noqa: S105 — the intentional dev-only throwaway, documented
+# P136/H-02: the MFA-secret envelope key (a labelled throwaway for the
+# dev profile — production takes it from the environment).
+MFA_ENCRYPTION_KEY = "ZGV2LW9ubHktdGhyb3dhd2F5LW1mYS1rZXktMDAwMDA="  # noqa: S105 — the intentional dev-only throwaway, documented
 
 # =============================================================================
 # ALLOWED HOSTS

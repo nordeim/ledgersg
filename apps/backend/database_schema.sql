@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.30                                                      ║
+-- ║   Version:    1.2.31                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1717,7 +1717,11 @@ CREATE TABLE audit.event_log (
             -- P131/M-03 (v1.2.27): the period-lock override evidence
             -- word — the dedicated action the §11f override-evidence
             -- trigger emits through audit.append_event (additive).
-            'PERIOD_LOCK_OVERRIDE'
+            'PERIOD_LOCK_OVERRIDE',
+            -- P136/H-02 (v1.2.31): the MFA vocabulary — the TOTP
+            -- lifecycle words on the auth shape (the P101 precedent,
+            -- additive).
+            'MFA_ENABLED', 'MFA_DISABLED'
         )),
     entity_schema       VARCHAR(30) NOT NULL,              -- 'invoicing', 'journal', 'gst', etc.
     entity_table        VARCHAR(50) NOT NULL,              -- 'document', 'entry', 'return', etc.
@@ -2601,6 +2605,19 @@ BEGIN
                          'email_verification_token') THEN
         v_old_data := v_old_data - 'token_hash';
         v_new_data := v_new_data - 'token_hash';
+    END IF;
+
+    -- P136/H-02: the MFA redaction — the same doctrine for the TOTP
+    -- artifacts: the sealed secret + the recovery code_hash never land
+    -- in the immutable trail (the activation/consumption FACTS ride
+    -- changed_fields, computed on the FULL rows above).
+    IF TG_TABLE_NAME = 'totp_device' THEN
+        v_old_data := v_old_data - 'secret';
+        v_new_data := v_new_data - 'secret';
+    END IF;
+    IF TG_TABLE_NAME = 'totp_recovery_code' THEN
+        v_old_data := v_old_data - 'code_hash';
+        v_new_data := v_new_data - 'code_hash';
     END IF;
 
     -- Insert audit record
@@ -5216,8 +5233,8 @@ BEGIN
             RAISE EXCEPTION 'audit append: the auth shape requires the acting user'
                 USING ERRCODE = '42501';
         END IF;
-        IF p_action NOT IN ('LOGIN', 'LOGOUT', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED') THEN
-            RAISE EXCEPTION 'audit append: the core.app_user shape is the auth-shape vocabulary only (LOGIN/LOGOUT/PASSWORD_RESET/EMAIL_VERIFIED/ACCOUNT_LOCKED/ACCOUNT_UNLOCKED)'
+        IF p_action NOT IN ('LOGIN', 'LOGOUT', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED', 'MFA_ENABLED', 'MFA_DISABLED') THEN
+            RAISE EXCEPTION 'audit append: the core.app_user shape is the auth-shape vocabulary only (LOGIN/LOGOUT/PASSWORD_RESET/EMAIL_VERIFIED/ACCOUNT_LOCKED/ACCOUNT_UNLOCKED/MFA_ENABLED/MFA_DISABLED)'
                 USING ERRCODE = '42501';
         END IF;
         IF p_entity_id IS DISTINCT FROM p_user_id THEN
@@ -5881,7 +5898,8 @@ ALTER TABLE audit.event_log
         'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE',
         'PEPPOL_ACK',
         'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED',
-        'PERIOD_LOCK_OVERRIDE'
+        'PERIOD_LOCK_OVERRIDE',
+        'MFA_ENABLED', 'MFA_DISABLED'
     ));
 
 -- ============================================================================
@@ -6128,7 +6146,8 @@ CREATE POLICY rls_delete_pdpa_breach_log ON core.pdpa_breach_log
 -- payload unredacted by design).
 --
 -- THE LADDER'S CLOSE — the deliberate exclusions (the final design
--- posture, 30 of 34 domain tables covered):
+-- posture, 32 of 36 domain tables covered after the P136 MFA rung —
+-- the two new security-artifact tables carry their trigger by class):
 --   audit.event_log       — the trail itself; auditing the trail would recurse
 --   core.currency         — CHAR(3) PK, the static ISO-4217 catalogue (rare admin mutations)
 --   coa.account_type      — SMALLINT PK, the static reference catalogue (seed data)
@@ -6136,7 +6155,8 @@ CREATE POLICY rls_delete_pdpa_breach_log ON core.pdpa_breach_log
 -- Their mutations are rare admin operations covered by the app-emit
 -- layer; the non-UUID PK shapes would churn the immutable trail's
 -- entity_id UUID NOT NULL invariant for one static catalogue each.
--- The register is CLOSED, not parked.
+-- The register is CLOSED, not parked (new security-artifact tables
+-- join their class's trigger + redaction by doctrine — P136).
 
 -- The CREATE OR REPLACE above re-creates the shared writer for the
 -- P133 token_hash redaction: the §17g search_path PIN rides with it
@@ -6241,8 +6261,165 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ──────────────────────────────────────────────
 
 -- ============================================================================
+-- §P136  THE MFA/TOTP CORE (v1.2.31 — audit 2's H-02's first leg, 2026-12-08)
+-- ============================================================================
+-- The independent audit (report 2, H-02, High): "Single-factor
+-- authentication only … No TOTP/WebAuthn/passkey … one phished
+-- password yields full filing/payment/export control; weakens the PDPA
+-- s24 reasonable-protection story for privileged roles." The fix list's
+-- FIRST leg — opt-in TOTP — lands its data layer here: the
+-- one-device-per-user capability (the Fernet-sealed secret under
+-- MFA_ENCRYPTION_KEY — the E098 boot gate guards the envelope; the
+-- pending/confirmed lifecycle; the anti-replay timestep counter; the
+-- device-scoped 5x/15-min lockout) + the 8-row single-use
+-- recovery-code set (sha256 hashes only — the raw codes are shown ONCE
+-- at activation; the P101 hash-only doctrine).
+--
+-- Both tables are the P133 token-artifact class: the audit trigger
+-- rides each (the covered census 30 -> 32) + the shared writer's
+-- redaction (the sealed secret + the code_hash never ride the
+-- immutable trail — the blocks above). The action vocabulary gains
+-- MFA_ENABLED / MFA_DISABLED (the auth shape on core.app_user — the
+-- P101 precedent; the CHECK + the append_event gate + the re-add
+-- ladder blocks above). Domain census: 35 -> 37 objects / 117 -> 123
+-- policies.
+
+CREATE TABLE IF NOT EXISTS core.totp_device (
+    id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id            UUID NOT NULL REFERENCES core.app_user(id) ON DELETE CASCADE,
+    secret             TEXT NOT NULL,                  -- the Fernet envelope (enc:<token>) — never plaintext
+    confirmed_at       TIMESTAMPTZ,                    -- NULL = a pending enrollment
+    revoked_at         TIMESTAMPTZ,                    -- the deactivation stamp (the residue doctrine)
+    last_used_at       TIMESTAMPTZ,                    -- the last successful verify
+    last_used_counter  BIGINT,                         -- the anti-replay timestep pin (RFC-6238 counter)
+    failed_attempts    INTEGER NOT NULL DEFAULT 0,     -- consecutive wrong codes
+    locked_until       TIMESTAMPTZ,                    -- the device lockout (5 wrong codes / 15 min)
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- one LIVE device per user (pending or confirmed); a fresh enrollment
+-- revokes the PENDING predecessor at the service seam, the index
+-- backstops the race; an ENABLED device is never silently replaced
+-- (deactivate first — the typed refusal)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_totp_device_live
+    ON core.totp_device(user_id)
+    WHERE revoked_at IS NULL;
+
+COMMENT ON TABLE core.totp_device
+    IS 'TOTP device capability rows (P136/H-02): the Fernet-sealed secret, the pending/confirmed lifecycle, the anti-replay timestep counter, the device-scoped 5x/15-min lockout — one live device per user; the secret is sealed under MFA_ENCRYPTION_KEY (the ledgersg.E098 boot gate guards the envelope).';
+
+CREATE TABLE IF NOT EXISTS core.totp_recovery_code (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    device_id    UUID NOT NULL REFERENCES core.totp_device(id) ON DELETE CASCADE,
+    user_id      UUID NOT NULL REFERENCES core.app_user(id) ON DELETE CASCADE,
+    code_hash    CHAR(64) NOT NULL UNIQUE,             -- sha256 hex of the single-use code (never the raw code)
+    used_at      TIMESTAMPTZ,                          -- the single-use stamp
+    revoked_at   TIMESTAMPTZ,                           -- died with the device (the deactivation kills the set)
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+COMMENT ON TABLE core.totp_recovery_code
+    IS 'TOTP recovery codes (P136/H-02): the 8 single-use rows minted at activation — sha256 hashes only (the raw codes are shown ONCE in the confirm response); consumed in the login code field as the TOTP fallback; the set dies with the device.';
+
+-- §17-pattern RLS: enable + force (idempotent)
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'core' AND c.relname = 'totp_device'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE core.totp_device ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE core.totp_device FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§20: RLS enabled on core.totp_device';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_totp_device ON core.totp_device;
+DROP POLICY IF EXISTS rls_insert_totp_device ON core.totp_device;
+DROP POLICY IF EXISTS rls_update_totp_device ON core.totp_device;
+
+CREATE POLICY rls_select_totp_device ON core.totp_device
+    FOR SELECT USING (
+        core.current_org_id() IS NULL               -- the auth-namespace claim read (the pre-auth login path)
+        OR core.current_user_id() = user_id        -- the owner's own row
+    );
+CREATE POLICY rls_insert_totp_device ON core.totp_device
+    FOR INSERT WITH CHECK (core.current_org_id() IS NULL);
+CREATE POLICY rls_update_totp_device ON core.totp_device
+    FOR UPDATE USING (core.current_org_id() IS NULL);
+-- no DELETE policy — the residue doctrine (records, not rows, are the lifecycle)
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'core' AND c.relname = 'totp_recovery_code'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE core.totp_recovery_code ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE core.totp_recovery_code FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§20: RLS enabled on core.totp_recovery_code';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_totp_recovery_code ON core.totp_recovery_code;
+DROP POLICY IF EXISTS rls_insert_totp_recovery_code ON core.totp_recovery_code;
+DROP POLICY IF EXISTS rls_update_totp_recovery_code ON core.totp_recovery_code;
+
+CREATE POLICY rls_select_totp_recovery_code ON core.totp_recovery_code
+    FOR SELECT USING (
+        core.current_org_id() IS NULL               -- the auth-namespace claim read (the pre-auth login fallback)
+        OR core.current_user_id() = user_id        -- the owner's own rows
+    );
+CREATE POLICY rls_insert_totp_recovery_code ON core.totp_recovery_code
+    FOR INSERT WITH CHECK (core.current_org_id() IS NULL);
+CREATE POLICY rls_update_totp_recovery_code ON core.totp_recovery_code
+    FOR UPDATE USING (core.current_org_id() IS NULL);
+-- no DELETE policy — the residue doctrine
+
+-- The token-artifact class triggers (the P133 doctrine: a security
+-- artifact's lifecycle lands the DB trail; the shared writer's
+-- redaction carries the sealed secret + the code_hash)
+DROP TRIGGER IF EXISTS trg_audit_totp_device ON core.totp_device;
+CREATE TRIGGER trg_audit_totp_device
+    AFTER INSERT OR UPDATE OR DELETE ON core.totp_device
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+DROP TRIGGER IF EXISTS trg_audit_totp_recovery_code ON core.totp_recovery_code;
+CREATE TRIGGER trg_audit_totp_recovery_code
+    AFTER INSERT OR UPDATE OR DELETE ON core.totp_recovery_code
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.31 (2026-12-08) — the P136 MFA/TOTP core (audit 2's H-02's
+-- first leg: opt-in TOTP)
+-- ---------------------------------------------------------------------------
+-- "Single-factor authentication only … No TOTP/WebAuthn/passkey, no
+-- step-up for filing/payments/exports/role grants, no breach-corpus
+-- screening … one phished password yields full filing/payment/export
+-- control." The fix list's first leg — opt-in TOTP — lands the data
+-- layer: core.totp_device (the Fernet-sealed secret under
+-- MFA_ENCRYPTION_KEY, the one-live-device-per-user partial index, the
+-- anti-replay timestep counter, the device-scoped 5x/15-min lockout)
+-- + core.totp_recovery_code (the 8 single-use sha256 rows, the raw
+-- codes shown ONCE at activation) — both in the P133 token-artifact
+-- class (the audit trigger + the redaction ride each: the covered
+-- census 30 -> 32) + the action vocabulary's MFA_ENABLED/MFA_DISABLED.
+-- The first new TABLES since v1.2.10: the domain census 35 -> 37
+-- objects / 117 -> 123 policies. The gates:
+-- tests/security/test_mfa_totp_p136.py. The WebAuthn + step-up +
+-- breach-corpus legs ride the second sprint (the audit's own "1-2
+-- sprints" roadmap — the plan's §4 register).
 
 -- v1.2.30 (2026-12-08) — the P134 app-role DB timeouts (audit 1's
 -- F-05, the executable half — the request-transaction guardrails)

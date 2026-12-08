@@ -118,10 +118,14 @@ class TestTheSchemaCensusP133:
         )
 
     def test_the_live_db_census_is_30_of_34(self):
-        """THE LADDER'S CLOSE: 30 of the 34 domain tables carry the
-        audit trigger; the four exclusions are the named design
-        posture (live DB census — the audit's own `grep -c` metric,
-        re-settled)."""
+        """THE LADDER'S CLOSE: 30 of the 34 domain tables carried the
+        audit trigger at v1.2.29/30 (the four exclusions are the named
+        design posture — live DB census, the audit's own `grep -c`
+        metric, re-settled).
+
+        P136 in-step pin update: the census is 32 of 36 (the MFA rung
+        v1.2.31's two security-artifact tables join their class's
+        trigger — the ladder doctrine; the four exclusions stand)."""
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -138,8 +142,8 @@ class TestTheSchemaCensusP133:
                 """
             )
             covered = cursor.fetchone()[0]
-        assert covered == 30, (
-            f"the closed ladder — 30 covered tables expected, got {covered}"
+        assert covered == 32, (
+            f"the closed ladder + the MFA rung — 32 covered tables expected, got {covered}"
         )
 
     def test_the_log_change_redacts_the_token_hash(self):
@@ -159,8 +163,9 @@ class TestTheSchemaCensusP133:
         deliberate exclusions — the design call the P132 §4 register
         registered forward is now a documented decision, not a gap."""
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "30 of 34" in text, (
-            "the closed-ladder census comment (30 of 34) is missing"
+        assert "32 of 36" in text, (
+            "the closed-ladder census comment (32 of 36, the P136-updated "
+            "posture) is missing"
         )
         for exclusion in THE_EXCLUSIONS:
             assert exclusion in text, (

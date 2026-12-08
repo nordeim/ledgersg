@@ -2,6 +2,8 @@
 Authentication serializers for LedgerSG.
 """
 
+from typing import Any
+
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from rest_framework import serializers
@@ -30,9 +32,31 @@ class RegisterSerializer(serializers.Serializer):
 
 
 class LoginSerializer(serializers.Serializer):
-    """Serializer for user login."""
+    """Serializer for user login.
+
+    P136/H-02: the optional ``totp_code`` — the second factor. A user
+    with a confirmed TOTP device MUST carry it (the typed
+    ``mfa_required`` refusal); every other user ignores it entirely
+    (the opt-in zero-regression contract).
+    """
 
     email = serializers.EmailField()
+    password = serializers.CharField(write_only=True)
+    totp_code = serializers.CharField(
+        required=False, allow_null=True, write_only=True, trim_whitespace=True
+    )
+
+
+class MFAConfirmSerializer(serializers.Serializer[dict[str, Any]]):
+    """P136/H-02 — the enrollment-activation code."""
+
+    code = serializers.CharField(write_only=True, trim_whitespace=True)
+
+
+class MFADeactivateSerializer(serializers.Serializer[dict[str, Any]]):
+    """P136/H-02 — the password re-auth for the deactivation (a stolen
+    access token alone cannot strip the factor)."""
+
     password = serializers.CharField(write_only=True)
 
 

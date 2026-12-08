@@ -284,7 +284,8 @@ class TestTheSchemaShipsTheBandsP131:
         # rung — audit 1's F-05 executable half).
         # redaction).
         header = re.search(r"Version:\s+([\d.]+)", SCHEMA.read_text(encoding="utf-8"))
-        assert header and header.group(1) == "1.2.30", (
+        # P136 in-step: v1.2.30 -> v1.2.31 (the MFA/TOTP core rung).
+        assert header and header.group(1) == "1.2.31", (
             "the header must carry the changelog's latest version (v1.2.30 — "
             "the P133 audit-coverage transient security-artifact rung)"
         )
@@ -321,7 +322,14 @@ class TestTheSchemaShipsTheBandsP131:
         """The P131 batch is seed DML: no table, view, or policy changes
         (the P108 counting doctrine — the rung is DML-only; the CHECK
         re-ADD / function CREATE / whitelist additions are the M-03 leg's
-        non-table objects)."""
+        non-table objects).
+
+        P136 in-step pin update: the domain census moved 35 -> 37
+        objects / 117 -> 123 policies (core.totp_device +
+        core.totp_recovery_code, the MFA rung v1.2.31) — the pin now
+        asserts the CURRENT tree (the P131-era 35/117 held through
+        v1.2.30; the MFA tables are the first new tables since
+        v1.2.10)."""
         import re
 
         from django.db import connection
@@ -332,11 +340,11 @@ class TestTheSchemaShipsTheBandsP131:
             re.findall(rf"^CREATE TABLE (?:IF NOT EXISTS )?({schema_alt})\.", sql, re.M)
         )
         views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", sql))
-        assert tables + views == 35, f"35 domain objects — got {tables + views}"
+        assert tables + views == 37, f"37 domain objects — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
                 "IN ('core','coa','gst','journal','invoicing','banking','audit')"
             )
             policies = cursor.fetchone()[0]
-        assert policies == 117, f"117 policies — got {policies}"
+        assert policies == 123, f"123 policies — got {policies}"

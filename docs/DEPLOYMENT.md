@@ -6,7 +6,37 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-08, session 281 / P135)** carries the
+**This revision (2026-12-08, session 283 / P136)** carries the
+MFA/TOTP core (audit 2's H-02's first leg — the opt-in TOTP
+enrollment + the login second factor + the recovery-code set + the
+E098 secret envelope; see §13's newest rung v1.2.31): the schema
+rung **v1.2.31** — the first new TABLES since v1.2.10
+(`core.totp_device` + `core.totp_recovery_code`, the P133
+token-artifact class: the audit triggers + the `secret`/`code_hash`
+payload redaction ride the rung; the domain-object census 35 → 37,
+policies 117 → 123, covered tables 30 → 32); the opt-in TOTP
+lifecycle — the enrollment (a pending device row whose
+Fernet-sealed secret [under `MFA_ENCRYPTION_KEY` — the E098 boot
+gate is the E097 mirror: an invalid key, sealed-rows-with-no-key,
+and rotation-drift each fail the boot] is shown ONCE with the
+provisioning URI), the confirm (the 8 single-use recovery codes —
+raw shown ONCE, sha256 stored) + the MFA_ENABLED/MFA_DISABLED audit
+rows, the login gate AFTER the password verdict (the typed
+`mfa_required` 401 — never a password oracle; the device-scoped
+5×/15-min lockout; the RFC-6238 anti-replay timestep counter; the
+recovery-code fallback), and the deactivate password re-auth (a
+stolen access token alone cannot strip the factor); the login
+envelope's optional `totp_code` + the three `/auth/mfa/` endpoints
+(status / confirm / deactivate); the web half — the login page's
+second-factor step + the settings MFA card (the QR + the
+manual-entry secret + the recovery reveal + the password-re-auth
+disable); the MFA enrollment runbook (§12.9) + the
+`MFA_ENCRYPTION_KEY` rotation note; +48 backend tests → 2350, +11
+web tests → 961, e2e 81 unchanged; the matrix: backend
+**2350 ×2** · vitest **961/961** · e2e:full **81/81 ×2** · rls_smoke
+13/13 · ruff 0 · mypy 683≤823 · mobile-nav 17/17 (the
+NINETY-EIGHTH consecutive verdict).
+**The prior revision (2026-12-08, session 281 / P135)** carries the
 warning-envelope propagation (the P134 forward register's executable
 remainder — see §13's unchanged v1.2.30): audit 2's H-03's envelope
 legs — the F5 FX-fallback hard warning on every API consumer: the
@@ -659,16 +689,18 @@ psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev     -f database_schema.sql
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 ```
 
-Verify (a fresh v1.2.14 load carries 34 domain tables + 1 view in the
-seven domain schemas this query counts = 35 — the P89
+Verify (a fresh v1.2.31 load carries 36 domain tables + 1 view in the
+seven domain schemas this query counts = 37 — the P89
 core.email_invitation, the P101 password_reset_token /
 email_verification_token, the P102 core.consent_record and the P104
-core.pdpa_breach_log are the 31st–34th tables; the P106 batch adds NO
+core.pdpa_breach_log are the 31st–34th tables; the P136 MFA/TOTP core
+rung (v1.2.31) adds core.totp_device + core.totp_recovery_code as the
+35th–36th tables and carries the policy set to 123; the P106 batch adds NO
 table and NO policy: 117 policies, unchanged); the token-blacklist
 (§15b) and Django framework tables (§15c) live in `public` and are NOT
-counted here — the count is 35 on any schema-load-only host. A database
+counted here — the count is 37 on any schema-load-only host. A database
 that ever ran `manage.py migrate` historically carries extra legacy
-rows in `core` and counts higher; only the 34 are required. Money at
+rows in `core` and counts higher; only the 36 are required. Money at
 19,4). The P106c block is idempotent — re-running the whole file on a
 v1.2.13 host applies the append_event diff contract in place (the
 documented §13 upgrade path):
@@ -676,7 +708,7 @@ documented §13 upgrade path):
 ```bash
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit');"
-# 35 (34 product tables + the 1 domain view — the P91 gate derives this
+# 37 (36 product tables + the 1 domain view — the P91 gate derives this
 # from the schema file; the §4 prose above states the same count)
 psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM information_schema.columns WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit') AND data_type='numeric' AND numeric_precision=19 AND numeric_scale=4;"
@@ -826,7 +858,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-08 P135): 2302 passed, 0 failed, 0 skipped
+# expected (post-2026-12-08 P136): 2350 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -2115,6 +2147,46 @@ booting the image on a Docker host remains the registered follow-up
 against the five-service stack). The §1–§9 native path above is the
 fully verified one.
 
+### 12.9 The MFA/TOTP enrollment runbook + the E098 key rotation (P136 / audit 2's H-02)
+
+MFA is **opt-in, per-account**: a user enables TOTP from the web
+Settings page (the "Two-factor authentication" card) or the API
+(`POST /api/v1/auth/mfa/` → the base32 secret + the provisioning URI,
+shown ONCE — the stored row is Fernet-sealed under
+`MFA_ENCRYPTION_KEY`), confirms with a current authenticator code
+(`POST /api/v1/auth/mfa/confirm/` → the 8 single-use recovery codes,
+shown ONCE — sha256 hashes persist), and from then on sign-in needs
+`totp_code` (the login answers the typed `mfa_required` 401 without
+one; a recovery code substitutes when the authenticator is not at
+hand — single-use). Disabling requires the **password re-auth**
+(`POST /api/v1/auth/mfa/deactivate/` — a stolen access token alone
+cannot strip the factor). A wrong code answers `invalid_totp`; five
+consecutive wrong codes lock the DEVICE for 15 minutes
+(`mfa_locked`, carrying the minutes — the account itself stays
+login-able with the correct code after the lock expires).
+
+The operator duties:
+
+1. **`MFA_ENCRYPTION_KEY` is a production secret** (a Fernet key,
+   `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`).
+   The production boot gate **`ledgersg.E098`** fails the boot on: an
+   invalid key when set, sealed device rows with an empty key, or
+   rotation drift (rows un-sealable under the key pair) — mirror of the
+   E097 `AP_ENCRYPTION_KEY` gate (§12.6's pattern).
+2. **Key rotation** (the §12.6 AP pattern, verbatim): set
+   `MFA_ENCRYPTION_KEY` to the NEW key and
+   `MFA_ENCRYPTION_KEY_PREVIOUS` to the OLD key (the dual-read
+   decrypt-only window); devices re-seal lazily as users re-verify;
+   after the window, unset the PREVIOUS key — the E098 drift probe is
+   the completion check.
+3. **Device lockouts** (5 wrong codes / 15 minutes) are per-device and
+   self-expiring — no operator unlock surface exists by design (the
+   account lockout console at §12 does not apply; the user waits or
+   uses a recovery code).
+4. **Audit**: every enable/disable lands the `MFA_ENABLED` /
+   `MFA_DISABLED` auth-shape rows on the trail; the totp tables' own
+   trigger rows redact `secret` / `code_hash` from every payload.
+
 ## 13. Updating an existing deployment
 
 > **⚠ NEVER re-run `psql -f database_schema.sql` against a LIVE
@@ -2477,6 +2549,34 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              tests/security/test_ap_secret_rotation_p132.py +
 #              tests/security/test_audit_log_export_companion_p132.py
 #              + tests/audit/test_emit_classification_p132.py)
+#   v1.2.30  → apply v1.2.31 (P136 — the MFA/TOTP core [audit 2's
+#              H-02's first leg]: the TWO new tables —
+#              core.totp_device + core.totp_recovery_code [the first
+#              new TABLES since v1.2.10's token pair; the P133
+#              token-artifact class: trg_audit_totp_device +
+#              trg_audit_totp_recovery_code ride the rung, and the
+#              shared writer's redaction list gains the two tables —
+#              secret / code_hash, the Fernet envelope and the
+#              hashes never land in the trail] + the §17-pattern RLS
+#              [enable + force + the password_reset_token policy
+#              shape] + the audit vocabulary's MFA_ENABLED /
+#              MFA_DISABLED words [the CHECK list + the append_event
+#              IN-list + the existing-DB re-ADD ladder blocks]; the
+#              domain-object census 35 → 37, policies 117 → 123, the
+#              covered-table census 30 → 32; the app-level legs ship
+#              with the same deploy: common/mfa_crypto.py [the E097
+#              mirror — seal/unseal under MFA_ENCRYPTION_KEY with the
+#              MFA_ENCRYPTION_KEY_PREVIOUS dual-read rotation window]
+#              + the ledgersg.E098 boot gate in production.py [an
+#              invalid key, sealed-rows-with-no-key, and
+#              rotation-drift each fail the boot] + the mfa_service
+#              lifecycle + the login gate + the three /auth/mfa/
+#              endpoints + the login serializer's optional totp_code;
+#              the gates: tests/security/test_mfa_totp_p136.py + the
+#              census pin updates in tests/audit/test_trigger_
+#              coverage_p133.py + tests/security/test_breach_clock_
+#              p107.py + tests/security/test_docker_backend_stack_
+#              p110.py + tests/check_docker_health.py)
 #   v1.2.29  → apply v1.2.30 (P134 — the request-transaction
 #              guardrails [audit 1's F-05 executable half]: the TWO
 #              role-level guards — ALTER ROLE ledgersg_app SET

@@ -438,6 +438,11 @@ export const endpoints = {
     // the "where am I signed in" console; the current marker derives
     // from the HttpOnly refresh cookie the browser sends on this path)
     sessions: "/api/v1/auth/sessions/",
+    // P136/H-02: the MFA/TOTP surfaces — the status/enroll (GET/POST),
+    // the activation confirm, and the password-re-auth'd deactivate.
+    mfa: "/api/v1/auth/mfa/",
+    mfaConfirm: "/api/v1/auth/mfa/confirm/",
+    mfaDeactivate: "/api/v1/auth/mfa/deactivate/",
     sessionRevoke: (jti: string) => `/api/v1/auth/sessions/${jti}/`,
   },
 

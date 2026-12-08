@@ -1,5 +1,135 @@
 # LedgerSG — Worklog
 
+## 2026-12-08 — Session 283 / P136 — The MFA/TOTP Core (audit 2's H-02's first leg — the opt-in TOTP enrollment + the login second factor + the recovery-code set + the E098 secret envelope)
+
+**The environment (the survived-sandbox shape):** the sandbox kept the
+full tree + PG 17 data (both databases, the v1.2.30 schema — the
+P134 rung standing) + the redis binary + the venv + node_modules +
+chromium; all four services re-verified up (PG 5432, Redis 6379,
+backend :8000 health 200, web :3000). HEAD `f06ceb2f` = P135
+complete + pushed. The P134-continuation work (the session the
+truncation interrupted) had landed the whole backend A-leg + the
+RED web pair in the working tree; this session completed Leg B's
+GREEN (the mfa-card component + the mount), then the full
+verification matrix + the docs corpus batch. Baselines reproduced
+BEFORE any change: the backend MFA suite **48/48 GREEN** on arrival
+(the RED-first suite's GREEN phase had been completed by the prior
+truncated session); the doc-truth pins RED (the docs still carried
+the v1.2.30-era counts — the expected mid-sprint state, fixed by
+this session's docs batch).
+
+**The schema rung (v1.2.31 — the first new TABLES since v1.2.10):**
+`core.totp_device` + `core.totp_recovery_code` (the P133
+token-artifact class): the audit triggers
+(`trg_audit_totp_device`/`trg_audit_totp_recovery_code`) + the
+shared writer's redaction list gains (`secret`/`code_hash` — the
+Fernet envelope and the hashes never land in the trail) + the RLS
+owner-scope policies (3 per table — the pre-auth login path reads
+through the org-NULL branch) + the audit vocabulary's
+`MFA_ENABLED`/`MFA_DISABLED` words. The census consequences,
+pinned: domain objects **35 → 37**, policies **117 → 123**, covered
+tables **30 → 32**. The rung applied to BOTH databases (the
+idempotent one-shot `scripts/apply_p136_rung.py` — deliberately
+uncommitted, the P133 convention); the schema file's in-step pin
+blocks moved to v1.2.31 (8 files).
+
+**The sprint (TDD RED-first, the legs):**
+
+- **A — the backend TOTP core.** `common/mfa_crypto.py` (the
+  P97/P132 envelope mirror: seal/unseal under `MFA_ENCRYPTION_KEY`
+  with the `MFA_ENCRYPTION_KEY_PREVIOUS` dual-read window, the
+  typed fail-closed errors); the models (`TotpDevice` /
+  `TotpRecoveryCode`); the service (`begin_enrollment` — one live
+  row, the secret shown ONCE; `confirm_enrollment` — the 8
+  single-use recovery codes, sha256 stored, the MFA_ENABLED audit
+  row; `verify_login_code` — the device-scoped 5×/15-min lockout
+  carrying the minutes, the RFC-6238 anti-replay timestep counter,
+  the recovery-code fallback; `deactivate` — the password re-auth);
+  the login gate AFTER the password verdict (the typed
+  `mfa_required` 401 — never a password oracle; `invalid_totp`;
+  `mfa_locked`); the `LoginSerializer`'s optional `totp_code` + the
+  three `/auth/mfa/` endpoints (status / confirm / deactivate) +
+  the `_mfa_caller` DRF-union narrowing (the members.py P133
+  pattern); the **E098** production boot gate (the E097 mirror:
+  invalid key / sealed-rows-no-key / rotation drift). 48 tests.
+- **B — the web half.** The login page's second-factor step (the
+  typed `mfa_required` branch reveals the code field; the resubmit
+  carries `totp_code`; the `invalid_totp`/`mfa_locked` actionable
+  copy; the plain-401 no-leak pin) — 5 vitest tests; the settings
+  **MFA card** (the status, the enroll flow with the `qrcode` SVG +
+  the manual-entry secret — the full provisioning URI is the ONE
+  text surface; a separate raw-secret `<p>` breaks RTL's
+  getNodeText multiple-match, caught by a scratch probe — the
+  secret rides the readonly input, the GitHub pattern — the confirm
+  step, the recovery reveal ONCE, the password-re-auth disable) — 6
+  vitest tests; the card mounts in the settings client. The
+  `refusalMessage` seam: the typed envelope's message renders
+  whether it arrives as `ApiError` or a plain `Error` carrying the
+  code (the vitest mock's shape).
+
+**The live catches this sprint:** (1) the terminal display layer
+EATS the byte sequence `[m` from every tool output (the ANSI-escape
+processor) — `const [mfaStep, …]` rendered as `const faStep, …` in
+grep/sed/git-diff views, a false "syntax error" that the passing
+gates disproved; the hex dump is ground truth (the §9
+display-mangling trap, now proven to bite in READS not just writes);
+(2) the settings-page test's api.get would hit the live backend
+from jsdom in this sandbox (the backend is real) — benign either
+way (the error state), left as-is per the test's own assertions.
+
+**The verification matrix (all green, all executed):** backend
+**2350 ×2** (62.4s / 62.9s — the four doc-truth pins went RED
+mid-sprint as expected, GREEN after the docs batch) · vitest
+**961/961** · tsc **0** · eslint **0 errors / 0 warnings** · ruff
+**0 tree-wide** · mypy ratchet **683≤823 — ZERO growth** (the
+sprint's own 15 new errors fixed in-tree: the service's typing, the
+serializers' type params, the views' DRF-union narrowing — never the
+ratchet's headroom) · e2e:full **81/81 ×2 — both first-run clean**
+· rls_smoke **13/13 as ledgersg_app** · the corpus gate green (the
+manifest bumped FIRST: backend 2350 / web 961 / badge **3392**)
+· the Docker static gates (p110 14/14) · the doc-truth gates
+(45 → all green post-batch) · env sweep **zero drift** (backend 27
+reads / 28 keys — the two new MFA keys templated; web 1/2) ·
+mobile-nav **17/17 — the NINETY-EIGHTH consecutive verdict: NO
+TailwindCSS v4 bug** (the e2e:full clean pass carrying the mobile-nav
+specs + the CI contract 4/4) · the Docker daemon: absent (the
+standing constraint — the live proof registered forward) ·
+screenshots **1336-1343 — all pixel-verified** (the 8 standing
+surfaces incl. the settings MFA card + the enrollment step, the
+uniform-blank probe class caught live: the dark theme is ~99.7%
+non-white — the upper-bound density check was wrong for the palette,
+replaced with the gray-level spread).
+
+**The docs batch:** the P136 plan
+(`docs/REMEDIATION_PLAN_2026-12-08_P136.md` — the §0 ledger
+re-validated at the P135 tree) · CHANGELOG · the manifest + the
+corpus surfaces (the README badge/intro/Backend row/expected-count;
+CLAUDE's Frontend row + 2.133.0; PAD's Test Coverage row;
+DEPLOYMENT's §7 expected-count) · DEPLOYMENT (the P136 revision
+preamble + §4's 36-tables/37-objects count + **§12.9 the MFA
+enrollment runbook + the E098/MFA_ENCRYPTION_KEY rotation note** +
+§13's v1.2.31 ladder rung) · the API guide 3.70.0 (the login
+envelope's `totp_code`/`mfa_required` semantics + the four
+`/auth/mfa/` endpoints + the recovery-code contract — the P136
+Addendum) · AGENTS/CLAUDE heads (CLAUDE 2.133.0) · both posters
+(2350/961/3392, 36 domain tables, 123 policies/sprints, the P136
+comment) · the sandbox skill (§0 convention 7's 36/123 + §3's
+verify comments 37/123 + §8's numbers) · the `.env.example` (the
+two new keys — the sweep counts 27/28) · this worklog entry + the
+session_283 log.
+
+**The forward register (P137 candidates):** H-02's second sprint —
+**the WebAuthn/passkey half for approvers/admins + the per-operation
+step-up** (filing/payments/exports/role grants — each a typed gate
+at its own seam) + the breach-corpus screening + the
+security-alert emails (the audit's own fix list's remainder) · the
+MFA e2e journey (the playwright second-factor walk — the e2e
+runner's dev-DB reset dance needs MFA-aware isolation) · the H-01
+live half (the Storecove credentials — the standing constraint) ·
+F-05's deeper half (the read-only-transaction doctrine for the PDF
+route) · I-03's cash-discount display half · the live Docker build
+proof (the no-daemon constraint) · the IRAS API filing.
+
 ## 2026-12-08 — Session 281 / P135 — The Warning-Envelope Propagation (audit 2's H-03's envelope legs + M-05's UI half + audit 1's I-03)
 
 **The environment (the survived-sandbox shape):** the sandbox kept the

@@ -135,7 +135,8 @@ class TestDockerCloudStackP106:
         35 domain objects (the drift pair)."""
         text = HEALTH_CHECK.read_text()
         m = re.search(r"^EXPECTED_POLICIES = (\d+)$", text, re.M)
-        assert m and m.group(1) == "117", "the policy-count pin rides the both-databases probe"
+        # P136 in-step: 117 -> 123 (the MFA rung's six policies, v1.2.31)
+        assert m and m.group(1) == "123", "the policy-count pin rides the both-databases probe"
 
     def test_the_initdb_echoes_the_policy_count(self):
         """E4: the stale-volume drift echo names the policy count."""

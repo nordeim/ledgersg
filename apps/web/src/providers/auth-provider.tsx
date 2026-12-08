@@ -62,7 +62,7 @@ interface AuthContextType {
   currentRole: UserOrganisation["role"] | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, totpCode?: string) => Promise<void>;
   /** P10/H-2: register a brand-new account. The backend returns the same
    * {user, tokens} + P4 session cookies as login; a fresh registration
    * has no organisation — the caller routes to the org-creation page. */
@@ -214,8 +214,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string, totpCode?: string) => {
     // Backend returns: { user, tokens: { access, refresh, access_expires } }
+    // P136/H-02: the optional totp_code — the second factor. A user with
+    // a confirmed TOTP device answers the typed mfa_required 401
+    // without it (the login page branches on the code and resubmits).
     const response = await api.post<{
       user: User;
       tokens: {
@@ -223,7 +226,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refresh: string;
         access_expires: string;
       };
-    }>(endpoints.auth.login, { email, password });
+    }>(
+      endpoints.auth.login,
+      totpCode ? { email, password, totp_code: totpCode } : { email, password }
+    );
 
     // Store access token in memory
     setAccessToken(response.tokens.access);

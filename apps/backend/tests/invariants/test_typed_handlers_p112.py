@@ -207,9 +207,15 @@ class TestTreeGateP112:
         machine's terminal catches, the CSV row guards, the health
         probe, the CSP report sink, the URLconf loader). Growth means a
         new unexamined broad catch slipped in: re-examine it, TYPE it
-        if the domain is knowable, then bump the freeze DOWNWARD only."""
+        if the domain is knowable, then bump the freeze DOWNWARD only.
+
+        P136 in-step: 44 -> 45 — the MFA rung's two new catches ride
+        the two DOCUMENTED classes (mfa_service's audit-emission
+        never-break-the-flow seam, the _emit_auth_audit pattern; the
+        E098 boot gate's census catch, the E096/E097 conservative
+        precedent) — examined, deliberate, freeze bumped honestly."""
         annotated = _annotated_broad_excepts()
-        assert len(annotated) <= 44, (
-            "the annotated broad-except set grew beyond the post-P112 freeze "
+        assert len(annotated) <= 45, (
+            "the annotated broad-except set grew beyond the post-P136 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

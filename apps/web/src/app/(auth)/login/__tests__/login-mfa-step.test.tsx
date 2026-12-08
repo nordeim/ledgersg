@@ -1,0 +1,135 @@
+/**
+ * P136/H-02 — the login page's second-factor step.
+ *
+ * The typed ``mfa_required`` 401 (the backend's error envelope carries
+ * the code) branches the form into the code step; the resubmit carries
+ * the ``totp_code``; the ``invalid_totp`` / ``mfa_locked`` codes render
+ * their actionable copy (the P101 account_locked precedent: an
+ * actionable notice is never masked as a generic wrong-password); a
+ * plain 401 stays the no-leak copy.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import LoginPage from "../page";
+import { ApiError } from "@/lib/api-client";
+
+const push = vi.fn();
+
+// first call: the typed mfa_required refusal; then the caller controls
+// subsequent behaviour per-test
+let behaviour: "mfa_required" | "ok" | ((...args: unknown[]) => unknown);
+const loginMock = vi.fn((...args: unknown[]) => {
+  if (behaviour === "mfa_required") {
+    throw new ApiError(401, "Multi-factor authentication is required", undefined, "mfa_required");
+  }
+  if (typeof behaviour === "function") {
+    return behaviour(...args);
+  }
+  return undefined;
+});
+
+vi.mock("@/providers/auth-provider", () => ({
+  useAuth: () => ({
+    login: (...args: unknown[]) => loginMock(...args),
+    isAuthenticated: false,
+    isLoading: false,
+  }),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push,
+    replace: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+}));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  behaviour = "mfa_required";
+  window.history.replaceState(null, "", "/login/");
+});
+
+async function fillCredentials() {
+  await userEvent.type(screen.getByLabelText(/email/i), "demo@ledgersg.sg");
+  await userEvent.type(screen.getByLabelText(/password/i), "demo1234pass");
+}
+
+async function submit() {
+  fireEvent.submit(screen.getByRole("button", { name: /sign in/i }).closest("form")!);
+}
+
+describe("login MFA second step (P136/H-02)", () => {
+  it("the typed mfa_required refusal reveals the code field", async () => {
+    render(<LoginPage />);
+    await fillCredentials();
+    await submit();
+    expect(
+      await screen.findByLabelText(/two-factor code/i)
+    ).toBeInTheDocument();
+  });
+
+  it("the resubmit carries the totp code", async () => {
+    behaviour = "mfa_required";
+    render(<LoginPage />);
+    await fillCredentials();
+    await submit();
+    expect(await screen.findByLabelText(/two-factor code/i)).toBeInTheDocument();
+    behaviour = "ok";
+    await userEvent.type(screen.getByLabelText(/two-factor code/i), "123456");
+    await submit();
+    await waitFor(() =>
+      expect(loginMock).toHaveBeenLastCalledWith(
+        "demo@ledgersg.sg",
+        "demo1234pass",
+        "123456"
+      )
+    );
+  });
+
+  it("the invalid_totp refusal renders the actionable copy on the code step", async () => {
+    render(<LoginPage />);
+    await fillCredentials();
+    await submit();
+    expect(await screen.findByLabelText(/two-factor code/i)).toBeInTheDocument();
+    behaviour = () => {
+      throw new ApiError(401, "Invalid two-factor code.", undefined, "invalid_totp");
+    };
+    await userEvent.type(screen.getByLabelText(/two-factor code/i), "000000");
+    await submit();
+    expect(await screen.findByText(/invalid two-factor code/i)).toBeInTheDocument();
+    // the code step STAYS (the second attempt)
+    expect(screen.getByLabelText(/two-factor code/i)).toBeInTheDocument();
+  });
+
+  it("the mfa_locked refusal renders the lockout notice with the minutes", async () => {
+    render(<LoginPage />);
+    await fillCredentials();
+    await submit();
+    expect(await screen.findByLabelText(/two-factor code/i)).toBeInTheDocument();
+    behaviour = () => {
+      throw new ApiError(
+        401,
+        "Two-factor is locked. Try again in 15 minutes.",
+        undefined,
+        "mfa_locked"
+      );
+    };
+    await userEvent.type(screen.getByLabelText(/two-factor code/i), "123456");
+    await submit();
+    expect(await screen.findByText(/two-factor is locked/i)).toBeInTheDocument();
+    expect(screen.getByText(/15 minutes/i)).toBeInTheDocument();
+  });
+
+  it("a plain 401 stays the no-leak copy with no code field", async () => {
+    behaviour = () => {
+      throw new ApiError(401, "Invalid email or password.", undefined, "invalid_credentials");
+    };
+    render(<LoginPage />);
+    await fillCredentials();
+    await submit();
+    expect(await screen.findByText(/invalid email or password/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/two-factor code/i)).not.toBeInTheDocument();
+  });
+});

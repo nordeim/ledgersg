@@ -39,6 +39,9 @@ dependencies = [
     # P97/A15: the AP-secret envelope (Fernet) — report-2 audit H-02's
     # at-rest encryption seam.
     "cryptography==51.0.1",
+    # P136/H-02: the TOTP (RFC-6238) second factor — the maintained
+    # library (no hand-rolled HMAC).
+    "pyotp==2.12.4",
     "redis==6.4.0",
     # Rate limiting (SEC-002) — settings import django_ratelimit (A-6)
     "django-ratelimit>=4.1,<5",

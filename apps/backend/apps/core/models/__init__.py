@@ -30,6 +30,7 @@ from .payment_allocation import PaymentAllocation
 from .pdpa_breach_log import PdpaBreachLog
 from .role import Role
 from .tax_code import TaxCode
+from .totp_device import TotpDevice, TotpRecoveryCode
 from .user_organisation import UserOrganisation
 
 __all__ = [
@@ -42,6 +43,8 @@ __all__ = [
     "EmailVerificationToken",
     "ConsentRecord",
     "PdpaBreachLog",
+    "TotpDevice",
+    "TotpRecoveryCode",
     "FiscalYear",
     "FiscalPeriod",
     "TaxCode",

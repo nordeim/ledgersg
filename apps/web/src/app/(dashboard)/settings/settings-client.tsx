@@ -18,6 +18,7 @@ import { BreachLogCard } from "./components/breach-log-card"; // P105-A
 import { AuditLogCard } from "./components/audit-log-card"; // P105/B
 import { PeriodLockOverrideCard } from "./components/period-lock-override-card"; // P133/B — audit 2's M-03 surface
 import { SessionsCard } from "./components/sessions-card"; // P105/C
+import { MfaCard } from "./components/mfa-card"; // P136/H-02 — the opt-in TOTP console
 import {
   useOrganisation,
   useUpdateOrganisation,
@@ -366,6 +367,11 @@ export function SettingsClient() {
       {/* P105/C: the sessions console (the "where am I signed in"
           surface — the per-device sign-out the bulk revoke never had). */}
       <SessionsCard />
+
+      {/* P136/H-02: the opt-in TOTP console (audit 2's H-02 first
+          leg) — the enroll/confirm/recovery-code/deactivate flows ride
+          the /auth/mfa/ endpoints. */}
+      <MfaCard />
     </div>
   );
 }

@@ -30,6 +30,9 @@ SECRET_KEY = "django-insecure-testing-only-throwaway-key-00000000000001"  # noqa
 # P97/A15: the AP-secret envelope key (a labelled throwaway for the test
 # profile).
 AP_ENCRYPTION_KEY = "dGVzdC1vbmx5LXRocm93YXdheS1hcC1rZXktMDAwMDA="  # noqa: S105 — the intentional test-only throwaway, documented
+# P136/H-02: the MFA-secret envelope key (a labelled throwaway for the
+# test profile).
+MFA_ENCRYPTION_KEY = "dGVzdC1vbmx5LXRocm93YXdheS1tZmEta2V5LTAwMDA="  # noqa: S105 — the intentional test-only throwaway, documented
 
 # Allow testserver for Django test client
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]

@@ -217,12 +217,12 @@ class TestSchemaFreshBootOrderingP110:
                 "SELECT count(*) FROM information_schema.tables WHERE "
                 "table_schema IN ('core','coa','gst','journal','invoicing','banking','audit')",
             )
-            assert objs.stdout.strip() == "35", (
-                f"expected 35 domain objects, got {objs.stdout.strip()!r}"
+            assert objs.stdout.strip() == "37", (
+                f"expected 37 domain objects (the P136 MFA rung), got {objs.stdout.strip()!r}"
             )
             pols = run_psql("-d", scratch, "-tAc", "SELECT count(*) FROM pg_policies")
-            assert pols.stdout.strip() == "117", (
-                f"expected 117 policies, got {pols.stdout.strip()!r}"
+            assert pols.stdout.strip() == "123", (
+                f"expected 123 policies (the P136 MFA rung), got {pols.stdout.strip()!r}"
             )
         finally:
             run_psql("-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {scratch}")
@@ -240,7 +240,13 @@ class TestSchemaFreshBootOrderingP110:
         # security-artifact rung — the ladder's close + the token_hash redaction).
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
-        assert "Version:    1.2.30" in text, "the header must carry v1.2.30"
+        # P135: no schema change (read-time computed surfaces — v1.2.30 holds).
+        # P136 in-step: v1.2.30 -> v1.2.31 (the MFA/TOTP core rung —
+        # audit 2's H-02's first leg).
+        assert "Version:    1.2.31" in text, "the header must carry v1.2.31"
+        assert "v1.2.31 (2026-12-08)" in text, (
+            "the changelog must carry the P136 row"
+        )
         assert "v1.2.19 (2026-12-07)" in text, "the changelog must carry the P110 row"
 
 

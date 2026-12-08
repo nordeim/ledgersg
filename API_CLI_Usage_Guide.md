@@ -2,7 +2,25 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.69.0 (the P135 sprint is the warning-envelope
+> **Version**: 3.70.0 (the P136 sprint is the MFA/TOTP core [audit
+2's H-02's first leg; schema rung v1.2.31]. The API observables:
+(a) `POST /api/v1/auth/login/` gains the optional `totp_code`
+(write-only) — a user with a confirmed TOTP device who logs in
+WITHOUT a code answers the TYPED 401 `mfa_required` (the response
+body carries `{"error": {"code": "mfa_required", "message": …}}`
+— the password verdict is NEVER leaked by the refusal; the resubmit
+carries `totp_code`); a wrong code answers `invalid_totp`; a
+locked device answers `mfa_locked` (carrying the minutes); a
+recovery code substitutes (single-use). Users WITHOUT a device are
+byte-identical (opt-in). (b) THREE new endpoints — `GET
+/api/v1/auth/mfa/` (the status: `{enabled, pending}`), `POST
+/api/v1/auth/mfa/` (the enrollment: `{secret,
+provisioning_uri}` — shown ONCE, the stored row is Fernet-sealed
+under `MFA_ENCRYPTION_KEY`), `POST /api/v1/auth/mfa/confirm/`
+(`{code}` → the 8 single-use `recovery_codes`, shown ONCE), and
+`POST /api/v1/auth/mfa/deactivate/` (`{password}` — the re-auth).
+See the P136 Addendum for the curl journeys). Prior — the P135
+sprint is the warning-envelope
 propagation [audit 2's H-03's envelope legs + M-05's UI half + audit
 1's I-03; NO schema change — read-time computed surfaces only,
 v1.2.30 holds]. The API observables: (a) `POST
@@ -3160,6 +3178,78 @@ The 44 unannotated broad excepts stay (the sampled sites are the
 documented fail-closed/fail-open/typed-re-raise patterns — the audit's
 own verdict: none is a defect); the narrowing batch stays registered
 forward.
+
+## P136 Addendum (2026-12-08) — the MFA/TOTP core (audit 2's H-02's first leg)
+
+**The login second factor** — `POST /api/v1/auth/login/` gains the
+optional `totp_code` (write-only). A user with a confirmed TOTP
+device who logs in without a code answers the TYPED 401
+`mfa_required` (the password verdict is never leaked — no oracle):
+
+```bash
+curl -s -X POST "$BASE/api/v1/auth/login/" \
+  -H "Content-Type: application/json" \
+  -d '{"email": "user@example.sg", "password": "…"}'
+# 401 {"error": {"code": "mfa_required",
+#      "message": "Multi-factor authentication is enabled on this
+#      account — a two-factor code is required to sign in
+#      (resubmit with totp_code)."}}
+
+curl -s -X POST "$BASE/api/v1/auth/login/" \
+  -H "Content-Type: application/json" \
+  -d '{"email": "user@example.sg", "password": "…", "totp_code": "123456"}'
+# 200 → the normal token pair envelope (a RECOVERY code substitutes
+#      for the 6-digit code — single-use, consumed on success)
+```
+
+A wrong code answers the typed 401 `invalid_totp`; five consecutive
+wrong codes lock the DEVICE for 15 minutes (`mfa_locked`, carrying
+the minutes — the account itself stays login-able with the correct
+code after the lock expires; a same-code replay within the timestep
+window is refused — the anti-replay counter). A user WITHOUT a
+confirmed device is byte-identical (opt-in, zero regression).
+
+**The enrollment + lifecycle** — three authenticated endpoints
+(`IsAuthenticated`; the login second factor is the login endpoint's
+rider, not a new unauthenticated surface):
+
+```bash
+# the status — {enabled, pending}
+curl -s "$BASE/api/v1/auth/mfa/" -H "Authorization: Bearer $TOKEN"
+
+# begin enrollment — the secret + the provisioning URI, shown ONCE
+# (the stored row is Fernet-sealed under MFA_ENCRYPTION_KEY)
+curl -s -X POST "$BASE/api/v1/auth/mfa/" \
+  -H "Authorization: Bearer $TOKEN"
+# 200 {"secret": "<base32>", "provisioning_uri": "otpauth://totp/…"}
+#    an already-ENABLED user is refused the typed 400
+#    mfa_already_enabled (deactivate first — never silently replaced)
+
+# confirm — a current 6-digit code activates the device
+curl -s -X POST "$BASE/api/v1/auth/mfa/confirm/" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"code": "123456"}'
+# 200 {"recovery_codes": ["aa11bb22cc", … × 8]} — shown ONCE
+#    (sha256 hashes persist; a wrong code is the typed 400
+#    invalid_totp_code and increments the device counter)
+
+# deactivate — the PASSWORD re-auth (a stolen access token alone
+# cannot strip the factor)
+curl -s -X POST "$BASE/api/v1/auth/mfa/deactivate/" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"password": "…"}'
+# 200 {"message": "Multi-factor authentication disabled"}
+#    a wrong password is the typed 400 invalid_credentials
+```
+
+The audit rows: `MFA_ENABLED` / `MFA_DISABLED` land the auth-shape
+on the trail; the totp tables' own trigger rows redact `secret` /
+`code_hash` from every payload. The production boot gate
+**`ledgersg.E098`** refuses: an invalid `MFA_ENCRYPTION_KEY` when
+set, sealed device rows with an empty key, and rotation drift (rows
+un-sealable under the `MFA_ENCRYPTION_KEY` /
+`MFA_ENCRYPTION_KEY_PREVIOUS` pair) — the E097 mirror. The operator
+runbook is DEPLOYMENT §12.9.
 
 ## P135 Addendum (2026-12-08) — the warning-envelope propagation
 

@@ -58,4 +58,10 @@ urlpatterns = [
         auth.session_revoke_view,
         name="auth-session-revoke",
     ),
+    # P136/H-02 — the MFA/TOTP surfaces (authenticated; the second
+    # factor is the login endpoint's totp_code rider, not a new
+    # unauthenticated surface)
+    path("mfa/", auth.mfa_view, name="auth-mfa"),
+    path("mfa/confirm/", auth.mfa_confirm_view, name="auth-mfa-confirm"),
+    path("mfa/deactivate/", auth.mfa_deactivate_view, name="auth-mfa-deactivate"),
 ]

@@ -88,7 +88,9 @@ def register_user(email: str, password: str, full_name: str, phone: str = "") ->
     return user
 
 
-def login_user(email: str, password: str) -> tuple[AppUser, dict]:
+def login_user(
+    email: str, password: str, totp_code: str | None = None
+) -> tuple[AppUser, dict]:
     """
     Authenticate user and generate JWT tokens.
 
@@ -158,6 +160,24 @@ def login_user(email: str, password: str) -> tuple[AppUser, dict]:
     AppUser.objects.filter(pk=user.pk, failed_login_attempts__gt=0).update(
         failed_login_attempts=0, locked_until=None
     )
+
+    # P136/H-02: the second-factor gate — AFTER the password verdict
+    # (the mfa_required refusal never leaks the password validity — no
+    # oracle) and BEFORE the tokens are minted. A user with a
+    # confirmed device: no code → the typed mfa_required; a wrong code
+    # → invalid_totp (the device-scoped counter increments); a locked
+    # device → mfa_locked; a recovery code → consumed + pass.
+    from apps.core.models import TotpDevice
+    from apps.core.services import mfa_service
+
+    device = TotpDevice.objects.filter(user=user, revoked_at=None).first()
+    if device is not None and device.confirmed_at is not None:
+        if not totp_code:
+            raise ValidationError(
+                mfa_service.MFA_REQUIRED_MESSAGE,
+                code="mfa_required",
+            )
+        mfa_service.verify_login_code(user, totp_code)
 
     # Generate tokens
     tokens = generate_tokens(user)

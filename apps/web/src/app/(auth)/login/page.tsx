@@ -12,7 +12,7 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AlertCircle, Lock, Mail } from "lucide-react";
+import { AlertCircle, KeyRound, Lock, Mail } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
 import { ApiError } from "@/lib/api-client";
@@ -20,6 +20,10 @@ import { ApiError } from "@/lib/api-client";
 export default function LoginPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  // P136/H-02: the typed mfa_required 401 branches the form into the
+  // second-factor step (the email + password stay — the resubmit rides
+  // the same credentials plus the code)
+  const [mfaStep, setMfaStep] = React.useState(false);
   const router = useRouter();
   const { login } = useAuth();
 
@@ -31,9 +35,10 @@ export default function LoginPage() {
     const formData = new FormData(e.currentTarget);
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
+    const totpCode = (formData.get("totp_code") as string | null) || undefined;
 
     try {
-      await login(email, password);
+      await login(email, password, mfaStep ? totpCode : undefined);
 
       // Check for redirect parameter — P16/FE-M1: only same-app paths
       // are honoured. Pushing the param verbatim was an open redirect
@@ -52,6 +57,24 @@ export default function LoginPage() {
     } catch (err) {
       // Handle API errors
       if (err instanceof ApiError) {
+        // P136/H-02: the typed second-factor codes branch the form —
+        // mfa_required reveals the code step (the resubmit carries the
+        // totp_code); invalid_totp / mfa_locked stay on the code step
+        // with their actionable copy (the P101 account_locked
+        // precedent: an actionable notice is never masked as a generic
+        // wrong-password — a locked user who sees "invalid code" keeps
+        // failing and stays locked).
+        if (err.code === "mfa_required") {
+          setMfaStep(true);
+          setError(
+            "Enter your authenticator's current code to complete the sign-in."
+          );
+          return;
+        }
+        if (mfaStep && (err.code === "invalid_totp" || err.code === "mfa_locked")) {
+          setError(err.message);
+          return;
+        }
         switch (err.status) {
           case 401:
             // P101/A14: the lockout notice is user-actionable — it must
@@ -156,6 +179,38 @@ export default function LoginPage() {
                 />
               </div>
             </div>
+
+            {/* P136/H-02: the second-factor step — revealed by the typed
+                mfa_required refusal; the resubmit carries totp_code */}
+            {mfaStep && (
+              <div className="space-y-2">
+                <label
+                  className="text-sm font-medium text-text-secondary"
+                  htmlFor="totp_code"
+                >
+                  Two-factor code
+                </label>
+                <div className="relative">
+                  <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                  <Input
+                    id="totp_code"
+                    type="text"
+                    name="totp_code"
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    required
+                    autoFocus
+                    className={cn(
+                      "pl-10 rounded-sm border-border bg-surface",
+                      "focus-visible:ring-accent-primary/50"
+                    )}
+                    placeholder="123456"
+                    disabled={isSubmitting}
+                  />
+                </div>
+              </div>
+            )}
 
             <Button
               type="submit"

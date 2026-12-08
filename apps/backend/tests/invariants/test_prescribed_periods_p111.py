@@ -78,8 +78,8 @@ class TestSchemaP111:
         # rung — audit 1's F-05 executable half).
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
-        assert header and header.group(1) == "1.2.30", (
-            "the header must carry the changelog's latest version (v1.2.30)"
+        assert header and header.group(1) == "1.2.31", (
+            "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.19 (2026-12-07)" in SCHEMA_SQL, "the P111 changelog row"
 
@@ -105,7 +105,7 @@ class TestSchemaP111:
 
     def test_no_table_or_policy_changed_35_117(self):
         """The P111 batch adds COLUMNs to an existing table — the counts
-        stay pinned (the P91 file-derived doctrine: the 34 domain-schema
+        stay pinned (the P91 file-derived doctrine: the 36 domain-schema
         tables + 1 domain view; the public django_* framework tables are
         not domain objects)."""
         domain_tables = re.findall(
@@ -114,8 +114,9 @@ class TestSchemaP111:
             SCHEMA_SQL,
             re.MULTILINE,
         )
-        assert len(domain_tables) == 34, (
-            f"expected 34 domain-schema CREATE TABLE statements, got {len(domain_tables)}"
+        # P136 in-step: 34 -> 36 (the MFA rung's two tables, v1.2.31)
+        assert len(domain_tables) == 36, (
+            f"expected 36 domain-schema CREATE TABLE statements, got {len(domain_tables)}"
         )
 
     def test_the_live_columns_land(self, test_organisation, db):

@@ -2,10 +2,29 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-08 — P134 remediated; see the sprint-patterns
+Current Status (2026-12-08 — P135 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P135 was THE WARNING-ENVELOPE PROPAGATION
-[audit 2's H-03's envelope legs + M-05's UI half + audit 1's I-03 —
+table for the live numbers. P136 was THE MFA/TOTP CORE [audit 2's H-02's
+first leg — the opt-in TOTP enrollment + the login second factor + the
+recovery-code set + the E098 secret envelope, riding the schema rung
+v1.2.31 — the first new TABLES since v1.2.10 (core.totp_device +
+core.totp_recovery_code in the P133 token-artifact class: the audit
+triggers + the secret/code_hash payload redaction ride the rung; the
+domain-object census 35 → 37, policies 117 → 123, covered tables
+30 → 32): the enrollment (the Fernet-sealed secret under
+MFA_ENCRYPTION_KEY — the E098 boot gate is the E097 mirror: invalid
+key / sealed-rows-no-key / rotation drift — shown ONCE with the
+provisioning URI + the web QR), the confirm (the 8 single-use recovery
+codes — raw shown ONCE, sha256 stored) + the MFA_ENABLED/MFA_DISABLED
+audit rows, the login gate AFTER the password verdict (the typed
+mfa_required 401 — never a password oracle; the device-scoped
+5×/15-min lockout; the RFC-6238 anti-replay timestep counter; the
+recovery-code fallback), the deactivate password re-auth (a stolen
+access token alone cannot strip the factor); the LoginSerializer's
+optional totp_code + the three /auth/mfa/ endpoints; the web half —
+the login page's second-factor step + the settings MFA card; +48
+backend tests -> 2350, +11 web tests -> 961, e2e 81 unchanged]. P135
+was THE WARNING-ENVELOPE PROPAGATION [audit 2's H-03's envelope legs + M-05's UI half + audit 1's I-03 —
 NO schema change (read-time computed surfaces only, v1.2.30 holds):
 H-03's envelope legs — the GST detail serializer's statutory warnings
 list gains the legacy-fallback hard warning (every API consumer —

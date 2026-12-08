@@ -128,10 +128,11 @@ class TestDockerBackendStackP104:
         constant)."""
         text = HEALTH_CHECK.read_text()
         m = re.search(r"^EXPECTED_DOMAIN_OBJECTS = (\d+)$", text, re.M)
-        assert m and m.group(1) == "35", (
-            "the breach-log table (v1.2.13) moves the expected count to 35"
+        # P136 in-step: 35 -> 37 (the MFA rung's two tables, v1.2.31)
+        assert m and m.group(1) == "37", (
+            "the MFA rung (v1.2.31) moves the expected count to 37"
         )
-        assert 'b"35\\n"' in text, "the self-test's fake db must answer 35 in step"
+        assert 'b"37\\n"' in text, "the self-test's fake db must answer 37 in step"
         assert "pdpa_breach_log" in text, "the count's own comment names the P104 table"
 
     def test_the_initdb_chain_still_provisions_both_databases(self):

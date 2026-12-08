@@ -106,7 +106,7 @@ class TestSchemaHardeningP122:
         # security-artifact rung — the ladder's close + the token_hash redaction).
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
-        assert header and header.group(1) == "1.2.30", (
+        assert header and header.group(1) == "1.2.31", (
             "the header must carry the changelog's latest version "
             "(v1.2.30 — the P134 app-role timeouts rung)"
         )
@@ -124,14 +124,14 @@ class TestSchemaHardeningP122:
             re.findall(rf"^CREATE TABLE (?:IF NOT EXISTS )?({schema_alt})\.", sql, re.M)
         )
         views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", sql))
-        assert tables + views == 35, f"35 domain objects — got {tables + views}"
+        assert tables + views == 37, f"37 domain objects — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
                 "IN ('core','coa','gst','journal','invoicing','banking','audit')"
             )
             policies = cursor.fetchone()[0]
-        assert policies == 117, f"117 policies — got {policies}"
+        assert policies == 123, f"123 policies — got {policies}"
 
 
 # ---------------------------------------------------------------------------

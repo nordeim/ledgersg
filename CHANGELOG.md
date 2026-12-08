@@ -6,6 +6,52 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P136] — 2026-12-08 — The MFA/TOTP Core (audit 2's H-02's first leg — the opt-in TOTP enrollment + the login second factor + the recovery-code set + the E098 secret envelope)
+
+The P135 forward register's head (+48 backend tests, 2302 →
+**2350**; web 950 → **961** — the login second-factor step + the
+settings MFA card; e2e 81 unchanged; the ONE schema rung
+**v1.2.31** — the first new TABLES since v1.2.10: `core.totp_device`
++ `core.totp_recovery_code` in the P133 token-artifact class: the
+audit triggers + the `secret`/`code_hash` payload redaction ride
+the rung; the domain-object census 35 → **37**, policies 117 →
+**123**, covered tables 30 → **32**):
+
+- **A. The backend TOTP core** — the opt-in lifecycle:
+  `begin_enrollment` (a pending device row whose Fernet-sealed
+  secret under `MFA_ENCRYPTION_KEY` — the E098 boot gate is the
+  E097 mirror: invalid key / sealed-rows-no-key / rotation drift
+  each fail the boot — is shown ONCE with the provisioning URI);
+  `confirm_enrollment` (the 8 single-use recovery codes — raw shown
+  ONCE, sha256 stored) + the `MFA_ENABLED`/`MFA_DISABLED`
+  auth-shape audit rows; `verify_login_code` — the login gate
+  AFTER the password verdict (the typed `mfa_required` 401 — never
+  a password oracle; the device-scoped 5×/15-min lockout carrying
+  the minutes; the RFC-6238 anti-replay timestep counter — a
+  shoulder-surfed code is dead; the recovery-code fallback,
+  consumed single-use); `deactivate` (the password re-auth — a
+  stolen access token alone cannot strip the factor). The
+  `LoginSerializer`'s optional `totp_code` + the three
+  `/auth/mfa/` endpoints (status / confirm / deactivate) + the RLS
+  owner-scope policies (the pre-auth login path reads through the
+  org-NULL branch).
+- **B. The web half** — the login page's second-factor step (the
+  typed `mfa_required` branch reveals the code field; the resubmit
+  carries `totp_code`; the `invalid_totp`/`mfa_locked` actionable
+  copy — the P101 precedent: an actionable notice is never masked
+  as a generic wrong-password; a plain 401 stays the no-leak copy)
+  + the settings MFA card (the status row, the enroll flow with
+  the `qrcode` SVG + the manual-entry secret, the confirm step,
+  the recovery-code reveal ONCE with the warning, the password
+  re-auth deactivate).
+
+The plan: `docs/REMEDIATION_PLAN_2026-12-08_P136.md` · the session
+log: `docs/session_283.md`. The matrix: backend **2350 ×2** ·
+vitest **961/961** · tsc 0 · eslint 0/0 · ruff 0 · mypy 683≤823
+(ZERO growth) · e2e:full **81/81 ×2** · rls_smoke 13/13 · corpus
+badge **3392** · mobile-nav 17/17 (the NINETY-EIGHTH consecutive
+verdict).
+
 ## [P135] — 2026-12-08 — The Warning-Envelope Propagation (audit 2's H-03's envelope legs + M-05's UI half + audit 1's I-03)
 
 The P134 forward register's executable remainder (+10 backend tests,

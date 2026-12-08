@@ -140,10 +140,10 @@ footer a{color:var(--green);text-decoration:none}
 
 <div class="wrap">
   <div class="stats">
-    <div class="stat reveal"><div class="num" data-n="3333">0</div><small>tests passing · P135</small></div>
-    <div class="stat reveal"><div class="num" data-n="117">0</div><small>RLS policies live</small></div>
-    <div class="stat reveal"><div class="num" data-n="34">0</div><small>domain tables · 7 schemas</small></div>
-    <div class="stat reveal"><div class="num" data-n="122">0</div><small>remediation sprints</small></div>
+    <div class="stat reveal"><div class="num" data-n="3392">0</div><small>tests passing · P136</small></div>
+    <div class="stat reveal"><div class="num" data-n="123">0</div><small>RLS policies live</small></div>
+    <div class="stat reveal"><div class="num" data-n="36">0</div><small>domain tables · 7 schemas</small></div>
+    <div class="stat reveal"><div class="num" data-n="123">0</div><small>remediation sprints</small></div>
   </div>
 </div>
 
@@ -235,8 +235,8 @@ btns.forEach(b=>b.onclick=()=>{btns.forEach(x=>x.classList.remove('on'));panels.
 const lines=[
 ['p','$ make substrate-reset-full'],['ok','[substrate] bootstrap idempotent — demo book canonical'],
 ['ok','RESET OK — 12 documents · 0 payments · 1 bank account · 4 contacts · audit orphans 0'],
-['p','$ npm run test:e2e:full'],['ok','53 passed (53) — live backend + UI'],['p','$ pytest -q'],
-['ok','2302 passed, 0 skipped — the ZERO-SKIP suite'],['oc','agent@ledgersg:~$ ready for your first RED test █']];
+['p','$ npm run test:e2e:full'],['ok','81 passed (81) — live backend + UI'],['p','$ pytest -q'],
+['ok','2350 passed, 0 skipped — the ZERO-SKIP suite'],['oc','agent@ledgersg:~$ ready for your first RED test █']];
 const term=document.getElementById('term');let li=0;
 function typeLine(){if(li>=lines.length){const c=document.createElement('span');c.className='cursor';term.lastChild.appendChild(c);return}
 const [cls,txt]=lines[li],d=document.createElement('div');d.className=cls;term.appendChild(d);let ci=0;

@@ -1,0 +1,314 @@
+"""P136 (audit 2's H-02, the first leg) — the MFA/TOTP service.
+
+The opt-in TOTP lifecycle: the enrollment (a pending device row whose
+Fernet-sealed secret is shown ONCE with the provisioning URI), the
+activation (the confirm that marks the row confirmed + mints the 8
+single-use recovery codes — raw shown ONCE, sha256 stored), the login
+gate (the second factor AFTER the password verdict — ``mfa_required``
+never leaks the password validity), and the deactivation (the password
+re-auth — a stolen access token alone cannot strip the factor).
+
+The verify path carries the P101 lockout mirror, DEVICE-scoped: five
+consecutive wrong codes lock the device for fifteen minutes (the typed
+``mfa_locked`` carrying the minutes); a success resets the window.
+The anti-replay pin: the RFC-6238 timestep counter of the last
+successful verify persists on the row — a code from a spent counter
+is refused (a shoulder-surfed code is dead).
+
+The TOTP arithmetic rides ``pyotp`` (the maintained RFC-6238 library —
+no hand-rolled HMAC).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import secrets
+import time
+from datetime import timedelta
+from typing import TYPE_CHECKING
+
+from django.contrib.auth import authenticate
+from django.utils import timezone
+
+from apps.core.models import AppUser, AuditEventLog, TotpDevice, TotpRecoveryCode
+from common.exceptions import ValidationError
+from common.mfa_crypto import seal, unseal
+
+if TYPE_CHECKING:
+    import pyotp
+
+# the P101 account-lockout mirror, DEVICE-scoped
+DEVICE_LOCKOUT_THRESHOLD = 5
+DEVICE_LOCKOUT_MINUTES = 15
+RECOVERY_CODE_COUNT = 8
+TOTP_STEP = 30  # the RFC-6238 timestep (seconds)
+
+MFA_REQUIRED_MESSAGE = (
+    "Multi-factor authentication is enabled on this account — a "
+    "two-factor code is required to sign in (resubmit with totp_code)."
+)
+
+
+def _live_device(user: AppUser) -> TotpDevice | None:
+    return TotpDevice.objects.filter(user=user, revoked_at=None).first()
+
+
+def _confirmed_device(user: AppUser) -> TotpDevice | None:
+    device = _live_device(user)
+    if device is None or device.confirmed_at is None:
+        return None
+    return device
+
+
+def _emit_mfa_audit(user: AppUser, action: str) -> None:
+    """The auth-shape row on core.app_user (the P101 precedent — the
+    service-level emission without request context; the MFA lifecycle
+    words are in the vocabulary since the v1.2.31 rung)."""
+    try:
+        AuditEventLog.emit(
+            user_id=user.id,
+            action=action,
+            entity_schema="core",
+            entity_table="app_user",
+            entity_id=user.id,
+            new_data={"email": user.email},
+        )
+    except Exception:  # noqa: BLE001 — audit emission must not break the MFA flow
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "audit emission failed for %s user=%s",
+            action,
+            user.id,
+            exc_info=True,
+        )
+
+
+def _totp(secret: str) -> pyotp.TOTP:
+    import pyotp
+
+    return pyotp.TOTP(secret)
+
+
+def _matched_counter(secret: str, code: str) -> int | None:
+    """The timestep counter the code matches (the clock-skew window of
+    ±1 step), or None for a wrong code."""
+    now_counter = int(time.time() // TOTP_STEP)
+    for offset in (0, -1, 1):
+        candidate = now_counter + offset
+        if candidate < 0:
+            continue
+        if _totp(secret).at(candidate * TOTP_STEP) == code:
+            return candidate
+    return None
+
+
+def _gate_locked(device: TotpDevice) -> None:
+    """The device-lockout gate — the typed refusal carrying the minutes
+    (the P101 account-lockout mirror, device-scoped)."""
+    now = timezone.now()
+    if device.locked_until is not None and device.locked_until > now:
+        minutes = int(max(1, (device.locked_until - now).total_seconds() // 60))
+        raise ValidationError(
+            f"Two-factor is locked. Try again in {minutes} minutes.",
+            code="mfa_locked",
+        )
+
+
+def _record_wrong_code(device: TotpDevice) -> None:
+    """The failed-attempt accounting: the counter increments; at the
+    threshold the device locks (the counter consumes on lock — the
+    P101 reset-on-lock shape)."""
+    device.failed_attempts += 1
+    if device.failed_attempts >= DEVICE_LOCKOUT_THRESHOLD:
+        device.locked_until = timezone.now() + timedelta(minutes=DEVICE_LOCKOUT_MINUTES)
+        device.failed_attempts = 0
+    device.save(update_fields=["failed_attempts", "locked_until", "updated_at"])
+
+
+def _record_success(device: TotpDevice, matched: int) -> None:
+    """The success accounting: the window reset + the anti-replay
+    counter pin + the last-used stamp."""
+    device.failed_attempts = 0
+    device.locked_until = None
+    device.last_used_counter = matched
+    device.last_used_at = timezone.now()
+    device.save(
+        update_fields=[
+            "failed_attempts",
+            "locked_until",
+            "last_used_counter",
+            "last_used_at",
+            "updated_at",
+        ]
+    )
+
+
+def _consume_recovery_code(user: AppUser, code: str) -> bool:
+    """The recovery-code fallback: a single-use, un-revoked row whose
+    sha256 matches the supplied code. A match consumes the row."""
+    digest = hashlib.sha256(code.encode("ascii", "ignore")).hexdigest()
+    row = (
+        TotpRecoveryCode.objects.filter(
+            user=user,
+            code_hash=digest,
+            used_at=None,
+            revoked_at=None,
+        )
+        .order_by("created_at")
+        .first()
+    )
+    if row is None:
+        return False
+    row.used_at = timezone.now()
+    row.save(update_fields=["used_at", "updated_at"])
+    return True
+
+
+# ---------------------------------------------------------------------------
+# the enrollment + activation lifecycle
+# ---------------------------------------------------------------------------
+
+
+def begin_enrollment(user: AppUser) -> dict[str, str]:
+    """Start a TOTP enrollment: a PENDING device row (any pending
+    predecessor is revoked — one live row), the fresh secret SEALED at
+    rest, the provisioning URI + the base32 secret in the response (the
+    secret is shown ONCE — the raw value never persists unsealed)."""
+    live = _live_device(user)
+    if live is not None and live.confirmed_at is not None:
+        raise ValidationError(
+            "Multi-factor authentication is already enabled on this account — "
+            "deactivate it before starting a new enrollment (MFA is never "
+            "silently replaced).",
+            code="mfa_already_enabled",
+        )
+    if live is not None:
+        live.revoked_at = timezone.now()
+        live.save(update_fields=["revoked_at", "updated_at"])
+
+    import pyotp
+
+    secret = pyotp.random_base32()
+    TotpDevice.objects.create(user=user, secret=seal(secret))
+    uri = _totp(secret).provisioning_uri(name=user.email, issuer_name="LedgerSG")
+    return {"secret": secret, "provisioning_uri": uri}
+
+
+def confirm_enrollment(user: AppUser, code: str) -> dict[str, list[str]]:
+    """Activate the pending enrollment: the code verifies against the
+    sealed secret, the row turns confirmed, the 8 single-use recovery
+    codes are minted (raw shown ONCE — sha256 stored), the MFA_ENABLED
+    audit row lands."""
+    device = _live_device(user)
+    if device is None:
+        raise ValidationError(
+            "No pending enrollment — start one first (POST /api/v1/auth/mfa/).",
+            code="no_pending_enrollment",
+        )
+    if device.confirmed_at is not None:
+        raise ValidationError(
+            "Multi-factor authentication is already enabled on this account.",
+            code="mfa_already_enabled",
+        )
+
+    _gate_locked(device)
+    matched = _matched_counter(unseal(device.secret), code)
+    if matched is None:
+        _record_wrong_code(device)
+        raise ValidationError("Invalid two-factor code.", code="invalid_totp_code")
+    if device.last_used_counter is not None and matched <= device.last_used_counter:
+        raise ValidationError("Invalid two-factor code.", code="invalid_totp_code")
+    _record_success(device, matched)
+    device.confirmed_at = timezone.now()
+    device.save(update_fields=["confirmed_at", "updated_at"])
+
+    raw_codes = []
+    for _ in range(RECOVERY_CODE_COUNT):
+        raw = secrets.token_hex(5)  # the 10-char single-use code
+        raw_codes.append(raw)
+    TotpRecoveryCode.objects.bulk_create(
+        TotpRecoveryCode(
+            device=device,
+            user=user,
+            code_hash=hashlib.sha256(raw.encode("ascii")).hexdigest(),
+        )
+        for raw in raw_codes
+    )
+
+    _emit_mfa_audit(user, "MFA_ENABLED")
+    return {"recovery_codes": raw_codes}
+
+
+def deactivate(user: AppUser, password: str) -> None:
+    """Turn MFA off — the password re-auth required (a stolen access
+    token alone cannot strip the factor): the device is revoked, the
+    recovery set dies with it, the MFA_DISABLED audit row lands."""
+    if not authenticate(email=user.email, password=password):
+        raise ValidationError(
+            "Invalid password — the password re-auth is required to "
+            "disable multi-factor authentication.",
+            code="invalid_credentials",
+        )
+
+    device = _live_device(user)
+    if device is None:
+        raise ValidationError(
+            "Multi-factor authentication is not enabled on this account.",
+            code="mfa_not_enabled",
+        )
+    now = timezone.now()
+    device.revoked_at = now
+    device.save(update_fields=["revoked_at", "updated_at"])
+    TotpRecoveryCode.objects.filter(device=device, revoked_at=None).update(
+        revoked_at=now
+    )
+    _emit_mfa_audit(user, "MFA_DISABLED")
+
+
+def status(user: AppUser) -> dict[str, bool]:
+    """The caller's MFA posture (the status surface — zero extra
+    queries beyond the row the lifecycle needs)."""
+    device = _live_device(user)
+    if device is None:
+        return {"enabled": False, "pending": False}
+    return {
+        "enabled": device.confirmed_at is not None,
+        "pending": device.confirmed_at is None,
+    }
+
+
+# ---------------------------------------------------------------------------
+# the login gate
+# ---------------------------------------------------------------------------
+
+
+def verify_login_code(user: AppUser, code: str) -> None:
+    """The second-factor gate for the login path: the confirmed
+    device's lockout/verify/anti-replay, with the recovery-code
+    fallback (a single-use code consumed in place of a TOTP code).
+
+    Raises the typed errors: ``mfa_locked`` (the device lockout
+    carrying the minutes), ``invalid_totp`` (a wrong/spent code — the
+    recovery fallback also failed)."""
+    device = _confirmed_device(user)
+    if device is None:
+        # the login gate's own read found a confirmed device; a
+        # mid-flight deactivation (the password re-auth raced the
+        # login) leaves nothing to verify — the account is
+        # single-factor again
+        return
+
+    _gate_locked(device)
+    matched = _matched_counter(unseal(device.secret), code)
+    if matched is None:
+        # the recovery-code fallback BEFORE the counter accounting (a
+        # recovery code is not a wrong TOTP attempt)
+        if _consume_recovery_code(user, code):
+            return
+        _record_wrong_code(device)
+        raise ValidationError("Invalid two-factor code.", code="invalid_totp")
+
+    if device.last_used_counter is not None and matched <= device.last_used_counter:
+        raise ValidationError("Invalid two-factor code.", code="invalid_totp")
+    _record_success(device, matched)

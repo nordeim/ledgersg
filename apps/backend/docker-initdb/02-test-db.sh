@@ -29,10 +29,10 @@ TEST_DB="${POSTGRES_TEST_DB:-test_ledgersg_dev}"
 DEV_DB="${POSTGRES_DB:-ledgersg_dev}"
 
 # P110: the expected end-state — the same pair check_docker_health.py
-# pins (35 domain objects across the seven domain schemas / 117 RLS
+# pins (37 domain objects across the seven domain schemas / 123 RLS
 # policies). A fresh volume that lands anything else is a BROKEN boot.
-EXPECTED_DOMAIN_OBJECTS=35
-EXPECTED_POLICIES=117
+EXPECTED_DOMAIN_OBJECTS=37
+EXPECTED_POLICIES=123
 
 if [ ! -f "$SCHEMA_FILE" ]; then
     echo "[02-test-db] ERROR: $SCHEMA_FILE is not mounted — the compose must" >&2

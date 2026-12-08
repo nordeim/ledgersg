@@ -9,10 +9,13 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from apps.core.models import AppUser
 from apps.core.permissions import IsAuthenticatedOrOptions
 from apps.core.serializers.auth import (
     ChangePasswordSerializer,
     LoginSerializer,
+    MFAConfirmSerializer,
+    MFADeactivateSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
     RegisterSerializer,
@@ -134,6 +137,7 @@ def login_view(request: Request) -> Response:
         user, tokens = auth_service.login_user(
             email=serializer.validated_data["email"],
             password=serializer.validated_data["password"],
+            totp_code=serializer.validated_data.get("totp_code") or None,
         )
 
         # P11/M-8: the login event lands in the immutable audit trail.
@@ -594,3 +598,109 @@ def session_revoke_view(request: Request, jti: str) -> Response:
     """
     auth_service.revoke_session(request.user, jti, current_jti=_cookie_jti(request))
     return Response({"message": "Session signed out", "jti": jti})
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# P136/H-02 — the MFA/TOTP surfaces (authenticated: the second factor is
+# the login endpoint's rider, not a new unauthenticated surface)
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+def _mfa_caller(request: Request) -> AppUser:
+    """Narrow the DRF user union for the typed MFA service seams (the
+    members.py P133 pattern, centralized): ``IsAuthenticated`` guarantees
+    a real ``AppUser`` past the permission gate; a misrouted call (the
+    view mounted without its permission pair) refuses fail-closed."""
+    user = request.user
+    if not isinstance(user, AppUser):
+        raise ValidationError("Authentication required.", code="not_authenticated")
+    return user
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def mfa_view(request: Request) -> Response:
+    """The caller's MFA status (GET) or a fresh enrollment (POST).
+
+    GET /api/v1/auth/mfa/  → {"enabled": bool, "pending": bool}
+    POST /api/v1/auth/mfa/ → {"secret": "<base32>", "provisioning_uri": "otpauth://..."}
+
+    The POST starts a PENDING device row (any pending predecessor is
+    revoked); the raw secret + the provisioning URI are shown ONCE in
+    this response and never again — the stored row carries the
+    Fernet-sealed envelope only. An already-ENABLED user is refused
+    typed (deactivate first — MFA is never silently replaced).
+    """
+    from apps.core.services import mfa_service
+
+    if request.method == "GET":
+        return Response(mfa_service.status(_mfa_caller(request)))
+
+    try:
+        payload = mfa_service.begin_enrollment(_mfa_caller(request))
+    except ValidationError as e:
+        return Response(
+            {"error": {"code": e.code, "message": e.message}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    return Response(payload)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def mfa_confirm_view(request: Request) -> Response:
+    """Activate the pending enrollment with a current authenticator code.
+
+    POST /api/v1/auth/mfa/confirm/  {"code": "123456"}
+
+    A successful confirm marks the device confirmed, mints the 8
+    single-use recovery codes — shown ONCE in this response and never
+    again (sha256 hashes are what persist) — and lands the MFA_ENABLED
+    audit row. A wrong code is the typed ``invalid_totp_code``.
+    """
+    from apps.core.services import mfa_service
+
+    serializer = MFAConfirmSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    try:
+        payload = mfa_service.confirm_enrollment(
+            _mfa_caller(request), serializer.validated_data["code"]
+        )
+    except ValidationError as e:
+        return Response(
+            {"error": {"code": e.code, "message": e.message}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    return Response(payload)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def mfa_deactivate_view(request: Request) -> Response:
+    """Turn MFA off — the password re-auth required.
+
+    POST /api/v1/auth/mfa/deactivate/  {"password": "..."}
+
+    The password re-auth (typed ``invalid_credentials`` on a mismatch —
+    a stolen access token alone cannot strip the factor); the device is
+    revoked, the recovery set dies with it, and the MFA_DISABLED audit
+    row lands.
+    """
+    from apps.core.services import mfa_service
+
+    serializer = MFADeactivateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    try:
+        mfa_service.deactivate(
+            _mfa_caller(request), serializer.validated_data["password"]
+        )
+    except ValidationError as e:
+        return Response(
+            {"error": {"code": e.code, "message": e.message}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    return Response(
+        {"message": "Multi-factor authentication disabled"}
+    )
