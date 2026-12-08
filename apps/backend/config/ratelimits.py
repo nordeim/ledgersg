@@ -135,3 +135,46 @@ def mfa_stepup_user(group: str, request: HttpRequest) -> str:
     for the local e2e budget.
     """
     return settings.MFA_STEPUP_RATELIMIT_USER
+
+
+def mfa_enroll_ip(group: str, request: HttpRequest) -> str:
+    """Per-IP MFA enrollment-begin rate (P140 settings knob; default
+    10/minute — the login pair's own posture).
+
+    The P140 retrofit closes the register's row 2: the P136 trio's
+    posture parity. The begin's abuse surface is pending-device-row
+    churn (bounded to one live row per user — the flood guard is the
+    belt). Method-scoped to POST: the shared GET+POST view's status
+    read stays unlimited.
+    """
+    return settings.MFA_ENROLL_RATELIMIT_IP
+
+
+def mfa_enroll_user(group: str, request: HttpRequest) -> str:
+    """Per-user MFA enrollment-begin rate (P140 settings knob; default
+    5/minute — a human enrolls once)."""
+    return settings.MFA_ENROLL_RATELIMIT_USER
+
+
+def mfa_confirm_user(group: str, request: HttpRequest) -> str:
+    """Per-user MFA confirm rate (P140 settings knob; default 10/minute).
+
+    The confirm's code brute-force is already covered by the
+    device-scoped 5x/15-min lockout (the primary gate); this knob is
+    defense in depth at the view boundary.
+    """
+    return settings.MFA_CONFIRM_RATELIMIT_USER
+
+
+def mfa_deactivate_user(group: str, request: HttpRequest) -> str:
+    """Per-user MFA deactivate rate (P140 settings knob; default
+    5/minute — the retrofit's REAL gap).
+
+    The deactivate's password re-auth calls authenticate() directly,
+    which bypasses the P101 account-lockout gate entirely
+    (login_user alone writes the failed_login_attempts/locked_until
+    state): a stolen access token could drive unlimited password
+    attempts through this surface. The knob is that surface's own
+    gate.
+    """
+    return settings.MFA_DEACTIVATE_RATELIMIT_USER

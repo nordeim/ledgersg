@@ -3,6 +3,28 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P140 (2026-12-09): the MFA posture completion (the P139 plan's
+     register rows 1 + 2, posture-only — NO schema change, v1.2.33
+     holds: the MFA e2e journey [the register's row 1 — the TOTP
+     second-factor walk through the real UI: the enroll → the
+     recovery-code reveal → THE RECOVERY-CODE FALLBACK LOGIN → the
+     anti-replay-safe totp login → the password-re-auth'd disable
+     teardown, riding e2e/totp.ts — the RFC-6238 arithmetic on Node's
+     own crypto, its vitest suite pinned to pyotp's own arithmetic]
+     + the P136 MFA-trio ratelimit retrofit [the register's row 2 —
+     posture parity: the four knobs MFA_ENROLL_RATELIMIT_IP/USER +
+     MFA_CONFIRM_RATELIMIT_USER + MFA_DEACTIVATE_RATELIMIT_USER + the
+     four dotted-path callables + the three view decorators, the
+     enroll pair method-scoped to POST so the shared status GET stays
+     unlimited; the retrofit's REAL gap: the deactivate's password
+     re-auth calls authenticate() directly, bypassing the P101
+     account-lockout gate — the per-user knob is that surface's own
+     gate] + the recovery-code login enablement [the planning walk's
+     own find: the login totp_code input's maxLength=6 physically
+     blocked the 10-char single-use recovery code — a user who lost
+     the authenticator could not sign in through the web app; the
+     input now takes both].
+     2463 backend tests · 997 web tests · 83 e2e tests. -->
 <!-- P139 (2026-12-08): the WebAuthn/passkey surface (audit 2's H-02's
      THIRD leg — the audit fix list's LAST auth leg, "WebAuthn for
      approvers/admins", schema rung v1.2.33: two tables + one column +
@@ -239,10 +261,10 @@
       <a class="btn" href="#contribute">Contribute</a>
     </div>
     <div class="stats" role="list">
-      <div class="stat" role="listitem"><b>36</b><span>domain tables</span></div>
+      <div class="stat" role="listitem"><b>39</b><span>domain objects</span></div>
       <div class="stat" role="listitem"><b>7</b><span>PostgreSQL schemas</span></div>
       <div class="stat" role="listitem"><b>96+</b><span>API endpoints</span></div>
-      <div class="stat" role="listitem"><b>2454</b><span>backend tests · zero skips</span></div>
+      <div class="stat" role="listitem"><b>2463</b><span>backend tests · zero skips</span></div>
     </div>
   </div>
 </header>

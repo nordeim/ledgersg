@@ -625,6 +625,8 @@ def _mfa_caller(request: Request) -> AppUser:
 
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
+@ratelimit(key="ip", rate="config.ratelimits.mfa_enroll_ip", method="POST", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="user_or_ip", rate="config.ratelimits.mfa_enroll_user", method="POST", block=True)  # type: ignore[untyped-decorator]
 def mfa_view(request: Request) -> Response:
     """The caller's MFA status (GET) or a fresh enrollment (POST).
 
@@ -654,6 +656,7 @@ def mfa_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+@ratelimit(key="user_or_ip", rate="config.ratelimits.mfa_confirm_user", block=True)  # type: ignore[untyped-decorator]
 def mfa_confirm_view(request: Request) -> Response:
     """Activate the pending enrollment with a current authenticator code.
 
@@ -683,6 +686,7 @@ def mfa_confirm_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+@ratelimit(key="user_or_ip", rate="config.ratelimits.mfa_deactivate_user", block=True)  # type: ignore[untyped-decorator]
 def mfa_deactivate_view(request: Request) -> Response:
     """Turn MFA off — the password re-auth required.
 

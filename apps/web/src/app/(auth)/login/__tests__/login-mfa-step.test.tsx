@@ -122,6 +122,31 @@ describe("login MFA second step (P136/H-02)", () => {
     expect(screen.getByText(/15 minutes/i)).toBeInTheDocument();
   });
 
+  it("the recovery-code fallback is enterable — the input accepts the 10-char code and the resubmit carries it (P140)", async () => {
+    // the backend contract (P136): a recovery code consumed in the
+    // code field passes ONCE — the login UI must be able to DELIVER
+    // one. The pre-P140 input carried maxLength=6 + pattern=[0-9]{6},
+    // which physically blocked the 10-char fallback code: a user who
+    // lost the authenticator could not sign in through the web app
+    // even though the backend supported it.
+    behaviour = "mfa_required";
+    render(<LoginPage />);
+    await fillCredentials();
+    await submit();
+    expect(await screen.findByLabelText(/two-factor code/i)).toBeInTheDocument();
+    behaviour = "ok";
+    const codeInput = screen.getByLabelText(/two-factor code/i);
+    await userEvent.type(codeInput, "a1b2c3d4e5");
+    await submit();
+    await waitFor(() =>
+      expect(loginMock).toHaveBeenLastCalledWith(
+        "demo@ledgersg.sg",
+        "demo1234pass",
+        "a1b2c3d4e5"
+      )
+    );
+  });
+
   it("a plain 401 stays the no-leak copy with no code field", async () => {
     behaviour = () => {
       throw new ApiError(401, "Invalid email or password.", undefined, "invalid_credentials");

@@ -301,7 +301,12 @@ export default function LoginPage() {
             )}
 
             {/* P136/H-02: the second-factor step — revealed by the typed
-                mfa_required refusal; the resubmit carries totp_code */}
+                mfa_required refusal; the resubmit carries totp_code.
+                P140: the input takes the 6-digit authenticator code OR
+                the 10-char recovery code (the backend's single-use
+                fallback — the pre-P140 maxLength=6 physically blocked
+                delivering one: a user who lost the authenticator could
+                not sign in through the web app). */}
             {mfaStep && (
               <div className="space-y-2">
                 <label
@@ -317,15 +322,15 @@ export default function LoginPage() {
                     type="text"
                     name="totp_code"
                     inputMode="numeric"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
+                    autoComplete="one-time-code"
+                    maxLength={10}
                     required
                     autoFocus
                     className={cn(
                       "pl-10 rounded-sm border-border bg-surface",
                       "focus-visible:ring-accent-primary/50"
                     )}
-                    placeholder="123456"
+                    placeholder="123456 or a recovery code"
                     disabled={isSubmitting}
                   />
                 </div>

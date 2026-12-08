@@ -1,5 +1,119 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 290 / P140 — The MFA Posture Completion (the P139 plan's register rows 1 + 2 — the MFA e2e journey + the P136 MFA-trio ratelimit retrofit + the recovery-code login enablement; posture-only, NO schema change, v1.2.33 holds)
+
+**The environment (the full-scratch rebuild):** the sandbox recycle
+took everything except the PG data directory and the deb cache —
+the repo, the Redis build, the backend venv, and the web node_modules
+were all gone. The restore: PG through the §9 housekeeping-dir repair
+(the P39-class shape, this time the NESTED dirs were the trap —
+`pg_logical/snapshots` AND `pg_logical/mappings` each died at the
+end-of-recovery checkpoint until recreated; the top-level set alone
+was NOT enough), Redis rebuilt from source (7.2.5, the P38 path), the
+venv reinstalled (`webauthn==3.0.1` held — the P139 pin), node_modules
++ the matching chromium-1208 re-pulled. The standing baselines
+reproduced exactly on the rebuilt stack BEFORE any change: backend
+**2454** · vitest **987/987** · e2e:full **82/82** — the manifest's
+own numbers, the restored-environment proof.
+
+**The sprint selection:** the P139 plan's §4 register rows 1 + 2
+(the audit's own fix list is CLOSED — H-02's three legs landed
+P136/P137/P138/P139): the MFA e2e journey (the TOTP second-factor
+walk — the passkey spec's TOTP sibling; the FIRST factor never had
+one) + the P136 MFA-trio ratelimit retrofit (the step-up view's own
+docstring's registered row). The plan:
+`docs/REMEDIATION_PLAN_2026-12-09_P140.md` — re-validated at HEAD
+`012093aa` before execution.
+
+**The ratelimit retrofit (+9 backend tests):** the four settings
+knobs (`MFA_ENROLL_RATELIMIT_IP`/`_USER` +
+`MFA_CONFIRM_RATELIMIT_USER` + `MFA_DEACTIVATE_RATELIMIT_USER`) + the
+four dotted-path callables + the three view decorators. The one new
+mechanic: the enroll pair is **method-scoped to POST**
+(django-ratelimit's own `method` parameter — the shared GET+POST
+view's status read stays unlimited, every authenticated GET in the
+tree is unlimited, the P139 webauthn-list precedent). The retrofit's
+REAL gap — found by the planning validation: the deactivate's
+password re-auth calls `authenticate()` directly, which BYPASSES the
+P101 account-lockout gate entirely (`login_user` alone writes the
+`failed_login_attempts`/`locked_until` state — auth_service.py:97–122):
+a stolen access token could drive unlimited password attempts through
+the deactivate surface. The knob is that surface's own gate; the
+doctrine pin drives a wrong-password deactivate through the service
+seam and reads the lockout state unchanged (the login-path contrast
+pin in the same suite). RED first: the 5 wiring pins failed against
+the untouched tree; GREEN after the knobs/callables/decorators; the
+development profile raises all four for the mfa spec's per-run budget.
+
+**The recovery-code login enablement (+1 web test):** the planning
+walk's own find — the login `totp_code` input carried `maxLength=6` +
+`pattern="[0-9]{6}"`, which physically blocked the backend's 10-char
+single-use recovery code (`secrets.token_hex(5)`): a user who lost
+the authenticator could NOT sign in through the web app even though
+the backend's `verify_login_code` supported the fallback. RED first
+(the vitest case typing a 10-char code into the input and asserting
+the resubmit carries it), then GREEN: the input now takes both (the
+6-digit code or the recovery code, `maxLength={10}`, the placeholder
+copy updated).
+
+**The e2e-totp helper (+9 web tests):** `e2e/totp.ts` (bare-named —
+Playwright never collects it, the creds.ts convention): the RFC-6238
+arithmetic on Node's own `crypto` (base32 decode + HMAC-SHA1 dynamic
+truncation — no new dependency), pinned by its vitest suite against
+**pyotp's own ground truth** (the vectors computed with the backend
+venv's pyotp — the exact library `mfa_service` verifies with: the
+helper's codes MUST verify server-side, to the digit, at every
+counter). The `nextStepCode` helper is the P136 suite's own
+deterministic trick (the ±1 skew window + strictly-greater counter —
+no clock-wait in the spec).
+
+**The mfa e2e spec (the 83rd):** the full TOTP second-factor walk
+through the real UI — the enroll (the secret read from `#mfa-secret`,
+the code computed by the helper) → the recovery-code reveal (8 codes,
+the FIRST stashed) → the logout → the typed `mfa_required` → **THE
+RECOVERY-CODE FALLBACK LOGIN** (the stashed code through `#totp_code`
+— the backend consumes the single-use row, the fallback contract
+proven e2e) → the anti-replay-safe NEXT-step totp login → the
+password-re-auth'd disable teardown → the plain single-factor login
+re-verified (the substrate doctrine — the per-run pair ends MFA-free).
+Three live lessons folded in: the contaminated-pair class (a failed
+run leaves a confirmed device on the pair — mint fresh, run once),
+the strict-mode double-match (the off-state assertion scoped to the
+unique affordance, not the double paragraph), and the pair-env
+bootstrap (the substrate must bootstrap UNDER the pair's env, the
+runner's own shape).
+
+**The verification matrix (all green):** backend **2463** (2454 + 9;
+round 2 re-run on the live stack) · vitest **997/997** (987 + 10) ·
+e2e:full **83/83** (82 + 1, 6.8m) · tsc 0 · eslint 0/0 · ruff 0
+tree-wide (the one F401 unused-import in the new test file fixed) ·
+mypy **683 = 683 — ZERO growth** · the corpus gate (the manifest
+bumped FIRST: backend 2463 / web_unit 997 / e2e 83 / badge 3543 — the
+six surfaces + the badge all updated: README, CLAUDE, PAD, DEPLOYMENT,
+AGENTS) · the env sweep zero drift by construction (the four knobs
+are settings literals, not config() reads) · the mobile-nav probe
+**17/17 — verdict #102: NO TailwindCSS v4 bug** · the screenshots
+**1360-1367, all pixel-verified** (1360 the Two-factor card in the
+ENABLED state — the enrollment + confirm walked through the REAL UI;
+1361 the login totp step under the REAL typed `mfa_required` refusal;
+the canonical standing set; 1367 the mobile nav).
+
+**The docs batch:** the P140 plan + this worklog entry + the
+session_290 log; the corpus surfaces (README badge + the suites rows;
+CLAUDE 2.136.0 + the Frontend row; PAD's Test Coverage row;
+DEPLOYMENT's preamble + the §7 expected-count; AGENTS' head); the
+CHANGELOG P140 row; the API guide **3.73.0** (the trio's ratelimit
+contract + the recovery-code login note); both posters (the P140 row
++ the stale domain stats truth-fixed: 129 policies, 39 objects); the
+sandbox skill §8 numbers + the full-scratch-rebuild matrix note.
+
+**The forward register (P141 candidates):** the plan §4 — the
+forced-reset escalation for breach-alert hits (now the register's
+head) · the passkey passwordless login · the H-01 live half (the
+no-daemon constraint) · audit 1's F-05 deeper half · the I-03
+cash-discount half · the long-term register (the live Docker build
+proof, the IRAS API filing).
+
 ## 2026-12-08 — Session 287+288 / P139 — The WebAuthn/Passkey Surface for Approvers/Admins + the Privileged-Role Enforcement (audit 2's H-02's third and final leg — the browser-credential core, the assertion login/step-up factors, schema rung v1.2.33)
 
 **The environment (the thrice-cut shape):** session 287 planned P139

@@ -2,14 +2,40 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-08 — P135 remediated; see the sprint-patterns
+Current Status (2026-12-09 — P140 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P139 was THE WEBAUTHN/PASSKEY SURFACE
-[audit 2's H-02's THIRD leg — the audit fix list's LAST auth leg,
-"WebAuthn for approvers/admins", riding the schema rung v1.2.33 —
-two tables + one column + two vocabulary words (the census 37 → 39
-objects / 123 → 129 policies / 32 → 34 covered): core.webauthn_credential
-[the COSE public key — public by design, never sealed; the sign_count
+table for the live numbers. P140 was THE MFA POSTURE COMPLETION
+[the P139 plan's register rows 1 + 2, posture-only — NO schema
+change, v1.2.33 holds: THE MFA E2E JOURNEY — the register's row 1,
+the TOTP second-factor walk through the real UI (e2e/mfa.spec.ts,
+backend-gated: the enroll → the recovery-code reveal → THE
+RECOVERY-CODE FALLBACK LOGIN → the anti-replay-safe totp login →
+the password-re-auth'd disable teardown — the passkey spec's TOTP
+sibling, the FIRST factor never had one) riding e2e/totp.ts (the
+RFC-6238 arithmetic on Node's own crypto, its vitest suite pinned
+to pyotp's own arithmetic — the backend verifier's own library) +
+THE P136 MFA-TRIO RATELIMIT RETROFIT — the register's row 2, posture
+parity: the four settings knobs (MFA_ENROLL_RATELIMIT_IP/USER +
+MFA_CONFIRM_RATELIMIT_USER + MFA_DEACTIVATE_RATELIMIT_USER) + the
+four dotted-path callables + the three view decorators, the enroll
+pair method-scoped to POST (the shared GET+POST view's status read
+stays unlimited — every authenticated GET in the tree is unlimited,
+the P139 webauthn-list precedent); the retrofit's REAL gap: the
+deactivate's password re-auth calls authenticate() directly,
+BYPASSING the P101 account-lockout gate entirely — the per-user
+knob is that surface's own gate + THE RECOVERY-CODE LOGIN
+ENABLEMENT (the planning walk's own find: the login totp_code
+input's maxLength=6 physically blocked the 10-char single-use
+recovery code — a user who lost the authenticator could not sign
+in through the web app even though the backend supported the
+fallback — the input now takes both); +9 backend tests → 2463,
++10 web tests → 997, e2e 82 → 83]. P139 was THE WEBAUTHN/PASSKEY
+SURFACE [audit 2's H-02's THIRD leg — the audit fix list's LAST auth
+leg, "WebAuthn for approvers/admins", riding the schema rung
+v1.2.33 — two tables + one column + two vocabulary words (the
+census 37 → 39 objects / 123 → 129 policies / 32 → 34 covered):
+core.webauthn_credential [the COSE public key — public by design,
+never sealed; the sign_count
 monotonic counter — the clone-detection doctrine; the revoke residue]
 + core.webauthn_challenge [the Fernet-SEALED server challenge —
 single-use, 120s TTL, the registration/login/step_up kinds] +

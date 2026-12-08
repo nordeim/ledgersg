@@ -6,6 +6,60 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P140] — 2026-12-09 — The MFA Posture Completion (the P139 plan's register rows 1 + 2 — the MFA e2e journey + the P136 MFA-trio ratelimit retrofit + the recovery-code login enablement; posture-only, NO schema change, v1.2.33 holds)
+
+The P139 plan's register rows 1 + 2 — the posture rows that follow
+the audit fix list's closure (H-02's three legs landed P136–P139):
++9 backend tests, 2454 → **2463**; web 987 → **997** (+10: the
+e2e-totp helper suite — the RFC-6238 vectors pinned to pyotp's own
+arithmetic — + the login recovery-code fallback enablement); e2e 82
+→ **83** (the mfa spec's TOTP second-factor walk):
+
+- **A. The P136 MFA-trio ratelimit retrofit** (the register's row
+  2 — posture parity, the step-up view's own docstring's registered
+  row): the four settings knobs
+  (`MFA_ENROLL_RATELIMIT_IP`/`_USER` + `MFA_CONFIRM_RATELIMIT_USER`
+  + `MFA_DEACTIVATE_RATELIMIT_USER`) + the four dotted-path callables
+  + the three view decorators; the enroll pair **method-scoped to
+  POST** (django-ratelimit's own `method` parameter — the shared
+  GET+POST view's status read stays unlimited, every authenticated
+  GET in the tree is unlimited, the P139 webauthn-list precedent).
+  The retrofit's REAL gap: the deactivate's password re-auth calls
+  `authenticate()` directly, **bypassing the P101 account-lockout
+  gate entirely** — the per-user knob is that surface's own gate;
+  the doctrine pin drives a wrong-password deactivate through the
+  service seam and reads the account-lockout state unchanged (the
+  login-path contrast pin in the same suite).
+- **B. The recovery-code login enablement** (the planning walk's
+  own find): the login `totp_code` input's `maxLength=6` +
+  `pattern="[0-9]{6}"` physically blocked the backend's 10-char
+  single-use recovery code — a user who lost the authenticator could
+  not sign in through the web app even though the backend supported
+  the fallback. The input now takes both (the 6-digit code or the
+  recovery code, the copy updated), pinned by its own vitest case.
+- **C. The MFA e2e journey** (the register's row 1 — the passkey
+  spec's TOTP sibling, the FIRST factor never had one): the mfa spec
+  walks the real lifecycle end-to-end — the enroll (the secret read
+  from the UI, the code computed by `e2e/totp.ts` — the RFC-6238
+  arithmetic on Node's own crypto, no new dependency, its vitest
+  suite pinned to pyotp's own arithmetic, the backend verifier's own
+  library) → the recovery-code reveal (8 single-use codes, the
+  FIRST stashed) → the logout → the typed `mfa_required` → THE
+  RECOVERY-CODE FALLBACK LOGIN (the stashed code delivered through
+  the code field — the backend consumes the single-use row) → the
+  anti-replay-safe NEXT-step totp login (the P136 suite's own
+  deterministic trick — no clock-wait) → the password-re-auth'd
+  disable teardown → the plain single-factor login re-verified (the
+  substrate doctrine: the per-run pair ends MFA-free).
+
+The gate matrix: backend **2463** ×2 · vitest **997/997** ·
+e2e:full **83/83** · tsc 0 · eslint 0/0 · ruff 0 · mypy **683≤823
+ZERO growth** · the corpus gate (the manifest bumped first: 2463 /
+997 / 83 / badge 3543) · mobile-nav **17/17 (the verdict #102: NO
+TailwindCSS v4 bug)** · the env sweep zero drift by construction
+(the four knobs are settings literals, not config() reads); the
+plan: `docs/REMEDIATION_PLAN_2026-12-09_P140.md`.
+
 ## [P139] — 2026-12-08 — The WebAuthn/Passkey Surface (audit 2's H-02's third leg — the browser-credential core + the assertion login/step-up factors + the privileged-role enforcement + the passkey e2e posture)
 
 The audit fix list's LAST auth leg ("WebAuthn for approvers/admins")

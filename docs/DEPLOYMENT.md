@@ -6,6 +6,32 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
+**This revision (2026-12-09, session 290 / P140)** carries the MFA
+posture completion (the P139 plan's register rows 1 + 2, posture-only —
+NO schema change, **v1.2.33 holds**): **the MFA e2e journey** (the
+register's row 1 — `e2e/mfa.spec.ts`, the TOTP second-factor walk
+through the real UI: the enroll → the recovery-code reveal → THE
+RECOVERY-CODE FALLBACK LOGIN → the anti-replay-safe totp login → the
+password-re-auth'd disable teardown; riding `e2e/totp.ts`, the
+RFC-6238 arithmetic on Node's own crypto, its vitest suite pinned to
+pyotp's own arithmetic) + **the P136 MFA-trio ratelimit retrofit** (the
+register's row 2 — posture parity: the four settings knobs
+`MFA_ENROLL_RATELIMIT_IP/USER` + `MFA_CONFIRM_RATELIMIT_USER` +
+`MFA_DEACTIVATE_RATELIMIT_USER` + the four dotted-path callables +
+the three view decorators, the enroll pair **method-scoped to POST**
+so the shared GET+POST view's status read stays unlimited; the
+retrofit's REAL gap: the deactivate's password re-auth calls
+`authenticate()` directly, bypassing the P101 account-lockout gate
+entirely — the per-user knob is that surface's own gate) + **the
+recovery-code login enablement** (the planning walk's own find: the
+login `totp_code` input's `maxLength=6` physically blocked the
+10-char single-use recovery code — a user who lost the authenticator
+could not sign in through the web app even though the backend
+supported the fallback — the input now takes both); +9 backend
+tests → 2463, +10 web tests → 997, e2e 82 → 83; the matrix: backend
+**2463** · vitest **997/997** · e2e:full **83/83** · ruff 0 · mypy
+683≤823 (ZERO growth) · mobile-nav 17/17 (the verdict #102).
+
 **This revision (2026-12-08, session 288 / P139)** carries the
 WebAuthn/passkey surface (audit 2's H-02's THIRD leg — the audit fix
 list's LAST auth leg, "WebAuthn for approvers/admins"; see §13's newest
@@ -903,7 +929,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-08 P137/P138): 2454 passed, 0 failed, 0 skipped
+# expected (post-2026-12-09 P140): 2463 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip

@@ -369,6 +369,27 @@ LOGIN_RATELIMIT_USER = "30/minute"
 # (the same knob pattern as the login pair above).
 MFA_STEPUP_RATELIMIT_USER = "5/minute"
 
+# P140 — the P136 MFA-trio ratelimit retrofit (the register's row 2:
+# posture parity for the enrollment/confirm/deactivate POSTs — the
+# last three budgetless POSTs in the auth namespace). The confirm's
+# code brute-force is already covered by the device-scoped 5×/15-min
+# lockout (defense in depth); the begin's pending-row churn is bounded
+# to one live row (the flood guard); the deactivate is the REAL gap —
+# its password re-auth calls authenticate() directly, bypassing the
+# P101 account lockout entirely, so the per-user knob is that surface's
+# own gate. The enroll pair is method-scoped to POST (the shared
+# GET+POST view's status read stays unlimited — every authenticated
+# GET in the tree is unlimited, the P139 webauthn-list precedent).
+# Development raises all four for the local e2e budget (the mfa spec
+# drives the trio per run).
+MFA_ENROLL_RATELIMIT_IP = "10/minute"
+
+MFA_ENROLL_RATELIMIT_USER = "5/minute"
+
+MFA_CONFIRM_RATELIMIT_USER = "10/minute"
+
+MFA_DEACTIVATE_RATELIMIT_USER = "5/minute"
+
 # P139/H-02: the WebAuthn posture pair — the RP id (the passkey's
 # scope; the browser only offers credentials bound to it) + the origin
 # (the ceremony's clientData origin the verifier pins). Dev/testing

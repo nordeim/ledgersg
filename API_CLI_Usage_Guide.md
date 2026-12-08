@@ -2,7 +2,26 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.72.0 (the P139 sprint is the WebAuthn/passkey surface
+> **Version**: 3.73.0 (the P140 sprint is the MFA posture completion
+[the P139 plan's register rows 1 + 2, posture-only — NO schema
+change, v1.2.33 holds]. The API observables: (a) the P136 MFA trio
+gains its ratelimit budgets — `POST /api/v1/auth/mfa/` (the
+enrollment begin) carries the per-IP + per-user knobs
+(`MFA_ENROLL_RATELIMIT_IP`/`_USER`, 10/min + 5/min), `POST
+/api/v1/auth/mfa/confirm/` the per-user knob
+(`MFA_CONFIRM_RATELIMIT_USER`, 10/min — defense in depth over the
+device-scoped 5×/15-min lockout), and `POST
+/api/v1/auth/mfa/deactivate/` the per-user knob
+(`MFA_DEACTIVATE_RATELIMIT_USER`, 5/min — the surface's REAL gate:
+its password re-auth calls authenticate() directly, bypassing the
+P101 account-lockout state); the status `GET` stays unlimited (the
+enroll decorators are method-scoped to POST). Sustained abuse of
+any of the three now answers the standard **429** envelope. (b) The
+login `totp_code` field now accepts BOTH the 6-digit code AND the
+10-char single-use recovery code through the API's own clients —
+the web login UI's input was widened to match (the pre-P140
+`maxLength=6` physically blocked the fallback code). Prior — the
+P139 sprint is the WebAuthn/passkey surface
 [audit 2's H-02's THIRD leg — the audit fix list's LAST auth leg,
 "WebAuthn for approvers/admins"; schema rung v1.2.33]. The API
 observables: (a) SEVEN new endpoints — the passkey family under
@@ -3422,6 +3441,21 @@ curl -s -X POST "$BASE/api/v1/auth/mfa/deactivate/" \
 # 200 {"message": "Multi-factor authentication disabled"}
 #    a wrong password is the typed 400 invalid_credentials
 ```
+
+**P140 (2026-12-09) — the trio's ratelimit budgets**: the three
+POSTs now carry settings-driven budgets (the auth namespace's posture
+parity — the login pair / register / refresh / password-reset /
+verify-email / PDPA / webauthn / step-up precedents): the begin
+`10/minute` per-IP + `5/minute` per-user
+(`MFA_ENROLL_RATELIMIT_IP`/`_USER` — method-scoped to POST, the
+status GET stays unlimited), the confirm `10/minute` per-user
+(`MFA_CONFIRM_RATELIMIT_USER` — defense in depth over the
+device-scoped lockout), the deactivate `5/minute` per-user
+(`MFA_DEACTIVATE_RATELIMIT_USER` — the surface's REAL gate: its
+password re-auth calls `authenticate()` directly and never touches
+the P101 account-lockout state, so the knob is the only budget on
+the password-grinding vector). Sustained abuse answers the standard
+429 envelope.
 
 The audit rows: `MFA_ENABLED` / `MFA_DISABLED` land the auth-shape
 on the trail; the totp tables' own trigger rows redact `secret` /
