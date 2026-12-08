@@ -2,9 +2,50 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-09 — P140 remediated; see the sprint-patterns
+Current Status (2026-12-09 — P141 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P140 was THE MFA POSTURE COMPLETION
+table for the live numbers. P141 was THE BREACH-ALERT FORCED-RESET
+ESCALATION + THE DOCKER CENSUS-COHERENCE REPAIR [the P140 plan's §4
+register row 1 — the P138 breach-corpus screening's escalation half,
+riding the schema rung v1.2.34 COLUMN-ONLY (core.app_user.
+password_reset_required_at — the domain census UNCHANGED at 39
+objects / 129 policies / 34 covered tables, the P137 column-only
+precedent): the alert trio (the security-alert email + the BREACH_ALERT
+audit row + the breach_alerted_at once-stamp) now ALSO stamps the
+forced-reset demand — a corpus-hit user's password is presumed
+compromised (NIST 800-63B §5.1.1.2 — evidence of compromise demands
+the credential's retirement, not just a notification email), and
+login_user refuses the flagged user with the typed
+password_reset_required (AFTER the password verdict — never an
+oracle, the lockout counter untouched; BEFORE the second-factor gates
+— the password itself is the suspect credential, the session must
+never mint; BEFORE the calm breach screen — a fresh-hit user's FIRST
+login completes, the trio fires mid-login, the NEXT login is refused:
+the register's own "forced password reset on the next login"
+semantics) until a password change clears it: confirm_password_reset
+(the mailbox-proven path) or change_password (the old-password-proven
+settings path); the operator unlock NEVER clears it (the orthogonality
+pin — unlock_member_account clears the lockout only). The web half:
+the login page's password_reset_required branch renders the escalation
+copy routing to the forgot-password link (the account_locked
+precedent: never masked as the generic wrong-password). THE DOCKER LEG
+— this session's own live find, a REAL container-path blocker: the
+contained stack's fail-closed census cluster sat TWO RUNGS STALE
+(docker-initdb/02-test-db.sh's EXPECTED pair + tests/
+check_docker_health.py's constants + the three static pins at
+p98/p104/p106, all at 37/123 while the p110 gate's own live
+ON_ERROR_STOP load moved to 39/129 at P139 — the two clusters share
+no gate, which is exactly how the drift survived four green sprints);
+a fresh container first-boot of the current schema would ABORT in
+verify_or_die and the db container would crash-loop on a
+CORRECTLY-loaded database, and a booted stack would read
+false-unhealthy from the orchestrator's health subcommand. Repaired
+(37/123 → 39/129 + the self-test fakes in step) + the NEW
+cross-cluster coherence gate (test_docker_backend_stack_p141.py:
+the health-check pair + the initdb pair must equal the p110 live-load
+census pair — the drift class structurally closed). +23 backend
+tests → 2486, +3 web tests → 1000, e2e unchanged at 83]. P140 was
+THE MFA POSTURE COMPLETION
 [the P139 plan's register rows 1 + 2, posture-only — NO schema
 change, v1.2.33 holds: THE MFA E2E JOURNEY — the register's row 1,
 the TOTP second-factor walk through the real UI (e2e/mfa.spec.ts,
@@ -687,7 +728,7 @@ sprint, no TailwindCSS v4 bug.
 
 **The contained backend stack (the alternative deployment, P93-P98 +
 P104's completion + P106's cloud pair + P110's reliability batch +
-P128's orchestrator repair — v2.8.0, the six truncated colour codes (P130 re-reviewed the four deployment files against the P93–P129 posture: intact, 58/58 static gates)
+P141's container-cluster repair — the census pair 37/123 → 39/129 across 02-test-db.sh + check_docker_health.py + the p98/p104/p106 pins + the new cross-cluster coherence gate (a fresh container first-boot of the current schema would have ABORTED on a correctly-loaded database); P128's orchestrator repair — v2.8.0, the six truncated colour codes (P130 re-reviewed the four deployment files against the P93–P129 posture: intact, 58/58 static gates)
 restored so log output renders cleanly; P129 re-reviewed the four
 deployment files — compose, 02-test-db, the orchestrator, the health
 check — against the P93-P128 posture: intact, byte-verified, all 58

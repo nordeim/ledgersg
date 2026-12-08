@@ -131,12 +131,14 @@ class TestDockerCloudStackP106:
         assert "rolsuper" in text, "the superuser refusal is asserted in-container"
 
     def test_the_health_check_pins_the_policy_count(self):
-        """E3b: the both-databases probe pins 117 policies next to the
-        35 domain objects (the drift pair)."""
+        """E3b: the both-databases probe pins the policies next to the
+        domain objects (the drift pair)."""
         text = HEALTH_CHECK.read_text()
         m = re.search(r"^EXPECTED_POLICIES = (\d+)$", text, re.M)
         # P136 in-step: 117 -> 123 (the MFA rung's six policies, v1.2.31)
-        assert m and m.group(1) == "123", "the policy-count pin rides the both-databases probe"
+        # P141 in-step: 123 -> 129 (the webauthn rung's six policies,
+        # v1.2.33 — the container cluster's stale pair repaired)
+        assert m and m.group(1) == "129", "the policy-count pin rides the both-databases probe"
 
     def test_the_initdb_echoes_the_policy_count(self):
         """E4: the stale-volume drift echo names the policy count."""

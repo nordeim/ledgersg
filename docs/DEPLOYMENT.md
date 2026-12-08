@@ -6,6 +6,36 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
+**This revision (2026-12-09, session 292 / P141)** carries the
+breach-alert FORCED-RESET escalation (the P140 plan's §4 register row
+1 — the P138 breach-corpus screening's escalation half; see §13's
+newest rung **v1.2.34**, column-only — the census UNCHANGED at 39
+objects / 129 policies / 34 covered tables): the alert trio (the
+security-alert email + the `BREACH_ALERT` audit row + the
+`breach_alerted_at` once-stamp) now ALSO stamps
+`core.app_user.password_reset_required_at`, and `login_user` refuses
+a flagged user with the typed **`password_reset_required`** (AFTER
+the password verdict — never an oracle, the lockout counter
+untouched; BEFORE the second-factor gates — the password itself is
+the suspect credential; a fresh-hit user's FIRST login completes, the
+NEXT is refused) until a password change clears it (the
+mailbox-proven reset token path + the old-password-proven settings
+path; the operator unlock NEVER clears it) + the web login page's
+`password_reset_required` branch (the escalation copy routing to the
+forgot-password link) + **the Docker census-coherence repair** (this
+session's own live find, a REAL container-path blocker: the contained
+stack's fail-closed census cluster — `docker-initdb/02-test-db.sh`'s
+`EXPECTED` pair + `tests/check_docker_health.py`'s constants + the
+p98/p104/p106 pins — sat TWO RUNGS STALE at 37/123 while the p110
+gate's own live `ON_ERROR_STOP` load moved to 39/129 at P139; a
+fresh container first-boot of the current schema would ABORT in
+`verify_or_die` and crash-loop on a CORRECTLY-loaded database —
+repaired to 39/129 + the new cross-cluster coherence gate
+`test_docker_backend_stack_p141.py`); +23 backend tests → **2486**,
++3 web tests → **1000**, e2e unchanged at **83**; the matrix: backend
+**2486** · vitest **1000/1000** · e2e:full **83/83** · ruff 0 · mypy
+683≤823 (ZERO growth) · mobile-nav 17/17 (the verdict #103).
+
 **This revision (2026-12-09, session 290 / P140)** carries the MFA
 posture completion (the P139 plan's register rows 1 + 2, posture-only —
 NO schema change, **v1.2.33 holds**): **the MFA e2e journey** (the
@@ -503,7 +533,10 @@ pair on `core.pdpa_breach_log` is now `to_regclass`-guarded; the
 unguarded pair ABORTED a fresh Docker volume boot under the official
 postgres entrypoint's `ON_ERROR_STOP` contract, reproduced live:
 exit 3, 30/35 objects, the initdb chain dead), the fail-closed initdb
-verification (both databases' 35/117 counts probed at first boot),
+verification (both databases' 35/117 counts probed at first boot;
+P141 repaired the probe's expected pair to the live census 39/129 and
+added the cross-cluster coherence gate — the two-rung drift it fixed
+would have aborted a fresh boot of the then-current schema),
 the marker-gated compose db healthcheck (the initdb temp-server
 race), the health check's env-driven `POSTGRES_TEST_DB` pair, and
 the orchestrator **v2.6.0** (TTY-agnostic exec for non-interactive
@@ -929,7 +962,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-09 P140): 2463 passed, 0 failed, 0 skipped
+# expected (post-2026-12-09 P141): 2486 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -3015,6 +3048,42 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              second factor; the typed privileged_mfa_required]; the
 #              gates: tests/security/test_webauthn_p139.py +
 #              tests/security/test_privileged_role_enforcement_p139.py)
+#   v1.2.33  → apply v1.2.34 (P141 — the breach-alert FORCED-RESET
+#              escalation [the P140 plan's §4 register row 1 — the
+#              P138 breach-corpus screening's escalation half]:
+#              COLUMN ONLY — the domain census is UNCHANGED at 39
+#              objects / 129 policies / 34 covered tables: apply the
+#              single idempotent ALTER — ALTER TABLE core.app_user
+#              ADD COLUMN IF NOT EXISTS password_reset_required_at
+#              TIMESTAMPTZ [+ its COMMENT] on BOTH databases; the
+#              escalation stamp's semantics: NULL = no forced reset
+#              demanded; non-NULL = every login is refused with the
+#              typed password_reset_required until a password change
+#              clears it [written by the breach-screening alert trio
+#              — the login screen AND the daily sweep; cleared by
+#              BOTH password-change paths — the reset token + the
+#              settings change; NEVER by the operator unlock]; the
+#              app-level legs ship with the same deploy: the login
+#              gate in auth_service.login_user [AFTER the password
+#              verdict — never an oracle, the lockout counter
+#              untouched; BEFORE the second-factor gates — the
+#              password itself is the suspect credential] + the two
+#              clear sites [confirm_password_reset +
+#              change_password] + the web login page's
+#              password_reset_required branch [the escalation copy
+#              routing to the forgot-password link] + THE DOCKER
+#              CENSUS-COHERENCE REPAIR [this session's own live find:
+#              docker-initdb/02-test-db.sh's fail-closed EXPECTED
+#              pair + tests/check_docker_health.py's constants sat
+#              TWO RUNGS STALE at 37/123 while the live census moved
+#              to 39/129 at P139 — a fresh container first-boot of
+#              the current schema would ABORT in verify_or_die and
+#              crash-loop on a CORRECTLY-loaded database; both
+#              repaired to 39/129 + the new cross-cluster coherence
+#              gate test_docker_backend_stack_p141.py closes the
+#              drift class structurally]; the gates:
+#              tests/security/test_forced_reset_p141.py +
+#              tests/security/test_docker_backend_stack_p141.py)
 
 
 Then re-run the §7/§11 checklists; the invariant gates

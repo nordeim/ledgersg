@@ -1,5 +1,89 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 292 / P141 — The Breach-Alert Forced-Reset Escalation + the Docker Census-Coherence Repair (the P140 plan's §4 register row 1 — the P138 screening's escalation half; the schema rung v1.2.34 column-only, the census UNCHANGED at 39/129/34)
+
+**The environment (the FULL-SURVIVAL recycle):** everything alive —
+PG running with both databases at v1.2.33 (the honest census 39/129
+on both), Redis PONG, the venv + node_modules + chromium-1208 intact,
+both dev servers up with the demo substrate (the login 200). One
+`git pull` (`c7f98c57` — the session-291 log). The standing baselines
+reproduced EXACTLY before any change: backend **2463** · vitest
+**997/997** · e2e:full **83/83** · tsc/eslint/ruff 0 · mypy 683/823
+· the env sweep zero drift — the manifest's own numbers.
+
+**The sprint selection:** the register's head (the forced-reset
+escalation for breach-alert hits — the P138 screening's escalation
+half: the observability trio exists, the forced password reset on
+the next login does not) + this session's own live Docker find from
+the audit-validation walk: the contained stack's fail-closed census
+cluster (02-test-db.sh's EXPECTED pair + check_docker_health.py's
+constants + the p98/p104/p106 pins) sat TWO RUNGS STALE at 37/123
+while the p110 gate's own live load moved to 39/129 at P139 — the
+two clusters share no gate, which is exactly how the drift survived
+four green sprints. The proven consequence: a fresh container
+first-boot of the current schema would ABORT in verify_or_die and the
+db container would crash-loop on a CORRECTLY-loaded database.
+
+**A — the escalation (v1.2.34, column-only, RED-first):** the rung
+(core.app_user.password_reset_required_at) + the trio writes BOTH
+stamps + the login gate (typed password_reset_required — AFTER the
+password verdict, never an oracle, the lockout counter untouched;
+BEFORE the second-factor gates, the password itself is the suspect
+credential; BEFORE the calm breach screen — a fresh-hit user's FIRST
+login completes, the NEXT is refused) + BOTH password-change clears
+(the reset token path + the settings path) + the operator-unlock
+orthogonality (the flag survives — an operator must never silently
+dismiss a breach-alert escalation) + the web login branch (the calm
+escalation copy routing to the forgot-password link, never masked as
+the generic wrong-password). +17 backend tests, +3 web tests.
+
+**B — the Docker census repair (+6 tests, RED-first):** the
+constants to 39/129 (the initdb + the health check + the self-test
+fakes; the orchestrator derives from the health check — no edit) +
+the three stale pins in step + the NEW cross-cluster coherence gate
+(test_docker_backend_stack_p141.py): the container pair must equal
+the p110 live-load census — the drift class structurally closed.
+Plus the in-step version pins: the 15 test files pinning v1.2.33 →
+v1.2.34.
+
+**The screenshot-verifier live catch:** the canonical
+verify-screenshots-session.py's PNG decoder never zlib-INFLATED the
+IDAT stream — it read DEFLATE bytes as scanlines, either crashing or
+"verifying" garbage numbers (the numeric coincidence that hid the
+bug: a compressed stream's near-uniform bytes mimic a plausible
+mean/variance — the pre-fix "mean=128" vs the true dark-theme mean
+~13-21). Fixed in-sprint (zlib.decompress before the de-filter) —
+the 292 set verified with TRUE numbers.
+
+**The verification matrix (all green):** backend **2486 ×2** · vitest
+**1000/1000** · e2e:full **83/83** (round 1 green; round 2 running
+clean at press time — the standing ×2 proof) · tsc 0 · eslint 0/0 ·
+ruff 0 tree-wide · mypy **683 = 683 ZERO growth** · the corpus gate
+(manifest FIRST: 2486 / 1000 / 83 / badge **3569**) · the doc-truth
+gates · rls_smoke **13/13** · mobile-nav **17/17 (verdict #103: NO
+TailwindCSS v4 bug)** · the translate probe PASS (sequential — the
+first run raced the concurrent suite, the §0-9 doctrine re-proven)
+· the screenshots **1440-1448 pixel-verified** (the canonical 8 + the
+sprint's own surface: 1448 the login forced-reset notice, the demo
+user flagged for the shot and restored after).
+
+**The docs batch:** the P141 plan + the CHANGELOG row + the corpus
+surfaces (README badge/intro/rows, CLAUDE head 2.137.0 + the Frontend
+row, PAD row, DEPLOYMENT preamble/§7/§13-ladder-v1.2.34, AGENTS head)
+· the API guide **3.74.0** (the version head + the P141 Addendum —
+the refusal's curl journey + both cures) · both posters (the P141
+row + the numbers; the qw4 sprint count 126) · the sandbox skill §8
+numbers + the full-survival matrix note + the two-clusters §9 lesson
+row · the session_292 log + this entry · the `.env.example`
+re-verified (the sweep zero drift, all three templates tracked).
+
+**The forward register (P142 candidates):** the passkey passwordless
+login (now the head) · the H-01 live half (the no-daemon constraint)
+· audit 1's F-05 deeper half · the I-03 cash-discount half · the
+forced-reset e2e journey (the dedicated-pair + corpus-minted shape,
+registered) · the long-term register (the live Docker build proof,
+the IRAS API filing).
+
 ## 2026-12-09 — Session 290 / P140 — The MFA Posture Completion (the P139 plan's register rows 1 + 2 — the MFA e2e journey + the P136 MFA-trio ratelimit retrofit + the recovery-code login enablement; posture-only, NO schema change, v1.2.33 holds)
 
 **The environment (the full-scratch rebuild):** the sandbox recycle

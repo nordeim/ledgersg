@@ -114,6 +114,21 @@ class AppUser(AbstractBaseUser, BaseModel):
         db_column="breach_alerted_at",
         help_text="the breach-alert once-stamp (NULL = not yet alerted for this corpus)",
     )
+    # P141/register-row-1 (v1.2.34): the breach-alert escalation stamp —
+    # written by the alert trio beside the once-stamp; cleared by BOTH
+    # password-change paths (the reset token + the settings change);
+    # never by the operator unlock. The login gate reads it AFTER the
+    # password verdict, BEFORE the second-factor gates.
+    password_reset_required_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_column="password_reset_required_at",
+        help_text=(
+            "the breach-alert escalation stamp (NULL = no forced reset "
+            "demanded; non-NULL = every login is refused with the typed "
+            "password_reset_required until a password change clears it)"
+        ),
+    )
     # P139/H-02 (v1.2.33): the user-level step-up window stamp — written
     # by BOTH factor paths (the totp path also keeps the P137
     # device-row stamp); read by every seam gate when the actor holds

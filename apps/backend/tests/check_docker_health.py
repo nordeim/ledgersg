@@ -48,23 +48,30 @@ CELERY_CONTAINER = "ledgersg_celery"
 BEAT_CONTAINER = "ledgersg_beat"  # P94: the serving pair's other half
 
 # P98: the P62 both-databases doctrine, asserted inside the db container.
-# 37 domain objects = 36 product tables + the 1 domain view (P91; P101
+# 39 domain objects = 38 product tables + the 1 domain view (P91; P101
 # adds the password_reset_token + email_verification_token tables;
 # P102 adds the consent_record table; P104 adds the pdpa_breach_log
 # table; P136 adds the totp_device + totp_recovery_code tables — the
-# MFA rung v1.2.31).
+# MFA rung v1.2.31; P139 adds the webauthn_credential +
+# webauthn_challenge tables — the passkey rung v1.2.33; P141 repairs
+# the container cluster's stale pair (the two-clusters drift the
+# coherence gate now closes: a schema rung that moves the census
+# fails test_docker_backend_stack_p141 unless this pair moves in step).
 DOMAIN_OBJECTS_SQL = (
     "SELECT count(*) FROM information_schema.tables "
     "WHERE table_schema IN ('core','coa','gst','journal','invoicing','banking','audit')"
 )
-# P136/H-02 (v1.2.31): +core.totp_device +core.totp_recovery_code
-EXPECTED_DOMAIN_OBJECTS = 37
+# P141 in-step: 37 -> 39 (the P139 webauthn rung's two tables, v1.2.33 —
+# the P141 repair moves the container cluster to the live census)
+EXPECTED_DOMAIN_OBJECTS = 39
 # P106: the drift pair's other half — the policy count rides the same
 # probe (the §17/§17b RLS set; unchanged at v1.2.14 — the P106 batch
 # adds no tables and no policies).
 POLICIES_SQL = "SELECT count(*) FROM pg_policies"
-# P136/H-02: 6 new policies (3 per MFA table)
-EXPECTED_POLICIES = 123
+# P141 in-step: 123 -> 129 (the P139 webauthn rung's six policies —
+# 3 per table; the P141 repair moves the container cluster to the live
+# census the p110 gate's own load proves on every suite run)
+EXPECTED_POLICIES = 129
 # P110: the database pair is env-driven — POSTGRES_TEST_DB parity with
 # docker-initdb/02-test-db.sh (the same variable, the same default). A
 # deployment that renamed its test database made the hardcoded pair
@@ -318,12 +325,12 @@ class FakeContainer:
         # domain-objects answer for the pre-P106 fakes.
         joined = " ".join(str(part) for part in cmd)
         if "pg_policies" in joined:
-            return 0, ((self._policies if self._policies is not None else "123") + "\n").encode()
+            return 0, ((self._policies if self._policies is not None else "129") + "\n").encode()
         if "pg_roles" in joined:
             answer = self._app_role_superuser if self._app_role_superuser is not None else "f"
             return 0, (answer + "\n").encode()
         if self._domain_objects is None:
-            return 0, b"37\n"
+            return 0, b"39\n"
         return 0, (self._domain_objects + "\n").encode()
 
 

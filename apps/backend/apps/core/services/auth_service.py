@@ -45,6 +45,15 @@ RESET_TOKEN_MINUTES = 30
 #: the verification token's TTL in hours (a registration email may sit)
 VERIFY_TOKEN_HOURS = 24
 
+#: P141/register-row-1 — the breach-alert forced-reset refusal's calm
+#: copy (the mfa_required family's shape: actionable, never a lockout
+#: notice, routes the user to the reset flow)
+PASSWORD_RESET_REQUIRED_MESSAGE = (
+    "Your email address appeared in a known data breach and a password "  # noqa: S105 — the refusal copy, not a secret
+    "reset is required before you can sign in. Use the Forgot password "
+    "link to receive a reset email, then sign in with your new password."
+)
+
 
 def register_user(email: str, password: str, full_name: str, phone: str = "") -> AppUser:
     """
@@ -160,6 +169,22 @@ def login_user(
     AppUser.objects.filter(pk=user.pk, failed_login_attempts__gt=0).update(
         failed_login_attempts=0, locked_until=None
     )
+
+    # P141/register-row-1: the breach-alert forced-reset gate — AFTER
+    # the password verdict (the refusal only ever fires for a CORRECT
+    # password — never an oracle; the lockout counter above stays
+    # untouched, the password was right) and BEFORE the second-factor
+    # gates (the password itself is the suspect credential — the
+    # session must never mint; the second factor is moot until the
+    # password is retired) and BEFORE the calm breach screen (a
+    # fresh-hit user's FIRST login completes — the trio fires
+    # mid-login and sets this flag — the NEXT login is refused: the
+    # register's own "forced password reset on the next login"
+    # semantics).
+    if user.password_reset_required_at is not None:
+        raise ValidationError(
+            PASSWORD_RESET_REQUIRED_MESSAGE, code="password_reset_required"
+        )
 
     # P136/H-02: the second-factor gate — AFTER the password verdict
     # (the mfa_required refusal never leaks the password validity — no
@@ -371,12 +396,18 @@ def change_password(user: AppUser, old_password: str, new_password: str) -> None
     user.password_changed_at = timezone.now()
     user.failed_login_attempts = 0
     user.locked_until = None
+    # P141/register-row-1: the old-password-proven settings change
+    # clears the breach-alert escalation too (a flagged user with a
+    # live session self-clears here; the token blacklisting below
+    # covers the session hygiene)
+    user.password_reset_required_at = None
     user.save(
         update_fields=[
             "password",
             "password_changed_at",
             "failed_login_attempts",
             "locked_until",
+            "password_reset_required_at",
             "updated_at",
         ]
     )
@@ -665,12 +696,17 @@ def confirm_password_reset(token: str, new_password: str) -> AppUser:
         user.password_changed_at = timezone.now()
         user.failed_login_attempts = 0
         user.locked_until = None
+        # P141/register-row-1: the mailbox-proven password retirement
+        # clears the breach-alert escalation (the demand's own cure —
+        # the reset path is THE way a flagged user comes back)
+        user.password_reset_required_at = None
         user.save(
             update_fields=[
                 "password",
                 "password_changed_at",
                 "failed_login_attempts",
                 "locked_until",
+                "password_reset_required_at",
                 "updated_at",
             ]
         )

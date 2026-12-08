@@ -1,0 +1,126 @@
+"""P141 (this session's own live find) — the Docker census-coherence
+gate: the container stack's fail-closed cluster can never again drift
+from the schema's live census.
+
+The find this gate closes: the P139 webauthn rung (v1.2.33) moved the
+fresh-load census to 39 domain objects / 129 policies and updated the
+p110 gate's own live-load pins — but the CONTAINER cluster (the
+initdb fail-closed gate in ``docker-initdb/02-test-db.sh``, the
+runtime health check ``tests/check_docker_health.py``, and the three
+static pins at p98/p104/p106) stayed at 37/123. The two clusters have
+no shared gate, which is exactly how the drift survived four green
+sprints. The live consequence, proven statically: a fresh container
+first-boot of the current schema loads 39 objects and the initdb
+``verify_or_die`` ABORTS (``exit 1``) — the db container crash-loops
+on a CORRECTLY-loaded database — and a stack booted past that would
+read false-unhealthy from the orchestrator's ``health`` subcommand.
+
+The repair this gate pins:
+- the health check's ``EXPECTED_DOMAIN_OBJECTS`` /
+  ``EXPECTED_POLICIES`` pair,
+- the initdb script's ``EXPECTED_DOMAIN_OBJECTS`` /
+  ``EXPECTED_POLICIES`` pair,
+- the p110 gate's own live-load census pair (39/129 at v1.2.34),
+- and the schema file's actual header version
+must ALL agree. The next schema rung that moves the census fails HERE
+unless the container cluster moves with it — the drift class is
+structurally closed.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+BACKEND = Path(__file__).resolve().parents[2]
+SCHEMA = BACKEND / "database_schema.sql"
+INITDB_TEST_DB = BACKEND / "docker-initdb" / "02-test-db.sh"
+HEALTH_CHECK = BACKEND / "tests" / "check_docker_health.py"
+P110_GATE = BACKEND / "tests" / "security" / "test_docker_backend_stack_p110.py"
+
+# the live census the p110 gate's fresh ON_ERROR_STOP load proves on
+# every suite run (the v1.2.34 era: the P139 webauthn rung's two
+# tables + six policies; the P141 rung is column-only — unchanged)
+P110_OBJECTS_PIN = "39"
+P110_POLICIES_PIN = "129"
+P110_OBJECTS_MESSAGE = "expected 39 domain objects (the P139 webauthn rung)"
+P110_POLICIES_MESSAGE = "expected 129 policies (the P139 webauthn rung)"
+
+
+def _expected_pair(path: Path) -> tuple[str, str]:
+    text = path.read_text(encoding="utf-8")
+    objs = re.search(r"^EXPECTED_DOMAIN_OBJECTS\s*=\s*(\d+)$", text, re.M)
+    pols = re.search(r"^EXPECTED_POLICIES\s*=\s*(\d+)$", text, re.M)
+    assert objs and pols, (
+        f"{path.name} must carry the EXPECTED_DOMAIN_OBJECTS/EXPECTED_POLICIES pair"
+    )
+    return objs.group(1), pols.group(1)
+
+
+class TestTheContainerCensusCoherence:
+    def test_the_health_check_matches_the_live_census(self) -> None:
+        objs, pols = _expected_pair(HEALTH_CHECK)
+        assert objs == P110_OBJECTS_PIN, (
+            f"check_docker_health.py expects {objs} domain objects — the p110 "
+            f"live load proves {P110_OBJECTS_PIN} (the container cluster is "
+            "stale: a booted current stack reads false-unhealthy)"
+        )
+        assert pols == P110_POLICIES_PIN, (
+            f"check_docker_health.py expects {pols} policies — the p110 live "
+            f"load proves {P110_POLICIES_PIN}"
+        )
+
+    def test_the_initdb_fail_closed_gate_matches_the_live_census(self) -> None:
+        objs, pols = _expected_pair(INITDB_TEST_DB)
+        assert objs == P110_OBJECTS_PIN, (
+            f"02-test-db.sh expects {objs} domain objects — the p110 live load "
+            f"proves {P110_OBJECTS_PIN}: a fresh container first-boot of the "
+            "current schema ABORTS in verify_or_die and the db container "
+            "crash-loops on a CORRECTLY-loaded database"
+        )
+        assert pols == P110_POLICIES_PIN, (
+            f"02-test-db.sh expects {pols} policies — the p110 live load proves "
+            f"{P110_POLICIES_PIN}"
+        )
+
+    def test_the_two_container_surfaces_agree_with_each_other(self) -> None:
+        health = _expected_pair(HEALTH_CHECK)
+        initdb = _expected_pair(INITDB_TEST_DB)
+        assert health == initdb, (
+            "the runtime health check and the initdb fail-closed gate must "
+            "pin the SAME pair (the health check's own constants contract)"
+        )
+
+    def test_the_p110_live_pins_are_the_coherence_source(self) -> None:
+        text = P110_GATE.read_text(encoding="utf-8")
+        assert P110_OBJECTS_MESSAGE in text, (
+            "the p110 gate's live-load objects pin is the coherence source — "
+            "if this moved, update this module's P110_* pins in step"
+        )
+        assert P110_POLICIES_MESSAGE in text, (
+            "the p110 gate's live-load policies pin is the coherence source"
+        )
+
+    def test_the_schema_version_echoes_coherently(self) -> None:
+        """02-test-db.sh greps the schema file's own header for its boot
+        log line — the cluster carries no hardcoded version to drift;
+        pinned so a future rung that adds one gets caught here."""
+        text = INITDB_TEST_DB.read_text(encoding="utf-8")
+        assert "SCHEMA_VERSION=$(grep" in text, (
+            "the version echo must stay derived from the schema file (the "
+            "no-hardcoded-version doctrine)"
+        )
+        schema_text = SCHEMA.read_text(encoding="utf-8")
+        assert "Version:    1.2.34" in schema_text, (
+            "the schema header must carry the current rung (v1.2.34)"
+        )
+
+    def test_the_self_test_fakes_answer_in_step(self) -> None:
+        """The health check's --self-test fakes must answer the CURRENT
+        census — a stale fake default breaks the self-test the moment
+        the constants move (the p104 precedent's own class)."""
+        text = HEALTH_CHECK.read_text(encoding="utf-8")
+        assert 'b"39\\n"' in text, (
+            "the self-test's fake db default must answer 39 domain objects"
+        )
+        assert '"129"' in text, "the fake policies default must answer 129"

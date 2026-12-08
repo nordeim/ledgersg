@@ -109,6 +109,21 @@ export default function LoginPage() {
           );
           return;
         }
+        // P141/register-row-1: the breach-alert forced-reset refusal —
+        // terminal for the form (no resubmit around it; the reset flow
+        // is the only path forward). The account_locked precedent: the
+        // actionable notice is never masked as the generic
+        // wrong-password — the forgot-password link below is the
+        // escalation's own route.
+        if (err.code === "password_reset_required") {
+          setError(
+            "Your email address appeared in a known data breach and a " +
+              "password reset is required before you can sign in. Use the " +
+              "Forgot password link to receive a reset email, then sign in " +
+              "with your new password."
+          );
+          return;
+        }
         if (mfaStep && (err.code === "invalid_totp" || err.code === "mfa_locked")) {
           setError(err.message);
           return;

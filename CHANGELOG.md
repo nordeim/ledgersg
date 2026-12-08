@@ -6,6 +6,64 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P141] — 2026-12-09 — The Breach-Alert Forced-Reset Escalation + the Docker Census-Coherence Repair (the P140 plan's §4 register row 1 — the P138 screening's escalation half; the schema rung v1.2.34, column-only, the census UNCHANGED at 39/129/34)
+
+The register's head — the P138 breach-corpus screening's escalation
+half: the security-alert email + the `BREACH_ALERT` audit row + the
+`breach_alerted_at` once-stamp existed; the forced password reset on
+the next login did NOT. +23 backend tests, 2463 → **2486**; web 997 →
+**1000** (+3 the login page's forced-reset branch); e2e unchanged at
+**83**:
+
+- **A. The escalation** (schema rung **v1.2.34**, column-only —
+  `core.app_user.password_reset_required_at`): the alert trio now
+  writes BOTH stamps — the once-stamp (the dedup, unchanged) + the
+  forced-reset demand. `login_user` gains the typed gate: a flagged
+  user with the CORRECT password is refused with
+  **`password_reset_required`** (the calm copy routing to the
+  forgot-password flow) — AFTER the password verdict (never an
+  oracle; a wrong password still answers `invalid_credentials`; the
+  lockout counter untouched — the password was right), BEFORE the
+  `mfa_required`/`webauthn_required` gates (the password itself is
+  the suspect credential — the session must never mint), and BEFORE
+  the calm breach screen (a fresh-hit user's FIRST login completes —
+  the trio fires mid-login and sets the flag — the NEXT login is
+  refused: the register's own semantics). The clears: BOTH
+  password-change paths (`confirm_password_reset` — the
+  mailbox-proven path; `change_password` — the old-password-proven
+  settings path); the operator unlock NEVER clears it (the
+  orthogonality pin — `unlock_member_account` clears the lockout
+  only; an operator must never silently dismiss a breach-alert
+  escalation).
+- **B. The web half**: the login page's `password_reset_required`
+  branch renders the escalation copy — calm, actionable, pointing at
+  the forgot-password link the page already carries; never masked as
+  the generic wrong-password (the `account_locked` precedent).
+- **C. The Docker census-coherence repair** (this session's own live
+  find — a REAL container-path blocker): the contained stack's
+  fail-closed census cluster sat TWO RUNGS STALE —
+  `docker-initdb/02-test-db.sh`'s `EXPECTED` pair +
+  `tests/check_docker_health.py`'s constants + the three static pins
+  at p98/p104/p106, all at **37/123** while the p110 gate's own live
+  `ON_ERROR_STOP` load had moved to **39/129** at P139 (the two
+  clusters share no gate — exactly how the drift survived four green
+  sprints). The consequence, proven statically: a fresh container
+  first-boot of the current schema would **ABORT** in
+  `verify_or_die` and the db container would crash-loop on a
+  CORRECTLY-loaded database; a stack booted past that would read
+  false-unhealthy from the orchestrator's `health` subcommand.
+  Repaired (37/123 → 39/129, the self-test fakes in step) + the NEW
+  **cross-cluster coherence gate**
+  (`tests/security/test_docker_backend_stack_p141.py`): the
+  health-check pair + the initdb pair must equal the p110 live-load
+  census pair — the two-clusters drift class structurally closed.
+
+Schema: **v1.2.34** (the §P141 rung — column-only; the census 39
+objects / 129 policies / 34 covered tables UNCHANGED). Gates:
+`tests/security/test_forced_reset_p141.py` (17) +
+`tests/security/test_docker_backend_stack_p141.py` (6). Plan:
+`docs/REMEDIATION_PLAN_2026-12-09_P141.md`.
+
 ## [P140] — 2026-12-09 — The MFA Posture Completion (the P139 plan's register rows 1 + 2 — the MFA e2e journey + the P136 MFA-trio ratelimit retrofit + the recovery-code login enablement; posture-only, NO schema change, v1.2.33 holds)
 
 The P139 plan's register rows 1 + 2 — the posture rows that follow

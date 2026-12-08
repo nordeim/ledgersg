@@ -3,6 +3,22 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P141 (2026-12-09): the breach-alert forced-reset escalation +
+     the Docker census-coherence repair (the P140 plan's §4 register
+     row 1 — the P138 screening's escalation half; the schema rung
+     v1.2.34, column-only, the census UNCHANGED at 39/129/34): the
+     alert trio now ALSO stamps password_reset_required_at and the
+     login gate refuses a flagged user with the typed
+     password_reset_required [AFTER the password verdict — never an
+     oracle; BEFORE the second-factor gates — the password itself is
+     the suspect credential; cleared by both password-change paths,
+     never by the operator unlock] + the web login page's branch +
+     THE DOCKER FIND: the contained stack's fail-closed census cluster
+     sat two rungs stale (37/123 vs the live 39/129) — a fresh
+     container first-boot of the current schema would ABORT in
+     verify_or_die on a CORRECTLY-loaded database; repaired + the new
+     cross-cluster coherence gate closes the drift class.
+     2486 backend tests · 1000 web tests · 83 e2e tests. -->
 <!-- P140 (2026-12-09): the MFA posture completion (the P139 plan's
      register rows 1 + 2, posture-only — NO schema change, v1.2.33
      holds: the MFA e2e journey [the register's row 1 — the TOTP
@@ -264,7 +280,7 @@
       <div class="stat" role="listitem"><b>39</b><span>domain objects</span></div>
       <div class="stat" role="listitem"><b>7</b><span>PostgreSQL schemas</span></div>
       <div class="stat" role="listitem"><b>96+</b><span>API endpoints</span></div>
-      <div class="stat" role="listitem"><b>2463</b><span>backend tests · zero skips</span></div>
+      <div class="stat" role="listitem"><b>2486</b><span>backend tests · zero skips</span></div>
     </div>
   </div>
 </header>

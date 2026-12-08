@@ -1,9 +1,38 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.136.0
+> **Version**: 2.137.0
 > **Last Updated**: 2026-12-09
-> **Status**: P140 Remediated 🟢 (the P140 headline — THE MFA POSTURE
+> **Status**: P141 Remediated 🟢 (the P141 headline — THE BREACH-ALERT
+FORCED-RESET ESCALATION + THE DOCKER CENSUS-COHERENCE REPAIR
+[the P140 plan's §4 register row 1 — the P138 breach-corpus screening's
+escalation half, riding the schema rung **v1.2.34** column-only
+(`core.app_user.password_reset_required_at` — the domain census
+UNCHANGED at **39/129/34**): the alert trio (the security-alert email +
+the `BREACH_ALERT` audit row + the `breach_alerted_at` once-stamp) now
+ALSO stamps the forced-reset demand — a corpus-hit user's password is
+presumed compromised (NIST 800-63B §5.1.1.2) and the login gate
+refuses the flagged user with the typed `password_reset_required`
+(AFTER the password verdict — never an oracle, the lockout counter
+untouched; BEFORE the second-factor gates — the password itself is the
+suspect credential; BEFORE the calm breach screen — a fresh-hit user's
+FIRST login completes, the NEXT login is refused) until a password
+change clears it: `confirm_password_reset` (the mailbox-proven path) or
+`change_password` (the old-password-proven settings path); the
+operator unlock never clears it (the orthogonality pin) + THE WEB
+HALF: the login page's `password_reset_required` branch renders the
+escalation copy routing to the forgot-password link, never masked as
+the generic wrong-password + THE DOCKER LEG (this session's own live
+find): the contained stack's fail-closed census cluster sat TWO RUNGS
+STALE (`02-test-db.sh`'s `EXPECTED` pair + `check_docker_health.py`'s
+constants + the p98/p104/p106 pins at 37/123 while the p110 gate's own
+live ON_ERROR_STOP load moved to 39/129 at P139 — a fresh container
+first-boot of the current schema would ABORT in `verify_or_die` and
+crash-loop on a CORRECTLY-loaded database); repaired to 39/129 + the
+NEW cross-cluster coherence gate (`test_docker_backend_stack_p141.py`)
+closes the two-clusters drift class structurally; +23 backend tests →
+**2486**, +3 web tests → **1000**, e2e unchanged at **83**]. Prior —
+the P140 headline — THE MFA POSTURE
 COMPLETION [the P139 plan's register rows 1 + 2, posture-only — NO
 schema change, **v1.2.33 holds**: **THE MFA E2E JOURNEY** — the
 register's row 1, the TOTP second-factor walk through the real UI
@@ -714,7 +743,16 @@ M-02's real cut +
 > redis + api + celery + beat — a fully-contained backend environment
 > an agent can drive with or without the frontend web app (frontend
 > apps/web deliberately excluded; run it natively per DEPLOYMENT §9).
-> The orchestrator is at v2.8.0 (P130 re-reviewed the four deployment files against the P93–P129 posture — intact, byte-verified, 58/58 static gates; P128 repaired its six truncated
+> The orchestrator is at v2.8.0 (P141 repaired the contained stack's
+> fail-closed census cluster — the initdb EXPECTED pair + the health
+> check's constants + their pins sat TWO RUNGS STALE at 37/123 while the
+> live census sat at 39/129 since the P139 rung: a fresh container
+> first-boot of the current schema would have ABORTED in verify_or_die
+> on a CORRECTLY-loaded database — both moved to 39/129 and the new
+> cross-cluster coherence gate `test_docker_backend_stack_p141.py`
+> fails any future rung that moves the census without the container
+> cluster; P130 re-reviewed the four deployment files against the P93–P129
+> posture — intact, byte-verified, 58/58 static gates; P128 repaired its six truncated
 > colour codes — every log line rendered escape junk on a daemon host,
 > restored verbatim, byte-verified; the P129 review round re-verified
 > the four deployment files' posture — intact, 58/58 static gates
@@ -1641,7 +1679,7 @@ M-02's real cut +
 
 | Component | Version | Status | Key Metrics |
 |-----------|---------|--------|-------------|
-| **Frontend** | v0.4.1 | ✅ Ready | 16 pages, 997 unit + 83 e2e tests (15 always + 68 backend-gated; the live suite 83/83 green incl. the fresh-DB first-run proof — re-proven P26 with the self-stocked fodder spec + the P40 credit-notes journey + the P41 converted-link journey + the P107 breach-clock chip walk + the P139 passkey journey + the P140 MFA/TOTP journey: the enroll → the recovery-code fallback login → the anti-replay-safe totp login → the password re-auth'd disable teardown), typecheck clean, whole-tree eslint 0 errors, axe-clean login flow, cross-reload session persistence, real invoices list/detail + ledger + settings pages, working void dialog + real error messages + PDF/InvoiceNow actions, real reports + quotes pages, organisation creation + full payment workflow + truthful dashboard (P5–P9), registration + contacts + the contact-picker invoice form + the GST F5 lifecycle + bank edit/deactivate + fiscal open + change password + InvoiceNow settings (P10), the truthful edit-dialog prefill + F5 box labels + dashboard GST/chart/prefix truth + permission-gated row actions + dev-only CSP unsafe (P11), the server-side paginated ledger (P24), the pagination a11y/truth hardening (P25), the frontend pagination wiring on every list surface (P26), the pagination state-machine truth (P27), the send-affordance truth (the email Send button's type + status gates + the type-true toast + the Quote-To label) (P42), the route-is-not-the-type truth (the response-derived document-detail branch) (P43), the visible-list-is-the-allocator truth (the receive-payment form's URL-prefill allocation guard) (P44), the follow-through truth (the credit-note creation UI — the Issue-credit-note CTA, the locked-contact form, the remaining-creditable display, and the additive related_document_id filter) (P45), the green-gate-over-a-broken-state truth (the e2e marker-reuse contract fixed + provable by its own probe; the marker lookups keyed on a field the documents list never returns) + the credit-line pre-copy (the opt-in Copy-lines button, the normalized mapping, the disabled-after-copy contract) (P46) |
+| **Frontend** | v0.4.1 | ✅ Ready | 16 pages, 1000 unit + 83 e2e tests (15 always + 68 backend-gated; the live suite 83/83 green incl. the fresh-DB first-run proof — re-proven P26 with the self-stocked fodder spec + the P40 credit-notes journey + the P41 converted-link journey + the P107 breach-clock chip walk + the P139 passkey journey + the P140 MFA/TOTP journey: the enroll → the recovery-code fallback login → the anti-replay-safe totp login → the password re-auth'd disable teardown), typecheck clean, whole-tree eslint 0 errors, axe-clean login flow, cross-reload session persistence, real invoices list/detail + ledger + settings pages, working void dialog + real error messages + PDF/InvoiceNow actions, real reports + quotes pages, organisation creation + full payment workflow + truthful dashboard (P5–P9), registration + contacts + the contact-picker invoice form + the GST F5 lifecycle + bank edit/deactivate + fiscal open + change password + InvoiceNow settings (P10), the truthful edit-dialog prefill + F5 box labels + dashboard GST/chart/prefix truth + permission-gated row actions + dev-only CSP unsafe (P11), the server-side paginated ledger (P24), the pagination a11y/truth hardening (P25), the frontend pagination wiring on every list surface (P26), the pagination state-machine truth (P27), the send-affordance truth (the email Send button's type + status gates + the type-true toast + the Quote-To label) (P42), the route-is-not-the-type truth (the response-derived document-detail branch) (P43), the visible-list-is-the-allocator truth (the receive-payment form's URL-prefill allocation guard) (P44), the follow-through truth (the credit-note creation UI — the Issue-credit-note CTA, the locked-contact form, the remaining-creditable display, and the additive related_document_id filter) (P45), the green-gate-over-a-broken-state truth (the e2e marker-reuse contract fixed + provable by its own probe; the marker lookups keyed on a field the documents list never returns) + the credit-line pre-copy (the opt-in Copy-lines button, the normalized mapping, the disabled-after-copy contract) (P46) |
 | **Backend** | v0.7.3 | ✅ Suite Fully Green | 90+ endpoints, **1642 tests passing, 0 failed, 0 skipped** (the count's canonical statement lives in the header block above — the corpus-truth gate that pins every count line to the measured suite is the P84 registered item), HttpOnly refresh-cookie auth, real InvoiceNow + accounting truth (credit notes post reversed entries and net in F5 — P11/C-1), per-status transition permissions + active custom exception handler, real financial reports + aged AR/AP + quote lifecycle + the P9 banking/onboarding contracts (P5–P9), GST F5 review/amend + fiscal-period open + UEN 400s + the 429 rate-limit contract (P10), production settings that boot (builtin cache + LOG_DIR) + typed org-settings PATCH + UUID routing 404s + audit-trail context (P11); the exception-handler rollback + IRAS 2dp GST quantum + typed ImmutabilityError + InvoiceNow 404s + reversal atomicity + timezone-aware dates + copy-on-write settings (P13), the server-side list pagination on every core list surface (P24), the pagination contract hardening — the int8 offset cap + the offset-requires-limit 400s + the transactions test coverage (P25), the Peppol transmission-log pagination contract (P26), the SQL-level push-down for the service-driven lists (P28), the detail-view N+1 closure (P29), the B904 exception-chaining closure — 62 from-exc + 4 from-None, byte-identical responses, __cause__ gates (P31), the dead-code/shadow/suppress closure (the 3 dead service-seam bindings, the F402 status shadow, the journal renames, the SIM105 suppressions; production ruff 211 → 148) + the tests-tree residual closure (the conftest fixture placement + the mechanical remainder; tests 158 → 73) + the extended closed-class ratchet (P32), the currency-truth closure (P33), the credit-note Peppol truth (the full PINT-SG credit note + the type-aware validator dispatch + the three-namespace XSD restructure — the validation layer now real for both paths) + the ISO-4217 currency-input vocabulary (P34), the Peppol business-rule truth (the Schematron layer wired above the now-real XSD — the BR-SG-06 amount-currencyID consistency rule, the fail-closed load posture) + the transmission failure-path truth (the shape-tolerant error join — VALIDATION_ERROR with the real messages, never an INTERNAL_ERROR TypeError) (P35), the Peppol arithmetic truth (the BR-CO calculation rules wired into the Schematron layer with the per-line rounding-sound bound — a document whose totals disagree with its own lines no longer validates clean) + the tax-currency truth (the TaxCurrencyCode hardcode retired — omitted when equal) + the Percent truth (the Decimal-formatted rate) (P36), the credit-note reference truth (the BillingReference wiring + BR-SG-07 + the PDF presentation + the cbc:Note reason note) (P37), the credit-note InvoiceNow workflow gates + the Celery web-process wiring (P38), the emailed-PDF credit-note gates + the email presentation truth (P39) |
 | **Database** | v1.2.11 | ✅ Complete | 7 schemas + token blacklist, RLS complete on every tenant table (§17 + §21), 33 domain tables + 1 view + §15c framework tables (incl. the ENABLE_ADMIN opt-in set), NUMERIC(19,4) money |
 | **Accounting** | v1.0.0 | ✅ Verified | 3/3 Workflows (void reversal restored 2026-11-21) |

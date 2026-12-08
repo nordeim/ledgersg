@@ -7,6 +7,10 @@ doctrine throughout: a corpus file that is unset or missing means
 screening is OFF (``False``), never a boot gate, never a login blocker.
 The alert email + the ``BREACH_ALERT`` audit row are the observability;
 the once-stamp on ``core.app_user.breach_alerted_at`` is the dedup.
+P141 (the register row 1) escalates the trio: the
+``password_reset_required_at`` demand rides the same atomic write, and
+``login_user`` refuses a flagged user with the typed
+``password_reset_required`` (until a password change clears it).
 
 The corpus shapes (the HIBP export convention): passwords are
 sha1-hex-per-line; emails are sha256-hex-of-the-trimmed-lowercased-
@@ -129,11 +133,22 @@ def _emit_breach_alert_audit(user: Any) -> None:
 
 def _alert_user(user: Any) -> None:
     """The alert trio: the email + the audit row + the once-stamp (the
-    sweep's and the login screen's shared core)."""
+    sweep's and the login screen's shared core). P141 escalates the
+    trio: the forced-reset demand rides the same atomic write — a
+    corpus-hit user's password is presumed compromised (NIST 800-63B
+    §5.1.1.2) and the next login is refused with the typed
+    ``password_reset_required`` until a password change clears it."""
     _deliver_breach_alert_email(user)
     _emit_breach_alert_audit(user)
     user.breach_alerted_at = timezone.now()
-    user.save(update_fields=["breach_alerted_at", "updated_at"])
+    user.password_reset_required_at = timezone.now()
+    user.save(
+        update_fields=[
+            "breach_alerted_at",
+            "password_reset_required_at",
+            "updated_at",
+        ]
+    )
 
 
 # ---------------------------------------------------------------------------

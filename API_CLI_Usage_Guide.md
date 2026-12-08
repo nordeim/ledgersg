@@ -2,7 +2,31 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.73.0 (the P140 sprint is the MFA posture completion
+> **Version**: 3.74.0 (the P141 sprint is the breach-alert
+forced-reset escalation [the P140 plan's §4 register row 1 — the
+P138 breach-corpus screening's escalation half; the schema rung
+v1.2.34, column-only]). The API observables: (a) A breach-flagged
+user's login now answers the TYPED 401
+`password_reset_required` — `POST /api/v1/auth/login/` with the
+CORRECT password still returns
+`{"error": {"code": "password_reset_required", "message": "Your
+email address appeared in a known data breach and a password reset
+is required before you can sign in. …"}}` and NO tokens (the flag
+is set by the breach-screening alert trio — the email + the audit
+row + the once-stamp — the FIRST corpus-hit login completes and
+the alert fires mid-login; every login AFTER that is refused until
+the password changes). The gate sits AFTER the password verdict
+(never an oracle — a WRONG password still answers
+`invalid_credentials`) and BEFORE the second-factor gates (a
+flagged user with a confirmed TOTP device gets
+`password_reset_required`, not `mfa_required`). The cure is the
+existing reset flow: `POST /api/v1/auth/forgot-password/` → the
+emailed single-use token → `POST /api/v1/auth/reset-password/`
+(the mailbox-proven retirement — clears the flag) or the
+authenticated `POST /api/v1/auth/change-password/` (the
+old-password-proven settings path — also clears it). The operator
+unlock never clears it (a different posture by design). Prior —
+the P140 sprint is the MFA posture completion
 [the P139 plan's register rows 1 + 2, posture-only — NO schema
 change, v1.2.33 holds]. The API observables: (a) the P136 MFA trio
 gains its ratelimit budgets — `POST /api/v1/auth/mfa/` (the
@@ -3245,6 +3269,64 @@ The 44 unannotated broad excepts stay (the sampled sites are the
 documented fail-closed/fail-open/typed-re-raise patterns — the audit's
 own verdict: none is a defect); the narrowing batch stays registered
 forward.
+
+
+## P141 Addendum (2026-12-09) — the breach-alert forced-reset escalation (the P140 plan's §4 register row 1)
+
+**The refusal** — a breach-flagged user's login (the flag is set by
+the breach-screening alert trio — the email + the `BREACH_ALERT`
+audit row + the once-stamp — the FIRST corpus-hit login completes
+and the alert fires mid-login; every login AFTER that is refused
+until the password changes):
+
+```bash
+curl -s -X POST "$BASE/api/v1/auth/login/" \
+  -H "Content-Type: application/json" \
+  -d '{"email": "breach-hit@example.sg", "password": "…"}'
+# 401 {"error": {"code": "password_reset_required",
+#      "message": "Your email address appeared in a known data breach
+#      and a password reset is required before you can sign in. Use the
+#      Forgot password link to receive a reset email, then sign in with
+#      your new password."}}
+#    NO tokens are minted (the session must never mint — the password
+#    itself is the suspect credential). A WRONG password still answers
+#    the plain invalid_credentials (the gate sits AFTER the password
+#    verdict — never an oracle); a flagged user with a confirmed TOTP
+#    device sees password_reset_required BEFORE mfa_required (the
+#    ordering doctrine); the account-lockout counter is untouched (the
+#    password was correct).
+```
+
+**The cure** — the existing reset flow (both paths clear the flag;
+the operator unlock deliberately NEVER does — an operator must not
+silently dismiss a breach-alert escalation):
+
+```bash
+# the mailbox-proven path:
+curl -s -X POST "$BASE/api/v1/auth/forgot-password/" \
+  -H "Content-Type: application/json" -d '{"email": "breach-hit@example.sg"}'
+# 200 {"message": "…"} (the always-calm no-enumeration 200; the
+#      single-use 30-minute token goes to the mailbox)
+curl -s -X POST "$BASE/api/v1/auth/reset-password/" \
+  -H "Content-Type: application/json" \
+  -d '{"token": "…", "new_password": "…"}'
+# 200 — the flag clears, every outstanding refresh token is revoked
+#      (the H-05 doctrine), the PASSWORD_RESET audit row lands;
+#      the NEXT login succeeds with the new password
+
+# the old-password-proven path (a flagged user with a live session):
+curl -s -X POST "$BASE/api/v1/auth/change-password/" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"current_password": "…", "new_password": "…"}'
+# 200 — the flag clears too (the settings path's own cure)
+```
+
+The schema rung **v1.2.34** is column-only
+(`core.app_user.password_reset_required_at`); the domain census is
+UNCHANGED (39 objects / 129 policies / 34 covered tables). The web
+login page renders the same escalation copy with its forgot-password
+link. The full contract lives in
+`tests/security/test_forced_reset_p141.py`.
 
 
 ## P139 Addendum (2026-12-08) — the WebAuthn/passkey surface (audit 2's H-02's third leg)

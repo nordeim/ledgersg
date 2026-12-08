@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.33                                                      ║
+-- ║   Version:    1.2.34                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -6648,8 +6648,53 @@ ALTER TABLE audit.event_log
         'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED'
     ));
 -- ============================================================================
+-- §P141  THE BREACH-ALERT FORCED-RESET ESCALATION (v1.2.34 — the P140
+-- plan's §4 register row 1, 2026-12-09)
+-- ============================================================================
+-- Column ONLY — the domain census is UNCHANGED (39 objects / 129
+-- policies / 34 covered tables; the P137 column-only precedent). The
+-- P138 breach-corpus screening's escalation half: the alert trio
+-- (the security-alert email + the BREACH_ALERT audit row + the
+-- breach_alerted_at once-stamp) now ALSO stamps the forced-reset
+-- demand — a corpus-hit user's password is presumed compromised
+-- (NIST 800-63B §5.1.1.2: evidence of compromise demands the
+-- credential's retirement, not just a notification email), and every
+-- login for a flagged user is refused with the typed
+-- password_reset_required (AFTER the password verdict — never an
+-- oracle; BEFORE the second-factor gates — the password itself is
+-- the suspect credential) until a password change clears it:
+-- confirm_password_reset (the mailbox-proven path) or
+-- change_password (the old-password-proven settings path). The flag
+-- deliberately survives unlock_member_account (the operator lockout
+-- unlock is a different posture — an operator must never silently
+-- dismiss a breach-alert escalation).
+
+ALTER TABLE core.app_user
+    ADD COLUMN IF NOT EXISTS password_reset_required_at TIMESTAMPTZ;
+COMMENT ON COLUMN core.app_user.password_reset_required_at
+    IS 'the breach-alert escalation stamp (P141/register-row-1): NULL = no forced reset demanded; non-NULL = every login is refused with the typed password_reset_required until a password change clears it — written by the alert trio (the login screen + the daily sweep), cleared by BOTH password-change paths (the reset token + the settings change), never by the operator unlock.';
+-- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.34 (2026-12-09) — the P141 breach-alert forced-reset escalation
+-- ---------------------------------------------------------------------------
+-- (the P140 plan's §4 register row 1: the P138 breach-corpus
+-- screening's escalation half.) The security-alert email + the
+-- BREACH_ALERT audit row + the breach_alerted_at once-stamp existed;
+-- the forced password reset on the next login did NOT — a corpus-hit
+-- user kept signing in with the very password the corpus implicates,
+-- forever. This rung lands the data layer: core.app_user.
+-- password_reset_required_at (columns + vocabulary only — the domain
+-- census UNCHANGED at 39 objects / 129 policies / 34 covered tables;
+-- the P137 column-only precedent). The gates:
+-- tests/security/test_forced_reset_p141.py + the web half (the login
+-- page's password_reset_required branch) + the Docker
+-- census-coherence gate (test_docker_backend_stack_p141.py — the
+-- container cluster's 37/123 staleness repaired in the same sprint:
+-- a fresh container first-boot of the current schema would have
+-- ABORTED in 02-test-db.sh's verify_or_die on a correctly-loaded
+-- database).
 
 -- v1.2.33 (2026-12-08) — the P139 WebAuthn/passkey surface (audit
 -- 2's H-02's third leg: the browser-credential core)

@@ -248,8 +248,8 @@ class TestSchemaFreshBootOrderingP110:
         # P139 in-step: v1.2.32 -> v1.2.33 (the webauthn/passkey rung —
         # the fresh-boot census moves with it: 37 -> 39 domain objects,
         # 123 -> 129 policies).
-        assert "Version:    1.2.33" in text, "the header must carry v1.2.33"
-        assert "v1.2.33 (2026-12-08)" in text, (
+        assert "Version:    1.2.34" in text, "the header must carry v1.2.34"
+        assert "v1.2.34 (2026-12-09)" in text, (
             "the changelog must carry the P139 row"
         )
         assert "v1.2.31 (2026-12-08)" in text, (

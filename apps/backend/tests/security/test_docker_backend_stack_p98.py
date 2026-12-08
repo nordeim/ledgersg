@@ -154,13 +154,17 @@ class TestDockerBackendStackP98:
     def test_health_check_asserts_both_databases(self):
         """The P62 both-databases doctrine, asserted inside the db
         container: both ledgersg_dev AND test_ledgersg_dev carry the
-        SQL-First schema (35 domain objects — P101 added the two
+        SQL-First schema (39 domain objects — P101 added the two
         account-security token tables; P102 the consent_record table;
-        P104 the breach_log table), and the self-test covers
+        P104 the breach_log table; P136 the MFA pair; P139 the
+        webauthn pair; P141 repaired the container cluster's stale
+        37/123 pair — the two-clusters drift the coherence gate now
+        closes), and the self-test covers
         the failure shape (a wrong count fails the check naming it)."""
         text = HEALTH_CHECK.read_text()
-        assert "DOMAIN_OBJECTS_SQL" in text and "EXPECTED_DOMAIN_OBJECTS = 37" in text, (
-            "the both-databases probe must exist with the P91/P101/P102/P104/P136 count (37)"
+        assert "DOMAIN_OBJECTS_SQL" in text and "EXPECTED_DOMAIN_OBJECTS = 39" in text, (
+            "the both-databases probe must exist with the "
+            "P91/P101/P102/P104/P136/P139/P141 count (39)"
         )
         assert "ledgersg_dev" in text and "test_ledgersg_dev" in text
         proc = subprocess.run(  # noqa: S603 — the repo's own file, trusted
