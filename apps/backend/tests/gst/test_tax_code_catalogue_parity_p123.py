@@ -279,13 +279,13 @@ class TestTheSchemaP123:
     def test_the_schema_header_is_v1224(self) -> None:
         sql = SCHEMA.read_text(encoding="utf-8")
         header = re.search(r"Version:\s+([\d.]+)", sql)
-        # P131 in-step: v1.2.26 -> v1.2.27 (the rate bands + the
-        # override seam + the audit-coverage rung).
-        assert header and header.group(1) == "1.2.27", (
+        # P132 in-step: v1.2.27 -> v1.2.28 (the audit-coverage core/gst
+        # rung + the log_change org-less/redaction extensions).
+        assert header and header.group(1) == "1.2.28", (
             "the header must carry the changelog's latest version "
-            "(v1.2.27 — the P131 historical rate bands)"
+            "(v1.2.28 — the P132 audit-coverage core/gst rung)"
         )
-        assert "v1.2.27 (2026-12-08)" in sql, "the changelog's newest row"
+        assert "v1.2.28 (2026-12-08)" in sql, "the changelog's newest row"
 
     @pytest.mark.django_db
     def test_no_table_or_policy_changed_35_117(self) -> None:

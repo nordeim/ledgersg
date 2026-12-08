@@ -2,7 +2,36 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.65.0 (the P131 sprint is the historical rate bands +
+> **Version**: 3.66.0 (the P132 sprint is the AP-secret rotation runbook +
+the CSV companion disclosure + the emit classification table + the
+audit-coverage core/gst rung [audit 2's M-06 + M-07 + M-02 + M-01's
+second ladder rung, riding the ONE schema rung v1.2.28 — NO endpoint,
+request or response shape change anywhere; the only observables:
+(a) `GET /api/v1/{org}/audit-log/export/` — the CSV export — now
+carries the companion RESPONSE HEADER `X-LedgerSG-Changed-Fields-From`
+(the host's `AUDIT_CHANGED_FIELDS_FROM` ISO-8601 instant; absent =
+full coverage, no NULL-delta window): a strict CSV consumer reads it
+with `curl -D` and knows rows dated before the cutoff may carry EMPTY
+`changed_fields` — the P127 envelope disclosure, now with its
+machine-readable CSV companion; the CSV BODY stays byte-identical by
+design [the digest gate pins it]; (b) the audit-log's `entity_table`
+values gain the six newly-triggered tables — `app_user`,
+`exchange_rate`, `document_sequence`, `organisation_setting`,
+`threshold_snapshot`, `organisation_peppol_settings` — whose direct
+writes now land CREATE/UPDATE/DELETE rows through the same
+`audit.log_change()` trigger (the `?entity_table=` filter accepts
+the new values; the app_user rows anchor `org_id: null` — the
+org-less auth shape — and their payloads carry NO password key: the
+change FACT rides `changed_fields`, the hash is redacted); (c) the
+security-adjacent app emissions (PDPA consent/erasure, the breach
+log, the email invitations + their claim memberships) are now
+CRITICAL — a mutation whose audit row cannot land rolls back
+[fail-closed — the P126 membership doctrine extended]; the
+observability emissions stay fail-open (documented in DEPLOYMENT
+§12.7, the emit classification table); (d) the deployment surface:
+the `AP_ENCRYPTION_KEY_PREVIOUS` dual-read rotation knob + the
+`ledgersg.E097` boot gate (DEPLOYMENT §12.6 — boot-time only, no API
+change)]. Prior — the P131 sprint is the historical rate bands +
 the period-lock override audit seam + the audit-coverage
 banking/invoicing rung [the P130 forward register's first legs, all
 riding the ONE schema rung v1.2.27 — NO endpoint, request or response
@@ -3021,14 +3050,26 @@ Bounded: beyond 10,000 matching rows the export refuses with the typed
 400 `export_too_large` (narrow the filters, or page the read surface).
 The export is a read: no audit emission of its own.
 
+**The companion header (P132/M-07):** when the host's
+`AUDIT_CHANGED_FIELDS_FROM` is set, the export response carries
+`X-LedgerSG-Changed-Fields-From: <ISO-8601 instant>` — the
+machine-readable companion to the list envelope's
+`field_level_deltas_from`: rows with `created_at` before the cutoff
+may carry an EMPTY `changed_fields` (the P105/P106 window). An absent
+header = full coverage (no window). The CSV body stays byte-identical
+BY DESIGN — the disclosure is the header, never the body (the digest
+trailer is unchanged by the cutoff, pinned by the P132 gate).
+
 ```bash
-curl "$API/api/v1/$ORG/audit-log/export/?action=APPROVE" \
+curl -D headers.txt "$API/api/v1/$ORG/audit-log/export/?action=APPROVE" \
   -H "Authorization: Bearer $TOKEN" -o trail.csv
 # 200 text/csv:
 #   id,action,entity_schema,entity_table,entity_id,actor_email,changed_fields,...
 #   <the filtered rows, newest-first [-id]>
 #   # rows: 42
 #   # digest: <sha256 hex — the tamper-evidence anchor>
+# headers.txt carries (when the host cutoff is set):
+#   X-LedgerSG-Changed-Fields-From: 2027-01-01T00:00:00+00:00
 ```
 
 ### The hygiene cut — no API change

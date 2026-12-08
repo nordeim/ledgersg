@@ -189,6 +189,9 @@ def invite_unregistered(
 
     # P96/A13: the email grant lands in the immutable audit log (entity
     # core.email_invitation — the audited row carries org_id).
+    # P132/M-02: CRITICAL — the invitation is a privilege grant (the
+    # issue whose audit row cannot land does not happen; the atomic
+    # block rolls the invite back with it).
     AuditEventLog.emit(
         user_id=invited_by.id,
         action="CREATE",
@@ -196,6 +199,7 @@ def invite_unregistered(
         entity_table="email_invitation",
         entity_id=invitation.id,
         new_data={"email": normalised, "role": role.name},
+        critical=True,
     )
 
     # delivery: the raw token exists ONLY in this email — never in any
@@ -278,6 +282,8 @@ def claim(token: str, user: AppUser) -> UserOrganisation:
     invalidate(user.id, org.id)
     # P96/A13: the claim's membership lands in the immutable audit log
     # (the same core.user_organisation shape the invite path emits).
+    # P132/M-02: CRITICAL — the claim mints the membership (a privilege
+    # grant — the P126 membership doctrine class).
     AuditEventLog.emit(
         user_id=user.id,
         action="CREATE",
@@ -285,6 +291,7 @@ def claim(token: str, user: AppUser) -> UserOrganisation:
         entity_table="user_organisation",
         entity_id=membership.id,
         new_data={"role": invitation.role.name, "status": "accepted"},
+        critical=True,
     )
     logger.info(
         "email_invitation_claim: org=%s user=%s invitation=%s",

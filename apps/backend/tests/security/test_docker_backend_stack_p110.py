@@ -236,9 +236,9 @@ class TestSchemaFreshBootOrderingP110:
         # reverse-charge attribution + the FX-fallback disclosure).
         # P121 in-step: v1.2.21 -> v1.2.22 (the period-lock DB trigger).
         text = SCHEMA.read_text()
-        # P131 in-step: v1.2.26 -> v1.2.27 (the rate bands + the
-        # override seam + the audit-coverage rung).
-        assert "Version:    1.2.27" in text, "the header must carry v1.2.27"
+        # P132 in-step: v1.2.27 -> v1.2.28 (the audit-coverage core/gst
+        # rung + the log_change org-less/redaction extensions).
+        assert "Version:    1.2.28" in text, "the header must carry v1.2.28"
         assert "v1.2.19 (2026-12-07)" in text, "the changelog must carry the P110 row"
 
 

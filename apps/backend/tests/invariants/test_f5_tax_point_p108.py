@@ -234,12 +234,12 @@ class TestTheSchemaV1216:
         # P120 in-step: v1.2.20 -> v1.2.21 (the reverse-charge
         # attribution). P121 in-step: v1.2.21 -> v1.2.22 (the period-lock
         # DB trigger).
-        # P131 in-step: v1.2.26 -> v1.2.27 (the rate bands + the
-        # override seam + the audit-coverage rung).
-        assert header and header.group(1) == "1.2.27", (
-            "the header must carry the changelog's latest version (v1.2.27)"
+        # P132 in-step: v1.2.27 -> v1.2.28 (the audit-coverage core/gst
+        # rung + the log_change org-less/redaction extensions).
+        assert header and header.group(1) == "1.2.28", (
+            "the header must carry the changelog's latest version (v1.2.28)"
         )
-        assert "v1.2.27 (2026-12-08)" in _schema_sql(), "the changelog's newest row"
+        assert "v1.2.28 (2026-12-08)" in _schema_sql(), "the changelog's newest row"
 
     def test_no_table_or_policy_changed_35_117(self, test_organisation):
         """The P108 batch is a column + a data-level seed fix: the

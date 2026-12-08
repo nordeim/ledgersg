@@ -2,9 +2,35 @@ LedgerSG Project Status — Comprehensive Summary
 Executive Overview
 LedgerSG is a production-grade, double-entry accounting platform purpose-built for Singapore SMBs with IRAS 2026 compliance. The platform has undergone significant development across multiple phases, achieving enterprise-grade security, comprehensive test coverage, and a complete banking UI.
 ---
-Current Status (2026-12-08 — P131 remediated; see the sprint-patterns
+Current Status (2026-12-08 — P132 remediated; see the sprint-patterns
 sections at the bottom of this file for P0-P100 and the README status
-table for the live numbers. P131 was THE HISTORICAL RATE BANDS + THE
+table for the live numbers. P132 was THE AP-SECRET ROTATION RUNBOOK +
+THE CSV COMPANION DISCLOSURE + THE EMIT CLASSIFICATION TABLE + THE
+AUDIT-COVERAGE CORE/GST RUNG [audit 2's M-06 + M-07 + M-02 + M-01's
+second ladder rung, all riding the ONE schema rung v1.2.28 — M-06:
+the AP-secret envelope's dual-read rotation window
+(AP_ENCRYPTION_KEY_PREVIOUS, decrypt-only — old-key tokens keep
+transmitting while rows re-seal under the new primary) + the
+ledgersg.E097 production boot gate (invalid key / sealed-rows-no-key
+/ rotation-drift each fail the boot) + the DEPLOYMENT §12.6 rotation
+runbook; M-07: the audit-log CSV export's companion response header
+X-LedgerSG-Changed-Fields-From (absent = full coverage; the CSV body
+stays byte-identical — the digest gate pins it); M-02: the four
+critical emit flips (PDPA / breach-log / email-invitation emissions
+ride critical=True inside their atomic blocks — the mutation and its
+audit row are atomic) + the §12.7 published emit classification table
++ the log-keyed alerting convention; M-01's second rung: the six
+core/gst audit triggers (app_user with the password REDACTED from
+the payload and org_id NULL — the name-guarded org-less fallback —
+exchange_rate, document_sequence, organisation_setting,
+threshold_snapshot, organisation_peppol_settings) — the DB audit
+coverage 18 → 24 tables, core.currency excluded by design (the
+CHAR(3) PK shape); the shared writer's CREATE OR REPLACE carries the
+§17g search_path pin inline (the live catch: the rung's first
+application dropped the proconfig — the rls_conformance gate caught
+it); +43 backend tests -> 2235, web 932 + e2e 81 unchanged; schema
+v1.2.28 — 35/117 UNCHANGED (triggers + the function CREATE OR
+REPLACE + the search_path re-pin)]. Prior — P131 was THE HISTORICAL RATE BANDS + THE
 PERIOD-LOCK OVERRIDE AUDIT SEAM + THE AUDIT-COVERAGE BANKING/INVOICING
 RUNG [the P130 forward register's first legs, all riding the ONE
 schema rung v1.2.27 — audit 1's F-06: the six missing positive-rate

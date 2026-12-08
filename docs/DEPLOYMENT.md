@@ -6,7 +6,45 @@ one PostgreSQL database plus one Redis: a Django 6 REST API (`apps/backend`),
 a Next.js 16 web app (`apps/web`), PostgreSQL 16+ with a hand-written SQL
 schema (the source of truth — Django migrations are permanently disabled),
 and Redis (the Django cache AND the Celery broker).
-**This revision (2026-12-08, session 274 / P131)** carries the
+**This revision (2026-12-08, session 275 / P132)** carries the
+AP-secret rotation runbook + the CSV companion disclosure + the emit
+classification table + the audit-coverage core/gst rung (the P131
+forward register's first item, executed whole — see §13's newest
+rung): audit 2's M-06 — the AP-secret envelope gains the DUAL-READ
+rotation window (`AP_ENCRYPTION_KEY_PREVIOUS`, decrypt-only: tokens
+sealed under the OLD key keep transmitting while rows re-seal under
+the new primary) + the `ledgersg.E097` production boot gate (an
+invalid key, sealed-rows-but-no-key, or an incomplete rotation each
+fail the boot — see §12.6, the rotation runbook) + the §12.6
+operator surface (key generation, the per-env separation rule, the
+four-step dual-read procedure, the failure modes); audit 2's M-07 —
+the audit-log CSV export carries the companion response header
+`X-LedgerSG-Changed-Fields-From` (the host's changed_fields cutoff;
+absent = full coverage — the machine-readable companion a strict CSV
+consumer reads; the CSV body stays byte-identical, the digest gate
+pins it); audit 2's M-02 — the four critical emit flips (the PDPA
+consent/erasure, breach-log, and email-invitation emissions ride
+`critical=True` with their emissions moved inside their atomic
+blocks — the mutation and its audit row are atomic) + §12.7, the
+published emit classification table (the 18-site census + the
+default rule for NEW emissions + the log-keyed alerting convention
+on the `"audit emission failed"` marker); audit 2's M-01's second
+ladder rung — the SIX core/gst audit triggers (app_user —
+org-anchored NULL, the password hash REDACTED from the payload while
+the change fact rides changed_fields — exchange_rate,
+document_sequence, organisation_setting, threshold_snapshot,
+organisation_peppol_settings) extend the DB audit coverage 18 → 24
+tables (core.currency excluded by design — the CHAR(3) PK shape);
+the shared writer's CREATE OR REPLACE carries the §17g search_path
+pin inline (the live catch: the rung's first application dropped the
+proconfig — the rls_conformance gate caught it); +43 backend tests →
+2235, web 932 + e2e 81 unchanged; schema v1.2.28 (triggers + the
+function CREATE OR REPLACE + the search_path re-pin — 35 domain
+objects / 117 policies UNCHANGED); the matrix: backend **2235 ×2** ·
+vitest **932/932** · e2e:full **81/81 ×2** · rls_smoke 13/13 · ruff
+0 · mypy 682≤823 · mobile-nav 17/17 (the EIGHTY-NINTH consecutive
+verdict).
+**The prior revision (2026-12-08, session 274 / P131)** carries the
 historical rate bands + the period-lock override audit seam + the
 audit-coverage banking/invoicing rung (the P130 forward register's
 first legs, all riding the ONE schema rung v1.2.27 — see §13's newest
@@ -689,7 +727,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-08 P130): 2192 passed, 0 failed, 0 skipped
+# expected (post-2026-12-08 P132): 2235 passed, 0 failed, 0 skipped
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -1649,6 +1687,89 @@ Two hard rules (schema v1.2.27, audit 2's M-03):
    override does NOT lift the P95 header freeze (journal headers stay
    immutable — corrections go through reversal entries, not re-dating).
 
+### 12.6 The Access-Point secret envelope — the rotation runbook (P132/M-06)
+
+The per-org Access Point credential (`gst.organisation_peppol_settings.
+access_point_api_key`) is stored sealed — a Fernet token under the
+`enc:` prefix, keyed by `AP_ENCRYPTION_KEY` (never a repo literal; the
+dev/testing profiles set labelled throwaway keys). The envelope is
+fail-closed at use (`seal` refuses without the key; `unseal` raises the
+typed `ap_credential_undecryptable` rather than hand back garbage),
+and — since P132 — the BOOT fail-closes the broken postures through the
+`ledgersg.E097` system check (`manage.py check`, the compose container's
+own pre-runserver gate):
+
+| Boot shape | Boot result |
+|---|---|
+| Key set but not a valid Fernet key | **E097** — the envelope is misconfigured |
+| Sealed rows exist + key empty | **E097** — the deployment holds credentials it cannot unseal |
+| A sealed row NEITHER key decrypts | **E097** — an incomplete rotation surfaces at boot, not at the first send |
+| No sealed rows + no key | clean (Peppol unused — `seal` still fails closed at use) |
+| Database unreachable/uninitialized | no finding (the app's own connection fails the boot there) |
+
+**Generating a key** (one per environment — NEVER reuse a key across
+dev/staging/production; the per-env separation the audit asked for):
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+**Rotating the key (the dual-read window):**
+
+1. Generate the new key (above) and set the PAIR in the environment:
+   `AP_ENCRYPTION_KEY=<new>`, `AP_ENCRYPTION_KEY_PREVIOUS=<old>`.
+   The previous key is **decrypt-only**: tokens sealed under the OLD
+   key keep transmitting; every new `seal` uses the new primary —
+   new writes rotate forward.
+2. Boot (or re-run `manage.py check`): the E097 probe walks every
+   sealed row and verifies one of the two keys decrypts it — a green
+   boot proves the window is open.
+3. **Re-seal the rows**: re-save each Peppol-configured organisation's
+   Access-Point settings through the application (settings → Peppol →
+   re-enter or re-save the API key) — the model save re-seals with the
+   current primary. There is no other supported path: the credential
+   is never written through raw SQL.
+4. Once every row re-seals (the E097 probe is the proof — a re-run
+   with `AP_ENCRYPTION_KEY_PREVIOUS` unset must stay green), remove the
+   previous key from the environment. Rotation complete.
+
+The failure modes: a missing key with sealed rows, an invalid key, or
+an incomplete rotation each fail the boot with `ledgersg.E097` above;
+at use time, `ap_encryption_key_missing` / `ap_encryption_key_invalid`
+/ `ap_credential_undecryptable` are the typed errors. The gates:
+`apps/backend/tests/security/test_ap_secret_rotation_p132.py`.
+
+### 12.7 The audit emit classification (P132/M-02 — the published census)
+
+`AuditEventLog.emit(critical=...)` carries the fail-open/fail-closed
+split for the app-level audit emissions (the DB-trigger layer — 24
+tables at v1.2.28 — is fail-closed by construction: the trigger and
+the row are one transaction). The classification of every call site:
+
+| Site | Emits | Class | A failed emission |
+|---|---|---|---|
+| `membership_service` (invite / accept / role change / removal) | `user_organisation` rows | **CRITICAL** (P126) | re-raises → the caller's transaction rolls back |
+| `pdpa_service` (consent grant/withdraw, subject-access, erasure) | `contact` / `consent_record` rows | **CRITICAL** (P132) | re-raises → the atomic block rolls the mutation back |
+| `breach_log_service` (log / assess) | `pdpa_breach_log` rows | **CRITICAL** (P132) | re-raises → the breach record does not land |
+| `email_invitation_service` (the invite + the claim) | `email_invitation` + `user_organisation` rows | **CRITICAL** (P132) | re-raises → the invite/claim rolls back |
+| `apps/core/views/auth.py` + `auth_service` (LOGIN/LOGOUT/REGISTER + the security words) | `app_user` rows | observability | logged, swallowed — a failed login audit must never break the login |
+| `bank_account_service` / `reconciliation_service` / `payment_service` | `bank_account` / `bank_transaction` / `payment` / `payment_allocation` rows | observability | logged, swallowed — the P131 DB triggers cover the tables; the app row is the trail copy |
+| `acknowledgement_service` | `peppol_transmission_log` rows | observability | logged, swallowed — the state change persists; the trail row is the copy |
+
+**The default rule for NEW emissions:** any emission on a
+privilege-granting, destructive, or compliance-mandated mutation starts
+`critical=True`; observability emissions stay fail-open. When in
+doubt, classify BEFORE shipping — the table above is the register.
+
+**The alerting convention (the audit's "metric/alert" leg):** the
+tree carries no metrics seam — the honest implementation is the
+documented log-keyed pattern. Every emit failure logs the structured
+marker `"audit emission failed"`: at **ERROR** for a critical emission
+(a mutation rolled back — page on this), at **WARNING** for an
+observability row that was dropped (a real defect — alert on a
+sustained rate). A log ingest keyed on that marker is the operator's
+emit-failure alarm.
+
 ## Optional: the Docker route (the contained backend stack — P93–P98 + P104 + P106's cloud pair)
 
 `apps/backend/Dockerfile` + `apps/backend/docker-compose.yml` +
@@ -2149,6 +2270,43 @@ cd apps/backend && source .venv/bin/activate && pip install -e ".[dev]"
 #              tests/gst/test_historical_rate_bands_p131.py +
 #              tests/security/test_period_lock_override_seam_p131.py
 #              + tests/audit/test_trigger_coverage_p131.py)
+#   v1.2.27  → apply v1.2.28 (P132 — the AP-secret rotation runbook +
+#              the CSV companion disclosure + the emit classification
+#              table + the audit-coverage core/gst rung [audit 2's
+#              M-06 + M-07 + M-02 + M-01's second ladder rung]: the
+#              SIX new audit triggers [trg_audit_app_user /
+#              exchange_rate / document_sequence / organisation_setting
+#              / threshold_snapshot / organisation_peppol_settings —
+#              DROP+CREATE, the P126/P131 pattern] extend the DB audit
+#              coverage 18 → 24 tables; the shared writer
+#              audit.log_change() is CREATE OR REPLACE'd with TWO
+#              extensions: the org-less fallback is NAME-GUARDED [only
+#              core.organisation anchors its own id; every other
+#              org-less table anchors NULL — app_user rows land with
+#              org_id NULL, the pre-org LOGIN shape] and the app_user
+#              payload is REDACTED [to_jsonb - 'password': the change
+#              FACT rides changed_fields, the hash never lands in the
+#              immutable trail; core.currency is EXCLUDED by design —
+#              its CHAR(3) PK vs the entity_id UUID NOT NULL invariant
+#              needs a deliberate design call, registered forward];
+#              the §17g search_path PIN rides with the rung [the
+#              re-created function keeps the M-6a pin — ALTER
+#              FUNCTION … SET search_path, idempotent]; NO new tables,
+#              NO new policies [35/117 unchanged — triggers + the
+#              function CREATE OR REPLACE]; the app-level legs ship
+#              with the same deploy: common/ap_crypto.py's dual-read
+#              [AP_ENCRYPTION_KEY_PREVIOUS, the rotation window —
+#              DEPLOYMENT §12.6] + the ledgersg.E097 boot gate in
+#              production.py + the audit-log CSV export's companion
+#              header [X-LedgerSG-Changed-Fields-From — the CSV body
+#              stays byte-identical] + the four critical emit flips
+#              [the PDPA / breach-log / email-invitation emissions —
+#              the mutation and its audit row are atomic; DEPLOYMENT
+#              §12.7 is the published emit classification]; the gates:
+#              tests/audit/test_trigger_coverage_p132.py +
+#              tests/security/test_ap_secret_rotation_p132.py +
+#              tests/security/test_audit_log_export_companion_p132.py
+#              + tests/audit/test_emit_classification_p132.py)
 #   v1.2.25  → apply v1.2.26 (P126 — the audit-coverage extension
 #              [audit 1's M-03]: the six audit triggers [coa.account,
 #              gst.tax_code, core.fiscal_year, core.fiscal_period,

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.27                                                      ║
+-- ║   Version:    1.2.28                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -2522,11 +2522,20 @@ BEGIN
         v_action    := 'CREATE';
         v_new_data  := to_jsonb(NEW);
         
-        -- Special case: tables without org_id (like core.organisation)
+        -- Special case: tables without org_id — P132/M-01 makes the
+        -- fallback NAME-GUARDED: only core.organisation anchors its own
+        -- id (the row IS the org); every other org-less table
+        -- (core.app_user, …) anchors NULL — the honest shape the
+        -- schema's own comment sanctions for pre-org rows (never a
+        -- wrong UUID in the org column).
         BEGIN
             v_org_id := NEW.org_id;
         EXCEPTION WHEN undefined_column THEN
-            v_org_id := NEW.id;
+            IF TG_TABLE_NAME = 'organisation' THEN
+                v_org_id := NEW.id;
+            ELSE
+                v_org_id := NULL;
+            END IF;
         END;
         
         v_entity_id := NEW.id;
@@ -2538,7 +2547,11 @@ BEGIN
         BEGIN
             v_org_id := NEW.org_id;
         EXCEPTION WHEN undefined_column THEN
-            v_org_id := NEW.id;
+            IF TG_TABLE_NAME = 'organisation' THEN
+                v_org_id := NEW.id;
+            ELSE
+                v_org_id := NULL;
+            END IF;
         END;
         
         v_entity_id := NEW.id;
@@ -2556,10 +2569,24 @@ BEGIN
         BEGIN
             v_org_id := OLD.org_id;
         EXCEPTION WHEN undefined_column THEN
-            v_org_id := OLD.id;
+            IF TG_TABLE_NAME = 'organisation' THEN
+                v_org_id := OLD.id;
+            ELSE
+                v_org_id := NULL;
+            END IF;
         END;
         
         v_entity_id := OLD.id;
+    END IF;
+
+    -- P132/M-01: the app_user redaction — the password-change FACT
+    -- stays auditable (v_changed was computed on the FULL rows in the
+    -- UPDATE branch above); the payload pair drops the hash (the P97
+    -- envelope doctrine: no credential at rest — and never in the
+    -- immutable trail).
+    IF TG_TABLE_NAME = 'app_user' THEN
+        v_old_data := v_old_data - 'password';
+        v_new_data := v_new_data - 'password';
     END IF;
 
     -- Insert audit record
@@ -2734,6 +2761,67 @@ CREATE TRIGGER trg_audit_payment_allocation
 DROP TRIGGER IF EXISTS trg_audit_document_attachment ON invoicing.document_attachment;
 CREATE TRIGGER trg_audit_document_attachment
     AFTER INSERT OR UPDATE OR DELETE ON invoicing.document_attachment
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- P132 (v1.2.28, audit 2's M-01 — the second ladder rung): the six
+-- core/gst tables the P131 §4 register named next. The core domain:
+-- app_user (the auth-identity mutations — a direct-SQL writer on the
+-- user row leaves evidence now, org-anchored NULL per the name-guarded
+-- org-less fallback, with the password hash REDACTED from the payload:
+-- the change FACT rides changed_fields, the hash never lands in the
+-- trail — the P97 envelope doctrine), exchange_rate (the FX globals —
+-- the FX history is reconstructable), document_sequence (the
+-- gap-free numbering), organisation_setting (the key-value config).
+-- The gst-domain remainder: threshold_snapshot (the registration-
+-- threshold evidence) and organisation_peppol_settings (the Peppol
+-- credentials row — the SEALED envelope rides the payload; the
+-- plaintext never does). core.currency is EXCLUDED by design
+-- (registered forward): its PK is code CHAR(3), not a UUID — the
+-- row shape needs a deliberate design call, not a trigger. Each rides
+-- the SAME generic SECURITY DEFINER audit.log_change() and re-adds
+-- via DROP+CREATE — the §13 ladder's re-run idempotence contract
+-- (the P119/P126/P131 pattern). DB audit coverage: 18 → 24 tables.
+
+-- The CREATE OR REPLACE above re-creates the shared writer: the §17g
+-- search_path PIN rides with it here (idempotent — an existing host
+-- applying the §13 rung keeps the M-6a pin; §17g's ALTER below is
+-- the fresh-install path, this one the rung path).
+ALTER FUNCTION audit.log_change() SET search_path = pg_catalog, audit, public;
+
+-- The application user (the auth identity — org-less, redacted)
+DROP TRIGGER IF EXISTS trg_audit_app_user ON core.app_user;
+CREATE TRIGGER trg_audit_app_user
+    AFTER INSERT OR UPDATE OR DELETE ON core.app_user
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- Exchange rates (the FX globals)
+DROP TRIGGER IF EXISTS trg_audit_exchange_rate ON core.exchange_rate;
+CREATE TRIGGER trg_audit_exchange_rate
+    AFTER INSERT OR UPDATE OR DELETE ON core.exchange_rate
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- Document sequences (the gap-free numbering)
+DROP TRIGGER IF EXISTS trg_audit_document_sequence ON core.document_sequence;
+CREATE TRIGGER trg_audit_document_sequence
+    AFTER INSERT OR UPDATE OR DELETE ON core.document_sequence
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- Organisation settings (the key-value config)
+DROP TRIGGER IF EXISTS trg_audit_organisation_setting ON core.organisation_setting;
+CREATE TRIGGER trg_audit_organisation_setting
+    AFTER INSERT OR UPDATE OR DELETE ON core.organisation_setting
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- GST threshold snapshots (the registration-threshold evidence)
+DROP TRIGGER IF EXISTS trg_audit_threshold_snapshot ON gst.threshold_snapshot;
+CREATE TRIGGER trg_audit_threshold_snapshot
+    AFTER INSERT OR UPDATE OR DELETE ON gst.threshold_snapshot
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- Peppol settings (the credentials row — the envelope rides sealed)
+DROP TRIGGER IF EXISTS trg_audit_organisation_peppol_settings ON gst.organisation_peppol_settings;
+CREATE TRIGGER trg_audit_organisation_peppol_settings
+    AFTER INSERT OR UPDATE OR DELETE ON gst.organisation_peppol_settings
     FOR EACH ROW EXECUTE FUNCTION audit.log_change();
 
 
@@ -6038,6 +6126,25 @@ COMMENT ON COLUMN core.role.can_view_contact_pii
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.28 (2026-12-08) — the P132 audit-coverage core/gst rung
+-- (audit 2's M-01, the second ladder rung) + the log_change
+-- org-less/redaction extensions
+-- ---------------------------------------------------------------------------
+-- "DB audit coverage 14 of ~36 mutating tables … Fix: continue ladder
+-- documents → journals → payments → banking, each with a RED-first
+-- direct-SQL test." The second rung: the six core/gst tables —
+-- core.app_user, core.exchange_rate, core.document_sequence,
+-- core.organisation_setting, gst.threshold_snapshot,
+-- gst.organisation_peppol_settings — DB audit coverage 18 → 24
+-- tables. core.currency EXCLUDED by design (the non-UUID PK shape —
+-- registered forward). Two shared-writer extensions ride the same
+-- rung: the org-less fallback is now NAME-GUARDED (only
+-- core.organisation anchors its own id; every other org-less table
+-- anchors NULL) and the app_user payload is REDACTED (to_jsonb -
+-- 'password': the change FACT rides changed_fields; the hash never
+-- lands in the immutable trail). The gates:
+-- tests/audit/test_trigger_coverage_p132.py.
 
 -- v1.2.27 (2026-12-08) — the P131 historical-rate-bands + override-seam
 -- + audit-coverage rung (audit 1's F-06, audit 2's M-03 + M-01's first

@@ -1,9 +1,46 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.128.0
+> **Version**: 2.129.0
 > **Last Updated**: 2026-12-08
-> **Status**: P131 Remediated 🟢 (the P131 headline — THE HISTORICAL RATE
+> **Status**: P132 Remediated 🟢 (the P132 headline — THE AP-SECRET
+ROTATION RUNBOOK + THE CSV COMPANION DISCLOSURE + THE EMIT
+CLASSIFICATION TABLE + THE AUDIT-COVERAGE CORE/GST RUNG [audit 2's
+M-06 + M-07 + M-02 + M-01's second ladder rung, riding the ONE schema
+rung v1.2.28: M-06 — the AP-secret envelope gains the dual-read
+rotation window (AP_ENCRYPTION_KEY_PREVIOUS, decrypt-only: tokens
+sealed under the OLD key keep transmitting while rows re-seal under
+the new primary; seal always uses the primary) + the ledgersg.E097
+production boot gate (an invalid key, sealed-rows-but-no-key, or an
+incomplete rotation each fail the boot — the
+confusing-first-transmission failure the audit named, now fail-fast;
+the E095/E096 convention) + the DEPLOYMENT §12.6 rotation runbook
+(key generation, the per-env separation rule, the four-step dual-read
+procedure, the failure modes); M-07 — the audit-log CSV export
+carries the companion RESPONSE HEADER X-LedgerSG-Changed-Fields-From
+(the host's cutoff; absent = full coverage): the machine-readable
+companion a strict CSV consumer reads with curl -D — the CSV BODY
+stays byte-identical by design, the digest gate pins it; M-02 — the
+four critical emit flips (the PDPA consent/erasure, breach-log, and
+email-invitation emissions ride critical=True with their emissions
+moved INSIDE their atomic blocks — the mutation and its audit row are
+atomic) + DEPLOYMENT §12.7, the published emit classification table
+(the 18-site census, the classes, the default rule for NEW emissions,
+the log-keyed alerting convention on the "audit emission failed"
+marker); M-01's second rung — the SIX core/gst audit triggers
+(app_user — org-anchored NULL per the name-guarded org-less
+fallback, the password hash REDACTED from the payload while the
+change fact rides changed_fields — exchange_rate, document_sequence,
+organisation_setting, threshold_snapshot, organisation_peppol_
+settings): the DB audit coverage 18 → 24 tables; core.currency
+excluded by design (the CHAR(3) PK vs the entity_id UUID NOT NULL
+invariant — registered forward); the shared writer's CREATE OR
+REPLACE carries the §17g search_path pin inline (the LIVE CATCH: the
+rung's first application dropped the proconfig — the rls_conformance
+gate caught it); +43 backend tests → 2235, web 932 + e2e 81
+unchanged; schema v1.2.28 — 35/117 UNCHANGED (triggers + the function
+CREATE OR REPLACE + the search_path re-pin)]). Prior — the P131
+headline — THE HISTORICAL RATE
 BANDS + THE PERIOD-LOCK OVERRIDE AUDIT SEAM + THE AUDIT-COVERAGE
 BANKING/INVOICING RUNG [the P130 forward register's first legs, all
 riding the ONE schema rung v1.2.27: audit 1's F-06 — every

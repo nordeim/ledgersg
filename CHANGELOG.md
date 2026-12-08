@@ -6,6 +6,65 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [P132] — 2026-12-08 — The AP-Secret Rotation Runbook + the CSV Companion Disclosure + the Emit Classification Table + the Audit-Coverage Core/Gst Rung (audit 2's M-06 + M-07 + M-02 + M-01's second ladder rung)
+
+The P131 forward register's first item, executed whole (+43 backend
+tests, 2192 → **2235**; web 932 + e2e 81 unchanged; the M-01 leg
+rides the ONE schema rung **v1.2.28** — triggers + the shared
+writer's CREATE OR REPLACE + the search_path re-pin; 35 domain
+objects / 117 policies UNCHANGED):
+
+- **M-06 (audit 2, Medium)** — "Storecove AP secret envelope:
+  rotation/scope runbook thin … painful rotation under pressure;
+  confusing boot failure." The remedy, all three legs: (a) the
+  DUAL-READ rotation window — `AP_ENCRYPTION_KEY_PREVIOUS`
+  (decrypt-only): tokens sealed under the OLD key keep transmitting
+  while rows re-seal under the new primary (seal always uses the
+  primary — new writes rotate forward); (b) the `ledgersg.E097`
+  production boot gate (the E095/E096 convention): an invalid key,
+  sealed-rows-but-no-key, or a rotation-drift row each fail the boot
+  — the confusing-first-transmission failure the audit named, now
+  fail-fast; (c) the DEPLOYMENT §12.6 rotation runbook (key
+  generation, the per-env separation rule, the four-step dual-read
+  procedure, the failure modes). +14 tests.
+- **M-07 (audit 2, Medium)** — "changed_fields gap absent from CSV
+  export … CSV-based auditors inherit the silent gap. Fix: companion
+  disclosure … keep CSV bytes stable." The export response carries
+  the companion header `X-LedgerSG-Changed-Fields-From` (the host's
+  cutoff; absent = full coverage) — the machine-readable companion a
+  strict CSV consumer reads with `curl -D`; the CSV BODY stays
+  byte-identical (the digest gate pins it across the cutoff). +4
+  tests.
+- **M-02 (audit 2, Medium)** — "App audit emit stays fail-open for
+  non-critical rows … publish the classification table, default new
+  security-adjacent emissions to critical=True, metric/alert on all
+  emit failures." The four critical flips (the PDPA consent/erasure,
+  breach-log, and email-invitation emissions ride `critical=True`
+  with their emissions moved INSIDE their atomic blocks — the
+  mutation and its audit row are atomic; the helper swallows are
+  gone) + DEPLOYMENT §12.7, the published classification table (the
+  18-site census, the classes, the default rule for NEW emissions)
+  + the log-keyed alerting convention on the `"audit emission
+  failed"` marker. +11 tests.
+- **M-01's second ladder rung (audit 2, Medium)** — the six core/gst
+  audit triggers (`app_user` — org-anchored NULL per the
+  name-guarded org-less fallback, the password hash REDACTED from
+  the payload while the change fact rides `changed_fields` —
+  `exchange_rate`, `document_sequence`, `organisation_setting`,
+  `threshold_snapshot`, `organisation_peppol_settings`): the DB
+  audit coverage **18 → 24 tables**. `core.currency` is EXCLUDED by
+  design (the CHAR(3) PK vs the `entity_id UUID NOT NULL` invariant
+  — registered forward). The shared writer's CREATE OR REPLACE
+  carries the §17g search_path pin inline — the LIVE CATCH: the
+  rung's first application dropped the function's proconfig and the
+  rls_conformance gate caught it. +14 tests.
+
+The gates: `tests/audit/test_trigger_coverage_p132.py` +
+`tests/security/test_ap_secret_rotation_p132.py` +
+`tests/security/test_audit_log_export_companion_p132.py` +
+`tests/audit/test_emit_classification_p132.py`. The plan:
+`docs/REMEDIATION_PLAN_2026-12-08_P132.md`.
+
 ## [P131] — 2026-12-08 — The Historical Rate Bands + the Period-Lock Override Audit Seam + the Audit-Coverage Banking/Invoicing Rung (audit 1's F-06, audit 2's M-03 + M-01's first ladder rung)
 
 The P130 forward register's first legs, all riding the ONE schema

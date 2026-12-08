@@ -12,6 +12,14 @@ key (fail closed — a credential cannot be stored unsealed silently);
 ``unseal`` passes legacy plaintext values through unchanged (existing
 rows keep transmitting) and raises a typed error on a token it cannot
 decrypt (a rotated key without re-sealing — never hand back garbage).
+
+P132/M-06 — the dual-read rotation window: ``AP_ENCRYPTION_KEY_PREVIOUS``
+(decrypt-only, default empty) keeps tokens sealed under the OLD key
+transmitting while the operator rotates — ``seal`` always uses the
+PRIMARY (new writes rotate forward), ``unseal`` tries the primary and
+then the previous key. The rotation runbook is DEPLOYMENT §12.6; the
+boot gate (``ledgersg.E097`` in production.py) fail-closes the
+missing-key / rotation-drift shapes.
 """
 
 from __future__ import annotations
@@ -23,10 +31,17 @@ from common.exceptions import ValidationError
 _ENC_PREFIX = "enc:"
 
 
-def _fernet() -> Fernet:
+def _keys_from_settings() -> tuple[str, str]:
+    """The (primary, previous) key pair off the settings (the previous
+    key is decrypt-only — the rotation window)."""
     from django.conf import settings as dj_settings
 
-    key = getattr(dj_settings, "AP_ENCRYPTION_KEY", "") or ""
+    primary = getattr(dj_settings, "AP_ENCRYPTION_KEY", "") or ""
+    previous = getattr(dj_settings, "AP_ENCRYPTION_KEY_PREVIOUS", "") or ""
+    return primary, previous
+
+
+def _fernet(key: str) -> Fernet:
     if not key:
         raise ValidationError(
             "AP_ENCRYPTION_KEY is not set — the AP credential cannot be "
@@ -45,31 +60,55 @@ def _fernet() -> Fernet:
         ) from exc
 
 
+def _fernet_pair() -> tuple[Fernet | None, Fernet | None]:
+    """The (primary, previous) Fernet pair; the previous key is
+    optional (empty = no rotation window)."""
+    primary, previous = _keys_from_settings()
+    return (
+        _fernet(primary) if primary else None,
+        _fernet(previous) if previous else None,
+    )
+
+
 def seal(plaintext: str) -> str:
-    """Wrap a credential in the envelope: ``enc:<fernet token>``."""
+    """Wrap a credential in the envelope: ``enc:<fernet token>``.
+
+    The PRIMARY key only — new writes rotate forward (the previous key
+    is decrypt-only by design).
+    """
     if plaintext.startswith(_ENC_PREFIX):
         return plaintext  # already sealed (an idempotent re-save)
-    token = _fernet().encrypt(plaintext.encode()).decode()
+    primary, _ = _keys_from_settings()
+    fernet = _fernet(primary)  # the typed missing/invalid error (fail closed)
+    token = fernet.encrypt(plaintext.encode()).decode()
     return f"{_ENC_PREFIX}{token}"
 
 
 def unseal(stored: str | None) -> str:
-    """Recover the credential: a sealed token decrypts; a legacy
-    plaintext value passes through (the pre-envelope rows keep
+    """Recover the credential: a sealed token decrypts (the primary
+    key first, then the previous key — the dual-read rotation window);
+    a legacy plaintext value passes through (the pre-envelope rows keep
     transmitting)."""
     if not stored:
         return ""
     if not stored.startswith(_ENC_PREFIX):
         return stored
-    try:
-        return _fernet().decrypt(stored[len(_ENC_PREFIX) :].encode()).decode()
-    except InvalidToken as exc:
-        raise ValidationError(
-            "The stored AP credential cannot be decrypted — the "
-            "AP_ENCRYPTION_KEY does not match the sealed value (a rotated "
-            "key needs re-sealing the credential).",
-            code="ap_credential_undecryptable",
-        ) from exc
+    primary, previous = _fernet_pair()
+    token = stored[len(_ENC_PREFIX) :].encode()
+    for fernet in (primary, previous):
+        if fernet is None:
+            continue
+        try:
+            return fernet.decrypt(token).decode()
+        except InvalidToken:
+            continue
+    raise ValidationError(
+        "The stored AP credential cannot be decrypted — the "
+        "AP_ENCRYPTION_KEY (and AP_ENCRYPTION_KEY_PREVIOUS, if set in "
+        "the rotation window) does not match the sealed value (a rotated "
+        "key needs re-sealing the credential — see DEPLOYMENT §12.6).",
+        code="ap_credential_undecryptable",
+    )
 
 
 def is_sealed(stored: str | None) -> bool:

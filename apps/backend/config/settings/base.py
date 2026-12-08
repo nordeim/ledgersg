@@ -33,7 +33,13 @@ SECRET_KEY = config("SECRET_KEY")
 # throwaways; production takes it from the environment — never a repo
 # literal); AP_URL_ALLOWLIST is the only set of hosts the transmission
 # egress will ever contact (the documented Access Point endpoints).
+# P132/M-06: AP_ENCRYPTION_KEY_PREVIOUS is the decrypt-only rotation
+# window — tokens sealed under the OLD key keep transmitting while the
+# operator rotates (seal always uses the primary). Empty/unset = no
+# window (the single-key posture). The rotation runbook: DEPLOYMENT
+# §12.6; the boot gate: ledgersg.E097 (production.py).
 AP_ENCRYPTION_KEY = config("AP_ENCRYPTION_KEY", default="")
+AP_ENCRYPTION_KEY_PREVIOUS = config("AP_ENCRYPTION_KEY_PREVIOUS", default="")
 AP_URL_ALLOWLIST = config(
     "AP_URL_ALLOWLIST",
     default="api.storecove.com,api-sandbox.storecove.com",

@@ -87,6 +87,9 @@ class TestTheSchemaCensusP131:
         assert "v1.2.27 (2026-12-08)" in text, (
             "the v1.2.27 changelog entry is missing"
         )
+        assert "v1.2.28 (2026-12-08)" in text, (
+            "the v1.2.28 changelog entry is missing (the P132 in-step)"
+        )
 
     def test_the_live_db_carries_all_four_triggers(self):
         """The live census: the four triggers exist on the tables (the

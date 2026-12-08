@@ -132,14 +132,17 @@ class ConsentService:
                 granted_at=now,
                 source=source or "",
             )
-        _emit_pdpa_audit(
-            user_id=user_id,
-            action="CONSENT_GRANT",
-            entity_schema="core",
-            entity_table="consent_record",
-            entity_id=record.id,
-            new_data={"purpose": purpose, "channel": channel},
-        )
+            # P132/M-02: the emission rides INSIDE the block — the
+            # grant and its audit row are atomic (the critical
+            # re-raise rolls both back).
+            _emit_pdpa_audit(
+                user_id=user_id,
+                action="CONSENT_GRANT",
+                entity_schema="core",
+                entity_table="consent_record",
+                entity_id=record.id,
+                new_data={"purpose": purpose, "channel": channel},
+            )
         return record
 
     @staticmethod
@@ -164,14 +167,16 @@ class ConsentService:
             record.withdrawn_at = timezone.now()
             record.withdrawn_reason = (reason or "")[:255]
             record.save(update_fields=["withdrawn_at", "withdrawn_reason", "updated_at"])
-        _emit_pdpa_audit(
-            user_id=user_id,
-            action="CONSENT_WITHDRAW",
-            entity_schema="core",
-            entity_table="consent_record",
-            entity_id=record.id,
-            old_data={"channel": record.channel},
-        )
+            # P132/M-02: the emission rides INSIDE the block — the
+            # withdrawal and its audit row are atomic.
+            _emit_pdpa_audit(
+                user_id=user_id,
+                action="CONSENT_WITHDRAW",
+                entity_schema="core",
+                entity_table="consent_record",
+                entity_id=record.id,
+                old_data={"channel": record.channel},
+            )
         return record
 
     @staticmethod
@@ -415,15 +420,19 @@ class ErasureService:
             contact.name = f"Anonymised {str(contact.id)[:8]}"
             contact.is_active = False
             contact.save()
-        _emit_pdpa_audit(
-            user_id=user_id,
-            action="DATA_ERASE",
-            entity_schema="invoicing",
-            entity_table="contact",
-            entity_id=contact.id,
-            old_data={"redacted_fields": list(ERASE_PII_FIELDS)},
-            new_data={"name": contact.name, "is_active": False},
-        )
+            # P132/M-02: the emission rides INSIDE the block — the
+            # erase and its audit row are atomic (an un-audited erase
+            # is exactly the PDPA accountability gap the s24 story
+            # forbids).
+            _emit_pdpa_audit(
+                user_id=user_id,
+                action="DATA_ERASE",
+                entity_schema="invoicing",
+                entity_table="contact",
+                entity_id=contact.id,
+                old_data={"redacted_fields": list(ERASE_PII_FIELDS)},
+                new_data={"name": contact.name, "is_active": False},
+            )
         return {
             "contact": contact,
             "mode": "anonymise",
@@ -631,23 +640,24 @@ def _emit_pdpa_audit(
     old_data: dict | None = None,
     new_data: dict | None = None,
 ) -> None:
-    """The P96 service-level emission discipline: append-only through the
-    SECURITY DEFINER writer (the org derived from the whitelisted entity
-    row), an emission failure logged — never raised into the caller."""
-    import logging
+    """The P96 service-level emission discipline: append-only through
+    the SECURITY DEFINER writer (the org derived from the whitelisted
+    entity row).
 
-    logger = logging.getLogger("ledgersg.pdpa")
-    try:
-        AuditEventLog.emit(
-            user_id=user_id,
-            action=action,
-            entity_schema=entity_schema,
-            entity_table=entity_table,
-            entity_id=entity_id,
-            old_data=old_data,
-            new_data=new_data,
-        )
-    except Exception:  # noqa: BLE001 — the emission contract: log, never raise
-        logger.exception(
-            "PDPA audit emission failed for %s on %s.%s", action, entity_schema, entity_table
-        )
+    P132/M-02 (audit 2): the emission is CRITICAL — the PDPA events
+    (consent grant/withdraw, subject-access, erasure) are
+    compliance-mandated mutations: an un-audited erase is exactly the
+    accountability gap the s24 story forbids. A failed emission
+    re-raises and the caller's atomic block rolls the mutation back
+    (every call site sits inside one — verified in the P132 §0
+    ledger)."""
+    AuditEventLog.emit(
+        user_id=user_id,
+        action=action,
+        entity_schema=entity_schema,
+        entity_table=entity_table,
+        entity_id=entity_id,
+        old_data=old_data,
+        new_data=new_data,
+        critical=True,
+    )

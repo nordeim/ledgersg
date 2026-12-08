@@ -127,11 +127,11 @@ class TestPeriodLockTriggerSchemaP121:
         import re
 
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
-        # P131 in-step: v1.2.26 -> v1.2.27 (the historical rate bands +
-        # the override seam + the audit-coverage rung).
-        assert header and header.group(1) == "1.2.27", (
-            "the header must carry the changelog's latest version (v1.2.27 — "
-            "the P131 rate bands + override seam)"
+        # P132 in-step: v1.2.27 -> v1.2.28 (the audit-coverage core/gst
+        # rung + the log_change org-less/redaction extensions).
+        assert header and header.group(1) == "1.2.28", (
+            "the header must carry the changelog's latest version (v1.2.28 — "
+            "the P132 audit-coverage core/gst rung)"
         )
         assert "v1.2.27 (2026-12-08)" in _schema_sql(), "the changelog's newest row"
 

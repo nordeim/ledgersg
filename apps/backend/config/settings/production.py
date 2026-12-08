@@ -298,3 +298,136 @@ def check_runtime_db_known_password(
             "docs/DEPLOYMENT.md §13).",
         )
     ]
+
+
+# P132/M-06 (audit 2's M-06): the AP-secret envelope boot gate. The
+# envelope itself is fail-closed at use (P97), but a deployment holding
+# sealed Access-Point credentials with a missing or wrong key boots
+# GREEN today and fails confusingly at the FIRST transmission — the
+# audit's "missing-key boot behaviour not evidenced" gap. The check
+# fail-closes the three shapes (the E095/E096 convention — the compose
+# container's own pre-runserver gate):
+#   1. the key set but not a valid Fernet key (every seal would raise
+#      at use — a misconfigured envelope);
+#   2. sealed rows exist but the key is empty (the deployment holds
+#      credentials it cannot unseal);
+#   3. a sealed row NEITHER key decrypts (an incomplete rotation — the
+#      drift surfaces at boot, not at the first send).
+# No sealed rows + no key is CLEAN (Peppol unused — the platform runs;
+# ``seal`` still fails closed at use). An unreachable/uninitialized
+# database returns no finding (the app's own connection fails the boot
+# there — the E096 conservative precedent).
+@checks.register("database")  # type: ignore[unused-ignore]
+def check_ap_encryption_key(
+    app_configs: object, **kwargs: object  # noqa: ARG001 — the checks contract
+) -> list[checks.Error]:
+    """Refuse to boot into a broken AP-secret envelope posture."""
+    from django.conf import settings as dj_settings
+    from django.db import connection
+
+    _key: object = kwargs.pop("_key", None)
+    if _key is None:
+        _key = getattr(dj_settings, "AP_ENCRYPTION_KEY", "") or ""
+    _previous: object = kwargs.pop("_previous", None)
+    if _previous is None:
+        _previous = getattr(dj_settings, "AP_ENCRYPTION_KEY_PREVIOUS", "") or ""
+    # the kwargs contract (the tests' injection seam)
+    assert isinstance(_key, str) and isinstance(_previous, str)
+
+    def _error(msg: str, hint: str = "") -> checks.Error:
+        return checks.Error(msg, id="ledgersg.E097", hint=hint or None)
+
+    # (1) the key must be a valid Fernet key when set
+    if _key:
+        from cryptography.fernet import Fernet
+
+        try:
+            primary = Fernet(_key.encode())
+        except (ValueError, TypeError):
+            return [
+                _error(
+                    "AP_ENCRYPTION_KEY is set but is not a valid Fernet "
+                    "key — every credential seal/unseal would fail at use "
+                    "(generate one with `python -c \"from "
+                    "cryptography.fernet import Fernet; "
+                    "print(Fernet.generate_key().decode())\"`).",
+                    "The rotation runbook is docs/DEPLOYMENT.md §12.6.",
+                )
+            ]
+    else:
+        primary = None
+
+    # the census: the sealed credential rows (one per Peppol-configured org)
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT access_point_api_key FROM "
+                "gst.organisation_peppol_settings "
+                "WHERE access_point_api_key LIKE 'enc:%'"
+            )
+            sealed = [row[0] for row in cursor.fetchall()]
+    except Exception:  # noqa: BLE001 — the E096 conservative precedent: an unreachable/uninitialized DB returns no finding (the app's own connection fails the boot there)
+        return []
+
+    if not sealed:
+        return []
+
+    # (2) sealed rows with no key: the deployment holds credentials it
+    # cannot unseal
+    if not _key:
+        return [
+            _error(
+                f"The database holds {len(sealed)} sealed Access-Point "
+                "credential(s) (gst.organisation_peppol_settings) but "
+                "AP_ENCRYPTION_KEY is empty — transmissions would fail "
+                "at use with the typed envelope error (a credential "
+                "cannot be unsealed without the key).",
+                "Set AP_ENCRYPTION_KEY to the envelope key that sealed "
+                "the credentials (the rotation runbook: DEPLOYMENT §12.6).",
+            )
+        ]
+
+    # (3) the rotation-drift probe: every sealed row must decrypt under
+    # the primary or the previous key
+    from cryptography.fernet import Fernet, InvalidToken
+
+    previous = None
+    if _previous:
+        try:
+            previous = Fernet(_previous.encode())
+        except (ValueError, TypeError):
+            return [
+                _error(
+                    "AP_ENCRYPTION_KEY_PREVIOUS is set but is not a valid "
+                    "Fernet key — the decrypt-only rotation window is "
+                    "misconfigured (unset it if there is no rotation in "
+                    "flight)."
+                )
+            ]
+    undecryptable = 0
+    for stored in sealed:
+        token = stored[len("enc:") :].encode()
+        for fernet in (primary, previous):
+            if fernet is None:
+                continue
+            try:
+                fernet.decrypt(token)
+                break
+            except InvalidToken:
+                continue
+        else:
+            undecryptable += 1
+    if undecryptable:
+        return [
+            _error(
+                f"{undecryptable} sealed Access-Point credential(s) cannot "
+                "be decrypted by AP_ENCRYPTION_KEY (or "
+                "AP_ENCRYPTION_KEY_PREVIOUS, if set) — an incomplete "
+                "rotation: the drift surfaces here, at boot, instead of "
+                "at the first transmission.",
+                "Complete the rotation (re-seal the credentials with the "
+                "primary key) or restore the key that sealed them — the "
+                "runbook is docs/DEPLOYMENT.md §12.6.",
+            )
+        ]
+    return []

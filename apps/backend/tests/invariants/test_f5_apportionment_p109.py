@@ -250,10 +250,10 @@ class TestSchemaP109:
         # reverse-charge attribution). P121 in-step: v1.2.21 -> v1.2.22
         # (the period-lock DB trigger).
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
-        # P131 in-step: v1.2.26 -> v1.2.27 (the rate bands + the
-        # override seam + the audit-coverage rung).
-        assert header and header.group(1) == "1.2.27", (
-            "the header must carry the changelog's latest version (v1.2.27)"
+        # P132 in-step: v1.2.27 -> v1.2.28 (the audit-coverage core/gst
+        # rung + the log_change org-less/redaction extensions).
+        assert header and header.group(1) == "1.2.28", (
+            "the header must carry the changelog's latest version (v1.2.28)"
         )
 
     def test_the_changelog_carries_the_v1217_row(self):

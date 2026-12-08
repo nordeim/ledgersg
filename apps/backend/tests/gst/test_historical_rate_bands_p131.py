@@ -275,15 +275,15 @@ class TestTheBackDatedResolutionP131:
 
 
 class TestTheSchemaShipsTheBandsP131:
-    def test_the_schema_header_is_v1227(self) -> None:
+    def test_the_schema_header_is_v1228(self) -> None:
         import re
 
         header = re.search(r"Version:\s+([\d.]+)", SCHEMA.read_text(encoding="utf-8"))
-        assert header and header.group(1) == "1.2.27", (
-            "the header must carry the changelog's latest version (v1.2.27 — "
-            "the P131 historical rate bands)"
+        assert header and header.group(1) == "1.2.28", (
+            "the header must carry the changelog's latest version (v1.2.28 — "
+            "the P132 audit-coverage core/gst rung)"
         )
-        assert "v1.2.27 (2026-12-08)" in SCHEMA.read_text(encoding="utf-8"), (
+        assert "v1.2.28 (2026-12-08)" in SCHEMA.read_text(encoding="utf-8"), (
             "the changelog's newest row"
         )
 

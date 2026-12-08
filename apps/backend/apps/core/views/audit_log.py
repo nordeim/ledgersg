@@ -185,4 +185,14 @@ class AuditLogExportView(APIView):
             content_type="text/csv; charset=utf-8",
         )
         response["Content-Disposition"] = f'attachment; filename="ledgersg-audit-log-{org_id}.csv"'
+        # P132/M-07 (audit 2): the companion disclosure — the export
+        # response carries the host-level changed_fields cutoff as a
+        # RESPONSE HEADER (the machine-readable companion a strict CSV
+        # consumer reads with curl -D). The CSV body stays
+        # byte-identical BY DESIGN (the P127 strict-consumer rationale
+        # the list view's comment records): absent header = full
+        # coverage, no NULL-delta window.
+        cutoff = getattr(settings, "AUDIT_CHANGED_FIELDS_FROM", None)
+        if cutoff:
+            response["X-LedgerSG-Changed-Fields-From"] = str(cutoff)
         return response

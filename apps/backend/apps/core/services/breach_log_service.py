@@ -66,35 +66,33 @@ def _emit_breach_audit(
 ) -> None:
     """The P96 service-level emission discipline: append-only through the
     SECURITY DEFINER writer (the org derived from the whitelisted entity
-    row — core.pdpa_breach_log carries org_id on its own row), an
-    emission failure logged — never raised into the caller."""
-    try:
-        AuditEventLog.emit(
-            user_id=user_id,
-            action=action,
-            entity_schema="core",
-            entity_table="pdpa_breach_log",
-            entity_id=breach.id,
-            old_data=old_data,
-            new_data={
-                "status": breach.status,
-                "breach_class": breach.breach_class,
-                "affected_count": breach.affected_count,
-                "assessment_outcome": breach.assessment_outcome,
-                # P107: the clock pair rides the emission (the changed_fields
-                # diff shows the new stamps on the first notifiable pass)
-                "assessed_notifiable_at": (
-                    str(breach.assessed_notifiable_at) if breach.assessed_notifiable_at else None
-                ),
-                "pdpc_due_at": str(breach.pdpc_due_at) if breach.pdpc_due_at else None,
-            },
-        )
-    except Exception:  # noqa: BLE001 — the emission contract: log, never raise
-        logger.exception(
-            "breach-log audit emission failed for %s on core.pdpa_breach_log %s",
-            action,
-            breach.id,
-        )
+    row — core.pdpa_breach_log carries org_id on its own row).
+
+    P132/M-02 (audit 2): the emission is CRITICAL — the breach record
+    IS the security artifact (the s26A clock's own evidence); a breach
+    that cannot be audited does not land. A failed emission re-raises
+    and the caller's atomic block rolls the record back."""
+    AuditEventLog.emit(
+        user_id=user_id,
+        action=action,
+        entity_schema="core",
+        entity_table="pdpa_breach_log",
+        entity_id=breach.id,
+        old_data=old_data,
+        new_data={
+            "status": breach.status,
+            "breach_class": breach.breach_class,
+            "affected_count": breach.affected_count,
+            "assessment_outcome": breach.assessment_outcome,
+            # P107: the clock pair rides the emission (the changed_fields
+            # diff shows the new stamps on the first notifiable pass)
+            "assessed_notifiable_at": (
+                str(breach.assessed_notifiable_at) if breach.assessed_notifiable_at else None
+            ),
+            "pdpc_due_at": str(breach.pdpc_due_at) if breach.pdpc_due_at else None,
+        },
+        critical=True,
+    )
 
 
 def log_breach(org_id: UUID | str, *, actor_user, payload: dict[str, Any]) -> PdpaBreachLog:

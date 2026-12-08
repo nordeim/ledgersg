@@ -1,125 +1,106 @@
-The workspace exists. Let me refresh it with `git pull`.
-Workspace refreshed at commit `d26f91d1` (P130 state + session_274 log). Now let me set up the task plan and review the core documentation.
-Session 274 / P131 sprint confirmed. The prior sprint (P130) pushed `2005e98d`; the forward register's first candidate is audit 1's F-06 (historical rate bands, schema v1.2.27). Let me review the P130 plan and the core docs.
-Now let me review the two independent audit reports (the P131 candidate source) and the worklog tail.
-I have the full audit picture. Now let me review the core docs — heads/status sections first.
-Now let me check the environment state — PG, Redis, backend, web servers.
-The whole stack survived the recycle (PG 17, Redis, backend :8000, web :3000). Let me verify the backend works and check the DBs.
-Backend login 200 — substrate intact, stack up. Now let me launch the baseline test suites (the standing convention: baselines BEFORE any change). First, the exact commands.
-Baselines are running. While they run, let me validate the P131 candidate seams — F-06 (rate bands), M-03 (period-lock override), M-01 (audit ladder).
-The F-06 seam is confirmed: only `SR` and `TX` carry historical 8%/7% bands. Let me check the schema version marker and the §13 ladder convention.
-Now let me check baseline progress, then validate the M-03 seam (period-lock override).
-pytest baseline: **2134 passed** — matches the P130 corpus state. Now the remaining gates while vitest runs.
-The vitest run died (the known OOM-from-concurrency trap). Re-running it cleanly with nothing else heavy:
-**mobile-nav: 17/17 — the 87th consecutive verdict: NO TailwindCSS v4 bug.** Let me check vitest and study the P121 period-lock test conventions for the M-03 leg.
-Let me check the balance validation trigger attachments — it matters for the M-03 emission design.
-The M-03 design is taking shape. Let me validate the remaining seams — the web audit-log action surface and the M-01 candidate tables.
-The vitest run keeps dying silently. Let me run it in the foreground to see the failure.
-vitest baseline: **932/932** — all baselines green. Let me check one more seam — how the org-creation seed handles tax codes (for F-06's org-scoped story).
-The design is complete. Let me check the CHECK-constraint re-ADD pattern for the vocabulary change.
-All seams validated. Now let me check the corpus surfaces — the status manifest and CHANGELOG conventions.
-Now I have the complete picture. Let me write the P131 remediation plan (house format) — first checking all in-step version pins.
-All pins mapped. Now writing the P131 remediation plan in the house format.
-Plan saved. Now let me verify the existing historical-row shape in the live test DB before writing the RED suite.
-Plan saved. Now executing **Leg A (F-06) RED-first** — writing the RED suite for the historical rate bands.
-That edit introduced new cruft. Let me clean it properly:
-Now let me also remove the unused Organisation import and run the RED suite:
-The org fixture has no seeded tax codes. Fixing the truth-pin test to create the org-scoped row explicitly:
-**RED confirmed: 16 failures.** Now the GREEN leg — editing the schema. First the seed blocks:
-Seed blocks landed. Now the P131 upgrade-path rung for existing hosts — placed after the P125 block:
-Now the M-03 schema edits. Edit 1 — the §11f ticket gate + evidence function:
-One bug in my evidence function — `OLD` isn't defined on INSERT events. Fixing:
-Also `NEW.entry_date` fails for line rows (no such column). Let me restructure the date handling cleanly:
-Now Edit 2 — the M-01 four triggers after the P126 block:
-Now Edit 3 — the inline CHECK vocabulary, and Edit 4 — the P101c re-ADD block:
-Now Edit 5 — the append_event whitelist gains `('journal', 'entry')`:
-Now Edit 6 — the guarded historical-bands rung for existing hosts, placed after the P125 block:
-Now the version header bump and the changelog entry:
-All schema edits landed. Now applying the v1.2.27 rung to both databases. First, locate the block boundaries:
-The extraction over-captured (the append_event section ran to §21, pulling §20). Fixing the boundaries:
-The rung file is coherent and idempotent. Applying to the test DB first:
-Rung verified on test DB (16 bands, 6 triggers). Now the live dev DB:
-Both DBs at v1.2.27. Now the Leg A GREEN check:
-**Leg A GREEN: 40/40.** Now Legs B & C — first check the model fields for the coverage fixtures:
-Now writing the Leg B (M-03) RED suite:
-Now the Leg C (M-01) suite:
-The Leg B suite requires the service docstring update. Let me update `period_lock.py`:
-Now the RED demonstration for Legs B & C — temporarily reverting the v1.2.27 objects on the test DB:
-**RED confirmed: 10 failures** — the missing-feature failures for both legs. Re-applying the rung for GREEN:
-Let me debug the DELETE path directly with psql:
-The raw SQL works. Let me debug via a minimal pytest:
-Found it — Django nulls the instance `pk` after `delete()`. Fixing the test:
-Two fixture truths to fix: `payment_allocation` needs explicit org, and the re-date is refused by the immutability layer (the override doesn't lift the P95 header freeze). Redesigning that test to pin the layered reality:
-Now the re-date test redesign in the override seam file:
-The DB error poisons the test transaction — needs the nested atomic wrapper (the P121 pattern):
-All 58 green. Now the P121 contract update — the existing override test needs the ticket GUC:
-Exactly the two expected contract changes. Updating the P121 test (the gated-contract precedent):
-P121 green. Now the remaining in-step version pins across the tree:
-All pins updated. Now check for tests that pin the whitelist or trigger census:
-The whitelist tests use contains-assertions (safe). Now the full suite — the moment of truth for trigger-induced count shifts:
-12 failures + 201 errors. Let me diagnose:
-The doc-drift failure is expected (docs batch pending). But the RLS failures need investigation:
-My earlier debug script corrupted the test DB's Django framework-table state (auth_permission empty, content-type ids restarted). Repairing:
-The ContentType cache is stale. Clearing it before recreating:
-Two schema copies exist (`core.django_*` + `public.django_*`) — a search-path ambiguity. Let me check the real state:
-The FK points at the public copy which my truncate emptied. Repairing by mirroring the core copy into public:
-The test DB is corrupted beyond surgical repair. The documented path for a disposable test DB is a fresh full-file load. Let me check the setup conventions:
-Fresh load clean — the inline path produces exactly the rung state (16 bands, 18+2 triggers). Full suite again:
-2190 passed — only 2 left. Let me check the bank-account audit test (the count shift from the new trigger):
-The new trigger lands a second CREATE row (user=None) that `.first()` now picks. Updating the test to the double-coverage contract:
-Bank suite green. The doc-drift failure resolves with the docs batch. Quality gates on the touched files:
-Let me reproduce the leak deterministically — running P111 alone:
-Reproduced! Let me see how these tests enable the GUC:
-No config source. Let me verify the trigger's no-op path works correctly in a fresh session:
-**ROOT CAUSE FOUND** — a live bug in my trigger: `current_setting(..., true) <> 'on'` is NULL (not TRUE) when the GUC is unset, so the guard falls through and **every** journal write emits an evidence row. Fixing with `IS DISTINCT FROM`:
-Now regenerate the rung and re-apply to both DBs, plus clean the bogus rows:
-The bug was real — caught by the suite. Let me strengthen the inertness pin to cover the NULL-GUC case explicitly:
-**Full suite: 2191 passed** (2192 total; only the doc-drift gate pending the docs batch). Now Leg D — the Docker-stack review round:
-Docker gates 58/58. Now Leg E — the docs + corpus batch. Manifest first (the P84 gate):
-Now the docs batch. First let me check the session-log numbering convention:
-The convention is clear — I rewrite `session_274.md` as my own log. Now the docs batch — manifest first:
-Corpus gate green. Now the DEPLOYMENT.md §13 ladder rung + preamble:
-Now the §13 ladder rung — the newest rung row at the top:
-Doc gate green. Now the override-ticket operator note in DEPLOYMENT:
-The note landed before §12.1 — wrong order. Fixing the placement:
-Now the CHANGELOG entry:
-Now the AGENTS.md and CLAUDE.md heads (the P131 headline):
-Now the API guide update:
-Now the posters:
-Now the sandbox skill doc (§8 numbers + the P131 experience):
-Now the worklog entry:
-Now the session_274 log (the established rewrite pattern):
-Now the second full-suite run (×2 convention) with all docs in place:
-2192 ×2. Now restart the backend (the post-change convention) with the canonical log path:
-I just deleted the live log (the known inode trap). Restarting the backend cleanly:
-e2e progressing. While it runs, let me check the change set and the `.env.example` standing ask:
-Change set complete. Let me monitor the e2e run:
-The runner died again (the deterministic test-6 pattern). Let me diagnose:
-The nohup launch was reaped at the tool-call boundary (the known §9 trap). Running e2e in the foreground:
-**e2e run 1: 81/81.** Launching run 2:
-e2e ×2: 81/81. Now rls_smoke + the post-change mobile-nav re-proof:
-rls_smoke 13/13; mobile-nav 17/17 (the 88th verdict). Now the screenshots:
-Screenshots pixel-verified. Final web gates + report copies:
-All gates green. Now the final commit + push via the SSH wrapper. Reading the instructions first:
-The runbook is clear. Checking the push infra and preparing the key:
-Push infra intact. Materializing the operator key and dry-running:
-Dry-run green. Now the final commit:
-Push verified. Shredding the operator key per the runbook:
-**Session 274 / P131 — Complete and Pushed.**
+# Session 275 / P132 — the AP-secret rotation runbook + the CSV companion disclosure + the emit classification table + the audit-coverage core/gst rung
 
-**Push: `8978075c` on `main`** (remote-verified via the SSH wrapper; operator key shredded; working tree clean).
+Continuing the standing sprint — **session 275 / P132**, executing the
+P131 forward register's first item whole (audit 2's M-06 + M-07 +
+M-02 + M-01's second ladder rung — the M-01 leg rides the ONE schema
+rung **v1.2.28**; TDD RED-first). The workspace survived the recycle
+(the servers were already up; the health endpoint green against the
+intact canonical substrate); all baselines were reproduced before any
+change (pytest 2192 · vitest 932 · tsc 0 · eslint 0/0 · ruff 0 ·
+mypy 682≤823 · env sweep zero drift · mobile-nav 17/17 — the 89th
+verdict).
 
-**The remediation (TDD RED-first, +58 backend tests → 2192; web 932 + e2e 81 unchanged; schema v1.2.27 — 35 objects / 117 policies unchanged):**
-- **Audit 1's F-06** — the historical rate bands: the six missing positive-rate codes (DS, IM, TX-E, BL, RS, TX-RE) now carry the 8% (2023) and 7% (2007–2022) bands, each mirroring its code's current-row semantics, plus the guarded idempotent §13 rung — a back-dated document on ANY positive-rate code now resolves its historical rate (+40 tests).
-- **Audit 2's M-03** — the period-lock override audit seam: the ticket GUC gate (an unattributable override is refused fail-closed; the operator contract is the GUC pair, documented in the new DEPLOYMENT §12.5) + the dedicated `PERIOD_LOCK_OVERRIDE` evidence row on every override write, org-anchored on the journal entry (+11 tests). **A live bug caught mid-sprint:** the trigger guard's bare `<> 'on'` comparison is NULL when the GUC is unset — it silently emitted a bogus row on every ordinary journal write; fixed with the NULL-safe `IS DISTINCT FROM` and pinned by the strengthened inertness test.
-- **Audit 2's M-01, first ladder rung** — four banking/invoicing audit triggers (bank_account, bank_transaction, payment_allocation, document_attachment): DB audit coverage 14 → 18 tables (+7 tests).
+**M-06 (audit 2, Medium)** — the AP-secret rotation: RED first (11
+failures — the dual-read window, the boot gate, the env key, the
+runbook, the base knob all absent). The GREEN: the DUAL-READ window
+(`AP_ENCRYPTION_KEY_PREVIOUS`, decrypt-only — a token sealed under
+the OLD key keeps transmitting while rows re-seal under the new
+primary; seal always uses the primary; both-stale raises the typed
+`ap_credential_undecryptable`) + the `ledgersg.E097` production boot
+gate (the E095/E096 system-check convention: an invalid key,
+sealed-rows-but-no-key, or a rotation-drift row each fail the boot —
+the census probes every sealed row with the key pair) + the
+DEPLOYMENT §12.6 rotation runbook (key generation, the per-env
+separation rule, the four-step dual-read procedure, the failure
+modes) + the env-template key. +14 tests.
 
-**Your mobile-nav question: 17/17 — the 88th consecutive verdict, NO TailwindCSS v4 bug** (re-proven post-change).
+**M-07 (audit 2, Medium)** — the CSV companion disclosure: RED first
+(2 failures). The GREEN: the audit-log CSV export carries the
+companion response header `X-LedgerSG-Changed-Fields-From` (the
+host's changed_fields cutoff; absent = full coverage) — the
+machine-readable companion a strict CSV consumer reads with `curl
+-D`; the CSV BODY stays byte-identical (the digest-identity gate
+pins it across the cutoff). The API guide 3.66.0 documents the
+envelope-query convention. +4 tests.
 
-**Verification (all green):** pytest **2192 ×2** · vitest **932/932** · tsc 0 · eslint 0/0 · ruff 0 · mypy **682 ≤ 823** · e2e:full **81/81 ×2** · rls_smoke 13/13 · corpus badge **3205** · Docker static gates 58/58 · doc-truth gates green · env sweep zero drift · screenshots 1296–1303 pixel-verified.
+**M-02 (audit 2, Medium)** — the emit classification: RED first (7
+failures — the four flips + the doc table). The GREEN: the four
+critical flips (the PDPA consent/erasure, breach-log, and
+email-invitation emissions ride `critical=True` — the §0
+re-validation found the grant/withdraw/erase emits OUTSIDE their
+atomic blocks, so the flip carried the restructure INTO the blocks;
+the helpers' swallows are gone) + DEPLOYMENT §12.7, the published
+18-site classification table (the classes, the default rule for NEW
+emissions, the log-keyed alerting convention on the `"audit emission
+failed"` marker — the tree carries no metrics seam; the documented
+log pattern is the honest implementation). +11 tests.
 
-**Docs batch:** the P131 plan, CHANGELOG, corpus surfaces, AGENTS/CLAUDE heads (2.128.0), DEPLOYMENT (preamble + §13 rung + the §12.5 operator note), API guide 3.65.0, both posters, sandbox skill (incl. two new troubleshooting rows from this session's live lessons), worklog, session log.
+**M-01's second ladder rung (audit 2, Medium)** — the six core/gst
+audit triggers (app_user, exchange_rate, document_sequence,
+organisation_setting, threshold_snapshot,
+organisation_peppol_settings — the P126/P131 DROP+CREATE pattern):
+the DB audit coverage **18 → 24 tables**; core.currency EXCLUDED by
+design (the CHAR(3) PK vs the entity_id UUID NOT NULL invariant —
+registered forward). Two shared-writer extensions ride the same rung:
+the org-less fallback is now NAME-GUARDED (only core.organisation
+anchors its own id; app_user anchors NULL — the honest pre-org
+shape) and the app_user payload is REDACTED (to_jsonb -
+'password': the change FACT rides changed_fields, the hash never
+lands in the immutable trail — the P97 envelope doctrine). **THE
+LIVE CATCH:** the rung's first application dropped the function's
+search_path proconfig pin — the CREATE OR REPLACE text lives in
+§11a but the ALTER pin lives at §17g, outside the rung extraction;
+the rls_conformance gate caught it, both DBs re-pinned, the rung now
+carries the ALTER inline (a new §9 row in the sandbox skill).
++14 tests.
 
-Deliverables: [REMEDIATION_PLAN_2026-12-08_P131.md](/home/z/my-project/download/REMEDIATION_PLAN_2026-12-08_P131.md) · [P131_SESSION_274_SUMMARY.md](/home/z/my-project/download/P131_SESSION_274_SUMMARY.md)
+**The Docker-stack review round:** the four deployment files
+re-reviewed against the P93–P131 posture — INTACT (58/58 static
+gates; the 35/117 counts hold; the p110 schema-header pin moved to
+v1.2.28 in-step).
 
-**Next steps (P132 register):** audit 2's M-06 (AP-secret rotation runbook + boot check), M-07 (CSV companion disclosure), M-02 (emit classification table), M-01's remaining rungs — or whichever legs you prioritize. If you commit this transcript as your usual "update session log", the next session picks up cleanly.
+**The verification matrix (all green):** backend **2235 ×2** (2192 +
+43) · vitest **932/932** (the web tree untouched) · tsc 0 · eslint
+0/0 · ruff 0 · mypy ratchet **682≤823 — ZERO growth** (two mypy-type
+fixes in the boot gate; the mangled pre-existing `# type: ignoreisc]`
+decorator comment was NOT copied — a fresh copy breaks mypy's
+type-comment parser) · e2e:full **81/81 ×2** (the runs re-learned
+the §9 inode trap live: `rm` on a live daemon log kills the
+email-token specs — TRUNCATE, never rm) · rls_smoke **13/13** ·
+corpus gate green (badge **3248**) · the Docker static gates 58/58 ·
+the doc-truth gates green · env sweep zero drift (the ONE new key:
+`AP_ENCRYPTION_KEY_PREVIOUS`) · mobile-nav **17/17 — the NINETIETH
+consecutive verdict: NO TailwindCSS v4 bug** · schema **v1.2.28**
+(the header + the changelog + the §13 ladder rung; 35 domain objects
+/ 117 policies UNCHANGED).
+
+**The docs batch:** the P132 plan · CHANGELOG · the manifest + the
+corpus surfaces · the AGENTS/CLAUDE heads (CLAUDE 2.129.0) ·
+DEPLOYMENT (the P132 revision preamble + the §13 ladder rung
+v1.2.27 → v1.2.28 + **§12.6 the AP-secret rotation runbook** +
+**§12.7 the emit classification**) · the API guide 3.66.0 (the
+companion-header convention — no endpoint change) · both posters
+(2235/932/3248, 121 remediation sprints) · the sandbox skill (§8
+numbers + the new §9 row) · the worklog + this session_275 log.
+
+**The forward register (P133 candidates):** audit 2's **M-01's
+remaining rungs** (the transient security artifacts +
+core.currency's PK-shape design call) · audit 1's **F-01 option (2)**
+— the stronger blocking semantics · **F-05** (the request-transaction
+I/O deferral) · **F-08** (CI permissions + SHA pins) · **F-09** (the
+demo-image hardening) · the **M-03 surface rider** (the GST-UI
+override panel) · the dev host-split cookie alignment · the M-02
+rider (a true metrics seam) · the **H-01 live half** (the sandbox
+DELIVERED receipt — needs a daemon/network-equipped host) · the
+**H-02 MFA register** · the live Docker build proof · IRAS API
+filing.
