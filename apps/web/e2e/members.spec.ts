@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import * as fs from "fs";
 import { runEmail, runPassword } from "./creds";
 
 /**
@@ -20,6 +21,7 @@ import { runEmail, runPassword } from "./creds";
  */
 
 const apiUrl = process.env.E2E_API_URL;
+const backendLog = process.env.E2E_BACKEND_LOG ?? "/tmp/backend.log";
 
 test.skip(!apiUrl, "requires E2E_API_URL (live backend) — run via npm run test:e2e:full");
 
@@ -50,6 +52,21 @@ async function defaultOrgId(page: import("@playwright/test").Page, token: string
   };
   test.expect(orgs.results[0]?.org.id).toBeTruthy();
   return orgs.results[0].org.id;
+}
+
+/** P155 (the register's item 8): the emailed verification link's token,
+ * read from the DELIVERED registration-verification email (the
+ * console-backend log — the same channel + helper shape the P154
+ * claim journey's email-invitations.spec uses). */
+function verifyTokenFromLog(): string {
+  const raw = fs.readFileSync(backendLog, "utf-8");
+  const log = raw.replace(/=3D/g, "=").replace(/=\r?\n/g, "");
+  const matches = [...log.matchAll(/verify-email\?token=([A-Za-z0-9_-]{20,})/g)];
+  test.expect(
+    matches.length,
+    `no delivered verification email in ${backendLog}`
+  ).toBeGreaterThan(0);
+  return matches[matches.length - 1][1];
 }
 
 async function uiLogin(page: import("@playwright/test").Page, email: string, password: string) {
@@ -198,6 +215,18 @@ test.describe("Members management (P88)", () => {
       data: { email: memberEmail, role_id: viewerRole!.id },
     });
     test.expect(invite.ok()).toBeTruthy();
+
+    // P155 (the register's item 8 — the P154 claim journey's re-pin
+    // precedent): the accept write is gated on the verified email now,
+    // so the journey walks the verify step first — the emailed
+    // single-use link's one-click act via the API (the email delivery
+    // surface is the claim journey's own pin, not this spec's).
+    const verifyToken = verifyTokenFromLog();
+    const verify = await page.request.post(
+      `${apiUrl}/api/v1/auth/verify-email/confirm/`,
+      { data: { token: verifyToken } }
+    );
+    test.expect(verify.ok()).toBeTruthy();
 
     // the invited member's browser: org-less dashboard → the card → accept
     await uiLogin(page, memberEmail, memberPassword);

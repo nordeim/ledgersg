@@ -11,6 +11,7 @@ from uuid import UUID
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
@@ -297,7 +298,12 @@ class GSTCalculateDocumentView(APIView):
         # effective-rate boundary inside the 00:00–08:00 SGT window);
         # the same clock TaxCodeService.get_tax_code_by_code uses
         issue_date = data.get("issue_date") or timezone.localdate()
-        default_rate = Decimal(str(data.get("default_rate", "0.09")))
+        # P155/L-06 (audit 1's "remove the silent default"): the dead
+        # ``data.get("default_rate", "0.09")`` literal dies with the
+        # serializer's own DRF default — an absent default_rate passes
+        # through as None and the service refuses a rate-less line with
+        # the typed gst_rate_missing (the opt-in preview contract).
+        default_rate = data.get("default_rate")
 
         resolved_lines = []
         for line in data["lines"]:
@@ -641,4 +647,92 @@ class GSTReturnDeadlinesView(APIView):
             # hook reads results, so the old "data" key left the deadlines
             # banner permanently blank.
             {"results": GSTReturnListSerializer(deadlines, many=True).data, "count": len(deadlines)}
+        )
+
+
+class GSTTurnoverStatusView(APIView):
+    """P155 / audit 2's M-07 — the GST-registration turnover monitor's
+    READ: the live rolling-12-month taxable turnover (Box 1 + Box 2
+    basis), the prospective run-rate view, both pcts and the alert
+    level, plus the org's latest snapshot row.
+
+    GET /api/v1/{org_id}/gst/turnover-status/
+
+    A pure read (the P144 doctrine — a GET never writes); the snapshot
+    lands via the POST twin or the monthly beat task.
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember]
+
+    @wrap_response
+    def get(self, request: Request, org_id: str) -> Response:
+        """The live turnover status + the latest snapshot row."""
+        from apps.core.models import ThresholdSnapshot
+        from apps.gst.services import compute_turnover
+
+        org_uuid = org_id if isinstance(org_id, UUID) else UUID(str(org_id))
+        status_body = compute_turnover(org_uuid)
+
+        latest = (
+            ThresholdSnapshot.objects.filter(org_id=org_uuid)
+            .order_by("-snapshot_date")
+            .first()
+        )
+        # the envelope spread (never a mutation of the service's typed
+        # dict — the view-layer key joins a NEW dict, the value union
+        # stays the view's own concern)
+        return Response(
+            {
+                **status_body,
+                "latest_snapshot": (
+                    {
+                        "snapshot_date": latest.snapshot_date.isoformat(),
+                        "rolling_12m_revenue": str(latest.rolling_12m_revenue),
+                        "threshold_pct": str(latest.threshold_pct),
+                        "alert_level": latest.alert_level,
+                    }
+                    if latest
+                    else None
+                ),
+            }
+        )
+
+
+class GSTTurnoverSnapshotsView(APIView):
+    """P155 — the monitor's RECORD: POST records the day's snapshot
+    (the upsert on UNIQUE(org_id, snapshot_date)); the DB trigger
+    (trg_audit_threshold_snapshot) lands the audit row — the
+    compliance evidence the audit's remedy demands.
+
+    POST /api/v1/{org_id}/gst/turnover-snapshots/
+
+    CanFileGST (the GST-surface convention — the filing-capable member
+    records the statutory evidence).
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
+
+    @wrap_response
+    def post(self, request: Request, org_id: str) -> Response:
+        """Record today's turnover snapshot (idempotent same-day)."""
+        from apps.gst.services import compute_turnover, record_snapshot
+
+        org_uuid = org_id if isinstance(org_id, UUID) else UUID(str(org_id))
+        snapshot = record_snapshot(org_uuid)
+        status_body = compute_turnover(org_uuid)
+        return Response(
+            {
+                "message": "Turnover snapshot recorded",
+                "snapshot": {
+                    "id": str(snapshot.id),
+                    "snapshot_date": snapshot.snapshot_date.isoformat(),
+                    "rolling_12m_revenue": str(snapshot.rolling_12m_revenue),
+                    "threshold_amount": str(snapshot.threshold_amount),
+                    "threshold_pct": str(snapshot.threshold_pct),
+                    "alert_level": snapshot.alert_level,
+                },
+                "status": status_body,
+            }
         )

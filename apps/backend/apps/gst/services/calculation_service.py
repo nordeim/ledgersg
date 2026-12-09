@@ -14,13 +14,18 @@ from typing import Any
 from uuid import UUID
 
 from common.decimal_utils import money
+from common.exceptions import ValidationError
 
 
 class GSTCalculationService:
-    """Service class for GST calculations."""
+    """Service class for GST calculations.
 
-    # Singapore GST rate
-    DEFAULT_GST_RATE = Decimal("0.09")  # 9%
+    P155/L-06 (audit 1): the silent-default constant is RETIRED — this
+    class holds NO ``DEFAULT_GST_RATE``. A line without a rate is the
+    caller's statement, never the service's invention: name a rate
+    per line ("rate": 0 for zero-rated supplies) or pass an explicit
+    ``default_rate``. A wrong rate is worse than an error (B-3/H-04).
+    """
 
     @staticmethod
     def calculate_line_gst(
@@ -77,20 +82,32 @@ class GSTCalculationService:
 
     @staticmethod
     def calculate_document_gst(
-        lines: list[dict[str, Any]], default_rate: Decimal = DEFAULT_GST_RATE
+        lines: list[dict[str, Any]], default_rate: Decimal | None = None
     ) -> dict[str, Any]:
         """
         Calculate GST for a document with multiple lines.
 
+        P155/L-06 (audit 1's "remove the silent default"): a rate-less
+        line is REFUSED with the typed ``gst_rate_missing`` when no
+        explicit ``default_rate`` was supplied — the pure-arithmetic
+        preview contract is OPT-IN, never silent. Lines with an
+        explicit rate — including ``"rate": 0`` (zero-rated) — are
+        unchanged.
+
         Args:
             lines: List of line dictionaries with:
                 - amount: Line amount
-                - rate: GST rate (optional, uses default)
+                - rate: GST rate (optional; REQUIRED when no default_rate)
                 - is_bcrs_deposit: Whether BCRS exempt
-            default_rate: Default GST rate if not specified per line
+            default_rate: Opt-in default GST rate for lines without
+                one; None (the default) refuses a rate-less line.
 
         Returns:
             Document totals with breakdown
+
+        Raises:
+            ValidationError: code ``gst_rate_missing`` — a line carried
+                no rate and no default was supplied.
         """
         total_net = Decimal("0.00")
         total_gst = Decimal("0.00")
@@ -99,9 +116,26 @@ class GSTCalculationService:
 
         line_results = []
 
-        for line in lines:
+        for index, line in enumerate(lines):
             amount = money(line.get("amount", 0))
-            rate = Decimal(str(line.get("rate", default_rate)))
+            # P155/L-06: the rate-less line's refusal — the silent 9%
+            # fallback is gone. The line is named (its id when present,
+            # its 1-based position otherwise) and the remedy rides the
+            # message (the P154 claim-gate refusal class).
+            line_rate = line.get("rate")
+            if line_rate is None:
+                if default_rate is None:
+                    line_name = line.get("id") or f"line {index + 1}"
+                    raise ValidationError(
+                        f"{line_name} has no GST rate and no default_rate was "
+                        f"supplied — name a rate per line (\"rate\": \"0\" for "
+                        f"zero-rated supplies) or pass an explicit "
+                        f"default_rate. The silent 9% fallback was removed: "
+                        f"a wrong rate is worse than an error.",
+                        code="gst_rate_missing",
+                    )
+                line_rate = default_rate
+            rate = Decimal(str(line_rate))
             is_bcrs = line.get("is_bcrs_deposit", False)
 
             result = GSTCalculationService.calculate_line_gst(
@@ -429,15 +463,19 @@ class GSTCalculationService:
 
 def calculate_gst_summary(
     net_amount: Decimal,
-    gst_rate: Decimal = GSTCalculationService.DEFAULT_GST_RATE,
+    gst_rate: Decimal,
     is_bcrs_deposit: bool = False,
 ) -> tuple[Decimal, Decimal, Decimal]:
     """
     Convenience function for GST calculation.
 
+    P155/L-06: the rate is an EXPLICIT argument — the silent-default
+    constant this signature once leaned on is retired (the function
+    has no callers; the explicit rate is the honest contract).
+
     Args:
         net_amount: Amount before GST
-        gst_rate: GST rate (default 9%)
+        gst_rate: GST rate (required, e.g. Decimal("0.09") for 9%)
         is_bcrs_deposit: Whether BCRS exempt
 
     Returns:

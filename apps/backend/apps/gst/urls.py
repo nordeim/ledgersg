@@ -18,6 +18,8 @@ from .views import (
     GSTReturnPayView,
     GSTReturnRequestF7View,
     GSTReturnReviewView,
+    GSTTurnoverSnapshotsView,
+    GSTTurnoverStatusView,
     TaxCodeDetailView,
     TaxCodeIrasInfoView,
     TaxCodeListCreateView,
@@ -62,5 +64,18 @@ urlpatterns = [
         "returns/<uuid:return_id>/f7-proposal/",
         GSTReturnF7ProposalView.as_view(),
         name="gst-return-f7-proposal",
+    ),
+    # P155/M-07 (audit 2): the GST-registration turnover monitor —
+    # the live status read (pure READ, the P144 doctrine) + the
+    # snapshot record (CanFileGST; the DB audit trigger lands the row)
+    path(
+        "turnover-status/",
+        GSTTurnoverStatusView.as_view(),
+        name="gst-turnover-status",
+    ),
+    path(
+        "turnover-snapshots/",
+        GSTTurnoverSnapshotsView.as_view(),
+        name="gst-turnover-snapshots",
     ),
 ]

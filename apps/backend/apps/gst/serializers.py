@@ -174,8 +174,13 @@ class DocumentGSTCalculationSerializer(serializers.Serializer):
     """Serializer for document GST calculation."""
 
     lines = LineGSTCalculationSerializer(many=True)
+    # P155/L-06 (audit 1's "remove the silent default"): the DRF
+    # ``default=Decimal("0.09")`` dies here — an absent default_rate
+    # passes through as None and the service refuses a rate-less line
+    # with the typed gst_rate_missing (the opt-in preview contract).
+    # allow_null keeps an explicit null the same honest statement.
     default_rate = serializers.DecimalField(
-        max_digits=5, decimal_places=4, required=False, default=Decimal("0.09")
+        max_digits=5, decimal_places=4, required=False, allow_null=True
     )
     # P96/A10: the date the document is (or will be) issued — the rate
     # resolution basis. Absent means TODAY (the preview's natural date).

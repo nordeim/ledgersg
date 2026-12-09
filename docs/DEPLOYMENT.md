@@ -1046,7 +1046,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-09 P154): 2703 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
+# expected (post-2026-12-09 P155): 2734 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -3379,6 +3379,33 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      before "Step-by-step overview". P64 moved them here VERBATIM;
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in).
+
+**P155 (2026-12-09) — the turnover monitor + the hard-fail default + the
+accept gate:** NO schema rung (v1.2.41 holds, the census UNCHANGED at
+39/129/34 — the `gst.threshold_snapshot` DDL was staged since the
+P124-P132 audit-coverage rungs; this sprint's model is a `managed=False`
+mirror). The monitor (audit 2's M-07): `compute_turnover` — the rolling
+12-month Box 1 + Box 2 taxable turnover (the SAME audited F5 box compute,
+trailing 365-day window) + the prospective 90-day run-rate annualised × 4
+(disclosed), the alert mapping per the DDL's own vocabulary
+(CRITICAL/WARNING/WATCH/NONE), `monitored` false for a GST-registered
+org; `record_snapshot` — the upsert on `UNIQUE(org_id, snapshot_date)`
+(the DB trigger lands the audit row); the beat sweep
+`turnover-snapshot-sweep` (the seeder's 8th row, 30-day interval, active
+unregistered orgs only). The endpoints: `GET /api/v1/{org_id}/gst/
+turnover-status/` (any member — a pure read) + `POST /api/v1/{org_id}/
+gst/turnover-snapshots/` (CanFileGST). The web banner: the GST F5 tab's
+level chip + pct + the IRAS copy for monitored orgs at WATCH+. The
+hard-fail (audit 1's L-06): `DEFAULT_GST_RATE` RETIRED — a rate-less
+line with no opt-in `default_rate` is the typed `gst_rate_missing`
+naming the offending line; the serializer's DRF `default=0.09` injector
+died with it; the P96 preview pin re-pinned to the opt-in contract. The
+rider: `accept_membership` requires the verified email (the typed
+`email_not_verified`, non-destructive; the e2e members journey walks
+the verify step). §7's expected count 2703 → 2734; the corpus-truth
+manifest badge 3836 → 3872. The capture lessons: the ZR catalogue shape
+(is_gst_charged=True at rate 0 — the Box-2 supply mapping is the
+contract) and the ACRA UEN format for throwaway org fixtures.
 
 **P154 (2026-12-09) — the verification-gated claim + the segregation gate:**
 NO schema rung (v1.2.41 holds, the census UNCHANGED at 39/129/34). The

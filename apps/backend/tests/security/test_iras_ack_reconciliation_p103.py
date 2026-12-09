@@ -466,4 +466,8 @@ class TestTheFifthBeatTask:
         assert "breach-corpus-sweep" in names, (
             f"the seventh beat task missing (got {sorted(names)})"
         )
-        assert len(mod.THE_TASKS) == 7
+        # P155 (audit 2's M-07): the turnover monitor's monthly sweep
+        assert "turnover-snapshot-sweep" in names, (
+            f"the eighth beat task missing (got {sorted(names)})"
+        )
+        assert len(mod.THE_TASKS) == 8

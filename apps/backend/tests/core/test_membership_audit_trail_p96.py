@@ -38,10 +38,18 @@ def _member_role(org) -> Role:
     )
 
 
-def _invitee(email="invitee@example.com"):
+def _invitee(email="invitee@example.com", *, verified=False):
     from apps.core.models import AppUser
 
-    return AppUser.objects.create(id=uuid.uuid4(), email=email, full_name="Invitee", is_active=True)
+    # P155 (the P150 conftest precedent): the accept-path fixture carries
+    # the verified stamp — the accept gate refuses an unverified accepter.
+    return AppUser.objects.create(
+        id=uuid.uuid4(),
+        email=email,
+        full_name="Invitee",
+        is_active=True,
+        email_verified_at=datetime.now() if verified else None,
+    )
 
 
 class TestMembershipAuditTrail:
@@ -172,7 +180,7 @@ class TestMembershipAuditTrail:
     @pytest.mark.django_db
     def test_accept_emits_an_update_event(self, test_organisation, owner_bundle, test_user):
         member_role = _member_role(test_organisation)
-        invitee = _invitee("accepter@example.com")
+        invitee = _invitee("accepter@example.com", verified=True)
         membership = UserOrganisation.objects.create(
             user=invitee,
             org=test_organisation,

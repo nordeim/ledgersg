@@ -83,17 +83,21 @@ def _client(user):
     return client
 
 
-def _user(email: str) -> AppUser:
+def _user(email: str, *, verified: bool = False) -> AppUser:
     from datetime import timedelta
 
     from django.utils import timezone as dj_tz
 
+    # P155 (the P150 conftest precedent): the verified param — the
+    # accept-path fixture carries the stamp (the accept gate refuses
+    # an unverified accepter).
     return AppUser.objects.create(
         id=uuid.uuid4(),
         email=email,
         full_name="P87 API User",
         is_active=True,
         mfa_enrolment_deadline=dj_tz.now() + timedelta(days=14),
+        email_verified_at=(dj_tz.now() if verified else None),
     )
 
 
@@ -202,7 +206,7 @@ class TestAcceptInvitationEndpoint:
 
         admin = _user(f"p87-acc-admin-{uuid.uuid4().hex[:8]}@example.com")
         org, role = _org(admin)
-        invitee = _user("p87-accept-invitee@example.com")
+        invitee = _user("p87-accept-invitee@example.com", verified=True)
         membership = UserOrganisation.objects.create(
             user=invitee,
             org=org,

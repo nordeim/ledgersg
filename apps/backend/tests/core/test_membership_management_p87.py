@@ -43,14 +43,18 @@ pytestmark = pytest.mark.django_db
 # ---------------------------------------------------------------------------
 
 
-def _user(email: str):
+def _user(email: str, *, verified: bool = False):
     from apps.core.models import AppUser
 
+    # P155 (the P150 conftest precedent): the verified param — the
+    # accept-path fixture carries the stamp (the accept gate refuses
+    # an unverified accepter).
     return AppUser.objects.create(
         id=uuid.uuid4(),
         email=email,
         full_name=f"P87 {email}",
         is_active=True,
+        email_verified_at=datetime.now() if verified else None,
     )
 
 
@@ -102,7 +106,9 @@ def org(test_user):
 
 @pytest.fixture
 def invitee():
-    return _user("p87-invitee@example.com")
+    # P155 re-pin: the accept journey's invitee carries the verified
+    # stamp (the accept gate's honest-churn fixture, the P150 precedent).
+    return _user("p87-invitee@example.com", verified=True)
 
 
 @pytest.fixture

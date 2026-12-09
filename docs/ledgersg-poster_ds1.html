@@ -3,6 +3,25 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P155 (2026-12-09): THE GST-REGISTRATION TURNOVER
+     MONITOR + THE HARD-FAIL DEFAULT + THE P87-ACCEPT GATE
+     (audit 2's M-07 + audit 1's L-06 + the register's item
+     8; NO schema rung — the threshold_snapshot DDL was
+     already staged): the rolling 12-month Box1+Box2 taxable
+     turnover against the IRAS S$1M compulsory-registration
+     threshold (the prospective 90-day run-rate annualised × 4,
+     disclosed), the NONE/WATCH/WARNING/CRITICAL alert
+     vocabulary, the snapshot upsert + its audit trigger, the
+     monthly beat sweep; the web banner for monitored orgs at
+     WATCH+ (CRITICAL names the IRAS 30-day duty).
+     DEFAULT_GST_RATE RETIRED — a rate-less line with no
+     opt-in default_rate is the typed gst_rate_missing refusal
+     naming the offending line (the preview contract becomes
+     OPT-IN). accept_membership requires the verified email
+     (the P154 claim gate's copy class; non-destructive;
+     idempotence precedes the gate). Backend 2703 → 2734,
+     web 1047 → 1052, e2e 86.
+     2734 backend tests · 1052 web tests · 86 e2e tests. -->
 <!-- P154 (2026-12-09): THE VERIFICATION-GATED CLAIM + THE
      REVIEWER≠FILER SEGREGATION GATE (audit 2's M-03 + audit 1's
      M-07; NO schema rung): the email-token claim requires the

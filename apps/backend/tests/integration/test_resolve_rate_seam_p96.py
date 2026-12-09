@@ -180,16 +180,18 @@ class TestCalculateViewResolvesServerSide:
     def test_a_rateless_codeless_line_keeps_the_default_rate_contract(
         self, test_organisation, test_user
     ):
-        """Backward compatibility: a pure-arithmetic preview with no code
-        and no rate keeps the default_rate behaviour (the endpoint's
-        original contract — no UI caller sends codes today)."""
+        """The pure-arithmetic preview contract — P155/L-06 re-pin:
+        the silent 9% default died with audit 1's remedy, so the
+        preview is OPT-IN: the caller names default_rate explicitly
+        (no UI caller sends codes today; the explicit default is the
+        honest statement of the same arithmetic)."""
         client = APIClient()
         refresh = RefreshToken.for_user(test_user)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
 
         response = client.post(
             f"/api/v1/{test_organisation.id}/gst/calculate/document/",
-            {"lines": [{"amount": "1000.00"}]},
+            {"lines": [{"amount": "1000.00"}], "default_rate": "0.09"},
             format="json",
         )
         assert response.status_code == 200, response.content

@@ -35,6 +35,7 @@ import {
   useCreateGSTReturnPeriods,
   useGSTDeadlines,
   useGSTReturn,
+  useTurnoverStatus,
   type FinancialReportLine,
 } from "@/hooks/use-reports";
 import { ApiError } from "@/lib/api-client";
@@ -151,6 +152,10 @@ export function ReportsClient() {
   const amendReturn = useAmendGSTReturn(orgId ?? "");
   const createPeriods = useCreateGSTReturnPeriods(orgId ?? "");
   const gstDeadlines = useGSTDeadlines(orgId);
+  // P155/M-07 (audit 2): the GST-registration turnover monitor — the
+  // live rolling-12-month status read (the banner below renders for a
+  // monitored org at WATCH and above).
+  const turnoverStatus = useTurnoverStatus(orgId);
   const [amending, setAmending] = React.useState<string | null>(null);
   // P150/Leg B: the payment panel's open state (the return id)
   const [paying, setPaying] = React.useState<string | null>(null);
@@ -532,6 +537,44 @@ export function ReportsClient() {
                   {gstDeadlines.data.results[0].period_end}
                 </p>
               )}
+
+              {/* P155/M-07 (audit 2): the GST-registration turnover
+                  monitor — the non-registered org's compulsory-
+                  registration surface. Renders ONLY for a monitored
+                  org at WATCH and above (a quiet NONE and the
+                  registered org's answered question stay quiet). */}
+              {turnoverStatus.data?.monitored &&
+                turnoverStatus.data.alert_level !== "NONE" && (
+                  <div
+                    data-testid="turnover-monitor-banner"
+                    className={`rounded-sm border px-4 py-3 text-sm ${
+                      turnoverStatus.data.alert_level === "CRITICAL"
+                        ? "border-alert bg-alert/10 text-text-primary"
+                        : "border-warning/40 bg-warning/10 text-text-primary"
+                    }`}
+                  >
+                    <p className="font-medium">
+                      GST registration threshold —{" "}
+                      {turnoverStatus.data.alert_level === "CRITICAL" ? (
+                        <>compulsory registration reached</>
+                      ) : turnoverStatus.data.alert_level === "WARNING" ? (
+                        <>compulsory registration projected</>
+                      ) : (
+                        <>approaching the threshold</>
+                      )}
+                      {" "}(
+                      {turnoverStatus.data.retrospective_pct}% of the S$1M
+                      threshold on the trailing 12 months)
+                    </p>
+                    <p className="mt-1 text-text-secondary">
+                      {turnoverStatus.data.alert_level === "CRITICAL"
+                        ? "Your taxable turnover has reached the IRAS compulsory-registration threshold — IRAS requires registration within 30 days."
+                        : turnoverStatus.data.alert_level === "WARNING"
+                          ? `The current run rate annualises to ${turnoverStatus.data.prospective_pct}% of the S$1M threshold — if you expect turnover to exceed S$1M in the next 12 months, IRAS requires registration within 30 days of that expectation.`
+                          : "IRAS requires registration within 30 days of your taxable turnover exceeding S$1M. Monitor as you approach the threshold."}
+                    </p>
+                  </div>
+                )}
 
               {/* P137/H-02 (the second leg): the filing action's step-up
                   prompt — the typed 403 refusal's own surface; the

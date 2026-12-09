@@ -266,13 +266,34 @@ def invite_member(
 def accept_membership(membership: UserOrganisation, user: AppUser) -> UserOrganisation:
     """The invited member accepts their own invitation (idempotent).
 
+    P155 (the register's item 8 — the P154 claim gate's reasoning loop
+    closed at the last unverified-identity binding seam): the invitation
+    was addressed to an EMAIL; an account that controls neither the
+    mailbox nor a verified stamp must not accept a membership meant for
+    the email's real owner. The P89 claim path at least demands the
+    emailed token; this path demanded nothing but the account — the
+    accept write is now gated on ``email_verified_at`` (the claim
+    gate's exact copy class: the refusal is non-destructive, the
+    remedy rides the message).
+
     Raises:
         PermissionDenied: the acting user is not the invited member.
+        ValidationError: code ``email_not_verified`` — a PENDING
+            membership's accepter has no verified email; the
+            membership stays pending until the verify step.
     """
     if membership.user_id != user.id:
         raise PermissionDenied("Only the invited member can accept this invitation")
 
     if membership.accepted_at is None:
+        if user.email_verified_at is None:
+            raise ValidationError(
+                "Verify your email address before accepting this invitation "
+                "(POST /auth/verify-email/ re-sends the single-use link, then "
+                "follow it), then accept again. The invitation stays open "
+                "until then.",
+                code="email_not_verified",
+            )
         membership.accepted_at = timezone.now()
         membership.save(update_fields=["accepted_at", "updated_at"])
         # the accept transition: a negative was never cached (positive-only

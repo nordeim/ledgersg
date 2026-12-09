@@ -626,6 +626,12 @@ export const endpoints = {
     returnReview: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/review/`,
     returnAmend: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/amend/`,
     returnDeadlines: `/api/v1/${orgId}/gst/returns/deadlines/`,
+    // P155/M-07 (audit 2): the GST-registration turnover monitor — the
+    // live status read (the rolling 12-month taxable turnover vs the
+    // IRAS S$1M threshold) + the snapshot record (the beat cadence's
+    // manual twin).
+    turnoverStatus: `/api/v1/${orgId}/gst/turnover-status/`,
+    turnoverSnapshots: `/api/v1/${orgId}/gst/turnover-snapshots/`,
     // P150/Leg B: the P149 payment rung — the settlement evidence on
     // the FILED statutory record (one-shot).
     returnPay: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/pay/`,

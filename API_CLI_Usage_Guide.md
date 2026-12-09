@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.87.0 (the P154 sprint — the email-verification claim gate [audit 2's M-03] + the reviewer≠filer segregation gate [audit 1's M-07])
+> **Version**: 3.88.0 (the P155 sprint — the GST-registration turnover monitor [audit 2's M-07] + the gst_rate_missing hard-fail [audit 1's L-06] + the P87-accept verification gate)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4293,6 +4293,16 @@ same class the doctrine's own suite pins
 the GET/POST read-only pair, the GET-shaped write's DB refusal,
 the POST write-completes pin, the auxiliary branches, and the
 static four-call-site source gate).
+
+## P155 Addendum — the turnover monitor + the hard-fail default + the accept gate (M-07 + L-06 + the register's item 8)
+
+**The turnover monitor (audit 2's M-07 — the only remaining FEATURE lane with its DDL already staged):** `GET /api/v1/{org_id}/gst/turnover-status/` (any org member — a pure read) answers the GST-registration question for a NOT-yet-registered org: the rolling 12-month taxable turnover (Box 1 + Box 2 — standard-rated + zero-rated supplies, the IRAS taxable-turnover basis; the SAME audited F5 box compute, over the trailing 365-day window), the prospective view (the trailing 90-day turnover annualised × 4 — a disclosed run-rate basis, never an invented projection), both pcts against the S$1M compulsory-registration threshold, and the alert level per the DDL's own vocabulary: `CRITICAL` (retrospective ≥ 100% — the liability crossed on actual evidence; IRAS requires registration within 30 days), `WARNING` (prospective ≥ 100% — the expected-liability rule), `WATCH` (either ≥ 80% — the notify band), `NONE` otherwise. `monitored` is `false` for a GST-registered org (the answered question — the banner stays quiet). The row `latest_snapshot` (the most recent recorded snapshot or null) rides the same payload.
+
+**The record twin:** `POST /api/v1/{org_id}/gst/turnover-snapshots/` (CanFileGST) records TODAY's snapshot — the upsert on `UNIQUE(org_id, snapshot_date)` (a same-day re-record updates, never duplicates); the DB trigger `trg_audit_threshold_snapshot` lands the compliance-evidence audit row. The envelope carries the persisted row + the live compute. The monthly cadence is the beat task `turnover-snapshot-sweep` (seeded by `scripts/seed_beat_tasks.py`, 30-day interval) — every ACTIVE unregistered org, idempotent via the upsert.
+
+**The hard-fail default (audit 1's L-06 — "remove the silent default"):** `POST /api/v1/{org_id}/gst/calculate/document/` no longer silently applies a 9% rate. A line with NO explicit `rate` when the payload carries NO `default_rate` is refused with the typed **400 `gst_rate_missing`** — the message names the offending line (its id when present, its 1-based position otherwise) and the remedy (name a rate per line — `"rate": "0"` for zero-rated supplies — or pass an explicit `default_rate`). The pure-arithmetic preview contract survives as OPT-IN: an explicit `default_rate` keeps working; per-line explicit rates are unchanged; a line naming its `tax_code_id` still gets its server-side resolved rate (the resolution precedes the gate). The `DEFAULT_GST_RATE` service constant is RETIRED — nothing may reference a silent 9%.
+
+**The P87-accept verification gate (the register's item 8 — the P154 claim gate's reasoning loop closed at the last unverified-identity binding seam):** `POST /api/v1/auth/invitations/{membership_id}/accept/` now requires the accepter's verified email — an unverified accepter receives the typed **400 `email_not_verified`** whose message carries the verify remedy (`POST /auth/verify-email/` re-sends the single-use link → follow it → accept again). The invitation was addressed to an EMAIL; the account must prove control of it before consuming the membership. The refusal is non-destructive (the membership stays pending); the already-accepted idempotence path is unchanged (an accepted member's re-accept returns normally — the early return precedes the gate); the identity check (only the invited member) still fires first.
 
 ## P154 Addendum — the verification-gated claim + the segregation gate (M-03 + audit 1's M-07)
 

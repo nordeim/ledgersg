@@ -1,5 +1,71 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 320 / P155 — The GST-Registration Turnover Monitor + the Hard-Fail Default + the P87-Accept Gate (audit 2's M-07 + audit 1's L-06 + the register's item 8; NO schema rung)
+
+**The mandate:** the user's standing cycle (the session-319 record at
+`ac594185` + the full deliverable batch). The environment survived
+INTACT — a first: no rebuild, both servers up, the substrate at the
+canonical 12 documents / aged 1,417.00; the one casualty was the TEST
+DB's domain schema (cured per the sandbox skill §0.6; the stray xdist
+worker DB dropped). The baselines reproduced exactly (pytest 2703,
+vitest 1047, mypy 702/823, mobile-nav 17/17 — verdict #113 standing,
+translate PASS).
+
+**Leg A — the turnover monitor (audit 2's M-07, the audit's
+"highest-value compliance automation for the platform's target
+segment"):** the `gst.threshold_snapshot` DDL finally gets its
+`ThresholdSnapshot` model (a `managed=False` mirror — the census
+UNCHANGED at 39/129/34) + the service (`compute_turnover` — the rolling
+12-month Box 1 + Box 2 taxable turnover via the SAME audited F5 box
+compute the F7 proposal rides, the prospective 90-day run-rate
+annualised × 4 disclosed, the alert mapping per the DDL's own
+NONE/WATCH/WARNING/CRITICAL vocabulary, `monitored` false for a
+GST-registered org) + `record_snapshot` (the UNIQUE upsert; the DB
+trigger lands the audit row) + the monthly beat sweep (the seeder's 8th
+row). The API pair: `GET /gst/turnover-status/` (a pure read) + `POST
+/gst/turnover-snapshots/` (CanFileGST). The web: the GST F5 tab's
+turnover banner for monitored orgs at WATCH+ (CRITICAL names the IRAS
+30-day duty; NONE and registered orgs stay quiet).
+
+**Leg B — the hard-fail default (audit 1's L-06):** `DEFAULT_GST_RATE`
+RETIRED — a rate-less line with no opt-in `default_rate` is refused
+with the typed `gst_rate_missing` naming the offending line with the
+remedy in the message; the serializer's DRF `default=0.09` injector
+died with it; `"rate": 0` stays zero-rated; the code-resolved path
+unchanged; the P96 preview pin re-pinned to the opt-in contract.
+
+**The rider — the P87-accept verification gate:** `accept_membership`
+requires the verified email (the P154 claim gate's exact copy class —
+the invitation was addressed to an EMAIL); the refusal is
+non-destructive (stays pending); the already-accepted idempotence
+precedes the gate; the identity check fires first. The honest churn:
+the P87/P96 fixtures + the e2e members journey walk the verify step.
+
+**The live finds:** the xdist per-worker-DB trap (single-process
+`pytest -q` is THE invocation — an ad-hoc `-n 2` mints a schema-less
+worker DB and errors wholesale); the mypy line-shift trap (the
+normalized-class diff is the regression truth — the ratchet HELD at
+exactly 702 after fixing the 8 genuinely-new lines at the source); the
+ZR catalogue shape (is_gst_charged=True at rate 0 — the Box-2 supply
+mapping is the contract, never the flag) + the ACRA UEN format (the
+capture's throwaway-org fixtures); the corpus-bump ordering (the badge
+URL first, the split replace its own step, the comma-form restore part
+of the algorithm); the beat-seed count pins (the P81 pin's `name__in`
+query filter needs the new row's name too, not just the asserted set).
+
+**Verification:** pytest 2734 (+31) · vitest 1052/1052 (+5) · tsc/eslint/ruff
+0 · mypy ratchet OK — 702/823 HELD · e2e:full 86/86 · rls_smoke 13/13 ·
+the corpus gate 4/4 (the manifest 2734/1052/86, badge 3872 — computed
+by Python) · mobile-nav 17/17 (verdict #114: no TailwindCSS v4 bug) ·
+translate PASS · env sweep zero drift. The docs batch: the API guide
+3.88.0 + the P155 addendum, both posters, the CHANGELOG 3.88.0, the
+DEPLOYMENT §16 P155 row, the sandbox skill's §8 counts + the §8a-quater
+P155 lessons, session_320.md. The screenshots: the canonical 8 at
+1664-1671 + the sprint's own 1672 the turnover CRITICAL banner (a real
+compute over a real substrate — a throwaway unregistered org's APPROVED
+S$1.1M zero-rated invoice, dogfooded through the sprint's own endpoint
+before the browser walk).
+
 ## 2026-12-09 — Session 318 / P154 — The Verification-Gated Claim + the Reviewer≠Filer Segregation Gate (audit 2's M-03 + audit 1's M-07; NO schema rung)
 
 **The mandate:** the user's standing directive (the session-317 record

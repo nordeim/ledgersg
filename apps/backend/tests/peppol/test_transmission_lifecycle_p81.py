@@ -223,6 +223,9 @@ class TestBeatTaskSeeding:
                     # P137 (audit 2's H-02, the second leg): the breach-corpus
                     # alert sweep joins the seeded set
                     "breach-corpus-sweep",
+                    # P155 (audit 2's M-07): the turnover monitor's monthly
+                    # snapshot sweep joins the seeded set
+                    "turnover-snapshot-sweep",
                 )
             ).values_list("name", flat=True)
         )
@@ -234,7 +237,8 @@ class TestBeatTaskSeeding:
             "peppol-ack-sla-sweep",
             "pdpa-breach-clock-sweep",
             "breach-corpus-sweep",
-        }, f"the seven housekeeping rows must be seeded (got {names})"
-        assert created_first == 7 and created_second == 0, (
+            "turnover-snapshot-sweep",
+        }, f"the eight housekeeping rows must be seeded (got {names})"
+        assert created_first == 8 and created_second == 0, (
             "the second run must create nothing (idempotence)"
         )

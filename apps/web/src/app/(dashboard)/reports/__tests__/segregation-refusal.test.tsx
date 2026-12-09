@@ -37,6 +37,7 @@ vi.mock("@/hooks/use-reports", () => ({
     isPending: false,
   })),
   useGSTDeadlines: vi.fn(),
+  useTurnoverStatus: vi.fn(() => ({ data: undefined, isLoading: false }))
 }));
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- test mocks */

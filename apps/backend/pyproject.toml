@@ -156,8 +156,10 @@ ignore_missing_imports = true
 #     files that carry them (config.celery's app task + the peppol
 #     shared_tasks — P81 extended 1b to apps.peppol.tasks when the two
 #     new housekeeping tasks hit the same class; the honest shrink
-#     removed the four pre-existing baseline'd instances with them).
-module = ["config.celery", "apps.peppol.tasks"]
+#     removed the four pre-existing baseline'd instances with them;
+#     P155 extended 1b to apps.gst.tasks when the turnover monitor's
+#     beat sweep hit the same class).
+module = ["config.celery", "apps.peppol.tasks", "apps.gst.tasks"]
 disable_error_code = ["untyped-decorator"]
 
 [[tool.mypy.overrides]]

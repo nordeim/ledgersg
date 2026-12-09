@@ -124,6 +124,18 @@ THE_TASKS = [
         "once-stamp dedups; the missing-corpus posture is the quiet "
         "zero — screening off is the disclosed availability doctrine).",
     ),
+    (
+        "turnover-snapshot-sweep",
+        "apps.gst.tasks.record_turnover_snapshots",
+        30,
+        "days",
+        "P155 (audit 2's M-07): the GST-registration turnover monitor's "
+        "monthly cadence — every non-registered org's rolling 12-month "
+        "taxable turnover is snapshotted against the IRAS S$1M "
+        "compulsory-registration threshold (the upsert on "
+        "UNIQUE(org_id, snapshot_date) makes re-runs idempotent; the DB "
+        "audit trigger lands the compliance-evidence row).",
+    ),
 ]
 
 

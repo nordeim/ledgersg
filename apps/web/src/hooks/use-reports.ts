@@ -456,3 +456,38 @@ export function useGSTDeadlines(orgId: string | null | undefined) {
     enabled: !!orgId,
   });
 }
+
+/** P155/M-07 (audit 2): the GST-registration turnover monitor — the
+ * live status read. The rolling 12-month taxable turnover (Box 1 +
+ * Box 2 basis) against the IRAS S$1M compulsory-registration
+ * threshold, the prospective run-rate view, and the alert level
+ * (NONE / WATCH / WARNING / CRITICAL). `monitored` is false for a
+ * GST-registered org — the monitor's target class is the unregistered
+ * org (the DDL comment's own scope); the banner renders for monitored
+ * orgs at WATCH and above. */
+export interface TurnoverStatus {
+  as_of: string;
+  rolling_12m_taxable: string;
+  prospective_annualized: string;
+  prospective_basis: string;
+  threshold: string;
+  retrospective_pct: string;
+  prospective_pct: string;
+  alert_level: "NONE" | "WATCH" | "WARNING" | "CRITICAL";
+  monitored: boolean;
+  latest_snapshot: {
+    snapshot_date: string;
+    rolling_12m_revenue: string;
+    threshold_pct: string;
+    alert_level: string;
+  } | null;
+}
+
+export function useTurnoverStatus(orgId: string | null | undefined) {
+  return useQuery({
+    queryKey: [orgId, "gst", "turnover-status"],
+    queryFn: async () =>
+      api.get<TurnoverStatus>(endpoints.gst(orgId as string).turnoverStatus),
+    enabled: !!orgId,
+  });
+}
