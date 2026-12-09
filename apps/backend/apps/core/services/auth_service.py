@@ -135,6 +135,7 @@ def login_user(
             )
         # A stale lock expired into a fresh window (the counter resets —
         # a new lockout needs a fresh run of consecutive failures)
+        # atomic-commit-intent: the stale-lock reset survives later typed refusals (the L-10 lockout-counter class)
         AppUser.objects.filter(pk=user.pk).update(failed_login_attempts=0, locked_until=None)
         user.refresh_from_db()
 
@@ -145,11 +146,13 @@ def login_user(
         if user is not None:
             # The atomic F() increment is race-safe (two concurrent
             # failures may both land — conservative direction only)
+            # atomic-commit-intent: the failed-attempt increment must survive the typed 401 (the L-10 lockout-counter class)
             AppUser.objects.filter(pk=user.pk).update(
                 failed_login_attempts=F("failed_login_attempts") + 1
             )
             user.refresh_from_db()
             if user.failed_login_attempts >= LOCKOUT_THRESHOLD:
+                # atomic-commit-intent: the lock stamp must survive the account_locked 401 (the L-10 lockout-counter class)
                 AppUser.objects.filter(pk=user.pk).update(
                     locked_until=now + timedelta(minutes=LOCKOUT_MINUTES)
                 )
@@ -166,6 +169,7 @@ def login_user(
 
     # A success resets the failure window (the counter is consecutive,
     # not cumulative)
+    # atomic-commit-intent: the reset persists before the later typed gates by design (the L-10 counter class)
     AppUser.objects.filter(pk=user.pk, failed_login_attempts__gt=0).update(
         failed_login_attempts=0, locked_until=None
     )
@@ -436,17 +440,20 @@ def verify_password_with_lockout(
                 code="account_locked",
             )
         # a stale lock expired into a fresh window (the counter resets)
+        # atomic-commit-intent: the stale-lock reset survives later typed refusals (the L-10 lockout-counter class)
         AppUser.objects.filter(pk=user.pk).update(failed_login_attempts=0, locked_until=None)
         user.refresh_from_db()
 
     if not user.check_password(password):
         # the atomic F() increment is race-safe (two concurrent
         # failures may both land — conservative direction only)
+        # atomic-commit-intent: the failed-attempt increment must survive the typed 401 (the L-10 lockout-counter class)
         AppUser.objects.filter(pk=user.pk).update(
             failed_login_attempts=F("failed_login_attempts") + 1
         )
         user.refresh_from_db()
         if user.failed_login_attempts >= LOCKOUT_THRESHOLD:
+            # atomic-commit-intent: the lock stamp must survive the account_locked 401 (the L-10 lockout-counter class)
             AppUser.objects.filter(pk=user.pk).update(
                 locked_until=now + timedelta(minutes=LOCKOUT_MINUTES)
             )

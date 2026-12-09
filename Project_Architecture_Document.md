@@ -560,19 +560,28 @@
 ### Key Metrics (P57, 2026-11-30)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **4,003 Tests Passing** | 2847 Backend + 1070 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
+| **Test Coverage** | **4,039 Tests Passing** | 2883 Backend + 1070 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 33 Tables + 1 View (+2 public token tables), Row-Level Security Enforced |
 | **Lint Register** | **ESLint 0 errors / 0 warnings (src+e2e) · ruff closed classes 0 (whole tree)** | ESLint clean since P19; the P30 production closure (650 mechanical) + the P31 extension (B904 ×66 chained + the tests tree 221 closed — production 277 → 211, tests 379 → 157) + the P32 dead-code/shadow/suppress closure + the tests-tree residual (production 211 → 148, tests 158 → 73; `make lint-mechanical` + the CI step gate the extended class set over production + tests); the residual semantic findings stay registered; npm audit **0 across dev+prod** |
 
-### Test Breakdown
+### Key Metrics correction note (corrected 2026-12-11, P159)
+The Key Metrics row and the Test Breakdown table were reconciled to the
+corpus manifest this sprint (audit 1's I-01): the pre-P159 Key Metrics row
+carried the P145-era **2,753** (2685 backend + 1013 web) while the Test
+Breakdown table carried the P57-era **2,026** (779 / 1199 / 48) — two stale
+snapshots, neither matching the live manifest. Both now carry the
+manifest's numbers, pinned by the `tests/security/test_pad_metric_truth_p159.py`
+suite and the standing p84 corpus gate.
+
+### Test Breakdown (corrected 2026-12-11, P159 — the pre-P159 block carried the P57-era 2,026: 779 web / 1199 backend / 48 e2e)
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
-| **Frontend Unit** | 779 (92 files) | 100% | Vitest + RTL (on vitest 4.1.12 — the P23 advisory closure) | ✅ Passing |
-| **Backend (pytest)** | 1199 passed / 5 skipped | 100% of run | pytest | ✅ Passing |
-| **E2E (Playwright)** | 48 (11 always + 37 backend-gated) | 100% live | Playwright | ✅ Passing |
-| **Total Passing** | **2,026** | — | Mixed | ✅ Verified |
+| **Frontend Unit** | 1070 (136 files) | 100% | Vitest + RTL | ✅ Passing |
+| **Backend (pytest)** | 2883 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
+| **E2E (Playwright)** | 86 (15 always + 71 backend-gated) | 100% live | Playwright | ✅ Passing |
+| **Total Passing** | **4,039** | — | Mixed | ✅ Verified |
 
 ---
 
@@ -592,6 +601,7 @@ These mandates are non-negotiable. They define the "Soul" of the system.
     *   **View**: Deserializes input -> Calls Service -> Serializes output.
     *   **Service**: Validates business rules -> Executes DB atomic transaction -> Returns Domain Object.
 *   **Why?**: Decouples business logic from the HTTP transport layer, enabling easy testing and CLI usage.
+*   **The ATOMIC_REQUESTS typed-error commit rule** (P159, audit 1's L-10): `ATOMIC_REQUESTS=True` opens ONE transaction per request and the custom exception handler returns a NORMAL `Response` for every handled `LedgerSGException` — so the request transaction **COMMITS** on every typed domain error (the refusal is a 4xx, not a rollback). That is intentional for the lockout counters (the failed-attempt stamp MUST survive the 401), but it means a service that WRITES and then raises a typed refusal OUTSIDE its own `transaction.atomic()` leaves the caller's partial state committed behind the refusal. The obligation: wrap the write+raise pair in its own `transaction.atomic()` (the pair dies together), or — when the commit IS the intent (the lockout-counter class) — mark the write line with `# atomic-commit-intent: <why>` (the documented escape hatch). The standing regression gate: `python3 scripts/atomic_error_lint_p159.py --check` (walks every service module; the tests/security/test_atomic_request_typed_error_rule_p159.py suite pins it).
 
 ### 3. Financial Precision
 *   **The Rule**: `NUMERIC(19,4)` for everything (schema v1.1.0 — widened from the original 10,4 so ≥ S$1M amounts, above the GST registration threshold, cannot overflow).
@@ -826,7 +836,7 @@ class InvoiceService:
 
 ## Database Architecture
 
-**Engine**: PostgreSQL 16+.
+**Engine**: PostgreSQL 17 (the dev-verified major — README's own badge; 16+ was the pre-P91 floor, corrected 2026-12-11, P159).
 
 ### Schemas
 | Schema | Purpose | Key Tables | Table Count |
@@ -838,7 +848,7 @@ class InvoiceService:
 | `invoicing` | Sales/purchases, contacts | `document`, `document_line`, `document_attachment` | 3 |
 | `banking` | Cash management | `bank_account`, `payment`, `payment_allocation`, `bank_transaction` | 4 |
 | `audit` | Immutable audit trail | `event_log`, `org_event_log` (view) | 2 |
-| **Total** | | | **30 relations** (29 tables + 1 view — the §4 verification query counts both) |
+| **Total** | | | **39 domain objects** (38 tables + 1 view — the §4 verification query counts both; the pre-P139 30-relations row was three schema rungs stale, corrected 2026-12-11, P159) |
 
 ### RLS Policies
 Every tenant-data table has RLS enabled (schema v1.2.0 §17 completed the
@@ -872,7 +882,7 @@ CREATE POLICY tenant_isolation ON invoicing.document
 
 ## Security Architecture
 
-*   **100% Security Score** achieved via:
+*   **Defense-in-depth security posture** (the self-asserted perfect-score security line retired 2026-12-11, P159 — the p118 claims-registry doctrine: the verifiable four-layer claim replaces the unverifiable percentage) via:
     *   **SEC-001**: Full validation of Banking endpoints.
     *   **SEC-002**: `django-ratelimit` on all Auth endpoints (Login: 10/min).
     *   **SEC-003**: Strict CSP (`default-src 'none'`, `script-src 'self'`).

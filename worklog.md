@@ -1,5 +1,49 @@
 # LedgerSG — Worklog
 
+## 2026-12-11 — Session 328 / P159 — The ATOMIC_REQUESTS Typed-Error Commit Rule + the PAD Metric Reconciliation + the Root-Artefact Archive + the Passkey RP Boot Gate + the Reset-Token Concurrency Pin (audit 1's L-10 + I-01 + I-02 + audit 2's L-04 + audit 1's L-09 register row; NO schema rung — v1.2.43 HOLDS, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the user's standing cycle (the session-327 record at
+`e4a459d0` + the full deliverable batch). The environment was rebuilt
+from the FULL-WIPE shape (the four parallel legs: PG 17 via
+`docs/setup_pg_z.sh`, Redis 7.2.5 from source, the backend venv, web
+node_modules + chromium-1208), the schema v1.2.43 loaded into both
+databases (the census 39/129 verified), the substrate bootstrapped +
+compacted, and every baseline gate re-proven at exactly the P158 corpus
+before a line was written: pytest 2847 · vitest 1070/1070 · tsc 0 ·
+eslint 0 · ruff 0 · mypy 486 normalized classes (the §8a-quater basis,
+reproduced exactly) · mobile-nav 17/17 (verdict #118: NO TailwindCSS v4
+bug) · translate PASS · env sweep zero drift.
+
+**Leg A — L-10:** the rule (a handled `LedgerSGException` COMMITS the
+request — the lockout counters' intentional shape) is documented in the
+PAD's Service Layer Supremacy (both copies) + DEPLOYMENT §12.7; the
+standing gate `scripts/atomic_error_lint_p159.py` (the AST walk: a
+depth-0 write preceding a typed raise is a finding; the
+`# atomic-commit-intent:` marker is the escape hatch) + the markers on
+the seven lockout sites. **Leg B — I-01:** both PAD copies reconcile to
+the manifest (2,753→4,003 Key Metrics; the 2,026 Test Breakdown → the
+live numbers; PG-16+→17; 30→39 relations; the perfect-score security
+line → the defense-in-depth claim), date-stamped — history annotated,
+never rewritten. **Leg C — I-02:** 90 root artefacts `git mv`-ed to
+`docs/archive/` + the policy README + the whitelist root census gate.
+**Leg D — audit 2's L-04:** `ledgersg.E099` — the passkey RP pair's
+production boot gate (the localhost id / the localhost-or-http origin /
+the split-brain pair each refuse the boot; dev/test keep the defaults).
+**Leg E — L-09's register row:** the concurrent-submission pins on the
+P145 conditional consume (the rowcount asymmetry IS the single-use
+proof).
+
+**Verification:** backend 2883 (2847 + 36, first full run clean) ·
+vitest 1070/1070 · tsc/eslint/ruff 0 · mypy ratchet 486 HELD (zero new
+classes) · e2e:full 86/86 · rls_smoke 13/13 · the corpus gate 4/4 (the
+manifest 2883/1070/86, badge 4039) · the Docker batch 71/71 (no Docker
+file touched; p110/p141/p154 hold at v1.2.43/39/129) · mobile-nav 17/17
+(verdict #119: NO TailwindCSS v4 bug) · translate PASS · env sweep zero
+drift. **The docs batch:** the CHANGELOG 3.92.0; the DEPLOYMENT §16
+P159 row; the README project-structure tree (the archive dir); the
+sandbox skill's §8 counts; session_328.md; this entry. The API guide
+stays 3.91.0 — the sprint changes NO API contract.
+
 ## 2026-12-10 — Session 326 / P158 — The Prescribed-Period Forward Anchor + the RS-AT Attributable-RC Code + the Buyer-Side Debit-Note Netting (audit 1's L-04 + L-07 + L-08; schema rung v1.2.43 DATA-ONLY + the FUNCTION-BODY refresh — the census UNCHANGED at 39/129/34)
 
 **The mandate:** the user's standing cycle (the session-325 record at

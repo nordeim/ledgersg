@@ -1046,7 +1046,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-09 P157): 2847 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
+# expected (post-2026-12-09 P157): 2883 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -2110,6 +2110,21 @@ the row are one transaction). The classification of every call site:
 privilege-granting, destructive, or compliance-mandated mutation starts
 `critical=True`; observability emissions stay fail-open. When in
 doubt, classify BEFORE shipping — the table above is the register.
+
+**The typed-refusal commit rule (P159, audit 1's L-10):** a handled
+`LedgerSGException` COMMITS the request transaction — the custom
+exception handler returns a normal `Response`, so `ATOMIC_REQUESTS` never
+rolls the typed refusals back (the intentional class: the lockout
+counters — the failed-attempt stamp must survive the 401). A service
+that writes and then raises a typed refusal outside its own
+`transaction.atomic()` therefore leaves the caller's partial state
+committed behind the 4xx. The obligation: wrap the write+raise pair in
+its own `transaction.atomic()`, or mark the write line with
+`# atomic-commit-intent: <why>` (the documented escape hatch for the
+intentional commits). The standing regression gate:
+`python3 scripts/atomic_error_lint_p159.py --check` (the
+`tests/security/test_atomic_request_typed_error_rule_p159.py` suite pins
+it: the synthetic violation fails the walk, the live tree passes).
 
 **The alerting convention (the audit's "metric/alert" leg — the P134
 metrics seam):** the health endpoint (`/api/v1/health/`) carries the
@@ -3435,6 +3450,8 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
 
 
 ## 16. Revision history (appendix — moved to the end by P64/DOC-M1)
+
+**P159 (2026-12-11) — the ATOMIC_REQUESTS typed-error commit rule + the PAD metric reconciliation + the root-artefact archive + the passkey RP production boot gate + the reset-token concurrency pin:** NO schema change — **v1.2.43 HOLDS** (a v1.2.43 host needs nothing; the census UNCHANGED at 39/129/34). Audit 1's L-10: the typed-refusal commit rule documented (the PAD's Service Layer Supremacy + §12.7) + the standing `scripts/atomic_error_lint_p159.py --check` gate + the `# atomic-commit-intent:` markers on the seven lockout sites. Audit 1's I-01: both PAD copies reconcile to the corpus manifest (Key Metrics / Test Breakdown / the PostgreSQL-17 Engine line / the 39-object relations row / the retired security-score line), date-stamped. Audit 1's I-02: the 90 root artefacts archived to `docs/archive/` + the whitelist root census gate. Audit 2's L-04: the **`ledgersg.E099`** production boot check — a deployment must set `WEBAUTHN_RP_ID` (a registrable host) + `WEBAUTHN_ORIGIN` (https, matching the RP host) or the boot fails; dev/test keep the localhost defaults. Audit 1's L-09's register row: the reset-token concurrent-submission pins. Expected suites: 2883 backend · 1070 web unit · 86 e2e.
 
 <!-- The revision preambles accumulated at the top of the document from
      P46 to P63 — 437 lines of history a reader had to wade through

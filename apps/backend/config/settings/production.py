@@ -592,3 +592,87 @@ def check_mfa_encryption_key(
             )
         ]
     return []
+
+
+# P159 / audit 2's L-04 — the WebAuthn RP pair's production boot gate:
+# ledgersg.E099 (the E098-style extension the register names). The passkey
+# RP knobs default to localhost in dev/test (config/settings/base.py:413-
+# 414, documented in DEPLOYMENT §12.11 — the audit's own "Documented;
+# production sets its own knobs" posture); a production deployment that
+# forgets the pair silently binds every passkey ceremony to localhost —
+# the browser's origin check fails every production ceremony, and a
+# misconfigured proxy can bind the RP to the wrong host. The three
+# refusal shapes: (1) the localhost/default RP id; (2) the localhost or
+# plain-http origin; (3) the split-brain pair — a registrable origin on
+# a DIFFERENT host than the RP id. The dev/test settings files never
+# register this check (their defaults are the documented posture).
+@checks.register("database")  # type: ignore[unused-ignore]
+def check_webauthn_rp_pair(
+    app_configs: object,
+    _rp_id: str | None = None,  # the test seam (the E097/E098 convention)
+    _origin: str | None = None,
+    **kwargs: object,
+) -> list[checks.Error]:  # noqa: ARG001 — the checks contract
+    """Refuse to boot into a localhost-bound passkey posture."""
+    from urllib.parse import urlparse
+
+    from django.conf import settings as dj_settings
+
+    rp_id = _rp_id if _rp_id is not None else getattr(dj_settings, "WEBAUTHN_RP_ID", "")
+    origin = _origin if _origin is not None else getattr(dj_settings, "WEBAUTHN_ORIGIN", "")
+
+    def _error(msg: str, hint: str = "") -> checks.Error:
+        return checks.Error(msg, id="ledgersg.E099", hint=hint or None)
+
+    _hint = (
+        "Set both knobs to the production host (the runbook: "
+        "docs/DEPLOYMENT.md §12.11 — the WebAuthn/passkey posture): "
+        "WEBAUTHN_RP_ID=ledgersg.example.com + "
+        "WEBAUTHN_ORIGIN=https://ledgersg.example.com."
+    )
+
+    # (1) the RP id must be a registrable host, never the dev default
+    if not rp_id or rp_id == "localhost" or "." not in rp_id:
+        return [
+            _error(
+                f"WEBAUTHN_RP_ID is '{rp_id}' — the dev/test default. "
+                "Every production passkey ceremony would bind to "
+                "localhost and fail the browser's origin check.",
+                _hint,
+            )
+        ]
+
+    # (2) the origin must be https on a real host, never the dev default
+    parsed = urlparse(origin)
+    if (
+        not origin
+        or origin == "http://localhost:3000"
+        or parsed.scheme != "https"
+        or not parsed.hostname
+    ):
+        return [
+            _error(
+                f"WEBAUTHN_ORIGIN is '{origin}' — the production origin "
+                "must be the deployment's own https URL (the WebAuthn "
+                "ceremony requires a secure context; the localhost / "
+                "plain-http defaults are the dev/test posture).",
+                _hint,
+            )
+        ]
+
+    # (3) the pair must describe ONE deployment host (the split-brain
+    # shape: the credential binds to the RP id while the ceremony is
+    # served from another origin — every ceremony fails)
+    if not parsed.hostname.endswith("." + rp_id) and parsed.hostname != rp_id:
+        return [
+            _error(
+                f"WEBAUTHN_ORIGIN's host '{parsed.hostname}' does not "
+                f"match WEBAUTHN_RP_ID '{rp_id}' — the pair must "
+                "describe one deployment host (a split pair binds the "
+                "credential to one host while serving the ceremony "
+                "from another).",
+                _hint,
+            )
+        ]
+
+    return []

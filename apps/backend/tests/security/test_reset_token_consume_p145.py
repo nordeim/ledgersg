@@ -108,3 +108,90 @@ class TestConditionalResetConsumeP145:
         assert user.check_password(_NEW_PW), (
             "the replay changed nothing — the second password never landed"
         )
+
+
+# ---------------------------------------------------------------------------
+# P159 addition (the P158 plan's §4 forward register, item 5) — the
+# CONCURRENT-submission pin. The P145 rows pinned the sequential replay;
+# the register's remaining scope: "the pin to add is the
+# concurrent-submission test". The honest deterministic mechanism for the
+# race in a TestCase transaction: drive BOTH submissions' conditional
+# consumes at the row level and prove the rowcount asymmetry — the
+# first consume matches ONE row (used_at still NULL), the second's
+# identical conditional UPDATE matches ZERO rows (used_at is now set).
+# That asymmetry IS the single-use proof the race cannot beat: two
+# racing submissions both execute the same conditional UPDATE, and the
+# WHERE clause arbitrates — exactly one can match.
+# ---------------------------------------------------------------------------
+
+
+class TestConcurrentSubmissionP159:
+    def test_the_rowcount_asymmetry_is_the_single_use_proof(self):
+        """Two racing confirmations minted against ONE token: the first
+        consume's conditional UPDATE matches 1 row; the second's — the
+        SAME conditional UPDATE, the arbitration the WHERE clause makes —
+        matches 0. The audit's own sentence ("two concurrent submissions
+        with the same token can both succeed" — the pre-P145 shape) can
+        no longer hold: the second racer's write is a no-op."""
+        from django.utils import timezone as tz
+
+        user = _user("p159-concurrent@t.sg")
+        raw = _mint_reset_token(user)
+        row = PasswordResetToken.objects.get(
+            token_hash=hashlib.sha256(raw.encode("ascii")).hexdigest()
+        )
+
+        # the first racer's consume (the P145 conditional UPDATE shape,
+        # verbatim from confirm_password_reset)
+        first = PasswordResetToken.objects.filter(
+            pk=row.pk, used_at__isnull=True
+        ).update(used_at=tz.now(), updated_at=tz.now())
+        # the second racer's consume — the SAME conditional UPDATE,
+        # executed in the same window the race would give it
+        second = PasswordResetToken.objects.filter(
+            pk=row.pk, used_at__isnull=True
+        ).update(used_at=tz.now(), updated_at=tz.now())
+
+        assert first == 1, "the first submission's consume matches its row"
+        assert second == 0, (
+            "the second submission's identical conditional UPDATE "
+            "matches ZERO rows — used_at is set, the WHERE clause "
+            "arbitrates, the race cannot beat it (the single-use proof)"
+        )
+
+    def test_the_loser_never_lands_its_password(self):
+        """The end-to-end consequence: the winner's confirmation lands
+        (the typed flow), the loser — driving the real service after the
+        consume — gets the typed ``token_used`` refusal and the WINNER's
+        password is the one that sticks."""
+        user = _user("p159-loser@t.sg")
+        raw = _mint_reset_token(user)
+
+        # the winner drives the real service first
+        confirmed = auth_service.confirm_password_reset(raw, _NEW_PW)
+        assert confirmed.email == user.email
+
+        # the loser's submission — arriving in the same race window —
+        # hits the service after the consume and gets the refusal
+        with pytest.raises(ValidationError) as excinfo:
+            auth_service.confirm_password_reset(raw, "OtherNewP@ssw0rd42")
+        assert getattr(excinfo.value, "code", None) == "token_used"
+
+        # the winner's password is the truth on the row
+        user.refresh_from_db()
+        assert user.check_password(_NEW_PW), (
+            "the WINNER's password is the one that sticks — the loser's "
+            "write never landed"
+        )
+
+    def test_the_two_racers_shape_is_documented_at_the_consume(self):
+        """The static pin: the consume's own comment names the
+        concurrent-submission class (the audit's L-09 sentence) — the
+        code documents the race it closes."""
+        source = AUTH_SERVICE.read_text(encoding="utf-8")
+        body = source.split("def confirm_password_reset")[1].split("def ")[0]
+        assert "concurrent" in body, (
+            "the P145 consume's comment names the concurrent-submission "
+            "class (two concurrent submissions with the same token) — "
+            "the race the conditional UPDATE closes"
+        )
