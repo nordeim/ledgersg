@@ -3232,6 +3232,18 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              shared lockout-aware verifier, the deactivate
 #              mirror])
 
+#   v1.2.36  → apply v1.2.37 (P148 — the SQL-twin alignment rung
+#              [audit report _3's F-06]): FUNCTION-BODY ONLY — the
+#              census is UNCHANGED at 39 objects / 129 policies / 34
+#              covered tables: re-run gst.compute_f5_return's CREATE
+#              OR REPLACE from database_schema.sql on BOTH databases
+#              (the whole function body is idempotent). The aligned
+#              seams: the legacy fallback, the positive status list,
+#              the P95 RC deemed-supply into Boxes 1/6, Box 13's
+#              mapped-lines join, Box 9 manual-only, the P145
+#              RC-excluded apportionment basis, and the recompute
+#              idempotence (the prior COMPUTED row is replaced).
+
 
 Then re-run the §7/§11 checklists; the invariant gates
 (`pytest tests/invariants -q`) are the fastest signal that schema, models

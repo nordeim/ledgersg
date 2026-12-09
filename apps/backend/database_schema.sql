@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.36                                                      ║
+-- ║   Version:    1.2.37                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -2107,6 +2107,10 @@ DECLARE
     v_months        SMALLINT := 1;
     v_de_minimis    BOOLEAN := FALSE;
     v_filing_due    DATE;
+    -- P148 (v1.2.37): the RC aggregation (the P95 deemed-supply + the
+    -- P145 basis exclusion)
+    v_rc_value     NUMERIC(19,4) := 0;
+    v_rc_gst       NUMERIC(19,4) := 0;
 BEGIN
     -- Filing due date: one month after period end
     v_filing_due := (p_period_end + INTERVAL '1 month')::DATE;
@@ -2124,9 +2128,9 @@ BEGIN
     SELECT COALESCE(SUM(
         CASE
             WHEN d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE')
-                THEN dl.base_line_amount
+                THEN COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
             WHEN d.document_type = 'SALES_CREDIT_NOTE'
-                THEN -dl.base_line_amount
+                THEN -COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
             ELSE 0
         END
     ), 0)
@@ -2136,7 +2140,7 @@ BEGIN
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
         AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
-        AND d.status NOT IN ('DRAFT', 'VOID')
+        AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
         AND d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE', 'SALES_CREDIT_NOTE')
         AND tc.f5_supply_box = 1
         AND dl.is_bcrs_deposit = FALSE;           -- ← BCRS exclusion
@@ -2145,9 +2149,9 @@ BEGIN
     SELECT COALESCE(SUM(
         CASE
             WHEN d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE')
-                THEN dl.base_line_amount
+                THEN COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
             WHEN d.document_type = 'SALES_CREDIT_NOTE'
-                THEN -dl.base_line_amount
+                THEN -COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
             ELSE 0
         END
     ), 0)
@@ -2157,7 +2161,7 @@ BEGIN
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
         AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
-        AND d.status NOT IN ('DRAFT', 'VOID')
+        AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
         AND d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE', 'SALES_CREDIT_NOTE')
         AND tc.f5_supply_box = 2
         AND dl.is_bcrs_deposit = FALSE;
@@ -2166,9 +2170,9 @@ BEGIN
     SELECT COALESCE(SUM(
         CASE
             WHEN d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE')
-                THEN dl.base_line_amount
+                THEN COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
             WHEN d.document_type = 'SALES_CREDIT_NOTE'
-                THEN -dl.base_line_amount
+                THEN -COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
             ELSE 0
         END
     ), 0)
@@ -2178,7 +2182,7 @@ BEGIN
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
         AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
-        AND d.status NOT IN ('DRAFT', 'VOID')
+        AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
         AND d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE', 'SALES_CREDIT_NOTE')
         AND tc.f5_supply_box = 3
         AND dl.is_bcrs_deposit = FALSE;
@@ -2191,9 +2195,9 @@ BEGIN
     SELECT COALESCE(SUM(
         CASE
             WHEN d.document_type IN ('PURCHASE_INVOICE', 'PURCHASE_DEBIT_NOTE')
-                THEN dl.base_line_amount
+                THEN COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
             WHEN d.document_type = 'PURCHASE_CREDIT_NOTE'
-                THEN -dl.base_line_amount
+                THEN -COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
             ELSE 0
         END
     ), 0)
@@ -2203,7 +2207,7 @@ BEGIN
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
         AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
-        AND d.status NOT IN ('DRAFT', 'VOID')
+        AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
         AND d.document_type IN ('PURCHASE_INVOICE', 'PURCHASE_DEBIT_NOTE', 'PURCHASE_CREDIT_NOTE')
         AND tc.f5_purchase_box = 5
         AND dl.is_bcrs_deposit = FALSE;
@@ -2216,9 +2220,9 @@ BEGIN
     SELECT COALESCE(SUM(
         CASE
             WHEN d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE')
-                THEN dl.base_gst_amount
+                THEN COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)
             WHEN d.document_type = 'SALES_CREDIT_NOTE'
-                THEN -dl.base_gst_amount
+                THEN -COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)
             ELSE 0
         END
     ), 0)
@@ -2228,7 +2232,7 @@ BEGIN
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
         AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
-        AND d.status NOT IN ('DRAFT', 'VOID')
+        AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
         AND d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE', 'SALES_CREDIT_NOTE')
         AND tc.f5_tax_box = 6
         AND dl.is_bcrs_deposit = FALSE;
@@ -2237,9 +2241,9 @@ BEGIN
     SELECT COALESCE(SUM(
         CASE
             WHEN d.document_type IN ('PURCHASE_INVOICE', 'PURCHASE_DEBIT_NOTE')
-                THEN dl.base_gst_amount
+                THEN COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)
             WHEN d.document_type = 'PURCHASE_CREDIT_NOTE'
-                THEN -dl.base_gst_amount
+                THEN -COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)
             ELSE 0
         END
     ), 0)
@@ -2249,7 +2253,7 @@ BEGIN
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
         AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
-        AND d.status NOT IN ('DRAFT', 'VOID')
+        AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
         AND d.document_type IN ('PURCHASE_INVOICE', 'PURCHASE_DEBIT_NOTE', 'PURCHASE_CREDIT_NOTE')
         AND tc.f5_tax_box = 7
         AND tc.is_claimable = TRUE
@@ -2265,9 +2269,9 @@ BEGIN
     SELECT COALESCE(SUM(
         CASE
             WHEN d.document_type IN ('PURCHASE_INVOICE', 'PURCHASE_DEBIT_NOTE')
-                THEN dl.base_gst_amount
+                THEN COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)
             WHEN d.document_type = 'PURCHASE_CREDIT_NOTE'
-                THEN -dl.base_gst_amount
+                THEN -COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)
             ELSE 0
         END
     ), 0)
@@ -2277,7 +2281,7 @@ BEGIN
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
         AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
-        AND d.status NOT IN ('DRAFT', 'VOID')
+        AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
         AND d.document_type IN ('PURCHASE_INVOICE', 'PURCHASE_DEBIT_NOTE', 'PURCHASE_CREDIT_NOTE')
         AND tc.is_residual_input_tax = TRUE
         AND dl.is_bcrs_deposit = FALSE;
@@ -2288,8 +2292,13 @@ BEGIN
     -- ratio rounds to the nearest WHOLE percent (para 7.2; ROUND on
     -- numeric is half-away-from-zero — identical to the Python
     -- Decimal ROUND_HALF_UP on the non-negative domain).
-    v_taxable := v_box1 + v_box2;
-    v_total   := v_box1 + v_box2 + v_box3;
+    -- P148 (v1.2.37): the P145 RC-excluded basis — the RC value
+    -- leaves the numerator AND the denominator (IRAS "GST: Partial
+    -- Exemption and Input Tax Recovery" (6th ed.), N1 under the
+    -- formula; the RC guide (2nd ed.) fn to §4.1.4 — the Python
+    -- truth's own exclusion)
+    v_taxable := (v_box1 - v_rc_value) + v_box2;
+    v_total   := v_taxable + v_box3;
     IF v_total > 0 THEN
         v_rate := ROUND(v_taxable / v_total * 100);
         v_apportioned := ROUND(v_residual * v_rate / 100, 2);
@@ -2318,17 +2327,10 @@ BEGIN
     -- ═══════════════════════════════════════════
 
     -- Box 9: Goods imported under MES / 3PL / other approved schemes
-    SELECT COALESCE(SUM(dl.base_line_amount), 0)
-    INTO v_box9
-    FROM invoicing.document d
-    JOIN invoicing.document_line dl ON dl.document_id = d.id
-    JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
-    WHERE d.org_id = p_org_id
-        AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
-        AND d.status NOT IN ('DRAFT', 'VOID')
-        AND d.document_type IN ('PURCHASE_INVOICE', 'PURCHASE_DEBIT_NOTE')
-        AND tc.code = 'ZP'  -- Zero-rated purchase
-        AND dl.is_bcrs_deposit = FALSE;
+    -- P148 (v1.2.37): MANUAL-ONLY (the Python truth's own shape — the
+    -- pre-rung twin filled it from ZP purchases, a divergence; the
+    -- approved-scheme imports are an operator determination)
+    v_box9 := 0;
 
     -- Box 10: Tourist refund scheme — populated via manual entries
     -- v_box10 remains 0 unless manual journal entries exist
@@ -2346,32 +2348,48 @@ BEGIN
     SELECT COALESCE(SUM(
         CASE
             WHEN d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE')
-                THEN dl.base_line_amount
+                THEN COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
             WHEN d.document_type = 'SALES_CREDIT_NOTE'
-                THEN -dl.base_line_amount
+                THEN -COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
             ELSE 0
         END
     ), 0)
     INTO v_box13
     FROM invoicing.document d
     JOIN invoicing.document_line dl ON dl.document_id = d.id
+    -- P148 (v1.2.37): only the MAPPED supply lines (Boxes 1/2/3) are
+    -- revenue — the out-of-scope line never enters Box 13 (the Python
+    -- truth's INNER JOIN + supply-box shape)
+    JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
+        AND tc.f5_supply_box IN (1, 2, 3)
     WHERE d.org_id = p_org_id
         AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
-        AND d.status NOT IN ('DRAFT', 'VOID')
+        AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
         AND d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE', 'SALES_CREDIT_NOTE')
         AND dl.is_bcrs_deposit = FALSE;            -- ← BCRS is NOT revenue
 
-    -- Box 14: Reverse charge supplies
-    SELECT COALESCE(SUM(dl.base_line_amount), 0)
-    INTO v_box14
+    -- Box 14: Reverse charge supplies — P148 (v1.2.37): the RC
+    -- aggregation computes BOTH the value (Box 14) and the output tax
+    -- (the P95 deemed-supply: the RC value ALSO enters Box 1 and the
+    -- RC output tax Box 6 — the Python truth's own shape)
+    SELECT COALESCE(SUM(COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)), 0),
+           COALESCE(SUM(COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)), 0)
+    INTO v_rc_value, v_rc_gst
     FROM invoicing.document d
     JOIN invoicing.document_line dl ON dl.document_id = d.id
     JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
     WHERE d.org_id = p_org_id
         AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
-        AND d.status NOT IN ('DRAFT', 'VOID')
+        AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
         AND tc.is_reverse_charge = TRUE
         AND dl.is_bcrs_deposit = FALSE;
+
+    v_box14 := v_rc_value;
+    -- the P95 deemed-supply: the RC value joins Box 1 and its output
+    -- tax Box 6 (the pre-rung twin fed Box 14 alone, understating
+    -- Boxes 1/6/8 for an RC business)
+    v_box1 := v_box1 + v_rc_value;
+    v_box6 := v_box6 + v_rc_gst;
 
     -- Box 15: Supplies made under electronic marketplace provisions
     -- v_box15 remains 0 for most SMBs (marketplace operator obligation)
@@ -2379,6 +2397,17 @@ BEGIN
     -- ═══════════════════════════════════════════
     -- INSERT THE RETURN (all 21 boxes — the current IRAS F5 form)
     -- ═══════════════════════════════════════════
+
+    -- P148 (v1.2.37): the recompute replaces the period's row (the
+    -- pre-rung twin tripped the UNIQUE on a second call). A FILED
+    -- return is never touched — the UNIQUE stays the fail-closed
+    -- refusal for a filed period (the Python truth's own posture).
+    DELETE FROM gst.return
+    WHERE org_id = p_org_id
+      AND return_type = 'F5'
+      AND period_start = p_period_start
+      AND period_end = p_period_end
+      AND status = 'COMPUTED';
 
     INSERT INTO gst.return (
         org_id, return_type, period_start, period_end, filing_due_date,
@@ -6786,9 +6815,38 @@ ALTER POLICY rls_update_webauthn_challenge ON core.webauthn_challenge
         AND core.current_user_id() = user_id
     );
 
+-- v1.2.37 — the P148 SQL-twin alignment rung (FUNCTION-BODY-ONLY:
+-- gst.compute_f5_return aligned with the Python truth on six seams —
+-- audit report _3's F-06; the domain census UNCHANGED at 39 objects
+-- / 129 policies / 34 covered tables, no table/constraint/policy
+-- moves). The aligned seams: (1) the legacy fallback
+-- COALESCE(NULLIF(base_line_amount,0), line_amount) in every box sum;
+-- (2) the positive status list ('APPROVED','SENT','PARTIALLY_PAID',
+-- 'PAID','OVERDUE' — the Python truth's own); (3) the P95
+-- deemed-supply (the RC value joins Box 1 + the RC output tax Box 6,
+-- not Box 14 alone); (4) Box 13 counts only the MAPPED supply lines
+-- (the INNER JOIN + f5_supply_box IN (1,2,3) — out-of-scope never
+-- enters revenue); (5) Box 9 manual-only (the ZP fill removed);
+-- (6) the P145 RC-excluded apportionment/De Minimis basis + the
+-- recompute idempotence (the prior COMPUTED row is replaced; a FILED
+-- period still fails closed). The idempotent ladder rung for existing
+-- hosts: re-run this function's CREATE OR REPLACE (the whole body
+-- above is idempotent).
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.37 (2026-12-09) — the P148 SQL-twin alignment rung (the
+-- deferred audit 1's L-07, extended by audit report _3's F-06).
+-- FUNCTION-BODY-ONLY: gst.compute_f5_return aligned with the Python
+-- truth (calculation_service + return_service) on six seams — the
+-- legacy fallback, the positive status list, the P95 RC
+-- deemed-supply into Boxes 1/6, Box 13's mapped-lines join, Box 9
+-- manual-only, the P145 RC-excluded apportionment basis, and the
+-- recompute idempotence. The census UNCHANGED at 39/129/34. The
+-- gates: tests/invariants/test_twin_alignment_p148.py (the six
+-- behavioral pins + the source gates).
 
 -- v1.2.36 (2026-12-09) — the P147 MFA write-policy rung (the deferred
 -- audit 1's L-03's sharpened half). POLICY-EXPRESSION-ONLY: the four

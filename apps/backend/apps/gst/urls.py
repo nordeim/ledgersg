@@ -14,7 +14,6 @@ from .views import (
     GSTReturnDetailView,
     GSTReturnFileView,
     GSTReturnListCreateView,
-    GSTReturnPayView,
     GSTReturnReviewView,
     TaxCodeDetailView,
     TaxCodeIrasInfoView,
@@ -44,5 +43,4 @@ urlpatterns = [
         GSTReturnReviewView.as_view(),
         name="gst-return-review",
     ),
-    path("returns/<uuid:return_id>/pay/", GSTReturnPayView.as_view(), name="gst-return-pay"),
 ]

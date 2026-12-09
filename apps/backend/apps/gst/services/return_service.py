@@ -927,33 +927,6 @@ class GSTReturnService:
             return f8
 
     @staticmethod
-    def pay_return(
-        org_id: UUID,
-        return_id: UUID,
-        payment_date: date,
-        payment_amount: Decimal,
-        payment_reference: str,
-    ) -> GSTReturn:
-        """
-        Record payment for a GST return.
-
-        The gst.return table has NO payment columns (paid_at,
-        payment_amount, payment_reference do not exist — audit H-14). The
-        old implementation wrote phantom attributes that save() silently
-        discarded, presenting a false record that GST had been paid.
-
-        Until the schema extension lands (deferred debt register,
-        docs/REMEDIATION_PLAN_2026-11-21.md), this method refuses rather
-        than fabricating payment evidence.
-        """
-        raise ValidationError(
-            "GST payment tracking is not implemented: gst.return has no "
-            "payment columns. Recording a payment requires a schema "
-            "extension (see docs/REMEDIATION_PLAN_2026-11-21.md, deferred "
-            "debt register)."
-        )
-
-    @staticmethod
     def get_upcoming_deadlines(org_id: UUID, days: int = 30) -> list[GSTReturn]:
         """
         Get upcoming GST filing deadlines.

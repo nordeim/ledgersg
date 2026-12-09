@@ -111,7 +111,7 @@ class TestTheContainerCensusCoherence:
             "no-hardcoded-version doctrine)"
         )
         schema_text = SCHEMA.read_text(encoding="utf-8")
-        assert "Version:    1.2.36" in schema_text, (
+        assert "Version:    1.2.37" in schema_text, (
             "the schema header must carry the current rung (v1.2.36)"
         )
 

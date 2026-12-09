@@ -24,7 +24,6 @@ from apps.gst.serializers import (
     GSTReturnDetailSerializer,
     GSTReturnFileSerializer,
     GSTReturnListSerializer,
-    GSTReturnPaymentSerializer,
     TaxCodeCreateSerializer,
     TaxCodeDetailSerializer,
     TaxCodeListSerializer,
@@ -525,37 +524,6 @@ class GSTReturnReviewView(APIView):
                 "message": "GST return reviewed",
                 "return": GSTReturnDetailSerializer(gst_return).data,
             }
-        )
-
-
-class GSTReturnPayView(APIView):
-    """
-    POST: Record payment for GST return
-    """
-
-    authentication_classes = [JWTAuthentication]
-    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
-
-    @wrap_response
-    def post(self, request, org_id: str, return_id: str) -> Response:
-        """Record GST payment."""
-        from uuid import UUID
-
-        serializer = GSTReturnPaymentSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        data = serializer.validated_data
-
-        gst_return = GSTReturnService.pay_return(
-            org_id=org_id,
-            return_id=UUID(str(return_id)),
-            payment_date=data["payment_date"],
-            payment_amount=Decimal(str(data["payment_amount"])),
-            payment_reference=data["payment_reference"],
-        )
-
-        return Response(
-            {"message": "Payment recorded", "return": GSTReturnDetailSerializer(gst_return).data}
         )
 
 

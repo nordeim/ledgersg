@@ -561,10 +561,3 @@ class GSTReturnAmendSerializer(serializers.Serializer):
 
     reason = serializers.CharField(max_length=500)
 
-
-class GSTReturnPaymentSerializer(serializers.Serializer):
-    """Serializer for recording GST payment."""
-
-    payment_date = serializers.DateField()
-    payment_amount = serializers.DecimalField(max_digits=15, decimal_places=2)
-    payment_reference = serializers.CharField(max_length=100)
