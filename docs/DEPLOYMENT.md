@@ -1046,7 +1046,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-09 P144): 2552 passed, 0 failed, 0 skipped (+7 the P144 read-only-transaction doctrine suite; the ZERO-SKIP suite)
+# expected (post-2026-12-09 P145): 2552 passed, 0 failed, 0 skipped (+30 the P145 suites: the RC-excluded ratio [4] + the filing-gate triplet [6] + the WebAuthn counter-0 rule [3] + the lockout verifier [9] + the recovery-code hardening [6] + the conditional reset-token consume [2]; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -2198,8 +2198,13 @@ orchestration script is the agent-facing entry:
 
 ```bash
 cd apps/backend                            # the compose file lives here, not at the repo root
+./backend_api_service_docker.sh onboard    # P145 (v2.9.0): the ONE-command agent path — up + seed + smoke + health --json
+                                            #   (a fresh cloud host reaches a verified, seeded backend in a single call)
 ./backend_api_service_docker.sh up         # boots + waits for the healthchecks (mints git-ignored .docker.env first — P95;
-                                            #   the api's OWN compose healthcheck gates the wait on /api/v1/health/ — P98)
+                                            #   the api's OWN compose healthcheck gates the wait on /api/v1/health/ — P98;
+                                            #   P145: the celery worker answers `inspect ping` and beat carries its pidfile
+                                            #   probe — an UNHEALTHY worker now surfaces in `health --json`, not just as
+                                            #   a "running" container)
 ./backend_api_service_docker.sh seed       # seeds the canonical demo substrate through the published API (P98 — idempotent HTTP,
                                             #   no host-side venv needed; honours E2E_DEMO_EMAIL/E2E_DEMO_PASSWORD)
 ./backend_api_service_docker.sh smoke      # health 200 + a login roundtrip (SMOKE_EMAIL/SMOKE_PASSWORD override the demo credentials)
