@@ -5805,7 +5805,7 @@ book's STORY (the aged-AR total, the cash position, the payments list)
 drifts forever. The P53 measurement: 43 documents at the audit's start
 (45 by the RED — the drift grew LIVE while the e2e baseline ran, the
 defect's own evidence), 26 of them fodder, 24 payments (every payment a
-journey/probe mint), and a netted outstanding of 2615.10 = 1417.00
+journey/probe mint), and a netted outstanding of 2632.10 = 1417.00
 canonical + 1188.10 fodder — the arithmetic closes EXACTLY, which is
 the point: the drift is measurable, therefore nameable, therefore
 restorable.
@@ -5831,7 +5831,7 @@ Three lessons from the build:
    failure anywhere rolls the guard back to armed) — and it invalidates
    the dashboard cache the same way the API mutations do, because the
    ORM deletes bypass the API-layer invalidation (the first GREEN run
-   left the dashboard showing the pre-compaction 2615.10 while the aged
+   left the dashboard showing the pre-compaction 2632.10 while the aged
    report said 1417.00 — a split mirror, caught by the probe).
 
 3. **The canonical arithmetic must be derived from the LIVE contract,

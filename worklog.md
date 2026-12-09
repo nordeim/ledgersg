@@ -1,5 +1,58 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 308 / P149 — The Payment Rung + the Sid-Bound Step-Up Window (the P148 forward register's top items; both backend legs sharing the schema rung v1.2.38 — COLUMN-ONLY, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the standing cycle (the user's `77adac29` carried the
+session-307 record of the P148 work — no new directive). The baselines
+reproduced exactly (pytest 2615, vitest 1009, mobile-nav 17/17 —
+verdict #109: no TailwindCSS v4 bug, translate PASS) before any
+change. F-14 (the 4dp net-GST leak) re-verified CLOSED at P146.
+
+**Leg A — the payment rung (audit 1's M-10):** the settlement columns
+on gst.return (paid_at / payment_amount / payment_reference) + the
+pay_return service restored at the P148-dropped path under the
+file_return template (the row lock + the FILED/AMENDED gate + the
+one-shot gate + the positive-amount gate + the step-up seam scope
+gst_payment + the lost-update-safe conditional UPDATE ... WHERE
+paid_at IS NULL) + the route family + the detail serializer's payment
+block + THE LIVE FIND: the FILED-immutability trigger blocked the
+payment stamps on the statutory row — the trigger learned the payment
+arm (the second sanctioned post-filing mutation, one-shot at the DB
+level via OLD.paid_at IS NULL). The 7-test arrival suite REPLACES the
+fulfilled P148 removal pin.
+
+**Leg B — the sid-bound step-up window (audit 1's M-06b):** the window
+is session-lineage-bound — the sid claim minted once per login (the
+single mint site generate_tokens), preserved by the refresh rotation,
+inherited by every access token (SimpleJWT's claim copy, verified at
+the library source); core.app_user.mfa_step_up_sid; the gate matches
+the stamp AND the sid; the device-row stamp RETIRED from the gate (the
+diagnostic write stays); a sid-less token fails closed (the re-login
+remedy in the typed refusal); the four seams thread the sid via the
+actor_sid helper. The 12-test suite (the cross-session isolation, the
+rotation survival, the device retirement, the fail-closed, the source
+gates).
+
+**The churn + the live finds:** the urlconf import (the restored view
+referenced without its import — 719 failures from one missing name),
+the finish view's mfa_service import (the 500 class), and the F821
+serializer import (caught by ruff, not the suite) — three
+import-class finds from the restoration; the MFA-user login paradox
+(the honest test shape: the _sid_client minting through the REAL token
+seam; the conftest auth_client fixture now does the same); the TTL
+family re-pinned to the user-level pair.
+
+**The verification matrix:** pytest **2632** (the corpus gate 4/4 —
+the manifest 2632/1009/85, badge 3726) · vitest **1009/1009** · tsc 0
+· eslint 0 · ruff 0 · mypy ratchet OK — **684/823** · e2e:full
+**85/85** · rls_smoke **13/13** (the restarted 8001 running the P149
+code) · mobile-nav **17/17** · translate PASS · the screenshots (the
+canonical 8 at **1568-1575** + the sprint's own **1576**) · the API
+guide **3.82.0** + the P149 addendum (the pay route restored + the
+sid-binding's consumer-visible consequences) · both posters · the
+CHANGELOG 3.82.0 · the DEPLOYMENT §13 v1.2.38 ladder row ·
+`docs/session_308.md` · this entry.
+
 ## 2026-12-09 — Session 306 / P148 — The SQL-Twin Alignment Rung v1.2.37 + the Pay-Stub Product Call (the P147 forward register's top two items — F-06 + F-13 — both backend/SQL legs under the TDD discipline; the schema rung FUNCTION-BODY-ONLY, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the standing cycle (the user's `18c51c76` carried the

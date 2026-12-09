@@ -7,6 +7,10 @@ session log; the claim→proof map lives in
 `scripts/status_manifest.json`.
 
 
+## [3.82.0] — 2026-12-09 — P149: The Payment Rung + the Sid-Bound Step-Up Window (schema v1.2.38, column-only, census unchanged at 39/129/34)
+
+**Leg A** — the payment rung (audit 1's M-10, the P148 product call's registered completion): `gst.return` gains the settlement columns (`paid_at`/`payment_amount`/`payment_reference`); the service restores at the P148-dropped path under the `file_return` template (the row lock + the FILED/AMENDED gate + the one-shot gate + the positive-amount gate + the step-up seam + the lost-update-safe conditional write); the route family returns; the FILED-immutability trigger learns the payment arm (the second sanctioned post-filing mutation, one-shot at the DB level). **Leg B** — the sid-bound step-up window (audit 1's M-06b): the window is session-lineage-bound (the `sid` claim minted once per login, preserved by the refresh rotation, inherited by every access token); the gate matches the stamp AND the sid; the device-row stamp retired from the gate; a sid-less token fails closed; the four seams (filing, banking payments, the audit export, role grants) thread the sid. Backend 2615 → 2632 (+17).
+
 ## [3.81.0] — 2026-12-09 — P148: The SQL-Twin Alignment Rung v1.2.37 + the Pay-Stub Product Call
 
 **F-06** — the SQL twin `gst.compute_f5_return` is aligned with the Python truth on six seams (the legacy fallback in every box sum, the positive status list, the P95 RC deemed-supply into Boxes 1/6, Box 13's mapped-lines join, Box 9 manual-only, the P145 RC-excluded apportionment/De Minimis basis) plus the recompute idempotence (the prior COMPUTED row is replaced; a FILED period still fails closed). A FUNCTION-BODY-ONLY rung — the census UNCHANGED at 39/129/34. **F-13** — the dead pay route dropped (the URL + the view + the serializer + the stub service method): a route that can never succeed is a lie in the API contract; the payment rung returns with a real implementation. Backend 2605 → 2615 (+10); web_unit + e2e unchanged.

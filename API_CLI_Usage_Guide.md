@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.81.0 (the P148 sprint — the SQL-twin alignment rung v1.2.37 + the pay-stub product call; the API-consumer-visible delta is the P148 addendum)
+> **Version**: 3.82.0 (the P149 sprint — the payment rung restored with REAL semantics + the sid-bound step-up window; the consumer-visible deltas are the P149 addendum)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4293,6 +4293,12 @@ same class the doctrine's own suite pins
 the GET/POST read-only pair, the GET-shaped write's DB refusal,
 the POST write-completes pin, the auxiliary branches, and the
 static four-call-site source gate).
+
+## P149 Addendum — the pay route RESTORED with real semantics + the sid-bound step-up window
+
+**`POST /api/v1/orgs/{org}/gst/returns/{return_id}/pay/` is BACK** (the P148 removal reversed the honest way — the columns shipped): the settlement evidence on the FILED statutory record. The contract: `{"payment_date": "YYYY-MM-DD", "payment_amount": "900.00", "payment_reference": "GIRO-2026-01"}` → the three stamps land on the return (`paid_at`/`payment_amount`/`payment_reference`, surfaced in the detail's `payment` block). The gates: only a FILED/AMENDED return is payable (the typed 409 with the remedy); one payment per return (the second is the typed 409 — the amendment path is the remedy); the amount must be positive; an MFA-enabled caller needs the fresh step-up window (scope `gst_payment`). The payment NEVER mutates the lifecycle status — the FILED row stays the statutory record (the immutability trigger's second sanctioned arm).
+
+**The sid-bound step-up window (consumer-visible for MFA flows):** the step-up window is now bound to the SESSION LINEAGE — the `sid` claim minted at login and preserved across token refreshes. A step-up performed in one session does NOT open the window for another session of the same user (the P148-era user-wide window was the audit's finding). Practical consequences: (1) the step-up and the gated call must ride the SAME session (the same client — a fresh login mid-flow closes the window); (2) a token refresh mid-window is safe (the sid survives rotation); (3) tokens minted before the upgrade carry no sid and fail closed at every step-up gate — re-login.
 
 ## P148 Addendum — the pay route removed (API-breaking, deliberate)
 

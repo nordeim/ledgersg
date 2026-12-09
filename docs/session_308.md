@@ -1,0 +1,29 @@
+# Session 308 — P149: The Payment Rung + the Sid-Bound Step-Up Window
+
+**Date:** 2026-12-09 · **Base:** `77adac29` (the user's session-307 record; P148 landed at `e2d517ca`)
+**Inputs:** the P148 plan's §3 forward register + audit reports 1 and _3; the user's standing cycle (no new directive)
+**Deliverable plan:** `docs/REMEDIATION_PLAN_2026-12-09_P149.md`
+
+## 1. What this session was
+
+The standing cycle: refresh (the user's `77adac29` carried `docs/session_307.md` — the record of my P148 work), baselines exact (pytest 2615, vitest 1009, mobile-nav 17/17 — verdict #109: no TailwindCSS v4 bug, translate PASS), then the forward register's top two items as P149 — both backend legs sharing one schema rung **v1.2.38** (COLUMN-ONLY: the census UNCHANGED at 39/129/34).
+
+## 2. The two legs (TDD RED-first)
+
+- **Leg A — the payment rung (audit 1's M-10, the P148 product call's registered completion):** `gst.return` gains the settlement columns (`paid_at`/`payment_amount`/`payment_reference`); the `pay_return` service restores at the P148-dropped path under the `file_return` template (the row lock + the FILED/AMENDED gate + the one-shot gate + the positive-amount gate + the step-up seam scope `gst_payment` + the lost-update-safe conditional `UPDATE ... WHERE paid_at IS NULL`); the route family returns; the detail serializer surfaces the `payment` block. **The live find:** the FILED-immutability trigger (`gst.prevent_filed_return_mutation`) blocked the payment stamps on the statutory row — the trigger learned the payment arm (the second sanctioned post-filing mutation, one-shot at the DB level via `OLD.paid_at IS NULL`, the same robust row-minus-the-changed-set comparison). The 7-test arrival suite REPLACES the fulfilled P148 removal pin (its own contract: "the payment rung's tests return with the real rung").
+- **Leg B — the sid-bound step-up window (audit 1's M-06b / report _3's F-12, twice forward-registered):** the step-up window is now SESSION-LINEAGE-BOUND. A `sid` claim is minted once per login (the single mint site `generate_tokens`), preserved by the refresh rotation (the successor copy beside the org claims — the plumbing the H-05 rotation already carried), and inherited by every access token (SimpleJWT copies all claims but `no_copy_claims` — verified at the library source). `core.app_user` gains `mfa_step_up_sid`; the gate matches the stamp AND the sid; **the P137 device-row stamp RETIRED from the gate** (it cannot be token-bound — no sid column; the diagnostic write stays); a sid-less token fails closed with the re-login remedy in the typed refusal; the four seams (filing, banking payments, the audit export, role grants) thread the sid via the `actor_sid` helper; both factor writers (the totp step-up + the webauthn finish) stamp the sid. The 12-test suite: the cross-session isolation (THE fix), the rotation survival (the sid design's whole point vs the strict-jti alternative), the device retirement, the fail-closed, and the mint/rotation/seam source gates.
+
+## 3. The churn + the live finds
+
+- **The urlconf import:** the restored view was referenced in `urls.py` without the import line — 719 failures from one missing name (the urlconf dies at import). The P148 removal dropped the import too; the restoration initially missed it. Caught by the full suite, fixed.
+- **The finish view's mfa_service import:** the webauthn finish view referenced `mfa_service.actor_sid` without the local import — the 500 class. Same pattern, caught the same way.
+- **The MFA-user login paradox in tests:** the p137 endpoint tests' re-pin needed a sid-carrying client, but a plain `_auth_client` login for an MFA-enabled user returns `mfa_required` (the login demands the totp) — the honest shape is a `_sid_client` that mints through `generate_tokens` (the REAL token seam — the sid rides — bypassing the login ceremony the tests don't exercise). The conftest `auth_client` fixture itself now mints through the real login seam (production-honest for every test that uses it).
+- **The TTL family re-pin:** the P137 TTL tests stamped only the device row (the retired gate source) — re-pinned to the user-level (sid-bound) pair, with the device stamp kept deliberately fresh in the pass test to prove it is NOT the gate's source.
+
+## 4. The verification matrix
+
+pytest **2632** (2615 − 2 the fulfilled removal pin + 17: the 7-test arrival + the 12-test sid suite; the corpus gate 4/4 — the manifest 2632/1009/85, badge **3726**) · vitest **1009/1009** (no frontend change; the baseline holds) · tsc 0 · eslint 0 · ruff 0 (the six new findings fixed — including the **F821 undefined `GSTReturnPaymentSerializer`** in the views, the third import-class live find, caught by ruff not the suite) · mypy ratchet OK — **684/823** (the new code's errors fixed back from 688) · e2e:full **85/85** · rls_smoke **13/13** (against the restarted 8001 server running the P149 code) · the mobile-nav 17/17 (verdict #109: NO TailwindCSS v4 bug) · translate PASS · the screenshots (session 308: the canonical 8 at **1568-1575** + the sprint's own surface **1576** the reports page with the payment surface) · the API guide **3.82.0** + the P149 addendum (the pay route restored with the real contract + the sid-binding's consumer-visible consequences) · both posters · the CHANGELOG 3.82.0 · the DEPLOYMENT §13 v1.2.38 ladder row (the idempotent ALTER pair + the trigger re-run) · `docs/session_308.md` + the worklog entry. `.env.example` unchanged (no new config knobs; the sid is not configurable).
+
+## 5. The forward register (P150 candidates)
+
+The plan's §3: audit 2's schema-carrying rows — H-01 (role-scoped MFA enforcement — now cleaner: the sid plumbing lands the hard half), H-02/M-02 (the structured declaration), H-03 (DNC parity CI), M-04 (F7 assist), M-05 (parity CI), M-06 (the corpus gauge); the payment UX (the filed-return card's payment panel) if the product wants the web surface.

@@ -3,6 +3,27 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P149 (2026-12-09): THE PAYMENT RUNG + THE SID-BOUND STEP-UP
+     WINDOW (the P148 forward register's top items — audit 1's M-10
+     completion + M-06b — schema rung v1.2.38 COLUMN-ONLY, the census
+     UNCHANGED at 39 objects / 129 policies / 34 covered tables):
+     Leg A — the settlement columns on gst.return (paid_at /
+     payment_amount / payment_reference) + the pay_return service at
+     the P148-dropped path under the file_return template (the row
+     lock + the FILED/AMENDED gate + the one-shot gate + the
+     positive-amount gate + the step-up seam + the lost-update-safe
+     conditional write) + the route family restored + the
+     FILED-immutability trigger's payment arm (the second sanctioned
+     post-filing mutation, one-shot at the DB level — the live find:
+     the trigger blocked the payment stamps until the arm landed);
+     Leg B — the step-up window is SESSION-LINEAGE-BOUND (the sid
+     claim minted once per login, preserved by the refresh rotation,
+     inherited by every access token; core.app_user.mfa_step_up_sid;
+     the gate matches the stamp AND the sid; the device-row stamp
+     retired from the gate; a sid-less token fails closed; the four
+     seams thread the sid); backend 2615 → 2632 (+17), web 1009 + e2e
+     85 UNCHANGED. 2632 backend tests · 1009 web tests · 85 e2e
+     tests. -->
 <!-- P148 (2026-12-09): THE SQL-TWIN ALIGNMENT RUNG v1.2.37 + THE
      PAY-STUB PRODUCT CALL (the P147 forward register's top items —
      F-06 + F-13 — both legs under the TDD discipline; the schema rung
