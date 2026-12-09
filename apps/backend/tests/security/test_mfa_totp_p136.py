@@ -185,7 +185,7 @@ class TestSchemaRung:
         assert "v1.2.31 (2026-12-08)" in text, (
             "the v1.2.31 changelog entry is missing"
         )
-        assert "Version:    1.2.35" in text, "the header version is stale"
+        assert "Version:    1.2.36" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -822,7 +822,8 @@ class TestTheViews:
 
     def test_the_confirm_view_refuses_a_wrong_code(self, auth_client, test_user):
         auth_client.post(MFA, {"password": _OLD_PW}, format="json")
-        response = auth_client.post(MFA_CONFIRM, {"code": "000000", "password": _OLD_PW}, format="json")
+        response = auth_client.post(MFA_CONFIRM,
+        {"code": "000000", "password": _OLD_PW}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data["error"]["code"] == "invalid_totp_code"
 

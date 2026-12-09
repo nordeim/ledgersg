@@ -92,7 +92,8 @@ def _register_passkey(user: AppUser, authed_client) -> None:
     """Drive the full registration through the API seam."""
     from tests.security.software_authenticator import b64url_decode
 
-    begin = authed_client.post("/api/v1/auth/webauthn/register/begin/", {"password": "testpassword123"}, format="json")
+    begin = authed_client.post("/api/v1/auth/webauthn/register/begin/",
+    {"password": "testpassword123"}, format="json")
     assert begin.status_code == status.HTTP_200_OK, begin.data
     challenge = b64url_decode(begin.data["public_key"]["challenge"])
     authenticator = _authenticator(user)
@@ -408,12 +409,14 @@ class TestTheRouteAndPosture:
         )
 
     def test_no_schema_change_this_sprint(self):
-        """v1.2.35 — the CONSTRAINT-ONLY rung: the kind CHECK admits
+        """v1.2.36 (P147 in-step: the header moved with the MFA
+        write-policy rung — the passwordless sprint itself stayed
+        constraint-only at v1.2.35): the kind CHECK admits
         'passwordless'; the census is UNCHANGED at 39/129/34."""
         schema = (REPO_ROOT / "apps" / "backend" / "database_schema.sql").read_text(
             encoding="utf-8"
         )
-        assert "Version:    1.2.35" in schema, "the header version must read 1.2.35"
+        assert "Version:    1.2.36" in schema, "the header version must read 1.2.36"
         assert "kind IN ('registration', 'login', 'step_up', 'passwordless')" in schema, (
             "the kind CHECK must admit the passwordless value (both the CREATE "
             "and the ladder rung)"

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.35                                                      ║
+-- ║   Version:    1.2.36                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -6374,9 +6374,21 @@ CREATE POLICY rls_select_totp_device ON core.totp_device
         OR core.current_user_id() = user_id        -- the owner's own row
     );
 CREATE POLICY rls_insert_totp_device ON core.totp_device
-    FOR INSERT WITH CHECK (core.current_org_id() IS NULL);
+    FOR INSERT WITH CHECK (
+        core.current_org_id() IS NULL
+        -- v1.2.36 (F-07): the user-id conjunct — an org-less
+        -- context writes only its OWN rows (the unauthenticated
+        -- both-unset shape no longer satisfies the policy)
+        AND core.current_user_id() = user_id
+    );
 CREATE POLICY rls_update_totp_device ON core.totp_device
-    FOR UPDATE USING (core.current_org_id() IS NULL);
+    FOR UPDATE USING (
+        core.current_org_id() IS NULL
+        -- v1.2.36 (F-07): the user-id conjunct — an org-less
+        -- context writes only its OWN rows (the unauthenticated
+        -- both-unset shape no longer satisfies the policy)
+        AND core.current_user_id() = user_id
+    );
 -- no DELETE policy — the residue doctrine (records, not rows, are the lifecycle)
 
 DO $$
@@ -6404,9 +6416,21 @@ CREATE POLICY rls_select_totp_recovery_code ON core.totp_recovery_code
         OR core.current_user_id() = user_id        -- the owner's own rows
     );
 CREATE POLICY rls_insert_totp_recovery_code ON core.totp_recovery_code
-    FOR INSERT WITH CHECK (core.current_org_id() IS NULL);
+    FOR INSERT WITH CHECK (
+        core.current_org_id() IS NULL
+        -- v1.2.36 (F-07): the user-id conjunct — an org-less
+        -- context writes only its OWN rows (the unauthenticated
+        -- both-unset shape no longer satisfies the policy)
+        AND core.current_user_id() = user_id
+    );
 CREATE POLICY rls_update_totp_recovery_code ON core.totp_recovery_code
-    FOR UPDATE USING (core.current_org_id() IS NULL);
+    FOR UPDATE USING (
+        core.current_org_id() IS NULL
+        -- v1.2.36 (F-07): the user-id conjunct — an org-less
+        -- context writes only its OWN rows (the unauthenticated
+        -- both-unset shape no longer satisfies the policy)
+        AND core.current_user_id() = user_id
+    );
 -- no DELETE policy — the residue doctrine
 
 -- The token-artifact class triggers (the P133 doctrine: a security
@@ -6566,9 +6590,21 @@ CREATE POLICY rls_select_webauthn_credential ON core.webauthn_credential
         OR core.current_user_id() = user_id        -- the owner's own rows
     );
 CREATE POLICY rls_insert_webauthn_credential ON core.webauthn_credential
-    FOR INSERT WITH CHECK (core.current_org_id() IS NULL);
+    FOR INSERT WITH CHECK (
+        core.current_org_id() IS NULL
+        -- v1.2.36 (F-07): the user-id conjunct — an org-less
+        -- context writes only its OWN rows (the unauthenticated
+        -- both-unset shape no longer satisfies the policy)
+        AND core.current_user_id() = user_id
+    );
 CREATE POLICY rls_update_webauthn_credential ON core.webauthn_credential
-    FOR UPDATE USING (core.current_org_id() IS NULL);
+    FOR UPDATE USING (
+        core.current_org_id() IS NULL
+        -- v1.2.36 (F-07): the user-id conjunct — an org-less
+        -- context writes only its OWN rows (the unauthenticated
+        -- both-unset shape no longer satisfies the policy)
+        AND core.current_user_id() = user_id
+    );
 -- no DELETE policy — the residue doctrine
 
 DO $$
@@ -6596,9 +6632,21 @@ CREATE POLICY rls_select_webauthn_challenge ON core.webauthn_challenge
         OR core.current_user_id() = user_id
     );
 CREATE POLICY rls_insert_webauthn_challenge ON core.webauthn_challenge
-    FOR INSERT WITH CHECK (core.current_org_id() IS NULL);
+    FOR INSERT WITH CHECK (
+        core.current_org_id() IS NULL
+        -- v1.2.36 (F-07): the user-id conjunct — an org-less
+        -- context writes only its OWN rows (the unauthenticated
+        -- both-unset shape no longer satisfies the policy)
+        AND core.current_user_id() = user_id
+    );
 CREATE POLICY rls_update_webauthn_challenge ON core.webauthn_challenge
-    FOR UPDATE USING (core.current_org_id() IS NULL);
+    FOR UPDATE USING (
+        core.current_org_id() IS NULL
+        -- v1.2.36 (F-07): the user-id conjunct — an org-less
+        -- context writes only its OWN rows (the unauthenticated
+        -- both-unset shape no longer satisfies the policy)
+        AND core.current_user_id() = user_id
+    );
 -- no DELETE policy — the residue doctrine
 
 -- The token-artifact class triggers (the P133 doctrine: a security
@@ -6686,9 +6734,73 @@ ALTER TABLE core.webauthn_challenge
 ALTER TABLE core.webauthn_challenge
     ADD CONSTRAINT webauthn_challenge_kind_check
     CHECK (kind IN ('registration', 'login', 'step_up', 'passwordless'));
+-- v1.2.36 — the P147 MFA write-policy rung (policy-expression-only:
+-- the four MFA-table write-policy pairs gain the user-id conjunct —
+-- core.totp_device, core.totp_recovery_code, core.webauthn_credential,
+-- core.webauthn_challenge, INSERT + UPDATE each). The pre-rung shape
+-- (``WITH CHECK (current_org_id() IS NULL)`` alone) let ANY org-less
+-- context write ANY user's rows — including the unauthenticated
+-- both-unset shape; the service queries are user-scoped (a weakening
+-- of the safety net, not a live hole — audit report _3's F-07). The
+-- domain census UNCHANGED at 39 objects / 129 policies / 34 covered
+-- tables (an expression-only rung — the P137 policy-class precedent).
+-- The idempotent ladder rung for existing hosts:
+ALTER POLICY rls_insert_totp_device ON core.totp_device
+    WITH CHECK (
+        core.current_org_id() IS NULL
+        AND core.current_user_id() = user_id
+    );
+ALTER POLICY rls_update_totp_device ON core.totp_device
+    USING (
+        core.current_org_id() IS NULL
+        AND core.current_user_id() = user_id
+    );
+ALTER POLICY rls_insert_totp_recovery_code ON core.totp_recovery_code
+    WITH CHECK (
+        core.current_org_id() IS NULL
+        AND core.current_user_id() = user_id
+    );
+ALTER POLICY rls_update_totp_recovery_code ON core.totp_recovery_code
+    USING (
+        core.current_org_id() IS NULL
+        AND core.current_user_id() = user_id
+    );
+ALTER POLICY rls_insert_webauthn_credential ON core.webauthn_credential
+    WITH CHECK (
+        core.current_org_id() IS NULL
+        AND core.current_user_id() = user_id
+    );
+ALTER POLICY rls_update_webauthn_credential ON core.webauthn_credential
+    USING (
+        core.current_org_id() IS NULL
+        AND core.current_user_id() = user_id
+    );
+ALTER POLICY rls_insert_webauthn_challenge ON core.webauthn_challenge
+    WITH CHECK (
+        core.current_org_id() IS NULL
+        AND core.current_user_id() = user_id
+    );
+ALTER POLICY rls_update_webauthn_challenge ON core.webauthn_challenge
+    USING (
+        core.current_org_id() IS NULL
+        AND core.current_user_id() = user_id
+    );
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.36 (2026-12-09) — the P147 MFA write-policy rung (the deferred
+-- audit 1's L-03's sharpened half). POLICY-EXPRESSION-ONLY: the four
+-- MFA-table write-policy pairs (totp_device, totp_recovery_code,
+-- webauthn_credential, webauthn_challenge — INSERT + UPDATE each) gain
+-- ``AND core.current_user_id() = user_id``; the read policies are
+-- UNCHANGED (the pre-auth login gate's own reads). The domain census
+-- UNCHANGED at 39 objects / 129 policies / 34 covered tables. The
+-- gates: tests/security/test_mfa_rls_write_policies_p147.py (the
+-- behavioral pair — the org-less user-less context cannot write; the
+-- user-scoped context still does — plus the source gate + the rung
+-- pin).
 
 -- v1.2.35 (2026-12-09) — the P142 passkey passwordless login (the register's
 -- ---------------------------------------------------------------------------

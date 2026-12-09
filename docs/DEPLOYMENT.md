@@ -3216,6 +3216,22 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              tests/security/test_passwordless_login_p142.py +
 #              tests/security/test_webauthn_login_gates_p142.py)
 
+#   v1.2.35  → apply v1.2.36 (P147 — the MFA write-policy rung
+#              [audit report _3's F-07]: POLICY-EXPRESSION ONLY —
+#              the domain census is UNCHANGED at 39 objects / 129
+#              policies / 34 covered tables: on BOTH databases run
+#              the eight ALTER POLICY statements (totp_device,
+#              totp_recovery_code, webauthn_credential,
+#              webauthn_challenge — INSERT + UPDATE each) gaining
+#              "AND core.current_user_id() = user_id" on the write
+#              half [the idempotent ladder rung is in
+#              database_schema.sql before the VERSION CHANGELOG];
+#              the app-level leg ships with the same deploy: the
+#              P147 enrollment/passkey re-auth quartet [the four
+#              arming seams require the password re-auth — the
+#              shared lockout-aware verifier, the deactivate
+#              mirror])
+
 
 Then re-run the §7/§11 checklists; the invariant gates
 (`pytest tests/invariants -q`) are the fastest signal that schema, models

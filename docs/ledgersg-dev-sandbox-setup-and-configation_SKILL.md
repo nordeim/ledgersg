@@ -120,6 +120,14 @@ cd /home/z/my-project/ledgersg && git log --oneline -1   # confirm the base
 
 ## 2. PostgreSQL 17 (rootless, via the repo's own script — the authoritative path)
 
+(P147 consolidation note: the repo's setup-script pairs were
+consolidated — the older `docs/env-leg-{redis,venv,web}.sh` wrappers
+and the other-home `docs/setup_pg.sh` variant were REMOVED; the
+surviving set is `docs/setup_pg_z.sh` +
+`docs/setup_leg_{pg,redis,venv,web}.sh`, all idempotent and
+error-typed. A historical session record may still name the removed
+scripts — they are the pre-P126 generation.)
+
 **Do not hand-roll initdb.** `docs/setup_pg_z.sh` is the documented,
 idempotent installer (per `skills/rootless-postgresql/SKILL.md`, adapted
 to this repo's contract: prefix `/home/z/my-project/pg`, port 5432,

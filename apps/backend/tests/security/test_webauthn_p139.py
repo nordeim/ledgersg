@@ -149,10 +149,10 @@ def _expired_challenge(user: AppUser) -> None:
 class TestSchemaRung:
     def test_the_changelog_names_v133(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "v1.2.35 (2026-12-09)" in text, (
+        assert "v1.2.36 (2026-12-09)" in text, (
             "the newest changelog row must be v1.2.35 (the P142 in-step)"
         )
-        assert "Version:    1.2.35" in text, "the header version is stale"
+        assert "Version:    1.2.36" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -622,7 +622,8 @@ class TestTheViews:
         challenge = b64url_decode(begin.data["public_key"]["challenge"])
         payload = _authenticator(test_user).registration_response(challenge)
         _expired_challenge(test_user)
-        response = auth_client.post(REGISTER_FINISH, {**payload, "password": _OLD_PW}, format="json")
+        response = auth_client.post(REGISTER_FINISH,
+        {**payload, "password": _OLD_PW}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data["error"]["code"] == "webauthn_challenge_expired"
 
@@ -706,7 +707,9 @@ def _enroll_totp(user: AppUser) -> str:
     from apps.core.services import mfa_service
 
     secret = mfa_service.begin_enrollment(user, "testpassword123")["secret"]
-    mfa_service.confirm_enrollment(user, pyotp.TOTP(secret).now(), "testpassword123")["recovery_codes"]
+    mfa_service.confirm_enrollment(
+        user, pyotp.TOTP(secret).now(), "testpassword123"
+    )["recovery_codes"]
     return secret
 
 

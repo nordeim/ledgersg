@@ -76,7 +76,8 @@ def _authenticator(user: AppUser):
 def _register_passkey(user: AppUser, authed_client) -> None:
     from tests.security.software_authenticator import b64url_decode
 
-    begin = authed_client.post("/api/v1/auth/webauthn/register/begin/", {"password": _OLD_PW}, format="json")
+    begin = authed_client.post("/api/v1/auth/webauthn/register/begin/",
+    {"password": _OLD_PW}, format="json")
     assert begin.status_code == 200
     challenge = b64url_decode(begin.data["public_key"]["challenge"])
     payload = _authenticator(user).registration_response(challenge)

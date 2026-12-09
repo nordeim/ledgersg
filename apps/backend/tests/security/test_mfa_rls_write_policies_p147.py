@@ -1,0 +1,118 @@
+"""P147 / Leg B — the policy-expression rung v1.2.36 (audit report
+_3's F-07, the deferred audit 1's L-03's sharpened half).
+
+The finding (confirmed at source): the four MFA-table write-policy pairs
+(``database_schema.sql:6376-6410`` totp_device + totp_recovery_code,
+``:6568-6572`` webauthn_credential, ``:6598-6602`` webauthn_challenge)
+are ``WITH CHECK (core.current_org_id() IS NULL)`` / ``USING (… IS
+NULL)`` ALONE — no user-id conjunct. Any org-less context satisfies
+them at the RLS layer, INCLUDING an unauthenticated one (both GUCs
+unset); the service queries are user-scoped, so this is a weakening of
+the safety net, not a live hole — but the rung closes it: the write
+policies gain ``AND core.current_user_id() = user_id``.
+
+The census invariant: the policy COUNT is unchanged (129; the domain
+objects 39 / covered tables 34 hold too) — an expression-only rung.
+"""
+
+from pathlib import Path
+from uuid import uuid4
+
+import psycopg
+import pytest
+
+from apps.core.models import AppUser, TotpDevice
+
+SCHEMA = Path("database_schema.sql")
+
+APP_DSN = (
+    "host=127.0.0.1 port=5432 dbname={db} user=ledgersg_app "
+    "password=CHANGE_ME_IN_PRODUCTION"
+)
+
+
+@pytest.mark.django_db(transaction=True)
+class TestMfaWritePolicyConjunctP147:
+    # transaction=True: the app-role connection runs OUTSIDE the test
+    # transaction — the fixture user must be really committed for the
+    # FK to resolve across the two connections
+    def test_the_orgless_userless_context_cannot_insert(self):
+        """The RLS behavioral pin: an app-role connection with NO tenant
+        context (both GUCs unset — the unauthenticated shape) cannot
+        INSERT a totp_device row. Pre-v1.2.36 the bare ``IS NULL`` policy
+        let it through."""
+        user = AppUser.objects.create(
+            id=uuid4(),
+            email=f"p147-rls-{uuid4().hex[:8]}@t.sg",
+            full_name="p",
+            is_active=True,
+        )
+        from django.conf import settings
+
+        dsn = APP_DSN.format(db=settings.DATABASES["default"]["NAME"])  # noqa: E501 — the single-connection literal
+        with (
+            psycopg.connect(dsn, autocommit=True) as conn,
+            pytest.raises(psycopg.errors.InsufficientPrivilege),
+        ):
+            conn.cursor().execute(
+                "INSERT INTO core.totp_device (id, user_id, secret) "
+                "VALUES (gen_random_uuid(), %s, 'enc:p147')",
+                [str(user.id)],
+            )
+
+    def test_the_user_scoped_context_writes(self):
+        """The user-scoped context (the middleware's own shape —
+        ``current_user_id`` set, ``current_org_id`` unset) still
+        writes: the service paths are untouched."""
+        user = AppUser.objects.create(
+            id=uuid4(),
+            email=f"p147-rls-ok-{uuid4().hex[:8]}@t.sg",
+            full_name="p",
+            is_active=True,
+        )
+        from django.conf import settings
+
+        dsn = APP_DSN.format(db=settings.DATABASES["default"]["NAME"])
+        with psycopg.connect(dsn, autocommit=True) as conn:
+            conn.execute(
+                "SELECT set_config('app.current_user_id', %s, false)",
+                [str(user.id)],
+            )
+            conn.cursor().execute(
+                "INSERT INTO core.totp_device (id, user_id, secret) "
+                "VALUES (gen_random_uuid(), %s, 'enc:p147')",
+                [str(user.id)],
+            )
+        # the operator sweep (the app-role connection committed outside
+        # the test transaction — the device row AND the trigger's audit
+        # rows both persist past the test; the P136 audit pins need a
+        # clean slate — the p146_mfa_db_sweep precedent, scoped here)
+        TotpDevice.objects.filter(user=user).delete()
+        from apps.core.models import AuditEventLog
+
+        AuditEventLog.objects.filter(entity_table="totp_device").delete()
+        assert True, "the user-scoped write lands"
+
+
+class TestMfaWritePolicySourceP147:
+    def test_the_eight_write_policies_carry_the_conjunct(self):
+        """The static source gate: all four pairs gain the user-id
+        conjunct — structurally, not by convention."""
+        s = SCHEMA.read_text(encoding="utf-8")
+        for table in (
+            "totp_device",
+            "totp_recovery_code",
+            "webauthn_credential",
+            "webauthn_challenge",
+        ):
+            for action in ("INSERT", "UPDATE"):
+                needle = f"rls_{action.lower()}_{table}"
+                block = s.split(f"CREATE POLICY {needle}")[1].split(";")[0]
+                assert "core.current_user_id() = user_id" in block, (
+                    f"{needle} must carry the user-id conjunct (v1.2.36)"
+                )
+
+    def test_the_header_carries_the_rung(self):
+        s = SCHEMA.read_text(encoding="utf-8")
+        assert "Version:    1.2.36" in s, "the header rung"
+        assert "v1.2.36 (2026-12-09)" in s, "the changelog row"
