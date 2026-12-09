@@ -1,5 +1,52 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 310 / P150 — The Privileged-Seam MFA Enforcement + the Payment UX Panel (audit 2's H-01 + the P149 API's web surface; the schema rung v1.2.39 — COLUMN-ONLY, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the standing cycle (the user's `1108fe55` carried the
+session-309 record of the P149 work — no new directive). The baselines
+reproduced exactly (pytest 2632, vitest 1009, mobile-nav 17/17 —
+verdict #109: no TailwindCSS v4 bug, translate PASS).
+
+**Leg A — H-01 (audit 2's "single largest residual authentication
+risk"):** the factor-less PRIVILEGED role-holder no longer passes the
+sensitive seams silently. The residual was bounded at survey: the
+P139 escalation seam refuses factor-less escalation, but the bootstrap
+Owner (every CONTROL flag) and the pre-P139 memberships passed every
+seam. The fix: core.app_user.mfa_enrolment_deadline (the 14-day
+grandfather); the gate's factor-less path checks the privileged
+class (the seven CONTROL flags); the typed 403 mfa_enrolment_required
+with the enrolment remedy in details; within the window the seam
+passes (the countdown); the unprivileged creation tier keeps the
+opt-in contract; the bootstrap stamps the factor-less creator; the
+rung's UPDATE seeds existing factor-less privileged members. The
+10-test suite.
+
+**Leg B — the payment UX panel:** the reports page's FILED row gains
+Record payment (the PaymentDialog: the date, the amount defaulting to
+the return's net GST, the mandatory reference, the non-positive
+refusal) → usePayGSTReturn → the P149 pay route → the Paid badge; the
+list serializer gains paid_at. The 4-test vitest suite + the e2e flow
+(the API-fixture FILED return in a free 2026 month — the UI's GST tab
+filters by the as-at year — through the dialog to the Paid badge).
+
+**The churn + the notes:** the enrolment churn (74+15 failures —
+every test exercising a seam as a factor-less Owner; re-pinned with
+the standing grandfather stamp on the conftest test_user + the four
+self-creating files); the mock-export law (a new hook export must
+join the reports test mocks — 25 vitest failures until the mocks
+gained usePayGSTReturn); the e2e year-filter subtlety + the e2e
+credential law (the specs need the runner's per-run pair).
+
+**The verification matrix:** pytest **2642** · vitest **1013/1013** ·
+tsc 0 · eslint 0 · ruff 0 · mypy ratchet OK — **684/823** · e2e:full
+**86/86** · rls_smoke **13/13** (the restarted 8001 running the P150
+code) · the corpus gate 4/4 (the manifest 2642/1013/86, badge
+**3741**) · mobile-nav **17/17** · translate PASS · the screenshots
+(the canonical 8 at **1584-1591** + the sprint's own **1592** the
+payment dialog) · the API guide **3.83.0** + the P150 addendum · both
+posters · the CHANGELOG 3.83.0 · the DEPLOYMENT §13 v1.2.39 ladder
+row · `docs/session_310.md` · this entry.
+
 ## 2026-12-09 — Session 308 / P149 — The Payment Rung + the Sid-Bound Step-Up Window (the P148 forward register's top items; both backend legs sharing the schema rung v1.2.38 — COLUMN-ONLY, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the standing cycle (the user's `77adac29` carried the

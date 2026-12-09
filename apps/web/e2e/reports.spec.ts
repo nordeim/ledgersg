@@ -14,6 +14,27 @@ const apiUrl = process.env.E2E_API_URL;
 
 test.skip(!apiUrl, "requires E2E_API_URL (live backend) — run via npm run test:e2e:full");
 
+async function apiLoginToken(page: import("@playwright/test").Page): Promise<string> {
+  const response = await page.request.post(`${apiUrl}/api/v1/auth/login/`, {
+    data: { email: runEmail(), password: runPassword() },
+  });
+  const body = (await response.json()) as { tokens?: { access?: string } };
+  return body.tokens?.access ?? "";
+}
+
+async function defaultOrgId(
+  page: import("@playwright/test").Page,
+  token: string
+): Promise<string> {
+  const response = await page.request.get(`${apiUrl}/api/v1/auth/organisations/`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const body = (await response.json()) as {
+    results?: Array<{ org?: { id?: string } }>;
+  };
+  return body.results?.[0]?.org?.id ?? "";
+}
+
 async function loginViaUi(page: import("@playwright/test").Page) {
   await page.goto("/login");
   await page.locator("input[type='email']").fill(
@@ -58,5 +79,107 @@ test("reports page renders the real statement tabs (never the dead Generate shel
   ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: /^generate$/i })
+  ).toHaveCount(0);
+});
+
+/**
+ * P150 / Leg B — the payment panel's e2e: the settlement evidence
+ * lands on the FILED statutory record through the real UI (the P149
+ * API's own web surface). The fixture: a throwaway period (older
+ * than the book's newest — never the list's newest row) filed via
+ * the API (the gate-journey the f5 spec's own), then the dialog.
+ */
+test("the filed return's payment evidence records through the reports UI (P150/Leg B)", async ({
+  page,
+}) => {
+  const token = await apiLoginToken(page);
+  expect(token).toBeTruthy();
+  const orgId = await defaultOrgId(page, token);
+  expect(orgId).toBeTruthy();
+  const auth = { Authorization: `Bearer ${token}` };
+
+  // the throwaway FILED fixture — the UI's GST tab filters by the
+  // as-at year (2026), so the fixture rides a free month of THAT year
+  // (the first month the book has no return period for)
+  const months = ["02", "03", "04", "05", "06"];
+  const list = await page.request.get(
+    `${apiUrl}/api/v1/${orgId}/gst/returns/?year=2026`,
+    { headers: auth }
+  );
+  const listBody = (await list.json()) as {
+    results?: Array<{ period_end?: string }>;
+  };
+  const taken = new Set(
+    (listBody.results ?? []).map((r) => (r.period_end ?? "").slice(5, 7))
+  );
+  const month = months.find((m) => !taken.has(m)) ?? "07";
+  const create = await page.request.post(
+    `${apiUrl}/api/v1/${orgId}/gst/returns/`,
+    {
+      headers: auth,
+      data: {
+        filing_frequency: "MONTHLY",
+        start_date: `2026-${month}-01`,
+        periods: 1,
+      },
+    }
+  );
+  expect(create.ok()).toBeTruthy();
+  const created = (await create.json()) as {
+    results?: Array<{ id: string; period_end: string }>;
+  };
+  const period = created.results?.[0];
+  expect(period?.id).toBeTruthy();
+  const returnId = period!.id;
+
+  // the compute: the detail URL's own POST (the ?force recompute seam
+  // — there is no /generate/ route; the UI's useGenerateGSTReturn posts
+  // to the detail with ?force=true)
+  const generate = await page.request.post(
+    `${apiUrl}/api/v1/${orgId}/gst/returns/${returnId}/?force=true`,
+    { headers: auth, data: {} }
+  );
+  expect(generate.ok()).toBeTruthy();
+
+  // the step-up gate: the run owner is MFA-less but grandfathered (the
+  // P150 enrolment window) — the review/file transitions pass silently
+  const review = await page.request.post(
+    `${apiUrl}/api/v1/${orgId}/gst/returns/${returnId}/review/`,
+    { headers: auth, data: {} }
+  );
+  expect(review.ok()).toBeTruthy();
+  const filed = await page.request.post(
+    `${apiUrl}/api/v1/${orgId}/gst/returns/${returnId}/file/`,
+    { headers: auth, data: { filing_reference: "E2E-P150-PAY" } }
+  );
+  expect(filed.ok()).toBeTruthy();
+
+  // the UI journey
+  await loginViaUi(page);
+  await page.getByRole("link", { name: /^Reports$/ }).click();
+  await expect(page).toHaveURL(/\/reports\/?$/, { timeout: 20000 });
+  await page.getByRole("tab", { name: /gst f5/i }).click();
+
+  // the FILED throwaway row offers Record payment (unpaid)
+  const row = page.locator("tr", { hasText: "FILED" }).filter({
+    has: page.locator("td", { hasText: period!.period_end }),
+  });
+  await expect(row).toBeVisible({ timeout: 20000 });
+  await expect(row.getByRole("button", { name: /record payment/i })).toBeVisible();
+
+  // the dialog: the defaults carry the net GST; the reference is the
+  // mandatory evidence
+  await row.getByRole("button", { name: /record payment/i }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  const amount = dialog.locator("#payment-amount");
+  await expect(amount).not.toHaveValue("");
+  await dialog.locator("#payment-reference").fill("GIRO-E2E-P150");
+  await dialog.getByRole("button", { name: /record payment/i }).click();
+
+  // the settlement: the Paid badge replaces the Record-payment button
+  await expect(row.getByText("Paid")).toBeVisible({ timeout: 20000 });
+  await expect(
+    row.getByRole("button", { name: /record payment/i })
   ).toHaveCount(0);
 });

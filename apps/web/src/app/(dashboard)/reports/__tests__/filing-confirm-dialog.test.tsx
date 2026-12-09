@@ -29,6 +29,8 @@ vi.mock("@/hooks/use-reports", () => ({
   useGSTReturn: vi.fn(),
   useReviewGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useAmendGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  // P150/Leg B: the payment mutation (the dialog's own)
+  usePayGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useCreateGSTReturnPeriods: vi.fn(() => ({
     mutate: vi.fn(),
     isPending: false,

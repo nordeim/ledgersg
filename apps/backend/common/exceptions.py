@@ -129,6 +129,43 @@ class TaxPointFiledPeriodAckRequired(LedgerSGException):
     status_code = status.HTTP_409_CONFLICT
 
 
+class MfaEnrolmentRequired(LedgerSGException):
+    """P150/H-01 (audit 2's "single largest residual authentication
+    risk"): a PRIVILEGED role-holder (the seven CONTROL flags — the
+    approvers/admins doctrine) attempted one of the sensitive seams
+    with NO confirmed second factor, and the 14-day enrolment window is
+    not open — a phished password must never file GST, move money, or
+    grant roles single-factor.
+
+    Deliberately **403, never 401** (the P134 doctrine shared with
+    MfaStepUpRequired). The typed envelope is the remedy contract:
+    ``details`` carries the scope + the remaining enrolment window when
+    one exists — the client renders the enrolment prompt (the
+    authenticator-app or passkey setup) straight from the refusal.
+    """
+
+    default_message = (
+        "This account holds a privileged role — enable two-factor "
+        "authentication (an authenticator app or a passkey) before "
+        "performing this action. The enrolment window may still be "
+        "open (see details); past it, the action is refused until a "
+        "second factor is confirmed."
+    )
+    default_code = "mfa_enrolment_required"
+    status_code = status.HTTP_403_FORBIDDEN  # type: ignore[assignment]
+
+    def __init__(
+        self,
+        message: str | None = None,
+        code: str | None = None,
+        details: dict[str, object] | None = None,
+    ) -> None:
+        merged: dict[str, object] = {"scope": "filing"}
+        if details:
+            merged.update(details)
+        super().__init__(message, code, merged)
+
+
 class MfaStepUpRequired(LedgerSGException):
     """P137/P138 (audit 2's H-02, the second leg): an AUTHENTICATED,
     MFA-enabled actor attempted one of the four sensitive operations

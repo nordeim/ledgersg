@@ -148,7 +148,7 @@ def test_the_version_header_carries_v130():
     """RED for P134: the header version + the changelog's newest row."""
     sql = SCHEMA.read_text(encoding="utf-8")
     header = re.search(r"Version:\s+([0-9.]+)", sql)
-    assert header and header.group(1) == "1.2.38", (
+    assert header and header.group(1) == "1.2.39", (
         f"the schema header must carry 1.2.30 (the P134 rung); got "
         f"{header.group(1) if header else None!r}"
     )

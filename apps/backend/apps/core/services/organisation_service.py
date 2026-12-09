@@ -286,6 +286,26 @@ def _assign_owner_role(org: Organisation, user: AppUser) -> None:
         accepted_at=timezone.now(),
     )
 
+    # P150/H-01: the bootstrap grandfather — a brand-new Owner is
+    # factor-less by construction (the enrolment journey needs a live
+    # session first); the 14-day enrolment deadline is the countdown
+    # to the mandatory-second-factor doctrine. Only stamped when
+    # factor-less (an enrolled creator never needs it).
+    from datetime import timedelta
+
+    from apps.core.models import TotpDevice, WebauthnCredential
+
+    _has_factor = TotpDevice.objects.filter(
+        user_id=user.id, revoked_at=None, confirmed_at__isnull=False
+    ).exists() or WebauthnCredential.objects.filter(
+        user_id=user.id, revoked_at=None
+    ).exists()
+    if not _has_factor and user.mfa_enrolment_deadline is None:
+        AppUser.objects.filter(pk=user.pk).update(
+            mfa_enrolment_deadline=timezone.now() + timedelta(days=14),
+            updated_at=timezone.now(),
+        )
+
     # P85/F-07: the membership-cache seam — the new membership is a
     # GRANT (a positive cache entry for it cannot exist yet), but the
     # invalidation call is placed here so every membership mutation in

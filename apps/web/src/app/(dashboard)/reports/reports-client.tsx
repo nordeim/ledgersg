@@ -31,6 +31,7 @@ import {
   useFileGSTReturn,
   useReviewGSTReturn,
   useAmendGSTReturn,
+  usePayGSTReturn,
   useCreateGSTReturnPeriods,
   useGSTDeadlines,
   useGSTReturn,
@@ -42,6 +43,7 @@ import { ApiError } from "@/lib/api-client";
 // fresh window) renders the prompt; the verified retry re-fires the
 // same mutation.
 import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
+import { PaymentDialog } from "./payment-dialog";
 
 /**
  * Real reports page (P8/R-7 — replaced the static Generate-button shell).
@@ -63,6 +65,14 @@ function formatAmount(value: string | undefined): string {
   const n = Number(value);
   if (Number.isNaN(n)) return value;
   return n.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function PaidBadge() {
+  return (
+    <Badge variant="default" className="bg-accent-primary text-void">
+      Paid
+    </Badge>
+  );
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -140,6 +150,9 @@ export function ReportsClient() {
   const createPeriods = useCreateGSTReturnPeriods(orgId ?? "");
   const gstDeadlines = useGSTDeadlines(orgId);
   const [amending, setAmending] = React.useState<string | null>(null);
+  // P150/Leg B: the payment panel's open state (the return id)
+  const [paying, setPaying] = React.useState<string | null>(null);
+  const payReturn = usePayGSTReturn(orgId ?? "");
 
   // P145 (audit 1's H-02/H-03): the filing-confirmation dialog state —
   // the one-click FILED transition is gone; the dialog discloses the
@@ -560,6 +573,7 @@ export function ReportsClient() {
                           <td className="py-2 pr-4 text-text-secondary">{row.filing_due_date}</td>
                           <td className="py-2 pr-4">
                             <StatusBadge status={row.status} />
+                            {row.paid_at && <PaidBadge />}
                           </td>
                           <td className="py-2 pr-4 text-right font-mono text-text-primary">
                             {formatAmount(row.net_gst)}
@@ -632,14 +646,26 @@ export function ReportsClient() {
                                 </Button>
                               )}
                               {canFileGst && row.status === "FILED" && (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-8 rounded-sm border-border"
-                                  onClick={() => setAmending(row.id)}
-                                >
-                                  Amend
-                                </Button>
+                                <>
+                                  {!row.paid_at && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-8 rounded-sm border-border"
+                                      onClick={() => setPaying(row.id)}
+                                    >
+                                      Record payment
+                                    </Button>
+                                  )}
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 rounded-sm border-border"
+                                    onClick={() => setAmending(row.id)}
+                                  >
+                                    Amend
+                                  </Button>
+                                </>
                               )}
                             </div>
                           </td>
@@ -749,6 +775,30 @@ export function ReportsClient() {
                   }}
                 />
               )}
+
+              {/* P150/Leg B: the payment dialog (the P149 API's web
+                  surface — the settlement evidence on the FILED
+                  statutory record). */}
+              {paying && (() => {
+                const row = (gstReturns.data?.results ?? []).find(
+                  (r) => r.id === paying
+                );
+                return (
+                  <PaymentDialog
+                    open={!!paying}
+                    onOpenChange={(open) => !open && setPaying(null)}
+                    isPending={payReturn.isPending}
+                    netGst={row?.net_gst ?? "0.00"}
+                    periodEnd={row?.period_end ?? ""}
+                    onSubmit={(payload) => {
+                      payReturn.mutate(
+                        { returnId: paying, ...payload },
+                        { onSuccess: () => setPaying(null) }
+                      );
+                    }}
+                  />
+                );
+              })()}
 
               {/* Amend-reason dialog (the backend requires a reason). */}
               {amending && (

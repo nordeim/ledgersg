@@ -3261,6 +3261,24 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              session-lineage-bound (the sid claim, minted per login,
 #              preserved by rotation) — the device-row stamp retired
 #              from the gate; sid-less tokens fail closed.
+#   v1.2.38  → apply v1.2.39 (P150 — the privileged-seam MFA
+#              enforcement rung [audit 2's H-01; COLUMN-ONLY, the
+#              census UNCHANGED at 39 objects / 129 policies / 34
+#              covered tables]): ALTER TABLE core.app_user ADD COLUMN
+#              IF NOT EXISTS mfa_enrolment_deadline TIMESTAMPTZ;
+#              then run the rung's grandfather UPDATE (every
+#              factor-less privileged member — the seven CONTROL
+#              flags — gets the 14-day enrolment window stamped from
+#              the upgrade moment; the enrolled and the unprivileged
+#              are untouched). Both statements are idempotent (run
+#              once on each host's postgres database). The semantics:
+#              the factor-less privileged actor no longer passes the
+#              sensitive seams silently — within the 14-day window
+#              the seams pass (the countdown), past it the typed
+#              mfa_enrolment_required 403 carries the enrolment
+#              remedy; the unprivileged creation tier keeps the
+#              opt-in contract; the step-up-with-factor path (the
+#              P149 sid-bound window) is UNCHANGED.
 
 
 Then re-run the §7/§11 checklists; the invariant gates

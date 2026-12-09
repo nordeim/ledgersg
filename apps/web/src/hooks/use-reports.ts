@@ -147,6 +147,8 @@ export interface GSTReturnRow {
   period_end: string;
   filing_due_date: string;
   status: string;
+  /** P150/Leg B: the settlement stamp (null = unpaid) — the Paid badge. */
+  paid_at: string | null;
   days_until_due: number;
   net_gst: string;
 }
@@ -287,6 +289,41 @@ export function useFileGSTReturn(orgId: string) {
     onError: (error: Error) => {
       toast({
         title: "Filing failed",
+        description: error.message,
+        variant: "error",
+      });
+    },
+  });
+}
+
+/** POST /gst/returns/{id}/pay/ — P150/Leg B: record the settlement
+ * evidence on the FILED statutory record (the P149 payment rung's web
+ * surface; one-shot — the second payment is the backend's typed
+ * refusal, the amendment path is the remedy). */
+export function usePayGSTReturn(orgId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      returnId: string;
+      payment_date: string;
+      payment_amount: string;
+      payment_reference: string;
+    }) => {
+      const { returnId, ...body } = payload;
+      return api.post(endpoints.gst(orgId).returnPay(returnId), body);
+    },
+    onSuccess: () => {
+      toast({
+        title: "GST payment recorded",
+        description:
+          "The settlement evidence is on the filed return (one payment per return — the statutory record itself is unchanged).",
+        variant: "success",
+      });
+      queryClient.invalidateQueries({ queryKey: [orgId, "gst"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Recording the payment failed",
         description: error.message,
         variant: "error",
       });

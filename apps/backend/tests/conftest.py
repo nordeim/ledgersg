@@ -46,13 +46,27 @@ def api_client() -> APIClient:
 
 @pytest.fixture
 def test_user() -> AppUser:
-    """Create and return a test user."""
+    """Create and return a test user.
+
+    P150/H-01: the standing grandfather posture — the test user becomes
+    the (privileged, factor-less) Owner of the test organisation, and
+    the enrolment gate would refuse every sensitive seam past the
+    window. The suite's filing/export/payment tests exercise their OWN
+    doctrines, not the enrolment one; the dedicated suite
+    (test_mfa_enrolment_gate_p150.py) owns that doctrine with its own
+    fixtures. The 14-day stamp mirrors the production bootstrap.
+    """
+    from datetime import timedelta
+
+    from django.utils import timezone as dj_tz
+
     user_id = uuid.uuid4()
     user = AppUser.objects.create(
         id=user_id,
         email=f"test_{user_id.hex[:8]}@example.com",
         full_name="Test User",
         is_active=True,
+        mfa_enrolment_deadline=dj_tz.now() + timedelta(days=14),
     )
     user.password = make_password("testpassword123")
     user.save()

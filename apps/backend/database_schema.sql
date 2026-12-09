@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.38                                                      ║
+-- ║   Version:    1.2.39                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -6887,9 +6887,59 @@ COMMENT ON COLUMN gst.return.payment_reference
 COMMENT ON COLUMN core.app_user.mfa_step_up_sid
     IS 'P149/Leg B: the sid (session-lineage id) whose step-up opened the window — the stamp and the sid must BOTH match the caller; the device-row stamp retired from the gate';
 
+
+-- v1.2.39 — the P150 privileged-seam MFA enforcement rung (COLUMN-
+-- ONLY: the domain census UNCHANGED at 39 objects / 129 policies /
+-- 34 covered tables). Audit 2's H-01 — "the single largest residual
+-- authentication risk": the factor-less privileged role-holder (the
+-- org-creation bootstrap Owner carries every CONTROL flag; the
+-- pre-P139 memberships) passes every sensitive seam silently.
+-- core.app_user.mfa_enrolment_deadline — the 14-day grandfather:
+-- the gate's factor-less path checks the privileged class
+-- (UserOrganisation ⋈ Role.is_privileged); past the deadline (or
+-- without one) the typed mfa_enrolment_required 403 carries the
+-- enrolment remedy; within it the seam passes (the countdown); the
+-- unprivileged creation tier stays silent (the zero-regression
+-- contract). The step-up-with-factor path is UNCHANGED (the P149
+-- sid-bound window).
+-- The idempotent ladder rung for existing hosts: the column + the
+-- grandfather seed (every factor-less privileged member gets the
+-- 14-day window from the upgrade moment).
+ALTER TABLE core.app_user
+    ADD COLUMN IF NOT EXISTS mfa_enrolment_deadline TIMESTAMPTZ;
+UPDATE core.app_user
+SET    mfa_enrolment_deadline = NOW() + interval '14 days'
+WHERE  mfa_enrolment_deadline IS NULL
+  AND  NOT EXISTS (SELECT 1 FROM core.totp_device td
+                   WHERE td.user_id = core.app_user.id
+                     AND td.revoked_at IS NULL
+                     AND td.confirmed_at IS NOT NULL)
+  AND  NOT EXISTS (SELECT 1 FROM core.webauthn_credential wc
+                   WHERE wc.user_id = core.app_user.id
+                     AND wc.revoked_at IS NULL)
+  AND  EXISTS (SELECT 1 FROM core.user_organisation uo
+               JOIN core.role r ON r.id = uo.role_id
+               WHERE uo.user_id = core.app_user.id
+                 AND (r.can_manage_org OR r.can_manage_users
+                      OR r.can_approve_invoices OR r.can_void_invoices
+                      OR r.can_file_gst OR r.can_manage_banking
+                      OR r.can_export_data));
+COMMENT ON COLUMN core.app_user.mfa_enrolment_deadline
+    IS 'P150/H-01: the privileged-class MFA enrolment deadline (the 14-day grandfather stamp — written at the bootstrap grant and by the v1.2.39 seed; consulted ONLY by the factor-less privileged path of the step-up gate)';
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.39 (2026-12-09) — the P150 privileged-seam MFA enforcement
+-- rung (COLUMN-ONLY, the census UNCHANGED at 39/129/34): audit 2's
+-- H-01 — the factor-less privileged role-holder no longer passes the
+-- sensitive seams silently. core.app_user.mfa_enrolment_deadline
+-- (the 14-day grandfather, seeded for existing factor-less privileged
+-- members by the rung itself); the gate's factor-less path gains the
+-- privileged check; the typed mfa_enrolment_required 403 (the
+-- enrolment remedy in details); the org-creation bootstrap stamps the
+-- creator. The gates: tests/core/test_mfa_enrolment_gate_p150.py.
 
 -- v1.2.38 (2026-12-09) — the P149 payment + sid-bound step-up rung
 -- (COLUMN-ONLY, the census UNCHANGED at 39/129/34). Leg A — the

@@ -1,0 +1,198 @@
+"""P150 / Leg A — the privileged-seam MFA enforcement (audit 2's H-01,
+the register's #1: "the single largest residual authentication risk").
+
+The residual (confirmed at source at ``1108fe55``): the P139 escalation
+seam already refuses a factor-less member escalated into the
+privileged class (the typed ``privileged_mfa_required``), and the seven
+CONTROL flags + ``Role.is_privileged`` exist — but the factor-less
+actor who ALREADY holds a privileged role (the org-creation bootstrap
+Owner — the Owner role carries every flag — or a grandfathered
+pre-P139 membership) passes every sensitive seam silently
+(``require_step_up``'s factor-less early return). A phished password
+yields fraudulent filing and payments with no further challenge.
+
+The fix (the audit's own shape, on the P149 sid plumbing):
+``core.app_user.mfa_enrolment_deadline`` — the 14-day grandfather
+stamp; the gate's factor-less path gains the privileged check: a
+privileged factor-less actor past the deadline (or without one) gets
+the typed ``MfaEnrolmentRequired`` refusal whose details carry the
+enrolment remedy; within the window the actor passes (the countdown);
+the unprivileged creation tier stays silent (the zero-regression
+contract).
+"""
+
+import re
+import uuid
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+from django.utils import timezone
+
+from apps.core.models import AppUser, Organisation, Role, UserOrganisation
+from apps.core.services import mfa_service
+from common.exceptions import MfaEnrolmentRequired
+
+pytestmark = pytest.mark.django_db
+
+
+def _user(email: str) -> AppUser:
+    user = AppUser.objects.create(
+        id=uuid.uuid4(), email=email, full_name=f"P150 {email}", is_active=True
+    )
+    user.set_password("testpassword123")
+    user.save()
+    return user
+
+
+def _privileged_role(org: Organisation, name: str = "Owner") -> Role:
+    return Role.objects.create(
+        org=org,
+        name=name,
+        can_manage_org=True,
+        can_manage_users=True,
+        can_approve_invoices=True,
+        can_void_invoices=True,
+        can_manage_banking=True,
+        can_file_gst=True,
+        can_export_data=True,
+    )
+
+
+def _unprivileged_role(org: Organisation) -> Role:
+    return Role.objects.create(
+        org=org,
+        name="Bookkeeper",
+        can_create_invoices=True,
+        can_create_journals=True,
+        can_view_reports=True,
+    )
+
+
+def _member(user: AppUser, role: Role) -> UserOrganisation:
+    return UserOrganisation.objects.create(
+        user=user, org=role.org, role=role, is_default=True, accepted_at=timezone.now()
+    )
+
+
+def _org(name: str) -> Organisation:
+    """A bare org — the role container (no GST registration: the
+    fixture needs no gst_reg_number/date pair for the DB CHECK)."""
+    return Organisation.objects.create(name=name, uen=f"UEN-{name[:8]}")
+
+
+class TestTheEnrolmentGateP150:
+    def test_the_factorless_privileged_actor_is_refused(self):
+        """THE fix: a privileged role-holder with no second factor is
+        refused at the sensitive seam with the typed
+        ``mfa_enrolment_required`` (the audit's own code name) — no
+        more single-factor filing/payments for the control class."""
+        user = _user("privileged-nofactor@p150.test")
+        _member(user, _privileged_role(_org("h01-refuse")))
+        with pytest.raises(MfaEnrolmentRequired):
+            mfa_service.require_step_up(user.id, scope="filing")
+
+    def test_the_grandfather_window_passes(self):
+        """The 14-day enrolment window: the grandfathered privileged
+        actor passes while the deadline is in the future (the
+        countdown — the enrolment demand comes at expiry)."""
+        user = _user("privileged-grace@p150.test")
+        _member(user, _privileged_role(_org("h01-grace")))
+        AppUser.objects.filter(pk=user.pk).update(
+            mfa_enrolment_deadline=timezone.now() + timedelta(days=7)
+        )
+        mfa_service.require_step_up(user.id, scope="filing")  # silent in-window
+
+    def test_the_unprivileged_factorless_actor_stays_silent(self):
+        """The zero-regression contract: the creation tier (invoices /
+        journals / reports — NOT the control class) is never forced
+        into MFA; the audit's own scoping."""
+        user = _user("bookkeeper-nofactor@p150.test")
+        _member(user, _unprivileged_role(_org("h01-quiet")))
+        mfa_service.require_step_up(user.id, scope="filing")  # silent
+
+    def test_the_elapsed_deadline_refuses(self):
+        """Past the 14-day window the grandfather ends — the refusal
+        (the enrolment demand) replaces the silent pass."""
+        user = _user("privileged-elapsed@p150.test")
+        _member(user, _privileged_role(_org("h01-elapsed")))
+        AppUser.objects.filter(pk=user.pk).update(
+            mfa_enrolment_deadline=timezone.now() - timedelta(days=1)
+        )
+        with pytest.raises(MfaEnrolmentRequired):
+            mfa_service.require_step_up(user.id, scope="payments")
+
+    def test_the_refusal_carries_the_remedy(self):
+        """The typed envelope IS the disclosure: the details carry the
+        scope + the remaining window (when one exists) — the client
+        renders the enrolment prompt straight from them."""
+        user = _user("privileged-details@p150.test")
+        _member(user, _privileged_role(_org("h01-details")))
+        AppUser.objects.filter(pk=user.pk).update(
+            mfa_enrolment_deadline=timezone.now() - timedelta(days=1)
+        )
+        with pytest.raises(MfaEnrolmentRequired) as excinfo:
+            mfa_service.require_step_up(user.id, scope="role_grants")
+        # the refusal IS the disclosure: the scope + the enrolment
+        # remedy ride details (the client renders the prompt from them)
+        assert excinfo.value.details["scope"] == "role_grants"
+        assert excinfo.value.details["enrolment"] == "/api/v1/auth/mfa/enroll/"
+
+    def test_the_factor_holding_privileged_actor_rides_the_sid_window(self):
+        """The P149 semantics are UNCHANGED for the enrolled actor:
+        the stamp + the sid must match (a privileged user with a
+        factor never sees the enrolment gate)."""
+        from apps.core.models import TotpDevice
+
+        user = _user("privileged-factor@p150.test")
+        _member(user, _privileged_role(_org("h01-factor")))
+        TotpDevice.objects.create(
+            user=user, secret="seed", confirmed_at=timezone.now()
+        )
+        AppUser.objects.filter(pk=user.pk).update(
+            mfa_step_up_at=timezone.now(), mfa_step_up_sid="sid-a"
+        )
+        mfa_service.require_step_up(user.id, scope="filing", sid="sid-a")
+        from common.exceptions import MfaStepUpRequired
+
+        with pytest.raises(MfaStepUpRequired):
+            mfa_service.require_step_up(user.id, scope="filing", sid="sid-b")
+
+
+class TestTheBootstrapSeedingP150:
+    def test_the_org_creation_stamps_the_deadline(self):
+        """The org-creation bootstrap: the brand-new Owner (factor-less
+        by construction — a brand-new user cannot have a second factor
+        yet) gets the 14-day enrolment window stamped at grant time."""
+        from apps.core.services.organisation_service import create_organisation
+
+        user = _user("bootstrap-owner@p150.test")
+        create_organisation(user=user, name="Bootstrap Org")
+        user.refresh_from_db()
+        assert user.mfa_enrolment_deadline is not None, (
+            "the bootstrap stamps the enrolment deadline"
+        )
+        remaining = user.mfa_enrolment_deadline - timezone.now()
+        assert timedelta(days=13) < remaining <= timedelta(days=14)
+
+
+class TestTheRungSourceGatesP150:
+    def test_the_model_carries_the_deadline_column(self):
+        model = (Path("apps/core/models/app_user.py")).read_text(encoding="utf-8")
+        assert "mfa_enrolment_deadline" in model, "the model column"
+
+    def test_the_gate_asks_the_privileged_class(self):
+        svc = (Path("apps/core/services/mfa_service.py")).read_text(encoding="utf-8")
+        gate = re.search(
+            r"def require_step_up.*?(?=\ndef |\Z)", svc, re.S
+        ).group(0)
+        assert "privileged" in gate, "the gate's factor-less path checks the class"
+        helper = re.search(
+            r"def _gate_privileged_enrolment.*?(?=\ndef |\Z)", svc, re.S
+        ).group(0)
+        assert "MfaEnrolmentRequired" in helper, "the typed refusal"
+
+    def test_the_schema_rung_carries_the_column(self):
+        sql = (Path("database_schema.sql")).read_text(encoding="utf-8")
+        assert "mfa_enrolment_deadline" in sql, "the v1.2.39 column"
+        assert "Version:    1.2.39" in sql, "the header bump"

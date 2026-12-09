@@ -157,6 +157,24 @@ class AppUser(AbstractBaseUser, BaseModel):
         ),
     )
 
+    # P150/H-01 (v1.2.39): the enrolment deadline — the 14-day
+    # grandfather for a factor-less PRIVILEGED role-holder (the
+    # org-creation bootstrap Owner + the pre-P139 memberships). Within
+    # the window the sensitive seams pass (the countdown); past it the
+    # typed MfaEnrolmentRequired refusal. NULL + no factor + no
+    # privileged role = the opt-in contract unchanged; NULL + no
+    # factor + privileged = the refusal (no window ever granted).
+    mfa_enrolment_deadline = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_column="mfa_enrolment_deadline",
+        help_text=(
+            "the privileged-class MFA enrolment deadline (the 14-day "
+            "grandfather; NULL = no window — the enrolled and the "
+            "unprivileged never consult it)"
+        ),
+    )
+
     objects = AppUserManager()
 
     USERNAME_FIELD = "email"

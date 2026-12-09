@@ -42,11 +42,16 @@ MANAGER = {  # can_manage_org — the governance read gate
 
 
 def _user(email: str) -> AppUser:
+    from datetime import timedelta
+
+    from django.utils import timezone as dj_tz
+
     user = AppUser.objects.create(
         id=uuid.uuid4(),
         email=email,
         full_name=f"P132x {email}",
         is_active=True,
+        mfa_enrolment_deadline=dj_tz.now() + timedelta(days=14),
     )
     user.set_password("testpassword123")
     user.save()

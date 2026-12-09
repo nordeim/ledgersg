@@ -106,7 +106,7 @@ def _flag(user) -> None:
 class TestTheRung:
     def test_the_schema_carries_the_column_and_the_version(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "Version:    1.2.38" in text, (
+        assert "Version:    1.2.39" in text, (
             "the header must carry the latest rung (v1.2.36 — the P147 rung)"
         )
         assert "ADD COLUMN IF NOT EXISTS password_reset_required_at TIMESTAMPTZ" in text, (

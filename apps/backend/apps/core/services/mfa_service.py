@@ -525,6 +525,56 @@ def actor_sid(request: object) -> str | None:
     return sid if isinstance(sid, str) else None
 
 
+def _holds_privileged_role(user_id: uuid.UUID) -> bool:
+    """P150/H-01: the actor's accepted memberships against the seven
+    CONTROL flags (Role.is_privileged's own set — the approvers/
+    admins doctrine). Any org: the second factor is per-user, not
+    per-org."""
+    from django.db.models import Q
+
+    from apps.core.models import Role, UserOrganisation
+
+    privileged_q = (
+        Q(can_manage_org=True)
+        | Q(can_manage_users=True)
+        | Q(can_approve_invoices=True)
+        | Q(can_void_invoices=True)
+        | Q(can_file_gst=True)
+        | Q(can_manage_banking=True)
+        | Q(can_export_data=True)
+    )
+    return UserOrganisation.objects.filter(
+        user_id=user_id,
+        accepted_at__isnull=False,
+        role__in=Role.objects.filter(privileged_q),
+    ).exists()
+
+
+def _gate_privileged_enrolment(user_id: uuid.UUID, scope: str) -> None:
+    """The factor-less PRIVILEGED path of the seam gate: within the
+    14-day enrolment window the seam passes (the countdown); past it
+    — or without one — the typed refusal (the audit's own code name)
+    whose details carry the remedy. Returns None on pass."""
+    from common.exceptions import MfaEnrolmentRequired
+
+    if not _holds_privileged_role(user_id):
+        # the unprivileged creation tier: the opt-in contract
+        return
+    deadline = (
+        AppUser.objects.filter(pk=user_id)
+        .values_list("mfa_enrolment_deadline", flat=True)
+        .first()
+    )
+    now = timezone.now()
+    if deadline is not None and deadline > now:
+        # the grandfather window: the countdown continues
+        return
+    details: dict[str, object] = {"scope": scope, "enrolment": "/api/v1/auth/mfa/enroll/"}
+    if deadline is not None:
+        details["deadline"] = deadline.isoformat()
+    raise MfaEnrolmentRequired(details=details)
+
+
 def require_step_up(user_id: uuid.UUID, scope: str, sid: str | None = None) -> None:
     """The seam gate: an actor holding ANY confirmed second factor (a
     confirmed TOTP device or a live passkey — the P139 extension) needs
@@ -565,8 +615,17 @@ def require_step_up(user_id: uuid.UUID, scope: str, sid: str | None = None) -> N
         ).exists():
             factor = "webauthn"
         else:
-            # the opt-in surface: no second factor at all, no gate
-            return
+            # P150/H-01 (audit 2's "single largest residual
+            # authentication risk"): a factor-less actor holding a
+            # PRIVILEGED role (the seven CONTROL flags — the
+            # approvers/admins doctrine; the org-creation bootstrap
+            # Owner and the pre-P139 memberships) no longer passes
+            # silently. The 14-day enrolment window (the grandfather
+            # stamp) is the countdown; past it — or never granted —
+            # the typed refusal carries the enrolment remedy. The
+            # UNPRIVILEGED creation tier keeps the opt-in contract
+            # (never forced).
+            return _gate_privileged_enrolment(user_id, scope)
 
     # the user-level pair ONLY (the sid-bound window); the P137
     # device-row stamp retired from the gate at P149/Leg B

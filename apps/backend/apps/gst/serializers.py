@@ -197,6 +197,7 @@ class GSTReturnListSerializer(serializers.ModelSerializer):
             "period_end",
             "filing_due_date",
             "status",
+            "paid_at",
             "days_until_due",
             "net_gst",
         ]

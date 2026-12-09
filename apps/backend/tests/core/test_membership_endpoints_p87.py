@@ -84,11 +84,16 @@ def _client(user):
 
 
 def _user(email: str) -> AppUser:
+    from datetime import timedelta
+
+    from django.utils import timezone as dj_tz
+
     return AppUser.objects.create(
         id=uuid.uuid4(),
         email=email,
         full_name="P87 API User",
         is_active=True,
+        mfa_enrolment_deadline=dj_tz.now() + timedelta(days=14),
     )
 
 

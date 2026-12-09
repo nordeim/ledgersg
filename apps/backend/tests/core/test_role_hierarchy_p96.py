@@ -49,11 +49,20 @@ def _admin_role(org) -> Role:
 
 
 def _member_and_membership(org, role: Role, email: str):
+    # P150/H-01: the standing grandfather stamp — this file's members
+    # ride privileged roles at the role-grant seam; the hierarchy
+    # doctrine under test is not the enrolment one (the dedicated
+    # test_mfa_enrolment_gate_p150.py owns that)
+    from datetime import timedelta
+
+    from django.utils import timezone as dj_tz
+
     user = AppUser.objects.create(
         id=uuid.uuid4(),
         email=email,
         full_name=f"User {email}",
         is_active=True,
+        mfa_enrolment_deadline=dj_tz.now() + timedelta(days=14),
     )
     membership = UserOrganisation.objects.create(
         user=user,

@@ -621,6 +621,9 @@ export const endpoints = {
     returnReview: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/review/`,
     returnAmend: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/amend/`,
     returnDeadlines: `/api/v1/${orgId}/gst/returns/deadlines/`,
+    // P150/Leg B: the P149 payment rung — the settlement evidence on
+    // the FILED statutory record (one-shot).
+    returnPay: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/pay/`,
   }),
 
   // Reports (org-scoped) — P8: financial statements (P&L / balance sheet /
