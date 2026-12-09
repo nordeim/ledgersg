@@ -253,8 +253,9 @@ class TestSchemaFreshBootOrderingP110:
         # P142 in-step: v1.2.34 -> v1.2.35 (the passkey passwordless login
         # CONSTRAINT-ONLY rung — the kind CHECK admits 'passwordless';
         # the census UNCHANGED at 39/129).
-        assert "Version:    1.2.41" in text, "the header must carry v1.2.35"
-        assert "v1.2.41 (2026-12-09)" in text, (
+        # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
+        assert "Version:    1.2.42" in text, "the header must carry v1.2.35"
+        assert "v1.2.42 (2026-12-09)" in text, (
             "the changelog must carry the P142 row"
         )
         assert "v1.2.34 (2026-12-09)" in text, (

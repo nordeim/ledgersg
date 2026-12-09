@@ -150,6 +150,23 @@ class GSTReturn(TenantModel):
     de_minimis_satisfied = models.BooleanField(
         default=False, db_column="de_minimis_satisfied"
     )
+    # P156 (v1.2.42, audit 1's M-09): the partial-exemption completion —
+    # the regulation-33 numerator split (para 7.1(d)(i)), the Regulation
+    # 35 Test flag (para 6.2), and the reg 29(3) incidental-exempt
+    # declaration (the DENOMINATOR deduction, the formula's N2/N3).
+    # Box 3 keeps EVERY exempt supply (the F5 box rule); these are the
+    # stored workings the disclosure and the longer-period adjustment
+    # read (paras 8.9-8.10).
+    exempt_reg33_supplies = models.DecimalField(
+        max_digits=19, decimal_places=4, default=0, db_column="exempt_reg33_supplies"
+    )
+    exempt_incidental_supplies = models.DecimalField(
+        max_digits=19, decimal_places=4, default=0,
+        db_column="exempt_incidental_supplies",
+    )
+    reg35_test_satisfied = models.BooleanField(
+        default=False, db_column="reg35_test_satisfied"
+    )
 
     # Status & Workflow
     status = models.CharField(

@@ -256,6 +256,7 @@ class GSTCalculationService:
                 tc.is_claimable,
                 tc.is_reverse_charge,
                 tc.is_residual_input_tax,
+                tc.is_reg33_exempt,
                 CASE WHEN d.document_type::text LIKE 'PURCHASE%%'
                      THEN 'PURCHASE' ELSE 'SALES' END AS side,
                 CASE WHEN d.document_type::text LIKE '%%CREDIT_NOTE' THEN -1 ELSE 1 END AS sign,
@@ -273,7 +274,7 @@ class GSTCalculationService:
                 AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
                 AND d.document_type IN ({placeholders})
                 AND COALESCE(dl.is_bcrs_deposit, FALSE) = FALSE
-            GROUP BY 1, 2, 3, 4, 5, 6, 7, 8
+            GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9
         """
 
         with connection.cursor() as cursor:
@@ -296,6 +297,14 @@ class GSTCalculationService:
             # apportions (a residual code is is_claimable = FALSE, so
             # raw Box 7 never includes it — the fail-closed posture)
             "residual_input_tax": Decimal("0.00"),
+            # P156 (v1.2.42, audit 1's M-09): the regulation-33 portion
+            # of the exempt supplies — the ES33/ESN33 catalogue split
+            # (P123) the standard method's numerator consumes when the
+            # Regulation 35 Test passes (IRAS Partial Exemption guide
+            # (9th ed.), paras 4.1-4.2 + 7.1(d)(i)). Box 3 keeps EVERY
+            # exempt supply (the F5 box rule); this figure rides its own
+            # column.
+            "exempt_reg33": Decimal("0.00"),
             # P120 (audit 2 H-02): the FX-fallback disclosure — the
             # count of contributing rows whose base amount is missing
             # while the line amount is non-zero (the rows the
@@ -311,6 +320,7 @@ class GSTCalculationService:
             is_claimable,
             is_reverse_charge,
             is_residual,
+            is_reg33,
             side,
             sign,
             amount,
@@ -326,6 +336,11 @@ class GSTCalculationService:
                 if supply_box in (1, 2, 3):
                     boxes[f"box{supply_box}"] += amount
                     boxes["box13"] += amount
+                    # P156 (audit 1's M-09): the reg-33 portion of the
+                    # exempt supplies (the ES33 lines) — the sign column
+                    # nets credit notes identically to Box 3.
+                    if supply_box == 3 and is_reg33:
+                        boxes["exempt_reg33"] += amount
                 # Output tax feeds Box 6 via the tax-box mapping
                 if tax_box == 6:
                     boxes["box6"] += gst_amount

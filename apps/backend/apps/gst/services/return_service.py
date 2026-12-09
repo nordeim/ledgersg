@@ -16,6 +16,7 @@ import logging
 from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from django.db import transaction
@@ -418,12 +419,48 @@ class GSTReturnService:
                 + (gst_return.box2_zero_rated_supplies or Decimal("0"))
             )
             exempt = gst_return.box3_exempt_supplies or Decimal("0")
+            # P156 (v1.2.42, audit 1's M-09): the COMPLETED standard
+            # method — the Regulation 35 Test (IRAS e-Tax Guide "GST:
+            # Partial Exemption and Input Tax Recovery" (9th ed.),
+            # para 6.2: the NON-reg-33 exempt supplies do not exceed
+            # 5% of the period's taxable + exempt total, the fn-4 basis
+            # = the P145 N1-excluded taxable) selects the formula
+            # branch (para 7.1(d)(i)/(ii)):
+            #   satisfied → numerator = taxable + regulation 33 exempt
+            #               (paras 4.1-4.2: reg-33 input tax is treated
+            #               as incurred in the making of TAXABLE
+            #               supplies — the reg-33 value rides the
+            #               numerator; note N2 keeps it in the
+            #               denominator too)
+            #   failed    → numerator = taxable alone
+            # and the operator's reg 29(3) incidental-exempt declaration
+            # leaves the DENOMINATOR in BOTH branches (the formula's
+            # N2/N3) — never the numerator. compute_apportionment's own
+            # contract is UNCHANGED (the whole-percent half-up + the
+            # fail-closed total<=0 rule); only the basis construction
+            # moves.
+            exempt_reg33 = Decimal(boxes.get("exempt_reg33", "0.00"))
+            exempt_non_reg33 = exempt - exempt_reg33
+            incidental = gst_return.exempt_incidental_supplies or Decimal("0")
+            reg35_basis = taxable + exempt
+            reg35_satisfied = (
+                reg35_basis > 0
+                and exempt_non_reg33 <= Decimal("0.05") * reg35_basis
+            )
+            if reg35_satisfied:
+                numerator_basis = taxable + exempt_reg33
+                exempt_basis = exempt - incidental - exempt_reg33
+            else:
+                numerator_basis = taxable
+                exempt_basis = exempt - incidental
             rate, apportioned = GSTCalculationService.compute_apportionment(
-                taxable=taxable, exempt=exempt, residual=residual
+                taxable=numerator_basis, exempt=exempt_basis, residual=residual
             )
             gst_return.residual_input_tax = residual
             gst_return.apportionment_rate = rate
             gst_return.apportioned_input_tax = apportioned
+            gst_return.exempt_reg33_supplies = exempt_reg33
+            gst_return.reg35_test_satisfied = reg35_satisfied
             # P120 (audit 2 H-02): the FX-fallback disclosure — the
             # count persists on the row (the serializer surfaces it)
             # and a non-zero count WARNs: the period's SGD figures ride
@@ -465,6 +502,75 @@ class GSTReturnService:
             gst_return.computed_at = timezone.now()
             gst_return.save()
 
+        return gst_return
+
+    @staticmethod
+    def declare_incidental_exempt(
+        *,
+        org_id: UUID,
+        return_id: UUID,
+        value: Decimal,
+        reason: str,
+        actor_id: UUID | None = None,
+    ) -> GSTReturn:
+        """P156/Leg A (audit 1's M-09 (c)) — the reg 29(3)
+        incidental-exempt declaration (schema rung v1.2.42).
+
+        IRAS e-Tax Guide "GST: Partial Exemption and Input Tax
+        Recovery" (9th ed.), para 9: the operator SELF-ASSESSES the
+        conditions (para 9.1: a predominantly-taxable business; not a
+        separate business — ≤ 4 occurrences of the same nature over
+        a longer period, minimal resources; para 9.3: no Comptroller
+        approval needed within the conditions) and the declared
+        value leaves the apportionment DENOMINATOR (the formula's
+        N2/N3 — never the numerator; note N2: regulation 33 exempt
+        supplies are NOT deductible, so the bound is the period's
+        NON-reg-33 exempt pool).
+
+        The declaration is an operator determination the app can
+        never invent: value 0 clears, a value above the pool refuses
+        with the typed ``incidental_exceeds_exempt``, the FILED/
+        AMENDED statutory record refuses with
+        ``return_filed_immutable``. The reason (>= 10 chars, the
+        override-reason convention) rides the row's notes (the P111
+        F7-request note pattern) and the DB trigger
+        ``trg_audit_gst_return`` lands the evidence row on the
+        column's UPDATE. A declared value requires the recompute
+        (generate_f5's force path) to move the ratio — the response's
+        own message says so.
+        """
+        gst_return = GSTReturn.objects.filter(org_id=org_id, id=return_id).first()
+        if gst_return is None:
+            raise ResourceNotFound(f"GST return {return_id} not found.")
+        if gst_return.status in ("FILED", "AMENDED"):
+            raise ValidationError(
+                f"Cannot declare on the '{gst_return.status}' return — the "
+                "filed return is the statutory record and is immutable. "
+                "The reg 29(3) declaration must precede the filing.",
+                code="return_filed_immutable",
+            )
+        box3 = gst_return.box3_exempt_supplies or Decimal("0")
+        reg33 = gst_return.exempt_reg33_supplies or Decimal("0")
+        pool = box3 - reg33
+        if pool <= 0 or value > pool:
+            raise ValidationError(
+                f"The declared incidental value ({value}) cannot exceed the "
+                "period's NON-regulation-33 exempt supplies "
+                f"(Box 3 {box3} − the regulation-33 figure {reg33} = "
+                f"{pool}) — the formula's N2 note: regulation 33 exempt "
+                "supplies are never deductible, and there is nothing to "
+                "deduct without exempt supplies. Declare after computing, "
+                "and never above the pool.",
+                code="incidental_exceeds_exempt",
+            )
+        gst_return.exempt_incidental_supplies = value
+        timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
+        note = (
+            f"[{timestamp}] reg 29(3) incidental-exempt declaration: "
+            f"S${value} — {reason.strip()}"
+        )
+        gst_return.notes = f"{gst_return.notes}\n{note}" if gst_return.notes else note
+        gst_return.save(update_fields=["exempt_incidental_supplies", "notes"])
         return gst_return
 
     @staticmethod
@@ -1103,6 +1209,244 @@ class GSTReturnService:
             "draft": True,
             "never_applied_automatically": True,
             "boxes": boxes,
+        }
+
+    @staticmethod
+    def propose_lpa(*, org_id: UUID, return_id: UUID) -> dict[str, Any]:
+        """P156/Leg B (audit 1's M-09 (d)+(e)) — the longer-period
+        adjustment proposal (schema rung v1.2.42).
+
+        IRAS e-Tax Guide "GST: Partial Exemption and Input Tax
+        Recovery" (9th ed.), paras 8.9-8.10: "the longer period
+        adjustment requires you to determine how much input tax is
+        claimable in the longer period by using the same input tax
+        apportionment method as explained in paragraph 7" and "the
+        difference in the amount computed for the longer period and
+        the amount already claimed in each prescribed accounting
+        period in that longer period (whether an over-claim or
+        under-claim) should be adjusted for accordingly in Box 7 … of
+        the first GST F5 return after the longer period". The longer
+        period for the calendar-quarter cycle is the tax year
+        1 Apr – 31 Mar (para 8.4 row 1), so the proposal rides the
+        Apr-Jun return — the first F5 after the year ends (Appendix
+        3's own worked example lands its $842.79 over-claim in the
+        return ending 30 Jun).
+
+        The P153 F7-proposal doctrine is UNCHANGED: this is a PURE
+        READ — nothing is written; the annual figures recompute from
+        the stored quarterly workings (the statutory record: each
+        period's N1-excluded taxable — the P145 derivation from the
+        stored boxes — its exempt + reg-33 split, the declared
+        incidental value, the residual pool, and the provisional
+        claim). The annual Regulation 35 Test re-runs per para 6.3;
+        the De Minimis gets its second determination per paras 8.7-8.8
+        (the four-row table). The operator applies the adjustment
+        through the box-override path with the P108 REVIEWED gate —
+        never automatically.
+        """
+        gst_return = GSTReturn.objects.filter(org_id=org_id, id=return_id).first()
+        if gst_return is None:
+            raise ResourceNotFound(f"GST return {return_id} not found.")
+        span = (gst_return.period_end - gst_return.period_start).days + 1
+        if gst_return.return_type != "F5" or gst_return.period_start.day != 1 or not (
+            89 <= span <= 92
+        ):
+            raise ValidationError(
+                "The longer-period adjustment proposal is for a QUARTERLY F5 "
+                "return (a prescribed accounting period) — monthly or "
+                "annual periods are not the LPA surface.",
+                code="lpa_not_quarterly",
+            )
+        if gst_return.period_start.month != 4:
+            raise ValidationError(
+                "The longer-period adjustment rides the FIRST return after "
+                "the tax year (the Apr-Jun quarter for the calendar-quarter "
+                "cycle — the longer period is the tax year 1 Apr – 31 Mar, "
+                "IRAS guide para 8.4 row 1 + Appendix 3). This return is not "
+                "it.",
+                code="lpa_not_first_period",
+            )
+
+        year_end = gst_return.period_start - timedelta(days=1)
+        year_start = year_end.replace(year=year_end.year - 1) + timedelta(days=1)
+        quarters = list(
+            GSTReturn.objects.filter(
+                org_id=org_id,
+                return_type="F5",
+                period_start__gte=year_start,
+                period_end__lte=year_end,
+                status__in=("COMPUTED", "REVIEWED", "FILED", "AMENDED"),
+            ).order_by("period_start")
+        )
+        if not quarters:
+            raise ValidationError(
+                f"No computed F5 exists in the longer period "
+                f"{year_start} to {year_end} — the adjustment proposal "
+                "needs the year's provisional claims it recomputes.",
+                code="lpa_no_prior_period",
+            )
+
+        two_dp = Decimal("0.01")
+        zero = Decimal("0")
+        q_rows: list[dict[str, Any]] = []
+        quarterly_dm: list[bool] = []
+        a_taxable = a_exempt = a_reg33 = a_incidental = a_residual = a_claimed = zero
+        for q in quarters:
+            q_taxable = (
+                (q.box1_std_rated_supplies or zero)
+                - (q.box14_reverse_charge_supplies or zero)
+                - (
+                    (q.box15_electronic_marketplace or zero)
+                    + (q.box16_lvg_marketplace or zero)
+                )
+                + (q.box2_zero_rated_supplies or zero)
+            )
+            q_exempt = q.box3_exempt_supplies or zero
+            q_reg33 = q.exempt_reg33_supplies or zero
+            q_incidental = q.exempt_incidental_supplies or zero
+            q_residual = q.residual_input_tax or zero
+            q_claimed = q.apportioned_input_tax or zero
+            a_taxable += q_taxable
+            a_exempt += q_exempt
+            a_reg33 += q_reg33
+            a_incidental += q_incidental
+            a_residual += q_residual
+            a_claimed += q_claimed
+            q_rows.append(
+                {
+                    "period": (
+                        f"{q.period_start.isoformat()}..{q.period_end.isoformat()}"
+                    ),
+                    "status": q.status,
+                    "taxable_n1": str(q_taxable.quantize(two_dp)),
+                    "exempt": str(q_exempt.quantize(two_dp)),
+                    "exempt_reg33": str(q_reg33.quantize(two_dp)),
+                    "exempt_incidental": str(q_incidental.quantize(two_dp)),
+                    "residual": str(q_residual.quantize(two_dp)),
+                    "claimed": str(q_claimed.quantize(two_dp)),
+                }
+            )
+            quarterly_dm.append(bool(q.de_minimis_satisfied))
+
+        # the annual Regulation 35 Test (para 6.3) + the 7.1(d) branch
+        annual_non_reg33 = a_exempt - a_reg33
+        annual_basis = a_taxable + a_exempt
+        reg35_satisfied = (
+            annual_basis > 0 and annual_non_reg33 <= Decimal("0.05") * annual_basis
+        )
+        if reg35_satisfied:
+            annual_numerator = a_taxable + a_reg33
+            annual_exempt_basis = a_exempt - a_incidental - a_reg33
+        else:
+            annual_numerator = a_taxable
+            annual_exempt_basis = a_exempt - a_incidental
+        annual_rate, annual_recoverable = GSTCalculationService.compute_apportionment(
+            taxable=annual_numerator, exempt=annual_exempt_basis, residual=a_residual
+        )
+
+        # the adjustment (para 8.10): claimed − recoverable (positive =
+        # over-claim → deduct; negative = under-claim → add)
+        delta = a_claimed - annual_recoverable
+        if delta > zero:
+            direction, amount = "over", delta
+        elif delta < zero:
+            direction, amount = "under", -delta
+        else:
+            direction, amount = "none", zero
+        if direction == "over":
+            remedy = (
+                f"An over-claim of S${amount.quantize(two_dp)} — deduct it from "
+                "Box 7 of THIS return (the first F5 after the longer "
+                "period) via the box-override path with a reason (the "
+                "P108 REVIEWED gate), quoting this proposal."
+            )
+        elif direction == "under":
+            remedy = (
+                f"An under-claim of S${amount.quantize(two_dp)} — add it to "
+                "Box 7 of THIS return (the first F5 after the longer "
+                "period) via the box-override path with a reason (the "
+                "P108 REVIEWED gate), quoting this proposal."
+            )
+        else:
+            remedy = (
+                "No adjustment required — the year's provisional claims "
+                "match the longer-period recompute."
+            )
+
+        # the De Minimis second determination (paras 8.7-8.8, the
+        # four-row table) — DISCLOSURE ONLY (the override path is the
+        # remedy, the same reg-28 doctrine)
+        annual_dm = GSTCalculationService.compute_de_minimis(
+            exempt=a_exempt,
+            taxable=a_taxable,
+            period_start=year_start,
+            period_end=year_end,
+        )
+        if annual_dm:
+            if all(quarterly_dm):
+                dm_verdict = "no_adjustment"
+                dm_remedy = (
+                    "Satisfied in every period AND at the longer-period "
+                    "re-test (para 8.8, row 1) — no De Minimis adjustment."
+                )
+            else:
+                dm_verdict = "claim_back"
+                dm_remedy = (
+                    "Satisfied at the longer-period re-test after failing "
+                    "in a period (para 8.7) — claim back the exempt input "
+                    "tax not claimed previously, through the Box 7 override "
+                    "path with a reason."
+                )
+        else:
+            dm_verdict = "adjustment_required"
+            dm_remedy = (
+                "Not satisfied at the longer-period re-test (para 8.8) — "
+                "adjust for the input tax claimed previously through the "
+                "Box 7 override path with a reason."
+            )
+
+        return {
+            "return_id": str(gst_return.id),
+            "longer_period": {
+                "start": year_start.isoformat(),
+                "end": year_end.isoformat(),
+            },
+            "quarters": q_rows,
+            "annual": {
+                "taxable": str(a_taxable.quantize(two_dp)),
+                "exempt": str(a_exempt.quantize(two_dp)),
+                "exempt_reg33": str(a_reg33.quantize(two_dp)),
+                "non_reg33_exempt": str(annual_non_reg33.quantize(two_dp)),
+                "reg35_satisfied": reg35_satisfied,
+                "numerator": str(annual_numerator.quantize(two_dp)),
+                "denominator": str(
+                    (annual_numerator + annual_exempt_basis).quantize(two_dp)
+                ),
+                "rate": annual_rate,
+                "residual_total": str(a_residual.quantize(two_dp)),
+                "recoverable": str(annual_recoverable.quantize(two_dp)),
+            },
+            "claimed_total": str(a_claimed.quantize(two_dp)),
+            "adjustment": {
+                "direction": direction,
+                "amount": str(amount.quantize(two_dp)),
+                "remedy": remedy,
+            },
+            "de_minimis_second_determination": {
+                "annual_satisfied": annual_dm,
+                "quarterly_satisfied": quarterly_dm,
+                "verdict": dm_verdict,
+                "remedy": dm_remedy,
+            },
+            "provisional_note": (
+                "Every period's apportionment is only provisionally "
+                "allowed (para 8.2) — this proposal recomputes the longer "
+                "period per para 8.9 and the difference is adjusted in "
+                "Box 7 of this return, the first F5 after the longer "
+                "period (para 8.10). Nothing is written by this read."
+            ),
+            "draft": True,
+            "never_applied_automatically": True,
         }
 
     @staticmethod

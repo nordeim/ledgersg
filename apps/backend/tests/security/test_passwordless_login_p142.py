@@ -416,7 +416,8 @@ class TestTheRouteAndPosture:
         schema = (REPO_ROOT / "apps" / "backend" / "database_schema.sql").read_text(
             encoding="utf-8"
         )
-        assert "Version:    1.2.41" in schema, "the header version must read 1.2.36"
+        # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
+        assert "Version:    1.2.42" in schema, "the header version must read 1.2.36"
         assert "kind IN ('registration', 'login', 'step_up', 'passwordless')" in schema, (
             "the kind CHECK must admit the passwordless value (both the CREATE "
             "and the ladder rung)"

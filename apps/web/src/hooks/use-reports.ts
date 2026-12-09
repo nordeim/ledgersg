@@ -198,6 +198,21 @@ export interface GSTReturnDetail {
     recovery_rate: number | null;
     apportioned_input_tax: string;
     de_minimis_satisfied: boolean;
+    /**
+     * P156 (audit 1's M-09): the completed-basis disclosure — the
+     * Regulation 35 branch's own numerator/denominator, the reg-33
+     * split, the declared reg 29(3) incidental value, and para 8.2's
+     * PROVISIONAL label. Optional: pre-P156 rows (and the parity
+     * fixtures) carry the P109 six-key shape.
+     */
+    numerator_used?: string;
+    denominator_used?: string;
+    exempt_reg33_supplies?: string;
+    exempt_non_reg33_supplies?: string;
+    exempt_incidental_supplies?: string;
+    reg35_test_satisfied?: boolean;
+    provisional?: boolean;
+    reg34_caveat?: string;
   };
   computed_at: string | null;
   filed_at: string | null;

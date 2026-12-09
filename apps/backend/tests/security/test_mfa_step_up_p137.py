@@ -156,10 +156,11 @@ def _schema_live_columns(db_table: str, columns: list[str]) -> bool:
 class TestSchemaRung:
     def test_the_changelog_names_v132(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "v1.2.41 (2026-12-09)" in text, (
+        assert "v1.2.42 (2026-12-09)" in text, (
             "the newest changelog row (v1.2.36) is missing"
         )
-        assert "Version:    1.2.41" in text, "the header version is stale"
+        # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
+        assert "Version:    1.2.42" in text, "the header version is stale"
 
     def test_the_two_columns_ship_in_the_rung_section(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")

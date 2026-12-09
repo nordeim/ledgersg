@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.41                                                      ║
+-- ║   Version:    1.2.42                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -2081,7 +2081,12 @@ COMMENT ON FUNCTION journal.validate_entry_balance_on_line()
 CREATE OR REPLACE FUNCTION gst.compute_f5_return(
     p_org_id            UUID,
     p_period_start      DATE,
-    p_period_end        DATE
+    p_period_end        DATE,
+    -- P156 (v1.2.42, audit 1's M-09): the reg 29(3) incidental-exempt
+    -- declaration for the period — deducted from the DENOMINATOR
+    -- (the formula's N2/N3). The twin creates its own row, so the
+    -- operator's declaration must arrive as an input (0 = none).
+    p_incidental_exempt NUMERIC DEFAULT 0
 )
 RETURNS UUID
 LANGUAGE plpgsql
@@ -2091,6 +2096,8 @@ DECLARE
     v_box1          NUMERIC(19,4) := 0;
     v_box2          NUMERIC(19,4) := 0;
     v_box3          NUMERIC(19,4) := 0;
+    v_exempt_reg33  NUMERIC(19,4) := 0;
+    v_reg35         BOOLEAN := FALSE;
     v_box5          NUMERIC(19,4) := 0;
     v_box6          NUMERIC(19,4) := 0;
     v_box7          NUMERIC(19,4) := 0;
@@ -2110,6 +2117,7 @@ DECLARE
     v_residual      NUMERIC(19,4) := 0;
     v_taxable       NUMERIC(19,4) := 0;
     v_total         NUMERIC(19,4) := 0;
+    v_non_reg33     NUMERIC(19,4) := 0;
     v_rate          SMALLINT;
     v_apportioned   NUMERIC(19,4) := 0;
     v_months        SMALLINT := 1;
@@ -2193,6 +2201,35 @@ BEGIN
         AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
         AND d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE', 'SALES_CREDIT_NOTE')
         AND tc.f5_supply_box = 3
+        AND dl.is_bcrs_deposit = FALSE;
+
+    -- P156 (v1.2.42, audit 1's M-09): the regulation-33 portion of the
+    -- exempt supplies — the same shape as Box 3 restricted to the codes
+    -- the seed marks is_reg33_exempt (ES33; the P123 catalogue split
+    -- the compute finally consumes). Box 3 keeps EVERY exempt supply
+    -- (the F5 box rule); this figure rides its own column and the
+    -- numerator of the apportionment formula when the Regulation 35
+    -- Test passes (IRAS e-Tax Guide "GST: Partial Exemption and Input
+    -- Tax Recovery" (9th ed.), paras 4.1-4.2 + 7.1(d)(i)).
+    SELECT COALESCE(SUM(
+        CASE
+            WHEN d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE')
+                THEN COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
+            WHEN d.document_type = 'SALES_CREDIT_NOTE'
+                THEN -COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
+            ELSE 0
+        END
+    ), 0)
+    INTO v_exempt_reg33
+    FROM invoicing.document d
+    JOIN invoicing.document_line dl ON dl.document_id = d.id
+    JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
+    WHERE d.org_id = p_org_id
+        AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
+        AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
+        AND d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE', 'SALES_CREDIT_NOTE')
+        AND tc.f5_supply_box = 3
+        AND tc.is_reg33_exempt = TRUE
         AND dl.is_bcrs_deposit = FALSE;
 
     -- ═══════════════════════════════════════════
@@ -2305,8 +2342,27 @@ BEGIN
     -- Exemption and Input Tax Recovery" (6th ed.), N1 under the
     -- formula; the RC guide (2nd ed.) fn to §4.1.4 — the Python
     -- truth's own exclusion)
-    v_taxable := (v_box1 - v_rc_value) + v_box2;
-    v_total   := v_taxable + v_box3;
+    -- P156 (v1.2.42, audit 1's M-09): the completed standard method —
+    -- the Regulation 35 Test (IRAS e-Tax Guide (9th ed.), para 6.2:
+    -- the NON-reg-33 exempt supplies do not exceed 5% of the period's
+    -- taxable + exempt total, the fn-4 basis = the P145 N1-excluded
+    -- taxable) selects the formula branch (para 7.1(d)(i)/(ii)):
+    --   satisfied  → numerator = taxable + regulation 33 exempt
+    --   failed     → numerator = taxable alone
+    -- and the reg 29(3) incidental-exempt declaration leaves the
+    -- DENOMINATOR (the formula's N2/N3) in BOTH branches. The ratio
+    -- still rounds to the nearest WHOLE percent (para 7.2).
+    v_non_reg33 := v_box3 - v_exempt_reg33;
+    v_reg35 := (
+        (v_box1 - v_rc_value) + v_box2 + v_box3 > 0
+        AND v_non_reg33 <= 0.05 * ((v_box1 - v_rc_value) + v_box2 + v_box3)
+    );
+    IF v_reg35 THEN
+        v_taxable := (v_box1 - v_rc_value) + v_box2 + v_exempt_reg33;
+    ELSE
+        v_taxable := (v_box1 - v_rc_value) + v_box2;
+    END IF;
+    v_total   := (v_box1 - v_rc_value) + v_box2 + v_box3 - p_incidental_exempt;
     IF v_total > 0 THEN
         v_rate := ROUND(v_taxable / v_total * 100);
         v_apportioned := ROUND(v_residual * v_rate / 100, 2);
@@ -2440,6 +2496,9 @@ BEGIN
         apportionment_rate,
         apportioned_input_tax,
         de_minimis_satisfied,
+        exempt_reg33_supplies,
+        exempt_incidental_supplies,
+        reg35_test_satisfied,
         status,
         computed_at
     ) VALUES (
@@ -2465,6 +2524,9 @@ BEGIN
         v_rate,
         v_apportioned,
         v_de_minimis,
+        v_exempt_reg33,                          -- P156: the reg-33 split
+        p_incidental_exempt,                     -- P156: the reg 29(3) declaration
+        v_reg35,                                 -- P156: the Regulation 35 Test
         'COMPUTED',
         NOW()
     )
@@ -6997,9 +7059,80 @@ ALTER TABLE audit.event_log
         'DNC_CHECK_RECORDED'
     ));
 
+-- v1.2.42 — the P156 partial-exemption completion rung (COLUMN-ONLY:
+-- the domain census UNCHANGED at 39 objects / 129 policies / 34
+-- covered tables). Audit 1's M-09 — the standard method completes
+-- against the IRAS e-Tax Guide "GST: Partial Exemption and Input Tax
+-- Recovery" (9th ed., published 30 Jan 2026):
+-- (a) gst.tax_code.is_reg33_exempt — the P123 ES33/ESN33 catalogue
+--     split the compute finally consumes (paras 4.1-4.2 + 7.1(d)(i):
+--     reg-33 exempt supplies ride the apportionment NUMERATOR when
+--     the Regulation 35 Test passes);
+-- (b) gst."return".reg35_test_satisfied — the para 6.2 flag (the
+--     NON-reg-33 exempt value does not exceed 5% of the period's
+--     taxable + exempt total, the fn-4 N1-excluded basis);
+-- (c) gst."return".exempt_incidental_supplies — the operator's reg
+--     29(3) self-assessed incidental-exempt declaration (para 9.1's
+--     conditions, para 9.3: SELF-ASSESSED), deducted from the
+--     DENOMINATOR (the formula's N2/N3), written through the
+--     CanFileGST-gated POST /gst/returns/{id}/incidental-exempt/ with
+--     the reason >= 10 chars (the P152 DNC-record template); the DB
+--     trigger trg_audit_gst_return lands the evidence row;
+-- (d) gst."return".exempt_reg33_supplies — the stored reg-33 workings
+--     (the disclosure basis + the LPA proposal's annual aggregation
+--     input — GET /gst/returns/{id}/lpa-proposal/ computes the para
+--     8.9/8.10 longer-period adjustment on the stored rows, a PURE
+--     READ on the P153 F7-proposal template).
+-- The idempotent seed UPDATE marks the system + org ES33 rows (the
+-- P120 RS precedent); ES and ESN33 stay FALSE. The gates:
+-- tests/gst/test_partial_exemption_completion_p156.py +
+-- tests/gst/test_lpa_proposal_p156.py.
+-- FUNCTION-ONLY rider: the twin's new p_incidental_exempt parameter
+-- changes the signature, and CREATE OR REPLACE with a different
+-- signature creates an OVERLOAD (the pre-P156 3-arg body would keep
+-- winning old-arity calls) — the rung drops the stale overload
+-- (a fresh load never creates it; the DROP is the existing host's
+-- ladder step, the P110 forward-reference guard's sibling).
+DROP FUNCTION IF EXISTS gst.compute_f5_return(UUID, DATE, DATE);
+ALTER TABLE gst.tax_code
+    ADD COLUMN IF NOT EXISTS is_reg33_exempt BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE gst.tax_code SET is_reg33_exempt = TRUE WHERE code = 'ES33';
+COMMENT ON COLUMN gst.tax_code.is_reg33_exempt
+    IS 'P156/M-09: TRUE for the regulation-33 exempt codes (ES33) — supplies whose input tax is treated as incurred in the making of taxable supplies (IRAS Partial Exemption guide paras 4.1-4.2); they ride the apportionment numerator when the Regulation 35 Test passes. FALSE for ES/ESN33 (the P123 catalogue split).';
+ALTER TABLE gst."return"
+    ADD COLUMN IF NOT EXISTS exempt_reg33_supplies NUMERIC(19,4) NOT NULL DEFAULT 0;
+ALTER TABLE gst."return"
+    ADD COLUMN IF NOT EXISTS exempt_incidental_supplies NUMERIC(19,4) NOT NULL DEFAULT 0;
+ALTER TABLE gst."return"
+    ADD COLUMN IF NOT EXISTS reg35_test_satisfied BOOLEAN NOT NULL DEFAULT FALSE;
+COMMENT ON COLUMN gst."return".exempt_reg33_supplies
+    IS 'P156/M-09: the period''s regulation-33 exempt supplies (the ES33 portion of Box 3) — the stored workings basis (Box 3 keeps every exempt supply) and the longer-period adjustment''s annual aggregation input.';
+COMMENT ON COLUMN gst."return".exempt_incidental_supplies
+    IS 'P156/M-09: the operator''s reg 29(3) self-assessed incidental-exempt declaration — deducted from the apportionment DENOMINATOR (the formula''s N2/N3), never the numerator; written via POST /gst/returns/{id}/incidental-exempt/ (CanFileGST, reason >= 10 chars, <= Box 3).';
+COMMENT ON COLUMN gst."return".reg35_test_satisfied
+    IS 'P156/M-09: the Regulation 35 Test flag (IRAS guide para 6.2) — the non-reg-33 exempt value does not exceed 5% of the period''s taxable + exempt total (the fn-4 N1-excluded basis). TRUE admits the reg-33 value to the apportionment numerator (para 7.1(d)(i)).';
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.42 (2026-12-09) — the P156 partial-exemption completion rung
+-- (COLUMN-ONLY, the census UNCHANGED at 39/129/34): audit 1's M-09 —
+-- gst.tax_code.is_reg33_exempt (the P123 ES33/ESN33 split consumed:
+-- reg-33 exempt supplies ride the apportionment numerator when the
+-- Regulation 35 Test passes, IRAS guide paras 4.1-4.2 + 7.1(d)(i)) +
+-- gst."return".reg35_test_satisfied (the para 6.2 flag, the fn-4
+-- N1-excluded basis) + gst."return".exempt_incidental_supplies (the
+-- reg 29(3) self-assessed incidental declaration, deducted from the
+-- DENOMINATOR per N2/N3, CanFileGST-gated with a reason) +
+-- gst."return".exempt_reg33_supplies (the stored reg-33 workings + the
+-- LPA's annual input). The SQL twin gst.compute_f5_return mirrors the
+-- branch (the p_incidental_exempt param arrives at the twin's own
+-- call). The longer-period adjustment proposal (paras 8.9-8.10) rides
+-- the P153 F7-proposal template as a PURE READ —
+-- GET /gst/returns/{id}/lpa-proposal/. The gates:
+-- tests/gst/test_partial_exemption_completion_p156.py +
+-- tests/gst/test_lpa_proposal_p156.py.
 
 -- v1.2.41 (2026-12-09) — the P152 DNC-check evidence rung
 -- (COLUMN-ONLY, the census UNCHANGED at 39/129/34): audit 2's H-03 —

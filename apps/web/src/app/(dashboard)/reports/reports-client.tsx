@@ -1168,6 +1168,39 @@ function F5BoxesPanel({ orgId, returnId }: { orgId: string; returnId: string }) 
                   {detail.data.apportionment.total_supplies}
                 </dd>
               </div>
+              {/* P156 (audit 1's M-09): the completed standard method's
+                  own surfaces — the reg-33 split (Box 3 keeps every
+                  exempt supply; the reg-33 value rides the numerator
+                  when the Regulation 35 Test passes, IRAS guide para
+                  7.1(d)(i)) and the operator's declared reg 29(3)
+                  incidental value (the denominator deduction, N2/N3).
+                  Quiet at zero — the plain-ES period renders the P109
+                  shape unchanged. */}
+              {Number(detail.data.apportionment.exempt_reg33_supplies ?? 0) >
+                0 && (
+                <div
+                  data-testid="f5-apportionment-reg33-row"
+                  className="flex items-center justify-between gap-2"
+                >
+                  <dt>Regulation 33 exempt supplies</dt>
+                  <dd className="font-mono text-text-primary">
+                    {detail.data.apportionment.exempt_reg33_supplies}
+                  </dd>
+                </div>
+              )}
+              {Number(
+                detail.data.apportionment.exempt_incidental_supplies ?? 0
+              ) > 0 && (
+                <div
+                  data-testid="f5-apportionment-incidental-row"
+                  className="flex items-center justify-between gap-2"
+                >
+                  <dt>Declared incidental exempt (reg 29(3))</dt>
+                  <dd className="font-mono text-text-primary">
+                    {detail.data.apportionment.exempt_incidental_supplies}
+                  </dd>
+                </div>
+              )}
             </dl>
             {detail.data.apportionment.de_minimis_satisfied && (
               <p
@@ -1178,6 +1211,45 @@ function F5BoxesPanel({ orgId, returnId }: { orgId: string; returnId: string }) 
                 claimable this period; the computed Box 7 keeps the
                 apportioned figure (file the full claim via the box override
                 with workings).
+              </p>
+            )}
+            {/* P156 (audit 1's M-09): the Regulation 35 Test's verdict —
+                the chip names the branch the compute took. */}
+            {detail.data.apportionment.reg35_test_satisfied && (
+              <p
+                data-testid="f5-apportionment-reg35-chip"
+                className="mt-1.5 rounded-sm border border-info text-info px-2 py-1"
+              >
+                Regulation 35 Test satisfied (IRAS guide para 6.2) — the
+                regulation 33 exempt value rides the apportionment
+                numerator (para 7.1(d)(i)).
+              </p>
+            )}
+            {/* P156 (audit 1's M-09): para 8.2's provisional label —
+                every period's claim is only provisionally allowed until
+                the longer-period adjustment (para 8.10 — the first F5
+                after the tax year). */}
+            <p
+              data-testid="f5-apportionment-provisional-note"
+              className="mt-1.5 text-text-muted"
+            >
+              The apportioned claim is provisional (IRAS para 8.2) — the
+              longer-period adjustment recomputes it at the tax year&rsquo;s
+              end.
+            </p>
+            {/* P156/Leg B: the LPA hint — the Apr-Jun quarter (the first
+                return after the 1 Apr–31 Mar tax year) is the surface
+                the adjustment proposal reads (GET lpa-proposal, the
+                P153 F7-proposal precedent — a pure read). */}
+            {(detail.data.period_start ?? "").split("-")[1] === "04" && (
+              <p
+                data-testid="f5-apportionment-lpa-hint"
+                className="mt-1 rounded-sm border border-border px-2 py-1 text-text-secondary"
+              >
+                This is the first quarter after the tax year — the
+                longer-period adjustment proposal is available (GET
+                /gst/returns/{String(returnId)}/lpa-proposal/); adjust the
+                difference in Box 7 via the box override with a reason.
               </p>
             )}
           </div>

@@ -5,6 +5,7 @@ Serializers for TaxCode and GSTReturn models.
 """
 
 from decimal import ROUND_DOWN, Decimal
+from typing import Any
 
 from django.utils import timezone
 from rest_framework import serializers
@@ -466,29 +467,71 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
         return warnings
 
     def get_apportionment(self, obj: GSTReturn) -> dict:
-        """P109/D: the stored workings of the standard-method
-        apportionment (IRAS e-Tax Guide "GST: Partial Exemption and
-        Input Tax Recovery") — the residual input-tax pool, the basis
-        values (taxable = box1 + box2, total = box4), the WHOLE-percent
-        recovery rate (para 7.2), the apportioned claim feeding Box 7,
-        and the reg-28 flag. Instance arithmetic on the stored columns
-        only — zero extra queries. Money values quantize to the 2-dp
-        quantum (the boxes dict's own convention).
+        """P109/D + P156/M-09: the stored workings of the COMPLETED
+        standard method (IRAS e-Tax Guide "GST: Partial Exemption and
+        Input Tax Recovery", 9th ed.) — the residual input-tax pool,
+        the HONEST computed basis (``taxable_supplies`` = the N1-
+        excluded taxable of the P145 fix; ``total_supplies`` = the
+        denominator actually used, the incidental deduction applied
+        per the formula's N2/N3; ``numerator_used`` = the Regulation
+        35 branch's own numerator, the reg-33 value added when the
+        Test passes per para 7.1(d)(i)), the WHOLE-percent recovery
+        rate (para 7.2), the apportioned claim feeding Box 7, the
+        reg-28 flag, and para 8.2's PROVISIONAL label (every period's
+        claim is only provisionally allowed — the longer-period
+        adjustment lands on the first F5 after the tax year, para
+        8.10). Instance arithmetic on the stored columns only — zero
+        extra queries. Money values quantize to the 2-dp quantum (the
+        boxes dict's own convention).
         """
-        taxable = (obj.box1_std_rated_supplies or Decimal("0")) + (
-            obj.box2_zero_rated_supplies or Decimal("0")
+        zero = Decimal("0")
+        box1 = obj.box1_std_rated_supplies or zero
+        box2 = obj.box2_zero_rated_supplies or zero
+        box3 = obj.box3_exempt_supplies or zero
+        rc_value = obj.box14_reverse_charge_supplies or zero
+        marketplace_value = (obj.box15_electronic_marketplace or zero) + (
+            obj.box16_lvg_marketplace or zero
         )
+        taxable_n1 = box1 - rc_value - marketplace_value + box2
+        reg33 = obj.exempt_reg33_supplies or zero
+        incidental = obj.exempt_incidental_supplies or zero
+        if obj.reg35_test_satisfied:
+            numerator_used = taxable_n1 + reg33
+            exempt_basis = box3 - incidental - reg33
+        else:
+            numerator_used = taxable_n1
+            exempt_basis = box3 - incidental
+        denominator_used = numerator_used + exempt_basis
         return {
             "residual_input_tax": str(
-                (obj.residual_input_tax or Decimal("0")).quantize(Decimal("0.01"))
+                (obj.residual_input_tax or zero).quantize(Decimal("0.01"))
             ),
-            "taxable_supplies": str(taxable.quantize(Decimal("0.01"))),
-            "total_supplies": str(
-                (obj.box4_total_supplies or Decimal("0")).quantize(Decimal("0.01"))
+            "taxable_supplies": str(taxable_n1.quantize(Decimal("0.01"))),
+            "total_supplies": str(denominator_used.quantize(Decimal("0.01"))),
+            # P156 (audit 1's M-09): the branch's own basis — the honest
+            # disclosure the pre-P156 block never carried
+            "numerator_used": str(numerator_used.quantize(Decimal("0.01"))),
+            "denominator_used": str(denominator_used.quantize(Decimal("0.01"))),
+            "exempt_reg33_supplies": str(reg33.quantize(Decimal("0.01"))),
+            "exempt_non_reg33_supplies": str(
+                (box3 - reg33).quantize(Decimal("0.01"))
+            ),
+            "exempt_incidental_supplies": str(incidental.quantize(Decimal("0.01"))),
+            "reg35_test_satisfied": obj.reg35_test_satisfied,
+            # para 8.2: the quarterly claim is provisional until the
+            # longer-period adjustment (para 8.10 — the first F5 after
+            # the tax year)
+            "provisional": True,
+            "reg34_caveat": (
+                "The regulation-33 numerator applies only to non-regulation "
+                "34 businesses (IRAS guide para 5.1 — banks, insurers, "
+                "pawnbrokers, debt factors and the like). A regulation 34 "
+                "business overrides Box 7 through the REVIEWED box-override "
+                "path instead."
             ),
             "recovery_rate": obj.apportionment_rate,
             "apportioned_input_tax": str(
-                (obj.apportioned_input_tax or Decimal("0")).quantize(Decimal("0.01"))
+                (obj.apportioned_input_tax or zero).quantize(Decimal("0.01"))
             ),
             "de_minimis_satisfied": obj.de_minimis_satisfied,
             # P120 (audit 2 H-02): the FX-fallback disclosure — the
@@ -583,6 +626,26 @@ class GSTReturnAmendSerializer(serializers.Serializer):
     """Serializer for amending a GST return."""
 
     reason = serializers.CharField(max_length=500)
+
+
+class GSTIncidentalExemptDeclarationSerializer(
+    serializers.Serializer[dict[str, Any]]
+):
+    """P156/Leg A (audit 1's M-09 (c)) — the reg 29(3) incidental-exempt
+    declaration payload.
+
+    The value is the operator's SELF-ASSESSED exempt portion (IRAS
+    guide para 9: predominantly-taxable, not a separate business, ≤ 4
+    occurrences, minimal resources — the reason carries the facts);
+    0 clears the declaration. The service refuses a value above the
+    period's NON-reg-33 exempt pool (the formula's N2 note) and the
+    FILED/AMENDED statutory record.
+    """
+
+    value = serializers.DecimalField(
+        max_digits=19, decimal_places=4, min_value=Decimal("0")
+    )
+    reason = serializers.CharField(min_length=10, max_length=500)
 
 
 class GSTReturnPaymentSerializer(serializers.Serializer):

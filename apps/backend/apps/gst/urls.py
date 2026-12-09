@@ -14,7 +14,9 @@ from .views import (
     GSTReturnDetailView,
     GSTReturnF7ProposalView,
     GSTReturnFileView,
+    GSTReturnIncidentalExemptView,
     GSTReturnListCreateView,
+    GSTReturnLPAProposalView,
     GSTReturnPayView,
     GSTReturnRequestF7View,
     GSTReturnReviewView,
@@ -64,6 +66,20 @@ urlpatterns = [
         "returns/<uuid:return_id>/f7-proposal/",
         GSTReturnF7ProposalView.as_view(),
         name="gst-return-f7-proposal",
+    ),
+    # P156/M-09 (audit 1): the partial-exemption completion pair — the
+    # reg 29(3) incidental-exempt declaration (the DENOMINATOR
+    # deduction, the formula's N2/N3) + the longer-period adjustment
+    # proposal (the paras 8.9-8.10 recompute over the tax year)
+    path(
+        "returns/<uuid:return_id>/incidental-exempt/",
+        GSTReturnIncidentalExemptView.as_view(),
+        name="gst-return-incidental-exempt",
+    ),
+    path(
+        "returns/<uuid:return_id>/lpa-proposal/",
+        GSTReturnLPAProposalView.as_view(),
+        name="gst-return-lpa-proposal",
     ),
     # P155/M-07 (audit 2): the GST-registration turnover monitor —
     # the live status read (pure READ, the P144 doctrine) + the

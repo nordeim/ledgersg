@@ -219,7 +219,8 @@ class TestTheRungSourceGatesP151:
     def test_the_schema_rung_carries_the_column(self):
         sql = (Path("database_schema.sql")).read_text(encoding="utf-8")
         assert "filing_declaration" in sql, "the v1.2.40 column"
-        assert "Version:    1.2.41" in sql, "the header bump"
+        # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
+        assert "Version:    1.2.42" in sql, "the header bump"
         assert "-- Version:    1.2.40" not in sql.split("VERSION CHANGELOG")[0]
 
     def test_the_model_carries_the_field(self):

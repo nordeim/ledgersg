@@ -21,6 +21,7 @@ from apps.core.services import mfa_service
 from apps.gst.serializers import (
     DocumentGSTCalculationSerializer,
     GSTCalculationRequestSerializer,
+    GSTIncidentalExemptDeclarationSerializer,
     GSTReturnAmendSerializer,
     GSTReturnCreateSerializer,
     GSTReturnDetailSerializer,
@@ -550,12 +551,74 @@ class GSTReturnF7ProposalView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str, return_id: str) -> Response:
+    def get(self, request: Request, org_id: str, return_id: str) -> Response:
         from uuid import UUID
 
         return Response(GSTReturnService.propose_f7_figures(
             org_id=org_id, f7_return_id=UUID(str(return_id))
         ))
+
+
+class GSTReturnLPAProposalView(APIView):
+    """
+    GET: the longer-period adjustment proposal (P156/Leg B, audit 1's
+    M-09 (d)) — the para 8.9 recompute over the tax year's stored
+    quarterly workings + the para 8.10 Box 7 difference, as an
+    explicitly-labelled draft the operator applies through the
+    box-override path (the P108 REVIEWED gate). A PURE READ on the
+    P153 F7-proposal template: nothing is written.
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember]
+
+    @wrap_response
+    def get(self, request: Request, org_id: str, return_id: str) -> Response:
+        from uuid import UUID
+
+        return Response(GSTReturnService.propose_lpa(
+            org_id=UUID(str(org_id)), return_id=UUID(str(return_id))
+        ))
+
+
+class GSTReturnIncidentalExemptView(APIView):
+    """
+    POST: the reg 29(3) incidental-exempt declaration (P156/Leg A,
+    audit 1's M-09 (c)) — the operator's SELF-ASSESSED exempt portion
+    (IRAS guide para 9) that leaves the apportionment denominator (the
+    formula's N2/N3). CanFileGST — the GST-surface convention; the DB
+    trigger trg_audit_gst_return lands the evidence row and the reason
+    rides the row's notes. A declared value requires the recompute
+    (POST /gst/returns/{id}/generate/?force=true) to move the ratio.
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
+
+    @wrap_response
+    def post(self, request: Request, org_id: str, return_id: str) -> Response:
+        from uuid import UUID
+
+        serializer = GSTIncidentalExemptDeclarationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        gst_return = GSTReturnService.declare_incidental_exempt(
+            org_id=UUID(str(org_id)),
+            return_id=UUID(str(return_id)),
+            value=serializer.validated_data["value"],
+            reason=serializer.validated_data["reason"],
+            actor_id=request.user.id if request.user and request.user.is_authenticated else None,
+        )
+        return Response(
+            {
+                "message": (
+                    "Incidental-exempt declaration recorded — recompute the "
+                    "return (POST /gst/returns/{id}/generate/?force=true) "
+                    "so the ratio reflects the denominator deduction."
+                ),
+                "return": GSTReturnDetailSerializer(gst_return).data,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class GSTReturnAmendView(APIView):

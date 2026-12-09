@@ -1,5 +1,94 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 322 / P156 — The Partial-Exemption Completion (audit 1's M-09: the reg-33/reg-35 basis + the reg 29(3) declaration + the longer-period adjustment proposal; schema v1.2.42 — COLUMN-ONLY + a FUNCTION-ONLY rider, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the user's standing cycle (the session-321 record at
+`7e95e361` + the full deliverable batch). The sprint was INTERRUPTED
+mid-flight — the implementation, the screenshots, and the corpus bump
+were staged uncommitted when the session died — and this continuation
+resumed from the working tree: HEAD == origin confirmed, the staged
+P156 work audited file-by-file against the plan, every staged artifact
+re-validated at source (the dev DB's v1.2.42 rung columns, the census
+39/129/34 on both DBs, the 9 screenshots, the manifest), and every
+gate re-run from zero (the staged-bump trust rule: a corpus bump is a
+hypothesis until the full runs prove it — the manifest claimed
+2765/1057/86 → badge 3908 and both full runs proved it).
+
+**Leg A — the reg-33/reg-35/incidental basis (M-09 (a)(b)(c)):** the
+standard method completes against the IRAS e-Tax Guide "GST: Partial
+Exemption and Input Tax Recovery" (9th ed., fetched and read this
+sprint — the refusal-to-invent doctrine). `gst.tax_code.
+is_reg33_exempt` (the P123 ES33/ESN33 split the compute finally
+consumes) + the return columns `exempt_reg33_supplies` /
+`exempt_incidental_supplies` / `reg35_test_satisfied`: the box compute
+aggregates the reg-33 split alongside Box 3 (Box 3 keeps EVERY exempt
+supply); `generate_f5` runs the Regulation 35 Test (para 6.2, the
+fn-4 N1-excluded basis) and takes the para 7.1(d) branch — satisfied →
+the reg-33 value rides the NUMERATOR; failed → taxable alone; the
+operator's reg 29(3) SELF-ASSESSED incidental declaration leaves the
+DENOMINATOR in both branches (the formula's N2/N3). The declaration
+endpoint: `POST /gst/returns/{id}/incidental-exempt/` (CanFileGST,
+`{value, reason ≥ 10 chars}`; the typed `incidental_exceeds_exempt`
+refusal bounds the value at the NON-reg-33 pool — note N2: regulation
+33 supplies are never deductible; `value: 0` clears; the reason rides
+the row's notes and the DB trigger lands the evidence row; the
+recompute `?force=true` moves the ratio). The SQL twin mirrors the
+branch (the `p_incidental_exempt` param; the rung DROPS the stale
+3-arg overload — the CREATE-OR-REPLACE-signature trap) and the parity
+fixture gains the ES33 + declared-incidental cases. The detail's
+`apportionment` workings now disclose the HONEST computed basis
+(`numerator_used`/`denominator_used` — the never-matched box1+box2/
+box4 disclosure retired) + the split + `provisional: true` (para 8.2)
++ the reg-34 caveat.
+
+**Leg B — the longer-period adjustment proposal (M-09 (d)+(e)):** the
+P153 F7-proposal template — a PURE READ: `GET /gst/returns/{id}/
+lpa-proposal/` on the Apr-Jun quarterly F5 (the first return after the
+1 Apr–31 Mar tax year, para 8.4) recomputes the year per para 8.9 over
+the stored quarterly workings — the annual Reg-35 test, the
+whole-percent annual rate, the year's recoverable vs the claimed total
+→ the adjustment (`over`/`under`/`none`) with the para 8.10 remedy
+(Box 7 of THIS return via the box-override path, the P108 REVIEWED
+gate) + the De Minimis second determination (paras 8.7-8.8 — the
+four-row verdict, DISCLOSURE ONLY). Typed refusals:
+`lpa_not_quarterly` / `lpa_not_first_period` / `lpa_no_prior_period`.
+The headline test IS the guide's own Appendix-3 worked example (the
+86.48→86% annual rate, $39,316.39 claimed, $38,473.60 recoverable, the
+$842.79 over-claim — the statutory-example-as-fixture doctrine).
+
+**The web half:** the F5 apportionment card's reg-33 row +
+declared-incidental line + reg-35 verdict chip + para-8.2 provisional
+note + the LPA hint on the first-after-year-end return (quiet at zero
+— the plain-ES period renders the P109 shape unchanged); the hook type
+extends additively.
+
+**The live finds:** the twin-OVERLOAD trap (CREATE OR REPLACE with a
+different signature creates an OVERLOAD — the pre-P156 body keeps
+winning old-arity calls; the rung DROPs it, DEPLOYMENT §13 carries the
+host step); the N2 bound (the incidental pool is the NON-reg-33 exempt
+value); the mypy shrink attributed (701 vs 702 — the normalized-class
+diff against the base worktree proved ONE retired class, the last
+untyped `request` view in apps/gst/views.py, and ZERO new classes; the
+count may shrink, never grow); the nohup-vitest trap (backgrounded
+vitest dies silently — run it in the foreground); the staged-bump trust
+rule (re-validate, never trust); one comment-indent slip in the p107
+version re-pin cleaned before commit.
+
+**Verification:** pytest 2765 (+31: the completion suite [20] + the LPA
+suite [11]) · vitest 1057/1057 (+5 the card suite) · tsc/eslint/ruff
+0 · mypy ratchet OK — 701/823 (the verified shrink) · e2e:full 86/86
+· rls_smoke 13/13 · the corpus gate 4/4 (the manifest 2765/1057/86,
+badge 3908 — computed by Python) · mobile-nav 17/17 (verdict #115: no
+TailwindCSS v4 bug) · translate PASS · env sweep zero drift. The docs
+batch: the API guide 3.89.0 + the P156 addendum, both posters, the
+CHANGELOG 3.89.0, the DEPLOYMENT §13 ladder note (v1.2.41 → v1.2.42
+with the DROP FUNCTION step) + the §16 P156 row, the README/CLAUDE/PAD
+corpus counts, the sandbox skill's §8 counts + the §8a-quinquies P156
+lessons, session_322.md. The screenshots: the canonical 8 at 1673-1680
++ the sprint's own 1681 the completed apportionment card (the reg-33
+row, the reg-35 chip, the declared-incidental line, the provisional
+note — a real compute over the canonical substrate).
+
 ## 2026-12-09 — Session 320 / P155 — The GST-Registration Turnover Monitor + the Hard-Fail Default + the P87-Accept Gate (audit 2's M-07 + audit 1's L-06 + the register's item 8; NO schema rung)
 
 **The mandate:** the user's standing cycle (the session-319 record at

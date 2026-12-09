@@ -30,6 +30,14 @@ class TaxCode(TenantModel):
     is_residual_input_tax = models.BooleanField(
         default=False, db_column="is_residual_input_tax"
     )
+    # P156 (v1.2.42, audit 1's M-09): regulation-33 exempt codes (ES33)
+    # — their input tax is treated as incurred in the making of taxable
+    # supplies (IRAS Partial Exemption guide paras 4.1-4.2), so the
+    # exempt value rides the apportionment NUMERATOR when the
+    # Regulation 35 Test passes (para 7.1(d)(i)).
+    is_reg33_exempt = models.BooleanField(
+        default=False, db_column="is_reg33_exempt"
+    )
     # F5 box mappings
     f5_supply_box = models.SmallIntegerField(null=True, blank=True, db_column="f5_supply_box")
     f5_purchase_box = models.SmallIntegerField(null=True, blank=True, db_column="f5_purchase_box")

@@ -149,10 +149,11 @@ def _expired_challenge(user: AppUser) -> None:
 class TestSchemaRung:
     def test_the_changelog_names_v133(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "v1.2.41 (2026-12-09)" in text, (
+        assert "v1.2.42 (2026-12-09)" in text, (
             "the newest changelog row must be v1.2.35 (the P142 in-step)"
         )
-        assert "Version:    1.2.41" in text, "the header version is stale"
+        # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
+        assert "Version:    1.2.42" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")

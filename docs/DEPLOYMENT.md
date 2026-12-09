@@ -1046,7 +1046,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-09 P155): 2734 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
+# expected (post-2026-12-09 P156): 2765 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -3317,6 +3317,37 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              clearance clears; the write path is the
 #              can_manage_org-gated POST /invoicing/contacts/{id}/
 #              dnc-check/ with a P96 audit row.
+#   v1.2.41  → apply v1.2.42 (P156 — the partial-exemption completion
+#              rung [audit 1's M-09; COLUMN-ONLY + a FUNCTION-ONLY
+#              rider, the census UNCHANGED at 39 objects / 129
+#              policies / 34 covered tables]):
+#              ALTER TABLE gst.tax_code ADD COLUMN IF NOT EXISTS
+#              is_reg33_exempt BOOLEAN NOT NULL DEFAULT FALSE;
+#              ALTER TABLE gst."return" ADD COLUMN IF NOT EXISTS
+#              exempt_reg33_supplies NUMERIC(19,4) NOT NULL DEFAULT 0;
+#              ALTER TABLE gst."return" ADD COLUMN IF NOT EXISTS
+#              exempt_incidental_supplies NUMERIC(19,4) NOT NULL DEFAULT 0;
+#              ALTER TABLE gst."return" ADD COLUMN IF NOT EXISTS
+#              reg35_test_satisfied BOOLEAN NOT NULL DEFAULT FALSE;
+#              UPDATE gst.tax_code SET is_reg33_exempt = TRUE WHERE
+#              code = 'ES33' (the idempotent seed mark); then
+#              re-apply the SQL twin
+#              (gst.compute_f5_return — CREATE OR REPLACE with the
+#              new p_incidental_exempt parameter) and DROP the stale
+#              3-arg overload: DROP FUNCTION IF EXISTS
+#              gst.compute_f5_return(UUID, DATE, DATE) — a CREATE OR
+#              REPLACE with a DIFFERENT signature creates an OVERLOAD
+#              and the pre-P156 body would keep winning old-arity
+#              calls. All statements are idempotent (run once on
+#              each host's postgres database). The semantics: the
+#              reg-33 exempt value rides the apportionment NUMERATOR
+#              when the Regulation 35 Test passes (IRAS guide paras
+#              4.1-4.2 + 7.1(d)(i)); the operator's reg 29(3)
+#              self-assessed incidental declaration (CanFileGST-gated
+#              POST /gst/returns/{id}/incidental-exempt/) leaves the
+#              DENOMINATOR; the longer-period adjustment proposal
+#              (GET /gst/returns/{id}/lpa-proposal/) recomputes the
+#              tax year per paras 8.9-8.10.
 
 
 Then re-run the §7/§11 checklists; the invariant gates
@@ -3379,6 +3410,43 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      before "Step-by-step overview". P64 moved them here VERBATIM;
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in).
+
+**P156 (2026-12-09) — the partial-exemption completion:** schema rung
+**v1.2.42** (COLUMN-ONLY + a FUNCTION-ONLY rider — the domain census
+UNCHANGED at 39 objects / 129 policies / 34 covered tables; audit 1's
+M-09, the standard method completed against the IRAS e-Tax Guide
+"GST: Partial Exemption and Input Tax Recovery" (9th ed.)). The
+columns: `gst.tax_code.is_reg33_exempt` (the seed's ES33/ESN33 split
+the compute now consumes — the reg-33 exempt value rides the
+apportionment NUMERATOR when the Regulation 35 Test passes, paras
+4.1-4.2 + 7.1(d)(i)) + `gst."return".exempt_reg33_supplies` /
+`exempt_incidental_supplies` / `reg35_test_satisfied`. The compute:
+`get_f5_box_amounts` aggregates the reg-33 split alongside Box 3;
+`generate_f5` runs the Reg-35 Test (para 6.2, the fn-4 N1-excluded
+basis) and takes the para 7.1(d) branch; the operator's reg 29(3)
+SELF-ASSESSED incidental declaration (para 9) leaves the DENOMINATOR
+in both branches (N2/N3). The endpoints: `POST /api/v1/{org_id}/gst/
+returns/{id}/incidental-exempt/` (CanFileGST, `{value, reason}`,
+typed `incidental_exceeds_exempt` / `return_filed_immutable`; the
+recompute `?force=true` moves the ratio) + `GET /api/v1/{org_id}/gst/
+returns/{id}/lpa-proposal/` (any member — a PURE READ, the P153
+F7-proposal template: the paras 8.9-8.10 longer-period adjustment
+proposal over the tax year's stored quarterly workings, the De Minimis
+second determination per paras 8.7-8.8 — DISCLOSURE ONLY; typed
+`lpa_not_quarterly` / `lpa_not_first_period` / `lpa_no_prior_period`).
+The workings' honest-basis disclosure (`numerator_used` /
+`denominator_used` + the split + the para-8.2 `provisional: true`
+label + the reg-34 caveat) rides the detail's `apportionment` block.
+The web: the F5 apportionment card's reg-33 row + reg-35 chip +
+incidental line + provisional note + LPA hint. The FUNCTION-ONLY
+rider: the SQL twin `gst.compute_f5_return` gains the
+`p_incidental_exempt` parameter and the §13 ladder DROPS the stale
+3-arg overload (`DROP FUNCTION IF EXISTS gst.compute_f5_return(UUID,
+DATE, DATE)`) — a CREATE OR REPLACE with a different signature would
+create an OVERLOAD and the pre-P156 body would keep winning old-arity
+calls. The gates: `tests/gst/test_partial_exemption_completion_p156.py`
+(20) + `tests/gst/test_lpa_proposal_p156.py` (11) + the card suite
+(5). Backend 2734 → 2765 · web 1052 → 1057 · e2e 86 UNCHANGED.
 
 **P155 (2026-12-09) — the turnover monitor + the hard-fail default + the
 accept gate:** NO schema rung (v1.2.41 holds, the census UNCHANGED at

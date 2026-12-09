@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.88.0 (the P155 sprint — the GST-registration turnover monitor [audit 2's M-07] + the gst_rate_missing hard-fail [audit 1's L-06] + the P87-accept verification gate)
+> **Version**: 3.89.0 (the P156 sprint — the partial-exemption completion [audit 1's M-09]: the reg-33/reg-35 apportionment basis + the reg 29(3) incidental-exempt declaration + the longer-period adjustment proposal)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4293,6 +4293,38 @@ same class the doctrine's own suite pins
 the GET/POST read-only pair, the GET-shaped write's DB refusal,
 the POST write-completes pin, the auxiliary branches, and the
 static four-call-site source gate).
+
+## P156 Addendum — the partial-exemption completion (audit 1's M-09: the reg-33/reg-35 basis + the reg 29(3) declaration + the longer-period adjustment proposal)
+
+**The completed apportionment workings** (the GST return detail's `apportionment` block — every consumer's read): the standard method now computes the IRAS Partial Exemption guide's FULL shape, and the block discloses the basis it actually used. `reg35_test_satisfied` — the Regulation 35 Test verdict (para 6.2: the period's NON-regulation-33 exempt supplies do not exceed 5% of the taxable + exempt total, the fn-4 N1-excluded basis). When satisfied, the regulation-33 exempt value (`exempt_reg33_supplies` — the ES33-coded portion of Box 3; the P123 catalogue split the compute now consumes) rides the apportionment NUMERATOR per para 7.1(d)(i); when failed, the numerator is the taxable figure alone (para 7.1(d)(ii)). The block now carries the honest computed basis: `numerator_used` + `denominator_used` (replacing the never-matched `taxable_supplies = box1+box2` / `total_supplies = box4` disclosure — `taxable_supplies` is now the P145 N1-excluded taxable, `total_supplies` the denominator actually used), the split (`exempt_reg33_supplies`, `exempt_non_reg33_supplies`, `exempt_incidental_supplies`), `provisional: true` (para 8.2 — every period's claim is only provisionally allowed until the longer-period adjustment), and the `reg34_caveat` (the reg-33 numerator applies only to non-regulation-34 businesses — banks, insurers, pawnbrokers override Box 7 through the REVIEWED path instead). `compute_apportionment`'s own contract is UNCHANGED (the whole-percent half-up + the fail-closed `total <= 0` rule).
+
+**The reg 29(3) incidental-exempt declaration** — `POST /api/v1/{org_id}/gst/returns/{return_id}/incidental-exempt/` (CanFileGST — the GST-surface convention), body `{"value": "5000.00", "reason": "one incidental let of a storage unit, not a separate business (para 9.1)"}`. The operator SELF-ASSESSES the conditions (para 9: a predominantly-taxable business, not a separate business, ≤ 4 occurrences, minimal resources — the reason carries the facts; para 9.3: no Comptroller approval within the conditions) and the declared value leaves the apportionment DENOMINATOR (the formula's N2/N3 — never the numerator) in both reg-35 branches. The 200 envelope carries the recompute instruction + the full return detail (the reason rides the row's notes; the `trg_audit_gst_return` DB trigger lands the evidence row). Typed refusals: **`return_filed_immutable`** (a FILED/AMENDED statutory record — the declaration must precede the filing) and **`incidental_exceeds_exempt`** (the value exceeds the period's NON-reg-33 exempt pool — Box 3 − the reg-33 figure; note N2: regulation 33 exempt supplies are never deductible, and a zero pool means there is nothing to deduct). `"value": "0"` clears the declaration (the idempotent undo). A declared value moves the ratio only after the recompute — `POST /gst/returns/{id}/generate/?force=true` (the message says so).
+
+**The longer-period adjustment proposal (the LPA)** — `GET /api/v1/{org_id}/gst/returns/{return_id}/lpa-proposal/` (any org member — a PURE READ on the P153 F7-proposal template: nothing is written). For the Apr-Jun quarterly F5 — the first return after the tax year (1 Apr–31 Mar, para 8.4) — the proposal recomputes the year per para 8.9 with the SAME method over the stored quarterly workings (the statutory record): each quarter's N1-excluded taxable, exempt, the reg-33 split, the declared incidental value, the residual pool, and the provisional claim; the annual Regulation 35 Test re-runs per para 6.3; the whole-percent annual rate yields the year's recoverable; the **adjustment** is the claimed total minus the recoverable (`direction: "over"` — deduct; `"under"` — add; `"none"`), with the para 8.10 remedy spelled out (adjust in Box 7 of THIS return through the box-override path with a reason — the P108 REVIEWED gate, never automatic). The `de_minimis_second_determination` block carries the paras 8.7-8.8 four-row verdict (`annual_satisfied`, the per-quarter flags, `verdict: no_adjustment | claim_back | adjustment_required`, the remedy) — DISCLOSURE ONLY, the same doctrine as the quarterly De Minimis. The response rides `longer_period {start, end}`, `quarters[]`, `annual {taxable, exempt, exempt_reg33, non_reg33_exempt, reg35_satisfied, numerator, denominator, rate, residual_total, recoverable}`, `claimed_total`, `adjustment {direction, amount, remedy}`, and the `provisional_note`. Typed refusals: **`lpa_not_quarterly`** (a monthly/annual period is not the LPA surface), **`lpa_not_first_period`** (not the Apr-Jun quarter — the adjustment rides the first F5 after the year), **`lpa_no_prior_period`** (the year holds no computed F5 to recompute).
+
+**CLI example — the year-end walk:**
+```bash
+# 1. the Apr-Jun quarter's LPA proposal (a pure read)
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "$API/api/v1/$ORG/gst/returns/$Q4_ID/lpa-proposal/"
+# → 200 {return_id, longer_period: {start: "2026-04-01", end: "2027-03-31"},
+#        quarters: [{period, status, taxable_n1, exempt, exempt_reg33,
+#                    exempt_incidental, residual, claimed}, …],
+#        annual: {…, rate: 86, recoverable: "38473.60"},
+#        claimed_total: "39316.39",
+#        adjustment: {direction: "over", amount: "842.79",
+#                     remedy: "… deduct it from Box 7 of THIS return …"},
+#        de_minimis_second_determination: {…},
+#        provisional_note: "…"}   # the guide's own Appendix-3 shape
+
+# 2. (optional) the quarter's own reg 29(3) declaration, before the compute
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"value": "5000.00", "reason": "one incidental let (para 9.1)"}' \
+  "$API/api/v1/$ORG/gst/returns/$Q_ID/incidental-exempt/"
+# → 200 {message: "… recompute the return (POST /gst/returns/{id}/generate/?force=true) …",
+#        return: {…apportionment: {…, reg35_test_satisfied: true,
+#                exempt_incidental_supplies: "5000.00", provisional: true, …}…}}
+```
 
 ## P155 Addendum — the turnover monitor + the hard-fail default + the accept gate (M-07 + L-06 + the register's item 8)
 

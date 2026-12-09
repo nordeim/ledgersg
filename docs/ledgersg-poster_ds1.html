@@ -3,6 +3,27 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P156 (2026-12-09): THE PARTIAL-EXEMPTION COMPLETION
+     (audit 1's M-09; schema v1.2.42 COLUMN-ONLY + a
+     FUNCTION-ONLY rider, the census UNCHANGED at 39/129/34):
+     the standard method completes against the IRAS e-Tax Guide
+     "GST: Partial Exemption and Input Tax Recovery" (9th ed.):
+     the ES33/ESN33 catalogue split the compute finally
+     consumes (gst.tax_code.is_reg33_exempt — the reg-33 value
+     rides the apportionment NUMERATOR when the Regulation 35
+     Test passes, para 7.1(d)(i)); the reg 29(3) SELF-ASSESSED
+     incidental-exempt declaration leaves the DENOMINATOR (the
+     formula's N2/N3, never the numerator — CanFileGST-gated
+     POST /gst/returns/{id}/incidental-exempt/ with the reason
+     ≥ 10 chars); the longer-period adjustment proposal (the
+     Apr-Jun quarter after the 1 Apr–31 Mar tax year — the para
+     8.9 recompute over the stored quarterly workings, the para
+     8.10 Box 7 remedy, the De Minimis second determination;
+     a PURE READ, the P153 F7-proposal template) +
+     the workings' HONEST basis disclosure (numerator_used/
+     denominator_used) + the PROVISIONAL label (para 8.2).
+     Backend 2734 → 2765, web 1052 → 1057, e2e 86.
+     2765 backend tests · 1057 web tests · 86 e2e tests. -->
 <!-- P155 (2026-12-09): THE GST-REGISTRATION TURNOVER
      MONITOR + THE HARD-FAIL DEFAULT + THE P87-ACCEPT GATE
      (audit 2's M-07 + audit 1's L-06 + the register's item
