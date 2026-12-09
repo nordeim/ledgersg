@@ -12,7 +12,6 @@ comma-form and the plain form — the P152/P153 lesson) are replaced.
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent

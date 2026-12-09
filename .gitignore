@@ -26,6 +26,7 @@ apps/backend/.docker.env
 
 # Build artifacts & bytecode (P5/H-9 — 211 .pyc + 54 dist files were tracked)
 __pycache__/
+.ruff_cache/
 *.pyc
 dist/
 

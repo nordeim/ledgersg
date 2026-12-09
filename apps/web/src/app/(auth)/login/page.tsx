@@ -437,6 +437,24 @@ export default function LoginPage() {
                     disabled={isSubmitting}
                   />
                 </div>
+                {/* P161 (audit 2's L-02): the validity-window copy — the
+                    ±1-step window is the P136-tested domain rule; the
+                    user-facing sentence reduces support load (the audit's
+                    own fix text: "codes remain valid ~90 s"). The
+                    recovery-code rider: single-use (the P140 contract). */}
+                <p
+                  className="text-xs text-text-muted"
+                  data-testid="totp-validity-copy"
+                >
+                  Authenticator codes stay valid for about 90 seconds
+                  after they appear; if the current one fails, wait for
+                  the next. A recovery code works once
+                  <span data-testid="recovery-single-use-copy">
+                    {" "}
+                    — each is single-use
+                  </span>
+                  .
+                </p>
               </div>
             )}
 

@@ -1,5 +1,62 @@
 # LedgerSG — Worklog
 
+## 2026-12-13 — Session 332 / P161 — The Small-Finishes Sprint: the TOTP Validity Copy + the Seal Re-Seal Log + the Docs Historical Sweep + the scripts/ Lint Register + the Dead-Exports Timeout (audit 2's L-02 + L-05 + audit 1's I-02 second half + the P61 register + this session's own live find; NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the user's standing cycle (the session-331 record at
+`431c92e4` — the owner's consolidated P160 log — + the full
+deliverable batch). The environment SURVIVED the turn (PG 17 + both
+DBs + Redis + both dev servers); the pull brought only session_331.md.
+
+**The register sweep (the sprint's defining work):** every item of
+both 2026-12-09 audits re-validated at source. THREE rows closed
+without new code — **M-04** (P153: `propose_f7_figures` + the routed
+`f7-proposal/` + the web dialog, refusal-to-invent unchanged),
+**H-02's medium-term checklist** (P151: the transcribe→confirm→receipt
+dialog + the SHA-256 receipt), **L-03** (P134: the `audit_metrics`
+three-counter registry wired at emit, surfaced on /api/v1/health/).
+The P160 forward register's claim-function row was also already
+executed (in-sprint at P160). The honest remainder: the small
+finishes.
+
+**The five legs (RED-first → GREEN):**
+- **Leg A — L-02:** the login MFA step's validity copy (the ~90 s
+  sentence + the single-use recovery rider) — 3 vitest rows, the
+  login-mfa-step suite's own driving convention.
+- **Leg B — L-05:** `seal()`'s idempotent branch emits ONE debug
+  record (the observable); the return unchanged; the normal path
+  quiet — 3 rows. The caplog lesson: `set_level` not `at_level`.
+- **Leg C — I-02 second half:** 234 historical docs/ files git-mv-ed
+  to `docs/archive/` (the dry-run guard refused until all 19
+  unclassified stragglers were named) + `docs/README.md` (the
+  live-contract index) + the census gate — 3 rows. The docs/ top
+  level now carries exactly the live contract set + the per-sprint
+  families.
+- **Leg D — the P61 register:** the repo-root scripts/ tree's
+  default-profile gate — F401/E401/E702 fixed at the source, the E402
+  probe allowance scoped in the NEW repo-root pyproject.toml, the
+  gate suite — 2 rows. The .ruff_cache census lesson (gitignored +
+  whitelisted). The backend's strict profile deliberately NOT forced
+  on operational probes.
+- **Leg E — the live find:** the dead-exports whole-corpus AST gate
+  (12.3 s standalone) flaked vitest's 10 s default under 16-worker
+  contention — the 30 s allowance documents the design cost. Not a
+  skip, not a restructure.
+
+**Verification:** backend **2931** (2923 + 8, first full run clean
+after the caplog fix) · vitest **1075/1075** (138 files, first full
+run clean under the new timeout) · e2e:full 86/86 · rls_smoke 13/13
+(app role) · mypy ratchet 486 HELD · ruff 0 BOTH gates · tsc/eslint
+0 · translate PASS · env sweep zero drift · mobile-nav 17/17
+(verdict #123: NO TailwindCSS v4 bug) · corpus gate 8/8 (manifest
+2931/1075/86, badge 4092 — all six surfaces in-step).
+
+**The docs batch:** CHANGELOG 3.94.0 · DEPLOYMENT §16 P161 row · the
+README tree + badge + rows · CLAUDE + both PAD copies · the sandbox
+skill §8 (pytest + vitest) · both posters (ds1 2931/1075; qw4 4092)
+· session_332.md · this entry. **The API surface is UNCHANGED** —
+the guide stays 3.92.0 (user copy, an internal log line, docs, lint
+config, and a test timeout never touch an endpoint).
+
 ## 2026-12-12 — Session 330 / P160 — The Honest-Gate Repair + the Pre-Auth MFA Read Hardening + the F5 Whole-Dollar Completion + the Filing Late Flag + the Box-Routing Characterization (the P159 lint debt + audit 1's L-03 SELECT residual + audit 1's L-05 residual + audit 2's I-04 + I-05; schema rung v1.2.44 POLICY-ONLY — the census UNCHANGED at 39/129/34)
 
 **The mandate:** the user's standing cycle (the session-329 record at

@@ -119,13 +119,23 @@ function findFullyDead(): string[] {
 }
 
 describe("P69/FE — the dead-exports gate (no fully-dead exported symbol)", () => {
-  it("no exported symbol may be zero-referenced across the whole corpus", () => {
+  // P161/Leg E: the 30 s timeout allowance — this gate walks the WHOLE
+  // corpus (every src/ module parsed, every token counted — ~12 s
+  // standalone) and vitest's 10 s default flaked it under the full
+  // suite's 16-worker contention (observed at the P161 baseline: 1
+  // failed | 1071 passed, clean on re-run). The allowance documents
+  // the gate's own design cost; it is NOT a skip and NOT a restructure.
+  it(
+    "no exported symbol may be zero-referenced across the whole corpus",
+    { timeout: 30000 },
+    () => {
     const dead = findFullyDead();
     expect(
       dead,
       `Fully-dead exports found (symbols whose every occurrence is an export site — exported capability with zero consumers, the P69 register): ${JSON.stringify(dead)}. Either wire the symbol to a real consumer or delete it; the P69 disposition is Delete.`,
     ).toEqual([]);
-  });
+    },
+  );
 
   it("the walk's export surface is real (the seed-population self-test)", () => {
     // A walk with an empty export map would vacuously pass — the gate

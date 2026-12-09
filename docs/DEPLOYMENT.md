@@ -1046,7 +1046,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-12 P160): 2923 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
+# expected (post-2026-12-13 P161): 2931 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -3466,6 +3466,8 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
 
 
 ## 16. Revision history (appendix — moved to the end by P64/DOC-M1)
+
+**P161 (2026-12-13) — the small-finishes sprint:** NO schema change — **v1.2.44 HOLDS** (the census UNCHANGED at 39/129/34; a v1.2.44 host needs nothing). Audit 2's L-02: the login MFA step's validity-window copy (the ~90 s sentence + the single-use recovery rider). Audit 2's L-05: the seal re-seal debug log (the idempotent branch's observable; the return UNCHANGED). Audit 1's I-02 second half: 234 historical docs git-mv-ed to `docs/archive/` + `docs/README.md` (the live-contract index) + the census gate. The P61 register closed: the repo-root `scripts/` tree now carries the default-profile ruff gate (the new root `pyproject.toml`'s scoped E402 probe allowance; the F401/E401/E702 classes fixed). The dead-exports 30 s timeout allowance (the load-flake repair). Expected suites: 2931 backend · 1075 web unit · 86 e2e.
 
 **P160 (2026-12-12) — the honest-gate repair + the pre-auth MFA read hardening + the F5 whole-dollar completion + the filing late flag + the box-routing characterization:** schema rung **v1.2.44** (POLICY-ONLY — the census UNCHANGED at 39/129/34; a v1.2.43 host applies the §13 ladder's v1.2.44 step: re-run the four `rls_select_*` CREATE POLICY blocks for the token-artifact class + the `core.claim_webauthn_credential(TEXT)` function + its EXECUTE grant, all idempotent). The P159 lint debt: the 15 errors from that sprint's own additions cleared, both ruff invocations pinned at 0 (the new honesty gate). Audit 1's L-03 SELECT residual: the four token-artifact SELECT policies retire the bare NULL-org branch (the owner conjunct alone); the pre-auth seams set the user GUC inside the read's own transaction; the assertion finish's credential-id claim rides the SECURITY DEFINER function. Audit 1's L-05 residual: Boxes 9-12 whole-dollar + Box-4-as-the-sum-of-truncated-components + the cross-box containment warnings on the P135 envelope. Audit 2's I-04: the derived `filing_late` flag on both GST serializers + the web OVERDUE badge. Audit 2's I-05: the box-routing characterization + the OVR absence pin. Expected suites: 2923 backend · 1072 web unit · 86 e2e.
 

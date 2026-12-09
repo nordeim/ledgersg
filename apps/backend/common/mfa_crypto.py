@@ -16,9 +16,13 @@ the missing-key / rotation-drift shapes (the E097 mirror).
 
 from __future__ import annotations
 
+import logging
+
 from cryptography.fernet import Fernet, InvalidToken
 
 from common.exceptions import ValidationError
+
+logger = logging.getLogger(__name__)
 
 _ENC_PREFIX = "enc:"
 
@@ -69,6 +73,16 @@ def seal(plaintext: str) -> str:
     is decrypt-only by design).
     """
     if plaintext.startswith(_ENC_PREFIX):
+        # P161 (audit 2's L-05): the re-seal observability — the
+        # idempotent return is convenient BY DESIGN, but a SILENT
+        # double-seal can mask a caller bug (the caller may be
+        # re-saving an already-sealed secret); the debug record is
+        # the observable, the return is UNCHANGED.
+        logger.debug(
+            "seal(): re-seal of an already-sealed value "
+            "(the caller may be double-saving — the idempotent "
+            "return is intentional)"
+        )
         return plaintext  # already sealed (an idempotent re-save)
     primary, _ = _keys_from_settings()
     fernet = _fernet(primary)  # the typed missing/invalid error (fail closed)

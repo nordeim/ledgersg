@@ -1,5 +1,6 @@
 """P112 probe: which except site answers a blacklisted token?"""
-import django, os
+import django
+import os
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings.testing')
 django.setup()
 

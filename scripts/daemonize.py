@@ -19,7 +19,9 @@ def main():
     os.umask(0o022)
     os.chdir(cwd)
     fd = os.open(logfile, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
-    os.dup2(fd, 0); os.dup2(fd, 1); os.dup2(fd, 2)
+    os.dup2(fd, 0)
+    os.dup2(fd, 1)
+    os.dup2(fd, 2)
     if fd > 2:
         os.close(fd)
     # write pid to a file so teardown can find it

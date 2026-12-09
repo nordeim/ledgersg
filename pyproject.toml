@@ -1,0 +1,29 @@
+# LedgerSG — the repo-root pyproject (P161, Leg D: the scripts/ gate)
+#
+# The backend's own gate runs at apps/backend with its strict profile
+# (the [tool.ruff] block there); this root file gates the REPO-LEVEL
+# trees that were never covered — the operational scripts/ register
+# (the P61 remainder).
+#
+# The default profile (no select-override — ruff's E/F/W class) is the
+# honest register gate for operational scripts: they are probes and
+# bootstraps, not production modules. The ONE scoped allowance:
+#
+# - E402 on the probe scripts — the django.setup() / sys.path
+#   bootstrap MUST precede the imports it enables (the documented
+#   probe convention, scripts/probe_blacklist_p112.py's own shape);
+#   forcing import order would break the bootstrap itself.
+#
+# The backend's strict profile (S603 subprocesses, S105 literal probe
+# tokens, ...) is deliberately NOT applied here: those classes are
+# the operational scripts' design, not their defects (the P61
+# register's own text).
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint.per-file-ignores]
+# P161/Leg D: the probe bootstrap class — django.setup() precedes the
+# app imports it enables (the E402 by-design allowance)
+"scripts/probe_*.py" = ["E402"]

@@ -58,7 +58,12 @@ LIVE_ROOT_OTHER = {
     "requirements.txt",
 }
 
-LIVE_ROOT_DIRS = {"apps", "docs", "scripts", "skills", "docker", ".git", ".github"}
+# P161: .ruff_cache — the repo-root pyproject.toml's tool cache (the
+# scripts/ tree's new gate; gitignored, the __pycache__ precedent)
+LIVE_ROOT_DIRS = {
+    "apps", "docs", "scripts", "skills", "docker", ".git", ".github",
+    ".ruff_cache",
+}
 
 
 def _root_entries() -> set[str]:
