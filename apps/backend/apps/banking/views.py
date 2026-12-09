@@ -29,6 +29,7 @@ from apps.banking.serializers import (
 )
 from apps.banking.services import BankAccountService, PaymentService, ReconciliationService
 from apps.core.permissions import CanManageBanking, IsOrgMember
+from apps.core.services import mfa_service
 from common.exceptions import ValidationError as AppValidationError
 from common.views import wrap_response
 
@@ -400,6 +401,8 @@ class PaymentAllocateView(APIView):
             acknowledge_filed_period=serializer.validated_data.get(
                 "acknowledge_filed_period", False
             ),
+            # P149/Leg B: the step-up window is session-lineage-bound
+            actor_sid=mfa_service.actor_sid(request),
         )
 
         response_serializer = PaymentSerializer(payment)

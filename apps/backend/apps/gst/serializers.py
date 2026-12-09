@@ -376,6 +376,19 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "iras_confirmation": obj.iras_confirmation or None,
         }
 
+    def get_payment(self, obj: GSTReturn) -> dict:
+        """P149/Leg A: the settlement evidence on the FILED record —
+        quiet (None fields) while unpaid; one-shot once recorded."""
+        return {
+            "paid_at": obj.paid_at.isoformat() if obj.paid_at else None,
+            "payment_amount": (
+                str(obj.payment_amount.quantize(Decimal("0.01")))
+                if obj.payment_amount is not None
+                else None
+            ),
+            "payment_reference": obj.payment_reference or None,
+        }
+
     def get_net_gst_de_minimis(self, obj: GSTReturn) -> bool:
         """P108/D (R1-I-02): IRAS — net GST payable/refundable under S$5
         is not collected or refunded, and is not carried forward. The
@@ -560,4 +573,19 @@ class GSTReturnAmendSerializer(serializers.Serializer):
     """Serializer for amending a GST return."""
 
     reason = serializers.CharField(max_length=500)
+
+
+class GSTReturnPaymentSerializer(serializers.Serializer):
+    """P149/Leg A: the payment-evidence payload — restored at the P148
+    shape with REAL semantics behind it (the columns ship in v1.2.38).
+
+    The gates: a positive amount (the operator determination against
+    Box 18), a payment date, and a reference <= 100 chars.
+    """
+
+    payment_date = serializers.DateField()
+    payment_amount = serializers.DecimalField(
+        max_digits=15, decimal_places=2, min_value=Decimal("0.01")
+    )
+    payment_reference = serializers.CharField(max_length=100)
 

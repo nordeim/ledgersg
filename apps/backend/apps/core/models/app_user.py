@@ -142,6 +142,20 @@ class AppUser(AbstractBaseUser, BaseModel):
             "both factor paths write it"
         ),
     )
+    # P149/Leg B (v1.2.38): the sid (session-lineage id) whose step-up
+    # opened the window — the stamp AND the sid must BOTH match the
+    # caller (audit 1's M-06b / report _3's F-12: another session's
+    # step-up no longer opens the window); NULL = no window.
+    mfa_step_up_sid = models.CharField(
+        max_length=32,
+        null=True,
+        blank=True,
+        db_column="mfa_step_up_sid",
+        help_text=(
+            "the sid claim of the stepping session (the window is "
+            "session-lineage-bound, never user-wide)"
+        ),
+    )
 
     objects = AppUserManager()
 

@@ -3243,6 +3243,24 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              mapped-lines join, Box 9 manual-only, the P145
 #              RC-excluded apportionment basis, and the recompute
 #              idempotence (the prior COMPUTED row is replaced).
+#   v1.2.37  → apply v1.2.38 (P149 — the payment + sid-bound step-up
+#              rung [COLUMN-ONLY, the census UNCHANGED at 39 objects /
+#              129 policies / 34 covered tables]): ALTER TABLE
+#              gst.return ADD COLUMN IF NOT EXISTS (paid_at TIMESTAMPTZ,
+#              payment_amount NUMERIC(19,4), payment_reference
+#              VARCHAR(100)) + ALTER TABLE core.app_user ADD COLUMN
+#              IF NOT EXISTS mfa_step_up_sid VARCHAR(32) — both
+#              idempotent (run once on each host's postgres database);
+#              then re-run the trigger function
+#              gst.prevent_filed_return_mutation's CREATE OR REPLACE
+#              (the payment arm: the one-shot settlement write is the
+#              second sanctioned post-filing mutation). Leg A: the
+#              payment evidence on the FILED statutory record
+#              (one-shot; the lifecycle status never mutated by a
+#              payment). Leg B: the step-up window is
+#              session-lineage-bound (the sid claim, minted per login,
+#              preserved by rotation) — the device-row stamp retired
+#              from the gate; sid-less tokens fail closed.
 
 
 Then re-run the §7/§11 checklists; the invariant gates

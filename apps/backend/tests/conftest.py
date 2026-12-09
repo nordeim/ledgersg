@@ -134,11 +134,16 @@ def test_organisation(test_user) -> Organisation:
 
 @pytest.fixture
 def auth_client(api_client, test_user) -> APIClient:
-    """Return an authenticated APIClient."""
-    from rest_framework_simplejwt.tokens import RefreshToken
+    """Return an authenticated APIClient — minted through the REAL
+    login seam (``generate_tokens``) so the session carries the P149
+    sid claim (the step-up window is lineage-bound: a fixture token
+    without the sid would fail every step-up gate closed)."""
+    from apps.core.services.auth_service import generate_tokens
 
-    refresh = RefreshToken.for_user(test_user)
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {str(refresh.access_token)}")
+    tokens = generate_tokens(test_user)
+    api_client.credentials(
+        HTTP_AUTHORIZATION=f"Bearer {tokens['access']}"
+    )
     return api_client
 
 

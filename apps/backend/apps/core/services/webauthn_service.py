@@ -491,7 +491,9 @@ def begin_step_up(user: AppUser) -> dict[str, object]:
     return {"public_key": _options_json(options)}
 
 
-def finish_assertion(payload: dict[str, object]) -> dict[str, object]:
+def finish_assertion(
+    payload: dict[str, object], sid: str | None = None
+) -> dict[str, object]:
     """Verify the assertion against the row's challenge + the stored
     public key, then branch on the challenge's kind:
 
@@ -600,7 +602,17 @@ def finish_assertion(payload: dict[str, object]) -> dict[str, object]:
     # the step-up window (the P137 TTL + the audit word)
     from apps.core.services import mfa_service
 
-    AppUser.objects.filter(pk=user.pk).update(mfa_step_up_at=now, updated_at=now)
+    # P149/Leg B: the passkey step-up writes the sid beside the stamp
+    # (the totp path's own shape) — sid-less stays permitted for the
+    # login-completion arm of finish_assertion (no step-up semantics
+    # there), the step-up arm's callers thread the sid from the view.
+    update_kwargs: dict[str, object] = {
+        "mfa_step_up_at": now,
+        "updated_at": now,
+    }
+    if sid:
+        update_kwargs["mfa_step_up_sid"] = sid
+    AppUser.objects.filter(pk=user.pk).update(**update_kwargs)
     _emit_audit(user, "MFA_STEP_UP")
     return {
         "step_up_expires_at": (

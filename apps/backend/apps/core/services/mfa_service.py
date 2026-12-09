@@ -431,11 +431,17 @@ def verify_login_code(user: AppUser, code: str) -> None:
 MFA_STEP_UP_TTL_SECONDS = 300
 
 
-def step_up(user: AppUser, code: str) -> dict[str, str]:
+def step_up(user: AppUser, code: str, sid: str | None = None) -> dict[str, str]:
     """Open the per-operation re-verification window (the second leg of
     audit 2's H-02): a fresh authenticator code stamps the window on
     the device row — every sensitive seam within the window proceeds,
     every seam past it refuses the typed 403.
+
+    P149/Leg B (v1.2.38): the window is SESSION-LINEAGE-BOUND — the sid
+    (the caller's login lineage, threaded from the token) is stamped
+    beside the timestamp; the gate matches BOTH. A sid-less caller
+    (a pre-change lineage) is refused (fail-closed: an unbindable
+    window is no window — the re-login mints the sid).
 
     Rides the login gate's machinery verbatim (one shared failure
     budget, one doctrine): ``_gate_locked`` (the device lockout),
@@ -458,6 +464,18 @@ def step_up(user: AppUser, code: str) -> dict[str, str]:
             code="mfa_not_enabled",
         )
 
+    # P149/Leg B: the sid requirement AFTER the factor gate (the
+    # factor-less actor keeps its mfa_not_enabled shape whatever the
+    # token; a factor-holding actor without a lineage sid is refused —
+    # fail-closed: an unbindable window is no window)
+    if not sid:
+        raise ValidationError(
+            "This session's token carries no sid claim — re-login to "
+            "mint the session lineage, then step up (the step-up window "
+            "is bound to the session, never the user).",
+            code="step_up_sid_missing",
+        )
+
     _gate_locked(device)
     matched = _matched_counter(unseal(device.secret), code)
     if matched is None:
@@ -476,10 +494,13 @@ def step_up(user: AppUser, code: str) -> dict[str, str]:
     # conditional _record_success UPDATE — this save must not clobber
     # them with the stale in-memory values
     device.save(update_fields=["last_step_up_at", "updated_at"])
-    # P139/H-02 (the third leg): the user-level stamp TOO (the gate reads
-    # both — the passkey-only actor has no device row; the device stamp
-    # stays for the P137 pins/back-compat)
-    AppUser.objects.filter(pk=user.pk).update(mfa_step_up_at=now, updated_at=now)
+    # P139/H-02 (the third leg) + P149/Leg B: the user-level stamp AND
+    # the sid — the gate matches BOTH (the passkey-only actor has no
+    # device row; the device stamp stays as the diagnostic write, it
+    # retired from the gate — it cannot be token-bound)
+    AppUser.objects.filter(pk=user.pk).update(
+        mfa_step_up_at=now, mfa_step_up_sid=sid, updated_at=now
+    )
     _emit_mfa_audit(user, "MFA_STEP_UP")
     from datetime import timedelta
 
@@ -490,7 +511,21 @@ def step_up(user: AppUser, code: str) -> dict[str, str]:
     }
 
 
-def require_step_up(user_id: uuid.UUID, scope: str) -> None:
+def actor_sid(request: object) -> str | None:
+    """P149/Leg B: the caller's sid claim off the verified token (None
+    when absent — the fail-closed path). DRF sets ``request.auth`` to
+    the SimpleJWT validated token; its payload carries the sid."""
+    token = getattr(request, "auth", None)
+    if token is None:
+        return None
+    try:
+        sid: object | None = token.payload.get("sid")
+    except AttributeError:
+        return None
+    return sid if isinstance(sid, str) else None
+
+
+def require_step_up(user_id: uuid.UUID, scope: str, sid: str | None = None) -> None:
     """The seam gate: an actor holding ANY confirmed second factor (a
     confirmed TOTP device or a live passkey — the P139 extension) needs
     a fresh window for the sensitive operation at hand; a factor-less
@@ -503,10 +538,15 @@ def require_step_up(user_id: uuid.UUID, scope: str) -> None:
     disclosure: the client renders the totp prompt or the passkey
     ceremony on it).
 
-    The window stamp: the user-level ``app_user.mfa_step_up_at``
-    (written by BOTH factor paths) OR the P137 device-row stamp
-    (written by the totp path; kept for back-compat — the gate reads
-    whichever is fresher).
+    P149/Leg B (v1.2.38): the window is SESSION-LINEAGE-BOUND. The
+    ONLY freshness source is the user-level pair
+    (``app_user.mfa_step_up_at`` + ``app_user.mfa_step_up_sid``) — BOTH
+    must match the caller: the stamp fresh AND the sid equal. The P137
+    device-row stamp RETIRED from the gate (it cannot be token-bound —
+    no sid column on the device row; it stays a diagnostic write). A
+    sid-less caller (a pre-change lineage, a foreign mint) always
+    refuses — fail-closed: an unbindable window is no window; the
+    re-login is the remedy.
     """
     from datetime import timedelta
 
@@ -528,20 +568,22 @@ def require_step_up(user_id: uuid.UUID, scope: str) -> None:
             # the opt-in surface: no second factor at all, no gate
             return
 
-    stamps = []
-    if device is not None and device.last_step_up_at is not None:
-        stamps.append(device.last_step_up_at)
-    user_stamp = (
+    # the user-level pair ONLY (the sid-bound window); the P137
+    # device-row stamp retired from the gate at P149/Leg B
+    row = (
         AppUser.objects.filter(pk=user_id)
-        .values_list("mfa_step_up_at", flat=True)
+        .values_list("mfa_step_up_at", "mfa_step_up_sid")
         .first()
     )
-    if user_stamp is not None:
-        stamps.append(user_stamp)
-    if stamps:
-        stamp = max(stamps)
-        if (timezone.now() - stamp) <= timedelta(seconds=MFA_STEP_UP_TTL_SECONDS):
-            return
+    stamp, stamp_sid = row if row else (None, None)
+    if (
+        stamp is not None
+        and stamp_sid is not None
+        and sid is not None
+        and stamp_sid == sid
+        and (timezone.now() - stamp) <= timedelta(seconds=MFA_STEP_UP_TTL_SECONDS)
+    ):
+        return
 
     raise MfaStepUpRequired(
         details={

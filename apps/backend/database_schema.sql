@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.37                                                      ║
+-- ║   Version:    1.2.38                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -833,6 +833,13 @@ CREATE TABLE gst.return (
     filed_at            TIMESTAMPTZ,
     filed_by            UUID REFERENCES core.app_user(id),
     iras_confirmation   VARCHAR(50),                       -- IRAS acknowledgement number
+    -- P149 (v1.2.38): the payment rung (audit 1's M-10 / audit report
+    -- _3's F-13, the registered completion) — the settlement evidence
+    -- on the FILED statutory record; one-shot (NULL = unpaid), the
+    -- lifecycle status is NEVER mutated by a payment.
+    paid_at             TIMESTAMPTZ,
+    payment_amount      NUMERIC(19,4),
+    payment_reference   VARCHAR(100),
     notes               TEXT,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -3052,8 +3059,23 @@ BEGIN
         THEN
             RETURN NEW;
         END IF;
+        -- P149/Leg A (v1.2.38): the payment recording — the SECOND
+        -- sanctioned post-filing write: the settlement-evidence
+        -- columns (+ updated_at) on an otherwise-UNCHANGED statutory
+        -- row, one-shot at the DB level (OLD.paid_at IS NULL — the
+        -- interleaved-writer protection is the service's conditional
+        -- UPDATE; this is the belt-and-braces). The same robust
+        -- row-minus-the-changed-set comparison: no column list to
+        -- drift.
+        IF OLD.paid_at IS NULL
+           AND (to_jsonb(OLD) - 'paid_at' - 'payment_amount' - 'payment_reference' - 'updated_at')
+               IS NOT DISTINCT FROM
+              (to_jsonb(NEW) - 'paid_at' - 'payment_amount' - 'payment_reference' - 'updated_at')
+        THEN
+            RETURN NEW;
+        END IF;
         RAISE EXCEPTION
-            'A % gst.return row is the statutory record; only the amendment transition (FILED to AMENDED + the notes trail) may touch it.', OLD.status;
+            'A % gst.return row is the statutory record; only the amendment transition (FILED to AMENDED + the notes trail) or the one-shot payment recording may touch it.', OLD.status;
     END IF;
     RETURN NEW;
 END;
@@ -6833,9 +6855,57 @@ ALTER POLICY rls_update_webauthn_challenge ON core.webauthn_challenge
 -- hosts: re-run this function's CREATE OR REPLACE (the whole body
 -- above is idempotent).
 
+
+-- v1.2.38 — the P149 payment + sid-bound step-up rung (COLUMN-ONLY:
+-- the domain census UNCHANGED at 39 objects / 129 policies / 34
+-- covered tables — no tables, no constraints, no policies).
+-- Leg A (audit 1's M-10, the registered completion of the P148
+-- product call): gst.return gains the settlement columns — the
+-- payment evidence on the FILED statutory record (one-shot; the
+-- lifecycle status is never mutated by a payment; the write is the
+-- lost-update-safe conditional UPDATE ... WHERE paid_at IS NULL
+-- under select_for_update).
+-- Leg B (audit 1's M-06b / audit report _3's F-12): core.app_user
+-- gains mfa_step_up_sid — the step-up window binds to the session
+-- lineage (the sid claim minted once per login, preserved by the
+-- refresh rotation): another session's step-up no longer opens the
+-- window; the device-row stamp retires from the gate; a sid-less
+-- token always refuses (fail-closed — the re-login is the remedy).
+-- The idempotent ladder rung for existing hosts:
+ALTER TABLE gst.return
+    ADD COLUMN IF NOT EXISTS paid_at            TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS payment_amount     NUMERIC(19,4),
+    ADD COLUMN IF NOT EXISTS payment_reference  VARCHAR(100);
+ALTER TABLE core.app_user
+    ADD COLUMN IF NOT EXISTS mfa_step_up_sid    VARCHAR(32);
+COMMENT ON COLUMN gst.return.paid_at
+    IS 'P149/Leg A: the settlement stamp — NULL = unpaid; one-shot (the second payment is the typed refusal; the amendment path is the remedy)';
+COMMENT ON COLUMN gst.return.payment_amount
+    IS 'P149/Leg A: the recorded payment amount (positive; the operator determination against Box 18)';
+COMMENT ON COLUMN gst.return.payment_reference
+    IS 'P149/Leg A: the payment evidence reference (GIRO/advice number, <= 100 chars)';
+COMMENT ON COLUMN core.app_user.mfa_step_up_sid
+    IS 'P149/Leg B: the sid (session-lineage id) whose step-up opened the window — the stamp and the sid must BOTH match the caller; the device-row stamp retired from the gate';
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.38 (2026-12-09) — the P149 payment + sid-bound step-up rung
+-- (COLUMN-ONLY, the census UNCHANGED at 39/129/34). Leg A — the
+-- payment rung (audit 1's M-10, the P148 product call's registered
+-- completion): gst.return gains paid_at / payment_amount /
+-- payment_reference; the service restores at the dropped path under
+-- the file_return template (select_for_update + the FILED/AMENDED
+-- gate + the one-shot gate + the amount gate + the step-up seam,
+-- scope 'gst_payment'); the route family returns. Leg B — the
+-- sid-bound step-up window (audit 1's M-06b / report _3's F-12):
+-- core.app_user gains mfa_step_up_sid; the sid claim is minted once
+-- per login lineage and preserved by the refresh rotation; the gate
+-- binds the stamp to the sid; the device-row stamp retires from the
+-- gate; a sid-less token always refuses (fail-closed). The gates:
+-- tests/gst/test_gst_payment_p149.py +
+-- tests/core/test_step_up_sid_p149.py.
 
 -- v1.2.37 (2026-12-09) — the P148 SQL-twin alignment rung (the
 -- deferred audit 1's L-07, extended by audit report _3's F-06).

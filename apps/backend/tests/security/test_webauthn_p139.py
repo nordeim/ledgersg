@@ -149,10 +149,10 @@ def _expired_challenge(user: AppUser) -> None:
 class TestSchemaRung:
     def test_the_changelog_names_v133(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "v1.2.37 (2026-12-09)" in text, (
+        assert "v1.2.38 (2026-12-09)" in text, (
             "the newest changelog row must be v1.2.35 (the P142 in-step)"
         )
-        assert "Version:    1.2.37" in text, "the header version is stale"
+        assert "Version:    1.2.38" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -501,8 +501,16 @@ class TestTheStepUpFactor:
         finish = auth_client.post(ASSERTION_FINISH, assertion, format="json")
         assert finish.status_code == status.HTTP_200_OK, finish.data
         assert "step_up_expires_at" in finish.data
-        # the seam gate: the window is open for the passkey actor
-        mfa_service.require_step_up(test_user.id, scope="exports")
+        # the seam gate: the window is open for the passkey actor's OWN
+        # lineage (P149: the sid the finish wrote — auth_client's real
+        # login mint carried it)
+        from apps.core.models import AppUser
+
+        sid = AppUser.objects.filter(pk=test_user.pk).values_list(
+            "mfa_step_up_sid", flat=True
+        ).first()
+        assert sid, "the finish wrote the lineage sid"
+        mfa_service.require_step_up(test_user.id, scope="exports", sid=sid)
 
     def test_the_window_expires_at_the_ttl(self, auth_client, test_user):
         from apps.core.models import AppUser
@@ -549,7 +557,10 @@ class TestTheStepUpFactor:
         auth_client.post("/api/v1/auth/mfa/step-up/", {"totp_code": code}, format="json")
         test_user.refresh_from_db()
         assert test_user.mfa_step_up_at is not None, "the totp path writes the user-level stamp"
-        mfa_service.require_step_up(test_user.id, scope="exports")
+        sid = AppUser.objects.filter(pk=test_user.pk).values_list(
+            "mfa_step_up_sid", flat=True
+        ).first()
+        mfa_service.require_step_up(test_user.id, scope="exports", sid=sid)
 
 
 # ---------------------------------------------------------------------------

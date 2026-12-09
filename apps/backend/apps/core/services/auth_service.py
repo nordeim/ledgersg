@@ -11,7 +11,7 @@ import logging
 import math
 import secrets
 from datetime import timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
@@ -245,6 +245,13 @@ def generate_tokens(user: AppUser) -> dict:
 
     refresh = RefreshToken.for_user(user)
 
+    # P149/Leg B (v1.2.38): the sid — the session-LINEAGE id, minted once
+    # per login and preserved by the refresh rotation. It rides every
+    # access token (SimpleJWT copies all claims but no_copy_claims) and
+    # binds the step-up window to the stepping session (audit 1's
+    # M-06b: another session's step-up must never open the window).
+    refresh["sid"] = uuid4().hex
+
     # Add default_org_id claim to token
     user_org = UserOrganisation.objects.filter(user=user, is_default=True).first()
     if user_org:
@@ -324,6 +331,10 @@ def refresh_access_token(refresh_token: str) -> dict:
         # Preserve the org context claims across rotation
         default_org_id = refresh.get("default_org_id")
         default_org_name = refresh.get("default_org_name")
+        # P149/Leg B: the session lineage survives the rotation (the sid
+        # is the lineage, not the token — the step-up window must not
+        # close on a mid-session refresh)
+        sid = refresh.get("sid")
 
         # Blacklist the predecessor, then mint the successor
         try:
@@ -339,6 +350,8 @@ def refresh_access_token(refresh_token: str) -> dict:
             new_refresh["default_org_id"] = default_org_id
         if default_org_name:
             new_refresh["default_org_name"] = default_org_name
+        if sid:
+            new_refresh["sid"] = sid
 
         # P105/C (the sprint's second live find): the successor must land in
         # the outstanding list THE MOMENT it is minted — the simplejwt

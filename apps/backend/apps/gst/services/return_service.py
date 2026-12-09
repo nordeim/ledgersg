@@ -449,6 +449,7 @@ class GSTReturnService:
         filing_reference: str | None = None,
         boxes: dict[str, Decimal] | None = None,
         override_reason: str | None = None,
+        actor_sid: str | None = None,
     ) -> GSTReturn:
         """
         File a GST return.
@@ -514,7 +515,7 @@ class GSTReturnService:
             # BEFORE the FILED mutation.
             from apps.core.services import mfa_service
 
-            mfa_service.require_step_up(filed_by_id, scope="filing")
+            mfa_service.require_step_up(filed_by_id, scope="filing", sid=actor_sid)
 
             if gst_return.status not in FILEABLE_STATUSES:
                 raise ValidationError(
@@ -925,6 +926,84 @@ class GSTReturnService:
                 ),
             )
             return f8
+
+    @staticmethod
+    def pay_return(
+        org_id: UUID,
+        return_id: UUID,
+        actor_id: UUID,
+        payment_date: date,
+        payment_amount: Decimal,
+        payment_reference: str,
+    ) -> GSTReturn:
+        """P149/Leg A (v1.2.38): record the GST payment — the settlement
+        evidence on the FILED statutory record.
+
+        The template is ``file_return``'s own: the row lock first, the
+        typed gates (the step-up seam AFTER the lock; only a
+        FILED/AMENDED return is payable — the payment is evidence
+        against the filed record, never a lifecycle mutation; the
+        one-shot gate — a second payment is the typed refusal, the
+        amendment path is the remedy; the positive-amount gate), then
+        the lost-update-safe conditional write (``paid_at IS NULL``
+        rides the UPDATE itself — two interleaved writers can never
+        both land).
+        """
+        from datetime import timedelta  # noqa: F401  (template parity)
+
+        from django.utils import timezone as dj_tz
+
+        from apps.core.services import mfa_service
+
+        with transaction.atomic():
+            gst_return = GSTReturn.objects.select_for_update().get(
+                org_id=org_id, id=return_id
+            )
+
+            # the step-up seam (AFTER the row lock — no TOCTOU; the
+            # MFA-enabled actor needs the fresh window before the
+            # financial evidence lands)
+            mfa_service.require_step_up(actor_id, scope="gst_payment")
+
+            if gst_return.status not in ("FILED", "AMENDED"):
+                raise ValidationError(
+                    f"Cannot record a payment on a return with status "
+                    f"'{gst_return.status}' — the payment is evidence "
+                    "against the FILED statutory record (file the return "
+                    "first: POST /gst/returns/{id}/file/)."
+                )
+            if gst_return.paid_at is not None:
+                raise ValidationError(
+                    "The return's payment is already recorded "
+                    f"({gst_return.paid_at:%Y-%m-%d}, reference "
+                    f"'{gst_return.payment_reference}') — one payment "
+                    "per return; the amendment path is the remedy, never "
+                    "a silent overwrite."
+                )
+            if payment_amount is None or payment_amount <= 0:
+                raise ValidationError(
+                    f"Invalid payment amount {payment_amount!r} — the "
+                    "recorded amount must be a positive number."
+                )
+
+            paid_at = dj_tz.now()
+            updated = GSTReturn.objects.filter(
+                org_id=org_id, id=return_id, paid_at__isnull=True
+            ).update(
+                paid_at=paid_at,
+                payment_amount=payment_amount,
+                payment_reference=payment_reference,
+                updated_at=paid_at,
+            )
+            if updated != 1:
+                # the interleaved writer won the race — the one-shot
+                # refusal (never a 500)
+                raise ValidationError(
+                    "The return's payment is already recorded — one "
+                    "payment per return."
+                )
+            gst_return.refresh_from_db()
+            return gst_return
 
     @staticmethod
     def get_upcoming_deadlines(org_id: UUID, days: int = 30) -> list[GSTReturn]:

@@ -160,7 +160,10 @@ class AuditLogExportView(APIView):
         # The non-MFA actor is untouched — the opt-in contract.
         from apps.core.services import mfa_service
 
-        mfa_service.require_step_up(request.user.id, scope="exports")
+        # P149/Leg B: the step-up window is session-lineage-bound
+        mfa_service.require_step_up(
+            request.user.id, scope="exports", sid=mfa_service.actor_sid(request)
+        )
 
         rows, total = audit_read_service.list_events(
             org_id,

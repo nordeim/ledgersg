@@ -114,5 +114,5 @@ class TestMfaWritePolicySourceP147:
 
     def test_the_header_carries_the_rung(self):
         s = SCHEMA.read_text(encoding="utf-8")
-        assert "Version:    1.2.37" in s, "the header rung"
-        assert "v1.2.37 (2026-12-09)" in s, "the changelog row"
+        assert "Version:    1.2.38" in s, "the header rung"
+        assert "v1.2.38 (2026-12-09)" in s, "the changelog row"

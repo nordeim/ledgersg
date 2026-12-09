@@ -138,6 +138,16 @@ class GSTReturn(TenantModel):
         max_length=20, default="DRAFT", db_column="status", choices=STATUS_CHOICES
     )
     computed_at = models.DateTimeField(null=True, blank=True, db_column="computed_at")
+    # P149/Leg A (v1.2.38): the payment rung — the settlement evidence
+    # on the FILED statutory record (one-shot; NULL = unpaid; the
+    # lifecycle status is never mutated by a payment).
+    paid_at = models.DateTimeField(null=True, blank=True, db_column="paid_at")
+    payment_amount = models.DecimalField(
+        max_digits=19, decimal_places=4, null=True, db_column="payment_amount"
+    )
+    payment_reference = models.CharField(
+        max_length=100, null=True, blank=True, db_column="payment_reference"
+    )
     reviewed_at = models.DateTimeField(null=True, blank=True, db_column="reviewed_at")
     reviewed_by = models.ForeignKey(
         "AppUser", null=True, blank=True, on_delete=models.SET_NULL, db_column="reviewed_by"

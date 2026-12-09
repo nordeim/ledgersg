@@ -345,6 +345,7 @@ def change_member_role(
     membership: UserOrganisation,
     new_role_id: UUID,
     actor: UserOrganisation | None = None,
+    actor_sid: str | None = None,
 ) -> UserOrganisation:
     """Change a member's role (carries the invalidation seam).
 
@@ -367,7 +368,7 @@ def change_member_role(
     if actor is not None:
         from apps.core.services import mfa_service
 
-        mfa_service.require_step_up(actor.user_id, scope="role_grants")
+        mfa_service.require_step_up(actor.user_id, scope="role_grants", sid=actor_sid)
 
     # P96/A09: the actor-hierarchy guards (both directions — the target
     # outranking the actor, and the new role outranking the actor).

@@ -116,6 +116,19 @@ def _auth_client(email: str, password: str = _OLD_PW) -> APIClient:
     return client
 
 
+def _sid_client(user: AppUser) -> APIClient:
+    """The sid-carrying client (P149): minted through the REAL token
+    seam (``generate_tokens`` — the sid rides), bypassing the login
+    ceremony (an MFA-enabled user's plain login demands the totp —
+    these tests exercise the step-up, not the login)."""
+    from apps.core.services.auth_service import generate_tokens
+
+    client = APIClient()
+    tokens = generate_tokens(user)
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+    return client
+
+
 def _fresh_step_code(secret: str) -> str:
     """A code from the NEXT timestep (deterministic under the shared
     anti-replay counter: the login/confirm consumed the current step)."""
@@ -143,10 +156,10 @@ def _schema_live_columns(db_table: str, columns: list[str]) -> bool:
 class TestSchemaRung:
     def test_the_changelog_names_v132(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "v1.2.37 (2026-12-09)" in text, (
+        assert "v1.2.38 (2026-12-09)" in text, (
             "the newest changelog row (v1.2.36) is missing"
         )
-        assert "Version:    1.2.37" in text, "the header version is stale"
+        assert "Version:    1.2.38" in text, "the header version is stale"
 
     def test_the_two_columns_ship_in_the_rung_section(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -220,7 +233,7 @@ class TestStepUpEndpoint:
         user = _user("stepup-ok@t.sg")
         secret = _enabled_device(user)
 
-        client = _api(user)
+        client = _sid_client(user)
         resp = client.post(STEP_UP, {"totp_code": _fresh_step_code(secret)}, format="json")
         assert resp.status_code == status.HTTP_200_OK, resp.content
         body = resp.json()
@@ -233,7 +246,7 @@ class TestStepUpEndpoint:
 
         user = _user("stepup-audit@t.sg")
         secret = _enabled_device(user)
-        client = _api(user)
+        client = _sid_client(user)
         client.post(STEP_UP, {"totp_code": _fresh_step_code(secret)}, format="json")
 
         row = AuditEventLog.objects.filter(
@@ -246,7 +259,7 @@ class TestStepUpEndpoint:
         _enabled_device(user)
         device = TotpDevice.objects.filter(user=user, revoked_at=None).first()
 
-        client = _api(user)
+        client = _sid_client(user)
         resp = client.post(STEP_UP, {"totp_code": "000000"}, format="json")
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
         code = resp.json()["error"]["code"]
@@ -260,7 +273,7 @@ class TestStepUpEndpoint:
         user = _user("stepup-replay@t.sg")
         _enabled_device(user)
 
-        client = _api(user)
+        client = _sid_client(user)
         # the enrollment/confirm consumed the current step's counter —
         # replaying a code from the SAME step is the spent-counter class
         resp = client.post(
@@ -271,7 +284,7 @@ class TestStepUpEndpoint:
     def test_a_locked_device_is_mfa_locked(self) -> None:
         user = _user("stepup-locked@t.sg")
         _enabled_device(user)
-        client = _api(user)
+        client = _sid_client(user)
         for _ in range(5):
             client.post(STEP_UP, {"totp_code": "000000"}, format="json")
 
@@ -281,7 +294,7 @@ class TestStepUpEndpoint:
 
     def test_the_non_mfa_user_is_mfa_not_enabled(self) -> None:
         user = _user("stepup-nomfa@t.sg")
-        client = _api(user)
+        client = _sid_client(user)
         resp = client.post(STEP_UP, {"totp_code": "123456"}, format="json")
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
         assert resp.json()["error"]["code"] == "mfa_not_enabled"
@@ -326,9 +339,18 @@ class TestStepUpWindow:
         device = TotpDevice.objects.filter(user=user, revoked_at=None).first()
         device.last_step_up_at = timezone.now() - timedelta(minutes=4)
         device.save(update_fields=["last_step_up_at", "updated_at"])
+        # P149: the window is the user-level (sid-bound) pair — the
+        # device-row stamp retired from the gate (kept fresh here to
+        # prove it is NOT the gate's source)
+        AppUser.objects.filter(pk=user.pk).update(
+            mfa_step_up_at=timezone.now() - timedelta(minutes=4),
+            mfa_step_up_sid="ttl-pass-lineage",
+        )
 
-        # within the window: the gate is silent (no raise)
-        mfa_service.require_step_up(user.id, scope="filing")
+        # within the window: the gate is silent for the stepping lineage
+        mfa_service.require_step_up(
+            user.id, scope="filing", sid="ttl-pass-lineage"
+        )
 
     def test_a_6_minute_old_stamp_refuses(self) -> None:
         from datetime import timedelta
@@ -339,12 +361,15 @@ class TestStepUpWindow:
 
         user = _user("ttl-fail@t.sg")
         _enabled_device(user)
-        device = TotpDevice.objects.filter(user=user, revoked_at=None).first()
-        device.last_step_up_at = timezone.now() - timedelta(minutes=6)
-        device.save(update_fields=["last_step_up_at", "updated_at"])
+        AppUser.objects.filter(pk=user.pk).update(
+            mfa_step_up_at=timezone.now() - timedelta(minutes=6),
+            mfa_step_up_sid="ttl-fail-lineage",
+        )
 
         with pytest.raises(Exception) as excinfo:
-            mfa_service.require_step_up(user.id, scope="filing")
+            mfa_service.require_step_up(
+                user.id, scope="filing", sid="ttl-fail-lineage"
+            )
         assert getattr(excinfo.value, "code", None) == "mfa_step_up_required"
 
     def test_the_refusal_carries_the_ttl_and_scope(self) -> None:
@@ -356,12 +381,15 @@ class TestStepUpWindow:
 
         user = _user("ttl-details@t.sg")
         _enabled_device(user)
-        device = TotpDevice.objects.filter(user=user, revoked_at=None).first()
-        device.last_step_up_at = timezone.now() - timedelta(minutes=6)
-        device.save(update_fields=["last_step_up_at", "updated_at"])
+        AppUser.objects.filter(pk=user.pk).update(
+            mfa_step_up_at=timezone.now() - timedelta(minutes=6),
+            mfa_step_up_sid="ttl-details-lineage",
+        )
 
         with pytest.raises(Exception) as excinfo:
-            mfa_service.require_step_up(user.id, scope="payments")
+            mfa_service.require_step_up(
+                user.id, scope="payments", sid="ttl-details-lineage"
+            )
         details = getattr(excinfo.value, "details", {})
         assert details.get("ttl_seconds") == MFA_STEP_UP_TTL_SECONDS
         assert details.get("scope") == "payments"
@@ -404,9 +432,13 @@ class TestTheFourSeamGates:
 
         user = _user("seam-file-ok@t.sg")
         secret = _enabled_device(user)
-        mfa_service.step_up(user, _fresh_step_code(secret))
-        # within the window: the gate is silent
-        mfa_service.require_step_up(user.id, scope="filing")
+        mfa_service.step_up(
+            user, _fresh_step_code(secret), sid="p137-filing-lineage"
+        )
+        # within the window: the gate is silent for the stepping lineage
+        mfa_service.require_step_up(
+            user.id, scope="filing", sid="p137-filing-lineage"
+        )
 
     def test_the_non_mfa_actor_filing_is_unchanged(self) -> None:
         from apps.core.services import mfa_service

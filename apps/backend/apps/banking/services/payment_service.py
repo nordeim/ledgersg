@@ -576,6 +576,7 @@ class PaymentService:
         user_id: UUID | None = None,
         initial: bool = False,
         acknowledge_filed_period: bool = False,
+        actor_sid: str | None = None,
     ) -> Payment:
         """
         Allocate a payment to one or more documents.
@@ -624,7 +625,7 @@ class PaymentService:
         if user_id is not None:
             from apps.core.services import mfa_service
 
-            mfa_service.require_step_up(user_id, scope="payments")
+            mfa_service.require_step_up(user_id, scope="payments", sid=actor_sid)
 
         if payment.is_voided:
             raise ValidationError("Cannot allocate a voided payment.")

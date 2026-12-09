@@ -761,7 +761,9 @@ def mfa_step_up_view(request: Request) -> Response:  # the login_view sibling's 
 
     try:
         payload = mfa_service.step_up(
-            _mfa_caller(request), serializer.validated_data["totp_code"]
+            _mfa_caller(request),
+            serializer.validated_data["totp_code"],
+            sid=mfa_service.actor_sid(request),
         )
     except ValidationError as e:
         return Response(
@@ -982,12 +984,14 @@ def webauthn_assertion_finish_view(request: Request) -> Response:
       {id, rawId, type, response: {clientDataJSON, authenticatorData,
                                   signature, userHandle}}
     """
-    from apps.core.services import webauthn_service
+    from apps.core.services import mfa_service, webauthn_service
 
     serializer = WebauthnBrowserPayloadSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     try:
-        payload = webauthn_service.finish_assertion(serializer.validated_data)
+        payload = webauthn_service.finish_assertion(
+            serializer.validated_data, sid=mfa_service.actor_sid(request)
+        )
     except ValidationError as e:
         return Response(
             {"error": {"code": e.code, "message": e.message}},

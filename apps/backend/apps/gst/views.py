@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.core.permissions import CanFileGST, IsOrgMember
+from apps.core.services import mfa_service
 from apps.gst.serializers import (
     DocumentGSTCalculationSerializer,
     GSTCalculationRequestSerializer,
@@ -24,6 +25,7 @@ from apps.gst.serializers import (
     GSTReturnDetailSerializer,
     GSTReturnFileSerializer,
     GSTReturnListSerializer,
+    GSTReturnPaymentSerializer,
     TaxCodeCreateSerializer,
     TaxCodeDetailSerializer,
     TaxCodeListSerializer,
@@ -372,6 +374,39 @@ class GSTReturnListCreateView(APIView):
         )
 
 
+class GSTReturnPayView(APIView):
+    """
+    P149/Leg A: record payment for a filed GST return (restored at the
+    P148-dropped path with REAL semantics — the v1.2.38 columns).
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
+
+    @wrap_response
+    def post(self, request, org_id: str, return_id: str) -> Response:
+        """Record GST payment evidence on the FILED return."""
+        from uuid import UUID
+
+        serializer = GSTReturnPaymentSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        data = serializer.validated_data
+
+        gst_return = GSTReturnService.pay_return(
+            org_id=UUID(str(org_id)),
+            return_id=UUID(str(return_id)),
+            actor_id=request.user.id,
+            payment_date=data["payment_date"],
+            payment_amount=Decimal(str(data["payment_amount"])),
+            payment_reference=data["payment_reference"],
+        )
+
+        return Response(
+            {"message": "Payment recorded", "return": GSTReturnDetailSerializer(gst_return).data}
+        )
+
+
 class GSTReturnDetailView(APIView):
     """
     GET: Get GST return details
@@ -454,6 +489,8 @@ class GSTReturnFileView(APIView):
             # P14/H-05b: the override evidence trail (validated at the
             # service: required with boxes, persisted into notes).
             override_reason=data.get("override_reason"),
+            # P149/Leg B: the step-up window is session-lineage-bound
+            actor_sid=mfa_service.actor_sid(request),
         )
 
         return Response(

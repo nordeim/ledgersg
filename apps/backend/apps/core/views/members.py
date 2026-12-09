@@ -192,11 +192,15 @@ class MemberDetailView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
         actor = UserOrganisation.objects.select_related("role").get(user=actor_user, org=org)
+        from apps.core.services import mfa_service as _mfa
+
         updated = membership_service.change_member_role(
             org=org,
             membership=membership,
             new_role_id=payload.validated_data["role_id"],
             actor=actor,
+            # P149/Leg B: the step-up window is session-lineage-bound
+            actor_sid=_mfa.actor_sid(request),
         )
         return Response(MembershipSerializer(updated).data)
 

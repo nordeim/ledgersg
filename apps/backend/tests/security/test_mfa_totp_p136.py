@@ -185,7 +185,7 @@ class TestSchemaRung:
         assert "v1.2.31 (2026-12-08)" in text, (
             "the v1.2.31 changelog entry is missing"
         )
-        assert "Version:    1.2.37" in text, "the header version is stale"
+        assert "Version:    1.2.38" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")

@@ -306,5 +306,5 @@ class TestTwinSourceGatesP148:
 
     def test_the_header_carries_the_rung(self):
         sql = SCHEMA.read_text(encoding="utf-8")
-        assert "Version:    1.2.37" in sql, "the header rung"
-        assert "v1.2.37 (2026-12-09)" in sql, "the changelog row"
+        assert "Version:    1.2.38" in sql, "the header rung"
+        assert "v1.2.38 (2026-12-09)" in sql, "the changelog row"
