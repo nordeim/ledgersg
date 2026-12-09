@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     import uuid
 
+from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.core.models import AppUser, AuditEventLog, TotpDevice, TotpRecoveryCode
@@ -123,30 +124,43 @@ def _gate_locked(device: TotpDevice) -> None:
 def _record_wrong_code(device: TotpDevice) -> None:
     """The failed-attempt accounting: the counter increments; at the
     threshold the device locks (the counter consumes on lock — the
-    P101 reset-on-lock shape)."""
-    device.failed_attempts += 1
-    if device.failed_attempts >= DEVICE_LOCKOUT_THRESHOLD:
-        device.locked_until = timezone.now() + timedelta(minutes=DEVICE_LOCKOUT_MINUTES)
-        device.failed_attempts = 0
-    device.save(update_fields=["failed_attempts", "locked_until", "updated_at"])
+    P101 reset-on-lock shape).
 
-
-def _record_success(device: TotpDevice, matched: int) -> None:
-    """The success accounting: the window reset + the anti-replay
-    counter pin + the last-used stamp."""
-    device.failed_attempts = 0
-    device.locked_until = None
-    device.last_used_counter = matched
-    device.last_used_at = timezone.now()
-    device.save(
-        update_fields=[
-            "failed_attempts",
-            "locked_until",
-            "last_used_counter",
-            "last_used_at",
-            "updated_at",
-        ]
+    P146 (audit report _3's F-01a): the increment is the F() expression
+    and the lock is the conditional UPDATE — the pre-P146
+    read-modify-write LOST increments under concurrency (two
+    concurrent wrong codes both read the same counter and one attempt
+    vanished, inflating the effective lockout threshold)."""
+    TotpDevice.objects.filter(pk=device.pk).update(
+        failed_attempts=F("failed_attempts") + 1
     )
+    TotpDevice.objects.filter(
+        pk=device.pk, failed_attempts__gte=DEVICE_LOCKOUT_THRESHOLD
+    ).update(
+        locked_until=timezone.now() + timedelta(minutes=DEVICE_LOCKOUT_MINUTES),
+        failed_attempts=0,
+    )
+
+
+def _record_success(device: TotpDevice, matched: int) -> bool:
+    """The success accounting: the window reset + the anti-replay
+    counter pin + the last-used stamp.
+
+    P146 (audit report _3's F-01c): the pin's predicate moves INTO the
+    UPDATE's WHERE clause — a second writer presenting the SAME matched
+    counter loses (returns False) instead of clobbering, so one TOTP
+    code can no longer verify twice concurrently (the pre-P146
+    instance save let both concurrent readers pass). The callers treat
+    False as the typed invalid_totp refusal."""
+    updated = TotpDevice.objects.filter(pk=device.pk).filter(
+        Q(last_used_counter__isnull=True) | Q(last_used_counter__lt=matched)
+    ).update(
+        failed_attempts=0,
+        locked_until=None,
+        last_used_counter=matched,
+        last_used_at=timezone.now(),
+    )
+    return updated == 1
 
 
 def _consume_recovery_code(user: AppUser, code: str) -> bool:
@@ -177,9 +191,13 @@ def _consume_recovery_code(user: AppUser, code: str) -> bool:
     )
     if row is None:
         return False
-    row.used_at = timezone.now()
-    row.save(update_fields=["used_at", "updated_at"])
-    return True
+    # P146 (audit report _3's F-01b): the conditional consume (the
+    # P145 L-09 shape) — the rowcount is the single-use proof, closing
+    # the check-then-set window two concurrent logins could both pass.
+    consumed = TotpRecoveryCode.objects.filter(pk=row.pk, used_at=None).update(
+        used_at=timezone.now(), updated_at=timezone.now()
+    )
+    return consumed == 1
 
 
 # ---------------------------------------------------------------------------
@@ -217,7 +235,15 @@ def confirm_enrollment(user: AppUser, code: str) -> dict[str, list[str]]:
     sealed secret, the row turns confirmed, the 8 single-use recovery
     codes are minted (raw shown ONCE — sha256 stored), the MFA_ENABLED
     audit row lands."""
-    device = _live_device(user)
+    # P146 (audit report _3's F-01d): the confirm's device read takes
+    # the row FOR UPDATE — the check-then-set on confirmed_at (two
+    # concurrent confirms with the same code both minting 8 recovery
+    # codes + two MFA_ENABLED audits) is closed structurally.
+    device = (
+        TotpDevice.objects.select_for_update()
+        .filter(user=user, revoked_at=None)
+        .first()
+    )
     if device is None:
         raise ValidationError(
             "No pending enrollment — start one first (POST /api/v1/auth/mfa/).",
@@ -320,7 +346,15 @@ def verify_login_code(user: AppUser, code: str) -> None:
     Raises the typed errors: ``mfa_locked`` (the device lockout
     carrying the minutes), ``invalid_totp`` (a wrong/spent code — the
     recovery fallback also failed)."""
-    device = _confirmed_device(user)
+    # P146 (audit report _3's F-01): the locked section — the device
+    # row is taken FOR UPDATE (the file_return house pattern: the
+    # ambient request transaction holds the lock), so the verify + the
+    # accounting below run as one serialised unit per device.
+    device = (
+        TotpDevice.objects.select_for_update()
+        .filter(user=user, revoked_at=None, confirmed_at__isnull=False)
+        .first()
+    )
     if device is None:
         # the login gate's own read found a confirmed device; a
         # mid-flight deactivation (the password re-auth raced the
@@ -340,7 +374,10 @@ def verify_login_code(user: AppUser, code: str) -> None:
 
     if device.last_used_counter is not None and matched <= device.last_used_counter:
         raise ValidationError("Invalid two-factor code.", code="invalid_totp")
-    _record_success(device, matched)
+    if not _record_success(device, matched):
+        # P146 (F-01c): the conditional pin lost the race — the same
+        # code verified concurrently (the anti-replay proof)
+        raise ValidationError("Invalid two-factor code.", code="invalid_totp")
 
 
 # ---------------------------------------------------------------------------
@@ -368,7 +405,14 @@ def step_up(user: AppUser, code: str) -> dict[str, str]:
     """
     from common.exceptions import ValidationError
 
-    device = _confirmed_device(user)
+    # P146 (audit report _3's F-01e): the step-up's three writes (the
+    # accounting + the device window stamp + the user-level stamp)
+    # serialise on the FOR UPDATE device row.
+    device = (
+        TotpDevice.objects.select_for_update()
+        .filter(user=user, revoked_at=None, confirmed_at__isnull=False)
+        .first()
+    )
     if device is None:
         raise ValidationError(
             "Multi-factor authentication is not enabled on this account — "
@@ -383,13 +427,17 @@ def step_up(user: AppUser, code: str) -> dict[str, str]:
         raise ValidationError("Invalid two-factor code.", code="invalid_totp")
     if device.last_used_counter is not None and matched <= device.last_used_counter:
         raise ValidationError("Invalid two-factor code.", code="invalid_totp")
+    if not _record_success(device, matched):
+        # P146 (F-01c): the raced pin — the same code stepped up
+        # concurrently
+        raise ValidationError("Invalid two-factor code.", code="invalid_totp")
 
-    _record_success(device, matched)
     now = timezone.now()
     device.last_step_up_at = now
-    device.save(
-        update_fields=["last_step_up_at", "failed_attempts", "locked_until", "updated_at"]
-    )
+    # P146 (F-01): failed_attempts/locked_until are owned by the
+    # conditional _record_success UPDATE — this save must not clobber
+    # them with the stale in-memory values
+    device.save(update_fields=["last_step_up_at", "updated_at"])
     # P139/H-02 (the third leg): the user-level stamp TOO (the gate reads
     # both — the passkey-only actor has no device row; the device stamp
     # stays for the P137 pins/back-compat)
