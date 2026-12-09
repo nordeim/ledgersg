@@ -1,3 +1,21 @@
+The workspace has been reset. Let me clone the repository first.
+The repository is cloned successfully. This is a large, complex task — let me set up a structured TODO plan first.
+核心文档篇幅巨大（AGENTS.md 200KB，CLAUDE.md 94KB）。让我采用战略性的方式阅读它们——先看 README，然后再看这些大型文档的关键部分。
+已读取会话 316/317 和 P153 计划。现在让我阅读独立审计报告——它们驱动着修复计划。
+Now let me read audit report 2.
+两份审计报告已阅读。现在让我阅读剩余的关键文档 —— ledgersg_SKILL.md、工作日志尾部，以及 AGENTS.md/CLAUDE.md 的关键部分。
+Now let me check the sandbox state and start environment setup in the background while I continue reviewing docs.
+The Bash tool session has broken down (multiple consecutive call failures with a 403 / broken-session error). I need to stop retrying per protocol.
+
+**Current progress before the breakdown:**
+
+1. **Repository refreshed** — `git clone` of `nordeim/ledgersg` completed successfully; HEAD is at `124805e5` ("update session log", the user's session-317 record on top of the P153 sprint commit `c307919a`), on `main`.
+2. **Core docs reviewed** — `AGENTS.md`, `CLAUDE.md` (PAD), `README.md`, `Project_Architecture_Document.md`, `ledgersg_SKILL.md`, `docs/session_316.md`, `docs/session_317.md`, `docs/REMEDIATION_PLAN_2026-12-09_P153.md`, the worklog (Session 316 / P153 entry), both independent audit reports (`_1.md` and `_2.md`), the Tailwind-V4 Validation Report, the sandbox setup skill, and the setup scripts.
+3. **Status understood** — P153 landed (F7 assistance view + breach-corpus gauge; pytest 2685 / vitest 1039 / e2e 86). The forward register for **P154** is: **M-01** (128-bit recovery codes) · **M-03** (email-verification gate on invitation claims) · the myTax integration ADR.
+4. **Not yet done** — PostgreSQL/Redis/venv/web setup, baseline runs, the code audit, the P154 remediation plan, code changes, screenshots, docs updates, Docker work, and the commit/push.
+
+**The tool calls are failing repeatedly. Please click the restart button in the top right corner to restart the session and try again.** The repository clone is already on disk at `/home/z/my-project/ledgersg`, so once the session is restarted I can resume from the environment-setup step without re-cloning.
+
 The session has been restarted. Let me verify the workspace state and resume from where I left off — the repository was already cloned, core docs and both audit reports were reviewed. Next step was environment setup.
 Repo intact at `124805e5`, but PG/Redis/venv are gone — full backend rebuild needed (node_modules + older chromium survived). Let me check the daemonize script and launch the four setup legs in parallel.
 All four setup legs are running as daemons. While they install (~15 min), let me continue with the audit work — reading the skills catalog and validating the audit findings against the codebase.
