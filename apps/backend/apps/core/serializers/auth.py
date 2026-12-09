@@ -57,13 +57,21 @@ class LoginSerializer(serializers.Serializer):
     )
 
 
+class MFAEnrollSerializer(serializers.Serializer[dict[str, Any]]):
+    """P147/F-02 — the enroll re-auth (the raw secret rides the enroll
+    response; the password field mirrors the deactivate's own)."""
+
+    password = serializers.CharField(write_only=True)
+
+
 class MFAConfirmSerializer(serializers.Serializer[dict[str, Any]]):
     """P136/H-02 — the enrollment-activation code (P145: the strict
-    6-digit shape)."""
+    6-digit shape); P147/F-02: + the confirm re-auth."""
 
     code = serializers.RegexField(
         regex=r"^\d{6}$", max_length=6, write_only=True, trim_whitespace=True
     )
+    password = serializers.CharField(write_only=True)
 
 
 class MFAStepUpSerializer(serializers.Serializer[dict[str, Any]]):

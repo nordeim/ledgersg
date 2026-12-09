@@ -52,8 +52,8 @@ def _totp_for(secret: str):
 
 
 def _enabled(user: AppUser) -> tuple[str, list[str]]:
-    secret = mfa_service.begin_enrollment(user)["secret"]
-    recovery_codes = mfa_service.confirm_enrollment(user, _totp_for(secret).now())[
+    secret = mfa_service.begin_enrollment(user, PW)["secret"]
+    recovery_codes = mfa_service.confirm_enrollment(user, _totp_for(secret).now(), PW)[
         "recovery_codes"
     ]
     return secret, recovery_codes
@@ -78,7 +78,9 @@ def _register_passkey(user: AppUser, authed_client: APIClient) -> None:
     the API seam)."""
     from tests.security.software_authenticator import SoftwareAuthenticator, b64url_decode
 
-    begin = authed_client.post("/api/v1/auth/webauthn/register/begin/", {}, format="json")
+    begin = authed_client.post(
+        "/api/v1/auth/webauthn/register/begin/", {"password": PW}, format="json"
+    )
     assert begin.status_code == status.HTTP_200_OK, begin.data
     challenge = b64url_decode(begin.data["public_key"]["challenge"])
     authenticator = SoftwareAuthenticator(
@@ -86,7 +88,9 @@ def _register_passkey(user: AppUser, authed_client: APIClient) -> None:
     )
     payload = authenticator.registration_response(challenge)
     finish = authed_client.post(
-        "/api/v1/auth/webauthn/register/finish/", payload, format="json"
+        "/api/v1/auth/webauthn/register/finish/",
+        {**payload, "password": PW},
+        format="json",
     )
     assert finish.status_code == status.HTTP_200_OK, finish.data
 
@@ -99,9 +103,9 @@ class TestTotpLifecycleRevokeP146:
         arming)."""
         user = _user("p146-confirm-revoke@t.sg")
         refresh = _minted_refresh(user)
-        secret = mfa_service.begin_enrollment(user)["secret"]
+        secret = mfa_service.begin_enrollment(user, PW)["secret"]
         assert _blacklisted_count(refresh) == 0, "the pre-arming baseline"
-        mfa_service.confirm_enrollment(user, _totp_for(secret).now())
+        mfa_service.confirm_enrollment(user, _totp_for(secret).now(), PW)
         assert _blacklisted_count(refresh) == 1, (
             "confirm_enrollment must blacklist every outstanding refresh "
             "token (audit report _3's F-03: the arming never evicted a "

@@ -205,10 +205,24 @@ def _options_json(
 # ---------------------------------------------------------------------------
 
 
-def begin_registration(user: AppUser) -> dict[str, object]:
+def begin_registration(user: AppUser, password: str) -> dict[str, object]:
     """The authenticated enrollment front door: the options JSON for
     ``navigator.credentials.create`` — the RP id, the user's handle,
-    the fresh sealed challenge, the excluded live credentials."""
+    the fresh sealed challenge, the excluded live credentials.
+
+    P147 (audit report _3's F-02): the password re-auth — a stolen
+    access token can no longer plant a passkey (the permanent
+    passwordless-access escalation that survived a password rotation).
+    The verifier's typed refusal covers the blank and the wrong
+    password alike."""
+    from apps.core.services.auth_service import verify_password_with_lockout
+
+    verify_password_with_lockout(
+        user,
+        password,
+        message="Invalid password — the re-auth is required to add a "
+        "passkey.",
+    )
     from webauthn import generate_registration_options
     from webauthn.helpers.structs import PublicKeyCredentialDescriptor
 
@@ -230,9 +244,24 @@ def begin_registration(user: AppUser) -> dict[str, object]:
     return {"public_key": _options_json(options)}
 
 
-def finish_registration(user: AppUser, payload: dict[str, object]) -> dict[str, object]:
+def finish_registration(
+    user: AppUser, payload: dict[str, object], password: str
+) -> dict[str, object]:
     """Verify the attestation against the row's unsealed challenge and
-    land the credential row + the MFA_PASSKEY_ADDED audit row."""
+    land the credential row + the MFA_PASSKEY_ADDED audit row.
+
+    P147 (audit report _3's F-02): the finish re-verifies — a ceremony
+    begun under one re-auth cannot be completed by a later bare-token
+    request (the view passes the password alongside the credential
+    payload; the attestation shape itself is unchanged)."""
+    from apps.core.services.auth_service import verify_password_with_lockout
+
+    verify_password_with_lockout(
+        user,
+        password,
+        message="Invalid password — the re-auth is required to add a "
+        "passkey.",
+    )
     from webauthn import verify_registration_response
 
     # P146 (F-08): the registration finish only ever consumes a

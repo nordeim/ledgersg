@@ -92,12 +92,16 @@ def _register_passkey(user: AppUser, authed_client) -> None:
     """Drive the full registration through the API seam."""
     from tests.security.software_authenticator import b64url_decode
 
-    begin = authed_client.post("/api/v1/auth/webauthn/register/begin/", {}, format="json")
+    begin = authed_client.post("/api/v1/auth/webauthn/register/begin/", {"password": "testpassword123"}, format="json")
     assert begin.status_code == status.HTTP_200_OK, begin.data
     challenge = b64url_decode(begin.data["public_key"]["challenge"])
     authenticator = _authenticator(user)
     payload = authenticator.registration_response(challenge)
-    finish = authed_client.post("/api/v1/auth/webauthn/register/finish/", payload, format="json")
+    finish = authed_client.post(
+        "/api/v1/auth/webauthn/register/finish/",
+        {**payload, "password": _OLD_PW},
+        format="json",
+    )
     assert finish.status_code == status.HTTP_200_OK, finish.data
 
 
@@ -309,11 +313,11 @@ class TestTheCeremony:
         # ONE authenticator instance across register + assert (one
         # instance = one credential — the module's own contract)
         authenticator = _authenticator(test_user)
-        reg_begin = webauthn_service.begin_registration(test_user)
+        reg_begin = webauthn_service.begin_registration(test_user, "testpassword123")
         reg_challenge = b64url_decode(reg_begin["public_key"]["challenge"])
         webauthn_service.finish_registration(
             test_user, authenticator.registration_response(reg_challenge)
-        )
+        , "testpassword123")
 
         begin = webauthn_service.begin_passwordless(test_user.email)
         challenge = b64url_decode(begin["public_key"]["challenge"])
@@ -345,11 +349,11 @@ class TestTheCeremony:
         settings.BREACH_EMAIL_CORPUS_FILE = str(corpus)
 
         authenticator = _authenticator(test_user)
-        reg_begin = webauthn_service.begin_registration(test_user)
+        reg_begin = webauthn_service.begin_registration(test_user, "testpassword123")
         reg_challenge = b64url_decode(reg_begin["public_key"]["challenge"])
         webauthn_service.finish_registration(
             test_user, authenticator.registration_response(reg_challenge)
-        )
+        , "testpassword123")
 
         begin = webauthn_service.begin_passwordless(test_user.email)
         challenge = b64url_decode(begin["public_key"]["challenge"])

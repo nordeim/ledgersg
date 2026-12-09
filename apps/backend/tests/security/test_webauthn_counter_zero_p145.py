@@ -54,10 +54,10 @@ def _enrolled(api_client, user: AppUser):
     from apps.core.services import webauthn_service
 
     authenticator = _authenticator(user)
-    begin = webauthn_service.begin_registration(user)
+    begin = webauthn_service.begin_registration(user, "testpassword123")
     challenge = b64url_decode(begin["public_key"]["challenge"])
     payload = authenticator.registration_response(challenge)
-    webauthn_service.finish_registration(user, payload)
+    webauthn_service.finish_registration(user, payload, "testpassword123")
 
     login_begin = api_client.post(
         LOGIN_BEGIN, {"email": user.email, "password": _OLD_PW}, format="json"

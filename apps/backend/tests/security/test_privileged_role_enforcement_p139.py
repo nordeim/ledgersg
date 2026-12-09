@@ -109,8 +109,8 @@ def _enroll_totp(user):
 
     from apps.core.services import mfa_service
 
-    secret = mfa_service.begin_enrollment(user)["secret"]
-    mfa_service.confirm_enrollment(user, pyotp.TOTP(secret).now())
+    secret = mfa_service.begin_enrollment(user, "testpassword123")["secret"]
+    mfa_service.confirm_enrollment(user, pyotp.TOTP(secret).now(), "testpassword123")
     return secret
 
 
@@ -125,10 +125,10 @@ def _enroll_passkey(user):
     authenticator = SoftwareAuthenticator(
         rp_id="localhost", origin="http://localhost:3000", user_id=user.id.bytes
     )
-    begin = webauthn_service.begin_registration(user)
+    begin = webauthn_service.begin_registration(user, "testpassword123")
     challenge = b64url_decode(begin["public_key"]["challenge"])
     payload = authenticator.registration_response(challenge)
-    webauthn_service.finish_registration(user, payload)
+    webauthn_service.finish_registration(user, payload, "testpassword123")
 
 
 # ---------------------------------------------------------------------------

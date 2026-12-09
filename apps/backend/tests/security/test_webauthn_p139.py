@@ -122,12 +122,12 @@ def _register_passkey(user: AppUser, authed_client) -> dict:
     contract's own journey) — returns the finish response's data."""
     from tests.security.software_authenticator import b64url_decode
 
-    begin = authed_client.post(REGISTER_BEGIN, {}, format="json")
+    begin = authed_client.post(REGISTER_BEGIN, {"password": _OLD_PW}, format="json")
     assert begin.status_code == status.HTTP_200_OK, begin.data
     challenge = b64url_decode(begin.data["public_key"]["challenge"])
     authenticator = _authenticator(user)
     payload = authenticator.registration_response(challenge)
-    finish = authed_client.post(REGISTER_FINISH, payload, format="json")
+    finish = authed_client.post(REGISTER_FINISH, {**payload, "password": _OLD_PW}, format="json")
     assert finish.status_code == status.HTTP_200_OK, finish.data
     return dict(finish.data)
 
@@ -262,7 +262,7 @@ class TestRegistration:
     def test_begin_answers_the_options_and_seals_the_challenge(self, test_user):
         from apps.core.services import webauthn_service
 
-        payload = webauthn_service.begin_registration(test_user)
+        payload = webauthn_service.begin_registration(test_user, "testpassword123")
         assert "public_key" in payload
         options = payload["public_key"]
         assert options["rp"]["id"] == RP_ID
@@ -283,11 +283,11 @@ class TestRegistration:
         from apps.core.services import webauthn_service
         from tests.security.software_authenticator import b64url_decode
 
-        begin = webauthn_service.begin_registration(test_user)
+        begin = webauthn_service.begin_registration(test_user, "testpassword123")
         challenge = b64url_decode(begin["public_key"]["challenge"])
         authenticator = _authenticator(test_user)
         payload = authenticator.registration_response(challenge)
-        result = webauthn_service.finish_registration(test_user, payload)
+        result = webauthn_service.finish_registration(test_user, payload, "testpassword123")
         row = WebauthnCredential.objects.filter(user=test_user, revoked_at=None).first()
         assert row is not None
         assert row.public_key and not row.public_key.startswith("enc:"), (
@@ -305,16 +305,16 @@ class TestRegistration:
         from tests.security.software_authenticator import b64url_decode
 
         authenticator = _authenticator(test_user)
-        begin = webauthn_service.begin_registration(test_user)
+        begin = webauthn_service.begin_registration(test_user, "testpassword123")
         challenge = b64url_decode(begin["public_key"]["challenge"])
         webauthn_service.finish_registration(
             test_user, authenticator.registration_response(challenge)
-        )
-        second_begin = webauthn_service.begin_registration(test_user)
+        , "testpassword123")
+        second_begin = webauthn_service.begin_registration(test_user, "testpassword123")
         second_challenge = b64url_decode(second_begin["public_key"]["challenge"])
         payload = authenticator.registration_response(second_challenge)
         with pytest.raises(ValidationError) as exc:
-            webauthn_service.finish_registration(test_user, payload)
+            webauthn_service.finish_registration(test_user, payload, "testpassword123")
         assert exc.value.code == "webauthn_credential_exists"
 
     def test_an_expired_challenge_is_refused(self, test_user):
@@ -322,12 +322,12 @@ class TestRegistration:
         from common.exceptions import ValidationError
         from tests.security.software_authenticator import b64url_decode
 
-        begin = webauthn_service.begin_registration(test_user)
+        begin = webauthn_service.begin_registration(test_user, "testpassword123")
         challenge = b64url_decode(begin["public_key"]["challenge"])
         payload = _authenticator(test_user).registration_response(challenge)
         _expired_challenge(test_user)
         with pytest.raises(ValidationError) as exc:
-            webauthn_service.finish_registration(test_user, payload)
+            webauthn_service.finish_registration(test_user, payload, "testpassword123")
         assert exc.value.code == "webauthn_challenge_expired"
 
     def test_finish_lands_the_passkey_audit_row(self, test_user):
@@ -335,10 +335,10 @@ class TestRegistration:
         from apps.core.services import webauthn_service
         from tests.security.software_authenticator import b64url_decode
 
-        begin = webauthn_service.begin_registration(test_user)
+        begin = webauthn_service.begin_registration(test_user, "testpassword123")
         challenge = b64url_decode(begin["public_key"]["challenge"])
         payload = _authenticator(test_user).registration_response(challenge)
-        webauthn_service.finish_registration(test_user, payload)
+        webauthn_service.finish_registration(test_user, payload, "testpassword123")
         assert (
             AuditEventLog.objects.filter(user_id=test_user.id, action="MFA_PASSKEY_ADDED").count()
             == 1
@@ -348,8 +348,8 @@ class TestRegistration:
         from apps.core.models import WebauthnChallenge
         from apps.core.services import webauthn_service
 
-        webauthn_service.begin_registration(test_user)
-        webauthn_service.begin_registration(test_user)
+        webauthn_service.begin_registration(test_user, "testpassword123")
+        webauthn_service.begin_registration(test_user, "testpassword123")
         live = list(
             WebauthnChallenge.objects.filter(user=test_user, kind="registration", consumed_at=None)
         )
@@ -618,11 +618,11 @@ class TestTheViews:
     def test_the_register_finish_refuses_the_expired_challenge(self, auth_client, test_user):
         from tests.security.software_authenticator import b64url_decode
 
-        begin = auth_client.post(REGISTER_BEGIN, {}, format="json")
+        begin = auth_client.post(REGISTER_BEGIN, {"password": _OLD_PW}, format="json")
         challenge = b64url_decode(begin.data["public_key"]["challenge"])
         payload = _authenticator(test_user).registration_response(challenge)
         _expired_challenge(test_user)
-        response = auth_client.post(REGISTER_FINISH, payload, format="json")
+        response = auth_client.post(REGISTER_FINISH, {**payload, "password": _OLD_PW}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data["error"]["code"] == "webauthn_challenge_expired"
 
@@ -705,8 +705,8 @@ def _enroll_totp(user: AppUser) -> str:
 
     from apps.core.services import mfa_service
 
-    secret = mfa_service.begin_enrollment(user)["secret"]
-    mfa_service.confirm_enrollment(user, pyotp.TOTP(secret).now())["recovery_codes"]
+    secret = mfa_service.begin_enrollment(user, "testpassword123")["secret"]
+    mfa_service.confirm_enrollment(user, pyotp.TOTP(secret).now(), "testpassword123")["recovery_codes"]
     return secret
 
 
@@ -727,8 +727,8 @@ def _enroll_passkey(user: AppUser):
     from tests.security.software_authenticator import b64url_decode
 
     authenticator = _authenticator(user)
-    begin = webauthn_service.begin_registration(user)
+    begin = webauthn_service.begin_registration(user, "testpassword123")
     challenge = b64url_decode(begin["public_key"]["challenge"])
     payload = authenticator.registration_response(challenge)
-    webauthn_service.finish_registration(user, payload)
+    webauthn_service.finish_registration(user, payload, "testpassword123")
     return authenticator

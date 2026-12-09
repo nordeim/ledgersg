@@ -244,10 +244,10 @@ class TestTheLoginGate:
         from common.exceptions import ValidationError
 
         user = _user("p141-order@t.sg")
-        secret = mfa_service.begin_enrollment(user)["secret"]
+        secret = mfa_service.begin_enrollment(user, "testpassword123")["secret"]
         import pyotp
 
-        mfa_service.confirm_enrollment(user, pyotp.TOTP(secret).now())
+        mfa_service.confirm_enrollment(user, pyotp.TOTP(secret).now(), "testpassword123")
         _flag(user)
         with pytest.raises(ValidationError) as err:
             auth_service.login_user(user.email, _OLD_PW)

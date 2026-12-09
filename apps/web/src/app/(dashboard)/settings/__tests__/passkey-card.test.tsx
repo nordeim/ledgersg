@@ -103,6 +103,12 @@ describe("the passkey card (P139/H-02, the third leg)", () => {
       .mockResolvedValueOnce({ credentials: [SAMPLE_ROW] });
     render(<PasskeyCard />);
 
+    // P147 (F-02): the register re-auth — the password rides the begin
+    // and the finish
+    await user.type(
+      await screen.findByLabelText(/password \(re-auth\)/i),
+      "demo1234pass"
+    );
     await user.click(await screen.findByRole("button", { name: /add passkey/i }));
 
     await waitFor(() => {
@@ -128,6 +134,12 @@ describe("the passkey card (P139/H-02, the third leg)", () => {
     );
     render(<PasskeyCard />);
 
+    // P147 (F-02): the register re-auth — the password rides the begin
+    // and the finish
+    await user.type(
+      await screen.findByLabelText(/password \(re-auth\)/i),
+      "demo1234pass"
+    );
     await user.click(await screen.findByRole("button", { name: /add passkey/i }));
 
     expect(

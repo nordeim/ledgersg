@@ -76,6 +76,11 @@ describe("the MFA card (P136/H-02)", () => {
         "otpauth://totp/LedgerSG:demo%40ledgersg.sg?secret=JBSWY3DPEHPK3PXPTESTSECRET1234&issuer=LedgerSG",
     });
     render(<MfaCard />);
+    // P147 (F-02): the enroll re-auth — the password rides the begin
+    await userEvent.type(
+      await screen.findByLabelText(/password \(re-auth\)/i),
+      "demo1234pass"
+    );
     await userEvent.click(await screen.findByRole("button", { name: /enable two-factor/i }));
     expect(await screen.findByText(/JBSWY3DPEHPK3PXPTESTSECRET1234/)).toBeInTheDocument();
     expect(
@@ -92,6 +97,11 @@ describe("the MFA card (P136/H-02)", () => {
       recovery_codes: ["aa11bb22cc", "dd33ee44ff"],
     });
     render(<MfaCard />);
+    // P147 (F-02): the enroll re-auth — the password rides the begin
+    await userEvent.type(
+      await screen.findByLabelText(/password \(re-auth\)/i),
+      "demo1234pass"
+    );
     await userEvent.click(await screen.findByRole("button", { name: /enable two-factor/i }));
     await waitFor(() =>
       expect(screen.getByLabelText(/verification code/i)).toBeInTheDocument()
@@ -117,6 +127,11 @@ describe("the MFA card (P136/H-02)", () => {
       })
     );
     render(<MfaCard />);
+    // P147 (F-02): the enroll re-auth — the password rides the begin
+    await userEvent.type(
+      await screen.findByLabelText(/password \(re-auth\)/i),
+      "demo1234pass"
+    );
     await userEvent.click(await screen.findByRole("button", { name: /enable two-factor/i }));
     await waitFor(() =>
       expect(screen.getByLabelText(/verification code/i)).toBeInTheDocument()

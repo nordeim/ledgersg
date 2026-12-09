@@ -63,9 +63,9 @@ def _totp_for(secret: str):
 
 def _enabled(user: AppUser) -> tuple[str, list[str]]:
     """The full service journey — returns (secret, recovery_codes)."""
-    secret = mfa_service.begin_enrollment(user)["secret"]
+    secret = mfa_service.begin_enrollment(user, AUTH_FIXTURE_PW)["secret"]
     code = _totp_for(secret).now()
-    recovery_codes = mfa_service.confirm_enrollment(user, code)["recovery_codes"]
+    recovery_codes = mfa_service.confirm_enrollment(user, code, AUTH_FIXTURE_PW)["recovery_codes"]
     return secret, recovery_codes
 
 
@@ -255,7 +255,7 @@ class TestConfirmAtomicityP146:
         user = _user("p146-confirm@t.sg")
         secret, _codes = _enabled(user)
         with pytest.raises(ValidationError, match="[Aa]lready"):
-            mfa_service.confirm_enrollment(user, _next_step_code(secret))
+            mfa_service.confirm_enrollment(user, _next_step_code(secret), AUTH_FIXTURE_PW)
         from apps.core.models import TotpRecoveryCode
 
         assert TotpRecoveryCode.objects.filter(user=user).count() == 8, (

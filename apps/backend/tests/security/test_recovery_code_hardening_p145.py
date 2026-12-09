@@ -57,9 +57,9 @@ def _totp_for(secret: str):
 
 
 def _enabled_device(user: AppUser) -> tuple[str, list[str]]:
-    secret = mfa_service.begin_enrollment(user)["secret"]
+    secret = mfa_service.begin_enrollment(user, "testpassword123")["secret"]
     code = _totp_for(secret).now()
-    recovery_codes = mfa_service.confirm_enrollment(user, code)["recovery_codes"]
+    recovery_codes = mfa_service.confirm_enrollment(user, code, "testpassword123")["recovery_codes"]
     return secret, recovery_codes
 
 
@@ -127,7 +127,7 @@ class TestRecoveryCodeHardeningP145:
         assert (
             MFAStepUpSerializer(data={"totp_code": "1234567"}).is_valid() is False
         ), "the step-up field rejects 7-digit input"
-        assert MFAConfirmSerializer(data={"code": "123456"}).is_valid() is True
+        assert MFAConfirmSerializer(data={"code": "123456", "password": "x"}).is_valid() is True
 
     def test_the_login_code_field_is_bounded(self):
         """The login ``totp_code`` carries BOTH shapes (the 6-digit

@@ -74,8 +74,10 @@ def _second_factor(user):
 
     from apps.core.services import mfa_service
 
-    secret = mfa_service.begin_enrollment(user)["secret"]
-    mfa_service.confirm_enrollment(user, pyotp.TOTP(secret).now())
+    user.set_password("testpassword123")  # the re-auth's known fixture password
+    user.save()
+    secret = mfa_service.begin_enrollment(user, "testpassword123")["secret"]
+    mfa_service.confirm_enrollment(user, pyotp.TOTP(secret).now(), "testpassword123")
 
 
 @pytest.fixture

@@ -212,11 +212,24 @@ def _consume_recovery_code(user: AppUser, code: str) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def begin_enrollment(user: AppUser) -> dict[str, str]:
+def begin_enrollment(user: AppUser, password: str) -> dict[str, str]:
     """Start a TOTP enrollment: a PENDING device row (any pending
     predecessor is revoked — one live row), the fresh secret SEALED at
     rest, the provisioning URI + the base32 secret in the response (the
-    secret is shown ONCE — the raw value never persists unsealed)."""
+    secret is shown ONCE — the raw value never persists unsealed).
+
+    P147 (audit report _3's F-02): the password re-auth — this response
+    hands back the RAW SECRET, so the seam mirrors the deactivate's own
+    verifier (a stolen access token alone can no longer read the secret
+    or arm a factor)."""
+    from apps.core.services.auth_service import verify_password_with_lockout
+
+    verify_password_with_lockout(
+        user,
+        password,
+        message="Invalid password — the re-auth is required to start "
+        "multi-factor enrollment.",
+    )
     live = _live_device(user)
     if live is not None and live.confirmed_at is not None:
         raise ValidationError(
@@ -237,11 +250,25 @@ def begin_enrollment(user: AppUser) -> dict[str, str]:
     return {"secret": secret, "provisioning_uri": uri}
 
 
-def confirm_enrollment(user: AppUser, code: str) -> dict[str, list[str]]:
+def confirm_enrollment(
+    user: AppUser, code: str, password: str
+) -> dict[str, list[str]]:
     """Activate the pending enrollment: the code verifies against the
     sealed secret, the row turns confirmed, the 8 single-use recovery
     codes are minted (raw shown ONCE — sha256 stored), the MFA_ENABLED
-    audit row lands."""
+    audit row lands.
+
+    P147 (audit report _3's F-02): the confirm re-auth — arming the
+    factor rides the same verifier as the disarm (the deactivate
+    mirror); a blank password is the verifier's typed refusal."""
+    from apps.core.services.auth_service import verify_password_with_lockout
+
+    verify_password_with_lockout(
+        user,
+        password,
+        message="Invalid password — the re-auth is required to enable "
+        "multi-factor authentication.",
+    )
     # P146 (audit report _3's F-01d): the confirm's device read takes
     # the row FOR UPDATE — the check-then-set on confirmed_at (two
     # concurrent confirms with the same code both minting 8 recovery

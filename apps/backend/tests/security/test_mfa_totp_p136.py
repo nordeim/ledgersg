@@ -127,9 +127,9 @@ def _enabled_device(user: AppUser) -> tuple[str, list[str]]:
     (the test contract's own journey) — returns (secret, recovery_codes)."""
     from apps.core.services import mfa_service
 
-    secret = mfa_service.begin_enrollment(user)["secret"]
+    secret = mfa_service.begin_enrollment(user, "testpassword123")["secret"]
     code = _totp_for(secret).now()
-    recovery_codes = mfa_service.confirm_enrollment(user, code)["recovery_codes"]
+    recovery_codes = mfa_service.confirm_enrollment(user, code, "testpassword123")["recovery_codes"]
     return secret, recovery_codes
 
 
@@ -280,7 +280,7 @@ class TestEnrollment:
     def test_begin_seals_and_answers_the_uri(self, test_user):
         from apps.core.services import mfa_service
 
-        payload = mfa_service.begin_enrollment(test_user)
+        payload = mfa_service.begin_enrollment(test_user, "testpassword123")
         secret = payload["secret"]
         assert re.fullmatch(r"[A-Z2-7]{32,}", secret), "a base32 secret"
         assert payload["provisioning_uri"].startswith("otpauth://totp/")
@@ -300,8 +300,8 @@ class TestEnrollment:
     def test_rebegin_revokes_the_pending_predecessor(self, test_user):
         from apps.core.services import mfa_service
 
-        first = mfa_service.begin_enrollment(test_user)["secret"]
-        second = mfa_service.begin_enrollment(test_user)["secret"]
+        first = mfa_service.begin_enrollment(test_user, "testpassword123")["secret"]
+        second = mfa_service.begin_enrollment(test_user, "testpassword123")["secret"]
         assert first != second, "a fresh begin mints a fresh secret"
 
         from apps.core.models import TotpDevice
@@ -317,15 +317,15 @@ class TestEnrollment:
 
         _enabled_device(test_user)
         with pytest.raises(ValidationError) as err:
-            mfa_service.begin_enrollment(test_user)
+            mfa_service.begin_enrollment(test_user, "testpassword123")
         assert err.value.code == "mfa_already_enabled"
 
     def test_confirm_activates_and_mints_the_recovery_set(self, test_user):
         from apps.core.services import mfa_service
 
-        secret = mfa_service.begin_enrollment(test_user)["secret"]
+        secret = mfa_service.begin_enrollment(test_user, "testpassword123")["secret"]
         code = _totp_for(secret).now()
-        payload = mfa_service.confirm_enrollment(test_user, code)
+        payload = mfa_service.confirm_enrollment(test_user, code, "testpassword123")
         codes = payload["recovery_codes"]
         assert len(codes) == 8, "the eight single-use recovery codes"
         assert len(set(codes)) == 8
@@ -344,9 +344,9 @@ class TestEnrollment:
         from apps.core.services import mfa_service
         from common.exceptions import ValidationError
 
-        mfa_service.begin_enrollment(test_user)
+        mfa_service.begin_enrollment(test_user, "testpassword123")
         with pytest.raises(ValidationError) as err:
-            mfa_service.confirm_enrollment(test_user, "000000")
+            mfa_service.confirm_enrollment(test_user, "000000", "testpassword123")
         assert err.value.code == "invalid_totp_code"
 
     def test_confirm_refuses_without_a_pending_enrollment(self, test_user):
@@ -354,7 +354,7 @@ class TestEnrollment:
         from common.exceptions import ValidationError
 
         with pytest.raises(ValidationError) as err:
-            mfa_service.confirm_enrollment(test_user, "123456")
+            mfa_service.confirm_enrollment(test_user, "123456", "testpassword123")
         assert err.value.code == "no_pending_enrollment"
 
     def test_a_second_confirm_is_refused(self, test_user):
@@ -363,7 +363,7 @@ class TestEnrollment:
 
         _enabled_device(test_user)
         with pytest.raises(ValidationError) as err:
-            mfa_service.confirm_enrollment(test_user, "123456")
+            mfa_service.confirm_enrollment(test_user, "123456", "testpassword123")
         assert err.value.code == "mfa_already_enabled"
 
 
@@ -807,31 +807,31 @@ class TestTheViews:
         assert response.data["pending"] is False
 
     def test_the_enroll_view_answers_the_pair(self, auth_client, test_user):
-        response = auth_client.post(MFA, {}, format="json")
+        response = auth_client.post(MFA, {"password": _OLD_PW}, format="json")
         assert response.status_code == status.HTTP_200_OK
         assert "secret" in response.data
         assert "provisioning_uri" in response.data
 
     def test_the_confirm_view_activates(self, auth_client, test_user):
-        enroll = auth_client.post(MFA, {}, format="json")
+        enroll = auth_client.post(MFA, {"password": _OLD_PW}, format="json")
         secret = enroll.data["secret"]
         code = _totp_for(secret).now()
-        confirm = auth_client.post(MFA_CONFIRM, {"code": code}, format="json")
+        confirm = auth_client.post(MFA_CONFIRM, {"code": code, "password": _OLD_PW}, format="json")
         assert confirm.status_code == status.HTTP_200_OK
         assert len(confirm.data["recovery_codes"]) == 8
 
     def test_the_confirm_view_refuses_a_wrong_code(self, auth_client, test_user):
-        auth_client.post(MFA, {}, format="json")
-        response = auth_client.post(MFA_CONFIRM, {"code": "000000"}, format="json")
+        auth_client.post(MFA, {"password": _OLD_PW}, format="json")
+        response = auth_client.post(MFA_CONFIRM, {"code": "000000", "password": _OLD_PW}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data["error"]["code"] == "invalid_totp_code"
 
     def test_the_deactivate_view_requires_the_password(
         self, auth_client, test_user
     ):
-        enroll = auth_client.post(MFA, {}, format="json")
+        enroll = auth_client.post(MFA, {"password": _OLD_PW}, format="json")
         code = _totp_for(enroll.data["secret"]).now()
-        auth_client.post(MFA_CONFIRM, {"code": code}, format="json")
+        auth_client.post(MFA_CONFIRM, {"code": code, "password": _OLD_PW}, format="json")
         wrong = auth_client.post(
             MFA_DEACTIVATE, {"password": "definitely-wrong"}, format="json"
         )

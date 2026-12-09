@@ -18,6 +18,7 @@ from apps.core.serializers.auth import (
     LoginSerializer,
     MFAConfirmSerializer,
     MFADeactivateSerializer,
+    MFAEnrollSerializer,
     MFAStepUpSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
@@ -651,8 +652,14 @@ def mfa_view(request: Request) -> Response:
     if request.method == "GET":
         return Response(mfa_service.status(_mfa_caller(request)))
 
+    # P147 (F-02): the enroll re-auth — the password rides the POST body
+    serializer = MFAEnrollSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
     try:
-        payload = mfa_service.begin_enrollment(_mfa_caller(request))
+        payload = mfa_service.begin_enrollment(
+            _mfa_caller(request), serializer.validated_data["password"]
+        )
     except ValidationError as e:
         return Response(
             {"error": {"code": e.code, "message": e.message}},
@@ -681,7 +688,9 @@ def mfa_confirm_view(request: Request) -> Response:
 
     try:
         payload = mfa_service.confirm_enrollment(
-            _mfa_caller(request), serializer.validated_data["code"]
+            _mfa_caller(request),
+            serializer.validated_data["code"],
+            serializer.validated_data["password"],
         )
     except ValidationError as e:
         return Response(
@@ -801,8 +810,13 @@ def webauthn_register_begin_view(request: Request) -> Response:
     """
     from apps.core.services import webauthn_service
 
+    # P147 (F-02): the register re-auth — the password rides the POST
+    # body; the service's verifier refuses the blank/wrong password
+    # with the typed invalid_credentials envelope
     try:
-        payload = webauthn_service.begin_registration(_mfa_caller(request))
+        payload = webauthn_service.begin_registration(
+            _mfa_caller(request), str(request.data.get("password") or "")
+        )
     except ValidationError as e:
         return Response(
             {"error": {"code": e.code, "message": e.message}},
@@ -826,11 +840,16 @@ def webauthn_register_finish_view(request: Request) -> Response:
     """
     from apps.core.services import webauthn_service
 
-    serializer = WebauthnBrowserPayloadSerializer(data=request.data)
+    # P147 (F-02): the finish re-auth — the password rides ALONGSIDE
+    # the credential payload (popped before the browser-payload
+    # validation; the attestation shape itself is unchanged)
+    data = dict(request.data) if isinstance(request.data, dict) else {}
+    password = str(data.pop("password", "") or "")
+    serializer = WebauthnBrowserPayloadSerializer(data=data)
     serializer.is_valid(raise_exception=True)
     try:
         payload = webauthn_service.finish_registration(
-            _mfa_caller(request), serializer.validated_data
+            _mfa_caller(request), serializer.validated_data, password
         )
     except ValidationError as e:
         return Response(

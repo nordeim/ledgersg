@@ -63,11 +63,11 @@ def _registered(user: AppUser):
     from tests.security.software_authenticator import b64url_decode
 
     authenticator = _authenticator(user)
-    reg_begin = webauthn_service.begin_registration(user)
+    reg_begin = webauthn_service.begin_registration(user, PW)
     reg_challenge = b64url_decode(reg_begin["public_key"]["challenge"])
     webauthn_service.finish_registration(
         user, authenticator.registration_response(reg_challenge)
-    )
+    , PW)
     return authenticator, b64url_decode
 
 

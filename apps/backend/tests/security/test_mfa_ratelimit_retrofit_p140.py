@@ -254,7 +254,7 @@ class TestTheDeactivateBypass:
         user = _user("p140-contract@t.sg")
         client = _api(user)
 
-        resp = client.post("/api/v1/auth/mfa/", {}, format="json")
+        resp = client.post("/api/v1/auth/mfa/", {"password": "testpassword123"}, format="json")
         assert resp.status_code == status.HTTP_200_OK
         assert "secret" in resp.json()
         assert resp.json()["provisioning_uri"].startswith("otpauth://")

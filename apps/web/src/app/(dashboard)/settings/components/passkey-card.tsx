@@ -53,6 +53,9 @@ export function PasskeyCard() {
   // the remove half (the password re-auth)
   const [removing, setRemoving] = useState<PasskeyRow | null>(null);
   const [password, setPassword] = useState("");
+  // P147 (F-02): the add half's own re-auth (a separate field — the two
+  // dialogs never share a half-typed secret)
+  const [addPassword, setAddPassword] = useState("");
 
   const available = webAuthnAvailable();
 
@@ -74,15 +77,25 @@ export function PasskeyCard() {
   async function handleAdd() {
     setError(null);
     setMessage(null);
+    if (!addPassword) {
+      setError("Your password is required to add a passkey.");
+      return;
+    }
     setBusy(true);
     try {
+      // P147 (F-02): the register re-auth — the password rides BOTH the
+      // begin and the finish (the stolen-token planting closed)
       const begin = await api.post<{ public_key: RegistrationOptionsJson }>(
-        endpoints.auth.webauthnRegisterBegin
+        endpoints.auth.webauthnRegisterBegin,
+        { password: addPassword }
       );
       const payload = await createPasskey(
         parseRegistrationOptions(begin.public_key)
       );
-      await api.post(endpoints.auth.webauthnRegisterFinish, payload);
+      await api.post(endpoints.auth.webauthnRegisterFinish, {
+        ...payload,
+        password: addPassword,
+      });
       setMessage("Passkey added — sign-in can now use it as your second factor.");
       reload();
     } catch (err) {
@@ -248,11 +261,30 @@ export function PasskeyCard() {
                 </div>
               </div>
             ) : available ? (
+              <div className="space-y-2" aria-label="the add-passkey re-auth">
+                {/* P147 (F-02): the register re-auth — the password is
+                    asked BEFORE the browser ceremony */}
+                <label
+                  className="text-xs font-medium text-text-muted"
+                  htmlFor="passkey-add-password"
+                >
+                  Password (re-auth)
+                </label>
+                <Input
+                  id="passkey-add-password"
+                  type="password"
+                  autoComplete="current-password"
+                  className="rounded-sm border-border bg-surface focus-visible:ring-accent-primary/50"
+                  placeholder="••••••••"
+                  value={addPassword}
+                  onChange={(event) => setAddPassword(event.target.value)}
+                  disabled={busy}
+                />
               <Button
                 type="button"
                 className="rounded-sm bg-accent-primary text-void hover:bg-accent-primary-dim"
                 onClick={() => void handleAdd()}
-                disabled={busy}
+                disabled={busy || addPassword.length === 0}
                 data-testid="passkey-add"
               >
                 {busy ? (
@@ -261,6 +293,7 @@ export function PasskeyCard() {
                   "Add passkey"
                 )}
               </Button>
+              </div>
             ) : (
               <p className="text-xs text-text-muted">
                 This browser does not expose the Web Authentication API — a

@@ -95,8 +95,11 @@ class TestMembershipAuditTrail:
 
         from apps.core.services import mfa_service
 
+        invitee.set_password("testpassword123")  # the re-auth's fixture password
+        invitee.save()
+        secret = mfa_service.begin_enrollment(invitee, "testpassword123")["secret"]
         mfa_service.confirm_enrollment(
-            invitee, pyotp.TOTP(mfa_service.begin_enrollment(invitee)["secret"]).now()
+            invitee, pyotp.TOTP(secret).now(), "testpassword123"
         )
 
         before = AuditEventLog.objects.count()

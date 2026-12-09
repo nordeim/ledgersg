@@ -69,6 +69,8 @@ test.describe("The passkey journey (P139/H-02, the third leg)", () => {
     await expect(card).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("passkey-empty")).toBeVisible();
 
+    // P147 (F-02): the register re-auth — the password rides the begin
+    await page.locator("#passkey-add-password").fill(runPassword());
     await page.getByTestId("passkey-add").click();
     // the virtual authenticator answers navigator.credentials.create;
     // the finish POST verifies the attestation → the row lands

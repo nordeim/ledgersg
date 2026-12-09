@@ -92,9 +92,9 @@ def _enabled_device(user: AppUser) -> str:
     (the P136 test contract's own journey) — returns the secret."""
     from apps.core.services import mfa_service
 
-    secret = mfa_service.begin_enrollment(user)["secret"]
+    secret = mfa_service.begin_enrollment(user, "testpassword123")["secret"]
     code = _totp_for(secret).now()
-    mfa_service.confirm_enrollment(user, code)["recovery_codes"]
+    mfa_service.confirm_enrollment(user, code, "testpassword123")["recovery_codes"]
     return secret
 
 

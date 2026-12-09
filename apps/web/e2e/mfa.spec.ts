@@ -63,6 +63,8 @@ test.describe("The MFA/TOTP journey (P140 — the register's row 1)", () => {
     await expect(card).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/two-factor authentication is off/i)).toBeVisible();
 
+    // P147 (F-02): the enroll re-auth — the password rides the begin
+    await page.locator("#mfa-enroll-password").fill(runPassword());
     await page.getByRole("button", { name: /enable two-factor/i }).click();
     const secretInput = page.locator("#mfa-secret");
     await expect(secretInput).toBeVisible({ timeout: 30_000 });

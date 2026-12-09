@@ -79,9 +79,16 @@ export function MfaCard() {
 
   async function handleBegin() {
     setError(null);
+    if (!password) {
+      setError("Your password is required to start the enrollment.");
+      return;
+    }
     setBusy(true);
     try {
-      const payload = await api.post<EnrollmentEnvelope>(endpoints.auth.mfa);
+      // P147 (F-02): the enroll re-auth — the password rides the POST
+      const payload = await api.post<EnrollmentEnvelope>(endpoints.auth.mfa, {
+        password,
+      });
       // the QR rides the same handler — one async flow, no effect dance;
       // a QR failure degrades to the manual-entry path (the secret below)
       let svg: string | null = null;
@@ -107,9 +114,11 @@ export function MfaCard() {
     setError(null);
     setBusy(true);
     try {
+      // P147 (F-02): the confirm re-auth — the same password rides the
+      // activation (the arming seam mirrors the disarm)
       const payload = await api.post<{ recovery_codes: string[] }>(
         endpoints.auth.mfaConfirm,
-        { code }
+        { code, password }
       );
       setRecoveryCodes(payload.recovery_codes);
       setEnrollment(null);
@@ -244,6 +253,27 @@ export function MfaCard() {
             <div className="space-y-2">
               <label
                 className="text-sm font-medium text-text-secondary"
+                htmlFor="mfa-step-password"
+              >
+                Password (re-auth)
+              </label>
+              <Input
+                id="mfa-step-password"
+                type="password"
+                autoComplete="current-password"
+                className={cn(
+                  "rounded-sm border-border bg-surface",
+                  "focus-visible:ring-accent-primary/50"
+                )}
+                placeholder="••••••••"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                disabled={busy}
+              />
+            </div>
+            <div className="space-y-2">
+              <label
+                className="text-sm font-medium text-text-secondary"
                 htmlFor="mfa-code"
               >
                 Verification code
@@ -275,7 +305,7 @@ export function MfaCard() {
                 type="button"
                 className="rounded-sm bg-accent-primary text-void hover:bg-accent-primary-dim"
                 onClick={handleConfirm}
-                disabled={busy || code.length < 6}
+                disabled={busy || code.length < 6 || password.length === 0}
               >
                 {busy ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -391,11 +421,34 @@ export function MfaCard() {
                 {error}
               </p>
             )}
+            {/* P147 (F-02): the enroll re-auth — the raw secret rides the
+                enroll response, so the dialog asks the password first */}
+            <div className="space-y-1">
+              <label
+                className="text-xs font-medium text-text-muted"
+                htmlFor="mfa-enroll-password"
+              >
+                Password (re-auth)
+              </label>
+              <Input
+                id="mfa-enroll-password"
+                type="password"
+                autoComplete="current-password"
+                className={cn(
+                  "rounded-sm border-border bg-surface",
+                  "focus-visible:ring-accent-primary/50"
+                )}
+                placeholder="••••••••"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                disabled={busy}
+              />
+            </div>
             <Button
               type="button"
               className="rounded-sm bg-accent-primary text-void hover:bg-accent-primary-dim"
               onClick={handleBegin}
-              disabled={busy}
+              disabled={busy || password.length === 0}
             >
               {busy ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />

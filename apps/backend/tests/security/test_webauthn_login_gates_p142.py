@@ -76,12 +76,14 @@ def _authenticator(user: AppUser):
 def _register_passkey(user: AppUser, authed_client) -> None:
     from tests.security.software_authenticator import b64url_decode
 
-    begin = authed_client.post("/api/v1/auth/webauthn/register/begin/", {}, format="json")
+    begin = authed_client.post("/api/v1/auth/webauthn/register/begin/", {"password": _OLD_PW}, format="json")
     assert begin.status_code == 200
     challenge = b64url_decode(begin.data["public_key"]["challenge"])
     payload = _authenticator(user).registration_response(challenge)
     finish = authed_client.post(
-        "/api/v1/auth/webauthn/register/finish/", payload, format="json"
+        "/api/v1/auth/webauthn/register/finish/",
+        {**payload, "password": _OLD_PW},
+        format="json",
     )
     assert finish.status_code == 200, finish.data
 
@@ -238,11 +240,11 @@ class TestTheFinishRider:
 
         # ONE authenticator instance across register + assert
         authenticator = _authenticator(test_user)
-        reg_begin = webauthn_service.begin_registration(test_user)
+        reg_begin = webauthn_service.begin_registration(test_user, "testpassword123")
         reg_challenge = b64url_decode(reg_begin["public_key"]["challenge"])
         webauthn_service.finish_registration(
             test_user, authenticator.registration_response(reg_challenge)
-        )
+        , "testpassword123")
 
         begin = webauthn_service.begin_login(test_user.email, _OLD_PW)
         challenge = b64url_decode(begin["public_key"]["challenge"])

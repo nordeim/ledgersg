@@ -132,8 +132,11 @@ class TestTheMembershipAtomicRollback:
 
         from apps.core.services import mfa_service
 
+        member.set_password("testpassword123")  # the re-auth's fixture password
+        member.save()
+        secret = mfa_service.begin_enrollment(member, "testpassword123")["secret"]
         mfa_service.confirm_enrollment(
-            member, pyotp.TOTP(mfa_service.begin_enrollment(member)["secret"]).now()
+            member, pyotp.TOTP(secret).now(), "testpassword123"
         )
 
         with mock.patch.object(
@@ -186,8 +189,11 @@ class TestTheMembershipAtomicRollback:
 
         from apps.core.services import mfa_service
 
+        member.set_password("testpassword123")  # the re-auth's fixture password
+        member.save()
+        secret = mfa_service.begin_enrollment(member, "testpassword123")["secret"]
         mfa_service.confirm_enrollment(
-            member, pyotp.TOTP(mfa_service.begin_enrollment(member)["secret"]).now()
+            member, pyotp.TOTP(secret).now(), "testpassword123"
         )
         changed = membership_service.change_member_role(
             org=test_organisation,
