@@ -133,8 +133,8 @@ class TestPeriodLockTriggerSchemaP121:
         # rung — audit 1's F-05 executable half).
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
-        # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
-        assert header and header.group(1) == "1.2.42", (
+        # P158 in-step: v1.2.42 -> v1.2.43 (the attributable-RC catalogue rung, L-07).
+        assert header and header.group(1) == "1.2.43", (
             "the header must carry the changelog's latest version (v1.2.30 — "
             "the P132 audit-coverage core/gst rung)"
         )

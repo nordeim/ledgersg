@@ -115,5 +115,6 @@ class TestMfaWritePolicySourceP147:
     def test_the_header_carries_the_rung(self):
         s = SCHEMA.read_text(encoding="utf-8")
         # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
-        assert "Version:    1.2.42" in s, "the header rung"
-        assert "v1.2.42 (2026-12-09)" in s, "the changelog row"
+        # P158 in-step: v1.2.42 -> v1.2.43 (the attributable-RC catalogue rung, L-07).
+        assert "Version:    1.2.43" in s, "the header rung"
+        assert "v1.2.43 (2026-12-10)" in s, "the changelog row"

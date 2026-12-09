@@ -16,7 +16,7 @@ from django.db.models.functions import Coalesce
 from apps.core.models import InvoiceDocument
 
 RECEIVABLE_TYPES = ["SALES_INVOICE", "SALES_DEBIT_NOTE"]
-PAYABLE_TYPES = ["PURCHASE_INVOICE", "PURCHASE_DEBIT_NOTE"]
+PAYABLE_TYPES = ["PURCHASE_INVOICE"]
 OUTSTANDING_STATUSES = ["APPROVED", "PARTIALLY_PAID", "OVERDUE"]
 
 ZERO = Decimal("0.0000")
@@ -29,13 +29,20 @@ ZERO = Decimal("0.0000")
 # Cr AR / Dr AP immediately, P11/C-1; before the netting, the control
 # account and the subledger permanently disagreed by every approved
 # CN's unapplied amount).
-RECEIVABLE_NETTING_TYPE = "SALES_CREDIT_NOTE"
-PAYABLE_NETTING_TYPE = "PURCHASE_CREDIT_NOTE"
+# P158 (audit 1's L-08): the buyer's PURCHASE_DEBIT_NOTE joins the
+# payable netting set (the IRAS "Invoicing Customers" confirmation: a
+# debit note is issued "to a supplier from whom credit is due" and
+# "must show the same details required for credit notes") and LEAVES
+# the face-value payable set — the buyer's unapplied PDN nets against
+# its original bill exactly like a PCN. The SELLER's SALES_DEBIT_NOTE
+# keeps its additive face-value seat in RECEIVABLE_TYPES.
+RECEIVABLE_NETTING_TYPES = ["SALES_CREDIT_NOTE"]
+PAYABLE_NETTING_TYPES = ["PURCHASE_CREDIT_NOTE", "PURCHASE_DEBIT_NOTE"]
 
 
-def _netting_map(org_id: UUID, netting_type: str, as_at: date) -> dict:
+def _netting_map(org_id: UUID, netting_types: list[str], as_at: date) -> dict:
     """Map related_document_id -> the total unapplied credit that nets
-    against it: the org's non-DRAFT/non-VOID credit notes of the type,
+    against it: the org's non-DRAFT/non-VOID credit notes of the types,
     with unapplied (total_incl - amount_paid) > 0, issued on or before
     the as-at date (a CN issued after the statement date did not reduce
     the receivable at that date — the P9/D-1 historical bound applied to
@@ -43,7 +50,7 @@ def _netting_map(org_id: UUID, netting_type: str, as_at: date) -> dict:
     netting = (
         InvoiceDocument.objects.filter(
             org_id=org_id,
-            document_type=netting_type,
+            document_type__in=netting_types,
             status__in=["APPROVED", "PARTIALLY_PAID", "OVERDUE", "PAID"],
             related_document_id__isnull=False,
             issue_date__lte=as_at,
@@ -80,13 +87,18 @@ def get_aged_report(org_id: UUID, report_type: str, as_at: date) -> dict:
     P47 netting (the shipped allocation model): each approved credit
     note's unapplied amount nets against ITS original invoice, in the
     original's own bucket, floored at 0 per invoice. Debit notes count at
-    face value. A credit note whose unapplied exceeds its original's
-    outstanding (the fully-paid-original case) nets it to 0 and no lower
+    face value (the sales side); the buyer's PDN nets (P158). A credit
+    note whose unapplied exceeds its original's outstanding (the
+    fully-paid-original case) nets it to 0 and no lower
     — the refund-owed residual is registered (INFO-47-1).
     """
     doc_types = RECEIVABLE_TYPES if report_type == "receivables" else PAYABLE_TYPES
-    netting_type = RECEIVABLE_NETTING_TYPE if report_type == "receivables" else PAYABLE_NETTING_TYPE
-    netting = _netting_map(org_id, netting_type, as_at)
+    netting_types = (
+        RECEIVABLE_NETTING_TYPES
+        if report_type == "receivables"
+        else PAYABLE_NETTING_TYPES
+    )
+    netting = _netting_map(org_id, netting_types, as_at)
 
     docs = (
         InvoiceDocument.objects.filter(

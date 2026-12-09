@@ -84,6 +84,12 @@ CATALOGUE_SPEC = {
            "Out-of-Scope Purchase"),
     "RS": ("0.0900", True, False, False, True, True, None, 5, 7,
            "Reverse Charge"),
+    # P158 (v1.2.43, audit 1's L-07): the attributable-RC row — the
+    # direct-attribution shape the IRAS §4.1 text describes (claims in
+    # full; the mixed-use RS row keeps the fail-closed residual
+    # default).
+    "RS-AT": ("0.0900", True, False, True, True, True, None, 5, 7,
+              "Reverse Charge — Attributable"),
     "TX-RE": ("0.0900", True, False, False, False, True, None, 5, 7,
               "Residual Input Tax"),
     # ── SPECIAL ──
@@ -284,11 +290,12 @@ class TestTheSchemaP123:
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
         # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
-        assert header and header.group(1) == "1.2.42", (
+        # P158 in-step: v1.2.42 -> v1.2.43 (the attributable-RC catalogue rung, L-07).
+        assert header and header.group(1) == "1.2.43", (
             "the header must carry the changelog's latest version "
-            "(v1.2.31 — the P136 MFA rung)"
+            "(v1.2.43 — the P158 attributable-RC rung)"
         )
-        assert "v1.2.34 (2026-12-09)" in sql, "the changelog's newest row"
+        assert "v1.2.43 (2026-12-10)" in sql, "the changelog's newest row"
 
     @pytest.mark.django_db
     def test_no_table_or_policy_changed_35_117(self) -> None:

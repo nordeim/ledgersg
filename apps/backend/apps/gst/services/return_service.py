@@ -234,8 +234,19 @@ class GSTReturnService:
                 # your accounting period").
                 m = current_date.year * 12 + (current_date.month - 1)
                 if offset is None:
-                    # calendar-aligned (the pre-P111 behaviour, unchanged)
-                    period_start_m = (m // 3) * 3
+                    # P158 (audit 1's L-04): the calendar-aligned branch
+                    # joins the offset branch's FORWARD anchor — the
+                    # P111 contract ("the first anchor at-or-after the
+                    # start month") is THE contract for BOTH branches.
+                    # The pre-P158 floor `(m // 3) * 3` anchored
+                    # BACKWARD: a 10 Feb start generated a period
+                    # beginning 1 Jan — BEFORE the request — while the
+                    # same start with an offset anchored forward. Two
+                    # branches, two answers; now one (the at-anchor
+                    # start is identity under both shapes, so the
+                    # P111 pins hold byte-for-byte).
+                    steps = m % 3
+                    period_start_m = m if steps == 0 else m + (3 - steps)
                 else:
                     steps = (m - offset) % 3  # months until the next anchor
                     period_start_m = m if steps == 0 else m + (3 - steps)
@@ -500,6 +511,17 @@ class GSTReturnService:
 
             gst_return.status = "COMPUTED"
             gst_return.computed_at = timezone.now()
+            # P158 (audit 1's L-04): the review stamps die with the
+            # status they certify. The force path regresses a REVIEWED
+            # row to COMPUTED; the pre-P158 shape left the stale
+            # reviewed_at/reviewed_by_id behind — a review of figures
+            # the recompute just replaced, contradicting the
+            # segregation gate's own comment ("a COMPUTED return
+            # carries no reviewer stamps"). The clear is a regression
+            # cleanup under the same row lock, never an inventing
+            # write: a row with NULL stamps stays NULL.
+            gst_return.reviewed_at = None
+            gst_return.reviewed_by_id = None
             gst_return.save()
 
         return gst_return
@@ -1018,6 +1040,15 @@ class GSTReturnService:
     ) -> GSTReturn:
         """
         Mark a filed return for amendment (FILED -> AMENDED).
+
+        P158 (audit 1's L-04, the naming cleanup): AMENDED is the
+        amendment MARKER, not a completed amendment — the statutory row
+        keeps its filed figures and stops being fileable
+        (FILEABLE_STATUSES is COMPUTED/REVIEWED only); the REVISED
+        figures ride the F7 flow (request_f7 accepts FILED or AMENDED
+        and creates the linked disclosure vehicle). The status
+        vocabulary line at the module top lists the terminal states in
+        filing order, not a cycle.
 
         P151/M-02: the reason is now ALSO recorded in the structured
         `filing_declaration.amendments` array ({reason, filer, at,

@@ -254,8 +254,9 @@ class TestSchemaFreshBootOrderingP110:
         # CONSTRAINT-ONLY rung — the kind CHECK admits 'passwordless';
         # the census UNCHANGED at 39/129).
         # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
-        assert "Version:    1.2.42" in text, "the header must carry v1.2.35"
-        assert "v1.2.42 (2026-12-09)" in text, (
+        # P158 in-step: v1.2.42 -> v1.2.43 (the attributable-RC catalogue rung, L-07).
+        assert "Version:    1.2.43" in text, "the header must carry v1.2.35"
+        assert "v1.2.43 (2026-12-10)" in text, (
             "the changelog must carry the P142 row"
         )
         assert "v1.2.34 (2026-12-09)" in text, (

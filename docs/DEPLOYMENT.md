@@ -1046,7 +1046,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-09 P157): 2812 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
+# expected (post-2026-12-09 P157): 2847 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -3348,6 +3348,37 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              DENOMINATOR; the longer-period adjustment proposal
 #              (GET /gst/returns/{id}/lpa-proposal/) recomputes the
 #              tax year per paras 8.9-8.10.
+#   v1.2.42  → apply v1.2.43 (P158 — the attributable-RC catalogue
+#              rung [audit 1's L-07 + the L-08 twin rider; DATA-ONLY +
+#              the FUNCTION-BODY refresh, the census UNCHANGED at 39
+#              objects / 129 policies / 34 covered tables]): re-run
+#              the schema file's v1.2.43 guarded INSERT (the RS-AT
+#              system row: "Reverse Charge — Attributable",
+#              is_claimable TRUE + is_residual_input_tax FALSE +
+#              is_reverse_charge TRUE, Boxes 5/7 — the IRAS e-Tax
+#              Guide "GST: Reverse Charge Tax on Imported Services"
+#              §4.1 direct attribution, the input tax claims in full)
+#              + the P131 historical-band ladder block (the RS-AT
+#              8%/7% rows — the retrospective attribution resolves on
+#              historical dates; the WHERE NOT EXISTS anti-join is the
+#              idempotence); then re-apply the SQL twin
+#              (gst.compute_f5_return — CREATE OR REPLACE with the
+#              UNCHANGED 4-arg signature, no overload trap: the
+#              purchase-side CASE arms net the buyer's
+#              PURCHASE_DEBIT_NOTE — the IRAS "Invoicing Customers"
+#              confirmation: a debit note is issued "to a supplier
+#              from whom credit is due" — and the Box-14 RC block
+#              gains the document-type sign, closing the pre-existing
+#              PCN-RC divergence between the two truths). All
+#              statements are idempotent (run once on each host's
+#              postgres database). The semantics: a directly
+#              attributable RC purchase claims its input tax in Box 7
+#              in full (RS keeps the P120 fail-closed residual default
+#              for the mixed-use pool); the buyer's PDN nets Boxes
+#              5/7/14/1/6, posts the PCN's exact GL legs (Dr AP, Cr
+#              expense, Cr GST-input) and nets both subledger surfaces
+#              (the aged payables + the dashboard outstanding); the
+#              SELLER's SALES_DEBIT_NOTE keeps the additive direction.
 
 
 Then re-run the §7/§11 checklists; the invariant gates
@@ -3410,6 +3441,8 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      before "Step-by-step overview". P64 moved them here VERBATIM;
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in).
+
+**P158 (2026-12-10) — the prescribed-period forward anchor + the RS-AT attributable-RC code + the buyer-side debit-note netting:** schema rung **v1.2.43** (DATA-ONLY + the FUNCTION-BODY refresh — the census UNCHANGED at 39/129/34; a v1.2.42 host applies the §13 ladder's v1.2.43 step: the RS-AT guarded INSERT + the P131 band block re-run + the SQL twin's CREATE OR REPLACE, all idempotent). Audit 1's L-04: the QUARTERLY generator anchors FORWARD uniformly (the P111 contract for BOTH branches — a mid-quarter `start_date` answers the next anchor at-or-after it, never a period that predates the request; the at-anchor/MONTHLY shapes unchanged) + the recompute clears the stale REVIEWED stamps (`reviewed_at`/`reviewed_by_id` NULL on every regression to COMPUTED) + the `amend_return` state-naming docstring (AMENDED is the marker; the revised figures ride the F7 flow). Audit 1's L-07: the **RS-AT** system catalogue row — the IRAS "Reverse Charge Tax on Imported Services" §4.1 direct attribution (imported services directly attributable to taxable supplies claim their input tax IN FULL; `is_claimable` TRUE, never the residual pool; `RS` keeps the P120 fail-closed mixed-use default) with the full 9%/8%/7% band history. Audit 1's L-08 (the IRAS "Invoicing Customers" domain confirmation): the buyer's `PURCHASE_DEBIT_NOTE` nets like a credit note at all four seams — the F5 boxes (the Python + SQL twin, one basis: Boxes 5/7 and the RC feed 14/1/6; the pre-existing PCN-RC divergence between the two truths closes), the GL posting (the PCN's exact legs: Dr AP, Cr expense, Cr GST-input), and both subledger surfaces (the aged payables + the dashboard outstanding — the per-document `related_document_id` pairing, floored at 0; the orphan PDN neither nets nor counts); the seller's `SALES_DEBIT_NOTE` keeps the additive direction. Expected suites: 2847 backend (the §7 gate) · 1070 web unit · 86 e2e.
 
 **P157 (2026-12-09) — the per-org MFA policy + the reg-34 org classification:** NO schema rung (the `core.organisation_setting` key-value table — staged at the original schema §3j — gets its FIRST API consumers; the census HOLDS at 39/129/34; a host on v1.2.42 is current — re-run no ladder step). The organisation policy surface (`GET /api/v1/{org_id}/settings/policies/` member-readable + `PUT /api/v1/{org_id}/settings/policies/{key}/` CanManageOrg-gated, the per-key validator registry; the §11a DB audit trigger lands the evidence row on every write) + audit 1's M-12 knob `require_mfa_for_roles` enforced at the four seams the audit names (login + refresh: the typed `mfa_enrolment_required` 401 after the password verdict, within the P150 14-day enrolment window the policy save stamps for covered factor-less members — the re-save rescue; the sensitive seams: the `MfaEnrolmentRequired` 403 with the enforcing orgs/roles in the details; the role-grant seam: the typed `mfa_required_for_role` — enroll first, no deadlock) + the reg-34 classification rider (`gst_org_classification`: the apportionment workings' LIVE notice + the additive `org_classification` field — DISCLOSURE-ONLY, the computed figures never move). Expected suites: 2812 backend (the §7 gate) · 1070 web unit · 86 e2e.
 

@@ -471,11 +471,21 @@ class JournalService:
         # P11/C-1: credit notes post REVERSED entries — a sales credit note
         # reduces what the customer owes (Cr AR, Dr revenue, Dr GST-output);
         # a purchase credit note reduces what we owe (Dr AP, Cr expense,
-        # Cr GST-input). Debit notes keep invoice direction (they increase
-        # the claim). Before this, every credit note posted an
-        # invoice-shaped entry that INCREASED AR/revenue/GST — a balanced
-        # entry, so nothing caught it.
-        is_credit_note = invoice.document_type in ("SALES_CREDIT_NOTE", "PURCHASE_CREDIT_NOTE")
+        # Cr GST-input). P158 (audit 1's L-08): the buyer's
+        # PURCHASE_DEBIT_NOTE joins the netting set — the IRAS
+        # "Invoicing Customers" confirmation: a debit note is issued "to
+        # a supplier from whom credit is due" and "must show the same
+        # details required for credit notes", so it posts the PCN's
+        # exact legs. The SELLER's SALES_DEBIT_NOTE keeps invoice
+        # direction (it increases the claim — the P11/C-1 doctrine
+        # holds on the sales side). Before P11, every credit note posted
+        # an invoice-shaped entry that INCREASED AR/revenue/GST — a
+        # balanced entry, so nothing caught it.
+        is_credit_note = invoice.document_type in (
+            "SALES_CREDIT_NOTE",
+            "PURCHASE_CREDIT_NOTE",
+            "PURCHASE_DEBIT_NOTE",
+        )
 
         if is_purchase:
             main_account = JournalService._get_ap_account(org_id)

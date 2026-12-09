@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.90.0 (the P157 sprint — the per-org MFA policy [audit 1's M-12]: the organisation_setting policy surface + the login/refresh/seam/grant enforcement fan-out + the reg-34 org classification rider)
+> **Version**: 3.91.0 (the P158 sprint — audit 1's L-04/L-07/L-08: the prescribed-period forward-anchor contract + the review-stamp regression cleanup + the RS-AT attributable-RC catalogue row + the buyer-side debit-note netting)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4293,6 +4293,52 @@ same class the doctrine's own suite pins
 the GET/POST read-only pair, the GET-shaped write's DB refusal,
 the POST write-completes pin, the auxiliary branches, and the
 static four-call-site source gate).
+
+## P158 Addendum — the prescribed-period forward anchor + the RS-AT attributable-RC code + the buyer-side debit-note netting (audit 1's L-04/L-07/L-08)
+
+**The prescribed-period anchor contract** — `POST /api/v1/{org_id}/gst/returns/` (body `{filing_frequency, start_date, periods}`): the QUARTERLY generator now anchors **FORWARD uniformly** — the first generated period starts on the first anchor month AT-OR-AFTER `start_date`, for calendar-aligned orgs (`gst_prescribed_offset_months` NULL) exactly as for offset orgs (the P111 contract, now the one contract for both branches). The pre-P158 calendar branch floored BACKWARD (a 10 Feb `start_date` generated a period beginning 1 Jan — BEFORE the request — while the same start with an offset anchored forward); now `start_date: "2026-02-10"` answers the **Apr–Jun** quarter (due 31 Jul), never a period predating the request. The at-anchor start is identity under both shapes (Jan → Jan–Mar, the P111 pins hold) and MONTHLY is unchanged (IRAS assigns monthly filers calendar months).
+
+**The review-stamp regression cleanup** — `POST /gst/returns/{id}/generate/?force=true`: the recompute regresses a REVIEWED return to COMPUTED and now CLEARS the stale review stamps — `reviewed_at`/`reviewed_by_id` are NULL after any recompute (the stamps die with the status they certify; a row that never carried them stays NULL — the clear never invents). The segregation gate's own doctrine ("a COMPUTED return carries no reviewer stamps") is now literally true: re-review (`POST /gst/returns/{id}/review/`) is the only path that (re)stamps.
+
+**The `RS-AT` attributable-RC tax code** (schema v1.2.43, DATA-ONLY — the census UNCHANGED at 39 objects / 129 policies): the system catalogue's new row, visible in `GET /api/v1/{org_id}/gst/tax-codes/` (the system rows ride every org's list). The IRAS e-Tax Guide "GST: Reverse Charge Tax on Imported Services" §4.1: imported services DIRECTLY attributable to the making of taxable supplies claim their input tax IN FULL — an RS-AT-coded purchase line enters Box 5, claims Box 7 in full (`is_claimable` TRUE), and self-charges Boxes 14/1/6 exactly like RS; it NEVER rides the residual pool (`is_residual_input_tax` FALSE). `RS` itself is UNCHANGED (the mixed-use fail-closed residual default — the audit's "Verified (conservative)" direction stands): only directly-attributable lines move to RS-AT. The full 3-band rate history ships (9% from 2024 · 8% for 2023 · 7% for 2007-2022 — the retrospective attribution resolves on historical documents, the P131 doctrine). Orgs opt in by use (the TX-RE precedent — the org-creation seed keeps its 8 core codes).
+
+**The buyer-side debit-note netting** — the `PURCHASE_DEBIT_NOTE` document type changes semantics platform-wide (audit 1's L-08, the IRAS "Invoicing Customers" confirmation: a debit note "is a document that you issue to a supplier from whom credit is due" and "must show the same details required for credit notes"): the buyer's PDN now NETS like a credit note —
+
+- the **F5 boxes** (the compute + the SQL twin, one basis): a PDN's lines net Boxes 5 and 7 (the audit's named boxes) and its reverse-charge lines net Boxes 14/1/6;
+- the **GL posting** (P11/C-1's purchase half): a posted PDN posts the PCN's exact legs — Dr AP (the liability nets), Cr expense, Cr GST-input — never the invoice-direction legs;
+- the **subledger** (the aged payables + the dashboard's outstanding payables, the mirrored-surfaces contract): the PDN left the face-value payable set and joins the netting set — its unapplied amount nets against ITS original bill (the `related_document_id` pairing, the P47 allocation doctrine, floored at 0; an orphan PDN with no pairing neither nets nor counts as its own payable row);
+- the SELLER's `SALES_DEBIT_NOTE` keeps the additive direction everywhere (it increases what the customer owes — the sales-side doctrine is untouched).
+
+The composing guidance: a PDN correcting an RS-AT purchase nets the fully-claimable input tax back out of Box 7 — the two P158 changes ride the same document without special cases.
+
+```bash
+# the prescribed periods from a mid-quarter start — the FIRST period is Apr–Jun, never the Jan–Mar that predates the request
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"filing_frequency": "QUARTERLY", "start_date": "2026-02-10", "periods": 2}' \
+  "$API/api/v1/$ORG/gst/returns/"
+# → results[0].period_start == "2026-04-01" (the forward anchor, both branches)
+
+# the force recompute clears the review stamps (a re-review is required before filing)
+curl -s -X POST -H "Authorization: Bearer $TOKEN" \
+  "$API/api/v1/$ORG/gst/returns/$RET/generate/?force=true"
+# → status COMPUTED · reviewed_at null · reviewed_by null
+
+# the attributable-RC code in the org's catalogue (the system row)
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "$API/api/v1/$ORG/gst/tax-codes/?search=RS-AT" | jq '.results[0]'
+# → is_claimable true · is_reverse_charge true · is_residual_input_tax false · f5_purchase_box 5 · f5_tax_box 7
+
+# the purchase debit note correcting a bill — issue_date inside the period, related_document_id names the bill
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"document_type": "PURCHASE_DEBIT_NOTE", "contact_id": "'"$SUPPLIER"'", "issue_date": "2026-06-20",
+       "due_date": "2026-07-20", "related_document_id": "'"$BILL"'",
+       "lines": [{"account_id": "'"$EXPENSE"'", "description": "shortfall returned", "quantity": 1,
+                  "unit_price": "200.00", "tax_code_id": "'"$TX"'"}]}' \
+  "$API/api/v1/$ORG/invoicing/documents/"
+# the aged payables: 1,090.00 − 218.00 → 872.00 netted (type=payables)
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "$API/api/v1/$ORG/reports/aged/?type=payables&as_at=2026-12-09" | jq '.totals'
+```
 
 ## P157 Addendum — the per-org MFA policy (audit 1's M-12) + the reg-34 org classification
 

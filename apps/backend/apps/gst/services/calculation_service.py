@@ -228,7 +228,13 @@ class GSTCalculationService:
         # its converted invoice — without this filter, F5 double-counts).
         # Credit notes net their boxes (IRAS: the return reports supplies
         # NET of credit notes issued in the period) — computed below via
-        # the sign column.
+        # the sign column. P158 (audit 1's L-08): the buyer's
+        # PURCHASE_DEBIT_NOTE joins the netting set — the IRAS
+        # "Invoicing Customers" confirmation (2026-11-02): a debit note
+        # is issued "to a supplier from whom credit is due" and "must
+        # show the same details required for credit notes", so it nets
+        # purchases exactly like a credit note; the SELLER's
+        # SALES_DEBIT_NOTE keeps the additive direction (P11/C-1).
         posting_types = (
             "SALES_INVOICE",
             "SALES_CREDIT_NOTE",
@@ -259,7 +265,9 @@ class GSTCalculationService:
                 tc.is_reg33_exempt,
                 CASE WHEN d.document_type::text LIKE 'PURCHASE%%'
                      THEN 'PURCHASE' ELSE 'SALES' END AS side,
-                CASE WHEN d.document_type::text LIKE '%%CREDIT_NOTE' THEN -1 ELSE 1 END AS sign,
+                CASE WHEN d.document_type::text LIKE '%%CREDIT_NOTE'
+                          OR d.document_type::text = 'PURCHASE_DEBIT_NOTE'
+                     THEN -1 ELSE 1 END AS sign,
                 SUM(COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)) AS total_amount,
                 SUM(COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)) AS total_gst,
                 COUNT(*) FILTER (

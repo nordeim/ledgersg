@@ -1,5 +1,80 @@
 # LedgerSG — Worklog
 
+## 2026-12-10 — Session 326 / P158 — The Prescribed-Period Forward Anchor + the RS-AT Attributable-RC Code + the Buyer-Side Debit-Note Netting (audit 1's L-04 + L-07 + L-08; schema rung v1.2.43 DATA-ONLY + the FUNCTION-BODY refresh — the census UNCHANGED at 39/129/34)
+
+**The mandate:** the user's standing cycle (the session-325 record at
+`5019bd0d` + the full deliverable batch). The sprint's first execution
+was lost to a WORKSPACE-RECYCLE WIPE (the repo directory vanished with
+all uncommitted work; the durable artifacts were the helper scripts
+persisted OUTSIDE the repo — the SQL twin flip, the 26-pin version
+re-pin, the VARCHAR(150) description fix, the mypy measurer — all
+verbatim); the re-anchored sprint re-cloned from the remote HEAD,
+re-validated every finding at source, and re-ran every gate from zero:
+the baseline held at exactly the P157 corpus (pytest 2812, vitest
+1070/1070, tsc/eslint/ruff 0, mypy 486 normalized classes — the basis
+changed this sprint, below).
+
+**Leg A — L-04 (the anchor + the stamps):** the QUARTERLY generator
+anchors FORWARD uniformly — the P111 contract ("the first anchor
+at-or-after the start month") is now THE contract for both branches;
+the pre-P158 calendar branch floored BACKWARD (a 10 Feb start answered
+Jan–Mar, a period predating the request). The force recompute clears
+the stale REVIEWED stamps on every regression to COMPUTED (the stamps
+die with the status they certify); `amend_return`'s docstring gains the
+honest state-naming note. **Leg B — L-07 (the attributable-RC rung):**
+the RS-AT system row — the IRAS "Reverse Charge Tax on Imported
+Services" §4.1 direct attribution: imported services directly
+attributable to taxable supplies claim their input tax IN FULL
+(is_claimable TRUE, never the residual pool; RS keeps the P120
+fail-closed mixed-use default), with the full 9%/8%/7% band history and
+the guarded §13 ladder rung (the anti-join idempotence proven live:
+the replay INSERT 0 0). **Leg C — L-08 (the buyer-side netting):** the
+IRAS "Invoicing Customers" confirmation (a debit note is issued "to a
+supplier from whom credit is due" and "must show the same details
+required for credit notes") — the buyer's PURCHASE_DEBIT_NOTE nets
+like a credit note at all four seams: the Python twin's sign CASE, the
+SQL twin's purchase-side arms + the Box-14 RC sign (the pre-existing
+PCN-RC divergence between the two truths closes), the GL legs (Dr AP,
+Cr expense, Cr GST-input), and both subledger surfaces (the aged
+payables + the dashboard outstanding — the related_document pairing,
+floored at 0; the orphan neither nets nor counts). The seller's
+SALES_DEBIT_NOTE keeps the additive direction.
+
+**The live finds:** the workspace-recycle wipe (treat any uncommitted
+sprint as gone the moment the repo directory disappears; the persisted
+outside-the-repo scripts are the recovery path); the aged-totals
+string shape (totals.outstanding_total is the service's 4dp-STRING
+`_fmt`, never a Decimal); the P123 parametrize growth (the
+CATALOGUE_SPEC row adds a test); the twin-band Box-5 co-netting (a
+PCN's RS line nets Box 5 too — f5_purchase_box 5); the p91 §13 gate
+(the newest rung must land in DEPLOYMENT §13 in-step); the mypy
+cache-pollution instability (the raw-line basis retired for the
+cleared-cache normalized-class count: 486, reproduced exactly twice);
+the capture surface's API/UX truths (the accounts route has NO coa/
+prefix; the F5 generate is the detail view's POST; the boxes nest
+under body.boxes; the panel renders the P146 whole-dollar
+presentation; the org cleanup is the DELETE soft-delete).
+
+**Verification:** backend 2847 (2812 + 34 + 1 the parametrize row,
+first full run clean) · vitest 1070/1070 · tsc/eslint/ruff 0 · mypy
+ratchet 486 normalized classes HELD (the new basis) · e2e:full 86/86
+(first run clean) · rls_smoke 13/13 · the corpus gate 4/4 (the
+manifest 2847/1070/86, badge 4003) · mobile-nav 17/17 (verdict #117:
+NO TailwindCSS v4 bug) · translate PASS · env sweep zero drift · the
+Docker batch re-verified with no drift (the p110/p141 gates at
+v1.2.43; the four files version-agnostic) · the fresh-load honest
+(39/129 + the three RS-AT bands + the flipped twin). **The docs
+batch:** the API guide 3.91.0 + the P158 addendum; both posters (the
+ds1 visible stat corrected 2552 → 2847); the CHANGELOG 3.91.0; the
+DEPLOYMENT §13 v1.2.43 step + the §16 P158 row; the sandbox skill's §8
+counts + the §8a-septies lessons; session_326.md. **The screenshots:**
+the canonical 8 at 1692-1699 (DOM-truths verified) + the sprint's own
+1700 the aged AP netted 872.00 + 1701 the F5 netted boxes (a real
+netting state over a real throwaway substrate through the live API —
+the dogfood precheck pinned Box 5 800.00 / Box 7 72.00 / the aged AP
+872.00 before the browser walk; five fixture orgs deactivated in
+cleanup).
+
 ## 2026-12-09 — Session 324 / P157 — The Per-Org MFA Policy + the Reg-34 Org Classification (audit 1's M-12 + the P156 register's #2; NO schema rung — the core.organisation_setting key-value table's FIRST API consumers; the census HELD at 39/129/34)
 
 **The mandate:** the user's standing cycle (the session-323 record at

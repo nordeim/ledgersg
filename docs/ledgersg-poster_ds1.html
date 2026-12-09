@@ -3,6 +3,30 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P158 (2026-12-10): THE PRESCRIBED-PERIOD FORWARD ANCHOR +
+     THE RS-AT ATTRIBUTABLE-RC CODE + THE BUYER-SIDE DEBIT-NOTE
+     NETTING (audit 1's L-04 + L-07 + L-08; schema rung v1.2.43
+     DATA-ONLY + the FUNCTION-BODY refresh, the census UNCHANGED
+     at 39/129/34): the QUARTERLY generator anchors FORWARD
+     uniformly (the P111 contract — the first anchor at-or-after
+     the start month, for calendar-aligned orgs exactly as for
+     offset orgs; a 10 Feb start answers Apr-Jun, never the
+     Jan-Mar that predates the request) + the recompute clears
+     the stale REVIEWED stamps (reviewed_at/by die with the
+     status they certify) + the RS-AT system catalogue row (the
+     IRAS "Reverse Charge Tax on Imported Services" §4.1 direct
+     attribution — imported services directly attributable to
+     taxable supplies claim their input tax IN FULL, never the
+     residual pool; RS keeps the mixed-use fail-closed default;
+     the full 9%/8%/7% band history) + the buyer's
+     PURCHASE_DEBIT_NOTE nets like a credit note everywhere (the
+     IRAS "Invoicing Customers" confirmation: a debit note is
+     issued "to a supplier from whom credit is due" — the F5
+     Boxes 5/7/14/1/6, the GL legs Dr AP / Cr expense / Cr
+     GST-input, the aged payables + the dashboard netting; the
+     seller's SALES_DEBIT_NOTE keeps the additive direction).
+     Backend 2812 -> 2847, web 1070, e2e 86.
+     2847 backend tests · 1070 web tests · 86 e2e tests. -->
 <!-- P157 (2026-12-09): THE PER-ORG MFA POLICY + THE REG-34
      ORG CLASSIFICATION (audit 1's M-12 — the register's top
      open item — + the P156 forward register's #2; NO schema
@@ -583,7 +607,7 @@
       <div class="stat" role="listitem"><b>39</b><span>domain objects</span></div>
       <div class="stat" role="listitem"><b>7</b><span>PostgreSQL schemas</span></div>
       <div class="stat" role="listitem"><b>96+</b><span>API endpoints</span></div>
-      <div class="stat" role="listitem"><b>2552</b><span>backend tests · zero skips</span></div>
+      <div class="stat" role="listitem"><b>2847</b><span>backend tests · zero skips</span></div>
     </div>
   </div>
 </header>

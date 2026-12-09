@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.42                                                      ║
+-- ║   Version:    1.2.43                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -2239,9 +2239,9 @@ BEGIN
     -- Box 5: Total taxable purchases
     SELECT COALESCE(SUM(
         CASE
-            WHEN d.document_type IN ('PURCHASE_INVOICE', 'PURCHASE_DEBIT_NOTE')
+            WHEN d.document_type = 'PURCHASE_INVOICE'
                 THEN COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
-            WHEN d.document_type = 'PURCHASE_CREDIT_NOTE'
+            WHEN d.document_type IN ('PURCHASE_CREDIT_NOTE', 'PURCHASE_DEBIT_NOTE')
                 THEN -COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
             ELSE 0
         END
@@ -2285,9 +2285,9 @@ BEGIN
     -- Box 7: Input tax claimable (only claimable codes, exclude blocked)
     SELECT COALESCE(SUM(
         CASE
-            WHEN d.document_type IN ('PURCHASE_INVOICE', 'PURCHASE_DEBIT_NOTE')
+            WHEN d.document_type = 'PURCHASE_INVOICE'
                 THEN COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)
-            WHEN d.document_type = 'PURCHASE_CREDIT_NOTE'
+            WHEN d.document_type IN ('PURCHASE_CREDIT_NOTE', 'PURCHASE_DEBIT_NOTE')
                 THEN -COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)
             ELSE 0
         END
@@ -2313,9 +2313,9 @@ BEGIN
 
     SELECT COALESCE(SUM(
         CASE
-            WHEN d.document_type IN ('PURCHASE_INVOICE', 'PURCHASE_DEBIT_NOTE')
+            WHEN d.document_type = 'PURCHASE_INVOICE'
                 THEN COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)
-            WHEN d.document_type = 'PURCHASE_CREDIT_NOTE'
+            WHEN d.document_type IN ('PURCHASE_CREDIT_NOTE', 'PURCHASE_DEBIT_NOTE')
                 THEN -COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)
             ELSE 0
         END
@@ -2436,8 +2436,27 @@ BEGIN
     -- aggregation computes BOTH the value (Box 14) and the output tax
     -- (the P95 deemed-supply: the RC value ALSO enters Box 1 and the
     -- RC output tax Box 6 — the Python truth's own shape)
-    SELECT COALESCE(SUM(COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)), 0),
-           COALESCE(SUM(COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)), 0)
+    -- P158 (v1.2.43, audit 1's L-08): the document-type sign — the
+    -- buyer's PURCHASE_DEBIT_NOTE records credit due from the supplier
+    -- (IRAS "Invoicing Customers": it "must show the same details
+    -- required for credit notes"), so its RC contribution nets like
+    -- the credit note's. The pre-existing gap (the Python truth nets
+    -- *_CREDIT_NOTE RC lines while this block summed them positively)
+    -- closes in the same arm — the two truths, one basis.
+    SELECT COALESCE(SUM(
+        CASE
+            WHEN d.document_type IN ('PURCHASE_CREDIT_NOTE', 'PURCHASE_DEBIT_NOTE')
+                THEN -COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
+            ELSE COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
+        END
+    ), 0),
+    COALESCE(SUM(
+        CASE
+            WHEN d.document_type IN ('PURCHASE_CREDIT_NOTE', 'PURCHASE_DEBIT_NOTE')
+                THEN -COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)
+            ELSE COALESCE(NULLIF(dl.base_gst_amount, 0), dl.gst_amount)
+        END
+    ), 0)
     INTO v_rc_value, v_rc_gst
     FROM invoicing.document d
     JOIN invoicing.document_line dl ON dl.document_id = d.id
@@ -3905,7 +3924,25 @@ INSERT INTO gst.tax_code (
      TRUE, TRUE, FALSE, FALSE, TRUE,
      '2024-01-01', NULL,
      NULL, 5, 7,
-     95);
+     95),
+
+    -- P158 (v1.2.43, audit 1's L-07): the attributable-RC code — the
+    -- IRAS e-Tax Guide "GST: Reverse Charge Tax on Imported Services"
+    -- §4.1: imported services DIRECTLY attributable to the making of
+    -- taxable supplies claim their input tax IN FULL; only the
+    -- mixed-use portion rides the residual pool (RS — the P120
+    -- fail-closed default stands, the audit's "conservative
+    -- direction"). A SYSTEM row: filers opt in by use (the TX-RE
+    -- precedent); the org-creation seed deliberately stops at its 8
+    -- core codes.
+    ('RS-AT', 'Reverse Charge — Attributable',
+            'RC on imported services directly attributable to taxable '
+            'supplies — claims in full (IRAS §4.1); mixed-use stays on RS.',
+            0.0900,
+     TRUE, TRUE, FALSE, TRUE, TRUE,
+     '2024-01-01', NULL,
+     NULL, 5, 7,
+     96);
 
 -- ── P109 (v1.2.17): the TX-RE residual code — the audit split ──
 -- Residual (mixed-use) input tax for partially-exempt businesses: Box 5
@@ -4087,6 +4124,11 @@ INSERT INTO gst.tax_code (
      '2023-01-01', '2023-12-31',
      NULL, 5, 7,
      95),
+    ('RS-AT','Reverse Charge — Attributable (8%)',           0.0800,
+     TRUE, FALSE, TRUE, TRUE, FALSE,
+     '2023-01-01', '2023-12-31',
+     NULL, 5, 7,
+     96),
     ('TX-RE','Residual Input Tax (8%)',                        0.0800,
      TRUE, FALSE, FALSE, FALSE, TRUE,
      '2023-01-01', '2023-12-31',
@@ -4127,6 +4169,11 @@ INSERT INTO gst.tax_code (
      '2007-07-01', '2022-12-31',
      NULL, 5, 7,
      95),
+    ('RS-AT','Reverse Charge — Attributable (7%)',           0.0700,
+     TRUE, FALSE, TRUE, TRUE, FALSE,
+     '2007-07-01', '2022-12-31',
+     NULL, 5, 7,
+     96),
     ('TX-RE','Residual Input Tax (7%)',                        0.0700,
      TRUE, FALSE, FALSE, FALSE, TRUE,
      '2007-07-01', '2022-12-31',
@@ -5767,6 +5814,9 @@ SELECT v.code, v.description, v.rate,
     ('RS',    'Reverse Charge (8%)',                     0.0800,
      TRUE, FALSE, FALSE, TRUE, TRUE,
      DATE '2023-01-01', DATE '2023-12-31', NULL, 5, 7, 95),
+    ('RS-AT', 'Reverse Charge — Attributable (8%)',       0.0800,
+     TRUE, FALSE, TRUE, TRUE, FALSE,
+     DATE '2023-01-01', DATE '2023-12-31', NULL, 5, 7, 96),
     ('TX-RE', 'Residual Input Tax (8%)',                 0.0800,
      TRUE, FALSE, FALSE, FALSE, TRUE,
      DATE '2023-01-01', DATE '2023-12-31', NULL, 5, 7, 57),
@@ -5786,6 +5836,9 @@ SELECT v.code, v.description, v.rate,
     ('RS',    'Reverse Charge (7%)',                     0.0700,
      TRUE, FALSE, FALSE, TRUE, TRUE,
      DATE '2007-07-01', DATE '2022-12-31', NULL, 5, 7, 95),
+    ('RS-AT', 'Reverse Charge — Attributable (7%)',       0.0700,
+     TRUE, FALSE, TRUE, TRUE, FALSE,
+     DATE '2007-07-01', DATE '2022-12-31', NULL, 5, 7, 96),
     ('TX-RE', 'Residual Input Tax (7%)',                 0.0700,
      TRUE, FALSE, FALSE, FALSE, TRUE,
      DATE '2007-07-01', DATE '2022-12-31', NULL, 5, 7, 57)
@@ -7059,6 +7112,61 @@ ALTER TABLE audit.event_log
         'DNC_CHECK_RECORDED'
     ));
 
+-- v1.2.43 — the P158 attributable-RC catalogue rung (DATA-ONLY:
+-- the census UNCHANGED at 39 objects / 129 policies / 34 covered
+-- tables; no column, no table — the L-07 remedy the audit names,
+-- "add an attributable-RC code"). Audit 1's L-07: all RC input tax
+-- was forced through the residual pool (the P120 fail-closed
+-- default, is_claimable=FALSE + is_residual_input_tax=TRUE — the
+-- audit's own "Verified (conservative)" direction, which STANDS for
+-- the mixed-use RS row); the IRAS e-Tax Guide "GST: Reverse Charge
+-- Tax on Imported Services" §4.1 allows DIRECT ATTRIBUTION to the
+-- making of taxable supplies — the input tax claims IN FULL. The
+-- RS-AT system row: is_claimable TRUE, is_residual_input_tax FALSE,
+-- is_reverse_charge TRUE, Boxes 5/7 mapped — filers opt in by use
+-- (the TX-RE precedent). The 8%/7% band rows ride the P131 ladder
+-- block above (the anti-join idempotence: the UNIQUE(org_id, code,
+-- effective_from) constraint does NOT catch duplicate system rows
+-- because NULL org_id rows are distinct in PostgreSQL, so the
+-- WHERE NOT EXISTS anti-join IS the guard). The FUNCTION-BODY rider
+-- of the same rung (the L-08 twin flip) lands at the §10 function —
+-- CREATE OR REPLACE with an UNCHANGED signature (no overload trap).
+-- The gates: tests/gst/test_rc_attribution_p158.py +
+-- tests/gst/test_purchase_debit_note_p158.py.
+INSERT INTO gst.tax_code (
+    code, name, description, rate,
+    is_gst_charged, is_input, is_output, is_claimable, is_reverse_charge,
+    is_residual_input_tax,
+    effective_from, effective_to,
+    f5_supply_box, f5_purchase_box, f5_tax_box,
+    display_order
+)
+SELECT v.code, v.name, v.description, v.rate,
+       v.is_gst_charged, v.is_input, v.is_output, v.is_claimable,
+       v.is_reverse_charge, v.is_residual,
+       v.effective_from, v.effective_to,
+       v.s_box, v.p_box, v.t_box,
+       v.display_order
+  FROM (VALUES
+    ('RS-AT', 'Reverse Charge — Attributable',
+     'RC on imported services directly attributable to taxable '
+     'supplies — claims in full (IRAS §4.1); mixed-use stays on RS.',
+     0.0900,
+     TRUE, TRUE, FALSE, TRUE, TRUE,
+     FALSE,
+     DATE '2024-01-01', NULL::DATE, NULL::INT, 5, 7, 96)
+  ) AS v(code, name, description, rate,
+         is_gst_charged, is_input, is_output, is_claimable,
+         is_reverse_charge, is_residual,
+         effective_from, effective_to,
+         s_box, p_box, t_box, display_order)
+ WHERE NOT EXISTS (
+     SELECT 1 FROM gst.tax_code t
+      WHERE t.code = v.code
+        AND t.org_id IS NULL
+        AND t.effective_from = v.effective_from
+ );
+
 -- v1.2.42 — the P156 partial-exemption completion rung (COLUMN-ONLY:
 -- the domain census UNCHANGED at 39 objects / 129 policies / 34
 -- covered tables). Audit 1's M-09 — the standard method completes
@@ -7115,6 +7223,28 @@ COMMENT ON COLUMN gst."return".reg35_test_satisfied
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.43 (2026-12-10) — the P158 attributable-RC catalogue rung
+-- (DATA-ONLY, the census UNCHANGED at 39/129/34): audit 1's L-07 —
+-- the RS-AT system row ("Reverse Charge — Attributable",
+-- is_claimable TRUE + is_residual_input_tax FALSE +
+-- is_reverse_charge TRUE, Boxes 5/7): the IRAS e-Tax Guide "GST:
+-- Reverse Charge Tax on Imported Services" §4.1 direct attribution —
+-- imported services directly attributable to the making of taxable
+-- supplies claim their input tax IN FULL; the mixed-use RS row keeps
+-- the P120 fail-closed residual default (the audit's "Verified
+-- (conservative)" direction stands). The full 3-band rate history
+-- (9%/8%/7%, the P131 doctrine — the retrospective attribution
+-- resolves on historical dates). The FUNCTION-BODY rider of the same
+-- rung: the L-08 twin flip — gst.compute_f5_return's purchase-side
+-- CASE arms net the buyer's PURCHASE_DEBIT_NOTE (the IRAS "Invoicing
+-- Customers" confirmation: a debit note is issued "to a supplier from
+-- whom credit is due" and "must show the same details required for
+-- credit notes") + the Box-14 RC block gains the document-type sign
+-- (the pre-existing PCN-RC divergence between the two truths closes);
+-- CREATE OR REPLACE with an UNCHANGED signature (no overload trap).
+-- The gates: tests/gst/test_rc_attribution_p158.py +
+-- tests/gst/test_purchase_debit_note_p158.py.
 
 -- v1.2.42 (2026-12-09) — the P156 partial-exemption completion rung
 -- (COLUMN-ONLY, the census UNCHANGED at 39/129/34): audit 1's M-09 —

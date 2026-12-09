@@ -228,9 +228,10 @@ def test_the_version_header_is_v11213(schema_sql):
     # rung — audit 1's F-05 executable half).
         # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption
     # completion rung — audit 1's M-09, COLUMN-ONLY).
-    assert header and header.group(1) == "1.2.42", (
+    # P158 in-step: v1.2.42 -> v1.2.43 (the attributable-RC catalogue rung, L-07).
+    assert header and header.group(1) == "1.2.43", (
         "the header must carry the changelog's latest version (v1.2.36 — the P147 rung)"
     )
     changelog_head = schema_sql.split("VERSION CHANGELOG")[1][:120]
-    assert "v1.2.42" in changelog_head, "the changelog's newest row must be v1.2.42"
+    assert "v1.2.43" in changelog_head, "the changelog's newest row must be v1.2.43"
     # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung)

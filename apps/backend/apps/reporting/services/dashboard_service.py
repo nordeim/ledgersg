@@ -239,7 +239,7 @@ class DashboardService:
     # contract the aged service's docstring carries): netting one and
     # not the other would trade a cross-ledger divergence for a
     # cross-report one.
-    def _netted_outstanding(self, org_uuid: UUID, doc_types: list, netting_type: str) -> Decimal:
+    def _netted_outstanding(self, org_uuid: UUID, doc_types: list, netting_types: list) -> Decimal:
         """Outstanding over the document types, each invoice's outstanding
         netted by the unapplied credit notes correcting it (per-invoice
         floor 0 — a CN against a fully-paid original nets it to 0, never
@@ -255,7 +255,7 @@ class DashboardService:
         )
         from apps.reporting.services.aged_service import _netting_map
 
-        netting = _netting_map(org_uuid, netting_type, timezone.localdate())
+        netting = _netting_map(org_uuid, netting_types, timezone.localdate())
         total = Decimal("0.0000")
         for doc_id, total_incl, amount_paid in outstanding_rows:
             outstanding = (total_incl or Decimal("0.0000")) - (amount_paid or Decimal("0.0000"))
@@ -279,7 +279,7 @@ class DashboardService:
         return self._netted_outstanding(
             org_uuid,
             ["SALES_INVOICE", "SALES_DEBIT_NOTE"],
-            "SALES_CREDIT_NOTE",
+            ["SALES_CREDIT_NOTE"],
         )
 
     def query_outstanding_payables(self, org_id: str) -> Decimal:
@@ -292,14 +292,17 @@ class DashboardService:
 
         P47/BE-P47-M1: the payable twin of the receivables netting — the
         approved purchase credit notes' unapplied amounts net against
-        their original bills.
+        their original bills. P158 (audit 1's L-08): the buyer's
+        PURCHASE_DEBIT_NOTE joins the netting set (the IRAS
+        "Invoicing Customers" confirmation — credit due from the
+        supplier) and leaves the face-value payable set.
         """
         org_uuid = UUID(org_id) if isinstance(org_id, str) else org_id
 
         return self._netted_outstanding(
             org_uuid,
-            ["PURCHASE_INVOICE", "PURCHASE_DEBIT_NOTE"],
-            "PURCHASE_CREDIT_NOTE",
+            ["PURCHASE_INVOICE"],
+            ["PURCHASE_CREDIT_NOTE", "PURCHASE_DEBIT_NOTE"],
         )
 
     def calculate_gst_liability(self, org_id: str, period_start: date, period_end: date) -> dict:
