@@ -390,7 +390,7 @@ export default function LoginPage() {
             {/* P136/H-02: the second-factor step — revealed by the typed
                 mfa_required refusal; the resubmit carries totp_code.
                 P140: the input takes the 6-digit authenticator code OR
-                the 10-char recovery code (the backend's single-use
+                the 128-bit recovery code (the backend's single-use
                 fallback — the pre-P140 maxLength=6 physically blocked
                 delivering one: a user who lost the authenticator could
                 not sign in through the web app). */}
@@ -408,9 +408,9 @@ export default function LoginPage() {
                     id="totp_code"
                     type="text"
                     name="totp_code"
-                    inputMode="numeric"
+                    inputMode="text"
                     autoComplete="one-time-code"
-                    maxLength={10}
+                    maxLength={32}
                     required
                     autoFocus
                     className={cn(

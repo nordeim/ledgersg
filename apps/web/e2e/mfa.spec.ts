@@ -23,7 +23,7 @@ import { currentCode, nextStepCode } from "./totp";
  * 6. the password login now answers the typed ``mfa_required`` — the
  *    login page branches into the "Two-factor code" step;
  * 7. THE RECOVERY-CODE FALLBACK leg (the P140 enablement): the stashed
- *    10-char recovery code delivered through the code field → the
+ *    128-bit recovery code (32 hex chars, P145) delivered through the code field → the
  *    backend consumes the single-use row → the dashboard;
  * 8. the logout → the password login → the code step again → the
  *    NEXT timestep's TOTP code (the anti-replay-safe counter — the
@@ -82,7 +82,7 @@ test.describe("The MFA/TOTP journey (P140 — the register's row 1)", () => {
     const codes = await reveal.locator("p.font-mono").allTextContents();
     expect(codes).toHaveLength(8);
     const recoveryCode = codes[0]!;
-    expect(recoveryCode).toMatch(/^[0-9a-f]{10}$/);
+    expect(recoveryCode).toMatch(/^[0-9a-f]{32}$/); // P145 (audit 2 M-01): the 128-bit single-use shape (32 hex chars)
     await page.getByRole("button", { name: /i have saved my codes/i }).click();
     await expect(
       page.getByText(/two-factor authentication is on/i)

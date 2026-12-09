@@ -72,6 +72,35 @@ review/filer segregation) · M-08 (the Box-13 clamp + DB CHECK) ·
 M-09/M-10/M-11 + audit-2's M-07 (the threshold_snapshot wiring — the
 monitor half already exists) · the L/I remainder.
 
+**The verification matrix (the completed round):** pytest
+**2552** (the corpus gate 4/4 green — the P125 doctrine pin and the P140
+bypass pin rewritten in-step) · vitest **1009/1009** (124 files) · tsc 0
+· eslint 0 errors / 0 warnings · ruff 0 tree-wide · mypy **683/823 ZERO
+growth** · the Docker static gates **52/52** (the compose healthchecks
++ the onboard subcommand + the v2.9.0 pin all in-contract) · the env
+sweep zero drift · mobile-nav **17/17 (the verdict #108: NO TailwindCSS
+v4 bug)** · the translate probe PASS · rls_smoke **13/13 as
+ledgersg_app** (the 8001 app-role server) · the screenshots: the
+canonical 8 (1504-1511) pixel-verified + the sprint's own surface —
+**1512 the filing-confirmation dialog** (the period-lock + the myTax
+disclosure, captured live against the remediated code).
+
+**The e2e cascade (found + fixed live):** the first e2e:full round
+after the P145 changes failed 27/85 — the root cause was NOT the nav or
+the filing gates: the mfa journey's recovery-code regex (a stale
+`/^[0-9a-f]{10}$/` pin — the deliberate 128-bit change) aborted the
+journey MID-WAY (after the confirm, before the disable teardown),
+leaving the SHARED per-run pair MFA-enrolled — every subsequent
+loginViaUi spec (17) bounced off `mfa_required` at /login/ and the
+API-auth specs (9) failed their data assertions. The fix pair: the
+spec's regex → `/^[0-9a-f]{32}$/` (the P145 shape) and the login
+page's second-factor input `maxLength={10}` → `{32}` (the P140 comment
+extended — the 128-bit codes physically fit; inputMode text for the
+hex charset). The mobile-nav-ci contract specs (the no-backend pair)
+passed throughout — the nav itself was never broken (the probe's 17/17
++ the CI pair prove it); the failures were the shared-credential
+cascade.
+
 
 ## 2026-12-09 — Session 298 / P144 — The Read-Only-Transaction Doctrine for Safe-Method Requests (audit 1's F-05 deeper half — the register's head; the PDF route's named closure; CODE-ONLY, NO schema change, v1.2.35 holds, the census UNCHANGED at 39/129/34)
 
