@@ -807,7 +807,11 @@ M-02's real cut +
 > P104's completion + P106's cloud pair + P110's reliability batch):**
 > `cd apps/backend && ./backend_api_service_docker.sh up` boots db
 > (PostgreSQL 16 with BOTH dev databases through the initdb hooks) +
-> redis + api + celery + beat — a fully-contained backend environment
+> redis + api + celery + beat — a fully-contained backend environment.
+> P145 (v2.9.0): the worker pair carries compose healthchecks (an
+> UNHEALTHY celery/beat surfaces in the health check's --json), and
+> `./backend_api_service_docker.sh onboard` is the one-command agent
+> path (up + seed + smoke + health --json)
 > an agent can drive with or without the frontend web app (frontend
 > apps/web deliberately excluded; run it natively per DEPLOYMENT §9).
 > The orchestrator is at v2.8.0 (the P144 session re-reviewed the

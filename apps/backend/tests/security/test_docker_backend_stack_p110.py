@@ -446,7 +446,9 @@ class TestOrchestratorAgentErgonomicsP110:
         # log colours carried only the ESC escape text, no styling
         # sequence; restored verbatim this sprint)
         script = ORCHESTRATOR.read_text()
-        assert "v2.8.0" in script, "the orchestrator version banner must read 2.8.0"
+        # P145 in-step: 2.8.0 -> 2.9.0 (the agent-onboarding completion —
+        # the `onboard` subcommand + the worker pair's healthchecks).
+        assert "v2.9.0" in script, "the orchestrator version banner must read 2.9.0"
 
     def test_the_colour_constants_carry_styling_sequences(self):
         """P142 (the display-mangling trap's structural closure): the

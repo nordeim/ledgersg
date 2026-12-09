@@ -181,6 +181,16 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    # P145: the worker pair joins the healthchecked set — the stack's
+    # `up --wait` and the health check now gate on the worker genuinely
+    # answering its broker broadcast (a crash-looping or broker-locked
+    # worker surfaces as UNHEALTHY instead of merely "running").
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping --timeout 8 >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 60s
     command: >
       sh -c "celery -A config worker -l info"
 
@@ -210,8 +220,17 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    # P145: beat's liveness — the pidfile proof (the scheduler writes
+    # /tmp/celerybeat.pid at boot; the probe asserts the recorded pid is
+    # still a live process, so a dead scheduler surfaces as UNHEALTHY).
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/celerybeat.pid && kill -0 $(cat /tmp/celerybeat.pid)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     command: >
-      sh -c "celery -A config beat -l info"
+      sh -c "celery -A config beat -l info --pidfile /tmp/celerybeat.pid"
 
 volumes:
   postgres_data:

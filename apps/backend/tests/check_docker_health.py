@@ -148,7 +148,12 @@ def _docker_client():
 
 
 def _container_state(client, name: str) -> CheckResult:
-    """Container running + docker health status (Compose healthcheck)."""
+    """Container running + docker health status (Compose healthcheck).
+
+    P145: the worker pair (celery/beat) now carries compose healthchecks
+    too — an UNHEALTHY worker fails here (the pre-P145 pair could only
+    surface as not-running), and the whole five-service stack reports
+    genuinely-verified health in the --json contract."""
     try:
         container = client.containers.get(name)
     except Exception as exc:

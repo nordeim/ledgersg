@@ -1196,10 +1196,11 @@ LedgerSG employs comprehensive testing across multiple layers with **3,646 tests
 
 ```bash
 cd apps/backend && ./backend_api_service_docker.sh up     # db + redis + api + celery + beat (both dev databases)
+./backend_api_service_docker.sh onboard                  # P145 (v2.9.0): up + seed + smoke + health --json in ONE call
 # the cloud pair (P106): LEDGERSG_DOCKER_API_BIND=0.0.0.0 publishes :8000 off-host
 # (TLS-front it per DEPLOYMENT.md §12.2); LEDGERSG_API_URL=http://<host>:8000
 # drives seed/smoke/health remotely — an off-host agent operates the stack.
-./backend_api_service_docker.sh test                      # the whole 1860-test gate, contained (a throw-away api container)
+./backend_api_service_docker.sh test                      # the whole 2552-test gate, contained (a throw-away api container)
 ./backend_api_service_docker.sh shell                     # a bash inside the running api container (TTY-agnostic — P110)
 ./backend_api_service_docker.sh query 'SELECT 1'          # the zero-ceremony psql probe, no TTY needed (P110)
 ./backend_api_service_docker.sh update                    # the one-command upgrade (ff-only pull + rebuild + drift report — P110)

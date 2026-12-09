@@ -1231,7 +1231,8 @@ a traceback) and a --self-test mode the gate asserts; the orchestrator
 is REWRITTEN to the compose wrapper it was named to be (v2.0.0:
 up/down/restart/status/logs/health/smoke/help). THE CONTAINER PATH, for
 agents: `cd apps/backend && ./backend_api_service_docker.sh up &&
-./backend_api_service_docker.sh health && ./backend_api_service_docker.sh
+./backend_api_service_docker.sh onboard        # P145: up + seed + smoke + health --json in ONE call
+        ./backend_api_service_docker.sh health && ./backend_api_service_docker.sh
 smoke` — then plain HTTP against :8000 (API_CLI_Usage_Guide.md) or psql
 into ledgersg_db; the frontend runs natively per DEPLOYMENT §9. The
 corpus manifest MOVES (backend 1413 → 1418, badge 2321 → 2326 — the

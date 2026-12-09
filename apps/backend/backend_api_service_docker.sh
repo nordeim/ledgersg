@@ -9,10 +9,14 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.8.0 (P128 — the colour-code repair: all six log
-#           colours carried ONLY the ESC escape text with no styling
-#           sequence — every log line rendered escape junk on a
-#           daemon host; the sequences are restored verbatim).
+# Version : 2.9.0 (P145 — the agent-onboarding completion: the
+#           `onboard` subcommand [up → seed → smoke → health --json in
+#           ONE call — the seamless AI-agent path onto a fresh cloud
+#           host] + the worker pair's compose healthchecks [a
+#           crash-looping celery/beat now surfaces UNHEALTHY in the
+#           health check's --json contract instead of merely
+#           "running"]). 2.8.0 was the P128 colour-code repair (all
+#           six log colours restored verbatim).
 #           P119 was the cloud-ergonomics batch: the API/DB
 #           container-name constants DEFINED [the shell/version entries
 #           referenced them undefined — an "unbound variable" death
@@ -460,7 +464,7 @@ stack_update() {
 
 show_help() {
     cat << EOF
-LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.8.0
+LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.9.0
 
 USAGE:
     $SCRIPT_NAME [COMMAND]
@@ -539,6 +543,7 @@ EXIT CONTRACT (health/smoke):
     0 ok · 1 failed · 2 skipped (no docker daemon — not a failure, not a pass)
 
 EXAMPLES (the AI-agent path):
+    $SCRIPT_NAME onboard                    # P145: up + seed + smoke + health in ONE call
     $SCRIPT_NAME up
     $SCRIPT_NAME seed
     $SCRIPT_NAME health && $SCRIPT_NAME smoke
@@ -562,11 +567,30 @@ EOF
 }
 
 # ============================================================================
+# P145: ONBOARD — the one-command AI-agent path
+# ============================================================================
+# The seamless contained-backend onboarding for agents operating a fresh
+# cloud host: boot the five-service stack (db + BOTH databases + redis +
+# api + the celery pair), seed the canonical demo substrate, prove the
+# login (the decisive smoke), and emit the machine-readable health
+# contract — one command, the full "an agent can operate the backend
+# without ever touching apps/web" journey.
+stack_onboard() {
+    log_header "ONBOARD — the one-command agent path (up + seed + smoke + health)"
+    stack_up
+    stack_seed
+    run_smoke
+    run_health --json
+    log_success "onboarded — the contained backend is up, seeded, and verified"
+}
+
+# ============================================================================
 # MAIN SCRIPT LOGIC
 # ============================================================================
 
 case "${1:-}" in
     up)      stack_up ;;
+    onboard) stack_onboard ;;
     down)    stack_down ;;
     reinit)  stack_reinit ;;
     update)  stack_update ;;
