@@ -3,6 +3,30 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P146 (2026-12-09): THE MFA-STATE ATOMICITY SWEEP + THE LIFECYCLE
+     SESSION HYGIENE + THE WEBAUTHN HARDENING + THE NEGATIVE-BOX GATE +
+     THE WHOLE-DOLLAR FILING SURFACE (the post-P145 follow-up audit's
+     five code-only legs — the report _3's deferred register validated
+     at source: 11 confirmed / 3 refuted / 9 new; code-only, the
+     schema v1.2.35 holds, the census UNCHANGED at 39/129/34): the MFA
+     state machine's five non-atomic seams closed (the F() wrong-code
+     increment + the rowcount-checked recovery-code consume [the P145
+     L-09 shape] + the conditional anti-replay pin — one TOTP code can
+     no longer verify twice concurrently — the FOR-UPDATE device rows
+     at verify/confirm/step-up) + the MFA lifecycle revoking every
+     outstanding refresh token at all four arming/disarming events
+     (the stolen-session eviction, the change_password posture) + the
+     WebAuthn triplet (the kind-scoped challenge supersede + the typed
+     cross-ceremony mismatch, the account-state gates re-run at the
+     assertion finish, the three missing rate limits) + the typed
+     negative_box_value filing refusal (IRAS accepts no negative value
+     box — the carry-forward remedy; the tax boxes exempt for the s26
+     credit shape) + the whole-dollar filing surface's completion
+     (Box 4 joins the truncation set, the filer-facing panel consumes
+     filing_amounts, the 2dp list quantize); backend 2552 → 2587 (+35
+     the P146 suites), web 1009 + e2e 85 UNCHANGED (the reports-page
+     re-pin rode the existing 25).
+     2587 backend tests · 1009 web tests · 85 e2e tests. -->
 <!-- P145 (2026-12-09): THE FILING-GATE QUARTET + THE LOCKOUT
      HARDENING (the two 2026-12-09 independent audits' High rows —
      audit 1's H-01/H-02/H-03-disclosure/H-04 + M-03/L-01/L-09, audit

@@ -7,6 +7,10 @@ session log; the claim→proof map lives in
 `scripts/status_manifest.json`.
 
 
+## [3.79.0] — 2026-12-09 — P146: the MFA-state atomicity sweep + the lifecycle session hygiene + the WebAuthn hardening + the negative-box filing gate + the whole-dollar filing surface
+
+The post-P145 follow-up audit (`docs/Independent_Code_Review_Audit_Report_2026-12-09_3.md` — the deferred register validated at source, 11 confirmed / 3 refuted / 9 new) drove five code-only legs: **A** the MFA state machine's five non-atomic seams closed (the F() wrong-code increment, the rowcount-checked recovery-code consume, the conditional anti-replay pin — one TOTP code can no longer verify twice concurrently — the FOR-UPDATE device rows at verify/confirm/step-up); **B** the MFA lifecycle revokes every outstanding refresh token at all four arming/disarming events (the stolen-session eviction, the change_password posture); **C** the WebAuthn triplet (the kind-scoped challenge supersede + the typed cross-ceremony mismatch, the account-state gates re-run at the assertion finish, the three missing rate limits); **D** the typed `negative_box_value` filing refusal (IRAS accepts no negative value box — the carry-forward remedy; the tax boxes stay exempt for the s26 credit shape) + the override entry validation; **E** the whole-dollar filing surface's completion (Box 4 joins the truncation set, the filer-facing panel consumes `filing_amounts`, the 2dp list quantize). Backend 2552 → 2587 (+35); web_unit + e2e unchanged. The policy-expression rung (F-07) is forwarded with its full registration (the plan's own fallback clause).
+
 ## [P145] — 2026-12-09 — the filing-gate quartet + the lockout hardening (the two 2026-12-09 audits' High rows — code-only, v1.2.35 holds)
 
 - **Audit 1's H-01:** the RC-EXCLUDED apportionment + De Minimis basis (IRAS Partial Exemption guide N1 — the RC value leaves the ratio's numerator AND denominator; Box 1 unchanged) + the P120 expectation rewrite to the IRAS-correct figures (55% / 247.50).

@@ -1,5 +1,75 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 302 / P146 — The Post-P145 Follow-Up Audit + the MFA-State Atomicity Sprint (the report _3's five code-only legs: the atomicity sweep + the lifecycle session revoke + the WebAuthn hardening triplet + the negative-box filing gate + the whole-dollar filing surface; code-only, v1.2.35 holds, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the user's `da2b8ac3` commit carried `docs/prompt-code-review.md`
+— the third audit mandate (a comprehensive MFA/GST code-review + regulatory-
+compliance report as the deliverable). Two parallel deep-read agents validated
+the P145 forward register at source; the report
+(`docs/Independent_Code_Review_Audit_Report_2026-12-09_3.md`) is the primary
+deliverable: **the deferred register validated — 11 confirmed / 3 refuted**
+(the refutations with evidence: M-11 amend semantics, L-05 the seeded
+historical rate bands, L-08 the uniform debit/credit sign, M-07's
+second-device half — the partial unique index already prevents it) **+ 9
+fresh-eye findings, all Medium or below** (no hidden Critical or High — the
+P145 remediation verified-closed at source). The severity table: 0/0/7/6/3.
+
+**The P146 legs (TDD RED-first, every leg's RED proof run against the
+unchanged tree):**
+
+- **A — the MFA-state atomicity sweep** (`test_mfa_state_atomicity_p146.py`,
+  11): the F() wrong-code increment + the conditional lock (two concurrent
+  wrong codes both account — the stale-instance repro), the rowcount-checked
+  recovery-code consume (the P145 L-09 shape), the conditional anti-replay
+  pin (`last_used_counter__lt=matched` INSIDE the UPDATE — one TOTP code can
+  no longer verify twice concurrently), the FOR-UPDATE device rows at
+  verify/confirm/step-up. The dead-method gate forced the clean shape:
+  `_confirmed_device` OWNS the lock (the file_return house pattern), both
+  callers ride it.
+- **B — the MFA-lifecycle session revoke** (`test_mfa_lifecycle_revoke_p146.py`,
+  7): the public `blacklist_all_user_tokens` seam at all four arming/
+  disarming events (confirm, deactivate, passkey register-finish, remove) —
+  the stolen-session eviction; the acting access token rides out its TTL
+  (the change_password posture).
+- **C — the WebAuthn hardening triplet** (`test_webauthn_hardening_p146.py`,
+  8): the kind-scoped challenge supersede + the typed
+  `webauthn_challenge_mismatch` (the cross-ceremony consumption + the
+  cross-kind DoS closed), the account-state gates re-run at
+  `finish_assertion` (a challenge minted pre-lock cannot finish into a
+  session), the three missing @ratelimit decorators + the register knob
+  pair.
+- **D — the negative-box filing gate** (`test_negative_box_gate_p146.py`,
+  5): the typed `negative_box_value` refusal at the statutory boundary —
+  the VALUE boxes gated (IRAS accepts no negative value box, the
+  carry-forward remedy), the TAX boxes exempt (the s26 credit shape
+  files), the override entry validation, compute stays truthful.
+- **E — the whole-dollar filing surface**
+  (`test_filing_amounts_p146.py`, 3 + the reports-page re-pin): Box 4 joins
+  `_WHOLE_DOLLAR_BOXES`, the filer-facing panel consumes `filing_amounts`
+  (the myTax transcription surface — the dead-code finding closed), the
+  2dp list quantize.
+- **F — the policy-expression rung:** FORWARDED per the plan's own
+  fallback clause (§8b — the full registration: the four write-policy
+  pairs' user-id conjunct, the v1.2.36 rung mechanics).
+
+**The live finds this session:** (1) the e2e→pytest clone pollution — a
+non-`--reuse-db` run clones the dev DB (the e2e mfa/passkey journeys leave
+MFA artifacts there) and the P136 audit-trail pins see the stale rows;
+`scripts/p146_mfa_db_sweep.py` restores both databases (the operator
+lesson: always --reuse-db; sweep after e2e). (2) the box-identity CHECKs
+bit the first Leg-E fixture (box8 = box6 − box7).
+
+**The verification matrix:** pytest **2587** (2552 + 35, the corpus gate
+4/4 — the manifest 2587/1009/85, the badge 3681) · vitest **1009/1009** ·
+tsc 0 · eslint 0/0 · ruff 0 tree-wide · mypy ratchet **RATCHET OK** ·
+mobile-nav **17/17 (the verdict #109: NO TailwindCSS v4 bug)** · the
+translate probe PASS · the screenshots: the canonical 8 (**1520-1527**,
+pixel-verified) + the sprint's own surface (**1528** the whole-dollar
+filing panel) · the API guide **3.79.0** + the P146 addendum · both
+posters (the ds1 P146 head entry + the qw4 stat 3681) · the CHANGELOG
+row · `docs/session_302.md` · e2e:full **85/85** + rls_smoke **13/13**
+(the post-sprint round).
+
 ## 2026-12-09 — Session 300 / P145 — The Filing-Gate Quartet + the Lockout Hardening (the two 2026-12-09 audits' High rows — audit 1's H-01/H-02/H-03-disclosure/H-04 + M-03/L-01/L-09; audit 2's M-01 — code-only, v1.2.35 holds, the census UNCHANGED at 39/129/34)
 
 **The environment (the FULL-WIPE rebuild):** the workspace reset took

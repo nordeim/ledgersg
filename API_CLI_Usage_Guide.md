@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.78.0 (the P144 sprint is the READ-ONLY-TRANSACTION
+> **Version**: 3.79.0 (the P146 sprint — the MFA-state atomicity sweep, the MFA-lifecycle session revoke, the WebAuthn hardening triplet, the negative-box filing gate, the whole-dollar filing surface; the API-consumer-visible deltas are the P146 addendum)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4293,6 +4293,23 @@ same class the doctrine's own suite pins
 the GET/POST read-only pair, the GET-shaped write's DB refusal,
 the POST write-completes pin, the auxiliary branches, and the
 static four-call-site source gate).
+
+## P146 Addendum — the MFA hardening + the GST filing-boundary deltas (API-consumer-visible)
+
+**MFA (the TOTP path):**
+- **Arming/disarming MFA now revokes every outstanding refresh token** (the confirm, the deactivate, the passkey register-finish, the passkey removal). A consumer holding a refresh token at the moment its user arms a second factor sees the next rotation refused (`token_blacklisted`, 401) — re-login. The access token's 15-minute TTL rides out.
+- The device lockout/anti-replay accounting is atomic under concurrency (no API shape change; the typed `mfa_locked` / `invalid_totp` refusals are unchanged).
+
+**WebAuthn:**
+- A challenge minted for one ceremony is no longer consumable by another: the typed **`webauthn_challenge_mismatch`** refusal (400) when the live row belongs to a different `kind` (`registration` vs `login`/`passwordless`/`step_up`). An unrelated begin no longer kills an in-flight ceremony.
+- The assertion finish re-runs the account-state gates: a locked or breach-flagged account now refuses at the finish (`account_locked` / `password_reset_required`, 401) even when the challenge minted before the state changed.
+- The assertion finish + both registration endpoints carry the rate limits (`429` on the budget; the registration pair defaults 10/min IP, 30/min user).
+
+**GST filing:**
+- **`negative_box_value` (400)** — a refusal at `POST /gst/returns/{id}/file/` when any VALUE box (1/2/3/4/5/9/10/11/12/13/14/15/16/17/19/21 — supply, revenue, relief) is net negative: IRAS accepts no negative value box on the F5; the remedy is the carry-forward. The TAX boxes (Box 6 output tax, Box 7 input tax) are exempt (the s26 credit shape). The same typed refusal fires at ENTRY on a negative file-time box override.
+- The detail serializer's `filing_amounts` block (unchanged shape since P99) now includes **Box 4** in the whole-dollar truncation, and the web app's filer-facing panel renders it (the exact subledger cents stay in `boxes`).
+
+The P145 filing-gate triplet, the recovery-code shape, and every other consumer-visible contract are unchanged.
 
 ## P145 Addendum — the filing-gate contract (API-consumer-visible)
 
