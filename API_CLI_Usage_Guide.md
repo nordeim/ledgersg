@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.85.0 (the P152 sprint — the DNC-check evidence [audit 2's H-03] + the preview↔server parity batch [M-05]; the consumer-visible delta is the P152 addendum)
+> **Version**: 3.86.0 (the P153 sprint — the F7 assistance view [audit 2's M-04] + the breach-corpus gauge [M-06])
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4293,6 +4293,16 @@ same class the doctrine's own suite pins
 the GET/POST read-only pair, the GET-shaped write's DB refusal,
 the POST write-completes pin, the auxiliary branches, and the
 static four-call-site source gate).
+
+## P153 Addendum — the F7 assistance view + the breach-corpus gauge (M-04 + M-06)
+
+**The F7 proposal (the assistance view):** `GET /api/v1/{org_id}/gst/returns/{f7_id}/f7-proposal/` (any org member) — for a DRAFT F7 whose period has a FILED (or AMENDED) F5: the 21 boxes sided `{filed, proposed, delta}` (the filed side from the source row; the proposed from the LIVE subledger compute — the subledger NOW, not a copy), `draft: true` + `never_applied_automatically: true`. The operator-supplied class (Boxes 9-12, 15-17, 19, 21) carries `null` proposed — filed with evidence, never invented. **The refusal-to-invent doctrine is UNCHANGED: the proposal is a read.**
+
+**The F7 request is now REAL:** `POST /api/v1/{org_id}/gst/returns/{return_id}/request-f7/` was documented but unrouted (the service seam existed, no HTTP surface) — it now exists (CanFileGST-gated), idempotent as before.
+
+**The confirm trail:** filing an F7 lands the filing declaration's additive `f7_proposal` key: `{source_return, source_filed_at, confirmed: [{box, source_filed, filed_value, delta}], at, by}` — the M-02 delta-trail shape for the correction vehicle.
+
+**The breach-corpus gauge (M-06):** `GET /api/v1/health/` now carries `breach_corpus: {password: {loaded, corpus_entries}, email: {...}}` on BOTH bodies (the additive P134 precedent; booleans + integers only). The boot-time `ledgersg.W097` WARNING fires when the corpus knobs are empty in production — the boot never fails (the availability doctrine: fail-open at request time stays), but the silent-off state is visible at boot and on the health endpoint forever.
 
 ## P152 Addendum — the DNC-check evidence + the parity batch (H-03 + M-05)
 

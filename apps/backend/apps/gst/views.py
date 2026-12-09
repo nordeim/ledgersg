@@ -26,6 +26,7 @@ from apps.gst.serializers import (
     GSTReturnFileSerializer,
     GSTReturnListSerializer,
     GSTReturnPaymentSerializer,
+    GSTReturnRequestF7Serializer,
     TaxCodeCreateSerializer,
     TaxCodeDetailSerializer,
     TaxCodeListSerializer,
@@ -499,6 +500,56 @@ class GSTReturnFileView(APIView):
                 "return": GSTReturnDetailSerializer(gst_return).data,
             }
         )
+
+
+class GSTReturnRequestF7View(APIView):
+    """
+    POST: request an F7 error-disclosure return for a FILED period
+    (P111/B; the P153 routing fix — the service seam existed, the HTTP
+    surface did not).
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
+
+    @wrap_response
+    def post(self, request, org_id: str, return_id: str) -> Response:
+        from uuid import UUID
+
+        serializer = GSTReturnRequestF7Serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        gst_return = GSTReturnService.request_f7(
+            org_id=org_id,
+            return_id=UUID(str(return_id)),
+            reason=serializer.validated_data["reason"],
+        )
+        return Response(
+            {
+                "message": "F7 error-disclosure return requested",
+                "return": GSTReturnDetailSerializer(gst_return).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class GSTReturnF7ProposalView(APIView):
+    """
+    GET: the F7 assistance view (P153/M-04) — the PROPOSED revised
+    figures from the subledger as explicitly-labelled drafts the
+    operator confirms box-by-box. A READ: the refusal-to-invent
+    doctrine is unchanged (nothing is written).
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember]
+
+    @wrap_response
+    def get(self, request, org_id: str, return_id: str) -> Response:
+        from uuid import UUID
+
+        return Response(GSTReturnService.propose_f7_figures(
+            org_id=org_id, f7_return_id=UUID(str(return_id))
+        ))
 
 
 class GSTReturnAmendView(APIView):

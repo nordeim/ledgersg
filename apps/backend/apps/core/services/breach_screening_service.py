@@ -69,6 +69,28 @@ def _read_corpus(path: str, purpose: str) -> frozenset[str]:
     return digests
 
 
+def corpus_status(purpose: str) -> dict:
+    """P153/M-06 (audit 2's M-06): the corpus gauge — the screening's
+    silent-off state made VISIBLE. ``{loaded, corpus_entries}`` — the
+    booleans-and-integers-only shape (the unauthenticated health
+    surface's hygiene: no paths, no payloads). The availability
+    doctrine is UNCHANGED (fail-open at request time stays); this is
+    the pager's view, not a gate.
+    """
+    if purpose not in ("password", "email"):
+        raise ValueError(f"unknown corpus purpose: {purpose}")
+    path = (
+        settings.BREACH_PASSWORD_CORPUS_FILE
+        if purpose == "password"
+        else settings.BREACH_EMAIL_CORPUS_FILE
+    )
+    digests = _read_corpus(path, purpose)
+    return {
+        "loaded": bool(digests),
+        "corpus_entries": len(digests),
+    }
+
+
 def is_breached_password(password: str) -> bool:
     """The NIST-800-63B rejection probe: the password's sha1 against the
     password corpus (HIBP export shape)."""

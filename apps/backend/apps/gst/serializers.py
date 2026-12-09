@@ -594,3 +594,10 @@ class GSTReturnPaymentSerializer(serializers.Serializer):
     )
     payment_reference = serializers.CharField(max_length=100)
 
+
+
+class GSTReturnRequestF7Serializer(serializers.Serializer):
+    """P153: the F7 request's payload — the amendment reason (the
+    evidence trail, >= 1 char per the service's validation)."""
+
+    reason = serializers.CharField(max_length=500)

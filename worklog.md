@@ -1,5 +1,53 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 316 / P153 — The F7 Assistance View + the Breach-Corpus Gauge (audit 2's M-04 + M-06; NO schema rung)
+
+**The mandate:** the standing cycle (the user's `8b6876a8` carried the
+session-315 record of the P152 work — no new directive). The baselines
+reproduced exactly (pytest 2672, vitest 1035, mobile-nav 17/17 —
+verdict #112: no TailwindCSS v4 bug, translate PASS).
+
+**Leg A — the F7 assistance view (M-04):** propose_f7_figures — a
+DRAFT F7's source FILED figures against the LIVE subledger compute,
+per box, with the deltas (the operator-supplied class — Boxes 9-12,
+15-17, 19, 21 — carries null proposed, never invented), via the new
+GET /gst/returns/{id}/f7-proposal/ (a READ; the refusal-to-invent
+doctrine UNCHANGED — the test pins the row's figures identical before
+and after). The confirm trail: filing an F7 lands the declaration's
+additive f7_proposal key (the M-02 delta-trail shape; the sha256
+snapshot untouched). The web: the F7 DRAFT row's "Proposed figures"
+dialog. **A live find fixed: POST request-f7/ was DOCUMENTED but
+UNROUTED** (the service seam existed at P111, no view/URL — the
+unrouted-seam class) — the endpoint now exists (CanFileGST-gated).
+
+**Leg B — the breach-corpus gauge (M-06):** corpus_status(purpose) —
+{loaded, corpus_entries} (the booleans-and-integers-only unauthenticated
+hygiene) on BOTH health bodies' additive breach_corpus block (the P134
+precedent) + the ledgersg.W097 boot WARNING (the boot NEVER fails — the
+availability doctrine; fail-open at request time stays). The off-state
+is visible forever.
+
+**The live finds:** the unrouted request-f7 (the documented-but-missing
+endpoint class); the short↔long box keys (the compute returns box1,
+the columns carry box1_std_rated_supplies); the column defaults are
+zeros not NULL (the before-state assertion); the declaration's 4dp
+canonical form; the P122 production-settings fixture pattern; the
+S324 noqa for the HIBP sha1 shape; the eslint OOM (the retry with
+--cache passes); a P152 leftover unescaped apostrophe (escaped); the
+comma-form README total (the third time — the batch must replace both
+forms).
+
+**The verification matrix:** pytest **2685** · vitest **1039/1039** ·
+tsc 0 · eslint 0 · ruff 0 · mypy ratchet OK — **702/823** · e2e:full
+**86/86** · rls_smoke **13/13** · the corpus gate 4/4 (the manifest
+2685/1039/86, badge **3810** — computed by Python, never hand-typed)
+· mobile-nav **17/17** · translate PASS · the health payload's
+breach_corpus block LIVE · the screenshots (the canonical 8 at
+**1632-1639** + the sprint's own **1640** the F7 proposal dialog, with
+a real API-minted DRAFT F7 via the newly-routed request-f7) · the API
+guide **3.86.0** + the P153 addendum · both posters · the CHANGELOG
+3.86.0 · `docs/session_316.md` · this entry.
+
 ## 2026-12-09 — Session 314 / P152 — The DNC-Check Evidence + the Preview↔Server Parity Batch (audit 2's H-03 + M-05; the schema rung v1.2.41 — COLUMN-ONLY + a CONSTRAINT rider, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the standing cycle (the user's `71532b7d` carried the

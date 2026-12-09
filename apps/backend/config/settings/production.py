@@ -318,6 +318,40 @@ def check_runtime_db_known_password(
 # database returns no finding (the app's own connection fails the boot
 # there — the E096 conservative precedent).
 @checks.register("database")  # type: ignore[unused-ignore]
+def check_breach_corpus_knobs(app_configs, **kwargs):
+    """P153/M-06 (audit 2's M-06): the breach-corpus startup check —
+    the screening's silent-off state made VISIBLE at boot. The boot
+    NEVER fails (the availability doctrine: an empty corpus knob is a
+    screening gap, not a serving failure — fail-open at request time
+    stays); the WARNING class of the E095/E096 convention is the
+    honest severity: the operator sees it at boot and the health
+    payload's ``breach_corpus`` block keeps it visible forever.
+    """
+    from django.conf import settings as dj_settings
+
+    messages = []
+    for knob, purpose in (
+        ("BREACH_PASSWORD_CORPUS_FILE", "password"),
+        ("BREACH_EMAIL_CORPUS_FILE", "email"),
+    ):
+        value = getattr(dj_settings, knob, "")
+        if not value:
+            messages.append(
+                checks.Warning(
+                    f"The {purpose} breach-corpus knob ({knob}) is empty — "
+                    "breach screening is OFF for this purpose (fail-open "
+                    "at request time by design). Load the corpus export "
+                    "and set the knob (docs/DEPLOYMENT.md — the breach "
+                    "screening section).",
+                    id="ledgersg.W097",
+                    hint="The /api/v1/health/ breach_corpus block carries "
+                    "the live gauge (loaded + the entry count).",
+                )
+            )
+    return messages
+
+
+@checks.register("database")  # type: ignore[unused-ignore]
 def check_ap_encryption_key(
     app_configs: object, **kwargs: object  # noqa: ARG001 — the checks contract
 ) -> list[checks.Error]:

@@ -44,6 +44,7 @@ import { ApiError } from "@/lib/api-client";
 // same mutation.
 import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
 import { PaymentDialog } from "./payment-dialog";
+import { F7ProposalDialog } from "./f7-proposal-dialog";
 import { FilingDeclarationCard } from "./filing-declaration-card";
 
 /**
@@ -153,6 +154,12 @@ export function ReportsClient() {
   const [amending, setAmending] = React.useState<string | null>(null);
   // P150/Leg B: the payment panel's open state (the return id)
   const [paying, setPaying] = React.useState<string | null>(null);
+  // P153/M-04: the F7 assistance view's open state (the DRAFT F7 row)
+  const [f7ProposalFor, setF7ProposalFor] = React.useState<{
+    id: string;
+    period_start: string;
+    period_end: string;
+  } | null>(null);
   const payReturn = usePayGSTReturn(orgId ?? "");
 
   // P145 (audit 1's H-02/H-03): the filing-confirmation dialog state —
@@ -581,6 +588,22 @@ export function ReportsClient() {
                           </td>
                           <td className="py-2 text-right">
                             <div className="inline-flex flex-wrap gap-2 justify-end">
+                              {row.return_type === "F7" && row.status === "DRAFT" && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 rounded-sm border-border"
+                                  onClick={() =>
+                                    setF7ProposalFor({
+                                      id: row.id,
+                                      period_start: row.period_start,
+                                      period_end: row.period_end,
+                                    })
+                                  }
+                                >
+                                  Proposed figures
+                                </Button>
+                              )}
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -824,6 +847,19 @@ export function ReportsClient() {
                   />
                 );
               })()}
+
+              {/* P153/M-04: the F7 assistance view — the proposed
+                  revised figures (a read; the operator computes + files). */}
+              {f7ProposalFor && (
+                <F7ProposalDialog
+                  orgId={orgId ?? ""}
+                  f7ReturnId={f7ProposalFor.id}
+                  periodStart={f7ProposalFor.period_start}
+                  periodEnd={f7ProposalFor.period_end}
+                  open={!!f7ProposalFor}
+                  onOpenChange={(open) => !open && setF7ProposalFor(null)}
+                />
+              )}
 
               {/* Amend-reason dialog (the backend requires a reason). */}
               {amending && (

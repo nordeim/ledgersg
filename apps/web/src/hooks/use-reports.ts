@@ -266,6 +266,43 @@ export function useCreateGSTReturnPeriods(orgId: string) {
 }
 
 /** POST /gst/returns/{id}/?force=true — (re)compute the F5 boxes. */
+/** P153/M-04: the F7 proposal row — one box of the assistance view. */
+export interface F7ProposalBox {
+  box: string;
+  filed: string | null;
+  proposed: string | null;
+  delta: string | null;
+}
+
+/** P153/M-04: the F7 assistance view — the explicitly-labelled DRAFT
+ * figures from the subledger (the source FILED figures against the
+ * live compute, per box, with the deltas). A READ: the refusal-to-
+ * invent doctrine is unchanged. */
+export interface F7Proposal {
+  f7_return: string;
+  source_return: string;
+  source_status: string;
+  period_start: string;
+  period_end: string;
+  draft: boolean;
+  never_applied_automatically: boolean;
+  boxes: F7ProposalBox[];
+}
+
+export function useF7Proposal(
+  orgId: string | null | undefined,
+  f7ReturnId: string | null | undefined
+) {
+  return useQuery({
+    queryKey: [orgId, "gst", "f7-proposal", f7ReturnId],
+    queryFn: () =>
+      api.get<F7Proposal>(
+        endpoints.gst(orgId as string).f7Proposal(f7ReturnId as string)
+      ),
+    enabled: Boolean(orgId && f7ReturnId),
+  });
+}
+
 export function useGenerateGSTReturn(orgId: string) {
   const queryClient = useQueryClient();
   return useMutation({

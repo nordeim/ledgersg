@@ -618,6 +618,9 @@ export const endpoints = {
     returns: `/api/v1/${orgId}/gst/returns/`,
     returnDetail: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/`,
     returnFile: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/file/`,
+    // P153/M-04: the F7 assistance view (the proposal read)
+    f7Proposal: (id: string) =>
+      `/api/v1/${orgId}/gst/returns/${id}/f7-proposal/`,
     // P10/H-3: the full F5 lifecycle — review (the previously-unrouted
     // edge), amend (reason required), and the deadlines banner.
     returnReview: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/review/`,

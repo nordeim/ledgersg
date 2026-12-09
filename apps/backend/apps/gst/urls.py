@@ -12,9 +12,11 @@ from .views import (
     GSTReturnAmendView,
     GSTReturnDeadlinesView,
     GSTReturnDetailView,
+    GSTReturnF7ProposalView,
     GSTReturnFileView,
     GSTReturnListCreateView,
     GSTReturnPayView,
+    GSTReturnRequestF7View,
     GSTReturnReviewView,
     TaxCodeDetailView,
     TaxCodeIrasInfoView,
@@ -48,5 +50,17 @@ urlpatterns = [
         "returns/<uuid:return_id>/pay/",
         GSTReturnPayView.as_view(),
         name="gst-return-pay",
+    ),
+    # P153/M-04: the F7 pair — the request (the P111 service seam, the
+    # P153 routing fix) + the assistance view (the proposal read)
+    path(
+        "returns/<uuid:return_id>/request-f7/",
+        GSTReturnRequestF7View.as_view(),
+        name="gst-return-request-f7",
+    ),
+    path(
+        "returns/<uuid:return_id>/f7-proposal/",
+        GSTReturnF7ProposalView.as_view(),
+        name="gst-return-f7-proposal",
     ),
 ]

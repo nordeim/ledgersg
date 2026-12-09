@@ -240,7 +240,7 @@ export function DataSubjectDialog({
                 </div>
               ) : (
                 <p className="text-sm text-text-muted">
-                  No DNC check recorded — the registry channels' marketing
+                  No DNC check recorded — the registry channels&apos; marketing
                   clearance is refused until the statutory check is recorded.
                 </p>
               )}

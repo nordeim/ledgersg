@@ -792,7 +792,7 @@ class GSTReturnService:
                 box_name: _declaration_value(getattr(gst_return, box_name, None))
                 for box_name in F5_DECLARATION_BOX_KEYS
             }
-            gst_return.filing_declaration = {
+            declaration = {
                 "filer": str(filed_by_id),
                 "filed_at": filed_at_stamp.isoformat(),
                 "boxes": declaration_boxes,
@@ -804,6 +804,51 @@ class GSTReturnService:
                 "filing_reference": filing_reference or "",
                 "amendments": [],
             }
+            # P153/M-04 — the F7 confirm trail (the M-02 delta-trail
+            # shape): the correction's evidence — what was ORIGINALLY
+            # filed against what is NOW confirmed, per box. The key is
+            # additive and F7-only (outside the snapshot: the sha256
+            # pins the computed snapshot, not this trail).
+            if gst_return.return_type == "F7":
+                source_row = (
+                    GSTReturn.objects.filter(
+                        org_id=org_id,
+                        return_type="F5",
+                        period_start=gst_return.period_start,
+                        period_end=gst_return.period_end,
+                        status__in=("FILED", "AMENDED"),
+                    )
+                    .order_by("created_at")
+                    .first()
+                )
+                if source_row is not None:
+                    confirmed = []
+                    for box_name in F5_DECLARATION_BOX_KEYS:
+                        source_filed = getattr(source_row, box_name, None)
+                        filed_value = getattr(gst_return, box_name, None)
+                        delta = None
+                        if source_filed is not None and filed_value is not None:
+                            delta = Decimal(str(filed_value)) - Decimal(str(source_filed))
+                        confirmed.append(
+                            {
+                                "box": box_name,
+                                "source_filed": _declaration_value(source_filed),
+                                "filed_value": _declaration_value(filed_value),
+                                "delta": _declaration_value(delta) if delta is not None else None,
+                            }
+                        )
+                    declaration["f7_proposal"] = {
+                        "source_return": str(source_row.id),
+                        "source_filed_at": (
+                            source_row.filed_at.isoformat()
+                            if getattr(source_row, "filed_at", None)
+                            else None
+                        ),
+                        "confirmed": confirmed,
+                        "at": filed_at_stamp.isoformat(),
+                        "by": str(filed_by_id),
+                    }
+            gst_return.filing_declaration = declaration
 
             gst_return.save()
 
@@ -941,6 +986,86 @@ class GSTReturnService:
                 ),
             )
             return f7
+
+
+
+    @staticmethod
+    def propose_f7_figures(*, org_id: UUID, f7_return_id: UUID) -> dict:
+        """P153/M-04 — the F7 assistance view: the PROPOSED revised
+        figures from the subledger, as explicitly-labelled drafts the
+        operator must confirm box-by-box.
+
+        The refusal-to-invent doctrine is UNCHANGED: this is a READ —
+        nothing is written, the F7 row's boxes stay the operator's own
+        (compute or override). The proposal sides the SOURCE period's
+        filed figures against the live subledger compute (the subledger
+        NOW — the honest current truth, not a copy of what was filed),
+        per box, with the delta.
+        """
+        f7 = GSTReturn.objects.filter(org_id=org_id, id=f7_return_id).first()
+        if f7 is None or f7.return_type != "F7":
+            raise ValidationError(
+                "The F7 proposal is for an F7 return (the error-disclosure vehicle)."
+            )
+        if f7.status != "DRAFT":
+            raise ValidationError(
+                f"Cannot propose figures for status '{f7.status}' — only a "
+                "DRAFT F7 (never computed, never filed) can carry a proposal."
+            )
+        source = (
+            GSTReturn.objects.filter(
+                org_id=org_id,
+                return_type="F5",
+                period_start=f7.period_start,
+                period_end=f7.period_end,
+                status__in=("FILED", "AMENDED"),
+            )
+            .order_by("created_at")
+            .first()
+        )
+        if source is None:
+            raise ValidationError(
+                "No FILED (or AMENDED) F5 exists for this period — the "
+                "proposal needs the figures it corrects."
+            )
+        live = GSTCalculationService.get_f5_box_amounts(
+            org_id=org_id,
+            period_start=f7.period_start.isoformat(),
+            period_end=f7.period_end.isoformat(),
+        )
+        boxes = []
+        for long_key in F5_DECLARATION_BOX_KEYS:
+            short_key = long_key.split("_")[0]
+            filed_value = getattr(source, long_key, None)
+            proposed_value = live.get(short_key)
+            proposed_str = (
+                _declaration_value(proposed_value) if proposed_value is not None else None
+            )
+            delta_str = None
+            if proposed_value is not None and filed_value is not None:
+                delta = Decimal(str(proposed_value)) - Decimal(str(filed_value))
+                delta_str = _declaration_value(delta)
+            boxes.append(
+                {
+                    "box": long_key,
+                    "filed": _declaration_value(filed_value),
+                    "proposed": proposed_str,
+                    # the operator-supplied class (Boxes 9-12, 15-17,
+                    # 19, 21) has NO computed source — filed with
+                    # evidence, never invented
+                    "delta": delta_str,
+                }
+            )
+        return {
+            "f7_return": str(f7.id),
+            "source_return": str(source.id),
+            "source_status": source.status,
+            "period_start": f7.period_start.isoformat(),
+            "period_end": f7.period_end.isoformat(),
+            "draft": True,
+            "never_applied_automatically": True,
+            "boxes": boxes,
+        }
 
     @staticmethod
     def create_f8_final(org_id: UUID) -> GSTReturn:

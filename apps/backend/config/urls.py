@@ -59,9 +59,17 @@ def health_check(request: Request) -> HttpResponse:
     """
     # P134: read ONCE, outside the try — the unhealthy body must
     # carry the block too (the DB-down world is when it matters most).
+    from apps.core.services.breach_screening_service import corpus_status
     from common.audit_metrics import snapshot
 
     audit_emit = snapshot()
+    # P153/M-06: the breach-corpus gauge block (the additive P134
+    # precedent — booleans + integers only, the unauthenticated
+    # hygiene; the screening's off-state is VISIBLE, never a page)
+    breach_corpus = {
+        "password": corpus_status("password"),
+        "email": corpus_status("email"),
+    }
     try:
         # Test database connection
         with connection.cursor() as cursor:
@@ -78,6 +86,7 @@ def health_check(request: Request) -> HttpResponse:
                     "emit_failed": audit_emit["emit_failed"],
                     "emit_failed_critical": audit_emit["emit_failed_critical"],
                 },
+                "breach_corpus": breach_corpus,
             },
             status=200,
         )
@@ -90,6 +99,7 @@ def health_check(request: Request) -> HttpResponse:
                 "status": "unhealthy",
                 "database": "disconnected",
                 "error": "A database error occurred. Check server logs for details.",
+                "breach_corpus": breach_corpus,
                 "audit_emit": {
                     "emit_total": audit_emit["emit_total"],
                     "emit_failed": audit_emit["emit_failed"],
