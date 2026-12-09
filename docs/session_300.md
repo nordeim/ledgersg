@@ -58,8 +58,8 @@ cascade.
 
 **The e2e:full round:** the first post-change run failed 27/85 through
 the shared-credential cascade above (the stale mfa regex pin aborting
-the journey before its teardown); after the fix pair the re-run is the
-sprint's standing proof — see the worklog entry for the numbers.
+the journey before its teardown); after the fix pair the re-run landed
+**85/85 (7.7m)** — the sprint's standing proof, mobile-nav included.
 
 Deliverables: the [P145 plan](/home/z/my-project/ledgersg/docs/REMEDIATION_PLAN_2026-12-09_P145.md) ·
 the two audit reports it validated · the six P145 test suites ·

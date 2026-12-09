@@ -99,7 +99,8 @@ extended — the 128-bit codes physically fit; inputMode text for the
 hex charset). The mobile-nav-ci contract specs (the no-backend pair)
 passed throughout — the nav itself was never broken (the probe's 17/17
 + the CI pair prove it); the failures were the shared-credential
-cascade.
+cascade. The post-fix re-run landed **85/85 (7.7m)** — the sprint's
+standing proof, mobile-nav included.
 
 
 ## 2026-12-09 — Session 298 / P144 — The Read-Only-Transaction Doctrine for Safe-Method Requests (audit 1's F-05 deeper half — the register's head; the PDF route's named closure; CODE-ONLY, NO schema change, v1.2.35 holds, the census UNCHANGED at 39/129/34)
