@@ -43,10 +43,12 @@ const PASSWORD = process.env.E2E_DEMO_PASSWORD ?? "demo1234pass";
   await payButton.waitFor({ state: "visible", timeout: 20000 });
   await payButton.click();
 
-  // the dialog with its defaults
+  // the dialog with its defaults (the amount from the return's net
+  // GST), then the reference — the actionable panel state
   const dialog = page.getByRole("dialog");
   await dialog.waitFor({ state: "visible", timeout: 10000 });
   await dialog.locator("#payment-amount").waitFor({ timeout: 10000 });
+  await dialog.locator("#payment-reference").fill("GIRO-2026-06");
   await page.waitForTimeout(400);
 
   await page.screenshot({ path: OUT, fullPage: false });

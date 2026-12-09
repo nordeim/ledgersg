@@ -148,9 +148,25 @@ test("the filed return's payment evidence records through the reports UI (P150/L
     { headers: auth, data: {} }
   );
   expect(review.ok()).toBeTruthy();
+  // the filing carries the boxes (the P108 review-gate path: the
+  // REVIEWED transition above admits filer-written figures) — a
+  // non-zero net GST so the dialog's amount default is valid (the
+  // positive-amount gate; an all-zero period has nothing to pay)
   const filed = await page.request.post(
     `${apiUrl}/api/v1/${orgId}/gst/returns/${returnId}/file/`,
-    { headers: auth, data: { filing_reference: "E2E-P150-PAY" } }
+    {
+      headers: auth,
+      data: {
+        filing_reference: "E2E-P150-PAY",
+        // the VALUE boxes only (box4/8/18/20 are server-derived from
+        // these — the filer never overrides the derived set)
+        boxes: {
+          box1_std_rated_supplies: "10000.00",
+          box6_output_tax: "900.00",
+        },
+        override_reason: "E2E P150: the payment-panel fixture figures",
+      },
+    }
   );
   expect(filed.ok()).toBeTruthy();
 

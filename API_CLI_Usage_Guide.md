@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.82.0 (the P149 sprint — the payment rung restored with REAL semantics + the sid-bound step-up window; the consumer-visible deltas are the P149 addendum)
+> **Version**: 3.83.0 (the P150 sprint — the privileged-seam MFA enforcement [audit 2's H-01] + the payment UX panel; the consumer-visible deltas are the P150 addendum)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4293,6 +4293,12 @@ same class the doctrine's own suite pins
 the GET/POST read-only pair, the GET-shaped write's DB refusal,
 the POST write-completes pin, the auxiliary branches, and the
 static four-call-site source gate).
+
+## P150 Addendum — the privileged-seam MFA enforcement (H-01) + the payment UX
+
+**The enrolment enforcement (consumer-visible for API actors holding privileged roles):** a factor-less actor whose roles carry any of the seven CONTROL flags (`can_manage_org`/`can_manage_users`/`can_approve_invoices`/`can_void_invoices`/`can_file_gst`/`can_manage_banking`/`can_export_data`) now faces the typed **403 `mfa_enrolment_required`** at the four sensitive seams (filing, banking payments, the audit export, role grants) — a phished password no longer files GST or moves money single-factor. The 14-day enrolment window: within it the seams pass (the countdown — `details.deadline` when a window exists); past it the refusal carries the enrolment remedy (`details.enrolment` → the setup endpoints). Tokens minted before the upgrade: the window is seeded by the v1.2.39 rung from the upgrade moment — a privileged API actor who keeps deferring enrolment will start receiving the refusal 14 days after the upgrade. The enrolled (the step-up path) and the unprivileged creation tier are UNCHANGED.
+
+**The payment UX (web-only):** the reports page's FILED row now offers "Record payment" (the dialog defaults the amount to the return's net GST; the reference is mandatory — the GIRO/myTax advice number) and shows the Paid badge once settled — the first web surface for the P149 payment API. The list endpoint's rows now carry `paid_at` (null = unpaid).
 
 ## P149 Addendum — the pay route RESTORED with real semantics + the sid-bound step-up window
 

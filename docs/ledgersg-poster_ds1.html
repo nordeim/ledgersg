@@ -3,6 +3,20 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P150 (2026-12-09): THE PRIVILEGED-SEAM MFA ENFORCEMENT + THE
+     PAYMENT UX PANEL (audit 2's H-01 + the P149 API's web surface —
+     schema rung v1.2.39 COLUMN-ONLY, the census UNCHANGED at 39
+     objects / 129 policies / 34 covered tables). Leg A: the
+     factor-less privileged role-holder no longer passes the
+     sensitive seams silently — core.app_user.mfa_enrolment_deadline
+     (the 14-day grandfather, seeded by the rung); the gate's
+     factor-less path checks the seven CONTROL flags; the typed
+     mfa_enrolment_required 403 with the enrolment remedy; the
+     unprivileged creation tier keeps the opt-in contract. Leg B:
+     the FILED row's Record-payment dialog + the Paid badge +
+     the usePayGSTReturn mutation + the list's paid_at. Backend
+     2632 → 2642, web 1009 → 1013, e2e 85 → 86. 2642 backend
+     tests · 1013 web tests · 86 e2e tests. -->
 <!-- P149 (2026-12-09): THE PAYMENT RUNG + THE SID-BOUND STEP-UP
      WINDOW (the P148 forward register's top items — audit 1's M-10
      completion + M-06b — schema rung v1.2.38 COLUMN-ONLY, the census
