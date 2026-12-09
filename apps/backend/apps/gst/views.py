@@ -521,6 +521,8 @@ class GSTReturnAmendView(APIView):
             org_id=org_id,
             return_id=UUID(str(return_id)),
             reason=serializer.validated_data["reason"],
+            # P151/M-02: the structured amendment evidence names its filer
+            filer_id=request.user.id if request.user and request.user.is_authenticated else None,
         )
 
         return Response(

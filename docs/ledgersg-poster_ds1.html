@@ -3,6 +3,20 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P150 (2026-12-09): THE STRUCTURED FILING DECLARATION + THE
+     FILING CHECKLIST UI (audit 2's H-02 short-term + M-02; the
+     schema rung v1.2.40 COLUMN-ONLY + a FUNCTION-BODY rider, the
+     census UNCHANGED at 39 objects / 129 policies / 34 covered
+     tables). gst.return.filing_declaration (JSONB): the FILED
+     record's own receipt — the 21 boxes as filed, the computed
+     snapshot with its SHA-256 (the recomputable tamper evidence),
+     the structured overrides array ({box, computed, filed,
+     reason, filer, at}), the myTax confirmation, the amendments
+     array (the immutability trigger's amendment clause gains the
+     column). The web: the P145 dialog's three-step checklist
+     (transcribe → confirm → the receipt) + the declaration card on
+     the FILED row. Backend 2642 → 2650, web 1013 → 1017, e2e 86.
+     2650 backend tests · 1017 web tests · 86 e2e tests. -->
 <!-- P150 (2026-12-09): THE PRIVILEGED-SEAM MFA ENFORCEMENT + THE
      PAYMENT UX PANEL (audit 2's H-01 + the P149 API's web surface —
      schema rung v1.2.39 COLUMN-ONLY, the census UNCHANGED at 39

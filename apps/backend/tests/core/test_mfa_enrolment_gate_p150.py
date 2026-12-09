@@ -195,4 +195,4 @@ class TestTheRungSourceGatesP150:
     def test_the_schema_rung_carries_the_column(self):
         sql = (Path("database_schema.sql")).read_text(encoding="utf-8")
         assert "mfa_enrolment_deadline" in sql, "the v1.2.39 column"
-        assert "Version:    1.2.39" in sql, "the header bump"
+        assert "Version:    1.2.40" in sql, "the header bump"

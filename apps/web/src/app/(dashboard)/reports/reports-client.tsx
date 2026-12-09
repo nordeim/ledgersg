@@ -44,6 +44,7 @@ import { ApiError } from "@/lib/api-client";
 // same mutation.
 import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
 import { PaymentDialog } from "./payment-dialog";
+import { FilingDeclarationCard } from "./filing-declaration-card";
 
 /**
  * Real reports page (P8/R-7 — replaced the static Generate-button shell).
@@ -697,11 +698,35 @@ export function ReportsClient() {
                       <DialogDescription>
                         Filing records the return in LedgerSG and locks the
                         period — postings dated inside it are refused
-                        afterwards. LedgerSG does not submit to IRAS:
-                        transcribe the figures into the myTax Portal, then
-                        record the acknowledgement here.
+                        afterwards. LedgerSG does not submit to IRAS.
                       </DialogDescription>
                     </DialogHeader>
+                    {/* P151/Leg B (the H-02 phase-3): the filing
+                        checklist — the transcription workflow the
+                        record-then-transcribe boundary requires. */}
+                    <ol className="list-decimal space-y-1 pl-5 text-sm text-text-secondary">
+                      <li>
+                        <span className="font-medium text-text-primary">
+                          Transcribe
+                        </span>{" "}
+                        the figures below into the myTax Portal (F5 form).
+                      </li>
+                      <li>
+                        <span className="font-medium text-text-primary">
+                          Confirm
+                        </span>{" "}
+                        the submission and copy the myTax acknowledgement,
+                        then record it here.
+                      </li>
+                      <li>
+                        <span className="font-medium text-text-primary">
+                          Receipt
+                        </span>
+                        : the filed record keeps the computed-snapshot hash —
+                        the tamper evidence to verify against your myTax
+                        receipt.
+                      </li>
+                    </ol>
                     <label
                       className="text-sm font-medium"
                       htmlFor="filing-reference"
@@ -941,11 +966,16 @@ function F5BoxesPanel({ orgId, returnId }: { orgId: string; returnId: string }) 
     );
   }
   const boxes = detail.data.boxes ?? {};
+  // P151/Leg B: the FILED record's receipt (the declaration card —
+  // quiet for the pre-rung rows)
+  const declaration = detail.data.filing_declaration ?? null;
+  const showDeclaration = detail.data.status === "FILED" && declaration !== null;
   // P146/F-05: the whole-dollar filing presentation (the filer-facing
   // transcription surface)
   const filingAmounts = detail.data.filing_amounts ?? boxes;
   return (
     <div className="rounded-sm border border-border bg-surface/40 p-3" data-testid="f5-boxes-panel">
+      {showDeclaration ? <FilingDeclarationCard declaration={declaration} /> : null}
       {/* P108/E: the statutory warnings (the apportionment mixing note —
           exempt supplies + reverse charge in the same period). */}
       {(detail.data.warnings ?? []).map((warning) => (

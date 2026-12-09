@@ -102,6 +102,24 @@ class GSTReturn(TenantModel):
     box20_total_tax = models.DecimalField(
         max_digits=19, decimal_places=4, default=0, db_column="box20_total_tax"
     )
+    # P151/H-02+M-02 (v1.2.40): the structured filing declaration —
+    # the JSONB record written once at the FILED transition (the 21
+    # boxes as filed, the computed snapshot with its SHA-256, the
+    # structured overrides/amendments arrays, the myTax confirmation).
+    # The human-readable `notes` line is RETAINED for display; this is
+    # the query/hash surface — the statutory record's own receipt.
+    # NULL = a pre-v1.2.40 filing (honestly: no declaration exists).
+    filing_declaration = models.JSONField(
+        null=True,
+        blank=True,
+        db_column="filing_declaration",
+        help_text=(
+            "the structured filing declaration (P151: the boxes as "
+            "filed, the computed snapshot + its SHA-256, the overrides "
+            "and amendments arrays, the myTax confirmation)"
+        ),
+    )
+
     box21_imports_under_scheme = models.DecimalField(
         max_digits=19, decimal_places=4, default=0, db_column="box21_imports_under_scheme"
     )

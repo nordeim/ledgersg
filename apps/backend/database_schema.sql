@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.39                                                      ║
+-- ║   Version:    1.2.40                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -3053,9 +3053,12 @@ BEGIN
     IF OLD.status IN ('FILED', 'AMENDED') THEN
         IF OLD.status = 'FILED'
            AND NEW.status = 'AMENDED'
-           AND (to_jsonb(OLD) - 'status' - 'notes' - 'updated_at')
+           -- P151/M-02 (v1.2.40): the declaration's amendments array is
+           -- PART of the amendment transition's own evidence — the
+           -- structured append rides the same sanctioned write.
+           AND (to_jsonb(OLD) - 'status' - 'notes' - 'filing_declaration' - 'updated_at')
                IS NOT DISTINCT FROM
-              (to_jsonb(NEW) - 'status' - 'notes' - 'updated_at')
+              (to_jsonb(NEW) - 'status' - 'notes' - 'filing_declaration' - 'updated_at')
         THEN
             RETURN NEW;
         END IF;
@@ -6927,9 +6930,43 @@ WHERE  mfa_enrolment_deadline IS NULL
 COMMENT ON COLUMN core.app_user.mfa_enrolment_deadline
     IS 'P150/H-01: the privileged-class MFA enrolment deadline (the 14-day grandfather stamp — written at the bootstrap grant and by the v1.2.39 seed; consulted ONLY by the factor-less privileged path of the step-up gate)';
 
+
+
+
+-- v1.2.40 — the P151 structured filing declaration rung (COLUMN-ONLY:
+-- the domain census UNCHANGED at 39 objects / 129 policies / 34
+-- covered tables). Audit 2's H-02 (the short-term fix) + M-02: the
+-- FILED record's evidence — the boxes as filed, the computed
+-- snapshot with its SHA-256, the structured overrides/amendments
+-- arrays, the myTax confirmation — moves from the free-text `notes`
+-- string to gst."return".filing_declaration (JSONB). The notes
+-- line is retained for display; the declaration is the query/hash
+-- surface (disputes resolve to receipts, not screenshots). NULL =
+-- a pre-rung filing (honestly: no declaration exists; the amendment
+-- fallback keeps the notes-only trail for those rows).
+ALTER TABLE gst."return"
+    ADD COLUMN IF NOT EXISTS filing_declaration JSONB;
+-- FUNCTION-BODY rider (the census UNCHANGED — the same 129 policies,
+-- no new object): prevent_filed_return_mutation's amendment clause
+-- gains filing_declaration to its sanctioned column set — the
+-- structured amendments array rides the amendment transition's own
+-- write (see the function body above for the P151 note).
+COMMENT ON COLUMN gst."return".filing_declaration
+    IS 'P151/H-02+M-02: the structured filing declaration — boxes as filed, computed_snapshot + snapshot_sha256, overrides[] ({box, computed, filed, reason, filer, at}), amendments[] ({reason, filer, at, previous_status}), filing_reference, filer, filed_at';
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.40 (2026-12-09) — the P151 structured filing declaration
+-- rung (COLUMN-ONLY, the census UNCHANGED at 39/129/34): audit 2's
+-- H-02 (the short-term fix) + M-02 — core.gst_return.filing_declaration
+-- (JSONB): the 21 boxes as filed, the computed snapshot with its
+-- SHA-256, the structured overrides array ({box, computed, filed,
+-- reason, filer, at}), the myTax confirmation, and the amendments
+-- array (amend_return appends {reason, filer, at, previous_status}).
+-- The notes line is retained for display. The gates:
+-- tests/gst/test_filing_declaration_p151.py.
 
 -- v1.2.39 (2026-12-09) — the P150 privileged-seam MFA enforcement
 -- rung (COLUMN-ONLY, the census UNCHANGED at 39/129/34): audit 2's

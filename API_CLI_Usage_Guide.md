@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.83.0 (the P150 sprint — the privileged-seam MFA enforcement [audit 2's H-01] + the payment UX panel; the consumer-visible deltas are the P150 addendum)
+> **Version**: 3.84.0 (the P151 sprint — the structured filing declaration [audit 2's H-02 short-term + M-02] + the filing checklist UI; the consumer-visible delta is the P151 addendum)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4293,6 +4293,14 @@ same class the doctrine's own suite pins
 the GET/POST read-only pair, the GET-shaped write's DB refusal,
 the POST write-completes pin, the auxiliary branches, and the
 static four-call-site source gate).
+
+## P151 Addendum — the structured filing declaration (H-02 + M-02)
+
+**The detail's new `filing_declaration` block** (read-only, on every return filed from v1.2.40): the receipt the statutory record now carries — `filer` / `filed_at` (who and when), `boxes` (the 21 boxes exactly as filed), `computed_snapshot` (the 21 boxes as the subledger computed them, pre-override) with `snapshot_sha256` (the SHA-256 over the snapshot's canonical JSON, sorted keys — recompute it to prove the record), `overrides[]` (each box that diverged: `{box, computed, filed, reason, filer, at}` — the query surface for "all filings with Box 6 overrides > $X"), `filing_reference` (the myTax confirmation), and `amendments[]` (each `{reason, filer, at, previous_status}` — `amend_return` appends here). The free-text `notes` line is retained for display. Pre-v1.2.40 filings return `null` for the block (the honest state — no declaration exists; their amendments keep the notes-only trail).
+
+**The verification recipe** (CLI): fetch the detail, take `filing_declaration.computed_snapshot` + `snapshot_sha256`, and run `python -c "import hashlib, json, sys; snap = json.load(open('snapshot.json')); print(hashlib.sha256(json.dumps(snap, sort_keys=True).encode()).hexdigest())"` — the hash must match. Disputes now resolve to receipts, not screenshots.
+
+**Web-only**: the filing dialog's three-step checklist (transcribe → confirm → the receipt disclosure) and the FILED row's declaration card (the confirmation, the hash, the counts).
 
 ## P150 Addendum — the privileged-seam MFA enforcement (H-01) + the payment UX
 

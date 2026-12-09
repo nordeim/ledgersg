@@ -201,6 +201,30 @@ export interface GSTReturnDetail {
   };
   computed_at: string | null;
   filed_at: string | null;
+  /** P151/H-02: the structured filing declaration — the FILED
+   * record's receipt (null = a pre-v1.2.40 filing). */
+  filing_declaration?: {
+    filer: string;
+    filed_at: string;
+    boxes: Record<string, string | null>;
+    computed_snapshot: Record<string, string | null>;
+    snapshot_sha256: string;
+    overrides?: Array<{
+      box: string;
+      computed: string | null;
+      filed: string | null;
+      reason: string;
+      filer: string;
+      at: string;
+    }>;
+    filing_reference: string;
+    amendments?: Array<{
+      reason: string;
+      filer: string | null;
+      at: string;
+      previous_status: string;
+    }>;
+  } | null;
 }
 
 export function useGSTReturn(orgId: string | null | undefined, returnId: string | null) {

@@ -254,6 +254,10 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "apportionment",
             "error_disclosure",
             "final_return_disclosure",
+            # P151/H-02: the structured filing declaration — the API
+            # consumer's receipt (the boxes as filed, the snapshot +
+            # its SHA-256, the overrides/amendments arrays).
+            "filing_declaration",
             "computed_at",
             "reviewed_at",
             "filed_at",

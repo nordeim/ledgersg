@@ -1,5 +1,51 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 312 / P151 — The Structured Filing Declaration + the Filing Checklist UI (audit 2's H-02 short-term + M-02; the schema rung v1.2.40 — COLUMN-ONLY + a FUNCTION-BODY rider, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the standing cycle (the user's `e476c358` carried the
+session-311 record of the P150 work — no new directive). The baselines
+reproduced exactly (pytest 2642, vitest 1013, mobile-nav 17/17 —
+verdict #110: no TailwindCSS v4 bug, translate PASS).
+
+**Leg A — the structured filing declaration (H-02/M-02):**
+gst."return".filing_declaration (JSONB) — the FILED record's own
+receipt, written once at the transition: the 21 boxes as filed, the
+computed snapshot (pre-override) with its SHA-256 (the recomputable
+tamper evidence), the structured overrides array ({box, computed,
+filed, reason, filer, at} — M-02's query surface), the myTax
+confirmation, the amendments array (amend_return appends {reason,
+filer, at, previous_status}). The immutability trigger's amendment
+clause gains the column to its sanctioned set (the FUNCTION-BODY
+rider — the P149 lesson's mirror). The notes line is retained
+(display); the pre-rung rows stay NULL (the honest state; their
+amendments keep the notes-only trail). The 8-test suite.
+
+**Leg B — the filing checklist UI (the H-02 phase-3):** the P145
+dialog's three-step checklist (transcribe → confirm → the receipt
+disclosure) + the FilingDeclarationCard on the FILED row's expanded
+panel (the myTax confirmation, the truncated hash with the full value
+in the title, the counts, the verification recipe). The 4-test vitest
+suite.
+
+**The live finds:** the immutability trigger blocked the declaration
+write on the amendment transition (the sanctioned set grows — the
+census unchanged); the review gate's fixture shape (the override
+test rides REVIEWED); the pre-rung simulation at INSERT (a direct
+UPDATE on a FILED row violates the trigger itself); the P145
+test-mock law (currentOrg + hasPermission, not the raw membership
+shape); the demo book's DRAFT rows (the capture picks an enabled
+File button).
+
+**The verification matrix:** pytest **2650** · vitest **1017/1017** ·
+tsc 0 · eslint 0 · ruff 0 · mypy ratchet OK — **686/823** · e2e:full
+**86/86** · rls_smoke **13/13** · the corpus gate 4/4 (the manifest
+2650/1017/86, badge **3753**) · mobile-nav **17/17** · translate PASS ·
+the screenshots (the canonical 8 at **1600-1607** + the sprint's own
+**1608** the filing checklist dialog) · the API guide **3.84.0** + the
+P151 addendum (the declaration block + the SHA-256 verification
+recipe) · both posters · the CHANGELOG 3.84.0 · the DEPLOYMENT §13
+v1.2.40 ladder row · `docs/session_312.md` · this entry.
+
 ## 2026-12-09 — Session 310 / P150 — The Privileged-Seam MFA Enforcement + the Payment UX Panel (audit 2's H-01 + the P149 API's web surface; the schema rung v1.2.39 — COLUMN-ONLY, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the standing cycle (the user's `1108fe55` carried the

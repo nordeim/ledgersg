@@ -226,8 +226,8 @@ def test_the_version_header_is_v11213(schema_sql):
     # security-artifact rung — the ladder's close + the token_hash redaction).
     # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
     # rung — audit 1's F-05 executable half).
-    assert header and header.group(1) == "1.2.39", (
+    assert header and header.group(1) == "1.2.40", (
         "the header must carry the changelog's latest version (v1.2.36 — the P147 rung)"
     )
     changelog_head = schema_sql.split("VERSION CHANGELOG")[1][:120]
-    assert "v1.2.39" in changelog_head, "the changelog's newest row must be v1.2.36"
+    assert "v1.2.40" in changelog_head, "the changelog's newest row must be v1.2.36"

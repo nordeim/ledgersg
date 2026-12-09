@@ -1046,7 +1046,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-09 P145): 2642 passed, 0 failed, 0 skipped (+30 the P145 suites: the RC-excluded ratio [4] + the filing-gate triplet [6] + the WebAuthn counter-0 rule [3] + the lockout verifier [9] + the recovery-code hardening [6] + the conditional reset-token consume [2]; the ZERO-SKIP suite)
+# expected (post-2026-12-09 P145): 2650 passed, 0 failed, 0 skipped (+30 the P145 suites: the RC-excluded ratio [4] + the filing-gate triplet [6] + the WebAuthn counter-0 rule [3] + the lockout verifier [9] + the recovery-code hardening [6] + the conditional reset-token consume [2]; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -3279,6 +3279,22 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              remedy; the unprivileged creation tier keeps the
 #              opt-in contract; the step-up-with-factor path (the
 #              P149 sid-bound window) is UNCHANGED.
+#   v1.2.39  → apply v1.2.40 (P151 — the structured filing declaration
+#              rung [audit 2's H-02 short-term + M-02; COLUMN-ONLY +
+#              the FUNCTION-BODY rider, the census UNCHANGED at 39
+#              objects / 129 policies / 34 covered tables]):
+#              ALTER TABLE gst."return" ADD COLUMN IF NOT EXISTS
+#              filing_declaration JSONB; then re-apply the
+#              prevent_filed_return_mutation trigger function (the
+#              schema file's CREATE OR REPLACE — the amendment clause
+#              gains filing_declaration to its sanctioned set). Both
+#              statements are idempotent (run once on each host's
+#              postgres database). The semantics: the FILED transition
+#              now writes the structured declaration (the 21 boxes as
+#              filed, the computed snapshot with its SHA-256, the
+#              overrides/amendments arrays, the myTax confirmation);
+#              the pre-rung FILED rows stay NULL (the honest state —
+#              their amendments keep the notes-only trail).
 
 
 Then re-run the §7/§11 checklists; the invariant gates

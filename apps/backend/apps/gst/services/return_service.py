@@ -10,6 +10,8 @@ Field names follow the model exactly (filing_due_date, iras_confirmation,
 box5_total_taxable_purchases, box6_output_tax, box7_input_tax_claimable).
 """
 
+import hashlib
+import json
 import logging
 from calendar import monthrange
 from datetime import date, timedelta
@@ -63,6 +65,41 @@ FILING_VALUE_BOX_FIELDS = frozenset(
     for field in OVERRIDABLE_BOX_FIELDS
     if field not in ("box6_output_tax", "box7_input_tax_claimable")
 )
+
+# P151 (H-02+M-02): the canonical 21-box key list, form order — the
+# declaration's `boxes` and `computed_snapshot` shapes (both keyed by
+# these, sorted canonically for the hash).
+F5_DECLARATION_BOX_KEYS = (
+    "box1_std_rated_supplies",
+    "box2_zero_rated_supplies",
+    "box3_exempt_supplies",
+    "box4_total_supplies",
+    "box5_total_taxable_purchases",
+    "box6_output_tax",
+    "box7_input_tax_claimable",
+    "box8_net_gst",
+    "box9_imports_under_schemes",
+    "box10_tourist_refund",
+    "box11_bad_debt_relief",
+    "box12_pre_reg_input_tax",
+    "box13_total_revenue",
+    "box14_reverse_charge_supplies",
+    "box15_electronic_marketplace",
+    "box16_lvg_marketplace",
+    "box17_lvg_own_supply",
+    "box18_net_gst_copy",
+    "box19_deferred_import_gst",
+    "box20_total_tax",
+    "box21_imports_under_scheme",
+)
+
+
+def _declaration_value(box_value) -> str:
+    """The declaration's canonical value form: the exact 4dp string —
+    the hash's input must be deterministic (never Decimal's repr
+    quirks)."""
+    return str(box_value) if box_value is not None else None
+
 
 # Allowed transitions per the DB CHECK set (H-14).
 # P145 (audit 1's H-02): DRAFT dropped — a never-computed return
@@ -615,8 +652,16 @@ class GSTReturnService:
 
             # P14/H-05b: snapshot the computed values BEFORE the overrides
             # apply — the delta trail needs what the subledger said.
+            # P151/H-02: the declaration's snapshot is the FULL 21-box
+            # form (the cryptographic proof covers the whole record, not
+            # just the overridden boxes); the per-box delta trail keeps
+            # the override-only view.
             computed_snapshot = {
                 box_name: getattr(gst_return, box_name, None) for box_name in (boxes or {})
+            }
+            declaration_snapshot = {
+                box_name: _declaration_value(getattr(gst_return, box_name, None))
+                for box_name in F5_DECLARATION_BOX_KEYS
             }
 
             # Apply box overrides from a STRICT allow-list (H-12: the old
@@ -721,6 +766,45 @@ class GSTReturnService:
                     f"{gst_return.notes}\n{override_trail}" if gst_return.notes else override_trail
                 )
 
+            # P151 (H-02 short-term + M-02): the structured filing
+            # declaration — written ONCE at the FILED transition. The
+            # 21 boxes as filed, the computed snapshot with its SHA-256
+            # (sorted-key canonical JSON — the tamper-evidence anyone
+            # can recompute), the structured overrides array ({box,
+            # computed, filed, reason, filer, at} — the query surface),
+            # the myTax confirmation, the empty amendments array. The
+            # notes line above stays (display); this is the receipt.
+            filed_at_stamp = timezone.now()
+            structured_overrides = []
+            for box_name, filed_value in (boxes or {}).items():
+                computed_value = computed_snapshot.get(box_name)
+                structured_overrides.append(
+                    {
+                        "box": box_name,
+                        "computed": _declaration_value(computed_value),
+                        "filed": _declaration_value(Decimal(str(filed_value))),
+                        "reason": override_reason,
+                        "filer": str(filed_by_id),
+                        "at": filed_at_stamp.isoformat(),
+                    }
+                )
+            declaration_boxes = {
+                box_name: _declaration_value(getattr(gst_return, box_name, None))
+                for box_name in F5_DECLARATION_BOX_KEYS
+            }
+            gst_return.filing_declaration = {
+                "filer": str(filed_by_id),
+                "filed_at": filed_at_stamp.isoformat(),
+                "boxes": declaration_boxes,
+                "computed_snapshot": declaration_snapshot,
+                "snapshot_sha256": hashlib.sha256(
+                    json.dumps(declaration_snapshot, sort_keys=True).encode("utf-8")
+                ).hexdigest(),
+                "overrides": structured_overrides,
+                "filing_reference": filing_reference or "",
+                "amendments": [],
+            }
+
             gst_return.save()
 
             # P5/H-3: filing changes GST liability — drop the stale dashboard
@@ -740,13 +824,17 @@ class GSTReturnService:
             return gst_return
 
     @staticmethod
-    def amend_return(org_id: UUID, return_id: UUID, reason: str) -> GSTReturn:
+    def amend_return(
+        org_id: UUID, return_id: UUID, reason: str, filer_id: UUID | None = None
+    ) -> GSTReturn:
         """
         Mark a filed return for amendment (FILED -> AMENDED).
 
-        The schema has no amendment_reason column; the reason is recorded in
-        `notes` (documented decision — a dedicated column requires a
-        versioned schema change; see the deferred debt register).
+        P151/M-02: the reason is now ALSO recorded in the structured
+        `filing_declaration.amendments` array ({reason, filer, at,
+        previous_status}) — the query surface; the human-readable
+        notes line is retained. The pre-v1.2.40 rows (no declaration)
+        keep the notes-only trail (the honest fallback).
         """
         # P16/BE-L3 + P19/BE-L3: lock the return row (same rationale as
         # file_return) inside an explicit atomic — the P16 shape ran
@@ -768,6 +856,23 @@ class GSTReturnService:
             gst_return.notes = (
                 f"{existing_notes}\n" if existing_notes else ""
             ) + f"[{timestamp}] Amendment: {reason.strip()}"
+
+            # P151/M-02: the structured amendment evidence — appended to
+            # the declaration's own array when it exists (the post-rung
+            # rows); the pre-rung NULL declaration falls back to the
+            # notes-only trail above (never a crash on the legacy book).
+            if gst_return.filing_declaration is not None:
+                declaration = dict(gst_return.filing_declaration)
+                declaration.setdefault("amendments", []).append(
+                    {
+                        "reason": reason.strip(),
+                        "filer": str(filer_id) if filer_id else None,
+                        "at": timezone.now().isoformat(),
+                        "previous_status": "FILED",
+                    }
+                )
+                gst_return.filing_declaration = declaration
+
             gst_return.save()
 
             return gst_return
