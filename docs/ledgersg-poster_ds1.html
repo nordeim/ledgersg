@@ -3,6 +3,24 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P147 (2026-12-09): THE ENROLLMENT/PASSKEY RE-AUTH QUARTET + THE
+     MFA WRITE-POLICY RUNG (the P146 forward register's top items —
+     F-02 + F-07 — both code-level legs under the TDD discipline; the
+     schema rung v1.2.36 POLICY-EXPRESSION-ONLY, the census UNCHANGED
+     at 39 objects / 129 policies / 34 covered tables): the four MFA
+     ARMING seams (the TOTP enroll + confirm, the WebAuthn register
+     begin + finish) now require the PASSWORD RE-AUTH through the
+     shared lockout-aware verifier (the deactivate mirror) — a stolen
+     access token can no longer read the raw TOTP secret, arm a
+     factor, or plant a permanent passkey that survives a password
+     rotation; the UI collects the password once per flow (the
+     mfa-card + passkey-card re-auth dialogs) + the four MFA-table
+     write-policy pairs gain the user-id conjunct (an org-less
+     user-less context can no longer write ANY user's MFA rows at the
+     RLS layer) + the setup-script consolidation (the env-leg-*
+     generation + the other-home setup_pg.sh removed); backend
+     2587 → 2605 (+18 the P147 suites), web 1009 + e2e 85 UNCHANGED.
+     2605 backend tests · 1009 web tests · 85 e2e tests. -->
 <!-- P146 (2026-12-09): THE MFA-STATE ATOMICITY SWEEP + THE LIFECYCLE
      SESSION HYGIENE + THE WEBAUTHN HARDENING + THE NEGATIVE-BOX GATE +
      THE WHOLE-DOLLAR FILING SURFACE (the post-P145 follow-up audit's

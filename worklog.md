@@ -1,5 +1,60 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 304 / P147 — The Enrollment/Passkey Re-Auth Quartet + the MFA Write-Policy Rung + the Setup-Script Consolidation (the P146 forward register's top items — F-02 + F-07 + the user's new consolidation instruction; the schema rung v1.2.36 POLICY-EXPRESSION-ONLY, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the standing cycle (the user's `4a1d5106` carried the
+session-303 record of the P146 work — no new directive) + the NEW
+instruction: consolidate the env/setup `.sh` script pairs after
+confirming applicability. The baselines reproduced exactly (pytest
+2587, vitest 1009, mobile-nav 17/17 — verdict #109: no TailwindCSS v4
+bug, translate PASS) before any change.
+
+**Leg A — F-02 (the sharpest open MFA finding):** the four ARMING seams
+(TOTP enroll + confirm, WebAuthn register begin + finish) now require
+the password re-auth through the P145 shared lockout-aware verifier
+(the deactivate mirror) — the stolen-token escalations closed (the raw
+secret read, the factor arming, the permanent passkey planting). The
+API contract: the enroll's MFAEnrollSerializer, the confirm's password
+field, the webauthn pair's body password. The UI: the mfa-card +
+passkey-card re-auth dialogs. **The churn census:** 64 AST-updated
+service calls across 12 files + the API-body re-pins + the mfa/passkey
+vitest re-pins + the 3 e2e flows (the mfa enroll + the two passkey
+adds). 14 tests.
+
+**Leg B — F-07 (the P146-registered rung):** v1.2.36 policy-expression-
+only — the four MFA-table write-policy pairs gain
+`AND core.current_user_id() = user_id` (the org-less user-less context
+can no longer write ANY user's MFA rows at the RLS layer; the
+user-scoped service writes untouched). The schema file + BOTH databases
+in-lockstep + the DEPLOYMENT §13 ladder row + **18 in-step version-pin
+bumps** (the succession convention). The 4-test behavioral suite: the
+app-role connection pair (the unauthenticated shape refused, the
+user-scoped shape passes).
+
+**Leg C — the consolidation (the new instruction):** the older
+`env-leg-{redis,venv,web}.sh` wrappers + the other-home `setup_pg.sh`
+removed (applicability confirmed: the workspace was built via the
+idempotent `setup_leg_*` generation; only immutable session records
+name the removed set); the sandbox skill carries the note.
+
+**The live finds:** the register-finish `pop` KeyError (a missing
+default 500s the typed-refusal path — `pop("password", "")`); the
+transactional-RLS-test isolation shapes (django_db(transaction=True) +
+run-unique emails + the audit-row residue sweep — the trigger fires on
+the committed insert outside the test transaction); the CLAUDE/README
+twin rows (the corpus surfaces carry the counts in more places than
+the badge — the gate's stale list named them).
+
+**The verification matrix:** pytest **2605** (the corpus gate 4/4 —
+the manifest 2605/1009/85, badge 3699) · vitest **1009/1009** · tsc 0
+· eslint 0/0 · ruff 0 · mypy ratchet RATCHET OK (684, zero growth) ·
+mobile-nav **17/17** · translate PASS · e2e:full **85/85** (the three
+re-pinned flows) · rls_smoke **13/13** · the screenshots (the canonical
+8 at **1536-1543** + the sprint's own **1544** the re-auth dialog) ·
+the API guide **3.80.0** + the P147 addendum · both posters (the ds1
+P147 head entry + the qw4 stat 3699) · the CHANGELOG row ·
+`docs/session_304.md` · the consolidated script set documented.
+
 ## 2026-12-09 — Session 302 / P146 — The Post-P145 Follow-Up Audit + the MFA-State Atomicity Sprint (the report _3's five code-only legs: the atomicity sweep + the lifecycle session revoke + the WebAuthn hardening triplet + the negative-box filing gate + the whole-dollar filing surface; code-only, v1.2.35 holds, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the user's `da2b8ac3` commit carried `docs/prompt-code-review.md`

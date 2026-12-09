@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.79.0 (the P146 sprint — the MFA-state atomicity sweep, the MFA-lifecycle session revoke, the WebAuthn hardening triplet, the negative-box filing gate, the whole-dollar filing surface; the API-consumer-visible deltas are the P146 addendum)
+> **Version**: 3.80.0 (the P147 sprint — the enrollment/passkey re-auth quartet + the MFA write-policy rung; the API-consumer-visible deltas are the P147 addendum)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4293,6 +4293,19 @@ same class the doctrine's own suite pins
 the GET/POST read-only pair, the GET-shaped write's DB refusal,
 the POST write-completes pin, the auxiliary branches, and the
 static four-call-site source gate).
+
+## P147 Addendum — the enrollment/passkey re-auth (API-breaking, deliberate)
+
+**The four MFA arming endpoints now require the caller's password** (the P145 shared lockout-aware verifier — the deactivate/remove mirror). A stolen access token can no longer read the TOTP secret, arm a factor, or plant a passkey:
+
+- `POST /api/v1/auth/mfa/` (the enroll) — the body is now `{"password": "..."}` (the `MFAEnrollSerializer`); a missing password is the field-level 400, a wrong one the typed `invalid_credentials` envelope (the P101 lockout accounting rides it).
+- `POST /api/v1/auth/mfa/confirm/` — the body is now `{"code": "123456", "password": "..."}` (both required).
+- `POST /api/v1/auth/webauthn/register/begin/` — the body is now `{"password": "..."}`.
+- `POST /api/v1/auth/webauthn/register/finish/` — the password rides ALONGSIDE the credential payload (`{...credential, "password": "..."}`); the attestation shape itself is unchanged.
+
+The GET `POST /auth/mfa/` status read, the step-up, the login/logout, and every disarm surface (which already required the password) are unchanged. The web app's settings dialogs collect the password once per flow.
+
+**The RLS layer (v1.2.36, transparent to API consumers):** the MFA tables' write policies now require the user-id conjunct — an org-less, user-less connection can no longer write MFA rows at the database layer.
 
 ## P146 Addendum — the MFA hardening + the GST filing-boundary deltas (API-consumer-visible)
 

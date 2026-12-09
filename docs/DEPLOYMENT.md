@@ -1046,7 +1046,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-09 P145): 2587 passed, 0 failed, 0 skipped (+30 the P145 suites: the RC-excluded ratio [4] + the filing-gate triplet [6] + the WebAuthn counter-0 rule [3] + the lockout verifier [9] + the recovery-code hardening [6] + the conditional reset-token consume [2]; the ZERO-SKIP suite)
+# expected (post-2026-12-09 P145): 2605 passed, 0 failed, 0 skipped (+30 the P145 suites: the RC-excluded ratio [4] + the filing-gate triplet [6] + the WebAuthn counter-0 rule [3] + the lockout verifier [9] + the recovery-code hardening [6] + the conditional reset-token consume [2]; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
