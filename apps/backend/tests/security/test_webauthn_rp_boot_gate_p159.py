@@ -148,7 +148,10 @@ class TestTheDevDefaultsStay:
             "in production.py only (the audit's own posture: dev "
             "defaults documented, production asserted)"
         )
-        assert 'WEBAUTHN_ORIGIN = config("WEBAUTHN_ORIGIN", default="http://localhost:3000")' in base, (
+        assert (
+            'WEBAUTHN_ORIGIN = config("WEBAUTHN_ORIGIN", '
+            'default="http://localhost:3000")' in base
+        ), (
             "base.py's WEBAUTHN_ORIGIN keeps the documented dev default"
         )
 

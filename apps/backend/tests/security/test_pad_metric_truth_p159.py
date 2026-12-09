@@ -144,7 +144,11 @@ class TestTheEngineAndRelationsRows:
         for doc in (AGENTS, PAD):
             text = doc.read_text()
             # the stale total row is gone
-            assert "| **Total** | | | **30 relations** (29 tables + 1 view — the §4 verification query counts both) |" not in text
+            assert (
+                "| **Total** | | | **30 relations** "
+                "(29 tables + 1 view — the §4 verification query counts both) |"
+                not in text
+            )
 
 
 class TestTheSecurityScoreLine:

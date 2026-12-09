@@ -192,6 +192,10 @@ class GSTReturnListSerializer(serializers.ModelSerializer):
     """Lightweight serializer for GST return list views."""
 
     days_until_due = serializers.SerializerMethodField()
+    # P160 (audit 2's I-04): the derived late flag — pure instance
+    # arithmetic on the stored due date + status (zero extra queries;
+    # IRAS assesses the penalties, the flag only says "past due").
+    filing_late = serializers.SerializerMethodField()
     net_gst = serializers.SerializerMethodField()
 
     class Meta:
@@ -205,6 +209,7 @@ class GSTReturnListSerializer(serializers.ModelSerializer):
             "status",
             "paid_at",
             "days_until_due",
+            "filing_late",
             "net_gst",
         ]
 
@@ -213,6 +218,21 @@ class GSTReturnListSerializer(serializers.ModelSerializer):
         if not obj.filing_due_date:
             return 0
         return (obj.filing_due_date - timezone.localdate()).days
+
+    def get_filing_late(self, obj: GSTReturn) -> bool:
+        """P160 (audit 2's I-04): the derived late flag — TRUE exactly
+        when the return is UNFILED (not FILED/AMENDED) and its due
+        date has passed. Pure instance arithmetic: the live clock
+        against the stored due date, never a stored stamp (the
+        refusal-to-invent doctrine — IRAS assesses penalties; the
+        flag only says "past due, unfiled"). Due TODAY is not late;
+        no due date is never late.
+        """
+        if not obj.filing_due_date:
+            return False
+        if obj.status in ("FILED", "AMENDED"):
+            return False
+        return obj.filing_due_date < timezone.localdate()
 
     def get_net_gst(self, obj: GSTReturn) -> str:
         """Get net GST amount (P146/F-14: the 2dp presentation quantize —
@@ -227,6 +247,9 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
     boxes = serializers.SerializerMethodField()
     filing = serializers.SerializerMethodField()
     filing_amounts = serializers.SerializerMethodField()
+    # P160 (audit 2's I-04): the derived late flag (the List
+    # serializer's own method — the days_until_due precedent).
+    filing_late = serializers.SerializerMethodField()
     # P108/D: the de-minimis flag (IRAS: net GST payable/refundable
     # under S$5 is not collected or refunded — and not carried forward).
     # P108/E: the statutory warnings list (pure instance arithmetic,
@@ -251,6 +274,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "period_end",
             "filing_due_date",
             "status",
+            "filing_late",
             "notes",
             "boxes",
             "filing",
@@ -302,6 +326,11 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
     # The non-tax VALUE boxes the IRAS F5/F7 filing practice reports in
     # whole dollars (cents dropped toward zero, never rounded up); the tax
     # boxes keep their exact figures.
+    # P160 (audit 1's L-05): Boxes 9-12 join the set — IRAS's literal
+    # text: only Boxes 6 and 7 carry cents; "all other boxes" are whole
+    # dollars. The scheme/manual boxes (imports under schemes, tourist
+    # refund, bad-debt relief, pre-registration input tax) present
+    # whole dollars like every other VALUE box.
     _WHOLE_DOLLAR_BOXES = frozenset(
         {
             "box1_std_rated_supplies",
@@ -309,6 +338,10 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "box3_exempt_supplies",
             "box4_total_supplies",
             "box5_total_taxable_purchases",
+            "box9_imports_under_schemes",
+            "box10_tourist_refund",
+            "box11_bad_debt_relief",
+            "box12_pre_reg_input_tax",
             "box13_total_revenue",
             "box14_reverse_charge_supplies",
             "box15_electronic_marketplace",
@@ -317,6 +350,15 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "box21_imports_under_scheme",
         }
     )
+
+    def get_filing_late(self, obj: GSTReturn) -> bool:
+        """P160 (audit 2's I-04): the List serializer's own derived
+        flag — the shared contract (past due AND unfiled)."""
+        if not obj.filing_due_date:
+            return False
+        if obj.status in ("FILED", "AMENDED"):
+            return False
+        return obj.filing_due_date < timezone.localdate()
 
     def get_boxes(self, obj: GSTReturn) -> dict:
         """Get F5 box values (IRAS convention; see return_service).
@@ -360,13 +402,18 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
         """The whole-dollar FILING presentation (P99/A11).
 
         IRAS filing practice (the F7-concession guidance): the non-tax
-        VALUE boxes (1, 2, 3, 4, 5, 13, 14, 15, 16, 17, 21 — P146/F-05
-        added Box 4, myTax auto-sums it from the truncated components)
-        are filed in whole dollars — cents dropped toward zero, never
-        rounded — while
-        the tax boxes keep their exact figures. The exact subledger
-        figures stay available in `boxes`; this presentation is what the
-        filer transcribes onto the myTax form.
+        VALUE boxes (1, 2, 3, 4, 5, 9-12, 13, 14, 15, 16, 17, 21 —
+        P146/F-05 added Box 4, P160 added 9-12 per audit 1's L-05) are
+        filed in whole dollars — cents dropped toward zero, never
+        rounded — while the tax boxes keep their exact figures. The
+        exact subledger figures stay available in `boxes`; this
+        presentation is what the filer transcribes onto the myTax form.
+
+        P160 (L-05): Box 4's filing figure is the SUM of the truncated
+        Boxes 1+2+3 — the myTax auto-sum identity (the form derives
+        Box 4 from the entered whole-dollar components, so the
+        presentation must match what myTax itself will show, never the
+        truncated 4dp own-figure).
         """
         amounts: dict[str, str] = {}
         for key in self._BOX_KEYS:
@@ -377,6 +424,13 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
                 amounts[key] = str(int(whole))
             else:
                 amounts[key] = str(value.quantize(Decimal("0.01")))
+        # P160 (L-05): Box 4 = the sum of the truncated 1+2+3 (the
+        # myTax auto-sum; the own-figure truncation is retired)
+        amounts["box4_total_supplies"] = str(
+            int(amounts["box1_std_rated_supplies"])
+            + int(amounts["box2_zero_rated_supplies"])
+            + int(amounts["box3_exempt_supplies"])
+        )
         return amounts
 
     def get_filing(self, obj: GSTReturn) -> dict:
@@ -464,6 +518,55 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
                 "transition before filing (filing with a non-zero count "
                 "requires it) — never file the bare figure blind."
             )
+        # P160 (audit 1's L-05): the cross-box containment checks —
+        # additive WARNINGS, never refusals (the IRAS forms permit
+        # legitimate edge cases the filer must attest; the warning is
+        # the disclosure, the REVIEWED gate is the attestation). Pure
+        # instance arithmetic on the stored figures — zero extra
+        # queries (the query-budget doctrine); quiet when containment
+        # holds (equality included — a component equal to its
+        # container is the boundary shape).
+        box1 = obj.box1_std_rated_supplies or Decimal("0")
+        box5 = obj.box5_total_taxable_purchases or Decimal("0")
+        box7 = obj.box7_input_tax_claimable or Decimal("0")
+        for label, key in (
+            ("Box 15 (electronic marketplace)", "box15_electronic_marketplace"),
+            ("Box 16 (LVG marketplace)", "box16_lvg_marketplace"),
+            ("Box 17 (LVG own supply)", "box17_lvg_own_supply"),
+        ):
+            value = getattr(obj, key) or Decimal("0")
+            if value > box1:
+                warnings.append(
+                    f"{label} ({value.quantize(Decimal('0.01'))}) exceeds "
+                    f"Box 1 total supplies ({box1.quantize(Decimal('0.01'))}) "
+                    "— the marketplace/LVG boxes are components of total "
+                    "supplies; verify the figures or attest the override "
+                    "with workings in the reason."
+                )
+        box9 = obj.box9_imports_under_schemes or Decimal("0")
+        if box9 > box5:
+            warnings.append(
+                f"Box 9 (imports under schemes) "
+                f"({box9.quantize(Decimal('0.01'))}) exceeds Box 5 total "
+                f"taxable purchases ({box5.quantize(Decimal('0.01'))}) — "
+                "scheme imports are components of taxable purchases; verify "
+                "the figures or attest the override with workings."
+            )
+        for label, key in (
+            ("Box 10 (tourist refund)", "box10_tourist_refund"),
+            ("Box 11 (bad-debt relief)", "box11_bad_debt_relief"),
+            ("Box 12 (pre-registration input tax)", "box12_pre_reg_input_tax"),
+        ):
+            value = getattr(obj, key) or Decimal("0")
+            if value > box7:
+                warnings.append(
+                    f"{label} ({value.quantize(Decimal('0.01'))}) exceeds "
+                    f"Box 7 claimable input tax "
+                    f"({box7.quantize(Decimal('0.01'))}) — these boxes "
+                    "recover input tax and are components of the Box 7 "
+                    "population; verify the figures or attest the override "
+                    "with workings."
+                )
         return warnings
 
     def get_apportionment(self, obj: GSTReturn) -> dict:

@@ -53,6 +53,46 @@ MFA_REQUIRED_MESSAGE = (
 )
 
 
+def set_login_user_context(user: AppUser) -> None:
+    """P160 (audit 1's L-03, the SELECT residual): open the request's
+    own transaction and set the user GUC — the pre-auth MFA reads'
+    RLS admission.
+
+    The login-class paths carry NO middleware context (the tenant
+    middleware returns early for ``/api/v1/auth/`` — its own comment:
+    "carries no context at all"), and ATOMIC_REQUESTS means a bare
+    SET LOCAL would land in its own autocommit statement and be
+    discarded. The organisation-creation flow's own precedent
+    (``set_config(..., true)`` inside the flow's transaction) is the
+    house pattern; the read's own ``transaction.atomic()`` block is
+    the transaction that carries it.
+
+    Every pre-auth MFA-table read is POST-identification (the
+    email+password verdict already happened; the user object exists),
+    so the owner-conjunct policies admit exactly the caller's own
+    rows — the ORM filter is no longer the only guard (the v1.2.44
+    POLICY-ONLY rung's own design).
+    """
+    from django.db import connection, transaction
+
+    if transaction.get_connection().in_atomic_block:
+        # already inside a transaction (the service caller's own block)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT set_config('app.current_user_id', %s, false)",
+                [str(user.id)],
+            )
+    else:
+        with (
+            transaction.atomic(),
+            connection.cursor() as cursor,
+        ):
+            cursor.execute(
+                "SELECT set_config('app.current_user_id', %s, false)",
+                [str(user.id)],
+            )
+
+
 def _live_device(user: AppUser) -> TotpDevice | None:
     return TotpDevice.objects.filter(user=user, revoked_at=None).first()
 
@@ -179,6 +219,10 @@ def _consume_recovery_code(user: AppUser, code: str) -> bool:
     digest candidates cover the raw/upper/lower forms, so codes
     minted by either the pre-P145 10-char shape or the new 128-bit
     shape consume; an uppercase or grouped entry stops failing)."""
+    # P160 (L-03's SELECT residual): the fallback's read runs under the
+    # user GUC (the v1.2.44 owner-conjunct policy) — idempotent with the
+    # verify's own set.
+    set_login_user_context(user)
     normalized = code.strip().replace(" ", "").replace("-", "")
     if not normalized:
         return False
@@ -393,6 +437,10 @@ def verify_login_code(user: AppUser, code: str) -> None:
     Raises the typed errors: ``mfa_locked`` (the device lockout
     carrying the minutes), ``invalid_totp`` (a wrong/spent code — the
     recovery fallback also failed)."""
+    # P160 (L-03's SELECT residual): the verify's reads run under the
+    # user GUC — the caller (the login path) already set it; the direct
+    # service-call shape (a caller that skipped the set) sets it here.
+    set_login_user_context(user)
     # P146 (F-01): the locked section — _confirmed_device takes the
     # row FOR UPDATE (the house pattern), so the verify + the
     # accounting below run as one serialised unit per device.

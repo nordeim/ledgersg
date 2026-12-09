@@ -1,5 +1,107 @@
 # LedgerSG — Worklog
 
+## 2026-12-12 — Session 330 / P160 — The Honest-Gate Repair + the Pre-Auth MFA Read Hardening + the F5 Whole-Dollar Completion + the Filing Late Flag + the Box-Routing Characterization (the P159 lint debt + audit 1's L-03 SELECT residual + audit 1's L-05 residual + audit 2's I-04 + I-05; schema rung v1.2.44 POLICY-ONLY — the census UNCHANGED at 39/129/34)
+
+**The mandate:** the user's standing cycle (the session-329 record at
+`38a6f467` — the owner's saved P159 log — + the full deliverable
+batch). The environment SURVIVED the turn (PG 17 + Redis + both dev
+servers + both DBs); the pull brought the owner's session_329.md + the
+wrapper's ledgersg default fix. Every baseline gate re-proven at
+exactly the P159 corpus before a line was written: pytest **2883**
+(the bare `pytest -q` invocation — the `pytest tests/` form collects
+only 2465, the app-level dirs are the difference) · vitest 1070/1070 ·
+tsc 0 · eslint 0 · ruff 0 (the mechanical gate) · mypy **486
+normalized classes** (the §8a-quater basis, cleared-cache, reproduced
+exactly) · mobile-nav 17/17 (verdict #120 at base).
+
+**The register reconciled at source:** M-02 (audit 2) was already
+CLOSED by P151 (the v1.2.40 structured filing declaration — the JSONB
+column, the SHA-256 snapshot, the `{box, computed, filed, reason,
+filer, at}` overrides array); M-05 (audit 2) was already CLOSED by
+P152 (the shared parity fixture `docs/parity_fixtures/
+gst_parity_p152.json` + both-side suites) — the P159 forward
+register's rows were stale; this sprint verified both at source and
+retired them as closed.
+
+**Leg A — the honest-gate repair (this sprint's own finding):** the
+P159 verification claimed "ruff 0" while the tree carried **15 errors
+from that sprint's own additions** (7×E501 on the lockout markers +
+E501/S603/S607 in the four P159 test files — the session ran the
+closed-class mechanical selector and reported it as the bare gate).
+All cleared (the markers re-wrapped verbatim; the test-tree
+per-file-ignores gains S603/S607); `test_lint_gate_honesty_p160.py`
+pins BOTH invocations.
+
+**Leg B — audit 1's L-03 (the SELECT residual, schema rung v1.2.44
+POLICY-ONLY):** the four token-artifact SELECT policies retire the
+bare `current_org_id() IS NULL` branch — the owner conjunct alone
+(the UPDATE/INSERT halves closed at v1.2.36/F-07; the login path ran
+with BOTH GUCs empty, so the policy admitted EVERY row). The
+pre-auth seams set the user GUC inside the read's own transaction
+(`set_login_user_context` — the organisation-creation `set_config`
+precedent): the login gate's device read, the recovery-code fallback,
+the passwordless + login begins. The ONE genuinely pre-identification
+read — the assertion finish's credential-id lookup — rides the new
+`core.claim_webauthn_credential(TEXT)` SECURITY DEFINER function (the
+audit's own registered alternative; revoked rows resolve for the
+caller's typed refusal). The version-pin family re-pinned in-step
+(65 tokens); the §13 ladder step; the P147 write-policy conjuncts
+untouched (pinned); the P139/P142/P136 families re-proven.
+
+**Leg C — audit 1's L-05 (the whole-dollar completion):** Boxes 9-12
+join `_WHOLE_DOLLAR_BOXES` (IRAS's literal text: only Boxes 6 and 7
+carry cents); Box 4's FILING figure = the sum of the truncated 1+2+3
+(the myTax auto-sum identity); the cross-box containment WARNINGS
+ride the P135 envelope (15-17 ⊂ Box 1, 9 ⊂ Box 5, 10-12 ⊂ Box 7 —
+disclosure, never refusal; equality is the satisfied boundary).
+
+**Leg D — audit 2's I-04 (the filing late flag):** the derived
+`filing_late` on both GST serializers (pure instance arithmetic — the
+live clock against the stored due date, the `days_until_due`
+precedent; TRUE exactly when unfiled AND past due; quiet on
+FILED/AMENDED — IRAS assesses the penalties) + the web deadline
+banner's OVERDUE badge.
+
+**Leg E — audit 2's I-05 (the characterization):** the fixture-backed
+walk over every `get_f5_box_amounts` routing branch (SR → 1/13/6,
+ZR/ES → 2·3/13, TX → 5/7, RS → 14/1/6 + 5/7, the residual pool never
+claims Box 7, the derived 4/8 identities) + the **OVR absence pin**
+(the catalogue carries no OVR row — the IRAS Simplified Payback
+Scheme for Retailers is retired; a future row lands deliberately).
+
+**The live finds:** the **naive-quote-parity trap** — the P158
+description gate's regex pairs quotes across the WHOLE schema file,
+so ANY odd-count apostrophe change in ANY comment (even 300KB away)
+desynchronizes it; the P160 policy comments restored the region's
+parity after the sweep. The **rung-locator convention** — a suite's
+`s.find("-- v1.2.NN")` locator must keep ITS OWN rung's stable marker
+(the P158 suite's locator was blindly re-pinned to the newest rung
+and started landing on the P160 block; the fix points it back at its
+own `-- v1.2.43 — the P158` marker). The `pytest tests/` collection
+trap (the bare `pytest -q` is THE invocation — the P155 xdist lesson's
+sibling). The test-DB `--reuse-db` rung note (the v1.2.44 policies
+applied to `test_ledgersg_dev` persist; a `--create-db` rebuild loads
+them from the schema file).
+
+**Verification:** backend **2923** (2883 + 40, first full run
+clean) · vitest 1070 → 1072 (the banner rows) · tsc/eslint 0 · ruff
+0 under BOTH invocations (the honest gate) · mypy ratchet 486 HELD ·
+e2e:full 86/86 · rls_smoke 13/13 (the app-role server under the
+hardened policies — the login/org/contact/invoice/F5 flow green) ·
+the corpus gate (the manifest 2923/1072/86, badge 4081) · the Docker
+p110/p141/p154 gates + the P151 family 35/35 (the sprint touches NO
+Docker file) · mobile-nav 17/17 (verdict #121: NO TailwindCSS v4
+bug) · the fresh-load honest at v1.2.44 (exit 0 under ON_ERROR_STOP,
+census 39) · the §13 ladder step documented.
+
+**The docs batch:** the CHANGELOG 3.93.0 · the DEPLOYMENT §16 P160
+row + the §13 v1.2.44 ladder step · the README badge (4081: 2923
+backend · 1072 web · 86 e2e) · the sandbox skill §8 counts · both
+posters (the ds1 stats 2923/4081; the qw4 badge 4081) · this entry ·
+session_330.md. The API guide stays 3.92.0 (no endpoint contract
+moved; the `filing_late` field is additive and rides the existing
+serializers).
+
 ## 2026-12-11 — Session 328 / P159 — The ATOMIC_REQUESTS Typed-Error Commit Rule + the PAD Metric Reconciliation + the Root-Artefact Archive + the Passkey RP Boot Gate + the Reset-Token Concurrency Pin (audit 1's L-10 + I-01 + I-02 + audit 2's L-04 + audit 1's L-09 register row; NO schema rung — v1.2.43 HOLDS, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the user's standing cycle (the session-327 record at

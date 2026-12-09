@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.91.0 (the P158 sprint — audit 1's L-04/L-07/L-08: the prescribed-period forward-anchor contract + the review-stamp regression cleanup + the RS-AT attributable-RC catalogue row + the buyer-side debit-note netting)
+> **Version**: 3.92.0 (the P160 sprint — audit 1's L-03/L-05 + audit 2's I-04/I-05: the pre-auth MFA read hardening under the v1.2.44 POLICY-ONLY rung + the F5 whole-dollar completion [Boxes 9-12 + the Box-4 sum derivation + the cross-box containment warnings] + the derived `filing_late` flag on the returns list/detail + the box-routing characterization. NO endpoint, path or status-code change — the additive envelope fields ride the existing serializers)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -2821,12 +2821,24 @@ and the env knobs are UNCHANGED). Three caller-visible truths:
 
 3. **The detail payload additionally carries `filing_amounts` — the
    whole-dollar FILING presentation.** IRAS filing practice: the
-   non-tax VALUE boxes (1, 2, 3, 5, 13, 14, 15, 16, 17, 21) are
-   filed in whole dollars — cents dropped toward zero, never rounded —
-   while the tax boxes keep their exact figures. `boxes` keeps the
-   exact subledger figures; `filing_amounts` is what the filer
-   transcribes onto the myTax form (e.g. a stored 1234.56 →
-   `"1234"`; 0.99 → `"0"`).
+   non-tax VALUE boxes (1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14, 15,
+   16, 17, 21) are filed in whole dollars — cents dropped toward
+   zero, never rounded — while the tax boxes (6, 7) keep their exact
+   figures (IRAS's literal text: only Boxes 6 and 7 carry cents).
+   `boxes` keeps the exact subledger figures; `filing_amounts` is
+   what the filer transcribes onto the myTax form (e.g. a stored
+   1234.56 → `"1234"`; 0.99 → `"0"`). Box 4's filing figure is the
+   SUM of the truncated Boxes 1+2+3 (the myTax auto-sum identity —
+   the form derives Box 4 from the entered whole-dollar components,
+   so the presentation matches what myTax itself will show). The
+   detail + list payloads also carry `filing_late` (a derived
+   boolean: TRUE exactly when the return is unfiled AND past its
+   filing_due_date — the disclosure flag; IRAS assesses the
+   penalties themselves), and the statutory `warnings` list gains the
+   cross-box containment entries (15/16/17 vs Box 1, 9 vs Box 5,
+   10/11/12 vs Box 7) when a component exceeds its container —
+   disclosure, never a filing refusal; verify the figures or attest
+   the override with workings in the reason.
 
 The DB enforces the derived identities above DRAFT (chk_box18_net:
 box18 = box8; chk_box20_total: box20 = box18 + box19) — the same

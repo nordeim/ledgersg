@@ -1046,7 +1046,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-09 P157): 2883 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
+# expected (post-2026-12-12 P160): 2923 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -3363,6 +3363,22 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              DENOMINATOR; the longer-period adjustment proposal
 #              (GET /gst/returns/{id}/lpa-proposal/) recomputes the
 #              tax year per paras 8.9-8.10.
+#   v1.2.43  → apply v1.2.44 (P160 — the pre-auth MFA read hardening
+#              rung [audit 1's L-03's SELECT residual; POLICY-ONLY,
+#              the census UNCHANGED at 39 objects / 129 policies / 34
+#              covered tables]): re-run the schema file's four
+#              rls_select_* CREATE POLICY blocks for the token-artifact
+#              class (totp_device, totp_recovery_code,
+#              webauthn_credential, webauthn_challenge — DROP POLICY
+#              IF EXISTS + CREATE POLICY, each now the owner conjunct
+#              `current_user_id() = user_id` alone; the bare
+#              `current_org_id() IS NULL` branch is retired) + the
+#              new core.claim_webauthn_credential(TEXT) SECURITY
+#              DEFINER function (the assertion finish's credential-id
+#              claim — reads one row by the unique id, sets the
+#              transaction-local user GUC, the app-role EXECUTE grant).
+#              All statements are idempotent (run once on each host's
+#              postgres database).
 #   v1.2.42  → apply v1.2.43 (P158 — the attributable-RC catalogue
 #              rung [audit 1's L-07 + the L-08 twin rider; DATA-ONLY +
 #              the FUNCTION-BODY refresh, the census UNCHANGED at 39
@@ -3450,6 +3466,8 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
 
 
 ## 16. Revision history (appendix — moved to the end by P64/DOC-M1)
+
+**P160 (2026-12-12) — the honest-gate repair + the pre-auth MFA read hardening + the F5 whole-dollar completion + the filing late flag + the box-routing characterization:** schema rung **v1.2.44** (POLICY-ONLY — the census UNCHANGED at 39/129/34; a v1.2.43 host applies the §13 ladder's v1.2.44 step: re-run the four `rls_select_*` CREATE POLICY blocks for the token-artifact class + the `core.claim_webauthn_credential(TEXT)` function + its EXECUTE grant, all idempotent). The P159 lint debt: the 15 errors from that sprint's own additions cleared, both ruff invocations pinned at 0 (the new honesty gate). Audit 1's L-03 SELECT residual: the four token-artifact SELECT policies retire the bare NULL-org branch (the owner conjunct alone); the pre-auth seams set the user GUC inside the read's own transaction; the assertion finish's credential-id claim rides the SECURITY DEFINER function. Audit 1's L-05 residual: Boxes 9-12 whole-dollar + Box-4-as-the-sum-of-truncated-components + the cross-box containment warnings on the P135 envelope. Audit 2's I-04: the derived `filing_late` flag on both GST serializers + the web OVERDUE badge. Audit 2's I-05: the box-routing characterization + the OVR absence pin. Expected suites: 2923 backend · 1072 web unit · 86 e2e.
 
 **P159 (2026-12-11) — the ATOMIC_REQUESTS typed-error commit rule + the PAD metric reconciliation + the root-artefact archive + the passkey RP production boot gate + the reset-token concurrency pin:** NO schema change — **v1.2.43 HOLDS** (a v1.2.43 host needs nothing; the census UNCHANGED at 39/129/34). Audit 1's L-10: the typed-refusal commit rule documented (the PAD's Service Layer Supremacy + §12.7) + the standing `scripts/atomic_error_lint_p159.py --check` gate + the `# atomic-commit-intent:` markers on the seven lockout sites. Audit 1's I-01: both PAD copies reconcile to the corpus manifest (Key Metrics / Test Breakdown / the PostgreSQL-17 Engine line / the 39-object relations row / the retired security-score line), date-stamped. Audit 1's I-02: the 90 root artefacts archived to `docs/archive/` + the whitelist root census gate. Audit 2's L-04: the **`ledgersg.E099`** production boot check — a deployment must set `WEBAUTHN_RP_ID` (a registrable host) + `WEBAUTHN_ORIGIN` (https, matching the RP host) or the boot fails; dev/test keep the localhost defaults. Audit 1's L-09's register row: the reset-token concurrent-submission pins. Expected suites: 2883 backend · 1070 web unit · 86 e2e.
 

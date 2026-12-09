@@ -150,6 +150,10 @@ export interface GSTReturnRow {
   /** P150/Leg B: the settlement stamp (null = unpaid) — the Paid badge. */
   paid_at: string | null;
   days_until_due: number;
+  /** P160 (audit 2's I-04): the derived late flag — true exactly when
+   *  the return is unfiled and past its due date (the backend's pure
+   *  instance arithmetic; IRAS assesses the penalties themselves). */
+  filing_late: boolean;
   net_gst: string;
 }
 

@@ -367,6 +367,7 @@ def begin_login(email: str, password: str) -> dict[str, object]:
     from webauthn.helpers.structs import PublicKeyCredentialDescriptor
 
     from apps.core.services.auth_service import verify_password_with_lockout
+    from apps.core.services.mfa_service import set_login_user_context
 
     user = _locked_gate(email)
 
@@ -383,6 +384,10 @@ def begin_login(email: str, password: str) -> dict[str, object]:
     # the P141 forced-reset gate — AFTER the password verdict (never an
     # oracle) and BEFORE the challenge mint
     _reset_gate(user)
+    # P160 (L-03's SELECT residual): the begin's reads (has_live_credential,
+    # the allow-list, the challenge mint) run under the user GUC — the
+    # v1.2.44 owner-conjunct policies.
+    set_login_user_context(user)
     if not has_live_credential(user.id):
         raise ValidationError(
             "This account has no registered passkey — register one in the security settings first.",
@@ -451,6 +456,12 @@ def begin_passwordless(email: str) -> dict[str, object]:
     user = AppUser.objects.filter(email=email.lower(), is_active=True).first()
     if user is not None:
         _reset_gate(user)
+        # P160 (L-03's SELECT residual): the passwordless begin's reads
+        # run under the user GUC (the email-identified ceremony) — the
+        # v1.2.44 owner-conjunct policies.
+        from apps.core.services.mfa_service import set_login_user_context
+
+        set_login_user_context(user)
         if not has_live_credential(user.id):
             # the no-credential tier answers the synthesized decoy —
             # indistinguishable from the unknown-email answer
@@ -504,11 +515,35 @@ def finish_assertion(
     """
     from webauthn import verify_authentication_response
 
-    credential_id = payload.get("id") or ""
+    credential_id = str(payload.get("id") or "")
     if not credential_id:
         raise ValidationError(
             "The passkey assertion payload is malformed.",
             code="webauthn_verification_failed",
+        )
+    # P160 (L-03's SELECT residual): the credential-id lookup is the ONE
+    # pre-identification read (the credential id IS the identity claim) —
+    # it rides the core.claim_webauthn_credential SECURITY DEFINER
+    # function (the audit's own registered alternative), which resolves
+    # the row's user AND sets the transaction-local user GUC so every
+    # subsequent read in this finish runs under the owner-conjunct
+    # policies (revoked rows resolve too — the typed refusal below is
+    # the caller's own contract, and the claim never lets them pass
+    # silently onward).
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT core.claim_webauthn_credential(%s)", [credential_id]
+        )
+        row = cursor.fetchone()
+        claimed: str | None = row[0] if row else None
+    if claimed is None:
+        # the claim refuses unknown ids (the same typed refusal the ORM
+        # lookup raised — no enumeration either way)
+        raise ValidationError(
+            "The passkey is not registered on this server.",
+            code="webauthn_credential_unknown",
         )
     try:
         row = WebauthnCredential.objects.get(credential_id=credential_id)

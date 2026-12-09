@@ -525,14 +525,25 @@ export function ReportsClient() {
                 </Button>
               </div>
 
-              {/* P10/H-3: the next filing deadline, from the real endpoint. */}
+              {/* P10/H-3: the next filing deadline, from the real endpoint.
+                  P160 (audit 2's I-04): the derived late flag — an
+                  unfiled return past its due date renders the overdue
+                  badge instead of the day countdown (IRAS assesses the
+                  penalties; the badge only says "past due, unfiled"). */}
               {gstDeadlines.data?.results?.[0] && (
                 <p className="text-sm text-text-secondary" data-testid="gst-deadline-banner">
                   Next filing due:{" "}
                   <span className="font-medium text-text-primary">
                     {gstDeadlines.data.results[0].filing_due_date}
                   </span>{" "}
-                  ({gstDeadlines.data.results[0].days_until_due} days) — period{" "}
+                  {gstDeadlines.data.results[0].filing_late ? (
+                    <span className="font-medium text-alert" data-testid="filing-late-badge">
+                      — OVERDUE, unfiled past the due date
+                    </span>
+                  ) : (
+                    <span>({gstDeadlines.data.results[0].days_until_due} days)</span>
+                  )}{" "}
+                  — period{" "}
                   {gstDeadlines.data.results[0].period_start} →{" "}
                   {gstDeadlines.data.results[0].period_end}
                 </p>

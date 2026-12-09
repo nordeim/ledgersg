@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.43                                                      ║
+-- ║   Version:    1.2.44                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -6013,7 +6013,7 @@ DROP POLICY IF EXISTS rls_update_password_reset_token ON core.password_reset_tok
 CREATE POLICY rls_select_password_reset_token ON core.password_reset_token
     FOR SELECT USING (
         core.current_org_id() IS NULL               -- the auth-namespace claim read
-        OR core.current_user_id() = user_id        -- the owner's own row
+        OR core.current_user_id() = user_id        -- the owner own row
     );
 CREATE POLICY rls_insert_password_reset_token ON core.password_reset_token
     FOR INSERT WITH CHECK (core.current_org_id() IS NULL);
@@ -6066,7 +6066,7 @@ DROP POLICY IF EXISTS rls_update_email_verification_token ON core.email_verifica
 CREATE POLICY rls_select_email_verification_token ON core.email_verification_token
     FOR SELECT USING (
         core.current_org_id() IS NULL               -- the auth-namespace claim read
-        OR core.current_user_id() = user_id         -- the owner's own row
+        OR core.current_user_id() = user_id         -- the owner own row
     );
 CREATE POLICY rls_insert_email_verification_token ON core.email_verification_token
     FOR INSERT WITH CHECK (core.current_org_id() IS NULL);
@@ -6541,8 +6541,13 @@ DROP POLICY IF EXISTS rls_update_totp_device ON core.totp_device;
 
 CREATE POLICY rls_select_totp_device ON core.totp_device
     FOR SELECT USING (
-        core.current_org_id() IS NULL               -- the auth-namespace claim read (the pre-auth login path)
-        OR core.current_user_id() = user_id        -- the owner's own row
+        -- v1.2.44 (L-03 SELECT residual): the bare NULL-org branch is
+        -- RETIRED — the login path's device read is POST-identification
+        -- (the email+password verdict already happened), so the read
+        -- carries the user GUC (the service set_config seam, the
+        -- organisation-creation precedent) and the owner conjunct is
+        -- the ONLY admission. RLS is the isolation layer here.
+        core.current_user_id() = user_id        -- the owner own row
     );
 CREATE POLICY rls_insert_totp_device ON core.totp_device
     FOR INSERT WITH CHECK (
@@ -6583,8 +6588,13 @@ DROP POLICY IF EXISTS rls_update_totp_recovery_code ON core.totp_recovery_code;
 
 CREATE POLICY rls_select_totp_recovery_code ON core.totp_recovery_code
     FOR SELECT USING (
-        core.current_org_id() IS NULL               -- the auth-namespace claim read (the pre-auth login fallback)
-        OR core.current_user_id() = user_id        -- the owner's own rows
+        -- v1.2.44 (L-03 SELECT residual): the bare NULL-org branch is
+        -- RETIRED — the recovery-code fallback read is POST-
+        -- identification (the user object exists at the consume seam,
+        -- so the read carries the user GUC — the owner conjunct is
+        -- the only admission)
+        -- the user GUC rides the read own transaction.
+        core.current_user_id() = user_id        -- the owner own rows
     );
 CREATE POLICY rls_insert_totp_recovery_code ON core.totp_recovery_code
     FOR INSERT WITH CHECK (
@@ -6758,8 +6768,17 @@ DROP POLICY IF EXISTS rls_update_webauthn_credential ON core.webauthn_credential
 
 CREATE POLICY rls_select_webauthn_credential ON core.webauthn_credential
     FOR SELECT USING (
-        core.current_org_id() IS NULL               -- the auth-namespace claim read (the pre-auth login path)
-        OR core.current_user_id() = user_id        -- the owner's own rows
+        -- v1.2.44 (L-03 SELECT residual): the bare NULL-org branch is
+        -- RETIRED for every post-identification read (the login begin
+        -- allow-list, has_live_credential, the registered user list
+        -- — every one of them post-identification)
+        -- the ONE pre-identification read — the assertion finish
+        -- credential-id lookup, where the credential id IS the identity
+        -- claim — carries the GUC-set at its seam too (the row user
+        -- is resolved from the credential, so the read runs as the
+        -- resolved user; the SECURITY DEFINER alternative stays on the
+        -- registered forward row).
+        core.current_user_id() = user_id        -- the owner own rows
     );
 CREATE POLICY rls_insert_webauthn_credential ON core.webauthn_credential
     FOR INSERT WITH CHECK (
@@ -6800,8 +6819,12 @@ DROP POLICY IF EXISTS rls_update_webauthn_challenge ON core.webauthn_challenge;
 
 CREATE POLICY rls_select_webauthn_challenge ON core.webauthn_challenge
     FOR SELECT USING (
-        core.current_org_id() IS NULL
-        OR core.current_user_id() = user_id
+        -- v1.2.44 (L-03 SELECT residual): the bare NULL-org branch is
+        -- RETIRED — every challenge read (the live-challenge lookup, the
+        -- wrong-kind probe) happens with the user already resolved at
+        -- the begin (the email+password verdict) or from the credential
+        -- row itself; the GUC-set rides each seam.
+        core.current_user_id() = user_id
     );
 CREATE POLICY rls_insert_webauthn_challenge ON core.webauthn_challenge
     FOR INSERT WITH CHECK (
@@ -6820,6 +6843,45 @@ CREATE POLICY rls_update_webauthn_challenge ON core.webauthn_challenge
         AND core.current_user_id() = user_id
     );
 -- no DELETE policy — the residue doctrine
+
+-- ──────────────────────────────────────────────
+-- P160 (audit 1 L-03, the SELECT residual): the pre-identification
+-- claim lookup — the assertion finish credential-id read, where the
+-- credential id IS the identity being proven (the SECURITY DEFINER
+-- alternative the audit itself registered). The function resolves the
+-- credential user (revoked rows included — the caller typed revoked
+-- refusal needs the row read; the claim just never lets a revoked
+-- row pass silently onward), sets the caller transaction-local user
+-- GUC, and returns the user — every SUBSEQUENT read in the finish
+-- (the challenge, the gates, the counter update) runs under the
+-- owner-conjunct policies. The function reads exactly ONE row by the
+-- unique credential id and sets ONLY the user GUC (never the org
+-- GUC); the EXECUTE grant is app-role-scoped.
+-- ──────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION core.claim_webauthn_credential(p_credential_id TEXT)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = core, pg_temp
+AS $$
+DECLARE
+    v_user_id UUID;
+BEGIN
+    SELECT user_id INTO v_user_id
+      FROM core.webauthn_credential
+     WHERE credential_id = p_credential_id;
+    IF v_user_id IS NULL THEN
+        RETURN NULL;
+    END IF;
+    PERFORM set_config('app.current_user_id', v_user_id::TEXT, true);
+    RETURN v_user_id;
+END;
+$$;
+
+COMMENT ON FUNCTION core.claim_webauthn_credential(p_credential_id TEXT)
+    IS 'P160/L-03: the assertion-finish pre-identification claim — resolves the credential owner (revoked rows included; the caller refuses them typed) and sets the transaction-local user GUC (the SECURITY DEFINER alternative; reads one row by the unique credential id; the org GUC is never touched).';
+
+GRANT EXECUTE ON FUNCTION core.claim_webauthn_credential(TEXT) TO ledgersg_app;
 
 -- The token-artifact class triggers (the P133 doctrine: a security
 -- artifact's lifecycle lands the DB trail; the shared writer's
@@ -7223,6 +7285,19 @@ COMMENT ON COLUMN gst."return".reg35_test_satisfied
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.44 (2026-12-12) — the P160 pre-auth MFA read hardening rung
+-- (POLICY-ONLY, the census UNCHANGED at 39/129/34): audit 1 L-03
+-- SELECT residual — the four token-artifact SELECT policies
+-- (totp_device, totp_recovery_code, webauthn_credential,
+-- webauthn_challenge) retire the bare `current_org_id() IS NULL`
+-- branch; the owner conjunct (`current_user_id() = user_id`) is the
+-- only admission, and the pre-auth seams (the login gate device
+-- read, the recovery-code fallback, the ceremony begins/finish) set
+-- the user GUC inside the read own transaction (the
+-- organisation-creation set_config flow precedent). A v1.2.43 host
+-- re-runs the four CREATE POLICY blocks (DROP POLICY IF EXISTS +
+-- CREATE POLICY — idempotent).
 
 -- v1.2.43 (2026-12-10) — the P158 attributable-RC catalogue rung
 -- (DATA-ONLY, the census UNCHANGED at 39/129/34): audit 1's L-07 —

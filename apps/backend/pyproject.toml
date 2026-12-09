@@ -127,7 +127,12 @@ known-first-party = ["apps", "common", "config"]
 # ratchet still SELECTS these classes: a hardcoded password or insecure
 # temp path introduced in PRODUCTION code fails the gate — the
 # allowance is scoped to the test trees only.
-"**/tests/**" = ["S105", "S106", "S108"]
+# P160/Leg A adds S603/S607 to this block: the gate-running tests
+# execute `python scripts/...` and bare `git` subprocesses BY DESIGN
+# (their whole job is to run the repo's own gates and read the tracked
+# tree); the production subprocess shape still fails the gate — the
+# allowance rides the same test-tree scope.
+"**/tests/**" = ["S105", "S106", "S108", "S603", "S607"]
 
 [tool.mypy]
 python_version = "3.12"
