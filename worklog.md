@@ -1,5 +1,51 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 306 / P148 — The SQL-Twin Alignment Rung v1.2.37 + the Pay-Stub Product Call (the P147 forward register's top two items — F-06 + F-13 — both backend/SQL legs under the TDD discipline; the schema rung FUNCTION-BODY-ONLY, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the standing cycle (the user's `18c51c76` carried the
+session-305 record of the P147 work — no new directive; the prompt's
+script list now names only the consolidated `setup_leg_*` set,
+confirming P147's consolidation). The baselines reproduced exactly
+(pytest 2605, vitest 1009, mobile-nav 17/17 — verdict #109: no
+TailwindCSS v4 bug, translate PASS) before any change.
+
+**Leg A — F-06 (the SQL twin, twice forward-registered):**
+`gst.compute_f5_return` aligned with the Python truth on SIX seams —
+the legacy fallback COALESCE/NULLIF in every box sum, the positive
+status list, the P95 RC deemed-supply into Boxes 1/6, Box 13's
+mapped-lines join (the out-of-scope line never enters revenue), Box 9
+manual-only (the ZP fill removed), the P145 RC-excluded
+apportionment/De Minimis basis — plus the recompute idempotence (the
+prior COMPUTED row replaced; a FILED period still fails closed).
+The header 1.2.37 + the rung section + the changelog row + the fresh
+function applied to BOTH databases + 25 in-step version-pin bumps +
+the DEPLOYMENT §13 ladder row. The 8-test suite (six behavioral pins
++ the source gates).
+
+**Leg B — F-13 (the pay-stub product call):** the dead
+`POST …/returns/{id}/pay/` route dropped (the URL + the view + the
+serializer + the stub service method — a route that can never succeed
+is a lie in the API contract; the payment rung returns at this path
+with a real implementation). The 2-test removal pin.
+
+**The test-design finds:** the vacuous-pass trap (the ZP fixture's
+random code never matched the twin's literal 'ZP' filter; the basis
+test agreed with the pre-rung twin by accident — fixed with the
+literal seed code + the Box-1 discriminator pin) + the
+fixture-injection shape (the conftest fixtures inject only into plain
+pytest classes with the Test prefix).
+
+**The verification matrix:** pytest **2615** (the corpus gate 4/4 —
+the manifest 2615/1009/85, badge 3709) · vitest **1009/1009** · tsc 0
+· eslint 0 · ruff 0 · mypy ratchet RATCHET OK — **681** (IMPROVED
+from 684: the dead stub's removal shrank the count) · e2e:full
+**85/85** · rls_smoke **13/13** · mobile-nav **17/17** · translate
+PASS · the screenshots (the canonical 8 at **1552-1559** + the
+sprint's own **1560** the twin-parity assertion) · the API guide
+**3.81.0** + the P148 addendum (the pay removal documented as the
+API-breaking delta) · both posters · the CHANGELOG 3.81.0 ·
+`docs/session_306.md` · this entry.
+
 ## 2026-12-09 — Session 304 / P147 — The Enrollment/Passkey Re-Auth Quartet + the MFA Write-Policy Rung + the Setup-Script Consolidation (the P146 forward register's top items — F-02 + F-07 + the user's new consolidation instruction; the schema rung v1.2.36 POLICY-EXPRESSION-ONLY, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the standing cycle (the user's `4a1d5106` carried the

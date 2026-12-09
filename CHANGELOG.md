@@ -7,6 +7,10 @@ session log; the claim→proof map lives in
 `scripts/status_manifest.json`.
 
 
+## [3.81.0] — 2026-12-09 — P148: The SQL-Twin Alignment Rung v1.2.37 + the Pay-Stub Product Call
+
+**F-06** — the SQL twin `gst.compute_f5_return` is aligned with the Python truth on six seams (the legacy fallback in every box sum, the positive status list, the P95 RC deemed-supply into Boxes 1/6, Box 13's mapped-lines join, Box 9 manual-only, the P145 RC-excluded apportionment/De Minimis basis) plus the recompute idempotence (the prior COMPUTED row is replaced; a FILED period still fails closed). A FUNCTION-BODY-ONLY rung — the census UNCHANGED at 39/129/34. **F-13** — the dead pay route dropped (the URL + the view + the serializer + the stub service method): a route that can never succeed is a lie in the API contract; the payment rung returns with a real implementation. Backend 2605 → 2615 (+10); web_unit + e2e unchanged.
+
 ## [3.80.0] — 2026-12-09 — P147: the Enrollment/Passkey Re-Auth Quartet + the MFA Write-Policy Rung
 
 The deferred register's top items: **F-02** — all four MFA arming seams (the TOTP enroll + confirm, the WebAuthn register begin + finish) now require the password re-auth via the shared lockout-aware verifier (the deactivate mirror): a stolen access token can no longer read the raw TOTP secret, arm a factor, or plant a permanent passkey that survives a password rotation. The UI collects the password once per flow (the mfa-card + passkey-card re-auth dialogs); the API contract carries the new password field on the four endpoints. **F-07** — the schema rung **v1.2.36** (policy-expression-only, the census UNCHANGED at 39/129/34): the four MFA-table write-policy pairs gain the user-id conjunct, so an org-less user-less context can no longer write any user's MFA rows at the RLS layer. Plus the setup-script consolidation (the env-leg-* generation + the other-home setup_pg.sh removed; the idempotent setup_leg_* set survives). Backend 2587 → 2605 (+18); web_unit + e2e unchanged.

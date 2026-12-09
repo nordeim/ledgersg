@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.80.0 (the P147 sprint — the enrollment/passkey re-auth quartet + the MFA write-policy rung; the API-consumer-visible deltas are the P147 addendum)
+> **Version**: 3.81.0 (the P148 sprint — the SQL-twin alignment rung v1.2.37 + the pay-stub product call; the API-consumer-visible delta is the P148 addendum)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -174,7 +174,7 @@ the transaction-currency fallback; the SGD statutory boxes may be
 misstated. Re-stamp the documents and recompute, or pass the
 REVIEWED transition before filing …"` — the SAME entry rides every
 return envelope (`GET …/{return_id}/` detail, `POST …/file/`,
-`POST …/review/`, `POST …/pay/`): a CLI agent reading the count off
+`POST …/review/`): a CLI agent reading the count off
 the apportionment block now has the actionable instruction inline;
 quiet at 0 (the normal stamped case adds nothing); the FILED
 fallback-riding return keeps the entry on every later read (the
@@ -4293,6 +4293,12 @@ same class the doctrine's own suite pins
 the GET/POST read-only pair, the GET-shaped write's DB refusal,
 the POST write-completes pin, the auxiliary branches, and the
 static four-call-site source gate).
+
+## P148 Addendum — the pay route removed (API-breaking, deliberate)
+
+**`POST /api/v1/orgs/{org}/gst/returns/{return_id}/pay/` is GONE** (a 404 now). The route was an honest stub — the service refused unconditionally ("gst.return has no payment columns") — so a route that could never succeed is removed from the contract rather than left lying in the OpenAPI surface. The payment rung (the payment columns + the gateway seam) returns at this path with a real implementation. No other endpoint changed; the return envelopes' statutory-warning entries ride the detail/file/review surfaces as before (the pay envelope no longer exists).
+
+**The SQL-twin alignment (transparent to API consumers):** `gst.compute_f5_return` (the operator/migration seam, no production caller) is aligned with the Python truth — the RC deemed-supply in Boxes 1/6, Box 13's mapped-lines join, Box 9 manual-only, the RC-excluded apportionment basis, the legacy fallback, and the recompute idempotence (schema v1.2.37, function-body only, the census unchanged at 39/129/34).
 
 ## P147 Addendum — the enrollment/passkey re-auth (API-breaking, deliberate)
 
