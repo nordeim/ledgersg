@@ -284,6 +284,14 @@ def confirm_enrollment(user: AppUser, code: str) -> dict[str, list[str]]:
         for raw in raw_codes
     )
 
+    # P146 (audit report _3's F-03): arming a second factor revokes
+    # every outstanding refresh token — a stolen session rotating on a
+    # refresh token is evicted by the arming itself (the change_password
+    # posture; the acting access token rides out its TTL).
+    from apps.core.services.auth_service import blacklist_all_user_tokens
+
+    blacklist_all_user_tokens(user)
+
     _emit_mfa_audit(user, "MFA_ENABLED")
     return {"recovery_codes": raw_codes}
 
@@ -318,6 +326,11 @@ def deactivate(user: AppUser, password: str) -> None:
     TotpRecoveryCode.objects.filter(device=device, revoked_at=None).update(
         revoked_at=now
     )
+    # P146 (F-03): the disarm symmetry — a factor change is a security
+    # event in both directions
+    from apps.core.services.auth_service import blacklist_all_user_tokens
+
+    blacklist_all_user_tokens(user)
     _emit_mfa_audit(user, "MFA_DISABLED")
 
 

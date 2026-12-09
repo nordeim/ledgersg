@@ -180,6 +180,13 @@ REFRESH_RATELIMIT_IP = "240/minute"
 # spec off /register). Production posture in base is unchanged (5/hour).
 REGISTER_RATELIMIT_IP = "120/hour"
 
+# P146/F-10: the webauthn registration pair — raised for the local e2e
+# budget (the passwordless + settings-passkey specs register per run;
+# repeated runs against the same dev server). Production posture in
+# base is unchanged (10/min ip, 30/min user).
+WEBAUTHN_REGISTER_RATELIMIT_IP = "120/hour"
+WEBAUTHN_REGISTER_RATELIMIT_USER = "240/hour"
+
 # P101/A14: raise the account-security budgets for the local e2e suite —
 # the new password-reset spec registers a throwaway user, requests a
 # reset, confirms, replays the token (refused), re-confirms on the

@@ -193,6 +193,23 @@ def change_password_user(group: str, request: HttpRequest) -> str:
     return settings.CHANGE_PASSWORD_RATELIMIT_USER
 
 
+def webauthn_register_ip(group: str, request: HttpRequest) -> str:
+    """Per-IP webauthn registration rate (P146's F-10 — the two
+    registration surfaces join the budgeted set; default
+    WEBAUTHN_REGISTER_RATELIMIT_IP)."""
+    from django.conf import settings
+
+    return settings.WEBAUTHN_REGISTER_RATELIMIT_IP
+
+
+def webauthn_register_user(group: str, request: HttpRequest) -> str:
+    """Per-user webauthn registration rate (P146's F-10; default
+    WEBAUTHN_REGISTER_RATELIMIT_USER)."""
+    from django.conf import settings
+
+    return settings.WEBAUTHN_REGISTER_RATELIMIT_USER
+
+
 def webauthn_remove_user(group: str, request: HttpRequest) -> str:
     """Per-user passkey-removal rate (P145 settings knob; default
     5/minute — the audit's unnamed gap: the remove verifies a

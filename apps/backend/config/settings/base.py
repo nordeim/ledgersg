@@ -399,6 +399,10 @@ MFA_DEACTIVATE_RATELIMIT_USER = "5/minute"
 CHANGE_PASSWORD_RATELIMIT_USER = "5/minute"  # noqa: S105 — a rate expression, not a secret
 
 WEBAUTHN_REMOVE_RATELIMIT_USER = "5/minute"
+# P146/F-10: the registration pair — the two register surfaces join the
+# budgeted set (every begin was budgeted; the registers were the gap)
+WEBAUTHN_REGISTER_RATELIMIT_IP = "10/minute"
+WEBAUTHN_REGISTER_RATELIMIT_USER = "30/minute"
 
 # P139/H-02: the WebAuthn posture pair — the RP id (the passkey's
 # scope; the browser only offers credentials bound to it) + the origin

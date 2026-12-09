@@ -789,6 +789,8 @@ def webauthn_list_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+@ratelimit(key="ip", rate="config.ratelimits.webauthn_register_ip", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_register_user", block=True)  # type: ignore[untyped-decorator]
 def webauthn_register_begin_view(request: Request) -> Response:
     """Start a passkey enrollment: the options JSON for
     ``navigator.credentials.create`` (the RP id + the fresh sealed
@@ -811,6 +813,8 @@ def webauthn_register_begin_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+@ratelimit(key="ip", rate="config.ratelimits.webauthn_register_ip", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_register_user", block=True)  # type: ignore[untyped-decorator]
 def webauthn_register_finish_view(request: Request) -> Response:
     """Finish the enrollment: the browser's attestation payload verified
     against the row's challenge → the credential row + the
@@ -943,6 +947,8 @@ def webauthn_assertion_begin_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@ratelimit(key="ip", rate="config.ratelimits.webauthn_login_ip", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_login_user", block=True)  # type: ignore[untyped-decorator]
 def webauthn_assertion_finish_view(request: Request) -> Response:
     """Finish the assertion — the challenge row's KIND decides the
     branch:

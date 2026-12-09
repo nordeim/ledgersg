@@ -124,13 +124,17 @@ def has_live_credential(user_id: uuid.UUID) -> bool:
 
 
 def _mint_challenge(user: AppUser, kind: str) -> bytes:
-    """Supersede the user's live challenge rows (any kind — the
-    ceremonies are sequential per user), mint a fresh sealed row,
-    return the RAW challenge for the options builder."""
+    """Supersede the user's live challenge rows OF THE SAME KIND, mint
+    a fresh sealed row, return the RAW challenge for the options
+    builder.
+
+    P146 (audit report _3's F-08): the supersede is kind-scoped — the
+    pre-P146 any-kind supersede let an unrelated ceremony's begin kill
+    an in-flight login/step_up challenge (the cross-kind DoS)."""
     now = timezone.now()
-    WebauthnChallenge.objects.filter(user=user, consumed_at=None, expires_at__gt=now).update(
-        consumed_at=now, updated_at=now
-    )
+    WebauthnChallenge.objects.filter(
+        user=user, kind=kind, consumed_at=None, expires_at__gt=now
+    ).update(consumed_at=now, updated_at=now)
     raw = secrets.token_bytes(32)
     WebauthnChallenge.objects.create(
         user=user,
@@ -141,12 +145,23 @@ def _mint_challenge(user: AppUser, kind: str) -> bytes:
     return raw
 
 
-def _live_challenge(user: AppUser) -> WebauthnChallenge:
-    """The user's single live (unconsumed, unexpired) challenge row —
-    or the typed refusal when there is none / it is stale."""
+def _live_challenge(
+    user: AppUser, kind: str | tuple[str, ...]
+) -> WebauthnChallenge:
+    """The user's single live (unconsumed, unexpired) challenge row OF
+    THE EXPECTED CEREMONY KIND — or the typed refusal when there is
+    none / it is stale / the only live row belongs to a different
+    ceremony.
+
+    P146 (audit report _3's F-08): the kind predicate — a challenge
+    minted under one ceremony's gates is never consumed by another
+    ceremony's finish (the typed ``webauthn_challenge_mismatch``)."""
     now = timezone.now()
+    kinds = (kind,) if isinstance(kind, str) else tuple(kind)
     rows = list(
-        WebauthnChallenge.objects.filter(user=user, consumed_at=None).order_by("created_at")
+        WebauthnChallenge.objects.filter(
+            user=user, kind__in=kinds, consumed_at=None
+        ).order_by("created_at")
     )
     fresh = [row for row in rows if row.expires_at > now]
     if not fresh:
@@ -154,6 +169,17 @@ def _live_challenge(user: AppUser) -> WebauthnChallenge:
             raise ValidationError(
                 "The sign-in challenge has expired — start the ceremony again.",
                 code="webauthn_challenge_expired",
+            )
+        # a live row of a DIFFERENT ceremony: the typed mismatch (the
+        # user is mid-flight on another purpose — never consumable here)
+        wrong_kind = WebauthnChallenge.objects.filter(
+            user=user, consumed_at=None, expires_at__gt=now
+        ).exclude(kind__in=kinds)
+        if wrong_kind.exists():
+            raise ValidationError(
+                "A passkey ceremony is already running for a different "
+                "purpose — finish it or start this one again.",
+                code="webauthn_challenge_mismatch",
             )
         raise ValidationError(
             "No live challenge — begin the passkey ceremony first.",
@@ -209,7 +235,9 @@ def finish_registration(user: AppUser, payload: dict[str, object]) -> dict[str, 
     land the credential row + the MFA_PASSKEY_ADDED audit row."""
     from webauthn import verify_registration_response
 
-    row = _live_challenge(user)
+    # P146 (F-08): the registration finish only ever consumes a
+    # registration-kind challenge
+    row = _live_challenge(user, "registration")
     raw_challenge = _b64url_decode(unseal(row.challenge))
     try:
         verified = verify_registration_response(
@@ -243,6 +271,12 @@ def finish_registration(user: AppUser, payload: dict[str, object]) -> dict[str, 
     )
     WebauthnChallenge.objects.filter(pk=row.pk).update(consumed_at=now, updated_at=now)
     _emit_audit(user, "MFA_PASSKEY_ADDED")
+    # P146 (audit report _3's F-03): planting a credential is an arming —
+    # the outstanding refresh tokens die with it (the stolen session
+    # cannot outlive the passkey it never had)
+    from apps.core.services.auth_service import blacklist_all_user_tokens
+
+    blacklist_all_user_tokens(user)
     return {"credential": {"id": credential_id}}
 
 
@@ -459,7 +493,17 @@ def finish_assertion(payload: dict[str, object]) -> dict[str, object]:
         )
 
     user = row.user
-    challenge_row = _live_challenge(user)
+    # P146 (F-09): the account-state gates re-run at the FINISH — the
+    # begins' pair lifted here, so a challenge minted inside its TTL
+    # BEFORE the account locked (or breach-flagged) cannot complete
+    # into a session mint afterwards.
+    _locked_gate(user.email)
+    _reset_gate(user)
+    # P146 (F-08): the assertion finish consumes only the assertion
+    # ceremonies' kinds (login / passwordless / step_up)
+    challenge_row = _live_challenge(
+        user, ("login", "passwordless", "step_up")
+    )
     raw_challenge = _b64url_decode(unseal(challenge_row.challenge))
 
     # the clone-detection pre-check (the library refuses it too — the
@@ -580,3 +624,7 @@ def remove_credential(user: AppUser, credential_id: str, password: str) -> None:
     row.revoked_at = timezone.now()
     row.save(update_fields=["revoked_at", "updated_at"])
     _emit_audit(user, "MFA_PASSKEY_REMOVED")
+    # P146 (F-03): the disarm symmetry for the passkey path
+    from apps.core.services.auth_service import blacklist_all_user_tokens
+
+    blacklist_all_user_tokens(user)

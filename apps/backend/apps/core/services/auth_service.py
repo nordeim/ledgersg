@@ -535,6 +535,15 @@ def logout_user(refresh_token: str) -> None:
         logger.warning("logout_user: could not blacklist token: %s", e, exc_info=True)
 
 
+def blacklist_all_user_tokens(user: AppUser) -> int:
+    """The MFA lifecycle's session revoke (P146, audit report _3's
+    F-03): arming or disarming a second factor evicts every outstanding
+    refresh token — the change_password posture (a security-sensitive
+    lifecycle event = logout-everywhere). The acting session's access
+    token survives its own TTL; the refresh rotation is what dies."""
+    return _blacklist_all_user_tokens(user)
+
+
 def _blacklist_all_user_tokens(user: AppUser) -> int:
     """
     Blacklist every outstanding refresh token for a user.
