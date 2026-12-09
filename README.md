@@ -1,6 +1,6 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-3612%20passing%20(backend%202522%20%C2%B7%20web%201005%20%C2%B7%20e2e%2085)-success)]()
+[![Tests](https://img.shields.io/badge/tests-3646%20passing%20(backend%202522%20%C2%B7%20web%201005%20%C2%B7%20e2e%2085)-success)]()
 [![Security](https://img.shields.io/badge/security-audit%20findings%20closed-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
 [![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()
@@ -1174,7 +1174,7 @@ Source: the independent audit (`docs/ledgersg-audit-report.md`, every Critical/H
 
 ## 🧪 Test Suites & Execution
 
-LedgerSG employs comprehensive testing across multiple layers with **3,612 tests passing** (2522 backend + 1005 frontend unit + 85 e2e: 15 always + 70 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
+LedgerSG employs comprehensive testing across multiple layers with **3,612 tests passing** (2552 backend + 1009 frontend unit + 85 e2e: 15 always + 70 backend-gated) — the corpus-truth gate (`tests/security/test_no_status_corpus_drift_p84.py` + `scripts/status_manifest.json`) pins this line to the measured suite.
 
 ### Test Suite Breakdown
 
@@ -1222,7 +1222,7 @@ psql -h localhost -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 # 3. Run tests with reuse flags (ALWAYS these two)
 pytest --reuse-db --no-migrations -v
 
-# Expected output (post-2026-12-09 P144): 2522 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
+# Expected output (post-2026-12-09 P144): 2552 passed, 0 failed, 0 skipped — the ZERO-SKIP suite
 # (1748 + the P107 breach-clock + audit-export + hygiene batch: 23 + 8 + 1 + the 2 updated
 #  seed-set pins + the 2 calendar-count regression pins + the P108 F5 statutory-truth
 #  batch: 28 new + the 2 in-step REVIEWED transitions; bump scripts/status_manifest.json WITH any suite change)

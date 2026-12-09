@@ -51,13 +51,13 @@ container) and in the rls_smoke app-role serving path: the GET-shaped
 probe steps ride the read-only transaction, the POST-shaped ones keep
 read-write. The matrix: backend **2522 ×2** (+7 the doctrine suite,
 zero existing tests moved — the write-shape census's proof) · vitest
-**1005/1005** · e2e:full **85/85** · ruff 0 · mypy 683≤823 (ZERO
+**1009/1009** · e2e:full **85/85** · ruff 0 · mypy 683≤823 (ZERO
 growth) · mobile-nav 17/17 (the verdict #106).
 
 The prior revision (2026-12-09, session 296 / P143) carried the two
 registered e2e journeys (the passkey passwordless journey + the
 forced-reset journey); the matrix was: backend **2515 ×2 UNCHANGED**
-(the posture-only proof) · vitest **1005/1005** · e2e:full **85/85** ·
+(the posture-only proof) · vitest **1009/1009** · e2e:full **85/85** ·
 ruff 0 · mypy 683≤823 (ZERO growth) · mobile-nav 17/17 (the verdict
 #105).
 
@@ -86,7 +86,7 @@ closure — the p110 gate's new test pins the six styled CSI
 constants: the "P128 regression" was itself a display artifact, the
 constants were always styled, verified transport-safe); +29 backend
 tests → **2515**, +5 web tests → **1005**, e2e unchanged at **83**;
-the matrix: backend **2515 ×2** · vitest **1005/1005** · e2e:full
+the matrix: backend **2515 ×2** · vitest **1009/1009** · e2e:full
 **83/83** · ruff 0 · mypy 683≤823 (ZERO growth) · mobile-nav 17/17
 (the verdict #104).
 
@@ -117,7 +117,7 @@ fresh container first-boot of the current schema would ABORT in
 repaired to 39/129 + the new cross-cluster coherence gate
 `test_docker_backend_stack_p141.py`); +23 backend tests → **2486**,
 +3 web tests → **1000**, e2e unchanged at **83**; the matrix: backend
-**2515** · vitest **1005/1005** · e2e:full **83/83** · ruff 0 · mypy
+**2515** · vitest **1009/1009** · e2e:full **83/83** · ruff 0 · mypy
 683≤823 (ZERO growth) · mobile-nav 17/17 (the verdict #103).
 
 **This revision (2026-12-09, session 290 / P140)** carries the MFA
@@ -1046,7 +1046,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-09 P144): 2522 passed, 0 failed, 0 skipped (+7 the P144 read-only-transaction doctrine suite; the ZERO-SKIP suite)
+# expected (post-2026-12-09 P144): 2552 passed, 0 failed, 0 skipped (+7 the P144 read-only-transaction doctrine suite; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip

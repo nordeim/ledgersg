@@ -6,6 +6,17 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+
+## [P145] — 2026-12-09 — the filing-gate quartet + the lockout hardening (the two 2026-12-09 audits' High rows — code-only, v1.2.35 holds)
+
+- **Audit 1's H-01:** the RC-EXCLUDED apportionment + De Minimis basis (IRAS Partial Exemption guide N1 — the RC value leaves the ratio's numerator AND denominator; Box 1 unchanged) + the P120 expectation rewrite to the IRAS-correct figures (55% / 247.50).
+- **Audit 1's H-02:** the filing-gate triplet — FILEABLE_STATUSES drops DRAFT; the open-period refusal (timezone.localdate()); the stale-computation refusal (documents/journals written after computed_at) + the frontend confirmation dialog (the File button gated to COMPUTED/REVIEWED).
+- **Audit 1's H-03 disclosure half:** the dialog discloses the myTax transcription boundary (LedgerSG does not submit to IRAS) + the optional acknowledgement rides filing_reference; the hook's honest copy.
+- **Audit 1's H-04:** the WebAuthn counter-0 rule — the spec-correct guard ((counter > 0 or stored > 0) and counter <= stored); synced counter-0 passkeys no longer lock out.
+- **Audit 1's M-03:** the shared verify_password_with_lockout at the four bypassing seams + @ratelimit on change_password_view AND webauthn_remove_view + the two new knobs (CHANGE_PASSWORD_RATELIMIT_USER / WEBAUTHN_REMOVE_RATELIMIT_USER).
+- **Audit 1's L-01 + audit 2's M-01:** 128-bit recovery codes (token_hex(16)), hmac.compare_digest, the normalized recovery entry, the strict 6-digit RegexFields.
+- **Audit 1's L-09:** the conditional reset-token consume (UPDATE ... WHERE used_at IS NULL, rowcount-checked).
+
 ## [P144] — 2026-12-09 — The Read-Only-Transaction Doctrine for Safe-Method Requests (audit 1's F-05 deeper half — the register's head; the PDF route's named closure; CODE-ONLY, NO schema change, v1.2.35 holds, the census UNCHANGED at 39/129/34)
 
 The P143 plan's §4 register row 1 — the read-only-transaction

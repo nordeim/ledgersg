@@ -396,7 +396,7 @@ MFA_DEACTIVATE_RATELIMIT_USER = "5/minute"
 # lockout-aware verifier (verify_password_with_lockout — the P101
 # accounting at every password-verified seam); these knobs are the
 # view-level flood guards.
-CHANGE_PASSWORD_RATELIMIT_USER = "5/minute"
+CHANGE_PASSWORD_RATELIMIT_USER = "5/minute"  # noqa: S105 — a rate expression, not a secret
 
 WEBAUTHN_REMOVE_RATELIMIT_USER = "5/minute"
 

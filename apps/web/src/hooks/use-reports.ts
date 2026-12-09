@@ -260,7 +260,8 @@ export function useGenerateGSTReturn(orgId: string) {
   });
 }
 
-/** POST /gst/returns/{id}/file/ — file with the IRAS. */
+/** POST /gst/returns/{id}/file/ — record the F5 filing (the myTax
+ * transcription stays out of band — LedgerSG does not submit to IRAS). */
 export function useFileGSTReturn(orgId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -273,8 +274,9 @@ export function useFileGSTReturn(orgId: string) {
     },
     onSuccess: () => {
       toast({
-        title: "GST return filed",
-        description: "Your F5 return has been marked as filed.",
+        title: "GST return marked as filed",
+        description:
+          "Your F5 return has been marked as filed. Submit the figures in the myTax Portal and keep the acknowledgement with your records.",
         variant: "success",
       });
       queryClient.invalidateQueries({ queryKey: [orgId, "gst"] });

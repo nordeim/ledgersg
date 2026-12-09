@@ -1,0 +1,155 @@
+/**
+ * P145 (audit 1's H-02/H-03): the filing-confirmation dialog — the
+ * one-click FILED transition is gone. The dialog discloses the period
+ * lock + the myTax transcription boundary (LedgerSG does not submit to
+ * IRAS) and collects the optional acknowledgement; the File button is
+ * gated to COMPUTED/REVIEWED (mirroring the service-side gate triplet).
+ */
+
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, cleanup } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ReportsClient } from "../reports-client";
+import * as reportHooks from "@/hooks/use-reports";
+import * as authModule from "@/providers/auth-provider";
+
+vi.mock("@/providers/auth-provider", () => ({
+  useAuth: vi.fn(),
+}));
+
+const fileMutateMock = vi.fn();
+
+vi.mock("@/hooks/use-reports", () => ({
+  useFinancialReport: vi.fn(),
+  useAgedReport: vi.fn(),
+  useGSTReturns: vi.fn(),
+  useGenerateGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useFileGSTReturn: vi.fn(() => ({ mutate: fileMutateMock, isPending: false })),
+  useGSTReturn: vi.fn(),
+  useReviewGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useAmendGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useCreateGSTReturnPeriods: vi.fn(() => ({
+    mutate: vi.fn(),
+    isPending: false,
+  })),
+  useGSTDeadlines: vi.fn(),
+}));
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- test mocks */
+function mockQuery(overrides: Record<string, unknown>): any {
+  return {
+    data: undefined,
+    isLoading: false,
+    isError: false,
+    error: null,
+    ...overrides,
+  };
+}
+
+function renderPage() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <ReportsClient />
+    </QueryClientProvider>
+  );
+}
+
+const ORG = { id: "org-1", name: "Reports Org", gst_registered: true };
+
+function gstRow(status: string) {
+  return {
+    id: "ret-1",
+    period_start: "2026-01-01",
+    period_end: "2026-01-31",
+    filing_due_date: "2026-02-28",
+    status,
+    box4_total_supplies: "1090.0000",
+    net_gst: "90.0000",
+  };
+}
+
+function mockReturns(status: string) {
+  vi.mocked(reportHooks.useGSTReturns).mockReturnValue(
+    mockQuery({ data: { results: [gstRow(status)], count: 1 } })
+  );
+}
+
+async function openF5Tab() {
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("tab", { name: /gst f5/i }));
+}
+
+describe("P145 — the filing-confirmation dialog (audit 1's H-02/H-03)", () => {
+  beforeEach(() => {
+    vi.mocked(reportHooks.useGSTDeadlines).mockReturnValue(
+      mockQuery({ data: { results: [], count: 0 } })
+    );
+    vi.clearAllMocks();
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      currentOrg: ORG,
+      isLoading: false,
+      hasPermission: (permission: string) => permission === "can_file_gst",
+    } as unknown as ReturnType<typeof authModule.useAuth>);
+    vi.mocked(reportHooks.useFinancialReport).mockReturnValue(
+      mockQuery({ data: undefined })
+    );
+    vi.mocked(reportHooks.useAgedReport).mockReturnValue(
+      mockQuery({ data: undefined })
+    );
+  });
+
+  afterEach(() => cleanup());
+
+  it("opens the disclosure dialog from the File click (never a one-click mutation)", async () => {
+    mockReturns("COMPUTED");
+    renderPage();
+    await openF5Tab();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "File" }));
+    expect(
+      await screen.findByText(/does not submit to IRAS/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/locks the period/i)).toBeInTheDocument();
+    expect(fileMutateMock).not.toHaveBeenCalled();
+  });
+
+  it("rides the optional acknowledgement through the mutation", async () => {
+    mockReturns("COMPUTED");
+    renderPage();
+    await openF5Tab();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "File" }));
+    const input = await screen.findByLabelText(/mytax acknowledgement/i);
+    await user.type(input, "MTX-2026-000123");
+    await user.click(await screen.findByRole("button", { name: /mark as filed/i }));
+    expect(fileMutateMock).toHaveBeenCalledWith(
+      { returnId: "ret-1", filing_reference: "MTX-2026-000123" },
+      expect.objectContaining({ onSuccess: expect.any(Function) })
+    );
+  });
+
+  it("gates the File button to COMPUTED/REVIEWED rows", async () => {
+    mockReturns("DRAFT");
+    renderPage();
+    await openF5Tab();
+    const button = await screen.findByRole("button", { name: "File" });
+    expect(button).toBeDisabled();
+    expect(
+      screen.getByTitle(/Only COMPUTED or REVIEWED returns can be filed/i)
+    ).toBeDisabled();
+  });
+
+  it("cancels without mutating", async () => {
+    mockReturns("COMPUTED");
+    renderPage();
+    await openF5Tab();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "File" }));
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(fileMutateMock).not.toHaveBeenCalled();
+  });
+});

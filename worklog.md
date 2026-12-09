@@ -1,5 +1,78 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 300 / P145 — The Filing-Gate Quartet + the Lockout Hardening (the two 2026-12-09 audits' High rows — audit 1's H-01/H-02/H-03-disclosure/H-04 + M-03/L-01/L-09; audit 2's M-01 — code-only, v1.2.35 holds, the census UNCHANGED at 39/129/34)
+
+**The environment (the FULL-WIPE rebuild):** the workspace reset took
+everything (only a stale chromium-1200 survived); the four legs ran as
+parallel daemons (PG 17 via setup_pg_z.sh + roles + BOTH databases at
+v1.2.35 — the census 39/129 verified on both; Redis 7.2.5 from source;
+the venv; npm + chromium-1208) — the standing baselines reproduced
+EXACTLY before any change: backend **2522** (59.46s) · vitest
+**1005/1005** · tsc 0 · eslint 0/0 · ruff 0 · mypy 683/823 · mobile-nav
+**17/17 (the verdict #107: NO TailwindCSS v4 bug)** · the translate
+probe PASS · the env sweep zero drift. Both 2026-12-09 audit reports
+validated at HEAD (every named row re-read at source: all CONFIRMED —
+audit 1's H-01/H-02/H-03/H-04, M-01/02/03/04/06/07/08/10, L-01, L-09;
+audit 2's H-01/02/03, M-01/06; **audit 2's M-07 PARTIALLY
+CONTRADICTED** — a 12-month rolling revenue monitor EXISTS
+[dashboard_service.query_gst_threshold_status + the /reports/threshold/
+endpoint]; the gst.threshold_snapshot table is the orphaned half).
+
+**The sprint (TDD RED-first, +30 backend tests → 2552; +4 vitest
+→ 1009; NO schema change — v1.2.35 holds):**
+
+- **H-01 — the RC-excluded ratio basis:** generate_f5's apportionment +
+  De Minimis basis is now box1 − box14 − (box15+box16) + box2 (IRAS
+  Partial Exemption guide N1: RC value excluded from numerator AND
+  denominator; Box 1 itself unchanged — the audit's probe: 50%→67%
+  became the honest 55%). The P120 test's expectations rewritten to the
+  IRAS-correct figures (rate 70%→55%, Box 7 315→247.50) — the deliberate
+  rewrite documented in the file's own header.
+- **H-02 — the filing-gate triplet:** FILEABLE_STATUSES drops DRAFT
+  (the all-zeros shell class); the open-period refusal
+  (timezone.localdate() — the SGT date-line doctrine); the
+  stale-computation refusal (documents/journals dated in the period
+  written after computed_at — the audit's own shape). The frontend File
+  button gated to COMPUTED/REVIEWED + the confirmation dialog (never a
+  one-click FILED).
+- **H-03's disclosure half — the dialog states the boundary:** "LedgerSG
+  does not submit to IRAS — transcribe the figures into the myTax
+  Portal, then record the acknowledgement"; the optional reference
+  rides the existing filing_reference field (no API contract change);
+  the hook's misleading comment + toast copy fixed.
+- **H-04 — the WebAuthn counter-0 rule:** the spec-correct guard
+  ((counter > 0 or row.sign_count > 0) and counter <= stored) — synced
+  counter-0 passkeys (iCloud/Google) no longer self-lock-out; the
+  counting-authenticator clone refusal intact (5/5 refused, 6/5 passes).
+- **M-03 — the shared verify_password_with_lockout:** the login_user
+  accounting (locked pre-check, F() increment, threshold lock +
+  ACCOUNT_LOCKED audit, consecutive-window reset) at the four bypassing
+  seams (change_password, MFA deactivate, passkey removal, the WebAuthn
+  login begin) + @ratelimit on BOTH change_password_view AND
+  webauthn_remove_view (the audit's unnamed gap) + the two new knobs +
+  the development raises. The P140 bypass pin updated to the new
+  doctrine (the wrong-password deactivate now increments).
+- **L-01 + audit-2's M-01 — the recovery-code + TOTP hardening:**
+  token_hex(16) (128-bit), hmac.compare_digest, the normalized entry
+  (trim + spaces/dashes stripped + case-folded digest candidates — old
+  10-char codes still consume), the strict 6-digit RegexFields on the
+  pure-TOTP surfaces, max_length on the login field.
+- **L-09 — the conditional reset-token consume:** the UPDATE ...
+  WHERE used_at IS NULL + rowcount check inside the atomic — the
+  two-concurrent-submissions window closed.
+
+**The forward register (the P145 plan's §4):** audit 2's H-01 + audit
+1's M-12 (role-scoped MFA enforcement — the schema rung + product
+decision) · audit 2's H-02/M-02 (the structured JSONB filing
+declaration — the schema rung) · H-03's mandatory-reference API break
+· M-01 (passwordless UV — the decoy-compat design) · M-02 (the MFA
+atomicity sweep) · M-04 (the pre-auth oracle decision) · M-05/M-06
+(session revoke + step-up binding + the corpus gauge) · M-07 (the
+review/filer segregation) · M-08 (the Box-13 clamp + DB CHECK) ·
+M-09/M-10/M-11 + audit-2's M-07 (the threshold_snapshot wiring — the
+monitor half already exists) · the L/I remainder.
+
+
 ## 2026-12-09 — Session 298 / P144 — The Read-Only-Transaction Doctrine for Safe-Method Requests (audit 1's F-05 deeper half — the register's head; the PDF route's named closure; CODE-ONLY, NO schema change, v1.2.35 holds, the census UNCHANGED at 39/129/34)
 
 **The environment (the RECOVERED-DATA rebuild — the session-288/294/296

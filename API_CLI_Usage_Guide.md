@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.77.0 (the P144 sprint is the READ-ONLY-TRANSACTION
+> **Version**: 3.78.0 (the P144 sprint is the READ-ONLY-TRANSACTION
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4293,3 +4293,23 @@ same class the doctrine's own suite pins
 the GET/POST read-only pair, the GET-shaped write's DB refusal,
 the POST write-completes pin, the auxiliary branches, and the
 static four-call-site source gate).
+
+## P145 Addendum — the filing-gate contract (API-consumer-visible)
+
+- `POST /gst/returns/{id}/file/` now refuses with a typed 400 in three new
+  shapes: (1) filing from `DRAFT` (compute first — the never-computed shell
+  class is closed); (2) filing while the period is open
+  (`timezone.localdate() <= period_end`); (3) filing a stale computation (a
+  document or journal entry dated in the period was written after
+  `computed_at` — recompute first). `FILEABLE_STATUSES` is now exactly
+  `{COMPUTED, REVIEWED}`.
+- `POST /auth/change-password/` and `DELETE /auth/webauthn/<id>/` are
+  rate-limited per user (5/minute; dev 60/minute) and their password
+  verdicts ride the shared lockout accounting (five wrong attempts lock
+  the account — the P101 posture at every password-verified seam).
+- Passkey assertions from counter-0 authenticators (synced platform
+  passkeys) now verify per the WebAuthn spec rule; counting authenticators
+  keep the clone refusal.
+- Recovery codes minted from new enrolments are 128-bit (32 hex chars);
+  entry is case/space/dash-insensitive; the TOTP code fields are the
+  strict 6-digit shape.

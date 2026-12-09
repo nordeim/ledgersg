@@ -194,15 +194,16 @@ class TestTheRetrofitWiring:
 
 
 class TestTheDeactivateBypass:
-    def test_a_wrong_password_deactivate_never_touches_the_account_lockout(
+    def test_a_wrong_password_deactivate_increments_the_lockout_counter(
         self,
     ) -> None:
-        """The deactivate's ``authenticate()`` call bypasses the P101
-        account-lockout gate — ``login_user`` alone writes the state.
-        A wrong-password deactivate leaves ``failed_login_attempts``
-        untouched: the surface is a password-grinding vector a stolen
-        access token can drive unlimited, which is exactly why the
-        per-user knob is the surface's own gate (not redundancy)."""
+        """P145 doctrine update (audit 1's M-03): the deactivate's
+        password verdict now rides the shared lockout-aware verifier
+        (``verify_password_with_lockout``) — a wrong-password deactivate
+        INCREMENTS ``failed_login_attempts`` exactly like the login
+        path. The pre-P145 bypass (``authenticate()`` direct, never
+        touching the lockout state) was the audit's own finding; the
+        per-user knob stays as the view-level flood guard."""
         user = _user("p140-bypass@t.sg")
         client = _api(user)
 
@@ -219,9 +220,9 @@ class TestTheDeactivateBypass:
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
 
         user.refresh_from_db()
-        assert user.failed_login_attempts == before, (
-            "the deactivate path never touches the account-lockout "
-            "state — the knob is the surface's own gate"
+        assert user.failed_login_attempts == before + 1, (
+            "the deactivate path rides the shared lockout accounting — "
+            "the P145 verifier increments on a wrong password"
         )
         assert user.locked_until is None
 

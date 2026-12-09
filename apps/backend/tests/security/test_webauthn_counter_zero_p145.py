@@ -35,7 +35,7 @@ from __future__ import annotations
 import pytest
 from rest_framework import status
 
-from apps.core.models import AppUser
+from apps.core.models import AppUser  # noqa: TC001 — the runtime import mirrors the P139 suite
 from tests.security.software_authenticator import SoftwareAuthenticator, b64url_decode
 
 pytestmark = pytest.mark.django_db

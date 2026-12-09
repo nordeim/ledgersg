@@ -140,6 +140,15 @@ export function ReportsClient() {
   const createPeriods = useCreateGSTReturnPeriods(orgId ?? "");
   const gstDeadlines = useGSTDeadlines(orgId);
   const [amending, setAmending] = React.useState<string | null>(null);
+
+  // P145 (audit 1's H-02/H-03): the filing-confirmation dialog state —
+  // the one-click FILED transition is gone; the dialog discloses the
+  // period lock + the myTax transcription boundary (LedgerSG does not
+  // submit to IRAS) and collects the optional acknowledgement.
+  const [filingConfirm, setFilingConfirm] = React.useState<{
+    id: string;
+    reference: string;
+  } | null>(null);
   const [showCreatePeriods, setShowCreatePeriods] = React.useState(false);
   const [expandedBoxes, setExpandedBoxes] = React.useState<string | null>(null);
   // P137/H-02 (the second leg): the filing action's step-up state —
@@ -602,32 +611,21 @@ export function ReportsClient() {
                                   variant="outline"
                                   size="sm"
                                   className="h-8 rounded-sm border-border"
-                                  disabled={fileReturn.isPending || row.status === "FILED"}
+                                  disabled={
+                                    fileReturn.isPending ||
+                                    (row.status !== "COMPUTED" && row.status !== "REVIEWED")
+                                  }
+                                  title={
+                                    row.status !== "COMPUTED" && row.status !== "REVIEWED"
+                                      ? "Only COMPUTED or REVIEWED returns can be filed (compute it first)"
+                                      : "File this F5 return"
+                                  }
                                   onClick={() =>
-                                    // P137 (the second leg): the filing step-up
-                                    // branch — the typed 403 refusal (an MFA-enabled
-                                    // filer without a fresh window) renders the
-                                    // prompt instead of the generic failure toast.
-                                    fileReturn.mutate(
-                                      { returnId: row.id },
-                                      {
-                                        onError: (error: Error) => {
-                                          if (
-                                            error instanceof ApiError &&
-                                            error.code === "mfa_step_up_required"
-                                          ) {
-                                            setFilingStepUpReturnId(row.id);
-                                            setFilingStepUp(true);
-                                            setFilingStepUpFactor(
-                                              error.details?.factor ===
-                                                "webauthn"
-                                                ? "webauthn"
-                                                : "totp"
-                                            );
-                                          }
-                                        },
-                                      }
-                                    )
+                                    // P145 (audit 1's H-02): the confirmation
+                                    // dialog opens instead of the one-click
+                                    // mutation; the step-up branch rides the
+                                    // dialog's confirm action below.
+                                    setFilingConfirm({ id: row.id, reference: "" })
                                   }
                                 >
                                   File
@@ -659,6 +657,84 @@ export function ReportsClient() {
                 </table>
               )}
 
+                {/* P145 (audit 1's H-02/H-03): the filing-confirmation
+                    dialog — the period lock + the myTax boundary disclosed
+                    BEFORE the mutation; the optional acknowledgement rides
+                    the existing filing_reference field (no API change). */}
+                <Dialog
+                  open={filingConfirm !== null}
+                  onOpenChange={(open) => !open && setFilingConfirm(null)}
+                >
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>File this F5 return</DialogTitle>
+                      <DialogDescription>
+                        Filing records the return in LedgerSG and locks the
+                        period — postings dated inside it are refused
+                        afterwards. LedgerSG does not submit to IRAS:
+                        transcribe the figures into the myTax Portal, then
+                        record the acknowledgement here.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <label
+                      className="text-sm font-medium"
+                      htmlFor="filing-reference"
+                    >
+                      myTax acknowledgement (optional)
+                    </label>
+                    <input
+                      id="filing-reference"
+                      className="h-9 w-full rounded-sm border border-border bg-transparent px-3 text-sm"
+                      value={filingConfirm?.reference ?? ""}
+                      onChange={(event) =>
+                        setFilingConfirm((current) =>
+                          current
+                            ? { ...current, reference: event.target.value }
+                            : null
+                        )
+                      }
+                      placeholder="e.g. the myTax submission reference"
+                    />
+                    <DialogFooter>
+                      <Button
+                        variant="outline"
+                        onClick={() => setFilingConfirm(null)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        onClick={() => {
+                          if (!filingConfirm) return;
+                          fileReturn.mutate(
+                            {
+                              returnId: filingConfirm.id,
+                              filing_reference: filingConfirm.reference || undefined,
+                            },
+                            {
+                              onSuccess: () => setFilingConfirm(null),
+                              onError: (error: Error) => {
+                                if (
+                                  error instanceof ApiError &&
+                                  error.code === "mfa_step_up_required"
+                                ) {
+                                  setFilingStepUpReturnId(filingConfirm.id);
+                                  setFilingStepUp(true);
+                                  setFilingStepUpFactor(
+                                    error.details?.factor === "webauthn"
+                                      ? "webauthn"
+                                      : "totp"
+                                  );
+                                }
+                              },
+                            }
+                          );
+                        }}
+                      >
+                        Mark as filed
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
               {/* Create-periods dialog (P10/H-3 — the empty state's "created
                   from the API" text replaced by a real affordance). */}
               {showCreatePeriods && (
