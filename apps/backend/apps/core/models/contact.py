@@ -90,6 +90,21 @@ class Contact(TenantModel):
     # marketing channel is blocked regardless of consent state (the
     # seam the Singapore DNC-registry check starts from).
     do_not_contact = models.BooleanField(default=False, db_column="do_not_contact")
+    # P152/H-03 (v1.2.41): the DNC-check evidence — the operator's
+    # statutory registry check made a system record ({checked_at,
+    # source, ticket, checked_by}); the REGISTRY channels (SMS, PHONE)
+    # must carry it FRESHLY (30 days) before marketing_clearance
+    # clears. NULL = no check recorded (the honest pre-rung state).
+    dnc_attestation = models.JSONField(
+        null=True,
+        blank=True,
+        db_column="dnc_attestation",
+        help_text=(
+            "P152/H-03: the DNC-registry check evidence "
+            "({checked_at, source, ticket, checked_by}) — required "
+            "freshly (30d) by marketing_clearance for SMS/PHONE"
+        ),
+    )
 
     class Meta:
         managed = False

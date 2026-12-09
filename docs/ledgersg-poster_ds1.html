@@ -3,6 +3,21 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P152 (2026-12-09): THE DNC-CHECK EVIDENCE + THE
+     PREVIEW↔SERVER PARITY BATCH (audit 2's H-03 + M-05; the schema
+     rung v1.2.41 — COLUMN-ONLY + a CONSTRAINT rider, the census
+     UNCHANGED at 39 objects / 129 policies / 34 covered tables).
+     invoicing."contact".dnc_attestation (JSONB): the operator's
+     statutory DNC-registry check as a system record; the REGISTRY
+     channels (SMS, PHONE) require it freshly (30 days) before the
+     marketing clearance clears — the typed reasons gain
+     dnc_check_missing / dnc_check_stale; the write path is the
+     can_manage_org-gated POST dnc-check/ with the DNC_CHECK_RECORDED
+     audit row. Plus the shared parity fixture: 11 rows, the expecteds
+     derived from the server's engine, BOTH suites (the web preview +
+     the server) reading the SAME file. Backend 2650 → 2672, web
+     1017 → 1035, e2e 86. 2672 backend tests · 1035 web tests · 86
+     e2e tests. -->
 <!-- P150 (2026-12-09): THE STRUCTURED FILING DECLARATION + THE
      FILING CHECKLIST UI (audit 2's H-02 short-term + M-02; the
      schema rung v1.2.40 COLUMN-ONLY + a FUNCTION-BODY rider, the

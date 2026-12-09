@@ -76,6 +76,9 @@ vi.mock("@/hooks/use-pdpa", () => ({
   useGrantConsent: () => ({ mutate: grantMock, isPending: false }),
   useWithdrawConsent: () => ({ mutate: withdrawMock, isPending: false }),
   useEraseContact: () => ({ mutate: eraseMock, isPending: false }),
+  // P152/H-03: the DNC-check evidence (the registry channels' probe)
+  useMarketingClearance: vi.fn(() => ({ data: null, isLoading: false })),
+  useRecordDncCheck: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/providers/auth-provider", () => ({

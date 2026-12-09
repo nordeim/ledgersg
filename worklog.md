@@ -1,5 +1,56 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 314 / P152 — The DNC-Check Evidence + the Preview↔Server Parity Batch (audit 2's H-03 + M-05; the schema rung v1.2.41 — COLUMN-ONLY + a CONSTRAINT rider, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the standing cycle (the user's `71532b7d` carried the
+session-313 record of the P151 work — no new directive). The baselines
+reproduced exactly (pytest 2650, vitest 1017, mobile-nav 17/17 —
+verdict #111: no TailwindCSS v4 bug, translate PASS).
+
+**Leg A — the DNC-check evidence (H-03):**
+invoicing."contact".dnc_attestation (JSONB) — the operator's statutory
+DNC-registry check made a system record ({checked_at, source,
+ticket, checked_by}); the REGISTRY channels (SMS, PHONE — the DNC
+Registry covers Singapore telephone numbers; EMAIL is not
+registry-checkable and keeps the consent + unsubscribe regime) require
+it FRESHLY (30 days) before the marketing clearance clears — the
+typed reasons gain dnc_check_missing / dnc_check_stale. The write path:
+the can_manage_org-gated POST /invoicing/contacts/{id}/dnc-check/ with
+the DNC_CHECK_RECORDED audit row (the vocabulary rider — all five
+single-source action lists updated). The web: the data-subject
+dialog's attestation panel (the chip + the receipt + the record
+form). The 9-test backend suite + the 4-test vitest suite.
+
+**Leg B — the preview↔server parity batch (M-05):** the shared
+contract fixture (docs/parity_fixtures/gst_parity_p152.json — 11 rows
+spanning the parity matrix, the expecteds derived from the server's
+own engine) + TWO suites reading the SAME file (the vitest preview
+batch + the pytest server batch, the constants pinned on both sides —
+the 9/109 tax fraction, the HALF_UP cent quantum). The parity the
+discipline alone used to carry is now a gate.
+
+**The live finds:** the table-name law again (the Contact model's
+db_table is invoicing."contact"); the emission whitelist is
+(schema, table)-keyed; the action CHECK's single-source doctrine (a
+new word joins ALL five lists); the DB-level audit trigger's
+legitimate double-write (count by ACTION, the P102 pattern); the
+generator's workspace trap (the fixture first landed outside the
+repo); the override map is per TAX-CODE not per line; the BCRS base
+rides bcrs_deposit_total (never the subtotal); the discount is a
+percentage (gross × pct / 100 at 4dp); the contacts page is a card
+grid; the idempotence guard's false positive (never test new in s
+when the new text begins with the old anchor).
+
+**The verification matrix:** pytest **2672** · vitest **1035/1035** ·
+tsc 0 · eslint 0 · ruff 0 · mypy ratchet OK — **692/823** · e2e:full
+**86/86** · rls_smoke **13/13** · the corpus gate 4/4 (the manifest
+2672/1035/86, badge **3793** — computed by Python, never hand-typed)
+· mobile-nav **17/17** · translate PASS · the screenshots (the
+canonical 8 at **1616-1623** + the sprint's own **1624** the DNC
+attestation panel) · the API guide **3.85.0** + the P152 addendum ·
+both posters · the CHANGELOG 3.85.0 · the DEPLOYMENT §13 v1.2.41
+ladder row · `docs/session_314.md` · this entry.
+
 ## 2026-12-09 — Session 312 / P151 — The Structured Filing Declaration + the Filing Checklist UI (audit 2's H-02 short-term + M-02; the schema rung v1.2.40 — COLUMN-ONLY + a FUNCTION-BODY rider, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the standing cycle (the user's `e476c358` carried the

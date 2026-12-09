@@ -63,6 +63,19 @@ class MarketingClearanceSerializer(serializers.Serializer):
     reasons = serializers.ListField(child=serializers.CharField())
     consent_granted = serializers.BooleanField()
     do_not_contact = serializers.BooleanField()
+    # P152/H-03: the registry channels require the DNC-check evidence
+    # (the attestation block carries the receipt when it exists).
+    attestation_required = serializers.BooleanField()
+    dnc_attestation = serializers.DictField(required=False, allow_null=True)
+
+
+class DNCCheckSerializer(serializers.Serializer):
+    """P152/H-03: record the statutory DNC-registry check — the
+    evidence (source + ticket) the registry channels' clearance
+    requires."""
+
+    source = serializers.CharField(max_length=100)
+    ticket = serializers.CharField(max_length=100)
 
 
 class SubjectAccessSerializer(serializers.Serializer):

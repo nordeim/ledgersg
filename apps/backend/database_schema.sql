@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.40                                                      ║
+-- ║   Version:    1.2.41                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1736,7 +1736,8 @@ CREATE TABLE audit.event_log (
             -- P139/H-02 (v1.2.33): the passkey lifecycle words — the
             -- registration + removal rows on the auth shape (the P101
             -- precedent, additive).
-            'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED'
+            'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
+        'DNC_CHECK_RECORDED'
         )),
     entity_schema       VARCHAR(30) NOT NULL,              -- 'invoicing', 'journal', 'gst', etc.
     entity_table        VARCHAR(50) NOT NULL,              -- 'document', 'entry', 'return', etc.
@@ -5978,7 +5979,8 @@ ALTER TABLE audit.event_log
         'PERIOD_LOCK_OVERRIDE',
         'MFA_ENABLED', 'MFA_DISABLED',
         'MFA_STEP_UP', 'BREACH_ALERT',
-        'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED'
+        'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
+        'DNC_CHECK_RECORDED'
     ));
 
 -- ============================================================================
@@ -6552,7 +6554,8 @@ ALTER TABLE audit.event_log
         'PERIOD_LOCK_OVERRIDE',
         'MFA_ENABLED', 'MFA_DISABLED',
         'MFA_STEP_UP', 'BREACH_ALERT',
-        'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED'
+        'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
+        'DNC_CHECK_RECORDED'
     ));
 -- ============================================================================
 -- §P139  THE WEBAUTHN/PASSKEY SURFACE (v1.2.33 — audit 2's H-02's third
@@ -6747,7 +6750,8 @@ ALTER TABLE audit.event_log
         'PERIOD_LOCK_OVERRIDE',
         'MFA_ENABLED', 'MFA_DISABLED',
         'MFA_STEP_UP', 'BREACH_ALERT',
-        'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED'
+        'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
+        'DNC_CHECK_RECORDED'
     ));
 -- ============================================================================
 -- §P141  THE BREACH-ALERT FORCED-RESET ESCALATION (v1.2.34 — the P140
@@ -6954,9 +6958,58 @@ ALTER TABLE gst."return"
 COMMENT ON COLUMN gst."return".filing_declaration
     IS 'P151/H-02+M-02: the structured filing declaration — boxes as filed, computed_snapshot + snapshot_sha256, overrides[] ({box, computed, filed, reason, filer, at}), amendments[] ({reason, filer, at, previous_status}), filing_reference, filer, filed_at';
 
+
+-- v1.2.41 — the P152 DNC-check evidence rung (COLUMN-ONLY: the
+-- domain census UNCHANGED at 39 objects / 129 policies / 34
+-- covered tables). Audit 2's H-03: the DNC Registry check was an
+-- operator manual duty, not an enforced control —
+-- invoicing."contact".dnc_attestation (JSONB) makes the check a system
+-- record: {checked_at, source, ticket, checked_by}; the REGISTRY
+-- channels (SMS, PHONE — the DNC Registry covers Singapore
+-- telephone numbers; EMAIL is not registry-checkable and keeps the
+-- consent + unsubscribe regime) must carry it FRESHLY (30 days)
+-- before the marketing clearance clears. The write path is the
+-- can_manage_org-gated POST /invoicing/contacts/{id}/dnc-check/
+-- with a P96 audit row. NULL = no check recorded (the honest
+-- pre-rung state). The gates:
+-- tests/security/test_dnc_attestation_p152.py.
+ALTER TABLE invoicing."contact"
+    ADD COLUMN IF NOT EXISTS dnc_attestation JSONB;
+COMMENT ON COLUMN invoicing."contact".dnc_attestation
+    IS 'P152/H-03: the DNC-registry check evidence — {checked_at, source, ticket, checked_by}; required freshly (30d) by the marketing clearance for the registry channels (SMS/PHONE)';
+-- CONSTRAINT rider (the census UNCHANGED — the same 129 policies): the
+-- audit vocabulary gains the DNC_CHECK_RECORDED word (the P131
+-- PERIOD_LOCK_OVERRIDE precedent — the drop+re-add form).
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS chk_event_log_action;
+ALTER TABLE audit.event_log
+    ADD CONSTRAINT chk_event_log_action CHECK (action IN (
+        'CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'VOID',
+        'REVERSE', 'FILE', 'SEND', 'RECONCILE', 'LOGIN',
+        'LOGOUT', 'EXPORT', 'IMPORT', 'SETTINGS_CHANGE',
+        'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED',
+        'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE',
+        'PEPPOL_ACK',
+        'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED',
+        'PERIOD_LOCK_OVERRIDE',
+        'MFA_ENABLED', 'MFA_DISABLED',
+        'MFA_STEP_UP', 'BREACH_ALERT',
+        'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
+        'DNC_CHECK_RECORDED'
+    ));
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.41 (2026-12-09) — the P152 DNC-check evidence rung
+-- (COLUMN-ONLY, the census UNCHANGED at 39/129/34): audit 2's H-03 —
+-- invoicing."contact".dnc_attestation (JSONB): the operator's statutory
+-- DNC-registry check as a system record ({checked_at, source,
+-- ticket, checked_by}); the registry channels (SMS/PHONE) must carry
+-- it freshly (30 days) before marketing_clearance clears (the typed
+-- reasons gain dnc_check_missing / dnc_check_stale; EMAIL keeps the
+-- consent + unsubscribe regime — the registry does not cover email
+-- addresses). The gates: tests/security/test_dnc_attestation_p152.py.
 
 -- v1.2.40 (2026-12-09) — the P151 structured filing declaration
 -- rung (COLUMN-ONLY, the census UNCHANGED at 39/129/34): audit 2's

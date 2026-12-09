@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.84.0 (the P151 sprint — the structured filing declaration [audit 2's H-02 short-term + M-02] + the filing checklist UI; the consumer-visible delta is the P151 addendum)
+> **Version**: 3.85.0 (the P152 sprint — the DNC-check evidence [audit 2's H-03] + the preview↔server parity batch [M-05]; the consumer-visible delta is the P152 addendum)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4293,6 +4293,14 @@ same class the doctrine's own suite pins
 the GET/POST read-only pair, the GET-shaped write's DB refusal,
 the POST write-completes pin, the auxiliary branches, and the
 static four-call-site source gate).
+
+## P152 Addendum — the DNC-check evidence + the parity batch (H-03 + M-05)
+
+**The marketing clearance's new fields** (`GET /invoicing/contacts/{id}/marketing-clearance/?channel=`): `attestation_required` (true for the REGISTRY channels — SMS, PHONE; false for EMAIL: the DNC Registry does not cover email addresses) and `dnc_attestation` (the evidence block when one exists: `{source, ticket, checked_at, age_days}`). A SMS/PHONE clearance now refuses with the typed reason `dnc_check_missing` (no record) or `dnc_check_stale` (older than 30 days) — the statutory check is a system control, not an operator's unverified duty.
+
+**The record path** (CLI): `POST /invoicing/contacts/{id}/dnc-check/` with `{"source": "DNC_REGISTRY", "ticket": "<the operator's ticket>"}` (can_manage_org-gated, ratelimited) — writes the attestation + the `DNC_CHECK_RECORDED` audit row; the clearance's next probe clears (a fresh consent permitting).
+
+**The parity batch (the shared contract):** `docs/parity_fixtures/gst_parity_p152.json` — 11 fixture rows (the half-up probe, the BCRS deposit, the historical 8% rate, the fractional-quantity boundary, …) whose expected figures derive from the server's engine; the web preview batch (`gst-parity.p152.test.ts`) and the server batch (`test_gst_parity_p152.py`) read the SAME file — the preview the user approves is the persisted tax invoice, to the cent, by gate and not by discipline.
 
 ## P151 Addendum — the structured filing declaration (H-02 + M-02)
 

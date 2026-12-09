@@ -1,0 +1,213 @@
+"""P152 / Leg A — the DNC-check evidence (audit 2's H-03): the
+operator's statutory DNC-registry check made a system control.
+
+The problem (confirmed at source at ``71532b7d``): the DNC Registry
+check is an operator manual duty — ``marketing_clearance``'s
+two-source gate (a live MARKETING consent + the do-not-contact flag
+unset) can pass while the statutory check was never done, exposing
+the organisation to unsolicited-marketing liability under PDPA s.43.
+
+The fix (the audit's own shape, rung v1.2.41 COLUMN-ONLY):
+``core.contact.dnc_attestation`` (JSONB) — the evidence record
+(``{checked_at, source, ticket, checked_by}``) that the REGISTRY
+channels (SMS, PHONE — the DNC Registry covers Singapore telephone
+numbers; email is not registry-checkable and keeps the consent +
+unsubscribe regime) must carry FRESHLY (within 30 days) before the
+clearance clears. The typed reasons gain ``dnc_check_missing`` /
+``dnc_check_stale``; the write path is the can_manage_org-gated
+``POST /invoicing/contacts/{id}/dnc-check/`` with a P96 audit row —
+the compliance-mandated mutation is audited.
+"""
+
+import json
+import uuid
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pytest
+from django.utils import timezone
+
+from apps.core.models import (
+    AppUser,
+    AuditEventLog,
+    ConsentRecord,
+    Contact,
+    Organisation,
+    Role,
+    UserOrganisation,
+)
+from apps.core.services.pdpa_service import ConsentService
+
+pytestmark = pytest.mark.django_db
+
+
+def _book(channels: tuple[str, ...] = ("SMS", "EMAIL")):
+    """An org + an owner (can_manage_org) + a contact with live
+    MARKETING consents for the channels — the consent gate passes, so
+    the attestation gate is the only variable under test."""
+    org = Organisation.objects.create(
+        name=f"DNC Org {uuid.uuid4().hex[:6]}",
+        entity_type="PRIVATE_LIMITED",
+        base_currency="SGD",
+    )
+    user = AppUser.objects.create(
+        id=uuid.uuid4(),
+        email=f"owner_{uuid.uuid4().hex[:8]}@example.com",
+        full_name="DNC Owner",
+        is_active=True,
+    )
+    user.set_password("testpassword123")
+    user.save()
+    role = Role.objects.create(org=org, name="Owner", can_manage_org=True)
+    UserOrganisation.objects.create(
+        user=user, org=org, role=role, is_default=True,
+        invited_at=datetime.now(), accepted_at=datetime.now(),
+    )
+    contact = Contact.objects.create(
+        org=org,
+        contact_type="CUSTOMER",
+        name="DNC Contact",
+        email="dnc.contact@example.com",
+        phone="+6591234567",
+    )
+    for channel in channels:
+        ConsentRecord.objects.create(
+            org=org,
+            contact=contact,
+            purpose="MARKETING",
+            channel=channel,
+            granted_at=timezone.now() - timedelta(days=1),
+        )
+    return user, org, contact
+
+
+class TestTheClearanceGateP152:
+    def test_a_registry_channel_without_an_attestation_is_refused(self):
+        """THE fix: the SMS clearance no longer passes on the consent
+        gate alone — the registry check's evidence is required."""
+        _, org, contact = _book()
+        result = ConsentService.marketing_clearance(org.id, contact.id, "SMS")
+        assert result["attestation_required"] is True
+        assert result["cleared"] is False
+        assert "dnc_check_missing" in result["reasons"]
+
+    def test_a_fresh_attestation_clears_the_registry_channel(self):
+        user, org, contact = _book()
+        ConsentService.record_dnc_check(
+            org_id=org.id,
+            contact_id=contact.id,
+            source="DNC_REGISTRY",
+            ticket="IRAS-2026-0042",
+            checked_by_id=user.id,
+        )
+        result = ConsentService.marketing_clearance(org.id, contact.id, "SMS")
+        assert result["cleared"] is True
+        assert result["reasons"] == []
+        # the evidence block: the receipt the operator can show
+        att = result["dnc_attestation"]
+        assert att["source"] == "DNC_REGISTRY"
+        assert att["ticket"] == "IRAS-2026-0042"
+        assert att["age_days"] == 0
+
+    def test_a_stale_attestation_is_refused(self):
+        """The 30-day freshness window — the registry check is a
+        campaign-time control, not a one-off."""
+        user, org, contact = _book()
+        ConsentService.record_dnc_check(
+            org_id=org.id,
+            contact_id=contact.id,
+            source="DNC_REGISTRY",
+            ticket="IRAS-2026-0042",
+            checked_by_id=user.id,
+        )
+        # age the attestation past the window (refresh first — the
+        # service wrote the DB, not this in-memory object)
+        contact.refresh_from_db()
+        stale = json.loads(json.dumps(contact.dnc_attestation))
+        stale["checked_at"] = (
+            timezone.now() - timedelta(days=31)
+        ).isoformat()
+        Contact.objects.filter(pk=contact.pk).update(dnc_attestation=stale)
+        result = ConsentService.marketing_clearance(org.id, contact.id, "SMS")
+        assert result["cleared"] is False
+        assert "dnc_check_stale" in result["reasons"]
+        assert result["dnc_attestation"]["age_days"] >= 31
+
+    def test_email_never_requires_an_attestation(self):
+        """The statutory-honest shape: the DNC Registry does not cover
+        email addresses — the consent + unsubscribe regime governs it;
+        the two-source gate stands alone for EMAIL."""
+        _, org, contact = _book()
+        result = ConsentService.marketing_clearance(org.id, contact.id, "EMAIL")
+        assert result["attestation_required"] is False
+        assert result["cleared"] is True  # the live consent + no flag
+
+    def test_the_do_not_contact_flag_still_refuses_everything(self):
+        user, org, contact = _book()
+        ConsentService.record_dnc_check(
+            org_id=org.id, contact_id=contact.id,
+            source="DNC_REGISTRY", ticket="T1", checked_by_id=user.id,
+        )
+        Contact.objects.filter(pk=contact.pk).update(do_not_contact=True)
+        result = ConsentService.marketing_clearance(org.id, contact.id, "SMS")
+        assert result["cleared"] is False
+        assert "do_not_contact" in result["reasons"]
+
+
+class TestTheWritePathP152:
+    def test_record_dnc_check_writes_the_evidence_and_the_audit_row(self):
+        """The compliance mutation is audited — the P96/P132 doctrine."""
+        user, org, contact = _book()
+        before = AuditEventLog.objects.filter(action="DNC_CHECK_RECORDED").count()
+        ConsentService.record_dnc_check(
+            org_id=org.id,
+            contact_id=contact.id,
+            source="DNC_REGISTRY",
+            ticket="IRAS-2026-0042",
+            checked_by_id=user.id,
+        )
+        contact.refresh_from_db()
+        att = contact.dnc_attestation
+        assert att["source"] == "DNC_REGISTRY"
+        assert att["ticket"] == "IRAS-2026-0042"
+        assert att["checked_by"] == str(user.id)
+        assert att["checked_at"]
+        # the audit row (the DNC_CHECK_RECORDED action — the contact
+        # row's own UPDATE trail rides the DB-level trigger, separate
+        # and legitimate, per the P102 pattern)
+        assert AuditEventLog.objects.filter(action="DNC_CHECK_RECORDED").count() == before + 1
+        row = (
+            AuditEventLog.objects.filter(action="DNC_CHECK_RECORDED")
+            .order_by("-created_at")
+            .first()
+        )
+        assert row is not None
+        assert row.new_data["ticket"] == "IRAS-2026-0042"
+
+    def test_the_source_and_ticket_are_required(self):
+        """An empty attestation is worse than none — the evidence must
+        name its source and carry the operator's ticket."""
+        user, org, contact = _book()
+        from common.exceptions import ValidationError
+
+        with pytest.raises(ValidationError):
+            ConsentService.record_dnc_check(
+                org_id=org.id, contact_id=contact.id,
+                source="", ticket="T1", checked_by_id=user.id,
+            )
+        with pytest.raises(ValidationError):
+            ConsentService.record_dnc_check(
+                org_id=org.id, contact_id=contact.id,
+                source="DNC_REGISTRY", ticket="", checked_by_id=user.id,
+            )
+
+
+class TestTheRungSourceGatesP152:
+    def test_the_schema_rung_carries_the_column(self):
+        sql = Path("database_schema.sql").read_text(encoding="utf-8")
+        assert "dnc_attestation" in sql, "the v1.2.41 column"
+        assert "Version:    1.2.41" in sql, "the header bump"
+
+    def test_the_model_carries_the_field(self):
+        model = Path("apps/core/models/contact.py").read_text(encoding="utf-8")
+        assert "dnc_attestation" in model, "the model field"

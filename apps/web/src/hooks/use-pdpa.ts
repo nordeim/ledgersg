@@ -50,6 +50,56 @@ export interface SubjectAccessReport {
   };
 }
 
+/** P152/H-03: the marketing clearance probe — the registry channel's
+ * evidence state (the DNC-check attestation the SMS/PHONE clearance
+ * requires; EMAIL is not registry-checkable). */
+export interface MarketingClearanceResponse {
+  contact_id: string;
+  channel: string;
+  cleared: boolean;
+  reasons: string[];
+  consent_granted: boolean;
+  do_not_contact: boolean;
+  attestation_required: boolean;
+  dnc_attestation: {
+    source: string;
+    ticket: string;
+    checked_at: string;
+    age_days: number;
+  } | null;
+}
+
+/** The marketing clearance probe for one channel. */
+export function useMarketingClearance(orgId: string, contactId: string, channel: string) {
+  return useQuery({
+    queryKey: ["pdpa", "clearance", orgId, contactId, channel],
+    queryFn: () =>
+      api.get<MarketingClearanceResponse>(
+        endpoints.contacts(orgId).marketingClearance(contactId, channel)
+      ),
+    enabled: Boolean(orgId && contactId),
+  });
+}
+
+/** P152/H-03: record the operator's statutory DNC-registry check —
+ * the evidence (source + ticket) the registry channels' clearance
+ * requires (can_manage_org-gated server-side). */
+export function useRecordDncCheck(orgId: string, contactId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { source: string; ticket: string }) =>
+      api.post<Record<string, string>>(
+        endpoints.contacts(orgId).dncCheck(contactId),
+        payload
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["pdpa", "clearance", orgId, contactId],
+      });
+    },
+  });
+}
+
 /** The consent history for a contact (live first, then closed). */
 export function useConsents(orgId: string, contactId: string) {
   return useQuery({

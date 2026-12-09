@@ -13,6 +13,9 @@ apps/core/services/pdpa_service.py):
 - ``GET  /api/v1/{org}/invoicing/contacts/{id}/marketing-clearance/?channel=``
   — the DNC clearance seam (any org member): cleared only with a live
   consent for the channel AND the contact's do_not_contact flag unset.
+- ``POST /api/v1/{org}/invoicing/contacts/{id}/dnc-check/`` — record
+  the operator's statutory DNC-registry check (can_manage_org-gated;
+  the evidence the SMS/PHONE clearance requires).
 - ``POST /api/v1/{org}/invoicing/contacts/{id}/erase/`` — the
   retention-floor-aware erasure (can_manage_org-gated, ratelimited).
 - ``POST /api/v1/{org}/pdpa/subject-access/`` — the subject-access
@@ -39,6 +42,7 @@ from apps.core.serializers.pdpa import (
     ConsentGrantSerializer,
     ConsentRecordSerializer,
     ConsentWithdrawSerializer,
+    DNCCheckSerializer,
     MarketingClearanceSerializer,
     SubjectAccessSerializer,
 )
@@ -162,6 +166,35 @@ class ContactMarketingClearanceView(APIView):
             UUID(str(org_id)), UUID(str(contact_id)), channel.upper()
         )
         return Response(MarketingClearanceSerializer(report).data)
+
+
+class ContactDNCCheckView(APIView):
+    """P152/H-03: POST — record the operator's statutory DNC-registry
+    check (the evidence the SMS/PHONE clearance requires;
+    can_manage_org-gated, ratelimited like the consent grant)."""
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember]
+
+    @wrap_response
+    def post(self, request, org_id: str, contact_id: str) -> Response:
+        from uuid import UUID
+
+        _enforce_ip_ratelimit(
+            request, ContactDNCCheckView.post, "pdpa_dnc", "config.ratelimits.pdpa_erase_ip"
+        )
+        require_permission(request, "can_manage_org")
+
+        serializer = DNCCheckSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        attestation = ConsentService.record_dnc_check(
+            org_id=UUID(str(org_id)),
+            contact_id=UUID(str(contact_id)),
+            source=serializer.validated_data["source"],
+            ticket=serializer.validated_data["ticket"],
+            checked_by_id=request.user.id,
+        )
+        return Response(attestation, status=status.HTTP_201_CREATED)
 
 
 class ContactEraseView(APIView):

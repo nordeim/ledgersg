@@ -546,6 +546,8 @@ export const endpoints = {
     marketingClearance: (id: string, channel: string) =>
       `/api/v1/${orgId}/invoicing/contacts/${id}/marketing-clearance/?channel=${channel}`,
     erase: (id: string) => `/api/v1/${orgId}/invoicing/contacts/${id}/erase/`,
+    // P152/H-03: the DNC-registry check evidence write
+    dncCheck: (id: string) => `/api/v1/${orgId}/invoicing/contacts/${id}/dnc-check/`,
   }),
 
   // P102/M-03: the subject-access export (org-scoped, POST never GET)

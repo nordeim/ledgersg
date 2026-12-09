@@ -1,0 +1,233 @@
+[
+  {
+    "name": "the simple standard-rated line",
+    "quantity": "1",
+    "unit_price": "100.00",
+    "discount_pct": "0",
+    "tax_code": "SR",
+    "is_bcrs_deposit": false,
+    "rate_override": null,
+    "rate": "0.09",
+    "derived": {
+      "gross": "100.0000",
+      "discount_amount": "0.0000",
+      "line_base_2dp": "100.00"
+    },
+    "expected": {
+      "line_subtotal": "100.0000",
+      "gst_amount": "9.0000",
+      "line_total": "109.0000",
+      "is_bcrs_exempt": false
+    }
+  },
+  {
+    "name": "the fractional-quantity 4dp-gross boundary",
+    "quantity": "2.5",
+    "unit_price": "33.335",
+    "discount_pct": "0",
+    "tax_code": "SR",
+    "is_bcrs_deposit": false,
+    "rate_override": null,
+    "rate": "0.09",
+    "derived": {
+      "gross": "83.3375",
+      "discount_amount": "0.0000",
+      "line_base_2dp": "83.34"
+    },
+    "expected": {
+      "line_subtotal": "83.3400",
+      "gst_amount": "7.5000",
+      "line_total": "90.8400",
+      "is_bcrs_exempt": false
+    }
+  },
+  {
+    "name": "the 10%-discount boundary (the discount at 4dp)",
+    "quantity": "7",
+    "unit_price": "88.89",
+    "discount_pct": "10",
+    "tax_code": "SR",
+    "is_bcrs_deposit": false,
+    "rate_override": null,
+    "rate": "0.09",
+    "derived": {
+      "gross": "622.2300",
+      "discount_amount": "62.2230",
+      "line_base_2dp": "560.01"
+    },
+    "expected": {
+      "line_subtotal": "560.0100",
+      "gst_amount": "50.4000",
+      "line_total": "610.4100",
+      "is_bcrs_exempt": false
+    }
+  },
+  {
+    "name": "THE half-up probe (gst lands exactly on .xx5)",
+    "quantity": "1",
+    "unit_price": "27.50",
+    "discount_pct": "0",
+    "tax_code": "SR",
+    "is_bcrs_deposit": false,
+    "rate_override": null,
+    "rate": "0.09",
+    "derived": {
+      "gross": "27.5000",
+      "discount_amount": "0.0000",
+      "line_base_2dp": "27.50"
+    },
+    "expected": {
+      "line_subtotal": "27.5000",
+      "gst_amount": "2.4800",
+      "line_total": "29.9800",
+      "is_bcrs_exempt": false
+    }
+  },
+  {
+    "name": "a multi-unit line",
+    "quantity": "3",
+    "unit_price": "12.00",
+    "discount_pct": "0",
+    "tax_code": "SR",
+    "is_bcrs_deposit": false,
+    "rate_override": null,
+    "rate": "0.09",
+    "derived": {
+      "gross": "36.0000",
+      "discount_amount": "0.0000",
+      "line_base_2dp": "36.00"
+    },
+    "expected": {
+      "line_subtotal": "36.0000",
+      "gst_amount": "3.2400",
+      "line_total": "39.2400",
+      "is_bcrs_exempt": false
+    }
+  },
+  {
+    "name": "the tiny-amount boundary",
+    "quantity": "1",
+    "unit_price": "0.10",
+    "discount_pct": "0",
+    "tax_code": "SR",
+    "is_bcrs_deposit": false,
+    "rate_override": null,
+    "rate": "0.09",
+    "derived": {
+      "gross": "0.1000",
+      "discount_amount": "0.0000",
+      "line_base_2dp": "0.10"
+    },
+    "expected": {
+      "line_subtotal": "0.1000",
+      "gst_amount": "0.0100",
+      "line_total": "0.1100",
+      "is_bcrs_exempt": false
+    }
+  },
+  {
+    "name": "the BCRS deposit (GST-exempt)",
+    "quantity": "4",
+    "unit_price": "25.00",
+    "discount_pct": "0",
+    "tax_code": "SR",
+    "is_bcrs_deposit": true,
+    "rate_override": null,
+    "rate": "0.09",
+    "derived": {
+      "gross": "100.0000",
+      "discount_amount": "0.0000",
+      "line_base_2dp": "100.00"
+    },
+    "expected": {
+      "line_subtotal": "100.0000",
+      "gst_amount": "0.0000",
+      "line_total": "100.0000",
+      "is_bcrs_exempt": true
+    }
+  },
+  {
+    "name": "the zero-rated export",
+    "quantity": "2",
+    "unit_price": "500.00",
+    "discount_pct": "0",
+    "tax_code": "ZR",
+    "is_bcrs_deposit": false,
+    "rate_override": null,
+    "rate": "0",
+    "derived": {
+      "gross": "1000.0000",
+      "discount_amount": "0.0000",
+      "line_base_2dp": "1000.00"
+    },
+    "expected": {
+      "line_subtotal": "1000.0000",
+      "gst_amount": "0.0000",
+      "line_total": "1000.0000",
+      "is_bcrs_exempt": false
+    }
+  },
+  {
+    "name": "the exempt supply",
+    "quantity": "1",
+    "unit_price": "80.00",
+    "discount_pct": "0",
+    "tax_code": "ES",
+    "is_bcrs_deposit": false,
+    "rate_override": null,
+    "rate": "0",
+    "derived": {
+      "gross": "80.0000",
+      "discount_amount": "0.0000",
+      "line_base_2dp": "80.00"
+    },
+    "expected": {
+      "line_subtotal": "80.0000",
+      "gst_amount": "0.0000",
+      "line_total": "80.0000",
+      "is_bcrs_exempt": false
+    }
+  },
+  {
+    "name": "the taxable purchase",
+    "quantity": "1",
+    "unit_price": "450.00",
+    "discount_pct": "0",
+    "tax_code": "TX",
+    "is_bcrs_deposit": false,
+    "rate_override": null,
+    "rate": "0.09",
+    "derived": {
+      "gross": "450.0000",
+      "discount_amount": "0.0000",
+      "line_base_2dp": "450.00"
+    },
+    "expected": {
+      "line_subtotal": "450.0000",
+      "gst_amount": "40.5000",
+      "line_total": "490.5000",
+      "is_bcrs_exempt": false
+    }
+  },
+  {
+    "name": "the historical-rate override (the 2023 8%)",
+    "quantity": "1",
+    "unit_price": "1000.00",
+    "discount_pct": "0",
+    "tax_code": "SR",
+    "is_bcrs_deposit": false,
+    "rate_override": "0.08",
+    "rate": "0.08",
+    "derived": {
+      "gross": "1000.0000",
+      "discount_amount": "0.0000",
+      "line_base_2dp": "1000.00"
+    },
+    "expected": {
+      "line_subtotal": "1000.0000",
+      "gst_amount": "80.0000",
+      "line_total": "1080.0000",
+      "is_bcrs_exempt": false
+    }
+  }
+]

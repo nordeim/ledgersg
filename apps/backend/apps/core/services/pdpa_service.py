@@ -70,6 +70,14 @@ ERASE_PII_FIELDS = (
 _PURPOSES = {"MARKETING"}
 _CHANNELS = {"EMAIL", "SMS", "PHONE"}
 
+# P152/H-03: the DNC Registry covers Singapore telephone numbers —
+# the REGISTRY channels require the attestation evidence; EMAIL is
+# not registry-checkable (the consent + unsubscribe regime governs
+# it). The freshness window: the registry check is a campaign-time
+# control, not a one-off.
+_DNC_REGISTRY_CHANNELS = frozenset({"SMS", "PHONE"})
+_DNC_ATTESTATION_MAX_AGE_DAYS = 30
+
 # P103/M-07b: the export's tamper-evidence anchor — the canonical JSON of
 # the subjects list, digested with SHA-256. The digest rides the response
 # (the receiver can re-derive it) and the DATA_EXPORT audit row (the
@@ -212,6 +220,27 @@ class ConsentService:
             reasons.append("consent_missing")
         if contact.do_not_contact:
             reasons.append("do_not_contact")
+        # P152/H-03: the registry channels require the DNC-check
+        # evidence — the operator's statutory registry check made a
+        # system control (the typed reasons name the gap; the evidence
+        # block carries the receipt).
+        attestation_required = channel in _DNC_REGISTRY_CHANNELS
+        attestation_report: dict | None = None
+        if attestation_required:
+            attestation = getattr(contact, "dnc_attestation", None)
+            if attestation is None or not attestation.get("checked_at"):
+                reasons.append("dnc_check_missing")
+            else:
+                checked_at = _parse_iso(attestation["checked_at"])
+                age_days = (timezone.now() - checked_at).days if checked_at else None
+                attestation_report = {
+                    "source": attestation.get("source"),
+                    "ticket": attestation.get("ticket"),
+                    "checked_at": attestation["checked_at"],
+                    "age_days": age_days,
+                }
+                if age_days is None or age_days > _DNC_ATTESTATION_MAX_AGE_DAYS:
+                    reasons.append("dnc_check_stale")
         return {
             "contact_id": str(contact.id),
             "channel": channel,
@@ -219,7 +248,60 @@ class ConsentService:
             "reasons": reasons,
             "consent_granted": live,
             "do_not_contact": contact.do_not_contact,
+            "attestation_required": attestation_required,
+            "dnc_attestation": attestation_report,
         }
+
+
+    @staticmethod
+    def record_dnc_check(
+        *,
+        org_id: UUID,
+        contact_id: UUID,
+        source: str,
+        ticket: str,
+        checked_by_id: UUID,
+    ) -> dict:
+        """P152/H-03: record the operator's statutory DNC-registry
+        check — the evidence the REGISTRY channels' clearance requires
+        ({checked_at, source, ticket, checked_by} on the contact row).
+        The compliance-mandated mutation is audited (the P96/P132
+        doctrine: a failed emission rolls the write back)."""
+        source = (source or "").strip()
+        ticket = (ticket or "").strip()
+        if len(source) < 3:
+            raise ValidationError(
+                "The DNC check must name its source (>= 3 chars — e.g. "
+                "DNC_REGISTRY or MANUAL_REVIEW)."
+            )
+        if len(ticket) < 1:
+            raise ValidationError(
+                "The DNC check must carry the operator's ticket/reference."
+            )
+        contact = ConsentService.get_contact(org_id, contact_id)
+        now = timezone.now()
+        attestation = {
+            "checked_at": now.isoformat(),
+            "source": source,
+            "ticket": ticket,
+            "checked_by": str(checked_by_id),
+        }
+        with transaction.atomic():
+            Contact.objects.filter(pk=contact.pk).update(dnc_attestation=attestation)
+            _emit_pdpa_audit(
+                user_id=checked_by_id,
+                action="DNC_CHECK_RECORDED",
+                entity_schema="invoicing",
+                entity_table="contact",
+                entity_id=contact.id,
+                old_data=None,
+                new_data={
+                    "source": source,
+                    "ticket": ticket,
+                    "checked_at": attestation["checked_at"],
+                },
+            )
+        return attestation
 
 
 class SubjectAccessService:
@@ -628,6 +710,18 @@ def _consent_row(record: ConsentRecord) -> dict:
         "superseded_at": str(record.superseded_at) if record.superseded_at else None,
         "is_live": record.is_live,
     }
+
+
+def _parse_iso(value: str):
+    """P152: the attestation's checked_at is stored as ISO text — the
+    JSONB value has no timestamp type; parse defensively (None on a
+    malformed value → the stale gate refuses)."""
+    from datetime import datetime
+
+    try:
+        return datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
 
 
 def _emit_pdpa_audit(

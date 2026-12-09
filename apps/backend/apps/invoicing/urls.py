@@ -11,6 +11,7 @@ from django.urls import path
 from apps.core.views.pdpa import (
     ContactConsentListCreateView,
     ContactConsentWithdrawView,
+    ContactDNCCheckView,
     ContactEraseView,
     ContactMarketingClearanceView,
 )
@@ -58,6 +59,12 @@ urlpatterns = [
         "contacts/<uuid:contact_id>/marketing-clearance/",
         ContactMarketingClearanceView.as_view(),
         name="contact-marketing-clearance",
+    ),
+    # P152/H-03: the DNC-check evidence write
+    path(
+        "contacts/<uuid:contact_id>/dnc-check/",
+        ContactDNCCheckView.as_view(),
+        name="contact-dnc-check",
     ),
     path(
         "contacts/<uuid:contact_id>/erase/",
