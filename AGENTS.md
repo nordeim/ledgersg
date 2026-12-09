@@ -905,6 +905,19 @@ npm install
 npm run dev
 ```
 
+**The contained backend alternative (P154 — the Docker route)**: no local
+PostgreSQL/Redis/venv needed — `cd apps/backend && ./backend_api_service_docker.sh`
+(orchestrator v2.10.0) boots db + redis + api + celery + beat with both dev
+databases and the fail-closed census (39 domain objects / 129 RLS policies —
+no schema rung in P154, the pair unchanged). The agent path:
+`onboard` (up + seed + smoke + health --json in ONE call), `reset` (the
+canonical-book restore — the compactor executes INSIDE the api container via
+the read-only `/repo-scripts` mount), `test` (the whole backend suite in a
+throw-away container), `db [name]` (psql exec), `query 'SELECT 1'` (the
+TTY-agnostic probe), `update` (the ff-only upgrade). The frontend apps/web
+is deliberately excluded (run it natively per docs/DEPLOYMENT.md §9). See
+README.md §Deployment and docs/DEPLOYMENT.md §the Docker route.
+
 ### 2. Testing (The "Meticulous" Way)
 Backend tests **MUST** use the following command to avoid migration errors:
 

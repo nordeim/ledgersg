@@ -408,6 +408,20 @@ def change_member_role(
                 code="privileged_mfa_required",
             )
 
+    # P154 (audit 2's M-03, the second half): the GST-filing role grant
+    # is gated on the TARGET's verified email — the statutory filing
+    # surface must not rest on an unverified identifier (the claim
+    # gate's own doctrine, applied at the grant seam). Non-filing
+    # grants are untouched: only can_file_gst carries the statutory
+    # filing duty (the scope pin — the Accountant tier stays open).
+    if role.can_file_gst and membership.user.email_verified_at is None:
+        raise ValidationError(
+            "The member must verify their email address before being "
+            "granted the filing-capable "
+            f"'{role.name}' role (they can request the verification link "
+            "via POST /auth/verify-email/).",
+            code="email_not_verified",
+        )
 
     old_role_name = membership.role.name if membership.role else None
     membership.role = role

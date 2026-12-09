@@ -63,6 +63,11 @@ def _member_and_membership(org, role: Role, email: str):
         full_name=f"User {email}",
         is_active=True,
         mfa_enrolment_deadline=dj_tz.now() + timedelta(days=14),
+        # P154 (audit 2's M-03): the verified stamp — this file grants
+        # filing-capable roles at the role-grant seam; the hierarchy
+        # doctrine under test is not the verification one (the dedicated
+        # P154 suite owns that doctrine)
+        email_verified_at=datetime.now(),
     )
     membership = UserOrganisation.objects.create(
         user=user,

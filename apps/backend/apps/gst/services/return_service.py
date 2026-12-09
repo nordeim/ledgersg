@@ -108,6 +108,19 @@ def _declaration_value(box_value) -> str:
 FILEABLE_STATUSES = frozenset({"COMPUTED", "REVIEWED"})
 
 
+def _org_can_file_count(org_id: UUID) -> int:
+    """P154 (audit 1's M-07): the org's accepted members whose role
+    carries ``can_file_gst`` — the segregation gate's census (the
+    P150 ``_holds_privileged_role`` query shape, org-scoped)."""
+    from apps.core.models import UserOrganisation
+
+    return UserOrganisation.objects.filter(
+        org_id=org_id,
+        accepted_at__isnull=False,
+        role__can_file_gst=True,
+    ).count()
+
+
 class GSTReturnService:
     """Service class for GST return operations."""
 
@@ -560,6 +573,31 @@ class GSTReturnService:
                     "compute the return first (POST /gst/returns/{id}/generate/ "
                     "transitions it to COMPUTED; a never-computed return cannot "
                     "be filed)."
+                )
+
+            # P154 (audit 1's M-07): the segregation-of-duties gate —
+            # the reviewer and the filer must be different people when
+            # the org has a second accepted filing-capable member: the
+            # control the audit trail advertises (a human review before
+            # filer-written figures) cannot be self-approved. The
+            # single-filer org exception is EXPLICIT: a one-person org
+            # cannot conjure a second filer — the filing proceeds
+            # (the documented exception, this code + the API guide row).
+            # The gate fires only on the REVIEWED path — a COMPUTED
+            # return carries no reviewer stamps (the P108 override gate
+            # owns the filer-written-figures class).
+            if (
+                gst_return.reviewed_by_id is not None
+                and gst_return.reviewed_by_id == filed_by_id
+                and _org_can_file_count(org_id) >= 2
+            ):
+                raise ValidationError(
+                    "The reviewer and the filer must be different people "
+                    "(segregation of duties): this return was reviewed by the "
+                    "filing member, and the organisation has other "
+                    "filing-capable members. Have a different member with "
+                    "filing rights file this return, or have them review it.",
+                    code="reviewer_filer_same",
                 )
 
             # P145 (audit 1's H-02, gate 2): an OPEN period cannot be

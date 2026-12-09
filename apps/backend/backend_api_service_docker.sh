@@ -9,14 +9,16 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.9.0 (P145 — the agent-onboarding completion: the
-#           `onboard` subcommand [up → seed → smoke → health --json in
-#           ONE call — the seamless AI-agent path onto a fresh cloud
-#           host] + the worker pair's compose healthchecks [a
-#           crash-looping celery/beat now surfaces UNHEALTHY in the
-#           health check's --json contract instead of merely
-#           "running"]). 2.8.0 was the P128 colour-code repair (all
-#           six log colours restored verbatim).
+# Version : 2.10.0 (P154 — the agent-reset: the `reset` subcommand
+#           executes the canonical compactor INSIDE the api container
+#           [docker exec → /repo-scripts/compact_demo_substrate.py —
+#           the post-experiment restore of the demo book to the
+#           canonical 12-document substrate; the compose mounts the
+#           repo-root scripts/ read-only at /repo-scripts]. 2.9.0 was
+#           the P145 agent-onboarding completion (the `onboard`
+#           subcommand + the worker pair's healthchecks). 2.8.0 was
+#           the P128 colour-code repair (all six log colours restored
+#           verbatim).
 #           P119 was the cloud-ergonomics batch: the API/DB
 #           container-name constants DEFINED [the shell/version entries
 #           referenced them undefined — an "unbound variable" death
@@ -294,6 +296,31 @@ stack_seed() {
     log_info "verify with: $SCRIPT_NAME smoke"
 }
 
+# P154: the agent's post-experiment RESTORE — the canonical compactor
+# executed INSIDE the api container. An agent that drove experiments
+# through the published API (documents, payments, returns) returns the
+# demo book to the canonical 12-document substrate without a host venv:
+# the compose mounts the repo-root scripts/ read-only at /repo-scripts,
+# and the exec runs the compactor with the development settings module
+# against the container's own DB connection. Idempotent (the compactor's
+# own contract) and SAFE on the FILED class — statutory rows are never
+# touched (the compactor's fodder doctrine + the §11e triggers).
+stack_reset() {
+    require_daemon
+    log_header "RESETTING THE CANONICAL DEMO BOOK (the compactor, contained)"
+    local compactor="/repo-scripts/compact_demo_substrate.py"
+    if ! docker exec "$API_CONTAINER" test -f "$compactor"; then
+        log_error "the compactor is not mounted at $compactor — the stack must be"
+        log_error "rebuilt with the P154 compose (../scripts:/repo-scripts:ro): $SCRIPT_NAME down && $SCRIPT_NAME up"
+        exit 1
+    fi
+    docker exec \
+        -e DJANGO_SETTINGS_MODULE=config.settings.development \
+        "$API_CONTAINER" python "$compactor"
+    log_success "the demo book is canonical again — verify the login roundtrip:"
+    run_smoke
+}
+
 stack_manage() {
     require_daemon
     local args=("$@")
@@ -464,7 +491,7 @@ stack_update() {
 
 show_help() {
     cat << EOF
-LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.9.0
+LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.10.0
 
 USAGE:
     $SCRIPT_NAME [COMMAND]
@@ -547,6 +574,7 @@ EXAMPLES (the AI-agent path):
     $SCRIPT_NAME up
     $SCRIPT_NAME seed
     $SCRIPT_NAME health && $SCRIPT_NAME smoke
+    $SCRIPT_NAME reset                      # P154: the canonical-book restore (the compactor, contained)
     $SCRIPT_NAME logs api 100
     $SCRIPT_NAME db test_ledgersg_dev        # inspect the suite's database
     $SCRIPT_NAME test                        # the whole backend gate, contained (P104)
@@ -597,6 +625,7 @@ case "${1:-}" in
     db)      shift; stack_db "${1:-}" ;;
     query)   shift; stack_query "$@" ;;
     seed)    stack_seed ;;
+    reset)   stack_reset ;;
     manage)  shift; stack_manage "$@" ;;
     version) stack_version ;;
     restart) stack_restart ;;

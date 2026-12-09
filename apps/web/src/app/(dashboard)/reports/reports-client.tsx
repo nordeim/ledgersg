@@ -181,6 +181,13 @@ export function ReportsClient() {
     "totp" | "webauthn"
   >("totp");
   const [filingStepUpReturnId, setFilingStepUpReturnId] = React.useState<string | null>(null);
+  // P154 (audit 1's M-07): the segregation refusal's in-dialog
+  // disclosure — the typed reviewer_filer_same refusal renders the
+  // actionable copy (the step-up branch's own pattern) instead of the
+  // generic toast.
+  const [filingSegregationError, setFilingSegregationError] = React.useState(
+    false
+  );
 
   // P137 (the second leg): the verified retry — the window is open, the
   // same filing mutation re-fires unchanged.
@@ -770,6 +777,17 @@ export function ReportsClient() {
                       placeholder="e.g. the myTax submission reference"
                     />
                     <DialogFooter>
+                      {filingSegregationError && (
+                        <p
+                          role="alert"
+                          className="text-sm text-alert text-left"
+                          data-testid="segregation-refusal"
+                        >
+                          Segregation of duties: this return was reviewed by
+                          the filing member — another member with filing
+                          rights must file it (or review it themselves).
+                        </p>
+                      )}
                       <Button
                         variant="outline"
                         onClick={() => setFilingConfirm(null)}
@@ -779,6 +797,7 @@ export function ReportsClient() {
                       <Button
                         onClick={() => {
                           if (!filingConfirm) return;
+                          setFilingSegregationError(false);
                           fileReturn.mutate(
                             {
                               returnId: filingConfirm.id,
@@ -798,6 +817,15 @@ export function ReportsClient() {
                                       ? "webauthn"
                                       : "totp"
                                   );
+                                } else if (
+                                  error instanceof ApiError &&
+                                  error.code === "reviewer_filer_same"
+                                ) {
+                                  // P154 (audit 1's M-07): the segregation
+                                  // refusal stays IN the dialog with the
+                                  // actionable copy — the dialog only
+                                  // closes on success or cancel.
+                                  setFilingSegregationError(true);
                                 }
                               },
                             }

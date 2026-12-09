@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.86.0 (the P153 sprint — the F7 assistance view [audit 2's M-04] + the breach-corpus gauge [M-06])
+> **Version**: 3.87.0 (the P154 sprint — the email-verification claim gate [audit 2's M-03] + the reviewer≠filer segregation gate [audit 1's M-07])
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -628,7 +628,7 @@ creates a single-use, email-delivered invitation instead.
 | `POST /api/v1/{org_id}/members/` (CHANGED) | The dispatch: an EXISTING user's email invites the P87 membership path byte-identical (the pending-membership 201, unchanged); an UNREGISTERED email creates the email-token invitation — `201 {kind: "email_invitation", email, role: {…}, invited_by, invited_at, expires_at}` (the raw token is NEVER in any response: it is delivered by email only). New typed errors: `invitation_already_sent` (409, a duplicate outstanding invitation). `user_not_found` is retired by design. |
 | `GET /api/v1/{org_id}/members/` (ADDITIVE) | The roster envelope gains `pending_invitations`: the org's outstanding email-token invitations (`{id, email, role: {…}, invited_at, invited_by, expires_at}`) — additive; `count` still counts memberships. |
 | `DELETE /api/v1/{org_id}/members/invitations/{id}/` (NEW) | Withdraw an outstanding email invitation (`can_manage_users`-gated; 204). A claimed or already-withdrawn invitation is a typed 404. The delivered link stops working immediately. |
-| `POST /api/v1/auth/email-invitations/claim/` (NEW) | The recipient claims their invitation: `{"token": "…"}` (the token from the delivered email). The claim requires BOTH the token AND the authenticated user's email matching the invitation's email (the identity binding — a leaked link cannot be claimed into a different account). Creates the ACCEPTED membership (the token IS the acceptance proof); `200 {message, membership: {org, role, accepted_at}}`. Typed errors: `invitation_not_found` (404) / `invitation_revoked` / `invitation_expired` (400) / `invitation_already_claimed` (409) / `email_mismatch` (403). |
+| `POST /api/v1/auth/email-invitations/claim/` (NEW) | The recipient claims their invitation: `{"token": "…"}` (the token from the delivered email). The claim requires BOTH the token AND the authenticated user's email matching the invitation's email (the identity binding — a leaked link cannot be claimed into a different account). Creates the ACCEPTED membership (the token IS the acceptance proof); `200 {message, membership: {org, role, accepted_at}}`. Typed errors: `invitation_not_found` (404) / `invitation_revoked` / `invitation_expired` (400) / `invitation_already_claimed` (409) / `email_mismatch` (403) / `email_not_verified` (400, P154 — the claimer's account email must be verified first: `POST /auth/verify-email/` then the emailed link, then claim; the invitation is NOT consumed by the refusal). |
 
 ### The contract notes (P89)
 
@@ -4293,6 +4293,16 @@ same class the doctrine's own suite pins
 the GET/POST read-only pair, the GET-shaped write's DB refusal,
 the POST write-completes pin, the auxiliary branches, and the
 static four-call-site source gate).
+
+## P154 Addendum — the verification-gated claim + the segregation gate (M-03 + audit 1's M-07)
+
+**The invitation claim now requires the verified email** (`POST /api/v1/auth/email-invitations/claim/`): the P89 token+email dual requirement is UNCHANGED, but the claimer's account email must carry `email_verified_at` — an unverified claimer receives the typed **400 `email_not_verified`** whose message carries the remedy (`POST /auth/verify-email/` → the emailed single-use link → claim again). The refusal does NOT consume the invitation (it stays outstanding until claimed or withdrawn). The register page's invite-link journey renders the verify-then-claim panel with the retry affordance (web-only).
+
+**The GST-filing role grant requires the verified email too:** `POST /api/v1/{org_id}/members/{membership_id}/role/` (the change-member-role seam) refuses with the same typed `email_not_verified` when the NEW role carries `can_file_gst` and the member's email is unverified. Non-filing grants are untouched (only the statutory filing surface is gated). The claim gate and this grant gate are audit 2's M-03 closed at both seams.
+
+**The reviewer≠filer segregation gate** (`POST /api/v1/{org_id}/gst/returns/{return_id}/file/`): a REVIEWED return whose `reviewed_by` IS the filing member is refused with the typed **400 `reviewer_filer_same`** when the organisation has ≥ 2 accepted members holding filing-capable roles — the review control the audit trail advertises can no longer be self-approved. The single-filer organisation exception is explicit: a one-person org self-files (no second filer exists to demand); the exception is this documented policy, not a silent pass. The gate fires only on the REVIEWED path (a COMPUTED return carries no reviewer stamps — the P108 override gate owns the filer-written-figures class). The web filing dialog renders the refusal's actionable copy and stays open.
+
+**The myTax submission ADR** (`docs/ADR-P154-myTax-submission-integration.md`): the medium-term evaluation of audit 2's H-02, recorded — the IRAS Corppass-gateway submission APIs exist (`POST /submitF5F8ReturnCorpPass` & family, verified against the IRAS API Developer Portal), the integration is DEFERRED with named reopen conditions (the developer-portal subscription, the Corppass entity-authorisation UX, the credential-custody design, the sandbox story). The record-then-transcribe posture and its disclosures are unchanged and must not be altered while the ADR stands.
 
 ## P153 Addendum — the F7 assistance view + the breach-corpus gauge (M-04 + M-06)
 

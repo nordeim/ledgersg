@@ -3,6 +3,23 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P154 (2026-12-09): THE VERIFICATION-GATED CLAIM + THE
+     REVIEWER≠FILER SEGREGATION GATE (audit 2's M-03 + audit 1's
+     M-07; NO schema rung): the email-token claim requires the
+     verified email (the typed email_not_verified refusal carries the
+     verify remedy; the invitation NOT consumed) + the can_file_gst
+     role grant gated at the same doctrine; the register page's
+     verify-then-claim panel + the retry affordance. file_return
+     refuses the reviewer filing their own review in a multi-filer
+     org (the typed reviewer_filer_same; the single-filer org
+     exception explicit and documented). THE RIDER: the myTax
+     submission ADR (docs/ADR-P154-myTax-submission-integration.md) —
+     the IRAS Corppass-gateway family verified against the IRAS API
+     Developer Portal; the integration DEFERRED with named reopen
+     conditions. THE REGISTER CORRECTED: audit 2's M-01 was closed at
+     P145 (token_hex(16) re-verified at source) — the stale forward
+     entry retired. Backend 2685 → 2703, web 1039 → 1047, e2e 86.
+     2703 backend tests · 1047 web tests · 86 e2e tests. -->
 <!-- P153 (2026-12-09): THE F7 ASSISTANCE VIEW + THE
      BREACH-CORPUS GAUGE (audit 2's M-04 + M-06; NO schema rung).
      propose_f7_figures: the explicitly-labelled DRAFT figures from the

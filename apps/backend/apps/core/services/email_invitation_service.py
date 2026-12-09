@@ -255,6 +255,18 @@ def claim(token: str, user: AppUser) -> UserOrganisation:
             "This invitation was sent to a different email address",
             code="email_mismatch",
         )
+    # P154 (audit 2's M-03): the email-verification gate — the claim's
+    # identity binding no longer rests on an unverified identifier. The
+    # token+email dual requirement above is UNCHANGED (the audit's
+    # "keep" clause); the unverified claimer is refused with the verify
+    # remedy before any membership is created.
+    if user.email_verified_at is None:
+        raise ValidationError(
+            "Verify your email address before accepting an invitation "
+            "(POST /auth/verify-email/ then follow the emailed single-use "
+            "link), then claim again.",
+            code="email_not_verified",
+        )
 
     org = invitation.org
     if UserOrganisation.objects.filter(user=user, org=org).exists():

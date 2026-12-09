@@ -1046,7 +1046,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-09 P145): 2685 passed, 0 failed, 0 skipped (+30 the P145 suites: the RC-excluded ratio [4] + the filing-gate triplet [6] + the WebAuthn counter-0 rule [3] + the lockout verifier [9] + the recovery-code hardening [6] + the conditional reset-token consume [2]; the ZERO-SKIP suite)
+# expected (post-2026-12-09 P154): 2703 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -2207,6 +2207,10 @@ cd apps/backend                            # the compose file lives here, not at
                                             #   a "running" container)
 ./backend_api_service_docker.sh seed       # seeds the canonical demo substrate through the published API (P98 — idempotent HTTP,
                                             #   no host-side venv needed; honours E2E_DEMO_EMAIL/E2E_DEMO_PASSWORD)
+./backend_api_service_docker.sh reset     # P154 (v2.10.0): the canonical-book RESTORE — the compactor executes
+                                            #   INSIDE the api container (the repo-root scripts/ mounted read-only at
+                                            #   /repo-scripts; no host venv needed) — an agent's post-experiment rows
+                                            #   return the demo book to the canonical 12-document substrate
 ./backend_api_service_docker.sh smoke      # health 200 + a login roundtrip (SMOKE_EMAIL/SMOKE_PASSWORD override the demo credentials)
 ./backend_api_service_docker.sh health     # all five services + BOTH databases (exit 0 healthy / 1 unhealthy / 2 skipped — no daemon)
 ./backend_api_service_docker.sh logs api 100
@@ -3375,6 +3379,25 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      before "Step-by-step overview". P64 moved them here VERBATIM;
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in).
+
+**P154 (2026-12-09) — the verification-gated claim + the segregation gate:**
+NO schema rung (v1.2.41 holds, the census UNCHANGED at 39/129/34). The
+two service gates: `email_invitation_service.claim` requires the
+claimer's `email_verified_at` (the typed `email_not_verified`; the
+verify remedy in the message; the invitation NOT consumed) + the
+`can_file_gst` role grant refuses the unverified member (the same typed
+code); `file_return` refuses the reviewer filing their own review in a
+multi-filer org (the typed `reviewer_filer_same`; the single-filer org
+exception explicit). The web halves: the register page's
+verify-then-claim panel + the retry affordance; the filing dialog's
+segregation branch. The rider: `docs/ADR-P154-myTax-submission-integration.md`
+(audit 2's H-02 medium-term evaluation — the IRAS Corppass-gateway
+family verified against the IRAS API Developer Portal; the integration
+DEFERRED with named reopen conditions). §7's expected count 2685 →
+2703; the corpus-truth manifest badge 3810 → 3836. The dev-substrate
+compactor learned the P119 §11e header-delete guard (the stray-entry
+class — the surgical disable now covers BOTH journal immutability
+triggers and re-arms both before commit).
 
 **P98 (2026-12-06) — the golden-test batch + the Docker agent
 ergonomics.** No schema change (v1.2.7 carries forward). Code: the

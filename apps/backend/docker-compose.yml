@@ -135,6 +135,13 @@ services:
       - "${LEDGERSG_DOCKER_API_BIND:-127.0.0.1}:8000:8000"
     volumes:
       - .:/app
+      # P154: the repo-ROOT scripts/ mounted read-only at /repo-scripts —
+      # the agent-reset subcommand executes the canonical compactor
+      # (scripts/compact_demo_substrate.py) INSIDE this container; the
+      # backend-tree mount alone never reaches it (the compose context
+      # is apps/backend). Read-only: the container never writes repo
+      # files.
+      - ../scripts:/repo-scripts:ro
     depends_on:
       db:
         condition: service_healthy

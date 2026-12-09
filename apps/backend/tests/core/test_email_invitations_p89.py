@@ -47,11 +47,15 @@ pytestmark = pytest.mark.django_db
 def _user(email: str):
     from apps.core.models import AppUser
 
+    # P154 (audit 2's M-03): the claim gate requires the verified
+    # stamp — these suites exercise the claim doctrine, the dedicated
+    # P154 suite owns the verification doctrine (the P150 churn precedent).
     return AppUser.objects.create(
         id=uuid.uuid4(),
         email=email,
         full_name=f"P89 {email}",
         is_active=True,
+        email_verified_at=datetime.now(),
     )
 
 

@@ -12,7 +12,7 @@ import {
   CardDescription,
   CardHeader,
 } from "@/components/ui/card";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertCircle, Lock, Mail, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
@@ -43,6 +43,13 @@ import { ApiError } from "@/lib/api-client";
 export function RegisterForm() {
   const [error, setError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  // P154 (audit 2's M-03): the verification-gated claim state — the
+  // register-time claim can hit the typed email_not_verified refusal;
+  // the panel names the emailed verify step and offers the retry
+  // (the invitation is NOT consumed by the refusal — it stays
+  // outstanding until claimed or withdrawn).
+  const [needsVerification, setNeedsVerification] = React.useState(false);
+  const [isClaiming, setIsClaiming] = React.useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
   const { register } = useAuth();
@@ -76,6 +83,18 @@ export function RegisterForm() {
           router.push("/dashboard");
           return;
         } catch (claimError) {
+          // P154 (audit 2's M-03): the verification gate — the account
+          // was created and the invitation is NOT consumed; the copy
+          // names the verify step, and the retry accepts once the
+          // emailed link was followed (never the generic dead-end).
+          if (
+            claimError instanceof ApiError &&
+            claimError.code === "email_not_verified"
+          ) {
+            setNeedsVerification(true);
+            setError(null);
+            return;
+          }
           // the typed claim errors (expired / withdrawn / already
           // claimed / email mismatch) surface inline — and the page
           // STAYS: routing away would unmount the error before it can
@@ -117,6 +136,37 @@ export function RegisterForm() {
     }
   };
 
+  // P154 (audit 2's M-03): the post-verification claim retry — the
+  // emailed verification link was followed (the user's proof); the
+  // outstanding invitation token is claimed again. Same routing and
+  // error semantics as the register-time claim.
+  const handleClaimRetry = async () => {
+    if (!inviteToken) return;
+    setError(null);
+    setIsClaiming(true);
+    try {
+      await claimInvitation.mutateAsync(inviteToken);
+      router.push("/dashboard");
+    } catch (claimError) {
+      if (
+        claimError instanceof ApiError &&
+        claimError.code === "email_not_verified"
+      ) {
+        setError(
+          "Still unverified — follow the verification link we emailed you, then try again."
+        );
+        return;
+      }
+      setError(
+        claimError instanceof Error
+          ? claimError.message
+          : "Could not accept the invitation."
+      );
+    } finally {
+      setIsClaiming(false);
+    }
+  };
+
   return (
     <main className="min-h-screen flex items-center justify-center bg-void p-4">
       <Card className="w-full max-w-md border-border bg-carbon rounded-sm">
@@ -136,6 +186,39 @@ export function RegisterForm() {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {needsVerification ? (
+            // P154 (audit 2's M-03): the verification panel — the claim
+            // was gated (the typed email_not_verified refusal); the
+            // invitation is still outstanding, the verify step is the
+            // remedy, and the retry accepts.
+            <div className="space-y-4" data-testid="verify-then-claim-panel">
+              <Alert
+                variant="destructive"
+                className="rounded-sm border-alert bg-alert/10"
+              >
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Verify your email to accept the invitation</AlertTitle>
+                <AlertDescription>
+                  Your account was created, and the invitation to join is
+                  still waiting. We sent a verification link to {email} —
+                  follow it, then accept the invitation below.
+                </AlertDescription>
+              </Alert>
+              {error && (
+                <p className="text-sm text-alert" role="alert">
+                  {error}
+                </p>
+              )}
+              <Button
+                type="button"
+                onClick={handleClaimRetry}
+                disabled={isClaiming}
+                className="w-full"
+              >
+                {isClaiming ? "Accepting…" : "I've verified — accept the invitation"}
+              </Button>
+            </div>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
               <Alert
@@ -280,6 +363,7 @@ export function RegisterForm() {
               </Link>
             </p>
           </form>
+          )}
         </CardContent>
       </Card>
     </main>

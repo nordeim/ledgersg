@@ -1,5 +1,82 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 318 / P154 — The Verification-Gated Claim + the Reviewer≠Filer Segregation Gate (audit 2's M-03 + audit 1's M-07; NO schema rung)
+
+**The mandate:** the user's standing directive (the session-317 record
+at `124805e5` + the full deliverable batch: the audits validated, the
+remediation, the Docker agent environment, the DEPLOYMENT fresh-host
+guide, the API guide, the posters, the sandbox skill, the screenshots,
+the `.env.example`, the worklog, the commit + the push). The rebuild was
+FULL-WIPE (the four setup legs as parallel daemons; both databases at
+39/129). The baselines reproduced exactly (pytest 2685, vitest 1039,
+mobile-nav 17/17 — verdict #113: no TailwindCSS v4 bug, translate
+PASS). **The register's stale entry corrected:** audit 2's M-01 (the
+128-bit recovery codes) was CLOSED at P145 — `token_hex(16)` re-verified
+at source; the P152/P153 forward registers carried it stale.
+
+**Leg A — the email-verification claim gate (M-03):** the P89
+email-token claim's identity binding no longer rests on an unverified
+identifier — `email_invitation_service.claim` refuses an unverified
+claimer with the typed `email_not_verified` (the verify remedy rides
+the message; the token+email dual requirement unchanged; the invitation
+NOT consumed) + the `can_file_gst` role grant refuses the unverified
+member (the audit's "GST-filing role grants" half; non-filing grants
+untouched — the scope pin). The web: the register page's
+verify-then-claim panel + the retry affordance (register → the emailed
+verify link → accept the still-outstanding invitation). The honest
+churn re-pinned: the P89 claimer fixtures + the P96 hierarchy fixture
+carry the verified stamp (the P150 conftest precedent).
+
+**Leg B — the reviewer≠filer segregation gate (M-07):** `file_return`
+refuses the reviewer filing their own review in a multi-filer org with
+the typed `reviewer_filer_same` (the `_org_can_file_count` census — the
+P150 query shape, org-scoped); the single-filer org exception is
+explicit and documented; the gate fires only on the REVIEWED path (the
+P108 override gate owns the filer-written-figures class). The web: the
+filing dialog's typed branch renders the actionable copy and stays
+open.
+
+**The rider — the myTax ADR** (`docs/ADR-P154-myTax-submission-integration.md`):
+the IRAS Corppass-gateway submission family verified against the IRAS
+API Developer Portal (`POST /submitF5F8ReturnCorpPass` + the F5-offline
+/F7/transaction-listing endpoints; the GST Submission Plan at 3,500
+calls/hour, developer-subscription gated); the integration DEFERRED with
+four named reopen conditions.
+
+**The Docker batch (the agent environment):** the orchestrator
+2.9.0 → 2.10.0 — the `reset` subcommand (the canonical-book restore:
+the repo-root scripts/ mounted read-only at /repo-scripts in the
+compose's api service; the compactor executes INSIDE the container via
+docker exec; the smoke login follows) + the p110 pin in-step + the six
+new agent-reset pins (71 docker-named gates green).
+
+**The live finds:** the compactor's §11e trap (the p53 probe's marker
+journeys left standalone journal entries — the stray-entry delete
+fired the P119 header-delete guard at depth 1; the compactor now
+disables BOTH journal immutability triggers and re-arms both before
+commit, verified tgenabled=O); the SIGPIPE trap again (the first
+schema load through `psql | grep | head` reported exit 0 while the
+load died mid-file — never pipe a schema load); the `[m`
+transport-eating display (a phantom "corruption" investigated and
+refuted — od proved the files intact, the P142 byte-pin gate's class);
+the react-query stale-cache capture trap (raw-API fixtures behind a
+live page need a forced reload before locator waits); the e2e claim
+journey re-pinned to walk the verify-email step (the members-spec
+failure was cascade pollution, not its own defect).
+
+**The verification matrix:** pytest **2703** · vitest **1047/1047** ·
+tsc 0 · eslint 0 · ruff 0 · mypy ratchet OK — **702/823** · e2e:full
+**86/86** (first-run clean) · rls_smoke **13/13** · the corpus gate
+4/4 (the manifest 2703/1047/86, badge **3836** — computed by Python) ·
+mobile-nav **17/17** · translate PASS · env sweep zero drift · the
+health payload's `breach_corpus` block LIVE · the screenshots (the
+canonical 8 at **1648-1655** + the sprint's own **1656** the
+segregation refusal dialog — a real API-minted REVIEWED return in a
+real multi-filer org) · the API guide **3.87.0** + the P154 addendum ·
+both posters · the CHANGELOG 3.87.0 · the DEPLOYMENT §16 P154 row ·
+the sandbox skill's §8 counts + the §8a-ter P154 lessons ·
+`docs/session_318.md` · this entry.
+
 ## 2026-12-09 — Session 316 / P153 — The F7 Assistance View + the Breach-Corpus Gauge (audit 2's M-04 + M-06; NO schema rung)
 
 **The mandate:** the standing cycle (the user's `8b6876a8` carried the

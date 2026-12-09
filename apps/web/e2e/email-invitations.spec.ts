@@ -93,6 +93,22 @@ function tokenFromLog(email: string): string {
   return matches[matches.length - 1][1];
 }
 
+/** P154 (audit 2's M-03): the emailed verification link's token, read
+ * from the DELIVERED registration-verification email (the console-backend
+ * log — the same channel the invitation token uses). */
+function verifyTokenFromLog(): string {
+  const raw = fs.readFileSync(backendLog, "utf-8");
+  const log = raw.replace(/=3D/g, "=").replace(/=\r?\n/g, "");
+  const matches = [
+    ...log.matchAll(/verify-email\?token=([A-Za-z0-9_-]{20,})/g),
+  ];
+  test.expect(
+    matches.length,
+    `no delivered verification email in ${backendLog}`
+  ).toBeGreaterThan(0);
+  return matches[matches.length - 1][1];
+}
+
 async function uiLogin(page: import("@playwright/test").Page, email: string, password: string) {
   await page.goto("/login");
   await page.locator("input[type='email']").fill(email);
@@ -177,11 +193,34 @@ test.describe("Email-token invitations (P89)", () => {
     await expect(page.getByLabel(/^email$/i)).toHaveValue(inviteeEmail, { timeout: 15000 });
     await expect(page.getByText(/accept the invitation/i)).toBeVisible();
 
-    // register — the claim fires after the account is created
+    // register — the claim fires after the account is created; P154
+    // (audit 2's M-03) gates it on the verified email: the verify-then-
+    // claim panel renders (the invitation is NOT consumed by the refusal)
     await page.getByLabel(/full name/i).fill("P89 E2E Claimer");
     await page.locator("input[id='password']").fill(inviteePassword);
     await page.getByLabel(/confirm password/i).fill(inviteePassword);
     await page.getByRole("button", { name: /create account/i }).click();
+
+    const panel = page.getByTestId("verify-then-claim-panel");
+    await expect(panel).toBeVisible({ timeout: 20000 });
+    await expect(
+      panel.getByText(/we sent a verification link to/i)
+    ).toBeVisible();
+
+    // the verification journey: the registration minted the single-use
+    // link (the console-backend log is the delivery channel) — confirm it
+    // through the API (the emailed link's one-click act), then accept
+    const verifyToken = verifyTokenFromLog();
+    const confirm = await page.request.post(
+      `${apiUrl}/api/v1/auth/verify-email/confirm/`,
+      { data: { token: verifyToken } }
+    );
+    test.expect(confirm.ok()).toBeTruthy();
+
+    // the post-verification retry claims the still-outstanding invitation
+    await panel
+      .getByRole("button", { name: /i've verified — accept the invitation/i })
+      .click();
 
     // the claimed org appears in the switcher (the claim's org refresh)
     await expect(page.getByRole("button", { name: /switch organisation/i })).toContainText(

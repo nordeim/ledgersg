@@ -365,8 +365,17 @@ def compact(org, dry_run: bool) -> int:
         #     real ledger, so it disables that one guard surgically
         #     INSIDE the transaction and re-enables it before commit
         #     (ALTER TABLE is transactional: a failure anywhere rolls
-        #     the guard back to armed). The entry-level guard
-        #     (trg_journal_entry_immutable) is UPDATE-only — a DELETE
+        #     the guard back to armed). P154 (this session's live find):
+        #     the P119 §11e rung added the HEADER guard too
+        #     (trg_journal_entry_no_delete → journal.prevent_entry_deletion
+        #     — a direct DELETE at trigger depth 1 is refused; the
+        #     document-cascade deletes still pass at depth ≥ 2). The
+        #     STRAY-entry path (entries not attached to fodder
+        #     documents — the p53 probe's marker journeys) deletes at
+        #     depth 1 and needs the same surgical disable as the lines;
+        #     past sessions never met the class (their fodder entries
+        #     were document-attached). The UPDATE-only entry guard
+        #     (trg_journal_entry_immutable) stays armed — a DELETE
         #     passes it untouched. The audit triggers (trg_audit_*)
         #     stay armed and record the compaction itself.
         from django.db import connection
@@ -374,6 +383,13 @@ def compact(org, dry_run: bool) -> int:
         with connection.cursor() as cursor:
             cursor.execute(
                 'ALTER TABLE "journal"."line" DISABLE TRIGGER trg_journal_line_immutable'
+            )
+            # P154: the §11e header guard joins the surgical disable —
+            # the stray-entry delete fires it at depth 1 (the design
+            # allows only FK cascades); the re-arm rides the same
+            # transactional block below.
+            cursor.execute(
+                'ALTER TABLE "journal"."entry" DISABLE TRIGGER trg_journal_entry_no_delete'
             )
         try:
             _, phase1 = entries.filter(is_reversed=True).delete()
@@ -405,6 +421,9 @@ def compact(org, dry_run: bool) -> int:
             with connection.cursor() as cursor:
                 cursor.execute(
                     'ALTER TABLE "journal"."line" ENABLE TRIGGER trg_journal_line_immutable'
+                )
+                cursor.execute(
+                    'ALTER TABLE "journal"."entry" ENABLE TRIGGER trg_journal_entry_no_delete'
                 )
 
     # the ORM deletes bypass the API-layer cache invalidation — reset the
