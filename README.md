@@ -1,6 +1,6 @@
 # LedgerSG — Enterprise Accounting Platform for Singapore SMBs
 
-[![Tests](https://img.shields.io/badge/tests-3646%20passing%20(backend%202522%20%C2%B7%20web%201005%20%C2%B7%20e2e%2085)-success)]()
+[![Tests](https://img.shields.io/badge/tests-3646%20passing%20(backend%202552%20%C2%B7%20web%201009%20%C2%B7%20e2e%2085)-success)]()
 [![Security](https://img.shields.io/badge/security-audit%20findings%20closed-brightgreen)]()
 [![IRAS](https://img.shields.io/badge/IRAS-2026%20Compliant-red)]()
 [![WCAG](https://img.shields.io/badge/WCAG-AA-success)]()

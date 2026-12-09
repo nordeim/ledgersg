@@ -170,12 +170,16 @@ class TestTheFallbackFilingGate:
         assert filed.box11_bad_debt_relief == Decimal("50.00")
 
     @pytest.mark.django_db
-    def test_draft_fallback_return_is_refused_too(
+    def test_draft_fallback_return_is_refused_by_the_status_gate(
         self, test_organisation, test_user, fallback_base
     ):
-        """A DRAFT return riding fallback rows is equally refused —
-        the gate covers every non-REVIEWED fileable status, not just
-        COMPUTED (the plain-filing seam is the same)."""
+        """P145 doctrine update (audit 1's H-02): a DRAFT return is no
+        longer fileable AT ALL — the P145 status gate closes the
+        never-computed shell class (FILEABLE_STATUSES is now exactly
+        {COMPUTED, REVIEWED}), so the P125 fallback gate's DRAFT leg is
+        subsumed by it: the refusal now names the compute step, not the
+        review transition. The fallback gate itself still covers the
+        COMPUTED leg (the test above)."""
         fallback_base.status = "DRAFT"
         fallback_base.save(update_fields=["status"])
         with pytest.raises(ValidationError) as excinfo:
@@ -185,4 +189,4 @@ class TestTheFallbackFilingGate:
                 filed_by_id=test_user.id,
                 filing_reference="IRAS-P125-GATE-5",
             )
-        assert "review" in str(excinfo.value).lower()
+        assert "compute" in str(excinfo.value).lower()
