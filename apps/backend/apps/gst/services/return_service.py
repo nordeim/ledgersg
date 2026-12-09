@@ -52,6 +52,18 @@ OVERRIDABLE_BOX_FIELDS = frozenset(
     }
 )
 
+# P146 (audit report _3's F-04, the deferred audit 1's M-08 code half):
+# the IRAS no-negative rule applies to the VALUE boxes — the supply,
+# revenue and relief boxes. The tax boxes (Box 6 output tax, Box 7
+# input tax) are EXEMPT: output tax can legitimately net negative
+# under the s26 credit provisions. Box 4/8/18/20 are derived (the DB
+# identity CHECKs) and follow their components.
+FILING_VALUE_BOX_FIELDS = frozenset(
+    field
+    for field in OVERRIDABLE_BOX_FIELDS
+    if field not in ("box6_output_tax", "box7_input_tax_claimable")
+)
+
 # Allowed transitions per the DB CHECK set (H-14).
 # P145 (audit 1's H-02): DRAFT dropped — a never-computed return
 # must not be fileable (the all-zeros shell class); the FILED
@@ -628,6 +640,18 @@ class GSTReturnService:
                             f"Invalid value for '{box_name}': {value!r} — "
                             "box values must be finite numbers"
                         )
+                    # P146 (F-04): a negative override on a VALUE box is
+                    # refused at ENTRY — IRAS accepts no negative value
+                    # box on the F5 (carry the excess credit forward);
+                    # the tax boxes stay exempt (the s26 credit shape)
+                    if box_value < 0 and box_name in FILING_VALUE_BOX_FIELDS:
+                        raise ValidationError(
+                            f"Invalid value for '{box_name}': {value!r} — "
+                            "IRAS accepts no negative value box on the F5 "
+                            "(carry the excess credit forward to a later "
+                            "period instead).",
+                            code="negative_box_value",
+                        )
                     setattr(gst_return, box_name, box_value)
 
             # P14/H-05b: persist the override evidence BEFORE the derived
@@ -666,6 +690,26 @@ class GSTReturnService:
 
             # Update status (H-14: 'FILED' is in the DB CHECK set; the old
             # code also wrote a phantom filing_reference column)
+            # P146 (audit report _3's F-04): IRAS accepts no negative
+            # value box on the F5 — the excess credit is carried forward,
+            # never filed negative. The gate rides the STATUTORY BOUNDARY
+            # (filing): compute stays truthful, the working panel shows
+            # the negative position, the FILED record cannot carry one.
+            negative_boxes = [
+                field
+                for field in FILING_VALUE_BOX_FIELDS
+                if (box_value := getattr(gst_return, field, None)) is not None
+                and box_value < 0
+            ]
+            if negative_boxes:
+                raise ValidationError(
+                    f"Net negative box value(s): {', '.join(sorted(negative_boxes))}. "
+                    "IRAS does not accept negative values on the F5 — carry "
+                    "the excess credit forward to a later period instead of "
+                    "filing a negative box.",
+                    code="negative_box_value",
+                )
+
             gst_return.status = "FILED"
             gst_return.filed_at = timezone.now()
             gst_return.filed_by_id = filed_by_id

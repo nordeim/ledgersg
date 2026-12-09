@@ -149,6 +149,18 @@ if negative_boxes:
 
 pytest green (the expected count) · vitest green · tsc 0 · eslint 0 · ruff 0 · mypy zero-growth (683/823) · the env sweep zero drift · the corpus gate 4/4 · mobile-nav 17/17 · translate PASS · rls_smoke 13/13 · e2e:full 85/85 · the screenshots (session 302, 1520-1527 + the sprint's own surface) · the Docker gates 52/52.
 
+## 8b. The Leg F decision (executed as the plan's own fallback clause)
+
+The policy-expression rung (F-07) is **forwarded, not executed**: the
+rung mechanics touch the p103 drift gate (the schema file ↔ live-DB
+policy comparison), the version-pin census across the test tree, and
+the both-databases application — a full schema-rung lane whose honest
+cost exceeds the remaining sprint budget after legs A-E landed. The
+plan's §6 clause ("if the drift gate or the census pins prove
+non-trivial, forward with the exact registration — the plan does not
+force the rung") is invoked. **The registration for the next rung:**
+`ALTER POLICY rls_insert_totp_device ON core.totp_device WITH CHECK (core.current_org_id() IS NULL AND core.current_user_id() = user_id)` (the totp_device INSERT + UPDATE pair, the totp_recovery_code INSERT + UPDATE pair, and the two webauthn pairs at schema :6563+/:6595+) — expression-only, the policy COUNT invariant (129 holds), header 1.2.35 → 1.2.36, the rung section + changelog row, applied to BOTH databases.
+
 ## 9. The forward register (§4 of report _3, itemised)
 
 1. **F-02 (the re-auth factor decision)** — the design: password re-auth via `verify_password_with_lockout` at the four `IsAuthenticated`-only seams (enroll/confirm + both webauthn registers), mirroring deactivate/remove; the open call is whether a CONFIRMED existing factor may substitute for the password (the "re-auth with what you have" pattern) and whether the 5-minute step-up window may satisfy it (the cheapest UX, the weakest binding — the plan's recommendation: password-only for v1, the factor-substitution as a registered follow-up). The UI flows (the settings mfa-card + the passkey add) gain the password step; the e2e mfa + passwordless journeys re-pin.

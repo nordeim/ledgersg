@@ -105,7 +105,7 @@ class TestWrongCodeAtomicityP146:
             "threshold inflates: audit report _3's F-01a)"
         )
 
-    def test_the_counter_is_the_F_shape(self):
+    def test_the_counter_is_the_f_expression_shape(self):
         """The static source gate (the L-09 precedent): the wrong-code
         accounting is the conditional UPDATE — F() for the increment,
         the filter for the lock — never an instance save."""
@@ -269,6 +269,18 @@ class TestConfirmAtomicityP146:
 
 
 @pytest.mark.django_db
+class TestHelperOwnsTheLockP146:
+    def test_the_confirmed_device_helper_takes_the_row_lock(self):
+        """The delegation target: `_confirmed_device` owns the
+        select_for_update (verify_login_code + step_up ride it)."""
+        source = MFA_SERVICE.read_text(encoding="utf-8")
+        body = source.split("def _confirmed_device")[1].split("\ndef ")[0]
+        assert "select_for_update" in body, (
+            "the helper takes the row FOR UPDATE (the P146 locked-section "
+            "shape — one owner, two callers)"
+        )
+
+
 class TestStepUpAtomicityP146:
     def test_the_step_up_takes_the_row_lock(self):
         """The static source gate: the step-up's three writes (the
@@ -276,8 +288,9 @@ class TestStepUpAtomicityP146:
         locked section."""
         source = MFA_SERVICE.read_text(encoding="utf-8")
         body = source.split("def step_up")[1].split("\ndef ")[0]
-        assert "select_for_update" in body, (
-            "the step-up reads the device row FOR UPDATE (the three "
-            "clobberable writes serialise on the row lock) — the "
-            "file_return house pattern"
+        assert "_confirmed_device(user)" in body, (
+            "the step-up reads the device row through the lock-owning "
+            "helper (the three clobberable writes serialise on the "
+            "row lock — the file_return house pattern, the helper's "
+            "select_for_update)"
         )

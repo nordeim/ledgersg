@@ -172,6 +172,9 @@ export interface GSTReturnDetail {
   status: string;
   notes: string;
   boxes: Record<string, string>;
+  // P146/F-05: the whole-dollar FILING presentation — the filer-facing
+  // transcription surface (cents dropped toward zero, never rounded)
+  filing_amounts: Record<string, string>;
   // P108/D: IRAS de-minimis — net GST payable/refundable under S$5 is
   // not collected or refunded (and is not carried forward).
   net_gst_de_minimis: boolean;

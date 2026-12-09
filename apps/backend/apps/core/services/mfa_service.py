@@ -58,10 +58,17 @@ def _live_device(user: AppUser) -> TotpDevice | None:
 
 
 def _confirmed_device(user: AppUser) -> TotpDevice | None:
-    device = _live_device(user)
-    if device is None or device.confirmed_at is None:
-        return None
-    return device
+    """The confirmed (live) device row.
+
+    P146 (audit report _3's F-01): the row is taken FOR UPDATE (the
+    file_return house pattern — the ambient transaction holds the
+    lock), so the verify + the accounting at the callers run as one
+    serialised unit per device."""
+    return (
+        TotpDevice.objects.select_for_update()
+        .filter(user=user, revoked_at=None, confirmed_at__isnull=False)
+        .first()
+    )
 
 
 def _emit_mfa_audit(user: AppUser, action: str) -> None:
@@ -359,15 +366,10 @@ def verify_login_code(user: AppUser, code: str) -> None:
     Raises the typed errors: ``mfa_locked`` (the device lockout
     carrying the minutes), ``invalid_totp`` (a wrong/spent code — the
     recovery fallback also failed)."""
-    # P146 (audit report _3's F-01): the locked section — the device
-    # row is taken FOR UPDATE (the file_return house pattern: the
-    # ambient request transaction holds the lock), so the verify + the
+    # P146 (F-01): the locked section — _confirmed_device takes the
+    # row FOR UPDATE (the house pattern), so the verify + the
     # accounting below run as one serialised unit per device.
-    device = (
-        TotpDevice.objects.select_for_update()
-        .filter(user=user, revoked_at=None, confirmed_at__isnull=False)
-        .first()
-    )
+    device = _confirmed_device(user)
     if device is None:
         # the login gate's own read found a confirmed device; a
         # mid-flight deactivation (the password re-auth raced the
@@ -418,14 +420,10 @@ def step_up(user: AppUser, code: str) -> dict[str, str]:
     """
     from common.exceptions import ValidationError
 
-    # P146 (audit report _3's F-01e): the step-up's three writes (the
-    # accounting + the device window stamp + the user-level stamp)
-    # serialise on the FOR UPDATE device row.
-    device = (
-        TotpDevice.objects.select_for_update()
-        .filter(user=user, revoked_at=None, confirmed_at__isnull=False)
-        .first()
-    )
+    # P146 (F-01e): the step-up's three writes (the accounting + the
+    # device window stamp + the user-level stamp) serialise on the
+    # FOR UPDATE device row (_confirmed_device's own lock).
+    device = _confirmed_device(user)
     if device is None:
         raise ValidationError(
             "Multi-factor authentication is not enabled on this account — "

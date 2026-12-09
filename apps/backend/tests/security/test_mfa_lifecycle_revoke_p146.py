@@ -24,7 +24,7 @@ import pytest
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.core.models import AppUser, TotpDevice
+from apps.core.models import AppUser
 from apps.core.services import mfa_service
 
 AUTH_SERVICE = Path("apps/core/services/auth_service.py")

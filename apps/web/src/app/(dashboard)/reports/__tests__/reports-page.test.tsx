@@ -319,6 +319,25 @@ describe("ReportsClient GST F5 — the whole truth (P10/H-3)", () => {
             box14_reverse_charge_supplies: "0.0000",
             box15_electronic_marketplace: "0.0000",
           },
+          // P146/F-05: the whole-dollar FILING presentation — the
+          // filer-facing table renders THIS (cents dropped toward zero)
+          filing_amounts: {
+            box1_std_rated_supplies: "1000",
+            box2_zero_rated_supplies: "0",
+            box3_exempt_supplies: "0",
+            box4_total_supplies: "1000",
+            box5_total_taxable_purchases: "0",
+            box6_output_tax: "90.00",
+            box7_input_tax_claimable: "0.00",
+            box8_net_gst: "90.00",
+            box9_imports_under_schemes: "0",
+            box10_tourist_refund: "0",
+            box11_bad_debt_relief: "0",
+            box12_pre_reg_input_tax: "0",
+            box13_total_revenue: "1000",
+            box14_reverse_charge_supplies: "0",
+            box15_electronic_marketplace: "0",
+          },
           net_gst_de_minimis: false,
           warnings: [],
           computed_at: "2026-11-22T00:00:00Z",
@@ -334,11 +353,15 @@ describe("ReportsClient GST F5 — the whole truth (P10/H-3)", () => {
     );
 
     // The IRAS box values render — the user can inspect before filing.
-    // (P11: with the REAL serializer keys, Box 4 (1+2+3) and Box 13 carry
-    // the same 1000.0000 — multiple matches are the truthful render.)
+    // (P146/F-05: the filer-facing table renders the whole-dollar FILING
+    // presentation — Box 4 (1+2+3) and Box 13 both carry 1000, the tax
+    // boxes keep their exact 2dp figures.)
     expect(await screen.findByText(/^Box 1 —/)).toBeInTheDocument();
-    expect(screen.getAllByText("1000.0000").length).toBeGreaterThanOrEqual(3);
-    expect(screen.getAllByText("90.0000").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("1000").length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText("90.00").length).toBeGreaterThanOrEqual(2);
+    expect(
+      await screen.findByText(/whole dollars — the iras filing presentation/i)
+    ).toBeInTheDocument();
   });
 
   it("renders the full 21-box F5 form — the LVG/imports half (P99/A11)", async () => {

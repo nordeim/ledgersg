@@ -891,6 +891,9 @@ function F5BoxesPanel({ orgId, returnId }: { orgId: string; returnId: string }) 
     );
   }
   const boxes = detail.data.boxes ?? {};
+  // P146/F-05: the whole-dollar filing presentation (the filer-facing
+  // transcription surface)
+  const filingAmounts = detail.data.filing_amounts ?? boxes;
   return (
     <div className="rounded-sm border border-border bg-surface/40 p-3" data-testid="f5-boxes-panel">
       {/* P108/E: the statutory warnings (the apportionment mixing note —
@@ -992,16 +995,24 @@ function F5BoxesPanel({ orgId, returnId }: { orgId: string; returnId: string }) 
             )}
           </div>
         )}
+      {/* P146/F-05: the filer-facing table renders the whole-dollar
+          FILING presentation (filing_amounts — cents dropped toward
+          zero, never rounded, the IRAS F7-concession practice); the
+          exact subledger figures stay on the API's boxes block. */}
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
         {F5_BOX_LABELS.map(([key, label]) => (
           <div key={key} className="flex items-center justify-between gap-2">
             <dt className="text-text-secondary">{label}</dt>
             <dd className="font-mono text-text-primary">
-              {boxes[key] !== undefined ? boxes[key] : "—"}
+              {filingAmounts[key] !== undefined ? filingAmounts[key] : "—"}
             </dd>
           </div>
         ))}
       </dl>
+      <p className="text-xs text-text-muted mt-1">
+        Whole dollars — the IRAS filing presentation (cents dropped toward
+        zero, never rounded); tax boxes keep their exact figures.
+      </p>
       <p className="text-xs text-text-muted mt-2">
         Computed {detail.data.computed_at ?? "—"} · status {detail.data.status}
       </p>

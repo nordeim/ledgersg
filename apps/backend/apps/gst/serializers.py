@@ -208,8 +208,10 @@ class GSTReturnListSerializer(serializers.ModelSerializer):
         return (obj.filing_due_date - timezone.localdate()).days
 
     def get_net_gst(self, obj: GSTReturn) -> str:
-        """Get net GST amount."""
-        return str(obj.box8_net_gst or Decimal("0.00"))
+        """Get net GST amount (P146/F-14: the 2dp presentation quantize —
+        every other money surface quantizes; the raw 4dp storage figure
+        never leaks)."""
+        return str((obj.box8_net_gst or Decimal("0.00")).quantize(Decimal("0.01")))
 
 
 class GSTReturnDetailSerializer(serializers.ModelSerializer):
@@ -294,6 +296,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "box1_std_rated_supplies",
             "box2_zero_rated_supplies",
             "box3_exempt_supplies",
+            "box4_total_supplies",
             "box5_total_taxable_purchases",
             "box13_total_revenue",
             "box14_reverse_charge_supplies",
@@ -346,8 +349,10 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
         """The whole-dollar FILING presentation (P99/A11).
 
         IRAS filing practice (the F7-concession guidance): the non-tax
-        VALUE boxes (1, 2, 3, 5, 13, 14, 15, 16, 17, 21) are filed in
-        whole dollars — cents dropped toward zero, never rounded — while
+        VALUE boxes (1, 2, 3, 4, 5, 13, 14, 15, 16, 17, 21 — P146/F-05
+        added Box 4, myTax auto-sums it from the truncated components)
+        are filed in whole dollars — cents dropped toward zero, never
+        rounded — while
         the tax boxes keep their exact figures. The exact subledger
         figures stay available in `boxes`; this presentation is what the
         filer transcribes onto the myTax form.
