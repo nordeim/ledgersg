@@ -429,6 +429,18 @@ def change_member_role(
                 code="privileged_mfa_required",
             )
 
+    # P157 (audit 1's M-12): the per-org MFA policy's grant-seam gate —
+    # granting a knob-listed role in a knob-on org to a factor-less
+    # member refuses with the P139 privileged_mfa_required copy class:
+    # the member enrolls FIRST (they can still log in — they hold no
+    # listed role yet), THEN receives the grant. No deadlock. The
+    # privileged class above keeps its own harder gate.
+    from apps.core.services import org_policy_service
+
+    org_policy_service.grant_refusal_if_listed_and_factorless(
+        org, role, membership.user_id
+    )
+
     # P154 (audit 2's M-03, the second half): the GST-filing role grant
     # is gated on the TARGET's verified email — the statutory filing
     # surface must not rest on an unverified identifier (the claim

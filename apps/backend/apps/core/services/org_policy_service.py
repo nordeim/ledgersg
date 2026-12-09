@@ -1,0 +1,396 @@
+"""The organisation policy service — the FIRST consumer of
+``core.organisation_setting`` (P157, audit 1's M-12 + the reg-34 rider).
+
+The key-value table (schema §3j: UNIQUE(org_id, setting_key), JSONB
+value, its own §11a DB audit trigger) had zero app consumers before
+this sprint. The surface this service backs:
+
+- **GET /api/v1/{org_id}/settings/policies/** — the stored rows,
+  member-readable.
+- **PUT /api/v1/{org_id}/settings/policies/{key}/** — the per-key
+  validator registry: an unknown key is the typed ``unknown_policy_key``;
+  each known key validates its own value shape (the MFA roles catalogue
+  check, the classification vocabulary).
+
+The two registered keys:
+
+- ``require_mfa_for_roles`` — ``{"roles": [name, ...]}`` — audit 1's
+  M-12: the org's own MFA policy. Enforced at login/refresh (the typed
+  ``mfa_enrolment_required`` AFTER the password verdict — the P136
+  no-oracle doctrine), at ``require_step_up``'s factor-less seam branch
+  (the ``MfaEnrolmentRequired`` 403 family, after the P150 privileged
+  gate), and at the role-grant seam (the P139 hard-gate mirror
+  ``mfa_required_for_role``). The 14-day enrolment window is the P150
+  grandfather shape (``app_user.mfa_enrolment_deadline``); the policy
+  SAVE stamps it for every covered factor-less member whose deadline is
+  NULL or past (the re-save rescue — an ACTIVE window is never moved:
+  the never-weaken rule). The rescue runbook: the org manager re-saves
+  the policy.
+- ``gst_org_classification`` — ``{"classification": "standard" |
+  "regulation_34_business"}`` — the P156 forward register's #2: the
+  reg-34 org classification the apportionment disclosure consumes
+  (DISCLOSURE-ONLY — the REVIEWED box-override path stays the remedy;
+  the classification is an org-managed fact, never a compute input).
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from django.db.models import Exists, OuterRef, Q
+from django.utils import timezone
+
+from apps.core.models import Organisation, OrganisationSetting, Role, UserOrganisation
+from common.exceptions import ValidationError
+
+if TYPE_CHECKING:
+    import uuid
+
+MFA_POLICY_KEY = "require_mfa_for_roles"
+CLASSIFICATION_KEY = "gst_org_classification"
+
+ENROLMENT_WINDOW_DAYS = 14
+ENROLMENT_ENDPOINT = "/api/v1/auth/mfa/enroll/"
+
+CLASSIFICATION_VALUES = ("standard", "regulation_34_business")
+
+_MAX_ROLES = 32
+_MAX_ROLE_NAME = 50
+
+_POLICY_DESCRIPTIONS: dict[str, str] = {
+    MFA_POLICY_KEY: (
+        "Per-org MFA policy — the roles whose members must carry a "
+        "confirmed second factor (an authenticator app or a passkey). "
+        "Audit 1's M-12."
+    ),
+    CLASSIFICATION_KEY: (
+        "The GST org classification — whether the business is a "
+        "regulation 34 business (IRAS 'GST: Partial Exemption and Input "
+        "Tax Recovery', para 5.1: banks, insurers, pawnbrokers, debt "
+        "factors and the like). Drives the apportionment disclosure only."
+    ),
+}
+
+
+# ---------------------------------------------------------------------------
+# the factor consult (the P150 query shape, shared by the gates)
+# ---------------------------------------------------------------------------
+
+
+def _has_confirmed_factor(user_id: uuid.UUID) -> bool:
+    """A confirmed TOTP device or a live WebAuthn credential — the P150
+    factor detection (organisation_service's bootstrap + mfa_service's
+    require_step_up share the same pair)."""
+    from apps.core.models import TotpDevice, WebauthnCredential
+
+    return (
+        TotpDevice.objects.filter(
+            user_id=user_id, revoked_at=None, confirmed_at__isnull=False
+        ).exists()
+        or WebauthnCredential.objects.filter(user_id=user_id, revoked_at=None).exists()
+    )
+
+
+# ---------------------------------------------------------------------------
+# the readers
+# ---------------------------------------------------------------------------
+
+
+def get_policy(org: Organisation, key: str) -> dict[str, Any] | None:
+    """The stored value for one key (None when the org never saved it)."""
+    row = (
+        OrganisationSetting.objects.filter(org=org, setting_key=key)
+        .values_list("setting_value", flat=True)
+        .first()
+    )
+    return row if row is not None else None
+
+
+def get_classification(org: Organisation) -> str:
+    """The reg-34 classification (the standard default when unset)."""
+    value = get_policy(org, CLASSIFICATION_KEY)
+    if value and value.get("classification") in CLASSIFICATION_VALUES:
+        return str(value["classification"])
+    return "standard"
+
+
+def list_policies(org: Organisation) -> list[dict[str, Any]]:
+    """The org's stored policy rows (the GET envelope's rows)."""
+    rows = OrganisationSetting.objects.filter(org=org).order_by("setting_key")
+    return [
+        {
+            "setting_key": row.setting_key,
+            "setting_value": row.setting_value,
+            "updated_at": row.updated_at,
+        }
+        for row in rows
+    ]
+
+
+# ---------------------------------------------------------------------------
+# the enforcement consult
+# ---------------------------------------------------------------------------
+
+
+def enforced_mfa_bindings(user_id: uuid.UUID) -> list[dict[str, Any]]:
+    """Every knob-on org + the knob-listed role the actor holds there
+    (accepted memberships only). Empty list = no bindings. The refusal
+    IS the disclosure: the bindings name each enforcing org + role."""
+    knob_rows = OrganisationSetting.objects.filter(
+        setting_key=MFA_POLICY_KEY
+    ).values_list("org_id", "setting_value")
+    orgs_by_id: dict[uuid.UUID, list[str]] = {}
+    for org_id, value in knob_rows:
+        roles = (value or {}).get("roles") or []
+        if roles:
+            orgs_by_id.setdefault(org_id, []).extend(str(r) for r in roles)
+    if not orgs_by_id:
+        return []
+    memberships = UserOrganisation.objects.filter(
+        user_id=user_id,
+        accepted_at__isnull=False,
+        org_id__in=list(orgs_by_id),
+    ).select_related("org", "role")
+    bindings: list[dict[str, Any]] = []
+    for membership in memberships:
+        listed = orgs_by_id.get(membership.org_id, [])
+        if membership.role and membership.role.name in listed:
+            bindings.append(
+                {
+                    "org_id": membership.org_id,
+                    "org_name": membership.org.name,
+                    "role": membership.role.name,
+                }
+            )
+    return bindings
+
+
+def _window_active(deadline: Any) -> bool:
+    return deadline is not None and deadline > timezone.now()
+
+
+# ---------------------------------------------------------------------------
+# the gates (login/refresh + the seam)
+# ---------------------------------------------------------------------------
+
+
+def gate_login_enrolment(user: Any) -> None:
+    """The login/refresh gate (audit 1's M-12 "enforced at login/refresh"):
+    a factor-less actor holding a knob-listed role in ANY knob-on org is
+    refused with the typed ``mfa_enrolment_required`` — AFTER the password
+    verdict at the login seam (the P136 no-oracle doctrine: the caller
+    renders 401 through the existing ValidationError envelope) — unless
+    the 14-day enrolment window is ACTIVE (the P150 grandfather shape).
+    Returns None on pass (an enrolled actor or no bindings at all)."""
+    if _has_confirmed_factor(user.id):
+        return
+    bindings = enforced_mfa_bindings(user.id)
+    if not bindings:
+        return
+    if _window_active(getattr(user, "mfa_enrolment_deadline", None)):
+        # the countdown continues — the login passes, the seams carry
+        # the window in their own refusals
+        return
+    named = ", ".join(f"{b['role']} at {b['org_name']}" for b in bindings)
+    raise ValidationError(
+        "Your organisation requires two-factor authentication for your "
+        f"role ({named}). Enable it via POST "
+        f"{ENROLMENT_ENDPOINT} within your enrolment window; past it, ask "
+        "your organisation manager to re-save the MFA policy to re-issue "
+        "the window.",
+        code="mfa_enrolment_required",
+    )
+
+
+def gate_seam_enrolment(user_id: uuid.UUID, scope: str) -> None:
+    """The seam gate (``require_step_up``'s factor-less branch, after the
+    P150 privileged gate): a past-window listed actor is refused with the
+    ``MfaEnrolmentRequired`` 403 whose ``details`` name the enforcing
+    orgs + roles + the enrolment remedy. Within-window the seam passes
+    silently (the P150 countdown semantics exactly)."""
+    from apps.core.models import AppUser
+    from common.exceptions import MfaEnrolmentRequired
+
+    bindings = enforced_mfa_bindings(user_id)
+    if not bindings:
+        return
+    deadline = (
+        AppUser.objects.filter(pk=user_id)
+        .values_list("mfa_enrolment_deadline", flat=True)
+        .first()
+    )
+    if _window_active(deadline):
+        return
+    details: dict[str, Any] = {
+        "scope": scope,
+        "orgs": [
+            {"name": b["org_name"], "role": b["role"]} for b in bindings
+        ],
+        "enrolment": ENROLMENT_ENDPOINT,
+    }
+    if deadline is not None:
+        details["deadline"] = deadline.isoformat()
+    raise MfaEnrolmentRequired(details=details)
+
+
+# ---------------------------------------------------------------------------
+# the grant-seam consult (the P139 hard-gate mirror)
+# ---------------------------------------------------------------------------
+
+
+def grant_refusal_if_listed_and_factorless(
+    org: Organisation, role: Role, target_user_id: uuid.UUID
+) -> None:
+    """The role-grant seam (``change_member_role``): granting a
+    knob-listed role in a knob-on org to a factor-less member refuses
+    with the P139 ``privileged_mfa_required`` copy class — the member
+    enrolls FIRST (they can still log in: they hold no listed role
+    yet), THEN receives the grant. No deadlock."""
+    knob = get_policy(org, MFA_POLICY_KEY)
+    listed = (knob or {}).get("roles") or []
+    if role.name not in listed:
+        return
+    if _has_confirmed_factor(target_user_id):
+        return
+    raise ValidationError(
+        "The member must enable two-factor authentication (an authenticator "
+        "app or a passkey) before being granted the "
+        f"'{role.name}' role — this organisation's MFA policy requires "
+        "it for the role.",
+        code="mfa_required_for_role",
+    )
+
+
+# ---------------------------------------------------------------------------
+# the save-time grandfather (the stamping)
+# ---------------------------------------------------------------------------
+
+
+def stamp_enrolment_windows(org: Organisation, role_names: list[str]) -> int:
+    """The save-time grandfather: every accepted member holding one of the
+    listed roles who lacks a confirmed factor gets a FRESH 14-day window
+    when their deadline is NULL or past (the re-save rescue — the locked-
+    out member's remedy is the manager re-saving the policy). An ACTIVE
+    future window is NEVER moved (the never-weaken rule: an earlier
+    deadline keeps its earlier date). Returns the stamped count."""
+    if not role_names:
+        return 0
+    from apps.core.models import AppUser, TotpDevice, WebauthnCredential
+
+    totp = TotpDevice.objects.filter(
+        user_id=OuterRef("user_id"), revoked_at=None, confirmed_at__isnull=False
+    )
+    passkey = WebauthnCredential.objects.filter(
+        user_id=OuterRef("user_id"), revoked_at=None
+    )
+    covered_factorless = UserOrganisation.objects.filter(
+        org=org,
+        accepted_at__isnull=False,
+        role__name__in=role_names,
+    ).exclude(Exists(totp)).exclude(Exists(passkey)).values_list(
+        "user_id", flat=True
+    )
+    now = timezone.now()
+    from datetime import timedelta
+
+    stamped = AppUser.objects.filter(
+        Q(pk__in=covered_factorless)
+        & (
+            Q(mfa_enrolment_deadline__isnull=True)
+            | Q(mfa_enrolment_deadline__lte=now)
+        )
+    ).update(
+        mfa_enrolment_deadline=now + timedelta(days=ENROLMENT_WINDOW_DAYS),
+        updated_at=now,
+    )
+    return int(stamped)
+
+
+# ---------------------------------------------------------------------------
+# the validators + the write seam
+# ---------------------------------------------------------------------------
+
+
+def _validate_mfa_roles(org: Organisation, value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict) or not isinstance(value.get("roles"), list):
+        raise ValidationError(
+            "The policy value must be an object like {\"roles\": [\"Owner\", ...]}.",
+            code="invalid_policy_value",
+        )
+    roles = value["roles"]
+    if len(roles) > _MAX_ROLES:
+        raise ValidationError(
+            f"The roles list may name at most {_MAX_ROLES} roles.",
+            code="invalid_policy_value",
+        )
+    seen: set[str] = set()
+    for name in roles:
+        if not isinstance(name, str) or not name or len(name) > _MAX_ROLE_NAME:
+            raise ValidationError(
+                "Each role name must be a non-empty string of at most "
+                f"{_MAX_ROLE_NAME} characters.",
+                code="invalid_policy_value",
+            )
+        if name in seen:
+            raise ValidationError(
+                f"The roles list names '{name}' more than once.",
+                code="duplicate_role",
+            )
+        seen.add(name)
+        catalogue = Role.objects.filter(
+            Q(org_id__isnull=True) | Q(org_id=org.id), name=name
+        ).exists()
+        if not catalogue:
+            raise ValidationError(
+                f"'{name}' is not a role of this organisation (the catalogue "
+                "check mirrors GET /roles/).",
+                code="unknown_role",
+            )
+    return {"roles": list(roles)}
+
+
+def _validate_classification(org: Organisation, value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict) or value.get("classification") not in (
+        CLASSIFICATION_VALUES
+    ):
+        raise ValidationError(
+            "The classification must be one of: "
+            + ", ".join(CLASSIFICATION_VALUES)
+            + ' — e.g. {"classification": "regulation_34_business"}.',
+            code="invalid_classification",
+        )
+    return {"classification": str(value["classification"])}
+
+
+POLICY_VALIDATORS: dict[str, Any] = {
+    MFA_POLICY_KEY: _validate_mfa_roles,
+    CLASSIFICATION_KEY: _validate_classification,
+}
+
+
+def set_policy(org: Organisation, key: str, value: Any) -> tuple[OrganisationSetting, int]:
+    """The write seam: the per-key validation, then the upsert on the
+    UNIQUE(org_id, setting_key). The mfa key carries the stamping rider
+    (the save-time grandfather); every other key stamps nothing. The
+    §11a DB trigger lands the audit row on the INSERT/UPDATE."""
+    if key not in POLICY_VALIDATORS:
+        raise ValidationError(
+            f"'{key}' is not a known organisation policy. Known keys: "
+            + ", ".join(sorted(POLICY_VALIDATORS))
+            + ".",
+            code="unknown_policy_key",
+        )
+    cleaned = POLICY_VALIDATORS[key](org, value)
+    OrganisationSetting.objects.update_or_create(
+        org=org,
+        setting_key=key,
+        defaults={
+            "setting_value": cleaned,
+            "description": _POLICY_DESCRIPTIONS.get(key, ""),
+        },
+    )
+    stamped = 0
+    if key == MFA_POLICY_KEY:
+        stamped = stamp_enrolment_windows(org, cleaned.get("roles") or [])
+    row = OrganisationSetting.objects.get(org=org, setting_key=key)
+    return row, stamped

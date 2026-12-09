@@ -24,6 +24,8 @@ from apps.core.views.organisations import (
     FiscalYearListView,
     GSTRegistrationView,
     OrganisationDetailView,
+    OrganisationPolicyListView,
+    OrganisationPolicyPutView,
     OrganisationSettingsView,
     OrganisationSummaryView,
 )
@@ -103,6 +105,20 @@ org_scoped_urlpatterns = [
     path("audit-log/export/", AuditLogExportView.as_view(), name="org-audit-log-export"),
     # Organisation settings - mounted at api/v1/{org_id}/settings/
     path("settings/", OrganisationSettingsView.as_view(), name="org-settings"),
+    # P157 (audit 1's M-12 + the reg-34 rider) — the organisation policy
+    # surface: the FIRST API consumer of core.organisation_setting (the
+    # §3j key-value table). GET lists the stored rows (member-readable);
+    # PUT upserts one key through the validator registry (CanManageOrg).
+    path(
+        "settings/policies/",
+        OrganisationPolicyListView.as_view(),
+        name="org-policy-list",
+    ),
+    path(
+        "settings/policies/<str:key>/",
+        OrganisationPolicyPutView.as_view(),
+        name="org-policy-put",
+    ),
     # P87 — the membership-management surface: the roster + invite,
     # role change + revoke (can_manage_users-gated in the views)
     path("members/", MemberListCreateView.as_view(), name="org-members"),

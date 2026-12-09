@@ -7,6 +7,7 @@ Organisation CRUD, GST registration, fiscal year management.
 from django.db import IntegrityError
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
@@ -358,5 +359,64 @@ class OrganisationSettingsView(APIView):
                 "message": "Settings updated successfully",
                 "id": str(org.id),
                 "updated_fields": updated_fields,
+            }
+        )
+
+
+class OrganisationPolicyListView(APIView):
+    """P157 (audit 1's M-12 + the reg-34 rider): the org's policy rows —
+    the FIRST API consumer of ``core.organisation_setting`` (the §3j
+    key-value table; the §11a DB trigger lands the evidence row on
+    every write automatically).
+
+    GET /api/v1/{org_id}/settings/policies/ — member-readable (the
+    roster posture: policy visibility is not admin-gated — the
+    management gating stays on the PUT, the P7/F-10 doctrine). The
+    P21/BE-M6 list envelope: ``{results, count}``.
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember]
+
+    @wrap_response
+    def get(self, request: Request, org_id: str) -> Response:
+        from apps.core.services import org_policy_service
+
+        org = Organisation.objects.get(id=org_id)
+        rows = org_policy_service.list_policies(org)
+        return Response({"results": rows, "count": len(rows)})
+
+
+class OrganisationPolicyPutView(APIView):
+    """P157: the per-key policy upsert — the validator registry.
+
+    PUT /api/v1/{org_id}/settings/policies/{key}/ — CanManageOrg-gated
+    (the P7/F-10 settings precedent: management mutations are
+    manager-only). The body IS the policy value (``{"roles": [...]}``
+    for ``require_mfa_for_roles``; ``{"classification": "..."}`` for
+    ``gst_org_classification``). An unknown key is the typed 400
+    ``unknown_policy_key``; each known key carries its own typed
+    validation (the service's registry). The mfa key's save stamps the
+    14-day enrolment windows for every covered factor-less member (the
+    P150 grandfather shape — the response carries the count; the
+    re-save rescue is the locked-out member's remedy).
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember, CanManageOrg]
+
+    @wrap_response
+    def put(self, request: Request, org_id: str, key: str) -> Response:
+        from apps.core.services import org_policy_service
+
+        org = Organisation.objects.get(id=org_id)
+        row, stamped = org_policy_service.set_policy(org, key, request.data)
+        return Response(
+            {
+                "setting_key": row.setting_key,
+                "setting_value": row.setting_value,
+                "description": row.description,
+                "updated_at": row.updated_at,
+                "stamped_enrolment_windows": stamped,
             }
         )

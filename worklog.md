@@ -1,5 +1,78 @@
 # LedgerSG — Worklog
 
+## 2026-12-09 — Session 324 / P157 — The Per-Org MFA Policy + the Reg-34 Org Classification (audit 1's M-12 + the P156 register's #2; NO schema rung — the core.organisation_setting key-value table's FIRST API consumers; the census HELD at 39/129/34)
+
+**The mandate:** the user's standing cycle (the session-323 record at
+`85f64ab1` + the full deliverable batch). The tree was clean at base —
+P155 (`c8b6662a`) and P156 (`2cb7e1d5`) both landed and pushed — and
+every gate re-ran from zero before a line was written: the baseline
+held at exactly the P156 corpus (pytest 2765, vitest 1057/1057,
+tsc/eslint/ruff 0, mypy 701/823).
+
+**Leg A — the per-org MFA policy (M-12, the register's top open item):**
+the audit's fix text — "Add an org setting `require_mfa_for_roles`
+enforced at login/refresh and at `can_file_gst` seams" — landed as
+the organisation policy surface + the four-seam enforcement fan-out.
+The surface: `GET /settings/policies/` (member-readable, the P21
+list envelope) + `PUT /settings/policies/{key}/` (CanManageOrg, the
+per-key validator registry; the typed `unknown_policy_key` /
+`unknown_role` / `duplicate_role` / `invalid_policy_value`; the §11a
+DB audit trigger's evidence row on every write). The knob: the login
+gate (the typed 401 `mfa_enrolment_required` AFTER the password
+verdict — the P136 no-oracle doctrine), the refresh gate (the same
+consult on every rotation), the seam gate (`require_step_up`'s
+factor-less branch after the P150 privileged gate — the
+`MfaEnrolmentRequired` 403 with the enforcing orgs/roles in the
+details; the P150 precedence pin), and the grant seam (the typed
+`mfa_required_for_role` — the P139 copy class; enroll first, no
+deadlock). The save-time stamping: a fresh 14-day window for every
+covered factor-less member whose deadline is NULL or past (the
+re-save rescue); an ACTIVE window is never moved (the never-weaken
+rule). **Leg B — the reg-34 classification (the register's #2,
+DISCLOSURE-ONLY):** the `gst_org_classification` key rides the same
+registry; the F5 apportionment workings gain the additive
+`org_classification` field (the fail-safe reader) + the LIVE
+`reg34_caveat` notice for the classified org; the computed figures
+never move (the REVIEWED box-override path stays the remedy).
+
+**The web half:** the Settings page's MfaPolicyCard (the roles as
+toggles seeded from the stored policy, the coverage badge, the
+can_manage_org-gated save, the derived-state shape — no
+effect-synced server state) + the GstClassificationCard + the login
+page's `mfa_enrolment_required` branch (the rescue remedy, terminal
+for the form) + the F5 apportionment card's live reg-34 note.
+
+**The live finds:** the roles-catalogue duplicate-name shape (the
+P88 merged set lists BOTH the global seed and the org-scoped row
+under one name — the invite dropdown is ID-keyed and tolerates the
+pair; the NAME-keyed policy card must dedupe, caught live by the
+capture walk's strict-mode violation, pinned by the card suite); the
+bootstrap-window interaction (the P150 org-creation grandfather
+already stamps the creator — the capture's dogfood precheck pins the
+never-weaken answer `stamped_enrolment_windows: 0`); the e2e
+ad-hoc-run credential trap (the mobile-nav trio standalone fails on
+the P99 per-run pair contract — the 17's honest evidence is the
+e2e:full 86/86); the mypy stash-comparison trap (`git stash` without
+`-u` leaves the untracked new module on disk — the base run is
+polluted; the normalized-class diff + the in-sprint fix of the
+unparameterized `dict` held the ratchet at 701/823).
+
+**Verification:** backend **2812** (2765 + 27 + 15 + 5, first full run
+clean) · vitest **1070/1070** (1057 + 13) · tsc/eslint/ruff 0 · mypy
+ratchet OK — 701/823 HELD · e2e:full **86/86** · rls_smoke 13/13 ·
+the corpus gates 8/8 (the manifest 2812/1070/86, badge **3968** —
+computed by Python) · mobile-nav 17/17 (verdict #116: NO TailwindCSS
+v4 bug) · translate PASS · env sweep zero drift · the Docker batch
+re-verified with no drift (no rung; the p110/p141 pins hold at
+v1.2.42 / 39/129) · the docs batch (the API guide 3.90.0 + the P157
+addendum; both posters; the CHANGELOG 3.90.0; the DEPLOYMENT §16
+P157 row; the sandbox skill's §8 counts + the §8a-sexies P157
+lessons; session_324.md; this entry) · the screenshots: the canonical
+8 at **1682-1689** (DOM-truths verified) + the sprint's own **1690**
+the MFA policy card saved + **1691** the GST classification card
+saved (a real PUT over a real throwaway substrate through the
+sprint's own endpoints; the fixture org deactivated in cleanup).
+
 ## 2026-12-09 — Session 322 / P156 — The Partial-Exemption Completion (audit 1's M-09: the reg-33/reg-35 basis + the reg 29(3) declaration + the longer-period adjustment proposal; schema v1.2.42 — COLUMN-ONLY + a FUNCTION-ONLY rider, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the user's standing cycle (the session-321 record at

@@ -20,6 +20,8 @@ import { PeriodLockOverrideCard } from "./components/period-lock-override-card";
 import { SessionsCard } from "./components/sessions-card"; // P105/C
 import { MfaCard } from "./components/mfa-card"; // P136/H-02 — the opt-in TOTP console
 import { PasskeyCard } from "./components/passkey-card"; // P139/H-02 — the passkey console
+import { MfaPolicyCard } from "./components/mfa-policy-card"; // P157 — audit 1's M-12
+import { GstClassificationCard } from "./components/gst-classification-card"; // P157 — the reg-34 classification
 import {
   useOrganisation,
   useUpdateOrganisation,
@@ -229,6 +231,18 @@ export function SettingsClient() {
           frontend consumer (roster + permission-gated invite / role-change /
           revoke controls). */}
       <MembersCard orgId={currentOrg.id} />
+
+      {/* P157 (audit 1's M-12): the org's own MFA policy — the
+          require_mfa_for_roles setting's UI (the FIRST consumer of the
+          policy surface). Every member reads; the save is
+          can_manage_org-gated. */}
+      <MfaPolicyCard orgId={currentOrg.id} />
+
+      {/* P157 (the P156 forward register's #2): the GST classification
+          (the reg-34 org setting) — DISCLOSURE-ONLY: drives the F5
+          apportionment workings' caveat; the box-override path stays
+          the remedy. */}
+      <GstClassificationCard orgId={currentOrg.id} />
 
       {/* GST Registration */}
       <Card className="border-border bg-carbon rounded-sm">

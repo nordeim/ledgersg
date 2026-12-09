@@ -217,6 +217,17 @@ def login_user(
                 code="webauthn_required",
             )
 
+    # P157 (audit 1's M-12): the per-org MFA policy's login gate — a
+    # factor-less actor (both second-factor branches above fell
+    # through) holding a knob-listed role in ANY knob-on org is
+    # refused AFTER the password verdict (the P136 no-oracle doctrine:
+    # the typed mfa_enrolment_required, never a password leak) unless
+    # the 14-day enrolment window is ACTIVE (the P150 grandfather
+    # shape; the policy-save seam stamps it — the re-save rescue).
+    from apps.core.services import org_policy_service
+
+    org_policy_service.gate_login_enrolment(user)
+
     # P137/H-02 (the second leg): the login-path breach screen — the
     # calm rider (a corpus-hit user gets the security-alert email ONCE,
     # the once-stamp dedups; the screen NEVER blocks the login and its
@@ -326,6 +337,19 @@ def refresh_access_token(refresh_token: str) -> dict:
     except TokenError as e:
         logger.warning("refresh rejected (blacklist lookup token error): %s", e)
         raise ValidationError("Invalid or expired refresh token.") from e
+
+    # P157 (audit 1's M-12): the per-org MFA policy's refresh gate — the
+    # same condition the login gate consults, checked on EVERY rotation:
+    # a past-window listed member's session cannot outlive the window
+    # through the refresh path (the stale-token seam the audit's
+    # "enforced at login/refresh" names). Within the window the rotation
+    # proceeds (the countdown); enrolled actors never reach the consult.
+    from apps.core.models import AppUser
+    from apps.core.services import org_policy_service
+
+    user_row = AppUser.objects.filter(pk=refresh["user_id"]).first()
+    if user_row is not None:
+        org_policy_service.gate_login_enrolment(user_row)
 
     try:
         # Preserve the org context claims across rotation

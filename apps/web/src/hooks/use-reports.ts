@@ -213,6 +213,11 @@ export interface GSTReturnDetail {
     reg35_test_satisfied?: boolean;
     provisional?: boolean;
     reg34_caveat?: string;
+    /** P157 (the P156 register's #2): the org's gst_org_classification
+     * setting — "standard" when unset. The classification drives the
+     * caveat string; the note row below renders for the classified
+     * org (DISCLOSURE-ONLY). */
+    org_classification?: string;
   };
   computed_at: string | null;
   filed_at: string | null;

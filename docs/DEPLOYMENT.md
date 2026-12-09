@@ -1046,7 +1046,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-09 P156): 2765 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
+# expected (post-2026-12-09 P157): 2812 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -3410,6 +3410,8 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
      before "Step-by-step overview". P64 moved them here VERBATIM;
      nothing was deleted. New revision notes prepend to this appendix
      (newest first, the same order they accumulated in).
+
+**P157 (2026-12-09) — the per-org MFA policy + the reg-34 org classification:** NO schema rung (the `core.organisation_setting` key-value table — staged at the original schema §3j — gets its FIRST API consumers; the census HOLDS at 39/129/34; a host on v1.2.42 is current — re-run no ladder step). The organisation policy surface (`GET /api/v1/{org_id}/settings/policies/` member-readable + `PUT /api/v1/{org_id}/settings/policies/{key}/` CanManageOrg-gated, the per-key validator registry; the §11a DB audit trigger lands the evidence row on every write) + audit 1's M-12 knob `require_mfa_for_roles` enforced at the four seams the audit names (login + refresh: the typed `mfa_enrolment_required` 401 after the password verdict, within the P150 14-day enrolment window the policy save stamps for covered factor-less members — the re-save rescue; the sensitive seams: the `MfaEnrolmentRequired` 403 with the enforcing orgs/roles in the details; the role-grant seam: the typed `mfa_required_for_role` — enroll first, no deadlock) + the reg-34 classification rider (`gst_org_classification`: the apportionment workings' LIVE notice + the additive `org_classification` field — DISCLOSURE-ONLY, the computed figures never move). Expected suites: 2812 backend (the §7 gate) · 1070 web unit · 86 e2e.
 
 **P156 (2026-12-09) — the partial-exemption completion:** schema rung
 **v1.2.42** (COLUMN-ONLY + a FUNCTION-ONLY rider — the domain census

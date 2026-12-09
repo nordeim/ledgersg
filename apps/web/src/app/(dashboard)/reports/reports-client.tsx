@@ -1237,6 +1237,22 @@ function F5BoxesPanel({ orgId, returnId }: { orgId: string; returnId: string }) 
               longer-period adjustment recomputes it at the tax year&rsquo;s
               end.
             </p>
+            {/* P157 (the P156 register's #2): the LIVE reg-34 note —
+                renders only for the classified org (the org's
+                gst_org_classification setting; DISCLOSURE-ONLY — the
+                box-override path stays the remedy). */}
+            {detail.data.apportionment?.org_classification ===
+              "regulation_34_business" && (
+              <p
+                data-testid="f5-apportionment-reg34-note"
+                className="mt-1.5 text-text-muted"
+              >
+                This organisation is classified as a regulation 34
+                business — the regulation-33 numerator treatment does not
+                apply (IRAS para 5.1); override Box 7 through the reviewed
+                box-override path.
+              </p>
+            )}
             {/* P156/Leg B: the LPA hint — the Apr-Jun quarter (the first
                 return after the 1 Apr–31 Mar tax year) is the surface
                 the adjustment proposal reads (GET lpa-proposal, the

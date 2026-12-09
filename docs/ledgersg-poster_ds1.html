@@ -3,6 +3,31 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- P157 (2026-12-09): THE PER-ORG MFA POLICY + THE REG-34
+     ORG CLASSIFICATION (audit 1's M-12 — the register's top
+     open item — + the P156 forward register's #2; NO schema
+     rung: the core.organisation_setting key-value table's FIRST
+     API consumers, the census HOLDS at 39/129/34): the
+     organisation policy surface (GET /settings/policies/ +
+     PUT /settings/policies/{key}/ — the per-key validator
+     registry, CanManageOrg-gated, the §11a DB audit trigger's
+     evidence row on every write) + the require_mfa_for_roles
+     knob's FOUR-SEAM enforcement fan-out (the audit's own fix
+     text): the login + refresh typed mfa_enrolment_required
+     401s AFTER the password verdict (the P136 no-oracle
+     doctrine), the sensitive seams' MfaEnrolmentRequired 403
+     (the enforcing orgs + roles + the enrolment remedy in the
+     details), and the grant seam's mfa_required_for_role
+     (the P139 hard-gate copy class — enroll first, no
+     deadlock); the save-time 14-day enrolment-window stamping
+     (the P150 grandfather shape; the re-save rescue; the
+     never-weaken rule) + the gst_org_classification rider
+     (the reg-34 setting — DISCLOSURE-ONLY: the apportionment
+     workings' LIVE notice + the additive org_classification
+     field; the computed figures never move, the REVIEWED
+     box-override path stays the remedy).
+     Backend 2765 → 2812, web 1057 → 1070, e2e 86.
+     2812 backend tests · 1070 web tests · 86 e2e tests. -->
 <!-- P156 (2026-12-09): THE PARTIAL-EXEMPTION COMPLETION
      (audit 1's M-09; schema v1.2.42 COLUMN-ONLY + a
      FUNCTION-ONLY rider, the census UNCHANGED at 39/129/34):

@@ -624,8 +624,23 @@ def require_step_up(user_id: uuid.UUID, scope: str, sid: str | None = None) -> N
             # stamp) is the countdown; past it — or never granted —
             # the typed refusal carries the enrolment remedy. The
             # UNPRIVILEGED creation tier keeps the opt-in contract
-            # (never forced).
-            return _gate_privileged_enrolment(user_id, scope)
+            # (never forced) — for every actor the privileged gate
+            # does NOT own.
+            _gate_privileged_enrolment(user_id, scope)
+            # P157 (audit 1's M-12): the per-org MFA policy's seam gate
+            # — the same enrolment-window doctrine for the knob-listed
+            # roles (the org's own policy, the FIRST organisation_setting
+            # consumer). The order is the precedence contract: the
+            # GLOBAL privileged class refuses with the P150 shape
+            # FIRST (its details carry the scope + deadline, never the
+            # orgs list); only then does the knob gate consult — a
+            # past-window listed actor gets the SAME 403 family with
+            # the orgs/roles disclosure. Within-window both pass (the
+            # P150 countdown semantics exactly).
+            from apps.core.services import org_policy_service
+
+            org_policy_service.gate_seam_enrolment(user_id, scope)
+            return
 
     # the user-level pair ONLY (the sid-bound window); the P137
     # device-row stamp retired from the gate at P149/Leg B

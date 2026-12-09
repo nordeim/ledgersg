@@ -481,9 +481,15 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
         claim is only provisionally allowed — the longer-period
         adjustment lands on the first F5 after the tax year, para
         8.10). Instance arithmetic on the stored columns only — zero
-        extra queries. Money values quantize to the 2-dp quantum (the
-        boxes dict's own convention).
+        extra queries for the money block. The P157 org-classification
+        consult reads the policy row (the ONE extra query — the
+        fail-safe reader: a missing or corrupt row reads "standard").
+        Money values quantize to the 2-dp quantum (the boxes dict's
+        own convention).
         """
+        from apps.core.services import org_policy_service
+
+        org_classification = org_policy_service.get_classification(obj.org)
         zero = Decimal("0")
         box1 = obj.box1_std_rated_supplies or zero
         box2 = obj.box2_zero_rated_supplies or zero
@@ -522,12 +528,26 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             # longer-period adjustment (para 8.10 — the first F5 after
             # the tax year)
             "provisional": True,
+            # P157 (the P156 forward register's #2): the org's OWN
+            # classification (the gst_org_classification policy key —
+            # "standard" when unset) — the additive field; the caveat
+            # below becomes the LIVE notice for the classified org.
+            # DISCLOSURE-ONLY: the classification is an org-managed
+            # fact, never a compute input (the REVIEWED box-override
+            # path stays the reg-34 remedy — the P156 decision holds).
+            "org_classification": org_classification,
             "reg34_caveat": (
-                "The regulation-33 numerator applies only to non-regulation "
-                "34 businesses (IRAS guide para 5.1 — banks, insurers, "
-                "pawnbrokers, debt factors and the like). A regulation 34 "
-                "business overrides Box 7 through the REVIEWED box-override "
-                "path instead."
+                "This organisation is classified as a regulation 34 "
+                "business (the org's gst_org_classification setting) — "
+                "the regulation-33 numerator treatment does not apply "
+                "(IRAS guide para 5.1). Override Box 7 through the "
+                "REVIEWED box-override path instead."
+                if org_classification == "regulation_34_business"
+                else "The regulation-33 numerator applies only to "
+                "non-regulation 34 businesses (IRAS guide para 5.1 — "
+                "banks, insurers, pawnbrokers, debt factors and the "
+                "like). A regulation 34 business overrides Box 7 "
+                "through the REVIEWED box-override path instead."
             ),
             "recovery_rate": obj.apportionment_rate,
             "apportioned_input_tax": str(

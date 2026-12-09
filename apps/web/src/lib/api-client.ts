@@ -491,6 +491,13 @@ export const endpoints = {
     detail: (id: string) => `/api/v1/${id}/`,
     settings: (id: string) => `/api/v1/${id}/settings/`,
     gst: (id: string) => `/api/v1/${id}/gst/`,
+    // P157 (audit 1's M-12 + the reg-34 rider) — the org policy
+    // surface: the FIRST API consumer of core.organisation_setting.
+    // GET lists the rows (member-readable); PUT upserts one key
+    // through the validator registry (CanManageOrg).
+    policies: (id: string) => `/api/v1/${id}/settings/policies/`,
+    policy: (id: string, key: string) =>
+      `/api/v1/${id}/settings/policies/${key}/`,
   },
 
   // Members (P88 — the membership-management surface, the P87 endpoints'

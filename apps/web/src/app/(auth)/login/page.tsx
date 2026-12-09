@@ -124,6 +124,22 @@ export default function LoginPage() {
           );
           return;
         }
+        // P157 (audit 1's M-12): the per-org MFA policy's login gate —
+        // terminal for the form (the password_reset_required copy class:
+        // no resubmit around it). The organisation requires a second
+        // factor for this role; the enrolment window story + the
+        // manager-rescue remedy ride the refusal's own copy.
+        if (err.code === "mfa_enrolment_required") {
+          setError(
+            err.message ||
+              "Your organisation requires two-factor authentication " +
+                "for your role. Enable it from Settings after signing in " +
+                "within your enrolment window; past it, ask your " +
+                "organisation manager to re-save the MFA policy to " +
+                "re-issue the window."
+          );
+          return;
+        }
         if (mfaStep && (err.code === "invalid_totp" || err.code === "mfa_locked")) {
           setError(err.message);
           return;

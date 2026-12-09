@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.89.0 (the P156 sprint — the partial-exemption completion [audit 1's M-09]: the reg-33/reg-35 apportionment basis + the reg 29(3) incidental-exempt declaration + the longer-period adjustment proposal)
+> **Version**: 3.90.0 (the P157 sprint — the per-org MFA policy [audit 1's M-12]: the organisation_setting policy surface + the login/refresh/seam/grant enforcement fan-out + the reg-34 org classification rider)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4293,6 +4293,42 @@ same class the doctrine's own suite pins
 the GET/POST read-only pair, the GET-shaped write's DB refusal,
 the POST write-completes pin, the auxiliary branches, and the
 static four-call-site source gate).
+
+## P157 Addendum — the per-org MFA policy (audit 1's M-12) + the reg-34 org classification
+
+**The organisation policy surface** — the FIRST API consumer of `core.organisation_setting` (the §3j key-value table; the §11a DB audit trigger lands the evidence row on every write):
+
+- **`GET /api/v1/{org_id}/settings/policies/`** — member-readable (the roster posture: visibility is not admin-gated): the P21 list envelope `{results: [{setting_key, setting_value, updated_at}], count}`.
+- **`PUT /api/v1/{org_id}/settings/policies/{key}/`** — `CanManageOrg`-gated (the P7/F-10 settings doctrine). The body IS the policy value. The validator registry answers per key; an unknown key is the typed 400 **`unknown_policy_key`**. The 200 envelope: `{setting_key, setting_value, description, updated_at, stamped_enrolment_windows}`.
+
+**The `require_mfa_for_roles` key** — body `{"roles": ["Owner", "Admin", ...]}`: the org's own MFA policy (audit 1's M-12: "MFA is optional everywhere; no organisation policy can require it for privileged roles"). Validation: each name must exist in the org's role catalogue (`unknown_role`, naming the offender; the catalogue check mirrors `GET /roles/` — the global system seeds + the org's own rows), duplicates refuse (**`duplicate_role`**), a non-object payload refuses (**`invalid_policy_value`**); `{"roles": []}` is the knob-OFF shape (accepted). The save **stamps a 14-day enrolment window** (`app_user.mfa_enrolment_deadline` — the P150 grandfather shape) for every ACCEPTED member holding a listed role who has not enrolled a second factor, when their deadline is NULL or past (the **rescue**: a locked-out member's org manager re-saves the policy — a fresh window); an ACTIVE window is never moved (the never-weaken rule). The response's `stamped_enrolment_windows` is the count.
+
+**The enforcement fan-out** (the four seams M-12 names):
+
+1. **Login** (`POST /auth/login/`): a FACTOR-LESS member holding a listed role in a knob-on org is refused with the typed 401 **`mfa_enrolment_required`** — AFTER the password verdict (the P136 no-oracle doctrine: a wrong password still answers `invalid_credentials`), BEFORE the tokens are minted — unless the 14-day window is ACTIVE. The message names the enforcing orgs + roles and the enrolment remedy. Enrolled members are unaffected (the `mfa_required`/`webauthn_required` branches own them).
+2. **Refresh** (`POST /auth/refresh/`): the same consult on every rotation — a past-window listed member's refresh refuses with the same typed 401 (a stale session cannot outlive the window through the refresh path).
+3. **The sensitive seams** (filing / payments / exports / role grants — `require_step_up`'s factor-less branch): a past-window listed actor is refused with the `MfaEnrolmentRequired` 403 whose `details` carry the `orgs` (each `{name, role}`) + the `enrolment` endpoint + the remaining `deadline`; within-window the seam passes (the P150 countdown). The P150 privileged gate keeps precedence for the privileged class (its refusal shape carries no `orgs` key).
+4. **The role grant** (`POST /api/v1/{org_id}/members/{membership_id}/` role change): granting a knob-listed role in a knob-on org to a member with NO confirmed second factor refuses with **`mfa_required_for_role`** (the `privileged_mfa_required` copy class: the member enrolls FIRST — they can still sign in, they hold no listed role yet — THEN receives the grant; no deadlock).
+
+**The rescue runbook** (the enrolment endpoints are JWT-gated, so a past-window factor-less member cannot self-enroll): the org manager re-saves the MFA policy — `PUT /settings/policies/require_mfa_for_roles/` — which re-stamps a fresh 14-day window for every covered member whose deadline is NULL or past; the member signs in within the window and enrolls via `POST /auth/mfa/enroll/`.
+
+**The `gst_org_classification` key** — body `{"classification": "standard" | "regulation_34_business"}` (the P156 forward register's #2; anything else refuses **`invalid_classification`**): the reg-34 org classification. **DISCLOSURE-ONLY** (the P156 decision holds): the GST return detail's `apportionment` block gains the additive **`org_classification`** field (`"standard"` when unset; a corrupt row also reads standard — the fail-safe), and `reg34_caveat` becomes the LIVE notice for the classified org ("This organisation is classified as a regulation 34 business — the regulation-33 numerator treatment does not apply; override Box 7 through the REVIEWED box-override path instead"). The computed figures NEVER move with the classification — the REVIEWED box-override path stays the reg-34 remedy.
+
+```bash
+# the policy list (member-readable)
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "$API/api/v1/$ORG/settings/policies/"
+
+# the MFA knob: require MFA for the Owner + Accountant roles
+curl -s -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"roles": ["Owner", "Accountant"]}' \
+  "$API/api/v1/$ORG/settings/policies/require_mfa_for_roles/"
+
+# the classification: declare the org a regulation 34 business
+curl -s -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"classification": "regulation_34_business"}' \
+  "$API/api/v1/$ORG/settings/policies/gst_org_classification/"
+```
 
 ## P156 Addendum — the partial-exemption completion (audit 1's M-09: the reg-33/reg-35 basis + the reg 29(3) declaration + the longer-period adjustment proposal)
 
