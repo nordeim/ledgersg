@@ -367,6 +367,67 @@ def refresh_access_token(refresh_token: str) -> dict:
         raise ValidationError("Invalid or expired refresh token.") from e
 
 
+def verify_password_with_lockout(
+    user: AppUser, password: str, message: str | None = None
+) -> None:
+    """P145 (audit 1's M-03): the shared lockout-aware password
+    verifier — the ``login_user`` accounting at every
+    password-verified seam (``change_password``, the MFA
+    deactivate, the passkey removal, the WebAuthn login begin):
+
+    - a live lock refuses BEFORE the password verdict (the typed
+      ``account_locked`` with the minutes copy — the lock expiry
+      IS the gate); a stale lock resets the counter;
+    - a wrong password atomically increments
+      ``failed_login_attempts`` (the F() shape — race-safe) and
+      at the threshold locks the account + emits the
+      ACCOUNT_LOCKED audit row;
+    - a correct password resets the consecutive window (the
+      counter is consecutive, not cumulative).
+
+    ``message`` lets a seam keep its own wrong-password copy (the
+    re-auth sites' actionable text); the ``account_locked``
+    refusal is always the canonical minutes message.
+    """
+    now = timezone.now()
+
+    if user.locked_until is not None:
+        if user.locked_until > now:
+            minutes = max(1, math.ceil((user.locked_until - now).total_seconds() / 60))
+            raise ValidationError(
+                f"Account locked. Try again in {minutes} minutes.",
+                code="account_locked",
+            )
+        # a stale lock expired into a fresh window (the counter resets)
+        AppUser.objects.filter(pk=user.pk).update(failed_login_attempts=0, locked_until=None)
+        user.refresh_from_db()
+
+    if not user.check_password(password):
+        # the atomic F() increment is race-safe (two concurrent
+        # failures may both land — conservative direction only)
+        AppUser.objects.filter(pk=user.pk).update(
+            failed_login_attempts=F("failed_login_attempts") + 1
+        )
+        user.refresh_from_db()
+        if user.failed_login_attempts >= LOCKOUT_THRESHOLD:
+            AppUser.objects.filter(pk=user.pk).update(
+                locked_until=now + timedelta(minutes=LOCKOUT_MINUTES)
+            )
+            _emit_account_audit(user, "ACCOUNT_LOCKED")
+            raise ValidationError(
+                f"Account locked. Try again in {LOCKOUT_MINUTES} minutes.",
+                code="account_locked",
+            )
+        raise ValidationError(
+            message or "Invalid email or password.", code="invalid_credentials"
+        )
+
+    # a success resets the failure window
+    AppUser.objects.filter(pk=user.pk, failed_login_attempts__gt=0).update(
+        failed_login_attempts=0
+    )
+
+
 def change_password(user: AppUser, old_password: str, new_password: str) -> None:
     """
     Change user password.
@@ -387,9 +448,17 @@ def change_password(user: AppUser, old_password: str, new_password: str) -> None
     Raises:
         ValidationError: If old password incorrect or new password invalid
     """
-    # Verify old password
-    if not user.check_password(old_password):
-        raise ValidationError("Current password is incorrect.")
+    # P145 (audit 1's M-03): the old-password verdict rides the shared
+    # lockout-aware verifier — a wrong password at change-password is
+    # the same guessing surface as the login form and now trips the
+    # P101 lockout (the audit: "an attacker with only a short-lived
+    # access token can guess passwords without ever tripping the
+    # P101 lock").
+    verify_password_with_lockout(
+        user,
+        old_password,
+        message="Current password is incorrect.",
+    )
 
     # Set new password
     user.set_password(new_password)
@@ -710,8 +779,19 @@ def confirm_password_reset(token: str, new_password: str) -> AppUser:
                 "updated_at",
             ]
         )
-        row.used_at = timezone.now()
-        row.save(update_fields=["used_at", "updated_at"])
+        # P145 (audit 1's L-09): the CONDITIONAL consume — the
+        # check-then-set window (two concurrent submissions with the
+        # same token can both pass the plain used_at read) closes:
+        # the UPDATE lands only when used_at is still NULL, and the
+        # rowcount is the single-use proof.
+        consumed = PasswordResetToken.objects.filter(
+            pk=row.pk, used_at__isnull=True
+        ).update(used_at=timezone.now(), updated_at=timezone.now())
+        if consumed != 1:
+            raise ValidationError(
+                "This reset link has already been used",
+                code="token_used",
+            )
         # H-05: a reset after suspected compromise leaves no attacker
         # session alive — every outstanding refresh token is revoked
         _blacklist_all_user_tokens(user)

@@ -160,6 +160,12 @@ MFA_ENROLL_RATELIMIT_USER = "60/minute"
 MFA_CONFIRM_RATELIMIT_USER = "120/minute"
 MFA_DEACTIVATE_RATELIMIT_USER = "60/minute"
 
+# P145 (audit 1's M-03): the two new credential-view budgets raised
+# for the local e2e suite (the same copy-on-write pattern). Production
+# posture in base is unchanged.
+CHANGE_PASSWORD_RATELIMIT_USER = "60/minute"
+WEBAUTHN_REMOVE_RATELIMIT_USER = "60/minute"
+
 # P6/E-1: raise the refresh + DRF throttle budgets for the local e2e
 # suite (npm run test:e2e:full legitimately issues ~37 refreshes and
 # ~25 logins per run; the DRF anonymous 20/min budget stacked on the

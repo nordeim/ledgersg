@@ -42,22 +42,38 @@ class LoginSerializer(serializers.Serializer):
 
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True)
+    # P145 (audit 1's L-01): the bounded second-factor field — the
+    # 6-digit TOTP or the recovery-code fallback (the 128-bit hex
+    # shape plus its grouped/case-folded entries); never an open
+    # string. The charset is deliberately loose (both shapes ride
+    # this field); the pure-TOTP fields below carry the strict
+    # 6-digit regex.
     totp_code = serializers.CharField(
-        required=False, allow_null=True, write_only=True, trim_whitespace=True
+        required=False,
+        allow_null=True,
+        write_only=True,
+        trim_whitespace=True,
+        max_length=64,
     )
 
 
 class MFAConfirmSerializer(serializers.Serializer[dict[str, Any]]):
-    """P136/H-02 — the enrollment-activation code."""
+    """P136/H-02 — the enrollment-activation code (P145: the strict
+    6-digit shape)."""
 
-    code = serializers.CharField(write_only=True, trim_whitespace=True)
+    code = serializers.RegexField(
+        regex=r"^\d{6}$", max_length=6, write_only=True, trim_whitespace=True
+    )
 
 
 class MFAStepUpSerializer(serializers.Serializer[dict[str, Any]]):
     """P137/H-02 — the per-operation re-verification code (the write-only
-    6-digit shape of the login serializer's ``totp_code``)."""
+    6-digit shape of the login serializer's ``totp_code``; P145: the
+    strict 6-digit regex)."""
 
-    totp_code = serializers.CharField(write_only=True, trim_whitespace=True)
+    totp_code = serializers.RegexField(
+        regex=r"^\d{6}$", max_length=6, write_only=True, trim_whitespace=True
+    )
 
 
 class MFADeactivateSerializer(serializers.Serializer[dict[str, Any]]):

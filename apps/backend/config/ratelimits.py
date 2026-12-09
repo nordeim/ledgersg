@@ -178,3 +178,29 @@ def mfa_deactivate_user(group: str, request: HttpRequest) -> str:
     gate.
     """
     return settings.MFA_DEACTIVATE_RATELIMIT_USER
+
+
+def change_password_user(group: str, request: HttpRequest) -> str:
+    """Per-user change-password rate (P145 settings knob; default
+    5/minute — audit 1's M-03: the last credential-bearing view
+    without a budget).
+
+    The old-password verdict is a password-guessing surface for a
+    holder of the (15-minute) access token; the P145 shared
+    lockout-aware verifier now trips the P101 lockout on wrong
+    guesses, and this knob is the view-level flood guard.
+    """
+    return settings.CHANGE_PASSWORD_RATELIMIT_USER
+
+
+def webauthn_remove_user(group: str, request: HttpRequest) -> str:
+    """Per-user passkey-removal rate (P145 settings knob; default
+    5/minute — the audit's unnamed gap: the remove verifies a
+    password and, like the pre-P145 change-password, carried no
+    budget of its own).
+
+    Same posture as the deactivate knob: the shared lockout-aware
+    verifier rides the re-auth; this is the surface's own flood
+    guard.
+    """
+    return settings.WEBAUTHN_REMOVE_RATELIMIT_USER

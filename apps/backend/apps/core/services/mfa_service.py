@@ -22,6 +22,7 @@ no hand-rolled HMAC).
 from __future__ import annotations
 
 import hashlib
+import hmac
 import secrets
 import time
 from datetime import timedelta
@@ -30,7 +31,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     import uuid
 
-from django.contrib.auth import authenticate
 from django.utils import timezone
 
 from apps.core.models import AppUser, AuditEventLog, TotpDevice, TotpRecoveryCode
@@ -101,7 +101,9 @@ def _matched_counter(secret: str, code: str) -> int | None:
         candidate = now_counter + offset
         if candidate < 0:
             continue
-        if _totp(secret).at(candidate * TOTP_STEP) == code:
+        # P145 (audit 1's L-01): the constant-time comparison — the
+        # code is attacker-influenced input, never == on a secret.
+        if hmac.compare_digest(_totp(secret).at(candidate * TOTP_STEP), code):
             return candidate
     return None
 
@@ -149,12 +151,24 @@ def _record_success(device: TotpDevice, matched: int) -> None:
 
 def _consume_recovery_code(user: AppUser, code: str) -> bool:
     """The recovery-code fallback: a single-use, un-revoked row whose
-    sha256 matches the supplied code. A match consumes the row."""
-    digest = hashlib.sha256(code.encode("ascii", "ignore")).hexdigest()
+    sha256 matches the supplied code. A match consumes the row.
+
+    P145 (audit 1's L-01 + audit 2's M-01): the input is NORMALISED —
+    trimmed, spaces and dashes stripped, and case-insensitive (the
+    digest candidates cover the raw/upper/lower forms, so codes
+    minted by either the pre-P145 10-char shape or the new 128-bit
+    shape consume; an uppercase or grouped entry stops failing)."""
+    normalized = code.strip().replace(" ", "").replace("-", "")
+    if not normalized:
+        return False
+    candidates = {
+        hashlib.sha256(variant.encode("ascii", "ignore")).hexdigest()
+        for variant in {normalized, normalized.upper(), normalized.lower()}
+    }
     row = (
         TotpRecoveryCode.objects.filter(
             user=user,
-            code_hash=digest,
+            code_hash__in=candidates,
             used_at=None,
             revoked_at=None,
         )
@@ -228,7 +242,12 @@ def confirm_enrollment(user: AppUser, code: str) -> dict[str, list[str]]:
 
     raw_codes = []
     for _ in range(RECOVERY_CODE_COUNT):
-        raw = secrets.token_hex(5)  # the 10-char single-use code
+        # P145 (audit 2's M-01): the 128-bit single-use code — the
+        # 40-bit token_hex(5) shape moved to token_hex(16); the
+        # sha256-at-rest + single-use semantics unchanged (codes
+        # minted by the old shape keep consuming — the normalized
+        # digest candidates cover both).
+        raw = secrets.token_hex(16)
         raw_codes.append(raw)
     TotpRecoveryCode.objects.bulk_create(
         TotpRecoveryCode(
@@ -246,13 +265,20 @@ def confirm_enrollment(user: AppUser, code: str) -> dict[str, list[str]]:
 def deactivate(user: AppUser, password: str) -> None:
     """Turn MFA off — the password re-auth required (a stolen access
     token alone cannot strip the factor): the device is revoked, the
-    recovery set dies with it, the MFA_DISABLED audit row lands."""
-    if not authenticate(email=user.email, password=password):
-        raise ValidationError(
-            "Invalid password — the password re-auth is required to "
-            "disable multi-factor authentication.",
-            code="invalid_credentials",
-        )
+    recovery set dies with it, the MFA_DISABLED audit row lands.
+
+    P145 (audit 1's M-03): the re-auth rides the shared
+    lockout-aware verifier — a wrong password here increments the
+    P101 counter (the P140 knob stays as the view-level flood
+    guard)."""
+    from apps.core.services.auth_service import verify_password_with_lockout
+
+    verify_password_with_lockout(
+        user,
+        password,
+        message="Invalid password — the password re-auth is required to "
+        "disable multi-factor authentication.",
+    )
 
     device = _live_device(user)
     if device is None:

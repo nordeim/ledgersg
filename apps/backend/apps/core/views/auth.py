@@ -267,11 +267,17 @@ def me_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+@ratelimit(key="user_or_ip", rate="config.ratelimits.change_password_user", block=True)  # type: ignore[untyped-decorator]
 def change_password_view(request: Request) -> Response:
     """
     Change user password.
 
     POST /api/v1/auth/change-password/
+
+    P145 (audit 1's M-03): the view-level rate limit — the last
+    credential-bearing seam without one (the wrong-old-password
+    guessing surface is bounded by both this budget and the shared
+    P101 lockout verifier now riding the old-password verdict).
     """
     serializer = ChangePasswordSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
@@ -982,12 +988,17 @@ def webauthn_assertion_finish_view(request: Request) -> Response:
 
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
+@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_remove_user", block=True)  # type: ignore[untyped-decorator]
 def webauthn_remove_view(request: Request, credential_id: str) -> Response:
     """Remove a passkey (the password re-auth — the deactivate mirror:
     a stolen access token alone cannot strip the factor).
 
     DELETE /api/v1/auth/webauthn/<credential_id>/  {"password"}
     → 200 {"message": "Passkey removed"}
+
+    P145 (audit 1's M-03): the view-level rate limit — the audit's
+    unnamed gap (the remove verifies a password and, like the
+    pre-P145 change-password, carried no budget of its own).
     """
     from apps.core.services import webauthn_service
 

@@ -53,7 +53,10 @@ OVERRIDABLE_BOX_FIELDS = frozenset(
 )
 
 # Allowed transitions per the DB CHECK set (H-14).
-FILEABLE_STATUSES = frozenset({"DRAFT", "COMPUTED", "REVIEWED"})
+# P145 (audit 1's H-02): DRAFT dropped — a never-computed return
+# must not be fileable (the all-zeros shell class); the FILED
+# transition requires figures that were actually computed.
+FILEABLE_STATUSES = frozenset({"COMPUTED", "REVIEWED"})
 
 
 class GSTReturnService:
@@ -328,8 +331,29 @@ class GSTReturnService:
             # the apportioned portion, under the same row lock (the P18
             # TOCTOU discipline).
             residual = Decimal(boxes.get("residual_input_tax", "0.00"))
-            taxable = gst_return.box1_std_rated_supplies + (
-                gst_return.box2_zero_rated_supplies or Decimal("0")
+            # P145 (audit 1's H-01, the executed probe: 50%→67%, De
+            # Minimis False→True): the RC value stays in Box 1 (the
+            # IRAS box rule) but is EXCLUDED from the apportionment
+            # formula's taxable supplies and the De Minimis basis
+            # (IRAS "GST: Partial Exemption and Input Tax Recovery"
+            # (6th ed.), N1 under the formula: RC imported
+            # services/LVG "should be excluded from the numerator
+            # and denominator of the apportionment formula"; the RC
+            # guide (2nd ed.), fn to §4.1.4: the De Minimis taxable
+            # supplies "shall exclude the value of imported services
+            # subject to reverse charge"). The marketplace overlays
+            # (Boxes 15/16 — manual-only today, computed 0 at this
+            # seam) ride the same exclusion for future-proofing.
+            rc_value = gst_return.box14_reverse_charge_supplies or Decimal("0")
+            marketplace_value = (
+                (gst_return.box15_electronic_marketplace or Decimal("0"))
+                + (gst_return.box16_lvg_marketplace or Decimal("0"))
+            )
+            taxable = (
+                gst_return.box1_std_rated_supplies
+                - rc_value
+                - marketplace_value
+                + (gst_return.box2_zero_rated_supplies or Decimal("0"))
             )
             exempt = gst_return.box3_exempt_supplies or Decimal("0")
             rate, apportioned = GSTCalculationService.compute_apportionment(
@@ -481,7 +505,60 @@ class GSTReturnService:
             mfa_service.require_step_up(filed_by_id, scope="filing")
 
             if gst_return.status not in FILEABLE_STATUSES:
-                raise ValidationError(f"Cannot file return with status '{gst_return.status}'")
+                raise ValidationError(
+                    f"Cannot file return with status '{gst_return.status}' — "
+                    "compute the return first (POST /gst/returns/{id}/generate/ "
+                    "transitions it to COMPUTED; a never-computed return cannot "
+                    "be filed)."
+                )
+
+            # P145 (audit 1's H-02, gate 2): an OPEN period cannot be
+            # filed — the books are still live and the DB period-lock
+            # trigger would freeze them mid-flight. The SGT date-line
+            # doctrine: timezone.localdate(), never date.today().
+            if timezone.localdate() <= gst_return.period_end:
+                first_fileable_day = gst_return.period_end + timedelta(days=1)
+                raise ValidationError(
+                    "Cannot file a return whose period is still open "
+                    f"(period ends {gst_return.period_end}; the first "
+                    f"fileable day is {first_fileable_day}). File after "
+                    "the period has ended."
+                )
+
+            # P145 (audit 1's H-02, gate 3): the staleness gate — the
+            # filed figures must match the books at filing time. Any
+            # document dated in the period written after computed_at
+            # (or any journal entry dated in the period posted after
+            # it) makes the computation stale; the remedy is the
+            # recompute (generate_f5's force path refreshes
+            # computed_at under the same lock discipline). The audit's
+            # own shape: "refuse when any document/journal dated in
+            # the period is newer than computed_at". (Journal entries
+            # are immutable — their created_at IS the write stamp.)
+            if gst_return.computed_at is not None:
+                from apps.core.models import InvoiceDocument, JournalEntry
+
+                stale_document = InvoiceDocument.objects.filter(
+                    org_id=org_id,
+                    issue_date__gte=gst_return.period_start,
+                    issue_date__lte=gst_return.period_end,
+                    updated_at__gt=gst_return.computed_at,
+                ).exists()
+                stale_journal = JournalEntry.objects.filter(
+                    org_id=org_id,
+                    entry_date__gte=gst_return.period_start,
+                    entry_date__lte=gst_return.period_end,
+                    created_at__gt=gst_return.computed_at,
+                ).exists()
+                if stale_document or stale_journal:
+                    raise ValidationError(
+                        "Cannot file a stale computation — the books changed "
+                        "after the return was computed (a document or journal "
+                        "entry dated in the period was written after "
+                        f"{gst_return.computed_at:%Y-%m-%d %H:%M} UTC). "
+                        "Recompute the return first (POST /gst/returns/"
+                        "{id}/generate/?force=true)."
+                    )
 
             # P108 (R2-H-01c): the review gate, under the row lock —
             # filer-written figures (any `boxes` payload) require the

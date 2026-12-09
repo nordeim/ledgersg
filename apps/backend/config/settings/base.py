@@ -390,6 +390,16 @@ MFA_CONFIRM_RATELIMIT_USER = "10/minute"
 
 MFA_DEACTIVATE_RATELIMIT_USER = "5/minute"
 
+# P145 (audit 1's M-03): the two last budgetless credential-bearing
+# views — the change-password old-password verdict and the passkey
+# removal's password re-auth. Both now also ride the shared
+# lockout-aware verifier (verify_password_with_lockout — the P101
+# accounting at every password-verified seam); these knobs are the
+# view-level flood guards.
+CHANGE_PASSWORD_RATELIMIT_USER = "5/minute"
+
+WEBAUTHN_REMOVE_RATELIMIT_USER = "5/minute"
+
 # P139/H-02: the WebAuthn posture pair — the RP id (the passkey's
 # scope; the browser only offers credentials bound to it) + the origin
 # (the ceremony's clientData origin the verifier pins). Dev/testing

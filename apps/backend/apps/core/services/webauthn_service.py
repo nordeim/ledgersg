@@ -300,14 +300,22 @@ def begin_login(email: str, password: str) -> dict[str, object]:
     or breach-flagged passkey holder minted a full session through
     the direct passkey two-factor path, bypassing the P101 lockout
     and the P141 escalation (proven live on the dev stack)."""
-    from django.contrib.auth import authenticate
     from webauthn import generate_authentication_options
     from webauthn.helpers.structs import PublicKeyCredentialDescriptor
 
-    _locked_gate(email)
+    from apps.core.services.auth_service import verify_password_with_lockout
 
-    user = authenticate(email=email.lower(), password=password)
-    if user is None or not user.is_active:
+    user = _locked_gate(email)
+
+    # P145 (audit 1's M-03): the password verdict rides the shared
+    # lockout-aware verifier — a wrong password at the begin (the
+    # authenticated-token-free oracle) trips the P101 counter and the
+    # lock, exactly like the login form. An unknown email keeps the
+    # no-enumeration shape (the same verdict, no row to lock).
+    if user is None:
+        raise ValidationError("Invalid email or password.", code="invalid_credentials")
+    verify_password_with_lockout(user, password)
+    if not user.is_active:
         raise ValidationError("Invalid email or password.", code="invalid_credentials")
     # the P141 forced-reset gate — AFTER the password verdict (never an
     # oracle) and BEFORE the challenge mint
@@ -462,7 +470,16 @@ def finish_assertion(payload: dict[str, object]) -> dict[str, object]:
     if adata_b64:
         adata = _b64url_decode(adata_b64)
         counter = int.from_bytes(adata[33:37], "big")
-        if counter <= row.sign_count:
+        # P145 (audit 1's H-04): the spec rule — a non-increasing
+        # counter is clone evidence ONLY when either counter is
+        # non-zero. Synced platform passkeys (iCloud Keychain, Google
+        # Password Manager) always report 0; the bare `<=` refused
+        # every counter-0 assertion BEFORE the library's own
+        # spec-correct rule was reached — combined with the
+        # webauthn_required login gate, a self-inflicted lock-out.
+        if (
+            counter > 0 or row.sign_count > 0
+        ) and counter <= row.sign_count:
             raise ValidationError(
                 "The passkey's signature counter did not increase — the "
                 "credential may have been cloned.",
@@ -540,14 +557,17 @@ def list_credentials(user: AppUser) -> list[dict[str, object]]:
 
 def remove_credential(user: AppUser, credential_id: str, password: str) -> None:
     """The password re-auth'd removal (a stolen access token alone
-    cannot strip the factor) — the revoke residue + the audit row."""
-    from django.contrib.auth import authenticate
+    cannot strip the factor) — the revoke residue + the audit row.
 
-    if not authenticate(email=user.email, password=password):
-        raise ValidationError(
-            "Invalid password — the password re-auth is required to remove a passkey.",
-            code="invalid_credentials",
-        )
+    P145 (audit 1's M-03): the re-auth rides the shared
+    lockout-aware verifier (a wrong password trips the P101 lockout)."""
+    from apps.core.services.auth_service import verify_password_with_lockout
+
+    verify_password_with_lockout(
+        user,
+        password,
+        message="Invalid password — the password re-auth is required to remove a passkey.",
+    )
     try:
         row = WebauthnCredential.objects.get(
             user=user, credential_id=credential_id, revoked_at=None

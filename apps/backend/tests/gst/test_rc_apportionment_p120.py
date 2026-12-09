@@ -17,9 +17,11 @@ This suite pins the attribution end to end (schema v1.2.21):
   (the system row AND every org-scoped RS copy);
 - the audit's own example, exactly constructible: SR sales 5,500 +
   ES sales 4,500 + an RS purchase 5,000 → Box 1 = 10,500 (incl. the
-  5,000 deemed supply), Box 3 = 4,500, taxable = 10,500, total =
-  15,000 → **rate = 70 %**; RC GST 450 → Box 6 = 450, residual pool
-  = 450 → **Box 7 = 315** (the audit's own numbers);
+  5,000 deemed supply), Box 3 = 4,500, taxable basis = 10,500 −
+  5,000 = 5,500 (P145: the RC value EXCLUDED per the IRAS Partial
+  Exemption guide N1), total = 10,000 → **rate = 55 %**; RC GST
+  450 → Box 6 = 450, residual pool = 450 → **Box 7 = 247.50** (the
+  audit's own fixture, the P145-corrected basis);
 - the self-charge mechanics unchanged (Boxes 14/1/6);
 - the fully-taxable case: rate 100 % → the full 450 recovered
   THROUGH the apportionment, never by code.
@@ -218,12 +220,24 @@ class TestRCSchemaP120:
 
 
 class TestRCApportionmentP120:
-    def test_the_audits_example_box7_is_315_at_70_percent(
+    def test_the_audits_example_box7_is_247_50_at_55_percent(
         self, test_organisation, test_accounts, test_tax_codes
     ):
-        """H-01's own numbers: SR 5,500 + ES 4,500 + an RS service
-        5,000 → rate 70 %, RC GST 450 → Box 6 = 450, Box 7 = 315 (the
-        apportioned claim — never the raw 450)."""
+        """H-01's own numbers, P145-corrected basis: SR 5,500 + ES 4,500
+        + an RS service 5,000 → rate 55%, RC GST 450 → Box 6 = 450,
+        Box 7 = 247.50 (the apportioned claim — never the raw 450).
+
+        P145 (audit 1's 2026-12-09 H-01): the ORIGINAL P120
+        expectations (rate 70%, Box 7 = 315.00) pinned the
+        RC-INCLUSIVE basis the 2026-12-07 audit's fix text implied —
+        Box 1 (RC value included) fed straight into the ratio. IRAS
+        excludes the RC value from the apportionment formula's
+        numerator and denominator (Partial Exemption e-Tax Guide
+        (6th ed.), N1), so the honest basis is 5,500/10,000 = 55%.
+        The rewrite is deliberate: see
+        tests/gst/test_rc_excluded_ratio_p145.py for the IRAS-rule
+        pin (Box 1 itself stays 10,500 — the deemed supply keeps its
+        Box 1 slot)."""
         org = test_organisation
         contact = create_test_contact(org, is_customer=False)
         rs = _rs_code(org)
@@ -246,19 +260,21 @@ class TestRCApportionmentP120:
         assert computed.box6_output_tax == Decimal("450.00") + Decimal("495.00"), (
             "Box 6 carries the SR output tax + the RC self-charge output tax"
         )
-        assert computed.apportionment_rate == 70, (
-            f"the standard-method rate (10500/15000) — got {computed.apportionment_rate}"
+        assert computed.apportionment_rate == 55, (
+            "the standard-method rate (5,500/10,000 — the RC value EXCLUDED "
+            "per the IRAS Partial Exemption guide N1) — got "
+            f"{computed.apportionment_rate}"
         )
         assert computed.residual_input_tax == Decimal("450.00"), (
             "the RC GST rides the residual pool"
         )
-        assert computed.box7_input_tax_claimable == Decimal("315.00"), (
-            "H-01: Box 7 carries the APPORTIONED RC input tax (70% of 450), "
+        assert computed.box7_input_tax_claimable == Decimal("247.50"), (
+            "H-01: Box 7 carries the APPORTIONED RC input tax (55% of 450), "
             "never the full code-claim (the audit's under-declared Box 8 "
             "hazard) — got "
             f"{computed.box7_input_tax_claimable}"
         )
-        assert computed.box8_net_gst == (Decimal("495.00") + Decimal("450.00")) - Decimal("315.00")
+        assert computed.box8_net_gst == (Decimal("495.00") + Decimal("450.00")) - Decimal("247.50")
 
     def test_the_fail_closed_default_excludes_rc_input_tax(
         self, test_organisation, test_accounts, test_tax_codes
