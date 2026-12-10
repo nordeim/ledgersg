@@ -1,5 +1,54 @@
 # LedgerSG — Worklog
 
+## 2026-12-14 — Session 334 / P162 — The Typing Shrink Sprint: the Five Views Files Fully Typed + core/permissions + the Ratchet Re-Pinned (raw 823→534 · normalized 486→412; NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the user's standing cycle (the session-333 record at
+`4179111f` — the owner's saved P161 log). The environment survived;
+the pull brought only session_333.md. This cycle = **P162**, the
+P161 forward register's one concrete engineering row: the dedicated
+typing sprint.
+
+**The slice, measured before planned:** the five views files carry ~69
+of the 486 normalized classes; the dominant family is the untyped
+`request` param (59 defs) whose fix is the codebase's own
+`request: Request` convention. The class census: 817 no-untyped-def /
+328 no-untyped-call / 169 type-arg.
+
+**The techniques (all at the source, never type: ignore):** the
+AST-driven annotation pass (64 defs — the REGEX approach broke
+multi-line signatures twice and was retired with the lesson recorded);
+the UUID coercions at the service-call boundary (26 keywords + 9
+positionals — the files' own `UUID(str(...))` convention); the
+parsed-name shape for every str→bool/UUID/date/int re-binding; the
+honest actor-id helper (the IsAuthenticated claim refused loudly,
+never a nil-UUID filer); the page_envelope list() convention; the
+sum() Decimal start; core/permissions typed at the source (the
+DRF-subclass sigs + permission_field: str | None + the bool() narrow).
+
+**The live find (the suite policing its own sprint):** the gst returns
+list 500'd — `year_parsed` bound inside `if year:` then read at the
+call unconditionally: the NameError-when-absent class, the EXACT bug
+family the P161 session documented. Fixed by binding every parsed
+name UNCONDITIONALLY; an AST sweep of all touched files confirmed no
+sibling remains (three flags = the nested-function over-match, each
+verified safe by direct read).
+
+**The shrink, both bases:** the ratchet's raw 823 → **534**
+(scripts/.mypy_baseline re-pinned via the script's own
+--update-baseline) and the §8a-quater normalized 486 → **412**
+(apps-only, sed :N:-strip, sort -u). Both reproduce exactly twice.
+
+**Verification:** backend **2931 unchanged** (the family suites first:
+banking 26/26, p7 21/21, journal-family 101/101, gst 279/279,
+reporting-family 74/74 — then the full suite clean) · vitest
+**1075/1075** · e2e:full **86/86** · tsc/eslint 0 · ruff 0 both
+gates · rls_smoke 13/13 · translate PASS · env sweep zero drift ·
+mobile-nav 17/17 (verdict #125: NO TailwindCSS v4 bug) · corpus gate
+8/8 (badge 4092 unchanged — the test corpus did not move).
+
+**The API surface is UNCHANGED** — an annotation never moves an
+endpoint; the guide stays 3.92.0.
+
 ## 2026-12-13 — Session 332 / P161 — The Small-Finishes Sprint: the TOTP Validity Copy + the Seal Re-Seal Log + the Docs Historical Sweep + the scripts/ Lint Register + the Dead-Exports Timeout (audit 2's L-02 + L-05 + audit 1's I-02 second half + the P61 register + this session's own live find; NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the user's standing cycle (the session-331 record at

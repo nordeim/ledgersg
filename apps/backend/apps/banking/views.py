@@ -9,6 +9,7 @@ from uuid import UUID
 
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
@@ -46,7 +47,7 @@ class BankAccountListView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """List bank accounts for the organisation."""
         is_active = request.query_params.get("is_active")
         currency = request.query_params.get("currency")
@@ -57,7 +58,7 @@ class BankAccountListView(APIView):
             is_active_bool = is_active.lower() in ("true", "1", "yes")
 
         accounts = BankAccountService.list(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             is_active=is_active_bool,
             currency=currency,
             search=search,
@@ -67,7 +68,7 @@ class BankAccountListView(APIView):
         return Response({"results": serializer.data, "count": len(serializer.data)})
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: str) -> Response:
         """Create a new bank account."""
         if not CanManageBanking().has_permission(request, self):
             return Response(
@@ -82,7 +83,7 @@ class BankAccountListView(APIView):
         serializer.is_valid(raise_exception=True)
 
         account = BankAccountService.create(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             data=serializer.validated_data,
             user_id=request.user.id if request.user else None,
         )
@@ -104,10 +105,10 @@ class BankAccountDetailView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str, account_id: str) -> Response:
+    def get(self, request: Request, org_id: str, account_id: str) -> Response:
         """Get a single bank account."""
         account = BankAccountService.get(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             account_id=UUID(str(account_id)),
         )
 
@@ -115,7 +116,7 @@ class BankAccountDetailView(APIView):
         return Response(serializer.data)
 
     @wrap_response
-    def patch(self, request, org_id: str, account_id: str) -> Response:
+    def patch(self, request: Request, org_id: str, account_id: str) -> Response:
         """Update a bank account."""
         if not CanManageBanking().has_permission(request, self):
             return Response(
@@ -129,7 +130,7 @@ class BankAccountDetailView(APIView):
         # P11/M-2: routed through the service — the raw .get() raised
         # DoesNotExist → 500 on a missing/deactivated account where the
         # GET/DELETE siblings correctly 404 (ResourceNotFound).
-        account = BankAccountService.get(org_id=org_id, account_id=UUID(str(account_id)))
+        account = BankAccountService.get(org_id=UUID(str(org_id)), account_id=UUID(str(account_id)))
 
         serializer = BankAccountUpdateSerializer(
             account,
@@ -140,7 +141,7 @@ class BankAccountDetailView(APIView):
         serializer.is_valid(raise_exception=True)
 
         account = BankAccountService.update(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             account_id=UUID(str(account_id)),
             data=serializer.validated_data,
             user_id=request.user.id if request.user else None,
@@ -150,7 +151,7 @@ class BankAccountDetailView(APIView):
         return Response(response_serializer.data)
 
     @wrap_response
-    def delete(self, request, org_id: str, account_id: str) -> Response:
+    def delete(self, request: Request, org_id: str, account_id: str) -> Response:
         """Deactivate a bank account (soft delete)."""
         if not CanManageBanking().has_permission(request, self):
             return Response(
@@ -159,7 +160,7 @@ class BankAccountDetailView(APIView):
             )
 
         account = BankAccountService.deactivate(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             account_id=UUID(str(account_id)),
             user_id=request.user.id if request.user else None,
         )
@@ -185,7 +186,7 @@ class PaymentListView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """List payments for the organisation."""
         payment_type = request.query_params.get("payment_type")
         contact_id = request.query_params.get("contact_id")
@@ -211,7 +212,7 @@ class PaymentListView(APIView):
         date_to_parsed = parse_date_param(date_to, "date_to").date() if date_to else None
 
         payments = PaymentService.list(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             payment_type=payment_type,
             contact_id=parse_uuid_param(contact_id, "contact_id") if contact_id else None,
             bank_account_id=(
@@ -236,10 +237,10 @@ class PaymentListView(APIView):
         )
         if limit is None:
             return Response({"results": serializer.data, "count": len(serializer.data)})
-        return page_envelope(request, limit, offset, serializer.data, payments.count())
+        return page_envelope(request, limit, offset, list(serializer.data), payments.count())
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: str) -> Response:
         """
         Create payment (deprecated).
 
@@ -267,7 +268,7 @@ class ReceivePaymentView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: str) -> Response:
         """Create a received payment from a customer."""
         if not CanManageBanking().has_permission(request, self):
             return Response(
@@ -285,7 +286,7 @@ class ReceivePaymentView(APIView):
         # two-transaction shape left an orphaned payment behind a 400 when
         # the allocation step failed.
         payment = PaymentService.create_received_with_allocations(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             data=serializer.validated_data,
             user_id=request.user.id if request.user else None,
         )
@@ -305,7 +306,7 @@ class MakePaymentView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: str) -> Response:
         """Create a payment made to a supplier."""
         if not CanManageBanking().has_permission(request, self):
             return Response(
@@ -321,7 +322,7 @@ class MakePaymentView(APIView):
 
         # P16/BE-M4 (the make-payment twin).
         payment = PaymentService.create_made_with_allocations(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             data=serializer.validated_data,
             user_id=request.user.id if request.user else None,
         )
@@ -341,10 +342,10 @@ class PaymentDetailView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str, payment_id: str) -> Response:
+    def get(self, request: Request, org_id: str, payment_id: str) -> Response:
         """Get a single payment with allocations."""
         payment = PaymentService.get(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             payment_id=UUID(str(payment_id)),
         )
 
@@ -367,7 +368,7 @@ class PaymentAllocateView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str, payment_id: str) -> Response:
+    def post(self, request: Request, org_id: str, payment_id: str) -> Response:
         """Allocate a payment to one or more documents."""
         if not CanManageBanking().has_permission(request, self):
             return Response(
@@ -394,7 +395,7 @@ class PaymentAllocateView(APIView):
         serializer.is_valid(raise_exception=True)
 
         payment = PaymentService.allocate(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             payment_id=UUID(str(payment_id)),
             allocations=serializer.validated_data["allocations"],
             user_id=request.user.id if request.user else None,
@@ -429,7 +430,7 @@ class PaymentVoidView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str, payment_id: str) -> Response:
+    def post(self, request: Request, org_id: str, payment_id: str) -> Response:
         """Void a payment."""
         if not CanManageBanking().has_permission(request, self):
             return Response(
@@ -441,7 +442,7 @@ class PaymentVoidView(APIView):
         serializer.is_valid(raise_exception=True)
 
         payment = PaymentService.void(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             payment_id=UUID(str(payment_id)),
             reason=serializer.validated_data["reason"],
             user_id=request.user.id if request.user else None,
@@ -462,7 +463,7 @@ class BankTransactionListView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """List imported bank transactions."""
         bank_account_id = request.query_params.get("bank_account_id")
         date_from = request.query_params.get("date_from")
@@ -484,7 +485,7 @@ class BankTransactionListView(APIView):
         date_to_parsed = parse_date_param(date_to, "date_to").date() if date_to else None
 
         transactions = ReconciliationService.list_transactions(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             bank_account_id=(
                 parse_uuid_param(bank_account_id, "bank_account_id") if bank_account_id else None
             ),
@@ -507,7 +508,7 @@ class BankTransactionListView(APIView):
         )
         if limit is None:
             return Response({"results": serializer.data, "count": len(serializer.data)})
-        return page_envelope(request, limit, offset, serializer.data, transactions.count())
+        return page_envelope(request, limit, offset, list(serializer.data), transactions.count())
 
 
 class BankTransactionImportView(APIView):
@@ -521,7 +522,7 @@ class BankTransactionImportView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: str) -> Response:
         """Import bank transactions from a CSV file."""
         if not CanManageBanking().has_permission(request, self):
             return Response(
@@ -543,7 +544,7 @@ class BankTransactionImportView(APIView):
             )
 
         result = ReconciliationService.import_csv(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             bank_account_id=serializer.validated_data["bank_account_id"],
             csv_file=csv_file,
             user_id=request.user.id if request.user else None,
@@ -563,7 +564,7 @@ class BankTransactionReconcileView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str, transaction_id: str) -> Response:
+    def post(self, request: Request, org_id: str, transaction_id: str) -> Response:
         """Reconcile a bank transaction to a payment."""
         if not CanManageBanking().has_permission(request, self):
             return Response(
@@ -578,7 +579,7 @@ class BankTransactionReconcileView(APIView):
         serializer.is_valid(raise_exception=True)
 
         transaction_obj = ReconciliationService.reconcile(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             # P17/BE-L2: the route's uuid converter passes a UUID object —
             # UUID(str(...)) accepts both it and any legacy str call site.
             transaction_id=UUID(str(transaction_id)),
@@ -601,7 +602,7 @@ class BankTransactionUnreconcileView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str, transaction_id: str) -> Response:
+    def post(self, request: Request, org_id: str, transaction_id: str) -> Response:
         """Remove reconciliation from a bank transaction."""
         if not CanManageBanking().has_permission(request, self):
             return Response(
@@ -610,7 +611,7 @@ class BankTransactionUnreconcileView(APIView):
             )
 
         transaction_obj = ReconciliationService.unreconcile(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             transaction_id=UUID(str(transaction_id)),
             user_id=request.user.id if request.user else None,
         )
@@ -630,7 +631,7 @@ class BankTransactionSuggestMatchesView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str, transaction_id: str) -> Response:
+    def get(self, request: Request, org_id: str, transaction_id: str) -> Response:
         """Suggest payment matches for a bank transaction."""
         from decimal import Decimal, InvalidOperation
 
@@ -640,7 +641,10 @@ class BankTransactionSuggestMatchesView(APIView):
         # 400), and the tolerance branch raises the APP ValidationError —
         # the P7 fix raised the bare name, which is not imported here (the
         # NameError turned a malformed tolerance into a 500).
-        transaction_id = parse_uuid_param(transaction_id, "transaction_id")
+        # P162 (the typing slice): the re-binding narrows str -> UUID —
+        # the shared helper's typed return; a new name keeps both facts
+        # readable instead of re-binding across a type change.
+        transaction_uuid = parse_uuid_param(transaction_id, "transaction_id")
 
         tolerance_str = request.query_params.get("tolerance", "1.00")
         try:
@@ -659,8 +663,8 @@ class BankTransactionSuggestMatchesView(APIView):
             )
 
         suggestions = ReconciliationService.suggest_matches(
-            org_id=org_id,
-            transaction_id=transaction_id,
+            org_id=UUID(str(org_id)),
+            transaction_id=transaction_uuid,
             tolerance=tolerance,
         )
 

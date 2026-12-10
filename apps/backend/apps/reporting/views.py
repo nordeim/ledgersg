@@ -4,12 +4,15 @@ Reporting views for LedgerSG.
 Dashboard metrics and alerts API.
 """
 
+from datetime import date
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from django.db.models import F, Sum
 from django.utils import timezone
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
@@ -34,7 +37,7 @@ class DashboardMetricsView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """Return dashboard metrics matching frontend expectations."""
         from apps.reporting.services.dashboard_service import DashboardService
 
@@ -57,7 +60,7 @@ class DashboardAlertsView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """Return dashboard alerts computed from live data."""
         from apps.core.models import BankTransaction, InvoiceDocument
         from apps.reporting.services.dashboard_service import DashboardService
@@ -66,16 +69,18 @@ class DashboardAlertsView(APIView):
 
         alerts = service.generate_compliance_alerts(org_id)
         threshold = service.query_gst_threshold_status(org_id)
-        invoice_counts = service._get_invoice_counts(org_id)
+        invoice_counts = service._get_invoice_counts(UUID(str(org_id)))
 
         threshold_warning = threshold.get("status") in ("WARNING", "EXCEEDED")
         threshold_amount = str(service.GST_THRESHOLD_LIMIT)
 
-        unreconciled = BankTransaction.objects.filter(org_id=org_id, is_reconciled=False).count()
+        unreconciled = BankTransaction.objects.filter(
+            org_id=UUID(str(org_id)), is_reconciled=False
+        ).count()
 
         unpaid_bills = (
             InvoiceDocument.objects.filter(
-                org_id=org_id,
+                org_id=UUID(str(org_id)),
                 document_type__in=[
                     "PURCHASE_INVOICE",
                     "PURCHASE_CREDIT_NOTE",
@@ -111,7 +116,7 @@ class FinancialReportView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """Return financial reports with real calculations."""
 
         report_type = request.query_params.get("report_type", "profit_loss")
@@ -126,9 +131,16 @@ class FinancialReportView(APIView):
         # param (the P7/F-11 pattern), never a Django filter 500.
         from common.query_params import parse_date_param
 
-        start_date = parse_date_param(start_date, "start_date").date() if start_date else None
-        end_date = parse_date_param(end_date, "end_date").date() if end_date else None
-        as_at_date = parse_date_param(as_at_date, "as_at_date").date() if as_at_date else None
+        # P162 (the typing slice): the parsed forms get their OWN names.
+        start_date_parsed: date | None = (
+            parse_date_param(start_date, "start_date").date() if start_date else None
+        )
+        end_date_parsed: date | None = (
+            parse_date_param(end_date, "end_date").date() if end_date else None
+        )
+        as_at_date_parsed: date | None = (
+            parse_date_param(as_at_date, "as_at_date").date() if as_at_date else None
+        )
 
         # P33/BE-P33-M1: the ledger these reports aggregate is denominated
         # in the org's base_currency — the hardcoded "SGD" lied to any
@@ -140,16 +152,20 @@ class FinancialReportView(APIView):
         base_currency = Organisation.objects.values_list("base_currency", flat=True).get(id=org_id)
 
         if report_type == "profit_loss":
-            return self._get_profit_loss(org_id, start_date, end_date, base_currency)
+            return self._get_profit_loss(
+                UUID(str(org_id)), start_date_parsed, end_date_parsed, base_currency
+            )
         elif report_type == "balance_sheet":
-            return self._get_balance_sheet(org_id, as_at_date, base_currency)
+            return self._get_balance_sheet(UUID(str(org_id)), as_at_date_parsed, base_currency)
         else:
             # P8/R-2: the stub {"data": {}} is gone — the real trial balance
             # lives in the journal service (date-based, same semantics as
             # the P2 rewrite; the coa variant keeps fiscal-year filtering).
             from apps.journal.services import JournalService
 
-            lines = JournalService.get_trial_balance(UUID(str(org_id)), date_to=as_at_date)
+            lines = JournalService.get_trial_balance(
+                UUID(str(org_id)), date_to=as_at_date_parsed
+            )
             total_debits = sum((Decimal(row["total_debits"]) for row in lines), Decimal("0.0000"))
             total_credits = sum((Decimal(row["total_credits"]) for row in lines), Decimal("0.0000"))
             return Response(
@@ -168,11 +184,13 @@ class FinancialReportView(APIView):
                 }
             )
 
-    def _get_profit_loss(self, org_id, start_date, end_date, base_currency):
+    def _get_profit_loss(
+        self, org_id: UUID, start_date: date | None, end_date: date | None, base_currency: str
+    ) -> Response:
         # P8/R-3: per-account lines (not just totals) — each section lists
         # its accounts with amounts, ordered by code, plus the section
         # totals the stub-era response carried.
-        lines = JournalLine.objects.filter(org_id=org_id)
+        lines = JournalLine.objects.filter(org_id=UUID(str(org_id)))
         if start_date:
             lines = lines.filter(entry__entry_date__gte=start_date)
         if end_date:
@@ -192,7 +210,7 @@ class FinancialReportView(APIView):
             .order_by("account__code")
         )
 
-        def _row(r, positive_credit):
+        def _row(r: dict[str, Any], positive_credit: bool) -> dict[str, str]:
             amount = r["amount"] or Decimal("0.0000")
             return {
                 "account_code": r["account__code"],
@@ -220,17 +238,21 @@ class FinancialReportView(APIView):
             }
         )
 
-    def _get_balance_sheet(self, org_id, as_at_date, base_currency):
+    def _get_balance_sheet(
+        self, org_id: UUID, as_at_date: date | None, base_currency: str
+    ) -> Response:
         # P8/R-3: the statement ties out — current-period earnings (all-time
         # revenue - expense balances up to as_at) are folded in as retained
         # earnings, so assets == liabilities + equity + retained whenever
         # the books balance (the stub-era report omitted them and never
         # balanced with P&L activity).
-        lines = JournalLine.objects.filter(org_id=org_id)
+        lines = JournalLine.objects.filter(org_id=UUID(str(org_id)))
         if as_at_date:
             lines = lines.filter(entry__entry_date__lte=as_at_date)
 
-        def _section(codes, positive_credit):
+        def _section(
+            codes: str, positive_credit: bool
+        ) -> tuple[list[dict[str, str]], Decimal]:
             rows = (
                 lines.filter(account__account_type_ref__code__startswith=codes)
                 .values("account__code", "account__name")
@@ -308,7 +330,7 @@ class AgedReportView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """Return the aged report for ?type=receivables|payables&as_at=."""
         report_type = request.query_params.get("type", "receivables")
         if report_type not in ("receivables", "payables"):

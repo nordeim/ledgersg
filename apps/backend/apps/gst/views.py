@@ -44,6 +44,25 @@ from common.exceptions import ResourceNotFound, ValidationError
 from common.views import wrap_response
 
 
+def _authenticated_user_id(request: Request) -> UUID:
+    """P162 (the typing slice): the filer/actor id claim made honest.
+
+    These seams sit behind IsAuthenticated; a user with a None id is
+    an auth misconfiguration, not a data state — refuse it loudly
+    (the typed refusal) instead of narrowing with a fake value.
+    """
+    user_id = request.user.id
+    if user_id is None:
+        from common.exceptions import ValidationError
+
+        raise ValidationError(
+            "The authenticated request carries no user id — refusing to "
+            "record the act without its actor.",
+            code="actor_id_missing",
+        )
+    return user_id
+
+
 class TaxCodeListCreateView(APIView):
     """
     GET: List tax codes
@@ -54,7 +73,7 @@ class TaxCodeListCreateView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """List tax codes.
 
         Query params: is_active, is_gst_charged, code, include_system, and
@@ -67,10 +86,13 @@ class TaxCodeListCreateView(APIView):
         include_system = request.query_params.get("include_system", "true").lower() == "true"
         effective_on = request.query_params.get("effective_on")
 
-        if is_active is not None:
-            is_active = is_active.lower() == "true"
-        if is_gst_charged is not None:
-            is_gst_charged = is_gst_charged.lower() == "true"
+        # P162 (the typing slice): the parsed forms get their OWN names.
+        is_active_parsed: bool | None = (
+            is_active.lower() == "true" if is_active is not None else None
+        )
+        is_gst_charged_parsed: bool | None = (
+            is_gst_charged.lower() == "true" if is_gst_charged is not None else None
+        )
 
         effective_on_date = None
         if effective_on:
@@ -80,9 +102,9 @@ class TaxCodeListCreateView(APIView):
                 raise ValidationError("effective_on must be an ISO date (YYYY-MM-DD).") from exc
 
         tax_codes = TaxCodeService.list_tax_codes(
-            org_id=org_id,
-            is_active=is_active,
-            is_gst_charged=is_gst_charged,
+            org_id=UUID(str(org_id)),
+            is_active=is_active_parsed,
+            is_gst_charged=is_gst_charged_parsed,
             include_system=include_system,
             code=code,
             effective_on=effective_on_date,
@@ -92,7 +114,7 @@ class TaxCodeListCreateView(APIView):
         return Response({"results": serializer.data, "count": len(serializer.data)})
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: str) -> Response:
         """Create custom tax code."""
         # Check permission
         self._check_permission(request, "can_manage_coa")
@@ -106,7 +128,7 @@ class TaxCodeListCreateView(APIView):
             rate = Decimal(str(rate))
 
         tax_code = TaxCodeService.create_tax_code(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             code=data["code"],
             name=data["name"],
             rate=rate,
@@ -119,7 +141,7 @@ class TaxCodeListCreateView(APIView):
 
         return Response(TaxCodeDetailSerializer(tax_code).data, status=status.HTTP_201_CREATED)
 
-    def _check_permission(self, request, permission: str) -> bool:
+    def _check_permission(self, request: Request, permission: str) -> bool:
         """Check if user has specific permission."""
         org_role = getattr(request, "org_role", {})
         if org_role.get(permission) or getattr(request.user, "is_superadmin", False):
@@ -140,15 +162,15 @@ class TaxCodeDetailView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str, tax_code_id: str) -> Response:
+    def get(self, request: Request, org_id: str, tax_code_id: str) -> Response:
         """Get tax code details."""
         from uuid import UUID
 
-        tax_code = TaxCodeService.get_tax_code(org_id, UUID(str(tax_code_id)))
+        tax_code = TaxCodeService.get_tax_code(UUID(str(org_id)), UUID(str(tax_code_id)))
         return Response(TaxCodeDetailSerializer(tax_code).data)
 
     @wrap_response
-    def patch(self, request, org_id: str, tax_code_id: str) -> Response:
+    def patch(self, request: Request, org_id: str, tax_code_id: str) -> Response:
         """Update tax code."""
         self._check_permission(request, "can_manage_coa")
 
@@ -158,25 +180,29 @@ class TaxCodeDetailView(APIView):
         serializer.is_valid(raise_exception=True)
 
         tax_code = TaxCodeService.update_tax_code(
-            org_id, UUID(str(tax_code_id)), **serializer.validated_data
+            UUID(str(org_id)),
+            UUID(str(tax_code_id)),
+            **serializer.validated_data
         )
 
         return Response(TaxCodeDetailSerializer(tax_code).data)
 
     @wrap_response
-    def delete(self, request, org_id: str, tax_code_id: str) -> Response:
+    def delete(self, request: Request, org_id: str, tax_code_id: str) -> Response:
         """Deactivate tax code."""
         self._check_permission(request, "can_manage_coa")
 
         from uuid import UUID
 
-        tax_code = TaxCodeService.deactivate_tax_code(org_id, UUID(str(tax_code_id)))
+        tax_code = TaxCodeService.deactivate_tax_code(
+            UUID(str(org_id)), UUID(str(tax_code_id))
+        )
 
         return Response(
             {"message": "Tax code deactivated", "tax_code": TaxCodeDetailSerializer(tax_code).data}
         )
 
-    def _check_permission(self, request, permission: str) -> bool:
+    def _check_permission(self, request: Request, permission: str) -> bool:
         """Check if user has specific permission."""
         org_role = getattr(request, "org_role", {})
         if org_role.get(permission) or getattr(request.user, "is_superadmin", False):
@@ -198,7 +224,7 @@ class TaxCodeIrasInfoView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """Get IRAS tax code definitions."""
         info = TaxCodeService.get_iras_tax_codes_info()
         # P21/BE-M6: the list-envelope unification ({results, count}) —
@@ -218,7 +244,7 @@ class GSTCalculateView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: str) -> Response:
         """Calculate GST for a line."""
         serializer = GSTCalculationRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -243,6 +269,15 @@ class GSTCalculateView(APIView):
             )
             if tax_code is None:
                 raise ResourceNotFound(f"Tax code '{code}' is not in force on the requested date.")
+            # P162 (the typing slice): the model stub types rate as
+            # Optional; the domain pins every code's rate at seed time —
+            # the not-None claim is explicit (a None would be a seed
+            # defect worth refusing, not a fallback to invent).
+            if tax_code.rate is None:
+                raise ResourceNotFound(
+                    f"Tax code '{code}' carries no rate — the catalogue row "
+                    "is incomplete; the calculation refuses to invent one."
+                )
             rate = tax_code.rate
         else:
             rate = Decimal(str(data.get("rate", "0.09")))
@@ -276,7 +311,7 @@ class GSTCalculateDocumentView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: str) -> Response:
         """Calculate GST for a document.
 
         P96/A10 (audit H-01): a line that names its ``tax_code_id``
@@ -340,24 +375,31 @@ class GSTReturnListCreateView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """List GST returns."""
         status_filter = request.query_params.get("status")
         year = request.query_params.get("year")
 
-        if year:
-            from common.query_params import parse_int_param
+        # P162 (the typing slice): the parsed form gets its OWN name —
+        # bound UNCONDITIONALLY (the P161 NameError class: a name bound
+        # only inside `if year:` and read at the call is a 500 when the
+        # param is absent — the test_gst_returns list caught it live).
+        from common.query_params import parse_int_param
 
-            # P7/F-11: garbage query params are a 400, not an unhandled 500.
-            year = parse_int_param(year, "year")
+        # P7/F-11: garbage query params are a 400, not an unhandled 500.
+        year_parsed: int | None = (
+            parse_int_param(year, "year") if year else None
+        )
 
-        returns = GSTReturnService.list_returns(org_id=org_id, status=status_filter, year=year)
+        returns = GSTReturnService.list_returns(
+            org_id=UUID(str(org_id)), status=status_filter, year=year_parsed
+        )
 
         serializer = GSTReturnListSerializer(returns, many=True)
         return Response({"results": serializer.data, "count": len(serializer.data)})
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: str) -> Response:
         """Create GST return periods."""
 
         serializer = GSTReturnCreateSerializer(data=request.data)
@@ -365,7 +407,7 @@ class GSTReturnListCreateView(APIView):
 
         data = serializer.validated_data
         created = GSTReturnService.create_return_periods(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             filing_frequency=data["filing_frequency"],
             start_date=data["start_date"],
             periods=data["periods"],
@@ -392,7 +434,7 @@ class GSTReturnPayView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
-    def post(self, request, org_id: str, return_id: str) -> Response:
+    def post(self, request: Request, org_id: str, return_id: str) -> Response:
         """Record GST payment evidence on the FILED return."""
         from uuid import UUID
 
@@ -404,7 +446,7 @@ class GSTReturnPayView(APIView):
         gst_return = GSTReturnService.pay_return(
             org_id=UUID(str(org_id)),
             return_id=UUID(str(return_id)),
-            actor_id=request.user.id,
+            actor_id=_authenticated_user_id(request),
             payment_date=data["payment_date"],
             payment_amount=Decimal(str(data["payment_amount"])),
             payment_reference=data["payment_reference"],
@@ -425,22 +467,22 @@ class GSTReturnDetailView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
-    def get(self, request, org_id: str, return_id: str) -> Response:
+    def get(self, request: Request, org_id: str, return_id: str) -> Response:
         """Get GST return with F5 data."""
         from uuid import UUID
 
-        gst_return = GSTReturnService.get_return(org_id, UUID(str(return_id)))
+        gst_return = GSTReturnService.get_return(UUID(str(org_id)), UUID(str(return_id)))
         return Response(GSTReturnDetailSerializer(gst_return).data)
 
     @wrap_response
-    def post(self, request, org_id: str, return_id: str) -> Response:
+    def post(self, request: Request, org_id: str, return_id: str) -> Response:
         """Generate/regenerate F5 data."""
         from uuid import UUID
 
         force = request.query_params.get("force", "false").lower() == "true"
 
         gst_return = GSTReturnService.generate_f5(
-            org_id=org_id, return_id=UUID(str(return_id)), force_recalculate=force
+            org_id=UUID(str(org_id)), return_id=UUID(str(return_id)), force_recalculate=force
         )
 
         return Response(GSTReturnDetailSerializer(gst_return).data)
@@ -455,7 +497,7 @@ class GSTReturnFileView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
-    def post(self, request, org_id: str, return_id: str) -> Response:
+    def post(self, request: Request, org_id: str, return_id: str) -> Response:
         """File GST return."""
         from uuid import UUID
 
@@ -489,9 +531,9 @@ class GSTReturnFileView(APIView):
                 boxes[k] = parsed
 
         gst_return = GSTReturnService.file_return(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             return_id=UUID(str(return_id)),
-            filed_by_id=request.user.id,
+            filed_by_id=_authenticated_user_id(request),
             filing_reference=data.get("filing_reference"),
             boxes=boxes,
             # P14/H-05b: the override evidence trail (validated at the
@@ -520,13 +562,13 @@ class GSTReturnRequestF7View(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
-    def post(self, request, org_id: str, return_id: str) -> Response:
+    def post(self, request: Request, org_id: str, return_id: str) -> Response:
         from uuid import UUID
 
         serializer = GSTReturnRequestF7Serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         gst_return = GSTReturnService.request_f7(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             return_id=UUID(str(return_id)),
             reason=serializer.validated_data["reason"],
         )
@@ -555,7 +597,7 @@ class GSTReturnF7ProposalView(APIView):
         from uuid import UUID
 
         return Response(GSTReturnService.propose_f7_figures(
-            org_id=org_id, f7_return_id=UUID(str(return_id))
+            org_id=UUID(str(org_id)), f7_return_id=UUID(str(return_id))
         ))
 
 
@@ -630,7 +672,7 @@ class GSTReturnAmendView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
-    def post(self, request, org_id: str, return_id: str) -> Response:
+    def post(self, request: Request, org_id: str, return_id: str) -> Response:
         """Amend GST return."""
         from uuid import UUID
 
@@ -638,7 +680,7 @@ class GSTReturnAmendView(APIView):
         serializer.is_valid(raise_exception=True)
 
         gst_return = GSTReturnService.amend_return(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             return_id=UUID(str(return_id)),
             reason=serializer.validated_data["reason"],
             # P151/M-02: the structured amendment evidence names its filer
@@ -668,14 +710,14 @@ class GSTReturnReviewView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
 
     @wrap_response
-    def post(self, request, org_id: str, return_id: str) -> Response:
+    def post(self, request: Request, org_id: str, return_id: str) -> Response:
         """Review GST return."""
         from uuid import UUID
 
         gst_return = GSTReturnService.review_return(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             return_id=UUID(str(return_id)),
-            reviewed_by_id=request.user.id,
+            reviewed_by_id=_authenticated_user_id(request),
         )
 
         return Response(
@@ -695,7 +737,7 @@ class GSTReturnDeadlinesView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """Get upcoming deadlines."""
 
         from common.query_params import parse_int_param
@@ -703,7 +745,7 @@ class GSTReturnDeadlinesView(APIView):
         # P7/F-11 + P8/G-2: garbage or negative lookaheads are a 400.
         days = parse_int_param(request.query_params.get("days", "30"), "days", min_value=0)
 
-        deadlines = GSTReturnService.get_upcoming_deadlines(org_id=org_id, days=days)
+        deadlines = GSTReturnService.get_upcoming_deadlines(org_id=UUID(str(org_id)), days=days)
 
         return Response(
             # P11/M-1: the repo's list envelope ({results, count}) — the

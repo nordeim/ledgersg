@@ -4,11 +4,20 @@ Journal views for LedgerSG.
 Journal entry management and trial balance reporting.
 """
 
-from decimal import InvalidOperation
+from decimal import Decimal, InvalidOperation
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+if TYPE_CHECKING:
+    # P162: the `date` annotations are lazy (the __future__ import at
+    # the module head) — the runtime never needs the name; TYPE_CHECKING
+    # keeps ruff's TC003 honest without any runtime import cost.
+    from datetime import date
 
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
@@ -22,7 +31,6 @@ from apps.journal.serializers import (
     ReversalCreateSerializer,
 )
 from apps.journal.services import SOURCE_TYPES, JournalService
-from common.decimal_utils import Decimal
 from common.exceptions import ResourceNotFound
 from common.exceptions import ValidationError as ServiceValidationError
 from common.views import wrap_response
@@ -38,7 +46,7 @@ class JournalEntryListCreateView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """List journal entries with filters."""
         source_type = request.query_params.get("type") or request.query_params.get("source_type")
         fiscal_period_id = request.query_params.get("fiscal_period_id")
@@ -49,33 +57,40 @@ class JournalEntryListCreateView(APIView):
             "source_document_id"
         )
 
-        from common.query_params import parse_uuid_param
+        from common.query_params import parse_date_param, parse_uuid_param
 
         # P7/F-11: garbage query params are a 400, not an unhandled 500.
-        if fiscal_period_id:
-            fiscal_period_id = parse_uuid_param(fiscal_period_id, "fiscal_period_id")
-        if account_id:
-            account_id = parse_uuid_param(account_id, "account_id")
-        if source_id:
-            source_id = parse_uuid_param(source_id, "source_id")
-
-        from common.query_params import parse_date_param
+        # P162 (the typing slice): each parsed form gets its OWN name —
+        # a re-binding across a type change is the assignment error.
+        fiscal_period: UUID | None = (
+            parse_uuid_param(fiscal_period_id, "fiscal_period_id")
+            if fiscal_period_id
+            else None
+        )
+        account_uuid: UUID | None = (
+            parse_uuid_param(account_id, "account_id") if account_id else None
+        )
+        source_uuid: UUID | None = (
+            parse_uuid_param(source_id, "source_id") if source_id else None
+        )
 
         # P7/F-11: garbage query params are a 400, not an unhandled 500
         # (the service passes the raw string into queryset date filters).
-        if date_from:
-            date_from = parse_date_param(date_from, "date_from").date()
-        if date_to:
-            date_to = parse_date_param(date_to, "date_to").date()
+        date_from_parsed: date | None = (
+            parse_date_param(date_from, "date_from").date() if date_from else None
+        )
+        date_to_parsed: date | None = (
+            parse_date_param(date_to, "date_to").date() if date_to else None
+        )
 
         entries = JournalService.list_entries(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             source_type=source_type,
-            fiscal_period_id=fiscal_period_id,
-            account_id=account_id,
-            date_from=date_from,
-            date_to=date_to,
-            source_id=source_id,
+            fiscal_period_id=fiscal_period,
+            account_id=account_uuid,
+            date_from=date_from_parsed,
+            date_to=date_to_parsed,
+            source_id=source_uuid,
         )
 
         # P24/BE-M1: the additive pagination contract — without `limit`
@@ -90,10 +105,10 @@ class JournalEntryListCreateView(APIView):
         )
         if limit is None:
             return Response({"results": serializer.data, "count": len(serializer.data)})
-        return page_envelope(request, limit, offset, serializer.data, len(entries))
+        return page_envelope(request, limit, offset, list(serializer.data), len(entries))
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: str) -> Response:
         """Create new journal entry."""
         self._check_permission(request, "can_create_journals")
 
@@ -113,7 +128,7 @@ class JournalEntryListCreateView(APIView):
             source_id = UUID(str(source_id))
 
         entry = JournalService.create_entry(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             entry_date=data["entry_date"],
             source_type=data["source_type"],
             narration=data["narration"],
@@ -125,7 +140,7 @@ class JournalEntryListCreateView(APIView):
 
         return Response(JournalEntryDetailSerializer(entry).data, status=status.HTTP_201_CREATED)
 
-    def _check_permission(self, request, permission: str) -> bool:
+    def _check_permission(self, request: Request, permission: str) -> bool:
         """Check if user has specific permission."""
         org_role = getattr(request, "org_role", {})
         if org_role.get(permission) or getattr(request.user, "is_superadmin", False):
@@ -144,11 +159,11 @@ class JournalEntryDetailView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str, entry_id: str) -> Response:
+    def get(self, request: Request, org_id: str, entry_id: str) -> Response:
         """Get journal entry details."""
         from uuid import UUID
 
-        entry = JournalService.get_entry(org_id, UUID(str(entry_id)))
+        entry = JournalService.get_entry(UUID(str(org_id)), UUID(str(entry_id)))
         return Response(JournalEntryDetailSerializer(entry).data)
 
 
@@ -161,7 +176,7 @@ class JournalEntryReversalView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanCreateJournals]
 
     @wrap_response
-    def post(self, request, org_id: str, entry_id: str) -> Response:
+    def post(self, request: Request, org_id: str, entry_id: str) -> Response:
         """Create reversal for journal entry."""
         from uuid import UUID
 
@@ -171,7 +186,7 @@ class JournalEntryReversalView(APIView):
         data = serializer.validated_data
 
         reversal = JournalService.create_reversal(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             original_entry_id=UUID(str(entry_id)),
             reversal_date=data["reversal_date"],
             reason=data["reason"],
@@ -197,20 +212,24 @@ class TrialBalanceView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """Get trial balance as of date."""
 
         from common.query_params import parse_date_param
 
-        date_to = request.query_params.get("date_to")
-        if date_to:
+        date_to_str = request.query_params.get("date_to")
+        # P162 (the typing slice): the parsed form gets its OWN name.
+        date_to: date | None = None
+        if date_to_str:
             # P7/F-11: garbage query params are a 400, not an unhandled 500.
-            date_to = parse_date_param(date_to, "date_to").date()
+            date_to = parse_date_param(date_to_str, "date_to").date()
 
-        entries = JournalService.get_trial_balance(org_id=org_id, date_to=date_to)
+        entries = JournalService.get_trial_balance(org_id=UUID(str(org_id)), date_to=date_to)
 
-        total_debits = sum(Decimal(e["total_debits"]) for e in entries)
-        total_credits = sum(Decimal(e["total_credits"]) for e in entries)
+        total_debits = sum((Decimal(e["total_debits"]) for e in entries), Decimal("0"))
+        total_credits = sum(
+            (Decimal(e["total_credits"]) for e in entries), Decimal("0")
+        )
 
         return Response(
             {
@@ -236,25 +255,27 @@ class AccountBalanceView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
-    def get(self, request, org_id: str, account_id: str) -> Response:
+    def get(self, request: Request, org_id: str, account_id: str) -> Response:
         """Get account balance."""
         from uuid import UUID
 
         from common.query_params import parse_date_param
 
-        date_to = request.query_params.get("date_to")
-        if date_to:
+        date_to_str = request.query_params.get("date_to")
+        # P162 (the typing slice): the parsed form gets its OWN name.
+        date_to: date | None = None
+        if date_to_str:
             # P7/F-11: garbage query params are a 400, not an unhandled 500.
-            date_to = parse_date_param(date_to, "date_to").date()
+            date_to = parse_date_param(date_to_str, "date_to").date()
 
         balance = JournalService.get_account_balance(
-            org_id=org_id, account_id=UUID(str(account_id)), date_to=date_to
+            org_id=UUID(str(org_id)), account_id=UUID(str(account_id)), date_to=date_to
         )
 
         from apps.core.models import Account
 
         try:
-            account = Account.objects.get(id=account_id, org_id=org_id)
+            account = Account.objects.get(id=account_id, org_id=UUID(str(org_id)))
             account_info = {
                 "account_id": str(account.id),
                 "account_code": account.code,
@@ -278,7 +299,7 @@ class EntryTypesView(APIView):
     permission_classes = [IsAuthenticated]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """Get entry types."""
         types = [{"code": code, "name": name} for code, name in SOURCE_TYPES.items()]
 
@@ -295,11 +316,11 @@ class JournalEntrySummaryView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """Get journal summary statistics."""
         from django.db.models import Count
 
-        org_uuid = org_id
+        org_uuid = UUID(str(org_id))
 
         type_counts = (
             JournalEntry.objects.filter(org_id=org_uuid)
@@ -335,7 +356,7 @@ class ValidateBalanceView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: str) -> Response:
         """Validate entry balance without creating."""
 
         lines = request.data.get("lines", [])
@@ -350,13 +371,13 @@ class ValidateBalanceView(APIView):
         if len(lines) < 2:
             return Response({"valid": False, "error": "Entry must have at least 2 lines"})
 
-        parsed_totals = []
+        parsed_totals: list[tuple[Decimal, Decimal]] = []
         for line in lines:
             if not isinstance(line, dict):
                 raise ServiceValidationError(
                     "each entry in 'lines' must be an object with debit/credit fields"
                 )
-            row = []
+            row: list[Decimal] = []
             for field in ("debit", "credit"):
                 raw_value = line.get(field, 0)
                 try:
@@ -365,10 +386,12 @@ class ValidateBalanceView(APIView):
                     raise ServiceValidationError(
                         f"'lines.{field}' must be a decimal amount, got {raw_value!r}"
                     ) from None
-            parsed_totals.append(row)
+            # the loop always appends exactly [debit, credit] — the
+            # tuple it becomes (P162: the honest shape, not a cast)
+            parsed_totals.append((row[0], row[1]))
 
-        total_debits = sum(row[0] for row in parsed_totals)
-        total_credits = sum(row[1] for row in parsed_totals)
+        total_debits = sum((row[0] for row in parsed_totals), Decimal("0"))
+        total_credits = sum((row[1] for row in parsed_totals), Decimal("0"))
 
         difference = abs(total_debits - total_credits)
         is_valid = difference < Decimal("0.001")
@@ -398,7 +421,7 @@ class LedgerView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """List ledger lines with filters."""
 
         from apps.core.models import JournalLine
@@ -409,7 +432,7 @@ class LedgerView(APIView):
         # moment it was reversed, so the ledger stopped reconciling to the
         # TB by construction.
         queryset = (
-            JournalLine.objects.filter(org_id=org_id)
+            JournalLine.objects.filter(org_id=UUID(str(org_id)))
             .select_related("entry", "account")
             .order_by("-entry__entry_date", "-entry__entry_number", "line_number")
         )
@@ -446,7 +469,7 @@ class LedgerView(APIView):
         # the TOTAL; without limit the response stays {results, count}.
         from common.pagination import page_envelope, parse_limit_offset
 
-        def _serialize(line) -> dict:
+        def _serialize(line: JournalLine) -> dict[str, object]:
             return {
                 "id": str(line.id),
                 "entry_id": str(line.entry_id),

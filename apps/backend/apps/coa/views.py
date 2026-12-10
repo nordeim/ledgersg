@@ -4,8 +4,11 @@ Chart of Accounts views for LedgerSG.
 Account CRUD, hierarchy, balance retrieval, trial balance.
 """
 
+from uuid import UUID
+
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
@@ -33,7 +36,7 @@ class AccountListCreateView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """List accounts with optional filters."""
         # Parse query parameters
         account_type = request.query_params.get("account_type")
@@ -46,29 +49,33 @@ class AccountListCreateView(APIView):
         order_by = request.query_params.get("order_by", "code")
         include_balance = request.query_params.get("include_balance", "false").lower() == "true"
 
-        # Convert boolean strings
-        if is_active is not None:
-            is_active = is_active.lower() == "true"
-        if is_system is not None:
-            is_system = is_system.lower() == "true"
-        if is_bank is not None:
-            is_bank = is_bank.lower() == "true"
+        # P162 (the typing slice): the parsed forms get their OWN names —
+        # a re-binding across a type change (str|None -> bool/UUID) is
+        # the assignment error; the parsed variable carries its own type.
+        is_active_parsed: bool | None = (
+            is_active.lower() == "true" if is_active is not None else None
+        )
+        is_system_parsed: bool | None = (
+            is_system.lower() == "true" if is_system is not None else None
+        )
+        is_bank_parsed: bool | None = (
+            is_bank.lower() == "true" if is_bank is not None else None
+        )
+        parent_id_parsed: UUID | None = None
         if parent_id:
-            from uuid import UUID
-
             try:
-                parent_id = UUID(parent_id)
+                parent_id_parsed = UUID(parent_id)
             except ValueError:
-                parent_id = None
+                parent_id_parsed = None
 
         # Get accounts
         accounts = AccountService.list_accounts(
-            org_id=org_id,
+            org_id=UUID(str(org_id)),
             account_type=account_type,
-            is_active=is_active,
-            is_system=is_system,
-            is_bank=is_bank,
-            parent_id=parent_id,
+            is_active=is_active_parsed,
+            is_system=is_system_parsed,
+            is_bank=is_bank_parsed,
+            parent_id=parent_id_parsed,
             code=code,
             search=search,
             order_by=order_by,
@@ -84,7 +91,7 @@ class AccountListCreateView(APIView):
         return Response({"results": serializer.data, "count": len(serializer.data)})
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: str) -> Response:
         """Create new custom account."""
         # Check permission
         self._check_permission(request, "can_manage_coa")
@@ -93,11 +100,13 @@ class AccountListCreateView(APIView):
         serializer.is_valid(raise_exception=True)
 
         # Create account
-        account = AccountService.create_account(org_id=org_id, **serializer.validated_data)
+        account = AccountService.create_account(
+            org_id=UUID(str(org_id)), **serializer.validated_data
+        )
 
         return Response(AccountDetailSerializer(account).data, status=status.HTTP_201_CREATED)
 
-    def _check_permission(self, request, permission: str) -> bool:
+    def _check_permission(self, request: Request, permission: str) -> bool:
         """Check if user has specific permission."""
         org_role = getattr(request, "org_role", {})
         if org_role.get(permission) or getattr(request.user, "is_superadmin", False):
@@ -118,15 +127,15 @@ class AccountDetailView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str, account_id: str) -> Response:
+    def get(self, request: Request, org_id: str, account_id: str) -> Response:
         """Get account details."""
 
-        account = AccountService.get_account(org_id, account_id)
+        account = AccountService.get_account(UUID(str(org_id)), UUID(str(account_id)))
         serializer = AccountDetailSerializer(account)
         return Response(serializer.data)
 
     @wrap_response
-    def patch(self, request, org_id: str, account_id: str) -> Response:
+    def patch(self, request: Request, org_id: str, account_id: str) -> Response:
         """Update account."""
         # Check permission
         self._check_permission(request, "can_manage_coa")
@@ -135,18 +144,20 @@ class AccountDetailView(APIView):
         serializer.is_valid(raise_exception=True)
 
         account = AccountService.update_account(
-            org_id=org_id, account_id=account_id, **serializer.validated_data
+            org_id=UUID(str(org_id)),
+            account_id=UUID(str(account_id)),
+            **serializer.validated_data
         )
 
         return Response(AccountDetailSerializer(account).data)
 
     @wrap_response
-    def delete(self, request, org_id: str, account_id: str) -> Response:
+    def delete(self, request: Request, org_id: str, account_id: str) -> Response:
         """Archive (soft delete) account."""
         # Check permission
         self._check_permission(request, "can_manage_coa")
 
-        account = AccountService.archive_account(org_id, account_id)
+        account = AccountService.archive_account(UUID(str(org_id)), UUID(str(account_id)))
 
         return Response(
             {
@@ -156,7 +167,7 @@ class AccountDetailView(APIView):
             status=status.HTTP_200_OK,
         )
 
-    def _check_permission(self, request, permission: str) -> bool:
+    def _check_permission(self, request: Request, permission: str) -> bool:
         """Check if user has specific permission."""
         org_role = getattr(request, "org_role", {})
         if org_role.get(permission) or getattr(request.user, "is_superadmin", False):
@@ -175,11 +186,11 @@ class AccountBalanceView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
-    def get(self, request, org_id: str, account_id: str) -> Response:
+    def get(self, request: Request, org_id: str, account_id: str) -> Response:
         """Get account balance."""
 
-        balance = AccountService.get_account_balance(org_id, account_id)
-        account = AccountService.get_account(org_id, account_id)
+        balance = AccountService.get_account_balance(UUID(str(org_id)), UUID(str(account_id)))
+        account = AccountService.get_account(UUID(str(org_id)), UUID(str(account_id)))
 
         return Response(
             {
@@ -205,11 +216,13 @@ class AccountHierarchyView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """Get account hierarchy."""
         account_type = request.query_params.get("account_type")
 
-        hierarchy = AccountService.get_account_hierarchy(org_id, account_type=account_type)
+        hierarchy = AccountService.get_account_hierarchy(
+            UUID(str(org_id)), account_type=account_type
+        )
 
         return Response({"results": hierarchy, "count": len(hierarchy)})
 
@@ -223,7 +236,7 @@ class AccountTypesView(APIView):
     permission_classes = [IsAuthenticated]
 
     @wrap_response
-    def get(self, request, **kwargs) -> Response:
+    def get(self, request: Request, **kwargs: object) -> Response:
         """Get all account types."""
         types = AccountService.get_account_types()
 
@@ -249,16 +262,21 @@ class TrialBalanceView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """Get trial balance."""
         from common.query_params import parse_uuid_param
 
-        fiscal_year_id = request.query_params.get("fiscal_year_id")
-        if fiscal_year_id:
+        fiscal_year_id_str = request.query_params.get("fiscal_year_id")
+        # P162 (the typing slice): the parsed form gets its OWN name (the
+        # str|None -> UUID re-binding is the assignment error)
+        fiscal_year_id: UUID | None = None
+        if fiscal_year_id_str:
             # P7/F-11: garbage query params are a 400, not an unhandled 500.
-            fiscal_year_id = parse_uuid_param(fiscal_year_id, "fiscal_year_id")
+            fiscal_year_id = parse_uuid_param(fiscal_year_id_str, "fiscal_year_id")
 
-        trial_balance = AccountService.get_trial_balance(org_id, fiscal_year_id=fiscal_year_id)
+        trial_balance = AccountService.get_trial_balance(
+            UUID(str(org_id)), fiscal_year_id=fiscal_year_id
+        )
 
         # Calculate totals
         total_debit = sum(row["total_debit"] for row in trial_balance)
@@ -288,7 +306,7 @@ class AccountSearchView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: str) -> Response:
         """Search accounts."""
         query = request.query_params.get("q", "").strip()
         account_type = request.query_params.get("account_type")
@@ -302,7 +320,7 @@ class AccountSearchView(APIView):
             return Response({"results": [], "count": 0})
 
         # Search in code and name
-        accounts = Account.objects.filter(org_id=org_id, is_active=True)
+        accounts = Account.objects.filter(org_id=UUID(str(org_id)), is_active=True)
 
         if account_type:
             accounts = accounts.filter(account_type=account_type)

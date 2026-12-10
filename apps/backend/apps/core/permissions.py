@@ -5,6 +5,8 @@ DRF permission classes that check user's role within current org.
 """
 
 from rest_framework import permissions
+from rest_framework.request import Request
+from rest_framework.views import APIView
 
 
 class IsOrgMember(permissions.BasePermission):
@@ -15,7 +17,7 @@ class IsOrgMember(permissions.BasePermission):
     provides an extra layer of safety.
     """
 
-    def has_permission(self, request, view):
+    def has_permission(self, request: Request, view: APIView) -> bool:
         # Superadmins can access any org
         if getattr(request.user, "is_superadmin", False):
             return True
@@ -39,9 +41,9 @@ class HasOrgPermission(permissions.BasePermission):
             permission_classes = [IsAuthenticated, IsOrgMember, CanCreateInvoices]
     """
 
-    permission_field = None
+    permission_field: str | None = None
 
-    def has_permission(self, request, view):
+    def has_permission(self, request: Request, view: APIView) -> bool:
         # Superadmins have all permissions
         if getattr(request.user, "is_superadmin", False):
             return True
@@ -53,7 +55,10 @@ class HasOrgPermission(permissions.BasePermission):
 
         # Check specific permission
         if self.permission_field:
-            return org_role.get(self.permission_field, False)
+            # P162 (the typing slice): org_role is the middleware-set
+            # role-flag mapping (getattr-typed Any); bool() makes the
+            # return's claim explicit — the flag IS a boolean at runtime.
+            return bool(org_role.get(self.permission_field, False))
 
         return True
 
@@ -130,7 +135,7 @@ class IsAuthenticatedOrOptions(permissions.BasePermission):
     except CORS preflight checks.
     """
 
-    def has_permission(self, request, view):
+    def has_permission(self, request: Request, view: APIView) -> bool:
         # Allow OPTIONS requests (CORS preflight) without authentication
         if request.method == "OPTIONS":
             return True
