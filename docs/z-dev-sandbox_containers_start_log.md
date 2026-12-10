@@ -232,3 +232,44 @@ What the README now captures
 - Bugs found by the mirror (new section): two real least-privilege serving bugs fixed at source — invitation-claim 404 (RLS-eliminating select_related join) and membership-accept 500 (UPDATE under NULL org GUC) — both fixed with the transaction-local set_config org pin, RED→GREEN reproduced, backend family 44/44, full suite unchanged at 2931.
 - Honest boundaries updated: daemon proof completed on Docker 29.7.2; remaining boundaries (no celery/beat, no rootless socket path) stated plainly.
 Artefacts from this task chain: docker/run_z_sandbox_tests.sh (repeatable procedure), docker/z-sandbox-loopback-forwarder.py, compose mounts/passthroughs in docker/docker-compose-z-dev-sandbox.yml, the two service fixes, and this README. Nothing was committed — say the word if you want a commit/push.
+
+---
+
+I'll distill the full session (build/boot, all three suite legs, every pitfall and workaround, the two app bugs) into a self-contained agent skill — first loading the skill-authoring guidance, then presenting the plan for your approval:
++1 tool
+Plan for docker/z-sandbox-tests-execution_SKILL.md — modelled on the sibling docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md conventions (frontmatter name/description/read_when/allowed-tools, §0 conventions-that-cost-hours first), but written as an agent procedure, not a human README:
+Frontmatter (routing contract)
+- name: z-sandbox-tests-execution; description = what + when + differentiator only (no workflow summary), trigger phrases (“run tests in Docker mirror”, “z-sandbox tests”, “verify via containers”); read_when list; allowed-tools scoped to sudo docker …, bash docker/run_z_sandbox_tests.sh …, curl/psql probes.
+§0 Conventions that matter (the expensive lessons first): app-password parity; every compose command needs the 4 vars via sudo env; bare pytest targets the dev DB — overrides mandatory; recreate-wipes-installs ordering (recreates → installs → streamer last); suites sequential, never parallel with probes; fresh forced-reset pair per run (single-use lifecycle); counts are manifest-driven — read scripts/status_manifest.json first (note: PAD moved 2931→2940 after my mirror run, so the skill teaches “expect manifest number, investigate drift”, with my verified baseline dated).
+§1 Survey before touching anything — state-checks: sudo docker ps, volumes, ports free, git status/junk dirs, manifest counts, existing containers' health. Branch: fresh clone vs survived stack (skip-build/skip-up paths).
+§2–§4 Boot legs — secrets table; build (context-size/time expectation, layer caching); up --wait; census with the framework-excluding pg_class query (pitfall #9: naive count reads 41); demo unlock + substrate; health/307/PONG verification loop with expected outputs at each step.
+§5 Backend leg — host prep (census move-aside whitelist, .venv shim, restore discipline), git install, forwarder start/probe, exact pytest invocation with per-flag rationale; expected result + how to read failures (collection IndexError: 4 ⇒ wrong workdir; localhost:6379 ⇒ forwarder dead).
+§6 Web leg — why /app not /repo (stale host node_modules evidence), /docs symlink, expected 1075/138.
+§7 E2E leg — the localhost rule (3 mechanisms, tried-and-rejected 127.0.0.1 variant), tools/chromium install (version-match rule), HTTP relay, log streamer protocol (start last, dies on recreate, history-replay caveat), runner-from-/app path quirks, forced-reset manual arming 5-step sequence + restore-plain sequence. Expected 86 passed (85+1 skip = arming failure signature).
+§8 Failure triage table — symptom → first check → fix, distilled from all 17 pitfalls (README table, agent-phrased as decision steps).
+§9 The two mirror-found bugs & the standing pattern — claim join-RLS 404 and accept 500, file/symbol refs, RED→GREEN evidence, and the rule for future non-org-scoped auth code (pin org GUC before joined reads/writes; grep the fix sites).
+§10 Verification loop & reporting format — verify→fix→re-verify loop; exact summary block an agent must report (per-suite counts, census, health, git status of host prep restored, stack left plain/healthy); never claim green from a partial tail (tee full logs; the 85/86 identification lesson).
+§11 Teardown/restore & hard rules — what the script's trap restores, manual restore commands if SIGKILLed (backup dir location, symlink, corpus file), down/down -v semantics, hard “never” list (never bare pytest in container, never reuse FR pair, never start streamer before recreates, never edit app code to dodge topology outside §9's fixes).
+Appendix — copy-paste command index (health, census, unlock, substrate, each suite, arming, restore) + time budget per leg (~13 min first build, ~3 min backend, ~3 min web, ~13 min e2e prep+run).
+Explicit non-goals: no duplication of docker/README.md prose (skill links to it + the script as the executable source of truth — README explains why, skill drives how in order); no new code changes.
+One accuracy gate before writing numbers in: the PAD diff you just received moves backend 2931→2940, so in the skill I'll teach manifest-first verification and date my mirror-verified baseline, rather than etching 2931 as eternal.
+# Questions
+Approve this plan for docker/z-sandbox-tests-execution_SKILL.md, or adjust scope?
+Approve plan (Recommended)
+How should the skill handle suite-count expectations given the 2931→2940 PAD change?
+Manifest-first (Recommended)
+Approved — writing the skill now. First confirming the live manifest counts the skill will teach agents to read:
++1 command
+Manifest confirmed (2940 / 1075 / 86 — P172 moved backend after my mirror run). Writing the skill file:
++1 command, 1 edit
+Created docker/z-sandbox-tests-execution_SKILL.md (386 lines) per the approved plan.
+Structure — modelled on the sibling sandbox skill, written as an agent procedure (description as routing contract, no workflow summary in frontmatter):
+- Frontmatter: name: z-sandbox-tests-execution, quoted description with trigger phrases, read_when list, allowed-tools scoped to sudo docker / script / probe commands.
+- §0 Conventions that matter — the eight expensive lessons first (manifest-first counts, app-password parity, compose-env trap, bare-pytest trap, recreate-wipes-installs ordering, sequential suites, single-use forced-reset pair, never claim green from a truncated tail).
+- §1–§4 Survey → secrets/build → census → substrate — state-check branching (fresh vs survived stack), framework-excluding census query, unlock SQL.
+- §5–§7 The three legs — exact invocations with per-flag rationale; the localhost rule (three mechanisms); forced-reset arming sequence; runner-from-/app quirks.
+- §8 Triage table — symptom → first check → fix for all 17 distilled pitfalls.
+- §9 The two mirror-found bugs — claim-join RLS 404 and accept 500, fix pattern, standing rule for future non-org-scoped auth code.
+- §10 Verification loop + exact reporting format; §11 Teardown/restore + hard “never” list; Appendix command index with per-leg time budget (~35 min full cycle, ~25 warm).
+Manifest-first handling (per your choice): §0.1 teaches reading scripts/status_manifest.json at run start — currently 2940 / 1075 / 86 (P172) — with my mirror-verified 2931 baseline dated, so the skill won't rot as counts move.
+Cross-references verified (run_z_sandbox_tests.sh, forwarder, README, fix sites all exist); frontmatter YAML checked manually (single-quoted description, no stray apostrophes). Docs-only change, nothing committed.
