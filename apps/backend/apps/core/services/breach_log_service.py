@@ -28,9 +28,10 @@ from typing import Any
 from uuid import UUID
 
 from django.db import transaction
+from django.db.models import QuerySet
 from django.utils import timezone as dj_timezone
 
-from apps.core.models import AuditEventLog, Organisation, PdpaBreachLog
+from apps.core.models import AppUser, AuditEventLog, Organisation, PdpaBreachLog
 from common.exceptions import ResourceNotFound
 
 logger = logging.getLogger("ledgersg.pdpa")
@@ -62,7 +63,7 @@ def _emit_breach_audit(
     user_id: UUID | None,
     action: str,
     breach: PdpaBreachLog,
-    old_data: dict | None = None,
+    old_data: dict[str, Any] | None = None,
 ) -> None:
     """The P96 service-level emission discipline: append-only through the
     SECURITY DEFINER writer (the org derived from the whitelisted entity
@@ -95,7 +96,9 @@ def _emit_breach_audit(
     )
 
 
-def log_breach(org_id: UUID | str, *, actor_user, payload: dict[str, Any]) -> PdpaBreachLog:
+def log_breach(
+    org_id: UUID | str, *, actor_user: AppUser, payload: dict[str, Any]
+) -> PdpaBreachLog:
     """Mint the OPEN breach record at discovery (the s26A clock).
 
     The payload is the create serializer's validated data:
@@ -122,7 +125,7 @@ def assess_breach(
     org_id: UUID | str,
     breach_id: UUID | str,
     *,
-    actor_user,
+    actor_user: AppUser,
     assessment_outcome: str,
     pdpc_notified_at: datetime | None = None,
     individuals_notified_at: datetime | None = None,
@@ -137,7 +140,9 @@ def assess_breach(
     individuals-included outcome may carry both).
     """
     try:
-        breach = PdpaBreachLog.objects.select_related("org").get(id=breach_id, org_id=org_id)
+        breach = PdpaBreachLog.objects.select_related("org").get(
+            id=UUID(str(breach_id)), org_id=UUID(str(org_id))
+        )
     except PdpaBreachLog.DoesNotExist as exc:
         raise ResourceNotFound(f"Breach log {breach_id} not found in this organisation") from exc
 
@@ -181,6 +186,6 @@ def assess_breach(
     return breach
 
 
-def list_breaches(org_id: UUID | str):
+def list_breaches(org_id: UUID | str) -> QuerySet[PdpaBreachLog]:
     """The org-scoped newest-first read (the roster precedent)."""
-    return PdpaBreachLog.objects.filter(org_id=org_id).order_by("-created_at")
+    return PdpaBreachLog.objects.filter(org_id=UUID(str(org_id))).order_by("-created_at")

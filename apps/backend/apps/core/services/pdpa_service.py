@@ -33,8 +33,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import date
-from typing import TYPE_CHECKING
+from datetime import date, datetime
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from apps.core.models import InvoiceDocument
 
 from django.db import transaction
 from django.utils import timezone
@@ -85,11 +88,11 @@ _DNC_ATTESTATION_MAX_AGE_DAYS = 30
 _INTEGRITY_ALGORITHM = "sha256"
 
 
-def _canonical_subjects_json(subjects) -> str:
+def _canonical_subjects_json(subjects: Any) -> str:
     return json.dumps(subjects, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
-def _digest_subjects(subjects) -> str:
+def _digest_subjects(subjects: Any) -> str:
     return hashlib.sha256(_canonical_subjects_json(subjects).encode("utf-8")).hexdigest()
 
 
@@ -196,7 +199,7 @@ class ConsentService:
         )
 
     @staticmethod
-    def marketing_clearance(org_id: UUID, contact_id: UUID, channel: str) -> dict:
+    def marketing_clearance(org_id: UUID, contact_id: UUID, channel: str) -> dict[str, Any]:
         """The DNC clearance seam: is this marketing channel cleared?
 
         The two-source gate: a LIVE marketing consent for the channel
@@ -225,7 +228,7 @@ class ConsentService:
         # system control (the typed reasons name the gap; the evidence
         # block carries the receipt).
         attestation_required = channel in _DNC_REGISTRY_CHANNELS
-        attestation_report: dict | None = None
+        attestation_report: dict[str, Any] | None = None
         if attestation_required:
             attestation = getattr(contact, "dnc_attestation", None)
             if attestation is None or not attestation.get("checked_at"):
@@ -261,7 +264,7 @@ class ConsentService:
         source: str,
         ticket: str,
         checked_by_id: UUID,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """P152/H-03: record the operator's statutory DNC-registry
         check — the evidence the REGISTRY channels' clearance requires
         ({checked_at, source, ticket, checked_by} on the contact row).
@@ -308,7 +311,7 @@ class SubjectAccessService:
     """The access + portability surface (the subject-access export)."""
 
     @staticmethod
-    def verify_subject_access_export(subjects, digest: str) -> bool:
+    def verify_subject_access_export(subjects: Any, digest: str) -> bool:
         """P103/M-07b — the later-dispute verification: re-derive the
         digest of a payload and compare it with the digest the export
         carried (and the one anchored in the DATA_EXPORT audit row).
@@ -317,7 +320,7 @@ class SubjectAccessService:
         return digest == _digest_subjects(subjects)
 
     @staticmethod
-    def subject_access_report(org_id: UUID, *, email: str, user_id: UUID | None) -> dict:
+    def subject_access_report(org_id: UUID, *, email: str, user_id: UUID | None) -> dict[str, Any]:
         """The individual's holdings, ALWAYS-CALM.
 
         A stranger's email returns the same 200 shape with an empty
@@ -434,7 +437,7 @@ class RetentionFloorBlockedError(Exception):
         super().__init__(f"hard erase blocked: {reason}")
 
 
-def _document_retention_until(doc) -> date:
+def _document_retention_until(doc: InvoiceDocument) -> date:
     """The IRAS floor for ONE document (the matrix's own rule: "5 years
     after the year of transaction") — P108's tax_point_date is the
     transaction basis when present, else the issue date."""
@@ -452,7 +455,7 @@ class ErasureService:
         *,
         user_id: UUID | None,
         mode: str = "anonymise",
-    ) -> dict:
+    ) -> dict[str, Any]:
         """P114/M-04: the two-mode erasure.
 
         ``mode="anonymise"`` (the default — the P102 behavior, unchanged):
@@ -527,7 +530,7 @@ class ErasureService:
     # -----------------------------------------------------------------
 
     @staticmethod
-    def contact_retention_until(contact) -> date | None:
+    def contact_retention_until(contact: Contact) -> date | None:
         """The contact's IRAS floor: the MAX retention-until across its
         anchored documents (None when no documents anchor it)."""
         from apps.core.models import InvoiceDocument
@@ -541,7 +544,9 @@ class ErasureService:
         return until
 
     @staticmethod
-    def _hard_delete(contact, *, user_id, retention_until) -> None:
+    def _hard_delete(
+        contact: Contact, *, user_id: UUID | None, retention_until: date | None
+    ) -> None:
         """The fail-closed gate + the past-floor hard delete.
 
         Never a silent partial delete: any in-window document, any
@@ -650,7 +655,7 @@ class ErasureService:
 # ---------------------------------------------------------------------------
 
 
-def _contact_profile(contact: Contact) -> dict:
+def _contact_profile(contact: Contact) -> dict[str, Any]:
     """The full PII profile (the subject-access copy — never masked)."""
     return {
         "id": str(contact.id),
@@ -698,7 +703,7 @@ def _profile_field_names() -> list[str]:
     ]
 
 
-def _consent_row(record: ConsentRecord) -> dict:
+def _consent_row(record: ConsentRecord) -> dict[str, Any]:
     return {
         "id": str(record.id),
         "purpose": record.purpose,
@@ -712,7 +717,7 @@ def _consent_row(record: ConsentRecord) -> dict:
     }
 
 
-def _parse_iso(value: str):
+def _parse_iso(value: str) -> datetime | None:
     """P152: the attestation's checked_at is stored as ISO text — the
     JSONB value has no timestamp type; parse defensively (None on a
     malformed value → the stale gate refuses)."""
@@ -731,8 +736,8 @@ def _emit_pdpa_audit(
     entity_schema: str,
     entity_table: str,
     entity_id: UUID,
-    old_data: dict | None = None,
-    new_data: dict | None = None,
+    old_data: dict[str, Any] | None = None,
+    new_data: dict[str, Any] | None = None,
 ) -> None:
     """The P96 service-level emission discipline: append-only through
     the SECURITY DEFINER writer (the org derived from the whitelisted

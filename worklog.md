@@ -1,5 +1,50 @@
 # LedgerSG — Worklog
 
+## 2026-12-20 — Session 345 / P169 — The core/common non-test remainder (six files, 66 raw) — the ratchet raw 162→98 (NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the standing cycle (the session-347 record — the
+owner's saved P168 log). The register's row: the pdpa_service + core
+serializers family. Live-measured at 66 raw across SIX files
+(pdpa_service 16 · auth serializers 13 · exceptions 12 · pdpa
+serializers 11 · tenant_context 8 · breach_log_service 6) — the
+non-test remainder of core/common, the typing campaign's closing
+rows before the dedicated test-typing sprint.
+
+**The honest-findings sprint (the P168 doctrine held at every site):**
+`common/exceptions.py` — django's `HTTP_500` constant pins
+`Literal[500]` in the stub, so ALL NINE subclass overrides (400/403/
+404/409/429/502) were assignment collisions; the base's honest
+`status_code: int` killed the family AND exposed two pre-existing
+`# type: ignore[assignment]` comments as dead — removed (never a
+stale ignore). The tenant middleware's two dynamic request attrs
+(`org_id`/`org_role`): the stub's HttpRequest is closed; the honest
+Any-typed local keeps the original plain assignments (zero behavior
+change). `AppUserManager`'s missing generic made every
+`.objects.get()` Any — the class-level `BaseUserManager["AppUser"]`
+fixed it at the source with zero ripples.
+
+**A real regression caught and reverted LIVE (the sprint's guard
+held):** the JWT `user_id` int-coercion experiment broke the UUID-pk
+lookup — 5 RLS tests went 403; the base-run control (git stash)
+proved the baseline was 6/6 green; the original line restored
+verbatim with the UUID-typed local carrying the annotation claim.
+The RLS suite green again, the lesson written into the commit.
+
+**Override 1d (NEW, the 1c precedent):** the pdpa serializer's
+`source` FIELD name collides with DRF's own `Field.source` stub
+member — the field name is the product's API-surface vocabulary
+asserted by tests; a file-scoped pyproject disable (`assignment`,
+this one file) with the full rationale written in the config.
+
+**The shrink:** raw **162 → 98** (re-pinned, RATCHET OK 98/98).
+
+**Verification:** backend **2931 unchanged** · vitest **1075/1075** ·
+e2e:full **86/86** · tsc/eslint 0 · ruff 0 both gates · rls_smoke
+**13/13** · translate PASS · env sweep zero drift · mobile-nav
+**17/17 (verdict #136: NO TailwindCSS v4 bug)** · corpus + census +
+Docker gates green (badge 4092 UNCHANGED). The API surface is
+UNCHANGED (the guide stays 3.92.0).
+
 ## 2026-12-19 — Session 344 / P168 — The invoicing mypy-0 closeout (the FOURTH fully-typed app) + the banking serializers family — the ratchet raw 216→162 (NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the standing cycle (the session-344 record — the

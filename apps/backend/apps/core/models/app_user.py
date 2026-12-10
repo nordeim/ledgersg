@@ -13,7 +13,7 @@ from django.db import models
 from common.models import BaseModel
 
 
-class AppUserManager(BaseUserManager):
+class AppUserManager(BaseUserManager["AppUser"]):
     """Custom manager for AppUser."""
 
     def create_user(

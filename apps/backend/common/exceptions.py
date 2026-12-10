@@ -4,11 +4,23 @@ Custom exception hierarchy for LedgerSG.
 Provides structured error handling and API responses.
 """
 
+from __future__ import annotations
+
 import logging
+from typing import TYPE_CHECKING, Any
 
 from rest_framework import status
 from rest_framework.response import Response
+from rest_framework.response import Response as DRFResponse  # noqa: E402
 from rest_framework.views import exception_handler
+
+if TYPE_CHECKING:
+    # P169: the annotation-only symbols (future-annotations at the
+    # file head makes the def-site lazy): HttpRequest and Ratelimited
+    # never import at runtime — the blocked-path handler keeps its
+    # own runtime import of Ratelimited where it isinstance-checks.
+    from django.http import HttpRequest
+    from django_ratelimit.exceptions import Ratelimited
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +38,11 @@ class LedgerSGException(Exception):  # noqa: N818 — P61 decision: KEEP the nam
 
     default_message = "An error occurred"
     default_code = "error"
-    status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+    # P169: the honest int — the subclasses' status vocabulary spans
+    # 400/403/404/409/429/502 (nine overrides); django's constant pins
+    # Literal[500] and every override collides. The class-level truth
+    # is int (the DRF renderer reads it as one).
+    status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR
 
     # P82: the constructors are typed — the untyped signature made
     # every `raise LedgerSGException(...)` across the tree an
@@ -36,7 +52,7 @@ class LedgerSGException(Exception):  # noqa: N818 — P61 decision: KEEP the nam
         self,
         message: str | None = None,
         code: str | None = None,
-        details: dict | None = None,
+        details: dict[str, Any] | None = None,
     ) -> None:
         self.message = message or self.default_message
         self.code = code or self.default_code
@@ -152,7 +168,7 @@ class MfaEnrolmentRequired(LedgerSGException):
         "second factor is confirmed."
     )
     default_code = "mfa_enrolment_required"
-    status_code = status.HTTP_403_FORBIDDEN  # type: ignore[assignment]
+    status_code = status.HTTP_403_FORBIDDEN
 
     def __init__(
         self,
@@ -189,7 +205,7 @@ class MfaStepUpRequired(LedgerSGException):
         "the request; the verification window is 5 minutes."
     )
     default_code = "mfa_step_up_required"
-    status_code = status.HTTP_403_FORBIDDEN  # type: ignore[assignment]
+    status_code = status.HTTP_403_FORBIDDEN
     # (the ten siblings' own accepted class — the P134 precedent)
 
     def __init__(
@@ -207,7 +223,9 @@ class MfaStepUpRequired(LedgerSGException):
         super().__init__(message, code, merged)
 
 
-def rate_limit_exceeded_view(request, exception):
+def rate_limit_exceeded_view(
+    request: HttpRequest, exception: Ratelimited
+) -> DRFResponse:
     """
     Custom view for rate limit exceeded responses.
 
@@ -231,7 +249,9 @@ def rate_limit_exceeded_view(request, exception):
     )
 
 
-def custom_exception_handler(exc, context):
+def custom_exception_handler(
+    exc: Exception, context: dict[str, Any]
+) -> DRFResponse | None:
     """
     Custom DRF exception handler for LedgerSG exceptions.
 

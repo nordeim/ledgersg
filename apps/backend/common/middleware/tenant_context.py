@@ -17,13 +17,20 @@ for compatibility with async contexts and ASGI.
 import contextvars
 import logging
 import uuid
+from collections.abc import Callable
+from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
 from django.db.backends.utils import CursorWrapper
 from django.http import HttpRequest, HttpResponse, JsonResponse
 
+from apps.core.models import (
+    AppUser,  # noqa: E402 — the concrete model (the P167 narrow-helper precedent)
+)
+
 User = get_user_model()
+
 logger = logging.getLogger(__name__)
 
 
@@ -75,7 +82,7 @@ class TenantContextMiddleware:
         if request.method in _SAFE_METHODS:
             cursor.execute("SET TRANSACTION READ ONLY")
 
-    def __init__(self, get_response):
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
@@ -204,8 +211,13 @@ class TenantContextMiddleware:
 
                 # Attach to request for view convenience
                 token = _current_org_id.set(org_id)
-                request.org_id = org_id
-                request.org_role = org_role
+                # P169: the middleware's documented dynamic attrs
+                # (the views read request.org_id/org_role). The stub is
+                # closed; the Any-typed local is the honest bridge —
+                # the plain assignments stay EXACTLY as they were.
+                req: Any = request
+                req.org_id = org_id
+                req.org_role = org_role
 
                 # Proceed with the request INSIDE the same transaction so
                 # every view query sees the RLS session variables. Any
@@ -255,7 +267,7 @@ class TenantContextMiddleware:
         except (ValueError, IndexError):
             return None
 
-    def _get_authenticated_user(self, request: HttpRequest) -> User | None:
+    def _get_authenticated_user(self, request: HttpRequest) -> AppUser | None:
         """
         Get authenticated user from request.
 
@@ -277,8 +289,13 @@ class TenantContextMiddleware:
                 from rest_framework_simplejwt.tokens import AccessToken
 
                 access_token = AccessToken(token)
-                user_id = access_token["user_id"]
-                return User.objects.get(id=user_id)
+                # P169: the token mapping surfaces Any; the lookup's
+                # input coercion is the ORM's own (unchanged). The
+                # UUID-typed local is the honest claim — the int()
+                # experiment broke the UUID pk lookup: reverted,
+                # verified against the RLS suite.
+                user_id: uuid.UUID = access_token["user_id"]
+                return AppUser.objects.get(id=user_id)
             except Exception as exc:  # noqa: BLE001 — any token/user rejection here is the anonymous 401 path (the view's own gate); the debug line makes the reason visible
                 # Invalid token - let the view handle it (the 401 path);
                 # the debug line makes the rejection reason visible.
@@ -286,7 +303,7 @@ class TenantContextMiddleware:
 
         return None
 
-    def _verify_org_membership(self, user, org_id: uuid.UUID) -> bool:
+    def _verify_org_membership(self, user: AppUser, org_id: uuid.UUID) -> bool:
         """
         Verify that the user belongs to the organization.
 
@@ -308,7 +325,7 @@ class TenantContextMiddleware:
             # If we can't verify, deny access (fail secure)
             return False
 
-    def _get_org_role(self, user, org_id: uuid.UUID) -> dict | None:
+    def _get_org_role(self, user: AppUser, org_id: uuid.UUID) -> dict[str, Any] | None:
         """
         Get the user's role for this organization.
 

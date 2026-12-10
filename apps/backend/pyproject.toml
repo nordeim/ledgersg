@@ -187,6 +187,18 @@ disable_error_code = ["untyped-decorator"]
 module = "config.settings.*"
 disable_error_code = ["name-defined", "index", "dict-item"]
 
+[[tool.mypy.overrides]]
+# 1d. The pdpa serializer's 'source' FIELD name collides with DRF's
+#     own Field.source member (the stub's line-87 `source: Callable |
+#     str | None`) — the field name is the product's domain vocabulary
+#     (the consent grant's source + the DNC check's evidence source,
+#     both API-surface names, both asserted by tests). Renaming two
+#     public API fields to satisfy a stub member would change the
+#     product contract for zero behavioral value; suppressed for this
+#     one file, the same rationale as 1c (P169).
+module = "apps.core.serializers.pdpa"
+disable_error_code = ["assignment"]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

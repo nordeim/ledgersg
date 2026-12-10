@@ -11,19 +11,19 @@ from rest_framework import serializers
 from apps.core.models import AppUser
 
 
-class RegisterSerializer(serializers.Serializer):
+class RegisterSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for user registration."""
 
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, min_length=12)
     full_name = serializers.CharField(max_length=255)
 
-    def validate_email(self, value):
+    def validate_email(self, value: str) -> str:
         if AppUser.objects.filter(email=value.lower()).exists():
             raise serializers.ValidationError("Email already registered.")
         return value.lower()
 
-    def validate_password(self, value):
+    def validate_password(self, value: str) -> str:
         try:
             validate_password(value)
         except ValidationError as e:
@@ -31,7 +31,7 @@ class RegisterSerializer(serializers.Serializer):
         return value
 
 
-class LoginSerializer(serializers.Serializer):
+class LoginSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for user login.
 
     P136/H-02: the optional ``totp_code`` — the second factor. A user
@@ -136,7 +136,7 @@ class WebauthnRemoveSerializer(serializers.Serializer[dict[str, Any]]):
     password = serializers.CharField(write_only=True)
 
 
-class UserSerializer(serializers.ModelSerializer):
+class UserSerializer(serializers.ModelSerializer[AppUser]):
     """Serializer for user (read-only)."""
 
     class Meta:
@@ -145,7 +145,7 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "email", "created_at"]
 
 
-class UserProfileSerializer(serializers.ModelSerializer):
+class UserProfileSerializer(serializers.ModelSerializer[AppUser]):
     """Serializer for user profile.
 
     P101/A14: ``email_verified`` derives from ``email_verified_at`` (the
@@ -164,13 +164,13 @@ class UserProfileSerializer(serializers.ModelSerializer):
         return obj.email_verified_at is not None
 
 
-class ChangePasswordSerializer(serializers.Serializer):
+class ChangePasswordSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for password change."""
 
     old_password = serializers.CharField(write_only=True)
     new_password = serializers.CharField(write_only=True, min_length=12)
 
-    def validate_new_password(self, value):
+    def validate_new_password(self, value: str) -> str:
         try:
             validate_password(value)
         except ValidationError as e:
@@ -181,20 +181,20 @@ class ChangePasswordSerializer(serializers.Serializer):
 # ── P101/A14: the account-security surfaces ─────────────────────────────────
 
 
-class PasswordResetRequestSerializer(serializers.Serializer):
+class PasswordResetRequestSerializer(serializers.Serializer[dict[str, Any]]):
     """The always-calm reset request (the response carries nothing about
     whether the email is registered — no user enumeration)."""
 
     email = serializers.EmailField()
 
 
-class PasswordResetConfirmSerializer(serializers.Serializer):
+class PasswordResetConfirmSerializer(serializers.Serializer[dict[str, Any]]):
     """The single-use reset confirmation."""
 
     token = serializers.CharField(write_only=True)
     new_password = serializers.CharField(write_only=True, min_length=12)
 
-    def validate_new_password(self, value):
+    def validate_new_password(self, value: str) -> str:
         # the user-level policy (similarity validators) re-runs in the
         # service WITH the user instance; this is the shape-level gate
         try:
@@ -204,13 +204,13 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         return value
 
 
-class VerifyEmailRequestSerializer(serializers.Serializer):
+class VerifyEmailRequestSerializer(serializers.Serializer[dict[str, Any]]):
     """The always-calm verification (re)send."""
 
     email = serializers.EmailField()
 
 
-class VerifyEmailConfirmSerializer(serializers.Serializer):
+class VerifyEmailConfirmSerializer(serializers.Serializer[dict[str, Any]]):
     """The single-use verification confirmation."""
 
     token = serializers.CharField(write_only=True)

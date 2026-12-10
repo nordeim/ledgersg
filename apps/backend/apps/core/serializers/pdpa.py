@@ -8,12 +8,14 @@ a URL or the audit request_path).
 
 from __future__ import annotations
 
+from typing import Any
+
 from rest_framework import serializers
 
 from apps.core.models import ConsentRecord, PdpaBreachLog
 
 
-class ConsentRecordSerializer(serializers.ModelSerializer):
+class ConsentRecordSerializer(serializers.ModelSerializer[ConsentRecord]):
     """The consent-history row (the live + the closed records)."""
 
     is_live = serializers.SerializerMethodField()
@@ -37,7 +39,7 @@ class ConsentRecordSerializer(serializers.ModelSerializer):
         return obj.is_live
 
 
-class ConsentGrantSerializer(serializers.Serializer):
+class ConsentGrantSerializer(serializers.Serializer[dict[str, Any]]):
     """The grant input: the purpose defaults MARKETING (the only
     consentable purpose today — transactional purpose is statutory /
     by-contract)."""
@@ -47,13 +49,13 @@ class ConsentGrantSerializer(serializers.Serializer):
     source = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
 
 
-class ConsentWithdrawSerializer(serializers.Serializer):
+class ConsentWithdrawSerializer(serializers.Serializer[dict[str, Any]]):
     """The withdrawal input: a reason is good practice, never required."""
 
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
 
 
-class MarketingClearanceSerializer(serializers.Serializer):
+class MarketingClearanceSerializer(serializers.Serializer[dict[str, Any]]):
     """The DNC clearance probe's report (the typed reasons name the
     blocking gates)."""
 
@@ -69,7 +71,7 @@ class MarketingClearanceSerializer(serializers.Serializer):
     dnc_attestation = serializers.DictField(required=False, allow_null=True)
 
 
-class DNCCheckSerializer(serializers.Serializer):
+class DNCCheckSerializer(serializers.Serializer[dict[str, Any]]):
     """P152/H-03: record the statutory DNC-registry check — the
     evidence (source + ticket) the registry channels' clearance
     requires."""
@@ -78,14 +80,14 @@ class DNCCheckSerializer(serializers.Serializer):
     ticket = serializers.CharField(max_length=100)
 
 
-class SubjectAccessSerializer(serializers.Serializer):
+class SubjectAccessSerializer(serializers.Serializer[dict[str, Any]]):
     """The subject-access request: an email (the individual's
     identifier) — POST never GET."""
 
     email = serializers.EmailField()
 
 
-class BreachLogSerializer(serializers.ModelSerializer):
+class BreachLogSerializer(serializers.ModelSerializer[PdpaBreachLog]):
     """P104/B — the s26 record row (the log + assessment envelope).
 
     P107 — the clock pair + the derived ``clock_status`` (the DPO's
@@ -126,7 +128,7 @@ class BreachLogSerializer(serializers.ModelSerializer):
         return obj.clock_status()
 
 
-class BreachLogCreateSerializer(serializers.Serializer):
+class BreachLogCreateSerializer(serializers.Serializer[dict[str, Any]]):
     """The log input: the discovery clock, the s26A class, the scale
     count, the minimised description (+ the containment action)."""
 
@@ -145,7 +147,7 @@ class BreachLogCreateSerializer(serializers.Serializer):
     containment_action = serializers.CharField(required=False, allow_blank=True, default="")
 
 
-class BreachLogAssessSerializer(serializers.Serializer):
+class BreachLogAssessSerializer(serializers.Serializer[dict[str, Any]]):
     """The assessment input: the s26B outcome + the two optional duty
     stamps (NOT_NOTIFIABLE carries neither; NOTIFIABLE_PDPC may carry
     the PDPC stamp; the individuals-included outcome may carry both)."""
