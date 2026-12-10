@@ -5,6 +5,8 @@ Contact management and document (invoice/quote) operations.
 """
 
 from decimal import Decimal  # P20/BE-L1: module-level — the function-local
+from typing import TYPE_CHECKING
+from uuid import UUID
 
 # import below came AFTER a module-scope use (ruff F821, a latent NameError
 # masked only by the serializer's default)
@@ -12,11 +14,18 @@ from django.http import FileResponse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from common.exceptions import UnauthorizedOrgAccess
+
+if TYPE_CHECKING:
+    from datetime import date
+
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
-from apps.core.models import InvoiceDocument
+from apps.core.models import AppUser, InvoiceDocument
 from apps.core.permissions import (
     CanApproveInvoices,
     CanCreateInvoices,
@@ -42,7 +51,16 @@ from common.exceptions import ValidationError
 from common.views import wrap_response
 
 
-def require_permission(request, permission: str) -> None:
+def _authenticated_user(request: Request) -> AppUser:
+    """P167: the DRF user union narrowed once — every caller sits behind
+    IsAuthenticated, which refuses anonymous at the gate; the explicit
+    narrow documents it for mypy (the P165/P166 doctrine)."""
+    if isinstance(request.user, AppUser):
+        return request.user
+    raise UnauthorizedOrgAccess("Authentication required.")
+
+
+def require_permission(request: Request, permission: str) -> None:
     """P14/M-5: the shared role-flag gate (the same convention the
     document views' _check_permission uses — request.org_role is set by
     the tenant middleware). Raises UnauthorizedOrgAccess when the
@@ -56,7 +74,7 @@ def require_permission(request, permission: str) -> None:
     raise UnauthorizedOrgAccess("Insufficient permissions")
 
 
-def _pii_visible(request) -> bool:
+def _pii_visible(request: Request) -> bool:
     """P102/M-03: the role-based PII masking flag — the requesting
     member's can_view_contact_pii (the tenant middleware's role dict;
     a superadmin sees the true values)."""
@@ -76,21 +94,19 @@ class ContactListCreateView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID) -> Response:
         """List contacts with filters."""
-        is_customer = request.query_params.get("is_customer")
-        is_supplier = request.query_params.get("is_supplier")
-        is_active = request.query_params.get("is_active", "true")
+        # P167: the query params parse straight into their honest bool
+        # shapes (fresh locals — a str | None local reassigned to bool
+        # was the reassignment lie mypy flags).
+        is_customer_raw = request.query_params.get("is_customer")
+        is_supplier_raw = request.query_params.get("is_supplier")
+        is_active_raw = request.query_params.get("is_active", "true")
         search = request.query_params.get("search")
 
-        # Parse booleans
-        if is_customer is not None:
-            is_customer = is_customer.lower() == "true"
-        if is_supplier is not None:
-            is_supplier = is_supplier.lower() == "true"
-        is_active = is_active.lower() == "true"
-
-        from uuid import UUID
+        is_customer = is_customer_raw == "true" if is_customer_raw is not None else None
+        is_supplier = is_supplier_raw == "true" if is_supplier_raw is not None else None
+        is_active = is_active_raw == "true"
 
         contacts = ContactService.list_contacts(
             org_id=UUID(str(org_id)),
@@ -117,10 +133,10 @@ class ContactListCreateView(APIView):
         )
         if limit is None:
             return Response({"results": serializer.data, "count": len(serializer.data)})
-        return page_envelope(request, limit, offset, serializer.data, contacts.count())
+        return page_envelope(request, limit, offset, list(serializer.data), contacts.count())
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: UUID) -> Response:
         """Create new contact."""
         # P14/M-5: contacts are the master data invoices consume — the
         # Viewer role is read-only (pre-P14 only IsOrgMember gated this).
@@ -129,7 +145,6 @@ class ContactListCreateView(APIView):
         serializer = ContactCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        from uuid import UUID
 
         contact = ContactService.create_contact(
             org_id=UUID(str(org_id)), **serializer.validated_data
@@ -149,9 +164,8 @@ class ContactDetailView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str, contact_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID, contact_id: UUID) -> Response:
         """Get contact details."""
-        from uuid import UUID
 
         contact = ContactService.get_contact(UUID(str(org_id)), UUID(str(contact_id)))
         return Response(
@@ -159,12 +173,11 @@ class ContactDetailView(APIView):
         )
 
     @wrap_response
-    def patch(self, request, org_id: str, contact_id: str) -> Response:
+    def patch(self, request: Request, org_id: UUID, contact_id: UUID) -> Response:
         """Update contact."""
         # P14/M-5: the Viewer role is read-only.
         require_permission(request, "can_create_invoices")
 
-        from uuid import UUID
 
         serializer = ContactUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -178,12 +191,11 @@ class ContactDetailView(APIView):
         )
 
     @wrap_response
-    def delete(self, request, org_id: str, contact_id: str) -> Response:
+    def delete(self, request: Request, org_id: UUID, contact_id: UUID) -> Response:
         """Deactivate contact."""
         # P14/M-5: the Viewer role is read-only.
         require_permission(request, "can_create_invoices")
 
-        from uuid import UUID
 
         contact = ContactService.deactivate_contact(UUID(str(org_id)), UUID(str(contact_id)))
 
@@ -207,36 +219,41 @@ class InvoiceDocumentListCreateView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID) -> Response:
         """List documents with filters."""
         doc_type = request.query_params.get("type")
         status_filter = request.query_params.get("status")
-        contact_id = request.query_params.get("contact_id")
+        contact_id_raw = request.query_params.get("contact_id")
         # P45/BE-P45-M1: the already-credited query — the credit-note
         # creation UI asks "which credit notes correct THIS invoice" (the
         # remaining-creditable display: the original total − the already
         # credited). Additive: absent the param, the response is
         # byte-identical (the P24 back-compat shape).
-        related_document_id = request.query_params.get("related_document_id")
+        related_document_id_raw = request.query_params.get("related_document_id")
         date_from = request.query_params.get("date_from")
         date_to = request.query_params.get("date_to")
         search = request.query_params.get("search")
 
-        from uuid import UUID
 
         from common.query_params import parse_date_param, parse_uuid_param
 
-        if contact_id:
-            contact_id = parse_uuid_param(str(contact_id), "contact_id")
-        if related_document_id:
-            related_document_id = parse_uuid_param(str(related_document_id), "related_document_id")
+        contact_id: UUID | None = (
+            parse_uuid_param(contact_id_raw, "contact_id") if contact_id_raw else None
+        )
+        related_document_id: UUID | None = (
+            parse_uuid_param(related_document_id_raw, "related_document_id")
+            if related_document_id_raw
+            else None
+        )
 
         # P9/S-1: garbage date params are a 400, not a Django filter 500
         # (the service passes the raw string into issue_date filters).
-        if date_from:
-            date_from = parse_date_param(date_from, "date_from").date()
-        if date_to:
-            date_to = parse_date_param(date_to, "date_to").date()
+        date_from_parsed: date | None = (
+            parse_date_param(date_from, "date_from").date() if date_from else None
+        )
+        date_to_parsed: date | None = (
+            parse_date_param(date_to, "date_to").date() if date_to else None
+        )
 
         documents = DocumentService.list_documents(
             org_id=UUID(str(org_id)),
@@ -244,8 +261,8 @@ class InvoiceDocumentListCreateView(APIView):
             status=status_filter,
             contact_id=contact_id,
             related_document_id=related_document_id,
-            date_from=date_from,
-            date_to=date_to,
+            date_from=date_from_parsed,
+            date_to=date_to_parsed,
             search=search,
         )
 
@@ -262,10 +279,10 @@ class InvoiceDocumentListCreateView(APIView):
         )
         if limit is None:
             return Response({"results": serializer.data, "count": len(serializer.data)})
-        return page_envelope(request, limit, offset, serializer.data, documents.count())
+        return page_envelope(request, limit, offset, list(serializer.data), documents.count())
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: UUID) -> Response:
         """Create new document."""
         # Check permission
         self._check_permission(request, "can_create_invoices")
@@ -273,7 +290,6 @@ class InvoiceDocumentListCreateView(APIView):
         serializer = InvoiceDocumentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        from uuid import UUID
 
         data = serializer.validated_data
 
@@ -296,7 +312,7 @@ class InvoiceDocumentListCreateView(APIView):
             InvoiceDocumentDetailSerializer(document).data, status=status.HTTP_201_CREATED
         )
 
-    def _check_permission(self, request, permission: str) -> bool:
+    def _check_permission(self, request: Request, permission: str) -> bool:
         """Check if user has specific permission."""
         org_role = getattr(request, "org_role", {})
         if org_role.get(permission) or getattr(request.user, "is_superadmin", False):
@@ -316,19 +332,17 @@ class InvoiceDocumentDetailView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str, document_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID, document_id: UUID) -> Response:
         """Get document details."""
-        from uuid import UUID
 
         document = DocumentService.get_document(UUID(str(org_id)), UUID(str(document_id)))
         return Response(InvoiceDocumentDetailSerializer(document).data)
 
     @wrap_response
-    def patch(self, request, org_id: str, document_id: str) -> Response:
+    def patch(self, request: Request, org_id: UUID, document_id: UUID) -> Response:
         """Update document."""
         self._check_permission(request, "can_create_invoices")
 
-        from uuid import UUID
 
         serializer = InvoiceDocumentUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -339,7 +353,7 @@ class InvoiceDocumentDetailView(APIView):
 
         return Response(InvoiceDocumentDetailSerializer(document).data)
 
-    def _check_permission(self, request, permission: str) -> bool:
+    def _check_permission(self, request: Request, permission: str) -> bool:
         """Check if user has specific permission."""
         org_role = getattr(request, "org_role", {})
         if org_role.get(permission) or getattr(request.user, "is_superadmin", False):
@@ -358,7 +372,7 @@ class InvoiceDocumentStatusView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str, document_id: str) -> Response:
+    def post(self, request: Request, org_id: UUID, document_id: UUID) -> Response:
         """Transition document status.
 
         P7/F-2: the target status is validated against the real doc_status
@@ -371,7 +385,6 @@ class InvoiceDocumentStatusView(APIView):
         dedicated /void/ and /approve/ endpoints (reason persistence,
         journal posting/reversal).
         """
-        from uuid import UUID
 
         serializer = StatusTransitionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -404,11 +417,13 @@ class InvoiceDocumentStatusView(APIView):
             if not reason:
                 raise ValidationError("Void reason is required.")
             document = DocumentService.void_document(
-                org_uuid, doc_uuid, request.user, reason=reason
+                org_uuid, doc_uuid, _authenticated_user(request), reason=reason
             )
         elif new_status == "APPROVED":
             # Canonical approve path: posts the journal entry.
-            document = DocumentService.approve_document(org_uuid, doc_uuid, request.user)
+            document = DocumentService.approve_document(
+                org_uuid, doc_uuid, _authenticated_user(request)
+            )
         else:
             document = DocumentService.transition_status(
                 org_uuid, doc_uuid, new_status, user_id=request.user.id
@@ -421,7 +436,7 @@ class InvoiceDocumentStatusView(APIView):
             }
         )
 
-    def _check_permission(self, request, permission: str) -> bool:
+    def _check_permission(self, request: Request, permission: str) -> bool:
         """Check if user has specific permission."""
         org_role = getattr(request, "org_role", {})
         if org_role.get(permission) or getattr(request.user, "is_superadmin", False):
@@ -440,9 +455,8 @@ class InvoiceLineAddView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanCreateInvoices]
 
     @wrap_response
-    def post(self, request, org_id: str, document_id: str) -> Response:
+    def post(self, request: Request, org_id: UUID, document_id: UUID) -> Response:
         """Add line to document."""
-        from uuid import UUID
 
         serializer = InvoiceLineCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -481,9 +495,8 @@ class InvoiceLineRemoveView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanCreateInvoices]
 
     @wrap_response
-    def delete(self, request, org_id: str, document_id: str, line_id: str) -> Response:
+    def delete(self, request: Request, org_id: UUID, document_id: UUID, line_id: UUID) -> Response:
         """Remove line from document."""
-        from uuid import UUID
 
         DocumentService.remove_line(UUID(str(org_id)), UUID(str(document_id)), UUID(str(line_id)))
 
@@ -499,9 +512,8 @@ class QuoteConvertView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanCreateInvoices]
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: UUID) -> Response:
         """Convert quote to invoice."""
-        from uuid import UUID
 
         serializer = QuoteConversionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -528,7 +540,7 @@ class DocumentSummaryView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID) -> Response:
         """Get document summary.
 
         P89/N+1: the status/type counts arrive via TWO grouped queries and
@@ -606,14 +618,15 @@ class InvoiceApproveView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanApproveInvoices]
 
     @wrap_response
-    def post(self, request, org_id: str, document_id: str) -> Response:
+    def post(self, request: Request, org_id: UUID, document_id: UUID) -> Response:
         """Approve invoice and create journal entries."""
-        from uuid import UUID
 
         from apps.invoicing.services import DocumentService
 
         document = DocumentService.approve_document(
-            org_id=UUID(str(org_id)), document_id=UUID(str(document_id)), user=request.user
+            org_id=UUID(str(org_id)),
+            document_id=UUID(str(document_id)),
+            user=_authenticated_user(request)
         )
 
         return Response(InvoiceDocumentDetailSerializer(document).data, status=status.HTTP_200_OK)
@@ -631,9 +644,8 @@ class InvoiceVoidView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanVoidInvoices]
 
     @wrap_response
-    def post(self, request, org_id: str, document_id: str) -> Response:
+    def post(self, request: Request, org_id: UUID, document_id: UUID) -> Response:
         """Void invoice and create reversal entries."""
-        from uuid import UUID
 
         from apps.invoicing.services import DocumentService
 
@@ -644,7 +656,7 @@ class InvoiceVoidView(APIView):
         document = DocumentService.void_document(
             org_id=UUID(str(org_id)),
             document_id=UUID(str(document_id)),
-            user=request.user,
+            user=_authenticated_user(request),
             reason=reason,
         )
 
@@ -661,9 +673,8 @@ class InvoicePDFView(APIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
-    def get(self, request, org_id: str, document_id: str) -> FileResponse:
+    def get(self, request: Request, org_id: UUID, document_id: UUID) -> FileResponse:
         """Generate PDF and return file response."""
-        from uuid import UUID
 
         from apps.invoicing.services import DocumentService
 
@@ -695,7 +706,7 @@ class InvoiceSendView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanCreateInvoices]
 
     @wrap_response
-    def post(self, request, org_id: str, document_id: str) -> Response:
+    def post(self, request: Request, org_id: UUID, document_id: UUID) -> Response:
         """Send invoice email.
 
         P7/F-6: recipients are validated and NORMALIZED here — a single
@@ -704,7 +715,6 @@ class InvoiceSendView(APIView):
         Celery task crashed building EmailMultiAlternatives(to=<string>) —
         a silent permanent failure after the API had returned success).
         """
-        from uuid import UUID
 
         from apps.invoicing.serializers import InvoiceSendSerializer
         from apps.invoicing.services import DocumentService
@@ -734,14 +744,15 @@ class InvoiceSendInvoiceNowView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanCreateInvoices]
 
     @wrap_response
-    def post(self, request, org_id: str, document_id: str) -> Response:
+    def post(self, request: Request, org_id: UUID, document_id: UUID) -> Response:
         """Queue invoice for InvoiceNow transmission."""
-        from uuid import UUID
 
         from apps.invoicing.services import DocumentService
 
         result = DocumentService.send_invoicenow(
-            org_id=UUID(str(org_id)), document_id=UUID(str(document_id)), user=request.user
+            org_id=UUID(str(org_id)),
+            document_id=UUID(str(document_id)),
+            user=_authenticated_user(request)
         )
 
         return Response(result, status=status.HTTP_200_OK)
@@ -758,9 +769,8 @@ class InvoiceInvoiceNowStatusView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str, document_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID, document_id: UUID) -> Response:
         """Get transmission status."""
-        from uuid import UUID
 
         from apps.invoicing.services import DocumentService
 
@@ -780,7 +790,7 @@ class ValidStatusTransitionsView(APIView):
     permission_classes = [IsAuthenticated]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID) -> Response:
         """Get valid status transitions (org_id comes from the org-scoped
         route — A-4: the previous signature raised TypeError on the kwarg)."""
         return Response({"transitions": STATUS_TRANSITIONS})

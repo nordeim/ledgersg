@@ -10,11 +10,24 @@ Handles all GST calculations including:
 
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Any
+from typing import Any, TypedDict
 from uuid import UUID
 
 from common.decimal_utils import money
 from common.exceptions import ValidationError
+
+
+class LineGstResult(TypedDict):
+    """P167: the line-GST result's honest per-key shape — the three
+    monetary keys are ALWAYS Decimal at runtime; only the exemption
+    flag is bool. The old `dict[str, Decimal | bool]` union conflated
+    all four keys and made every downstream `.quantize()` a
+    union-attr error."""
+
+    net_amount: Decimal
+    gst_amount: Decimal
+    total_amount: Decimal
+    is_bcrs_exempt: bool
 
 
 class GSTCalculationService:
@@ -30,7 +43,7 @@ class GSTCalculationService:
     @staticmethod
     def calculate_line_gst(
         amount: Decimal, rate: Decimal, is_bcrs_deposit: bool = False, rounding: int = 2
-    ) -> dict[str, Decimal | bool]:
+    ) -> LineGstResult:
         """
         Calculate GST for a single line item.
 
@@ -73,7 +86,7 @@ class GSTCalculationService:
 
         total_amount = amount + gst_amount
 
-        result: dict[str, Decimal | bool] = {
+        result: LineGstResult = {
             "net_amount": amount,
             "gst_amount": gst_amount,
             "total_amount": total_amount,

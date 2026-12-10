@@ -819,11 +819,14 @@ M-02's real cut +
 > the canonical 12-document substrate without a host venv
 > an agent can drive with or without the frontend web app (frontend
 > apps/web deliberately excluded; run it natively per DEPLOYMENT §9).
-> **P166 — the z-dev-sandbox MIRROR (a SECOND Docker route)**:
+> **P166 + P167 — the z-dev-sandbox MIRROR (a SECOND Docker route)**:
 > `docker/docker-compose-z-dev-sandbox.yml` reproduces the dev sandbox
-> itself — FOUR services (PostgreSQL 17 + Redis + the backend venv
-> with the dev extras, code COPIED at image build + the web dev
-> server), the full initdb chain with the both-databases verification
+> itself — FOUR services (PostgreSQL **17-trixie** [the sandbox's own
+> Debian 13 generation — the db image AND the backend Dockerfile's
+> base, digests live-verified] + Redis + the backend venv with the dev
+> extras, code COPIED at image build + the web dev server on the
+> sandbox's own Node 24), the full initdb chain with the
+> both-databases verification
 > (step 04) — an independent host runs the same suites and validates
 > the same results, with or without the frontend: `cd docker && docker
 > compose -f docker-compose-z-dev-sandbox.yml up --build --wait` (the

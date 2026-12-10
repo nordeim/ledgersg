@@ -1197,9 +1197,11 @@ LedgerSG employs comprehensive testing across multiple layers with **4,092 tests
 ```bash
 cd apps/backend && ./backend_api_service_docker.sh up     # db + redis + api + celery + beat (both dev databases)
 
-# The z-dev-sandbox mirror (P166) — a SECOND, fully-contained compose that
-# reproduces the dev sandbox itself: PG17 + Redis + the backend venv + the
-# web dev server, the code and BOTH schemas baked at image-build time (a
+# The z-dev-sandbox mirror (P166, trixie-rebased P167) — a SECOND,
+# fully-contained compose that reproduces the dev sandbox itself:
+# postgres:17-trixie + Redis + the backend venv + the web dev server
+# (node:24-slim, the sandbox's own generation), the code and BOTH schemas
+# baked at image-build time (a
 # rebuild IS the deploy). For independent test-result validation, with or
 # without the frontend:
 cd docker && docker compose -f docker-compose-z-dev-sandbox.yml up --build --wait

@@ -3,7 +3,13 @@
 # sandbox's own interpreter), the pinned dependency set + the DEV extras
 # (pytest/mypy/ruff) from pyproject.toml, the code COPIED in (never
 # bind-mounted — the image IS the repo at build).
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+# P167: the base is postgres:17-trixie — the cycle prompt's explicit
+# ask (mirroring this Debian-13-trixie sandbox; the image carries PG 17
+# client/server for the dev toolchain AND trixie's own python3). The
+# stock image ships python3 for its entrypoint hooks but NOT pip/venv —
+# the apt block below adds them (the honest mirror of
+# docs/setup_leg_venv.sh). Digest live-verified against Docker Hub.
+FROM postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -11,8 +17,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     DEBIAN_FRONTEND=noninteractive
 
-# libpq + weasyprint's native stack + curl (the healthcheck fallback)
+# python3-venv/pip (the venv leg) + libpq + weasyprint's native stack +
+# curl (the healthcheck fallback)
 RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3-venv \
+        python3-pip \
         build-essential \
         libpq-dev \
         libpango-1.0-0 \
@@ -26,6 +35,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
+
 WORKDIR /app
 
 # The code lands at build — a rebuild after a git pull is the deploy.
@@ -33,7 +43,13 @@ COPY . /app
 
 # setup_leg_venv.sh's exact contract: the project + the dev extras, so
 # pytest/mypy/ruff run INSIDE this container (the mirror's purpose).
-RUN pip install --upgrade pip && pip install -e ".[dev]"
+# setup_leg_venv.sh's exact contract, in the trixie image's python3:
+# the venv + the project + the dev extras, so pytest/mypy/ruff run
+# INSIDE this container (the mirror's purpose).
+RUN python3 -m venv /opt/venv && \
+    /opt/venv/bin/pip install --upgrade pip && \
+    /opt/venv/bin/pip install -e ".[dev]"
+ENV PATH="/opt/venv/bin:$PATH"
 
 # The dev server needs no static collection (development settings serve
 # runserver's own static handling); no non-root switch for the dev

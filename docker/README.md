@@ -15,7 +15,7 @@ differences, stated plainly:
 |---|---|---|
 | Purpose | contained backend serving | independent test mirroring |
 | Services | db + redis + api + celery + beat | db + redis + api + **web** |
-| PostgreSQL | 16 (production contract) | **17** (the sandbox's own) |
+| PostgreSQL | 16 (production contract) | **17-trixie** (the sandbox's own: Debian 13 + PG 17) |
 | Code | bind-mounted (live editing) | **COPIED at build** (image = repo) |
 | Schema | initdb chain | same initdb chain, **both DBs verified** |
 | Settings | production (least-privilege) | **development** (the sandbox's own) |
@@ -36,8 +36,9 @@ export Z_SANDBOX_REDIS_PASSWORD="the redis requirepass value"
 docker compose -f docker-compose-z-dev-sandbox.yml up --build --wait
 ```
 
-The `db` service runs the initdb chain on its **empty-volume first
-boot**: `01-schema.sql` (the full v1.2.44 schema into `ledgersg_dev`) →
+The `db` service (postgres:17-trixie — the same generation the
+Debian 13 sandbox runs) loads the initdb chain on its **empty-volume
+first boot**: `01-schema.sql` (the full v1.2.44 schema into `ledgersg_dev`) →
 `02-test-db.sh` (the same schema into `test_ledgersg_dev` — the
 both-databases doctrine) → `03-app-role.sh` (the `ledgersg_app` role's
 password) → `04-demo-substrate.sh` (the both-DBs object-count
@@ -91,9 +92,15 @@ export Z_SANDBOX_WEB_BIND=0.0.0.0   # the dev server
   (`docker compose config`; the P11 validation-honesty note: no Docker
   daemon exists in the authoring sandbox). Building on a Docker host is
   the registered follow-up.
-- The web image's `FROM node:20-slim@sha256:5c5c...` placeholder digest
-  must be replaced with the real digest at first build (`docker pull
-  node:20-slim` prints it) — the authoring sandbox could not resolve it.
+- **P167 — the trixie re-base (the cycle prompt's explicit ask):** the
+  db image and the backend Dockerfile's base are `postgres:17-trixie`
+  (digest live-verified against the Docker Hub API: the multi-platform
+  manifest `97fb5337...af1a9`; the owner-specified layer digest
+  `0fcd3693...c121` is the amd64 layer of the same image), and the web
+  image is `node:24-slim` (`115c0283...d27b8`) — the sandbox's own
+  Node generation, live-verified at v24.23.0. The P166 placeholder-digest
+  note is retired; the remaining honest boundary is only the daemon
+  absence (build on a Docker host to complete the proof).
 - The mirror does NOT reproduce the sandbox's rootless-PG socket path
   or its `/home/z` layout — the services are containerized equivalents,
   not byte-identical processes.

@@ -930,8 +930,10 @@ README.md §Deployment and docs/DEPLOYMENT.md §the Docker route.
 
 **The z-dev-sandbox mirror (P166 — a SECOND Docker route)**:
 `docker/docker-compose-z-dev-sandbox.yml` reproduces the dev sandbox
-itself — FOUR services (PostgreSQL 17 + Redis + the backend venv with
-the dev extras, code COPIED at build + the web dev server), the full
+itself — FOUR services (PostgreSQL **17-trixie** [the sandbox's own
+Debian 13 generation, digest live-verified] + Redis + the backend venv
+with the dev extras, code COPIED at build + the web dev server on the
+sandbox's own Node 24), the full
 initdb chain with the both-databases verification (step 04), so an
 independent host can run the same suites and validate the same
 results, with or without the frontend: `cd docker && docker compose -f

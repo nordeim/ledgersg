@@ -1,5 +1,53 @@
 # LedgerSG — Worklog
 
+## 2026-12-18 — Session 343 / P167 — The invoicing/views Typing Sprint (raw 251→216) + the gst LineGstResult TypedDict + the docker/ trixie re-base (NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the standing cycle (the session-343 record — the
+owner's saved P166 log). The P166 register's headline: invoicing/views
+(its own sprint — the biggest remaining file) + the gst service rung.
+The prompt's new standing ask: the docker/ mirror re-based on
+**postgres:17-trixie** (the sandbox's own Debian 13 generation).
+
+**The baseline matrix reproduced exactly:** pytest 2931 first-run
+clean · vitest 1075/1075 · mobile-nav 17/17 (verdict #134 — no
+TailwindCSS v4 bug) · ruff 0.
+
+**The invoicing rung (32 raw):** (a) 36 path params str→UUID — the URL
+table binds `<uuid:>` ONLY (verified live), so every str annotation was
+the P166 lie family; the 18 duplicate function-local uuid imports
+swept. (b) The envelope wrap: DRF stubs type `.data` as ReturnDict
+(they cannot switch on many=True); the live runtime returns ReturnList
+— the journal/banking precedent `list(serializer.data)` lands at both
+page_envelope sites. (c) The gst service's honest return: the repo's
+FIRST TypedDict — `dict[str, Decimal | bool]` conflated three
+always-Decimal monetary keys with one bool flag; `LineGstResult` kills
+the 3 downstream union-attrs without touching the views (ripple
+measured: zero). (d) The reassignment lies: fresh honest locals for
+the contact filters' bool parses and the document list's
+UUID/date parses. (e) The 5 user-union sites: one module-level
+`_authenticated_user` narrow helper. (f) The 26-def mechanical pass.
+
+**The trixie re-base (the cycle's standing ask, live-verified):** the
+db image → postgres:17-trixie (manifest digest 97fb5337...af1a9 via the
+Docker Hub API — the owner-specified layer 0fcd3693...c121 is the same
+image's amd64 layer); the backend Dockerfile's base → the same image
+(its python3 + the added python3-venv/pip — the honest mirror of
+setup_leg_venv.sh); the web image → node:24-slim (the sandbox's OWN
+v24.23.0) — the P166 placeholder digest RETIRES. The static validation
+re-ran: 4 services · trixie digest · the initdb chain intact.
+
+**The shrink:** raw 251 → **216** (re-pinned, RATCHET OK 216/216). **The
+honest measurement correction:** the "normalized" figures in the
+P165/P166 records (281→262) do NOT reproduce under any candidate basis
+measured this session (unique classes 16/28 · file+message 626 · files
+115) — the claims now carry ONLY the reproducible, pinned raw ratchet.
+
+**Verification:** backend **2931 unchanged** · vitest 1075/1075 ·
+e2e:full 86/86 · tsc/eslint 0 · ruff 0 both gates · rls_smoke 13/13 ·
+translate PASS · env sweep zero drift · mobile-nav 17/17 (verdict
+#134) · corpus + census + Docker gates green (badge 4092 UNCHANGED).
+The API surface is UNCHANGED (the guide stays 3.92.0).
+
 ## 2026-12-17 — Session 341 / P166 — The core/views-tail Typing Sprint (raw 314→251 · normalized 281→262) + the NEW docker/ z-dev-sandbox mirror (NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the standing cycle (the session-341 record — the

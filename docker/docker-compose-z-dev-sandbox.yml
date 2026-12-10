@@ -37,10 +37,17 @@ x-dev-env: &dev-env
   DJANGO_SETTINGS_MODULE: config.settings.development
 
 services:
-  # PostgreSQL 17 — the sandbox's own major version (P110 pins 16 for
-  # production; the mirror follows the dev environment it reproduces).
+  # PostgreSQL 17 — the sandbox's own major version AND base generation
+  # (P167: the cycle prompt's explicit ask — postgres:17-trixie, mirroring
+  # this Debian 13 (trixie) sandbox, live-verified: /etc/os-release says
+  # PRETTY_NAME="Debian GNU/Linux 13 (trixie)". The P110 stack pins 16
+  # for production; the mirror follows the dev environment it reproduces).
+  # Digest live-verified against Docker Hub: the MULTI-PLATFORM manifest
+  # digest (what compose must pin — the owner-specified layer sha256:
+  # 0fcd36932bfbfeb1bbb52633179f12086f9f2a2bd8dca2ef39e60929b642c121 is
+  # the amd64 layer; the manifest 97fb5337...af1a9 covers the index).
   db:
-    image: postgres:17-alpine@sha256:e66b6923ee3a40b55e621b6b0f17af7a66a1d8215a5a67e5af29be16a41cf1e3
+    image: postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     container_name: z_sandbox_db
     restart: unless-stopped
     environment:
