@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0A0A0C">
+<title>LedgerSG — Accounting that agents can trust</title>
+<meta name="description" content="Open-source, SQL-first double-entry accounting for Singapore SMBs — IRAS GST F5, InvoiceNow/Peppol, BCRS, RLS multi-tenancy and 4,092 gate-pinned tests. Built for humans and AI agents.">
+<meta property="og:title" content="LedgerSG — Accounting that agents can trust">
+<meta property="og:description" content="SQL-first double-entry accounting for Singapore SMBs. GST F5, InvoiceNow/Peppol, BCRS, database-enforced multi-tenancy, deterministic money — and every claim pinned by a gate that can fail.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://github.com/nordeim/ledgersg">
+<meta property="og:site_name" content="LedgerSG">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230A0A0C'/%3E%3Cpath d='M20 14v36h26' fill='none' stroke='%2300E585' stroke-width='7'/%3E%3Ccircle cx='46' cy='20' r='5' fill='%23E8A33D'/%3E%3C/svg%3E">
+<!--
+  LedgerSG canonical promotional poster — single file, zero external requests.
+  Figures: scripts/status_manifest.json (P161, generated 2026-12-13):
+  backend 2931 · web 1075 · e2e 86 (15 always + 71 gated) · badge 4092.
+  Schema v1.2.44 · census 39 domain objects / 129 RLS policies / 34 audit-covered tables.
+  Doctrine: every claim maps to docs/CLAIMS_REGISTRY.md or a named gate.
+  Progressive enhancement: full content renders with JavaScript disabled.
+  Supersedes docs/ledgersg_poster_qw4.html and docs/ledgersg-poster_ds1.html (left untouched).
+-->
+<style>
+:root{
+--bg:#0A0A0C;--surface:#141416;--carbon:#121212;--term:#08080A;
+--border:#2A2A2A;--control:#6B6B6B;
+--ink:#F6F1E7;--muted:#A8A097;--muted-2:#8A857C;
+--green:#00E585;--neon:#00FF94;--amber:#E8A33D;--amber-2:#FFCF86;--ochre:#D4A373;
+--alert:#FF6B6B;--info:#7FB3E8;--btn-ink:#04140C;--amber-ink:#1A1206;
+--shadow:0 24px 60px rgba(0,0,0,.45);
+--sans:system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+--serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(820px 420px at 82% -4%,color-mix(in srgb,var(--green) 8%,transparent),transparent 62%),radial-gradient(680px 400px at 4% 104%,color-mix(in srgb,var(--amber) 6%,transparent),transparent 60%)}
+::selection{background:var(--amber);color:var(--amber-ink)}
+[hidden]{display:none!important}
+.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(20px,5vw,56px)}
+.mono{font-family:var(--mono)}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+:focus-visible{outline:2px solid var(--amber-2);outline-offset:2px}
+.skip{position:absolute;left:-9999px;top:0;z-index:100;background:var(--amber);color:var(--amber-ink);padding:12px 18px;font-family:var(--mono);font-size:13px;text-decoration:none}
+.skip:focus{left:12px;top:12px}
+nav.top{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--border)}
+nav.top .wrap{display:flex;align-items:center;gap:2px 6px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.brand{font-family:var(--mono);font-size:13px;letter-spacing:.2em;color:var(--green);text-decoration:none;margin-right:auto;padding:12px 0}
+.navlink{font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-decoration:none;padding:13px 10px}
+.navlink:hover{color:var(--ink)}
+.navlink.ext{color:var(--amber-2)}
+header.hero{padding:clamp(52px,8vw,100px) 0 clamp(40px,6vw,72px);border-bottom:1px solid var(--border)}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 26px;padding:0;list-style:none}
+.pill{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;padding:6px 12px;border:1px solid var(--border);border-radius:999px;color:var(--muted)}
+.pill.hot{color:var(--amber-2);border-color:var(--amber)}
+.pill.g{color:var(--neon);border-color:var(--green)}
+h1{font-family:var(--sans);font-size:clamp(42px,7.4vw,86px);line-height:1.02;letter-spacing:-.02em;font-weight:800;margin:0}
+h1 em{font-family:var(--serif);font-style:normal;font-weight:600;color:var(--amber)}
+.lede{font-size:clamp(16px,2vw,20px);color:var(--muted);max-width:62ch;margin:22px 0 0}
+.lede strong{color:var(--ink)}
+.hero-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:40px;align-items:start;margin-top:34px}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 0}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:12px 22px;border-radius:4px;border:1px solid var(--green);font-family:var(--mono);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;cursor:pointer;background:transparent;color:var(--green);transition:background .2s ease,transform .2s ease}
+.btn.solid{background:var(--green);color:var(--btn-ink);font-weight:700}
+.btn.solid:hover{background:var(--neon);transform:translateY(-2px)}
+.btn.ghost:hover{background:color-mix(in srgb,var(--green) 10%,transparent);transform:translateY(-2px)}
+.btn.amber{border-color:var(--amber);color:var(--amber-2)}
+.btn.amber:hover{background:color-mix(in srgb,var(--amber) 12%,transparent)}
+.clone{display:flex;align-items:center;gap:10px;margin:18px 0 0;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:8px 12px;max-width:620px}
+.clone .dollar{color:var(--muted-2);font-family:var(--mono)}
+.clone code{font-family:var(--mono);font-size:12.5px;color:var(--neon);flex:1;overflow-x:auto;white-space:nowrap;padding:6px 0}
+.copy-btn{min-height:44px;min-width:70px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;border:1px solid var(--control);background:transparent;color:var(--muted);border-radius:3px;cursor:pointer}
+.copy-btn:hover{color:var(--neon);border-color:var(--green)}
+.status{display:block;font-family:var(--mono);font-size:11.5px;color:var(--neon);min-height:1.4em;margin:8px 0 0}
+.prov{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--muted-2);margin:14px 0 0;line-height:1.8}
+.ledger{background:var(--carbon);border:1px solid var(--border);border-radius:6px;overflow:hidden;box-shadow:var(--shadow)}
+.ledger-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--neon);display:inline-block;margin-right:8px}
+.table-scroll{overflow-x:auto}
+table.ledger-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums}
+.ledger-table th{text-align:left;padding:10px 16px;color:var(--muted-2);font-weight:400;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;border-bottom:1px solid var(--border);white-space:nowrap}
+.ledger-table td{padding:9px 16px;border-bottom:1px solid var(--border);color:var(--muted);white-space:nowrap}
+.ledger-table td.doc{color:var(--muted-2)}
+.ledger-table td.dr{color:var(--neon);text-align:right}
+.ledger-table td.cr{color:var(--ochre);text-align:right}
+.ledger-table th.num{text-align:right}
+.ledger-table tfoot td{color:var(--green);border-bottom:none;font-weight:700}
+.ledger-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--green)}
+.ledger-foot .rls{color:var(--muted)}
+section{padding:clamp(54px,8vw,92px) 0;border-bottom:1px solid var(--border);scroll-margin-top:96px}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--amber);margin:0 0 12px}
+h2{font-size:clamp(28px,4.2vw,46px);line-height:1.08;letter-spacing:-.01em;margin:0 0 10px;font-weight:800}
+.sub{color:var(--muted);font-size:15.5px;max-width:72ch;margin:0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0 0}
+.stat{display:block;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:22px 20px;text-decoration:none;transition:border-color .2s ease,transform .2s ease}
+.stat:hover{border-color:var(--green);transform:translateY(-3px)}
+.stat .num{display:block;font-size:clamp(30px,3.6vw,44px);font-weight:800;color:var(--neon);font-variant-numeric:tabular-nums;line-height:1.05}
+.stat small{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:8px;line-height:1.6}
+.stat-note{font-family:var(--mono);font-size:11.5px;color:var(--muted-2);margin:16px 0 0;line-height:1.8}
+.stat-note a{color:var(--amber-2)}
+.pillars{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin:28px 0 0}
+.pillar{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--amber);border-radius:6px;padding:24px}
+.pillar .idx{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--amber)}
+.pillar h3{font-size:20px;margin:10px 0 8px}
+.pillar p{margin:0;color:var(--muted);font-size:14.5px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:28px 0 0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:22px;position:relative;transition:border-color .2s ease,transform .2s ease}
+.card:hover{border-color:var(--green);transform:translateY(-3px)}
+.card h3{font-size:16.5px;margin:0 0 8px;padding-right:86px}
+.card p{margin:0;font-size:13.5px;color:var(--muted)}
+.card .tag{position:absolute;top:16px;right:14px;font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;padding:3px 8px;border:1px solid var(--green);color:var(--neon);border-radius:2px}
+.card .tag.next{border-color:var(--amber);color:var(--amber-2)}
+.arch{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;list-style:none;margin:28px 0 0;padding:0}
+.arch li{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:18px 16px;position:relative;min-height:132px}
+.arch li::after{content:"";position:absolute;right:-12px;top:50%;width:8px;height:8px;border-top:2px solid var(--amber);border-right:2px solid var(--amber);transform:translateY(-50%) rotate(45deg)}
+.arch li:last-child::after{display:none}
+.arch .tag{font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber)}
+.arch b{display:block;font-size:17px;margin:8px 0 6px}
+.arch small{display:block;color:var(--muted);font-size:11.5px;line-height:1.55}
+.chain{font-family:var(--mono);font-size:11.5px;color:var(--muted-2);margin:22px 0 0;padding:12px 14px;border:1px dashed var(--border);border-radius:6px;overflow-x:auto;white-space:nowrap}
+.agents-grid{display:grid;grid-template-columns:1.02fr .98fr;gap:36px;align-items:start;margin:28px 0 0}
+.agents-list{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:12px}
+.agents-list li{display:flex;gap:12px;font-size:14.5px;color:var(--ink)}
+.agents-list li::before{content:"";flex:none;width:7px;height:7px;background:var(--amber);transform:rotate(45deg);margin-top:9px}
+.api-sample{background:var(--term);border:1px solid var(--border);border-radius:6px;padding:16px;font-family:var(--mono);font-size:12px;line-height:1.75;color:var(--muted);overflow-x:auto;margin:22px 0 0}
+.api-sample .m{color:var(--amber-2)}
+.api-sample .k{color:var(--neon)}
+.api-sample .c{color:var(--muted-2)}
+.term{background:var(--term);border:1px solid var(--border);border-radius:6px;overflow:hidden;box-shadow:var(--shadow)}
+.term-bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--muted-2)}
+.term-dots{display:inline-flex;gap:5px;margin-right:6px}
+.term-dots span{width:9px;height:9px;border-radius:50%;display:inline-block}
+.term-dots .d1{background:var(--alert)}
+.term-dots .d2{background:var(--amber)}
+.term-dots .d3{background:var(--green)}
+.term-body{padding:16px 18px;font-family:var(--mono);font-size:12.5px;line-height:1.95;overflow-x:auto}
+.tl{display:block;white-space:nowrap;color:var(--muted)}
+.tl.p{color:var(--green)}
+.tl.ok{color:var(--neon)}
+.tl.cm{color:var(--muted-2)}
+.tl.oc{color:var(--ochre)}
+.term.typing .tl{width:0;overflow:hidden}
+.term.paused .tl{animation-play-state:paused}
+.term.done .tl{width:auto!important;animation:none!important}
+.term-ctrl{display:flex;justify-content:flex-end;padding:0 14px 12px}
+.term-btn{min-height:44px;padding:8px 16px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;border:1px solid var(--control);background:transparent;color:var(--muted);border-radius:3px;cursor:pointer}
+.term-btn:hover{color:var(--neon);border-color:var(--green)}
+.term-caption{font-family:var(--mono);font-size:11px;color:var(--muted-2);margin:12px 0 0;line-height:1.7}
+.lanes{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 0}
+.lane-tab{min-height:44px;padding:10px 18px;font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;background:var(--surface);border:1px solid var(--control);border-radius:3px;color:var(--muted);cursor:pointer}
+.lane-tab[aria-selected="true"]{color:var(--neon);border-color:var(--green);border-bottom:3px solid var(--green);font-weight:700;background:color-mix(in srgb,var(--green) 8%,var(--surface))}
+.lane-panel{margin:18px 0 0;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--green);border-radius:6px;padding:24px}
+.lane-panel h3{color:var(--neon);font-size:19px;margin:0 0 10px}
+.lane-panel ul{margin:10px 0 0;padding-left:20px}
+.lane-panel li{color:var(--muted);font-size:14px;line-height:1.7;margin-bottom:6px}
+.lane-panel li strong{color:var(--ink)}
+.register-line{font-family:var(--mono);font-size:11.5px;color:var(--muted-2);margin:18px 0 0;line-height:1.8}
+.register-line a{color:var(--amber-2)}
+.honest{background:color-mix(in srgb,var(--amber) 6%,var(--bg));border:1px solid var(--amber);border-radius:6px;padding:24px 26px}
+.honest h2{font-size:21px;color:var(--amber-2);margin:0 0 10px}
+.honest p{margin:0;color:var(--muted);font-size:13.5px}
+.honest ul{margin:12px 0 0;padding-left:20px;color:var(--muted);font-size:13.5px;line-height:1.75}
+.honest li{margin-bottom:8px}
+.honest a{color:var(--amber-2)}
+footer{padding:40px 0 64px}
+.foot-grid{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.foot-links{display:flex;flex-wrap:wrap;gap:6px 20px;list-style:none;margin:0;padding:0;max-width:760px}
+.foot-links a{display:inline-block;font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;color:var(--muted);text-decoration:none;padding:8px 0}
+.foot-links a:hover{color:var(--green)}
+.foot-brand{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--muted);margin:22px 0 0}
+.foot-brand .g{color:var(--green)}
+.foot-prov{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:var(--muted-2);margin:12px 0 0;line-height:1.9}
+.js-enhanced .reveal{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}
+.js-enhanced .reveal.in{opacity:1;transform:none}
+.js-enhanced .ledger tbody tr{opacity:0;transform:translateY(8px)}
+.js-enhanced .ledger.in tbody tr{animation:cascade .5s ease forwards;animation-delay:calc(var(--i)*90ms)}
+@keyframes cascade{to{opacity:1;transform:none}}
+@keyframes tltype{to{width:var(--w)}}
+@media (max-width:980px){
+.hero-grid,.agents-grid{grid-template-columns:1fr}
+.pillars{grid-template-columns:1fr}
+.cards{grid-template-columns:1fr 1fr}
+.arch{grid-template-columns:1fr 1fr}
+.arch li::after{display:none}
+.stats{grid-template-columns:1fr 1fr}}
+@media (max-width:620px){
+.cards,.arch{grid-template-columns:1fr}
+.ledger-table th,.ledger-table td{padding-left:10px;padding-right:10px}
+.navlink{padding:13px 8px}}
+@media (max-width:380px){
+.stats{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){
+html{scroll-behavior:auto}
+*,*::before,*::after{animation:none!important;transition:none!important}
+.js-enhanced .reveal,.js-enhanced .ledger tbody tr{opacity:1;transform:none}
+.term.typing .tl{width:auto}}
+@media (forced-colors:active){
+body::before{display:none}
+.btn,.lane-tab,.copy-btn,.term-btn,.stat,.card,.pillar,.arch li,.ledger,.term,.honest,.clone,.pill{border:1px solid CanvasText}
+.lane-tab[aria-selected="true"]{border-bottom:3px solid Highlight}
+.stat .num,.tl,.card .tag,.kicker,.brand{color:CanvasText}
+.arch li::after{border-color:CanvasText}
+.agents-list li::before{background:CanvasText}
+a{color:LinkText}}
+@media print{
+:root{--bg:#FFFFFF;--surface:#FFFFFF;--carbon:#FFFFFF;--term:#FFFFFF;--ink:#111111;--muted:#333333;--muted-2:#444444;--border:#BBBBBB;--control:#777777;--green:#067A4B;--neon:#067A4B;--amber:#9A6A10;--amber-2:#7A5200;--ochre:#7A5200;--alert:#B33333;--info:#2660A4;--btn-ink:#FFFFFF;--amber-ink:#FFFFFF;--shadow:none;color-scheme:light}
+body::before{display:none}
+nav.top,.skip,.cta-row,.clone,.status,.term-ctrl,.copy-btn{display:none!important}
+header.hero{padding:12px 0}
+section{padding:18px 0;break-inside:avoid}
+h1{font-size:34px}
+h2{font-size:22px}
+.js-enhanced .reveal,.js-enhanced .ledger tbody tr{opacity:1!important;transform:none!important;animation:none!important}
+.term.typing .tl{width:auto!important;animation:none!important}
+.lane-panel[hidden]{display:block!important}
+a{color:inherit;text-decoration:none}
+.stat:hover,.card:hover{transform:none}
+footer{padding:18px 0}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+
+<nav class="top" aria-label="Primary">
+  <div class="wrap">
+    <a class="brand" href="#top">LEDGERSG</a>
+    <a class="navlink" href="#why">Why</a>
+    <a class="navlink" href="#compliance">Compliance</a>
+    <a class="navlink" href="#security">Security</a>
+    <a class="navlink" href="#architecture">Architecture</a>
+    <a class="navlink" href="#agents">Agents</a>
+    <a class="navlink" href="#contribute">Contribute</a>
+    <a class="navlink ext" href="https://github.com/nordeim/ledgersg" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <ul class="pills">
+      <li class="pill hot">AGPL-3.0 · Open source</li>
+      <li class="pill g">SQL-first</li>
+      <li class="pill">Django 6 · DRF</li>
+      <li class="pill">Next.js 16 · React 19</li>
+      <li class="pill">PostgreSQL · RLS</li>
+      <li class="pill hot">Singapore · IRAS 2026</li>
+    </ul>
+    <h1>Accounting that<br><em>agents can trust.</em></h1>
+    <p class="lede"><strong>LedgerSG</strong> is a SQL-first, double-entry accounting platform for Singapore SMBs — GST F5, InvoiceNow/Peppol, BCRS deposits and an immutable audit trail, with database-enforced multi-tenancy and deterministic money. Built for human clicks <em>and</em> AI-agent automation.</p>
+    <div class="hero-grid">
+      <div>
+        <div class="cta-row">
+          <a class="btn solid" href="https://github.com/nordeim/ledgersg" target="_blank" rel="noopener noreferrer">★ Star &amp; contribute</a>
+          <a class="btn ghost" href="https://github.com/nordeim/ledgersg/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener noreferrer">Try the sandbox →</a>
+        </div>
+        <div class="clone">
+          <span class="dollar" aria-hidden="true">$</span>
+          <code id="clone-cmd">git clone https://github.com/nordeim/ledgersg.git</code>
+          <button class="copy-btn" id="copy-btn" type="button">Copy</button>
+        </div>
+        <span class="status" id="copy-status" role="status" aria-live="polite"></span>
+        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P161 · schema v1.2.44 · manifest 2026-12-13</p>
+      </div>
+      <div class="ledger reveal">
+        <div class="ledger-head"><span><span class="dot" aria-hidden="true"></span>LIVE LEDGER · DEMO BOOK</span><span>NUMERIC(19,4)</span></div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Double-entry ledger table (scrollable)">
+          <table class="ledger-table">
+            <caption class="sr-only">Demo book: invoice INV-00001 posts 2,725.00 to Accounts Receivable against 2,500.00 revenue and 225.00 GST output; credit note CN-00001 reverses 272.50. Total debits equal total credits at 2,997.50.</caption>
+            <thead>
+              <tr><th scope="col">Document</th><th scope="col">Account</th><th scope="col" class="num">Debit S$</th><th scope="col" class="num">Credit S$</th></tr>
+            </thead>
+            <tbody>
+              <tr style="--i:0"><td class="doc">INV-00001</td><td>1200 · Accounts Receivable</td><td class="dr">2,725.00</td><td class="cr">—</td></tr>
+              <tr style="--i:1"><td class="doc">INV-00001</td><td>4000 · Revenue</td><td class="dr">—</td><td class="cr">2,500.00</td></tr>
+              <tr style="--i:2"><td class="doc">INV-00001</td><td>2600 · GST Output</td><td class="dr">—</td><td class="cr">225.00</td></tr>
+              <tr style="--i:3"><td class="doc">CN-00001</td><td>1200 · AR (reversed)</td><td class="dr">—</td><td class="cr">272.50</td></tr>
+              <tr style="--i:4"><td class="doc">CN-00001</td><td>4000 · Revenue (reversed)</td><td class="dr">250.00</td><td class="cr">—</td></tr>
+              <tr style="--i:5"><td class="doc">CN-00001</td><td>2600 · GST Output (reversed)</td><td class="dr">22.50</td><td class="cr">—</td></tr>
+            </tbody>
+            <tfoot>
+              <tr><td>Σ TOTAL</td><td class="doc">debits = credits</td><td class="dr">2,997.50</td><td class="cr">2,997.50</td></tr>
+            </tfoot>
+          </table>
+        </div>
+        <div class="ledger-foot"><span>✓ BALANCED — ENFORCED BY A DB TRIGGER</span><span class="rls">RLS · TENANT-SCOPED</span></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section id="proof" aria-labelledby="proof-h">
+  <div class="wrap">
+    <p class="kicker">Proof, not adjectives</p>
+    <h2 id="proof-h">The numbers are pinned.</h2>
+    <p class="sub">Every figure below is re-executed by the repo's own gates. A count drift without a manifest bump fails the suite — the corpus-truth doctrine.</p>
+    <div class="stats">
+      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">
+        <b class="num" data-n="4092" data-final="4,092" aria-hidden="true">4,092</b><span class="sr-only">4,092</span>
+        <small>Tests passing · zero skips</small>
+      </a>
+      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/apps/backend/database_schema.sql" target="_blank" rel="noopener noreferrer">
+        <b class="num" data-n="129" data-final="129" aria-hidden="true">129</b><span class="sr-only">129</span>
+        <small>RLS policies · FORCE on tenant tables</small>
+      </a>
+      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/apps/backend/database_schema.sql" target="_blank" rel="noopener noreferrer">
+        <b class="num" data-n="39" data-final="39" aria-hidden="true">39</b><span class="sr-only">39</span>
+        <small>Domain objects · 7 PostgreSQL schemas</small>
+      </a>
+      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-13_P161.md" target="_blank" rel="noopener noreferrer">
+        <b class="num">160+</b>
+        <small>RED→GREEN sprints · latest P161</small>
+      </a>
+    </div>
+    <p class="stat-note">2,931 backend (pytest) · 1,075 web (Vitest) · 86 end-to-end (Playwright: 15 always + 71 backend-gated) — pinned by <a href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">scripts/status_manifest.json</a>.</p>
+  </div>
+</section>
+
+<section id="why" aria-labelledby="why-h">
+  <div class="wrap">
+    <p class="kicker">Why LedgerSG</p>
+    <h2 id="why-h">Financial truth, enforced at every layer.</h2>
+    <p class="sub">No floats. No ORM migrations. No mock data. The database is the contract — and every claim is pinned by a gate that can fail.</p>
+    <div class="pillars">
+      <article class="pillar reveal">
+        <span class="idx">01 / SCHEMA IS THE CONTRACT</span>
+        <h3>SQL-first, migrations disabled</h3>
+        <p><span class="mono">database_schema.sql</span> is the single source of truth; every Django model is unmanaged. Balance, reversal and status rules are CHECK constraints and triggers — the database refuses invalid books.</p>
+      </article>
+      <article class="pillar reveal">
+        <span class="idx">02 / DETERMINISTIC MONEY</span>
+        <h3>NUMERIC(19,4), no floats — ever</h3>
+        <p>Decimal-only math through one <span class="mono">money()</span> convention, explicit HALF_UP rounding, and a width sized so amounts above the S$1M GST registration threshold cannot overflow.</p>
+      </article>
+      <article class="pillar reveal">
+        <span class="idx">03 / CORRECTIONS ARE REVERSALS</span>
+        <h3>Immutable books, statutory locks</h3>
+        <p>A void posts a reversing entry — never an update. FILED returns are amendment-only; posted lines and legal document numbers are frozen at the database layer. The audit trail keeps every before/after.</p>
+      </article>
+      <article class="pillar reveal">
+        <span class="idx">04 / EVERY CLAIM HAS A GATE</span>
+        <h3>A zero-skip, RED-first suite</h3>
+        <p>Standing truth gates pin corpus counts, the claims registry, dead-code walks and RLS conformance. If a claim drifts from the code, the suite fails loudly — not silently.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="compliance" aria-labelledby="compliance-h">
+  <div class="wrap">
+    <p class="kicker">Singapore compliance</p>
+    <h2 id="compliance-h">IRAS-native workflows, without the ceremony.</h2>
+    <p class="sub">The workflows your accountant already knows — with an API your agents can drive. Filing stays honest: LedgerSG prepares and records; it does not submit to IRAS.</p>
+    <div class="cards">
+      <article class="card reveal"><span class="tag">SHIPPED</span>
+        <h3>GST F5 — all 21 boxes</h3>
+        <p>The current IRAS form: periods → compute → review → file → amend, with DB-enforced box arithmetic, whole-dollar filing presentation and a structured filing declaration with evidence.</p>
+      </article>
+      <article class="card reveal"><span class="tag">SHIPPED</span>
+        <h3>Partial exemption &amp; F7</h3>
+        <p>Standard-method apportionment with reg-33 / reg-29(3) handling, longer-period adjustments, and an F7 error-correction proposal drawn from the live subledger — never invented figures.</p>
+      </article>
+      <article class="card reveal"><span class="tag">SHIPPED</span>
+        <h3>S$1M turnover monitor</h3>
+        <p>Rolling 12-month taxable turnover against the IRAS compulsory-registration threshold, with WATCH / WARNING / CRITICAL alerts and a monthly sweep.</p>
+      </article>
+      <article class="card reveal"><span class="tag">SHIPPED</span>
+        <h3>BCRS deposits</h3>
+        <p>S$0.10 beverage-container deposits flagged per line, GST-exempt and excluded from F5 — the April-2026 scheme handled the way IRAS describes it.</p>
+      </article>
+      <article class="card reveal"><span class="tag next">NEXT PROOF</span>
+        <h3>InvoiceNow / Peppol</h3>
+        <p>PINT-SG UBL generation, Schematron business rules, a Storecove access-point adapter and IRAS-ack ingest with an exception queue. A live DELIVERED receipt on a networked host is the registered next proof.</p>
+      </article>
+      <article class="card reveal"><span class="tag">SHIPPED</span>
+        <h3>Rates &amp; netting</h3>
+        <p>Historical 9% / 8% / 7% rate bands resolved by document date; credit notes and buyer-side debit notes net per document in the aged reports and the dashboard.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="security" aria-labelledby="security-h">
+  <div class="wrap">
+    <p class="kicker">Security &amp; privacy</p>
+    <h2 id="security-h">Defense in depth, claim by claim.</h2>
+    <p class="sub">Four independent layers — frontend redirects, CSP and rate limiting, JWT validation, database RLS — each separately testable. The honest boundaries are published, not hidden.</p>
+    <div class="cards">
+      <article class="card reveal">
+        <h3>RLS multi-tenancy</h3>
+        <p>Every tenant table under FORCE row-level security. The request transaction sets tenant context; safe methods run read-only, bounded by 30s / 60s role timeouts.</p>
+      </article>
+      <article class="card reveal">
+        <h3>Modern authentication</h3>
+        <p>Access tokens live in memory only — never persisted. Rotating HttpOnly refresh cookies with a blacklist; TOTP MFA, WebAuthn passkeys and passwordless login.</p>
+      </article>
+      <article class="card reveal">
+        <h3>Breach-aware logins</h3>
+        <p>Credentials screened against a breach corpus; a hit triggers a security alert and a forced password reset. Five failed attempts lock the account.</p>
+      </article>
+      <article class="card reveal">
+        <h3>PDPA tooling</h3>
+        <p>Consent records, DNC clearance, subject-access exports, retention-aware erasure, role-based PII masking, and a breach log with the notification clock.</p>
+      </article>
+      <article class="card reveal">
+        <h3>Immutable audit trail</h3>
+        <p>Trigger-written, SECURITY DEFINER, append-only — 30 of 34 tables covered with documented exclusions; field-level diffs and a digest-anchored CSV export.</p>
+      </article>
+      <article class="card reveal">
+        <h3>Least-privilege runtime</h3>
+        <p>The app role is bound by RLS and never a superuser; production boot gates refuse known placeholders, weak keys and split-brain WebAuthn configs.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="architecture" aria-labelledby="arch-h">
+  <div class="wrap">
+    <p class="kicker">Architecture</p>
+    <h2 id="arch-h">One database. Two apps. Real seams.</h2>
+    <p class="sub">Next.js web → Django REST API → PostgreSQL with RLS → Celery/Redis → the Peppol network. The schema is the source of truth; Django migrations are permanently disabled.</p>
+    <ol class="arch reveal">
+      <li><span class="tag">Frontend</span><b>Next.js 16</b><small>App Router · React 19 · TanStack Query · Tailwind 4</small></li>
+      <li><span class="tag">API</span><b>Django 6 + DRF</b><small>Thin views · service layer · typed errors · JWT</small></li>
+      <li><span class="tag">Data</span><b>PostgreSQL 17</b><small>7 schemas · RLS · triggers · NUMERIC(19,4)</small></li>
+      <li><span class="tag">Async</span><b>Celery + Redis</b><small>Email · transmission · retention sweeps</small></li>
+      <li><span class="tag">Network</span><b>Peppol access point</b><small>PINT-SG · Storecove · IRAS-ack ingest</small></li>
+    </ol>
+    <p class="chain">Security → CSP → CORS → Session → Auth → TenantContext (RLS) → AuditContext → view → service → SQL</p>
+  </div>
+</section>
+
+<section id="agents" aria-labelledby="agents-h">
+  <div class="wrap">
+    <p class="kicker">Built for agents</p>
+    <h2 id="agents-h">Your AI contributor boots in one command.</h2>
+    <div class="agents-grid">
+      <div class="reveal">
+        <p class="sub">APIs your agents can reason about — no hidden browser-only workflows, no invented figures.</p>
+        <ul class="agents-list">
+          <li>One command boots a data-carrying API: db + redis + api + celery + beat, both dev databases, no host-side database tooling.</li>
+          <li>Machine-readable <span class="mono">{results, count}</span> list envelopes with additive limit/offset pagination.</li>
+          <li>Typed 400 / 403 / 409 refusals with actionable codes — the refusal body is the disclosure.</li>
+          <li>A 337 KB API/CLI usage guide, engineering SKILL files and a sandbox runbook written for agents.</li>
+        </ul>
+        <pre class="api-sample"><span class="c"># every list speaks the same envelope</span>
+<span class="m">GET</span> /api/v1/{org_id}/documents/?type=SALES_INVOICE
+{ <span class="k">"results"</span>: [ … ], <span class="k">"count"</span>: 12 }
+
+<span class="c"># refusals are typed, never generic 500s</span>
+<span class="m">400</span> { <span class="k">"error"</span>: { "code": "gst_rate_missing", … } }</pre>
+      </div>
+      <div>
+        <div class="term" id="term" role="group" aria-label="Terminal demonstration: the agent setup path">
+          <div class="term-bar"><span class="term-dots" aria-hidden="true"><span class="d1"></span><span class="d2"></span><span class="d3"></span></span>ledgersg · sandbox</div>
+          <div class="term-body">
+            <span class="tl p">$ git clone https://github.com/nordeim/ledgersg.git</span>
+            <span class="tl p">$ cd ledgersg/apps/backend</span>
+            <span class="tl p">$ ./backend_api_service_docker.sh onboard</span>
+            <span class="tl cm"># up + seed + smoke + health in ONE call</span>
+            <span class="tl cm"># fail-closed census: 39 objects / 129 policies</span>
+            <span class="tl p">$ ./backend_api_service_docker.sh test</span>
+            <span class="tl ok">2931 passed, 0 skipped — the zero-skip suite</span>
+            <span class="tl p">$ cd ../web &amp;&amp; npm run test:e2e:full</span>
+            <span class="tl ok">86 passed (86) — live backend + UI</span>
+            <span class="tl oc">agent@ledgersg:~$ ready for your first RED test</span>
+          </div>
+          <div class="term-ctrl"><button class="term-btn" id="term-toggle" type="button" hidden aria-pressed="false">Pause animation</button></div>
+        </div>
+        <p class="term-caption">Real commands from the repo's Docker route; expected outputs from its own gates (orchestrator v2.10.0).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="contribute" aria-labelledby="contrib-h">
+  <div class="wrap">
+    <p class="kicker">Join the build</p>
+    <h2 id="contrib-h">Pick your lane. Every lane has a gate.</h2>
+    <p class="sub">LedgerSG is built in the open, RED-first. Choose the craft that matches you — the standing gates will keep you honest.</p>
+    <div class="lanes" role="tablist" aria-label="Contribution lanes">
+      <button class="lane-tab" id="tab-0" role="tab" aria-selected="true" aria-controls="panel-0" type="button">Backend</button>
+      <button class="lane-tab" id="tab-1" role="tab" aria-selected="false" aria-controls="panel-1" type="button">Frontend</button>
+      <button class="lane-tab" id="tab-2" role="tab" aria-selected="false" aria-controls="panel-2" type="button">Infra / CI</button>
+      <button class="lane-tab" id="tab-3" role="tab" aria-selected="false" aria-controls="panel-3" type="button">Security</button>
+      <button class="lane-tab" id="tab-4" role="tab" aria-selected="false" aria-controls="panel-4" type="button">Docs / DX</button>
+    </div>
+    <div class="lane-panel" id="panel-0" role="tabpanel" aria-labelledby="tab-0">
+      <h3>Backend · Python 3.12 · Django 6</h3>
+      <ul>
+        <li><strong>Close the live InvoiceNow loop:</strong> prove a DELIVERED receipt on a networked host — the P129 registered forward.</li>
+        <li>Decimal-only money, service-layer transactions, typed refusals; every fix lands RED-first with a standing gate.</li>
+        <li>pytest, the zero-skip suite, invariant and security gates gate every PR.</li>
+      </ul>
+    </div>
+    <div class="lane-panel" id="panel-1" role="tabpanel" aria-labelledby="tab-1">
+      <h3>Frontend · React 19 · Next.js 16</h3>
+      <ul>
+        <li><strong>Illuminated Carbon UI work</strong> where every affordance mirrors the backend contract — the P41–P44 doctrine.</li>
+        <li>Tailwind 4 · TanStack Query v5 · Zod 4 · WCAG AA contrast tokens.</li>
+        <li>Vitest + Playwright gates, including axe-scanned flows and the mobile-nav audit.</li>
+      </ul>
+    </div>
+    <div class="lane-panel" id="panel-2" role="tabpanel" aria-labelledby="tab-2">
+      <h3>Infra / CI · containers · pipelines</h3>
+      <ul>
+        <li><strong>Own the contained Docker stack</strong> (orchestrator v2.10.0) and the live-e2e CI lane with its PG + Redis services.</li>
+        <li>SHA-pinned actions, pip-audit / npm-audit lanes, junit evidence artifacts.</li>
+        <li>Fresh-host runbooks are gate-pinned too — the docs are tested surface.</li>
+      </ul>
+    </div>
+    <div class="lane-panel" id="panel-3" role="tabpanel" aria-labelledby="tab-3">
+      <h3>Security · gates · runbooks</h3>
+      <ul>
+        <li><strong>Extend the standing gates:</strong> RLS conformance, audit coverage, claims-registry precision, token-theft runbook drills.</li>
+        <li>The myTax integration waits on its ADR's reopen conditions — help meet them.</li>
+        <li>Breach-corpus ops, MFA policy rollout, key-rotation runbooks.</li>
+      </ul>
+    </div>
+    <div class="lane-panel" id="panel-4" role="tabpanel" aria-labelledby="tab-4">
+      <h3>Docs / DX · agent surfaces</h3>
+      <ul>
+        <li><strong>Agent runbooks</strong> — the SKILL corpus and the sandbox-setup skill are the template.</li>
+        <li>The claims registry and corpus-truth gates: drift fails the suite.</li>
+        <li>API/CLI guide truth passes, re-validated against the live stack.</li>
+      </ul>
+    </div>
+    <p class="register-line">The live register is the latest <a href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-13_P161.md" target="_blank" rel="noopener noreferrer">remediation plan (P161)</a> + the <a href="https://github.com/nordeim/ledgersg/blob/main/docs/CLAIMS_REGISTRY.md" target="_blank" rel="noopener noreferrer">claims registry</a> — not this poster. Pick a seam, open a RED test.</p>
+  </div>
+</section>
+
+<section id="honest" aria-labelledby="honest-h">
+  <div class="wrap">
+    <div class="honest reveal">
+      <h2 id="honest-h"><span aria-hidden="true">⚠</span> Honest by design</h2>
+      <p>This poster follows the repo's own doctrine: claims carry evidence. The figures are pinned by <span class="mono">scripts/status_manifest.json</span> (P161, generated 2026-12-13) and re-executed by the corpus-truth gate. Known boundaries, stated plainly:</p>
+      <ul>
+        <li><strong>Filing:</strong> LedgerSG prepares and records GST F5 filings — it does not submit to IRAS. The myTax integration is deferred with named reopen conditions (<a href="https://github.com/nordeim/ledgersg/blob/main/docs/ADR-P154-myTax-submission-integration.md" target="_blank" rel="noopener noreferrer">ADR-P154</a>).</li>
+        <li><strong>InvoiceNow:</strong> the PINT-SG pipeline, access-point adapter and ack ingest are real; a live DELIVERED receipt on a networked host is the registered next proof.</li>
+        <li><strong>RLS:</strong> defends against application query bugs; the application role itself is trusted — the registered architectural limit.</li>
+      </ul>
+      <p>Read the <a href="https://github.com/nordeim/ledgersg/blob/main/docs/CLAIMS_REGISTRY.md" target="_blank" rel="noopener noreferrer">claims registry</a> and the <a href="https://github.com/nordeim/ledgersg/blob/main/docs/TOKEN_THEFT_RUNBOOK.md" target="_blank" rel="noopener noreferrer">token-theft runbook</a> — then help us close the register.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <ul class="foot-links">
+        <li><a href="https://github.com/nordeim/ledgersg" target="_blank" rel="noopener noreferrer">github.com/nordeim/ledgersg</a></li>
+        <li><a href="https://github.com/nordeim/ledgersg/blob/main/README.md" target="_blank" rel="noopener noreferrer">README</a></li>
+        <li><a href="https://github.com/nordeim/ledgersg/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener noreferrer">Deployment guide</a></li>
+        <li><a href="https://github.com/nordeim/ledgersg/blob/main/API_CLI_Usage_Guide.md" target="_blank" rel="noopener noreferrer">API / CLI guide</a></li>
+        <li><a href="https://github.com/nordeim/ledgersg/blob/main/ledgersg_SKILL.md" target="_blank" rel="noopener noreferrer">Engineering SKILL</a></li>
+        <li><a href="https://github.com/nordeim/ledgersg/blob/main/docs/CLAIMS_REGISTRY.md" target="_blank" rel="noopener noreferrer">Claims registry</a></li>
+        <li><a href="https://github.com/nordeim/ledgersg/blob/main/docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md" target="_blank" rel="noopener noreferrer">Sandbox runbook</a></li>
+        <li><a href="https://github.com/nordeim/ledgersg/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License (AGPL-3.0)</a></li>
+      </ul>
+    </div>
+    <p class="foot-brand">LEDGERSG · SINGAPORE-BUILT · AGPL-3.0 · <span class="g">SQL-FIRST · RLS-ENFORCED · ILLUMINATED CARBON</span></p>
+    <p class="foot-prov">Figures: scripts/status_manifest.json · P161 · generated 2026-12-13 · schema v1.2.44 · census 39 objects / 129 policies / 34 audit-covered tables.<br>Single file · zero external requests · works offline · WCAG 2.2 AA targets · print-friendly.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+  var d = document, root = d.documentElement;
+  var mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: no-preference)") : null;
+  function motionOK() { return !!(mq && mq.matches); }
+  function all(s, c) { return Array.prototype.slice.call((c || d).querySelectorAll(s)); }
+  function byId(id) { return d.getElementById(id); }
+
+  function finalize() {
+    root.classList.remove("js-enhanced");
+    all(".reveal").forEach(function (e) { e.classList.add("in"); });
+    var t = byId("term");
+    if (t) { t.classList.remove("typing", "paused"); t.classList.add("done"); }
+    all(".num[data-n]").forEach(function (e) { e.textContent = e.getAttribute("data-final"); });
+    var b = byId("term-toggle");
+    if (b) { b.hidden = true; }
+  }
+
+  try {
+    var copyBtn = byId("copy-btn"), cloneCode = byId("clone-cmd"), copyStatus = byId("copy-status");
+    if (copyBtn && cloneCode && copyStatus) {
+      copyBtn.addEventListener("click", function () {
+        var txt = cloneCode.textContent;
+        function ok() {
+          copyStatus.textContent = "Copied to clipboard ✓";
+          window.setTimeout(function () { copyStatus.textContent = ""; }, 1800);
+        }
+        function fallback() {
+          var r = d.createRange(); r.selectNodeContents(cloneCode);
+          var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+          var done = false;
+          try { done = d.execCommand("copy"); } catch (e2) { done = false; }
+          if (done) { ok(); } else { copyStatus.textContent = "Press Ctrl/Cmd+C to copy the selected command."; }
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(ok, fallback);
+        } else { fallback(); }
+      });
+    }
+
+    var tabs = all(".lane-tab");
+    function select(tab) {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute("aria-selected", on ? "true" : "false");
+        t.tabIndex = on ? 0 : -1;
+        var p = byId(t.getAttribute("aria-controls"));
+        if (p) { p.hidden = !on; }
+      });
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener("click", function () { select(t); });
+      t.addEventListener("keydown", function (ev) {
+        var k = ev.key, j = -1;
+        if (k === "ArrowRight" || k === "ArrowDown") { j = (i + 1) % tabs.length; }
+        else if (k === "ArrowLeft" || k === "ArrowUp") { j = (i - 1 + tabs.length) % tabs.length; }
+        else if (k === "Home") { j = 0; }
+        else if (k === "End") { j = tabs.length - 1; }
+        if (j >= 0) { ev.preventDefault(); tabs[j].focus(); select(tabs[j]); }
+      });
+    });
+    if (tabs.length) { select(tabs[0]); }
+
+    function startTyping(term) {
+      var lines = all(".tl", term), delay = 0.15, btn = byId("term-toggle");
+      lines.forEach(function (ln) {
+        var n = ln.textContent.length;
+        var dur = Math.max(0.25, n * 0.014);
+        ln.style.setProperty("--w", n + "ch");
+        ln.style.animation = "tltype " + dur + "s steps(" + n + ",end) " + delay + "s forwards";
+        delay += dur + 0.22;
+      });
+      term.classList.add("typing");
+      if (btn) {
+        btn.hidden = false;
+        btn.setAttribute("aria-pressed", "false");
+        btn.addEventListener("click", function () {
+          var paused = term.classList.toggle("paused");
+          btn.setAttribute("aria-pressed", paused ? "true" : "false");
+          btn.textContent = paused ? "Resume animation" : "Pause animation";
+        });
+      }
+      window.setTimeout(function () {
+        term.classList.add("done");
+        term.classList.remove("typing", "paused");
+        if (btn) { btn.hidden = true; }
+      }, (delay + 0.4) * 1000);
+    }
+
+    if (motionOK() && "IntersectionObserver" in window) {
+      root.classList.add("js-enhanced");
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) { return; }
+          var el = en.target;
+          el.classList.add("in");
+          io.unobserve(el);
+          all(".num[data-n]", el).forEach(function (num) {
+            if (num.dataset.done) { return; }
+            num.dataset.done = "1";
+            var target = parseInt(num.getAttribute("data-n"), 10);
+            var fin = num.getAttribute("data-final");
+            var t0 = performance.now();
+            (function tick(t) {
+              var p = Math.min(1, (t - t0) / 1100);
+              var v = Math.round(target * (1 - Math.pow(1 - p, 3)));
+              num.textContent = v.toLocaleString("en-US");
+              if (p < 1) { requestAnimationFrame(tick); } else { num.textContent = fin; }
+            })(t0);
+          });
+          if (el.id === "term") { startTyping(el); }
+        });
+      }, { threshold: 0.25 });
+      all(".reveal").forEach(function (e) { io.observe(e); });
+      var term = byId("term");
+      if (term) { io.observe(term); }
+      window.setTimeout(function () {
+        all(".reveal:not(.in)").forEach(function (e) { e.classList.add("in"); });
+      }, 2500);
+    }
+
+    if (mq) {
+      var onChange = function () { if (!motionOK()) { finalize(); } };
+      if (mq.addEventListener) { mq.addEventListener("change", onChange); }
+      else if (mq.addListener) { mq.addListener(onChange); }
+    }
+  } catch (e) { finalize(); }
+})();
+</script>
+</body>
+</html>
