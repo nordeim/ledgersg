@@ -1092,7 +1092,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-11 P177): 3000 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
+# expected (post-2026-12-11 P178): 3022 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -3409,6 +3409,28 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              DENOMINATOR; the longer-period adjustment proposal
 #              (GET /gst/returns/{id}/lpa-proposal/) recomputes the
 #              tax year per paras 8.9-8.10.
+#   v1.2.46  → apply v1.2.47 (P178 — the Box 13 statutory CHECK rung
+#              [audit 1's M-08 residual leg; CONSTRAINT-ONLY, the
+#              census UNCHANGED at 39 objects / 129 policies / 34
+#              covered tables]): re-run the schema file's P178 DO-
+#              block (idempotent — PostgreSQL has no ADD CONSTRAINT
+#              IF NOT EXISTS; the duplicate_object handler is the
+#              idempotence, the P104 precedent) —
+#              gst.return gains chk_box13_nonnegative: CHECK
+#              (status NOT IN ('FILED','AMENDED') OR
+#              box13_total_revenue >= 0). The FILED/AMENDED record is
+#              the statutory record of what was transcribed to myTax
+#              (IRAS accepts no negative Box 13); the P146 service
+#              gates already refuse the negative position at the
+#              statutory boundary — the CHECK is the belt-and-braces
+#              pin (a future service regression, a migrations drift,
+#              or a manual psql session cannot file a negative Box
+#              13). DRAFT/COMPUTED/REVIEWED rows keep the honest
+#              negative computed position the filing boundary refuses
+#              (the compute path is untouched). Probe before applying
+#              (both live DBs verified: ZERO negative box13 rows).
+#              Apply as the schema-loading SUPERUSER (the §13 role
+#              rule).
 #   v1.2.45  → apply v1.2.46 (P177 — the lister-default footgun rung
 #              [the F-4 forward item, four cycles of proof;
 #              FUNCTION-ONLY, the census UNCHANGED at 39 objects /
@@ -3552,6 +3574,8 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
 
 
 ## 16. Revision history (appendix — moved to the end by P64/DOC-M1)
+
+**P178 (2026-12-11) — the lint-scripts gate-honesty repair + the z-sandbox count re-pin + the M-08 Box 13 statutory CHECK rung + the F-7 WebAuthn step-up sid gate:** schema rung **v1.2.47 CONSTRAINT-ONLY** (the census UNCHANGED at 39/129/34; a v1.2.46 host re-runs the P178 DO-block — §13, idempotent via the duplicate_object handler, as the schema-loading SUPERUSER). The cycle's audit-revalidation live find (the SIXTH consecutive, MEDIUM — confirmed by execution, the repo's own GATE surface): the Makefile's `lint-scripts` target (the third ruff gate, the one whose own comment says "a gate nobody runs is a rubber stamp") was standing-RED with 49 E501 violations across 11 repo scripts — 44 already present at the P176/P177 bases — while the P176/P177 verification matrices claimed "ruff 0 all three gates" (the sessions' third gate was the repo-root DEFAULT profile, `ruff check scripts/`, whose E4/E7/E9/F rule set excludes E501; the P160 gate-honesty suite pinned the bare + mechanical invocations but never the scripts gate). The fix: the missing pin (the P160 suite's own subprocess shape — `tests/security/test_scripts_gate_honesty_p178.py` runs the Makefile's exact selector on `../../scripts`) + the honest repair (the P59 wrap-pair-data noqa convention extended to the `bump_status_corpus_p*.py` family + the two wrapped regex stragglers + the I001/SIM105/B904 residue) — `make lint-scripts` is green and pinned forever. The z-sandbox count re-pin: `docker/run_z_sandbox_tests.sh` + `docker/README.md` pinned the mirror's expected totals at 2931/1075 (three sprints stale vs the manifest 3000/1118; the README's provenance row even carried the older 2940) — the new count-parity gate (`tests/security/test_z_sandbox_count_parity_p178.py`) pins the runner's expect-lines + the README's Expected-suite-totals row to `scripts/status_manifest.json` (the mirror runs the SAME suites from the SAME tree — the manifest IS the honest expectation; the last LIVE mirror run stays dated 2026-12-10 as history). The M-08 DB-CHECK leg (audit 1's registered residual): `gst.return` gains `chk_box13_nonnegative CHECK (status NOT IN ('FILED','AMENDED') OR box13_total_revenue >= 0)` — the FILED/AMENDED record is the statutory record of what was transcribed to myTax (IRAS accepts no negative Box 13); the P146 service gates already refuse the negative position at the filing boundary, the CHECK is the belt-and-braces pin (8 RED rows: the schema-source pins, the live-DB insert refusals, the DRAFT compute-path guard, the version family). The F-7 closure (the registered P175 polish row): the WebAuthn step-up finish's sid-less arm mirrors the TOTP arm — the typed `step_up_sid_missing` refusal BEFORE the challenge consumption (never a 200 whose window the gate cannot honor; 4 RED rows + the P175 row re-pinned in-step; 1 vitest row pinning the prompt's inline refusal surface). The API surface: a REAL behavior change (the webauthn step-up finish's sid-less arm 200 → the typed 400 `step_up_sid_missing` — the guide moves 3.94.0 → 3.95.0). Expected suites: **3022 backend (+22)** · 1119 web unit (+1) · 86 e2e — badge 4227.
 
 **P177 (2026-12-11) — the reminder-recipient RLS repair + the enrolment-prompt five-surface batch + the lister-default footgun rung:** schema rung **v1.2.46 FUNCTION-ONLY** (the census UNCHANGED at 39/129/34; a v1.2.45 host re-runs the `core.list_organisation_ids` CREATE OR REPLACE — §13, idempotent, as the schema-loading SUPERUSER). The cycle's audit-revalidation live find (the FIFTH consecutive, HIGH — confirmed by execution, the P176 blast radius): the P176 filing-due reminder flow's recipient query ran OUTSIDE the per-org `tenant_context` window — `set_config(..., true)` is transaction-scoped, the GUC reverts on commit, and the `core.user_organisation` SELECT policy admits ZERO rows under the NULL-GUC app-role worker: under the contained stack's `DB_USER=ledgersg_app` every org answered "no filing-capable member" and the sweep sent NOTHING (the I-04 flow dead-on-arrival in the containerized deployment; dev/pytest never see it — the superuser bypasses RLS, the P174 blind spot). The fix: both RLS-bound reads ride the SAME tenant window (the breach-clock sweep's own shape; the recipient read stays lazy); the template's dead `user_name` becomes the honest `Hello,` (4 RED rows: the two-connection blindness+seam pair, the source-order gate, the greeting). The registered forward item #5 executed whole: the `mfa_enrolment_required` typed refusal gets its persistent `EnrolmentRequiredPanel` on the five step-up surfaces (receive/make payment, file/pay return, the audit-log export, the members role-change — the login-page P157 copy class, no code input for a member with no factor), and the five hooks' toast skips gain the enrolment code (the panel IS the feedback; 11 vitest rows). The registered forward item #1 (F-4) closed by the rung: `list_organisation_ids`' `p_active_only` DEFAULT flips TRUE → FALSE — the all-orgs statutory semantics is the default and the SAFE failure direction (a forgotten argument over-includes a deactivated org's sweep, never a silently-dead statutory alert); every call site passes its argument explicitly (behaviour-identical, the inertness pin; the turnover monitor keeps `TRUE, TRUE`); the version-pin family re-pinned in-step (79 tokens); the P174 live-DB pair re-pinned to the new bare-call contract (5 RED rows). NO API surface change (the guide stays 3.94.0 with the P177 addendum). Expected suites: **3000 backend (+9)** · 1118 web unit (+11) · 86 e2e — badge 4204.
 

@@ -415,7 +415,7 @@ def begin_login(email: str, password: str) -> dict[str, object]:
     _reset_gate(user)
     # P160 (L-03's SELECT residual): the begin's reads (has_live_credential,
     # the allow-list, the challenge mint) run under the user GUC — the
-    # v1.2.46 owner-conjunct policies.
+    # v1.2.47 owner-conjunct policies.
     set_login_user_context(user)
     if not has_live_credential(user.id):
         raise ValidationError(
@@ -487,7 +487,7 @@ def begin_passwordless(email: str) -> dict[str, object]:
         _reset_gate(user)
         # P160 (L-03's SELECT residual): the passwordless begin's reads
         # run under the user GUC (the email-identified ceremony) — the
-        # v1.2.46 owner-conjunct policies.
+        # v1.2.47 owner-conjunct policies.
         from apps.core.services.mfa_service import set_login_user_context
 
         set_login_user_context(user)
@@ -609,6 +609,29 @@ def finish_assertion(
     challenge_row = _live_challenge(
         user, ("login", "passwordless", "step_up")
     )
+    # P178 (F-7, the registered P175 polish row — the TOTP arm's own
+    # contract): the step_up arm refuses a sid-less caller BEFORE the
+    # challenge consumption. The TOTP finish (mfa_service.step_up)
+    # refuses a factor-holding sid-less caller with the typed
+    # step_up_sid_missing (the P149/Leg B fail-closed shape, no state
+    # burned); the pre-P178 passkey arm let the finish COMPLETE — it
+    # consumed the challenge, wrote mfa_step_up_sid=None (the P175
+    # clearing semantics, strictly safer than the old TTL-extension),
+    # and returned 200 with step_up_expires_at: a window the gate can
+    # never honor (require_step_up demands sid equality; a NULL
+    # stamp_sid always refuses) — the operator saw success, retried,
+    # and hit the SAME 403 with no exit but guessing. The refusal
+    # carries the re-login remedy (the TOTP arm's own copy — the
+    # surface the web prompt renders via refusalMessage). The
+    # login/passwordless arms are unaffected: they mint their own
+    # session and never read the sid.
+    if challenge_row.kind == "step_up" and not sid:
+        raise ValidationError(
+            "This session's token carries no sid claim — re-login to "
+            "mint the session lineage, then step up (the step-up window "
+            "is bound to the session, never the user).",
+            code="step_up_sid_missing",
+        )
     raw_challenge = _b64url_decode(unseal(challenge_row.challenge))
 
     # the clone-detection pre-check (the library refuses it too — the

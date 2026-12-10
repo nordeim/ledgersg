@@ -27,8 +27,6 @@ import django  # noqa: E402
 
 django.setup()
 
-from django.utils import timezone as dj_timezone  # noqa: E402
-
 from apps.core.models import (  # noqa: E402
     AppUser,
     Organisation,
@@ -37,6 +35,7 @@ from apps.core.models import (  # noqa: E402
     UserOrganisation,
 )
 from apps.core.services import breach_log_service  # noqa: E402
+from django.utils import timezone as dj_timezone  # noqa: E402
 
 STAMP = os.environ.get("P107_STAMP") or datetime.datetime.now().strftime("%H%M%S")
 OWNER_EMAIL = f"p107-owner-{STAMP}@ledgersg.sg"

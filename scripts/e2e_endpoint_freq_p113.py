@@ -12,7 +12,12 @@ for spec in root.glob("*.spec.ts"):
     for m in re.finditer(r"/api/v1/([a-zA-Z0-9/_-]+)", text):
         path = m.group(1)
         # normalize org ids (UUID shape) and digits
-        path = re.sub(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "{org}", path)
+        path = re.sub(
+            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}"
+            r"-[0-9a-f]{4}-[0-9a-f]{12}",
+            "{org}",
+            path,
+        )
         path = re.sub(r"\b[0-9a-f-]{20,}\b", "{org}", path)
         hits[path] += 1
 

@@ -76,8 +76,6 @@ import django  # noqa: E402
 django.setup()
 logging.disable(logging.CRITICAL)
 
-from django.db import transaction  # noqa: E402
-
 from apps.core.models import (  # noqa: E402
     AppUser,
     BankTransaction,
@@ -88,6 +86,7 @@ from apps.core.models import (  # noqa: E402
     PaymentAllocation,
     UserOrganisation,
 )
+from django.db import transaction  # noqa: E402
 
 
 def resolve_org(email: str):

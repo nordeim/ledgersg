@@ -10,7 +10,9 @@ from pathlib import Path
 try:
     from PIL import Image
 except ImportError:
-    raise SystemExit("PIL unavailable — install pillow into the probe env")
+    raise SystemExit(
+        "PIL unavailable — install pillow into the probe env"
+    ) from None
 
 OUT = Path("/home/z/my-project/ledgersg/docs/screenshots")
 NAMES = [

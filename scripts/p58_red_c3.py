@@ -58,8 +58,6 @@ def mint_p47_drift():
     (original.is_reversed=True + a REVERSAL partner)."""
     from datetime import timedelta
 
-    from django.utils import timezone
-
     from apps.banking.services.payment_service import PaymentService
     from apps.core.models import (
         Account,
@@ -70,6 +68,7 @@ def mint_p47_drift():
         TaxCode,
         UserOrganisation,
     )
+    from django.utils import timezone
 
     demo = AppUser.objects.filter(email="demo@ledgersg.sg").first()
     org = UserOrganisation.objects.filter(user=demo).first().org

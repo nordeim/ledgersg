@@ -63,7 +63,11 @@ def fix_uuid_import(text: str) -> str:
         text = text.replace("from typing import TYPE_CHECKING\n", "")
     if "UUID" in text and "from uuid import UUID" not in text:
         # insert after the last stdlib import line in the header block
-        m = re.search(r"((?:^from datetime import .*\n|^from decimal import .*\n|^from pathlib import .*\n|^from typing import .*\n)+)", text)
+        m = re.search(
+            r"((?:^from datetime import .*\n|^from decimal import .*\n"
+            r"|^from pathlib import .*\n|^from typing import .*\n)+)",
+            text,
+        )
         if m:
             text = text[: m.end()] + "from uuid import UUID\n" + text[m.end():]
         else:

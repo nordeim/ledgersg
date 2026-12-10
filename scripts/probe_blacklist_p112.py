@@ -1,19 +1,23 @@
 """P112 probe: which except site answers a blacklisted token?"""
-import django
 import os
+
+import django
+
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings.testing')
 django.setup()
 
 from django.test.utils import setup_test_environment
+
 setup_test_environment()
 from django.test.runner import DiscoverRunner
+
 r = DiscoverRunner(verbosity=0, interactive=False)
 old = r.setup_databases()
 
-from rest_framework_simplejwt.tokens import RefreshToken
 from apps.core.models import AppUser
 from apps.core.services.auth_service import refresh_access_token
 from common.exceptions import ValidationError
+from rest_framework_simplejwt.tokens import RefreshToken
 
 u = AppUser.objects.create(email='probe@example.com', password='x', is_active=True)
 refresh = RefreshToken.for_user(u)

@@ -119,8 +119,6 @@ def main() -> int:
 
     logging.disable(logging.CRITICAL)
 
-    from django.db.models import Sum  # noqa: E402
-
     from apps.core.models import (  # noqa: E402
         AppUser,
         BankTransaction,
@@ -129,6 +127,7 @@ def main() -> int:
         Payment,
         UserOrganisation,
     )
+    from django.db.models import Sum  # noqa: E402
 
     problems = []
 

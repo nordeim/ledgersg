@@ -224,6 +224,36 @@ describe("StepUpPrompt's webauthn mode (P139/H-02, the third leg)", () => {
     expect(await screen.findByText(/challenge has expired/i)).toBeInTheDocument();
   });
 
+  it("P178/F-7: the sid-less refusal's re-login remedy renders inline", async () => {
+    // the typed 400 step_up_sid_missing (the F-7 closure: the passkey
+    // step-up finish mirrors the TOTP arm — a sid-less token is
+    // refused, never a 200 with a window the gate cannot honor). The
+    // prompt's inline step-up-error surface carries the backend's own
+    // message (the refusalMessage seam — the re-login remedy is the
+    // copy the operator needs)
+    const user = userEvent.setup();
+    postMock.mockRejectedValueOnce(
+      new (class extends Error {
+        code = "step_up_sid_missing";
+      })(
+        "This session's token carries no sid claim — re-login to mint the session lineage, then step up (the step-up window is bound to the session, never the user)."
+      )
+    );
+    render(
+      <StepUpPrompt
+        scope="payments"
+        factor="webauthn"
+        onVerified={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByTestId("step-up-passkey-verify"));
+
+    expect(await screen.findByText(/re-login to mint the session lineage/i)).toBeInTheDocument();
+    expect(screen.getByTestId("step-up-error")).toBeInTheDocument();
+  });
+
   it("the totp default is unchanged (the P137 surface holds)", () => {
     render(<StepUpPrompt scope="exports" onVerified={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByTestId("step-up-code")).toBeInTheDocument();

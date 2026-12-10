@@ -149,11 +149,11 @@ def _expired_challenge(user: AppUser) -> None:
 class TestSchemaRung:
     def test_the_changelog_names_v133(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "v1.2.46 (2026-12-11)" in text, (
+        assert "v1.2.47 (2026-12-11)" in text, (
             "the newest changelog row must be v1.2.35 (the P142 in-step)"
         )
-        # P158 in-step: v1.2.42 -> v1.2.46 (the attributable-RC catalogue rung, L-07).
-        assert "Version:    1.2.46" in text, "the header version is stale"
+        # P158 in-step: v1.2.42 -> v1.2.47 (the attributable-RC catalogue rung, L-07).
+        assert "Version:    1.2.47" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -572,7 +572,14 @@ class TestTheStepUpFactor:
         pre-P175 shape refreshed ``mfa_step_up_at`` while LEAVING the
         old ``mfa_step_up_sid`` intact — the old lineage's callers got
         a fresh window by construction (TTL-extension semantics for a
-        stamp the sid-less finish never proved ownership of)."""
+        stamp the sid-less finish never proved ownership of).
+
+        P178 (F-7, the registered polish row): the sid-less finish is
+        now refused TYPED (``step_up_sid_missing`` — the TOTP arm's
+        own contract) BEFORE the challenge consumption, so the
+        lineage-extension invariant below holds by refusal, stronger
+        than by clearing. The re-login is the remedy the refusal
+        names."""
         from apps.core.services import mfa_service
         from common.exceptions import MfaStepUpRequired
 
@@ -606,10 +613,35 @@ class TestTheStepUpFactor:
         from rest_framework.test import APIClient
 
         finish = APIClient().post(ASSERTION_FINISH, assertion2, format="json")
-        assert finish.status_code == status.HTTP_200_OK, finish.data
+        # P178: the typed refusal (the TOTP arm's own shape) — the
+        # sid-less finish never opens a window at all
+        assert finish.status_code == status.HTTP_400_BAD_REQUEST, finish.data
+        assert (
+            finish.data["error"]["code"] == "step_up_sid_missing"
+        ), finish.data
 
-        # the sid-A caller's window was NOT extended: the gate refuses
-        # (the sid-less stamp is nobody's lineage, never A's)
+        # the sid-A caller's window was NOT extended — the refusal is
+        # the strongest proof: the sid-less attempt wrote NOTHING
+        # (the user-level pair is byte-identical to the aged state —
+        # neither a TTL-extension nor the pre-P175 clearing write)
+        pair = (
+            AppUser.objects.filter(pk=test_user.pk)
+            .values_list("mfa_step_up_at", "mfa_step_up_sid")
+            .first()
+        )
+        assert pair[0] is not None and pair[1] == sid, (
+            "the refused attempt leaves the sid-A lineage's own state "
+            f"untouched: {pair}"
+        )
+        # the sid-A caller's OWN window is still theirs (the aged
+        # stamp is within the TTL; the refusal changed nothing)
+        mfa_service.require_step_up(test_user.id, scope="exports", sid=sid)
+
+        # the TTL owns the expiry, never the sid-less attempt: past
+        # the boundary the sid-A caller is refused
+        AppUser.objects.filter(pk=test_user.pk).update(
+            mfa_step_up_at=dj_tz.now() - timedelta(seconds=400)
+        )
         with pytest.raises(MfaStepUpRequired):
             mfa_service.require_step_up(test_user.id, scope="exports", sid=sid)
 

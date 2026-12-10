@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.94.0 (the P177 sprint — NO API surface change: the reminder-recipient RLS repair [the P176 filing-due reminder flow was dead-on-arrival under the app-role deployment — the recipient query ran outside the tenant window; both RLS-bound reads now ride the same window, the reminders DELIVER in the contained stack], the enrolment-prompt five-surface web batch [the typed 403 mfa_enrolment_required refusal renders its persistent panel on the five step-up-gated web surfaces — the refusal envelope itself is UNCHANGED], and schema rung v1.2.46 FUNCTION-ONLY [core.list_organisation_ids' p_active_only defaults FALSE — the all-orgs statutory semantics, the safe failure direction]. P176: a REAL request-contract change on ONE endpoint — `POST /gst/returns/{id}/file/` now REQUIRES `filing_reference` (the myTax acknowledgement: a missing/blank value is a 400 naming the field; the e2e/canonical payloads already carried one, and the web dialog collects it as a required input). Everything else is additive or behavior-internal: the filing-due reminder flow (a Celery task + a beat row — NO new endpoint; the reminders email the filing-capable members at D-14/D-3/first-overdue milestones), the compose beat auto-seed (deployment-surface only), and the banking web retry mechanics (client-side only). P175 addendum: the filing twin's WEB-side completion — the mfa_step_up_required 403 on `POST /gst/returns/{id}/file/` now survives the client's verified retry with the FULL payload (filing_reference included — the statutory evidence is no longer dropped); and the seeded beat sweeps now cover DEACTIVATED organisations too (the all-orgs scope restored — no API change). P174 addendum: the same repair's banking twin — `POST /payments/receive/` and `POST /payments/make/` with allocations now honor the P149 window too: an MFA-enabled caller verifies via the step-up endpoint (sid-bound) and the create-with-allocations succeeds; the typed 403 refusal shape is unchanged. P173 addendum: a behavior REPAIR with no surface change — the `gst_payment` step-up seam now honors the P149 sid-lineage window, see the P149 addendum)
+> **Version**: 3.95.0 (the P178 sprint — a REAL behavior change on ONE endpoint: the WebAuthn step-up finish's sid-less arm moves 200 → the typed 400 `step_up_sid_missing` refusal [the TOTP arm's own contract — a sid-less token cannot open a step-up window; the re-login is the remedy; see the P178 addendum]. P177: NO API surface change the reminder-recipient RLS repair [the P176 filing-due reminder flow was dead-on-arrival under the app-role deployment — the recipient query ran outside the tenant window; both RLS-bound reads now ride the same window, the reminders DELIVER in the contained stack], the enrolment-prompt five-surface web batch [the typed 403 mfa_enrolment_required refusal renders its persistent panel on the five step-up-gated web surfaces — the refusal envelope itself is UNCHANGED], and schema rung v1.2.46 FUNCTION-ONLY [core.list_organisation_ids' p_active_only defaults FALSE — the all-orgs statutory semantics, the safe failure direction]. P176: a REAL request-contract change on ONE endpoint — `POST /gst/returns/{id}/file/` now REQUIRES `filing_reference` (the myTax acknowledgement: a missing/blank value is a 400 naming the field; the e2e/canonical payloads already carried one, and the web dialog collects it as a required input). Everything else is additive or behavior-internal: the filing-due reminder flow (a Celery task + a beat row — NO new endpoint; the reminders email the filing-capable members at D-14/D-3/first-overdue milestones), the compose beat auto-seed (deployment-surface only), and the banking web retry mechanics (client-side only). P175 addendum: the filing twin's WEB-side completion — the mfa_step_up_required 403 on `POST /gst/returns/{id}/file/` now survives the client's verified retry with the FULL payload (filing_reference included — the statutory evidence is no longer dropped); and the seeded beat sweeps now cover DEACTIVATED organisations too (the all-orgs scope restored — no API change). P174 addendum: the same repair's banking twin — `POST /payments/receive/` and `POST /payments/make/` with allocations now honor the P149 window too: an MFA-enabled caller verifies via the step-up endpoint (sid-bound) and the create-with-allocations succeeds; the typed 403 refusal shape is unchanged. P173 addendum: a behavior REPAIR with no surface change — the `gst_payment` step-up seam now honors the P149 sid-lineage window, see the P149 addendum)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4421,6 +4421,50 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 #        return: {…apportionment: {…, reg35_test_satisfied: true,
 #                exempt_incidental_supplies: "5000.00", provisional: true, …}…}}
 ```
+
+## P178 Addendum — the WebAuthn step-up sid gate (the F-7 closure) + the lint-scripts gate repair + the z-sandbox count parity + the Box 13 statutory CHECK rung
+
+**One endpoint's behavior changed this sprint** — a refusal where a
+dead window used to be granted:
+
+- **`POST /api/v1/auth/webauthn/assertion/finish/` (the step_up
+  kind): a caller whose access token carries NO `sid` claim is now
+  refused with the typed 400 `step_up_sid_missing`** — the TOTP
+  step-up arm's own contract, carried to the passkey arm. The
+  pre-P178 shape let the sid-less finish complete and answer 200
+  with `{"step_up_expires_at": "..."}` — a window the gate could
+  never honor (`require_step_up` binds the window to the session
+  lineage: the stamp's sid must equal the caller's sid; a sid-less
+  finish wrote `mfa_step_up_sid = NULL`, so every later gated
+  operation re-refused). The operator saw success, retried the
+  sensitive operation, and hit the SAME 403 with no exit but
+  guessing. The refusal fires BEFORE the challenge is consumed (the
+  ceremony survives the re-login) and its message carries the
+  remedy: re-login to mint the session lineage, then step up. The
+  `login` and `passwordless` assertion kinds are UNAFFECTED (they
+  mint their own session; the sid parameter is the step-up arm's
+  own seam). The CLI recipe: on the typed
+  `step_up_sid_missing`, re-login (the fresh token carries the sid)
+  and re-run the step-up begin → finish pair.
+
+- **Schema rung v1.2.47 (CONSTRAINT-ONLY):** `gst.return` gains
+  `chk_box13_nonnegative CHECK (status NOT IN ('FILED','AMENDED')
+  OR box13_total_revenue >= 0)` — the statutory FILED/AMENDED
+  record's Box 13 non-negativity, the belt-and-braces pin of the
+  P146 filing gate (IRAS accepts no negative Box 13; a negative
+  computed position stays legal on DRAFT/COMPUTED/REVIEWED rows —
+  the filing boundary refuses it with the typed
+  `negative_box_value` refusal, unchanged). No API surface; a
+  v1.2.46 host re-runs the DO-block (DEPLOYMENT §13).
+
+- **The repo's own gate honesty (no API surface):** the Makefile's
+  third ruff gate (`make lint-scripts`) is green and pinned (the
+  standing-RED 49-violation state the P176/P177 "ruff 0 all three
+  gates" claims never saw — the sessions' third gate was the
+  repo-root default profile, which excludes E501); and the z-sandbox
+  mirror's expected suite totals now track
+  `scripts/status_manifest.json` (the count-parity gate) instead of
+  drifting three sprints behind.
 
 ## P177 Addendum — the reminder-recipient RLS repair + the enrolment-panel surfaces (NO API surface change)
 

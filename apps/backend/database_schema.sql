@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.46                                                      ║
+-- ║   Version:    1.2.47                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -7371,9 +7371,58 @@ COMMENT ON FUNCTION core.list_overdue_breach_org_ids IS
 
 GRANT EXECUTE ON FUNCTION core.list_overdue_breach_org_ids() TO ledgersg_app;
 
+-- ─────────────────────────────────────────────────────────────────────────────
+-- P178. The Box 13 statutory CHECK rung (v1.2.47, CONSTRAINT-ONLY —
+-- the census UNCHANGED at 39/129/34; audit 1's M-08 residual leg).
+-- The FILED/AMENDED record is the statutory record of what was
+-- transcribed to myTax; IRAS accepts no negative value in Box 13.
+-- The P146 service gates (the negative-override entry refusal + the
+-- filing-boundary refusal) are the first guard; this CHECK is the
+-- belt-and-braces pin — a future service regression, a migrations
+-- drift, or a manual psql session cannot persist a negative Box 13
+-- onto the statutory record. DRAFT/COMPUTED/REVIEWED rows may
+-- legitimately carry a negative COMPUTED box13 (the credit-note-heavy
+-- period's honest position) that the filing boundary then refuses —
+-- the rung must not break the compute path (the P146 doctrine: the
+-- refusal IS the disclosure, at the statutory boundary only).
+-- Idempotence: PostgreSQL has no ADD CONSTRAINT IF NOT EXISTS — the
+-- duplicate_object handler is the idempotence (the P104 DO-block
+-- precedent). Apply as the schema-loading SUPERUSER (the §13 role
+-- rule).
+-- ─────────────────────────────────────────────────────────────────────────────
+DO $$
+BEGIN
+    ALTER TABLE gst.return
+        ADD CONSTRAINT chk_box13_nonnegative CHECK (
+            status NOT IN ('FILED', 'AMENDED')
+            OR box13_total_revenue >= 0
+        );
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.47 (2026-12-11) — the P178 Box 13 statutory CHECK rung
+-- (CONSTRAINT-ONLY, the census UNCHANGED at 39/129/34): audit 1's
+-- M-08 residual leg — the FILED/AMENDED record's Box 13
+-- non-negativity pinned at the schema layer. The P146 service gates
+-- (the negative-override entry refusal + the filing-boundary
+-- refusal) already refuse the negative position at the statutory
+-- boundary; the CHECK is the belt-and-braces pin the derived-total
+-- CHECK family (chk_box4_total / chk_box8_net / chk_box18_net /
+-- chk_box20_total) already embodies: the schema enforces what the
+-- service guarantees, so a future regression cannot file a negative
+-- Box 13 (IRAS accepts no negative value in Box 13 — the myTax form
+-- rejects it). DRAFT/COMPUTED/REVIEWED rows keep the honest negative
+-- computed position the filing boundary refuses (the compute path is
+-- untouched). The live application: a v1.2.46 host re-runs the
+-- DO-block (idempotent, the duplicate_object handler — the P104
+-- precedent; apply as the SUPERUSER — the §13 role rule); both live
+-- DBs probed first: ZERO negative box13 rows. The gates:
+-- tests/security/test_box13_statutory_check_p178.py.
 
 -- v1.2.46 (2026-12-11) — the P177 lister-default footgun rung
 -- (FUNCTION-ONLY, the census UNCHANGED at 39/129/34): the F-4

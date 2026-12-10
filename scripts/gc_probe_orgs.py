@@ -62,14 +62,13 @@ import django  # noqa: E402
 django.setup()
 logging.disable(logging.CRITICAL)
 
-from django.db import transaction  # noqa: E402
-
 from apps.core.models import (  # noqa: E402
     AppUser,
     InvoiceDocument,
     JournalEntry,
     UserOrganisation,
 )
+from django.db import transaction  # noqa: E402
 
 PROBE_EMAIL_SUFFIX = "@ledgersg.example.sg"
 

@@ -298,8 +298,8 @@ class TestSchemaP109:
         # rung — audit 1's F-05 executable half).
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
-        # P158 in-step: v1.2.42 -> v1.2.46 (the attributable-RC catalogue rung, L-07).
-        assert header and header.group(1) == "1.2.46", (
+        # P158 in-step: v1.2.42 -> v1.2.47 (the attributable-RC catalogue rung, L-07).
+        assert header and header.group(1) == "1.2.47", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
 

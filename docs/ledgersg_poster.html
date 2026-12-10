@@ -16,9 +16,16 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230A0A0C'/%3E%3Cpath d='M20 14v36h26' fill='none' stroke='%2300E585' stroke-width='7'/%3E%3Ccircle cx='46' cy='20' r='5' fill='%23E8A33D'/%3E%3C/svg%3E">
 <!--
   LedgerSG canonical promotional poster — single file, zero external requests.
-  Figures: scripts/status_manifest.json (P177, generated 2026-12-11):
-  backend 3000 · web 1118 · e2e 86 (15 always + 71 gated) · badge 4204.
-  Schema v1.2.46 · census 39 domain objects / 129 RLS policies / 34 audit-covered tables.
+  Figures: scripts/status_manifest.json (P178, generated 2026-12-11):
+  backend 3022 · web 1119 · e2e 86 (15 always + 71 gated) · badge 4227.
+  Schema v1.2.47 · census 39 domain objects / 129 RLS policies / 34 audit-covered tables.
+  P178 (the gate-honesty + the M-08 CHECK + the F-7 sid gate): the
+  Makefile's third ruff gate is green and PINNED (the standing-RED
+  state the "ruff 0 all three gates" claims never saw); the z-sandbox
+  mirror's expected totals track the manifest (the count-parity
+  gate); the FILED record's Box 13 non-negativity is a schema CHECK
+  (v1.2.47, belt-and-braces over the P146 filing gate); the sid-less
+  passkey step-up finish answers the TOTP arm's typed refusal.
   P177 (the reminder RLS repair + the enrolment panel + the lister
   rung): the filing-due reminders now DELIVER in the contained
   deployment (the recipient query rides the tenant window); the
@@ -301,7 +308,7 @@ footer{padding:18px 0}}
           <button class="copy-btn" id="copy-btn" type="button">Copy</button>
         </div>
         <span class="status" id="copy-status" role="status" aria-live="polite"></span>
-        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P177 · schema v1.2.46 · manifest 2026-12-11</p>
+        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P178 · schema v1.2.47 · manifest 2026-12-11</p>
       </div>
       <div class="ledger reveal">
         <div class="ledger-head"><span><span class="dot" aria-hidden="true"></span>LIVE LEDGER · DEMO BOOK</span><span>NUMERIC(19,4)</span></div>
@@ -339,7 +346,7 @@ footer{padding:18px 0}}
     <p class="sub">Every figure below is re-executed by the repo's own gates. A count drift without a manifest bump fails the suite — the corpus-truth doctrine.</p>
     <div class="stats">
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">
-        <b class="num" data-n="4204" data-final="4,204" aria-hidden="true">4,204</b><span class="sr-only">4,204</span>
+        <b class="num" data-n="4227" data-final="4,227" aria-hidden="true">4,227</b><span class="sr-only">4,227</span>
         <small>Tests passing · zero skips</small>
       </a>
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/apps/backend/database_schema.sql" target="_blank" rel="noopener noreferrer">
@@ -350,12 +357,12 @@ footer{padding:18px 0}}
         <b class="num" data-n="39" data-final="39" aria-hidden="true">39</b><span class="sr-only">39</span>
         <small>Domain objects · 7 PostgreSQL schemas</small>
       </a>
-      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-11_P176.md" target="_blank" rel="noopener noreferrer">
+      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-11_P178.md" target="_blank" rel="noopener noreferrer">
         <b class="num">160+</b>
-        <small>RED→GREEN sprints · latest P176</small>
+        <small>RED→GREEN sprints · latest P178</small>
       </a>
     </div>
-    <p class="stat-note">2,931 backend (pytest) · 1,075 web (Vitest) · 86 end-to-end (Playwright: 15 always + 71 backend-gated) — pinned by <a href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">scripts/status_manifest.json</a>.</p>
+    <p class="stat-note">3,022 backend (pytest) · 1,119 web (Vitest) · 86 end-to-end (Playwright: 15 always + 71 backend-gated) — pinned by <a href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">scripts/status_manifest.json</a>.</p>
   </div>
 </section>
 
@@ -569,7 +576,7 @@ footer{padding:18px 0}}
         <li>API/CLI guide truth passes, re-validated against the live stack.</li>
       </ul>
     </div>
-    <p class="register-line">The live register is the latest <a href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-11_P176.md" target="_blank" rel="noopener noreferrer">remediation plan (P176)</a> + the <a href="https://github.com/nordeim/ledgersg/blob/main/docs/CLAIMS_REGISTRY.md" target="_blank" rel="noopener noreferrer">claims registry</a> — not this poster. Pick a seam, open a RED test.</p>
+    <p class="register-line">The live register is the latest <a href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-11_P178.md" target="_blank" rel="noopener noreferrer">remediation plan (P178)</a> + the <a href="https://github.com/nordeim/ledgersg/blob/main/docs/CLAIMS_REGISTRY.md" target="_blank" rel="noopener noreferrer">claims registry</a> — not this poster. Pick a seam, open a RED test.</p>
   </div>
 </section>
 
@@ -605,7 +612,7 @@ footer{padding:18px 0}}
       </ul>
     </div>
     <p class="foot-brand">LEDGERSG · SINGAPORE-BUILT · AGPL-3.0 · <span class="g">SQL-FIRST · RLS-ENFORCED · ILLUMINATED CARBON</span></p>
-    <p class="foot-prov">Figures: scripts/status_manifest.json · P177 · generated 2026-12-11 · schema v1.2.46 · census 39 objects / 129 policies / 34 audit-covered tables.<br>Single file · zero external requests · works offline · WCAG 2.2 AA targets · print-friendly.</p>
+    <p class="foot-prov">Figures: scripts/status_manifest.json · P178 · generated 2026-12-11 · schema v1.2.47 · census 39 objects / 129 policies / 34 audit-covered tables.<br>Single file · zero external requests · works offline · WCAG 2.2 AA targets · print-friendly.</p>
   </div>
 </footer>
 

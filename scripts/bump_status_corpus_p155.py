@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ruff: noqa: E501 — this file's business is long lines: the wrap pairs carry the exact corpus replace-pair strings as data (the P59 convention, the P178 header)
 """P155 corpus-truth bump: the manifest + every CURRENT-status surface.
 
 The measured P155 suite counts: backend 2734 (2703 + 15 the turnover

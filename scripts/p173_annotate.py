@@ -15,6 +15,7 @@ Usage:
 from __future__ import annotations
 
 import ast
+import contextlib
 import subprocess
 import sys
 from pathlib import Path
@@ -94,10 +95,8 @@ def flagged_defs(path: Path) -> set[int]:
     lines: set[int] = set()
     for row in out.splitlines():
         if "no-untyped-def" in row and path.name in row:
-            try:
+            with contextlib.suppress(IndexError, ValueError):
                 lines.add(int(row.split(":")[1]))
-            except (IndexError, ValueError):
-                pass
     return lines
 
 

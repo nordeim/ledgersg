@@ -72,7 +72,7 @@ against named containers needs no vars.
 
 The `db` service (postgres:17-trixie — the same generation the
 Debian 13 sandbox runs) loads the initdb chain on its **empty-volume
-first boot**: `01-schema.sql` (the full v1.2.46 schema into `ledgersg_dev`) →
+first boot**: `01-schema.sql` (the full v1.2.47 schema into `ledgersg_dev`) →
 `02-test-db.sh` (the same schema into `test_ledgersg_dev` — the
 both-databases doctrine) → `03-app-role.sh` (the `ledgersg_app` role's
 password) → `04-demo-substrate.sh` (the both-DBs object-count
@@ -113,7 +113,7 @@ docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
 
 ## Running the suites inside the mirror
 
-### Backend (expect 2940 passed — post-P172, +9 the audit-residual rows)
+### Backend (expect 3022 passed — the manifest's own count, see below)
 
 The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
 in this stack — the container exports `DB_NAME=ledgersg_dev`,
@@ -174,7 +174,7 @@ Why each piece:
   junk: `.venv`, `backup.docker`, …) fails it. The script moves such
   dirs to a sibling backup dir for the backend run and restores them.
 
-### Web unit (expect 1075 passed, 138 files)
+### Web unit (expect 1119 passed, 138 files)
 
 ```bash
 docker exec z_sandbox_web sh -c 'ln -sfn /repo/docs /docs'
@@ -324,7 +324,7 @@ on the non-org-scoped auth routes, where the tenant org GUC is unset:
    local GUC pin before the save.
 
 Both fixes are behaviour-identical under the superuser posture (the
-backend suite: 2931 passed unchanged) and are pinned end-to-end by
+backend suite: 3022 passed unchanged under the current manifest counts) and are pinned end-to-end by
 the mirror's own e2e journeys (`email-invitations.spec.ts`,
 `members.spec.ts`). **Any future non-org-scoped auth-surface code
 that joins or writes org-scoped tables must pin the org GUC first** —
@@ -341,10 +341,18 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals (2026-12-10 mirror run): backend **2931
-passed** · web **1075 passed (138 files)** · e2e **86 passed** — run
-suites **sequentially**, never overlapping a substrate-probing suite
-(the sandbox skill §0.9 race doctrine applies unchanged).
+Expected suite totals: backend **3022 passed** · web **1119
+passed (138 files)** · e2e **86 passed** — the counts track
+`scripts/status_manifest.json` (the corpus-truth manifest; the
+P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
+pins this row and the runner's expect-lines to the manifest — the
+mirror runs the SAME suites from the SAME tree, so the manifest IS
+the honest expectation; the re-pin is never hand-typed). The last
+LIVE mirror run (2026-12-10, Docker 29.7.2) predates the P176→P178
+suite growth — the provenance row above is the historical record of
+that run; a fresh Docker host re-validates live. Run suites
+**sequentially**, never overlapping a substrate-probing suite (the
+sandbox skill §0.9 race doctrine applies unchanged).
 
 ## Publishing the ports (a CI host)
 
