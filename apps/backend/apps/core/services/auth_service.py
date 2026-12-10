@@ -11,6 +11,7 @@ import logging
 import math
 import secrets
 from datetime import timedelta
+from typing import Any, cast
 from uuid import UUID, uuid4
 
 from django.contrib.auth import authenticate
@@ -18,16 +19,17 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import EmailMessage
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, QuerySet
 from django.template.loader import render_to_string
 from django.utils import timezone
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.tokens import RefreshToken, Token
 
 from apps.core.models import (
     AppUser,
     EmailVerificationToken,
     Organisation,
     PasswordResetToken,
+    UserOrganisation,
 )
 from common.exceptions import ResourceNotFound, ValidationError
 
@@ -99,7 +101,7 @@ def register_user(email: str, password: str, full_name: str, phone: str = "") ->
 
 def login_user(
     email: str, password: str, totp_code: str | None = None
-) -> tuple[AppUser, dict]:
+) -> tuple[AppUser, dict[str, Any]]:
     """
     Authenticate user and generate JWT tokens.
 
@@ -256,7 +258,7 @@ def login_user(
     return user, tokens
 
 
-def generate_tokens(user: AppUser) -> dict:
+def generate_tokens(user: AppUser) -> dict[str, Any]:
     """
     Generate JWT tokens for user.
 
@@ -296,7 +298,7 @@ def generate_tokens(user: AppUser) -> dict:
     }
 
 
-def refresh_access_token(refresh_token: str) -> dict:
+def refresh_access_token(refresh_token: str) -> dict[str, Any]:
     """
     Refresh access token using refresh token — WITH ROTATION (H-05).
 
@@ -326,7 +328,9 @@ def refresh_access_token(refresh_token: str) -> dict:
     from rest_framework_simplejwt.exceptions import TokenError
 
     try:
-        refresh = RefreshToken(refresh_token)
+        # simplejwt's own annotation gap: the runtime decode() takes the
+        # encoded str, but __init__ is annotated Optional[Token] (P165).
+        refresh = RefreshToken(cast("Token", refresh_token))
     except TokenError as e:
         # P112: the typed base distinguishes the two platform messages —
         # a BLACKLISTED token (SimpleJWT's check_blacklist fires inside
@@ -542,7 +546,9 @@ def change_password(user: AppUser, old_password: str, new_password: str) -> None
     _blacklist_all_user_tokens(user)
 
 
-def get_user_organisations(user: AppUser):
+def get_user_organisations(
+    user: AppUser,
+) -> QuerySet[UserOrganisation]:
     """
     Get organisations the user belongs to.
 
@@ -582,7 +588,8 @@ def logout_user(refresh_token: str) -> None:
     from rest_framework_simplejwt.exceptions import TokenError
 
     try:
-        token = RefreshToken(refresh_token)
+        # same simplejwt annotation gap (P165) — the runtime takes the str.
+        token = RefreshToken(cast("Token", refresh_token))
         token.blacklist()
     except TokenError as e:
         # Token may already be blacklisted or invalid — that is acceptable
@@ -935,7 +942,7 @@ def confirm_email_verification(token: str) -> AppUser:
 
 def unlock_member_account(
     org_id: UUID | str, membership_id: UUID | str, actor_user: AppUser
-) -> dict:
+) -> dict[str, Any]:
     """P104/A — the admin unlock console's service seam.
 
     The P101 lockout's operator recourse: clears the target member's
@@ -988,7 +995,9 @@ def unlock_member_account(
 # ═══════════════════════════════════════════════════════════════════════════
 
 
-def list_sessions(user, current_jti: str | None = None) -> list[dict]:
+def list_sessions(
+    user: AppUser, current_jti: str | None = None
+) -> list[dict[str, Any]]:
     """The user's OWN active sessions (the outstanding refresh tokens).
 
     Only the not-yet-blacklisted rows list (an active session is one
@@ -1022,7 +1031,9 @@ def list_sessions(user, current_jti: str | None = None) -> list[dict]:
     return sessions
 
 
-def revoke_session(user, jti: str, current_jti: str | None = None) -> dict:
+def revoke_session(
+    user: AppUser, jti: str, current_jti: str | None = None
+) -> dict[str, Any]:
     """Blacklist exactly ONE of the user's outstanding refresh tokens.
 
     The revoke is user-scoped by construction (``filter(user=user,

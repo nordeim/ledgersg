@@ -83,7 +83,7 @@ def register_view(request: Request) -> Response:
         )
 
 
-def _emit_auth_audit(user, action: str, request: Request) -> None:
+def _emit_auth_audit(user: AppUser, action: str, request: Request) -> None:
     """P11/M-8: emit the curated LOGIN/LOGOUT audit row.
 
     LOGIN/LOGOUT have been in the event_log CHECK vocabulary since the
@@ -234,7 +234,12 @@ def logout_view(request: Request) -> Response:
         auth_service.logout_user(refresh_token)
 
     # P11/M-8: the logout event lands in the immutable audit trail.
-    _emit_auth_audit(request.user, "LOGOUT", request)
+    # (P165: the DRF user union narrowed per the _mfa_caller doctrine —
+    # IsAuthenticated guarantees a real AppUser past the gate.)
+    caller = request.user
+    if not isinstance(caller, AppUser):
+        raise ValidationError("Authentication required.", code="not_authenticated")
+    _emit_auth_audit(caller, "LOGOUT", request)
 
     response = Response({"message": "Logged out successfully"})
     delete_session_cookies(response)
@@ -268,7 +273,7 @@ def me_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-@ratelimit(key="user_or_ip", rate="config.ratelimits.change_password_user", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="user_or_ip", rate="config.ratelimits.change_password_user", block=True)
 def change_password_view(request: Request) -> Response:
     """
     Change user password.
@@ -283,9 +288,15 @@ def change_password_view(request: Request) -> Response:
     serializer = ChangePasswordSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
+    # P165: the DRF user union narrowed per the _mfa_caller doctrine
+    # (IsAuthenticated guarantees a real AppUser past the gate).
+    caller = request.user
+    if not isinstance(caller, AppUser):
+        raise ValidationError("Authentication required.", code="not_authenticated")
+
     try:
         auth_service.change_password(
-            user=request.user,
+            user=caller,
             old_password=serializer.validated_data["old_password"],
             new_password=serializer.validated_data["new_password"],
         )
@@ -311,7 +322,10 @@ def my_organisations_view(request: Request) -> Response:
 
     GET /api/v1/auth/organisations/
     """
-    memberships = auth_service.get_user_organisations(request.user)
+    caller = request.user
+    if not isinstance(caller, AppUser):
+        raise ValidationError("Authentication required.", code="not_authenticated")
+    memberships = auth_service.get_user_organisations(caller)
 
     data = []
     for membership in memberships:
@@ -382,10 +396,16 @@ def set_default_org_view(request: Request) -> Response:
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    # P165: the DRF user union narrowed per the _mfa_caller doctrine
+    # (IsAuthenticated guarantees a real AppUser past the gate).
+    caller = request.user
+    if not isinstance(caller, AppUser):
+        raise ValidationError("Authentication required.", code="not_authenticated")
+
     # Verify user belongs to this org
     try:
         user_org = UserOrganisation.objects.get(
-            user=request.user, org_id=org_id, accepted_at__isnull=False
+            user=caller, org_id=org_id, accepted_at__isnull=False
         )
     except UserOrganisation.DoesNotExist:
         return Response(
@@ -399,7 +419,7 @@ def set_default_org_view(request: Request) -> Response:
         )
 
     # Clear existing default
-    UserOrganisation.objects.filter(user=request.user, is_default=True).update(is_default=False)
+    UserOrganisation.objects.filter(user=caller, is_default=True).update(is_default=False)
 
     # Set new default
     user_org.is_default = True
@@ -570,13 +590,17 @@ def _cookie_jti(request: Request) -> str | None:
     current-session marker is display-only, and a failed verification
     is not an error for this read.
     """
-    from rest_framework_simplejwt.tokens import RefreshToken
+    from rest_framework_simplejwt.tokens import RefreshToken, Token
 
     raw = get_refresh_cookie(request)
     if not raw:
         return None
     try:
-        return RefreshToken(raw)["jti"]
+        # simplejwt's own annotation gap (P165): the runtime decode()
+        # takes the encoded str; __init__ is annotated Optional[Token];
+        # __getitem__ is Any-typed, so the claim read gets a typed local.
+        jti = str(RefreshToken(cast("Token", raw))["jti"])
+        return jti
     except Exception:  # noqa: BLE001 — the marker is best-effort by design
         return None
 
@@ -593,7 +617,10 @@ def sessions_list_view(request: Request) -> Response:
     not-yet-blacklisted rows, with ``is_current`` marking the row
     whose jti equals the caller's live refresh cookie.
     """
-    sessions = auth_service.list_sessions(request.user, current_jti=_cookie_jti(request))
+    caller = request.user
+    if not isinstance(caller, AppUser):
+        raise ValidationError("Authentication required.", code="not_authenticated")
+    sessions = auth_service.list_sessions(caller, current_jti=_cookie_jti(request))
     return Response({"results": sessions, "count": len(sessions)})
 
 
@@ -610,7 +637,10 @@ def session_revoke_view(request: Request, jti: str) -> Response:
     ``current_session_refused`` (400 — the jti IS the caller's live
     refresh cookie; the logout endpoint owns that flow).
     """
-    auth_service.revoke_session(request.user, jti, current_jti=_cookie_jti(request))
+    caller = request.user
+    if not isinstance(caller, AppUser):
+        raise ValidationError("Authentication required.", code="not_authenticated")
+    auth_service.revoke_session(caller, jti, current_jti=_cookie_jti(request))
     return Response({"message": "Session signed out", "jti": jti})
 
 
@@ -633,8 +663,8 @@ def _mfa_caller(request: Request) -> AppUser:
 
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
-@ratelimit(key="ip", rate="config.ratelimits.mfa_enroll_ip", method="POST", block=True)  # type: ignore[untyped-decorator]
-@ratelimit(key="user_or_ip", rate="config.ratelimits.mfa_enroll_user", method="POST", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="ip", rate="config.ratelimits.mfa_enroll_ip", method="POST", block=True)
+@ratelimit(key="user_or_ip", rate="config.ratelimits.mfa_enroll_user", method="POST", block=True)
 def mfa_view(request: Request) -> Response:
     """The caller's MFA status (GET) or a fresh enrollment (POST).
 
@@ -670,7 +700,7 @@ def mfa_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-@ratelimit(key="user_or_ip", rate="config.ratelimits.mfa_confirm_user", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="user_or_ip", rate="config.ratelimits.mfa_confirm_user", block=True)
 def mfa_confirm_view(request: Request) -> Response:
     """Activate the pending enrollment with a current authenticator code.
 
@@ -702,7 +732,7 @@ def mfa_confirm_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-@ratelimit(key="user_or_ip", rate="config.ratelimits.mfa_deactivate_user", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="user_or_ip", rate="config.ratelimits.mfa_deactivate_user", block=True)
 def mfa_deactivate_view(request: Request) -> Response:
     """Turn MFA off — the password re-auth required.
 
@@ -734,7 +764,7 @@ def mfa_deactivate_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-@ratelimit(key="user_or_ip", rate="config.ratelimits.mfa_stepup_user", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="user_or_ip", rate="config.ratelimits.mfa_stepup_user", block=True)
 def mfa_step_up_view(request: Request) -> Response:  # the login_view sibling's own accepted class
     """Open the per-operation re-verification window (P137/H-02 — the
     second leg).
@@ -800,8 +830,8 @@ def webauthn_list_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-@ratelimit(key="ip", rate="config.ratelimits.webauthn_register_ip", block=True)  # type: ignore[untyped-decorator]
-@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_register_user", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="ip", rate="config.ratelimits.webauthn_register_ip", block=True)
+@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_register_user", block=True)
 def webauthn_register_begin_view(request: Request) -> Response:
     """Start a passkey enrollment: the options JSON for
     ``navigator.credentials.create`` (the RP id + the fresh sealed
@@ -829,8 +859,8 @@ def webauthn_register_begin_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-@ratelimit(key="ip", rate="config.ratelimits.webauthn_register_ip", block=True)  # type: ignore[untyped-decorator]
-@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_register_user", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="ip", rate="config.ratelimits.webauthn_register_ip", block=True)
+@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_register_user", block=True)
 def webauthn_register_finish_view(request: Request) -> Response:
     """Finish the enrollment: the browser's attestation payload verified
     against the row's challenge → the credential row + the
@@ -863,8 +893,8 @@ def webauthn_register_finish_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
-@ratelimit(key="ip", rate="config.ratelimits.webauthn_login_ip", block=True)  # type: ignore[untyped-decorator]
-@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_login_user", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="ip", rate="config.ratelimits.webauthn_login_ip", block=True)
+@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_login_user", block=True)
 def webauthn_login_begin_view(request: Request) -> Response:
     """The login-path challenge mint (the password verdict FIRST —
     the P136 login-gate placement: never an oracle) → the assertion
@@ -905,8 +935,8 @@ def webauthn_login_begin_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
-@ratelimit(key="ip", rate="config.ratelimits.webauthn_login_ip", block=True)  # type: ignore[untyped-decorator]
-@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_login_user", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="ip", rate="config.ratelimits.webauthn_login_ip", block=True)
+@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_login_user", block=True)
 def webauthn_passwordless_begin_view(request: Request) -> Response:
     """P142 (the register's head) — the passkey PASSWORDLESS login's
     begin: the email identifies, the passkey's possession proof
@@ -945,7 +975,7 @@ def webauthn_passwordless_begin_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_login_user", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_login_user", block=True)
 def webauthn_assertion_begin_view(request: Request) -> Response:
     """The authenticated step-up challenge mint (the passkey's own
     window opener — the P137 window via the second factor): the
@@ -968,8 +998,8 @@ def webauthn_assertion_begin_view(request: Request) -> Response:
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
-@ratelimit(key="ip", rate="config.ratelimits.webauthn_login_ip", block=True)  # type: ignore[untyped-decorator]
-@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_login_user", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="ip", rate="config.ratelimits.webauthn_login_ip", block=True)
+@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_login_user", block=True)
 def webauthn_assertion_finish_view(request: Request) -> Response:
     """Finish the assertion — the challenge row's KIND decides the
     branch:
@@ -1017,7 +1047,7 @@ def webauthn_assertion_finish_view(request: Request) -> Response:
 
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
-@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_remove_user", block=True)  # type: ignore[untyped-decorator]
+@ratelimit(key="user_or_ip", rate="config.ratelimits.webauthn_remove_user", block=True)
 def webauthn_remove_view(request: Request, credential_id: str) -> Response:
     """Remove a passkey (the password re-auth — the deactivate mirror:
     a stolen access token alone cannot strip the factor).

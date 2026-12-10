@@ -1,5 +1,63 @@
 # LedgerSG — Worklog
 
+## 2026-12-16 — Session 339 / P165 — The Auth-Surface Typing Sprint (raw 353→314 · normalized 304→281; NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the standing cycle (the session-339 record — the
+owner's saved P164 log). No new owner file this pull.
+
+**The baseline matrix reproduced exactly:** pytest 2931 · vitest
+1075/1075 · mobile-nav 17/17 (verdict #130) · ruff 0 · tsc 0.
+
+**The sprint** (the P164 register's headline: core/views/auth.py —
+its own sprint, the MFA/auth surface's blast radius). The scoping
+found THREE files in the one surface: auth.py 16 raw,
+_refresh_cookie.py 8 (the chain into auth.py's 579), auth_service.py
+13 (surfaced when the 579 family was traced) + the AppUser manager at
+the chain's source.
+
+**(a) The django_ratelimit family (9 raw):** verified live — the
+library ships no py.typed and no stubs (the decorator's own def is
+untyped) — the established disposition: section 1 (the import) +
+section 1b (the untyped-decorator, the celery precedent). This
+retired **18 stale per-line ignores** in one sweep.
+
+**(b) The DRF user-union narrows (6 sites):** django-stubs types
+`request.user` as `AppUser | AnonymousUser`; every site sits inside
+an IsAuthenticated-gated view. The codebase's own `_mfa_caller`
+doctrine applied: the explicit isinstance fail-closed refusal —
+zero behavioral delta, typed AND defense-in-depth.
+
+**(c) The simplejwt annotation gap (3 sites):** verified live in
+the installed source — `Token.__init__` is annotated
+`Optional[Token]` but the runtime decode() path takes the encoded
+str (the library's own documented usage). The honest boundary fix:
+the explicit commented `cast("Token", raw)` at the three sites +
+the typed local for the Any-typed `["jti"]` claim read.
+
+**The chain-source work:** _refresh_cookie's seven defs typed
+(HttpResponse/HttpRequest — the cookie suite 29/29 green before and
+after); auth_service's seven service defs (the QuerySet return, the
+session dicts) + **the AppUser manager typed at ITS source** —
+create_user/create_superuser fully annotated, killing the service's
+untyped-call chain from the model layer. The live find: the manager
+sits ABOVE the AppUser class — the return annotations are
+string-quoted forward refs, proven live with a real create_user +
+delete round-trip.
+
+**The shrink, both bases:** raw 353 → **314** (re-pinned, RATCHET
+OK) and normalized 304 → **281**.
+
+**The auth family suite, green before the full run:** 497/497
+(auth/login/logout/session/mfa/lockout/refresh/password/webauthn/
+ratelimit/register/verify-email).
+
+**Verification:** backend **2931 unchanged** · vitest 1075/1075 ·
+tsc/eslint 0 · ruff 0 both gates · rls_smoke 13/13 · translate PASS
+· env sweep zero drift · mobile-nav 17/17 (verdict #131: NO
+TailwindCSS v4 bug) · the corpus + census + Docker gates green (the
+manifest + badge 4092 UNCHANGED). The API surface is UNCHANGED (the
+guide stays 3.92.0).
+
 ## 2026-12-15 — Session 337 / P164 — The Serializers Typing Slice (raw 440→353 · normalized 327→304; NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the standing cycle (the session-337 record — the

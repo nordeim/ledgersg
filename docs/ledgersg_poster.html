@@ -19,8 +19,8 @@
   Figures: scripts/status_manifest.json (P164, generated 2026-12-14):
   backend 2931 · web 1075 · e2e 86 (15 always + 71 gated) · badge 4092.
   Schema v1.2.44 · census 39 domain objects / 129 RLS policies / 34 audit-covered tables.
-  P162-P164 (the typing sprints): views + services + serializers layers
-  fully typed — mypy raw 823→353 / normalized 486→304.
+  P162-P165 (the typing sprints): views + services + serializers +
+  auth-surface layers fully typed — mypy raw 823→314 / normalized 486→281.
   Doctrine: every claim maps to docs/CLAIMS_REGISTRY.md or a named gate.
   Progressive enhancement: full content renders with JavaScript disabled.
   Supersedes docs/ledgersg_poster_qw4.html and docs/ledgersg-poster_ds1.html (left untouched).
@@ -279,7 +279,7 @@ footer{padding:18px 0}}
           <button class="copy-btn" id="copy-btn" type="button">Copy</button>
         </div>
         <span class="status" id="copy-status" role="status" aria-live="polite"></span>
-        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P164 · schema v1.2.44 · manifest 2026-12-14</p>
+        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P165 · schema v1.2.44 · manifest 2026-12-14</p>
       </div>
       <div class="ledger reveal">
         <div class="ledger-head"><span><span class="dot" aria-hidden="true"></span>LIVE LEDGER · DEMO BOOK</span><span>NUMERIC(19,4)</span></div>
@@ -328,9 +328,9 @@ footer{padding:18px 0}}
         <b class="num" data-n="39" data-final="39" aria-hidden="true">39</b><span class="sr-only">39</span>
         <small>Domain objects · 7 PostgreSQL schemas</small>
       </a>
-      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-15_P164.md" target="_blank" rel="noopener noreferrer">
+      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-16_P165.md" target="_blank" rel="noopener noreferrer">
         <b class="num">160+</b>
-        <small>RED→GREEN sprints · latest P164</small>
+        <small>RED→GREEN sprints · latest P165</small>
       </a>
     </div>
     <p class="stat-note">2,931 backend (pytest) · 1,075 web (Vitest) · 86 end-to-end (Playwright: 15 always + 71 backend-gated) — pinned by <a href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">scripts/status_manifest.json</a>.</p>
@@ -482,7 +482,7 @@ footer{padding:18px 0}}
             <span class="tl cm"># fail-closed census: 39 objects / 129 policies</span>
             <span class="tl p">$ ./backend_api_service_docker.sh test</span>
             <span class="tl ok">2931 passed, 0 skipped — the zero-skip suite</span>
-            <span class="tl cm"># mypy ratchet: raw 353 / normalized 304 — shrink-only</span>
+            <span class="tl cm"># mypy ratchet: raw 314 / normalized 281 — shrink-only</span>
             <span class="tl p">$ cd ../web &amp;&amp; npm run test:e2e:full</span>
             <span class="tl ok">86 passed (86) — live backend + UI</span>
             <span class="tl oc">agent@ledgersg:~$ ready for your first RED test</span>
@@ -547,7 +547,7 @@ footer{padding:18px 0}}
         <li>API/CLI guide truth passes, re-validated against the live stack.</li>
       </ul>
     </div>
-    <p class="register-line">The live register is the latest <a href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-15_P164.md" target="_blank" rel="noopener noreferrer">remediation plan (P164)</a> + the <a href="https://github.com/nordeim/ledgersg/blob/main/docs/CLAIMS_REGISTRY.md" target="_blank" rel="noopener noreferrer">claims registry</a> — not this poster. Pick a seam, open a RED test.</p>
+    <p class="register-line">The live register is the latest <a href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-16_P165.md" target="_blank" rel="noopener noreferrer">remediation plan (P165)</a> + the <a href="https://github.com/nordeim/ledgersg/blob/main/docs/CLAIMS_REGISTRY.md" target="_blank" rel="noopener noreferrer">claims registry</a> — not this poster. Pick a seam, open a RED test.</p>
   </div>
 </section>
 

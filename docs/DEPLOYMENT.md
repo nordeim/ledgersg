@@ -3467,6 +3467,8 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
 
 ## 16. Revision history (appendix — moved to the end by P64/DOC-M1)
 
+**P165 (2026-12-16) — the auth-surface typing sprint:** NO schema change — **v1.2.44 HOLDS** (the census UNCHANGED at 39/129/34; a v1.2.44 host needs nothing). The auth surface fully typed (auth.py + _refresh_cookie.py + auth_service.py + the AppUser manager at its source) — the mypy ratchet re-pinned raw 353 -> 314, the §8a-quater normalized 304 -> 281. Backend 2931 · web 1075 · e2e 86 all unchanged.
+
 **P164 (2026-12-15) — the serializers typing slice:** NO schema change — **v1.2.44 HOLDS** (the census UNCHANGED at 39/129/34; a v1.2.44 host needs nothing). Four serializer files fully typed (invoicing/journal/gst/organisation — 44 parameterized class heads + the per-site defs) — the mypy ratchet re-pinned raw 440 -> 353, the §8a-quater normalized 327 -> 304. Backend 2931 · web 1075 · e2e 86 all unchanged.
 
 **P163 (2026-12-14) — the services-layer typing slice:** NO schema change — **v1.2.44 HOLDS** (the census UNCHANGED at 39/129/34; a v1.2.44 host needs nothing). Six services files fully typed (document/transmission/payment/calculation/return/dashboard) + the peppol XML family + tenant_context — the mypy ratchet re-pinned raw 534 -> 440, the §8a-quater normalized 412 -> 327. The new canonical poster `docs/ledgersg_poster.html` aligned to the P162 truth + the 375px overflow fixed. Backend 2931 · web 1075 · e2e 86 all unchanged (an annotation is not a behavior change).
