@@ -1,5 +1,27 @@
 # LedgerSG — Worklog
 
+## 2026-12-10 — Session 353 / P172 — THE AUDIT-RESIDUAL CLOSURE + THE P171-LOSS RECOVERY SLICE (audit 1's M-01 the passwordless UV demand + L-02 the ceremony hardening; the tests-tree Leg A re-run 65 raw → 0) — NO schema rung — v1.2.44 HOLDS
+
+**The mandate:** the owner's full task chain (refresh → docs → env → audit → mobile-nav → vitest/playwright verification → the two independent audit reports validated → the remediation plan → TDD execution → screenshots → .env.example → DEPLOYMENT/API-guide/poster/SKILL/Docker batch → worklog → commit + push).
+
+**The P171 loss, validated honestly:** `git log` shows the owner's `01d96e6d` (the session_351 record upload) + `158cd31c` (the z-sandbox batch + the two live RLS GUC-pinning fixes) over the pushed P170 — the lost sprint's `1a55241d` is ABSENT. The top-level tests/ tree re-measures the exact pre-P171 **4399 raw / 286 files**: P171's 850-raw shrink is genuinely gone. The recovery re-ran its Leg A (conftest + middleware + performance + check_docker_health, **65 raw → 0**, triple-gated per family); the remainder (invariants 536 · security 1358 · gst 454 · core 340 · integration 1085) is the forward register's head.
+
+**The environment:** the four legs re-run (PG 17 via setup_pg_z.sh · Redis 7.2.5 built from source · the venv · node_modules + chromium-1208). **The session's own live trap:** the first full pytest run failed **22 tests** — the `ledgersg_app`/`ledgersg_owner` roles were NOLOGIN (the P122 fail-closed posture; a bare `psql -f` never sets passwords). The §3 ALTER ROLE pair on BOTH databases fixed it; DEPLOYMENT §4b + the SKILL §8a-nonies now document the seam as an explicit step.
+
+**The audit reports, validated:** both 2026-12-09 reports re-checked finding-by-finding at `158cd31c` — audit 1: 4/4 High closed (P145–P154), 9/12 Medium closed, **M-01 OPEN** (the P161 register's own mis-sweep — conflated with audit 2's M-01), M-06/M-08 partial, 8/10 Low closed, **L-02 partial** (the exception echo + the unconditional consume); audit 2: 17/20 closed (the H-02 myTax integration ADR-deferred by design), L-01 partial (the TTL doctrine note).
+
+**The sprint (TDD RED-first, every row):**
+- **M-01 (the live Medium):** `begin_passwordless` sets `user_verification=REQUIRED` (the enum, not the string — the options_to_json AttributeError caught live and fixed); the finish's UV-flag pre-check (bytes[32] & 0x04, the counter pre-check's precedent) + the library's `require_user_verification` backstop — scoped to the passwordless kind ONLY (the login/step-up arms pinned by their own tests).
+- **L-02:** the exception-text containment at both finishes (generic client message + the logged detail) + the conditional challenge consume — **the P159 atomic lint gate caught the first draft LIVE** (a `.create()`/`.update()` preceding the typed raise outside atomic): the write + consume + raise now share ONE `transaction.atomic()` (a lost race rolls the credential write back — better semantics than the draft).
+- **The race test's honesty:** the concurrent winner's write lands inside a `mock.patch` of the library verifier's own call window — the REAL verification still runs (the house doctrine: never fake the verified flag).
+- **Leg D (the recovery slice):** conftest's LIVE rebind block kept with block-level ignores (the P171 lesson, re-validated); the middleware/performance/check_docker_health families typed honestly (the docker SDK's no-stubs Any bridge; the `Viewer` role seeded by the fixture itself — the `.get()` narrow).
+
+**The verification matrix (all green):** pytest **2940/2940 (+9)** · vitest **1075/1075** · e2e:full **86 (85 passed + 1 documented fail-soft skip — the forced-reset spec's daemonize detection)** · tsc 0 · eslint 0E (3 pre-existing warnings) · ruff 0 both gates · mypy ratchet **0/0** (the venv-python invocation — the SKILL's §8a-nonies row) · rls_smoke 13/13 · mobile-nav **17/17 (verdict #138: NO TailwindCSS v4 bug)** + translate PROBE PASS + the 7-spec e2e mobile-nav band green via the per-run credential runner · env sweep zero drift · corpus + census + Docker gates green after the manifest bump (badge **4101**; the six surfaces + the README badge moved in-commit per the P84 doctrine).
+
+**The deliverables batch:** the plan (`docs/REMEDIATION_PLAN_2026-12-10_P172.md`) · CHANGELOG 3.99.5 · DEPLOYMENT §4b + the §16 row · the API guide 3.93.0 (the P172 addendum — the new typed codes are additive) · the PAD/AGENTS Box 13 row + the corpus surfaces · the TTL ADR · the sandbox SKILL §8a-nonies (the 22-failure seam + the ratchet interpreter + the mobile-nav dependencies + the P171-loss doctrine) · the poster P172 alignment · the docker/README current-state rows (the historical run records kept verbatim) · the session_353 screenshot set (1870–1878, 9/9 md5-unique, pixel-verified) · the `.env.example` trio re-verified (the sweep gate: zero drift) · this log.
+
+**The forward register:** the tests-tree typing remainder (~4300) · M-06's seam extension (a product ADR when opened) · M-08's GL sourcing + DB CHECK (a schema rung) · H-03's deferred sub-items · the standing product decisions.
+
 ## 2026-12-20 — Session 346 / P170 — THE PRODUCT-CODE MYPY-0 MILESTONE (98 raw, 39 files → 0; the full-tree ratchet re-pinned at 0) — NO schema rung — v1.2.44 HOLDS
 
 **The mandate:** the standing cycle (the session-349 record — the

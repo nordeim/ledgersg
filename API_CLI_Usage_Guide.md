@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.92.0 (the P160 sprint — audit 1's L-03/L-05 + audit 2's I-04/I-05: the pre-auth MFA read hardening under the v1.2.44 POLICY-ONLY rung + the F5 whole-dollar completion [Boxes 9-12 + the Box-4 sum derivation + the cross-box containment warnings] + the derived `filing_late` flag on the returns list/detail + the box-routing characterization. NO endpoint, path or status-code change — the additive envelope fields ride the existing serializers)
+> **Version**: 3.93.0 (the P172 sprint — audit 1's M-01 + L-02: the passwordless passkey ceremony now demands user verification, and the webauthn challenge consumption is race-typed. ADDITIVE typed-error codes + one options field's value change — NO endpoint, path or envelope change)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4419,6 +4419,12 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 #        return: {…apportionment: {…, reg35_test_satisfied: true,
 #                exempt_incidental_supplies: "5000.00", provisional: true, …}…}}
 ```
+
+## P172 Addendum — the passwordless UV demand + the race-typed challenge consumption (M-01 + L-02)
+
+**The passwordless options now demand user verification** (audit 1's M-01): the `POST /auth/webauthn/passwordless/begin/` response's `public_key.userVerification` reads **`"required"`** (was the library default `"preferred"`) — the browser prompts for PIN/biometric at the ceremony, and possession alone no longer mints a session. The login kind (the password is the knowledge factor) and the step-up kind (the session is already authenticated) keep UV optional — their options are unchanged. The finish enforces the demand twice: the typed **400 `webauthn_user_verification_missing`** ("This passwordless login requires user verification (PIN or biometric) — the device did not verify you.") fires on an assertion whose authenticatorData UV flag is clear, and the library's own `require_user_verification` backstop re-checks it.
+
+**The challenge consumption is race-typed** (audit 1's L-02): a concurrent replay that wins the consume between the read and the write now surfaces as the typed **400 `webauthn_challenge_consumed`** ("This challenge has already been used — restart the login.") at BOTH finishes (registration + assertion) — the silent double-consume is gone, and the paired credential/counter write rolls back inside the same atomic block (no partial state behind the refusal). The library's internal exception text no longer rides the client message — the verification-failure family now answers the generic "The passkey assertion could not be verified." / "The passkey registration could not be verified." with the detail logged server-side.
 
 ## P155 Addendum — the turnover monitor + the hard-fail default + the accept gate (M-07 + L-06 + the register's item 8)
 

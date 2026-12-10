@@ -20,9 +20,11 @@ org unset must NOT inherit a stale org id.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 from django.contrib.auth import get_user_model
-from django.http import HttpResponse
+from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory
 from django.utils import timezone
 
@@ -32,13 +34,16 @@ from common.middleware.tenant_context import (
     get_current_org_id,
 )
 
+if TYPE_CHECKING:
+    from apps.core.models import AppUser
+
 User = get_user_model()
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def leak_org():
+def leak_org() -> Organisation:
     org = Organisation.objects.create(
         name="P88 Contextvar Leak Org",
         base_currency="SGD",
@@ -48,31 +53,33 @@ def leak_org():
 
 
 @pytest.fixture
-def leak_user(leak_org):
+def leak_user(leak_org: Organisation) -> AppUser:
     role = Role.objects.create(org=leak_org, name="Owner", can_manage_users=True)
     user = User.objects.create_user(email="p88-leak@example.com", password="testpass123")
     UserOrganisation.objects.create(user=user, org=leak_org, role=role, accepted_at=timezone.now())
     return user
 
 
-def _org_scoped_request(org):
+def _org_scoped_request(org: Organisation) -> HttpRequest:
     factory = RequestFactory()
     request = factory.get(f"/api/v1/{org.id}/roles/")
     # the middleware authenticates via request.user here
     return request
 
 
-def _run_middleware(request, user):
+def _run_middleware(request: HttpRequest, user: AppUser) -> HttpResponse:
     request.user = user
     mw = TenantContextMiddleware(lambda r: HttpResponse("ok"))
     return mw(request)
 
 
 class TestContextvarLeak:
-    def test_contextvar_is_none_before_request(self, leak_user):
+    def test_contextvar_is_none_before_request(self, leak_user: AppUser) -> None:
         assert get_current_org_id() is None
 
-    def test_contextvar_reset_after_org_scoped_request(self, leak_org, leak_user):
+    def test_contextvar_reset_after_org_scoped_request(
+        self, leak_org: Organisation, leak_user: AppUser
+    ) -> None:
         """THE contract: the middleware restores the pre-request value
         once the response returns — no cross-request leakage on the
         executing context."""
@@ -83,7 +90,9 @@ class TestContextvarLeak:
             f"current_org_id leaked past the request: {get_current_org_id()}"
         )
 
-    def test_tenant_row_saved_after_request_keeps_org_unset(self, leak_org, leak_user):
+    def test_tenant_row_saved_after_request_keeps_org_unset(
+        self, leak_org: Organisation, leak_user: AppUser
+    ) -> None:
         """The observable consequence: a Role created with org=None
         AFTER an org-scoped request must stay a system role — the
         auto-fill must not see the stale org id."""

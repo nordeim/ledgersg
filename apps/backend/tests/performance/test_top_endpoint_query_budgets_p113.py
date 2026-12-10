@@ -32,10 +32,16 @@ The contract this file pins:
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation, TaxCode
 
 pytestmark = pytest.mark.django_db
 
@@ -89,7 +95,13 @@ def _selects_total(ctx: CaptureQueriesContext) -> int:
 
 
 @pytest.fixture
-def budget_fx(test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period):
+def budget_fx(
+    test_organisation: Organisation,
+    test_user: AppUser,
+    test_accounts: dict[str, Account],
+    test_tax_codes: dict[str, TaxCode],
+    test_fiscal_period: FiscalPeriod,
+) -> dict[str, Any]:
     """Seed every top-10 table to the e2e story's counts so all ten
     endpoints measure against the same known N (the P28 pushdown_fx
     convention: service-layer seeding, no factories)."""
@@ -109,6 +121,9 @@ def budget_fx(test_organisation, test_user, test_accounts, test_tax_codes, test_
         contact = ContactService.create_contact(
             org_id=org.id, name=f"P113 Customer {i}", email="", is_customer=True
         )
+    # the loop always runs 5 times — contact is the last row (the None
+    # arm is only the checker's inability to see the range)
+    assert contact is not None  # the loop-seeded row, narrowed for the checker
 
     # documents: 3 DRAFT invoices (the canonical demo state's story,
     # scaled to the P28 convention — the count-independence is the P28
@@ -155,7 +170,7 @@ def budget_fx(test_organisation, test_user, test_accounts, test_tax_codes, test_
     UserOrganisation.objects.create(
         user=member,
         org=org,
-        role=Role.objects.filter(org=org, name="Viewer").first(),
+        role=Role.objects.get(org=org, name="Viewer"),  # seeded above — the narrow
         invited_at=datetime.now(),
         accepted_at=datetime.now(),
     )
@@ -203,39 +218,49 @@ class TestTopEndpointQueryBudgetsP113:
 
     ENDPOINTS = list(BUDGETS.keys())
 
-    def test_documents_list_budget(self, auth_client, budget_fx):
+    def test_documents_list_budget(self, auth_client: APIClient, budget_fx: dict[str, Any]) -> None:
         self._assert_budget(auth_client, budget_fx, "invoicing/documents/")
 
-    def test_contacts_list_budget(self, auth_client, budget_fx):
+    def test_contacts_list_budget(self, auth_client: APIClient, budget_fx: dict[str, Any]) -> None:
         self._assert_budget(auth_client, budget_fx, "invoicing/contacts/")
 
-    def test_gst_returns_list_budget(self, auth_client, budget_fx):
+    def test_gst_returns_list_budget(
+        self, auth_client: APIClient, budget_fx: dict[str, Any]
+    ) -> None:
         self._assert_budget(auth_client, budget_fx, "gst/returns/")
 
-    def test_accounts_list_budget(self, auth_client, budget_fx):
+    def test_accounts_list_budget(self, auth_client: APIClient, budget_fx: dict[str, Any]) -> None:
         self._assert_budget(auth_client, budget_fx, "accounts/")
 
-    def test_tax_codes_list_budget(self, auth_client, budget_fx):
+    def test_tax_codes_list_budget(self, auth_client: APIClient, budget_fx: dict[str, Any]) -> None:
         self._assert_budget(auth_client, budget_fx, "gst/tax-codes/")
 
-    def test_members_list_budget(self, auth_client, budget_fx):
+    def test_members_list_budget(self, auth_client: APIClient, budget_fx: dict[str, Any]) -> None:
         self._assert_budget(auth_client, budget_fx, "members/")
 
-    def test_roles_list_budget(self, auth_client, budget_fx):
+    def test_roles_list_budget(self, auth_client: APIClient, budget_fx: dict[str, Any]) -> None:
         self._assert_budget(auth_client, budget_fx, "roles/")
 
-    def test_bank_accounts_list_budget(self, auth_client, budget_fx):
+    def test_bank_accounts_list_budget(
+        self, auth_client: APIClient, budget_fx: dict[str, Any]
+    ) -> None:
         self._assert_budget(auth_client, budget_fx, "banking/bank-accounts/")
 
-    def test_fiscal_years_list_budget(self, auth_client, budget_fx):
+    def test_fiscal_years_list_budget(
+        self, auth_client: APIClient, budget_fx: dict[str, Any]
+    ) -> None:
         self._assert_budget(auth_client, budget_fx, "fiscal-years/")
 
-    def test_breach_log_list_budget(self, auth_client, budget_fx):
+    def test_breach_log_list_budget(
+        self, auth_client: APIClient, budget_fx: dict[str, Any]
+    ) -> None:
         self._assert_budget(auth_client, budget_fx, "pdpa/breach-log/")
 
     # -- the shared assertion -------------------------------------------
 
-    def _assert_budget(self, client, fx, endpoint: str):
+    def _assert_budget(
+        self, client: APIClient, fx: dict[str, Any], endpoint: str
+    ) -> None:
         org = fx["org"]
         url = f"/api/v1/{org.id}/{endpoint}"
         with CaptureQueriesContext(connection) as ctx:

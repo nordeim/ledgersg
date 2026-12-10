@@ -77,14 +77,24 @@ class SoftwareAuthenticator:
 
     # -- the shared authenticatorData builder ------------------------------
 
-    def _auth_data(self, sign_count: int, include_credential: bool) -> bytes:
+    def _auth_data(
+        self,
+        sign_count: int,
+        include_credential: bool,
+        user_verified: bool = True,
+    ) -> bytes:
         """rpIdHash || flags || signCount [|| attestedCredentialData].
 
-        Flags: UP (0x01) + UV (0x04) always — the probe's shape; the
-        registration adds AT (0x40) for the attested credential data.
+        Flags: UP (0x01) + UV (0x04) by default — the probe's shape;
+        the registration adds AT (0x40) for the attested credential
+        data. P172 (audit 1's M-01): ``user_verified=False`` clears the
+        UV bit (flags 0x01) — the UV-less authenticator class the
+        refusal tests need (a platform authenticator whose verification
+        step was skipped, e.g. an unattended device with UV disabled).
         """
         rp_id_hash = hashlib.sha256(self.rp_id.encode()).digest()
-        flags = 0x45 if include_credential else 0x05
+        base = 0x01 if not user_verified else 0x05
+        flags = (base | 0x40) if include_credential else base
         data = rp_id_hash + bytes([flags]) + sign_count.to_bytes(4, "big")
         if include_credential:
             aaguid = b"\x00" * 16
@@ -133,13 +143,22 @@ class SoftwareAuthenticator:
 
     # -- the assertion ceremony -------------------------------------------
 
-    def assertion_response(self, challenge: bytes, sign_count: int) -> dict[str, Any]:
+    def assertion_response(
+        self,
+        challenge: bytes,
+        sign_count: int,
+        user_verified: bool = True,
+    ) -> dict[str, Any]:
         """The assertion payload — ``navigator.credentials.get``'s
         resolved shape: authenticatorData + the signature over
         ``authenticatorData || SHA-256(clientDataJSON)`` + the
-        userHandle (the discoverable-credential marker)."""
+        userHandle (the discoverable-credential marker). P172: the
+        ``user_verified`` switch (default True — the probe's shape)
+        builds the UV-less assertion the M-01 refusal test needs."""
         client_data = self._client_data("webauthn.get", challenge)
-        adata = self._auth_data(sign_count, include_credential=False)
+        adata = self._auth_data(
+            sign_count, include_credential=False, user_verified=user_verified
+        )
         # the assertion signs authenticatorData FIRST, then the
         # clientDataHash (the probe's verified order — reversed at the
         # first attempt, caught by the library's verifier)

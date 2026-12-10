@@ -7,7 +7,7 @@ Fixtures and utilities for integration testing.
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from django.contrib.auth.hashers import make_password
@@ -74,7 +74,7 @@ def test_user() -> AppUser:
 
 
 @pytest.fixture
-def test_organisation(test_user) -> Organisation:
+def test_organisation(test_user: AppUser) -> Organisation:
     """Create and return a test organisation with the user as Owner."""
     from apps.core.models import DocumentSequence
 
@@ -147,7 +147,7 @@ def test_organisation(test_user) -> Organisation:
 
 
 @pytest.fixture
-def auth_client(api_client, test_user) -> APIClient:
+def auth_client(api_client: APIClient, test_user: AppUser) -> APIClient:
     """Return an authenticated APIClient — minted through the REAL
     login seam (``generate_tokens``) so the session carries the P149
     sid claim (the step-up window is lineage-bound: a fixture token
@@ -162,7 +162,7 @@ def auth_client(api_client, test_user) -> APIClient:
 
 
 @pytest.fixture
-def test_tax_codes(test_organisation) -> dict:
+def test_tax_codes(test_organisation: Organisation) -> dict[str, TaxCode]:
     """Create standard tax codes for the organisation."""
     codes = {}
 
@@ -244,7 +244,7 @@ def test_tax_codes(test_organisation) -> dict:
 
 
 @pytest.fixture
-def test_accounts(test_organisation) -> dict:
+def test_accounts(test_organisation: Organisation) -> dict[str, Account]:
     """Create standard accounts for the organisation."""
     accounts = {}
 
@@ -293,7 +293,7 @@ def test_accounts(test_organisation) -> dict:
 
 
 @pytest.fixture
-def test_fiscal_period(test_organisation) -> FiscalPeriod:
+def test_fiscal_period(test_organisation: Organisation) -> FiscalPeriod:
     """Create a fiscal year with periods for the organisation."""
     fy = FiscalYear.objects.create(
         org=test_organisation,
@@ -318,7 +318,7 @@ def test_fiscal_period(test_organisation) -> FiscalPeriod:
 
 
 @pytest.fixture
-def test_invoice(test_organisation) -> InvoiceDocument:
+def test_invoice(test_organisation: Organisation) -> InvoiceDocument:
     """Create and return a test invoice."""
     contact = create_test_contact(test_organisation)
     return create_test_invoice(test_organisation, contact)
@@ -337,7 +337,7 @@ def get_auth_token(user: AppUser) -> str:
     return str(refresh.access_token)
 
 
-def create_test_contact(org: Organisation, **kwargs) -> "Contact":
+def create_test_contact(org: Organisation, **kwargs: Any) -> "Contact":
     """Create a test contact for an organisation."""
     from apps.core.models import Contact
 
@@ -363,7 +363,9 @@ def create_test_contact(org: Organisation, **kwargs) -> "Contact":
     return Contact.objects.create(org=org, **defaults)
 
 
-def create_test_invoice(org: Organisation, contact: "Contact", **kwargs) -> "InvoiceDocument":
+def create_test_invoice(
+    org: Organisation, contact: "Contact", **kwargs: Any
+) -> "InvoiceDocument":
     """Create a test invoice for testing.
 
     P100/A18: the number honours the new allocation contract when the
@@ -413,7 +415,7 @@ def issue_test_document(document: "InvoiceDocument") -> "InvoiceDocument":
 # =============================================================================
 
 
-def pytest_configure(config):
+def pytest_configure(config: pytest.Config) -> None:
     """Configure pytest environment."""
     import django
 
@@ -421,13 +423,19 @@ def pytest_configure(config):
 
 
 @pytest.fixture(scope="session")
-def django_db_setup():
+def django_db_setup() -> None:
     """Use existing test database."""
     pass
 
 
 # Markers
-pytest.mark.integration = pytest.mark.django_db(transaction=True)
-pytest.mark.unit = pytest.mark.django_db(transaction=False)
-pytest.mark.security = pytest.mark.django_db(transaction=True)
-pytest.mark.workflow = pytest.mark.django_db(transaction=True)
+# P171's live lesson (re-validated this sprint): the rebind block below is
+# LIVE runtime code — tests/security/test_auth_org_context.py:19 relies on
+# pytest.mark.integration resolving to django_db(transaction=True). The
+# MarkGenerator attr-defined family is the stub-vs-runtime registry gap:
+# mypy cannot see the ini marker registry, so each rebinding line carries
+# its own declarative ignore (never delete the block).
+pytest.mark.integration = pytest.mark.django_db(transaction=True)  # type: ignore[attr-defined]
+pytest.mark.unit = pytest.mark.django_db(transaction=False)  # type: ignore[attr-defined]
+pytest.mark.security = pytest.mark.django_db(transaction=True)  # type: ignore[attr-defined]
+pytest.mark.workflow = pytest.mark.django_db(transaction=True)  # type: ignore[attr-defined]

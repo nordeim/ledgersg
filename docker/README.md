@@ -22,7 +22,7 @@ differences, stated plainly:
 
 > **Proven live (2026-12-10, Docker 29.7.2):** this stack was built and
 > booted on a Docker host and all three suites were run green inside
-> it — backend **2931 passed**, web **1075 passed (138 files)**, e2e
+> it — backend **2940 passed**, web **1075 passed (138 files)**, e2e
 > **86 passed** (the session_349 matrix). The procedure below is the
 > exact one that produced those numbers; the pitfalls section explains
 > every deviation from the naive commands and why it is required.
@@ -113,7 +113,7 @@ docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
 
 ## Running the suites inside the mirror
 
-### Backend (expect 2931 passed)
+### Backend (expect 2940 passed — post-P172, +9 the audit-residual rows)
 
 The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
 in this stack — the container exports `DB_NAME=ledgersg_dev`,

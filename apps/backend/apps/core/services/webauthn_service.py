@@ -52,6 +52,7 @@ if TYPE_CHECKING:
         PublicKeyCredentialRequestOptions,
     )
 
+from django.db import transaction
 from django.utils import timezone
 
 from apps.core.models import (
@@ -276,8 +277,18 @@ def finish_registration(
             expected_origin=_posture()[1],
         )
     except Exception as exc:  # noqa: BLE001 — the library's own typed family
+        # P172 (audit 1's L-02 residual): the library's exception text
+        # stays server-side (logged) — the client sees the generic
+        # refusal, never the internal verifier detail.
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "webauthn registration verification failed (user=%s)",
+            user.id,
+            exc_info=True,
+        )
         raise ValidationError(
-            f"The passkey registration could not be verified — {exc}",
+            "The passkey registration could not be verified.",
             code="webauthn_verification_failed",
         ) from exc
 
@@ -291,14 +302,29 @@ def finish_registration(
     response = cast("dict[str, object]", payload.get("response") or {})
     transports = cast("list[str]", response.get("transports") or [])
     now = timezone.now()
-    WebauthnCredential.objects.create(
-        user=user,
-        credential_id=credential_id,
-        public_key=_b64url(verified.credential_public_key),
-        sign_count=verified.sign_count or 0,
-        transports=",".join(transports) or None,
-    )
-    WebauthnChallenge.objects.filter(pk=row.pk).update(consumed_at=now, updated_at=now)
+    # P172 (audit 1's L-02 + the P159 atomic rule): the write and the
+    # conditional consume share ONE atomic block — a lost consumption
+    # race rolls the credential write back with it (no partial state
+    # commits behind the typed refusal; the lint gate's own recipe).
+    with transaction.atomic():
+        WebauthnCredential.objects.create(
+            user=user,
+            credential_id=credential_id,
+            public_key=_b64url(verified.credential_public_key),
+            sign_count=verified.sign_count or 0,
+            transports=",".join(transports) or None,
+        )
+        # P172 (audit 1's L-02 residual): the consumption is CONDITIONAL —
+        # the rowcount is the race's honest witness (the assertion
+        # finish's own shape).
+        consumed = WebauthnChallenge.objects.filter(
+            pk=row.pk, consumed_at__isnull=True
+        ).update(consumed_at=now, updated_at=now)
+        if consumed == 0:
+            raise ValidationError(
+                "This challenge has already been used — restart the registration.",
+                code="webauthn_challenge_consumed",
+            )
     _emit_audit(user, "MFA_PASSKEY_ADDED")
     # P146 (audit report _3's F-03): planting a credential is an arming —
     # the outstanding refresh tokens die with it (the stolen session
@@ -474,8 +500,18 @@ def begin_passwordless(email: str) -> dict[str, object]:
         PublicKeyCredentialDescriptor(id=_b64url_decode(row.credential_id))
         for row in WebauthnCredential.objects.filter(user=user, revoked_at=None)
     ]
+    # P172 (audit 1's M-01): the passwordless kind demands user
+    # verification — possession alone must never mint a session. The
+    # login kind keeps its password factor and the step-up kind its
+    # authenticated session, so only this begin sets the flag (the
+    # browser then prompts PIN/biometric at the ceremony).
+    from webauthn.helpers.structs import UserVerificationRequirement
+
     options = generate_authentication_options(
-        rp_id=_posture()[0], challenge=challenge, allow_credentials=allow
+        rp_id=_posture()[0],
+        challenge=challenge,
+        allow_credentials=allow,
+        user_verification=UserVerificationRequirement.REQUIRED,
     )
     return {"public_key": _options_json(options)}
 
@@ -595,6 +631,18 @@ def finish_assertion(
                 "credential may have been cloned.",
                 code="webauthn_sign_count_stale",
             )
+        # P172 (audit 1's M-01): the passwordless kind demands the UV
+        # flag — the pre-read maps the library's own refusal to the
+        # crisp typed code (the counter pre-check's precedent). The
+        # login kind keeps the password's knowledge factor and the
+        # step-up kind the authenticated session, so ONLY the
+        # passwordless arm refuses a UV-less assertion.
+        if challenge_row.kind == "passwordless" and not adata[32] & 0x04:
+            raise ValidationError(
+                "This passwordless login requires user verification (PIN "
+                "or biometric) — the device did not verify you.",
+                code="webauthn_user_verification_missing",
+            )
 
     try:
         verified = verify_authentication_response(
@@ -604,20 +652,52 @@ def finish_assertion(
             expected_origin=_posture()[1],
             credential_public_key=_b64url_decode(row.public_key),
             credential_current_sign_count=row.sign_count,
+            # P172 (audit 1's M-01): the library re-enforces the UV bit
+            # for the passwordless kind (the pre-check above is the
+            # typed-code front; this is the verifier's own backstop).
+            require_user_verification=challenge_row.kind == "passwordless",
         )
     except Exception as exc:  # noqa: BLE001 — the library's own typed family
+        # P172 (audit 1's L-02 residual): the library's exception text
+        # stays server-side (logged) — the client sees the generic
+        # refusal, never the internal verifier detail (the echo was an
+        # information-leak surface the audit named).
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "webauthn assertion verification failed (user=%s, kind=%s)",
+            user.id,
+            challenge_row.kind,
+            exc_info=True,
+        )
         raise ValidationError(
-            f"The passkey assertion could not be verified — {exc}",
+            "The passkey assertion could not be verified.",
             code="webauthn_verification_failed",
         ) from exc
 
     now = timezone.now()
-    WebauthnCredential.objects.filter(pk=row.pk).update(
-        sign_count=verified.new_sign_count,
-        last_used_at=now,
-        updated_at=now,
-    )
-    WebauthnChallenge.objects.filter(pk=challenge_row.pk).update(consumed_at=now, updated_at=now)
+    # P172 (audit 1's L-02 + the P159 atomic rule): the sign-count write
+    # and the conditional consume share ONE atomic block — a lost
+    # consumption race rolls the counter update back with it (no
+    # partial state commits behind the typed refusal).
+    with transaction.atomic():
+        WebauthnCredential.objects.filter(pk=row.pk).update(
+            sign_count=verified.new_sign_count,
+            last_used_at=now,
+            updated_at=now,
+        )
+        # P172 (audit 1's L-02 residual): the consumption is CONDITIONAL —
+        # a concurrent winner between the _live_challenge read and this
+        # UPDATE cannot be silently double-consumed (the rowcount is the
+        # race's honest witness; zero rows = the replay arm).
+        consumed = WebauthnChallenge.objects.filter(
+            pk=challenge_row.pk, consumed_at__isnull=True
+        ).update(consumed_at=now, updated_at=now)
+        if consumed == 0:
+            raise ValidationError(
+                "This challenge has already been used — restart the login.",
+                code="webauthn_challenge_consumed",
+            )
 
     if challenge_row.kind in ("login", "passwordless"):
         # P142 (the live find): the breach-screen rider now fires at

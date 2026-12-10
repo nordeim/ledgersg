@@ -28,6 +28,7 @@ from pathlib import Path
 
 import pytest
 
+from apps.core.models import InvoiceDocument, Organisation
 from apps.invoicing.services import DocumentService
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -35,7 +36,9 @@ PDF_BUDGET_SECONDS = 30.0
 
 
 @pytest.mark.django_db
-def test_the_pdf_route_time_budget(test_organisation, test_invoice):
+def test_the_pdf_route_time_budget(
+    test_organisation: Organisation, test_invoice: InvoiceDocument
+) -> None:
     """The canonical document's full PDF render completes inside the
     30s budget — the F-05 regression tripwire."""
     start = time.monotonic()
@@ -57,7 +60,7 @@ def _read(rel: str) -> str:
     return (BACKEND_ROOT / rel).read_text(encoding="utf-8")
 
 
-def test_the_non_db_io_deferral_census_holds():
+def test_the_non_db_io_deferral_census_holds() -> None:
     """The F-05 scope census: the named non-DB I/O sites stay on the
     deferred paths — the email send and the Peppol transmit both ride
     Celery tasks, and ``queue_task`` defers via ``transaction.on_commit``.

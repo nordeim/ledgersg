@@ -34,6 +34,7 @@ import sys
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+from typing import Any
 
 EXIT_OK = 0
 EXIT_UNHEALTHY = 1
@@ -134,11 +135,13 @@ def report_to_json(report: StackReport) -> str:
     )
 
 
-def _docker_client():
+def _docker_client() -> Any:
     """A live client, or None when the SDK/daemon is absent (SKIP, never
-    a traceback — the P93 exit contract)."""
+    a traceback — the P93 exit contract). The docker SDK ships no stubs
+    (the import-untyped ignore is the P168 stub-gap doctrine's own
+    local — the Any return is the honest bridge)."""
     try:
-        import docker
+        import docker  # type: ignore[import-untyped]
     except ImportError:
         return None
     try:
@@ -147,7 +150,7 @@ def _docker_client():
         return None
 
 
-def _container_state(client, name: str) -> CheckResult:
+def _container_state(client: Any, name: str) -> CheckResult:
     """Container running + docker health status (Compose healthcheck).
 
     P145: the worker pair (celery/beat) now carries compose healthchecks
@@ -183,7 +186,7 @@ def _api_health(url: str = API_URL) -> CheckResult:
         return CheckResult(name, False, f"{exc.__class__.__name__}: {exc}")
 
 
-def _both_databases(client) -> CheckResult:
+def _both_databases(client: Any) -> CheckResult:
     """P98: the P62 both-databases doctrine, asserted INSIDE the db
     container — ledgersg_dev AND test_ledgersg_dev each carry the
     SQL-First schema (P106: the domain-object count AND the policy
@@ -236,7 +239,7 @@ def _both_databases(client) -> CheckResult:
     )
 
 
-def _app_role_posture(client) -> CheckResult:
+def _app_role_posture(client: Any) -> CheckResult:
     """P106: the RLS-serving posture proven in-container — the
     ledgersg_app role connects and is not a superuser (FORCE RLS
     applies). The superuser (POSTGRES_USER) may exist for bootstrap,
@@ -274,7 +277,7 @@ def _app_role_posture(client) -> CheckResult:
     return CheckResult(name, True, "ledgersg_app connects; rolsuper=false (FORCE RLS applies)")
 
 
-def check_stack(client=None, api_url: str = API_URL) -> StackReport:
+def check_stack(client: Any = None, api_url: str = API_URL) -> StackReport:
     """The full sweep. client=None (no SDK/daemon) means EVERY check is
     skipped — including the api probe: a daemonless environment cannot
     meaningfully report on the docker-managed stack, so the whole report
@@ -301,7 +304,7 @@ def check_stack(client=None, api_url: str = API_URL) -> StackReport:
     return report
 
 
-class _FakeAttrs(dict):
+class _FakeAttrs(dict):  # type: ignore[type-arg]
     """dict with attribute access — mimics docker's Container.attrs."""
 
 
@@ -313,8 +316,8 @@ class FakeContainer:
         domain_objects: str | None = None,
         policies: str | None = None,
         app_role_superuser: str | None = None,
-    ):
-        state: dict = {"Status": status}
+    ) -> None:
+        state: dict[str, Any] = {"Status": status}
         if health is not None:
             state["Health"] = {"Status": health}
         self.attrs = {"State": state}
@@ -323,7 +326,7 @@ class FakeContainer:
         self._policies = policies
         self._app_role_superuser = app_role_superuser
 
-    def exec_run(self, cmd):
+    def exec_run(self, cmd: Any) -> tuple[int, bytes]:
         # the probes dispatch on the SQL the real health check sends:
         # the psql both-databases probes (the domain-object + the policy
         # counts), the app-role posture probe (P106), and the legacy
@@ -475,7 +478,7 @@ def self_test() -> bool:
         POSTGRES_TEST_DB, BOTH_DATABASES = saved_pair[1], saved_pair
 
     class _NoDaemon:
-        def containers(self):  # pragma: no cover — never reached
+        def containers(self) -> Any:  # pragma: no cover — never reached
             raise RuntimeError("no daemon")
 
     report = check_stack(None, api_url="http://127.0.0.1:9")

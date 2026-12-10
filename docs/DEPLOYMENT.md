@@ -872,6 +872,34 @@ psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev     -f database_schema.sql
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 ```
 
+**§4b The role-password bootstrap seam (P172 — the step the plain load
+skips):** the schema's §15 provisions `ledgersg_app` / `ledgersg_owner`
+as **NOLOGIN** (P122: the file ships no password — fail-closed). A bare
+`psql -f` therefore leaves both roles unreachable, and the first pytest
+run fails with **22 password-authentication failures** (the RLS,
+MFA-RLS, audit-SECDEF, and timeout families — every suite that connects
+as the serving role). Pass the passwords AT LOAD TIME, or ALTER them
+after:
+
+```bash
+# the load-time seam (the schema's own §15 psql meta-variables):
+LEDGERSG_APP_PASSWORD=… LEDGERSG_OWNER_PASSWORD=… \
+  psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev \
+       --set=app_password="$LEDGERSG_APP_PASSWORD" \
+       --set=owner_password="$LEDGERSG_OWNER_PASSWORD" \
+       -f database_schema.sql
+# (repeat for test_ledgersg_dev — the suite's own DB)
+
+# or the documented dev default, post-load (BOTH databases — the suite
+# connects as ledgersg_app against test_ledgersg_dev):
+psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev     \
+  -c "ALTER ROLE ledgersg_app WITH LOGIN PASSWORD 'CHANGE_ME_IN_PRODUCTION';" \
+  -c "ALTER ROLE ledgersg_owner WITH LOGIN PASSWORD 'CHANGE_ME_IN_PRODUCTION';"
+psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev \
+  -c "ALTER ROLE ledgersg_app WITH LOGIN PASSWORD 'CHANGE_ME_IN_PRODUCTION';" \
+  -c "ALTER ROLE ledgersg_owner WITH LOGIN PASSWORD 'CHANGE_ME_IN_PRODUCTION';"
+```
+
 Verify (a fresh v1.2.33 load carries 38 domain tables + 1 view in the
 seven domain schemas this query counts = 39 — the P89
 core.email_invitation, the P101 password_reset_token /
@@ -1046,7 +1074,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-13 P161): 2931 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
+# expected (post-2026-12-10 P172): 2940 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -3466,6 +3494,8 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
 
 
 ## 16. Revision history (appendix — moved to the end by P64/DOC-M1)
+
+**P172 (2026-12-10) — the audit-residual closure + the P171 recovery slice:** NO schema change — **v1.2.44 HOLDS** (the census UNCHANGED at 39/129/34; a v1.2.44 host needs nothing). Audit 1's **M-01 closed**: the passwordless passkey ceremony demands user verification (`user_verification=required` at the begin + the UV-flag pre-check + the library's own `require_user_verification` backstop at the finish; the login/step-up kinds keep their own factors) — the finding the P161 register's mis-sweep conflated with audit 2's M-01. Audit 1's **L-02 residuals closed**: the library exception text stays server-side (logged) at both finishes, and the challenge consumption is conditional (`consumed_at__isnull=True` + the rowcount witness — a lost race surfaces as the typed `webauthn_challenge_consumed` and rolls the paired credential write back inside one `transaction.atomic()`, the P159 rule enforced live by its own gate). The doc batch: the §4b role-password bootstrap seam (the 22-failure first-run trap this session hit and closed), the PAD/AGENTS Box 13 row's honest rewording (M-08's residual leg), the TTL doctrine ADR (`docs/ADR-P172-TTL-doctrine.md`, audit 2's L-01), the P171-loss validation (the top-level tests/ tree re-measured at the exact pre-P171 4399) + its Leg A re-run (conftest + middleware + performance + check_docker_health, 65 raw → 0). Expected suites: **2940 backend (+9 the P172 rows)** · 1075 web unit · 86 e2e — badge 4101.
 
 **P170 (2026-12-20) — the product-code mypy-0 MILESTONE:** NO schema change — **v1.2.44 HOLDS** (the census UNCHANGED at 39/129/34). The non-test remainder (98 raw, 39 files) fully typed; the full-tree ratchet re-pinned raw 98 → **0**. Two honest-behavior lessons: the P10 void contract (`user_id=None` raises cleanly AT the caller — the unions restored, the Any bridge at the stub gap) + the paynow columns' live nullability (the model's `null=True` alignment; `makemigrations --check` clean).
 

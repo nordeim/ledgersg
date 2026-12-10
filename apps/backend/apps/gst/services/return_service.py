@@ -346,8 +346,9 @@ class GSTReturnService:
             # the pre-P14 guard's `and not force_recalculate` let force bypass
             # EVERY status, regressing a FILED return to COMPUTED while
             # filed_at stayed populated. Corrections go through the amendment
-            # flow (/amend/ creates a new linked version), never a silent
-            # recompute of the filed row.
+            # flow (P153's honest semantics: AMENDED is the status MARKER;
+            # the revised figures ride the F7 proposal flow), never a
+            # silent recompute of the filed row.
             if gst_return.status in ("FILED", "AMENDED"):
                 raise ValidationError(
                     f"Cannot recalculate F5 for status '{gst_return.status}': the "

@@ -5,6 +5,7 @@ Tests to verify RLS context is properly set for authenticated requests.
 """
 
 import json
+from typing import TYPE_CHECKING
 from unittest.mock import Mock
 
 import pytest
@@ -17,11 +18,14 @@ from django.utils import timezone
 from apps.core.models import Organisation, Role, UserOrganisation
 from common.middleware.tenant_context import TenantContextMiddleware
 
+if TYPE_CHECKING:
+    from apps.core.models import AppUser
+
 User = get_user_model()
 
 
 @pytest.fixture
-def test_org():
+def test_org() -> Organisation:
     """Create a test organisation."""
     org = Organisation.objects.create(
         name="Test Organisation", base_currency="SGD", gst_registered=False
@@ -30,7 +34,7 @@ def test_org():
 
 
 @pytest.fixture
-def test_role(test_org):
+def test_role(test_org: Organisation) -> Role:
     """Create a test role for the organisation."""
     role = Role.objects.create(
         org=test_org,
@@ -51,7 +55,7 @@ def test_role(test_org):
 
 
 @pytest.fixture
-def test_user_with_org(test_org, test_role):
+def test_user_with_org(test_org: Organisation, test_role: Role) -> "AppUser":
     """Create a test user with org membership."""
     user = User.objects.create_user(email="test_rls@example.com", password="testpass123")
     UserOrganisation.objects.create(
@@ -64,7 +68,7 @@ def test_user_with_org(test_org, test_role):
 class TestRLSContextMiddleware:
     """Test RLS context is properly set in middleware."""
 
-    def test_rls_context_not_set_when_user_unauthenticated(self):
+    def test_rls_context_not_set_when_user_unauthenticated(self) -> None:
         """
         Test 1: RLS should be set to empty string for unauthenticated users.
         """
@@ -82,7 +86,9 @@ class TestRLSContextMiddleware:
 
         assert result is None or result == "", f"Expected no RLS set, got: {result}"
 
-    def test_rls_context_set_when_user_authenticated(self, test_user_with_org, test_org):
+    def test_rls_context_set_when_user_authenticated(
+        self, test_user_with_org: "AppUser", test_org: Organisation
+    ) -> None:
         """
         Test 2: RLS context should be set for authenticated users.
         """
@@ -100,7 +106,7 @@ class TestRLSContextMiddleware:
         assert result is not None and result != "", f"RLS context not set, got: {result}"
         assert result == str(test_org.id), f"Expected org_id {test_org.id}, got: {result}"
 
-    def test_jwt_token_extraction_in_middleware(self):
+    def test_jwt_token_extraction_in_middleware(self) -> None:
         """
         Test 3: JWT token extraction from Authorization header.
         """
@@ -120,7 +126,9 @@ class TestRLSContextMiddleware:
 class TestBankingEndpointsWithRLS:
     """Test banking endpoints work with RLS."""
 
-    def test_bank_account_list_returns_200(self, test_user_with_org, test_org):
+    def test_bank_account_list_returns_200(
+        self, test_user_with_org: "AppUser", test_org: Organisation
+    ) -> None:
         """
         Test 4: Bank account list should return 200, not 500.
         """
@@ -137,7 +145,9 @@ class TestBankingEndpointsWithRLS:
         content = json.loads(response.content) if hasattr(response, "content") else {}
         assert response.status_code == 200, f"Expected 200, got {response.status_code}: {content}"
 
-    def test_tax_code_list_returns_200(self, test_user_with_org, test_org):
+    def test_tax_code_list_returns_200(
+        self, test_user_with_org: "AppUser", test_org: Organisation
+    ) -> None:
         """
         Test 5: Tax code list should return 200.
         """
@@ -159,7 +169,9 @@ class TestBankingEndpointsWithRLS:
 class TestJournalEndpointsWithRLS:
     """Test journal endpoints work with RLS."""
 
-    def test_journal_entries_list_returns_200(self, test_user_with_org, test_org):
+    def test_journal_entries_list_returns_200(
+        self, test_user_with_org: "AppUser", test_org: Organisation
+    ) -> None:
         """
         Test 6: Journal entries should return 200.
         """
