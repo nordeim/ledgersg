@@ -20,10 +20,12 @@ differences, stated plainly:
 | Schema | initdb chain | same initdb chain, **both DBs verified** |
 | Settings | production (least-privilege) | **development** (the sandbox's own) |
 
-> **Proven live (2026-12-10, Docker 29.7.2):** this stack was built and
-> booted on a Docker host and all three suites were run green inside
-> it — backend **2940 passed**, web **1075 passed (138 files)**, e2e
-> **86 passed** (the session_349 matrix). The procedure below is the
+> **Proven live (2026-12-10, refreshed 2026-12-11, Docker 29.7.2):**
+> this stack was built and booted on a Docker host and all three
+> suites were run green inside it — latest refresh (P178 at
+> `17eba34e`, volumes wiped and re-initdb'd at schema v1.2.47):
+> backend **3022 passed**, web **1119 passed (138 files)**, e2e
+> **86 passed** (the session_366 matrix). The procedure below is the
 > exact one that produced those numbers; the pitfalls section explains
 > every deviation from the naive commands and why it is required.
 
@@ -301,6 +303,7 @@ stays in `/app`.
 | 15 | email-token specs find no/stale tokens | `/tmp/backend.log` absent or replayed history | streamer started **last** (dies on any recreate); fresh forced-reset pair per run |
 | 16 | `mkdir …/test-results` ENOENT under `/repo/apps/web` | Playwright outputDir on ro mount | run the runner from `/app` |
 | 17 | anything freshly installed "disappears" | recreates wipe the container layer (apt packages, chromium, forwarders, symlinks, `cp`'d fixes) | order: recreates first, installs second, streamer last; rebuild images for code changes |
+| 18 | e2e single-test navigation timeout (`page.goto` load exceeded / click never leaves the list URL), a *different* test each run, on a freshly rebuilt mirror | Next dev compiles routes on demand; first-hit compile under container CPU contention can exceed the spec's 15–30s navigation budgets (observed 2026-12-11: banking, then quotes; third leg 86/86) | rerun the e2e leg (`--e2e-only`) on the warm stack; the same test failing deterministically twice is a real find, not this flake |
 
 ## Bugs found by the mirror (fixed at source, P170)
 

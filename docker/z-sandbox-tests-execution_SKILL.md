@@ -37,11 +37,10 @@ legs manually, triage failures, and never re-derive the workarounds.
 1. **Expected counts are manifest-driven — read them first.**
    `scripts/status_manifest.json` is the single source (`backend`,
    `web_unit`, `e2e`, `badge_total`), pinned to the status surfaces by
-   the corpus gate. At this skill's mirror-verified run the numbers
-   were 2931 / 1075 / 86; P172 later moved backend to **2940** (the
-   tree has since advanced — `git log` will show it). Your target is
-   always the manifest's number *at run time*; a mismatch is drift to
-   investigate, never a number to round.
+   the corpus gate. Latest mirror-verified run (2026-12-11, P178 at
+   `17eba34e`, fresh volumes at schema v1.2.47): **3022 / 1119 / 86**.
+   Your target is always the manifest's number *at run time*; a
+   mismatch is drift to investigate, never a number to round.
 2. **`Z_SANDBOX_APP_PASSWORD=CHANGE_ME_IN_PRODUCTION` in dev — exactly.**
    The schema §15 dev-parity password. Thirteen evidence tests connect
    as `ledgersg_app` with it; any other value fails them with password
@@ -196,7 +195,7 @@ missing declared `tw-animate-css` → compiled-CSS tests fail).
 `/docs` exists solely for the GST-parity fixture
 (`docs/parity_fixtures/gst_parity_p152.json`, resolved five levels
 above its test file). Expected shape: `Test Files 138 passed`,
-`Tests 1075 passed` (counts per manifest at run time).
+`Tests 1119 passed` (counts per manifest at run time).
 
 ## 7. E2E leg (playwright via the runner, expect manifest `e2e` passed)
 
@@ -295,6 +294,7 @@ substrate; a bare run's ~17 passes are the no-backend subset only.
 | forced-reset spec **fails** (not skips) | reused FR pair / corpus not armed at register | fresh pair; register after armed restart (§7c) |
 | `mkdir …/test-results` ENOENT | runner cwd under `/repo` | run runner from `/app` (§7d) |
 | demo login `account_locked` | prior e2e negative-login specs | unlock SQL (§4) |
+| e2e nav timeout (`page.goto` load / click never navigates), different test each run | Next dev on-demand compile latency on a fresh mirror under container CPU contention | rerun the e2e leg (warm); same test failing deterministically twice = investigate for real |
 
 ## 9. The two mirror-found bugs (standing pattern)
 
@@ -381,70 +381,9 @@ line and the exit code must both be in hand (convention 8).
 Canonical artefacts: `docker/run_z_sandbox_tests.sh` (procedure),
 `docker/z-sandbox-loopback-forwarder.py` (5432/6379/8000 relays),
 `docker/README.md` (narrative + pitfalls table), this file (agent
-driver). Mirror-verified baseline 2026-12-10: backend 2931 / web
-1075 / e2e 86 green (manifest has since moved backend to 2940 —
-expect the manifest number at run time per §0.1).
-
----
-
-## Last execution summary for reference:
-
-Objective
-- Start the z-dev-sandbox Docker mirror (docker/docker-compose-z-dev-sandbox.yml) via sudo docker, run all test suites inside it green, fix blockers found, and capture the whole procedure repeatably in a script, an expanded docker/README.md, and an agent skill file.
-Requirements
-- All Docker commands use sudo docker <commands> syntax.
-- Meticulously read docker/README.md, docker/docker-compose-z-dev-sandbox.yml, docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md, and docs/DEPLOYMENT.md for context.
-- Make the mirror test-green by mounting the repo root into api/web containers (as P110 does for scripts/).
-- Confirm tests pass per docs/session_349.md matrix.
-- Create a repeatable bash script capturing all steps; expand docker/README.md; create docker/z-sandbox-tests-execution_SKILL.md as comprehensive self-contained guidance for a sub-agent.
-- User approved all plans presented (mount approach, meticulous README, meticulous skill) and chose manifest-first count handling for the skill.
-Decisions
-- Dev secrets: Z_SANDBOX_SECRET_KEY=ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef, Z_SANDBOX_DB_PASSWORD=ledgersg_secret_to_change, Z_SANDBOX_APP_PASSWORD=CHANGE_ME_IN_PRODUCTION (dev parity required by 13 RLS tests), Z_SANDBOX_REDIS_PASSWORD=ledgersg_redis_dev_password; passed via sudo env … docker compose ….
-- Added repo mounts to compose (P170): api ../:/repo:ro + ../scripts:/repo-scripts:ro, web ../:/repo:ro; added BREACH_EMAIL_CORPUS_FILE passthrough in x-dev-env; parameterised web NEXT_PUBLIC_API_URL as ${NEXT_PUBLIC_API_URL:-http://api:8000}.
-- Backend pytest must run from /repo/apps/backend with -e DB_NAME=test_ledgersg_dev -e DB_USER=ledgersg -e DB_PASSWORD=$Z_SANDBOX_DB_PASSWORD -e DJANGO_SETTINGS_MODULE=config.settings.testing -e RUFF_CACHE_DIR=/tmp/ruff-cache and -p no:cacheprovider (bare command targets dev DB as app role under development settings).
-- Created docker/z-sandbox-loopback-forwarder.py (stdlib TCP relay: 127.0.0.1:5432→db:5432 plain, 6379→redis:6379 with one-shot AUTH injection consuming +OK, optional LOOPBACK_HTTP=1 for 8000→api:8000) for tests hardcoding localhost:6379/1 cache and host=127.0.0.1 port=5432 DSNs.
-- Web vitest runs from image tree /app (host node_modules stale, missing tw-animate-css) with ln -sfn /repo/docs /docs for the parity fixture.
-- E2E topology pinned to localhost everywhere: web recreated with NEXT_PUBLIC_API_URL=http://localhost:8000, HTTP relay in web, E2E_API_URL=http://localhost:8000, PLAYWRIGHT_BASE_URL unset; the 127.0.0.1 variant was tried and rejected (breaks WebAuthn RP-id and cookie-host visibility).
-- E2E run via repo runner from /app (node scripts/e2e-full-runner.mjs) with /scripts symlink, api log streamed to web /tmp/backend.log started last (after all recreates), and forced-reset legs armed manually with a fresh corpus pair per run (sha256(email) corpus file at docker/.e2e-breach-corpus.txt, recreate api with BREACH_EMAIL_CORPUS_FILE=/repo/docker/.e2e-breach-corpus.txt, register pair after arming, export E2E_FORCED_RESET_*).
-- Fixed two real app bugs at source (see Important Context) rather than masking them with superuser serving.
-- Capture script docker/run_z_sandbox_tests.sh is the canonical repeatable procedure (flags --skip-build --skip-up --no-e2e --backend-only --web-only --e2e-only); census check uses framework-excluding pg_class query (naive count reads 41 after framework tables land in core).
-- Suite-count expectations are manifest-driven: read scripts/status_manifest.json at run time (now 2940/1075/86 after external P172 commit), not hardcoded.
-Work State
-Completed
-- Read all four source docs; validated compose statically; built both images; started all 4 containers (z_sandbox_db, z_sandbox_redis, z_sandbox_api, z_sandbox_web) healthy on loopback ports 5432/6379/8000/3000.
-- Verified initdb census 39 objects/129 policies in both DBs (schema v1.2.44), API health 200, web 307, Redis PONG; seeded demo substrate and demo login 200.
-- Initial mirror runs (pre-mount): backend 2536 passed/49 failed/34 errors, web 1061 passed/1 file failed — root-caused to repo-relative paths and hardcoded localhost topology.
-- Added P170 repo mounts; backend then 2927 passed/4 failed; fixed last 4 (census move-aside of host junk dirs, apps/backend/.venv → /opt/venv shim, RUFF_CACHE_DIR); full backend 2931 passed.
-- Web 1075 passed (138 files) from /app + /docs symlink.
-- E2E progression: 17 (bare playwright, wrong) → 72/14 → 79/7 (127.0.0.1 origin) → 81/5 (localhost origin) → 85/1 (script run, members.spec.ts:184) → 86 passed after second app fix.
-- Fixed bug 1: apps/backend/apps/core/services/email_invitation_service.py claim() — RED manual curl 404 invitation_not_found with correct token hash → GREEN typed email_not_verified 400; family tests 44/44.
-- Fixed bug 2: apps/backend/apps/core/services/membership_service.py accept_membership() — RED manual repro accept 500 (0-row UPDATE under NULL org GUC) → GREEN accept 200, organisations list populated; family tests 44/44.
-- Created docker/run_z_sandbox_tests.sh and ran it end-to-end: backend PASS 2931, web PASS 1075, e2e first script run 85/86, --e2e-only rerun 85/86 (same members.spec.ts:184), then after bug-2 fix + api rebuild, --skip-build --e2e-only run e2e PASS, 86 passed.
-- Expanded docker/README.md (106 → 386 lines): canonical script path, secrets/parity warning, corrected substrate command, exact per-suite invocations, localhost rule, forced-reset arming, 17-row pitfalls table, mirror-found bugs section, verification checklist, updated honest boundaries (daemon proof complete).
-- Created docker/z-sandbox-tests-execution_SKILL.md (386 lines) per approved outline: frontmatter with routing description, §0 conventions, survey/branch logic, boot/census/substrate, three legs, triage table, standing GUC-pin pattern, verification/reporting format, teardown/hard rules, command index appendix.
-Active
-- (none)
-Blocked
-- (none)
-Next Move
-1. (none) — all requested deliverables are complete; await user direction (assistant made no commit/push; external commits 0a9d6f09/158cd31c "z-sandbox tests update" and P172 e9fe5e6e appeared in git log mid-session, so verify git status/git log before assuming what is uncommitted).
-Relevant Files
-- docker/z-sandbox-tests-execution_SKILL.md: new agent skill — ordered procedure, triage, hard rules for repeating the mirror cycle.
-- docker/run_z_sandbox_tests.sh: canonical repeatable execution script (build/up/substrate/all suites, trap-restored host prep).
-- docker/README.md: expanded human-facing mirror doc (why + pitfalls + corrected commands).
-- docker/docker-compose-z-dev-sandbox.yml: mirror stack; P170 /repo + /repo-scripts mounts, BREACH_EMAIL_CORPUS_FILE and NEXT_PUBLIC_API_URL passthroughs.
-- docker/z-sandbox-loopback-forwarder.py: loopback relays (5432→db, 6379→redis with AUTH injection, optional 8000→api).
-- apps/backend/apps/core/services/email_invitation_service.py: claim fix — bare EmailInvitation.objects.get(token_hash=…) + set_config('app.current_org_id', …, true) pin before joined reads/writes.
-- apps/backend/apps/core/services/membership_service.py: accept fix — same GUC pin before membership.save(update_fields=[...]) in accept_membership().
-- scripts/status_manifest.json: live expected counts (backend 2940, web_unit 1075, e2e 86, badge 4101 at last read).
-- docs/session_349.md: user-supplied target matrix (backend 2931 / vitest 1075 / e2e 86 at authoring time).
-- /tmp/z-sandbox-e2e.log: tee'd final e2e runner output (86 passed). /tmp/opencode/z-sandbox-script.log and z-sandbox-script2.log: earlier full script runs (85/86).
-Important Context
-- Mirror-verified baseline (2026-12-10 session): backend 2931, web 1075, e2e 86 — matches session_349; PAD/manifest later moved backend to 2940 via external P172 commit, so expect manifest number at run time.
-- Container recreates wipe in-container installs (git in api; bash/curl/python3 + Playwright chromium-1208 in web; forwarders; symlinks; cp'd fixes) — order law: recreates first, installs second, log streamer last; streamer (sudo docker logs -f z_sandbox_api | sudo docker exec -i z_sandbox_web sh -c 'cat > /tmp/backend.log') dies on any api/web recreate.
-- Playwright chromium must match @playwright/test 1.58.2 → chromium-1208; install after version resolves.
-- Backend host prep for census gate: whitelist root dirs {apps, docs, scripts, skills, docker, .git, .github, .ruff_cache}; script moves others aside to sibling .z-sandbox-root-backup.* and restores via trap; .venv shim ln -s /opt/venv apps/backend/.venv only if absent, removed after.
-- Forced-reset pair lifecycle is single-use (first login completes+flags, second refused password_reset_required, reset cures); reuse across runs fails deterministically — mint fresh per run and register only after corpus-armed api restart; runner's own arming fail-softs across containers (85 passed/1 skipped signature).
-- Demo account can be locked after e2e negative-login specs; unlock SQL: UPDATE core.app_user SET failed_login_attempts=0, locked_until=NULL WHERE email='demo@ledgersg.sg' (dev DB, superuser via z_sandbox_db).
-- Bug evidence: claim RED = manual API claim 404 invitation_not_found despite sha256(token) matching DB token_hash (INNER JOIN through RLS-hidden core.organisation at NULL org GUC); accept RED = POST /api/v1/auth/invitations/{id}/accept/ 500, organisations list empty after (UPDATE policy org_id = core.current_org_id() matched 0 rows).
-- Stack left running in plain configuration after script restore (api corpus off, web default NEXT_PUBLIC_API_URL=http://api:8000, all 4 healthy); host junk dirs restored, corpus file and .venv shim removed by script trap.
+driver). Mirror-verified baseline 2026-12-11 (P178, `17eba34e`,
+volumes wiped and re-initdb'd at schema v1.2.47): backend 3022 / web
+1119 / e2e 86 green — the e2e leg needed three attempts (two
+single-test dev-compile navigation timeouts, different tests each
+run, then 86/86; see §8). Expect the manifest number at run time
+per §0.1.
