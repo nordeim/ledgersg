@@ -36,7 +36,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.core.models import (
@@ -293,6 +293,19 @@ def accept_membership(membership: UserOrganisation, user: AppUser) -> UserOrgani
                 "follow it), then accept again. The invitation stays open "
                 "until then.",
                 code="email_not_verified",
+            )
+        # Pin the tenant GUC to the membership's org before the write:
+        # the accept runs on the non-org-scoped auth route (org GUC
+        # unset), where the user_organisation UPDATE policy
+        # (org_id = current_org_id()) hides the row — the save affected
+        # 0 rows and 500'd under the ledgersg_app serving role (proven
+        # live in the z-dev-sandbox mirror; same class as the P170
+        # email-invitation claim fix). Transaction-local: reverts at
+        # commit with the surrounding atomic block.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT set_config('app.current_org_id', %s, true)",
+                [str(membership.org_id)],
             )
         membership.accepted_at = timezone.now()
         membership.save(update_fields=["accepted_at", "updated_at"])

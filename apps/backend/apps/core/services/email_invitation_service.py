@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.core.mail import EmailMessage
-from django.db import transaction
+from django.db import connection, transaction
 from django.template.loader import render_to_string
 from django.utils import timezone
 
@@ -233,9 +233,14 @@ def claim(token: str, user: AppUser) -> UserOrganisation:
         PermissionDenied: the user's email does not match the invitation.
     """
     try:
-        invitation = EmailInvitation.objects.select_related("org", "role").get(
-            token_hash=_hash_token(token)
-        )
+        # Bare fetch — NO select_related("org", "role"): this claim runs
+        # on the non-org-scoped auth route (org GUC unset), where RLS
+        # hides core.organisation/core.role rows, so an INNER JOIN
+        # through them eliminates the invitation itself under the
+        # ledgersg_app serving role (proven live in the z-dev-sandbox
+        # mirror: correct token+hash still 404'd). The GUC is pinned
+        # to the invitation's org below, before any joined read/write.
+        invitation = EmailInvitation.objects.get(token_hash=_hash_token(token))
     except EmailInvitation.DoesNotExist as exc:
         raise ResourceNotFound(
             "No invitation matches this token", code="invitation_not_found"
@@ -266,6 +271,12 @@ def claim(token: str, user: AppUser) -> UserOrganisation:
             "(POST /auth/verify-email/ then follow the emailed single-use "
             "link), then claim again.",
             code="email_not_verified",
+        )
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT set_config('app.current_org_id', %s, true)",
+            [str(invitation.org_id)],
         )
 
     org = invitation.org

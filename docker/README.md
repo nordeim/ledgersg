@@ -16,25 +16,59 @@ differences, stated plainly:
 | Purpose | contained backend serving | independent test mirroring |
 | Services | db + redis + api + celery + beat | db + redis + api + **web** |
 | PostgreSQL | 16 (production contract) | **17-trixie** (the sandbox's own: Debian 13 + PG 17) |
-| Code | bind-mounted (live editing) | **COPIED at build** (image = repo) |
+| Code | bind-mounted (live editing) | **COPIED at build** (image = repo); the repo root is additionally mounted **read-only at `/repo`** in api+web (and at `/repo-scripts` in api) since P170 — the suites' repo-relative tests need the monorepo layout |
 | Schema | initdb chain | same initdb chain, **both DBs verified** |
 | Settings | production (least-privilege) | **development** (the sandbox's own) |
+
+> **Proven live (2026-12-10, Docker 29.7.2):** this stack was built and
+> booted on a Docker host and all three suites were run green inside
+> it — backend **2931 passed**, web **1075 passed (138 files)**, e2e
+> **86 passed** (the session_349 matrix). The procedure below is the
+> exact one that produced those numbers; the pitfalls section explains
+> every deviation from the naive commands and why it is required.
+
+## The canonical procedure (one command)
+
+```bash
+bash docker/run_z_sandbox_tests.sh            # build + up + substrate + all 3 suites
+bash docker/run_z_sandbox_tests.sh --e2e-only # just the e2e leg (stack already up)
+```
+
+Flags: `--skip-build`, `--skip-up`, `--no-e2e`, `--backend-only`,
+`--web-only`, `--e2e-only`. The script exits non-zero if any selected
+suite fails, leaves the stack **running in plain configuration**, and
+restores everything it touches on the host (trap-protected). The rest
+of this document is the manual equivalent, with the reasoning.
 
 ## First boot (a freshly-cloned host)
 
 ```bash
-cd ledgersg/docker
-
 # The four required dev secrets (the sandbox's own .env values work):
 export Z_SANDBOX_SECRET_KEY="any >=50-char dev value (signs dev JWTs only)"
 export Z_SANDBOX_DB_PASSWORD="the postgres superuser bootstrap password"
-export Z_SANDBOX_APP_PASSWORD="the ledgersg_app serving password"
+export Z_SANDBOX_APP_PASSWORD="CHANGE_ME_IN_PRODUCTION"   # see the parity warning below
 export Z_SANDBOX_REDIS_PASSWORD="the redis requirepass value"
 
 # Build (the code lands in the image — a git pull + rebuild IS the
 # deploy) and gate on health:
 docker compose -f docker-compose-z-dev-sandbox.yml up --build --wait
 ```
+
+**Parity warning — `Z_SANDBOX_APP_PASSWORD`:** in development this must
+be `CHANGE_ME_IN_PRODUCTION`, the schema §15 dev-parity password.
+Thirteen RLS/security tests connect directly as `ledgersg_app` with
+exactly that password (sandbox skill §0.2); a "real" random password
+fails them all with `password authentication failed` even though the
+stack itself is healthy. (In production the P110 flow rotates it —
+never in this mirror.)
+
+**Compose interpolation trap:** every `docker compose` subcommand —
+including innocent `ps`, `logs`, `down` — fails with
+`required variable Z_SANDBOX_* is missing` unless the four vars are
+set, because the file uses `:?` guards. Prefix compose calls with
+`sudo env Z_SANDBOX_SECRET_KEY=… … docker compose …` (as the script
+does) when running under `sudo`. Plain `sudo docker exec|ps|logs`
+against named containers needs no vars.
 
 The `db` service (postgres:17-trixie — the same generation the
 Debian 13 sandbox runs) loads the initdb chain on its **empty-volume
@@ -46,6 +80,12 @@ verification + the completion marker the healthcheck gates on).
 **A schema-file change requires removing the volume**
 (`docker compose down -v`) — initdb runs only on an empty volume.
 
+**Build time expectation:** the web build context is large (host
+`node_modules` rides along unless dockerignored — ~790 MB observed)
+and its transfer dominated the first build (~7 min of a ~13 min
+build). Subsequent builds reuse layers but still transfer the context.
+The backend build (apt + `pip install -e ".[dev]"`) is ~2 min.
+
 ## The demo substrate (the post-up step)
 
 The sandbox's demo org/user (the one the screenshots and e2e run
@@ -53,26 +93,258 @@ against) is seeded **through the API**, not initdb — it needs the api
 service answering. After `up --wait`:
 
 ```bash
-docker exec z_sandbox_api python /repo-scripts/bootstrap_demo_substrate_session40.sh \
+# inside the api container (bash — the script is NOT python; the
+# /repo-scripts mount is the P170 repo-root mount's scripts/ subset):
+docker exec z_sandbox_api bash /repo-scripts/bootstrap_demo_substrate_session40.sh \
   http://127.0.0.1:8000
+# …or from the host against the published port:
+bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
 ```
 
-(Or run the script from the host against the published port.) It is
-idempotent — reuse-what-exists, exactly as `DEPLOYMENT.md` §9 documents.
+It is idempotent — reuse-what-exists, exactly as `DEPLOYMENT.md` §9
+documents. If the demo login answers `account_locked` (a prior e2e
+run's negative-login specs can lock the shared demo account), unlock
+it first (dev DB only):
+
+```bash
+docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
+  "UPDATE core.app_user SET failed_login_attempts=0, locked_until=NULL WHERE email='demo@ledgersg.sg'"
+```
 
 ## Running the suites inside the mirror
 
+### Backend (expect 2931 passed)
+
+The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
+in this stack — the container exports `DB_NAME=ledgersg_dev`,
+`DB_USER=ledgersg_app` and `DJANGO_SETTINGS_MODULE=development`, and
+`config/settings/testing.py` reads `DB_NAME` from the environment, so
+the suite would target the **dev** database as the app role under
+development settings. The working invocation (the P110 orchestrator's
+`stack_test` overrides, plus workdir/env fixes for the read-only
+mount):
+
 ```bash
-# the backend suite (2931) against the mirrored test DB:
-docker exec z_sandbox_api python -m pytest -q
+# one-time container prep (both survive only until the container is
+# recreated — reinstall after every recreate):
+docker exec z_sandbox_api sh -c \
+  'command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq git)'
+docker exec -d -e Z_SANDBOX_REDIS_PASSWORD=… z_sandbox_api \
+  python3 /repo/docker/z-sandbox-loopback-forwarder.py
 
-# the web unit suite (1075):
-docker exec z_sandbox_web npx vitest run
+# host prep (the script does this + restores after): move every
+# non-whitelisted top-level DIR aside (the root-census gate) and shim
+ln -s /opt/venv apps/backend/.venv        # only if apps/backend/.venv is absent
 
-# the e2e suite (86) — needs the playwright leg of the web image:
-docker compose -f docker-compose-z-dev-sandbox.yml build web --build-arg WITH_PLAYWRIGHT=1
-docker exec z_sandbox_web npx playwright test
+docker exec -w /repo/apps/backend \
+  -e DB_NAME=test_ledgersg_dev -e DB_USER=ledgersg \
+  -e DB_PASSWORD="$Z_SANDBOX_DB_PASSWORD" \
+  -e DJANGO_SETTINGS_MODULE=config.settings.testing \
+  -e RUFF_CACHE_DIR=/tmp/ruff-cache \
+  z_sandbox_api python -m pytest -q -p no:cacheprovider
 ```
+
+Why each piece:
+
+- **`-w /repo/apps/backend`** — run from the *mounted* tree, not the
+  image's `/app` copy: ~25 test files resolve the repo root as
+  `Path(__file__).parents[4]` and walk `docs/`, `scripts/`,
+  `.github/`; from `/app` they die at collection (`IndexError: 4`) or
+  read wrong paths (`/apps/backend/apps/peppol/schemas`).
+- **Loopback forwarder** (`docker/z-sandbox-loopback-forwarder.py`,
+  stdlib-only): `config/settings/testing.py` hardcodes the cache at
+  `redis://localhost:6379/1` and several tests connect directly to
+  `host=127.0.0.1 port=5432` — inside the api container those loopback
+  ports are empty (services live at `db`/`redis` DNS names, Redis
+  behind `requirepass`). The forwarder relays `5432→db:5432` plain and
+  `6379→redis:6379` with a one-shot AUTH injection whose `+OK` it
+  consumes, keeping client RESP framing aligned. It dies on container
+  restart/recreate — restart it after any such event.
+- **`RUFF_CACHE_DIR` + `-p no:cacheprovider`** — `/repo` is a
+  read-only mount; ruff and pytest would otherwise fail trying to
+  write caches into it (the scripts-lint gate test hits this first).
+- **`.venv` shim** — the lint-gate tests exec
+  `apps/backend/.venv/bin/ruff`; the image venv is `/opt/venv`. The
+  absolute symlink resolves inside the container. Create it only if
+  absent; remove it after the run.
+- **Move-aside** — the root-census gate
+  (`test_root_artefact_census_p159`) whitelists exactly
+  `{apps, docs, scripts, skills, docker, .git, .github, .ruff_cache}`
+  at the root; any other top-level *directory* on the host (session
+  junk: `.venv`, `backup.docker`, …) fails it. The script moves such
+  dirs to a sibling backup dir for the backend run and restores them.
+
+### Web unit (expect 1075 passed, 138 files)
+
+```bash
+docker exec z_sandbox_web sh -c 'ln -sfn /repo/docs /docs'
+docker exec -w /app z_sandbox_web npx vitest run
+```
+
+Run from the **image tree** (`/app`), not the mount: the image's
+`node_modules` come from `npm ci` at build and are complete, while a
+host `node_modules` may be stale (observed: missing the declared
+`tw-animate-css`, which breaks the compiled-CSS contract tests).
+The `/docs` symlink exists solely so the GST-parity fixture test —
+which reads `docs/parity_fixtures/gst_parity_p152.json` five levels
+above its source file — resolves into the mounted repo.
+
+### E2E (expect 86 passed)
+
+Never run bare `npx playwright test` for the live suite: the specs
+expect the **runner's** per-run credentials (`E2E_DEMO_EMAIL/
+PASSWORD/UEN`), its substrate bootstrap, and its teardown. Run the
+repo's runner inside the web container:
+
+```bash
+# prep ONCE per web-container recreation (recreates wipe these):
+docker exec z_sandbox_web sh -c \
+  'apt-get update -qq && apt-get install -y -qq bash curl python3 && \
+   npx playwright install --with-deps chromium && \
+   ln -sfn /repo/scripts /scripts && ln -sfn /repo/docs /docs'
+# chromium must match @playwright/test (1.58.2 → chromium-1208) —
+# install AFTER the version resolves, never from a stale cache.
+# (The documented alternative — `build web --build-arg WITH_PLAYWRIGHT=1`
+# — produces the same layer at image-build time, at full-context cost.)
+
+# the browser must speak to http://localhost:8000 — see "the localhost
+# rule" below. Recreate web with that NEXT_PUBLIC_API_URL, then start
+# the HTTP relay in it:
+docker exec -d -e LOOPBACK_HTTP=1 -e Z_SANDBOX_REDIS_PASSWORD=… \
+  z_sandbox_web python3 /repo/docker/z-sandbox-loopback-forwarder.py
+
+# stream the api log into the web container (the email-token channel
+# several specs read at /tmp/backend.log). Start this LAST, after all
+# recreates — it dies whenever api or web is recreated:
+sudo docker logs -f z_sandbox_api 2>&1 \
+  | sudo docker exec -i z_sandbox_web sh -c 'cat > /tmp/backend.log' &
+
+docker exec -w /app \
+  -e E2E_API_URL=http://localhost:8000 \
+  -e E2E_BACKEND_LOG=/tmp/backend.log \
+  -e E2E_FORCED_RESET_EMAIL=… -e E2E_FORCED_RESET_PASSWORD=… \   # see below
+  z_sandbox_web node scripts/e2e-full-runner.mjs
+```
+
+**The localhost rule.** Three independent mechanisms pin the browser
+leg to the *name* `localhost`, and each produces a distinct failure
+cluster when violated (all observed live):
+
+1. Django's development `ALLOWED_HOSTS = ["localhost", "127.0.0.1"]`
+   (hardcoded in `config/settings/development.py` — the env var does
+   **not** override it) rejects `Host: api:8000` with
+   `DisallowedHost` — service-name addressing never works
+   browser-side.
+2. Cookies are host-scoped (ports ignored): `session_hint` +
+   refresh cookies set for host `127.0.0.1` are invisible to JS on
+   origin `http://localhost:3000` (and vice versa), so the pre-flight
+   refresh never fires and full page loads bounce to `/login`
+   (session/members/credit-notes failures).
+3. The WebAuthn RP id defaults to `localhost`; a browser on
+   `http://127.0.0.1:3000` cannot complete passkey/passwordless
+   ceremonies against it.
+
+So: browser origin `http://localhost:3000` (the Playwright default —
+do **not** set `PLAYWRIGHT_BASE_URL` to the IP form), API at
+`http://localhost:8000` via the web container's loopback relay
+(`LOOPBACK_HTTP=1` binds `127.0.0.1:8000 → api:8000`; `localhost`
+resolves there). The dev server must be recreated with
+`NEXT_PUBLIC_API_URL=http://localhost:8000` for its client bundle to
+call that address — compose parameterises it
+(`${NEXT_PUBLIC_API_URL:-http://api:8000}`); restore the default
+afterwards.
+
+**Forced-reset legs.** The runner arms them by re-daemonizing a
+host-process backend — impossible across containers (its `pgrep`
+sees nothing; by design it then fails soft and the spec skips:
+85 passed / 1 skipped). To arm them for real, do manually what the
+runner does on a host (the script automates exactly this):
+
+1. Mint a **fresh** dedicated pair per run (its lifecycle is
+   single-use: first login completes + flags, second is refused, the
+   reset cures — reusing a pair across runs fails deterministically).
+2. Write the one-line corpus (sha256 of the lowercased email) to a
+   file inside the repo mount, e.g. `docker/.e2e-breach-corpus.txt`.
+3. Recreate `api` with `BREACH_EMAIL_CORPUS_FILE=/repo/docker/<file>`
+   (compose passthrough; empty = screening off). Verify via
+   `/api/v1/health/` → `breach_corpus.email.loaded == true`.
+4. Register the dedicated pair **after** the armed restart.
+5. Export `E2E_FORCED_RESET_EMAIL/PASSWORD` into the runner's
+   environment (the runner preserves `process.env`; its own mint
+   attempt fails soft as above). Afterwards recreate `api` plain and
+   delete the corpus file.
+
+**Runner-from-`/app` note:** the runner derives repo-relative paths
+from its own location, so from the image tree it needs `/scripts`
+(its substrate step) symlinked — and its Playwright `outputDir`
+cannot live under the read-only `/repo` mount, which is why the run
+stays in `/app`.
+
+## Pitfalls, symptoms & fixes (distilled from the live runs)
+
+| # | Symptom | Cause | Fix |
+|---|---|---|---|
+| 1 | `required variable Z_SANDBOX_* is missing` on `compose ps/down` | `:?` interpolation guards run for every subcommand | `sudo env Z_SANDBOX_… docker compose …` always |
+| 2 | 13 RLS tests: `password authentication failed for ledgersg_app` | custom app password | dev parity: `CHANGE_ME_IN_PRODUCTION` |
+| 3 | 25 collection `IndexError: 4` + path asserts (`/apps/backend/apps/peppol/schemas`) | tests resolve repo root by `parents[4]`; image copy is backend-only | `/repo` mount + run pytest from `/repo/apps/backend` |
+| 4 | cache/membership tests: `ConnectionError … localhost:6379` | `testing.py` hardcodes `redis://localhost:6379/1` (no auth); container Redis is `redis:6379` + requirepass | loopback forwarder with AUTH injection (dies on recreate — restart it) |
+| 5 | live-DB RLS tests can't connect | hardcoded `host=127.0.0.1 port=5432` DSNs | same forwarder (`5432→db:5432`) |
+| 6 | scripts-lint gate: ruff `Read-only file system … /repo/.ruff_cache` | ro mount | `RUFF_CACHE_DIR=/tmp/ruff-cache`; `-p no:cacheprovider` |
+| 7 | lint-gate tests: `No such file …/.venv/bin/ruff` | image venv at `/opt/venv` | host symlink shim `apps/backend/.venv → /opt/venv` (if absent; remove after) |
+| 8 | root-census gate lists host junk dirs | whitelist census over the live root | move non-whitelisted top-level dirs aside for the run, restore after (script trap) |
+| 9 | census reads **41** objects on the test DB | migrate-created `auth_group*` in `core` inflate naive counts | count via `pg_class` excluding `django_%/auth_%/token_blacklist_%` (the initdb chain's own query) → 39/129 |
+| 10 | git-dependent tests fail | no `git` in the backend image | `apt-get install git` in api (lost on recreate) |
+| 11 | web suite: `cannot resolve tw-animate-css` from `/repo/apps/web` | stale host `node_modules` | run vitest from `/app`; `/docs` symlink for the parity fixture |
+| 12 | e2e runner: substrate `FAIL: no token` / health probe fails | `DisallowedHost` for `Host: api:8000` | localhost rule (above) |
+| 13 | session specs bounce to `/login` after reload | cookie host ≠ origin host (`127` vs `localhost`) | localhost rule — never mix hostnames |
+| 14 | passkey/passwordless ceremonies fail | RP id `localhost` vs origin `127.0.0.1` | localhost rule |
+| 15 | email-token specs find no/stale tokens | `/tmp/backend.log` absent or replayed history | streamer started **last** (dies on any recreate); fresh forced-reset pair per run |
+| 16 | `mkdir …/test-results` ENOENT under `/repo/apps/web` | Playwright outputDir on ro mount | run the runner from `/app` |
+| 17 | anything freshly installed "disappears" | recreates wipe the container layer (apt packages, chromium, forwarders, symlinks, `cp`'d fixes) | order: recreates first, installs second, streamer last; rebuild images for code changes |
+
+## Bugs found by the mirror (fixed at source, P170)
+
+Running as the least-privilege `ledgersg_app` role (which the native
+superuser dev sandbox never exercises) exposed two real serving bugs
+on the non-org-scoped auth routes, where the tenant org GUC is unset:
+
+1. **Email-invitation claim always 404'd** (`invitation_not_found`
+   with a provably correct token+hash): `claim()` fetched with
+   `select_related("org", "role")`, and RLS hides
+   `core.organisation`/`core.role` rows when the org GUC is NULL, so
+   the INNER JOIN eliminated the invitation row itself. Fix
+   (`apps/core/services/email_invitation_service.py`): bare fetch,
+   then pin `app.current_org_id` transaction-locally via
+   `set_config` before the joined reads/writes.
+2. **Membership accept always 500'd**: `accept_membership()` saved
+   under the `user_organisation` UPDATE policy
+   (`org_id = current_org_id()`), which matches 0 rows with the GUC
+   unset → Django's `update_fields` guard raised. Fix
+   (`apps/core/services/membership_service.py`): same transaction-
+   local GUC pin before the save.
+
+Both fixes are behaviour-identical under the superuser posture (the
+backend suite: 2931 passed unchanged) and are pinned end-to-end by
+the mirror's own e2e journeys (`email-invitations.spec.ts`,
+`members.spec.ts`). **Any future non-org-scoped auth-surface code
+that joins or writes org-scoped tables must pin the org GUC first** —
+grep the two fix sites for the pattern.
+
+## Verification checklist
+
+```bash
+# census (framework-excluding form — see pitfall #9), both DBs -> 39 / 129:
+docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc \
+  "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','v') AND n.nspname IN ('core','coa','gst','journal','invoicing','banking','audit') AND c.relname NOT LIKE 'django_%' AND c.relname NOT LIKE 'auth_%' AND c.relname NOT LIKE 'token_blacklist_%'"
+curl -s http://127.0.0.1:8000/api/v1/health/     # 200, database connected
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
+docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
+```
+
+Expected suite totals (2026-12-10 mirror run): backend **2931
+passed** · web **1075 passed (138 files)** · e2e **86 passed** — run
+suites **sequentially**, never overlapping a substrate-probing suite
+(the sandbox skill §0.9 race doctrine applies unchanged).
 
 ## Publishing the ports (a CI host)
 
@@ -88,19 +360,27 @@ export Z_SANDBOX_WEB_BIND=0.0.0.0   # the dev server
 
 ## Honest boundaries
 
-- The compose and both Dockerfiles are **statically validated**
-  (`docker compose config`; the P11 validation-honesty note: no Docker
-  daemon exists in the authoring sandbox). Building on a Docker host is
-  the registered follow-up.
-- **P167 — the trixie re-base (the cycle prompt's explicit ask):** the
-  db image and the backend Dockerfile's base are `postgres:17-trixie`
-  (digest live-verified against the Docker Hub API: the multi-platform
-  manifest `97fb5337...af1a9`; the owner-specified layer digest
-  `0fcd3693...c121` is the amd64 layer of the same image), and the web
-  image is `node:24-slim` (`115c0283...d27b8`) — the sandbox's own
-  Node generation, live-verified at v24.23.0. The P166 placeholder-digest
-  note is retired; the remaining honest boundary is only the daemon
-  absence (build on a Docker host to complete the proof).
+- **Daemon proof complete (2026-12-10):** the compose and both
+  Dockerfiles were built and booted on Docker 29.7.2 and all three
+  suites ran green inside the containers (see above). The earlier
+  "statically validated only — no Docker daemon in the authoring
+  sandbox" boundary is retired for this host class; a *different*
+  host still needs its own first build (registry pulls are
+  digest-pinned: `postgres:17-trixie@sha256:97fb5337…af1a9` — the
+  multi-platform manifest; the owner-specified layer
+  `0fcd3693…c121` is its amd64 layer — and `node:24-slim@sha256:115c0283…d27b8`).
+- The mirror has **no celery/beat services** (unlike P110): tasks
+  that assume a worker (e.g. anything not eager/online) behave
+  differently here — the e2e runner's backend-restart legs fail soft
+  (visible skip) for the same cross-container reason. Development
+  settings run tasks inline where the suite needs them.
 - The mirror does NOT reproduce the sandbox's rootless-PG socket path
-  or its `/home/z` layout — the services are containerized equivalents,
-  not byte-identical processes.
+  or its `/home/z` layout — the services are containerized
+  equivalents, not byte-identical processes. The loopback forwarder
+  and the `/repo` mount exist precisely to bridge the handful of
+  places tests hardcode the sandbox topology.
+- Serving runs as `ledgersg_app` (FORCE RLS applies) — deliberately
+  stricter than the native sandbox's superuser dev server. Two real
+  bugs were found that way (above); treat any new failure that only
+  reproduces in the mirror as a serving-role bug until proven
+  otherwise, not as mirror noise.

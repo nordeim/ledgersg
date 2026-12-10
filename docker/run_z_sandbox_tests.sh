@@ -1,0 +1,290 @@
+#!/usr/bin/env bash
+# run_z_sandbox_tests.sh — the P170 z-dev-sandbox mirror procedure,
+# captured end-to-end so it can be repeated with one command.
+#
+# WHAT IT DOES
+#   1. Builds + starts the four mirror services (db PG17-trixie, redis,
+#      api, web) from docker/docker-compose-z-dev-sandbox.yml — code is
+#      COPIED into the images; the repo root is additionally mounted
+#      read-only at /repo in api+web (the P170 mounts) and at
+#      /repo-scripts in api, because the suites' repo-relative tests
+#      (parents[4] root resolution, docs/, scripts/, .github/ walks)
+#      need the monorepo layout the per-app build contexts cannot give.
+#   2. Verifies the fail-closed census (39 objects / 129 policies, both
+#      databases) and seeds the demo substrate through the API.
+#   3. Runs the backend suite (2931) from the MOUNTED tree
+#      (/repo/apps/backend) with the orchestrator's env overrides —
+#      DB_NAME=test_ledgersg_dev (never the dev DB), superuser DB_USER,
+#      testing settings — plus a loopback forwarder inside the api
+#      container (127.0.0.1:5432 -> db, 127.0.0.1:6379 -> redis with
+#      AUTH injection) for the tests that hardcode the host topology.
+#   4. Runs the web suite (1075) from the image tree (/app — its
+#      node_modules are complete; a stale host node_modules lacks
+#      declared deps such as tw-animate-css) with /docs symlinked to
+#      the mounted repo so the parity fixture resolves.
+#   5. Runs e2e:full (86) via the repo's own runner inside the web
+#      container: the browser leg is pinned to http://localhost:8000
+#      (forwarder + NEXT_PUBLIC_API_URL) so cookies, Django
+#      ALLOWED_HOSTS and the WebAuthn RP id (localhost) all align the
+#      way they do on the native sandbox; the api backend log is
+#      streamed into the web container at /tmp/backend.log (the
+#      email-token channel); the forced-reset legs are armed with a
+#      freshly minted corpus pair (the api container is recreated
+#      BREACH_EMAIL_CORPUS_FILE-equipped). Afterwards the plain
+#      api/web containers are restored.
+#
+# EXPECTED (session_349 matrix, reproduced in the mirror):
+#   backend pytest 2931 passed · vitest 1075 passed · e2e 86 passed
+#
+# USAGE
+#   bash docker/run_z_sandbox_tests.sh [--skip-build] [--skip-up]
+#                                      [--no-e2e] [--backend-only]
+#                                      [--web-only]
+#   Flags can be combined; suites always all run (unless filtered) and
+#   the exit code is non-zero if any suite failed. The stack is left
+#   RUNNING (plain configuration) when the script ends.
+#
+# SECRETS: dev-only values below mirror the sandbox conventions
+# (compose :? vars). Override by exporting Z_SANDBOX_* before running.
+# Z_SANDBOX_APP_PASSWORD must stay CHANGE_ME_IN_PRODUCTION or the
+# direct-as-ledgersg_app RLS tests fail password auth (skill §0.2).
+set -uo pipefail
+
+# ── configuration ────────────────────────────────────────────────────
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+COMPOSE_FILE="$REPO_ROOT/docker/docker-compose-z-dev-sandbox.yml"
+cd "$REPO_ROOT"
+
+export Z_SANDBOX_SECRET_KEY="${Z_SANDBOX_SECRET_KEY:-ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef}"
+export Z_SANDBOX_DB_PASSWORD="${Z_SANDBOX_DB_PASSWORD:-ledgersg_secret_to_change}"
+export Z_SANDBOX_APP_PASSWORD="${Z_SANDBOX_APP_PASSWORD:-CHANGE_ME_IN_PRODUCTION}"
+export Z_SANDBOX_REDIS_PASSWORD="${Z_SANDBOX_REDIS_PASSWORD:-ledgersg_redis_dev_password}"
+# corpus env passthrough (empty = screening OFF — see the e2e section)
+export BREACH_EMAIL_CORPUS_FILE="${BREACH_EMAIL_CORPUS_FILE:-}"
+
+SKIP_BUILD=0; SKIP_UP=0; RUN_BACKEND=1; RUN_WEB=1; RUN_E2E=1
+for arg in "$@"; do
+  case "$arg" in
+    --skip-build) SKIP_BUILD=1 ;;
+    --skip-up) SKIP_UP=1 ;;
+    --no-e2e) RUN_E2E=0 ;;
+    --backend-only) RUN_WEB=0; RUN_E2E=0 ;;
+    --web-only) RUN_BACKEND=0; RUN_E2E=0 ;;
+    --e2e-only) RUN_BACKEND=0; RUN_WEB=0 ;;
+    *) echo "unknown flag: $arg" >&2; exit 2 ;;
+  esac
+done
+
+compose() { sudo env \
+  Z_SANDBOX_SECRET_KEY="$Z_SANDBOX_SECRET_KEY" \
+  Z_SANDBOX_DB_PASSWORD="$Z_SANDBOX_DB_PASSWORD" \
+  Z_SANDBOX_APP_PASSWORD="$Z_SANDBOX_APP_PASSWORD" \
+  Z_SANDBOX_REDIS_PASSWORD="$Z_SANDBOX_REDIS_PASSWORD" \
+  BREACH_EMAIL_CORPUS_FILE="$BREACH_EMAIL_CORPUS_FILE" \
+  NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL:-http://api:8000}" \
+  docker compose -f "$COMPOSE_FILE" "$@"; }
+
+log() { printf '\n=== %s ===\n' "$*"; }
+RESULTS=()
+
+# ── cleanup trap: restore host prep + stop auxiliaries ───────────────
+MOVED_DIRS=()
+BACKUP_DIR=""
+VENV_LINK_CREATED=0
+STREAMER_PID=""
+CORPUS_FILE="$REPO_ROOT/docker/.e2e-breach-corpus.txt"
+
+cleanup() {
+  # restore root dirs moved aside for the census gate
+  if [ -n "$BACKUP_DIR" ]; then
+    for d in "${MOVED_DIRS[@]}"; do
+      [ -e "$BACKUP_DIR/$d" ] && mv "$BACKUP_DIR/$d" "$REPO_ROOT/$d"
+    done
+    rmdir "$BACKUP_DIR" 2>/dev/null || true
+  fi
+  # remove the .venv shim symlink if this script created it
+  if [ "$VENV_LINK_CREATED" = 1 ]; then
+    rm -f "$REPO_ROOT/apps/backend/.venv"
+  fi
+  # stop the backend-log streamer (host pipeline into the web container)
+  if [ -n "$STREAMER_PID" ]; then
+    kill "$STREAMER_PID" 2>/dev/null || true
+  fi
+  rm -f "$CORPUS_FILE"
+}
+trap cleanup EXIT
+
+# ── 1. preflight + static validation ─────────────────────────────────
+log "preflight"
+sudo docker version --format 'docker server {{.Server.Version}}' >/dev/null
+compose config -q && echo "compose config OK (services: $(compose config --services | tr '\n' ' '))"
+
+# ── 2. build + up --wait ─────────────────────────────────────────────
+if [ "$SKIP_BUILD" = 0 ]; then
+  log "build (api: pip -e .[dev] at image build; web: npm ci at image build)"
+  compose build || { echo "BUILD FAILED"; exit 1; }
+fi
+if [ "$SKIP_UP" = 0 ]; then
+  log "up -d --wait (db initdb chain -> api health -> web health)"
+  compose up -d --wait --wait-timeout 900 || { echo "UP FAILED"; exit 1; }
+fi
+sudo docker ps --filter name=z_sandbox \
+  --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+
+# ── 3. census verification (both databases, fail-closed pair) ───────
+log "census (expect 39 objects / 129 policies in BOTH databases)"
+for db in ledgersg_dev test_ledgersg_dev; do
+  # the initdb chain's own count (04-demo-substrate.sh): pg_class over
+  # the seven schemas EXCLUDING framework tables — a naive
+  # information_schema count reads high once migrate-created
+  # django_*/auth_*/token_blacklist_* tables land in core (skill §8a-bis)
+  pair=$(sudo docker exec z_sandbox_db psql -U ledgersg -d "$db" -tAc \
+    "SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','v') AND n.nspname IN ('core','coa','gst','journal','invoicing','banking','audit') AND c.relname NOT LIKE 'django_%' AND c.relname NOT LIKE 'auth_%' AND c.relname NOT LIKE 'token_blacklist_%') || ' ' || (SELECT count(*) FROM pg_policies)")
+  echo "$db: $pair"
+  [ "$pair" = "39 129" ] || { echo "CENSUS MISMATCH on $db"; exit 1; }
+done
+
+# ── 4. demo substrate (idempotent; unlocks the demo account first) ──
+log "demo substrate"
+sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc \
+  "UPDATE core.app_user SET failed_login_attempts=0, locked_until=NULL WHERE email='demo@ledgersg.sg'" >/dev/null || true
+bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000 \
+  || { echo "SUBSTRATE FAILED"; exit 1; }
+code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 -X POST \
+  http://127.0.0.1:8000/api/v1/auth/login/ -H 'Content-Type: application/json' \
+  -d '{"email":"demo@ledgersg.sg","password":"demo1234pass"}')
+echo "demo login HTTP $code (expect 200)"; [ "$code" = 200 ] || exit 1
+
+# ── helpers for the in-container test legs ───────────────────────────
+start_forwarder() {  # $1=container, $2=extra env ('' or LOOPBACK_HTTP=1)
+  if sudo docker exec "$1" python3 -c "
+import socket,sys
+probe = 8000 if '$2' else 6379
+try:
+    socket.create_connection(('127.0.0.1', probe), timeout=2).close()
+except OSError:
+    sys.exit(1)
+" 2>/dev/null; then
+    echo "forwarder already listening in $1"
+    return 0
+  fi
+  sudo docker exec -d ${2:+-e "$2"} -e Z_SANDBOX_REDIS_PASSWORD="$Z_SANDBOX_REDIS_PASSWORD" \
+    "$1" python3 /repo/docker/z-sandbox-loopback-forwarder.py
+  sleep 2
+}
+
+# ── 5. backend suite (from the mounted tree) ─────────────────────────
+if [ "$RUN_BACKEND" = 1 ]; then
+  log "backend suite — host prep (census move-aside + .venv shim)"
+  # The root-census gate whitelists exactly these root dirs; move any
+  # other top-level DIR aside for the run (restored by the trap).
+  LIVE_DIRS=" apps docs scripts skills docker .git .github .ruff_cache "
+  # beside the repo (same filesystem — mv is a rename, not a copy);
+  # if the script is SIGKILLed the dirs remain here for manual restore
+  BACKUP_DIR="$(mktemp -d "$(dirname "$REPO_ROOT")/.z-sandbox-root-backup.XXXXXX")"
+  for entry in "$REPO_ROOT"/*/ "$REPO_ROOT"/.[!.]*/; do
+    name="$(basename "$entry")"
+    case "$LIVE_DIRS" in *" $name "*) continue ;; esac
+    mv "$REPO_ROOT/$name" "$BACKUP_DIR/$name" && MOVED_DIRS+=("$name") \
+      && echo "  moved aside (census): $name"
+  done
+  # The lint-gate tests exec apps/backend/.venv/bin/ruff — the image
+  # venv lives at /opt/venv, so shim the expected path (absolute
+  # target resolves inside the container; removed by the trap).
+  if [ ! -e "$REPO_ROOT/apps/backend/.venv" ]; then
+    ln -s /opt/venv "$REPO_ROOT/apps/backend/.venv" && VENV_LINK_CREATED=1
+    echo "  .venv shim -> /opt/venv created"
+  fi
+
+  log "backend suite — container prep (git + loopback forwarder)"
+  sudo docker exec z_sandbox_api sh -c \
+    'command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null 2>&1)'
+  start_forwarder z_sandbox_api ""
+
+  log "backend suite — pytest from /repo/apps/backend (expect 2931 passed)"
+  # DB_NAME=test_ledgersg_dev: the container's own DB_NAME=ledgersg_dev
+  # must NEVER be the pytest target (P62 doctrine; testing.py reads
+  # DB_NAME from the environment). DB_USER=ledgersg: the suite's own
+  # posture (orchestrator stack_test). -p no:cacheprovider: /repo is a
+  # read-only mount. RUFF_CACHE_DIR: ruff must not write into /repo.
+  set +e
+  sudo docker exec -w /repo/apps/backend \
+    -e DB_NAME=test_ledgersg_dev -e DB_USER=ledgersg \
+    -e DB_PASSWORD="$Z_SANDBOX_DB_PASSWORD" \
+    -e DJANGO_SETTINGS_MODULE=config.settings.testing \
+    -e RUFF_CACHE_DIR=/tmp/ruff-cache \
+    z_sandbox_api python -m pytest -q -p no:cacheprovider 2>&1 | tail -3
+  rc=${PIPESTATUS[0]}
+  [ "$rc" = 0 ] && RESULTS+=("backend: PASS") || RESULTS+=("backend: FAIL (exit $rc)")
+fi
+
+# ── 6. web unit suite (from the image tree + /docs symlink) ─────────
+if [ "$RUN_WEB" = 1 ]; then
+  log "web suite — /docs symlink into the mounted repo"
+  sudo docker exec z_sandbox_web sh -c \
+    'ln -sfn /repo/docs /docs; ls /docs/parity_fixtures/gst_parity_p152.json >/dev/null && echo "  parity fixture reachable"'
+  log "web suite — vitest from /app (expect 1075 passed)"
+  set +e
+  sudo docker exec -w /app z_sandbox_web npx vitest run 2>&1 | tail -4
+  rc=${PIPESTATUS[0]}
+  [ "$rc" = 0 ] && RESULTS+=("web: PASS") || RESULTS+=("web: FAIL (exit $rc)")
+fi
+
+# ── 7. e2e:full (runner inside web, corpus-armed api) ───────────────
+if [ "$RUN_E2E" = 1 ]; then
+  log "e2e prep — web pinned to http://localhost:8000 (browser leg)"
+  NEXT_PUBLIC_API_URL="http://localhost:8000" compose up -d --wait --wait-timeout 300 web >/dev/null 2>&1 \
+    || { echo "web recreate FAILED"; RESULTS+=("e2e: FAIL (web recreate)"); }
+  # NOTE: the recreate wipes in-container installs — reinstall tools.
+  sudo docker exec z_sandbox_web sh -c \
+    'apt-get update -qq && apt-get install -y -qq --no-install-recommends bash curl python3 >/dev/null 2>&1; npx playwright install --with-deps chromium >/dev/null 2>&1; ln -sfn /repo/scripts /scripts; ln -sfn /repo/docs /docs; echo "  web tools + chromium ready"'
+
+  log "e2e prep — mint the forced-reset corpus pair (fresh per run)"
+  FR_STAMP="$(date +%Y%m%d%H%M%S)"
+  FR_EMAIL="e2e-fr-${FR_STAMP}-$(openssl rand -hex 4)@ledgersg.sg"
+  FR_PASS="Pw-$(openssl rand -hex 16)"
+  printf '%s' "$FR_EMAIL" | sha256sum | cut -d' ' -f1 > "$CORPUS_FILE"
+  BREACH_EMAIL_CORPUS_FILE=/repo/docker/.e2e-breach-corpus.txt \
+    compose up -d --wait --wait-timeout 300 api >/dev/null 2>&1 \
+    || echo "  WARNING: corpus api recreate failed — forced-reset spec will skip/fail"
+  reg_code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 -X POST \
+    http://127.0.0.1:8000/api/v1/auth/register/ -H 'Content-Type: application/json' \
+    -d "{\"email\":\"$FR_EMAIL\",\"password\":\"$FR_PASS\",\"full_name\":\"E2E Forced Reset Probe\"}")
+  echo "  dedicated pair registered HTTP $reg_code (corpus: 1 line)"
+
+  log "e2e prep — HTTP forwarder in web + backend-log streamer"
+  start_forwarder z_sandbox_web "LOOPBACK_HTTP=1"
+  sudo docker logs -f z_sandbox_api 2>&1 \
+    | sudo docker exec -i z_sandbox_web sh -c 'cat > /tmp/backend.log' &
+  STREAMER_PID=$!
+  sleep 3
+  sudo docker exec z_sandbox_web sh -c 'test -s /tmp/backend.log && echo "  backend.log streaming ($(stat -c%s /tmp/backend.log) bytes)"'
+
+  log "e2e — runner from /app (expect 86 passed)"
+  set +e
+  sudo docker exec -w /app \
+    -e E2E_API_URL=http://localhost:8000 \
+    -e E2E_BACKEND_LOG=/tmp/backend.log \
+    -e E2E_FORCED_RESET_EMAIL="$FR_EMAIL" \
+    -e E2E_FORCED_RESET_PASSWORD="$FR_PASS" \
+    z_sandbox_web node scripts/e2e-full-runner.mjs 2>&1 \
+      | tee "${E2E_LOG:-/tmp/z-sandbox-e2e.log}" | tail -6
+  rc=${PIPESTATUS[0]}
+  [ "$rc" = 0 ] && RESULTS+=("e2e: PASS") || RESULTS+=("e2e: FAIL (exit $rc)")
+
+  log "e2e restore — plain api + web (corpus off, default API URL)"
+  kill "$STREAMER_PID" 2>/dev/null || true; STREAMER_PID=""
+  BREACH_EMAIL_CORPUS_FILE="" compose up -d --wait --wait-timeout 300 api >/dev/null 2>&1 || true
+  rm -f "$CORPUS_FILE"
+  NEXT_PUBLIC_API_URL="http://api:8000" compose up -d --wait --wait-timeout 300 web >/dev/null 2>&1 || true
+fi
+
+# ── 8. summary ───────────────────────────────────────────────────────
+log "summary"
+printf '  %s\n' "${RESULTS[@]}"
+sudo docker ps --filter name=z_sandbox --format 'table {{.Names}}\t{{.Status}}'
+case " ${RESULTS[*]} " in
+  *FAIL*) exit 1 ;;
+  *) echo "ALL SELECTED SUITES GREEN"; exit 0 ;;
+esac

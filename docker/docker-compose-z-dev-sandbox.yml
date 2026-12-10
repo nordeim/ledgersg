@@ -35,6 +35,11 @@ x-dev-env: &dev-env
   DB_PORT: "5432"
   REDIS_URL: "redis://:${Z_SANDBOX_REDIS_PASSWORD:?set Z_SANDBOX_REDIS_PASSWORD}@redis:6379/0"
   DJANGO_SETTINGS_MODULE: config.settings.development
+  # P170: breach-corpus passthrough for the e2e forced-reset legs
+  # (empty = screening OFF, the documented availability doctrine;
+  # the capture script sets it to a minted one-line corpus file
+  # inside the /repo mount and recreates api corpus-equipped).
+  BREACH_EMAIL_CORPUS_FILE: "${BREACH_EMAIL_CORPUS_FILE:-}"
 
 services:
   # PostgreSQL 17 — the sandbox's own major version AND base generation
@@ -104,6 +109,16 @@ services:
       dockerfile: ../../docker/z-sandbox-backend.Dockerfile
     container_name: z_sandbox_api
     restart: unless-stopped
+    # P170: the repo-root mount (read-only) — the backend suite's
+    # repo-relative tests (parents[4] root resolution, docs/, scripts/,
+    # .github/ walks) need the monorepo layout, which the backend-only
+    # build context (/app) cannot provide. Run the suite from
+    # /repo/apps/backend; the dev server still serves the /app copy.
+    # /repo-scripts is the P110 subset mount (the README's bootstrap
+    # path) — kept so the documented post-up command works verbatim.
+    volumes:
+      - ../:/repo:ro
+      - ../scripts:/repo-scripts:ro
     environment:
       <<: *dev-env
     ports:
@@ -141,8 +156,18 @@ services:
       dockerfile: ../../docker/z-sandbox-web.Dockerfile
     container_name: z_sandbox_web
     restart: unless-stopped
+    # P170: the repo-root mount (read-only) — the web suite's
+    # repo-relative fixture (docs/parity_fixtures/…) needs the
+    # monorepo layout. Run vitest from /repo/apps/web; the dev server
+    # still serves the /app copy.
+    volumes:
+      - ../:/repo:ro
     environment:
-      NEXT_PUBLIC_API_URL: "http://api:8000"
+      # P170: parameterised so the e2e capture flow can pin the
+      # browser-legible http://127.0.0.1:8000 (Django development
+      # ALLOWED_HOSTS rejects the `api` service name as a Host);
+      # the default keeps service-to-service addressing.
+      NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:-http://api:8000}"
       NODE_ENV: development
     ports:
       - "${Z_SANDBOX_WEB_BIND:-127.0.0.1}:3000:3000"
