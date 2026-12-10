@@ -30,7 +30,7 @@ class GSTCalculationService:
     @staticmethod
     def calculate_line_gst(
         amount: Decimal, rate: Decimal, is_bcrs_deposit: bool = False, rounding: int = 2
-    ) -> dict[str, Decimal]:
+    ) -> dict[str, Decimal | bool]:
         """
         Calculate GST for a single line item.
 
@@ -73,12 +73,13 @@ class GSTCalculationService:
 
         total_amount = amount + gst_amount
 
-        return {
+        result: dict[str, Decimal | bool] = {
             "net_amount": amount,
             "gst_amount": gst_amount,
             "total_amount": total_amount,
             "is_bcrs_exempt": False,
         }
+        return result
 
     @staticmethod
     def calculate_document_gst(
@@ -289,7 +290,11 @@ class GSTCalculationService:
             cursor.execute(query, [str(org_id), period_start, period_end, *posting_types])
             rows = cursor.fetchall()
 
-        boxes = {
+        # P163 (the typing slice): the F5 boxes' honest shape — Decimal
+        # amounts per box + the ONE int disclosure counter (the P120
+        # legacy_fallback_rows). The value union is the truth; the
+        # payload build below already splits on it.
+        boxes: dict[str, Decimal | int] = {
             "box1": Decimal("0.00"),
             "box2": Decimal("0.00"),
             "box3": Decimal("0.00"),
@@ -337,7 +342,7 @@ class GSTCalculationService:
         ) in rows:
             amount = Decimal(str(amount or 0)) * sign
             gst_amount = Decimal(str(gst_amount or 0)) * sign
-            boxes["legacy_fallback_rows"] += int(fallback_rows or 0)
+            boxes["legacy_fallback_rows"] += int(fallback_rows or 0)  # the int counter
 
             if side == "SALES":
                 # Supplies feed Boxes 1/2/3 (net amounts, excluding GST)
@@ -389,12 +394,15 @@ class GSTCalculationService:
 
         # P120: the fallback count is an int — it rides alongside the
         # money strings, never through the 2-dp quantize
-        payload = {
-            box: str(value.quantize(Decimal("0.01")))
-            for box, value in boxes.items()
-            if box != "legacy_fallback_rows"
-        }
-        payload["legacy_fallback_rows"] = boxes["legacy_fallback_rows"]
+        payload: dict[str, str | int] = {}
+        for box, value in boxes.items():
+            if box == "legacy_fallback_rows":
+                payload[box] = int(value)
+                continue
+            # P163: the per-box values are Decimal by construction —
+            # the claim explicit at the quantize boundary.
+            assert isinstance(value, Decimal), f"box {box} is not a Decimal"
+            payload[box] = str(value.quantize(Decimal("0.01")))
         return payload
 
     # ------------------------------------------------------------------
@@ -508,4 +516,10 @@ def calculate_gst_summary(
         amount=net_amount, rate=gst_rate, is_bcrs_deposit=is_bcrs_deposit
     )
 
-    return (result["net_amount"], result["gst_amount"], result["total_amount"])
+    # P163: the envelope's Decimal entries — the bool rides the 4th key
+    # only; the isinstance reads make the tuple's claim explicit.
+    net = result["net_amount"]
+    gst = result["gst_amount"]
+    total = result["total_amount"]
+    assert isinstance(net, Decimal) and isinstance(gst, Decimal) and isinstance(total, Decimal)
+    return (net, gst, total)

@@ -13,7 +13,7 @@ from lxml import etree
 from apps.peppol.peppol_profiles import PROFILE_ID as _SHARED_PROFILE_ID
 
 
-def _format_percent_text(rate) -> str:
+def _format_percent_text(rate: Decimal | str) -> str:
     """Format a tax rate (0-1 scale) as the cbc:Percent canonical form.
 
     P36/BE-P36-L1: the pre-P36 formatting went through a float —
@@ -52,7 +52,7 @@ class XMLGeneratorService:
     # shared module is a leaf constants file).
     PROFILE_ID = _SHARED_PROFILE_ID
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the XML generator service."""
         pass
 
@@ -154,7 +154,8 @@ class XMLGeneratorService:
             invoice, pretty_print=True, encoding="UTF-8", xml_declaration=True
         )
 
-        return xml_string.decode("utf-8")
+        # P163: tostring is Any-typed (stub-less lxml) — the str claim is explicit
+        return str(xml_string.decode("utf-8"))
 
     def generate_credit_note_xml(self, mapped_data: dict[str, Any]) -> str:
         """
@@ -255,7 +256,8 @@ class XMLGeneratorService:
             credit_note, pretty_print=True, encoding="UTF-8", xml_declaration=True
         )
 
-        return xml_string.decode("utf-8")
+        # P163: tostring is Any-typed (stub-less lxml) — the str claim is explicit
+        return str(xml_string.decode("utf-8"))
 
     def calculate_xml_hash(self, xml_string: str) -> str:
         """

@@ -16,7 +16,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230A0A0C'/%3E%3Cpath d='M20 14v36h26' fill='none' stroke='%2300E585' stroke-width='7'/%3E%3Ccircle cx='46' cy='20' r='5' fill='%23E8A33D'/%3E%3C/svg%3E">
 <!--
   LedgerSG canonical promotional poster — single file, zero external requests.
-  Figures: scripts/status_manifest.json (P161, generated 2026-12-13):
+  Figures: scripts/status_manifest.json (P162, generated 2026-12-14):
   backend 2931 · web 1075 · e2e 86 (15 always + 71 gated) · badge 4092.
   Schema v1.2.44 · census 39 domain objects / 129 RLS policies / 34 audit-covered tables.
   Doctrine: every claim maps to docs/CLAIMS_REGISTRY.md or a named gate.
@@ -181,16 +181,31 @@ footer{padding:40px 0 64px}
 @keyframes cascade{to{opacity:1;transform:none}}
 @keyframes tltype{to{width:var(--w)}}
 @media (max-width:980px){
-.hero-grid,.agents-grid{grid-template-columns:1fr}
+/* P163 (the poster alignment): minmax(0,1fr) — the plain 1fr track
+   resolves to minmax(auto,1fr) and the ledger table's nowrap min-content
+   blew the single track to 364px inside a 335px phone viewport
+   (the classic grid blowout); 0 lets the track shrink and the
+   table scroll inside its own box. */
+.hero-grid,.agents-grid{grid-template-columns:minmax(0,1fr)}
+.hero-grid>*,.agents-grid>*{min-width:0}
 .pillars{grid-template-columns:1fr}
 .cards{grid-template-columns:1fr 1fr}
 .arch{grid-template-columns:1fr 1fr}
 .arch li::after{display:none}
 .stats{grid-template-columns:1fr 1fr}}
 @media (max-width:620px){
+.ledger-table{display:block;overflow-x:auto}
 .cards,.arch{grid-template-columns:1fr}
 .ledger-table th,.ledger-table td{padding-left:10px;padding-right:10px}
-.navlink{padding:13px 8px}}
+.navlink{padding:13px 8px}
+/* P163 (the poster alignment): the hero CTA row + clone box fit the
+   375px phone — the buttons wrap to full-width stacked actions, the
+   clone URL + copy button stack inside their box (the pre-P163 hero
+   overflowed to 513px at 375px). */
+.cta-row{flex-direction:column;align-items:stretch}
+.cta-row .btn{width:100%;justify-content:center}
+.clone{flex-direction:column;align-items:stretch;gap:6px}
+.clone code{font-size:11.5px;padding:4px 0}}
 @media (max-width:380px){
 .stats{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){
@@ -262,7 +277,7 @@ footer{padding:18px 0}}
           <button class="copy-btn" id="copy-btn" type="button">Copy</button>
         </div>
         <span class="status" id="copy-status" role="status" aria-live="polite"></span>
-        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P161 · schema v1.2.44 · manifest 2026-12-13</p>
+        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P162 · schema v1.2.44 · manifest 2026-12-14</p>
       </div>
       <div class="ledger reveal">
         <div class="ledger-head"><span><span class="dot" aria-hidden="true"></span>LIVE LEDGER · DEMO BOOK</span><span>NUMERIC(19,4)</span></div>
@@ -311,9 +326,9 @@ footer{padding:18px 0}}
         <b class="num" data-n="39" data-final="39" aria-hidden="true">39</b><span class="sr-only">39</span>
         <small>Domain objects · 7 PostgreSQL schemas</small>
       </a>
-      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-13_P161.md" target="_blank" rel="noopener noreferrer">
+      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-14_P162.md" target="_blank" rel="noopener noreferrer">
         <b class="num">160+</b>
-        <small>RED→GREEN sprints · latest P161</small>
+        <small>RED→GREEN sprints · latest P162</small>
       </a>
     </div>
     <p class="stat-note">2,931 backend (pytest) · 1,075 web (Vitest) · 86 end-to-end (Playwright: 15 always + 71 backend-gated) — pinned by <a href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">scripts/status_manifest.json</a>.</p>
@@ -465,6 +480,7 @@ footer{padding:18px 0}}
             <span class="tl cm"># fail-closed census: 39 objects / 129 policies</span>
             <span class="tl p">$ ./backend_api_service_docker.sh test</span>
             <span class="tl ok">2931 passed, 0 skipped — the zero-skip suite</span>
+            <span class="tl cm"># mypy ratchet: raw 534 / normalized 412 — shrink-only</span>
             <span class="tl p">$ cd ../web &amp;&amp; npm run test:e2e:full</span>
             <span class="tl ok">86 passed (86) — live backend + UI</span>
             <span class="tl oc">agent@ledgersg:~$ ready for your first RED test</span>
@@ -529,7 +545,7 @@ footer{padding:18px 0}}
         <li>API/CLI guide truth passes, re-validated against the live stack.</li>
       </ul>
     </div>
-    <p class="register-line">The live register is the latest <a href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-13_P161.md" target="_blank" rel="noopener noreferrer">remediation plan (P161)</a> + the <a href="https://github.com/nordeim/ledgersg/blob/main/docs/CLAIMS_REGISTRY.md" target="_blank" rel="noopener noreferrer">claims registry</a> — not this poster. Pick a seam, open a RED test.</p>
+    <p class="register-line">The live register is the latest <a href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-14_P162.md" target="_blank" rel="noopener noreferrer">remediation plan (P162)</a> + the <a href="https://github.com/nordeim/ledgersg/blob/main/docs/CLAIMS_REGISTRY.md" target="_blank" rel="noopener noreferrer">claims registry</a> — not this poster. Pick a seam, open a RED test.</p>
   </div>
 </section>
 
@@ -537,7 +553,7 @@ footer{padding:18px 0}}
   <div class="wrap">
     <div class="honest reveal">
       <h2 id="honest-h"><span aria-hidden="true">⚠</span> Honest by design</h2>
-      <p>This poster follows the repo's own doctrine: claims carry evidence. The figures are pinned by <span class="mono">scripts/status_manifest.json</span> (P161, generated 2026-12-13) and re-executed by the corpus-truth gate. Known boundaries, stated plainly:</p>
+      <p>This poster follows the repo's own doctrine: claims carry evidence. The figures are pinned by <span class="mono">scripts/status_manifest.json</span> (P162, generated 2026-12-14) and re-executed by the corpus-truth gate. Known boundaries, stated plainly:</p>
       <ul>
         <li><strong>Filing:</strong> LedgerSG prepares and records GST F5 filings — it does not submit to IRAS. The myTax integration is deferred with named reopen conditions (<a href="https://github.com/nordeim/ledgersg/blob/main/docs/ADR-P154-myTax-submission-integration.md" target="_blank" rel="noopener noreferrer">ADR-P154</a>).</li>
         <li><strong>InvoiceNow:</strong> the PINT-SG pipeline, access-point adapter and ack ingest are real; a live DELIVERED receipt on a networked host is the registered next proof.</li>
@@ -565,7 +581,7 @@ footer{padding:18px 0}}
       </ul>
     </div>
     <p class="foot-brand">LEDGERSG · SINGAPORE-BUILT · AGPL-3.0 · <span class="g">SQL-FIRST · RLS-ENFORCED · ILLUMINATED CARBON</span></p>
-    <p class="foot-prov">Figures: scripts/status_manifest.json · P161 · generated 2026-12-13 · schema v1.2.44 · census 39 objects / 129 policies / 34 audit-covered tables.<br>Single file · zero external requests · works offline · WCAG 2.2 AA targets · print-friendly.</p>
+    <p class="foot-prov">Figures: scripts/status_manifest.json · P162 · generated 2026-12-14 · schema v1.2.44 · census 39 objects / 129 policies / 34 audit-covered tables.<br>Single file · zero external requests · works offline · WCAG 2.2 AA targets · print-friendly.</p>
   </div>
 </footer>
 

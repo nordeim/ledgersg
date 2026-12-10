@@ -11,7 +11,7 @@ Handles invoices, quotes, credit notes, debit notes including:
 
 import io
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
@@ -22,7 +22,15 @@ from django.db.utils import IntegrityError
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from apps.core.models import Account, Contact, InvoiceDocument, InvoiceLine, Organisation, TaxCode
+from apps.core.models import (
+    Account,
+    AppUser,
+    Contact,
+    InvoiceDocument,
+    InvoiceLine,
+    Organisation,
+    TaxCode,
+)
 from apps.gst.services import GSTCalculationService, TaxCodeService
 from common.decimal_utils import money, sum_money
 from common.exceptions import ResourceNotFound, ValidationError
@@ -97,7 +105,7 @@ def _draft_reference(document_id: UUID) -> str:
     return f"DRAFT-{document_id.hex[:12]}"
 
 
-def _invalidate_dashboard_cache(org_id) -> None:
+def _invalidate_dashboard_cache(org_id: UUID) -> None:
     """
     Invalidate the 5-minute dashboard cache after a mutation (P5/H-3).
 
@@ -242,7 +250,7 @@ class DocumentService:
         due_date: date | None = None,
         reference: str = "",
         notes: str = "",
-        lines: list[dict[str, Any]] = None,
+        lines: list[dict[str, Any]] | None = None,
         user_id: UUID | None = None,
         related_document_id: UUID | None = None,
     ) -> InvoiceDocument:
@@ -343,7 +351,7 @@ class DocumentService:
         return document
 
     @staticmethod
-    def update_document(org_id: UUID, document_id: UUID, **updates) -> InvoiceDocument:
+    def update_document(org_id: UUID, document_id: UUID, **updates: object) -> InvoiceDocument:
         """
         Update document (only in DRAFT status).
 
@@ -383,7 +391,7 @@ class DocumentService:
         tax_code_id: UUID,
         is_bcrs_deposit: bool = False,
         discount_pct: Decimal | None = None,
-        **kwargs,
+        **kwargs: object,
     ) -> InvoiceLine:
         """
         Add a line to a document.
@@ -874,9 +882,13 @@ class DocumentService:
             raise ValidationError(
                 f"Cannot charge GST before the GST registration date ({org.gst_reg_date})."
             )
-        if getattr(org, "gst_dereg_date", None) and issue_date > org.gst_dereg_date:
+        # P163 (the typing slice): the dereg date is Optional on the
+        # model; the local extraction narrows the getattr-Any and makes
+        # the comparison's claim honest (a None means still registered).
+        gst_dereg_date: date | None = getattr(org, "gst_dereg_date", None)
+        if gst_dereg_date is not None and issue_date > gst_dereg_date:
             raise ValidationError(
-                f"Cannot charge GST after the GST deregistration date ({org.gst_dereg_date})."
+                f"Cannot charge GST after the GST deregistration date ({gst_dereg_date})."
             )
 
     @staticmethod
@@ -1058,7 +1070,7 @@ class DocumentService:
         JournalService.void_document_entry(org_id, document, user_id)
 
     @staticmethod
-    def approve_document(org_id: UUID, document_id: UUID, user) -> InvoiceDocument:
+    def approve_document(org_id: UUID, document_id: UUID, user: AppUser) -> InvoiceDocument:
         """
         Approve a document (DRAFT → APPROVED).
 
@@ -1157,7 +1169,9 @@ class DocumentService:
         return document
 
     @staticmethod
-    def void_document(org_id: UUID, document_id: UUID, user, reason: str) -> InvoiceDocument:
+    def void_document(
+        org_id: UUID, document_id: UUID, user: AppUser, reason: str
+    ) -> InvoiceDocument:
         """
         Void a document (P8/G-3: DRAFT/SENT/APPROVED/OVERDUE/PARTIALLY_PAID
         → VOID; PAID is refused — a credit note is the remedy).
@@ -1325,7 +1339,7 @@ class DocumentService:
         }
 
     @staticmethod
-    def send_email(org_id: UUID, document_id: UUID, email_data: dict) -> dict:
+    def send_email(org_id: UUID, document_id: UUID, email_data: dict[str, Any]) -> dict[str, Any]:
         """
         Send document via email.
 
@@ -1411,7 +1425,7 @@ class DocumentService:
         }
 
     @staticmethod
-    def send_invoicenow(org_id: UUID, document_id: UUID, user) -> dict:
+    def send_invoicenow(org_id: UUID, document_id: UUID, user: AppUser) -> dict[str, Any]:
         """
         Queue document for InvoiceNow (Peppol) transmission.
 
@@ -1511,7 +1525,7 @@ class DocumentService:
         }
 
     @staticmethod
-    def get_invoicenow_status(org_id: UUID, document_id: UUID) -> dict:
+    def get_invoicenow_status(org_id: UUID, document_id: UUID) -> dict[str, Any]:
         """
         Get InvoiceNow transmission status.
 
@@ -1567,8 +1581,16 @@ class DocumentService:
             }
 
         latest = logs.first()
+        # P163 (the typing slice): first() is Optional — the exists()
+        # guard above is the runtime truth, but the None claim is made
+        # honest here (a race that empties the set refuses, not crashes).
+        if latest is None:
+            raise ResourceNotFound(
+                "The transmission log for this document disappeared mid-read — "
+                "refusing to invent a status."
+            )
 
-        def _iso(value):
+        def _iso(value: datetime | None) -> str | None:
             return value.isoformat() if value else None
 
         return {
@@ -1591,7 +1613,7 @@ class DocumentService:
         }
 
     @staticmethod
-    def _queue_peppol_transmission(document, org_id):
+    def _queue_peppol_transmission(document: InvoiceDocument, org_id: UUID) -> str | None:
         """
         Queue document for Peppol transmission if configured.
 

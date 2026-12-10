@@ -12,6 +12,12 @@ from common.models import TenantModel
 class Payment(TenantModel):
     """Payment record for money received or made."""
 
+    # P163 (the typing slice): the transient response-payload contract
+    # (P33) — the service sets it, the banking view reads it with
+    # getattr(payment, "tax_point_warnings", None). A class annotation
+    # adds NO database column; it makes the contract visible to mypy.
+    tax_point_warnings: list[dict[str, str | dict[str, str]]]
+
     PAYMENT_TYPES = [
         ("RECEIVED", "Received"),
         ("MADE", "Made"),

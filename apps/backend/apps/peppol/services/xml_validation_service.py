@@ -27,6 +27,11 @@ _HARDENED_PARSER_FLAGS: dict[str, Any] = {
 }
 
 
+# P163 (the typing slice): the validation result's honest shape —
+# a bool, a document-type tag, and two error lists.
+ValidationResult = dict[str, Any]
+
+
 class XMLValidationService:
     """
     Validates UBL 2.1 XML against XSD schemas.
@@ -40,7 +45,7 @@ class XMLValidationService:
     CREDIT_NOTE_SCHEMA_PATH = "apps/peppol/schemas/ubl-CreditNote.xsd"
     SCHEMATRON_SCHEMA_PATH = "apps/peppol/schemas/PINT-UBL-validation.sch"
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize with schema loading."""
         self._invoice_schema = None
         self._credit_note_schema = None
@@ -53,7 +58,7 @@ class XMLValidationService:
         `_HARDENED_PARSER_FLAGS`, the single policy constant."""
         return etree.XMLParser(**_HARDENED_PARSER_FLAGS)
 
-    def _load_schemas(self):
+    def _load_schemas(self) -> None:
         """Load XSD schemas."""
         # Load Invoice schema
         try:
@@ -85,7 +90,7 @@ class XMLValidationService:
             # contract mirrored one layer up).
             self._schematron_schema = None
 
-    def _parse_xml(self, xml_string: str):
+    def _parse_xml(self, xml_string: str) -> tuple[etree.Element | None, str | None]:
         """
         Parse XML safely.
 
@@ -103,7 +108,9 @@ class XMLValidationService:
         except Exception as e:  # noqa: BLE001 — the parse seam's escape (ValueError on bad encodings, MemoryError on hostile sizes); the caller gets the error string either way
             return None, str(e)
 
-    def _validate_xsd(self, xml_doc: etree.Element, schema) -> list[dict[str, Any]]:
+    def _validate_xsd(
+        self, xml_doc: "etree.Element", schema: "etree.XMLSchema"
+    ) -> list[dict[str, Any]]:
         """
         Validate XML against XSD schema.
 
@@ -182,7 +189,7 @@ class XMLValidationService:
         Returns:
             Validation result dictionary
         """
-        result = {
+        result: ValidationResult = {
             "is_valid": False,
             "document_type": "INVOICE",
             "schema_errors": [],
@@ -241,7 +248,7 @@ class XMLValidationService:
         Returns:
             Validation result dictionary
         """
-        result = {
+        result: ValidationResult = {
             "is_valid": False,
             "document_type": "CREDIT_NOTE",
             "schema_errors": [],

@@ -35,7 +35,7 @@ from common.exceptions import (
 )
 
 
-def _invalidate_dashboard_cache(org_id) -> None:
+def _invalidate_dashboard_cache(org_id: UUID) -> None:
     """
     Invalidate the 5-minute dashboard cache after a mutation (P5/H-3).
 
@@ -149,7 +149,7 @@ class PaymentService:
     @transaction.atomic()
     def create_received(
         org_id: UUID,
-        data: dict,
+        data: dict[str, Any],
         user_id: UUID | None = None,
     ) -> Payment:
         """
@@ -231,7 +231,7 @@ class PaymentService:
     @transaction.atomic()
     def create_made(
         org_id: UUID,
-        data: dict,
+        data: dict[str, Any],
         user_id: UUID | None = None,
     ) -> Payment:
         """
@@ -398,7 +398,7 @@ class PaymentService:
             raise ResourceNotFound(f"Payment {payment_id} not found") from exc
 
     @staticmethod
-    def _validated_exchange_rate(value) -> Decimal:
+    def _validated_exchange_rate(value: object) -> Decimal:
         """P17/BE-L1: the FX rate contract is 6 dp (wire DecimalField and
         NUMERIC(12,6) column). money() quantizes to the 4-dp MONEY contract
         and silently truncated the rate before storage and before the FX
@@ -484,6 +484,10 @@ class PaymentService:
             # to zero across the payment's whole entry set.
             from apps.journal.services import JournalService
 
+            # P163 (the typing slice): the void path requires the entry;
+            # the assert states the invariant (the narrow convention —
+            # no typed raise, so no P159 atomic-commit stake).
+            assert payment.journal_entry_id is not None, "no entry to reverse"
             original_entry = JournalService.get_entry(org_id, payment.journal_entry_id)
             # P16/L9: the Asia/Singapore calendar date (consistent with
             # the journal void path; UTC dates diverge 00:00-07:59 SGT).
@@ -498,7 +502,9 @@ class PaymentService:
                     "id", flat=True
                 )
             )
-            entry_ids_to_reverse.add(payment.journal_entry_id)
+            # P163: same not-None claim as the get_entry guard above.
+            if payment.journal_entry_id is not None:
+                entry_ids_to_reverse.add(payment.journal_entry_id)
             for entry_id in sorted(entry_ids_to_reverse, key=str):
                 JournalService.create_reversal(
                     org_id=org_id,
@@ -535,7 +541,7 @@ class PaymentService:
         # P89/N+1: the recompute SUM runs ONCE, grouped by document — never
         # one PaymentAllocation SUM per document (the P29 doctrine at the
         # void seam; the gates: tests/integration/test_n1_batch_query_counts_p89.py)
-        totals_by_doc: dict = dict(
+        totals_by_doc: dict[UUID, Decimal] = dict(
             PaymentAllocation.objects.filter(
                 document_id__in=[document.id for document in affected_documents]
             )
@@ -897,7 +903,13 @@ class PaymentService:
             # pass user_id=None (the concurrency contracts do); the
             # payment's own entry poster is the faithful attribution for
             # the clearing leg of the same money story.
-            poster_id = user_id or payment.journal_entry.posted_by_id
+            # P163 (the typing slice): the entry was created + assigned
+            # above (the P47 attribution) — the assert states the
+            # invariant (the isinstance-narrow convention; NOT a typed
+            # raise, so the P159 atomic-commit rule has no stake here).
+            entry_for_poster = payment.journal_entry
+            assert entry_for_poster is not None, "clearing entry missing"
+            poster_id = user_id or entry_for_poster.posted_by_id
 
             if payment.payment_type == "RECEIVED":
                 ar_account = payment.contact.receivable_account
@@ -1167,7 +1179,13 @@ class PaymentService:
             from apps.journal.services import JournalService
 
             # P47: the NOT NULL poster fallback (see the clearing note).
-            poster_id = user_id or payment.journal_entry.posted_by_id
+            # P163 (the typing slice): the entry was created + assigned
+            # above (the P47 attribution) — the assert states the
+            # invariant (the isinstance-narrow convention; NOT a typed
+            # raise, so the P159 atomic-commit rule has no stake here).
+            entry_for_poster = payment.journal_entry
+            assert entry_for_poster is not None, "clearing entry missing"
+            poster_id = user_id or entry_for_poster.posted_by_id
 
             if payment.payment_type == "RECEIVED":
                 ar_account = payment.contact.receivable_account
@@ -1533,7 +1551,7 @@ class PaymentService:
         return account
 
     @staticmethod
-    def _get_deposits_account(org_id: UUID):
+    def _get_deposits_account(org_id: UUID) -> Account:
         """2510 Deposits Received — the customer-advance liability the
         seeded CoA creates for every org (P47/BE-P47-M2)."""
         from apps.journal.services import JournalService
@@ -1548,7 +1566,7 @@ class PaymentService:
         )
 
     @staticmethod
-    def _get_deposits_paid_account(org_id: UUID):
+    def _get_deposits_paid_account(org_id: UUID) -> Account:
         """1410 Deposits Paid — the supplier-advance asset (P47/BE-P47-M2)."""
         from apps.journal.services import JournalService
 

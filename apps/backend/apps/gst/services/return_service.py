@@ -95,10 +95,26 @@ F5_DECLARATION_BOX_KEYS = (
 )
 
 
-def _declaration_value(box_value) -> str:
+def _filed_at_iso(source_row: GSTReturn) -> str | None:
+    """P163: the Optional filed_at's narrow — a None stays None (the
+    amendment path's passthrough), a real timestamp renders ISO."""
+    filed_at = getattr(source_row, "filed_at", None)
+    return filed_at.isoformat() if filed_at is not None else None
+
+
+def _box_is_negative(gst_return: GSTReturn, field: str) -> bool:
+    """P163 (the typing slice): the Optional-Decimal box narrow — the
+    None boxes pass (not negative); only a real negative Decimal flags."""
+    box_value = getattr(gst_return, field, None)
+    return isinstance(box_value, Decimal) and box_value < 0
+
+
+def _declaration_value(box_value: Decimal | None) -> str | None:
     """The declaration's canonical value form: the exact 4dp string —
     the hash's input must be deterministic (never Decimal's repr
     quirks)."""
+    # P163 (the typing slice): the Optional in/out contract — the
+    # None passthrough is the amendment path's honest shape.
     return str(box_value) if box_value is not None else None
 
 
@@ -907,11 +923,12 @@ class GSTReturnService:
             # never filed negative. The gate rides the STATUTORY BOUNDARY
             # (filing): compute stays truthful, the working panel shows
             # the negative position, the FILED record cannot carry one.
+            # P163: the model's box fields are Optional Decimals; the
+            # arithmetic's claim explicit per branch.
             negative_boxes = [
                 field
                 for field in FILING_VALUE_BOX_FIELDS
-                if (box_value := getattr(gst_return, field, None)) is not None
-                and box_value < 0
+                if _box_is_negative(gst_return, field)
             ]
             if negative_boxes:
                 raise ValidationError(
@@ -990,26 +1007,33 @@ class GSTReturnService:
                 if source_row is not None:
                     confirmed = []
                     for box_name in F5_DECLARATION_BOX_KEYS:
-                        source_filed = getattr(source_row, box_name, None)
-                        filed_value = getattr(gst_return, box_name, None)
-                        delta = None
-                        if source_filed is not None and filed_value is not None:
-                            delta = Decimal(str(filed_value)) - Decimal(str(source_filed))
+                        # P163: the F7 trail's own names (the 891 loop
+                        # already owns source_filed/filed_value) — the
+                        # Optional Decimals narrowed honestly per branch.
+                        trail_source: Decimal | None = getattr(source_row, box_name, None)
+                        trail_filed: Decimal | None = getattr(gst_return, box_name, None)
+                        trail_delta: Decimal | None = None
+                        if isinstance(trail_filed, Decimal) and isinstance(
+                            trail_source, Decimal
+                        ):
+                            trail_delta = Decimal(str(trail_filed)) - Decimal(
+                                str(trail_source)
+                            )
                         confirmed.append(
                             {
                                 "box": box_name,
-                                "source_filed": _declaration_value(source_filed),
-                                "filed_value": _declaration_value(filed_value),
-                                "delta": _declaration_value(delta) if delta is not None else None,
+                                "source_filed": _declaration_value(trail_source),
+                                "filed_value": _declaration_value(trail_filed),
+                                "delta": (
+                                    _declaration_value(trail_delta)
+                                    if trail_delta is not None
+                                    else None
+                                ),
                             }
                         )
                     declaration["f7_proposal"] = {
                         "source_return": str(source_row.id),
-                        "source_filed_at": (
-                            source_row.filed_at.isoformat()
-                            if getattr(source_row, "filed_at", None)
-                            else None
-                        ),
+                        "source_filed_at": _filed_at_iso(source_row),
                         "confirmed": confirmed,
                         "at": filed_at_stamp.isoformat(),
                         "by": str(filed_by_id),
@@ -1165,7 +1189,7 @@ class GSTReturnService:
 
 
     @staticmethod
-    def propose_f7_figures(*, org_id: UUID, f7_return_id: UUID) -> dict:
+    def propose_f7_figures(*, org_id: UUID, f7_return_id: UUID) -> dict[str, Any]:
         """P153/M-04 — the F7 assistance view: the PROPOSED revised
         figures from the subledger, as explicitly-labelled drafts the
         operator must confirm box-by-box.

@@ -1,5 +1,63 @@
 # LedgerSG — Worklog
 
+## 2026-12-14 — Session 335 / P163 — The Services-Layer Typing Slice + the New Canonical Poster Aligned (raw 534→440 · normalized 412→327; NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the standing cycle (the session-335 record — the
+owner's saved P162 log). The pull brought TWO new files: the
+session record AND the owner's brand-new canonical poster
+`docs/ledgersg_poster.html` (703 lines, P161-stamped) — matching this
+cycle's standing poster ask.
+
+**The poster work (executed first):** 8 claim edits (P161→P162, the
+manifest date 2026-12-14, the plan links, the mypy-ratchet terminal
+line), the mechanical claims check **15/15 PASS** vs
+scripts/status_manifest.json, the JS-off render (10.7k chars), the
+copy-button smoke, and the responsive fixes — the 375px overflow was
+real (513px scroll width): the hero CTA stack + the clone row at
+620px, the `minmax(0,1fr)` grid-blowout fix (the classic 1fr trap:
+the ledger table's nowrap min-content blew the single track to
+364px inside a 335px viewport), and the ledger table's own scroll
+box. Zero overflow at 375px; both viewports captured (1760/1761).
+
+**The typing sprint (the P162 forward register's row):** six
+services files, all honest per-site work. The techniques: the
+union-attr guards (the `latest is None` + poster_id refusals — a
+None is refused loudly, never cast past); the blank=True contract
+coercion (the model's error fields are blank NOT null — the seam is
+the empty string); the transient-attr MODEL annotation
+(`Payment.tax_point_warnings` declared on the model, NO column —
+the honest fix that retired the type: ignore the draft staged);
+the ValidationResult + F5-boxes aliases (the one int counter among
+Decimals, typed honestly); the walrus-in-isinstance lesson (mypy
+binds the walrus to the FULL union — the narrow needs a helper or
+a rebind); the trail's own names (a loop reusing an outer loop's
+variable is no-redef); the date.isoformat() boundary
+(get_f5_box_amounts takes ISO strings); and the stub-less
+third-party boundaries made honest in pyproject (weasyprint + lxml
+join celery — verified live: no py.typed markers).
+
+**The live find:** the P120 fallback-disclosure counter — my first
+payload build stringified it (`'1' == 1` failed the suite). The
+contract is the INT; preserved in-loop. The gst suite re-ran
+279/279.
+
+**The shrink, both bases:** raw 534 → **440** (the baseline
+re-pinned via the script's own --update-baseline) and the §8a-quater
+normalized 412 → **327**. Both reproduce exactly; the skill §8 line
+carries both.
+
+**The family suites (each green before the full run):** invoicing
+498/498 · peppol 68/68 · banking 26/26 · gst 279/279 · dashboard
+73/73.
+
+**Verification:** backend **2931 unchanged** · vitest 1075/1075 ·
+tsc/eslint 0 · ruff 0 both gates · rls_smoke 13/13 · translate
+PASS · env sweep zero drift · mobile-nav 17/17 (verdict #127: NO
+TailwindCSS v4 bug) · the corpus gate + census + Docker gates
+(the manifest + badge 4092 UNCHANGED — the typing slice adds zero
+tests by design). The API surface is UNCHANGED (the guide stays
+3.92.0).
+
 ## 2026-12-14 — Session 334 / P162 — The Typing Shrink Sprint: the Five Views Files Fully Typed + core/permissions + the Ratchet Re-Pinned (raw 823→534 · normalized 486→412; NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the user's standing cycle (the session-333 record at

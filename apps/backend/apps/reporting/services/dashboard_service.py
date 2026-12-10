@@ -9,6 +9,7 @@ Phase 4: Redis Caching (TDD)
 import logging
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from django.core.cache import cache
@@ -44,7 +45,7 @@ class DashboardService:
         cache.delete(cache_key)
         logger.info(f"Invalidated dashboard cache for org:{org_id}")
 
-    def get_dashboard_data(self, org_id: str) -> dict:
+    def get_dashboard_data(self, org_id: str) -> dict[str, Any]:
         """
         Get dashboard data with 5-minute Redis caching.
 
@@ -53,7 +54,7 @@ class DashboardService:
         # Try to get from cache
         cache_key = self._get_cache_key(org_id)
         try:
-            cached_data = cache.get(cache_key)
+            cached_data: dict[str, Any] | None = cache.get(cache_key)
             if cached_data is not None:
                 logger.debug(f"Cache hit for dashboard:{org_id}")
                 return cached_data
@@ -74,7 +75,7 @@ class DashboardService:
 
         return data
 
-    def _compute_dashboard_data(self, org_id: str) -> dict:
+    def _compute_dashboard_data(self, org_id: str) -> dict[str, Any]:
         """
         Compute dashboard data from database (original logic).
 
@@ -163,7 +164,7 @@ class DashboardService:
             logger.error("Error computing dashboard data for org %s: %s", org_id, e)
             return self._get_empty_dashboard()
 
-    def _get_empty_dashboard(self) -> dict:
+    def _get_empty_dashboard(self) -> dict[str, Any]:
         """Return empty dashboard structure."""
         return {
             "gst_payable": "0.0000",
@@ -239,7 +240,9 @@ class DashboardService:
     # contract the aged service's docstring carries): netting one and
     # not the other would trade a cross-ledger divergence for a
     # cross-report one.
-    def _netted_outstanding(self, org_uuid: UUID, doc_types: list, netting_types: list) -> Decimal:
+    def _netted_outstanding(
+        self, org_uuid: UUID, doc_types: list[str], netting_types: list[str]
+    ) -> Decimal:
         """Outstanding over the document types, each invoice's outstanding
         netted by the unapplied credit notes correcting it (per-invoice
         floor 0 — a CN against a fully-paid original nets it to 0, never
@@ -305,7 +308,9 @@ class DashboardService:
             ["PURCHASE_CREDIT_NOTE", "PURCHASE_DEBIT_NOTE"],
         )
 
-    def calculate_gst_liability(self, org_id: str, period_start: date, period_end: date) -> dict:
+    def calculate_gst_liability(
+        self, org_id: str, period_start: date, period_end: date
+    ) -> dict[str, Any]:
         """Calculate GST liability (output tax - input tax) for a period.
 
         P11/H-4: re-sourced from DOCUMENT LINES with the F5 computation's
@@ -321,8 +326,11 @@ class DashboardService:
 
         boxes = GSTCalculationService.get_f5_box_amounts(
             org_id=UUID(org_id) if isinstance(org_id, str) else org_id,
-            period_start=period_start,
-            period_end=period_end,
+            # P163: the F5 service's contract is ISO strings — the
+            # date->str boundary explicit (the same shape the gst
+            # views pass straight from query params).
+            period_start=period_start.isoformat(),
+            period_end=period_end.isoformat(),
         )
 
         output_tax = money(Decimal(boxes["box6"]))
@@ -371,7 +379,7 @@ class DashboardService:
 
         return money(opening_total + received_total - made_total)
 
-    def query_gst_threshold_status(self, org_id: str) -> dict:
+    def query_gst_threshold_status(self, org_id: str) -> dict[str, Any]:
         """Check GST registration threshold status (12-month rolling revenue)."""
         org_uuid = UUID(org_id) if isinstance(org_id, str) else org_id
         today = timezone.localdate()
@@ -401,7 +409,7 @@ class DashboardService:
             "amount": amount,
         }
 
-    def generate_compliance_alerts(self, org_id: str) -> list:
+    def generate_compliance_alerts(self, org_id: str) -> list[dict[str, Any]]:
         """Generate compliance alerts based on business rules."""
         org_uuid = UUID(org_id) if isinstance(org_id, str) else org_id
         alerts = []
@@ -462,7 +470,7 @@ class DashboardService:
 
         return alerts
 
-    def _get_invoice_counts(self, org_uuid: UUID) -> dict:
+    def _get_invoice_counts(self, org_uuid: UUID) -> dict[str, Any]:
         """Get counts of invoices by status."""
         pending = InvoiceDocument.objects.filter(
             org_id=org_uuid,

@@ -30,14 +30,23 @@ Semantics (identical to the P14/C-1 organisation-service pattern):
   context (audit rows record NULL attribution, honestly).
 """
 
+from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Any
 from uuid import UUID
 
+# P163 (the typing slice): the installed celery ships NO py.typed
+# marker (verified live) — mypy cannot analyze celery at all, so the
+# task + result annotations are honestly Any (the docstring carries the
+# real union: EagerResult in eager mode, AsyncResult when deferred,
+# None inside a transaction). A fabricated import would be a lie.
 from django.db import connection, transaction
 
 
 @contextmanager
-def tenant_context(org_id: UUID | str, user_id: UUID | str | None = None):
+def tenant_context(
+    org_id: UUID | str, user_id: UUID | str | None = None
+) -> Iterator[None]:
     """Run a block under the RLS tenant GUCs (see module docstring)."""
     with transaction.atomic():
         with connection.cursor() as cursor:
@@ -53,7 +62,7 @@ def tenant_context(org_id: UUID | str, user_id: UUID | str | None = None):
         yield
 
 
-def queue_task(task, *args, **kwargs):
+def queue_task(task: Any, *args: object, **kwargs: object) -> Any:
     """Dispatch a Celery task without racing the caller's transaction.
 
     P17/BE-H3: the three dispatch seams fired `.delay()` INSIDE the

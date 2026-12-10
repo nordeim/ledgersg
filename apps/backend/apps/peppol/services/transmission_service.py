@@ -10,19 +10,26 @@ Orchestrates the complete transmission workflow:
 6. Handle retries and errors
 """
 
+from collections.abc import Iterable
 from typing import Any
+from uuid import UUID
 
 from django.utils import timezone
 
+from apps.core.models import InvoiceDocument, Organisation
 from apps.peppol.models import OrganisationPeppolSettings, PeppolTransmissionLog
-from apps.peppol.services.ap_adapter_base import APAdapterBase, TransmissionResult
+from apps.peppol.services.ap_adapter_base import (
+    APAdapterBase,
+    TransmissionResult,
+    TransmissionStatus,
+)
 from apps.peppol.services.ap_storecove_adapter import StorecoveAdapter
 from apps.peppol.services.xml_generator_service import XMLGeneratorService
 from apps.peppol.services.xml_mapping_service import XMLMappingService
 from apps.peppol.services.xml_validation_service import XMLValidationService
 
 
-def _format_validation_error_messages(errors) -> str:
+def _format_validation_error_messages(errors: Iterable[Any]) -> str:
     """Join validation errors into one message, tolerant of both shapes.
 
     P35/BE-P35-H2: the real validator returns a list of DICTS
@@ -63,7 +70,7 @@ class TransmissionService:
         task_id = service.queue_for_transmission(invoice_id, org_id)
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize transmission service with XML services."""
         self.mapping_service: XMLMappingService = XMLMappingService()
         self.generator_service: XMLGeneratorService = XMLGeneratorService()
@@ -172,13 +179,17 @@ class TransmissionService:
         except InvoiceDocument.DoesNotExist as exc:
             raise ValueError(f"Invoice {invoice_id} not found") from exc
 
+        # P163 (the typing slice): org_id is str here (the Celery task
+        # passes it as str) — the queryset lookups take UUID; the same
+        # boundary coercion the views slice established.
+        org_uuid = UUID(str(org_id))
         try:
-            org = Organisation.objects.get(id=org_id)
+            org = Organisation.objects.get(id=org_uuid)
         except Organisation.DoesNotExist as exc:
             raise ValueError(f"Organization {org_id} not found") from exc
 
         # Check Peppol configuration
-        settings = OrganisationPeppolSettings.objects.filter(org_id=org_id).first()
+        settings = OrganisationPeppolSettings.objects.filter(org_id=org_uuid).first()
 
         if not settings or not settings.is_configured:
             raise ValueError(
@@ -216,7 +227,11 @@ class TransmissionService:
             raise
 
     def _execute_transmission(
-        self, invoice, org, log: PeppolTransmissionLog, settings: OrganisationPeppolSettings
+        self,
+        invoice: InvoiceDocument,
+        org: Organisation,
+        log: PeppolTransmissionLog,
+        settings: OrganisationPeppolSettings,
     ) -> TransmissionResult:
         """
         Execute the transmission workflow.
@@ -280,7 +295,7 @@ class TransmissionService:
             )
 
         # Step 4: Get AP adapter
-        adapter = self.get_adapter_for_org(org.id, settings)
+        adapter = self.get_adapter_for_org(str(org.id), settings)
 
         # Step 5: Get recipient Peppol ID
         recipient_peppol_id = self._get_recipient_peppol_id(invoice)
@@ -343,10 +358,16 @@ class TransmissionService:
                 invoicenow_sent_at__isnull=True,
             ).update(invoicenow_sent_at=timezone.now())
         else:
+            # P163 (the typing slice): the result's error fields are
+            # Optional (str | None); the model's CharField/TextField are
+            # blank=True (NOT null=True) — the DB contract is the empty
+            # string, never NULL. The honest coercion at the seam.
+            error_code: str = result.error_code or ""
+            error_message: str = result.error_message or ""
             log.status = result.status.value
-            log.error_code = result.error_code
-            log.error_message = result.error_message
-            log.response_code = self._get_http_code_for_error(result.error_code)
+            log.error_code = error_code
+            log.error_message = error_message
+            log.response_code = self._get_http_code_for_error(error_code or None)
 
         log.response_at = timezone.now()
         log.save()
@@ -370,7 +391,9 @@ class TransmissionService:
             ValueError: If no supported AP provider configured
         """
         if settings is None:
-            settings = OrganisationPeppolSettings.objects.filter(org_id=org_id).first()
+            settings = OrganisationPeppolSettings.objects.filter(
+                org_id=UUID(str(org_id))
+            ).first()
 
             if not settings:
                 raise ValueError(f"Peppol settings not found for organization {org_id}")
@@ -495,7 +518,7 @@ class TransmissionService:
             log.save()
             raise
 
-    def _get_recipient_peppol_id(self, invoice) -> str | None:
+    def _get_recipient_peppol_id(self, invoice: InvoiceDocument) -> str | None:
         """
         Get recipient Peppol ID from invoice contact.
 
@@ -509,7 +532,7 @@ class TransmissionService:
             return invoice.contact.peppol_id
         return None
 
-    def _get_status_for_error(self, error_code: str) -> Any:
+    def _get_status_for_error(self, error_code: str) -> TransmissionStatus:
         """
         Map error code to transmission status.
 
@@ -519,8 +542,6 @@ class TransmissionService:
         Returns:
             TransmissionStatus: Status enum value
         """
-        from apps.peppol.services.ap_adapter_base import TransmissionStatus
-
         retryable_errors = ["TIMEOUT", "NETWORK_ERROR", "RATE_LIMITED"]
 
         if error_code in retryable_errors:
@@ -548,4 +569,5 @@ class TransmissionService:
             "INTERNAL_ERROR": "500",
             "MISSING_PEPPOL_ID": "400",
         }
-        return code_map.get(error_code, "500")
+        # P163: the key is Optional at the seam — the honest default
+        return code_map.get(error_code or "", "500")

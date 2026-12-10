@@ -150,8 +150,9 @@ django_settings_module = "config.settings.development"
 # above):
 [[tool.mypy.overrides]]
 # 1. The un-stubbed third-party imports (the standard stubs-missing
-#    practice: decouple, celery, debug_toolbar ship no py.typed marker).
-module = ["decouple", "celery", "celery.signals", "debug_toolbar"]
+#    practice: decouple, celery, debug_toolbar, weasyprint ship no
+#    py.typed marker — weasyprint joined at P163, verified live).
+module = ["decouple", "celery", "celery.signals", "debug_toolbar", "weasyprint", "lxml"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
