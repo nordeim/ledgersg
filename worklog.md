@@ -1,5 +1,51 @@
 # LedgerSG — Worklog
 
+## 2026-12-19 — Session 344 / P168 — The invoicing mypy-0 closeout (the FOURTH fully-typed app) + the banking serializers family — the ratchet raw 216→162 (NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the standing cycle (the session-344 record — the
+owner's saved P167 log). The register's rows: the invoicing
+services/serializers layer + the test-file remainder. The live
+measurement corrected both: invoicing's residual was only **15 raw**
+(P167 cleared the views) — a closeout to the app's mypy-0, the repo's
+FOURTH fully-typed app (core, gst, journal, invoicing).
+
+**The invoicing closeout (15):** `test_peppol_integration.py` — the
+repo's FIRST fully-typed test directory (6 `-> None` defs + the honest
+`assert settings is not None` narrow — `.first()`'s union, the branch's
+contract IS the not-configured case). `tasks.py` — celery ships no
+stubs (verified live: no pyi): the ESTABLISHED pyproject override-1b
+block extended to invoicing + core's task files (the same honest
+treatment peppol/gst already carry — never per-line ignores);
+`send_invoice_email_task`'s `self: Task` + `-> Any` (the bind + the
+result's eager/deferred union — tenant_context's P163 Any pattern);
+`_send_invoice_email`'s full signature + the EXPLICIT `UUID(org_id)`
+coercion at the task-payload boundary (the P167 doctrine: the ORM's
+silent coercion, made visible). `contact_service.py` — the
+`**kwargs: Any` create/update surfaces.
+
+**The banking serializers family (46):** 15 generics taken from each
+file's OWN Meta.model (`ModelSerializer[Payment]`, the journal
+precedent — never guessed); `get_paynow_id`'s `obj: BankAccount` + the
+honest str() narrow on the CharField descriptor's Any; 41 defs via the
+AST pass — then the AST batch's str-defaults EXPOSED the DRF surfaces'
+true shapes, each fixed honestly: `validate_opening_balance(value:
+Decimal)` (a DecimalField), `validate_gl_account(value: Account)` (a
+PrimaryKeyRelatedField's instance), `validate_transactions(value:
+list[dict[str, Any]])`, `validate_allocations -> list[...]`. **The
+P168 lesson:** DRF's `validate_x` `value` is whatever ITS field
+delivers — never annotate a default; read the field.
+
+**The shrink:** raw **216 → 162** (re-pinned, RATCHET OK 162/162) —
+the claims carry ONLY the pinned raw ratchet (the P167 doctrine).
+
+**Verification:** backend **2931 unchanged** (the invoicing 155- and
+banking 245-family selections green before and after) · vitest
+**1075/1075** · e2e:full **86/86** · tsc/eslint 0 · ruff 0 both gates ·
+rls_smoke **13/13** · translate PASS · env sweep zero drift ·
+mobile-nav **17/17 (verdict #135: NO TailwindCSS v4 bug)** · corpus +
+census + Docker gates green (badge 4092 UNCHANGED). The API surface is
+UNCHANGED (the guide stays 3.92.0).
+
 ## 2026-12-18 — Session 343 / P167 — The invoicing/views Typing Sprint (raw 251→216) + the gst LineGstResult TypedDict + the docker/ trixie re-base (NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the standing cycle (the session-343 record — the

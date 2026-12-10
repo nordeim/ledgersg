@@ -152,7 +152,7 @@ django_settings_module = "config.settings.development"
 # 1. The un-stubbed third-party imports (the standard stubs-missing
 #    practice: decouple, celery, debug_toolbar, weasyprint ship no
 #    py.typed marker — weasyprint joined at P163, verified live).
-module = ["decouple", "celery", "celery.signals", "debug_toolbar", "weasyprint", "lxml",
+module = ["decouple", "celery", "celery.signals", "celery.app.task", "debug_toolbar", "weasyprint", "lxml",
     "django_ratelimit.decorators", "django_ratelimit", "django_ratelimit.core",
     "django_ratelimit.exceptions"]
 ignore_missing_imports = true
@@ -166,8 +166,12 @@ ignore_missing_imports = true
 #     new housekeeping tasks hit the same class; the honest shrink
 #     removed the four pre-existing baseline'd instances with them;
 #     P155 extended 1b to apps.gst.tasks when the turnover monitor's
-#     beat sweep hit the same class).
-module = ["config.celery", "apps.peppol.tasks", "apps.gst.tasks", "apps.core.views.auth"]
+#     beat sweep hit the same class; P168 extended 1b to invoicing's
+#     email task + core's pdpa/breach sweeps — the SAME class, the
+#     same honest treatment: the decorator is third-party untyped,
+#     the function bodies are fully typed).
+module = ["config.celery", "apps.peppol.tasks", "apps.gst.tasks", "apps.core.views.auth",
+    "apps.invoicing.tasks", "apps.core.tasks"]
 disable_error_code = ["untyped-decorator"]
 
 [[tool.mypy.overrides]]

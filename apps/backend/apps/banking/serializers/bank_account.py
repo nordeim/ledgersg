@@ -12,6 +12,7 @@ PDPA protected identifiers and round-trip unchanged.
 """
 
 from decimal import Decimal
+from typing import Any
 
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -21,7 +22,7 @@ from common.currency import normalize_currency_code
 from common.masking import mask_nric  # P102/M-03: the ONE masking module (the H-04b shape, moved)
 
 
-class BankAccountSerializer(serializers.ModelSerializer):
+class BankAccountSerializer(serializers.ModelSerializer[BankAccount]):
     """Read serializer for BankAccount."""
 
     # P14/H-04b: NRIC PayNow identifiers are masked on read (PDPA).
@@ -50,15 +51,18 @@ class BankAccountSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "org", "created_at", "updated_at"]
 
-    def get_paynow_id(self, obj) -> str | None:
+    def get_paynow_id(self, obj: BankAccount) -> str | None:
         # P102/M-03: the H-04b shape now lives in common.masking — only
         # NRIC-type identifiers mask; MOBILE/UEN round-trip unchanged.
         if obj.paynow_type == "NRIC":
             return mask_nric(obj.paynow_id)
-        return obj.paynow_id
+        # P168: the CharField descriptor surfaces as Any to mypy; the
+        # model's contract is str (blank=True, never None) — the honest
+        # explicit str() narrows the declared return.
+        return str(obj.paynow_id) if obj.paynow_id else None
 
 
-class BankAccountCreateSerializer(serializers.ModelSerializer):
+class BankAccountCreateSerializer(serializers.ModelSerializer[BankAccount]):
     """
     Write serializer for creating BankAccount.
 
@@ -99,22 +103,22 @@ class BankAccountCreateSerializer(serializers.ModelSerializer):
             "opening_balance_date",
         ]
 
-    def validate_account_name(self, value):
+    def validate_account_name(self, value: str) -> str:
         if not value or not value.strip():
             raise serializers.ValidationError(_("Account name cannot be blank."))
         return value.strip()
 
-    def validate_bank_name(self, value):
+    def validate_bank_name(self, value: str) -> str:
         if not value or not value.strip():
             raise serializers.ValidationError(_("Bank name cannot be blank."))
         return value.strip()
 
-    def validate_account_number(self, value):
+    def validate_account_number(self, value: str) -> str:
         if not value or not value.strip():
             raise serializers.ValidationError(_("Account number cannot be blank."))
         return value.strip()
 
-    def validate_currency(self, value):
+    def validate_currency(self, value: str) -> str:
         # P34/BE-P34-M1: the shared ISO-4217 vocabulary — the pre-P34
         # check (len == 3) accepted any 3-char typo.
         normalized = normalize_currency_code(value)
@@ -124,14 +128,14 @@ class BankAccountCreateSerializer(serializers.ModelSerializer):
             )
         return normalized
 
-    def validate_opening_balance(self, value):
+    def validate_opening_balance(self, value: Decimal) -> Decimal:
         if value is None:
             return Decimal("0")
         if value < Decimal("0"):
             raise serializers.ValidationError(_("Opening balance cannot be negative."))
         return value
 
-    def validate_gl_account(self, value):
+    def validate_gl_account(self, value: Account) -> Account:
         org_id = self.context.get("org_id")
         if not org_id:
             raise serializers.ValidationError(_("Organisation context required."))
@@ -164,7 +168,7 @@ class BankAccountCreateSerializer(serializers.ModelSerializer):
 
         return value
 
-    def validate(self, data):
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         paynow_type = data.get("paynow_type")
         paynow_id = data.get("paynow_id")
 
@@ -195,16 +199,19 @@ class BankAccountCreateSerializer(serializers.ModelSerializer):
             )
 
         if paynow_id:
-            paynow_type_value = paynow_type if isinstance(paynow_type, str) else paynow_type[0]
-            if paynow_type_value == "UEN" and len(paynow_id) > 10:
+            # P168: attrs surfaces mixed field types — the honest narrow
+            # (a ChoiceField surfaces str; the multi-select form, a list)
+            assert paynow_type is not None
+            pt = paynow_type if isinstance(paynow_type, str) else paynow_type[0]
+            if pt == "UEN" and len(paynow_id) > 10:
                 raise serializers.ValidationError(
                     {"paynow_id": _("UEN PayNow ID must be 10 characters or less.")}
                 )
-            elif paynow_type_value == "MOBILE" and not paynow_id.startswith("+"):
+            elif pt == "MOBILE" and not paynow_id.startswith("+"):
                 raise serializers.ValidationError(
                     {"paynow_id": _("Mobile PayNow ID must start with '+' (e.g., +65XXXXXXXX).")}
                 )
-            elif paynow_type_value == "NRIC" and len(paynow_id) != 9:
+            elif pt == "NRIC" and len(paynow_id) != 9:
                 raise serializers.ValidationError(
                     {"paynow_id": _("NRIC PayNow ID must be exactly 9 characters.")}
                 )
@@ -212,7 +219,7 @@ class BankAccountCreateSerializer(serializers.ModelSerializer):
         return data
 
 
-class BankAccountUpdateSerializer(serializers.ModelSerializer):
+class BankAccountUpdateSerializer(serializers.ModelSerializer[BankAccount]):
     """Write serializer for updating BankAccount."""
 
     # P10/M-1: the P9/B-4 null-PayNow fix, mirrored onto the update path —
@@ -244,22 +251,22 @@ class BankAccountUpdateSerializer(serializers.ModelSerializer):
             "opening_balance_date",
         ]
 
-    def validate_account_name(self, value):
+    def validate_account_name(self, value: str) -> str:
         if not value or not value.strip():
             raise serializers.ValidationError(_("Account name cannot be blank."))
         return value.strip()
 
-    def validate_bank_name(self, value):
+    def validate_bank_name(self, value: str) -> str:
         if not value or not value.strip():
             raise serializers.ValidationError(_("Bank name cannot be blank."))
         return value.strip()
 
-    def validate_opening_balance(self, value):
+    def validate_opening_balance(self, value: Decimal | None) -> Decimal | None:
         if value is not None and value < Decimal("0"):
             raise serializers.ValidationError(_("Opening balance cannot be negative."))
         return value
 
-    def validate(self, data):
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         # Partial PATCH: the effective pair combines the request with the
         # persisted instance values (a field the request omitted keeps its
         # stored value — DRF partial semantics).

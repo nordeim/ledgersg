@@ -3,9 +3,11 @@ Asynchronous tasks for Invoicing module.
 """
 
 import logging
+from typing import Any
 from uuid import UUID
 
 from celery import shared_task
+from celery.app.task import Task
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.mail import EmailMultiAlternatives
@@ -19,13 +21,13 @@ logger = logging.getLogger(__name__)
 
 @shared_task(bind=True, max_retries=3)
 def send_invoice_email_task(
-    self,
+    self: Task,
     org_id: str,
     document_id: str,
     recipients: list[str],
     cc: list[str] | None = None,
     bcc: list[str] | None = None,
-):
+) -> Any:
     """
     Background task to generate the PDF and email the document.
 
@@ -68,7 +70,13 @@ def send_invoice_email_task(
         raise self.retry(exc=exc, countdown=60) from exc
 
 
-def _send_invoice_email(org_id, document_id, recipients, cc=None, bcc=None):
+def _send_invoice_email(
+    org_id: str,
+    document_id: str,
+    recipients: list[str],
+    cc: list[str] | None = None,
+    bcc: list[str] | None = None,
+) -> dict[str, Any]:
     """The send itself, executed under the org's RLS context.
 
     P39/BE-P39-H2: the subject + body carry the document's own noun
@@ -76,8 +84,12 @@ def _send_invoice_email(org_id, document_id, recipients, cc=None, bcc=None):
     note emailed with the subject "Invoice CN-…" was the mislabelling
     class the widening made mandatory to fix in the same sprint.
     """
-    org = Organisation.objects.get(id=org_id)
-    document = InvoiceDocument.objects.get(id=document_id, org_id=org_id)
+    # P168: the task payload arrives serialized (str) — coerce to the
+    # UUID the models' lookups actually want (the explicit form of what
+    # the ORM was silently doing).
+    org_uuid = UUID(org_id)
+    org = Organisation.objects.get(id=org_uuid)
+    document = InvoiceDocument.objects.get(id=UUID(document_id), org_id=org_uuid)
     contact = document.contact
 
     # The noun from the central type registry — only the emailable types

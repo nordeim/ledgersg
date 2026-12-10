@@ -11,7 +11,7 @@ from uuid import uuid4
 class TestInvoiceApprovalPeppolIntegration:
     """Tests for Peppol integration in invoice approval."""
 
-    def test_approval_queues_peppol_when_configured(self):
+    def test_approval_queues_peppol_when_configured(self) -> None:
         """Test that approval queues Peppol transmission when configured."""
 
         with (
@@ -60,7 +60,7 @@ class TestInvoiceApprovalPeppolIntegration:
             mock_log.objects.create.assert_called_once()
             mock_task.delay.assert_called_once()
 
-    def test_approval_skips_peppol_when_not_configured(self):
+    def test_approval_skips_peppol_when_not_configured(self) -> None:
         """Test that approval skips Peppol when not configured."""
         from apps.peppol.models import OrganisationPeppolSettings
 
@@ -80,7 +80,7 @@ class TestInvoiceApprovalPeppolIntegration:
             assert should_queue is False
             mock_task.delay.assert_not_called()
 
-    def test_approval_skips_when_auto_transmit_false(self):
+    def test_approval_skips_when_auto_transmit_false(self) -> None:
         """Test that approval skips when auto_transmit is disabled."""
         from apps.peppol.models import OrganisationPeppolSettings
 
@@ -97,12 +97,15 @@ class TestInvoiceApprovalPeppolIntegration:
             # Simulate check
             settings = OrganisationPeppolSettings.objects.filter(org_id=uuid4()).first()
 
+            # P168: the honest None narrow — `.first()` may return None;
+            # this branch's contract IS the not-configured case.
+            assert settings is not None
             should_queue = settings.is_configured and settings.auto_transmit
 
             assert should_queue is False
             mock_task.delay.assert_not_called()
 
-    def test_approval_skips_when_no_peppol_id(self):
+    def test_approval_skips_when_no_peppol_id(self) -> None:
         """Test that approval skips when recipient has no Peppol ID."""
 
         # Setup: Invoice without Peppol ID
@@ -119,7 +122,7 @@ class TestInvoiceApprovalPeppolIntegration:
             assert has_peppol_id is None
             mock_task.delay.assert_not_called()
 
-    def test_approval_skips_non_invoice_documents(self):
+    def test_approval_skips_non_invoice_documents(self) -> None:
         """Test that approval skips non-invoice documents (e.g., quotes)."""
         from apps.peppol.tasks import transmit_peppol_invoice_task
 
@@ -135,7 +138,7 @@ class TestInvoiceApprovalPeppolIntegration:
             assert should_transmit is False
             mock_delay.assert_not_called()
 
-    def test_approval_creates_transmission_log(self):
+    def test_approval_creates_transmission_log(self) -> None:
         """Test that approval creates PeppolTransmissionLog entry."""
         from uuid import uuid4
 

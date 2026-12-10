@@ -6,6 +6,7 @@ SEC-001 Remediation: Replaces unvalidated request.data.get() stubs.
 """
 
 from decimal import Decimal
+from typing import Any
 
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -14,7 +15,7 @@ from apps.core.models import BankAccount, BankTransaction, Payment
 from common.decimal_utils import money
 
 
-class BankTransactionSerializer(serializers.ModelSerializer):
+class BankTransactionSerializer(serializers.ModelSerializer[BankTransaction]):
     """Read serializer for BankTransaction."""
 
     bank_account_name = serializers.CharField(source="bank_account.account_name", read_only=True)
@@ -51,7 +52,7 @@ class BankTransactionSerializer(serializers.ModelSerializer):
         ]
 
 
-class BankTransactionImportSerializer(serializers.Serializer):
+class BankTransactionImportSerializer(serializers.Serializer[dict[str, Any]]):
     """
     Serializer for importing bank transactions via CSV.
 
@@ -73,7 +74,7 @@ class BankTransactionImportSerializer(serializers.Serializer):
         default="CSV",
     )
 
-    def validate_bank_account_id(self, value):
+    def validate_bank_account_id(self, value: str) -> str:
         org_id = self.context.get("org_id")
         if not org_id:
             raise serializers.ValidationError(_("Organisation context required."))
@@ -90,7 +91,7 @@ class BankTransactionImportSerializer(serializers.Serializer):
 
         return value
 
-    def validate_transactions(self, value):
+    def validate_transactions(self, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not value:
             raise serializers.ValidationError(_("At least one transaction is required."))
 
@@ -118,7 +119,7 @@ class BankTransactionImportSerializer(serializers.Serializer):
         return value
 
 
-class BankTransactionReconcileSerializer(serializers.Serializer):
+class BankTransactionReconcileSerializer(serializers.Serializer[dict[str, Any]]):
     """
     Serializer for reconciling a bank transaction to a payment.
 
@@ -129,7 +130,7 @@ class BankTransactionReconcileSerializer(serializers.Serializer):
 
     payment_id = serializers.UUIDField()
 
-    def validate_payment_id(self, value):
+    def validate_payment_id(self, value: str) -> str:
         org_id = self.context.get("org_id")
         if not org_id:
             raise serializers.ValidationError(_("Organisation context required."))
@@ -145,7 +146,7 @@ class BankTransactionReconcileSerializer(serializers.Serializer):
         return value
 
 
-class BankTransactionMatchSerializer(serializers.Serializer):
+class BankTransactionMatchSerializer(serializers.Serializer[dict[str, Any]]):
     """
     Serializer for matching bank transaction to payment.
 
@@ -160,7 +161,7 @@ class BankTransactionMatchSerializer(serializers.Serializer):
         help_text=_("Tolerance for amount matching (default: 0.50)"),
     )
 
-    def validate_payment_id(self, value):
+    def validate_payment_id(self, value: str) -> str:
         org_id = self.context.get("org_id")
         if not org_id:
             raise serializers.ValidationError(_("Organisation context required."))
@@ -176,7 +177,7 @@ class BankTransactionMatchSerializer(serializers.Serializer):
         return value
 
 
-class CSVImportRowSerializer(serializers.Serializer):
+class CSVImportRowSerializer(serializers.Serializer[dict[str, Any]]):
     """
     Serializer for validating a single CSV import row.
 
@@ -201,7 +202,7 @@ class CSVImportRowSerializer(serializers.Serializer):
         allow_null=True,
     )
 
-    def validate_description(self, value):
+    def validate_description(self, value: str) -> str:
         if not value or not value.strip():
             raise serializers.ValidationError(_("Description cannot be blank."))
         return value.strip()

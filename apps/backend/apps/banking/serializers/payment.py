@@ -6,6 +6,7 @@ SEC-001 Remediation: Replaces unvalidated request.data.get() stubs.
 """
 
 from decimal import Decimal
+from typing import Any
 
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -15,7 +16,7 @@ from common.currency import normalize_currency_code
 from common.decimal_utils import money
 
 
-class PaymentSerializer(serializers.ModelSerializer):
+class PaymentSerializer(serializers.ModelSerializer[Payment]):
     """Read serializer for Payment."""
 
     contact_name = serializers.CharField(source="contact.name", read_only=True)
@@ -65,7 +66,7 @@ class PaymentSerializer(serializers.ModelSerializer):
         ]
 
 
-class PaymentAllocationInputSerializer(serializers.Serializer):
+class PaymentAllocationInputSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for payment allocation input."""
 
     document_id = serializers.UUIDField()
@@ -75,7 +76,7 @@ class PaymentAllocationInputSerializer(serializers.Serializer):
         min_value=Decimal("0.0001"),
     )
 
-    def validate_document_id(self, value):
+    def validate_document_id(self, value: str) -> str:
         org_id = self.context.get("org_id")
         if not org_id:
             raise serializers.ValidationError(_("Organisation context required."))
@@ -101,7 +102,7 @@ class PaymentAllocationInputSerializer(serializers.Serializer):
         return value
 
 
-class PaymentReceiveSerializer(serializers.Serializer):
+class PaymentReceiveSerializer(serializers.Serializer[dict[str, Any]]):
     """
     Serializer for receiving payments from customers.
 
@@ -150,7 +151,7 @@ class PaymentReceiveSerializer(serializers.Serializer):
     # payload behaves as today until a crossing fires.
     acknowledge_filed_period = serializers.BooleanField(required=False, default=False)
 
-    def validate_currency(self, value):
+    def validate_currency(self, value: str) -> str:
         # P34/BE-P34-M1: the shared ISO-4217 vocabulary — the pre-P34
         # check (len == 3) accepted any 3-char typo.
         normalized = normalize_currency_code(value)
@@ -160,7 +161,7 @@ class PaymentReceiveSerializer(serializers.Serializer):
             )
         return normalized
 
-    def validate_contact_id(self, value):
+    def validate_contact_id(self, value: str) -> str:
         org_id = self.context.get("org_id")
         if not org_id:
             raise serializers.ValidationError(_("Organisation context required."))
@@ -177,7 +178,7 @@ class PaymentReceiveSerializer(serializers.Serializer):
 
         return value
 
-    def validate_bank_account_id(self, value):
+    def validate_bank_account_id(self, value: str) -> str:
         org_id = self.context.get("org_id")
         if not org_id:
             raise serializers.ValidationError(_("Organisation context required."))
@@ -194,7 +195,7 @@ class PaymentReceiveSerializer(serializers.Serializer):
 
         return value
 
-    def validate(self, data):
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         allocations = data.get("allocations", [])
 
         if allocations:
@@ -215,7 +216,7 @@ class PaymentReceiveSerializer(serializers.Serializer):
         return data
 
 
-class PaymentMakeSerializer(serializers.Serializer):
+class PaymentMakeSerializer(serializers.Serializer[dict[str, Any]]):
     """
     Serializer for making payments to suppliers.
 
@@ -263,7 +264,7 @@ class PaymentMakeSerializer(serializers.Serializer):
     # payload behaves as today until a crossing fires.
     acknowledge_filed_period = serializers.BooleanField(required=False, default=False)
 
-    def validate_currency(self, value):
+    def validate_currency(self, value: str) -> str:
         # P34/BE-P34-M1: the shared ISO-4217 vocabulary — the pre-P34
         # check (len == 3) accepted any 3-char typo.
         normalized = normalize_currency_code(value)
@@ -273,7 +274,7 @@ class PaymentMakeSerializer(serializers.Serializer):
             )
         return normalized
 
-    def validate_contact_id(self, value):
+    def validate_contact_id(self, value: str) -> str:
         org_id = self.context.get("org_id")
         if not org_id:
             raise serializers.ValidationError(_("Organisation context required."))
@@ -288,7 +289,7 @@ class PaymentMakeSerializer(serializers.Serializer):
 
         return value
 
-    def validate_bank_account_id(self, value):
+    def validate_bank_account_id(self, value: str) -> str:
         org_id = self.context.get("org_id")
         if not org_id:
             raise serializers.ValidationError(_("Organisation context required."))
@@ -305,7 +306,7 @@ class PaymentMakeSerializer(serializers.Serializer):
 
         return value
 
-    def validate(self, data):
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         allocations = data.get("allocations", [])
 
         if allocations:
@@ -326,12 +327,12 @@ class PaymentMakeSerializer(serializers.Serializer):
         return data
 
 
-class PaymentVoidSerializer(serializers.Serializer):
+class PaymentVoidSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for voiding a payment."""
 
     reason = serializers.CharField(max_length=500, required=True)
 
-    def validate_reason(self, value):
+    def validate_reason(self, value: str) -> str:
         if not value or not value.strip():
             raise serializers.ValidationError(_("Void reason cannot be blank."))
         return value.strip()

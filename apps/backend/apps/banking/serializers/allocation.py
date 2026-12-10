@@ -6,6 +6,7 @@ SEC-001 Remediation: Replaces unvalidated request.data.get() stubs.
 """
 
 from decimal import Decimal
+from typing import Any
 
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -22,7 +23,7 @@ from common.decimal_utils import money
 ALLOCATABLE_STATUSES = ("APPROVED", "SENT", "PARTIALLY_PAID", "OVERDUE")
 
 
-class PaymentAllocationSerializer(serializers.ModelSerializer):
+class PaymentAllocationSerializer(serializers.ModelSerializer[PaymentAllocation]):
     """Read serializer for PaymentAllocation."""
 
     document_number = serializers.CharField(source="document.document_number", read_only=True)
@@ -48,7 +49,7 @@ class PaymentAllocationSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "base_allocated_amount", "created_at"]
 
 
-class BulkAllocationSerializer(serializers.Serializer):
+class BulkAllocationSerializer(serializers.Serializer[dict[str, Any]]):
     """
     Serializer for bulk allocation of a payment to multiple documents.
 
@@ -75,7 +76,7 @@ class BulkAllocationSerializer(serializers.Serializer):
     # fires.
     acknowledge_filed_period = serializers.BooleanField(required=False, default=False)
 
-    def validate_payment_id(self, value):
+    def validate_payment_id(self, value: str) -> str:
         org_id = self.context.get("org_id")
         if not org_id:
             raise serializers.ValidationError(_("Organisation context required."))
@@ -90,7 +91,7 @@ class BulkAllocationSerializer(serializers.Serializer):
 
         return value
 
-    def validate_allocations(self, value):
+    def validate_allocations(self, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not value:
             raise serializers.ValidationError(_("At least one allocation is required."))
 
@@ -126,7 +127,7 @@ class BulkAllocationSerializer(serializers.Serializer):
 
         return value
 
-    def validate(self, data):
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         org_id = self.context.get("org_id")
         if not org_id:
             raise serializers.ValidationError(_("Organisation context required."))

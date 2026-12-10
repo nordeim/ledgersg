@@ -8,6 +8,7 @@ Manages customers and suppliers including:
 - Customer/Supplier categorization
 """
 
+from typing import Any
 from uuid import UUID
 
 from django.db.models import QuerySet
@@ -103,7 +104,7 @@ class ContactService:
         is_customer: bool = True,
         is_supplier: bool = False,
         payment_terms_days: int = 30,
-        **kwargs,
+        **kwargs: Any,
     ) -> Contact:
         """
         Create a new contact.
@@ -189,7 +190,7 @@ class ContactService:
         return contact
 
     @staticmethod
-    def update_contact(org_id: UUID, contact_id: UUID, **updates) -> Contact:
+    def update_contact(org_id: UUID, contact_id: UUID, **updates: Any) -> Contact:
         """
         Update contact fields.
 

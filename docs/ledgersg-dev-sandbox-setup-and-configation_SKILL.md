@@ -336,7 +336,7 @@ npx tsc --noEmit && npx eslint .     # 0 / 0
 cd /home/z/my-project/ledgersg
 node scripts/mobile-nav-audit.js     # 17/17 passed
 node scripts/translate-probe-session53.js   # PROBE PASS
-apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # raw 216/216 errors OK (post-P167 — THE INVOICING/VIEWS SPRINT: 36 str→UUID param truths + the 18 duplicate uuid imports swept + the list(serializer.data) envelope wrap + the gst LineGstResult TypedDict (the repo's FIRST) + the fresh parse locals + the _authenticated_user narrow helper + the 26-def mechanical pass; the ratchet raw 251→216 re-pinned. NOTE the P167 honesty fix: the 'normalized' figures of P165/P166 (281→262) do NOT reproduce under any measured basis — the claims now carry ONLY the pinned raw ratchet, the reproducible gate)
+apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # raw 162/162 errors OK (post-P168 — THE INVOICING CLOSEOUT + BANKING SERIALIZERS sprint: invoicing is the FOURTH fully-typed app [the repo's FIRST typed test directory: peppol_integration's 6 defs + the honest None-narrow; tasks.py via the pyproject override-1b celery block + self:Task + the payload-boundary UUID coercion; contact_service's **kwargs: Any] + banking serializers [15 generics from each file's OWN Meta.model — the journal precedent; the DRF surfaces' TRUE shapes: Decimal/Account/list, never a str default; get_paynow_id's str() narrow]; the ratchet raw 216→162 re-pinned — NOTE the P167 honesty fix stands: claims carry ONLY the pinned raw ratchet)
 apps/backend/.venv/bin/python scripts/env_example_sweep.py  # zero drift
 ```
 
