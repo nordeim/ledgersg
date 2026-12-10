@@ -33,6 +33,7 @@ from django_ratelimit import ALL
 from django_ratelimit.core import is_ratelimited
 from django_ratelimit.exceptions import Ratelimited
 from rest_framework import status
+from rest_framework.exceptions import NotAuthenticated
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -90,6 +91,14 @@ def _enforce_ip_ratelimit(
         increment=True,
     ):
         raise Ratelimited()
+
+
+def _authenticated_actor(request: Request) -> AppUser:
+    """P170: the DRF user union narrowed once — both breach views sit
+    behind IsAuthenticated, which refuses anonymous at the gate."""
+    if isinstance(request.user, AppUser):
+        return request.user
+    raise NotAuthenticated()
 
 
 class ContactConsentListCreateView(APIView):
@@ -352,7 +361,7 @@ class BreachLogListCreateView(APIView):
         serializer = BreachLogCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         breach = breach_log_service.log_breach(
-            org_id, actor_user=request.user, payload=serializer.validated_data
+            org_id, actor_user=_authenticated_actor(request), payload=serializer.validated_data
         )
         return Response(BreachLogSerializer(breach).data, status=status.HTTP_201_CREATED)
 
@@ -392,7 +401,7 @@ class BreachLogDetailView(APIView):
         breach = breach_log_service.assess_breach(
             org_id,
             breach_id,
-            actor_user=request.user,
+            actor_user=_authenticated_actor(request),
             assessment_outcome=serializer.validated_data["assessment_outcome"],
             pdpc_notified_at=serializer.validated_data.get("pdpc_notified_at"),
             individuals_notified_at=serializer.validated_data.get("individuals_notified_at"),

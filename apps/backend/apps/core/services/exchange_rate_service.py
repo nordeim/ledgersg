@@ -62,7 +62,7 @@ class ExchangeRateService:
 
         rate = (
             ExchangeRate.objects.filter(
-                org_id=org_id,
+                org_id=UUID(str(org_id)),
                 currency_code=currency_code,
                 rate_date__lte=rate_date,
             )

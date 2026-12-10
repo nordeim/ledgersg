@@ -5,6 +5,10 @@ Routes reads to replica (future) and writes to primary.
 Currently routes all operations to the default database.
 """
 
+from typing import Any
+
+from django.db.models import Model
+
 
 class DatabaseRouter:
     """
@@ -14,7 +18,7 @@ class DatabaseRouter:
     Future enhancement: route reads to replicas for scaling.
     """
 
-    def db_for_read(self, model, **hints):
+    def db_for_read(self, model: type[Model], **hints: Any) -> str:
         """
         Return database for read operations.
 
@@ -22,7 +26,7 @@ class DatabaseRouter:
         """
         return "default"
 
-    def db_for_write(self, model, **hints):
+    def db_for_write(self, model: type[Model], **hints: Any) -> str:
         """
         Return database for write operations.
 
@@ -30,7 +34,7 @@ class DatabaseRouter:
         """
         return "default"
 
-    def allow_relation(self, obj1, obj2, **hints):
+    def allow_relation(self, obj1: Model, obj2: Model, **hints: Any) -> bool:
         """
         Allow relations between objects from the same database.
 
@@ -38,7 +42,9 @@ class DatabaseRouter:
         """
         return True
 
-    def allow_migrate(self, db, app_label, model_name=None, **hints):
+    def allow_migrate(
+        self, db: str, app_label: str, model_name: str | None = None, **hints: Any
+    ) -> bool | None:
         """
         Allow migrations on the default database only.
 

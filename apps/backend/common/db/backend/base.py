@@ -4,13 +4,15 @@ Custom PostgreSQL database backend for LedgerSG.
 Configures search_path for multi-schema architecture.
 """
 
+from typing import Any
+
 from django.db.backends.postgresql import base
 
 
 class DatabaseWrapper(base.DatabaseWrapper):
     """PostgreSQL backend with schema configuration."""
 
-    def get_connection_params(self):
+    def get_connection_params(self) -> dict[str, Any]:
         """Get connection parameters with schema configuration."""
         conn_params = super().get_connection_params()
         conn_params.setdefault("options", "")
@@ -28,7 +30,7 @@ class DatabaseWrapper(base.DatabaseWrapper):
 
         return conn_params
 
-    def get_new_connection(self, conn_params):
+    def get_new_connection(self, conn_params: dict[str, Any]) -> Any:
         """Create new connection and ensure schemas exist."""
         # Try to connect with schema configuration
         try:

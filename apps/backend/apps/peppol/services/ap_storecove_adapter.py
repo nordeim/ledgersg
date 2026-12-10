@@ -305,10 +305,15 @@ class StorecoveAdapter(APAdapterBase):
             # TRANSMITTING here and DELIVERED only when a status check
             # confirms it (the pre-P81 code wrote DELIVERED on 201).
             message_id = data.get("id") or data.get("message_id")
-            return TransmissionResult.success(
+            # P170: the direct constructor — the classmethod factory
+            # and the `success` bool field share a name (the product's
+            # assertion vocabulary); the explicit kwargs are the same
+            # sugar the factory provided, no shadowing at the call.
+            return TransmissionResult(
+                success=True,
                 message_id=message_id,
-                raw_response=data,
                 status=TransmissionStatus.TRANSMITTING,
+                raw_response=data,
             )
         elif response.status_code == 400:
             # Bad request - validation error
@@ -375,7 +380,15 @@ class StorecoveAdapter(APAdapterBase):
             status = data.get("status", "").lower()
 
             if status == "delivered":
-                return TransmissionResult.success(message_id=message_id, raw_response=data)
+                # P170: the direct constructor (the factory/field name
+                # duality — same sugar, no shadowing). The status=DELIVERED
+                # default is the factory's own contract, kept explicit.
+                return TransmissionResult(
+                    success=True,
+                    message_id=message_id,
+                    status=TransmissionStatus.DELIVERED,
+                    raw_response=data,
+                )
             elif status in ["failed", "rejected"]:
                 return TransmissionResult.failure(
                     error_code="DELIVERY_FAILED",

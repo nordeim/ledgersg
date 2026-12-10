@@ -69,7 +69,7 @@ def _read_corpus(path: str, purpose: str) -> frozenset[str]:
     return digests
 
 
-def corpus_status(purpose: str) -> dict:
+def corpus_status(purpose: str) -> dict[str, Any]:
     """P153/M-06 (audit 2's M-06): the corpus gauge — the screening's
     silent-off state made VISIBLE. ``{loaded, corpus_entries}`` — the
     booleans-and-integers-only shape (the unauthenticated health

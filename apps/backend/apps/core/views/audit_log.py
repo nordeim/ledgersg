@@ -53,7 +53,7 @@ class AuditLogListView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request: Request, org_id: UUID) -> Response:
+    def get(self, request: Request, org_id: UUID) -> HttpResponse:
         from apps.core.services import audit_read_service
         from common.pagination import page_envelope, parse_limit_offset
 

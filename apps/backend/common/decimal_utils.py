@@ -5,7 +5,7 @@ CRITICAL: All monetary calculations MUST use these utilities to ensure
 precision and prevent floating-point errors.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 
@@ -250,7 +250,9 @@ def round_half_up(value: str | int | Decimal, decimal_places: int = 4) -> Decima
 
 
 @contextmanager
-def decimal_context(precision: int = 28, rounding=None):
+def decimal_context(
+    precision: int = 28, rounding: str | None = None
+) -> Iterator[None]:
     """
     Context manager for Decimal operations with custom precision and rounding.
 

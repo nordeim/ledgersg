@@ -2,6 +2,8 @@
 Custom authentication classes for LedgerSG API.
 """
 
+from typing import Any
+
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
 
@@ -25,7 +27,7 @@ class CORSJWTAuthentication(JWTAuthentication):
             }
     """
 
-    def authenticate(self, request):
+    def authenticate(self, request: Any) -> Any:
         """
         Authenticate the request, but skip OPTIONS (CORS preflight).
 

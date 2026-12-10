@@ -237,7 +237,7 @@ class TaxCodeService:
         f5_tax_box: int | None = None,
         is_input: bool = False,
         is_output: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> TaxCode:
         """
         Create a custom tax code.
@@ -285,7 +285,9 @@ class TaxCodeService:
         return tax_code
 
     @staticmethod
-    def update_tax_code(org_id: UUID, tax_code_id: UUID, **updates) -> TaxCode:
+    def update_tax_code(
+        org_id: UUID, tax_code_id: UUID, **updates: Any
+    ) -> TaxCode:
         """
         Update tax code.
         """

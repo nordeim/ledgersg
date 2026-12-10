@@ -9,6 +9,7 @@ import json
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 from rest_framework.renderers import JSONRenderer
 
@@ -22,7 +23,7 @@ class DecimalSafeJSONEncoder(json.JSONEncoder):
     Converts datetime to ISO format string.
     """
 
-    def default(self, obj):
+    def default(self, obj: Any) -> Any:
         if isinstance(obj, Decimal):
             # Convert Decimal to string to preserve precision
             return str(obj)

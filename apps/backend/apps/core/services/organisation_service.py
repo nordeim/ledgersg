@@ -10,6 +10,7 @@ Handles organisation lifecycle management including:
 
 import uuid
 from datetime import date, timedelta
+from typing import Any
 
 from django.db import IntegrityError, connection, transaction
 
@@ -35,7 +36,7 @@ def create_organisation(
     gst_reg_date: date | None = None,
     fy_start_month: int = 1,
     base_currency: str = "SGD",
-    **kwargs,
+    **kwargs: Any,
 ) -> Organisation:
     """
     Create a new organisation with full setup.
@@ -338,7 +339,7 @@ UPDATABLE_ORG_FIELDS = {
 }
 
 
-def update_organisation(org: Organisation, **kwargs) -> Organisation:
+def update_organisation(org: Organisation, **kwargs: Any) -> Organisation:
     """
     Update organisation settings (allow-listed fields only, P5/M-6).
 

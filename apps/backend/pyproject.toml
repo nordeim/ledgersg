@@ -199,6 +199,20 @@ disable_error_code = ["name-defined", "index", "dict-item"]
 module = "apps.core.serializers.pdpa"
 disable_error_code = ["assignment"]
 
+[[tool.mypy.overrides]]
+# 1e. The TransmissionResult dataclass's `success` FIELD (bool — the
+#     product's assertion vocabulary: every caller asserts
+#     result.success) shares its name with the `success` CLASSMETHOD
+#     (the ergonomic constructor factory, 7 call sites incl. tests).
+#     The duality is legal Python — instances see the bool, the class
+#     keeps the constructor — but mypy's checker cannot express it and
+#     the collision POISONS every downstream resolution of the
+#     classmethod (the P170 storecove "bool not callable" family).
+#     Renaming either side churns the product API for zero behavior;
+#     suppressed for this one file (P170), the same rationale as 1d.
+module = "apps.peppol.services.ap_adapter_base"
+disable_error_code = ["no-redef"]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

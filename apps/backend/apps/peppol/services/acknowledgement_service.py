@@ -29,9 +29,12 @@ from __future__ import annotations
 
 import logging
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from django.utils import timezone
+
+if TYPE_CHECKING:
+    from django.db.models import QuerySet
 
 from apps.core.models.audit_event_log import AuditEventLog
 from apps.peppol.models import PeppolTransmissionLog
@@ -65,7 +68,7 @@ class AcknowledgementService:
         iras_submission_id: str | None = None,
         mlr_status: str = "",
         reason: str = "",
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Reconcile one transmission with its IRAS/MLR acknowledgment.
 
         The calm contract: the unknown reference is the 404
@@ -160,7 +163,7 @@ class AcknowledgementService:
         }
 
     @staticmethod
-    def exception_queue(org_id: UUID) -> dict:
+    def exception_queue(org_id: UUID) -> dict[str, Any]:
         """The unreconciled set — the operator's exception queue.
 
         Three classes, live-derived (no state column):
@@ -180,7 +183,7 @@ class AcknowledgementService:
 
         now = timezone.now()
 
-        def _entries(rows, kind: str):
+        def _entries(rows: QuerySet[PeppolTransmissionLog], kind: str) -> list[dict[str, Any]]:
             entries = []
             for log in rows.order_by("transmitted_at", "id"):
                 age = now - log.transmitted_at
@@ -220,7 +223,9 @@ class AcknowledgementService:
         }
 
 
-def _emit_peppol_ack(*, user_id, log: PeppolTransmissionLog, decision: str, reason: str) -> None:
+def _emit_peppol_ack(
+    *, user_id: UUID | None, log: PeppolTransmissionLog, decision: str, reason: str
+) -> None:
     """The P96 service-level emission discipline: append-only through the
     SECURITY DEFINER writer (the org derived from the whitelisted entity
     row — the transmission log itself), an emission failure logged —

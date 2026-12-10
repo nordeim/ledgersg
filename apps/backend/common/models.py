@@ -5,8 +5,15 @@ All models inherit from these base classes to ensure consistency
 in primary keys, timestamps, and multi-tenancy.
 """
 
+from __future__ import annotations
+
 import uuid
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from django.db.models.base import ModelBase
 
 from django.db import models
 
@@ -101,7 +108,14 @@ class ImmutableModel(BaseModel):
         abstract = True
         managed = False
 
-    def save(self, force_insert=False, force_update=False, **kwargs):
+    def save(
+        self,
+        *,
+        force_insert: bool | tuple[ModelBase, ...] = False,
+        force_update: bool = False,
+        using: str | None = None,
+        update_fields: Iterable[str] | None = None,
+    ) -> None:
         """
         Prevent updates to immutable records.
         """
@@ -109,7 +123,7 @@ class ImmutableModel(BaseModel):
             raise ImmutabilityError(
                 f"{self.__class__.__name__} is immutable and cannot be updated."
             )
-        super().save(force_insert=True, **kwargs)
+        super().save(force_insert=True, using=using, update_fields=update_fields)
 
 
 # P13/B-5: the typed 409 variant from common.exceptions (a LedgerSGException

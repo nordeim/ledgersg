@@ -28,6 +28,8 @@ UNIQUE keys carry the ledger, entries and documents; the contacts and
 payments `id` tiebreakers landed with this module).
 """
 
+from typing import Any
+
 from rest_framework.pagination import (
     CursorPagination as _CursorPagination,
 )
@@ -152,9 +154,9 @@ def page_envelope(
     request: Request,
     limit: int,
     offset: int,
-    results: list,
+    results: list[Any],
     total: int,
-    extra: dict | None = None,
+    extra: dict[str, Any] | None = None,
 ) -> Response:
     """The paginated response: `{results, count, next, previous}`.
 
@@ -168,7 +170,7 @@ def page_envelope(
     """
     next_url = _page_url(request, limit, offset + limit) if offset + limit < total else None
     previous_url = _page_url(request, limit, max(0, offset - limit)) if offset > 0 else None
-    payload: dict = {
+    payload: dict[str, Any] = {
         "results": results,
         "count": total,
         "next": next_url,

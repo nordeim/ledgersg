@@ -106,7 +106,7 @@ def sweep_breach_clocks() -> dict[str, int]:
     return {"orgs": orgs_with_overdue, "clock_overdue": total_overdue}
 
 
-@shared_task  # type: ignore[untyped-decorator]
+@shared_task
 def sweep_breach_corpus() -> dict[str, int]:  # the sibling pair's own accepted class (zero growth)
     """P137/H-02 (the second leg): the breach-corpus alert sweep (daily).
 

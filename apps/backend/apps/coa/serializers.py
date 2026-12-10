@@ -4,12 +4,14 @@ Chart of Accounts serializers for LedgerSG.
 Serializers for Account model and related operations.
 """
 
+from typing import Any
+
 from rest_framework import serializers
 
 from apps.core.models import Account
 
 
-class AccountListSerializer(serializers.ModelSerializer):
+class AccountListSerializer(serializers.ModelSerializer[Account]):
     """Lightweight serializer for account list views."""
 
     balance = serializers.SerializerMethodField()
@@ -56,7 +58,7 @@ class AccountListSerializer(serializers.ModelSerializer):
         return Account.objects.filter(parent=obj).exists()
 
 
-class AccountDetailSerializer(serializers.ModelSerializer):
+class AccountDetailSerializer(serializers.ModelSerializer[Account]):
     """Detailed serializer for account views."""
 
     balance = serializers.SerializerMethodField()
@@ -91,13 +93,18 @@ class AccountDetailSerializer(serializers.ModelSerializer):
         balance = AccountService.get_account_balance(obj.org_id, obj.id)
         return str(balance)
 
-    def get_children(self, obj: Account) -> list:
+    def get_children(self, obj: Account) -> list[dict[str, Any]]:
         """Get child accounts."""
         children = Account.objects.filter(parent=obj, is_active=True)
-        return AccountListSerializer(children, many=True, context=self.context).data
+        # P170: many=True .data is the ReturnList-of-dicts surface —
+        # the honest list claim, the value unchanged.
+        data: list[dict[str, Any]] = list(
+            AccountListSerializer(children, many=True, context=self.context).data
+        )
+        return data
 
 
-class AccountCreateSerializer(serializers.Serializer):
+class AccountCreateSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for creating a new account."""
 
     code = serializers.CharField(max_length=10)
@@ -139,7 +146,7 @@ class AccountCreateSerializer(serializers.Serializer):
         return value
 
 
-class AccountUpdateSerializer(serializers.Serializer):
+class AccountUpdateSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for updating an account."""
 
     name = serializers.CharField(max_length=255, required=False)

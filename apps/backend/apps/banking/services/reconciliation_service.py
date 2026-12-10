@@ -10,7 +10,7 @@ import io
 from contextlib import suppress
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import IO, Any
 from uuid import UUID, uuid4
 
 from django.db import transaction
@@ -106,7 +106,7 @@ class ReconciliationService:
     def import_csv(
         org_id: UUID,
         bank_account_id: UUID,
-        csv_file,
+        csv_file: IO[bytes],
         user_id: UUID | None = None,
     ) -> dict[str, Any]:
         """
@@ -538,7 +538,7 @@ class ReconciliationService:
             is_reconciled=False,
         ).select_related("contact")  # P19/BE-L5: the per-row payment.contact.name read was an N+1
 
-        suggestions = []
+        suggestions: list[dict[str, Any]] = []
         for payment in candidates:
             amount_diff = abs(transaction_obj.amount - payment.amount)
 

@@ -5,6 +5,13 @@ Represents a tenant (company/business entity).
 Maps to core.organisation table.
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .fiscal_year import FiscalYear
+
 from django.db import models
 
 from common.models import BaseModel
@@ -306,7 +313,7 @@ class Organisation(BaseModel):
         """Check if org is GST registered with valid registration."""
         return self.gst_registered and bool(self.gst_reg_number)
 
-    def current_fiscal_year(self):
+    def current_fiscal_year(self) -> FiscalYear | None:
         """Get the current open fiscal year."""
         from .fiscal_year import FiscalYear
 

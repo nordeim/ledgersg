@@ -15,7 +15,7 @@ from rest_framework import serializers
 from apps.core.models import AuditEventLog
 
 
-class AuditEventSerializer(serializers.ModelSerializer):
+class AuditEventSerializer(serializers.ModelSerializer[AuditEventLog]):
     """The read row for ``GET /orgs/{org}/audit-log/``."""
 
     actor_email = serializers.CharField(source="user.email", read_only=True)

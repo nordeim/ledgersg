@@ -8,6 +8,7 @@ figures on the same books.
 
 from datetime import date
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from django.db.models import F, Sum
@@ -40,7 +41,9 @@ RECEIVABLE_NETTING_TYPES = ["SALES_CREDIT_NOTE"]
 PAYABLE_NETTING_TYPES = ["PURCHASE_CREDIT_NOTE", "PURCHASE_DEBIT_NOTE"]
 
 
-def _netting_map(org_id: UUID, netting_types: list[str], as_at: date) -> dict:
+def _netting_map(
+    org_id: UUID, netting_types: list[str], as_at: date
+) -> dict[UUID | None, Decimal]:
     """Map related_document_id -> the total unapplied credit that nets
     against it: the org's non-DRAFT/non-VOID credit notes of the types,
     with unapplied (total_incl - amount_paid) > 0, issued on or before
@@ -60,7 +63,10 @@ def _netting_map(org_id: UUID, netting_types: list[str], as_at: date) -> dict:
         .values("related_document_id")
         .annotate(total_unapplied=Sum("unapplied"))
     )
-    return {row["related_document_id"]: row["total_unapplied"] for row in netting}
+    netting_map: dict[UUID | None, Decimal] = {
+        row["related_document_id"]: row["total_unapplied"] for row in netting
+    }
+    return netting_map
 
 
 def _bucket(days_past_due: int) -> str:
@@ -78,7 +84,7 @@ def _bucket(days_past_due: int) -> str:
 BUCKETS = ["current", "d1_30", "d31_60", "d61_90", "d90_plus"]
 
 
-def get_aged_report(org_id: UUID, report_type: str, as_at: date) -> dict:
+def get_aged_report(org_id: UUID, report_type: str, as_at: date) -> dict[str, Any]:
     """Return per-contact aged rows + totals for receivables or payables.
 
     Semantics mirror DashboardService.query_outstanding_receivables /
@@ -115,7 +121,7 @@ def get_aged_report(org_id: UUID, report_type: str, as_at: date) -> dict:
         .select_related("contact")
     )
 
-    rows_by_contact: dict = {}
+    rows_by_contact: dict[UUID, dict[str, Any]] = {}
     for doc in docs:
         outstanding = (doc.total_incl or ZERO) - (doc.amount_paid or ZERO)
         # P47/BE-P47-M1: net the credit notes correcting THIS invoice
@@ -142,7 +148,7 @@ def get_aged_report(org_id: UUID, report_type: str, as_at: date) -> dict:
 
     results = sorted(rows_by_contact.values(), key=lambda r: r["contact_name"].lower())
 
-    totals = {
+    totals: dict[str, Any] = {
         "outstanding_total": ZERO,
         "document_count": 0,
         **dict.fromkeys(BUCKETS, ZERO),
@@ -160,7 +166,7 @@ def get_aged_report(org_id: UUID, report_type: str, as_at: date) -> dict:
         row["outstanding_total"] = _fmt(row["outstanding_total"])
         for b in BUCKETS:
             row[b] = _fmt(row[b])
-    totals = {k: _fmt(v) if k != "document_count" else v for k, v in totals.items()}
+    totals = {k: (_fmt(v) if k != "document_count" else v) for k, v in totals.items()}
 
     return {
         "type": report_type,

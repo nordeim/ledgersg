@@ -6,6 +6,7 @@ enabling non-blocking approval workflows and retry logic.
 """
 
 import logging
+from typing import Any
 
 from celery import shared_task
 from django.utils import timezone
@@ -15,7 +16,9 @@ logger = logging.getLogger(__name__)
 
 
 @shared_task(bind=True, max_retries=3)
-def transmit_peppol_invoice_task(self, transmission_log_id: str, org_id: str) -> dict:
+def transmit_peppol_invoice_task(
+    self: Any, transmission_log_id: str, org_id: str
+) -> dict[str, Any]:
     """
     Async task to transmit invoice via Peppol.
 
@@ -107,7 +110,9 @@ def transmit_peppol_invoice_task(self, transmission_log_id: str, org_id: str) ->
 
 
 @shared_task(bind=True, max_retries=3)
-def retry_failed_transmission_task(self, transmission_log_id: str, org_id: str) -> dict:
+def retry_failed_transmission_task(
+    self: Any, transmission_log_id: str, org_id: str
+) -> dict[str, Any]:
     """
     Async task to retry a failed Peppol transmission.
 
@@ -191,7 +196,9 @@ def retry_failed_transmission_task(self, transmission_log_id: str, org_id: str) 
 
 
 @shared_task
-def check_transmission_status_task(message_id: str, org_id: str) -> dict | None:
+def check_transmission_status_task(
+    message_id: str, org_id: str
+) -> dict[str, Any] | None:
     """
     Check status of an in-flight Peppol transmission.
 

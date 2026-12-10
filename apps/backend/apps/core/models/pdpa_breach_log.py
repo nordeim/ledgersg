@@ -17,6 +17,8 @@ emission doctrine).
 Maps to core.pdpa_breach_log (managed = False, the SQL-First contract).
 """
 
+from datetime import datetime
+
 from django.db import models
 from django.utils import timezone as dj_timezone
 
@@ -145,7 +147,7 @@ class PdpaBreachLog(TenantModel):
     # rides the statutory timezone, matching _pdpc_deadline's semantics.
     SGT = dj_timezone.get_fixed_timezone(8 * 60)
 
-    def clock_status(self, *, now=None) -> str:
+    def clock_status(self, *, now: datetime | None = None) -> str:
         """The derived read-surface clock (the DPO's warning surface).
 
         NOT_RUNNING — no notifiable assessment has landed (an OPEN

@@ -175,7 +175,7 @@ class AccountService:
         gst_tax_code_id: UUID | None = None,
         bank_account_id: UUID | None = None,
         is_bank_account: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> Account:
         """
         Create a new custom account.
@@ -290,7 +290,9 @@ class AccountService:
         return account
 
     @staticmethod
-    def update_account(org_id: UUID, account_id: UUID, **updates) -> Account:
+    def update_account(
+        org_id: UUID, account_id: UUID, **updates: Any
+    ) -> Account:
         """
         Update account fields.
 
@@ -481,7 +483,7 @@ class AccountService:
         accounts = list(queryset)
 
         # Build hierarchy
-        account_map = {
+        account_map: dict[UUID, dict[str, Any]] = {
             acc.id: {
                 "id": str(acc.id),
                 "code": acc.code,
@@ -494,7 +496,7 @@ class AccountService:
             for acc in accounts
         }
 
-        roots = []
+        roots: list[dict[str, Any]] = []
         for acc in accounts:
             node = account_map[acc.id]
             if acc.parent_id and acc.parent_id in account_map:

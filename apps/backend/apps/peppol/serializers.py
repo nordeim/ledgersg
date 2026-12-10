@@ -1,9 +1,11 @@
 """Serializers for the Peppol/InvoiceNow module."""
 
+from typing import Any
+
 from rest_framework import serializers
 
 
-class PeppolSettingsSerializer(serializers.Serializer):
+class PeppolSettingsSerializer(serializers.Serializer[dict[str, Any]]):
     """Typed payload for the Peppol settings PATCH (P7/F-10 — the pre-P7
     raw setattr crashed on a non-numeric retry_attempts)."""
 
@@ -14,7 +16,7 @@ class PeppolSettingsSerializer(serializers.Serializer):
     retry_attempts = serializers.IntegerField(min_value=0, max_value=10, required=False)
 
 
-class PeppolAckSerializer(serializers.Serializer):
+class PeppolAckSerializer(serializers.Serializer[dict[str, Any]]):
     """P103/M-08 — the typed ack-ingest payload.
 
     The reference is EXACTLY ONE of ``peppol_message_id`` /
@@ -33,7 +35,7 @@ class PeppolAckSerializer(serializers.Serializer):
     mlr_status = serializers.CharField(max_length=50, required=False, allow_blank=True)
     reason = serializers.CharField(max_length=500, required=False, allow_blank=True)
 
-    def validate(self, attrs: dict) -> dict:
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         message_id = attrs.get("peppol_message_id")
         iras_id = attrs.get("iras_submission_id")
         if not message_id and not iras_id:

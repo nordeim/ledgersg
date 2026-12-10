@@ -185,7 +185,10 @@ class JournalService:
                 - description: Line description (optional)
             fiscal_period_id: Fiscal period ID (auto-detected if not provided)
             source_id: Source document ID per SQL schema
-            user_id: Creating user ID
+            user_id: Creating user ID (None reaches the DB's NOT NULL
+                IntegrityError by CONTRACT — the P10 fail-closed gates
+                live at the callers (transition_status's VOID arm);
+                never a silent anonymous post)
             entry_type: (Deprecated) Use source_type instead
             description: (Deprecated) Use narration instead
             source_invoice_id: (Deprecated) Use source_id instead
@@ -263,6 +266,15 @@ class JournalService:
 
             entry_number = JournalService._get_next_entry_number(org_id)
 
+            # P170: user_id None is the P10 caller-gate's business; the
+            # model's FK write surface is str|UUID — the honest typed
+            # local (the DB's NOT NULL is the last gate, by contract).
+            # P170: the FK's STUB surface is str|UUID; the RUNTIME
+            # surface accepts None (the DB's NOT NULL rejects it AFTER,
+            # as the P10 contract names — a caller-gate concern, never
+            # a typing lie). The Any-typed local is the honest bridge
+            # over the stub gap, the value UNCHANGED.
+            poster_id: Any = user_id
             journal_entry = JournalEntry.objects.create(
                 org_id=org_id,
                 fiscal_year_id=fiscal_period.fiscal_year.id,
@@ -272,7 +284,7 @@ class JournalService:
                 source_type=effective_source_type,
                 narration=effective_narration,
                 source_id=effective_source_id,
-                posted_by_id=user_id,
+                posted_by_id=poster_id,
                 posted_at=timezone.now(),
                 reversal_of_entry_id=reversal_of_id,
             )
@@ -417,7 +429,7 @@ class JournalService:
                 {str(line.get("account_id")) for line in lines if line.get("account_id")}
             )
 
-            def _invalidate_balance_cache(touched=_touched_ids) -> None:
+            def _invalidate_balance_cache(touched: list[str] = _touched_ids) -> None:
                 for _touched_id in touched:
                     _cache.delete(f"account_balance:{_touched_id}")
 
@@ -429,7 +441,7 @@ class JournalService:
             # filings had it; manual entries did not). Registered on
             # commit (BE-M3); exception-guarded so a reporting import
             # failure can never fail a posting.
-            def _invalidate_dashboard(org_id_arg=org_id) -> None:
+            def _invalidate_dashboard(org_id_arg: UUID = org_id) -> None:
                 try:
                     from apps.reporting.services.dashboard_service import (
                         DashboardService,
@@ -921,7 +933,8 @@ class JournalService:
             cursor.execute(
                 "SELECT core.get_next_document_number(%s, %s)", [str(org_id), "JOURNAL_ENTRY"]
             )
-            next_num = cursor.fetchone()[0]
+            fetched = cursor.fetchone()
+        next_num: int = fetched[0] if fetched else 0
 
         return next_num
 

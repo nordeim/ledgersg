@@ -336,7 +336,7 @@ npx tsc --noEmit && npx eslint .     # 0 / 0
 cd /home/z/my-project/ledgersg
 node scripts/mobile-nav-audit.js     # 17/17 passed
 node scripts/translate-probe-session53.js   # PROBE PASS
-apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # raw 98/98 errors OK (post-P169 — THE CORE/COMMON NON-TEST REMAINDER sprint: six files [the exceptions base's honest status_code: int + two dead ignores removed; the tenant middleware's Callable/AppUser + the dynamic-attr Any local; AppUserManager's generic; the breach service's boundary coercions; the pdpa serializers' override-1d 'source' collision + the auth validate surfaces; the pdpa service's report dicts + the erase unions]; the ratchet raw 162→98 re-pinned; the P167 honesty doctrine stands: claims carry ONLY the pinned raw ratchet)
+apps/backend/.venv/bin/python scripts/mypy_ratchet.py   # raw 0/0 errors OK (post-P170 — THE PRODUCT-CODE MYPY-0 MILESTONE: the 98-raw/39-file non-test remainder fully typed; the full-tree ratchet re-pinned at ZERO; the P10 void contract + the paynow nullability lessons recorded in the commit)
 apps/backend/.venv/bin/python scripts/env_example_sweep.py  # zero drift
 ```
 

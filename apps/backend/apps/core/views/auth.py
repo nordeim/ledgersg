@@ -7,6 +7,7 @@ from typing import cast
 from django_ratelimit.decorators import ratelimit
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import NotAuthenticated
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -246,6 +247,15 @@ def logout_view(request: Request) -> Response:
     return response
 
 
+def _authenticated_user(request: Request) -> AppUser:
+    """P170: the DRF user union narrowed once — me_view sits behind
+    IsAuthenticatedOrOptions (GET/PATCH refuse anonymous at the gate;
+    the OPTIONS arm returns before this is reachable)."""
+    if isinstance(request.user, AppUser):
+        return request.user
+    raise NotAuthenticated("Authentication required.")
+
+
 @api_view(["GET", "PATCH", "OPTIONS"])  # Added OPTIONS for CORS preflight
 @permission_classes([IsAuthenticatedOrOptions])  # Allow OPTIONS without auth
 def me_view(request: Request) -> Response:
@@ -261,10 +271,12 @@ def me_view(request: Request) -> Response:
         return Response(status=200)
 
     if request.method == "GET":
-        return Response(UserProfileSerializer(request.user).data)
+        return Response(UserProfileSerializer(_authenticated_user(request)).data)
 
     # PATCH - update profile
-    serializer = UserProfileSerializer(request.user, data=request.data, partial=True)
+    serializer = UserProfileSerializer(
+        _authenticated_user(request), data=request.data, partial=True
+    )
     serializer.is_valid(raise_exception=True)
     serializer.save()
 

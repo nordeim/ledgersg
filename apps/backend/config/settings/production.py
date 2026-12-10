@@ -9,6 +9,8 @@ Production settings for LedgerSG API.
 - Restricted CORS
 """
 
+from typing import Any
+
 from django.core import checks
 from django.core.exceptions import ImproperlyConfigured
 
@@ -26,7 +28,13 @@ from .base import (
     DATABASES,
 )
 
-CONTENT_SECURITY_POLICY: dict[str, dict[str, list[str]]] = CONTENT_SECURITY_POLICY_REPORT_ONLY
+# P170: the production CSP is the base's report-only shape PROMOTED
+# to enforcement — the deliberate same-name rebind over the imported
+# CONTENT_SECURITY_POLICY_REPORT_ONLY (the mypy no-redef is the
+# rebinding's own signature; the name IS the product's setting key).
+CONTENT_SECURITY_POLICY: dict[str, dict[str, list[str]]] = (  # type: ignore[no-redef]
+    CONTENT_SECURITY_POLICY_REPORT_ONLY
+)
 
 # =============================================================================
 # SECURITY SETTINGS
@@ -219,8 +227,8 @@ ENABLE_ADMIN = config("ENABLE_ADMIN", default=False, cast=bool)
 # platform's security model cannot honor.
 
 
-@checks.register("database")  # type: ignore[misc]
-def check_runtime_db_role(app_configs, **kwargs):  # noqa: ARG001 — the checks contract
+@checks.register("database")
+def check_runtime_db_role(app_configs: Any, **kwargs: Any) -> list[Any]:  # noqa: ARG001 — the checks contract
     """Refuse to boot when the runtime DB role bypasses RLS."""
     from django.db import connection
 
@@ -318,7 +326,7 @@ def check_runtime_db_known_password(
 # database returns no finding (the app's own connection fails the boot
 # there — the E096 conservative precedent).
 @checks.register("database")  # type: ignore[unused-ignore]
-def check_breach_corpus_knobs(app_configs, **kwargs):
+def check_breach_corpus_knobs(app_configs: Any, **kwargs: Any) -> list[Any]:
     """P153/M-06 (audit 2's M-06): the breach-corpus startup check —
     the screening's silent-off state made VISIBLE at boot. The boot
     NEVER fails (the availability doctrine: an empty corpus knob is a

@@ -43,5 +43,5 @@ class ExchangeRate(models.Model):
         db_table = 'core"."exchange_rate'
         unique_together = [["org", "currency_code", "rate_date"]]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.currency_code} @ {self.rate} ({self.rate_date})"

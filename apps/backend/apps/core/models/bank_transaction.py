@@ -88,6 +88,6 @@ class BankTransaction(TenantModel):
             models.Index(fields=["bank_account", "transaction_date"]),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         sign = "+" if self.amount >= 0 else ""
         return f"{self.transaction_date} | {sign}{self.amount} | {self.description[:50]}"

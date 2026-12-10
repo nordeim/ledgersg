@@ -6,6 +6,7 @@ available to the audit trigger system via SET LOCAL session variables.
 """
 
 import logging
+from collections.abc import Callable
 
 from django.db import connection, transaction
 from django.http import HttpRequest, HttpResponse
@@ -21,13 +22,14 @@ class AuditContextMiddleware:
     Must be placed AFTER TenantContextMiddleware.
     """
 
-    def __init__(self, get_response):
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
         # Only capture for API requests
         if not request.path.startswith("/api/"):
-            return self.get_response(request)
+            resp: HttpResponse = self.get_response(request)
+            return resp
 
         # Extract request metadata
         ip_address = self._get_client_ip(request)
@@ -47,7 +49,8 @@ class AuditContextMiddleware:
                     cursor.execute("SET LOCAL app.request_path = %s", [request_path])
 
                 # Proceed with the request
-                return self.get_response(request)
+                final: HttpResponse = self.get_response(request)
+                return final
         except Exception:  # noqa: BLE001 — the audit context must never break the request it observes
             # Audit metadata must not break the request, but a failure to
             # set it is a real defect (audit rows lose their context) —
@@ -82,4 +85,7 @@ class AuditContextMiddleware:
         if not ip or " " in ip:
             return ""
 
-        return ip
+        # P170: the META.get surface is Any — the typed local carries
+        # the str claim at the boundary (the value unchanged).
+        clean_ip: str = ip
+        return clean_ip

@@ -1,5 +1,47 @@
 # LedgerSG — Worklog
 
+## 2026-12-20 — Session 346 / P170 — THE PRODUCT-CODE MYPY-0 MILESTONE (98 raw, 39 files → 0; the full-tree ratchet re-pinned at 0) — NO schema rung — v1.2.44 HOLDS
+
+**The mandate:** the standing cycle (the session-349 record — the
+owner's saved P169 log). The register's quick-leg row
+(bank_account_service 4 + the small common rows) live-measured MUCH
+bigger: **98 raw across 39 files** — the WHOLE non-test remainder.
+
+**The four legs (all read-then-annotate, never a default):**
+peppol+coa 23 · common+config 21 · the service tails 17 · core 17.
+The discoveries: the `TransmissionResult` field-vs-factory name
+duality (override 1e + the direct-constructor de-poisoning);
+`ImmutableModel.save`'s EXACT stub supertype (keyword-only,
+`ModelBase`); the decorator's honest widening (`Callable[...,
+HttpResponse]` — the CSV export is plain HttpResponse).
+
+**Two honest-behavior lessons (the TDD guard held BOTH times):**
+(1) The P10 void contract REFUSED the user_id tightening — the
+written test asserts `user_id=None` raises a CLEAN ValidationError
+at the CALLER (the fail-closed gate is transition_status's VOID
+arm); the `UUID | None` unions restored verbatim + the Any bridge
+at the stub-vs-runtime FK gap. (2) The paynow ""-coercion REFUSED
+by the live DB probe — the columns ARE nullable (information_schema
+verified; the P9 test asserts null-for-absent) — the model's
+`null=True` alignment added; `makemigrations --check`: NO drift.
+
+**One regression caught live:** the direct-constructor change
+dropped the factory's `status=DELIVERED` default — the storecove
+check-status test caught PENDING ≠ DELIVERED; the default kept
+explicit.
+
+**THE MILESTONE: raw 98 → 0** (re-pinned, RATCHET OK 0/0) — the
+product code AND the apps-tree tests are both mypy-0; the typing
+campaign's raw ratchet is CLOSED.
+
+**Verification:** backend **2931/2931 unchanged** · vitest
+**1075/1075** · e2e:full **86/86** · tsc/eslint 0 · ruff 0 both
+gates · rls_smoke **13/13** · translate PASS (one transient, the
+re-run clean) · env sweep zero drift · mobile-nav **17/17 (verdict
+#137: NO TailwindCSS v4 bug)** · corpus + census + Docker gates
+green (badge 4092 UNCHANGED). The API surface is UNCHANGED (the
+guide stays 3.92.0).
+
 ## 2026-12-20 — Session 345 / P169 — The core/common non-test remainder (six files, 66 raw) — the ratchet raw 162→98 (NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the standing cycle (the session-347 record — the

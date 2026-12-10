@@ -6,14 +6,19 @@ Response wrappers and view helpers used across all apps.
 
 from collections.abc import Callable
 from functools import wraps
+from typing import Any
 
+from django.http import HttpResponse
 from rest_framework import status
 from rest_framework.response import Response
 
 from common.exceptions import DuplicateResource, ResourceNotFound, ValidationError
 
 
-def wrap_response(func: Callable) -> Callable:
+# P170: the widened honest contract — the audit CSV export view
+# returns a plain HttpResponse; DRF Response is its subclass (both
+# are the decorator's real traffic).
+def wrap_response(func: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
     """
     Decorator that wraps view methods to handle common exceptions
     and standardize response format.
@@ -35,7 +40,7 @@ def wrap_response(func: Callable) -> Callable:
     logger = logging.getLogger(__name__)
 
     @wraps(func)
-    def wrapper(*args, **kwargs) -> Response:
+    def wrapper(*args: Any, **kwargs: Any) -> HttpResponse:
         try:
             return func(*args, **kwargs)
         except ValidationError as e:

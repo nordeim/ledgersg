@@ -5,6 +5,7 @@ Business logic for bank account CRUD operations.
 SEC-001 Remediation: All operations validated and logged.
 """
 
+from typing import Any
 from uuid import UUID
 
 from django.db import transaction
@@ -21,7 +22,7 @@ class BankAccountService:
     @transaction.atomic()
     def create(
         org_id: UUID,
-        data: dict,
+        data: dict[str, Any],
         user_id: UUID | None = None,
     ) -> BankAccount:
         """
@@ -69,6 +70,13 @@ class BankAccountService:
         if data.get("is_default"):
             BankAccount.objects.filter(org_id=org_id, is_default=True).update(is_default=False)
 
+        # P170: the paynow pair is OPTIONAL — null is the correct wire
+        # value for "no PayNow" (the DB columns are nullable, asserted
+        # by test_bank_account_p9; "" would violate the CHECK). The
+        # None-typed locals carry the claim; the value is VERBATIM.
+        paynow_type: str | None = data.get("paynow_type") or None
+        paynow_id: str | None = data.get("paynow_id") or None
+
         bank_account = BankAccount.objects.create(
             org_id=org_id,
             account_name=data["account_name"],
@@ -78,8 +86,8 @@ class BankAccountService:
             branch_code=data.get("branch_code", ""),
             currency=data.get("currency", "SGD"),
             gl_account=gl_account,
-            paynow_type=data.get("paynow_type") or None,
-            paynow_id=data.get("paynow_id") or None,
+            paynow_type=paynow_type,
+            paynow_id=paynow_id,
             is_default=data.get("is_default", False),
             is_active=True,
             opening_balance=money(data.get("opening_balance", 0)),
@@ -176,7 +184,7 @@ class BankAccountService:
     def update(
         org_id: UUID,
         account_id: UUID,
-        data: dict,
+        data: dict[str, Any],
         user_id: UUID | None = None,
     ) -> BankAccount:
         """

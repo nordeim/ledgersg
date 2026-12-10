@@ -7,6 +7,7 @@ Maps LedgerSG InvoiceDocument to UBL 2.1 PINT-SG data structure.
 from decimal import Decimal
 from typing import Any
 
+from apps.core.models import Contact, InvoiceDocument, InvoiceLine, Organisation, TaxCode
 from apps.peppol.peppol_profiles import (
     CUSTOMIZATION_ID as _SHARED_CUSTOMIZATION_ID,
 )
@@ -82,7 +83,7 @@ class XMLMappingService:
     CUSTOMIZATION_ID = _SHARED_CUSTOMIZATION_ID
 
     @staticmethod
-    def map_invoice_to_ubl(invoice) -> dict[str, Any]:
+    def map_invoice_to_ubl(invoice: InvoiceDocument) -> dict[str, Any]:
         """
         Convert InvoiceDocument to UBL 2.1 data structure.
 
@@ -159,7 +160,7 @@ class XMLMappingService:
         }
 
     @staticmethod
-    def _map_billing_reference(invoice) -> dict[str, Any] | None:
+    def _map_billing_reference(invoice: InvoiceDocument) -> dict[str, Any] | None:
         """P37/BE-P37-H1 — the original-invoice reference (IBG-03).
 
         Maps the DB's related_document into the PINT BillingReference
@@ -188,7 +189,9 @@ class XMLMappingService:
         }
 
     @staticmethod
-    def _validate_peppol_requirements(invoice, org, contact) -> None:
+    def _validate_peppol_requirements(
+        invoice: InvoiceDocument, org: Organisation, contact: Contact
+    ) -> None:
         """
         Validate mandatory fields for Peppol compliance.
 
@@ -222,7 +225,7 @@ class XMLMappingService:
             raise ValueError("; ".join(errors))
 
     @staticmethod
-    def _map_supplier(org) -> dict[str, Any]:
+    def _map_supplier(org: Organisation) -> dict[str, Any]:
         """
         Map Organisation to supplier party structure.
 
@@ -255,7 +258,7 @@ class XMLMappingService:
         }
 
     @staticmethod
-    def _map_customer(contact) -> dict[str, Any]:
+    def _map_customer(contact: Contact) -> dict[str, Any]:
         """
         Map Contact to customer party structure.
 
@@ -280,7 +283,7 @@ class XMLMappingService:
         }
 
     @staticmethod
-    def _map_payment_terms(invoice) -> dict[str, Any]:
+    def _map_payment_terms(invoice: InvoiceDocument) -> dict[str, Any]:
         """
         Map invoice payment terms.
 
@@ -296,7 +299,7 @@ class XMLMappingService:
         }
 
     @staticmethod
-    def _calculate_tax_totals(invoice) -> dict[str, Any]:
+    def _calculate_tax_totals(invoice: InvoiceDocument) -> dict[str, Any]:
         """
         Calculate tax totals grouped by tax rate.
 
@@ -307,7 +310,7 @@ class XMLMappingService:
             Tax totals dictionary with categories
         """
         # Group by tax code
-        tax_by_code = {}
+        tax_by_code: dict[str, dict[str, Any]] = {}
 
         for line in invoice.lines.all():
             # Skip BCRS deposit lines
@@ -350,7 +353,7 @@ class XMLMappingService:
         }
 
     @staticmethod
-    def _map_line(line) -> dict[str, Any]:
+    def _map_line(line: InvoiceLine) -> dict[str, Any]:
         """
         Map invoice line to UBL format.
 
@@ -376,7 +379,7 @@ class XMLMappingService:
         }
 
     @staticmethod
-    def _get_tax_category(tax_code) -> str:
+    def _get_tax_category(tax_code: TaxCode | None) -> str:
         """
         Map a Singapore tax code to its PINT-SG GST category.
 

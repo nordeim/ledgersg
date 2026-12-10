@@ -37,5 +37,5 @@ class OrganisationSetting(TenantModel):
         db_table = 'core"."organisation_setting'
         unique_together = [["org", "setting_key"]]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.org_id}: {self.setting_key}"

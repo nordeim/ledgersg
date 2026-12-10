@@ -29,10 +29,18 @@ class BankAccount(TenantModel):
     gl_account = models.ForeignKey("Account", on_delete=models.PROTECT, db_column="gl_account_id")
 
     # PayNow (Singapore)
+    # P170: null=True tells the model's own truth — the live DB
+    # columns are nullable (verified against information_schema) and
+    # the wire contract is null-for-absent (test_bank_account_p9
+    # asserts ""; a "" would violate the CHECK). Django's
+    # CharField-null advice yields here: the column predates and IS
+    # nullable; the declaration aligns, no migration SQL changes.
     paynow_type = models.CharField(
-        max_length=10, blank=True, db_column="paynow_type", choices=PAYNOW_TYPES
+        max_length=10, null=True, blank=True, db_column="paynow_type", choices=PAYNOW_TYPES
     )
-    paynow_id = models.CharField(max_length=20, blank=True, db_column="paynow_id")
+    paynow_id = models.CharField(
+        max_length=20, null=True, blank=True, db_column="paynow_id"
+    )
 
     # Status
     is_default = models.BooleanField(default=False, db_column="is_default")
