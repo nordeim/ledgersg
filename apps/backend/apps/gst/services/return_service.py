@@ -1603,6 +1603,7 @@ class GSTReturnService:
         payment_date: date,
         payment_amount: Decimal,
         payment_reference: str,
+        actor_sid: str | None = None,
     ) -> GSTReturn:
         """P149/Leg A (v1.2.38): record the GST payment — the settlement
         evidence on the FILED statutory record.
@@ -1630,8 +1631,15 @@ class GSTReturnService:
 
             # the step-up seam (AFTER the row lock — no TOCTOU; the
             # MFA-enabled actor needs the fresh window before the
-            # financial evidence lands)
-            mfa_service.require_step_up(actor_id, scope="gst_payment")
+            # financial evidence lands). P173: the sid rides the gate
+            # exactly as file_return's own template threads it — the
+            # P149 lineage-bound window is only reachable by a caller
+            # whose token the stamp binds to; the sid-less form this
+            # seam previously used refused EVERY MFA-enabled caller
+            # (fail-closed, but the happy path was unreachable).
+            mfa_service.require_step_up(
+                actor_id, scope="gst_payment", sid=actor_sid
+            )
 
             if gst_return.status not in ("FILED", "AMENDED"):
                 raise ValidationError(

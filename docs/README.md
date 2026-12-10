@@ -17,6 +17,7 @@ superseded history lives.
 | `TOKEN_THEFT_RUNBOOK.md` | CURRENT | the token-theft response runbook |
 | `Tailwind-V4-Validation-Report.md` | CURRENT | the TailwindCSS v4 validation doctrine (the mobile-nav verdicts) |
 | `ADR-P154-myTax-submission-integration.md` | CURRENT | the accepted ADR: no myTax API integration; record-then-transcribe with the checklist |
+| `ADR-P172-TTL-doctrine.md` | CURRENT | the accepted ADR: the 300 s step-up / 120 s challenge TTLs are reviewed domain rules, not knobs |
 | `ledgersg-dev-sandbox-setup-and-configation_SKILL.md` | CURRENT | the dev-sandbox setup + configuration skill (the §8 gate matrix) |
 | `how-to-git-push-using-ssh-wrapper_SKILL.md` | CURRENT | the SSH-wrapper push runbook |
 | `Windows_Deployment_Guide.md` | CURRENT | the Windows-host deployment guide |

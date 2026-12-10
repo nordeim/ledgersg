@@ -35,11 +35,21 @@ make the books defensible at an IRAS GST audit:
 
 from datetime import date
 from decimal import Decimal
+from typing import Any
+from uuid import UUID
 
 import pytest
 from django.db import connection
 
-from apps.core.models import TaxCode
+from apps.core.models import (
+    Account,
+    AppUser,
+    Contact,
+    FiscalPeriod,
+    InvoiceDocument,
+    Organisation,
+    TaxCode,
+)
 from apps.core.models.invoice_line import InvoiceLine
 from apps.gst.services.calculation_service import GSTCalculationService
 from apps.journal.services import JournalService
@@ -53,7 +63,13 @@ RC_NET = Decimal("1000.00")
 RC_GST = Decimal("90.00")
 
 
-def _tax_code(org, *, code, is_claimable, is_reverse_charge=False):
+def _tax_code(
+    org: Organisation,
+    *,
+    code: str,
+    is_claimable: bool,
+    is_reverse_charge: bool = False,
+) -> TaxCode:
     """A purchase-side tax code with the P106-relevant flags."""
     return TaxCode.objects.create(
         org=org,
@@ -74,8 +90,17 @@ def _tax_code(org, *, code, is_claimable, is_reverse_charge=False):
 
 
 def _purchase(
-    org, user, contact, account, tax_code, net, gst, *, number=None, doc_type="PURCHASE_INVOICE"
-):
+    org: Organisation,
+    user: AppUser,
+    contact: Contact,
+    account: Account,
+    tax_code: TaxCode,
+    net: Decimal,
+    gst: Decimal,
+    *,
+    number: str | None = None,
+    doc_type: str = "PURCHASE_INVOICE",
+) -> InvoiceDocument:
     invoice = create_test_invoice(
         org,
         contact,
@@ -113,7 +138,7 @@ def uuid4_hex() -> str:
     return uuid.uuid4().hex[:12]
 
 
-def _gl(org_id, code: str) -> Decimal:
+def _gl(org_id: UUID, code: str) -> Decimal:
     """The SGD GL movement of an account (Σ debit − Σ credit)."""
     with connection.cursor() as cursor:
         cursor.execute(
@@ -129,7 +154,11 @@ def _gl(org_id, code: str) -> Decimal:
         return Decimal(cursor.fetchone()[0]) or Decimal("0")
 
 
-def _f5(org, start="2024-01-01", end="2024-01-31") -> dict:
+def _f5(
+    org: Organisation,
+    start: str = "2024-01-01",
+    end: str = "2024-01-31",
+) -> dict[str, Any]:
     return GSTCalculationService.get_f5_box_amounts(org.id, start, end)
 
 
@@ -137,8 +166,12 @@ class TestReverseChargePosting:
     """H-01: the RC self-accounting posts BOTH sides; AP is net only."""
 
     def test_rc_purchase_posts_both_gst_sides(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         contact = create_test_contact(test_organisation, contact_type="SUPPLIER")
         rs = _tax_code(test_organisation, code="RS", is_claimable=True, is_reverse_charge=True)
 
@@ -153,8 +186,12 @@ class TestReverseChargePosting:
         )
 
     def test_rc_purchase_ap_is_net_only(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         contact = create_test_contact(test_organisation, contact_type="SUPPLIER")
         rs = _tax_code(test_organisation, code="RS", is_claimable=True, is_reverse_charge=True)
 
@@ -166,8 +203,12 @@ class TestReverseChargePosting:
         )
 
     def test_rc_purchase_expense_carries_the_net(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         contact = create_test_contact(test_organisation, contact_type="SUPPLIER")
         rs = _tax_code(test_organisation, code="RS", is_claimable=True, is_reverse_charge=True)
 
@@ -176,8 +217,12 @@ class TestReverseChargePosting:
         assert _gl(test_organisation.id, "6100") == RC_NET, "the expense carries the net cost"
 
     def test_rc_purchase_credit_note_reverses_every_leg(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         contact = create_test_contact(test_organisation, contact_type="SUPPLIER")
         rs = _tax_code(test_organisation, code="RS", is_claimable=True, is_reverse_charge=True)
 
@@ -202,8 +247,12 @@ class TestBlockedInputTaxPosting:
     """H-02: non-claimable input GST is a cost, not a receivable."""
 
     def test_blocked_gst_lands_in_expense_not_1600(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         contact = create_test_contact(test_organisation, contact_type="SUPPLIER")
         bl = _tax_code(test_organisation, code="BL", is_claimable=False)
 
@@ -218,8 +267,12 @@ class TestBlockedInputTaxPosting:
         )
 
     def test_blocked_gst_credit_note_reverses_expense(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         contact = create_test_contact(test_organisation, contact_type="SUPPLIER")
         bl = _tax_code(test_organisation, code="BL", is_claimable=False)
 
@@ -238,8 +291,12 @@ class TestBlockedInputTaxPosting:
         assert _gl(test_organisation.id, "1600") == Decimal("0")
 
     def test_claimable_purchase_posting_unchanged(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         contact = create_test_contact(test_organisation, contact_type="SUPPLIER")
         tx = _tax_code(test_organisation, code="TX", is_claimable=True)
 
@@ -256,8 +313,13 @@ class TestGlF5Reconciliation:
 
     @pytest.fixture
     def mixed_book(
-        self, test_organisation, test_accounts, test_fiscal_period, test_tax_codes, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_tax_codes: dict[str, TaxCode],
+        test_user: AppUser,
+    ) -> Organisation:
         contact = create_test_contact(test_organisation, contact_type="SUPPLIER")
         tx = _tax_code(test_organisation, code="TX", is_claimable=True)
         bl = _tax_code(test_organisation, code="BL", is_claimable=False)
@@ -326,7 +388,7 @@ class TestGlF5Reconciliation:
         JournalService.post_invoice(test_organisation.id, sale, user_id=test_user.id)
         return test_organisation
 
-    def test_gst_input_equals_box7(self, mixed_book):
+    def test_gst_input_equals_box7(self, mixed_book: Organisation) -> None:
         f5 = _f5(mixed_book)
         gl_1600 = _gl(mixed_book.id, "1600")
         assert gl_1600 == Decimal(f5["box7"]), (
@@ -334,7 +396,7 @@ class TestGlF5Reconciliation:
             "claimable input tax only (the blocked GST and the net cost never enter)"
         )
 
-    def test_gst_output_equals_box6(self, mixed_book):
+    def test_gst_output_equals_box6(self, mixed_book: Organisation) -> None:
         f5 = _f5(mixed_book)
         gl_2600 = -_gl(mixed_book.id, "2600")
         assert gl_2600 == Decimal(f5["box6"]), (
@@ -342,7 +404,7 @@ class TestGlF5Reconciliation:
             "the RC self-charge posts to GST Output exactly as the return reports it"
         )
 
-    def test_gl_net_gst_equals_negative_box8(self, mixed_book):
+    def test_gl_net_gst_equals_negative_box8(self, mixed_book: Organisation) -> None:
         f5 = _f5(mixed_book)
         net_gst_gl = _gl(mixed_book.id, "1600") + _gl(mixed_book.id, "2600")
         assert net_gst_gl == -Decimal(f5["box8"]), (
@@ -350,19 +412,19 @@ class TestGlF5Reconciliation:
             f"({Decimal(f5['box8'])}) — the GST control accounts reconcile to the return"
         )
 
-    def test_box13_excludes_reverse_charge_purchases(self, mixed_book):
+    def test_box13_excludes_reverse_charge_purchases(self, mixed_book: Organisation) -> None:
         f5 = _f5(mixed_book)
         assert Decimal(f5["box13"]) == Decimal("200.00"), (
             f"Box 13 is REVENUE ({f5['box13']} here) — an RC purchase is not "
             "revenue; only the SR sale's 200.00 may appear"
         )
 
-    def test_box7_excludes_the_blocked_gst(self, mixed_book):
+    def test_box7_excludes_the_blocked_gst(self, mixed_book: Organisation) -> None:
         f5 = _f5(mixed_book)
         # TX 9.00 + RS 90.00 claimable; the BL 9.00 is excluded (P11 held)
         assert Decimal(f5["box7"]) == Decimal("99.00")  # TX 9 + RS 90; BL excluded
 
-    def test_box6_carries_the_rc_self_charge(self, mixed_book):
+    def test_box6_carries_the_rc_self_charge(self, mixed_book: Organisation) -> None:
         f5 = _f5(mixed_book)
         # SR output 18.00 + the RC self-charge 90.00
         assert Decimal(f5["box6"]) == Decimal("108.00")  # SR 18 + the RC self-charge
@@ -372,8 +434,12 @@ class TestBox13PurchaseOnlyPeriod:
     """M-01's minimal reproduction: a period with ONLY an RC purchase."""
 
     def test_rc_only_period_reports_zero_revenue(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         contact = create_test_contact(test_organisation, contact_type="SUPPLIER")
         rs = _tax_code(test_organisation, code="RS", is_claimable=True, is_reverse_charge=True)
         _purchase(test_organisation, test_user, contact, test_accounts["6100"], rs, RC_NET, RC_GST)

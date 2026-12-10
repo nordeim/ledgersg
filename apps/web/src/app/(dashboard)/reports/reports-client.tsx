@@ -167,6 +167,31 @@ export function ReportsClient() {
   } | null>(null);
   const payReturn = usePayGSTReturn(orgId ?? "");
 
+  // P173 (the sid-seam repair's web half): the payment action's
+  // step-up state — the typed 403 refusal renders the prompt (the
+  // refusal IS the disclosure); the verified retry re-fires the SAME
+  // pay mutation with the captured payload unchanged (the P137
+  // banking-forms doctrine, the filing flow's own reports
+  // precedent). Before this, the pay flow rendered only the generic
+  // error toast on mfa_step_up_required.
+  const [payStepUp, setPayStepUp] = React.useState(false);
+  const [payStepUpFactor, setPayStepUpFactor] = React.useState<
+    "totp" | "webauthn"
+  >("totp");
+  const [payStepUpPending, setPayStepUpPending] = React.useState<{
+    returnId: string;
+    payment_date: string;
+    payment_amount: string;
+    payment_reference: string;
+  } | null>(null);
+  const handlePayStepUpVerified = () => {
+    const pending = payStepUpPending;
+    setPayStepUp(false);
+    if (pending) {
+      payReturn.mutate(pending, { onSuccess: () => setPaying(null) });
+    }
+  };
+
   // P145 (audit 1's H-02/H-03): the filing-confirmation dialog state —
   // the one-click FILED transition is gone; the dialog discloses the
   // period lock + the myTax transcription boundary (LedgerSG does not
@@ -602,6 +627,22 @@ export function ReportsClient() {
                 />
               )}
 
+              {/* P173 (the sid-seam repair's web half): the payment
+                  action's step-up prompt — the typed 403 refusal's own
+                  surface; the verified retry re-fires the same pay
+                  mutation with the captured payload. */}
+              {payStepUp && (
+                <StepUpPrompt
+                  factor={payStepUpFactor}
+                  scope="gst_payment"
+                  onVerified={handlePayStepUpVerified}
+                  onCancel={() => {
+                    setPayStepUp(false);
+                    setPayStepUpPending(null);
+                  }}
+                />
+              )}
+
               {gstReturns.isLoading ? (
                 <div role="status" aria-live="polite" className="flex items-center justify-center gap-2 py-16 text-text-secondary">
                   <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
@@ -923,7 +964,35 @@ export function ReportsClient() {
                     onSubmit={(payload) => {
                       payReturn.mutate(
                         { returnId: paying, ...payload },
-                        { onSuccess: () => setPaying(null) }
+                        {
+                          onSuccess: () => setPaying(null),
+                          onError: (error: Error) => {
+                            // P173: the typed 403 renders the step-up
+                            // prompt (the refusal IS the disclosure) —
+                            // the filing flow's own branch, carried to
+                            // the payment seam the backend repair
+                            // reopened. The dialog yields (the overlay
+                            // must not sit over the prompt); the
+                            // verified retry re-fires with the captured
+                            // payload.
+                            if (
+                              error instanceof ApiError &&
+                              error.code === "mfa_step_up_required"
+                            ) {
+                              setPayStepUpPending({
+                                returnId: paying,
+                                ...payload,
+                              });
+                              setPayStepUpFactor(
+                                error.details?.factor === "webauthn"
+                                  ? "webauthn"
+                                  : "totp"
+                              );
+                              setPaying(null);
+                              setPayStepUp(true);
+                            }
+                          },
+                        }
                       );
                     }}
                   />

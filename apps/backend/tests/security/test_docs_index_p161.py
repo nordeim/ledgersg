@@ -41,6 +41,7 @@ LIVE_DOCS = {
     "TOKEN_THEFT_RUNBOOK.md",
     "Tailwind-V4-Validation-Report.md",
     "ADR-P154-myTax-submission-integration.md",
+    "ADR-P172-TTL-doctrine.md",
     "ledgersg-dev-sandbox-setup-and-configation_SKILL.md",
     "how-to-git-push-using-ssh-wrapper_SKILL.md",
     "Windows_Deployment_Guide.md",

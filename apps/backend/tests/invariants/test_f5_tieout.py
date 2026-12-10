@@ -18,16 +18,19 @@ from decimal import Decimal
 import pytest
 
 from apps.core.models import (
+    Account,
+    AppUser,
     GSTReturn,
     InvoiceDocument,
     InvoiceLine,
+    Organisation,
     TaxCode,
 )
 from apps.gst.services import GSTReturnService
 from tests.conftest import create_test_contact
 
 
-def _tax_code(org, **kwargs):
+def _tax_code(org: Organisation, **kwargs: object) -> TaxCode:
     code = kwargs.pop("code")
     defaults = {
         "org": org,
@@ -47,7 +50,11 @@ def _tax_code(org, **kwargs):
 
 
 @pytest.fixture
-def f5_fixture(test_organisation, test_accounts, test_fiscal_period):
+def f5_fixture(
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_fiscal_period: object,
+) -> dict[str, object]:
     """Tax codes + documents covering every F5 box rule."""
     org = test_organisation
 
@@ -83,9 +90,9 @@ def f5_fixture(test_organisation, test_accounts, test_fiscal_period):
 
     contact = create_test_contact(org)
 
-    doc_line_counters: dict = {}
+    doc_line_counters: dict[uuid.UUID, int] = {}
 
-    def _doc(doc_type, status, number):
+    def _doc(doc_type: str, status: str, number: str) -> InvoiceDocument:
         doc = InvoiceDocument.objects.create(
             org=org,
             document_type=doc_type,
@@ -98,7 +105,13 @@ def f5_fixture(test_organisation, test_accounts, test_fiscal_period):
         doc_line_counters[doc.id] = 0
         return doc
 
-    def _line(doc, tax_code, amount, gst, bcrs=False):
+    def _line(
+        doc: InvoiceDocument,
+        tax_code: TaxCode,
+        amount: Decimal,
+        gst: Decimal,
+        bcrs: bool = False,
+    ) -> None:
         doc_line_counters[doc.id] += 1
         InvoiceLine.objects.create(
             org=org,
@@ -109,7 +122,7 @@ def f5_fixture(test_organisation, test_accounts, test_fiscal_period):
             quantity=Decimal("1"),
             unit_price=amount,
             tax_code=tax_code,
-            tax_rate=tax_code.rate,
+            tax_rate=tax_code.rate if tax_code.rate is not None else Decimal("0"),
             line_amount=amount,
             gst_amount=gst,
             total_amount=amount + gst,
@@ -154,7 +167,7 @@ def f5_fixture(test_organisation, test_accounts, test_fiscal_period):
 
 
 @pytest.fixture
-def gst_return_period(test_organisation):
+def gst_return_period(test_organisation: Organisation) -> GSTReturn:
     return GSTReturn.objects.create(
         org_id=test_organisation.id,
         period_start=date(2024, 1, 1),
@@ -165,7 +178,11 @@ def gst_return_period(test_organisation):
 
 
 @pytest.mark.django_db
-def test_generate_f5_persists_correct_boxes(test_organisation, f5_fixture, gst_return_period):
+def test_generate_f5_persists_correct_boxes(
+    test_organisation: Organisation,
+    f5_fixture: dict[str, object],
+    gst_return_period: GSTReturn,
+) -> None:
     """RED for C-01: generate_f5 must persist IRAS-correct box values."""
     result = GSTReturnService.generate_f5(
         org_id=test_organisation.id, return_id=gst_return_period.id
@@ -210,7 +227,11 @@ def test_generate_f5_persists_correct_boxes(test_organisation, f5_fixture, gst_r
 
 
 @pytest.mark.django_db
-def test_f5_tie_out_identities(test_organisation, f5_fixture, gst_return_period):
+def test_f5_tie_out_identities(
+    test_organisation: Organisation,
+    f5_fixture: dict[str, object],
+    gst_return_period: GSTReturn,
+) -> None:
     """Box identities enforced by the DB CHECKs must hold after generation."""
     GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=gst_return_period.id)
     persisted = GSTReturn.objects.get(id=gst_return_period.id)
@@ -227,8 +248,11 @@ def test_f5_tie_out_identities(test_organisation, f5_fixture, gst_return_period)
 
 @pytest.mark.django_db
 def test_file_return_rejects_unknown_box_keys(
-    test_user, test_organisation, f5_fixture, gst_return_period
-):
+    test_user: AppUser,
+    test_organisation: Organisation,
+    f5_fixture: dict[str, object],
+    gst_return_period: GSTReturn,
+) -> None:
     """RED for H-12: the boxes dict must be allow-listed — org_id must be rejected."""
     from common.exceptions import ValidationError as LedgerSGValidationError
 
@@ -240,12 +264,17 @@ def test_file_return_rejects_unknown_box_keys(
             return_id=gst_return_period.id,
             filed_by_id=test_user.id,
             filing_reference="IRAS-REF-1",
-            boxes={"org_id": "00000000-0000-0000-0000-000000000000"},
+            boxes={"org_id": "00000000-0000-0000-0000-000000000000"},  # type: ignore[dict-item]  # deliberate str — the allow-list refusal under test
         )
 
 
 @pytest.mark.django_db
-def test_gst_return_state_machine(test_user, test_organisation, f5_fixture, gst_return_period):
+def test_gst_return_state_machine(
+    test_user: AppUser,
+    test_organisation: Organisation,
+    f5_fixture: dict[str, object],
+    gst_return_period: GSTReturn,
+) -> None:
     """RED for H-14: DRAFT→COMPUTED→REVIEWED→FILED→AMENDED must all persist."""
     ret = GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=gst_return_period.id)
     assert ret.status == "COMPUTED"
@@ -274,7 +303,11 @@ def test_gst_return_state_machine(test_user, test_organisation, f5_fixture, gst_
 
 
 @pytest.mark.django_db
-def test_gst_return_serializers_do_not_raise(test_organisation, f5_fixture, gst_return_period):
+def test_gst_return_serializers_do_not_raise(
+    test_organisation: Organisation,
+    f5_fixture: dict[str, object],
+    gst_return_period: GSTReturn,
+) -> None:
     """RED for C-01f: list/detail serializers must read .data without ImproperlyConfigured."""
     from apps.gst.serializers import GSTReturnDetailSerializer, GSTReturnListSerializer
 

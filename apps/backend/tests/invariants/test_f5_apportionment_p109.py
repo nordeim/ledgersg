@@ -54,11 +54,25 @@ import re
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from uuid import UUID
 
 import pytest
 from django.db import connection
 
-from apps.core.models import GSTReturn, InvoiceLine, TaxCode
+from apps.core.models import (
+    Account,
+    AppUser,
+    Contact,
+    FiscalPeriod,
+    GSTReturn,
+    InvoiceDocument,
+    InvoiceLine,
+    Organisation,
+    TaxCode,
+)
 from apps.gst.services import GSTCalculationService, GSTReturnService
 from tests.conftest import create_test_contact, create_test_invoice
 
@@ -71,7 +85,7 @@ def _schema_sql() -> str:
     return SCHEMA_FILE.read_text(encoding="utf-8")
 
 
-def _residual_code(org, **kwargs) -> TaxCode:
+def _residual_code(org: Organisation, **kwargs: Any) -> TaxCode:
     """A TX-RE mirror: input, 9%, non-claimable, Box 5, residual."""
     defaults = {
         "org": org,
@@ -99,7 +113,15 @@ def uuid_hex() -> str:
     return uuid.uuid4().hex[:6]
 
 
-def _line(org, doc, tax_code, account, amount, gst, line_number=1) -> InvoiceLine:
+def _line(
+    org: Organisation,
+    doc: InvoiceDocument,
+    tax_code: TaxCode,
+    account: Account,
+    amount: Decimal,
+    gst: Decimal,
+    line_number: int = 1,
+) -> InvoiceLine:
     return InvoiceLine.objects.create(
         org=org,
         document=doc,
@@ -109,7 +131,7 @@ def _line(org, doc, tax_code, account, amount, gst, line_number=1) -> InvoiceLin
         quantity=Decimal("1"),
         unit_price=amount,
         tax_code=tax_code,
-        tax_rate=tax_code.rate,
+        tax_rate=tax_code.rate if tax_code.rate is not None else Decimal("0"),
         line_amount=amount,
         gst_amount=gst,
         total_amount=amount + gst,
@@ -118,7 +140,15 @@ def _line(org, doc, tax_code, account, amount, gst, line_number=1) -> InvoiceLin
     )
 
 
-def _purchase(org, contact, tax_code, account, net, gst, issue=date(2024, 1, 10)):
+def _purchase(
+    org: Organisation,
+    contact: Contact,
+    tax_code: TaxCode,
+    account: Account,
+    net: Decimal,
+    gst: Decimal,
+    issue: date = date(2024, 1, 10),
+) -> InvoiceDocument:
     doc = create_test_invoice(
         org,
         contact,
@@ -136,7 +166,15 @@ def _purchase(org, contact, tax_code, account, net, gst, issue=date(2024, 1, 10)
     return doc
 
 
-def _sale(org, contact, tax_code, account, net, gst, issue=date(2024, 1, 15)):
+def _sale(
+    org: Organisation,
+    contact: Contact,
+    tax_code: TaxCode,
+    account: Account,
+    net: Decimal,
+    gst: Decimal,
+    issue: date = date(2024, 1, 15),
+) -> InvoiceDocument:
     doc = create_test_invoice(
         org,
         contact,
@@ -154,7 +192,7 @@ def _sale(org, contact, tax_code, account, net, gst, issue=date(2024, 1, 15)):
     return doc
 
 
-def _es_code(org) -> TaxCode:
+def _es_code(org: Organisation) -> TaxCode:
     """An exempt-supply output code (Box 3)."""
     return TaxCode.objects.create(
         org=org,
@@ -173,7 +211,7 @@ def _es_code(org) -> TaxCode:
     )
 
 
-def _sr_code(org) -> TaxCode:
+def _sr_code(org: Organisation) -> TaxCode:
     return TaxCode.objects.create(
         org=org,
         code=f"SR{uuid_hex()}",
@@ -191,7 +229,7 @@ def _sr_code(org) -> TaxCode:
     )
 
 
-def _tx_code(org) -> TaxCode:
+def _tx_code(org: Organisation) -> TaxCode:
     return TaxCode.objects.create(
         org=org,
         code=f"TX{uuid_hex()}",
@@ -209,7 +247,11 @@ def _tx_code(org) -> TaxCode:
     )
 
 
-def _draft_return(org, start=date(2024, 1, 1), end=date(2024, 1, 31)) -> GSTReturn:
+def _draft_return(
+    org: Organisation,
+    start: date = date(2024, 1, 1),
+    end: date = date(2024, 1, 31),
+) -> GSTReturn:
     return GSTReturn.objects.create(
         org=org,
         return_type="F5",
@@ -220,7 +262,7 @@ def _draft_return(org, start=date(2024, 1, 1), end=date(2024, 1, 31)) -> GSTRetu
     )
 
 
-def _gl(org_id, code: str) -> Decimal:
+def _gl(org_id: UUID, code: str) -> Decimal:
     """The SGD GL movement of an account (Σ debit − Σ credit)."""
     with connection.cursor() as cursor:
         cursor.execute(
@@ -242,7 +284,7 @@ def _gl(org_id, code: str) -> Decimal:
 
 
 class TestSchemaP109:
-    def test_the_schema_header_is_v1217(self):
+    def test_the_schema_header_is_v1217(self) -> None:
         # P110 in-step: v1.2.17 -> v1.2.18 (the fresh-boot ordering fix —
         # the derived-version doctrine). P111 in-step: v1.2.18 ->
         # v1.2.19. P119 in-step: v1.2.19 -> v1.2.20 (the statutory-record
@@ -261,12 +303,12 @@ class TestSchemaP109:
             "the header must carry the changelog's latest version (v1.2.31)"
         )
 
-    def test_the_changelog_carries_the_v1217_row(self):
+    def test_the_changelog_carries_the_v1217_row(self) -> None:
         assert "v1.2.17 (2026-12-07)" in _schema_sql(), (
             "the VERSION CHANGELOG must document the P109 apportionment batch"
         )
 
-    def test_tax_code_gains_the_residual_flag(self):
+    def test_tax_code_gains_the_residual_flag(self) -> None:
         sql = _schema_sql()
         assert "is_residual_input_tax" in sql, (
             "gst.tax_code must carry the residual flag"
@@ -277,7 +319,7 @@ class TestSchemaP109:
         )
         assert m, "the inline column must be NOT NULL DEFAULT FALSE"
 
-    def test_the_txre_system_seed_is_present(self):
+    def test_the_txre_system_seed_is_present(self) -> None:
         sql = _schema_sql()
         assert "'TX-RE'" in sql, "the TX-RE residual code must be seeded"
         # the seed carries the Box 5 purchase box (unlike TX-E's NULL —
@@ -289,7 +331,10 @@ class TestSchemaP109:
         )
         assert txre_block, "the TX-RE seed row must parse"
 
-    def test_the_return_table_gains_the_attribution_block(self, test_organisation):
+    def test_the_return_table_gains_the_attribution_block(
+        self,
+        test_organisation: Organisation,
+) -> None:
         names = {
             row[0]
             for row in _columns("gst", "return")
@@ -302,7 +347,7 @@ class TestSchemaP109:
         ):
             assert column in names, f"gst.return.{column} must exist"
 
-    def test_the_apportionment_rate_is_a_bounded_whole_percent(self):
+    def test_the_apportionment_rate_is_a_bounded_whole_percent(self) -> None:
         sql = _schema_sql()
         assert "chk_apportionment_rate" in sql, (
             "the rate CHECK must exist (0..100 — the whole percent)"
@@ -312,7 +357,7 @@ class TestSchemaP109:
         )
         assert m and "100" in m.group(0), "the bound must be 0..100"
 
-    def test_no_table_or_policy_changed_35_117(self):
+    def test_no_table_or_policy_changed_35_117(self) -> None:
         """The P109 batch is columns + a seed row: the object and policy
         counts are UNCHANGED. The object count derives from the schema
         FILE (the P91 doctrine — Django's migrate adds core-schema
@@ -332,7 +377,7 @@ class TestSchemaP109:
             )
             assert cursor.fetchone()[0] == 129, "the P139 webauthn rung's census (129 policies)"
 
-    def test_the_idempotent_block_ships_the_upgrade_path(self):
+    def test_the_idempotent_block_ships_the_upgrade_path(self) -> None:
         sql = _schema_sql()
         block = re.search(
             r"-- P109\..*?(?=\n--\s*\n--\s*P10|\Z)", sql, re.DOTALL
@@ -350,7 +395,7 @@ class TestSchemaP109:
             assert statement in body, f"the block must ship: {statement}"
 
 
-def _columns(schema: str, table: str) -> list[tuple]:
+def _columns(schema: str, table: str) -> list[tuple[Any, ...]]:
     with connection.cursor() as cursor:
         cursor.execute(
             "SELECT column_name, data_type, column_default, is_nullable "
@@ -358,7 +403,8 @@ def _columns(schema: str, table: str) -> list[tuple]:
             "WHERE table_schema = %s AND table_name = %s",
             [schema, table],
         )
-        return cursor.fetchall()
+        rows: list[tuple[Any, ...]] = list(cursor.fetchall())
+        return rows
 
 
 # ---------------------------------------------------------------------------
@@ -368,8 +414,10 @@ def _columns(schema: str, table: str) -> list[tuple]:
 
 class TestResidualPool:
     def test_a_residual_line_never_claims_box7_rawly(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+) -> None:
         org = test_organisation
         contact = create_test_contact(org, is_customer=False)
         _purchase(
@@ -385,8 +433,10 @@ class TestResidualPool:
         )
 
     def test_a_residual_purchase_feeds_box5(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+) -> None:
         org = test_organisation
         contact = create_test_contact(org, is_customer=False)
         _purchase(
@@ -401,8 +451,10 @@ class TestResidualPool:
         )
 
     def test_a_residual_credit_note_nets_the_pool(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+) -> None:
         org = test_organisation
         contact = create_test_contact(org, is_customer=False)
         code = _residual_code(org)
@@ -429,8 +481,10 @@ class TestResidualPool:
         )
 
     def test_a_plain_claimable_purchase_does_not_feed_the_pool(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+) -> None:
         org = test_organisation
         contact = create_test_contact(org, is_customer=False)
         _purchase(
@@ -450,7 +504,7 @@ class TestResidualPool:
 
 
 class TestTheStandardMethod:
-    def test_the_guide_own_example_rounds_down_to_the_whole_percent(self):
+    def test_the_guide_own_example_rounds_down_to_the_whole_percent(self) -> None:
         # 1,000,000 taxable / 1,065,000 total → 93.90…% → 94
         rate, apportioned = GSTCalculationService.compute_apportionment(
             taxable=Decimal("1000000.00"),
@@ -460,7 +514,7 @@ class TestTheStandardMethod:
         assert rate == 94
         assert apportioned == Decimal("658.00"), "700 × 94% = 658"
 
-    def test_the_half_rounds_up(self):
+    def test_the_half_rounds_up(self) -> None:
         rate, _ = GSTCalculationService.compute_apportionment(
             taxable=Decimal("94.50"),
             exempt=Decimal("5.50"),
@@ -468,7 +522,7 @@ class TestTheStandardMethod:
         )
         assert rate == 95, "94.5 → 95 (nearest whole, half up)"
 
-    def test_the_8648_example_rounds_to_86(self):
+    def test_the_8648_example_rounds_to_86(self) -> None:
         # the guide's own worked example: 86.48% → 86%
         rate, _ = GSTCalculationService.compute_apportionment(
             taxable=Decimal("4600000.00"),
@@ -477,7 +531,7 @@ class TestTheStandardMethod:
         )
         assert rate == 86
 
-    def test_no_exempt_supplies_gives_the_full_rate(self):
+    def test_no_exempt_supplies_gives_the_full_rate(self) -> None:
         rate, apportioned = GSTCalculationService.compute_apportionment(
             taxable=Decimal("1000.00"),
             exempt=Decimal("0.00"),
@@ -486,7 +540,7 @@ class TestTheStandardMethod:
         assert rate == 100
         assert apportioned == Decimal("9.00")
 
-    def test_exempt_only_gives_the_zero_rate(self):
+    def test_exempt_only_gives_the_zero_rate(self) -> None:
         rate, apportioned = GSTCalculationService.compute_apportionment(
             taxable=Decimal("0.00"),
             exempt=Decimal("1000.00"),
@@ -495,7 +549,7 @@ class TestTheStandardMethod:
         assert rate == 0
         assert apportioned == Decimal("0.00")
 
-    def test_no_supplies_at_all_leaves_the_rate_unset(self):
+    def test_no_supplies_at_all_leaves_the_rate_unset(self) -> None:
         rate, apportioned = GSTCalculationService.compute_apportionment(
             taxable=Decimal("0.00"),
             exempt=Decimal("0.00"),
@@ -504,7 +558,7 @@ class TestTheStandardMethod:
         assert rate is None, "no supplies — no attribution basis (fail-closed)"
         assert apportioned == Decimal("0.00")
 
-    def test_the_apportioned_amount_quantizes_to_the_cent(self):
+    def test_the_apportioned_amount_quantizes_to_the_cent(self) -> None:
         rate, apportioned = GSTCalculationService.compute_apportionment(
             taxable=Decimal("1.00"),
             exempt=Decimal("1.00"),
@@ -520,7 +574,7 @@ class TestTheStandardMethod:
 
 
 class TestDeMinimisFlag:
-    def test_within_both_thresholds_sets_the_flag(self):
+    def test_within_both_thresholds_sets_the_flag(self) -> None:
         assert GSTCalculationService.compute_de_minimis(
             exempt=Decimal("1000.00"),
             taxable=Decimal("100000.00"),
@@ -528,7 +582,7 @@ class TestDeMinimisFlag:
             period_end=date(2024, 1, 31),
         )
 
-    def test_exactly_five_percent_satisfies_the_rule(self):
+    def test_exactly_five_percent_satisfies_the_rule(self) -> None:
         # 5,000 / 100,000 = exactly 5% — "does not exceed" includes the boundary
         assert GSTCalculationService.compute_de_minimis(
             exempt=Decimal("5000.00"),
@@ -537,7 +591,7 @@ class TestDeMinimisFlag:
             period_end=date(2024, 1, 31),
         )
 
-    def test_over_five_percent_fails(self):
+    def test_over_five_percent_fails(self) -> None:
         assert not GSTCalculationService.compute_de_minimis(
             exempt=Decimal("5000.01"),
             taxable=Decimal("94999.99"),
@@ -545,7 +599,7 @@ class TestDeMinimisFlag:
             period_end=date(2024, 1, 31),
         )
 
-    def test_the_40k_average_is_per_month_of_the_period(self):
+    def test_the_40k_average_is_per_month_of_the_period(self) -> None:
         # a QUARTER (Jan–Mar): the average is measured over 3 months —
         # 130,000 / 3 > 40,000 fails; 120,000 / 3 = 40,000 satisfies
         # (with the ratio leg also satisfied: 120,000 / 2,500,000 = 4.8%)
@@ -562,7 +616,7 @@ class TestDeMinimisFlag:
             period_end=date(2024, 3, 31),
         )
 
-    def test_no_exempt_supplies_never_sets_the_flag(self):
+    def test_no_exempt_supplies_never_sets_the_flag(self) -> None:
         assert not GSTCalculationService.compute_de_minimis(
             exempt=Decimal("0.00"),
             taxable=Decimal("100000.00"),
@@ -578,8 +632,10 @@ class TestDeMinimisFlag:
 
 class TestGenerateF5AppliesApportionment:
     def test_box7_gains_the_apportioned_residual(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+) -> None:
         org = test_organisation
         customer = create_test_contact(org, is_customer=True)
         supplier = create_test_contact(org, is_customer=False)
@@ -617,8 +673,10 @@ class TestGenerateF5AppliesApportionment:
         assert result.box18_net_gst_copy == result.box8_net_gst
 
     def test_the_attribution_block_lands_on_the_row(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+) -> None:
         org = test_organisation
         customer = create_test_contact(org, is_customer=True)
         supplier = create_test_contact(org, is_customer=False)
@@ -644,8 +702,10 @@ class TestGenerateF5AppliesApportionment:
         assert fresh.status == "COMPUTED"
 
     def test_the_de_minimis_flag_is_stored_when_satisfied(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+) -> None:
         org = test_organisation
         customer = create_test_contact(org, is_customer=True)
         supplier = create_test_contact(org, is_customer=False)
@@ -671,8 +731,10 @@ class TestGenerateF5AppliesApportionment:
         assert result.box7_input_tax_claimable == Decimal("8.91")
 
     def test_zero_supplies_leaves_the_rate_unset(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+) -> None:
         org = test_organisation
         supplier = create_test_contact(org, is_customer=False)
         _purchase(
@@ -687,8 +749,10 @@ class TestGenerateF5AppliesApportionment:
         assert result.box7_input_tax_claimable == Decimal("0.0000")
 
     def test_a_return_without_residual_codes_keeps_the_old_shape(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+) -> None:
         org = test_organisation
         supplier = create_test_contact(org, is_customer=False)
         _purchase(
@@ -710,8 +774,10 @@ class TestGenerateF5AppliesApportionment:
 
 class TestSqlTwinParity:
     def test_the_twin_aggregates_the_residual_and_apportions(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+) -> None:
         org = test_organisation
         customer = create_test_contact(org, is_customer=True)
         supplier = create_test_contact(org, is_customer=False)
@@ -747,7 +813,7 @@ class TestSqlTwinParity:
         )
         assert row.box8_net_gst == Decimal("66.5100")
 
-    def test_the_twin_function_body_carries_the_seams(self):
+    def test_the_twin_function_body_carries_the_seams(self) -> None:
         sql = _schema_sql()
         fn = re.search(
             r"CREATE OR REPLACE FUNCTION gst\.compute_f5_return.*?\$\$;",
@@ -770,8 +836,12 @@ class TestSqlTwinParity:
 
 class TestGlF5ResidualInvariant:
     def test_gst_input_plus_apportioned_equals_box7(
-        self, test_organisation, test_user, test_accounts, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+) -> None:
         """The P106 posting split capitalises a residual code's GST into
         the expense cost (fail-closed: no attribution, no 1600 leg) —
         so the reconciliation reads ∑GL(1600) + apportioned == Box 7.

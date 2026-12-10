@@ -28,18 +28,28 @@ The boundary rows (the arithmetic is the P128 HALF_UP contract):
 
 from datetime import date
 from decimal import Decimal
+from uuid import UUID
 
 import pytest
 from django.db import connection
 
-from apps.core.models import Contact, FiscalPeriod, FiscalYear, TaxCode
+from apps.core.models import (
+    AppUser,
+    Contact,
+    FiscalPeriod,
+    FiscalYear,
+    InvoiceDocument,
+    InvoiceLine,
+    Organisation,
+    TaxCode,
+)
 from apps.invoicing.services import DocumentService
 from common.exceptions import ValidationError
 
 pytestmark = pytest.mark.django_db
 
 
-def _seed_coa(org_id, gst_registered=True):
+def _seed_coa(org_id: UUID, gst_registered: bool = True) -> None:
     """Seed the REAL chart via the SQL function (the live path)."""
     from apps.core.models import DocumentSequence
 
@@ -51,7 +61,7 @@ def _seed_coa(org_id, gst_registered=True):
         )
 
 
-def _fy_and_period(org):
+def _fy_and_period(org: Organisation) -> None:
     fy = FiscalYear.objects.create(
         org=org,
         label="FY2024",
@@ -70,7 +80,7 @@ def _fy_and_period(org):
     )
 
 
-def _sr_tax_code(org):
+def _sr_tax_code(org: Organisation) -> TaxCode:
     existing = TaxCode.objects.filter(org=org, code="SR", effective_from=date(2024, 1, 1)).first()
     if existing:
         return existing
@@ -89,7 +99,7 @@ def _sr_tax_code(org):
     )
 
 
-def _zr_tax_code(org):
+def _zr_tax_code(org: Organisation) -> TaxCode:
     return TaxCode.objects.create(
         org=org,
         code="ZR",
@@ -105,7 +115,12 @@ def _zr_tax_code(org):
     )
 
 
-def _draft_document(org, document_type, with_address, name="F-03 Customer"):
+def _draft_document(
+    org: Organisation,
+    document_type: str,
+    with_address: bool,
+    name: str = "F-03 Customer",
+) -> InvoiceDocument:
     contact = Contact.objects.create(
         org=org,
         contact_type="CUSTOMER",
@@ -121,7 +136,7 @@ def _draft_document(org, document_type, with_address, name="F-03 Customer"):
     )
 
 
-def _ensure_chart_and_period(org):
+def _ensure_chart_and_period(org: Organisation) -> None:
     """Idempotent substrate: the chart + the open period exist ONCE per
     org (the credit-note row mints two documents through the same
     seed — the P128 single-call pattern would collide on
@@ -134,7 +149,9 @@ def _ensure_chart_and_period(org):
         _fy_and_period(org)
 
 
-def _sr_line_totaling(org, document, unit_price):
+def _sr_line_totaling(
+    org: Organisation, document: InvoiceDocument, unit_price: str
+) -> InvoiceLine:
     """One SR line whose total incl. GST lands where the row needs it."""
     _ensure_chart_and_period(org)
     tax_code = _sr_tax_code(org)
@@ -155,7 +172,11 @@ def _sr_line_totaling(org, document, unit_price):
 class TestFullTaxInvoiceCompletenessP129:
     """F-03: the approval gate for full tax invoices above S$1,000."""
 
-    def test_over_threshold_without_address_is_refused(self, test_organisation, test_user):
+    def test_over_threshold_without_address_is_refused(
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+    ) -> None:
         """The RED row — total incl. 1000.01, no customer address: the
         approval must raise the typed ValidationError (the house 400)."""
         document = _draft_document(
@@ -173,7 +194,11 @@ class TestFullTaxInvoiceCompletenessP129:
             )
         assert "address" in str(excinfo.value).lower()
 
-    def test_the_boundary_total_without_address_is_allowed(self, test_organisation, test_user):
+    def test_the_boundary_total_without_address_is_allowed(
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+    ) -> None:
         """The both-modes pin — total incl. EXACTLY 1000.00: the
         simplified-invoice carve-out (no customer details required)."""
         document = _draft_document(
@@ -187,7 +212,11 @@ class TestFullTaxInvoiceCompletenessP129:
         )
         assert approved.status == "APPROVED"
 
-    def test_over_threshold_with_address_is_approved(self, test_organisation, test_user):
+    def test_over_threshold_with_address_is_approved(
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+    ) -> None:
         """The compliant row — name + address at 1000.01: approval
         succeeds (the gate is satisfied, the legal number allocates)."""
         document = _draft_document(
@@ -202,7 +231,11 @@ class TestFullTaxInvoiceCompletenessP129:
         assert approved.status == "APPROVED"
         assert approved.document_number.startswith("INV-")
 
-    def test_unregistered_org_over_threshold_is_allowed(self, test_organisation, test_user):
+    def test_unregistered_org_over_threshold_is_allowed(
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+    ) -> None:
         """Not a tax invoice: an unregistered org cannot charge GST (the
         P14 gate refuses GST-charging lines), so the F-03 gate must NOT
         apply — a ZR invoice over 1000 without an address approves."""
@@ -242,7 +275,11 @@ class TestFullTaxInvoiceCompletenessP129:
         )
         assert approved.status == "APPROVED"
 
-    def test_credit_note_over_threshold_is_allowed(self, test_organisation, test_user):
+    def test_credit_note_over_threshold_is_allowed(
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+    ) -> None:
         """A credit note is not the F-03 instrument: the IRAS rule speaks
         to tax invoices; the credit note keeps its own P37 reference
         contract. Over the threshold without an address: approved."""
@@ -273,7 +310,11 @@ class TestFullTaxInvoiceCompletenessP129:
         )
         assert approved.status == "APPROVED"
 
-    def test_a_whitespace_name_cannot_slip_the_gate(self, test_organisation, test_user):
+    def test_a_whitespace_name_cannot_slip_the_gate(
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+    ) -> None:
         """The defensive name check: a whitespace-only name is not a
         name. (The model requires the field, but blank content is
         representable; the gate strip-checks both halves.)"""

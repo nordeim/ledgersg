@@ -475,7 +475,10 @@ def verify_login_code(user: AppUser, code: str) -> None:
 # ---------------------------------------------------------------------------
 
 # the step-up window's TTL (the P100 numbering doctrine: the window is
-# a domain rule, not a knob — the GitHub-sudo / Google-re-auth pattern)
+# a domain rule, not a knob — the GitHub-sudo / Google-re-auth pattern).
+# P173: the citable record is docs/ADR-P172-TTL-doctrine.md — audit 2's
+# L-01 ask, delivered: a comment pointing at the ADR if the value is
+# ever challenged (any change writes a NEW ADR, threat-model first).
 MFA_STEP_UP_TTL_SECONDS = 300
 
 

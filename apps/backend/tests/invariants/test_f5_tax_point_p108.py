@@ -41,11 +41,20 @@ import uuid
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 from django.db import connection
 
-from apps.core.models import InvoiceDocument, InvoiceLine, TaxCode
+from apps.core.models import (
+    Account,
+    AppUser,
+    Contact,
+    InvoiceDocument,
+    InvoiceLine,
+    Organisation,
+    TaxCode,
+)
 from apps.gst.services import GSTCalculationService
 from tests.conftest import create_test_contact
 
@@ -58,7 +67,7 @@ def _schema_sql() -> str:
     return SCHEMA_FILE.read_text(encoding="utf-8")
 
 
-def _txe_code(org, **kwargs) -> TaxCode:
+def _txe_code(org: Organisation, **kwargs: Any) -> TaxCode:
     """A TX-E mirror: input, 9%, non-claimable, NO purchase box."""
     defaults = {
         "org": org,
@@ -79,7 +88,15 @@ def _txe_code(org, **kwargs) -> TaxCode:
     return TaxCode.objects.create(**defaults)
 
 
-def _doc(org, contact, doc_type, status, number, issue, **extra) -> InvoiceDocument:
+def _doc(
+    org: Organisation,
+    contact: Contact,
+    doc_type: str,
+    status: str,
+    number: str,
+    issue: date,
+    **extra: Any,
+) -> InvoiceDocument:
     return InvoiceDocument.objects.create(
         org=org,
         document_type=doc_type,
@@ -96,7 +113,15 @@ def _doc(org, contact, doc_type, status, number, issue, **extra) -> InvoiceDocum
     )
 
 
-def _line(org, doc, tax_code, account, amount, gst, line_number=1) -> InvoiceLine:
+def _line(
+    org: Organisation,
+    doc: InvoiceDocument,
+    tax_code: TaxCode,
+    account: Account,
+    amount: Decimal,
+    gst: Decimal,
+    line_number: int = 1,
+) -> InvoiceLine:
     return InvoiceLine.objects.create(
         org=org,
         document=doc,
@@ -106,7 +131,7 @@ def _line(org, doc, tax_code, account, amount, gst, line_number=1) -> InvoiceLin
         quantity=Decimal("1"),
         unit_price=amount,
         tax_code=tax_code,
-        tax_rate=tax_code.rate,
+        tax_rate=tax_code.rate if tax_code.rate is not None else Decimal("0"),
         line_amount=amount,
         gst_amount=gst,
         total_amount=amount + gst,
@@ -119,7 +144,9 @@ def _line(org, doc, tax_code, account, amount, gst, line_number=1) -> InvoiceLin
     )
 
 
-def _receive(fx, payment_date, amount):
+def _receive(
+    fx: dict[str, Any], payment_date: date, amount: Decimal
+) -> Any:
     from apps.banking.services import PaymentService
 
     payload = {
@@ -134,7 +161,7 @@ def _receive(fx, payment_date, amount):
     return PaymentService.create_received(org_id=fx["org"].id, data=payload, user_id=fx["user"].id)
 
 
-def _allocate(fx, payment, document, amount):
+def _allocate(fx: dict[str, Any], payment: Any, document: InvoiceDocument, amount: Decimal) -> Any:
     from apps.banking.services import PaymentService
 
     return PaymentService.allocate(
@@ -145,7 +172,12 @@ def _allocate(fx, payment, document, amount):
 
 
 @pytest.fixture
-def payment_fixture(test_organisation, test_user, test_accounts, test_fiscal_period):
+def payment_fixture(
+    test_organisation: Organisation,
+    test_user: AppUser,
+    test_accounts: dict[str, Account],
+    test_fiscal_period: object,
+) -> dict[str, Any]:
     """The tests/integration payment substrate, inlined for this module
     (pytest's fixture discovery is per-directory): a bank account, a
     customer, and an approved 109.00 SALES invoice issued 2024-01-10
@@ -204,7 +236,7 @@ def payment_fixture(test_organisation, test_user, test_accounts, test_fiscal_per
 
 
 class TestTheSchemaV1216:
-    def test_tax_point_date_exists_nullable_date(self, test_organisation):
+    def test_tax_point_date_exists_nullable_date(self, test_organisation: Organisation) -> None:
         """The column lands on invoicing.document: DATE, nullable."""
         with connection.cursor() as cursor:
             cursor.execute(
@@ -217,7 +249,7 @@ class TestTheSchemaV1216:
         assert row[0] == "YES"
         assert row[1] == "date"
 
-    def test_the_schema_file_declares_the_column_and_the_p108_block(self):
+    def test_the_schema_file_declares_the_column_and_the_p108_block(self) -> None:
         sql = _schema_sql()
         assert "tax_point_date" in sql, "the CREATE TABLE must declare the column"
         assert "ADD COLUMN IF NOT EXISTS tax_point_date" in sql, (
@@ -225,7 +257,7 @@ class TestTheSchemaV1216:
         )
         assert "P108" in sql, "the upgrade-path section header"
 
-    def test_the_schema_header_is_v1216(self):
+    def test_the_schema_header_is_v1216(self) -> None:
         """The P109 session moved this pin v1.2.16 → v1.2.17, P110
         v1.2.17 → v1.2.18, P111 v1.2.18 → v1.2.19, and the P119
         immutability layer v1.2.19 → v1.2.20 (the derived-version
@@ -246,7 +278,7 @@ class TestTheSchemaV1216:
         )
         assert "v1.2.31 (2026-12-08)" in _schema_sql(), "the changelog's newest row"
 
-    def test_no_table_or_policy_changed_35_117(self, test_organisation):
+    def test_no_table_or_policy_changed_35_117(self, test_organisation: Organisation) -> None:
         """The P108 batch is a column + a data-level seed fix: the
         object and policy counts are UNCHANGED (the P107 doctrine; the
         object count derived from the schema file — the P91 doctrine)."""
@@ -265,7 +297,7 @@ class TestTheSchemaV1216:
             )
             assert cursor.fetchone()[0] == 129, "the P139 webauthn rung's census (129 policies)"
 
-    def test_the_seed_txe_carries_no_purchase_box(self):
+    def test_the_seed_txe_carries_no_purchase_box(self) -> None:
         """C1: the seed's TX-E row must drop f5_purchase_box (the label's
         semantics: input tax denied = disallowed = not Box 5)."""
         sql = _schema_sql()
@@ -273,7 +305,7 @@ class TestTheSchemaV1216:
         assert txe_block, "the TX-E seed row must exist"
         assert "NULL, 5," not in txe_block.group(0), "TX-E must not map to Box 5 anymore"
 
-    def test_the_p108_block_updates_the_live_txe_row(self):
+    def test_the_p108_block_updates_the_live_txe_row(self) -> None:
         """The idempotent block must UPDATE existing hosts' TX-E rows."""
         sql = _schema_sql()
         assert "UPDATE gst.tax_code" in sql, "the P108 block must carry the live-DB TX-E UPDATE"
@@ -285,7 +317,12 @@ class TestTheSchemaV1216:
 
 
 @pytest.fixture
-def draft_invoice(test_organisation, test_accounts, test_tax_codes, test_fiscal_period):
+def draft_invoice(
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_tax_codes: dict[str, TaxCode],
+    test_fiscal_period: object,
+) -> InvoiceDocument:
     """A DRAFT sales invoice dated inside the open fiscal period (the
     period_invoice_with_lines shape, inlined for this module)."""
     contact = create_test_contact(test_organisation)
@@ -315,10 +352,10 @@ def draft_invoice(test_organisation, test_accounts, test_tax_codes, test_fiscal_
 class TestTheTaxPointStamp:
     def test_approval_stamps_the_issue_date(
         self,
-        test_user,
-        test_organisation,
-        draft_invoice,
-    ):
+        test_user: AppUser,
+        test_organisation: Organisation,
+        draft_invoice: InvoiceDocument,
+    ) -> None:
         """A2: the approval (the issuance act) stamps the default tax
         point — the invoice date."""
         from apps.invoicing.services import DocumentService
@@ -330,7 +367,10 @@ class TestTheTaxPointStamp:
             "the tax point lands at the issue date on approval"
         )
 
-    def test_a_pre_invoice_payment_moves_the_tax_point_back(self, payment_fixture):
+    def test_a_pre_invoice_payment_moves_the_tax_point_back(
+        self,
+        payment_fixture: dict[str, Any],
+    ) -> None:
         """A3: the deposit half of the earlier-of rule — a payment
         received BEFORE the invoice pulls the tax point to the payment
         date (the receipt period owns the output tax)."""
@@ -345,7 +385,10 @@ class TestTheTaxPointStamp:
             "the earlier-of rule: the tax point moves to the payment date"
         )
 
-    def test_a_later_payment_never_moves_the_tax_point(self, payment_fixture):
+    def test_a_later_payment_never_moves_the_tax_point(
+        self,
+        payment_fixture: dict[str, Any],
+    ) -> None:
         """The normal invoice-then-payment order: the tax point is
         untouched (stays whatever the approval stamped — NULL here, the
         direct-created fixture row's honest state)."""
@@ -358,7 +401,7 @@ class TestTheTaxPointStamp:
             "a payment after the issue date never moves the tax point"
         )
 
-    def test_a_purchase_document_never_moves(self, payment_fixture):
+    def test_a_purchase_document_never_moves(self, payment_fixture: dict[str, Any]) -> None:
         """The earlier-of rule is an output-tax timing concept: a
         PURCHASE-side document's tax point is inert at allocation."""
         fx = payment_fixture
@@ -390,7 +433,12 @@ class TestTheTaxPointStamp:
 
 
 @pytest.fixture
-def deposit_fixture(test_organisation, test_accounts, test_tax_codes, test_fiscal_period):
+def deposit_fixture(
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_tax_codes: dict[str, TaxCode],
+    test_fiscal_period: object,
+) -> dict[str, Any]:
     """Two SR invoices of the same amount: one funded by a pre-invoice
     deposit (tax point 2023-12-15), one issued in January (tax point
     NULL — the legacy fallback). Both carry the same issue date — only
@@ -437,7 +485,11 @@ def deposit_fixture(test_organisation, test_accounts, test_tax_codes, test_fisca
 
 
 class TestTheF5Basis:
-    def test_the_deposit_period_owns_the_output_tax(self, test_organisation, deposit_fixture):
+    def test_the_deposit_period_owns_the_output_tax(
+        self,
+        test_organisation: Organisation,
+        deposit_fixture: dict[str, Any],
+    ) -> None:
         """A4: the December period (the tax point's period) carries the
         deposit-funded supply — not the January period of the invoice
         date."""
@@ -452,7 +504,11 @@ class TestTheF5Basis:
         assert jan["box1"] == "100.00", "January keeps only its own invoice"
         assert jan["box6"] == "9.00"
 
-    def test_the_sql_twin_aggregates_on_the_tax_point(self, test_organisation, deposit_fixture):
+    def test_the_sql_twin_aggregates_on_the_tax_point(
+        self,
+        test_organisation: Organisation,
+        deposit_fixture: dict[str, Any],
+    ) -> None:
         """The schema twin (gst.compute_f5_return) agrees: the December
         compute carries the deposit-funded supply."""
         from apps.core.models import GSTReturn
@@ -469,7 +525,7 @@ class TestTheF5Basis:
         )
         assert row.box6_output_tax == Decimal("9.00")
 
-    def test_the_sql_function_body_carries_the_basis(self):
+    def test_the_sql_function_body_carries_the_basis(self) -> None:
         """Structural pin: the function text aggregates on the COALESCE
         basis (the two-truths doctrine — both implementations move)."""
         sql = _schema_sql()
@@ -492,8 +548,11 @@ class TestTheF5Basis:
 
 class TestTxeBox5Exclusion:
     def test_a_denied_purchase_never_feeds_box5(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """C2: an input-tax-denied purchase line (f5_purchase_box NULL)
         is absent from Box 5 — it never claimed Box 7 either."""
         org = test_organisation

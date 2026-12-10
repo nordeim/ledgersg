@@ -28,6 +28,8 @@ This suite pins the DB layer itself (schema v1.2.20, the §13b block):
 
 from datetime import date
 from decimal import Decimal
+from typing import Any
+from uuid import UUID
 
 import psycopg
 import pytest
@@ -36,7 +38,14 @@ from django.db import connection, transaction
 from django.db.utils import InternalError, ProgrammingError
 from django.test import TransactionTestCase
 
-from apps.core.models import GSTReturn, InvoiceDocument, Organisation
+from apps.core.models import (
+    Account,
+    AppUser,
+    GSTReturn,
+    InvoiceDocument,
+    Organisation,
+    TaxCode,
+)
 from apps.gst.services import GSTReturnService
 from apps.journal.services import JournalService
 from tests.conftest import create_test_contact, create_test_invoice
@@ -47,7 +56,9 @@ from tests.conftest import create_test_contact, create_test_invoice
 
 
 @pytest.fixture
-def filed_return(test_organisation, test_user):
+def filed_return(
+    test_organisation: Organisation, test_user: AppUser
+) -> GSTReturn:
     """A COMPUTED return filed for January 2024 (the P14 fixture shape)."""
     ret = GSTReturn.objects.create(
         org_id=test_organisation.id,
@@ -72,7 +83,12 @@ def filed_return(test_organisation, test_user):
 
 
 @pytest.fixture
-def approved_invoice(test_organisation, test_accounts, test_tax_codes, test_fiscal_period):
+def approved_invoice(
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_tax_codes: dict[str, TaxCode],
+    test_fiscal_period: Any,
+) -> InvoiceDocument:
     """An APPROVED sales invoice carrying one SR line (the direct-ORM
     shape — the trigger guards row state, not how it got there)."""
     from apps.core.models import InvoiceLine
@@ -104,7 +120,12 @@ def approved_invoice(test_organisation, test_accounts, test_tax_codes, test_fisc
 
 
 @pytest.fixture
-def draft_invoice(test_organisation, test_accounts, test_tax_codes, test_fiscal_period):
+def draft_invoice(
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_tax_codes: dict[str, TaxCode],
+    test_fiscal_period: Any,
+) -> InvoiceDocument:
     """A DRAFT invoice carrying one line (the editable state)."""
     from apps.core.models import InvoiceLine
 
@@ -132,7 +153,7 @@ def draft_invoice(test_organisation, test_accounts, test_tax_codes, test_fiscal_
     return doc
 
 
-def _raw(stmt, params=None):
+def _raw(stmt: str, params: list[Any] | None = None) -> Any:
     # a savepoint per probe: a rejected statement aborts the surrounding
     # transaction otherwise and every later query fails with
     # InFailedSqlTransaction instead of the assertion we want (the P95
@@ -144,7 +165,9 @@ def _raw(stmt, params=None):
         cursor.execute(stmt, params or [])
 
 
-def _journal_entry(org_id, accounts, user_id):
+def _journal_entry(
+    org_id: UUID, accounts: dict[str, Account], user_id: UUID
+) -> Any:
     return JournalService.create_entry(
         org_id=org_id,
         entry_date=date(2024, 1, 15),
@@ -165,7 +188,7 @@ def _journal_entry(org_id, accounts, user_id):
 
 class TestFiledReturnDBImmutabilityP119:
     @pytest.mark.django_db
-    def test_filed_return_sql_update_is_refused(self, filed_return):
+    def test_filed_return_sql_update_is_refused(self, filed_return: GSTReturn) -> None:
         """H-02's exact reproduction: the audit's probe UPDATEd a FILED
         row's box6_output_tax at SQL level and it succeeded. At v1.2.20
         the DB refuses."""
@@ -176,7 +199,7 @@ class TestFiledReturnDBImmutabilityP119:
             )
 
     @pytest.mark.django_db
-    def test_amend_transition_sql_update_passes(self, filed_return):
+    def test_amend_transition_sql_update_passes(self, filed_return: GSTReturn) -> None:
         """The sole legitimate writer of a FILED row: the amendment
         transition (FILED→AMENDED + the notes trail), byte-identical
         otherwise — the amend_return service's own write shape."""
@@ -191,7 +214,11 @@ class TestFiledReturnDBImmutabilityP119:
         assert row.box6_output_tax == Decimal("90.00")  # figures untouched
 
     @pytest.mark.django_db
-    def test_amend_return_service_still_passes(self, test_organisation, filed_return):
+    def test_amend_return_service_still_passes(
+        self,
+        test_organisation: Organisation,
+        filed_return: GSTReturn,
+    ) -> None:
         """The service path (amend_return) keeps working under the
         trigger — the ORM's full-row save must land inside the allowed
         transition."""
@@ -204,7 +231,7 @@ class TestFiledReturnDBImmutabilityP119:
         assert "P119 regression probe" in (amended.notes or "")
 
     @pytest.mark.django_db
-    def test_amended_return_sql_update_is_refused(self, filed_return):
+    def test_amended_return_sql_update_is_refused(self, filed_return: GSTReturn) -> None:
         """AMENDED is statutory history too — nothing may touch it, not
         even another amendment transition (a second amendment files a new
         F5/F7 row)."""
@@ -218,14 +245,14 @@ class TestFiledReturnDBImmutabilityP119:
             )
 
     @pytest.mark.django_db
-    def test_filed_return_direct_delete_is_refused(self, filed_return):
+    def test_filed_return_direct_delete_is_refused(self, filed_return: GSTReturn) -> None:
         """The audit's DELETE probe: deleting the FILED row succeeded at
         v1.2.19. At v1.2.20 the direct statement is refused."""
         with pytest.raises((ProgrammingError, InternalError)):
             _raw("DELETE FROM gst.return WHERE id = %s", [str(filed_return.id)])
 
     @pytest.mark.django_db
-    def test_draft_return_direct_delete_passes(self, test_organisation):
+    def test_draft_return_direct_delete_passes(self, test_organisation: Organisation) -> None:
         """A DRAFT is not statutory — the recompute/cleanup path keeps
         working."""
         draft = GSTReturn.objects.create(
@@ -240,8 +267,10 @@ class TestFiledReturnDBImmutabilityP119:
 
     @pytest.mark.django_db
     def test_org_cascade_still_deletes_filed_return(
-        self, test_organisation, filed_return
-    ):
+        self,
+        test_organisation: Organisation,
+        filed_return: GSTReturn,
+    ) -> None:
         """The org-level FK cascade (test/GC cleanup) is NOT a direct
         statement — it must keep working (pg_trigger_depth() ≥ 2)."""
         _raw(
@@ -260,8 +289,12 @@ class TestFiledReturnDBImmutabilityP119:
 class TestJournalEntryDeleteGuardP119:
     @pytest.mark.django_db
     def test_direct_delete_is_refused(
-        self, test_organisation, test_accounts, test_user, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_user: AppUser,
+        test_fiscal_period: Any,
+    ) -> None:
         entry = _journal_entry(test_organisation.id, test_accounts, test_user.id)
         with pytest.raises((ProgrammingError, InternalError)):
             _raw("DELETE FROM journal.entry WHERE id = %s", [str(entry.id)])
@@ -270,8 +303,12 @@ class TestJournalEntryDeleteGuardP119:
 
     @pytest.mark.django_db
     def test_org_delete_with_entries_is_fk_restricted(
-        self, test_organisation, test_accounts, test_user, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_user: AppUser,
+        test_fiscal_period: Any,
+    ) -> None:
         """The existing protection, documented: journal.line's org FK is
         RESTRICT — an org carrying entries cannot be deleted at all (no
         cascade path to journal.entry exists). The direct-delete guard
@@ -299,8 +336,9 @@ class TestJournalEntryDeleteGuardP119:
 
 class TestPostedDocumentGuardsP119:
     @pytest.mark.django_db
-    def test_posted_line_update_is_refused(self, approved_invoice):
+    def test_posted_line_update_is_refused(self, approved_invoice: InvoiceDocument) -> None:
         line = approved_invoice.lines.first()
+        assert line is not None, "the invoice carries its line"
         assert approved_invoice.status == "APPROVED"
         with pytest.raises((ProgrammingError, InternalError)):
             _raw(
@@ -310,8 +348,9 @@ class TestPostedDocumentGuardsP119:
             )
 
     @pytest.mark.django_db
-    def test_draft_line_update_passes(self, draft_invoice):
+    def test_draft_line_update_passes(self, draft_invoice: InvoiceDocument) -> None:
         line = draft_invoice.lines.first()
+        assert line is not None, "the draft carries its line"
         assert draft_invoice.status == "DRAFT"
         _raw(
             "UPDATE invoicing.document_line SET description = 'edited in draft' "
@@ -320,7 +359,10 @@ class TestPostedDocumentGuardsP119:
         )
 
     @pytest.mark.django_db
-    def test_posted_document_number_update_is_refused(self, approved_invoice):
+    def test_posted_document_number_update_is_refused(
+        self,
+        approved_invoice: InvoiceDocument,
+    ) -> None:
         assert approved_invoice.status == "APPROVED"
         with pytest.raises((ProgrammingError, InternalError)):
             _raw(
@@ -330,7 +372,7 @@ class TestPostedDocumentGuardsP119:
             )
 
     @pytest.mark.django_db
-    def test_document_status_changes_still_pass(self, approved_invoice):
+    def test_document_status_changes_still_pass(self, approved_invoice: InvoiceDocument) -> None:
         """The status machine (VOID, SENT, payments) must keep moving on
         posted documents — only the figure/number columns are frozen."""
         _raw(
@@ -350,7 +392,7 @@ class TestAppRoleDeletePrivilegesP119(TransactionTestCase):
     ledgersg_app. The psycopg read is a SECOND connection, so the rows
     under probe must be committed (TransactionTestCase)."""
 
-    def _connect_app_role(self):
+    def _connect_app_role(self) -> Any:
         db = settings.DATABASES["default"]
         # The schema (§15) provisions ledgersg_app with the placeholder
         # password; tests rely on the documented dev default.
@@ -362,7 +404,7 @@ class TestAppRoleDeletePrivilegesP119(TransactionTestCase):
             password="CHANGE_ME_IN_PRODUCTION",
         )
 
-    def test_app_role_cannot_delete_statutory_rows(self):
+    def test_app_role_cannot_delete_statutory_rows(self) -> None:
         with self._connect_app_role() as conn:
             for table in ("gst.return", "journal.entry"):
                 with (

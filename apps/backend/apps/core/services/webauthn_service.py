@@ -65,7 +65,10 @@ from common.exceptions import ValidationError
 from common.mfa_crypto import seal, unseal
 
 # the domain-rule constants (the P100 numbering doctrine: neither the
-# TTL nor the RP name is a knob — the posture knobs are in settings)
+# TTL nor the RP name is a knob — the posture knobs are in settings).
+# P173: the TTL's citable record is docs/ADR-P172-TTL-doctrine.md —
+# audit 2's L-01 ask, delivered: a comment pointing at the ADR if the
+# value is ever challenged (any change writes a NEW ADR first).
 WEBAUTHN_CHALLENGE_TTL_SECONDS = 120
 RP_NAME = "LedgerSG"
 

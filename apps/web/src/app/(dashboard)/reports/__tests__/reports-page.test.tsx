@@ -5,12 +5,13 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReportsClient } from "../reports-client";
 import * as reportHooks from "@/hooks/use-reports";
 import * as authModule from "@/providers/auth-provider";
+import { ApiError } from "@/lib/api-client";
 
 vi.mock("@/providers/auth-provider", () => ({
   useAuth: vi.fn(),
@@ -19,6 +20,9 @@ vi.mock("@/providers/auth-provider", () => ({
 const reviewMutateMock = vi.fn();
 const amendMutateMock = vi.fn();
 const createPeriodsMutateMock = vi.fn();
+// P173: the pay mutation's own mock — the step-up wiring rows need
+// the onError/onSuccess callbacks to actually fire.
+const payMutateMock = vi.fn();
 
 vi.mock("@/hooks/use-reports", () => ({
   useFinancialReport: vi.fn(),
@@ -29,8 +33,9 @@ vi.mock("@/hooks/use-reports", () => ({
   useGSTReturn: vi.fn(),
   useReviewGSTReturn: vi.fn(() => ({ mutate: reviewMutateMock, isPending: false })),
   useAmendGSTReturn: vi.fn(() => ({ mutate: amendMutateMock, isPending: false })),
-  // P150/Leg B: the payment mutation (the dialog's own)
-  usePayGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  // P150/Leg B: the payment mutation (the dialog's own); P173: the
+  // shared mock (the step-up wiring rows drive its callbacks)
+  usePayGSTReturn: vi.fn(() => ({ mutate: payMutateMock, isPending: false })),
   useCreateGSTReturnPeriods: vi.fn(() => ({
     mutate: createPeriodsMutateMock,
     isPending: false,
@@ -811,5 +816,151 @@ describe("ReportsClient F5 — the partial-exemption apportionment card (P109)",
     // basis) and no percent sign appears anywhere in the card
     expect(card).toHaveTextContent("—");
     expect(card).not.toHaveTextContent("%");
+  });
+});
+
+describe("ReportsClient pay flow — the step-up prompt wiring (P173)", () => {
+  /** P173 (the sid-seam repair's web half): the pay flow's typed 403
+   * renders the StepUpPrompt (the refusal IS the disclosure) and the
+   * verified retry re-fires the same mutation with the captured
+   * payload — the filing flow's own pattern, carried to the payment
+   * seam the backend repair reopened (before: only a generic error
+   * toast). */
+
+  const filedRow = {
+    id: "r-pay-p173",
+    return_type: "F5",
+    period_start: "2026-01-01",
+    period_end: "2026-01-31",
+    filing_due_date: "2026-02-28",
+    status: "FILED",
+    days_until_due: 0,
+    net_gst: "900.0000",
+  };
+
+  const typed403 = new ApiError(
+    403,
+    "This action needs a fresh two-factor code — verify with an authenticator code.",
+    undefined,
+    "mfa_step_up_required",
+    { ttl_seconds: 300, scope: "gst_payment", factor: "totp" }
+  );
+
+  function mockPaySubstrate() {
+    vi.mocked(reportHooks.useFinancialReport).mockReturnValue(
+      mockQuery({ data: undefined })
+    );
+    vi.mocked(reportHooks.useAgedReport).mockReturnValue(
+      mockQuery({ data: undefined })
+    );
+    vi.mocked(reportHooks.useGSTReturns).mockReturnValue(
+      mockQuery({ data: { results: [filedRow], count: 1 } })
+    );
+    vi.mocked(reportHooks.useGSTDeadlines).mockReturnValue(
+      mockQuery({ data: { results: [], count: 0 } })
+    );
+  }
+
+  async function openDialogAndSubmit() {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("tab", { name: /gst f5/i }));
+    await user.click(
+      await screen.findByRole("button", { name: /record payment/i })
+    );
+    // the dialog's Reference field (the amount + date carry defaults)
+    await user.type(screen.getByLabelText(/reference/i), "GIRO-P173");
+    const dialog = screen.getByRole("dialog");
+    const submit = within(dialog).getByRole("button", {
+      name: /record payment/i,
+    });
+    await user.click(submit);
+    return user;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      currentOrg: ORG,
+      isLoading: false,
+      hasPermission: (permission: string) => permission === "can_file_gst",
+    } as unknown as ReturnType<typeof authModule.useAuth>);
+  });
+
+  afterEach(() => cleanup());
+
+  it("the typed 403 refusal renders the step-up prompt with the gst_payment scope copy", async () => {
+    mockPaySubstrate();
+    payMutateMock.mockImplementation(
+      (_payload: unknown, opts: { onError?: (e: Error) => void }) =>
+        opts.onError?.(typed403)
+    );
+
+    await openDialogAndSubmit();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText(/gst payment action needs a fresh/i)
+    ).toBeInTheDocument();
+  });
+
+  it("the verified retry re-fires the same pay mutation with the captured payload", async () => {
+    mockPaySubstrate();
+    let call = 0;
+    const seenPayloads: unknown[] = [];
+    payMutateMock.mockImplementation(
+      (payload: unknown, opts: { onError?: (e: Error) => void }) => {
+        seenPayloads.push(payload);
+        call += 1;
+        if (call === 1) {
+          opts.onError?.(typed403);
+        }
+      }
+    );
+
+    const user = await openDialogAndSubmit();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByTestId("step-up-code"), "123456");
+    const apiMod = await import("@/lib/api-client");
+    const postSpy = vi.spyOn(apiMod.api, "post").mockResolvedValueOnce({});
+    try {
+      await user.click(screen.getByTestId("step-up-verify"));
+      await waitFor(() => {
+        expect(payMutateMock).toHaveBeenCalledTimes(2);
+      });
+      expect(seenPayloads[1]).toEqual(seenPayloads[0]);
+      expect(seenPayloads[0]).toMatchObject({
+        returnId: "r-pay-p173",
+        payment_reference: "GIRO-P173",
+      });
+    } finally {
+      postSpy.mockRestore();
+    }
+  });
+
+  it("cancel dismisses the prompt (nothing re-fired)", async () => {
+    mockPaySubstrate();
+    payMutateMock.mockImplementation(
+      (_payload: unknown, opts: { onError?: (e: Error) => void }) =>
+        opts.onError?.(typed403)
+    );
+
+    const user = await openDialogAndSubmit();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+    await user.click(screen.getByTestId("step-up-cancel"));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("step-up-prompt")).not.toBeInTheDocument();
+    });
+    expect(payMutateMock).toHaveBeenCalledTimes(1);
   });
 });

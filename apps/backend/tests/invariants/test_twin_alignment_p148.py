@@ -27,7 +27,15 @@ from uuid import uuid4
 import pytest
 from django.db import connection
 
-from apps.core.models import GSTReturn, InvoiceLine, TaxCode
+from apps.core.models import (
+    Account,
+    Contact,
+    GSTReturn,
+    InvoiceDocument,
+    InvoiceLine,
+    Organisation,
+    TaxCode,
+)
 from tests.conftest import create_test_contact, create_test_invoice
 
 pytestmark = pytest.mark.django_db
@@ -39,7 +47,7 @@ def _hex() -> str:
     return uuid4().hex[:8]
 
 
-def _std_code(org):
+def _std_code(org: Organisation) -> TaxCode:
     """A standard-rated output code (Box 1 + Box 6)."""
     return TaxCode.objects.create(
         org=org, code=f"TX{_hex()}", name="TX", description="std",
@@ -49,7 +57,7 @@ def _std_code(org):
     )
 
 
-def _es_code(org):
+def _es_code(org: Organisation) -> TaxCode:
     """An exempt-supply output code (Box 3 — never in Box 13's basis? No:
     Box 13 counts supply-box 1/2/3 lines — the EXEMPT line IS revenue)."""
     return TaxCode.objects.create(
@@ -60,7 +68,7 @@ def _es_code(org):
     )
 
 
-def _os_code(org):
+def _os_code(org: Organisation) -> TaxCode:
     """An out-of-scope output code (NO supply box — never revenue)."""
     return TaxCode.objects.create(
         org=org, code=f"OS{_hex()}", name="OS", description="out of scope",
@@ -70,7 +78,7 @@ def _os_code(org):
     )
 
 
-def _rc_code(org):
+def _rc_code(org: Organisation) -> TaxCode:
     """A reverse-charge input code (the P95 shape: Box 14 + the deemed
     supplies in Box 1, the output tax in Box 6)."""
     return TaxCode.objects.create(
@@ -82,7 +90,7 @@ def _rc_code(org):
     )
 
 
-def _zp_code(org):
+def _zp_code(org: Organisation) -> TaxCode:
     """The literal ZP seed code (Box 9 is MANUAL — Python never fills it
     from ZP purchases; the twin's query filters tc.code = 'ZP')."""
     zp, _ = TaxCode.objects.get_or_create(
@@ -99,18 +107,35 @@ def _zp_code(org):
     return zp
 
 
-def _line(org, doc, tax_code, account, amount, gst, base_amount=None, base_gst=None):
+def _line(
+    org: Organisation,
+    doc: InvoiceDocument,
+    tax_code: TaxCode,
+    account: Account,
+    amount: Decimal,
+    gst: Decimal,
+    base_amount: Decimal | None = None,
+    base_gst: Decimal | None = None,
+) -> InvoiceLine:
     return InvoiceLine.objects.create(
         org=org, document=doc, line_number=1, description="P148 line",
         account=account, quantity=Decimal("1"), unit_price=amount,
-        tax_code=tax_code, tax_rate=tax_code.rate,
+        tax_code=tax_code,
+        tax_rate=tax_code.rate if tax_code.rate is not None else Decimal("0"),
         line_amount=amount, gst_amount=gst, total_amount=amount + gst,
         base_line_amount=amount if base_amount is None else base_amount,
         base_gst_amount=gst if base_gst is None else base_gst,
     )
 
 
-def _sale(org, contact, tax_code, account, net, gst):
+def _sale(
+    org: Organisation,
+    contact: Contact,
+    tax_code: TaxCode,
+    account: Account,
+    net: Decimal,
+    gst: Decimal,
+) -> InvoiceDocument:
     doc = create_test_invoice(
         org, contact, document_type="SALES_INVOICE",
         issue_date=date(2024, 1, 15), due_date=date(2024, 2, 15),
@@ -121,7 +146,14 @@ def _sale(org, contact, tax_code, account, net, gst):
     return doc
 
 
-def _purchase(org, contact, tax_code, account, net, gst):
+def _purchase(
+    org: Organisation,
+    contact: Contact,
+    tax_code: TaxCode,
+    account: Account,
+    net: Decimal,
+    gst: Decimal,
+) -> InvoiceDocument:
     doc = create_test_invoice(
         org, contact, document_type="PURCHASE_INVOICE",
         issue_date=date(2024, 1, 10), due_date=date(2024, 2, 10),
@@ -132,7 +164,7 @@ def _purchase(org, contact, tax_code, account, net, gst):
     return doc
 
 
-def _twin(org) -> GSTReturn:
+def _twin(org: Organisation) -> GSTReturn:
     """Invoke the twin (the schema file's own function, already applied to
     the test DB) and read the landed row back through the ORM."""
     with connection.cursor() as cursor:
@@ -147,8 +179,10 @@ class TestTwinAlignmentP148:
     """The six behavioral pins — RED against the divergent twin."""
 
     def test_the_rc_deemed_supply_enters_boxes_1_and_6(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+    ) -> None:
         """P95: an RC line's value ALSO enters Box 1 and its output tax
         Box 6 (not Box 14 alone)."""
         org = test_organisation
@@ -167,8 +201,10 @@ class TestTwinAlignmentP148:
         )
 
     def test_the_out_of_scope_line_never_enters_box_13(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+    ) -> None:
         """Box 13 counts only the supply-box 1/2/3 mapped lines — the
         out-of-scope line is not revenue."""
         org = test_organisation
@@ -183,8 +219,10 @@ class TestTwinAlignmentP148:
         )
 
     def test_box9_stays_manual(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+    ) -> None:
         """The ZP purchase never fills Box 9 by code (the Python truth:
         manual-only)."""
         org = test_organisation
@@ -198,8 +236,10 @@ class TestTwinAlignmentP148:
         )
 
     def test_the_apportionment_basis_excludes_the_rc_value(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+    ) -> None:
         """The P145 basis: the RC value leaves the numerator AND the
         denominator (the IRAS partial-exemption formula). taxable =
         (Box1 − RC) + Box2; total = taxable + Box3."""
@@ -223,8 +263,10 @@ class TestTwinAlignmentP148:
         )
 
     def test_the_legacy_fallback_counts_zero_base_rows(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+    ) -> None:
         """A legacy row with base_line_amount = 0 but line_amount = 100
         counts through the fallback (the Python COALESCE/NULLIF shape)."""
         org = test_organisation
@@ -250,8 +292,10 @@ class TestTwinAlignmentP148:
         )
 
     def test_the_recompute_is_idempotent(
-        self, test_organisation, test_accounts
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+    ) -> None:
         """A second call for the same period lands a fresh row (no UNIQUE
         trip — the re-compute doctrine)."""
         org = test_organisation
@@ -273,12 +317,14 @@ class TestTwinSourceGatesP148:
     """The static source gates — the six conjuncts in the function body
     + the rung pin."""
 
-    def test_the_function_body_carries_the_alignment(self):
+    def test_the_function_body_carries_the_alignment(self) -> None:
         sql = SCHEMA.read_text(encoding="utf-8")
-        body = re.search(
+        body_match = re.search(
             r"CREATE OR REPLACE FUNCTION gst\.compute_f5_return.*?\$\$;",
             sql, re.DOTALL,
-        ).group(0)
+        )
+        assert body_match is not None, "the twin function ships in the schema"
+        body = body_match.group(0)
         # 1. the legacy fallback in the box sums
         assert "COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)" in body, (
             "the twin's box sums carry the legacy fallback"
@@ -304,7 +350,7 @@ class TestTwinSourceGatesP148:
             "the recompute replaces the prior row"
         )
 
-    def test_the_header_carries_the_rung(self):
+    def test_the_header_carries_the_rung(self) -> None:
         sql = SCHEMA.read_text(encoding="utf-8")
         # P158 in-step: v1.2.42 -> v1.2.44 (the attributable-RC catalogue rung, L-07).
         assert "Version:    1.2.44" in sql, "the header rung"

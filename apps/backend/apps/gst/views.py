@@ -447,6 +447,11 @@ class GSTReturnPayView(APIView):
             org_id=UUID(str(org_id)),
             return_id=UUID(str(return_id)),
             actor_id=_authenticated_user_id(request),
+            # P173: the sid off the verified token — file_return's own
+            # threading (the P149 lineage-bound window needs the claim
+            # the stamp binds to; the sid-less call refused every
+            # MFA-enabled caller).
+            actor_sid=mfa_service.actor_sid(request),
             payment_date=data["payment_date"],
             payment_amount=Decimal(str(data["payment_amount"])),
             payment_reference=data["payment_reference"],
