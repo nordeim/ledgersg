@@ -1,5 +1,60 @@
 # LedgerSG — Worklog
 
+## 2026-12-15 — Session 337 / P164 — The Serializers Typing Slice (raw 440→353 · normalized 327→304; NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the standing cycle (the session-337 record — the
+owner's saved P163 log). No new owner file this pull; the poster ask
+resolves to the P163-alignment check (the poster is already verified
+at P162/P163 truth).
+
+**The baseline matrix reproduced exactly:** pytest 2931 · vitest
+1075/1075 · mobile-nav 17/17 (verdict #128) · ruff 0 · tsc 0.
+
+**The sprint** (the P163 forward register's row 1: the serializers
+slice — invoicing 7 · journal 6 + the tail gst 4 · organisation 5).
+The dominant family: the generic-Serializer parameters (44 raw
+classes). The convention verified live at planning:
+`djangorestframework-stubs` sees `Serializer[_IN]` /
+`ModelSerializer[_MT]` — the single instance-type parameter — and the
+core serializers already carry the parameterized heads (the
+codebase's own precedent). A saved AST script
+(`scripts/serializer_typeargs_p164.py`) parameterized all 44 heads
+exactly (the P162 lesson: AST, never regex — position-aware, the
+Meta.model inference for the ModelSerializers).
+
+**The per-site tails:** `_masked_or_true` typed at its def (kills the
+5-site no-untyped-call chain + the no-any-returns in one move — the
+P102/M-03 PII read rule), the DRF validate contracts, the honest
+money defaults (journal's `DecimalField(default=0)` →
+`default=Decimal("0")` — the int was the lie), the tax-point
+getter's honest `date | None`, `get_source_document`'s honest
+`dict | None`, `ensure_uen_available` + both `validate_base_currency`
+sites + the PATCH merge's typed effective-dict.
+
+**The live find — the instance-param trap:** the mechanical pass gave
+`OrganisationSettingsSerializer` `Serializer[dict[str, Any]]`, which
+typed `self.instance` as a dict — but the view passes an Organisation
+INSTANCE. The honest parameter is `Serializer[Organisation]`: `_IN`
+is the instance type DRF wraps, not the attrs shape. The
+instance-merged GST-consistency reads then resolved cleanly.
+
+**The widened-probe lesson:** a `apps common` probe read 1260 raw —
+the ratchet's basis is `apps/` ONLY; noted so the next sprint doesn't
+mistake it for a regression.
+
+**The shrink, both bases:** raw 440 → **353** (re-pinned, RATCHET OK)
+and normalized 327 → **304**. Both reproduce exactly.
+
+**The family suites, each green:** invoicing+contact 566/566 ·
+journal+gst+organisation 583/583.
+
+**Verification:** backend **2931 unchanged** · vitest 1075/1075 ·
+tsc/eslint 0 · ruff 0 both gates · rls_smoke 13/13 · translate PASS ·
+env sweep zero drift · mobile-nav 17/17 (verdict #129: NO TailwindCSS
+v4 bug) · the corpus + census + Docker gates 38/38 (the manifest +
+badge 4092 UNCHANGED). The API surface is UNCHANGED (the guide stays
+3.92.0).
+
 ## 2026-12-14 — Session 335 / P163 — The Services-Layer Typing Slice + the New Canonical Poster Aligned (raw 534→440 · normalized 412→327; NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the standing cycle (the session-335 record — the

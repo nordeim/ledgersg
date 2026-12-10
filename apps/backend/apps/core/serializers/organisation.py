@@ -21,7 +21,7 @@ from apps.core.validators import validate_gst_reg_number, validate_uen
 from common.currency import normalize_currency_code
 
 
-def ensure_uen_available(uen, exclude_org=None):
+def ensure_uen_available(uen: str | None, exclude_org: Organisation | None = None) -> None:
     """P10 (found during the live e2e gate): core.organisation.uen is
     UNIQUE at the DB level, but nothing validated it — a taken UEN surfaced
     as an unhandled IntegrityError (500) on create and both PATCH paths.
@@ -41,7 +41,7 @@ def ensure_uen_available(uen, exclude_org=None):
         raise serializers.ValidationError({"uen": "An organisation with this UEN already exists."})
 
 
-class OrganisationSerializer(serializers.ModelSerializer):
+class OrganisationSerializer(serializers.ModelSerializer[Organisation]):
     """Serializer for Organisation model."""
 
     fy_start_month = serializers.IntegerField(min_value=1, max_value=12)
@@ -75,7 +75,7 @@ class OrganisationSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
-class OrganisationCreateSerializer(serializers.Serializer):
+class OrganisationCreateSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for creating a new organisation."""
 
     name = serializers.CharField(max_length=255)
@@ -97,7 +97,7 @@ class OrganisationCreateSerializer(serializers.Serializer):
     contact_email = serializers.EmailField(required=False, allow_blank=True)
     contact_phone = serializers.CharField(max_length=50, required=False, allow_blank=True)
 
-    def validate_base_currency(self, value):
+    def validate_base_currency(self, value: str) -> str:
         """P34/BE-P34-M1: an active ISO-4217 code, case-normalised."""
         normalized = normalize_currency_code(value)
         if normalized is None:
@@ -106,7 +106,7 @@ class OrganisationCreateSerializer(serializers.Serializer):
             )
         return normalized
 
-    def validate(self, data):
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         """Validate GST registration fields + identity-number formats."""
         if data.get("gst_registered"):
             if not data.get("gst_reg_number"):
@@ -163,7 +163,7 @@ class OrganisationCreateSerializer(serializers.Serializer):
         return data
 
 
-def _normalize_uen_fields(data: dict) -> dict:
+def _normalize_uen_fields(data: dict[str, Any]) -> dict[str, Any]:
     """P17/BE-M3: normalize + format-validate UEN/GST identity fields on
     EVERY write path (create already does this — the two PATCH paths stored
     raw, unvalidated values and dodged the case-sensitive duplicate
@@ -201,13 +201,13 @@ def _normalize_uen_fields(data: dict) -> dict:
     return data
 
 
-class GSTRegistrationSerializer(serializers.Serializer):
+class GSTRegistrationSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for GST registration."""
 
     gst_reg_number = serializers.CharField(max_length=20)
     gst_reg_date = serializers.DateField()
 
-    def validate_gst_reg_number(self, value):
+    def validate_gst_reg_number(self, value: str) -> str:
         """Validate GST registration number format.
 
         P14/M-1: the honest format check — the IRAS M-form (M + 7 or 8
@@ -225,7 +225,7 @@ class GSTRegistrationSerializer(serializers.Serializer):
         return cleaned
 
 
-class FiscalYearSerializer(serializers.ModelSerializer):
+class FiscalYearSerializer(serializers.ModelSerializer[FiscalYear]):
     """Serializer for FiscalYear model."""
 
     class Meta:
@@ -234,7 +234,7 @@ class FiscalYearSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at", "closed_at"]
 
 
-class FiscalPeriodSerializer(serializers.ModelSerializer):
+class FiscalPeriodSerializer(serializers.ModelSerializer[FiscalPeriod]):
     """Serializer for FiscalPeriod model."""
 
     fiscal_year = FiscalYearSerializer(read_only=True)
@@ -254,7 +254,7 @@ class FiscalPeriodSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at"]
 
 
-class RoleSerializer(serializers.ModelSerializer):
+class RoleSerializer(serializers.ModelSerializer[Role]):
     """Serializer for Role model."""
 
     class Meta:
@@ -282,7 +282,7 @@ class RoleSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "is_system", "created_at", "updated_at"]
 
 
-class UserOrganisationSerializer(serializers.ModelSerializer):
+class UserOrganisationSerializer(serializers.ModelSerializer[UserOrganisation]):
     """Serializer for UserOrganisation model."""
 
     user_email = serializers.CharField(source="user.email", read_only=True)
@@ -304,7 +304,7 @@ class UserOrganisationSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at"]
 
 
-class OrganisationMemberSerializer(serializers.ModelSerializer):
+class OrganisationMemberSerializer(serializers.ModelSerializer[UserOrganisation]):
     """Serializer for organisation members."""
 
     user_email = serializers.CharField(source="user.email", read_only=True)
@@ -324,7 +324,7 @@ class OrganisationMemberSerializer(serializers.ModelSerializer):
         ]
 
 
-class OrganisationSettingsSerializer(serializers.Serializer):
+class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
     """Typed, allowlisted payload for the organisation settings PATCH
     (P7/F-10 — the pre-P7 raw setattr crashed on invalid values and let
     any member change core configuration)."""
@@ -370,7 +370,7 @@ class OrganisationSettingsSerializer(serializers.Serializer):
     timezone = serializers.CharField(max_length=50, required=False, allow_blank=True)
     gst_reg_date = serializers.DateField(required=False, allow_null=True)
 
-    def validate(self, data):
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         """Re-run the GST-consistency pair on instance-merged values.
 
         chk_gst_consistency: gst_registered requires gst_reg_number AND
@@ -380,8 +380,11 @@ class OrganisationSettingsSerializer(serializers.Serializer):
         # P17/BE-M3: identity fields normalize + validate on PATCH too.
         data = _normalize_uen_fields(data)
         instance = self.instance
+        # P164 (the typing slice): the instance-merged read shape — a
+        # typed dict, then the explicit .get reads (mypy cannot infer
+        # attribute access on a plain dict literal's keys).
         if instance is not None:
-            effective = {
+            effective: dict[str, Any] = {
                 "gst_registered": instance.gst_registered,
                 "gst_reg_number": instance.gst_reg_number,
                 "gst_reg_date": instance.gst_reg_date,
@@ -390,7 +393,7 @@ class OrganisationSettingsSerializer(serializers.Serializer):
             }
             effective.update({k: v for k, v in data.items() if k in effective})
         else:
-            effective = data
+            effective = dict(data)
 
         if effective.get("gst_registered"):
             if not effective.get("gst_reg_number"):
@@ -408,7 +411,7 @@ class OrganisationSettingsSerializer(serializers.Serializer):
         return data
 
 
-class OrganisationUpdateSerializer(serializers.Serializer):
+class OrganisationUpdateSerializer(serializers.Serializer[dict[str, Any]]):
     """Typed allowlist for the organisation DETAIL PATCH (P11/M-5).
 
     The raw allowlist let entity_type='PTE_LTD' (DB CHECK),
@@ -431,7 +434,7 @@ class OrganisationUpdateSerializer(serializers.Serializer):
     peppol_participant_id = serializers.CharField(max_length=64, required=False, allow_blank=True)
     invoicenow_enabled = serializers.BooleanField(required=False)
 
-    def validate_base_currency(self, value):
+    def validate_base_currency(self, value: str) -> str:
         """P34/BE-P34-M1: an active ISO-4217 code, case-normalised."""
         normalized = normalize_currency_code(value)
         if normalized is None:
@@ -440,7 +443,7 @@ class OrganisationUpdateSerializer(serializers.Serializer):
             )
         return normalized
 
-    def validate(self, data):
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         """P17/BE-M3: the detail PATCH normalizes + format-validates the
         UEN/GST identity fields exactly like create — the raw path stored
         unnormalized values and dodged the case-sensitive duplicate

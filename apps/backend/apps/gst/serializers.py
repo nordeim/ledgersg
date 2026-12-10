@@ -13,7 +13,7 @@ from rest_framework import serializers
 from apps.core.models import GSTReturn, TaxCode
 
 
-class TaxCodeListSerializer(serializers.ModelSerializer):
+class TaxCodeListSerializer(serializers.ModelSerializer[TaxCode]):
     """Lightweight serializer for tax code list views."""
 
     rate_display = serializers.SerializerMethodField()
@@ -48,7 +48,7 @@ class TaxCodeListSerializer(serializers.ModelSerializer):
         return obj.org_id is None
 
 
-class TaxCodeDetailSerializer(serializers.ModelSerializer):
+class TaxCodeDetailSerializer(serializers.ModelSerializer[TaxCode]):
     """Detailed serializer for tax code views."""
 
     is_system = serializers.SerializerMethodField()
@@ -79,7 +79,7 @@ class TaxCodeDetailSerializer(serializers.ModelSerializer):
         return obj.org_id is None
 
 
-class TaxCodeCreateSerializer(serializers.Serializer):
+class TaxCodeCreateSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for creating a tax code."""
 
     code = serializers.CharField(max_length=10)
@@ -107,7 +107,7 @@ class TaxCodeCreateSerializer(serializers.Serializer):
         return value
 
 
-class TaxCodeUpdateSerializer(serializers.Serializer):
+class TaxCodeUpdateSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for updating a tax code."""
 
     name = serializers.CharField(max_length=100, required=False)
@@ -126,7 +126,7 @@ class TaxCodeUpdateSerializer(serializers.Serializer):
         return value
 
 
-class GSTCalculationRequestSerializer(serializers.Serializer):
+class GSTCalculationRequestSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for GST calculation request."""
 
     amount = serializers.DecimalField(max_digits=15, decimal_places=4)
@@ -150,14 +150,14 @@ class GSTCalculationRequestSerializer(serializers.Serializer):
     rate = serializers.DecimalField(max_digits=5, decimal_places=4, required=False, allow_null=True)
     is_bcrs_deposit = serializers.BooleanField(default=False)
 
-    def validate(self, data):
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         """Validate that either a tax code or an explicit rate is provided."""
         if not data.get("tax_code") and not data.get("tax_code_id") and data.get("rate") is None:
             raise serializers.ValidationError("Either tax_code or rate must be provided.")
         return data
 
 
-class LineGSTCalculationSerializer(serializers.Serializer):
+class LineGSTCalculationSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for line item GST calculation."""
 
     id = serializers.CharField(required=False)
@@ -171,7 +171,7 @@ class LineGSTCalculationSerializer(serializers.Serializer):
     tax_code_id = serializers.UUIDField(required=False)
 
 
-class DocumentGSTCalculationSerializer(serializers.Serializer):
+class DocumentGSTCalculationSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for document GST calculation."""
 
     lines = LineGSTCalculationSerializer(many=True)
@@ -188,7 +188,7 @@ class DocumentGSTCalculationSerializer(serializers.Serializer):
     issue_date = serializers.DateField(required=False)
 
 
-class GSTReturnListSerializer(serializers.ModelSerializer):
+class GSTReturnListSerializer(serializers.ModelSerializer[GSTReturn]):
     """Lightweight serializer for GST return list views."""
 
     days_until_due = serializers.SerializerMethodField()
@@ -241,7 +241,7 @@ class GSTReturnListSerializer(serializers.ModelSerializer):
         return str((obj.box8_net_gst or Decimal("0.00")).quantize(Decimal("0.01")))
 
 
-class GSTReturnDetailSerializer(serializers.ModelSerializer):
+class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
     """Detailed serializer for GST return views."""
 
     boxes = serializers.SerializerMethodField()
@@ -360,7 +360,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             return False
         return obj.filing_due_date < timezone.localdate()
 
-    def get_boxes(self, obj: GSTReturn) -> dict:
+    def get_boxes(self, obj: GSTReturn) -> dict[str, Any]:
         """Get F5 box values (IRAS convention; see return_service).
 
         P111/D: the boxes block carries the IGDS applicability —
@@ -433,7 +433,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
         )
         return amounts
 
-    def get_filing(self, obj: GSTReturn) -> dict:
+    def get_filing(self, obj: GSTReturn) -> dict[str, Any]:
         """Get filing information."""
         return {
             "filed_at": obj.filed_at.isoformat() if obj.filed_at else None,
@@ -441,7 +441,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "iras_confirmation": obj.iras_confirmation or None,
         }
 
-    def get_payment(self, obj: GSTReturn) -> dict:
+    def get_payment(self, obj: GSTReturn) -> dict[str, Any]:
         """P149/Leg A: the settlement evidence on the FILED record —
         quiet (None fields) while unpaid; one-shot once recorded."""
         return {
@@ -569,7 +569,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
                 )
         return warnings
 
-    def get_apportionment(self, obj: GSTReturn) -> dict:
+    def get_apportionment(self, obj: GSTReturn) -> dict[str, Any]:
         """P109/D + P156/M-09: the stored workings of the COMPLETED
         standard method (IRAS e-Tax Guide "GST: Partial Exemption and
         Input Tax Recovery", 9th ed.) — the residual input-tax pool,
@@ -663,7 +663,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "legacy_fallback_rows": obj.legacy_fallback_rows,
         }
 
-    def get_error_disclosure(self, obj: GSTReturn) -> dict | None:
+    def get_error_disclosure(self, obj: GSTReturn) -> dict[str, Any] | None:
         """P111/B: the F7 error-disclosure block (IRAS "Correcting Errors
         Made in GST Return (Filing GST F7)", fetched live) — the
         administrative-concession thresholds the operator tests their
@@ -698,7 +698,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
             "never_blocks_filing": True,
         }
 
-    def get_final_return_disclosure(self, obj: GSTReturn) -> dict | None:
+    def get_final_return_disclosure(self, obj: GSTReturn) -> dict[str, Any] | None:
         """P111/C: the F8 final-return disclosure block (IRAS
         "Cancelling GST Registration", fetched live) — the assets-on-hand
         rule and the 30-day application window. DISCLOSURE ONLY: the
@@ -726,7 +726,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer):
         }
 
 
-class GSTReturnCreateSerializer(serializers.Serializer):
+class GSTReturnCreateSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for creating GST return periods."""
 
     filing_frequency = serializers.ChoiceField(choices=["MONTHLY", "QUARTERLY"])
@@ -734,7 +734,7 @@ class GSTReturnCreateSerializer(serializers.Serializer):
     periods = serializers.IntegerField(min_value=1, max_value=24, default=12)
 
 
-class GSTReturnFileSerializer(serializers.Serializer):
+class GSTReturnFileSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for filing a GST return."""
 
     filing_reference = serializers.CharField(max_length=50, required=False, allow_blank=True)
@@ -745,7 +745,7 @@ class GSTReturnFileSerializer(serializers.Serializer):
     override_reason = serializers.CharField(max_length=500, required=False, allow_blank=True)
 
 
-class GSTReturnAmendSerializer(serializers.Serializer):
+class GSTReturnAmendSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for amending a GST return."""
 
     reason = serializers.CharField(max_length=500)
@@ -771,7 +771,7 @@ class GSTIncidentalExemptDeclarationSerializer(
     reason = serializers.CharField(min_length=10, max_length=500)
 
 
-class GSTReturnPaymentSerializer(serializers.Serializer):
+class GSTReturnPaymentSerializer(serializers.Serializer[dict[str, Any]]):
     """P149/Leg A: the payment-evidence payload — restored at the P148
     shape with REAL semantics behind it (the columns ship in v1.2.38).
 
@@ -787,7 +787,7 @@ class GSTReturnPaymentSerializer(serializers.Serializer):
 
 
 
-class GSTReturnRequestF7Serializer(serializers.Serializer):
+class GSTReturnRequestF7Serializer(serializers.Serializer[dict[str, Any]]):
     """P153: the F7 request's payload — the amendment reason (the
     evidence trail, >= 1 char per the service's validation)."""
 

@@ -1,0 +1,23 @@
+A new cycle — the pull brought `docs/session_337.md`, the owner's saved copy of my P163 record. This cycle is **P164**, the P163 plan's forward register row 1: the serializers typing slice. No new owner file this pull; the poster ask resolves to the P163-alignment check (the poster was fully verified last cycle at the P162/P163 truth). The environment survived intact (PG, Redis, both servers, census 39/129).
+
+The baseline matrix reproduced exactly: pytest 2931 first-run clean, vitest 1075/1075, mobile-nav 17/17 (verdict #128: NO TailwindCSS v4 bug), ruff 0 both gates, tsc 0.
+
+**The scoping found the honest shape fast.** The four files' 22 normalized classes (85 raw) are dominated by one mechanical family: the generic-Serializer parameters (25 `Serializer` + 19 `ModelSerializer` = 44 raw). The convention was verified LIVE at planning time before any code moved: `djangorestframework-stubs` 3.16.8 sees `Serializer[_IN]` / `ModelSerializer[_MT]` — a single instance-type parameter — and the codebase already carries the parameterized heads (core/serializers/auth.py's `Serializer[dict[str, Any]]` classes, organisation.py's `ModelSerializer[UserOrganisation]`). The plan was saved, then executed.
+
+**The mechanical pass, done right:** a saved AST script (`scripts/serializer_typeargs_p164.py`) parameterized all 44 class heads exactly — position-aware, the `Meta.model` inference for the ModelSerializers, `dict[str, Any]` for the plain Serializers. The P162 lesson held: AST, never regex. Six + fourteen + ten heads across journal/gst/organisation after invoicing's fourteen; syntax-checked after every pass.
+
+**The per-site tails:** `_masked_or_true` typed at ITS def — one signature that kills the 5-site no-untyped-call chain and the no-any-return family in a single move (the P102/M-03 PII read rule: masked unless `pii_visible`). The DRF `validate(self, attrs/data)` contracts. The **honest money defaults** — journal's `DecimalField(default=0)` became `default=Decimal("0")`; the int was the lie, the money contract is Decimal. The tax-point getter's honest `date | None` (the model's date fields, never str). `get_source_document`'s honest `dict | None` (the None path was real — the invoice may not exist). `ensure_uen_available` + BOTH `validate_base_currency` sites (the count-2 catch: the create and update paths each carry one) + the PATCH merge's typed effective-dict.
+
+**The live find — the instance-param trap.** The mechanical pass gave `OrganisationSettingsSerializer` `Serializer[dict[str, Any]]` — the plain-Serializer default. That made mypy type `self.instance` as `dict[str, Any] | None`, and the instance-merged GST-consistency reads (`instance.gst_registered`, etc.) all failed attr-defined. The runtime truth: the view calls `OrganisationSettingsSerializer(org, data=request.data)` — an Organisation INSTANCE. `_IN` is the instance type DRF wraps, not the attrs shape. The honest parameter is `Serializer[Organisation]`, and the reads resolved cleanly. This is the lesson the sprint records: the mechanical family still needs the per-site check on what the generic parameter MEANS.
+
+**The widened-probe lesson:** a `apps common` probe read 1260 raw errors — the ratchet's basis is `apps/` ONLY. Noted in the CHANGELOG so the next sprint doesn't mistake it for a regression.
+
+**The shrink, both bases:** the ratchet's raw 440 → **353** (re-pinned via the script's own `--update-baseline`, verified `RATCHET OK — 353/353`) and the §8a-quater normalized 327 → **304**. Both reproduce exactly; the skill §8 line carries both with the P164 note.
+
+**The family suites, each green before the full run:** invoicing+contact 566/566 · journal+gst+organisation 583/583.
+
+**The verification matrix:** backend **2931 unchanged** · vitest 1075/1075 · tsc/eslint 0 · ruff 0 both gates · rls_smoke 13/13 (app role) · translate PASS · env sweep zero drift · mobile-nav 17/17 (verdict #129: NO TailwindCSS v4 bug) · the corpus + census + Docker gates 38/38 (the manifest + badge 4092 UNCHANGED — the typing slice adds zero tests by design). The API surface is UNCHANGED — the guide stays 3.92.0.
+
+**The docs batch:** the CHANGELOG 3.97.0 entry, the DEPLOYMENT §16 P164 row (NO schema change — v1.2.44 holds), the sandbox skill §8 mypy line (both bases + the lessons), the worklog entry, this log. The screenshots (the session_337 set), the final commit, and the SSH-wrapper push close the sprint.
+
+The forward register's next rows: **core/views/auth.py 14** (its own sprint — the MFA surface's blast radius), the core/views tail (pdpa 5 · organisations 4), the test-file remainder, and the standing product decisions (the OVR catalogue; the myTax ADR).

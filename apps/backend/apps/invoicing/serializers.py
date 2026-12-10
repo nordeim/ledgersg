@@ -12,7 +12,9 @@ containing '*' (the masked-echo guard — the H-04b doctrine, now
 enforced for contacts too).
 """
 
+from datetime import date
 from decimal import Decimal
+from typing import Any
 
 from rest_framework import serializers
 
@@ -20,7 +22,12 @@ from apps.core.models import Contact, InvoiceDocument, InvoiceLine
 from common.masking import contains_mask_characters, mask_email, mask_phone
 
 
-def _masked_or_true(value, context):
+def _masked_or_true(value: str | None, context: dict[str, Any]) -> str | None:
+    """The P102/M-03 read rule, typed (P164): the Contact PII fields are
+    blank=True CharFields (str on the model, never None from the DB),
+    but a hand-built serializer context can pass None — the Optional
+    seam is the honest shape both ways."""
+
     """The P102/M-03 read rule: masked unless the requesting member's
     role carries can_view_contact_pii (the view passes pii_visible)."""
     if not context.get("pii_visible", True):
@@ -28,7 +35,7 @@ def _masked_or_true(value, context):
     return value
 
 
-class ContactListSerializer(serializers.ModelSerializer):
+class ContactListSerializer(serializers.ModelSerializer[Contact]):
     """Lightweight serializer for contact list views.
 
     P102/M-03: email/phone are method fields — masked when the
@@ -69,7 +76,7 @@ class ContactListSerializer(serializers.ModelSerializer):
         read_only_fields = ["id"]
 
 
-class ContactDetailSerializer(serializers.ModelSerializer):
+class ContactDetailSerializer(serializers.ModelSerializer[Contact]):
     """Detailed serializer for contact views.
 
     P102/M-03: email/phone/fax are method fields — masked when the
@@ -132,7 +139,7 @@ class ContactDetailSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
-class ContactCreateSerializer(serializers.Serializer):
+class ContactCreateSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for creating a new contact."""
 
     name = serializers.CharField(max_length=255)
@@ -150,7 +157,7 @@ class ContactCreateSerializer(serializers.Serializer):
     is_supplier = serializers.BooleanField(default=False)
     payment_terms_days = serializers.IntegerField(default=30)
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         """P102/M-03 (the H-04b doctrine): a masked read echoed back
         through the write path must never persist the mask characters
         into the stored identifier."""
@@ -167,7 +174,7 @@ class ContactCreateSerializer(serializers.Serializer):
         return attrs
 
 
-class ContactUpdateSerializer(serializers.Serializer):
+class ContactUpdateSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for updating a contact."""
 
     name = serializers.CharField(max_length=255, required=False)
@@ -193,7 +200,7 @@ class ContactUpdateSerializer(serializers.Serializer):
     # do-not-contact switch).
     do_not_contact = serializers.BooleanField(required=False)
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         """P102/M-03 (the H-04b doctrine): a masked read echoed back
         through the write path must never persist the mask characters
         into the stored identifier."""
@@ -210,7 +217,7 @@ class ContactUpdateSerializer(serializers.Serializer):
         return attrs
 
 
-class InvoiceLineSerializer(serializers.ModelSerializer):
+class InvoiceLineSerializer(serializers.ModelSerializer[InvoiceLine]):
     """Serializer for invoice line items."""
 
     account_code = serializers.CharField(source="account.code", read_only=True)
@@ -241,7 +248,7 @@ class InvoiceLineSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "line_amount", "gst_amount", "total_amount"]
 
 
-class InvoiceLineCreateSerializer(serializers.Serializer):
+class InvoiceLineCreateSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for creating a new invoice line.
 
     P14/M-4: bounded quantities/prices (the pre-P14 schema accepted
@@ -280,7 +287,7 @@ class InvoiceLineCreateSerializer(serializers.Serializer):
     # overflows the column at INSERT (unhandled DataError 500).
     _MAX_LINE_TOTAL = Decimal("99999999999999.9999")
 
-    def validate(self, data):
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         quantity = data.get("quantity", Decimal("1"))
         unit_price = data.get("unit_price", Decimal("0"))
         if quantity * unit_price > self._MAX_LINE_TOTAL:
@@ -296,7 +303,7 @@ class InvoiceLineCreateSerializer(serializers.Serializer):
         return data
 
 
-class InvoiceDocumentListSerializer(serializers.ModelSerializer):
+class InvoiceDocumentListSerializer(serializers.ModelSerializer[InvoiceDocument]):
     """Lightweight serializer for document list views."""
 
     contact_name = serializers.CharField(source="contact.name", read_only=True)
@@ -335,7 +342,7 @@ class InvoiceDocumentListSerializer(serializers.ModelSerializer):
         return obj.get_status_display()
 
 
-class RelatedDocumentSerializer(serializers.ModelSerializer):
+class RelatedDocumentSerializer(serializers.ModelSerializer[InvoiceDocument]):
     """The original-document reference a document carries (P40/BE-P40-H2).
 
     The lightweight nested shape mirrors the PDF's own context contract
@@ -351,7 +358,7 @@ class RelatedDocumentSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class InvoiceDocumentDetailSerializer(serializers.ModelSerializer):
+class InvoiceDocumentDetailSerializer(serializers.ModelSerializer[InvoiceDocument]):
     """Detailed serializer for document views."""
 
     contact = ContactListSerializer(read_only=True)
@@ -425,7 +432,7 @@ class InvoiceDocumentDetailSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
-    def get_status_history(self, obj: InvoiceDocument) -> list:
+    def get_status_history(self, obj: InvoiceDocument) -> list[dict[str, Any]]:
         """Synthesize the status history from the model's timestamps
         (P9/C-5 — the field previously returned [] behind a TODO).
 
@@ -446,7 +453,7 @@ class InvoiceDocumentDetailSerializer(serializers.ModelSerializer):
         invoicing.document.amount_due (total_amount - amount_paid)."""
         return str(obj.total_incl - obj.amount_paid)
 
-    def get_tax_point_date(self, obj: InvoiceDocument) -> str | None:
+    def get_tax_point_date(self, obj: InvoiceDocument) -> date | None:
         """P108: the statutory tax point (IRAS earlier-of rule), with the
         issue_date fallback — NULL tax points (pre-P108 rows, drafts)
         read the document basis."""
@@ -478,7 +485,7 @@ class InvoiceDocumentDetailSerializer(serializers.ModelSerializer):
         return warnings
 
 
-class InvoiceDocumentCreateSerializer(serializers.Serializer):
+class InvoiceDocumentCreateSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for creating a new document."""
 
     document_type = serializers.ChoiceField(choices=InvoiceDocument.DOCUMENT_TYPES)
@@ -501,7 +508,7 @@ class InvoiceDocumentCreateSerializer(serializers.Serializer):
     related_document_id = serializers.UUIDField(required=False, allow_null=True)
 
 
-class InvoiceDocumentUpdateSerializer(serializers.Serializer):
+class InvoiceDocumentUpdateSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for updating a document draft."""
 
     due_date = serializers.DateField(required=False)
@@ -509,7 +516,7 @@ class InvoiceDocumentUpdateSerializer(serializers.Serializer):
     notes = serializers.CharField(required=False, allow_blank=True)
 
 
-class StatusTransitionSerializer(serializers.Serializer):
+class StatusTransitionSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for status transition request.
 
     P7/F-2: `status` is a ChoiceField over the real doc_status vocabulary —
@@ -521,7 +528,7 @@ class StatusTransitionSerializer(serializers.Serializer):
     reason = serializers.CharField(required=False, allow_blank=True)
 
 
-class QuoteConversionSerializer(serializers.Serializer):
+class QuoteConversionSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for quote to invoice conversion."""
 
     quote_id = serializers.UUIDField()
@@ -532,13 +539,13 @@ class RecipientListField(serializers.ListField):
     one-element list — P7/F-6: the email task requires a list; a string
     crashed it silently)."""
 
-    def to_internal_value(self, data):
+    def to_internal_value(self, data: Any) -> Any:
         if isinstance(data, str):
             data = [data]
         return super().to_internal_value(data)
 
 
-class InvoiceSendSerializer(serializers.Serializer):
+class InvoiceSendSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for the send-invoice-email payload (P7/F-6).
 
     Recipients are email-validated and NORMALIZED: a single string is
@@ -555,7 +562,7 @@ class InvoiceSendSerializer(serializers.Serializer):
     # notes already travel in the attached PDF). A field that promises
     # behavior must deliver it or disappear.
 
-    def validate(self, data):
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         # `to` may be omitted entirely — the service falls back to the
         # contact's email — but an explicitly EMPTY list must not silently
         # drop every recipient.

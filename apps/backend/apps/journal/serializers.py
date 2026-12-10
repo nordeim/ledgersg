@@ -5,13 +5,14 @@ Serializers for JournalEntry and JournalLine models.
 """
 
 from decimal import Decimal
+from typing import Any
 
 from rest_framework import serializers
 
 from apps.core.models import JournalEntry, JournalLine
 
 
-class JournalLineSerializer(serializers.ModelSerializer):
+class JournalLineSerializer(serializers.ModelSerializer[JournalLine]):
     """Serializer for journal lines."""
 
     account_code = serializers.CharField(source="account.code", read_only=True)
@@ -30,15 +31,15 @@ class JournalLineSerializer(serializers.ModelSerializer):
         ]
 
 
-class JournalLineCreateSerializer(serializers.Serializer):
+class JournalLineCreateSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for creating journal lines."""
 
     account_id = serializers.UUIDField()
     description = serializers.CharField(max_length=500, required=False, allow_blank=True)
-    debit = serializers.DecimalField(max_digits=15, decimal_places=4, default=0)
-    credit = serializers.DecimalField(max_digits=15, decimal_places=4, default=0)
+    debit = serializers.DecimalField(max_digits=15, decimal_places=4, default=Decimal("0"))
+    credit = serializers.DecimalField(max_digits=15, decimal_places=4, default=Decimal("0"))
 
-    def validate(self, data):
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         """Validate that line has either debit or credit."""
         debit = Decimal(str(data.get("debit", 0)))
         credit = Decimal(str(data.get("credit", 0)))
@@ -52,7 +53,7 @@ class JournalLineCreateSerializer(serializers.Serializer):
         return data
 
 
-class JournalEntryListSerializer(serializers.ModelSerializer):
+class JournalEntryListSerializer(serializers.ModelSerializer[JournalEntry]):
     """Lightweight serializer for journal entry list views."""
 
     total_debits = serializers.SerializerMethodField()
@@ -88,7 +89,7 @@ class JournalEntryListSerializer(serializers.ModelSerializer):
         return obj.lines.count()
 
 
-class JournalEntryDetailSerializer(serializers.ModelSerializer):
+class JournalEntryDetailSerializer(serializers.ModelSerializer[JournalEntry]):
     """Detailed serializer for journal entry views."""
 
     lines = JournalLineSerializer(many=True, read_only=True)
@@ -118,7 +119,7 @@ class JournalEntryDetailSerializer(serializers.ModelSerializer):
             "posted_at",
         ]
 
-    def get_totals(self, obj: JournalEntry) -> dict:
+    def get_totals(self, obj: JournalEntry) -> dict[str, Any]:
         """Get entry totals."""
         lines = obj.lines.all()
         total_debits = sum(line.debit for line in lines)
@@ -134,7 +135,7 @@ class JournalEntryDetailSerializer(serializers.ModelSerializer):
             "balanced": total_debits == total_credits,
         }
 
-    def get_source_document(self, obj: JournalEntry) -> dict:
+    def get_source_document(self, obj: JournalEntry) -> dict[str, Any] | None:
         """Get source document info if exists."""
         if obj.source_id:
             from apps.core.models import InvoiceDocument
@@ -151,7 +152,7 @@ class JournalEntryDetailSerializer(serializers.ModelSerializer):
         return None
 
 
-class JournalEntryCreateSerializer(serializers.Serializer):
+class JournalEntryCreateSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for creating journal entries."""
 
     entry_date = serializers.DateField()
@@ -176,7 +177,7 @@ class JournalEntryCreateSerializer(serializers.Serializer):
     fiscal_period_id = serializers.UUIDField(required=False, allow_null=True)
     source_id = serializers.UUIDField(required=False, allow_null=True)
 
-    def validate(self, data):
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         """Validate that debits equal credits."""
         lines = data.get("lines", [])
 
@@ -201,7 +202,7 @@ class JournalEntryCreateSerializer(serializers.Serializer):
         return data
 
 
-class ReversalCreateSerializer(serializers.Serializer):
+class ReversalCreateSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for creating reversal entries."""
 
     reversal_date = serializers.DateField()

@@ -3467,6 +3467,8 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
 
 ## 16. Revision history (appendix — moved to the end by P64/DOC-M1)
 
+**P164 (2026-12-15) — the serializers typing slice:** NO schema change — **v1.2.44 HOLDS** (the census UNCHANGED at 39/129/34; a v1.2.44 host needs nothing). Four serializer files fully typed (invoicing/journal/gst/organisation — 44 parameterized class heads + the per-site defs) — the mypy ratchet re-pinned raw 440 -> 353, the §8a-quater normalized 327 -> 304. Backend 2931 · web 1075 · e2e 86 all unchanged.
+
 **P163 (2026-12-14) — the services-layer typing slice:** NO schema change — **v1.2.44 HOLDS** (the census UNCHANGED at 39/129/34; a v1.2.44 host needs nothing). Six services files fully typed (document/transmission/payment/calculation/return/dashboard) + the peppol XML family + tenant_context — the mypy ratchet re-pinned raw 534 -> 440, the §8a-quater normalized 412 -> 327. The new canonical poster `docs/ledgersg_poster.html` aligned to the P162 truth + the 375px overflow fixed. Backend 2931 · web 1075 · e2e 86 all unchanged (an annotation is not a behavior change).
 
 **P162 (2026-12-14) — the typing shrink sprint:** NO schema change — **v1.2.44 HOLDS** (the census UNCHANGED at 39/129/34; a v1.2.44 host needs nothing). The five views files (banking/gst/coa/journal/reporting) fully typed — 69 normalized classes -> 0 — + core/permissions typed, via the AST annotation pass (64 `request: Request` defs), the UUID coercions at the service-call boundary, the parsed-name shape for every re-binding, and the honest actor-id helper. The mypy ratchet re-pinned: raw 823 -> 534, the §8a-quater normalized 486 -> 412. Backend 2931 · web 1075 · e2e 86 all unchanged (an annotation is not a behavior change).
