@@ -12,6 +12,7 @@ import { useAuditLog, type AuditEventRow } from "@/hooks/use-audit-log";
 // typed 403 refusal renders the prompt; the verified retry re-fires
 // the same download.
 import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
+import { EnrolmentRequiredPanel } from "@/app/(dashboard)/_components/enrolment-required-panel";
 
 /**
  * P105/B — the Settings "Audit trail" card: the first web reader of
@@ -39,6 +40,9 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
   // audit's named sensitive surfaces; the typed 403 refusal renders
   // the prompt, the verified retry re-fires the same download.
   const [exportStepUp, setExportStepUp] = useState(false);
+  // P177 (the five-surface batch): the enrolment-flavour refusal's
+  // persistent surface — the login-page P157 copy class.
+  const [enrolmentRequired, setEnrolmentRequired] = useState(false);
   // P139/H-02: the refusal's own factor disclosure (details.factor)
   const [exportStepUpFactor, setExportStepUpFactor] = useState<
     "totp" | "webauthn"
@@ -67,6 +71,7 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
     setExporting(true);
     setExportStepUp(false);
     setExportError(false);
+    setEnrolmentRequired(false);
     const query = new URLSearchParams();
     if (action) query.set("action", action);
     if (entityTable) query.set("entity_table", entityTable);
@@ -89,6 +94,14 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
         setExportStepUpFactor(
           error.details?.factor === "webauthn" ? "webauthn" : "totp"
         );
+      } else if (
+        error instanceof ApiError &&
+        error.code === "mfa_enrolment_required"
+      ) {
+        // P177 (the five-surface batch): the enrolment flavour — the
+        // panel IS the disclosure (no code prompt: the member has no
+        // factor yet).
+        setEnrolmentRequired(true);
       } else {
         // P176 (Leg E, F-5): the honest surface — the export failed,
         // the operator knows (a silent swallow is the exact defect the
@@ -151,6 +164,15 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
             scope="exports"
             onVerified={() => void handleExport()}
             onCancel={() => setExportStepUp(false)}
+          />
+        )}
+        {/* P177 (the five-surface batch): the enrolment-flavour
+            refusal's persistent surface (the login-page P157 copy
+            class — the enrolment-window story + the manager-rescue
+            remedy). */}
+        {enrolmentRequired && (
+          <EnrolmentRequiredPanel
+            onClose={() => setEnrolmentRequired(false)}
           />
         )}
         {/* P176 (Leg E, F-5): the export's generic failure surface —

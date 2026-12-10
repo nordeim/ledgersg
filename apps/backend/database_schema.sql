@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.45                                                      ║
+-- ║   Version:    1.2.46                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -7307,7 +7307,13 @@ COMMENT ON COLUMN gst."return".reg35_test_satisfied
 -- ─────────────────────────────────────────────────────────────────────────────
 
 CREATE OR REPLACE FUNCTION core.list_organisation_ids(
-    p_active_only BOOLEAN DEFAULT TRUE,
+    -- P177 (the F-4 footgun rung): the default is the all-orgs statutory
+    -- semantics — the SAFE failure direction. A forgotten argument
+    -- over-includes (an extra reminder to a deactivated org), never
+    -- under-includes (a statutory alert silently not firing — the exact
+    -- death the P174 cycle found). Active-only is the explicit opt-in
+    -- (the turnover monitor passes TRUE, TRUE).
+    p_active_only BOOLEAN DEFAULT FALSE,
     p_unregistered_only BOOLEAN DEFAULT FALSE
 )
 RETURNS SETOF UUID
@@ -7323,7 +7329,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION core.list_organisation_ids IS
-    'P174: the beat-sweep org lister — SECURITY DEFINER (the purge precedent) because the org-iterating sweeps run on workers with NULL GUCs, where the RLS SELECT policy admits zero org rows. Only ids cross the boundary; the task bodies open their own tenant_context per org. p_unregistered_only is the turnover monitor''s own filter (the caller cannot apply it — it cannot see orgs). P175: the peppol sweeps pass FALSE (the pre-P174 all-orgs semantics restored — the active-only default was an accidental narrowing; a deactivation is an operational state, not a data freeze); only the turnover sweep uses the active-only filter.';
+    'P174: the beat-sweep org lister — SECURITY DEFINER (the purge precedent) because the org-iterating sweeps run on workers with NULL GUCs, where the RLS SELECT policy admits zero org rows. Only ids cross the boundary; the task bodies open their own tenant_context per org. p_unregistered_only is the turnover monitor''s own filter (the caller cannot apply it — it cannot see orgs). P175: the peppol sweeps pass FALSE (the pre-P174 all-orgs semantics restored — the active-only default was an accidental narrowing; a deactivation is an operational state, not a data freeze); only the turnover sweep uses the active-only filter. P177 (the F-4 footgun rung, schema v1.2.46 FUNCTION-ONLY): p_active_only defaults FALSE — the all-orgs statutory semantics is the default, the safe failure direction (a forgotten argument over-includes a deactivated org''s sweep, never the silently-dead statutory alert the P174 cycle found); active-only is the explicit opt-in. The P174→P176 cycle is itself the proof the TRUE default was a trap: three consecutive sprints had to remember to route around it.';
 
 GRANT EXECUTE ON FUNCTION core.list_organisation_ids(BOOLEAN, BOOLEAN) TO ledgersg_app;
 
@@ -7368,6 +7374,28 @@ GRANT EXECUTE ON FUNCTION core.list_overdue_breach_org_ids() TO ledgersg_app;
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.46 (2026-12-11) — the P177 lister-default footgun rung
+-- (FUNCTION-ONLY, the census UNCHANGED at 39/129/34): the F-4
+-- forward item, four cycles of proof in the repo's own history —
+-- core.list_organisation_ids' p_active_only BOOLEAN DEFAULT TRUE was
+-- a trap every new sweep caller had to remember to route around
+-- (P174 introduced it; P175 discovered the default had silently
+-- narrowed three statutory sweeps and restored the explicit FALSE at
+-- the call sites; P176's reminder service had to remember FALSE all
+-- over again). The rung flips the default to FALSE: the all-orgs
+-- statutory semantics (a deactivation is an operational state, not a
+-- data freeze) is the default and the SAFE failure direction — a
+-- forgotten argument over-includes (an extra sweep on a deactivated
+-- org), never under-includes (a statutory alert silently not firing,
+-- the exact death the P174 cycle found). Active-only becomes the
+-- explicit opt-in; every call site in the tree already passes its
+-- argument explicitly (the peppol trio FALSE, the turnover monitor
+-- TRUE+TRUE, the reminder FALSE — behaviour-identical under the
+-- flip). The live application: a v1.2.45 host re-runs the CREATE OR
+-- REPLACE (idempotent, the §13 ladder; apply as the schema-loading
+-- SUPERUSER — the §13 role rule). The gates:
+-- tests/security/test_lister_default_rung_p177.py.
 
 -- v1.2.45 (2026-12-10) — the P174 beat-sweep RLS-discovery rung
 -- (FUNCTION-ONLY, the census UNCHANGED at 39/129/34): the audit

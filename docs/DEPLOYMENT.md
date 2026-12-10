@@ -1092,7 +1092,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-11 P176): 2991 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
+# expected (post-2026-12-11 P177): 3000 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -3409,6 +3409,22 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              DENOMINATOR; the longer-period adjustment proposal
 #              (GET /gst/returns/{id}/lpa-proposal/) recomputes the
 #              tax year per paras 8.9-8.10.
+#   v1.2.45  → apply v1.2.46 (P177 — the lister-default footgun rung
+#              [the F-4 forward item, four cycles of proof;
+#              FUNCTION-ONLY, the census UNCHANGED at 39 objects /
+#              129 policies / 34 covered tables]): re-run the schema
+#              file's core.list_organisation_ids CREATE OR REPLACE
+#              block (idempotent) — p_active_only now defaults FALSE:
+#              the all-orgs statutory semantics is the default (the
+#              SAFE failure direction: a forgotten argument
+#              over-includes a deactivated org's sweep, never the
+#              silently-dead statutory alert the P174 cycle found);
+#              active-only becomes the explicit opt-in (the turnover
+#              monitor already passes TRUE, TRUE; every call site in
+#              the tree passes its argument explicitly — the flip
+#              changes no call site's behaviour). Apply as the
+#              schema-loading SUPERUSER (the §13 role rule — the
+#              P175 doctrine).
 #   v1.2.44  → apply v1.2.45 (P174 — the beat-sweep RLS-discovery rung
 #              [the audit re-validation's live find; FUNCTION-ONLY, the
 #              census UNCHANGED at 39 objects / 129 policies / 34
@@ -3536,6 +3552,8 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
 
 
 ## 16. Revision history (appendix — moved to the end by P64/DOC-M1)
+
+**P177 (2026-12-11) — the reminder-recipient RLS repair + the enrolment-prompt five-surface batch + the lister-default footgun rung:** schema rung **v1.2.46 FUNCTION-ONLY** (the census UNCHANGED at 39/129/34; a v1.2.45 host re-runs the `core.list_organisation_ids` CREATE OR REPLACE — §13, idempotent, as the schema-loading SUPERUSER). The cycle's audit-revalidation live find (the FIFTH consecutive, HIGH — confirmed by execution, the P176 blast radius): the P176 filing-due reminder flow's recipient query ran OUTSIDE the per-org `tenant_context` window — `set_config(..., true)` is transaction-scoped, the GUC reverts on commit, and the `core.user_organisation` SELECT policy admits ZERO rows under the NULL-GUC app-role worker: under the contained stack's `DB_USER=ledgersg_app` every org answered "no filing-capable member" and the sweep sent NOTHING (the I-04 flow dead-on-arrival in the containerized deployment; dev/pytest never see it — the superuser bypasses RLS, the P174 blind spot). The fix: both RLS-bound reads ride the SAME tenant window (the breach-clock sweep's own shape; the recipient read stays lazy); the template's dead `user_name` becomes the honest `Hello,` (4 RED rows: the two-connection blindness+seam pair, the source-order gate, the greeting). The registered forward item #5 executed whole: the `mfa_enrolment_required` typed refusal gets its persistent `EnrolmentRequiredPanel` on the five step-up surfaces (receive/make payment, file/pay return, the audit-log export, the members role-change — the login-page P157 copy class, no code input for a member with no factor), and the five hooks' toast skips gain the enrolment code (the panel IS the feedback; 11 vitest rows). The registered forward item #1 (F-4) closed by the rung: `list_organisation_ids`' `p_active_only` DEFAULT flips TRUE → FALSE — the all-orgs statutory semantics is the default and the SAFE failure direction (a forgotten argument over-includes a deactivated org's sweep, never a silently-dead statutory alert); every call site passes its argument explicitly (behaviour-identical, the inertness pin; the turnover monitor keeps `TRUE, TRUE`); the version-pin family re-pinned in-step (79 tokens); the P174 live-DB pair re-pinned to the new bare-call contract (5 RED rows). NO API surface change (the guide stays 3.94.0 with the P177 addendum). Expected suites: **3000 backend (+9)** · 1118 web unit (+11) · 86 e2e — badge 4204.
 
 **P176 (2026-12-11) — the filing-due reminder flow + the beat-row auto-seed + the 409-acknowledge retry completion + the filing-reference statutory pair:** NO schema rung — **v1.2.45 HOLDS** (the census UNCHANGED at 39/129/34; the reminder flow is a Celery task + an email template + a seeder row + compose command lines, never DDL; the live dev DB seeded to the nine rows). Audit 2's I-04 CLOSED: the filing-due reminder flow — `apps/gst/services/filing_reminder_service.py` + the `apps.gst.tasks.send_filing_due_reminders` task + the daily `gst-filing-reminder-sweep` beat row + the plain-text template; discovery rides `core.list_organisation_ids(FALSE)` (the all-orgs semantics — a deactivated org's statutory duty survives), the population is the unfiled statuses whose `days_until_due` hits a MILESTONE day (D-14/D-3/first-overdue — the STATELESS dedup, no stored stamp; a beat outage spanning a milestone day misses that day's email, disclosed), the recipients are the `role__can_file_gst` members (12 RED rows). NEW-7 CLOSED: the compose api/beat entrypoint hooks run the idempotent seeder before serving — a fresh volume's DatabaseScheduler otherwise schedules NOTHING (the initdb chain provisions the tables, never the rows); `check_docker_health.py` gains the beat-row probe (≥ 9 enabled rows; 6 static-gate rows + the self-test). The cycle's audit-revalidation live find (the P175 blast radius, Medium): the banking 409-acknowledge retry's bare catch + the P175 toast skip left the confirm dialog disappearing with ZERO feedback on a mid-flow typed 403 — the exact silent-dead-end class P175 claimed to have eliminated; both forms gain the typed-403 acknowledge re-arm, the typed-409 verified-retry surface, and the inline Alert's typed-code gate (8 vitest rows). Audit 1's H-03 residuals CLOSED: `filing_reference` is REQUIRED at the API boundary (a 400 naming the field — the myTax acknowledgement is the statutory evidence the P151 declaration promised; the service seam keeps `str | None` for programmatic callers), the dialog's label drops "(optional)" and gates a blank reference client-side, and the FILED receipt renders an "unconfirmed" chip when `iras_confirmation` is empty (4 backend + 5 vitest rows; the e2e specs already send references). The audit-log export's generic-error surface (F-5, +2 vitest rows). The API surface: a REAL contract change (the guide moves 3.93.0 → 3.94.0). Expected suites: **2991 backend (+22)** · 1107 web unit (+15) · 86 e2e — badge 4184.
 

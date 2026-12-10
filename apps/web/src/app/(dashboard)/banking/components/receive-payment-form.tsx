@@ -21,6 +21,7 @@ import { FiledPeriodConfirm } from "./filed-period-confirm";
 // typed 403 mfa_step_up_required branch renders the prompt; the
 // verified retry re-fires the same mutation.
 import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
+import { EnrolmentRequiredPanel } from "@/app/(dashboard)/_components/enrolment-required-panel";
 import { useBankAccounts } from "@/hooks/use-banking";
 import { ContactPicker } from "@/components/contact-picker";
 import { AllocationSection } from "./allocation-section";
@@ -88,6 +89,11 @@ export function ReceivePaymentForm({
   // P139/H-02: the refusal's own factor disclosure (details.factor —
   // the prompt branches on it: the code input vs the passkey ceremony)
   const [stepUpFactor, setStepUpFactor] = useState<"totp" | "webauthn">("totp");
+  // P177 (the five-surface batch): the enrolment-flavour refusal's
+  // persistent surface — an MFA-policy-gated org whose actor has NO
+  // device gets the enrolment panel (the login-page P157 copy class),
+  // never a vanishing toast as the only feedback.
+  const [enrolmentRequired, setEnrolmentRequired] = useState(false);
 
   const handleChange = (field: keyof PaymentReceiveInput, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -143,6 +149,7 @@ export function ReceivePaymentForm({
     setIsSubmitting(true);
     setAckDetails(null);
     setNeedStepUp(false);
+    setEnrolmentRequired(false);
 
     try {
       await submitPayment(false);
@@ -155,6 +162,14 @@ export function ReceivePaymentForm({
         setStepUpFactor(
           error.details?.factor === "webauthn" ? "webauthn" : "totp"
         );
+        setIsSubmitting(false);
+        return;
+      }
+      // P177 (the five-surface batch): the enrolment flavour — the
+      // org's MFA policy requires a factor the actor does not have;
+      // the panel IS the disclosure (the login-page P157 copy class).
+      if (error instanceof ApiError && error.code === "mfa_enrolment_required") {
+        setEnrolmentRequired(true);
         setIsSubmitting(false);
         return;
       }
@@ -201,6 +216,14 @@ export function ReceivePaymentForm({
         );
         setIsSubmitting(false);
         setNeedStepUp(true);
+        return;
+      }
+      // P177 (the five-surface batch): the enrolment flavour on the
+      // acknowledge retry — every retry path handles the typed
+      // refusals it can meet (the P176 pattern doctrine).
+      if (error instanceof ApiError && error.code === "mfa_enrolment_required") {
+        setEnrolmentRequired(true);
+        setIsSubmitting(false);
         return;
       }
       // Error is handled by the hook's onError
@@ -280,6 +303,14 @@ export function ReceivePaymentForm({
               onVerified={() => void handleStepUpVerified()}
               onCancel={() => setNeedStepUp(false)}
             />
+          )}
+
+          {/* P177 (the five-surface batch): the enrolment-flavour
+              refusal's persistent surface — the login-page P157 copy
+              class (the enrolment-window story + the manager-rescue
+              remedy). No code input: the member has no factor yet. */}
+          {enrolmentRequired && (
+            <EnrolmentRequiredPanel onClose={() => setEnrolmentRequired(false)} />
           )}
 
           {/* Error Alert — P176 (Leg A, F-3): the typed-code gate. A

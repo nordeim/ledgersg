@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.94.0 (the P176 sprint — audit 1's H-03 residual + audit 2's I-04: **a REAL request-contract change on ONE endpoint** — `POST /gst/returns/{id}/file/` now REQUIRES `filing_reference` (the myTax acknowledgement: a missing/blank value is a 400 naming the field; the e2e/canonical payloads already carried one, and the web dialog collects it as a required input). Everything else is additive or behavior-internal: the filing-due reminder flow (a Celery task + a beat row — NO new endpoint; the reminders email the filing-capable members at D-14/D-3/first-overdue milestones), the compose beat auto-seed (deployment-surface only), and the banking web retry mechanics (client-side only). P175 addendum: the filing twin's WEB-side completion — the mfa_step_up_required 403 on `POST /gst/returns/{id}/file/` now survives the client's verified retry with the FULL payload (filing_reference included — the statutory evidence is no longer dropped); and the seeded beat sweeps now cover DEACTIVATED organisations too (the all-orgs scope restored — no API change). P174 addendum: the same repair's banking twin — `POST /payments/receive/` and `POST /payments/make/` with allocations now honor the P149 window too: an MFA-enabled caller verifies via the step-up endpoint (sid-bound) and the create-with-allocations succeeds; the typed 403 refusal shape is unchanged. P173 addendum: a behavior REPAIR with no surface change — the `gst_payment` step-up seam now honors the P149 sid-lineage window, see the P149 addendum)
+> **Version**: 3.94.0 (the P177 sprint — NO API surface change: the reminder-recipient RLS repair [the P176 filing-due reminder flow was dead-on-arrival under the app-role deployment — the recipient query ran outside the tenant window; both RLS-bound reads now ride the same window, the reminders DELIVER in the contained stack], the enrolment-prompt five-surface web batch [the typed 403 mfa_enrolment_required refusal renders its persistent panel on the five step-up-gated web surfaces — the refusal envelope itself is UNCHANGED], and schema rung v1.2.46 FUNCTION-ONLY [core.list_organisation_ids' p_active_only defaults FALSE — the all-orgs statutory semantics, the safe failure direction]. P176: a REAL request-contract change on ONE endpoint — `POST /gst/returns/{id}/file/` now REQUIRES `filing_reference` (the myTax acknowledgement: a missing/blank value is a 400 naming the field; the e2e/canonical payloads already carried one, and the web dialog collects it as a required input). Everything else is additive or behavior-internal: the filing-due reminder flow (a Celery task + a beat row — NO new endpoint; the reminders email the filing-capable members at D-14/D-3/first-overdue milestones), the compose beat auto-seed (deployment-surface only), and the banking web retry mechanics (client-side only). P175 addendum: the filing twin's WEB-side completion — the mfa_step_up_required 403 on `POST /gst/returns/{id}/file/` now survives the client's verified retry with the FULL payload (filing_reference included — the statutory evidence is no longer dropped); and the seeded beat sweeps now cover DEACTIVATED organisations too (the all-orgs scope restored — no API change). P174 addendum: the same repair's banking twin — `POST /payments/receive/` and `POST /payments/make/` with allocations now honor the P149 window too: an MFA-enabled caller verifies via the step-up endpoint (sid-bound) and the create-with-allocations succeeds; the typed 403 refusal shape is unchanged. P173 addendum: a behavior REPAIR with no surface change — the `gst_payment` step-up seam now honors the P149 sid-lineage window, see the P149 addendum)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4421,6 +4421,43 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 #        return: {…apportionment: {…, reg35_test_satisfied: true,
 #                exempt_incidental_supplies: "5000.00", provisional: true, …}…}}
 ```
+
+## P177 Addendum — the reminder-recipient RLS repair + the enrolment-panel surfaces (NO API surface change)
+
+**No request or response contract changed this sprint** — the P177
+repairs are deployment posture + web feedback surfaces. Two operator
+visible behaviours change, both documented honestly:
+
+- **The filing-due reminder flow now actually DELIVERS in the
+  contained (Docker) deployment.** The P176 service queried the
+  reminder recipients (the filing-capable members) OUTSIDE the
+  per-org tenant window — under the stack's `ledgersg_app` serving
+  role the RLS SELECT policy on `core.user_organisation` admits ZERO
+  rows with the NULL GUC pair, so every org answered "no
+  filing-capable member" and the daily sweep sent NOTHING (the
+  reminder contract in the P176 addendum was honest in dev/pytest —
+  the superuser bypasses RLS — but dead-on-arrival in the container
+  stack). Both RLS-bound reads now ride the same `tenant_context`
+  window; the reminder emails (D-14/D-3/first-overdue) reach the
+  filing-capable members in every deployment shape. The reminder
+  email's greeting is the honest `Hello,` (one email to many
+  recipients — no per-user personalisation).
+
+- **The typed 403 `mfa_enrolment_required` refusal (the per-org MFA
+  policy's enrolment gate — see the P157 addendum) now renders a
+  PERSISTENT panel on the five step-up-gated web surfaces** (receive
+  payment, make payment, file/pay a GST return, the audit-log CSV
+  export, the membership role change): the enrolment-window story +
+  the manager-rescue remedy. The API contract of the refusal is
+  UNCHANGED (the 403 envelope with the code + message); CLI callers
+  see no difference — the panel is the web consumer's honest
+  rendering of the same typed refusal.
+
+- **Schema rung v1.2.46 (FUNCTION-ONLY):** `core.list_organisation_ids`'
+  `p_active_only` DEFAULT flips TRUE → FALSE (the all-orgs statutory
+  semantics is the default — the safe failure direction; active-only
+  is the explicit opt-in). No API surface; a v1.2.45 host re-runs the
+  CREATE OR REPLACE (DEPLOYMENT §13).
 
 ## P176 Addendum — the filing_reference requirement + the filing-due reminder flow (H-03 residual + I-04)
 

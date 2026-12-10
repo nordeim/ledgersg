@@ -242,3 +242,50 @@ describe("P176 (Leg E) — the audit-log export's generic error surface", () => 
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// P177 — the enrolment-flavour refusal's persistent surface (forward
+// item 5, the five-surface batch): the typed 403
+// mfa_enrolment_required refusal renders the enrolment-required panel
+// (the login-page P157 copy class — the enrolment-window story + the
+// manager-rescue remedy), never a vanishing toast alone.
+// ---------------------------------------------------------------------------
+
+describe("P177 — the export's enrolment refusal surface", () => {
+  it("the typed mfa_enrolment_required refusal renders the enrolment panel", async () => {
+    __useAuditLog.mockReturnValue({ data: PAGE, isLoading: false, isError: false });
+    const { ApiError } = await import("@/lib/api-client");
+    const enrolment403 = new ApiError(
+      403,
+      "Your organisation requires two-factor authentication for your " +
+        "role. Enable it within your enrolment window; past it, ask your " +
+        "organisation manager to re-save the MFA policy to re-issue the " +
+        "window.",
+      undefined,
+      "mfa_enrolment_required"
+    );
+    const blobSpy = vi
+      .spyOn((await import("@/lib/api-client")).api, "blob")
+      .mockRejectedValue(enrolment403);
+
+    try {
+      renderCard();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: /export csv/i }));
+
+      expect(
+        await screen.findByTestId("mfa-enrolment-required")
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/within your enrolment window/i)
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/organisation manager to re-save the MFA policy/i)
+      ).toBeInTheDocument();
+      // no code prompt for a member with no factor
+      expect(screen.queryByTestId("step-up-prompt")).not.toBeInTheDocument();
+    } finally {
+      blobSpy.mockRestore();
+    }
+  });
+});

@@ -44,6 +44,7 @@ import { ApiError } from "@/lib/api-client";
 // fresh window) renders the prompt; the verified retry re-fires the
 // same mutation.
 import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
+import { EnrolmentRequiredPanel } from "@/app/(dashboard)/_components/enrolment-required-panel";
 import { PaymentDialog } from "./payment-dialog";
 import { F7ProposalDialog } from "./f7-proposal-dialog";
 import { FilingDeclarationCard } from "./filing-declaration-card";
@@ -175,6 +176,10 @@ export function ReportsClient() {
   // precedent). Before this, the pay flow rendered only the generic
   // error toast on mfa_step_up_required.
   const [payStepUp, setPayStepUp] = React.useState(false);
+  // P177 (the five-surface batch): the enrolment-flavour refusal's
+  // persistent surface — shared by the pay and file flows (the same
+  // panel, the login-page P157 copy class).
+  const [enrolmentRequired, setEnrolmentRequired] = React.useState(false);
   const [payStepUpFactor, setPayStepUpFactor] = React.useState<
     "totp" | "webauthn"
   >("totp");
@@ -694,6 +699,16 @@ export function ReportsClient() {
                 />
               )}
 
+              {/* P177 (the five-surface batch): the enrolment-flavour
+                  refusal's persistent surface — shared by the file and
+                  pay flows (the login-page P157 copy class: the
+                  enrolment-window story + the manager-rescue remedy). */}
+              {enrolmentRequired && (
+                <EnrolmentRequiredPanel
+                  onClose={() => setEnrolmentRequired(false)}
+                />
+              )}
+
               {gstReturns.isLoading ? (
                 <div role="status" aria-live="polite" className="flex items-center justify-center gap-2 py-16 text-text-secondary">
                   <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
@@ -1004,6 +1019,17 @@ export function ReportsClient() {
                                   );
                                 } else if (
                                   error instanceof ApiError &&
+                                  error.code === "mfa_enrolment_required"
+                                ) {
+                                  // P177 (the five-surface batch): the
+                                  // enrolment flavour — the dialog yields
+                                  // and the persistent panel renders (the
+                                  // login-page P157 copy class; no code
+                                  // prompt: the member has no factor).
+                                  setFilingConfirm(null);
+                                  setEnrolmentRequired(true);
+                                } else if (
+                                  error instanceof ApiError &&
                                   error.code === "reviewer_filer_same"
                                 ) {
                                   // P154 (audit 1's M-07): the segregation
@@ -1080,6 +1106,16 @@ export function ReportsClient() {
                               );
                               setPaying(null);
                               setPayStepUp(true);
+                            } else if (
+                              error instanceof ApiError &&
+                              error.code === "mfa_enrolment_required"
+                            ) {
+                              // P177 (the five-surface batch): the
+                              // enrolment flavour — the dialog yields
+                              // and the persistent panel renders (the
+                              // file flow's own arm mirrored).
+                              setPaying(null);
+                              setEnrolmentRequired(true);
                             }
                           },
                         }

@@ -34,7 +34,7 @@ precedent): three SECURITY DEFINER discovery functions
 (``core.list_organisation_ids`` · ``gst.list_inflight_transmission_
 pairs`` · ``core.list_overdue_breach_org_ids``) — the discovery is
 the only RLS-blind step; every task body keeps its per-org
-``tenant_context`` loop. Schema rung v1.2.45, FUNCTION-ONLY, the
+``tenant_context`` loop. Schema rung v1.2.46, FUNCTION-ONLY, the
 census UNCHANGED at 39/129/34.
 """
 
@@ -103,8 +103,8 @@ class TestTheSchemaRungP174:
 
     def test_the_version_family_moves_in_step(self) -> None:
         sql = SCHEMA.read_text(encoding="utf-8")
-        assert "Version:    1.2.45" in sql, "the header bump"
-        assert "v1.2.45 (2026-12-10)" in sql, "the changelog's newest row"
+        assert "Version:    1.2.46" in sql, "the header bump"
+        assert "v1.2.46 (2026-12-11)" in sql, "the changelog's newest row"
 
 
 # ---------------------------------------------------------------------------
@@ -734,7 +734,10 @@ class TestTheInactiveOrgScopeP175:
     def test_the_lister_false_shape_returns_inactive_orgs(self) -> None:
         """The live-DB pair: ``list_organisation_ids(FALSE)`` returns
         the INACTIVE org (the three sweeps' contract) while the bare
-        default (TRUE) does NOT — the narrowing, named."""
+        default (TRUE) does NOT — the narrowing, named. P177 re-pin:
+        the bare default is now FALSE (the F-4 footgun rung — the
+        all-orgs statutory semantics is the default, the safe failure
+        direction); the ACTIVE-ONLY shape is the explicit opt-in."""
         org_id = uuid.uuid4()
         db = settings.DATABASES["default"]["NAME"]
         with psycopg.connect(OWNER_DSN.format(db=db), autocommit=True) as owner:
@@ -754,19 +757,34 @@ class TestTheInactiveOrgScopeP175:
                             "SELECT * FROM core.list_organisation_ids(FALSE)"
                         ).fetchall()
                     }
-                    active_only = {
+                    # P177: the bare call now carries the all-orgs
+                    # default (the footgun's closure — the safe failure
+                    # direction); the active-only filter is explicit.
+                    bare = {
                         str(row[0])
                         for row in conn.execute(
                             "SELECT * FROM core.list_organisation_ids()"
+                        ).fetchall()
+                    }
+                    active_only = {
+                        str(row[0])
+                        for row in conn.execute(
+                            "SELECT * FROM core.list_organisation_ids(TRUE)"
                         ).fetchall()
                     }
                 assert str(org_id) in all_orgs, (
                     "the FALSE shape returns the inactive org (the "
                     "three sweeps' restored contract)"
                 )
+                assert str(org_id) in bare, (
+                    "P177: the bare default returns the inactive org — "
+                    "the all-orgs statutory semantics (the F-4 footgun's "
+                    "closure, the safe failure direction)"
+                )
                 assert str(org_id) not in active_only, (
-                    "the bare default stays active-only (the turnover "
-                    "sweep's own filter)"
+                    "the EXPLICIT active-only opt-in filters it (the "
+                    "turnover sweep's own filter — unchanged, now "
+                    "explicit)"
                 )
             finally:
                 owner.execute(

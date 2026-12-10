@@ -378,6 +378,12 @@ export function useFileGSTReturn(orgId: string) {
       if (error instanceof ApiError && error.code === "mfa_step_up_required") {
         return;
       }
+      // P177 (the five-surface batch): the enrolment flavour renders
+      // the reports page's EnrolmentRequiredPanel — the panel IS the
+      // feedback (the duplicate-feedback doctrine, extended).
+      if (error instanceof ApiError && error.code === "mfa_enrolment_required") {
+        return;
+      }
       toast({
         title: "Filing failed",
         description: error.message,
@@ -417,6 +423,12 @@ export function usePayGSTReturn(orgId: string) {
       // the reports page's StepUpPrompt contract (the P174 allocate
       // hook's own skip), never a failure toast firing alongside it.
       if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+        return;
+      }
+      // P177 (the five-surface batch): the enrolment flavour renders
+      // the reports page's EnrolmentRequiredPanel — the panel IS the
+      // feedback.
+      if (error instanceof ApiError && error.code === "mfa_enrolment_required") {
         return;
       }
       toast({

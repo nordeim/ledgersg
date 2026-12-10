@@ -317,6 +317,49 @@ describe("MembersCard (P88/T3)", () => {
     }
   });
 
+  it("P177: the role-change enrolment refusal renders the enrolment-required panel", async () => {
+    // The registered forward item (the five-surface batch): the typed
+    // 403 mfa_enrolment_required refusal — an MFA-policy-gated org
+    // whose actor has NO device — renders the persistent enrolment
+    // panel (the login-page P157 copy class). Today: only the
+    // transient generic toast fires; nothing persistent renders.
+    const enrolment403 = new ApiError(
+      403,
+      "Your organisation requires two-factor authentication for your " +
+        "role. Enable it within your enrolment window; past it, ask your " +
+        "organisation manager to re-save the MFA policy to re-issue the " +
+        "window.",
+      undefined,
+      "mfa_enrolment_required"
+    );
+    __mocks.changeRole.mockImplementation(async () => {
+      throw enrolment403;
+    });
+
+    const user = userEvent.setup();
+    setRoster([OWNER_ROW]);
+    renderCard();
+
+    await user.click(screen.getAllByRole("button", { name: /change role/i })[0]);
+    const dialog = screen.getByRole("dialog", { name: /change role/i });
+    await user.selectOptions(within(dialog).getByLabelText(/new role/i), "r2");
+    await user.click(within(dialog).getByRole("button", { name: /save role/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("mfa-enrolment-required")
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText(/within your enrolment window/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/organisation manager to re-save the MFA policy/i)
+    ).toBeInTheDocument();
+    // no code prompt for a member with no factor
+    expect(screen.queryByTestId("step-up-prompt")).not.toBeInTheDocument();
+  });
+
   it("the revoke flow opens the confirm dialog and removes the member", async () => {
     const user = userEvent.setup();
     setRoster([PENDING_ROW]);

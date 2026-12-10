@@ -280,6 +280,43 @@ describe("useChangeMemberRole", () => {
       expect.objectContaining({ title: "Could not change the role" })
     );
   });
+
+  it("P177: the typed mfa_enrolment_required refusal is NOT a failure toast (the panel's contract)", async () => {
+    // P177 (forward item 5, the five-surface batch): the enrolment
+    // flavour renders the persistent enrolment-required panel in the
+    // members card — the panel IS the feedback (the P175
+    // duplicate-feedback doctrine, extended to the enrolment code).
+    const { ApiError } = await import("@/lib/api-client");
+    const enrolment403 = new ApiError(
+      403,
+      "Your organisation requires two-factor authentication for your role.",
+      undefined,
+      "mfa_enrolment_required"
+    );
+
+    vi.mocked(api.patch).mockRejectedValueOnce(enrolment403);
+
+    const { result } = renderHook(() => useChangeMemberRole(ORG_ID), {
+      wrapper: createWrapper(),
+    });
+    let caught: unknown = null;
+    await act(async () => {
+      try {
+        await result.current.mutateAsync({
+          membershipId: MEMBER.id,
+          roleId: ROLE.id,
+        });
+      } catch (error) {
+        caught = error;
+      }
+    });
+    expect(caught).toBe(enrolment403);
+
+    const { toast } = await import("@/hooks/use-toast");
+    expect(toast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Could not change the role" })
+    );
+  });
 });
 
 describe("useRevokeMember", () => {

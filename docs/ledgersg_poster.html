@@ -16,9 +16,15 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230A0A0C'/%3E%3Cpath d='M20 14v36h26' fill='none' stroke='%2300E585' stroke-width='7'/%3E%3Ccircle cx='46' cy='20' r='5' fill='%23E8A33D'/%3E%3C/svg%3E">
 <!--
   LedgerSG canonical promotional poster — single file, zero external requests.
-  Figures: scripts/status_manifest.json (P176, generated 2026-12-11):
-  backend 2991 · web 1107 · e2e 86 (15 always + 71 gated) · badge 4184.
-  Schema v1.2.45 · census 39 domain objects / 129 RLS policies / 34 audit-covered tables.
+  Figures: scripts/status_manifest.json (P177, generated 2026-12-11):
+  backend 3000 · web 1118 · e2e 86 (15 always + 71 gated) · badge 4204.
+  Schema v1.2.46 · census 39 domain objects / 129 RLS policies / 34 audit-covered tables.
+  P177 (the reminder RLS repair + the enrolment panel + the lister
+  rung): the filing-due reminders now DELIVER in the contained
+  deployment (the recipient query rides the tenant window); the
+  enrolment refusal renders its persistent panel on the five
+  step-up surfaces; the lister default is the all-orgs statutory
+  semantics (the safe failure direction).
   P176 (the filing-due reminder + the beat auto-seed + the retry
   completion): milestone-day reminder emails (D-14/D-3/first-overdue,
   the stateless dedup) for the filing-capable members; the compose
@@ -295,7 +301,7 @@ footer{padding:18px 0}}
           <button class="copy-btn" id="copy-btn" type="button">Copy</button>
         </div>
         <span class="status" id="copy-status" role="status" aria-live="polite"></span>
-        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P176 · schema v1.2.45 · manifest 2026-12-11</p>
+        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P177 · schema v1.2.46 · manifest 2026-12-11</p>
       </div>
       <div class="ledger reveal">
         <div class="ledger-head"><span><span class="dot" aria-hidden="true"></span>LIVE LEDGER · DEMO BOOK</span><span>NUMERIC(19,4)</span></div>
@@ -333,7 +339,7 @@ footer{padding:18px 0}}
     <p class="sub">Every figure below is re-executed by the repo's own gates. A count drift without a manifest bump fails the suite — the corpus-truth doctrine.</p>
     <div class="stats">
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">
-        <b class="num" data-n="4184" data-final="4,184" aria-hidden="true">4,184</b><span class="sr-only">4,184</span>
+        <b class="num" data-n="4204" data-final="4,204" aria-hidden="true">4,204</b><span class="sr-only">4,204</span>
         <small>Tests passing · zero skips</small>
       </a>
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/apps/backend/database_schema.sql" target="_blank" rel="noopener noreferrer">
@@ -599,7 +605,7 @@ footer{padding:18px 0}}
       </ul>
     </div>
     <p class="foot-brand">LEDGERSG · SINGAPORE-BUILT · AGPL-3.0 · <span class="g">SQL-FIRST · RLS-ENFORCED · ILLUMINATED CARBON</span></p>
-    <p class="foot-prov">Figures: scripts/status_manifest.json · P176 · generated 2026-12-11 · schema v1.2.45 · census 39 objects / 129 policies / 34 audit-covered tables.<br>Single file · zero external requests · works offline · WCAG 2.2 AA targets · print-friendly.</p>
+    <p class="foot-prov">Figures: scripts/status_manifest.json · P177 · generated 2026-12-11 · schema v1.2.46 · census 39 objects / 129 policies / 34 audit-covered tables.<br>Single file · zero external requests · works offline · WCAG 2.2 AA targets · print-friendly.</p>
   </div>
 </footer>
 

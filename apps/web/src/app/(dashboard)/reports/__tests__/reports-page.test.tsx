@@ -1005,6 +1005,48 @@ describe("ReportsClient pay flow — the step-up prompt wiring (P173)", () => {
       postSpy.mockRestore();
     }
   });
+
+  it("P177: the pay flow's enrolment refusal renders the enrolment-required panel", async () => {
+    // The registered forward item (the five-surface batch): the typed
+    // 403 mfa_enrolment_required refusal — an MFA-policy-gated org
+    // whose actor has NO device — renders the persistent enrolment
+    // panel (the login-page P157 copy class). Today: only the
+    // transient generic toast fires; nothing persistent renders.
+    mockPaySubstrate();
+    const enrolment403 = new ApiError(
+      403,
+      "Your organisation requires two-factor authentication for your " +
+        "role. Enable it within your enrolment window; past it, ask your " +
+        "organisation manager to re-save the MFA policy to re-issue the " +
+        "window.",
+      undefined,
+      "mfa_enrolment_required"
+    );
+    payMutateMock.mockImplementation(
+      (
+        _payload: unknown,
+        opts: { onSuccess?: () => void; onError?: (e: Error) => void }
+      ) => {
+        opts.onError?.(enrolment403);
+      }
+    );
+
+    await openDialogAndSubmit();
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("mfa-enrolment-required")
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText(/within your enrolment window/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/organisation manager to re-save the MFA policy/i)
+    ).toBeInTheDocument();
+    // no code prompt for a member with no factor
+    expect(screen.queryByTestId("step-up-prompt")).not.toBeInTheDocument();
+  });
 });
 
 describe("ReportsClient filing flow — the step-up prompt wiring (P175)", () => {

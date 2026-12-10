@@ -72,7 +72,7 @@ against named containers needs no vars.
 
 The `db` service (postgres:17-trixie — the same generation the
 Debian 13 sandbox runs) loads the initdb chain on its **empty-volume
-first boot**: `01-schema.sql` (the full v1.2.44 schema into `ledgersg_dev`) →
+first boot**: `01-schema.sql` (the full v1.2.46 schema into `ledgersg_dev`) →
 `02-test-db.sh` (the same schema into `test_ledgersg_dev` — the
 both-databases doctrine) → `03-app-role.sh` (the `ledgersg_app` role's
 password) → `04-demo-substrate.sh` (the both-DBs object-count

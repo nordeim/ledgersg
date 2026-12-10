@@ -657,4 +657,93 @@ describe("ReceivePaymentForm — P176 the acknowledge-retry matrix", () => {
     // a non-typed failure keeps its surface (never a silent swallow)
     expect(screen.getByText(/failed to receive payment/i)).toBeInTheDocument();
   });
+
+  test("P177: the enrolment refusal renders the enrolment-required panel (the login-page copy class)", async () => {
+    // The registered forward item (the five-surface batch): the typed
+    // 403 mfa_enrolment_required refusal — an MFA-policy-gated org
+    // whose actor has NO device — renders the persistent enrolment
+    // panel (the enrolment-window story + the manager-rescue remedy),
+    // never a vanishing toast as the only feedback. Today: nothing
+    // persistent renders (the P176 Alert gate suppresses the inline
+    // surface for this code and no prompt opens).
+    const enrolment403 = new ApiError(
+      403,
+        "Your organisation requires two-factor authentication for your " +
+        "role. Enable it within your enrolment window; past it, ask your " +
+        "organisation manager to re-save the MFA policy to re-issue the " +
+        "window.",
+      undefined,
+      "mfa_enrolment_required"
+    );
+    p176MutateAsync.mockRejectedValueOnce(enrolment403);
+
+    const user = await prepareSubmit();
+    fireEvent.submit(
+      screen.getByRole("button", { name: /receive payment/i }).closest("form")!
+    );
+
+    await waitFor(() => {
+      expect(p176MutateAsync).toHaveBeenCalledTimes(1);
+    });
+    // the panel renders — the refusal IS the disclosure
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("mfa-enrolment-required")
+      ).toBeInTheDocument();
+    });
+    // the enrolment-window story + the manager-rescue remedy (the
+    // login-page P157 copy class)
+    expect(
+      screen.getByText(/within your enrolment window/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/organisation manager to re-save the MFA policy/i)
+    ).toBeInTheDocument();
+    // the step-up prompt does NOT render (the member has no factor —
+    // the code input would be a dead end)
+    expect(screen.queryByTestId("step-up-prompt")).not.toBeInTheDocument();
+    // the panel closes (the honest affordance)
+    await user.click(screen.getByTestId("mfa-enrolment-close"));
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId("mfa-enrolment-required")
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  test("P177: the acknowledge retry's enrolment refusal renders the panel (every retry path)", async () => {
+    // The P176 pattern doctrine: every retry path handles the typed
+    // refusals it can meet. The acknowledge retry (the typed-409
+    // confirm surface's "I understand, proceed") can meet the
+    // enrolment refusal — the panel renders there too.
+    const enrolment403 = new ApiError(
+      403,
+        "Your organisation requires two-factor authentication for your " +
+        "role.",
+      undefined,
+      "mfa_enrolment_required"
+    );
+    p176MutateAsync.mockRejectedValueOnce(typed409); // the first attempt → the confirm
+    p176MutateAsync.mockRejectedValueOnce(enrolment403); // the acknowledge retry → enrolment
+
+    await prepareSubmit();
+    fireEvent.submit(
+      screen.getByRole("button", { name: /receive payment/i }).closest("form")!
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("filed-period-confirm")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("filed-period-confirm-acknowledge"));
+
+    await waitFor(() => {
+      expect(p176MutateAsync).toHaveBeenCalledTimes(2);
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("mfa-enrolment-required")
+      ).toBeInTheDocument();
+    });
+  });
 });

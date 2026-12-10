@@ -24,6 +24,7 @@ import { FiledPeriodConfirm } from "./filed-period-confirm";
 // verified retry re-fires the same mutation (the 5-minute window is
 // open).
 import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
+import { EnrolmentRequiredPanel } from "@/app/(dashboard)/_components/enrolment-required-panel";
 import { ContactPicker } from "@/components/contact-picker";
 import { AllocationSection } from "./allocation-section";
 import type { PaymentAllocationEntry } from "@/shared/schemas/payment";
@@ -85,6 +86,9 @@ export function MakePaymentForm({ orgId, onSuccess, onCancel }: MakePaymentFormP
   // P139/H-02: the refusal's own factor disclosure (details.factor —
   // the prompt branches on it: the code input vs the passkey ceremony)
   const [stepUpFactor, setStepUpFactor] = useState<"totp" | "webauthn">("totp");
+  // P177 (the five-surface batch): the enrolment-flavour refusal's
+  // persistent surface — the receive form's own row mirrored.
+  const [enrolmentRequired, setEnrolmentRequired] = useState(false);
 
   const handleChange = (field: keyof PaymentMakeInput, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -138,6 +142,7 @@ export function MakePaymentForm({ orgId, onSuccess, onCancel }: MakePaymentFormP
     setIsSubmitting(true);
     setAckDetails(null);
     setNeedStepUp(false);
+    setEnrolmentRequired(false);
 
     try {
       await submitPayment(false);
@@ -150,6 +155,13 @@ export function MakePaymentForm({ orgId, onSuccess, onCancel }: MakePaymentFormP
         setStepUpFactor(
           error.details?.factor === "webauthn" ? "webauthn" : "totp"
         );
+        setIsSubmitting(false);
+        return;
+      }
+      // P177 (the five-surface batch): the enrolment flavour — the
+      // panel IS the disclosure (the login-page P157 copy class).
+      if (error instanceof ApiError && error.code === "mfa_enrolment_required") {
+        setEnrolmentRequired(true);
         setIsSubmitting(false);
         return;
       }
@@ -193,6 +205,14 @@ export function MakePaymentForm({ orgId, onSuccess, onCancel }: MakePaymentFormP
         );
         setIsSubmitting(false);
         setNeedStepUp(true);
+        return;
+      }
+      // P177 (the five-surface batch): the enrolment flavour on the
+      // acknowledge retry (the P176 pattern doctrine — every retry
+      // path handles the typed refusals it can meet).
+      if (error instanceof ApiError && error.code === "mfa_enrolment_required") {
+        setEnrolmentRequired(true);
+        setIsSubmitting(false);
         return;
       }
       setIsSubmitting(false);
@@ -274,6 +294,13 @@ export function MakePaymentForm({ orgId, onSuccess, onCancel }: MakePaymentFormP
               onVerified={() => void handleStepUpVerified()}
               onCancel={() => setNeedStepUp(false)}
             />
+          )}
+
+          {/* P177 (the five-surface batch): the enrolment-flavour
+              refusal's persistent surface (the receive form's own
+              row mirrored). */}
+          {enrolmentRequired && (
+            <EnrolmentRequiredPanel onClose={() => setEnrolmentRequired(false)} />
           )}
 
           {/* Error Alert — P176 (Leg A, F-3): the typed-code gate (the

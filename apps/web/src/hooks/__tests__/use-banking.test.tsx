@@ -1066,6 +1066,90 @@ describe("Banking Hooks", () => {
         })
       );
     });
+
+    it("P177: the receive-payment hook's typed mfa_enrolment_required refusal is NOT a failure toast (the panel's contract)", async () => {
+      // P177 (forward item 5, the five-surface batch): the enrolment
+      // flavour renders the persistent enrolment-required panel in the
+      // form — the panel IS the feedback (the P175 duplicate-feedback
+      // doctrine, extended to the enrolment code).
+      const { ApiError } = await import("@/lib/api-client");
+      const enrolment403 = new ApiError(
+        403,
+        "Your organisation requires two-factor authentication for your role.",
+        undefined,
+        "mfa_enrolment_required"
+      );
+
+      vi.mocked(apiClient.api.post).mockRejectedValueOnce(enrolment403);
+
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      });
+
+      const { result } = renderHook(() => useReceivePayment(validOrgId), {
+        wrapper: createWrapper(queryClient),
+      });
+
+      await act(async () => {
+        result.current.mutate({
+          contact_id: "550e8400-e29b-41d4-a716-446655440008",
+          bank_account_id: validAccountId,
+          payment_date: "2024-01-15",
+          amount: "1000.0000",
+          currency: "SGD",
+          exchange_rate: "1.000000",
+          payment_method: "BANK_TRANSFER",
+        });
+      });
+
+      await waitFor(() => expect(result.current.isError).toBe(true));
+
+      expect(toast).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Failed to receive payment",
+        })
+      );
+    });
+
+    it("P177: the make-payment hook's typed mfa_enrolment_required refusal is NOT a failure toast (the panel's contract)", async () => {
+      const { ApiError } = await import("@/lib/api-client");
+      const enrolment403 = new ApiError(
+        403,
+        "Your organisation requires two-factor authentication for your role.",
+        undefined,
+        "mfa_enrolment_required"
+      );
+
+      vi.mocked(apiClient.api.post).mockRejectedValueOnce(enrolment403);
+
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      });
+
+      const { result } = renderHook(() => useMakePayment(validOrgId), {
+        wrapper: createWrapper(queryClient),
+      });
+
+      await act(async () => {
+        result.current.mutate({
+          contact_id: "550e8400-e29b-41d4-a716-446655440008",
+          bank_account_id: validAccountId,
+          payment_date: "2024-01-20",
+          amount: "1000.0000",
+          currency: "SGD",
+          exchange_rate: "1.000000",
+          payment_method: "BANK_TRANSFER",
+        });
+      });
+
+      await waitFor(() => expect(result.current.isError).toBe(true));
+
+      expect(toast).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Failed to make payment",
+        })
+      );
+    });
   });
 
   describe("useVoidPayment", () => {

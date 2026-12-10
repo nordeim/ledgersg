@@ -207,4 +207,65 @@ describe("use-reports (P8/R-7)", () => {
       expect.objectContaining({ title: "Recording the payment failed" })
     );
   });
+
+  it("P177: the file hook's typed mfa_enrolment_required refusal is NOT a failure toast (the panel's contract)", async () => {
+    // P177 (forward item 5, the five-surface batch): the enrolment
+    // flavour renders the persistent enrolment-required panel in the
+    // reports client — the panel IS the feedback (the P175/P176
+    // duplicate-feedback doctrine, extended to the enrolment code).
+    const { ApiError } = await import("@/lib/api-client");
+    const enrolment403 = new ApiError(
+      403,
+      "Your organisation requires two-factor authentication for your role.",
+      undefined,
+      "mfa_enrolment_required"
+    );
+
+    vi.mocked(apiClient.api.post).mockRejectedValueOnce(enrolment403);
+
+    const { result } = renderHook(() => useFileGSTReturn("org-1"), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      result.current.mutate({ returnId: "r1" });
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(toast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Filing failed" })
+    );
+  });
+
+  it("P177: the pay hook's typed mfa_enrolment_required refusal is NOT a failure toast (the panel's contract)", async () => {
+    const { ApiError } = await import("@/lib/api-client");
+    const enrolment403 = new ApiError(
+      403,
+      "Your organisation requires two-factor authentication for your role.",
+      undefined,
+      "mfa_enrolment_required"
+    );
+
+    vi.mocked(apiClient.api.post).mockRejectedValueOnce(enrolment403);
+
+    const { result } = renderHook(() => usePayGSTReturn("org-1"), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      result.current.mutate({
+        returnId: "r1",
+        payment_date: "2026-03-01",
+        payment_amount: "900.0000",
+        payment_reference: "GIRO-1",
+      });
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(toast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Recording the payment failed" })
+    );
+  });
 });

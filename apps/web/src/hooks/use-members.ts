@@ -215,6 +215,12 @@ export function useChangeMemberRole(orgId: string) {
       if (error instanceof ApiError && error.code === "mfa_step_up_required") {
         return;
       }
+      // P177 (the five-surface batch): the enrolment flavour renders
+      // the members card's EnrolmentRequiredPanel — the panel IS the
+      // feedback (the duplicate-feedback doctrine, extended).
+      if (error instanceof ApiError && error.code === "mfa_enrolment_required") {
+        return;
+      }
       toast({
         title: "Could not change the role",
         description: error.message || "An error occurred while updating.",

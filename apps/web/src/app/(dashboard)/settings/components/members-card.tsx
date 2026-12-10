@@ -19,6 +19,7 @@ import { useAuth } from "@/providers/auth-provider";
 // typed 403 refusal renders the prompt; the verified retry re-fires
 // the same role change.
 import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
+import { EnrolmentRequiredPanel } from "@/app/(dashboard)/_components/enrolment-required-panel";
 import { ApiError } from "@/lib/api-client";
 import {
   useMembers,
@@ -104,6 +105,10 @@ export function MembersCard({ orgId }: { orgId: string }) {
   // MFA-enabled actor); the typed 403 refusal renders the prompt
   // inside the dialog, the verified retry re-fires the same change.
   const [roleStepUp, setRoleStepUp] = useState(false);
+  // P177 (the five-surface batch): the enrolment-flavour refusal's
+  // persistent surface — the login-page P157 copy class (the panel
+  // renders inside the dialog, the state retained like the prompt).
+  const [roleEnrolmentRequired, setRoleEnrolmentRequired] = useState(false);
   // P139/H-02: the refusal's own factor disclosure (details.factor)
   const [roleStepUpFactor, setRoleStepUpFactor] = useState<"totp" | "webauthn">(
     "totp"
@@ -112,6 +117,7 @@ export function MembersCard({ orgId }: { orgId: string }) {
   const handleRoleSave = async () => {
     if (!roleTarget || !rolePick) return;
     setRoleStepUp(false);
+    setRoleEnrolmentRequired(false);
     let stepUpRefusal = false;
     try {
       await changeRole.mutateAsync({
@@ -125,6 +131,15 @@ export function MembersCard({ orgId }: { orgId: string }) {
         setRoleStepUpFactor(
           error.details?.factor === "webauthn" ? "webauthn" : "totp"
         );
+        return;
+      }
+      // P177 (the five-surface batch): the enrolment flavour — the
+      // panel renders inside the dialog (the state retained, the
+      // refusal IS the disclosure); no code prompt for a member with
+      // no factor.
+      if (error instanceof ApiError && error.code === "mfa_enrolment_required") {
+        stepUpRefusal = true;
+        setRoleEnrolmentRequired(true);
         return;
       }
       // a non-step-up failure closes the dialog as before
@@ -491,6 +506,14 @@ export function MembersCard({ orgId }: { orgId: string }) {
               scope="role_grants"
               onVerified={() => void handleRoleStepUpVerified()}
               onCancel={() => setRoleStepUp(false)}
+            />
+          )}
+          {/* P177 (the five-surface batch): the enrolment-flavour
+              refusal's persistent surface (the login-page P157 copy
+              class) — rendered beside the prompt's own slot. */}
+          {roleEnrolmentRequired && (
+            <EnrolmentRequiredPanel
+              onClose={() => setRoleEnrolmentRequired(false)}
             />
           )}
           <DialogFooter className="gap-2">

@@ -70,7 +70,7 @@ def set_login_user_context(user: AppUser) -> None:
     Every pre-auth MFA-table read is POST-identification (the
     email+password verdict already happened; the user object exists),
     so the owner-conjunct policies admit exactly the caller's own
-    rows — the ORM filter is no longer the only guard (the v1.2.45
+    rows — the ORM filter is no longer the only guard (the v1.2.46
     POLICY-ONLY rung's own design).
     """
     from django.db import connection, transaction
@@ -220,7 +220,7 @@ def _consume_recovery_code(user: AppUser, code: str) -> bool:
     minted by either the pre-P145 10-char shape or the new 128-bit
     shape consume; an uppercase or grouped entry stops failing)."""
     # P160 (L-03's SELECT residual): the fallback's read runs under the
-    # user GUC (the v1.2.45 owner-conjunct policy) — idempotent with the
+    # user GUC (the v1.2.46 owner-conjunct policy) — idempotent with the
     # verify's own set.
     set_login_user_context(user)
     normalized = code.strip().replace(" ", "").replace("-", "")

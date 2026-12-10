@@ -551,4 +551,50 @@ describe("MakePaymentForm — P176 the acknowledge-retry matrix", () => {
     });
     expect(screen.getByText(/failed to make payment/i)).toBeInTheDocument();
   });
+
+  it("P177: the enrolment refusal renders the enrolment-required panel (the login-page copy class)", async () => {
+    // The registered forward item (the five-surface batch), mirrored
+    // from the receive-payment twin: the typed 403
+    // mfa_enrolment_required refusal renders the persistent enrolment
+    // panel (the enrolment-window story + the manager-rescue remedy).
+    // Today: nothing persistent renders (the P176 Alert gate
+    // suppresses the inline surface for this code and no prompt
+    // opens).
+    const enrolment403 = new ApiError(
+      403,
+        "Your organisation requires two-factor authentication for your " +
+        "role. Enable it within your enrolment window; past it, ask your " +
+        "organisation manager to re-save the MFA policy to re-issue the " +
+        "window.",
+      undefined,
+      "mfa_enrolment_required"
+    );
+    p176MutateAsync.mockRejectedValueOnce(enrolment403);
+
+    const user = await prepareSubmit();
+    await user.click(screen.getByRole("button", { name: /make payment/i }));
+
+    await waitFor(() => {
+      expect(p176MutateAsync).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("mfa-enrolment-required")
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText(/within your enrolment window/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/organisation manager to re-save the MFA policy/i)
+    ).toBeInTheDocument();
+    // no code prompt for a member with no factor
+    expect(screen.queryByTestId("step-up-prompt")).not.toBeInTheDocument();
+    await user.click(screen.getByTestId("mfa-enrolment-close"));
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId("mfa-enrolment-required")
+      ).not.toBeInTheDocument();
+    });
+  });
 });

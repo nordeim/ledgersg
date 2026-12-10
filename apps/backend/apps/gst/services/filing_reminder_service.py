@@ -161,12 +161,25 @@ def send_filing_due_reminders() -> dict[str, int]:
     orgs_with_milestones = 0
     reminded = 0
     for org_id in org_ids:
+        # P177 (the cycle's live find): BOTH RLS-bound reads ride the
+        # SAME tenant window — the P176 shape queried the recipients
+        # OUTSIDE the with-block (set_config(..., true) is
+        # transaction-scoped; the GUC reverts on commit), so under the
+        # app-role serving role (DB_USER=ledgersg_app — the compose
+        # stack) the user_organisation SELECT policy answered ZERO
+        # rows and every org looked unstaffed: the sweep sent NOTHING.
+        # The breach-clock sweep's own shape (the house pattern): all
+        # RLS-bound reads inside the window. The recipient read stays
+        # lazy (only when a milestone return exists — the
+        # short-circuit preserves).
         with tenant_context(str(org_id)):
             milestone_returns = _milestone_returns(org_id)
+            recipients = (
+                _filing_capable_emails(org_id) if milestone_returns else []
+            )
         if not milestone_returns:
             continue
         orgs_with_milestones += 1
-        recipients = _filing_capable_emails(org_id)
         if not recipients:
             logger.warning(
                 "[filing-reminder] org %s: %d milestone return(s) with NO "

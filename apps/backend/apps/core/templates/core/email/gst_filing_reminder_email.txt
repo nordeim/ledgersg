@@ -1,4 +1,4 @@
-Hello {{ user_name|default:"there" }},
+Hello,
 
 Your LedgerSG GST {{ return_type }} return for {{ period }} {{ due_word }}
 {{ filing_due_date }} and is still unfiled (status: {{ status }}).

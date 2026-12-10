@@ -415,7 +415,7 @@ def begin_login(email: str, password: str) -> dict[str, object]:
     _reset_gate(user)
     # P160 (L-03's SELECT residual): the begin's reads (has_live_credential,
     # the allow-list, the challenge mint) run under the user GUC — the
-    # v1.2.45 owner-conjunct policies.
+    # v1.2.46 owner-conjunct policies.
     set_login_user_context(user)
     if not has_live_credential(user.id):
         raise ValidationError(
@@ -487,7 +487,7 @@ def begin_passwordless(email: str) -> dict[str, object]:
         _reset_gate(user)
         # P160 (L-03's SELECT residual): the passwordless begin's reads
         # run under the user GUC (the email-identified ceremony) — the
-        # v1.2.45 owner-conjunct policies.
+        # v1.2.46 owner-conjunct policies.
         from apps.core.services.mfa_service import set_login_user_context
 
         set_login_user_context(user)

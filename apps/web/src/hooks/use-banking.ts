@@ -287,6 +287,13 @@ export function useReceivePayment(orgId: string) {
       if (error instanceof ApiError && error.code === "mfa_step_up_required") {
         return;
       }
+      // P177 (the five-surface batch): the enrolment flavour renders
+      // the form's EnrolmentRequiredPanel — the panel IS the feedback
+      // (the duplicate-feedback doctrine, extended to the enrolment
+      // code).
+      if (error instanceof ApiError && error.code === "mfa_enrolment_required") {
+        return;
+      }
       toast({
         title: "Failed to receive payment",
         description: error.message || "An error occurred while receiving the payment.",
@@ -333,6 +340,11 @@ export function useMakePayment(orgId: string) {
       // the form's StepUpPrompt contract (the P174 allocate hook's
       // own skip), never a failure toast firing alongside it.
       if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+        return;
+      }
+      // P177 (the five-surface batch): the enrolment flavour renders
+      // the form's EnrolmentRequiredPanel — the panel IS the feedback.
+      if (error instanceof ApiError && error.code === "mfa_enrolment_required") {
         return;
       }
       toast({
