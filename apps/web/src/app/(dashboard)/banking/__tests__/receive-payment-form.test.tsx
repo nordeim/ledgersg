@@ -421,4 +421,39 @@ describe("ReceivePaymentForm — P137 step-up prompt (the payments seam)", () =>
       postSpy.mockRestore();
     }
   });
+
+  test("P174: a second typed 403 on the verified retry re-opens the prompt (never a silent dead end)", async () => {
+    // P174 (the banking sid-seam web half): before the fix the retry's
+    // catch closed the prompt with no seam feedback when the backend
+    // refused again — the refusal now re-opens it (the P137 doctrine).
+    p137MutateAsync.mockClear();
+    p137MutateAsync.mockRejectedValueOnce(typed403); // the first refusal → the prompt
+    p137MutateAsync.mockRejectedValueOnce(typed403); // the retry's second refusal
+
+    const user = await prepareSubmit();
+    fireEvent.submit(
+      screen.getByRole("button", { name: /receive payment/i }).closest("form")!
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByTestId("step-up-code"), "123456");
+    const apiMod = await import("@/lib/api-client");
+    const postSpy = vi.spyOn(apiMod.api, "post").mockResolvedValueOnce({});
+    try {
+      await user.click(screen.getByTestId("step-up-verify"));
+      // the retry fired (call 2) and met the same typed refusal —
+      // the prompt must come BACK, never close silently
+      await waitFor(() => {
+        expect(p137MutateAsync).toHaveBeenCalledTimes(2);
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+      });
+    } finally {
+      postSpy.mockRestore();
+    }
+  });
 });

@@ -1037,15 +1037,27 @@ documented seeder (idempotent — safe on every bootstrap):
 ```bash
 cd apps/backend
 .venv/bin/python ../../scripts/seed_beat_tasks.py
-# → [seed-beat] created: peppol-status-poll-sweep   (every 15 min)
-# → [seed-beat] created: peppol-transmission-cleanup (daily, 90-day)
-# → [seed-beat] created: peppol-overdue-sweep        (daily)
+# → [seed-beat] created: peppol-status-poll-sweep    (every 15 min)
+# → [seed-beat] created: peppol-transmission-cleanup (daily, the 90-day
+#                                                     stale non-final-log sweep)
+# → [seed-beat] created: peppol-overdue-sweep         (daily)
+# → [seed-beat] created: pdpa-token-purge             (daily)
+# → [seed-beat] created: peppol-ack-sla-sweep         (daily)
+# → [seed-beat] created: pdpa-breach-clock-sweep      (daily)
+# → [seed-beat] created: breach-corpus-sweep          (daily)
+# → [seed-beat] created: turnover-snapshot-sweep      (every 30 days)
 ```
 
 Without it: the delivery-status backstop poll never runs, the 90-day
-transmission-log cleanup never runs, and no document is ever MARKED
-overdue (the state machine's OVERDUE branch — the pre-P81 gaps the
-external audit verified).
+stale non-final transmission-log cleanup never runs, and no document
+is ever MARKED overdue (the state machine's OVERDUE branch — the
+pre-P81 gaps the external audit verified). P174: every sweep's
+DISCOVERY now rides the SECURITY DEFINER listers
+(`core.list_organisation_ids` · `gst.list_inflight_transmission_
+pairs` · `core.list_overdue_breach_org_ids` — schema rung v1.2.45),
+so the rows a NULL-GUC celery worker could never see through the RLS
+policies are dispatched anyway; the task bodies keep their per-org
+tenant contexts.
 
 ## 6. Backend install
 
@@ -1074,7 +1086,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-10 P173): 2946 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
+# expected (post-2026-12-10 P174): 2963 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -3391,6 +3403,21 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              DENOMINATOR; the longer-period adjustment proposal
 #              (GET /gst/returns/{id}/lpa-proposal/) recomputes the
 #              tax year per paras 8.9-8.10.
+#   v1.2.44  → apply v1.2.45 (P174 — the beat-sweep RLS-discovery rung
+#              [the audit re-validation's live find; FUNCTION-ONLY, the
+#              census UNCHANGED at 39 objects / 129 policies / 34
+#              covered tables]): re-run the schema file's P174a block —
+#              the three SECURITY DEFINER discovery functions
+#              (core.list_organisation_ids(BOOLEAN, BOOLEAN) ·
+#              gst.list_inflight_transmission_pairs() ·
+#              core.list_overdue_breach_org_ids(), each with the pinned
+#              search_path + the COMMENT + the ledgersg_app EXECUTE
+#              grant; CREATE OR REPLACE, idempotent). Without them the
+#              six RLS-blind beat sweeps see zero rows under the
+#              app-role serving shape (the statutory s26D alert, the
+#              ack-SLA alert, the OVERDUE marking, the Peppol
+#              status-poll backstop, the turnover snapshots and the
+#              transmission-cleanup row all silently never ran).
 #   v1.2.43  → apply v1.2.44 (P160 — the pre-auth MFA read hardening
 #              rung [audit 1's L-03's SELECT residual; POLICY-ONLY,
 #              the census UNCHANGED at 39 objects / 129 policies / 34
@@ -3494,6 +3521,8 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
 
 
 ## 16. Revision history (appendix — moved to the end by P64/DOC-M1)
+
+**P174 (2026-12-10) — the banking sid-seam twin + the beat-sweep RLS-discovery repair:** schema rung **v1.2.45 FUNCTION-ONLY** (the census UNCHANGED at 39/129/34; a v1.2.44 host re-runs the P174a block — §13). The cycle's audit re-validation found TWO live defects no audit ever named: (1) the banking `create_received_with_allocations`/`create_made_with_allocations` path called the sid-gated `PaymentService.allocate` with NO `actor_sid` (the exact P173 defect class — every MFA-enabled actor was refused 403 when creating a payment WITH allocations; the web's only allocation UX rides that path); the repair mirrors the P173 template (the service threads `actor_sid` + the views source `mfa_service.actor_sid(request)` + the forms' verified retry re-opens the prompt on a second typed 403, never a silent dead end). (2) Six of the eight seeded beat tasks were RLS-blind under the documented `ledgersg_app` serving role — their discovery queries return ZERO rows on a NULL-GUC worker, so the statutory s26D breach-clock alert, the IRAS-ack SLA alert, the OVERDUE marking, the Peppol status-poll backstop, the M-07 turnover snapshots and the transmission-cleanup row (a guaranteed daily no-op whose seed description inverted the retention doctrine) all silently never ran; the fix is the §19 purge precedent: three SECURITY DEFINER discovery listers + the five tasks re-wired onto them (the bodies keep their per-org tenant contexts; the doctrine-contradicting worker comment corrected; the pytest superuser connection was the blind spot — the app-role live-DB proof pins the blindness AND the seam). The pointer residuals: the ADR-P172 citation (b) corrected, the §6b beat sample refreshed to the 8-row shape, the master plan's email-reminders line registered forward, the MfaEnrolmentRequired docstring amended to the honest contract, the useAllocatePayment hook's typed-403 skip. Expected suites: **2963 backend (+17 the P174 rows)** · 1081 web unit (+3) · 86 e2e — badge 4130.
 
 **P173 (2026-12-10) — the gst_payment sid-seam repair + the TTL-ADR completion + the invariants typing slice:** NO schema change — **v1.2.44 HOLDS** (the census UNCHANGED at 39/129/34; a v1.2.44 host needs nothing). The cycle's audit re-validation found a live defect no audit ever named: `pay_return` never threaded the step-up `actor_sid` (its own template `file_return` does), so every MFA-ENABLED caller was refused at the gst_payment seam — fail-closed, but the happy path was unreachable (the P149 sid-lineage doctrine, half-delivered). The repair: the service threads `actor_sid` + the view sources it from the verified token + the web pay flow renders the StepUpPrompt on the typed 403 and re-fires the verified retry (the P137 banking-forms doctrine). Audit 2's L-01 fully closed (the TTL constants' in-code pointers at the ADR + the docs index/census registration + the ADR's own citation corrected). The invariants typing slice: the family's top-8 files (536 → 237 raw, the family suite 222/222 green). Expected suites: **2946 backend (+6 the P173 rows)** · 1078 web unit · 86 e2e — badge 4110.
 

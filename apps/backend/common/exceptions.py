@@ -156,8 +156,12 @@ class MfaEnrolmentRequired(LedgerSGException):
     Deliberately **403, never 401** (the P134 doctrine shared with
     MfaStepUpRequired). The typed envelope is the remedy contract:
     ``details`` carries the scope + the remaining enrolment window when
-    one exists — the client renders the enrolment prompt (the
-    authenticator-app or passkey setup) straight from the refusal.
+    one exists — the message itself carries the remedy copy. The LOGIN
+    gate's 401 flavour (the P157 org-policy enrolment gate) renders the
+    web's enrolment branch; at the SEAM 403 flavour the standard error
+    surface carries the refusal's own actionable message (the
+    seam-flavour enrolment-prompt rendering is a registered forward
+    item — the P174 honest-contract amendment of this docstring).
     """
 
     default_message = (

@@ -998,6 +998,7 @@ class PaymentService:
         org_id: UUID,
         data: dict[str, Any],
         user_id: UUID | None = None,
+        actor_sid: str | None = None,
     ) -> Payment:
         """P16/BE-M4: create a received payment AND its allocations in ONE
         transaction. The pre-P16 view called create_received (commits the
@@ -1016,6 +1017,10 @@ class PaymentService:
             # (blocking only the bulk endpoint would leave the CREATE
             # path — the web's own allocation UI rides it — as a bypass
             # hole).
+            # P174: the sid rides the internal allocate call — the
+            # dedicated endpoint's own threading (the P173 gst_payment
+            # repair's class: without it every MFA-enabled actor was
+            # refused at the create path by construction).
             PaymentService.allocate(
                 org_id=org_id,
                 payment_id=payment.id,
@@ -1023,6 +1028,7 @@ class PaymentService:
                 user_id=user_id,
                 initial=True,
                 acknowledge_filed_period=bool(data.get("acknowledge_filed_period", False)),
+                actor_sid=actor_sid,
             )
         return payment
 
@@ -1032,6 +1038,7 @@ class PaymentService:
         org_id: UUID,
         data: dict[str, Any],
         user_id: UUID | None = None,
+        actor_sid: str | None = None,
     ) -> Payment:
         """P16/BE-M4: the make-payment twin of create_received_with_allocations."""
         payment = PaymentService.create_made(org_id=org_id, data=data, user_id=user_id)
@@ -1040,6 +1047,8 @@ class PaymentService:
             # receive path's note). P134 (F-01 option (2)): the MADE
             # twin carries the same acknowledge flag (the bypass-hole
             # discipline — every allocate() call site reads it).
+            # P174: the MADE twin's own sid threading (the receive
+            # path's note applies verbatim).
             PaymentService.allocate(
                 org_id=org_id,
                 payment_id=payment.id,
@@ -1047,6 +1056,7 @@ class PaymentService:
                 user_id=user_id,
                 initial=True,
                 acknowledge_filed_period=bool(data.get("acknowledge_filed_period", False)),
+                actor_sid=actor_sid,
             )
         return payment
 

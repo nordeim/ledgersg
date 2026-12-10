@@ -385,6 +385,13 @@ export function useAllocatePayment(orgId: string, paymentId: string) {
       ) {
         return;
       }
+      // P174 (audit 1's re-validation NEW-3): the typed 403 step-up
+      // refusal is the consumer's StepUpPrompt contract (the P137
+      // doctrine shape — the refusal IS the disclosure), never a bare
+      // failure toast; the skip pattern the 409 already carries.
+      if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+        return;
+      }
       toast({
         title: "Failed to allocate payment",
         description: error.message || "An error occurred while allocating the payment.",

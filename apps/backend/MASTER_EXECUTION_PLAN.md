@@ -62,7 +62,7 @@ COA Module    GST Module           │                       │
 | **Custom DB Router** | Reads go to replica (future), writes go to primary. All operations within a single `ATOMIC` transaction for RLS consistency |
 | **DRF (Django REST Framework)** | Primary API framework. ViewSets for CRUD, APIViews for custom actions |
 | **JWT Authentication** | `djangorestframework-simplejwt` with short-lived access tokens (15min) and HttpOnly refresh tokens |
-| **Celery for Async** | Peppol transmission, PDF generation, GST threshold monitoring, email reminders |
+| **Celery for Async** | Peppol transmission, PDF generation, GST threshold monitoring, filing-due reminders (the registered I-04 forward item — no reminder task exists yet) |
 | **Test-Driven** | Every service gets tests written FIRST (TDD). Factory pattern with `model_bakery` or custom factories |
 
 ---

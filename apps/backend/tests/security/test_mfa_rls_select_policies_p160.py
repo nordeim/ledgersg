@@ -32,7 +32,7 @@ The contract this file pins (RED first, then GREEN):
   before the device read) and the recovery-code fallback still consumes
   (the same GUC-set at its seam).
 - **The write-policy regression pin**: the P147 conjuncts are untouched.
-- **The version rung**: v1.2.44, POLICY-ONLY — the census UNCHANGED.
+- **The version rung**: v1.2.45, POLICY-ONLY — the census UNCHANGED.
 """
 
 from __future__ import annotations
@@ -78,7 +78,7 @@ def _select_block(table: str) -> str:
     """The policy's CREATE block — from the CREATE line to the line
     that ends with the terminating `;` (the block-splitter must not
     stop at a `;` inside the policy's explanatory comment — the
-    v1.2.44 comments carry prose semicolons)."""
+    v1.2.45 comments carry prose semicolons)."""
     s = SCHEMA.read_text(encoding="utf-8")
     after = s.split(f"CREATE POLICY rls_select_{table}")[1]
     lines: list[str] = []
@@ -100,7 +100,7 @@ class TestTheSelectPolicySourceP160(TestCase):
                 "core.current_org_id() IS NULL",
                 block,
                 f"rls_select_{table} must carry ONLY the owner conjunct "
-                "(the v1.2.44 POLICY-ONLY rung)",
+                "(the v1.2.45 POLICY-ONLY rung)",
             )
             self.assertIn(
                 "core.current_user_id() = user_id",
@@ -110,13 +110,15 @@ class TestTheSelectPolicySourceP160(TestCase):
 
     def test_the_header_carries_the_rung(self) -> None:
         s = SCHEMA.read_text(encoding="utf-8")
-        self.assertIn("Version:    1.2.44", s, "the header rung")
-        self.assertIn("v1.2.44 (2026-12-12)", s, "the changelog row")
+        self.assertIn("Version:    1.2.45", s, "the header rung")
+        self.assertIn("v1.2.45 (2026-12-10)", s, "the changelog row")
 
     def test_the_census_is_unchanged_policy_only(self) -> None:
         """POLICY-ONLY: no table, no column, no function — the census
         stays 39/129/34 and the rung adds zero DDL beyond the policies."""
         s = SCHEMA.read_text(encoding="utf-8")
+        # the P160 rung-locator convention: this suite's own marker
+        # stays at ITS OWN policy-only rung, never the family pin
         rung = s.split("v1.2.44 (2026-12-12)")[1].split("\n\n")[0] if "v1.2.44" in s else ""
         self.assertNotIn(
             "CREATE TABLE",

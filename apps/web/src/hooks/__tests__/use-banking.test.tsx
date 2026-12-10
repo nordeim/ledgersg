@@ -934,6 +934,52 @@ describe("Banking Hooks", () => {
         })
       );
     });
+
+    it("P174: the typed 403 step-up refusal is NOT a failure toast (the consumer's prompt contract)", async () => {
+      // P174 (audit 1's re-validation NEW-3): the dedicated allocate
+      // endpoint's own hook follows the P137 doctrine shape — a typed
+      // mfa_step_up_required refusal is the consumer's StepUpPrompt
+      // contract (factor off error.details), never a bare failure
+      // toast (the 409's own skip pattern, carried to the 403 class).
+      const { ApiError } = await import("@/lib/api-client");
+      const typed403 = new ApiError(
+        403,
+        "This action needs a fresh two-factor code — verify with an authenticator code.",
+        undefined,
+        "mfa_step_up_required",
+        { ttl_seconds: 300, scope: "payments" }
+      );
+
+      vi.mocked(apiClient.api.post).mockRejectedValueOnce(typed403);
+
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      });
+
+      const { result } = renderHook(
+        () => useAllocatePayment(validOrgId, validPaymentId),
+        { wrapper: createWrapper(queryClient) }
+      );
+
+      await act(async () => {
+        result.current.mutate({
+          allocations: [
+            {
+              document_id: "550e8400-e29b-41d4-a716-446655440010",
+              allocated_amount: "500.0000",
+            },
+          ],
+        });
+      });
+
+      await waitFor(() => expect(result.current.isError).toBe(true));
+
+      expect(toast).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Failed to allocate payment",
+        })
+      );
+    });
   });
 
   describe("useVoidPayment", () => {

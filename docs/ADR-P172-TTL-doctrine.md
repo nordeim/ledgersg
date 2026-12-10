@@ -38,5 +38,6 @@ commit.
   citable record they point at.
 - No behavior change; no test change; the pinning tests
   (`tests/core/test_step_up_sid_p149.py`, the challenge-TTL rows in
-  `tests/security/test_mfa_step_up_p137.py`)
+  `tests/security/test_webauthn_p139.py` — the P174 correction: the
+  120 s challenge rows live there, never in the step-up suite)
   stay the executable contract.

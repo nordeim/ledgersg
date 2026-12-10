@@ -285,10 +285,13 @@ class ReceivePaymentView(APIView):
         # P16/BE-M4: one transaction for payment + allocations — the old
         # two-transaction shape left an orphaned payment behind a 400 when
         # the allocation step failed.
+        # P174: the sid rides the create path (the allocate view's own
+        # sourcing — the P173 gst_payment repair's class).
         payment = PaymentService.create_received_with_allocations(
             org_id=UUID(str(org_id)),
             data=serializer.validated_data,
             user_id=request.user.id if request.user else None,
+            actor_sid=mfa_service.actor_sid(request),
         )
 
         response_serializer = PaymentSerializer(payment)
@@ -321,10 +324,13 @@ class MakePaymentView(APIView):
         serializer.is_valid(raise_exception=True)
 
         # P16/BE-M4 (the make-payment twin).
+        # P174: the sid rides the create path (the receive twin's own
+        # threading — the allocate view's sourcing).
         payment = PaymentService.create_made_with_allocations(
             org_id=UUID(str(org_id)),
             data=serializer.validated_data,
             user_id=request.user.id if request.user else None,
+            actor_sid=mfa_service.actor_sid(request),
         )
 
         response_serializer = PaymentSerializer(payment)

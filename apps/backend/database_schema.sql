@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.44                                                      ║
+-- ║   Version:    1.2.45                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -7282,9 +7282,117 @@ COMMENT ON COLUMN gst."return".exempt_incidental_supplies
 COMMENT ON COLUMN gst."return".reg35_test_satisfied
     IS 'P156/M-09: the Regulation 35 Test flag (IRAS guide para 6.2) — the non-reg-33 exempt value does not exceed 5% of the period''s taxable + exempt total (the fn-4 N1-excluded basis). TRUE admits the reg-33 value to the apportionment numerator (para 7.1(d)(i)).';
 
+-- ─────────────────────────────────────────────────────────────────────────────
+-- P174a. The beat-sweep RLS discovery functions (audit re-validation's live
+-- find: six of the eight seeded beat tasks were RLS-blind under the
+-- documented ledgersg_app serving role)
+--
+-- Every beat sweep's DISCOVERY query ran outside any tenant_context, and
+-- every tenant-table SELECT policy is USING (org_id = core.current_org_id())
+-- with the GUC NULL on a celery worker — the P17/BE-H3 doctrine's own text:
+-- "a worker querying tenant rows sees NOTHING". Under the contained stack
+-- (DB_USER=ledgersg_app — the RLS-proving environment) the statutory s26D
+-- breach-clock alert, the IRAS-ack SLA alert, the OVERDUE marking, the
+-- Peppol status-poll backstop and the turnover snapshots all silently
+-- never ran; the pytest suite's own superuser connection was the blind
+-- spot. The fix (the §19 purge_expired_pdpa_tokens precedent, verbatim):
+-- the DISCOVERY becomes a SECURITY DEFINER function — owned by the schema
+-- owner, RLS-exempt by ownership, search_path pinned (M-6a), EXECUTE
+-- granted to the runtime role. Only ids cross the boundary (never tenant
+-- content) — and the app role is already the RLS trust anchor (it sets its
+-- own GUCs per request), so the listers add no privilege the role lacks.
+-- Every task BODY keeps its per-org tenant_context loop: the discovery is
+-- the only RLS-blind step. A v1.2.44 host re-runs the three CREATE OR
+-- REPLACE blocks (idempotent — the §13 ladder).
+-- ─────────────────────────────────────────────────────────────────────────────
+
+CREATE OR REPLACE FUNCTION core.list_organisation_ids(
+    p_active_only BOOLEAN DEFAULT TRUE,
+    p_unregistered_only BOOLEAN DEFAULT FALSE
+)
+RETURNS SETOF UUID
+LANGUAGE SQL
+SECURITY DEFINER
+STABLE
+SET search_path = pg_catalog, core, public   -- the log_change discipline (M-6a)
+AS $$
+    SELECT o.id
+    FROM core.organisation o
+    WHERE (NOT p_active_only OR o.is_active)
+      AND (NOT p_unregistered_only OR NOT o.gst_registered);
+$$;
+
+COMMENT ON FUNCTION core.list_organisation_ids IS
+    'P174: the beat-sweep org lister — SECURITY DEFINER (the purge precedent) because the org-iterating sweeps run on workers with NULL GUCs, where the RLS SELECT policy admits zero org rows. Only ids cross the boundary; the task bodies open their own tenant_context per org. p_unregistered_only is the turnover monitor''s own filter (the caller cannot apply it — it cannot see orgs).';
+
+GRANT EXECUTE ON FUNCTION core.list_organisation_ids(BOOLEAN, BOOLEAN) TO ledgersg_app;
+
+CREATE OR REPLACE FUNCTION gst.list_inflight_transmission_pairs()
+RETURNS TABLE(peppol_message_id UUID, org_id UUID)
+LANGUAGE SQL
+SECURITY DEFINER
+STABLE
+SET search_path = pg_catalog, gst, public   -- the log_change discipline (M-6a)
+AS $$
+    SELECT t.peppol_message_id, t.org_id
+    FROM gst.peppol_transmission_log t
+    WHERE t.status = 'TRANSMITTING'
+      AND t.peppol_message_id IS NOT NULL
+    ORDER BY t.transmitted_at;
+$$;
+
+COMMENT ON FUNCTION gst.list_inflight_transmission_pairs IS
+    'P174: the status-poll sweep''s discovery — the TRANSMITTING pairs with a known AP message id, returned past the RLS policy that blinds a NULL-GUC worker. The 200-pair dispatch cap stays in the task (the caller''s own bound).';
+
+GRANT EXECUTE ON FUNCTION gst.list_inflight_transmission_pairs() TO ledgersg_app;
+
+CREATE OR REPLACE FUNCTION core.list_overdue_breach_org_ids()
+RETURNS SETOF UUID
+LANGUAGE SQL
+SECURITY DEFINER
+STABLE
+SET search_path = pg_catalog, core, public   -- the log_change discipline (M-6a)
+AS $$
+    SELECT DISTINCT b.org_id
+    FROM core.pdpa_breach_log b
+    WHERE b.assessment_outcome IN ('NOTIFIABLE_PDPC', 'NOTIFIABLE_PDPC_INDIVIDUALS')
+      AND b.pdpc_notified_at IS NULL
+      AND b.pdpc_due_at < NOW();
+$$;
+
+COMMENT ON FUNCTION core.list_overdue_breach_org_ids IS
+    'P174: the PDPA s26D breach-clock sweep''s discovery — the orgs holding a notifiable, unnotified breach past its statutory deadline, returned past the RLS policy that blinds a NULL-GUC worker (the statutory alert never fired in the app-role deployment shape).';
+
+GRANT EXECUTE ON FUNCTION core.list_overdue_breach_org_ids() TO ledgersg_app;
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.45 (2026-12-10) — the P174 beat-sweep RLS-discovery rung
+-- (FUNCTION-ONLY, the census UNCHANGED at 39/129/34): the audit
+-- re-validation's live find — six of the eight seeded beat tasks'
+-- discovery queries ran outside any tenant_context, so under the
+-- documented ledgersg_app serving role (the RLS-proving contained
+-- stack) they saw ZERO rows and silently never ran: the statutory
+-- s26D breach-clock alert, the IRAS-ack SLA alert, the OVERDUE
+-- marking, the Peppol status-poll backstop, the M-07 turnover
+-- snapshots, and the seeded transmission-cleanup row (a guaranteed
+-- daily no-op whose description inverted the task's own retention
+-- doctrine). The fix (the §19 purge precedent): three SECURITY
+-- DEFINER discovery functions — core.list_organisation_ids (the org
+-- lister, with the turnover sweep's own unregistered filter) ·
+-- gst.list_inflight_transmission_pairs (the TRANSMITTING pairs) ·
+-- core.list_overdue_breach_org_ids (the s26D orgs) — search_path
+-- pinned, EXECUTE granted to the runtime role; every task body
+-- keeps its per-org tenant_context loop. The tasks re-wired onto
+-- them; the doctrine-contradicting worker comment corrected; the
+-- cleanup task's unscoped call becomes the all-orgs sweep (the beat
+-- row becomes functional). The pytest superuser connection was the
+-- blind spot — the app-role live-DB proof (the P160 two-connection
+-- shape) pins the blindness AND the seam. The gates:
+-- tests/security/test_beat_rls_discovery_p174.py. A v1.2.44 host
+-- re-runs the three CREATE OR REPLACE blocks (idempotent).
 
 -- v1.2.44 (2026-12-12) — the P160 pre-auth MFA read hardening rung
 -- (POLICY-ONLY, the census UNCHANGED at 39/129/34): audit 1 L-03

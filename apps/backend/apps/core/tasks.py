@@ -67,21 +67,23 @@ def sweep_breach_clocks() -> dict[str, int]:
     scripts/seed_beat_tasks.py as the pdpa-breach-clock-sweep
     PeriodicTask (daily).
     """
+    from django.db import connection
+
     from apps.core.models import PdpaBreachLog
     from common.tenant_context import tenant_context
 
     now = django_timezone.now()
     orgs_with_overdue = 0
     total_overdue = 0
-    for org_id in (
-        PdpaBreachLog.objects.filter(
-            assessment_outcome__in=("NOTIFIABLE_PDPC", "NOTIFIABLE_PDPC_INDIVIDUALS"),
-            pdpc_notified_at__isnull=True,
-            pdpc_due_at__lt=now,
-        )
-        .values_list("org_id", flat=True)
-        .distinct()
-    ):
+    # P174: the discovery rides the SECURITY DEFINER
+    # core.list_overdue_breach_org_ids() -- the NULL-GUC worker's own
+    # query on the RLS-scoped breach log returns ZERO org ids (how the
+    # statutory s26D alert silently died in the app-role deployment
+    # shape); the body keeps its per-org tenant_context batches.
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT * FROM core.list_overdue_breach_org_ids()")
+        overdue_org_ids = [row[0] for row in cursor.fetchall()]
+    for org_id in overdue_org_ids:
         with tenant_context(str(org_id)):
             overdue = PdpaBreachLog.objects.filter(
                 org_id=org_id,

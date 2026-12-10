@@ -179,20 +179,26 @@ class TestCleanupTaskTenantContextP18:
 
     @pytest.mark.django_db
     def test_cleanup_task_without_org_returns_zero_with_warning(self, caplog):
-        """Without an org the task cannot see any rows under the RLS-bound
-        app role — the contract is an explicit WARNING + 0, never a silent
-        sweep that looks successful."""
+        """P174 re-pinned: the unscoped call is now the ALL-ORGS sweep
+        (the seeded beat row's own shape — the discovery rides the
+        SECURITY DEFINER core.list_organisation_ids, so the NULL-GUC
+        blindness the WARNING guarded against is repaired at the
+        source). The contract this row pins: a world with NO stale
+        non-final logs returns an honest zero + the INFO log carrying
+        the swept org count (never a silent success); the stale-log
+        deletion itself is pinned by
+        tests/security/test_beat_rls_discovery_p174.py."""
         import logging
 
         from apps.peppol.tasks import cleanup_old_transmission_logs_task
 
-        with caplog.at_level(logging.WARNING, logger="apps.peppol.tasks"):
+        with caplog.at_level(logging.INFO, logger="apps.peppol.tasks"):
             count = cleanup_old_transmission_logs_task.apply(args=[90]).get()
 
         assert count == 0
-        assert any("org" in r.message for r in caplog.records), (
-            "the unscoped cleanup must log a WARNING naming the org-context "
-            "requirement (BE-M1) — the pre-P18 contract was silent death"
+        assert any("org(s)" in r.message for r in caplog.records), (
+            "the all-orgs sweep must log the swept org count — the "
+            "honest zero (the pre-P18 silent death, the P174 shape)"
         )
 
 

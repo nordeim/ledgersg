@@ -285,8 +285,8 @@ class TestTheSchemaShipsTheBandsP131:
         # redaction).
         header = re.search(r"Version:\s+([\d.]+)", SCHEMA.read_text(encoding="utf-8"))
         # P136 in-step: v1.2.30 -> v1.2.31 (the MFA/TOTP core rung).
-        # P158 in-step: v1.2.42 -> v1.2.44 (the attributable-RC catalogue rung, L-07).
-        assert header and header.group(1) == "1.2.44", (
+        # P158 in-step: v1.2.42 -> v1.2.45 (the attributable-RC catalogue rung, L-07).
+        assert header and header.group(1) == "1.2.45", (
             "the header must carry the changelog's latest version (v1.2.30 — "
             "the P133 audit-coverage transient security-artifact rung)"
         )

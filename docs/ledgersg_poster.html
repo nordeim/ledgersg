@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0A0A0C">
 <title>LedgerSG — Accounting that agents can trust</title>
-<meta name="description" content="Open-source, SQL-first double-entry accounting for Singapore SMBs — IRAS GST F5, InvoiceNow/Peppol, BCRS, RLS multi-tenancy and 4,110 gate-pinned tests. Built for humans and AI agents.">
+<meta name="description" content="Open-source, SQL-first double-entry accounting for Singapore SMBs — IRAS GST F5, InvoiceNow/Peppol, BCRS, RLS multi-tenancy and 4,130 gate-pinned tests. Built for humans and AI agents.">
 <meta property="og:title" content="LedgerSG — Accounting that agents can trust">
 <meta property="og:description" content="SQL-first double-entry accounting for Singapore SMBs. GST F5, InvoiceNow/Peppol, BCRS, database-enforced multi-tenancy, deterministic money — and every claim pinned by a gate that can fail.">
 <meta property="og:type" content="website">
@@ -16,8 +16,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230A0A0C'/%3E%3Cpath d='M20 14v36h26' fill='none' stroke='%2300E585' stroke-width='7'/%3E%3Ccircle cx='46' cy='20' r='5' fill='%23E8A33D'/%3E%3C/svg%3E">
 <!--
   LedgerSG canonical promotional poster — single file, zero external requests.
-  Figures: scripts/status_manifest.json (P173, generated 2026-12-10):
-  backend 2946 · web 1078 · e2e 86 (15 always + 71 gated) · badge 4110.
+  Figures: scripts/status_manifest.json (P174, generated 2026-12-10):
+  backend 2963 · web 1081 · e2e 86 (15 always + 71 gated) · badge 4130.
   Schema v1.2.44 · census 39 domain objects / 129 RLS policies / 34 audit-covered tables.
   P162-P170 (the typing sprints): views + services + serializers +
   auth-surface + invoicing + banking + core/common + the whole tree
@@ -25,7 +25,7 @@
   P172 (the audit-residual closure): passwordless passkeys demand user
   verification (audit 1's M-01) + the race-typed challenge consume (L-02)
   + the P171-loss recovery slice (the tests-tree Leg A re-run, 65 raw to 0).
-  P173 (the sid-seam repair): the gst_payment step-up seam honors the
+  P174 (the sid-seam twin + the beat-sweep repair): the banking create-with-allocations seam honors the
   P149 lineage-bound window (the audit re-validation's own live find) +
   the TTL ADR completion + the invariants typing slice (536 to 237).
   Doctrine: every claim maps to docs/CLAIMS_REGISTRY.md or a named gate.
@@ -286,7 +286,7 @@ footer{padding:18px 0}}
           <button class="copy-btn" id="copy-btn" type="button">Copy</button>
         </div>
         <span class="status" id="copy-status" role="status" aria-live="polite"></span>
-        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P173 · schema v1.2.44 · manifest 2026-12-10</p>
+        <p class="prov">RED → GREEN → REFACTOR · STANDING TRUTH GATES · ZERO-SKIP SUITE<br>Figures as of sprint P174 · schema v1.2.45 · manifest 2026-12-10</p>
       </div>
       <div class="ledger reveal">
         <div class="ledger-head"><span><span class="dot" aria-hidden="true"></span>LIVE LEDGER · DEMO BOOK</span><span>NUMERIC(19,4)</span></div>
@@ -324,7 +324,7 @@ footer{padding:18px 0}}
     <p class="sub">Every figure below is re-executed by the repo's own gates. A count drift without a manifest bump fails the suite — the corpus-truth doctrine.</p>
     <div class="stats">
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">
-        <b class="num" data-n="4110" data-final="4,110" aria-hidden="true">4,110</b><span class="sr-only">4,110</span>
+        <b class="num" data-n="4130" data-final="4,130" aria-hidden="true">4,130</b><span class="sr-only">4,130</span>
         <small>Tests passing · zero skips</small>
       </a>
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/apps/backend/database_schema.sql" target="_blank" rel="noopener noreferrer">
@@ -335,9 +335,9 @@ footer{padding:18px 0}}
         <b class="num" data-n="39" data-final="39" aria-hidden="true">39</b><span class="sr-only">39</span>
         <small>Domain objects · 7 PostgreSQL schemas</small>
       </a>
-      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-10_P173.md" target="_blank" rel="noopener noreferrer">
+      <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-10_P174.md" target="_blank" rel="noopener noreferrer">
         <b class="num">160+</b>
-        <small>RED→GREEN sprints · latest P173</small>
+        <small>RED→GREEN sprints · latest P174</small>
       </a>
     </div>
     <p class="stat-note">2,931 backend (pytest) · 1,075 web (Vitest) · 86 end-to-end (Playwright: 15 always + 71 backend-gated) — pinned by <a href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">scripts/status_manifest.json</a>.</p>
@@ -488,7 +488,7 @@ footer{padding:18px 0}}
             <span class="tl cm"># up + seed + smoke + health in ONE call</span>
             <span class="tl cm"># fail-closed census: 39 objects / 129 policies</span>
             <span class="tl p">$ ./backend_api_service_docker.sh test</span>
-            <span class="tl ok">2946 passed, 0 skipped — the zero-skip suite</span>
+            <span class="tl ok">2963 passed, 0 skipped — the zero-skip suite</span>
             <span class="tl cm"># mypy ratchet: raw 0 — the FULL-TREE ZERO (re-pinned)</span>
             <span class="tl p">$ cd ../web &amp;&amp; npm run test:e2e:full</span>
             <span class="tl ok">86 passed (86) — live backend + UI</span>
@@ -554,7 +554,7 @@ footer{padding:18px 0}}
         <li>API/CLI guide truth passes, re-validated against the live stack.</li>
       </ul>
     </div>
-    <p class="register-line">The live register is the latest <a href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-10_P173.md" target="_blank" rel="noopener noreferrer">remediation plan (P173)</a> + the <a href="https://github.com/nordeim/ledgersg/blob/main/docs/CLAIMS_REGISTRY.md" target="_blank" rel="noopener noreferrer">claims registry</a> — not this poster. Pick a seam, open a RED test.</p>
+    <p class="register-line">The live register is the latest <a href="https://github.com/nordeim/ledgersg/blob/main/docs/REMEDIATION_PLAN_2026-12-10_P174.md" target="_blank" rel="noopener noreferrer">remediation plan (P174)</a> + the <a href="https://github.com/nordeim/ledgersg/blob/main/docs/CLAIMS_REGISTRY.md" target="_blank" rel="noopener noreferrer">claims registry</a> — not this poster. Pick a seam, open a RED test.</p>
   </div>
 </section>
 

@@ -298,29 +298,31 @@ def sweep_transmitting_logs_task() -> dict[str, int]:
     PeriodicTask (every 15 minutes) — re-dispatches the status check
     for every in-flight log whose AP message id is known. DELIVERED
     remains reachable only through a confirmed status check.
+
+    P174: the discovery rides the SECURITY DEFINER
+    gst.list_inflight_transmission_pairs() — a NULL-GUC worker's own
+    SELECT on the RLS-scoped log table returns ZERO rows (the P17
+    doctrine: "a worker querying tenant rows sees NOTHING"), which is
+    exactly how this backstop silently died in the app-role
+    deployment shape (the pre-P174 in-code comment claimed the
+    opposite — the doctrine-contradicting line is retired). Only ids
+    cross the definer boundary; the check task opens its own
+    tenant_context per pair.
     """
-    from apps.peppol.models import PeppolTransmissionLog
-    from common.tenant_context import tenant_context
+    from django.db import connection
 
     dispatched = 0
-    # every distinct in-flight (message id, org) pair — the logs are
-    # RLS-scoped per org, so each check runs inside its own tenant
-    # context (the check task opens it itself; we only collect pairs).
-    pairs = (
-        PeppolTransmissionLog.objects.filter(
-            status="TRANSMITTING",
+    # every distinct in-flight (message id, org) pair — P174: through
+    # the definer lister, never the RLS-blinded direct query.
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT peppol_message_id, org_id FROM "
+            "gst.list_inflight_transmission_pairs() LIMIT 200"
         )
-        .exclude(peppol_message_id__isnull=True)
-        .values_list("peppol_message_id", "org_id")
-        .distinct()[:200]
-    )
-    for message_id, org_id in list(pairs):
-        # the NULL-GUC read: the sweep runs on a worker with no request
-        # tenant; the rows are visible because celery workers connect
-        # as the app role under the P17 doctrine's worker context.
-        with tenant_context(str(org_id)):
-            check_transmission_status_task.delay(str(message_id), str(org_id))
-            dispatched += 1
+        pairs = [(row[0], row[1]) for row in cursor.fetchall()]
+    for message_id, org_id in pairs:
+        check_transmission_status_task.delay(str(message_id), str(org_id))
+        dispatched += 1
     logger.info(f"[sweep-transmitting] dispatched {dispatched} status checks")
     return {"dispatched": dispatched}
 
@@ -338,14 +340,23 @@ def mark_overdue_documents_task() -> dict[str, int]:
     """
     from datetime import timedelta
 
+    from django.db import connection
+
     from apps.core.models import InvoiceDocument
-    from apps.core.models.organisation import Organisation
     from common.tenant_context import tenant_context
 
     marked = 0
     horizon = timezone.now() - timedelta(days=1)
-    for org in Organisation.objects.iterator():
-        with tenant_context(str(org.id)):
+    # P174: the org list rides the SECURITY DEFINER
+    # core.list_organisation_ids() -- the NULL-GUC worker's own ORM
+    # iteration sees ZERO orgs under the RLS SELECT policy (how this
+    # sweep silently died in the app-role deployment shape); the body
+    # keeps its per-org tenant_context batch.
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT * FROM core.list_organisation_ids()")
+        org_ids = [row[0] for row in cursor.fetchall()]
+    for org_id in org_ids:
+        with tenant_context(str(org_id)):
             qs = InvoiceDocument.objects.filter(
                 status="APPROVED",
                 # P119 (audit L-01): the Singapore date, never the UTC
@@ -375,41 +386,63 @@ def cleanup_old_transmission_logs_task(days: int = 90, org_id: str | None = None
     no audit value that would otherwise accumulate forever.
 
     P18/BE-M1 contract: the transmission logs are RLS-scoped
-    (`org_id = core.current_org_id()`), so this task runs EITHER
-    per-org (pass org_id — the body opens the RLS tenant context) or as
-    a privileged maintenance runtime (the migration/ops role, e.g. a
-    cron under `ledgersg`). Called with no org_id under the RLS-bound
-    app role it would see zero rows and silently "succeed" — so the
-    unscoped call now refuses loudly (WARNING + 0) instead.
+    (`org_id = core.current_org_id()`), so the per-org dispatch (pass
+    org_id — the body opens the RLS tenant context) is the targeted
+    path. P174: the UNSCOPED call — the seeded beat row's own shape —
+    is no longer a loud no-op: it iterates every org through the
+    SECURITY DEFINER core.list_organisation_ids() (a NULL-GUC worker
+    cannot see the orgs itself) and runs the same per-org body under
+    each tenant_context (the mark_overdue sweep's own shape). The
+    retention doctrine is unchanged: only non-final logs
+    (PENDING / TRANSMITTING / FAILED) older than the horizon are
+    removed — DELIVERED and REJECTED are NEVER deleted.
 
     Args:
         days: Age (in days) beyond which stale non-final logs are removed
             (default: 90)
         org_id: optional organisation UUID — the RLS tenant for a
-            per-org dispatch (the documented app-role path)
+            per-org dispatch (the targeted path; None = every org)
 
     Returns:
         Number of stale logs deleted
 
     Example:
-        # Per-org cleanup (the app-role path)
+        # The beat row's own dispatch (every org)
+        deleted_count = cleanup_old_transmission_logs_task.delay().get()
+        # The targeted per-org dispatch
         deleted_count = cleanup_old_transmission_logs_task.delay(90, str(org.id)).get()
     """
     from datetime import timedelta
 
+    from django.db import connection
+
     from apps.peppol.models import PeppolTransmissionLog
     from common.tenant_context import tenant_context
 
-    if org_id is None:
-        logger.warning(
-            "cleanup_old_transmission_logs_task called WITHOUT an org_id: "
-            "the transmission logs are RLS-scoped, so under the app role "
-            "(ledgersg_app) this deletes nothing. Dispatch per-org "
-            "(org_id=...) or run as the privileged maintenance role."
-        )
-        return 0
-
     cutoff_date = timezone.now() - timedelta(days=days)
+
+    if org_id is None:
+        # P174: the all-orgs sweep — the discovery rides the definer
+        # lister (the NULL-GUC worker sees no orgs itself), the body
+        # keeps its per-org tenant_context batches.
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT * FROM core.list_organisation_ids()")
+            org_ids = [str(row[0]) for row in cursor.fetchall()]
+        total = 0
+        for org_id in org_ids:
+            with tenant_context(org_id):
+                stale = PeppolTransmissionLog.objects.filter(
+                    transmitted_at__lt=cutoff_date,
+                    status__in=["PENDING", "TRANSMITTING", "FAILED"],
+                )
+                total += stale.count()
+                stale.delete()
+        logger.info(
+            "Cleaned up %d stale non-final transmission logs across %d org(s)",
+            total,
+            len(org_ids),
+        )
+        return total
 
     with tenant_context(org_id):
         stale_logs = PeppolTransmissionLog.objects.filter(
@@ -439,7 +472,8 @@ def sweep_ack_overdue() -> dict[str, int]:
     """
     from datetime import timedelta
 
-    from apps.core.models.organisation import Organisation
+    from django.db import connection
+
     from apps.peppol.models import PeppolTransmissionLog
     from apps.peppol.services.acknowledgement_service import ACK_SLA_DAYS
     from common.tenant_context import tenant_context
@@ -447,8 +481,15 @@ def sweep_ack_overdue() -> dict[str, int]:
     sla_floor = timezone.now() - timedelta(days=ACK_SLA_DAYS)
     orgs_with_overdue = 0
     total_overdue = 0
-    for org in Organisation.objects.iterator():
-        with tenant_context(str(org.id)):
+    # P174: the org list rides the SECURITY DEFINER
+    # core.list_organisation_ids() -- the NULL-GUC worker's own ORM
+    # iteration sees ZERO orgs under the RLS SELECT policy (how this
+    # alert silently died in the app-role deployment shape).
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT * FROM core.list_organisation_ids()")
+        org_ids = [row[0] for row in cursor.fetchall()]
+    for org_id in org_ids:
+        with tenant_context(str(org_id)):
             overdue = PeppolTransmissionLog.objects.filter(
                 status="DELIVERED",
                 mlr_received_at__isnull=True,
@@ -460,7 +501,7 @@ def sweep_ack_overdue() -> dict[str, int]:
                 logger.warning(
                     "[ack-sla] org %s: %d transmission(s) un-acked past the "
                     "%d-day SLA — the exception queue carries them",
-                    org.id,
+                    org_id,
                     overdue,
                     ACK_SLA_DAYS,
                 )

@@ -185,12 +185,23 @@ export function MakePaymentForm({ orgId, onSuccess, onCancel }: MakePaymentFormP
 
   // P137 (the second leg): the verified retry — the window is open,
   // the same mutation re-fires unchanged (no flags ride the retry).
+  // P174: a SECOND typed 403 on the retry (the window expired
+  // mid-retry) re-opens the prompt — the refusal IS the disclosure,
+  // never a silent dead end (the backend seam repair's web half).
   const handleStepUpVerified = async () => {
     setIsSubmitting(true);
     setNeedStepUp(false);
     try {
       await submitPayment(false);
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+        setStepUpFactor(
+          error.details?.factor === "webauthn" ? "webauthn" : "totp"
+        );
+        setIsSubmitting(false);
+        setNeedStepUp(true);
+        return;
+      }
       setIsSubmitting(false);
     }
   };

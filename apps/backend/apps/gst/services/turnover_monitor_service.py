@@ -207,13 +207,28 @@ def record_all_org_snapshots(as_of: date | None = None) -> int:
 
         as_of = timezone.localdate()
 
+    # P174: the org list rides the SECURITY DEFINER
+    # core.list_organisation_ids(p_unregistered_only => TRUE) -- the
+    # NULL-GUC worker's own ORM iteration sees ZERO orgs under the RLS
+    # SELECT policy (how the M-07 snapshot cadence silently died in
+    # the app-role deployment shape); the monitor's own
+    # unregistered+active filter rides the lister's parameters (the
+    # caller cannot apply it -- it cannot see orgs), and each snapshot
+    # runs inside its org's tenant_context (the RLS-bound F5 read +
+    # the snapshot INSERT both need it on a real worker).
+    from django.db import connection
+
+    from common.tenant_context import tenant_context
+
     recorded = 0
-    for org_id in (
-        Organisation.objects.filter(gst_registered=False, is_active=True)
-        .values_list("id", flat=True)
-        .iterator()
-    ):
-        record_snapshot(org_id, as_of=as_of)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT * FROM core.list_organisation_ids(TRUE, TRUE)"
+        )
+        org_ids = [row[0] for row in cursor.fetchall()]
+    for org_id in org_ids:
+        with tenant_context(str(org_id)):
+            record_snapshot(org_id, as_of=as_of)
         recorded += 1
     logger.info("turnover_sweep: recorded=%s date=%s", recorded, as_of)
     return recorded

@@ -69,8 +69,10 @@ THE_TASKS = [
         "apps.peppol.tasks.cleanup_old_transmission_logs_task",
         24 * 60,
         "minutes",
-        "P81: the 90-day DELIVERED-log cleanup (the task existed; no "
-        "schedule ever ran it).",
+        "P81: the 90-day stale non-final-log cleanup (PENDING / "
+        "TRANSMITTING / FAILED only -- the P174 all-orgs dispatch; "
+        "DELIVERED/REJECTED are the 5-year retention evidence and are "
+        "never deleted).",
     ),
     (
         "peppol-overdue-sweep",
