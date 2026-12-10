@@ -3,6 +3,11 @@ Peppol/InvoiceNow integration views for LedgerSG.
 
 Provides endpoints for Peppol transmission management and settings.
 """
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
+from uuid import UUID
 
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -11,6 +16,12 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.core.permissions import CanManageOrg, IsOrgMember
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from rest_framework.permissions import _SupportsHasPermission
+    from rest_framework.request import Request
 from common.views import wrap_response
 
 
@@ -36,7 +47,7 @@ class PeppolTransmissionLogView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID) -> Response:
         """Get Peppol transmission log with real data from database."""
         from django.db.models import Count, Q
 
@@ -122,7 +133,7 @@ class PeppolSettingsView(APIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
-    def get_permissions(self):
+    def get_permissions(self) -> Sequence[_SupportsHasPermission]:
         """PATCH mutates InvoiceNow configuration (enablement, access
         point) — manager-only (P7/F-10); GET stays member-readable."""
         if self.request.method == "PATCH":
@@ -130,7 +141,7 @@ class PeppolSettingsView(APIView):
         return super().get_permissions()
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID) -> Response:
         """Get Peppol settings from database."""
         from apps.core.models import Organisation
         from apps.peppol.models import OrganisationPeppolSettings
@@ -159,7 +170,7 @@ class PeppolSettingsView(APIView):
             )
 
     @wrap_response
-    def patch(self, request, org_id: str) -> Response:
+    def patch(self, request: Request, org_id: UUID) -> Response:
         """Update Peppol settings (typed + validated, P7/F-10)."""
         from apps.core.models import Organisation
         from apps.peppol.models import OrganisationPeppolSettings
@@ -244,8 +255,7 @@ class PeppolAckIngestView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanManageOrg]
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
-        from uuid import UUID
+    def post(self, request: Request, org_id: UUID) -> Response:
 
         from apps.peppol.serializers import PeppolAckSerializer
         from apps.peppol.services.acknowledgement_service import AcknowledgementService
@@ -282,7 +292,7 @@ class PeppolExceptionQueueView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID) -> Response:
         from uuid import UUID
 
         from apps.peppol.services.acknowledgement_service import AcknowledgementService

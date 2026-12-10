@@ -23,6 +23,7 @@ import csv
 import hashlib
 import io
 import logging
+from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.http import HttpResponse
@@ -31,10 +32,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from apps.core.models import AppUser, AuditEventLog
 from apps.core.permissions import IsOrgMember
 from apps.core.serializers.audit_log import AuditEventSerializer
 from apps.invoicing.views import require_permission  # the shared role-flag gate
 from common.views import wrap_response
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+    from rest_framework.request import Request
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +53,7 @@ class AuditLogListView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID) -> Response:
         from apps.core.services import audit_read_service
         from common.pagination import page_envelope, parse_limit_offset
 
@@ -112,7 +119,7 @@ _EXPORT_FIELDS = [
 ]
 
 
-def _csv_value(row, field: str) -> str:
+def _csv_value(row: AuditEventLog, field: str) -> str:
     """Render one cell (the deterministic, single-line coercion)."""
     if field == "actor_email":
         user = getattr(row, "user", None)
@@ -147,9 +154,9 @@ class AuditLogExportView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> HttpResponse:
+    def get(self, request: Request, org_id: UUID) -> HttpResponse:
         from apps.core.services import audit_read_service
-        from common.exceptions import ValidationError
+        from common.exceptions import UnauthorizedOrgAccess, ValidationError
 
         require_permission(request, "can_manage_org")
 
@@ -161,8 +168,11 @@ class AuditLogExportView(APIView):
         from apps.core.services import mfa_service
 
         # P149/Leg B: the step-up window is session-lineage-bound
+        caller = request.user
+        if not isinstance(caller, AppUser) or caller.id is None:
+            raise UnauthorizedOrgAccess("Authentication required.")
         mfa_service.require_step_up(
-            request.user.id, scope="exports", sid=mfa_service.actor_sid(request)
+            caller.id, scope="exports", sid=mfa_service.actor_sid(request)
         )
 
         rows, total = audit_read_service.list_events(

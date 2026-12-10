@@ -3,17 +3,27 @@ Organisation views for LedgerSG.
 
 Organisation CRUD, GST registration, fiscal year management.
 """
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from django.db import IntegrityError
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from uuid import UUID
+
+    from rest_framework.permissions import _SupportsHasPermission
+    from rest_framework.request import Request
+
 from apps.core.models import (
     Account,
+    AppUser,
     FiscalPeriod,
     FiscalYear,
     Organisation,
@@ -31,7 +41,7 @@ from apps.core.serializers import (
     OrganisationSerializer,
 )
 from apps.core.services import organisation_service
-from common.exceptions import UnauthorizedOrgAccess
+from common.exceptions import UnauthorizedOrgAccess, ValidationError
 from common.views import wrap_response
 
 
@@ -45,9 +55,12 @@ class OrganisationListCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
     @wrap_response
-    def get(self, request) -> Response:
+    def get(self, request: Request) -> Response:
         """List organisations where user is a member."""
-        orgs = Organisation.objects.filter(user_memberships__user=request.user).distinct()
+        caller = request.user
+        if not isinstance(caller, AppUser):
+            raise ValidationError("Authentication required.", code="not_authenticated")
+        orgs = Organisation.objects.filter(user_memberships__user=caller).distinct()
 
         serializer = OrganisationSerializer(orgs, many=True)
         # P21/BE-M6: the list-envelope unification — every list surface
@@ -56,14 +69,17 @@ class OrganisationListCreateView(APIView):
         return Response({"results": serializer.data, "count": len(serializer.data)})
 
     @wrap_response
-    def post(self, request) -> Response:
+    def post(self, request: Request) -> Response:
         """Create new organisation with full setup."""
         serializer = OrganisationCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         # Create organisation
+        caller = request.user
+        if not isinstance(caller, AppUser):
+            raise ValidationError("Authentication required.", code="not_authenticated")
         org = organisation_service.create_organisation(
-            user=request.user, **serializer.validated_data
+            user=caller, **serializer.validated_data
         )
 
         return Response(OrganisationSerializer(org).data, status=status.HTTP_201_CREATED)
@@ -80,7 +96,7 @@ class OrganisationDetailView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID) -> Response:
         """Get organisation details."""
         org = self._get_org(org_id)
         serializer = OrganisationSerializer(org)
@@ -94,7 +110,7 @@ class OrganisationDetailView(APIView):
         return Response(data)
 
     @wrap_response
-    def patch(self, request, org_id: str) -> Response:
+    def patch(self, request: Request, org_id: UUID) -> Response:
         """Update organisation settings."""
         org = self._get_org(org_id)
 
@@ -121,7 +137,7 @@ class OrganisationDetailView(APIView):
         return Response(OrganisationSerializer(org).data)
 
     @wrap_response
-    def delete(self, request, org_id: str) -> Response:
+    def delete(self, request: Request, org_id: UUID) -> Response:
         """Deactivate organisation (soft delete)."""
         org = self._get_org(org_id)
 
@@ -137,14 +153,14 @@ class OrganisationDetailView(APIView):
         # body-carrying 204. The deactivated state is the response.
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-    def _get_org(self, org_id: str) -> Organisation:
+    def _get_org(self, org_id: UUID) -> Organisation:
         """Get organisation by ID or raise 404."""
         try:
             return Organisation.objects.get(id=org_id)
         except Organisation.DoesNotExist as exc:
             raise UnauthorizedOrgAccess("Organisation not found") from exc
 
-    def _check_permission(self, request, permission: str) -> bool:
+    def _check_permission(self, request: Request, permission: str) -> bool:
         """Check if user has specific permission."""
         org_role = getattr(request, "org_role", {})
         if org_role.get(permission) or getattr(request.user, "is_superadmin", False):
@@ -167,7 +183,7 @@ class GSTRegistrationView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanManageOrg]
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: UUID) -> Response:
         """Register organisation for GST."""
         org = self._get_org(org_id)
 
@@ -184,7 +200,7 @@ class GSTRegistrationView(APIView):
         return Response(OrganisationSerializer(org).data)
 
     @wrap_response
-    def delete(self, request, org_id: str) -> Response:
+    def delete(self, request: Request, org_id: UUID) -> Response:
         """Deregister from GST."""
         org = self._get_org(org_id)
 
@@ -192,7 +208,7 @@ class GSTRegistrationView(APIView):
 
         return Response(OrganisationSerializer(org).data)
 
-    def _get_org(self, org_id: str) -> Organisation:
+    def _get_org(self, org_id: UUID) -> Organisation:
         """Get organisation by ID or raise 404."""
         try:
             return Organisation.objects.get(id=org_id)
@@ -210,7 +226,7 @@ class FiscalYearListView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanCreateJournals]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID) -> Response:
         """List fiscal years for organisation."""
         fiscal_years = FiscalYear.objects.filter(org_id=org_id).order_by("-start_date")
 
@@ -228,7 +244,7 @@ class OrganisationSummaryView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanViewReports]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID) -> Response:
         """Get organisation summary."""
         org = Organisation.objects.get(id=org_id)
 
@@ -275,7 +291,7 @@ class OrganisationSettingsView(APIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated, IsOrgMember]
 
-    def get_permissions(self):
+    def get_permissions(self) -> Sequence[_SupportsHasPermission]:
         """PATCH changes core organisation configuration (base currency,
         GST, fiscal year) — manager-only (P7/F-10); GET stays
         member-readable."""
@@ -284,7 +300,7 @@ class OrganisationSettingsView(APIView):
         return super().get_permissions()
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID) -> Response:
         """Get organisation settings."""
         try:
             org = Organisation.objects.get(id=org_id)
@@ -313,7 +329,7 @@ class OrganisationSettingsView(APIView):
             )
 
     @wrap_response
-    def patch(self, request, org_id: str) -> Response:
+    def patch(self, request: Request, org_id: UUID) -> Response:
         """Update organisation settings (typed + allowlisted, P7/F-10)."""
         from apps.core.serializers.organisation import OrganisationSettingsSerializer
 
@@ -379,7 +395,7 @@ class OrganisationPolicyListView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request: Request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID) -> Response:
         from apps.core.services import org_policy_service
 
         org = Organisation.objects.get(id=org_id)

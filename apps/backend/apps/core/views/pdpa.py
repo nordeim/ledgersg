@@ -26,6 +26,8 @@ apps/core/services/pdpa_service.py):
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
+from uuid import UUID
 
 from django_ratelimit import ALL
 from django_ratelimit.core import is_ratelimited
@@ -36,6 +38,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from apps.core.models import AppUser
 from apps.core.permissions import IsOrgMember
 from apps.core.serializers.pdpa import (
     BreachLogSerializer,
@@ -53,13 +56,20 @@ from apps.core.services.pdpa_service import (
     SubjectAccessService,
 )
 from apps.invoicing.views import require_permission  # the shared role-flag gate
-from common.exceptions import ValidationError
+from common.exceptions import UnauthorizedOrgAccess, ValidationError
 from common.views import wrap_response
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from rest_framework.request import Request
 
 logger = logging.getLogger("ledgersg.pdpa")
 
 
-def _enforce_ip_ratelimit(request, view_method, group: str, rate: str) -> None:
+def _enforce_ip_ratelimit(
+    request: Request, view_method: Callable[..., object], group: str, rate: str
+) -> None:
     """P102/M-03: the per-IP rate gate for the CBV-method shape.
 
     django-ratelimit's decorator wraps ``_wrapped(request, *args)`` — the
@@ -89,8 +99,7 @@ class ContactConsentListCreateView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str, contact_id: str) -> Response:
-        from uuid import UUID
+    def get(self, request: Request, org_id: UUID, contact_id: UUID) -> Response:
 
         records = ConsentService.list_consents(UUID(str(org_id)), UUID(str(contact_id)))
         return Response(
@@ -98,8 +107,7 @@ class ContactConsentListCreateView(APIView):
         )
 
     @wrap_response
-    def post(self, request, org_id: str, contact_id: str) -> Response:
-        from uuid import UUID
+    def post(self, request: Request, org_id: UUID, contact_id: UUID) -> Response:
 
         _enforce_ip_ratelimit(
             request,
@@ -128,8 +136,7 @@ class ContactConsentWithdrawView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str, contact_id: str, consent_id: str) -> Response:
-        from uuid import UUID
+    def post(self, request: Request, org_id: UUID, contact_id: UUID, consent_id: UUID) -> Response:
 
         _enforce_ip_ratelimit(
             request,
@@ -156,8 +163,7 @@ class ContactMarketingClearanceView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str, contact_id: str) -> Response:
-        from uuid import UUID
+    def get(self, request: Request, org_id: UUID, contact_id: UUID) -> Response:
 
         channel = request.query_params.get("channel")
         if not channel:
@@ -177,8 +183,7 @@ class ContactDNCCheckView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str, contact_id: str) -> Response:
-        from uuid import UUID
+    def post(self, request: Request, org_id: UUID, contact_id: UUID) -> Response:
 
         _enforce_ip_ratelimit(
             request, ContactDNCCheckView.post, "pdpa_dnc", "config.ratelimits.pdpa_erase_ip"
@@ -187,12 +192,18 @@ class ContactDNCCheckView(APIView):
 
         serializer = DNCCheckSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        # P166: the DRF user union narrowed — IsOrgMember + the role-flag
+        # gate refuse anonymous before this call; the narrow is typed
+        # defense-in-depth (the P165 doctrine).
+        checker = request.user
+        if not isinstance(checker, AppUser) or checker.id is None:
+            raise UnauthorizedOrgAccess("Authentication required.")
         attestation = ConsentService.record_dnc_check(
             org_id=UUID(str(org_id)),
             contact_id=UUID(str(contact_id)),
             source=serializer.validated_data["source"],
             ticket=serializer.validated_data["ticket"],
-            checked_by_id=request.user.id,
+            checked_by_id=checker.id,
         )
         return Response(attestation, status=status.HTTP_201_CREATED)
 
@@ -204,8 +215,7 @@ class ContactEraseView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str, contact_id: str) -> Response:
-        from uuid import UUID
+    def post(self, request: Request, org_id: UUID, contact_id: UUID) -> Response:
 
         _enforce_ip_ratelimit(
             request, ContactEraseView.post, "pdpa_erase", "config.ratelimits.pdpa_erase_ip"
@@ -219,7 +229,7 @@ class ContactEraseView(APIView):
             from common.exceptions import ValidationError
 
             raise ValidationError(
-                {"mode": "mode must be 'anonymise' or 'delete'"}
+                details={"mode": "mode must be 'anonymise' or 'delete'"}
             )
 
         try:
@@ -300,8 +310,7 @@ class SubjectAccessView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
-        from uuid import UUID
+    def post(self, request: Request, org_id: UUID) -> Response:
 
         _enforce_ip_ratelimit(
             request, SubjectAccessView.post, "pdpa_export", "config.ratelimits.pdpa_export_ip"
@@ -335,7 +344,7 @@ class BreachLogListCreateView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def post(self, request, org_id: str) -> Response:
+    def post(self, request: Request, org_id: UUID) -> Response:
         from apps.core.serializers.pdpa import BreachLogCreateSerializer
         from apps.core.services import breach_log_service
 
@@ -348,7 +357,7 @@ class BreachLogListCreateView(APIView):
         return Response(BreachLogSerializer(breach).data, status=status.HTTP_201_CREATED)
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID) -> Response:
         from apps.core.services import breach_log_service
 
         rows = breach_log_service.list_breaches(org_id)
@@ -373,7 +382,7 @@ class BreachLogDetailView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def patch(self, request, org_id: str, breach_id: str) -> Response:
+    def patch(self, request: Request, org_id: UUID, breach_id: UUID) -> Response:
         from apps.core.serializers.pdpa import BreachLogAssessSerializer
         from apps.core.services import breach_log_service
 

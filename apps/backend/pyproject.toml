@@ -153,7 +153,8 @@ django_settings_module = "config.settings.development"
 #    practice: decouple, celery, debug_toolbar, weasyprint ship no
 #    py.typed marker — weasyprint joined at P163, verified live).
 module = ["decouple", "celery", "celery.signals", "debug_toolbar", "weasyprint", "lxml",
-    "django_ratelimit.decorators"]
+    "django_ratelimit.decorators", "django_ratelimit", "django_ratelimit.core",
+    "django_ratelimit.exceptions"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

@@ -38,16 +38,18 @@ from apps.core.models import AuditEventLog
 if TYPE_CHECKING:
     import uuid
 
+    from django.db.models import QuerySet
+
 logger = logging.getLogger(__name__)
 
 
 def list_events(
-    org_id: uuid.UUID | str,
+    org_id: uuid.UUID,
     action: str | None = None,
     entity_table: str | None = None,
     limit: int | None = None,
     offset: int = 0,
-) -> tuple[object, int]:
+) -> tuple[QuerySet[AuditEventLog], int]:
     """The org-scoped newest-first audit read (the governance surface).
 
     Returns ``(page_queryset, total)`` — the caller serialises the page

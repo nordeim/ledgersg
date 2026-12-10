@@ -51,7 +51,11 @@ from apps.core.serializers import (
     RoleSerializer,
 )
 from apps.core.services import auth_service, email_invitation_service, membership_service
+from common.exceptions import ValidationError
 from common.views import wrap_response
+
+if TYPE_CHECKING:
+    from uuid import UUID
 
 if TYPE_CHECKING:
     from rest_framework.request import Request
@@ -91,7 +95,7 @@ class MemberListCreateView(APIView):
         membership path; an unregistered email creates the email-token
         invitation (the token delivered by email only). Typed errors:
         already_member / invitation_already_sent / role_not_in_org."""
-        if not CanManageUsers().has_permission(request, self):  # type: ignore[no-untyped-call]
+        if not CanManageUsers().has_permission(request, self):
             return Response(
                 {
                     "error": {
@@ -158,7 +162,7 @@ class MemberDetailView(APIView):
 
     @wrap_response
     def patch(self, request: Request, org_id: str, membership_id: str) -> Response:
-        if not CanManageUsers().has_permission(request, self):  # type: ignore[no-untyped-call]
+        if not CanManageUsers().has_permission(request, self):
             return Response(
                 {
                     "error": {
@@ -206,7 +210,7 @@ class MemberDetailView(APIView):
 
     @wrap_response
     def delete(self, request: Request, org_id: str, membership_id: str) -> Response:
-        if not CanManageUsers().has_permission(request, self):  # type: ignore[no-untyped-call]
+        if not CanManageUsers().has_permission(request, self):
             return Response(
                 {
                     "error": {
@@ -361,8 +365,8 @@ class EmailInvitationWithdrawView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def delete(self, request: Request, org_id: str, invitation_id: str) -> Response:
-        if not CanManageUsers().has_permission(request, self):  # type: ignore[no-untyped-call]
+    def delete(self, request: Request, org_id: UUID, invitation_id: UUID) -> Response:
+        if not CanManageUsers().has_permission(request, self):
             return Response(
                 {
                     "error": {
@@ -441,7 +445,7 @@ class MemberUnlockView(APIView):
 
     @wrap_response
     def post(self, request: Request, org_id: str, membership_id: str) -> Response:
-        if not CanManageUsers().has_permission(request, self):  # type: ignore[no-untyped-call]
+        if not CanManageUsers().has_permission(request, self):
             return Response(
                 {
                     "error": {
@@ -452,5 +456,8 @@ class MemberUnlockView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        result = auth_service.unlock_member_account(org_id, membership_id, request.user)
+        caller = request.user
+        if not isinstance(caller, AppUser):
+            raise ValidationError("Authentication required.", code="not_authenticated")
+        result = auth_service.unlock_member_account(org_id, membership_id, caller)
         return Response(result)

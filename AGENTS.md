@@ -928,6 +928,16 @@ TTY-agnostic probe), `update` (the ff-only upgrade). The frontend apps/web
 is deliberately excluded (run it natively per docs/DEPLOYMENT.md §9). See
 README.md §Deployment and docs/DEPLOYMENT.md §the Docker route.
 
+**The z-dev-sandbox mirror (P166 — a SECOND Docker route)**:
+`docker/docker-compose-z-dev-sandbox.yml` reproduces the dev sandbox
+itself — FOUR services (PostgreSQL 17 + Redis + the backend venv with
+the dev extras, code COPIED at build + the web dev server), the full
+initdb chain with the both-databases verification (step 04), so an
+independent host can run the same suites and validate the same
+results, with or without the frontend: `cd docker && docker compose -f
+docker-compose-z-dev-sandbox.yml up --build --wait`. See
+docker/README.md (the static-validation honesty note).
+
 ### 2. Testing (The "Meticulous" Way)
 Backend tests **MUST** use the following command to avoid migration errors:
 

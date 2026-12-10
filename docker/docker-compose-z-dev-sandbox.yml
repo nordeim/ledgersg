@@ -1,0 +1,161 @@
+# P166 — the z-dev-sandbox mirror: a SECOND, fully-contained compose that
+# reproduces the sandbox this repo is developed in (PG 17 + Redis + the
+# backend venv + the web dev server), with the code and the COMPLETE
+# dev/test schemas baked at BUILD time — so an independent host can run
+# the same suites and validate the same results.
+#
+# Differences from apps/backend/docker-compose.yml (the P110 production
+# stack — backend-only, code bind-mounted, schema via initdb):
+#   - FOUR services: db (PG 17 — the sandbox's own version; the P110
+#     stack pins PG 16 for its production contract) + redis + api (the
+#     venv image, code COPIED at build) + web (Next dev server, code
+#     COPIED at build). Nothing is bind-mounted: the image IS the repo
+#     at build time — `up --build` on a fresh clone deploys the current
+#     code automatically.
+#   - The dev + test databases BOTH load the full schema through the
+#     initdb chain (the P62 both-databases doctrine) and the app role
+#     + demo substrate land the same way the sandbox's setup scripts do.
+#   - The dev-sandbox settings (config.settings.development) — DEBUG on,
+#     the dev secrets from .env, the same as the sandbox's own .env.
+#   - Purpose: TEST MIRRORING, not serving. The ports bind loopback by
+#     default; a CI host publishes them deliberately.
+#
+# Validated statically (docker compose config) — no Docker daemon exists
+# in the authoring sandbox; building it on a Docker host is the
+# registered follow-up (the P11 validation-honesty note applies).
+name: ledgersg-z-dev-sandbox
+
+x-dev-env: &dev-env
+  DEBUG: "true"
+  SECRET_KEY: "${Z_SANDBOX_SECRET_KEY:?set Z_SANDBOX_SECRET_KEY (dev-only; any >=50-char value)}"
+  DB_NAME: ledgersg_dev
+  DB_USER: ledgersg_app
+  DB_PASSWORD: "${Z_SANDBOX_APP_PASSWORD:?set Z_SANDBOX_APP_PASSWORD (the ledgersg_app serving password)}"
+  DB_HOST: db
+  DB_PORT: "5432"
+  REDIS_URL: "redis://:${Z_SANDBOX_REDIS_PASSWORD:?set Z_SANDBOX_REDIS_PASSWORD}@redis:6379/0"
+  DJANGO_SETTINGS_MODULE: config.settings.development
+
+services:
+  # PostgreSQL 17 — the sandbox's own major version (P110 pins 16 for
+  # production; the mirror follows the dev environment it reproduces).
+  db:
+    image: postgres:17-alpine@sha256:e66b6923ee3a40b55e621b6b0f17af7a66a1d8215a5a67e5af29be16a41cf1e3
+    container_name: z_sandbox_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ledgersg_dev
+      POSTGRES_USER: ledgersg
+      POSTGRES_PASSWORD: "${Z_SANDBOX_DB_PASSWORD:?set Z_SANDBOX_DB_PASSWORD (the superuser bootstrap password)}"
+      POSTGRES_APP_PASSWORD: "${Z_SANDBOX_APP_PASSWORD:?same as Z_SANDBOX_APP_PASSWORD}"
+    ports:
+      - "${Z_SANDBOX_DB_BIND:-127.0.0.1}:5432:5432"
+    volumes:
+      - z_sandbox_pgdata:/var/lib/postgresql/data
+      # the schema + the both-databases init chain — the SAME files the
+      # P110 stack uses (relative to apps/backend), re-anchored from the
+      # repo root this compose lives in:
+      - ../apps/backend/database_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../apps/backend/docker-initdb/02-test-db.sh:/docker-entrypoint-initdb.d/02-test-db.sh:ro
+      - ../apps/backend/docker-initdb/03-app-role.sh:/docker-entrypoint-initdb.d/03-app-role.sh:ro
+      # P166: the demo substrate — the sandbox's dev databases carry the
+      # seeded demo org (scripts/compact_demo_substrate.py output); the
+      # mirror loads it at first boot so the UI screenshots reproduce.
+      - ./z-sandbox-initdb/04-demo-substrate.sh:/docker-entrypoint-initdb.d/04-demo-substrate.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledgersg -d ledgersg_dev && test -f ${PGDATA:-/var/lib/postgresql/data}/.ledgersg-init-complete"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 180s
+
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    container_name: z_sandbox_redis
+    restart: unless-stopped
+    command: >
+      sh -c "redis-server --requirepass \"$$Z_SANDBOX_REDIS_PASSWORD\""
+    environment:
+      Z_SANDBOX_REDIS_PASSWORD: "${Z_SANDBOX_REDIS_PASSWORD:?set Z_SANDBOX_REDIS_PASSWORD}"
+    ports:
+      - "${Z_SANDBOX_REDIS_BIND:-127.0.0.1}:6379:6379"
+    volumes:
+      - z_sandbox_redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$Z_SANDBOX_REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # The backend venv service — mirrors docs/setup_leg_venv.sh: the venv
+  # builds from pyproject AT IMAGE BUILD (pip install -e ".[dev]" — the
+  # dev extra: pytest, mypy, ruff, the whole tool chain), so `pytest`
+  # runs INSIDE this container against the mirrored dev/test databases.
+  api:
+    build:
+      context: ../apps/backend
+      dockerfile: ../../docker/z-sandbox-backend.Dockerfile
+    container_name: z_sandbox_api
+    restart: unless-stopped
+    environment:
+      <<: *dev-env
+    ports:
+      - "${Z_SANDBOX_API_BIND:-127.0.0.1}:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request,sys;
+          sys.exit(0 if
+          urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=5).status == 200
+          else 1)
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    command: >
+      sh -c "python manage.py check &&
+             python manage.py runserver 0.0.0.0:8000"
+
+  # The web dev server — mirrors docs/setup_leg_web.sh: node_modules
+  # install AT IMAGE BUILD, then `next dev` on :3000 pointing at the api
+  # service. The screenshot set (docs/screenshots/) reproduces from this
+  # container against the demo substrate.
+  web:
+    build:
+      context: ../apps/web
+      dockerfile: ../../docker/z-sandbox-web.Dockerfile
+    container_name: z_sandbox_web
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: "http://api:8000"
+      NODE_ENV: development
+    ports:
+      - "${Z_SANDBOX_WEB_BIND:-127.0.0.1}:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3000/').then(r =>
+          process.exit(r.status < 400 ? 0 : 1)).catch(() => process.exit(1))
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    command: sh -c "npx next dev -p 3000 -H 0.0.0.0"
+
+volumes:
+  z_sandbox_pgdata:
+  z_sandbox_redisdata:

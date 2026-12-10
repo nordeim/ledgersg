@@ -3467,6 +3467,8 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
 
 ## 16. Revision history (appendix — moved to the end by P64/DOC-M1)
 
+**P166 (2026-12-17) — the core/views-tail typing sprint + the z-sandbox mirror:** NO schema change — **v1.2.44 HOLDS** (the census UNCHANGED at 39/129/34; a v1.2.44 host needs nothing). The core/views tail fully typed (pdpa/organisations/members/audit_log/fiscal + the peppol same-family rows + the audit_read_service chain) — the mypy ratchet re-pinned raw 314 -> 251, normalized 281 -> 262. NEW: the `docker/` z-dev-sandbox mirror — a second, fully-contained compose (PG17 + Redis + backend venv + web) with the code and both schemas baked at build; see `docker/README.md` (the static-validation honesty note applies).
+
 **P165 (2026-12-16) — the auth-surface typing sprint:** NO schema change — **v1.2.44 HOLDS** (the census UNCHANGED at 39/129/34; a v1.2.44 host needs nothing). The auth surface fully typed (auth.py + _refresh_cookie.py + auth_service.py + the AppUser manager at its source) — the mypy ratchet re-pinned raw 353 -> 314, the §8a-quater normalized 304 -> 281. Backend 2931 · web 1075 · e2e 86 all unchanged.
 
 **P164 (2026-12-15) — the serializers typing slice:** NO schema change — **v1.2.44 HOLDS** (the census UNCHANGED at 39/129/34; a v1.2.44 host needs nothing). Four serializer files fully typed (invoicing/journal/gst/organisation — 44 parameterized class heads + the per-site defs) — the mypy ratchet re-pinned raw 440 -> 353, the §8a-quater normalized 327 -> 304. Backend 2931 · web 1075 · e2e 86 all unchanged.

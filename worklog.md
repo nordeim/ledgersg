@@ -1,5 +1,55 @@
 # LedgerSG — Worklog
 
+## 2026-12-17 — Session 341 / P166 — The core/views-tail Typing Sprint (raw 314→251 · normalized 281→262) + the NEW docker/ z-dev-sandbox mirror (NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
+
+**The mandate:** the standing cycle (the session-341 record — the
+owner's saved P165 log). The P165 register's headline: the core/views
+tail. The cycle prompt ALSO carried a new standing deliverable: the
+`docker/` z-dev-sandbox mirror compose.
+
+**The baseline matrix reproduced exactly:** pytest 2931 · vitest
+1075/1075 · mobile-nav 17/17 (verdict #132) · ruff 0 · tsc 0.
+
+**The scope honestly measured:** the register's pdpa 5 · organisations 4
+had grown — 53 raw across the five files, plus the same-family rows in
+peppol (8) and the audit_read_service chain.
+
+**The sprint's live find — the str→UUID signature lie.** Django's
+`<uuid:org_id>` converter produces UUID instances at runtime (proven
+live via `resolve()`); every view annotated `org_id: str` was a lie the
+ORM silently papered over. 24 path params flipped to the truth — zero
+casts, zero behavior change, the 542-family selection green before and
+after.
+
+**The audit chain's honest return** (`tuple[QuerySet[AuditEventLog],
+int]`), members' 5 dead ignores swept + 2 arg-types fixed, pdpa 222's
+ValidationError envelope corrected to the `details=` form (both shapes
+live-rendered; the positional dict violated the message:str contract),
+and the 34-def mechanical pass via the saved AST script.
+
+**The P166 lesson (the honest catch):** `_SupportsHasPermission` is
+STUB-ONLY — the runtime import broke 222 tests until it moved under
+TYPE_CHECKING, and the missing `__future__ annotations` at the FILE
+HEAD was the second half of the trap. The bare ruff gate ran after
+every import edit (the P165 lesson, executed).
+
+**The shrink, both bases:** raw 314 → **251** (re-pinned, RATCHET OK)
+and normalized 281 → **262**.
+
+**The NEW docker/ deliverable:** the z-dev-sandbox mirror — 4 services
+(PG 17 + Redis + the backend venv + the web dev server), the code
+COPIED at build (a rebuild IS the deploy), the full initdb chain with a
+new step 04 (the both-databases object-count verification), statically
+validated (yaml parse + contracts asserted; no Docker daemon in the
+authoring sandbox — stated plainly).
+
+**Verification:** backend **2931 unchanged** · vitest 1075/1075 ·
+e2e:full 86/86 · tsc/eslint 0 · ruff 0 both gates · rls_smoke 13/13 ·
+translate PASS · env sweep zero drift · mobile-nav 17/17 (verdict
+#133: NO TailwindCSS v4 bug) · corpus + census + Docker gates green
+(badge 4092 UNCHANGED). The API surface is UNCHANGED (the guide stays
+3.92.0).
+
 ## 2026-12-16 — Session 339 / P165 — The Auth-Surface Typing Sprint (raw 353→314 · normalized 304→281; NO schema rung — v1.2.44 HOLDS, the census UNCHANGED at 39/129/34)
 
 **The mandate:** the standing cycle (the session-339 record — the

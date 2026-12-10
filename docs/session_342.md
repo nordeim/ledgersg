@@ -1,0 +1,27 @@
+A new cycle — the pull brought `docs/session_341.md`, the owner's saved copy of my P165 record. This cycle is **P166**, the P165 register's headline: **the core/views tail**. The cycle prompt also carried ONE new standing deliverable: **the `docker/` z-dev-sandbox mirror** — a second, fully-contained compose reproducing this sandbox (PG17 + Redis + the backend venv + the web dev server), so an independent host can run the same suites and validate the same results.
+
+The baseline matrix reproduced exactly: pytest 2931 first-run clean, vitest 1075/1075, mobile-nav 17/17 (verdict #132: NO TailwindCSS v4 bug), ruff 0 both gates, tsc 0.
+
+**The scope honestly measured.** The register's numbers (pdpa 5 · organisations 4) had grown at the newer basis: **53 raw** across the five files, plus the same-family rows in peppol (8) and the audit_read_service chain feeding audit_log. Three families dominated.
+
+**The sprint's live find — the str→UUID signature lie.** Every view method read `def get(self, request, org_id: str)` — but the URL layer binds `<uuid:org_id>`, and Django's uuid converter produces a **UUID instance at runtime** (proven live: `resolve()` on the real URLConf returns `{'org_id': 'UUID'}`). The annotations were lying; the ORM lookups worked only because Django coerces. The honest fix — the annotation tells the truth: **24 path params** (org_id/contact_id/consent_id/breach_id/year_id/period_id/membership_id/invitation_id) flipped `str` → `UUID` across fiscal/organisations/peppol/pdpa/members/audit_log. Zero casts, zero coercions, zero behavior change — the 542-test family selection green before and after.
+
+**The audit chain's honest return.** `list_events` returned `tuple[object, int]` — the `object` made every downstream `for row in rows` an attr-defined error. The honest shape: `tuple[QuerySet[AuditEventLog], int]` + `org_id: UUID`; audit_log's two reads resolved without touching the view bodies.
+
+**members' dead config + the two arg-types.** The five stale `# type: ignore[no-untyped-call]` comments sat on `has_permission` calls that ARE typed (the P82 sprint typed the exceptions; the permissions file is mypy-0) — removed in one sweep. The withdraw site got the UUID truth; the unlock site got the P165 narrow doctrine.
+
+**pdpa 222's envelope correction.** The call passed a dict POSITIONALLY where the typed signature reads `message: str | None`. Live-rendered both shapes: the positional dict lands the whole dict in the envelope's `message` slot (violating the API's message:str contract), while `details={...}` — the codebase's own established form at mfa_service/org_policy/payment_service — carries it correctly. The 400 path had no test locking the old shape; the honest form now holds.
+
+**The 34-def mechanical pass** (the saved AST script `scripts/legE_defs_p166.py`): `request: Request`, the path params per the UUID truth, `-> Response`; the two `get_permissions` overrides carry the DRF stubs' own protocol type (`Sequence[_SupportsHasPermission]`).
+
+**The P166 lesson (the honest catch, exactly the P160-gate family).** `_SupportsHasPermission` is STUB-ONLY — importing it at runtime broke 222 tests until it moved under `TYPE_CHECKING`, and the missing `from __future__ import annotations` (which must sit AT THE FILE HEAD, not mid-import-block) was the second half of the trap. Both diagnosed from the live tracebacks, both fixed at the source; the bare ruff gate ran IMMEDIATELY after every import edit — the P165 lesson, executed this time.
+
+**The shrink, both bases:** raw 314 → **251** (re-pinned, RATCHET OK 251/251) and normalized 281 → **262**.
+
+**The NEW docker/ deliverable.** `docker/docker-compose-z-dev-sandbox.yml` — the sandbox MIRROR: four services (PG 17 — the sandbox's own major, where the P110 stack pins 16 for production; Redis; the backend venv image with the code COPIED at build and the dev extras so pytest runs inside; the web dev server image with npm ci at build), the full initdb chain (schema → test-db → app-role) plus a NEW step 04: the both-databases object-count verification (the P62 doctrine enforced at boot, failing loudly on drift). Statically validated — `yaml` parse + the 4-service/healthcheck/initdb/depends_on contracts asserted in code; no Docker daemon exists in this sandbox (stated plainly in `docker/README.md`, with the one placeholder digest flagged for first-build replacement).
+
+**The verification matrix (all green):** pytest **2931/2931 unchanged** (the 542-family first, twice) · vitest **1075/1075** · e2e:full **86/86** · tsc/eslint 0 · ruff 0 both gates · rls_smoke 13/13 (app role) · translate PASS · env sweep zero drift · mobile-nav **17/17 (verdict #133: NO TailwindCSS v4 bug)** · corpus + census + Docker gates green (badge 4092 UNCHANGED). The API surface is UNCHANGED (the guide stays 3.92.0).
+
+**The docs batch:** CHANGELOG 3.99.0 · DEPLOYMENT §16 P166 row (no schema change — v1.2.44 holds) · the sandbox skill §8 mypy line (both bases + the str→UUID truth + the stub-only lesson) · README/AGENTS/CLAUDE Docker sections gain the mirror route · worklog · this log · the session_341 screenshot set · the poster P166-aligned.
+
+The forward register's next rows: **the app-level views tail** (invoicing/views.py 32 — the biggest remaining file, its own sprint) · **gst's service Decimal|bool family (3)** · peppol's remaining defs · **the test-file remainder** (peppol test_ap_adapter 9 · payment truth 6 · dashboard tdd 5 · the lxml-importing test family), and the standing product decisions (the OVR catalogue; the myTax ADR).

@@ -5,9 +5,12 @@ TDD Implementation - Fiscal Periods Endpoints
 Phase 2: Integration Gaps Closure
 """
 
+from uuid import UUID
+
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
@@ -29,7 +32,7 @@ class FiscalPeriodListView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
-    def get(self, request, org_id: str) -> Response:
+    def get(self, request: Request, org_id: UUID) -> Response:
         """List fiscal periods for organisation."""
         periods = (
             FiscalPeriod.objects.filter(org_id=org_id)
@@ -71,7 +74,7 @@ class FiscalYearCloseView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanManageOrg]
 
     @wrap_response
-    def post(self, request, org_id: str, year_id: str) -> Response:
+    def post(self, request: Request, org_id: UUID, year_id: UUID) -> Response:
         """Close fiscal year."""
         try:
             year = FiscalYear.objects.get(id=year_id, org_id=org_id)
@@ -121,7 +124,7 @@ class FiscalPeriodCloseView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanManageOrg]
 
     @wrap_response
-    def post(self, request, org_id: str, period_id: str) -> Response:
+    def post(self, request: Request, org_id: UUID, period_id: UUID) -> Response:
         """Close fiscal period."""
         try:
             period = FiscalPeriod.objects.get(id=period_id, org_id=org_id)
@@ -168,7 +171,7 @@ class FiscalPeriodOpenView(APIView):
     permission_classes = [IsAuthenticated, IsOrgMember, CanManageOrg]
 
     @wrap_response
-    def post(self, request, org_id: str, period_id: str) -> Response:
+    def post(self, request: Request, org_id: UUID, period_id: UUID) -> Response:
         """Open fiscal period."""
         try:
             period = FiscalPeriod.objects.select_related("fiscal_year").get(
