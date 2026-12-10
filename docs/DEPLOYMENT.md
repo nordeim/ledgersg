@@ -1086,7 +1086,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-10 P174): 2963 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
+# expected (post-2026-12-10 P175): 2969 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -3418,6 +3418,15 @@ node ../../scripts/prod-csp-smoke.js   # P16: the CSP/hydration smoke gate
 #              ack-SLA alert, the OVERDUE marking, the Peppol
 #              status-poll backstop, the turnover snapshots and the
 #              transmission-cleanup row all silently never ran).
+#              P175 (the §13 role rule, named for the §19 family):
+#              apply rungs as the schema-loading SUPERUSER (or a
+#              BYPASSRLS role) — a plain table owner applying a
+#              SECURITY DEFINER function on FORCE-RLS tables produces
+#              a lister that itself sees ZERO rows (the exact silent
+#              death the rung repaired, reintroduced through the
+#              deployment seam); the documented paths (§0 fresh
+#              installs, the dev/test ladders) all use the
+#              superuser already.
 #   v1.2.43  → apply v1.2.44 (P160 — the pre-auth MFA read hardening
 #              rung [audit 1's L-03's SELECT residual; POLICY-ONLY,
 #              the census UNCHANGED at 39 objects / 129 policies / 34
@@ -3521,6 +3530,8 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
 
 
 ## 16. Revision history (appendix — moved to the end by P64/DOC-M1)
+
+**P175 (2026-12-10) — the filing step-up seam's web-half completion + the beat-sweep inactive-org scope restoration + the sid-less stamp lineage pin:** NO schema rung — **v1.2.45 HOLDS** (the census UNCHANGED at 39/129/34; the lister COMMENT's scope disclosure and the banner's honest "16+" floor label are the only schema-file touches — comment-only, no DDL change, applied live to both DBs). The cycle's audit re-validation found the THIRD consecutive round of live defects the audits never named, this time in the WEB retry mechanics the last two sprints established: the filing step-up wiring (the OLDEST surface, P137) never received the P173 treatment — the verified retry DROPPED `filing_reference` (statutory evidence loss on the MFA path), the confirmation dialog never yielded on the 403 (the overlay sat over the prompt's inputs), and the retry had no typed-403 re-arm (the silent dead end); the fix mirrors the P173 template (the pending state captures the full payload, the dialog yields, the retry re-arms — 4 vitest rows). The pay and role-grant retries gain the same re-arm (+2 rows); five hooks gain the typed-403 toast skip the allocate hook got at P174 (receive/make payment, file/pay GST return, change role — +5 rows). The P174 repair's own blast radius: the lister's `p_active_only=TRUE` default had accidentally narrowed three sweeps to ACTIVE orgs — the peppol call sites now pass FALSE explicitly (the pre-P174 all-orgs semantics restored: a deactivation is an operational state, not a data freeze; +5 rows incl. the dispatch-spy pins and the live-DB FALSE pair). The WebAuthn sid-less step-up finish now clears the previous lineage instead of extending its TTL (+1 row). The doctrine residuals: the seeder's line-wrapped "DELIVERED-log cleanup" docstring (which evaded its own substring gate — now whitespace-normalised), the require_step_up/p18 docstring drifts, the §13 role rule (rungs apply as the SUPERUSER or a BYPASSRLS role — a plain-owner-applied SECURITY DEFINER lister is FORCE-RLS-subject), the fifth scope (gst_payment) in the scope-list docstrings. Expected suites: **2969 backend (+6 the P175 rows)** · 1092 web unit (+11) · 86 e2e (the day's runs: 84 + 1 documented skip + 1 host-global-OOM SIGKILL — zero assertion failures; the code-level baseline stands) — badge 4147.
 
 **P174 (2026-12-10) — the banking sid-seam twin + the beat-sweep RLS-discovery repair:** schema rung **v1.2.45 FUNCTION-ONLY** (the census UNCHANGED at 39/129/34; a v1.2.44 host re-runs the P174a block — §13). The cycle's audit re-validation found TWO live defects no audit ever named: (1) the banking `create_received_with_allocations`/`create_made_with_allocations` path called the sid-gated `PaymentService.allocate` with NO `actor_sid` (the exact P173 defect class — every MFA-enabled actor was refused 403 when creating a payment WITH allocations; the web's only allocation UX rides that path); the repair mirrors the P173 template (the service threads `actor_sid` + the views source `mfa_service.actor_sid(request)` + the forms' verified retry re-opens the prompt on a second typed 403, never a silent dead end). (2) Six of the eight seeded beat tasks were RLS-blind under the documented `ledgersg_app` serving role — their discovery queries return ZERO rows on a NULL-GUC worker, so the statutory s26D breach-clock alert, the IRAS-ack SLA alert, the OVERDUE marking, the Peppol status-poll backstop, the M-07 turnover snapshots and the transmission-cleanup row (a guaranteed daily no-op whose seed description inverted the retention doctrine) all silently never ran; the fix is the §19 purge precedent: three SECURITY DEFINER discovery listers + the five tasks re-wired onto them (the bodies keep their per-org tenant contexts; the doctrine-contradicting worker comment corrected; the pytest superuser connection was the blind spot — the app-role live-DB proof pins the blindness AND the seam). The pointer residuals: the ADR-P172 citation (b) corrected, the §6b beat sample refreshed to the 8-row shape, the master plan's email-reminders line registered forward, the MfaEnrolmentRequired docstring amended to the honest contract, the useAllocatePayment hook's typed-403 skip. Expected suites: **2963 backend (+17 the P174 rows)** · 1081 web unit (+3) · 86 e2e — badge 4130.
 

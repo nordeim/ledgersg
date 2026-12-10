@@ -6,32 +6,49 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import * as apiClient from "@/lib/api-client";
+import { toast } from "@/hooks/use-toast";
 import {
   useFinancialReport,
   useAgedReport,
   useGSTReturns,
   useGenerateGSTReturn,
+  useFileGSTReturn,
+  usePayGSTReturn,
 } from "../use-reports";
 
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    get: vi.fn(),
-    post: vi.fn(),
-  },
-  endpoints: {
-    reports: (orgId: string) => ({
-      financial: `/api/v1/${orgId}/reports/financial/`,
-      aged: `/api/v1/${orgId}/reports/aged/`,
-    }),
-    gst: (orgId: string) => ({
-      returns: `/api/v1/${orgId}/gst/returns/`,
-      returnDetail: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/`,
-    }),
-  },
+vi.mock("@/lib/api-client", async (importOriginal) => {
+  // P175: the REAL ApiError class must ride through the mock — the
+  // file/pay hooks' onError branches on `error instanceof ApiError`
+  // for the typed-403 skip (the P174 banking mock's own doctrine: a
+  // stub module leaves ApiError undefined and the instanceof throws).
+  const actual = await importOriginal<typeof import("@/lib/api-client")>();
+  return {
+    ...actual,
+    api: {
+      get: vi.fn(),
+      post: vi.fn(),
+    },
+    endpoints: {
+      reports: (orgId: string) => ({
+        financial: `/api/v1/${orgId}/reports/financial/`,
+        aged: `/api/v1/${orgId}/reports/aged/`,
+      }),
+      gst: (orgId: string) => ({
+        returns: `/api/v1/${orgId}/gst/returns/`,
+        returnDetail: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/`,
+        returnFile: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/file/`,
+        returnPay: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/pay/`,
+      }),
+    },
+  };
+});
+
+vi.mock("@/hooks/use-toast", () => ({
+  toast: vi.fn(),
 }));
 
 function createWrapper() {
@@ -125,6 +142,69 @@ describe("use-reports (P8/R-7)", () => {
     expect(apiClient.api.post).toHaveBeenCalledWith(
       "/api/v1/org-1/gst/returns/r1/?force=true",
       {}
+    );
+  });
+
+  it("P175: the file hook's typed 403 step-up refusal is NOT a failure toast (the dialog's prompt contract)", async () => {
+    // P175 (the cycle's NEW-E): the file/pay hooks follow the P174
+    // allocate doctrine — a typed mfa_step_up_required refusal is the
+    // consumer's StepUpPrompt contract, never a bare failure toast
+    // firing alongside the prompt.
+    const { ApiError } = await import("@/lib/api-client");
+    const typed403 = new ApiError(
+      403,
+      "This action needs a fresh two-factor code — verify with an authenticator code.",
+      undefined,
+      "mfa_step_up_required",
+      { ttl_seconds: 300, scope: "filing" }
+    );
+
+    vi.mocked(apiClient.api.post).mockRejectedValueOnce(typed403);
+
+    const { result } = renderHook(() => useFileGSTReturn("org-1"), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      result.current.mutate({ returnId: "r1" });
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(toast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Filing failed" })
+    );
+  });
+
+  it("P175: the pay hook's typed 403 step-up refusal is NOT a failure toast (the dialog's prompt contract)", async () => {
+    const { ApiError } = await import("@/lib/api-client");
+    const typed403 = new ApiError(
+      403,
+      "This action needs a fresh two-factor code — verify with an authenticator code.",
+      undefined,
+      "mfa_step_up_required",
+      { ttl_seconds: 300, scope: "gst_payment" }
+    );
+
+    vi.mocked(apiClient.api.post).mockRejectedValueOnce(typed403);
+
+    const { result } = renderHook(() => usePayGSTReturn("org-1"), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      result.current.mutate({
+        returnId: "r1",
+        payment_date: "2026-03-01",
+        payment_amount: "900.0000",
+        payment_reference: "GIRO-1",
+      });
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(toast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Recording the payment failed" })
     );
   });
 });

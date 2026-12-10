@@ -19,9 +19,10 @@ re-run; safe to include in a bootstrap):
                                  known (the per-message poll the service
                                  also dispatches at +60s; this sweep is
                                  the backstop for missed/lost ETAs).
-    peppol-transmission-cleanup — daily: the 90-day DELIVERED-log
-                                 cleanup (cleanup_old_transmission_logs_task's
-                                 own doctrine, all orgs).
+    peppol-transmission-cleanup — daily: the 90-day stale non-final-log
+                                 cleanup (PENDING/TRANSMITTING/FAILED only;
+                                 DELIVERED/REJECTED are the 5-year retention
+                                 evidence and are never deleted), all orgs.
     peppol-overdue-sweep       — daily: mark APPROVED documents past
                                  their due date OVERDUE (the state
                                  machine's own transition; audit F-10).

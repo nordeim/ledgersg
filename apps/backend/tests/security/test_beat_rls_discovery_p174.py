@@ -471,15 +471,309 @@ class TestTheTaskRewiringP174:
     def test_the_seed_description_matches_the_retention_doctrine(self) -> None:
         """NEW-C: the seeded row's description no longer inverts the
         task's own retention doctrine (DELIVERED logs are NEVER
-        deleted)."""
+        deleted). P175 hardening: the assertion is
+        whitespace-normalised — the line-wrapped "DELIVERED-log\n
+        cleanup" in the module docstring evaded the raw substring
+        gate (the honest gate can never be evaded by a wrap again)."""
         seeder = (
             Path(__file__).resolve().parents[4]
             / "scripts"
             / "seed_beat_tasks.py"
         ).read_text(encoding="utf-8")
-        assert "DELIVERED-log cleanup" not in seeder, (
-            "the doctrine-inverting description is corrected"
+        normalised = re.sub(r"\s+", " ", seeder)
+        assert "DELIVERED-log cleanup" not in normalised, (
+            "the doctrine-inverting description is corrected (any "
+            "wrap/whitespace shape of it)"
         )
-        assert "non-final" in seeder, (
+        assert "non-final" in normalised, (
             "the corrected copy names the retention-safe scope"
         )
+
+
+# ---------------------------------------------------------------------------
+# P175 — the inactive-org scope restoration (NEW-B)
+# ---------------------------------------------------------------------------
+
+
+class TestTheInactiveOrgScopeP175:
+    """P175 (the cycle's NEW-B): the P174 lister's ``p_active_only``
+    DEFAULT (TRUE) accidentally narrowed three sweeps to ACTIVE orgs
+    — pre-P174 they iterated ``Organisation.objects.iterator()`` (ALL
+    orgs). A deactivation is an operational state, not a data freeze:
+    the document state machine, the retention hygiene and the
+    statutory IRAS-ack SLA alert survive it. The three peppol call
+    sites pass FALSE explicitly (the pre-P174 semantics, restored
+    deliberately); the turnover sweep keeps its own active+
+    unregistered filter (unchanged)."""
+
+    @pytest.mark.django_db
+    def test_mark_overdue_covers_inactive_orgs(self) -> None:
+        """A DEACTIVATED org's past-due APPROVED document is still in
+        the sweep's dispatch (today: silently skipped — the active-only
+        narrowing). The dispatch spy is the honest discriminating pin:
+        the pytest superuser connection bypasses RLS (the body's
+        queries are not org-scoped at the ORM level), so the body-level
+        result cannot discriminate the narrowing — the ITERATION can.
+        The live-DB app-role pair (the class below) pins the RLS side.
+        """
+        from contextlib import contextmanager
+        from unittest.mock import patch
+
+        import common.tenant_context as tc_module
+        from apps.core.models import DocumentSequence, Organisation
+        from apps.peppol.tasks import mark_overdue_documents_task
+        from tests.conftest import create_test_contact, create_test_invoice
+
+        org = Organisation.objects.create(
+            id=uuid.uuid4(),
+            name="P175 Inactive Org Overdue",
+            legal_name="P175 Inactive Org Pte Ltd",
+            uen="T175A1234X",
+            entity_type="PRIVATE_LIMITED",
+            gst_registered=False,
+            fy_start_month=1,
+            base_currency="SGD",
+            is_active=False,
+        )
+        DocumentSequence.objects.create(
+            org=org,
+            document_type="SALES_INVOICE",
+            next_number=1,
+            prefix="INV-",
+            padding=5,
+        )
+        contact = create_test_contact(org)
+        invoice = create_test_invoice(
+            org,
+            contact,
+            status="APPROVED",
+            due_date=date(2026, 1, 1),
+        )
+
+        recorded: list[str] = []
+
+        @contextmanager
+        def _spy_ctx(org_id: object, user_id: object = None) -> Any:
+            recorded.append(str(org_id))
+            yield
+
+        with patch.object(tc_module, "tenant_context", _spy_ctx):
+            result = mark_overdue_documents_task()
+
+        assert str(org.id) in recorded, (
+            "a deactivated org must be in the mark-overdue dispatch (the "
+            "pre-P174 all-orgs semantics — a deactivation is an "
+            "operational state, not a data freeze)"
+        )
+        invoice.refresh_from_db()
+        assert invoice.status == "OVERDUE"
+        assert result["marked"] >= 1
+
+    @pytest.mark.django_db
+    def test_cleanup_covers_inactive_orgs(self) -> None:
+        """A DEACTIVATED org's 90-day-old PENDING transmission log is
+        still in the cleanup's dispatch (today: accumulates
+        indefinitely). The dispatch spy is the discriminating pin (the
+        superuser connection bypasses the RLS scoping the body relies
+        on); transmitted_at rides the .update() seam (auto_now_add
+        ignores the create-time value — the P174 row's own shape)."""
+        from contextlib import contextmanager
+        from unittest.mock import patch
+
+        import common.tenant_context as tc_module
+        from apps.core.models import InvoiceDocument, Organisation
+        from apps.peppol.models import PeppolTransmissionLog
+        from apps.peppol.tasks import cleanup_old_transmission_logs_task
+        from tests.conftest import create_test_contact
+
+        org = Organisation.objects.create(
+            id=uuid.uuid4(),
+            name="P175 Inactive Org Cleanup",
+            legal_name="P175 Inactive Cleanup Pte Ltd",
+            uen="T175B1234X",
+            entity_type="PRIVATE_LIMITED",
+            gst_registered=False,
+            fy_start_month=1,
+            base_currency="SGD",
+            is_active=False,
+        )
+        contact = create_test_contact(org)
+        document = InvoiceDocument.objects.create(
+            org=org,
+            document_type="SALES_INVOICE",
+            document_number=f"INV-P175-C-{uuid.uuid4().hex[:6]}",
+            issue_date=date(2026, 1, 10),
+            due_date=date(2026, 2, 10),
+            status="APPROVED",
+            total_excl=1,
+            gst_total=0,
+            total_incl=1,
+            amount_paid=0,
+            contact=contact,
+        )
+        log = PeppolTransmissionLog.objects.create(
+            org=org,
+            document_id=document.id,
+            status="PENDING",
+            peppol_message_id=uuid.uuid4(),
+        )
+        PeppolTransmissionLog.objects.filter(id=log.id).update(
+            transmitted_at=datetime(2025, 1, 1, tzinfo=UTC)
+        )
+
+        recorded: list[str] = []
+
+        @contextmanager
+        def _spy_ctx(org_id: object, user_id: object = None) -> Any:
+            recorded.append(str(org_id))
+            yield
+
+        with patch.object(tc_module, "tenant_context", _spy_ctx):
+            deleted = cleanup_old_transmission_logs_task()
+
+        assert str(org.id) in recorded, (
+            "a deactivated org must be in the cleanup dispatch (the "
+            "retention hygiene survives deactivation)"
+        )
+        assert not PeppolTransmissionLog.objects.filter(id=log.id).exists(), (
+            "the stale non-final log is cleaned once the dispatch "
+            "covers the org"
+        )
+        assert deleted >= 1
+
+    @pytest.mark.django_db
+    def test_ack_sla_covers_inactive_orgs(self) -> None:
+        """A DEACTIVATED org's DELIVERED-but-un-acked transmission past
+        the 3-day SLA floor is still in the ack-sweep's dispatch
+        (today: silenced). The dispatch spy is the discriminating pin;
+        transmitted_at rides the .update() seam (auto_now_add)."""
+        from contextlib import contextmanager
+        from unittest.mock import patch
+
+        import common.tenant_context as tc_module
+        from apps.core.models import InvoiceDocument, Organisation
+        from apps.peppol.models import PeppolTransmissionLog
+        from apps.peppol.tasks import sweep_ack_overdue
+        from tests.conftest import create_test_contact
+
+        org = Organisation.objects.create(
+            id=uuid.uuid4(),
+            name="P175 Inactive Org Ack",
+            legal_name="P175 Inactive Ack Pte Ltd",
+            uen="T175C1234X",
+            entity_type="PRIVATE_LIMITED",
+            gst_registered=False,
+            fy_start_month=1,
+            base_currency="SGD",
+            is_active=False,
+        )
+        contact = create_test_contact(org)
+        document = InvoiceDocument.objects.create(
+            org=org,
+            document_type="SALES_INVOICE",
+            document_number=f"INV-P175-A-{uuid.uuid4().hex[:6]}",
+            issue_date=date(2026, 1, 10),
+            due_date=date(2026, 2, 10),
+            status="APPROVED",
+            total_excl=1,
+            gst_total=0,
+            total_incl=1,
+            amount_paid=0,
+            contact=contact,
+        )
+        log = PeppolTransmissionLog.objects.create(
+            org=org,
+            document_id=document.id,
+            status="DELIVERED",
+            peppol_message_id=uuid.uuid4(),
+        )
+        PeppolTransmissionLog.objects.filter(id=log.id).update(
+            transmitted_at=datetime(2025, 1, 1, tzinfo=UTC)
+        )
+
+        recorded: list[str] = []
+
+        @contextmanager
+        def _spy_ctx(org_id: object, user_id: object = None) -> Any:
+            recorded.append(str(org_id))
+            yield
+
+        with patch.object(tc_module, "tenant_context", _spy_ctx):
+            result = sweep_ack_overdue()
+
+        assert str(org.id) in recorded, (
+            "a deactivated org must be in the ack-sla dispatch (the "
+            "statutory IRAS-ack SLA survives deactivation)"
+        )
+        assert result["ack_overdue"] >= 1, (
+            f"the un-acked DELIVERED transmission is counted (got {result})"
+        )
+
+    def test_the_three_peppol_call_sites_pass_false(self) -> None:
+        """The source pin: mark_overdue, the cleanup all-orgs path and
+        sweep_ack_overdue call ``core.list_organisation_ids(FALSE)``
+        explicitly — the all-orgs contract, never the bare
+        active-only default (the turnover sweep's own filter keeps its
+        (TRUE, TRUE) shape)."""
+        peppol = Path("apps/peppol/tasks.py").read_text(encoding="utf-8")
+        for fn in (
+            "mark_overdue_documents_task",
+            "cleanup_old_transmission_logs_task",
+            "sweep_ack_overdue",
+        ):
+            body = re.search(
+                rf"def {fn}.*?(?=\n@shared_task|\ndef |\Z)", peppol, re.S
+            )
+            assert body is not None, f"{fn} exists"
+            assert "list_organisation_ids(FALSE)" in body.group(0), (
+                f"{fn}: the sweep passes FALSE (the all-orgs contract, "
+                "the pre-P174 semantics restored)"
+            )
+
+    @pytest.mark.django_db
+    def test_the_lister_false_shape_returns_inactive_orgs(self) -> None:
+        """The live-DB pair: ``list_organisation_ids(FALSE)`` returns
+        the INACTIVE org (the three sweeps' contract) while the bare
+        default (TRUE) does NOT — the narrowing, named."""
+        org_id = uuid.uuid4()
+        db = settings.DATABASES["default"]["NAME"]
+        with psycopg.connect(OWNER_DSN.format(db=db), autocommit=True) as owner:
+            owner.execute(
+                "INSERT INTO core.organisation (id, name, entity_type, "
+                "gst_registered, is_active) VALUES (%s, %s, "
+                "'PRIVATE_LIMITED', FALSE, FALSE)",
+                [str(org_id), f"P175 Lister {org_id.hex[:8]}"],
+            )
+            try:
+                with psycopg.connect(
+                    APP_DSN.format(db=db), autocommit=True
+                ) as conn:
+                    all_orgs = {
+                        str(row[0])
+                        for row in conn.execute(
+                            "SELECT * FROM core.list_organisation_ids(FALSE)"
+                        ).fetchall()
+                    }
+                    active_only = {
+                        str(row[0])
+                        for row in conn.execute(
+                            "SELECT * FROM core.list_organisation_ids()"
+                        ).fetchall()
+                    }
+                assert str(org_id) in all_orgs, (
+                    "the FALSE shape returns the inactive org (the "
+                    "three sweeps' restored contract)"
+                )
+                assert str(org_id) not in active_only, (
+                    "the bare default stays active-only (the turnover "
+                    "sweep's own filter)"
+                )
+            finally:
+                owner.execute(
+                    "DELETE FROM audit.event_log WHERE org_id = %s",
+                    [str(org_id)],
+                )
+                owner.execute(
+                    "DELETE FROM core.organisation WHERE id = %s",
+                    [str(org_id)],
+                )

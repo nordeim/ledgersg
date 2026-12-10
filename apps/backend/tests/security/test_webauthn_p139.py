@@ -563,6 +563,56 @@ class TestTheStepUpFactor:
         ).first()
         mfa_service.require_step_up(test_user.id, scope="exports", sid=sid)
 
+    def test_a_sidless_finish_does_not_extend_a_sid_bound_lineage(
+        self, auth_client, test_user
+    ):
+        """P175 (the cycle's N-4): a sid-less step-up finish (the token
+        absent or expired at the finish — the AllowAny view's own
+        window) must NOT extend a previous sid-bound lineage. The
+        pre-P175 shape refreshed ``mfa_step_up_at`` while LEAVING the
+        old ``mfa_step_up_sid`` intact — the old lineage's callers got
+        a fresh window by construction (TTL-extension semantics for a
+        stamp the sid-less finish never proved ownership of)."""
+        from apps.core.services import mfa_service
+        from common.exceptions import MfaStepUpRequired
+
+        _enroll = _enroll_passkey(test_user)
+
+        # establish the sid-A lineage: a real step-up through the
+        # authenticated client (its token's sid rides the stamp)
+        begin = auth_client.post(ASSERTION_BEGIN, {}, format="json")
+        from tests.security.software_authenticator import b64url_decode
+
+        challenge = b64url_decode(begin.data["public_key"]["challenge"])
+        assertion = _enroll.assertion_response(challenge, sign_count=1)
+        first = auth_client.post(ASSERTION_FINISH, assertion, format="json")
+        assert first.status_code == status.HTTP_200_OK, first.data
+        sid = AppUser.objects.filter(pk=test_user.pk).values_list(
+            "mfa_step_up_sid", flat=True
+        ).first()
+        assert sid, "the sid-bearing finish stamped the lineage sid"
+
+        # age the stamp toward the TTL edge
+        AppUser.objects.filter(pk=test_user.pk).update(
+            mfa_step_up_at=dj_tz.now() - timedelta(seconds=240)
+        )
+
+        # a SID-LESS finish: a FRESH client with no credentials (the
+        # auth_client fixture sets its token on the SHARED api_client
+        # instance — a fresh APIClient is the honest sid-less shape)
+        begin2 = auth_client.post(ASSERTION_BEGIN, {}, format="json")
+        challenge2 = b64url_decode(begin2.data["public_key"]["challenge"])
+        assertion2 = _enroll.assertion_response(challenge2, sign_count=2)
+        from rest_framework.test import APIClient
+
+        finish = APIClient().post(ASSERTION_FINISH, assertion2, format="json")
+        assert finish.status_code == status.HTTP_200_OK, finish.data
+
+        # the sid-A caller's window was NOT extended: the gate refuses
+        # (the sid-less stamp is nobody's lineage, never A's)
+        with pytest.raises(MfaStepUpRequired):
+            mfa_service.require_step_up(test_user.id, scope="exports", sid=sid)
+
 
 # ---------------------------------------------------------------------------
 # 5. the removal (the password re-auth)

@@ -721,15 +721,17 @@ def finish_assertion(
     from apps.core.services import mfa_service
 
     # P149/Leg B: the passkey step-up writes the sid beside the stamp
-    # (the totp path's own shape) — sid-less stays permitted for the
-    # login-completion arm of finish_assertion (no step-up semantics
-    # there), the step-up arm's callers thread the sid from the view.
+    # (the totp path's own shape). P175 (the cycle's N-4): the sid is
+    # ALWAYS written — a sid-less finish writes None, CLEARING any
+    # previous lineage instead of refreshing its TTL (the old shape
+    # retained the old sid with a fresh stamp, extending a lineage the
+    # sid-less finish never proved ownership of; the login arm returns
+    # above, before this write — no login semantics are affected).
     update_kwargs: dict[str, object] = {
         "mfa_step_up_at": now,
+        "mfa_step_up_sid": sid,
         "updated_at": now,
     }
-    if sid:
-        update_kwargs["mfa_step_up_sid"] = sid
     AppUser.objects.filter(pk=user.pk).update(**update_kwargs)
     _emit_audit(user, "MFA_STEP_UP")
     return {

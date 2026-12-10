@@ -629,9 +629,12 @@ def _gate_privileged_enrolment(user_id: uuid.UUID, scope: str) -> None:
 def require_step_up(user_id: uuid.UUID, scope: str, sid: str | None = None) -> None:
     """The seam gate: an actor holding ANY confirmed second factor (a
     confirmed TOTP device or a live passkey — the P139 extension) needs
-    a fresh window for the sensitive operation at hand; a factor-less
-    actor passes silently (the opt-in zero-regression contract — MFA
-    is never forced on).
+    a fresh window for the sensitive operation at hand. A factor-less
+    actor passes ONLY on the unprivileged opt-in tier (P150/P157): a
+    PRIVILEGED actor (the seven control flags) or a knob-listed role
+    under a per-org MFA policy gets the typed enrolment refusal
+    (MfaEnrolmentRequired — the 14-day grandfather window is the
+    countdown), never a silent pass.
 
     The TTL boundary: ``now - stamp <= TTL`` passes; one second past
     refuses (the typed ``MfaStepUpRequired`` 403 whose ``details``

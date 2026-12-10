@@ -348,12 +348,15 @@ def mark_overdue_documents_task() -> dict[str, int]:
     marked = 0
     horizon = timezone.now() - timedelta(days=1)
     # P174: the org list rides the SECURITY DEFINER
-    # core.list_organisation_ids() -- the NULL-GUC worker's own ORM
-    # iteration sees ZERO orgs under the RLS SELECT policy (how this
-    # sweep silently died in the app-role deployment shape); the body
-    # keeps its per-org tenant_context batch.
+    # core.list_organisation_ids(FALSE) -- the NULL-GUC worker's own
+    # ORM iteration sees ZERO orgs under the RLS SELECT policy (how
+    # this sweep silently died in the app-role deployment shape); the
+    # body keeps its per-org tenant_context batch. P175: FALSE is
+    # passed explicitly (the pre-P174 all-orgs semantics restored --
+    # the active-only default was an accidental narrowing; a
+    # deactivation is an operational state, not a data freeze).
     with connection.cursor() as cursor:
-        cursor.execute("SELECT * FROM core.list_organisation_ids()")
+        cursor.execute("SELECT * FROM core.list_organisation_ids(FALSE)")
         org_ids = [row[0] for row in cursor.fetchall()]
     for org_id in org_ids:
         with tenant_context(str(org_id)):
@@ -424,9 +427,11 @@ def cleanup_old_transmission_logs_task(days: int = 90, org_id: str | None = None
     if org_id is None:
         # P174: the all-orgs sweep — the discovery rides the definer
         # lister (the NULL-GUC worker sees no orgs itself), the body
-        # keeps its per-org tenant_context batches.
+        # keeps its per-org tenant_context batches. P175: FALSE is
+        # passed explicitly (the pre-P174 all-orgs semantics restored
+        # -- the active-only default was an accidental narrowing).
         with connection.cursor() as cursor:
-            cursor.execute("SELECT * FROM core.list_organisation_ids()")
+            cursor.execute("SELECT * FROM core.list_organisation_ids(FALSE)")
             org_ids = [str(row[0]) for row in cursor.fetchall()]
         total = 0
         for org_id in org_ids:
@@ -482,11 +487,14 @@ def sweep_ack_overdue() -> dict[str, int]:
     orgs_with_overdue = 0
     total_overdue = 0
     # P174: the org list rides the SECURITY DEFINER
-    # core.list_organisation_ids() -- the NULL-GUC worker's own ORM
-    # iteration sees ZERO orgs under the RLS SELECT policy (how this
-    # alert silently died in the app-role deployment shape).
+    # core.list_organisation_ids(FALSE) -- the NULL-GUC worker's own
+    # ORM iteration sees ZERO orgs under the RLS SELECT policy (how
+    # this alert silently died in the app-role deployment shape).
+    # P175: FALSE is passed explicitly (the pre-P174 all-orgs
+    # semantics restored -- the active-only default was an accidental
+    # narrowing).
     with connection.cursor() as cursor:
-        cursor.execute("SELECT * FROM core.list_organisation_ids()")
+        cursor.execute("SELECT * FROM core.list_organisation_ids(FALSE)")
         org_ids = [row[0] for row in cursor.fetchall()]
     for org_id in org_ids:
         with tenant_context(str(org_id)):

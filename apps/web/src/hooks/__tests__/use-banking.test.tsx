@@ -980,6 +980,92 @@ describe("Banking Hooks", () => {
         })
       );
     });
+
+    it("P175: the receive-payment hook's typed 403 step-up refusal is NOT a failure toast (the form's prompt contract)", async () => {
+      // P175 (the cycle's NEW-E): the create forms' own hooks follow
+      // the P174 allocate doctrine — a typed mfa_step_up_required
+      // refusal is the consumer's StepUpPrompt contract, never a
+      // bare failure toast firing alongside the prompt.
+      const { ApiError } = await import("@/lib/api-client");
+      const typed403 = new ApiError(
+        403,
+        "This action needs a fresh two-factor code — verify with an authenticator code.",
+        undefined,
+        "mfa_step_up_required",
+        { ttl_seconds: 300, scope: "payments" }
+      );
+
+      vi.mocked(apiClient.api.post).mockRejectedValueOnce(typed403);
+
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      });
+
+      const { result } = renderHook(() => useReceivePayment(validOrgId), {
+        wrapper: createWrapper(queryClient),
+      });
+
+      await act(async () => {
+        result.current.mutate({
+          contact_id: "550e8400-e29b-41d4-a716-446655440008",
+          bank_account_id: validAccountId,
+          payment_date: "2024-01-20",
+          amount: "1000.0000",
+          currency: "SGD",
+          exchange_rate: "1.000000",
+          payment_method: "BANK_TRANSFER",
+        });
+      });
+
+      await waitFor(() => expect(result.current.isError).toBe(true));
+
+      expect(toast).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Failed to receive payment",
+        })
+      );
+    });
+
+    it("P175: the make-payment hook's typed 403 step-up refusal is NOT a failure toast (the form's prompt contract)", async () => {
+      const { ApiError } = await import("@/lib/api-client");
+      const typed403 = new ApiError(
+        403,
+        "This action needs a fresh two-factor code — verify with an authenticator code.",
+        undefined,
+        "mfa_step_up_required",
+        { ttl_seconds: 300, scope: "payments" }
+      );
+
+      vi.mocked(apiClient.api.post).mockRejectedValueOnce(typed403);
+
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      });
+
+      const { result } = renderHook(() => useMakePayment(validOrgId), {
+        wrapper: createWrapper(queryClient),
+      });
+
+      await act(async () => {
+        result.current.mutate({
+          contact_id: "550e8400-e29b-41d4-a716-446655440008",
+          bank_account_id: validAccountId,
+          payment_date: "2024-01-20",
+          amount: "1000.0000",
+          currency: "SGD",
+          exchange_rate: "1.000000",
+          payment_method: "BANK_TRANSFER",
+        });
+      });
+
+      await waitFor(() => expect(result.current.isError).toBe(true));
+
+      expect(toast).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Failed to make payment",
+        })
+      );
+    });
   });
 
   describe("useVoidPayment", () => {

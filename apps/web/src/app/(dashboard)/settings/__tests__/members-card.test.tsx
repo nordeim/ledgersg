@@ -6,11 +6,12 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MembersCard } from "../components/members-card";
 import type { MembershipRow } from "@/hooks/use-members";
+import { ApiError } from "@/lib/api-client";
 
 const { __testHasPermission, __mocks } = vi.hoisted(() => ({
   __testHasPermission: vi.fn(() => true),
@@ -265,6 +266,55 @@ describe("MembersCard (P88/T3)", () => {
       membershipId: OWNER_ROW.id,
       roleId: "r2",
     });
+  });
+
+  it("P175: a second typed 403 on the verified role-change retry re-opens the prompt (the re-arm)", async () => {
+    const typed403 = new ApiError(
+      403,
+      "This action needs a fresh two-factor code — verify with an authenticator code.",
+      undefined,
+      "mfa_step_up_required",
+      { ttl_seconds: 300, scope: "role_grants", factor: "totp" }
+    );
+    let call = 0;
+    __mocks.changeRole.mockImplementation(async () => {
+      call += 1;
+      throw typed403;
+    });
+
+    const user = userEvent.setup();
+    setRoster([OWNER_ROW]);
+    renderCard();
+
+    await user.click(screen.getAllByRole("button", { name: /change role/i })[0]);
+    const dialog = screen.getByRole("dialog", { name: /change role/i });
+    await user.selectOptions(within(dialog).getByLabelText(/new role/i), "r2");
+    await user.click(within(dialog).getByRole("button", { name: /save role/i }));
+
+    // the first typed 403 renders the prompt (the P137 wiring)
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByTestId("step-up-code"), "123456");
+    const apiMod = await import("@/lib/api-client");
+    const postSpy = vi
+      .spyOn(apiMod.api, "post")
+      .mockResolvedValueOnce({} as never);
+    try {
+      await user.click(screen.getByTestId("step-up-verify"));
+      // the retry ALSO refuses (the window expired mid-retry) — the
+      // P174 banking-forms doctrine: the prompt re-opens with the
+      // dialog state retained, never the generic toast's dead end.
+      await waitFor(() => {
+        expect(call).toBe(2);
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+      });
+    } finally {
+      postSpy.mockRestore();
+    }
   });
 
   it("the revoke flow opens the confirm dialog and removes the member", async () => {

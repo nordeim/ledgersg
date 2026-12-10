@@ -23,13 +23,16 @@ const createPeriodsMutateMock = vi.fn();
 // P173: the pay mutation's own mock — the step-up wiring rows need
 // the onError/onSuccess callbacks to actually fire.
 const payMutateMock = vi.fn();
+// P175: the file mutation's own mock — the filing step-up wiring rows
+// drive its callbacks (the P173 pay-block's own shape).
+const fileMutateMock = vi.fn();
 
 vi.mock("@/hooks/use-reports", () => ({
   useFinancialReport: vi.fn(),
   useAgedReport: vi.fn(),
   useGSTReturns: vi.fn(),
   useGenerateGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
-  useFileGSTReturn: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useFileGSTReturn: vi.fn(() => ({ mutate: fileMutateMock, isPending: false })),
   useGSTReturn: vi.fn(),
   useReviewGSTReturn: vi.fn(() => ({ mutate: reviewMutateMock, isPending: false })),
   useAmendGSTReturn: vi.fn(() => ({ mutate: amendMutateMock, isPending: false })),
@@ -962,5 +965,238 @@ describe("ReportsClient pay flow — the step-up prompt wiring (P173)", () => {
       expect(screen.queryByTestId("step-up-prompt")).not.toBeInTheDocument();
     });
     expect(payMutateMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("P175: a second typed 403 on the verified retry re-opens the pay prompt (the re-arm)", async () => {
+    mockPaySubstrate();
+    let call = 0;
+    payMutateMock.mockImplementation(
+      (
+        _payload: unknown,
+        opts: { onSuccess?: () => void; onError?: (e: Error) => void }
+      ) => {
+        call += 1;
+        opts.onError?.(typed403);
+      }
+    );
+
+    const user = await openDialogAndSubmit();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByTestId("step-up-code"), "123456");
+    const apiMod = await import("@/lib/api-client");
+    const postSpy = vi.spyOn(apiMod.api, "post").mockResolvedValueOnce({});
+    try {
+      await user.click(screen.getByTestId("step-up-verify"));
+      // the retry ALSO refuses (the window expired mid-retry) — the
+      // P174 banking-forms doctrine: the prompt re-opens, never the
+      // generic toast's silent dead end.
+      await waitFor(() => {
+        expect(payMutateMock).toHaveBeenCalledTimes(2);
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+      });
+      expect(call).toBe(2);
+    } finally {
+      postSpy.mockRestore();
+    }
+  });
+});
+
+describe("ReportsClient filing flow — the step-up prompt wiring (P175)", () => {
+  /**
+   * P175 (the cycle's NEW-A): the filing surface receives the P173
+   * pay-flow treatment — the oldest step-up wiring (P137) had three
+   * defects the re-validation found live: the verified retry dropped
+   * filing_reference (statutory evidence loss on the MFA path), the
+   * confirmation dialog never yielded on the 403 (its overlay sat
+   * over the prompt's inputs), and the retry had no typed-403 re-arm
+   * (a second refusal was the generic toast's silent dead end). */
+
+  const reviewedRow = {
+    id: "r-file-p175",
+    return_type: "F5",
+    period_start: "2026-01-01",
+    period_end: "2026-01-31",
+    filing_due_date: "2026-02-28",
+    status: "REVIEWED",
+    days_until_due: 0,
+    net_gst: "900.0000",
+  };
+
+  const typed403 = new ApiError(
+    403,
+    "This action needs a fresh two-factor code — verify with an authenticator code.",
+    undefined,
+    "mfa_step_up_required",
+    { ttl_seconds: 300, scope: "filing", factor: "totp" }
+  );
+
+  function mockFilingSubstrate() {
+    vi.mocked(reportHooks.useFinancialReport).mockReturnValue(
+      mockQuery({ data: undefined })
+    );
+    vi.mocked(reportHooks.useAgedReport).mockReturnValue(
+      mockQuery({ data: undefined })
+    );
+    vi.mocked(reportHooks.useGSTReturns).mockReturnValue(
+      mockQuery({ data: { results: [reviewedRow], count: 1 } })
+    );
+    vi.mocked(reportHooks.useGSTDeadlines).mockReturnValue(
+      mockQuery({ data: { results: [], count: 0 } })
+    );
+  }
+
+  async function openFilingDialogAndSubmit(reference: string) {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("tab", { name: /gst f5/i }));
+    await user.click(
+      await screen.findByRole("button", { name: /^file$/i })
+    );
+    // the dialog's myTax acknowledgement field — the statutory
+    // evidence the first attempt carries (and the P175 pin: the
+    // retry must carry it too).
+    await user.type(screen.getByLabelText(/mytax acknowledgement/i), reference);
+    const dialog = screen.getByRole("dialog");
+    const submit = within(dialog).getByRole("button", {
+      name: /mark as filed/i,
+    });
+    await user.click(submit);
+    return user;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      currentOrg: ORG,
+      isLoading: false,
+      hasPermission: (permission: string) => permission === "can_file_gst",
+    } as unknown as ReturnType<typeof authModule.useAuth>);
+  });
+
+  afterEach(() => cleanup());
+
+  it("the typed 403 refusal renders the step-up prompt AND the confirmation dialog yields", async () => {
+    mockFilingSubstrate();
+    fileMutateMock.mockImplementation(
+      (_payload: unknown, opts: { onError?: (e: Error) => void }) =>
+        opts.onError?.(typed403)
+    );
+
+    await openFilingDialogAndSubmit("MYTAX-ACK-175");
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText(/this filing action needs a fresh/i)
+    ).toBeInTheDocument();
+    // the P173 dialog-yield doctrine, carried back to the filing
+    // surface that inspired it: the overlay must not sit over the
+    // prompt's inputs.
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
+
+  it("the verified retry re-fires the same file mutation with the captured payload INCLUDING filing_reference", async () => {
+    mockFilingSubstrate();
+    let call = 0;
+    const seenPayloads: unknown[] = [];
+    fileMutateMock.mockImplementation(
+      (payload: unknown, opts: { onError?: (e: Error) => void }) => {
+        seenPayloads.push(payload);
+        call += 1;
+        if (call === 1) {
+          opts.onError?.(typed403);
+        }
+      }
+    );
+
+    const user = await openFilingDialogAndSubmit("MYTACK-175-2");
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByTestId("step-up-code"), "123456");
+    const apiMod = await import("@/lib/api-client");
+    const postSpy = vi.spyOn(apiMod.api, "post").mockResolvedValueOnce({});
+    try {
+      await user.click(screen.getByTestId("step-up-verify"));
+      await waitFor(() => {
+        expect(fileMutateMock).toHaveBeenCalledTimes(2);
+      });
+      // the statutory-evidence pin: the retry carries the FULL
+      // captured payload — filing_reference included (the P175
+      // find: the id-only capture dropped it).
+      expect(seenPayloads[1]).toEqual(seenPayloads[0]);
+      expect(seenPayloads[0]).toMatchObject({
+        returnId: "r-file-p175",
+        filing_reference: "MYTACK-175-2",
+      });
+    } finally {
+      postSpy.mockRestore();
+    }
+  });
+
+  it("a second typed 403 on the retry re-opens the prompt (the re-arm)", async () => {
+    mockFilingSubstrate();
+    let call = 0;
+    fileMutateMock.mockImplementation(
+      (_payload: unknown, opts: { onError?: (e: Error) => void }) => {
+        call += 1;
+        opts.onError?.(typed403);
+      }
+    );
+
+    const user = await openFilingDialogAndSubmit("MYTACK-175-3");
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByTestId("step-up-code"), "123456");
+    const apiMod = await import("@/lib/api-client");
+    const postSpy = vi.spyOn(apiMod.api, "post").mockResolvedValueOnce({});
+    try {
+      await user.click(screen.getByTestId("step-up-verify"));
+      // the retry ALSO refuses (the window expired mid-retry) — the
+      // prompt must re-open, never the generic toast's dead end.
+      await waitFor(() => {
+        expect(fileMutateMock).toHaveBeenCalledTimes(2);
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+      });
+      expect(call).toBe(2);
+    } finally {
+      postSpy.mockRestore();
+    }
+  });
+
+  it("cancel dismisses the prompt (nothing re-fired)", async () => {
+    mockFilingSubstrate();
+    fileMutateMock.mockImplementation(
+      (_payload: unknown, opts: { onError?: (e: Error) => void }) =>
+        opts.onError?.(typed403)
+    );
+
+    const user = await openFilingDialogAndSubmit("MYTACK-175-4");
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+    await user.click(screen.getByTestId("step-up-cancel"));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("step-up-prompt")).not.toBeInTheDocument();
+    });
+    expect(fileMutateMock).toHaveBeenCalledTimes(1);
   });
 });

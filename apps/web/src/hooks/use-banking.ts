@@ -281,6 +281,12 @@ export function useReceivePayment(orgId: string) {
       ) {
         return;
       }
+      // P175 (the cycle's NEW-E): the typed 403 step-up refusal is
+      // the form's StepUpPrompt contract (the P174 allocate hook's
+      // own skip), never a failure toast firing alongside it.
+      if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+        return;
+      }
       toast({
         title: "Failed to receive payment",
         description: error.message || "An error occurred while receiving the payment.",
@@ -321,6 +327,12 @@ export function useMakePayment(orgId: string) {
         error instanceof ApiError &&
         error.code === TAX_POINT_FILED_PERIOD_ACK_REQUIRED_CODE
       ) {
+        return;
+      }
+      // P175 (the cycle's NEW-E): the typed 403 step-up refusal is
+      // the form's StepUpPrompt contract (the P174 allocate hook's
+      // own skip), never a failure toast firing alongside it.
+      if (error instanceof ApiError && error.code === "mfa_step_up_required") {
         return;
       }
       toast({

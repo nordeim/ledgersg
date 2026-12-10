@@ -786,7 +786,7 @@ def mfa_step_up_view(request: Request) -> Response:  # the login_view sibling's 
 
     A fresh authenticator code stamps the 5-minute window on the
     caller's device row — every sensitive seam (filing / payments /
-    exports / role grants) within the window proceeds. The typed
+    gst_payment / exports / role grants) within the window proceeds. The typed
     refusals ride the P136 trio's pattern: ``mfa_not_enabled`` (no
     confirmed device — you cannot step up without the factor),
     ``invalid_totp`` (a wrong/spent code; the shared device counter

@@ -137,18 +137,35 @@ export function MembersCard({ orgId }: { orgId: string }) {
   };
 
   // P137 (the second leg): the verified retry — the window is open,
-  // the same role change re-fires unchanged.
+  // the same role change re-fires unchanged. P175: the retry re-arms
+  // the typed-403 branch (the P174 banking-forms' doctrine) — a
+  // SECOND refusal re-opens the prompt with the dialog state
+  // retained, never the generic toast's silent dead end (and never
+  // the unhandled rejection the bare try/finally produced); every
+  // other error keeps the hook's toast surface and the teardown.
   const handleRoleStepUpVerified = async () => {
     if (!roleTarget || !rolePick) return;
     setRoleStepUp(false);
+    let stepUpRefusal = false;
     try {
       await changeRole.mutateAsync({
         membershipId: roleTarget.id,
         roleId: rolePick,
       });
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+        stepUpRefusal = true;
+        setRoleStepUp(true);
+        setRoleStepUpFactor(
+          error.details?.factor === "webauthn" ? "webauthn" : "totp"
+        );
+        return;
+      }
     } finally {
-      setRoleTarget(null);
-      setRolePick("");
+      if (!stepUpRefusal) {
+        setRoleTarget(null);
+        setRolePick("");
+      }
     }
   };
 

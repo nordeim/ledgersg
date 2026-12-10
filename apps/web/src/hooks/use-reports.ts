@@ -10,7 +10,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, endpoints } from "@/lib/api-client";
+import { api, endpoints, ApiError } from "@/lib/api-client";
 import { toast } from "@/hooks/use-toast";
 
 // ---------------------------------------------------------------------------
@@ -372,6 +372,12 @@ export function useFileGSTReturn(orgId: string) {
       queryClient.invalidateQueries({ queryKey: [orgId, "gst"] });
     },
     onError: (error: Error) => {
+      // P175 (the cycle's NEW-E): the typed 403 step-up refusal is
+      // the reports page's StepUpPrompt contract (the P174 allocate
+      // hook's own skip), never a failure toast firing alongside it.
+      if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+        return;
+      }
       toast({
         title: "Filing failed",
         description: error.message,
@@ -407,6 +413,12 @@ export function usePayGSTReturn(orgId: string) {
       queryClient.invalidateQueries({ queryKey: [orgId, "gst"] });
     },
     onError: (error: Error) => {
+      // P175 (the cycle's NEW-E): the typed 403 step-up refusal is
+      // the reports page's StepUpPrompt contract (the P174 allocate
+      // hook's own skip), never a failure toast firing alongside it.
+      if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+        return;
+      }
       toast({
         title: "Recording the payment failed",
         description: error.message,

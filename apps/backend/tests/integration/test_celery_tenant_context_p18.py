@@ -154,8 +154,9 @@ class TestCleanupTaskTenantContextP18:
     @pytest.mark.django_db
     def test_cleanup_task_with_org_runs_scoped(self, test_organisation):
         """With an org_id the cleanup runs under that org's tenant context
-        (per-org dispatch); without one it must say so loudly and delete
-        nothing under the RLS-bound app role — never silently."""
+        (per-org dispatch — the targeted shape the per-message paths
+        use). The unscoped call is the all-orgs sweep, pinned by its
+        own row below (P174) and the P175 scope family."""
         from apps.peppol.models import PeppolTransmissionLog
         from apps.peppol.tasks import cleanup_old_transmission_logs_task
 

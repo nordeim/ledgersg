@@ -1,6 +1,6 @@
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║                                                                            ║
--- ║   LEDGERSG — COMPLETE POSTGRESQL 16 DATABASE SCHEMA                        ║
+-- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
 -- ║   Version:    1.2.45                                                      ║
@@ -7323,7 +7323,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION core.list_organisation_ids IS
-    'P174: the beat-sweep org lister — SECURITY DEFINER (the purge precedent) because the org-iterating sweeps run on workers with NULL GUCs, where the RLS SELECT policy admits zero org rows. Only ids cross the boundary; the task bodies open their own tenant_context per org. p_unregistered_only is the turnover monitor''s own filter (the caller cannot apply it — it cannot see orgs).';
+    'P174: the beat-sweep org lister — SECURITY DEFINER (the purge precedent) because the org-iterating sweeps run on workers with NULL GUCs, where the RLS SELECT policy admits zero org rows. Only ids cross the boundary; the task bodies open their own tenant_context per org. p_unregistered_only is the turnover monitor''s own filter (the caller cannot apply it — it cannot see orgs). P175: the peppol sweeps pass FALSE (the pre-P174 all-orgs semantics restored — the active-only default was an accidental narrowing; a deactivation is an operational state, not a data freeze); only the turnover sweep uses the active-only filter.';
 
 GRANT EXECUTE ON FUNCTION core.list_organisation_ids(BOOLEAN, BOOLEAN) TO ledgersg_app;
 

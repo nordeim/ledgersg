@@ -188,7 +188,24 @@ export function ReportsClient() {
     const pending = payStepUpPending;
     setPayStepUp(false);
     if (pending) {
-      payReturn.mutate(pending, { onSuccess: () => setPaying(null) });
+      // P175: the retry re-arms the typed-403 branch (the P174
+      // banking-forms' doctrine) — a SECOND refusal re-opens the
+      // prompt, never the generic toast's silent dead end.
+      payReturn.mutate(pending, {
+        onSuccess: () => setPaying(null),
+        onError: (error: Error) => {
+          if (
+            error instanceof ApiError &&
+            error.code === "mfa_step_up_required"
+          ) {
+            setPayStepUpPending(pending);
+            setPayStepUpFactor(
+              error.details?.factor === "webauthn" ? "webauthn" : "totp"
+            );
+            setPayStepUp(true);
+          }
+        },
+      });
     }
   };
 
@@ -210,7 +227,16 @@ export function ReportsClient() {
   const [filingStepUpFactor, setFilingStepUpFactor] = React.useState<
     "totp" | "webauthn"
   >("totp");
-  const [filingStepUpReturnId, setFilingStepUpReturnId] = React.useState<string | null>(null);
+  // P175 (the cycle's NEW-A): the pending payload carries the FULL
+  // first-attempt shape — filing_reference included. The id-only
+  // capture silently dropped the myTax acknowledgement on the
+  // verified retry (statutory evidence loss on the MFA path — the
+  // P173 pay flow's captured-payload doctrine, carried back to the
+  // filing surface that inspired it).
+  const [filingStepUpPending, setFilingStepUpPending] = React.useState<{
+    returnId: string;
+    filing_reference?: string;
+  } | null>(null);
   // P154 (audit 1's M-07): the segregation refusal's in-dialog
   // disclosure — the typed reviewer_filer_same refusal renders the
   // actionable copy (the step-up branch's own pattern) instead of the
@@ -220,12 +246,30 @@ export function ReportsClient() {
   );
 
   // P137 (the second leg): the verified retry — the window is open, the
-  // same filing mutation re-fires unchanged.
+  // same filing mutation re-fires with the FULL captured payload.
+  // P175: the retry re-arms the typed-403 branch (the P174 banking
+  // forms' doctrine) — a SECOND refusal re-opens the prompt, never
+  // the generic toast's silent dead end; every other error keeps
+  // the hook's toast surface.
   const handleFilingStepUpVerified = () => {
-    const pending = filingStepUpReturnId;
+    const pending = filingStepUpPending;
     setFilingStepUp(false);
     if (pending) {
-      fileReturn.mutate({ returnId: pending });
+      fileReturn.mutate(pending, {
+        onSuccess: () => setFilingStepUpPending(null),
+        onError: (error: Error) => {
+          if (
+            error instanceof ApiError &&
+            error.code === "mfa_step_up_required"
+          ) {
+            setFilingStepUpPending(pending);
+            setFilingStepUpFactor(
+              error.details?.factor === "webauthn" ? "webauthn" : "totp"
+            );
+            setFilingStepUp(true);
+          }
+        },
+      });
     }
   };
 
@@ -622,7 +666,7 @@ export function ReportsClient() {
                   onVerified={handleFilingStepUpVerified}
                   onCancel={() => {
                     setFilingStepUp(false);
-                    setFilingStepUpReturnId(null);
+                    setFilingStepUpPending(null);
                   }}
                 />
               )}
@@ -905,7 +949,19 @@ export function ReportsClient() {
                                   error instanceof ApiError &&
                                   error.code === "mfa_step_up_required"
                                 ) {
-                                  setFilingStepUpReturnId(filingConfirm.id);
+                                  // P175: the FULL payload is captured
+                                  // (filing_reference included) and the
+                                  // dialog YIELDS — its overlay must not
+                                  // sit over the prompt's inputs (the
+                                  // P173 pay-flow doctrine, carried back
+                                  // to the filing surface that inspired
+                                  // it).
+                                  setFilingStepUpPending({
+                                    returnId: filingConfirm.id,
+                                    filing_reference:
+                                      filingConfirm.reference || undefined,
+                                  });
+                                  setFilingConfirm(null);
                                   setFilingStepUp(true);
                                   setFilingStepUpFactor(
                                     error.details?.factor === "webauthn"

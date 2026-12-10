@@ -24,30 +24,38 @@ import {
 } from "@/hooks/use-members";
 import { api } from "@/lib/api-client";
 
-vi.mock("@/lib/api-client", () => ({
-  api: {
-    get: vi.fn(),
-    post: vi.fn(),
-    patch: vi.fn(),
-    delete: vi.fn(),
-  },
-  endpoints: {
-    members: {
-      list: (orgId: string) => `/api/v1/${orgId}/members/`,
-      detail: (orgId: string, id: string) => `/api/v1/${orgId}/members/${id}/`,
-      invitation: (orgId: string, id: string) =>
-        `/api/v1/${orgId}/members/invitations/${id}/`,
+vi.mock("@/lib/api-client", async (importOriginal) => {
+  // P175: the REAL ApiError class must ride through the mock — the
+  // role-change hook's onError branches on `error instanceof ApiError`
+  // for the typed-403 skip (the P174 banking mock's own doctrine: a
+  // stub module leaves ApiError undefined and the instanceof throws).
+  const actual = await importOriginal<typeof import("@/lib/api-client")>();
+  return {
+    ...actual,
+    api: {
+      get: vi.fn(),
+      post: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
     },
-    roles: {
-      list: (orgId: string) => `/api/v1/${orgId}/roles/`,
+    endpoints: {
+      members: {
+        list: (orgId: string) => `/api/v1/${orgId}/members/`,
+        detail: (orgId: string, id: string) => `/api/v1/${orgId}/members/${id}/`,
+        invitation: (orgId: string, id: string) =>
+          `/api/v1/${orgId}/members/invitations/${id}/`,
+      },
+      roles: {
+        list: (orgId: string) => `/api/v1/${orgId}/roles/`,
+      },
+      invitations: {
+        list: "/api/v1/auth/invitations/",
+        accept: (id: string) => `/api/v1/auth/invitations/${id}/accept/`,
+        claim: "/api/v1/auth/email-invitations/claim/",
+      },
     },
-    invitations: {
-      list: "/api/v1/auth/invitations/",
-      accept: (id: string) => `/api/v1/auth/invitations/${id}/accept/`,
-      claim: "/api/v1/auth/email-invitations/claim/",
-    },
-  },
-}));
+  };
+});
 
 vi.mock("@/hooks/use-toast", () => ({
   toast: vi.fn(),
@@ -232,6 +240,44 @@ describe("useChangeMemberRole", () => {
     expect(api.patch).toHaveBeenCalledWith(
       `/api/v1/${ORG_ID}/members/${MEMBER.id}/`,
       { role_id: ROLE.id }
+    );
+  });
+
+  it("P175: the typed 403 step-up refusal is NOT a failure toast (the dialog's prompt contract)", async () => {
+    // P175 (the cycle's NEW-E): the role-change hook follows the P174
+    // allocate doctrine — a typed mfa_step_up_required refusal is the
+    // consumer's StepUpPrompt contract, never a bare failure toast
+    // firing alongside the prompt.
+    const { ApiError } = await import("@/lib/api-client");
+    const typed403 = new ApiError(
+      403,
+      "This action needs a fresh two-factor code — verify with an authenticator code.",
+      undefined,
+      "mfa_step_up_required",
+      { ttl_seconds: 300, scope: "role_grants" }
+    );
+
+    vi.mocked(api.patch).mockRejectedValueOnce(typed403);
+
+    const { result } = renderHook(() => useChangeMemberRole(ORG_ID), {
+      wrapper: createWrapper(),
+    });
+    let caught: unknown = null;
+    await act(async () => {
+      try {
+        await result.current.mutateAsync({
+          membershipId: MEMBER.id,
+          roleId: ROLE.id,
+        });
+      } catch (error) {
+        caught = error;
+      }
+    });
+    expect(caught).toBe(typed403);
+
+    const { toast } = await import("@/hooks/use-toast");
+    expect(toast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Could not change the role" })
     );
   });
 });

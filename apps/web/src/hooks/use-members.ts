@@ -15,7 +15,7 @@
  */
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, endpoints } from "@/lib/api-client";
+import { api, endpoints, ApiError } from "@/lib/api-client";
 import { useAuth } from "@/providers/auth-provider";
 import { toast } from "@/hooks/use-toast";
 
@@ -209,6 +209,12 @@ export function useChangeMemberRole(orgId: string) {
       queryClient.invalidateQueries({ queryKey: [orgId, "members"] });
     },
     onError: (error: Error) => {
+      // P175 (the cycle's NEW-E): the typed 403 step-up refusal is
+      // the members card's StepUpPrompt contract (the P174 allocate
+      // hook's own skip), never a failure toast firing alongside it.
+      if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+        return;
+      }
       toast({
         title: "Could not change the role",
         description: error.message || "An error occurred while updating.",

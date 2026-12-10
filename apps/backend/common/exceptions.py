@@ -180,6 +180,9 @@ class MfaEnrolmentRequired(LedgerSGException):
         code: str | None = None,
         details: dict[str, object] | None = None,
     ) -> None:
+        # P175 (N-5): the scope default is the bare-raise backstop
+        # only — every raise site passes the seam's own scope (the
+        # enrolment refusal carries it in details).
         merged: dict[str, object] = {"scope": "filing"}
         if details:
             merged.update(details)
@@ -188,10 +191,10 @@ class MfaEnrolmentRequired(LedgerSGException):
 
 class MfaStepUpRequired(LedgerSGException):
     """P137/P138 (audit 2's H-02, the second leg): an AUTHENTICATED,
-    MFA-enabled actor attempted one of the four sensitive operations
-    (filing / payments / exports / role grants) without a fresh
-    step-up window — the per-operation re-verification the GitHub-sudo
-    pattern names.
+    MFA-enabled actor attempted one of the five sensitive operations
+    (filing / payments / gst_payment / exports / role grants) without
+    a fresh step-up window — the per-operation re-verification the
+    GitHub-sudo pattern names.
 
     Deliberately **403, never 401** (the P134 doctrine): the caller is
     authenticated — a 401 would be swallowed by the web api-client's
@@ -220,7 +223,12 @@ class MfaStepUpRequired(LedgerSGException):
     ) -> None:
         # the refusal's own disclosure: the caller's scope rides
         # details (the TTL stays the domain constant) — no class-level
-        # attr (the instance dict is the only shape)
+        # attr (the instance dict is the only shape). P175 (N-5): the
+        # defaults are the BARE-RAISE backstop only — every raise site
+        # passes explicit details; the 300 s / "filing" literals are
+        # ADR-P172's own doctrine values (a TTL change is a NEW ADR,
+        # and the constant lives at mfa_service.MFA_STEP_UP_TTL_SECONDS
+        # — keep them in step if that ADR is ever reopened).
         merged: dict[str, object] = {"ttl_seconds": 300, "scope": "filing"}
         if details:
             merged.update(details)

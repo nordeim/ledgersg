@@ -14,7 +14,7 @@ import {
 
 interface StepUpPromptProps {
   /** The scope the backend refusal named (filing / payments /
-   * exports / role_grants) — carried for the copy + the aria label. */
+   * gst_payment / exports / role_grants) — carried for the copy + the aria label. */
   scope: string;
   /**
    * P139/H-02: the refusal's own factor disclosure (details.factor —
