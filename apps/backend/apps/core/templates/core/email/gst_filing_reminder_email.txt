@@ -1,0 +1,16 @@
+Hello {{ user_name|default:"there" }},
+
+Your LedgerSG GST {{ return_type }} return for {{ period }} {{ due_word }}
+{{ filing_due_date }} and is still unfiled (status: {{ status }}).
+
+LedgerSG records the return; it does not submit to IRAS. The statutory
+deadline is the filing_due_date above — IRAS assesses any late-filing
+penalty, and the returns dashboard's late banner is the live read
+surface for every unfiled return past its due date.
+
+Log in to LedgerSG, open Reports, and file the return when you are
+ready. This reminder fires only on milestone days (a fortnight before
+the due date, three days before, and the first day past it) — at most
+three emails per return.
+
+— LedgerSG

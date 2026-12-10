@@ -457,3 +457,204 @@ describe("ReceivePaymentForm — P137 step-up prompt (the payments seam)", () =>
     }
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// P176 / Leg A — the 409-acknowledge retry matrix completion (the P175
+// blast-radius fix: the typed-403 toast skip removed the acknowledge path's
+// only feedback without adding the prompt handling the other retries got;
+// the verified-retry 409 gap; the duplicate-Alert gate)
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("ReceivePaymentForm — P176 the acknowledge-retry matrix", () => {
+  const p176MutateAsync = vi.fn();
+  const orgId = "550e8400-e29b-41d4-a716-446655440001";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUseBankAccounts.mockReturnValue({
+      data: {
+        results: [
+          {
+            id: "55555555-5555-4555-8555-555555555551",
+            account_name: "DBS Operating Account",
+            bank_name: "DBS",
+          },
+        ],
+        count: 1,
+      },
+      isLoading: false,
+      error: null,
+    });
+    mockUseReceivePayment.mockReturnValue({
+      mutateAsync: p176MutateAsync,
+      isError: false,
+      isLoading: false,
+      error: null,
+    });
+    p176MutateAsync.mockResolvedValue({});
+  });
+
+  const ackDetails = {
+    document_id: "55555555-5555-4555-8555-555555555555",
+    document_number: "INV-000041",
+    tax_point_moved_to: "2026-01-15",
+    filed_period: {
+      period_start: "2026-01-01",
+      period_end: "2026-01-31",
+      status: "FILED",
+      return_type: "F5",
+    },
+  };
+
+  const typed409 = new ApiError(
+    409,
+    "This allocation moves the document's tax point into an already-filed GST period.",
+    undefined,
+    "tax_point_filed_period_ack_required",
+    ackDetails
+  );
+
+  const typed403 = new ApiError(
+    403,
+    "This action needs a fresh two-factor code — verify with an authenticator code.",
+    undefined,
+    "mfa_step_up_required",
+    { ttl_seconds: 300, scope: "payments" }
+  );
+
+  /** The shared submit prep (the P134/P137 describes' own shape). */
+  async function prepareSubmit() {
+    render(
+      <ReceivePaymentForm
+        orgId={orgId}
+        initialContactId="11111111-1111-4111-8111-111111111111"
+        initialAllocations={[
+          {
+            document_id: "d-55555555-5555-4555-8555-555555555555",
+            allocated_amount: "5000.00",
+          },
+        ]}
+      />
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: /bank account/i }));
+    await user.keyboard("{ArrowDown}{Enter}");
+    await user.type(screen.getByLabelText("Payment amount"), "5000");
+    return user;
+  }
+
+  test("P176: the acknowledge retry's typed 403 re-opens the step-up prompt (the P175 blast-radius fix)", async () => {
+    // The P175 toast skip removed the generic failure toast from this
+    // path; the bare catch left the confirm disappearing with ZERO
+    // feedback — the exact "silent dead end" class P175 claimed to have
+    // eliminated. The prompt must open.
+    p176MutateAsync.mockRejectedValueOnce(typed409); // the first attempt → the confirm
+    p176MutateAsync.mockRejectedValueOnce(typed403); // the acknowledge retry → the 403
+
+    const user = await prepareSubmit();
+    fireEvent.submit(
+      screen.getByRole("button", { name: /receive payment/i }).closest("form")!
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("filed-period-confirm")).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByTestId("filed-period-confirm-acknowledge"));
+
+    await waitFor(() => {
+      expect(p176MutateAsync).toHaveBeenCalledTimes(2);
+    });
+    expect(p176MutateAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({ acknowledge_filed_period: true })
+    );
+    // the prompt opens — the refusal IS the disclosure, never silence
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+  });
+
+  test("P176: the verified retry's typed 409 renders the confirm surface (no second click)", async () => {
+    // The step-up window is fresh after the verify; the gate passes and
+    // the crossing check can fire — the confirm surface must render on
+    // the RETRY, not only on a fresh first attempt.
+    p176MutateAsync.mockRejectedValueOnce(typed403); // the first attempt → the prompt
+    p176MutateAsync.mockRejectedValueOnce(typed409); // the verified retry → the 409
+
+    const user = await prepareSubmit();
+    fireEvent.submit(
+      screen.getByRole("button", { name: /receive payment/i }).closest("form")!
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByTestId("step-up-code"), "123456");
+    const apiMod = await import("@/lib/api-client");
+    const postSpy = vi.spyOn(apiMod.api, "post").mockResolvedValueOnce({});
+    try {
+      await user.click(screen.getByTestId("step-up-verify"));
+      await waitFor(() => {
+        expect(p176MutateAsync).toHaveBeenCalledTimes(2);
+      });
+      // the confirm surface renders the refusal's own disclosure
+      await waitFor(() => {
+        expect(screen.getByTestId("filed-period-confirm")).toBeInTheDocument();
+      });
+      expect(screen.getByText(/2026-01-15/)).toBeInTheDocument();
+    } finally {
+      postSpy.mockRestore();
+    }
+  });
+
+  test("P176: the inline failure Alert does not render for the typed 403 (the duplicate-feedback gate)", async () => {
+    // The P175 toast skip fixed the TOAST duplication; the inline
+    // isError Alert still renders ALONGSIDE the prompt (two red panels).
+    // The gate: a typed step-up refusal renders the prompt, never the
+    // generic Alert.
+    p176MutateAsync.mockRejectedValueOnce(typed403);
+    mockUseReceivePayment.mockReturnValue({
+      mutateAsync: p176MutateAsync,
+      isError: true,
+      isLoading: false,
+      error: typed403,
+    });
+
+    await prepareSubmit();
+    // the Alert is quiet even with isError=true (the typed-code gate)
+    expect(screen.queryByText(/failed to receive payment/i)).not.toBeInTheDocument();
+
+    fireEvent.submit(
+      screen.getByRole("button", { name: /receive payment/i }).closest("form")!
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+    // still quiet — the prompt IS the feedback for this code
+    expect(screen.queryByText(/failed to receive payment/i)).not.toBeInTheDocument();
+  });
+
+  test("P176: the inline failure Alert renders for a generic error (the honest guard)", async () => {
+    const genericError = new Error("the network is down");
+    p176MutateAsync.mockRejectedValueOnce(genericError);
+    mockUseReceivePayment.mockReturnValue({
+      mutateAsync: p176MutateAsync,
+      isError: true,
+      isLoading: false,
+      error: genericError,
+    });
+
+    await prepareSubmit();
+    fireEvent.submit(
+      screen.getByRole("button", { name: /receive payment/i }).closest("form")!
+    );
+
+    await waitFor(() => {
+      expect(p176MutateAsync).toHaveBeenCalledTimes(1);
+    });
+    // a non-typed failure keeps its surface (never a silent swallow)
+    expect(screen.getByText(/failed to receive payment/i)).toBeInTheDocument();
+  });
+});

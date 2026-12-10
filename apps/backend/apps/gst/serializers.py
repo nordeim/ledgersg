@@ -735,9 +735,18 @@ class GSTReturnCreateSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class GSTReturnFileSerializer(serializers.Serializer[dict[str, Any]]):
-    """Serializer for filing a GST return."""
+    """Serializer for filing a GST return.
 
-    filing_reference = serializers.CharField(max_length=50, required=False, allow_blank=True)
+    P176 (audit 1's H-03 residual): ``filing_reference`` is REQUIRED at
+    the API boundary — IRAS e-filing always yields an acknowledgement
+    reference, and recording it is the statutory evidence the P151
+    declaration promised (the receipt card's own copy tells the filer
+    to copy it). The SERVICE signature keeps ``str | None`` (internal
+    and programmatic callers construct filings directly; this boundary
+    is the operator-facing contract).
+    """
+
+    filing_reference = serializers.CharField(max_length=50, required=True, allow_blank=False)
     boxes = serializers.DictField(required=False)
     # P14/H-05b: REQUIRED (>= 10 chars at the service layer) whenever box
     # overrides are present — the evidence trail for filed figures that

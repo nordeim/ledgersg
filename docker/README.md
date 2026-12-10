@@ -373,7 +373,13 @@ export Z_SANDBOX_WEB_BIND=0.0.0.0   # the dev server
   that assume a worker (e.g. anything not eager/online) behave
   differently here — the e2e runner's backend-restart legs fail soft
   (visible skip) for the same cross-container reason. Development
-  settings run tasks inline where the suite needs them.
+  settings run tasks inline where the suite needs them. **P176: the
+  api service still seeds the beat rows at every boot** (the
+  `python /repo-scripts/seed_beat_tasks.py` line in its command —
+  the mirrored sandbox's dev DB carries the nine seeded
+  PeriodicTask rows, matching the source-sandbox posture; the
+  SCHEDULER itself is absent by design, the rows are the
+  faithful-mirror state).
 - The mirror does NOT reproduce the sandbox's rootless-PG socket path
   or its `/home/z` layout — the services are containerized
   equivalents, not byte-identical processes. The loopback forwarder

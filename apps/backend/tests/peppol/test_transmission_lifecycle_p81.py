@@ -226,6 +226,9 @@ class TestBeatTaskSeeding:
                     # P155 (audit 2's M-07): the turnover monitor's monthly
                     # snapshot sweep joins the seeded set
                     "turnover-snapshot-sweep",
+                    # P176 (audit 2's I-04): the filing-due reminder's daily
+                    # sweep joins the seeded set
+                    "gst-filing-reminder-sweep",
                 )
             ).values_list("name", flat=True)
         )
@@ -238,7 +241,8 @@ class TestBeatTaskSeeding:
             "pdpa-breach-clock-sweep",
             "breach-corpus-sweep",
             "turnover-snapshot-sweep",
-        }, f"the eight housekeeping rows must be seeded (got {names})"
-        assert created_first == 8 and created_second == 0, (
+            "gst-filing-reminder-sweep",
+        }, f"the nine housekeeping rows must be seeded (got {names})"
+        assert created_first == 9 and created_second == 0, (
             "the second run must create nothing (idempotence)"
         )

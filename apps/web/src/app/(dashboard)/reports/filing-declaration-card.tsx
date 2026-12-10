@@ -41,6 +41,11 @@ export function FilingDeclarationCard({
   const shortHash = hash.length > 16 ? `${hash.slice(0, 8)}…${hash.slice(-8)}` : hash;
   const overrides = declaration.overrides ?? [];
   const amendments = declaration.amendments ?? [];
+  // P176 (audit 1's H-03 residual): a FILED record with NO myTax
+  // acknowledgement (a legacy row, or a direct service-construction —
+  // the API boundary now refuses new blank references) must never LOOK
+  // fully-filed: the display names the missing statutory evidence.
+  const confirmed = Boolean(declaration.filing_reference);
 
   return (
     <div
@@ -53,8 +58,20 @@ export function FilingDeclarationCard({
       <dl className="mt-1 grid grid-cols-1 gap-x-4 gap-y-0.5 text-text-secondary sm:grid-cols-2">
         <div className="flex items-center justify-between gap-2">
           <dt>myTax confirmation</dt>
-          <dd className="font-mono text-text-primary">
+          <dd
+            className="font-mono text-text-primary"
+            data-testid="filing-declaration-confirmation"
+          >
             {declaration.filing_reference || "—"}
+            {!confirmed && (
+              <span
+                data-testid="filing-unconfirmed-chip"
+                title="No myTax acknowledgement was recorded for this filing — the statutory evidence is missing (new filings require it)"
+                className="ml-1 rounded-sm border border-alert px-1 text-[10px] uppercase tracking-wide text-alert"
+              >
+                unconfirmed
+              </span>
+            )}
           </dd>
         </div>
         <div className="flex items-center justify-between gap-2">

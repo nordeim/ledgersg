@@ -57,4 +57,9 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "python manage.py check && python manage.py runserver 0.0.0.0:8000"]
+# P176: the beat-row seeder runs before the dev server (the compose's
+# own command — mirrored here for a bare `docker run`); idempotent at
+# every boot. The /repo-scripts mount (compose) or a bind of the repo
+# scripts provides the script; a missing script skips the seed with a
+# clear message rather than dying (the dev server must still serve).
+CMD ["sh", "-c", "python manage.py check && (test -f /repo-scripts/seed_beat_tasks.py && python /repo-scripts/seed_beat_tasks.py || echo '[z-sandbox] seed_beat_tasks.py not mounted - skipping the beat-row seed (the compose mounts it at /repo-scripts)') && python manage.py runserver 0.0.0.0:8000"]

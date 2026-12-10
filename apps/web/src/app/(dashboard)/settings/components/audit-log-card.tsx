@@ -44,6 +44,11 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
     "totp" | "webauthn"
   >("totp");
   const [exporting, setExporting] = useState(false);
+  // P176 (Leg E, F-5): the export's generic failure surface — a
+  // non-typed error (network, 500) must not be silently swallowed
+  // (the typed 403 re-arms the prompt; every other error gets this
+  // surface). Cleared at the next attempt.
+  const [exportError, setExportError] = useState(false);
 
   const { data, isLoading, isError } = useAuditLog(orgId, {
     action: action || undefined,
@@ -61,6 +66,7 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
   const handleExport = async () => {
     setExporting(true);
     setExportStepUp(false);
+    setExportError(false);
     const query = new URLSearchParams();
     if (action) query.set("action", action);
     if (entityTable) query.set("entity_table", entityTable);
@@ -83,6 +89,11 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
         setExportStepUpFactor(
           error.details?.factor === "webauthn" ? "webauthn" : "totp"
         );
+      } else {
+        // P176 (Leg E, F-5): the honest surface — the export failed,
+        // the operator knows (a silent swallow is the exact defect the
+        // audit's F-5 named)
+        setExportError(true);
       }
     } finally {
       setExporting(false);
@@ -141,6 +152,17 @@ export function AuditLogCard({ orgId }: { orgId: string }) {
             onVerified={() => void handleExport()}
             onCancel={() => setExportStepUp(false)}
           />
+        )}
+        {/* P176 (Leg E, F-5): the export's generic failure surface —
+            never a silent swallow (cleared at the next attempt). */}
+        {exportError && (
+          <p
+            role="alert"
+            data-testid="audit-export-error"
+            className="text-sm text-alert"
+          >
+            Export failed — check your connection and try again.
+          </p>
         )}
         <p className="text-xs text-text-muted">
           The organisation&rsquo;s immutable event trail (append-only —

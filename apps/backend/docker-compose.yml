@@ -168,8 +168,16 @@ services:
     # P11/H-7: check-then-runserver — the old command ran
     # `migrate --run-syncdb`, permanently disabled in this architecture
     # (the schema loads via the db service's initdb volume above).
+    # P176/NEW-7: the beat-row seeder runs BEFORE runserver — a fresh
+    # volume's DatabaseScheduler otherwise schedules NOTHING (the
+    # initdb chain provisions the tables, never the rows). Idempotent
+    # (the P81 seeder's own contract): every boot re-verifies the nine
+    # rows, repairing any drift. Invoked by its /repo-scripts mount —
+    # the P154 compactor exec's own pattern (the script resolves its
+    # Django settings via the editable install + the container env).
     command: >
       sh -c "python manage.py check &&
+             python /repo-scripts/seed_beat_tasks.py &&
              python manage.py runserver 0.0.0.0:8000"
 
   # Celery Worker
@@ -222,6 +230,11 @@ services:
       <<: *backend-env
     volumes:
       - .:/app
+      # P176/NEW-7: the repo scripts mount reaches the beat container
+      # too (the api service's P154 mount, extended) — the seeder runs
+      # BEFORE the scheduler below. Read-only: the container never
+      # writes repo files.
+      - ../scripts:/repo-scripts:ro
     depends_on:
       db:
         condition: service_healthy
@@ -236,8 +249,15 @@ services:
       timeout: 5s
       retries: 3
       start_period: 60s
+    # P176/NEW-7: the seeder runs BEFORE the scheduler — the
+    # DatabaseScheduler reads the rows at boot; a fresh volume
+    # otherwise starts EMPTY (the nine beat rows are the P174/P175
+    # sweeps + the turnover monitor + the P176 reminder sweep — the
+    # stack's statutory housekeeping, silently absent pre-P176).
+    # Idempotent (the P81 seeder's own contract — both halves self-heal).
     command: >
-      sh -c "celery -A config beat -l info --pidfile /tmp/celerybeat.pid"
+      sh -c "python /repo-scripts/seed_beat_tasks.py &&
+             celery -A config beat -l info --pidfile /tmp/celerybeat.pid"
 
 volumes:
   postgres_data:

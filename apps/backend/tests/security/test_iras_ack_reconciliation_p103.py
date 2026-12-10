@@ -470,4 +470,8 @@ class TestTheFifthBeatTask:
         assert "turnover-snapshot-sweep" in names, (
             f"the eighth beat task missing (got {sorted(names)})"
         )
-        assert len(mod.THE_TASKS) == 8
+        # P176 (audit 2's I-04): the filing-due reminder's daily sweep
+        assert "gst-filing-reminder-sweep" in names, (
+            f"the ninth beat task missing (got {sorted(names)})"
+        )
+        assert len(mod.THE_TASKS) == 9

@@ -212,11 +212,18 @@ export function ReportsClient() {
   // P145 (audit 1's H-02/H-03): the filing-confirmation dialog state —
   // the one-click FILED transition is gone; the dialog discloses the
   // period lock + the myTax transcription boundary (LedgerSG does not
-  // submit to IRAS) and collects the optional acknowledgement.
+  // submit to IRAS) and collects the myTax acknowledgement.
+  // P176 (Leg D, the H-03 residual): the acknowledgement is REQUIRED —
+  // IRAS e-filing always yields a reference; recording it is the
+  // statutory evidence the P151 declaration promised (the API boundary
+  // refuses a missing/blank reference; this gate never wastes the
+  // round trip).
   const [filingConfirm, setFilingConfirm] = React.useState<{
     id: string;
     reference: string;
   } | null>(null);
+  const [filingReferenceError, setFilingReferenceError] =
+    React.useState(false);
   const [showCreatePeriods, setShowCreatePeriods] = React.useState(false);
   const [expandedBoxes, setExpandedBoxes] = React.useState<string | null>(null);
   // P137/H-02 (the second leg): the filing action's step-up state —
@@ -900,21 +907,37 @@ export function ReportsClient() {
                       className="text-sm font-medium"
                       htmlFor="filing-reference"
                     >
-                      myTax acknowledgement (optional)
+                      myTax acknowledgement <span className="text-alert">*</span>
                     </label>
                     <input
                       id="filing-reference"
                       className="h-9 w-full rounded-sm border border-border bg-transparent px-3 text-sm"
                       value={filingConfirm?.reference ?? ""}
-                      onChange={(event) =>
+                      onChange={(event) => {
+                        setFilingReferenceError(false);
                         setFilingConfirm((current) =>
                           current
                             ? { ...current, reference: event.target.value }
                             : null
-                        )
-                      }
+                        );
+                      }}
                       placeholder="e.g. the myTax submission reference"
+                      aria-required="true"
                     />
+                    {/* P176 (Leg D): the client-side required gate — the
+                        API boundary refuses the blank reference; this
+                        gate never wastes the round trip. */}
+                    {filingReferenceError && (
+                      <p
+                        role="alert"
+                        className="text-sm text-alert"
+                        data-testid="filing-reference-required"
+                      >
+                        Copy the myTax acknowledgement from your submission
+                        receipt and record it here — the filed record&rsquo;s
+                        statutory evidence.
+                      </p>
+                    )}
                     <DialogFooter>
                       {filingSegregationError && (
                         <p
@@ -936,11 +959,18 @@ export function ReportsClient() {
                       <Button
                         onClick={() => {
                           if (!filingConfirm) return;
+                          // P176 (Leg D): the required-reference gate —
+                          // blank/whitespace never reaches the mutation
+                          if (!filingConfirm.reference.trim()) {
+                            setFilingReferenceError(true);
+                            return;
+                          }
                           setFilingSegregationError(false);
+                          setFilingReferenceError(false);
                           fileReturn.mutate(
                             {
                               returnId: filingConfirm.id,
-                              filing_reference: filingConfirm.reference || undefined,
+                              filing_reference: filingConfirm.reference.trim(),
                             },
                             {
                               onSuccess: () => setFilingConfirm(null),
@@ -958,8 +988,12 @@ export function ReportsClient() {
                                   // it).
                                   setFilingStepUpPending({
                                     returnId: filingConfirm.id,
+                                    // P176: the gate already refused the
+                                    // blank reference — the capture is
+                                    // the trimmed evidence, always
+                                    // present on this path
                                     filing_reference:
-                                      filingConfirm.reference || undefined,
+                                      filingConfirm.reference.trim(),
                                   });
                                   setFilingConfirm(null);
                                   setFilingStepUp(true);

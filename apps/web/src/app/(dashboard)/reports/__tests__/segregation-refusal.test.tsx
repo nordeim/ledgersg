@@ -120,6 +120,13 @@ describe("P154 — the segregation refusal in the filing dialog (audit 1's M-07)
     await openF5Tab();
     const user = await openFilingDialog();
 
+    // P176 in-step: the filing reference is REQUIRED now — the compliant
+    // payload shape (the segregation refusal fires only past the gate)
+    await user.type(
+      await screen.findByLabelText(/mytax acknowledgement/i),
+      "P154-SEG-1"
+    );
+
     fileMutateMock.mockImplementation(
       (_payload: unknown, opts: { onError: (e: Error) => void }) => {
         opts.onError(
@@ -144,6 +151,12 @@ describe("P154 — the segregation refusal in the filing dialog (audit 1's M-07)
     renderPage();
     await openF5Tab();
     const user = await openFilingDialog();
+
+    // P176 in-step: the compliant payload shape (the reference is required)
+    await user.type(
+      await screen.findByLabelText(/mytax acknowledgement/i),
+      "P154-SEG-2"
+    );
 
     fileMutateMock
       .mockImplementationOnce(
@@ -176,6 +189,13 @@ describe("P154 — the segregation refusal in the filing dialog (audit 1's M-07)
     await openF5Tab();
     const user = await openFilingDialog();
 
+    // P176 in-step: the compliant payload shape (the mutation must
+    // genuinely fire for this row to keep discriminating power)
+    await user.type(
+      await screen.findByLabelText(/mytax acknowledgement/i),
+      "P154-SEG-3"
+    );
+
     fileMutateMock.mockImplementation(
       (_payload: unknown, opts: { onError: (e: Error) => void }) => {
         opts.onError(new Error("Some other failure"));
@@ -184,6 +204,8 @@ describe("P154 — the segregation refusal in the filing dialog (audit 1's M-07)
 
     await user.click(await screen.findByRole("button", { name: /mark as filed/i }));
 
+    // the mutation fired (the scope pin keeps its discriminating power)
+    expect(fileMutateMock).toHaveBeenCalledTimes(1);
     expect(
       screen.queryByTestId("segregation-refusal")
     ).not.toBeInTheDocument();
@@ -194,6 +216,12 @@ describe("P154 — the segregation refusal in the filing dialog (audit 1's M-07)
     renderPage();
     await openF5Tab();
     const user = await openFilingDialog();
+
+    // P176 in-step: the compliant payload shape (the reference is required)
+    await user.type(
+      await screen.findByLabelText(/mytax acknowledgement/i),
+      "P154-SEG-4"
+    );
 
     fileMutateMock.mockImplementation(
       (_payload: unknown, opts: { onError: (e: Error) => void }) => {

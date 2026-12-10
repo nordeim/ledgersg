@@ -115,7 +115,10 @@ services:
     # build context (/app) cannot provide. Run the suite from
     # /repo/apps/backend; the dev server still serves the /app copy.
     # /repo-scripts is the P110 subset mount (the README's bootstrap
-    # path) — kept so the documented post-up command works verbatim.
+    # path) — kept so the documented post-up command works verbatim —
+    # and the P176 beat-row seeder's invocation path (the api command
+    # runs it before runserver: the mirrored sandbox's dev DB carries
+    # the nine seeded PeriodicTask rows, idempotent at every boot).
     volumes:
       - ../:/repo:ro
       - ../scripts:/repo-scripts:ro
@@ -144,6 +147,7 @@ services:
       start_period: 40s
     command: >
       sh -c "python manage.py check &&
+             python /repo-scripts/seed_beat_tasks.py &&
              python manage.py runserver 0.0.0.0:8000"
 
   # The web dev server — mirrors docs/setup_leg_web.sh: node_modules

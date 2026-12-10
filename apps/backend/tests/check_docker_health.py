@@ -89,6 +89,19 @@ BOTH_DATABASES = ("ledgersg_dev", POSTGRES_TEST_DB)
 # gate instead of a settings-time-only guard).
 APP_ROLE_POSTURE_SQL = "SELECT rolsuper FROM pg_roles WHERE rolname = current_user"
 
+# P176/NEW-7: the beat-row probe — the scheduler must have something to
+# schedule. A fresh volume's initdb chain provisions the
+# django_celery_beat tables but never the rows; the compose's api/beat
+# entrypoint hooks run scripts/seed_beat_tasks.py (idempotent) so the
+# count floors at the nine seeded housekeeping rows (the P81/P103/
+# P107/P137/P155 legacy eight + the P176 reminder sweep). A stack whose
+# scheduler has NOTHING to schedule is UNHEALTHY — the fresh-volume
+# gap this probe closes must never silently regress.
+BEAT_ROWS_SQL = (
+    "SELECT count(*) FROM django_celery_beat_periodictask WHERE enabled"
+)
+MIN_EXPECTED_BEAT_ROWS = 9
+
 
 @dataclass
 class CheckResult:
@@ -277,6 +290,52 @@ def _app_role_posture(client: Any) -> CheckResult:
     return CheckResult(name, True, "ledgersg_app connects; rolsuper=false (FORCE RLS applies)")
 
 
+def _beat_rows_seeded(client: Any) -> CheckResult:
+    """P176/NEW-7: the scheduler's schedule is seeded — the enabled
+    PeriodicTask count in the dev database floors at the nine seeded
+    housekeeping rows. The compose's api/beat entrypoint hooks run the
+    idempotent seeder (scripts/seed_beat_tasks.py) before serving, so a
+    healthy stack answers >= MIN_EXPECTED_BEAT_ROWS; a fresh volume
+    without the hooks (the pre-P176 shape) answers 0 — the scheduler
+    runs NOTHING and every beat-dependent sweep is silently dead."""
+    name = "the beat schedule is seeded (the PeriodicTask rows)"
+    try:
+        container = client.containers.get(DB_CONTAINER)
+    except Exception as exc:
+        return CheckResult(name, False, f"db not found ({exc.__class__.__name__})")
+    try:
+        code, out = container.exec_run(
+            ["psql", "-U", "ledgersg", "-d", "ledgersg_dev", "-tAc", BEAT_ROWS_SQL]
+        )
+    except Exception as exc:
+        return CheckResult(name, False, f"{exc.__class__.__name__}: {exc}")
+    if isinstance(out, (bytes, bytearray)):
+        text = (out or b"").decode(errors="replace")
+    else:
+        text = str(out or "")
+    answer = text.strip().split()[-1] if text.strip() else ""
+    if code != 0:
+        return CheckResult(
+            name,
+            False,
+            f"the beat-table probe failed (psql exit {code}: {text.strip()[:60]!r})",
+        )
+    try:
+        rows = int(answer)
+    except ValueError:
+        return CheckResult(name, False, f"unparsable row count {answer!r}")
+    if rows < MIN_EXPECTED_BEAT_ROWS:
+        return CheckResult(
+            name,
+            False,
+            f"{rows} enabled PeriodicTask row(s) — the scheduler has nothing to "
+            f"schedule (expected >= {MIN_EXPECTED_BEAT_ROWS}: the compose's "
+            "api/beat entrypoint hooks must run the seeder — the pre-P176 "
+            "fresh-volume shape)",
+        )
+    return CheckResult(name, True, f"{rows} enabled PeriodicTask row(s)")
+
+
 def check_stack(client: Any = None, api_url: str = API_URL) -> StackReport:
     """The full sweep. client=None (no SDK/daemon) means EVERY check is
     skipped — including the api probe: a daemonless environment cannot
@@ -300,6 +359,7 @@ def check_stack(client: Any = None, api_url: str = API_URL) -> StackReport:
     report.results.append(_container_state(client, BEAT_CONTAINER))
     report.results.append(_both_databases(client))
     report.results.append(_app_role_posture(client))
+    report.results.append(_beat_rows_seeded(client))
     report.results.append(_api_health(api_url))
     return report
 
@@ -316,6 +376,7 @@ class FakeContainer:
         domain_objects: str | None = None,
         policies: str | None = None,
         app_role_superuser: str | None = None,
+        beat_rows: str | None = None,
     ) -> None:
         state: dict[str, Any] = {"Status": status}
         if health is not None:
@@ -325,17 +386,22 @@ class FakeContainer:
         self._domain_objects = domain_objects
         self._policies = policies
         self._app_role_superuser = app_role_superuser
+        self._beat_rows = beat_rows
 
     def exec_run(self, cmd: Any) -> tuple[int, bytes]:
         # the probes dispatch on the SQL the real health check sends:
         # the psql both-databases probes (the domain-object + the policy
-        # counts), the app-role posture probe (P106), and the legacy
-        # domain-objects answer for the pre-P106 fakes.
+        # counts), the app-role posture probe (P106), the beat-row probe
+        # (P176), and the legacy domain-objects answer for the pre-P106
+        # fakes.
         joined = " ".join(str(part) for part in cmd)
         if "pg_policies" in joined:
             return 0, ((self._policies if self._policies is not None else "129") + "\n").encode()
         if "pg_roles" in joined:
             answer = self._app_role_superuser if self._app_role_superuser is not None else "f"
+            return 0, (answer + "\n").encode()
+        if "periodictask" in joined.lower():
+            answer = self._beat_rows if self._beat_rows is not None else "9"
             return 0, (answer + "\n").encode()
         if self._domain_objects is None:
             return 0, b"39\n"
@@ -476,6 +542,27 @@ def self_test() -> bool:
             return False
     finally:
         POSTGRES_TEST_DB, BOTH_DATABASES = saved_pair[1], saved_pair
+
+    # P176: the beat-row probe — a fresh volume without the entrypoint
+    # hooks (the pre-P176 shape) answers 0 rows: the scheduler runs
+    # NOTHING and the stack must read UNHEALTHY naming the count.
+    unseeded_beat = FakeClient(
+        {
+            DB_CONTAINER: FakeContainer("running", "healthy", beat_rows="0"),
+            REDIS_CONTAINER: FakeContainer("running", "healthy"),
+            API_CONTAINER: FakeContainer("running", None),
+            CELERY_CONTAINER: FakeContainer("running", None),
+            BEAT_CONTAINER: FakeContainer("running", None),
+        }
+    )
+    report = check_stack(unseeded_beat, api_url="http://127.0.0.1:9")
+    seeded = [r for r in report.results if "beat schedule is seeded" in r.name]
+    if len(seeded) != 1 or seeded[0].ok is not False or "0" not in seeded[0].detail:
+        print(
+            "self-test FAIL: an unseeded beat schedule must fail the probe "
+            "naming the row count"
+        )
+        return False
 
     class _NoDaemon:
         def containers(self) -> Any:  # pragma: no cover — never reached

@@ -384,3 +384,171 @@ describe("MakePaymentForm — P137 step-up prompt (the payments seam)", () => {
     }
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// P176 / Leg A — the 409-acknowledge retry matrix completion (the receive
+// form's own rows mirrored: the typed-403 acknowledge re-arm, the
+// verified-retry 409 surface, the duplicate-Alert gate)
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("MakePaymentForm — P176 the acknowledge-retry matrix", () => {
+  const p176MutateAsync = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockMakePayment.mockReturnValue({
+      mutateAsync: p176MutateAsync,
+      isError: false,
+      isLoading: false,
+      error: null,
+    });
+    mockBankAccounts.mockReturnValue({
+      data: { results: [BANK_ACCOUNT], count: 1 },
+      isLoading: false,
+      error: null,
+    });
+    mockContacts.mockReturnValue({
+      data: { results: [SUPPLIER], count: 1 },
+      isLoading: false,
+    });
+    p176MutateAsync.mockResolvedValue({});
+  });
+
+  const ackDetails = {
+    document_id: "77777777-7777-4777-8777-777777777777",
+    document_number: "BILL-000010",
+    tax_point_moved_to: "2026-02-02",
+    filed_period: {
+      period_start: "2026-02-01",
+      period_end: "2026-02-28",
+      status: "FILED",
+      return_type: "F5",
+    },
+  };
+
+  const typed409 = new ApiError(
+    409,
+    "This allocation moves the document's tax point into an already-filed GST period.",
+    undefined,
+    "tax_point_filed_period_ack_required",
+    ackDetails
+  );
+
+  const typed403 = new ApiError(
+    403,
+    "This action needs a fresh two-factor code — verify with an authenticator code.",
+    undefined,
+    "mfa_step_up_required",
+    { ttl_seconds: 300, scope: "payments" }
+  );
+
+  /** The shared submit prep (the P134/P137 describes' own shape). */
+  async function prepareSubmit() {
+    const user = userEvent.setup();
+    render(<MakePaymentForm orgId="550e8400-e29b-41d4-a716-446655440001" />);
+
+    fireEvent.focus(screen.getByRole("combobox", { name: /search supplier/i }));
+    fireEvent.mouseDown(await screen.findByRole("option", { name: /Globex Supplies/i }));
+    await waitFor(() =>
+      expect(screen.getByText(/Globex Supplies/)).toBeInTheDocument()
+    );
+
+    await user.click(screen.getByRole("combobox", { name: /bank account/i }));
+    await user.keyboard("{ArrowDown}{Enter}");
+    await user.type(screen.getByLabelText("Payment amount"), "250");
+    return user;
+  }
+
+  it("P176: the acknowledge retry's typed 403 re-opens the step-up prompt (the P175 blast-radius fix)", async () => {
+    p176MutateAsync.mockRejectedValueOnce(typed409); // the first attempt → the confirm
+    p176MutateAsync.mockRejectedValueOnce(typed403); // the acknowledge retry → the 403
+
+    const user = await prepareSubmit();
+    await user.click(screen.getByRole("button", { name: /make payment/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("filed-period-confirm")).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByTestId("filed-period-confirm-acknowledge"));
+
+    await waitFor(() => {
+      expect(p176MutateAsync).toHaveBeenCalledTimes(2);
+    });
+    expect(p176MutateAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({ acknowledge_filed_period: true })
+    );
+    // the prompt opens — the refusal IS the disclosure, never silence
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+  });
+
+  it("P176: the verified retry's typed 409 renders the confirm surface (no second click)", async () => {
+    p176MutateAsync.mockRejectedValueOnce(typed403); // the first attempt → the prompt
+    p176MutateAsync.mockRejectedValueOnce(typed409); // the verified retry → the 409
+
+    const user = await prepareSubmit();
+    await user.click(screen.getByRole("button", { name: /make payment/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByTestId("step-up-code"), "123456");
+    const apiMod = await import("@/lib/api-client");
+    const postSpy = vi.spyOn(apiMod.api, "post").mockResolvedValueOnce({});
+    try {
+      await user.click(screen.getByTestId("step-up-verify"));
+      await waitFor(() => {
+        expect(p176MutateAsync).toHaveBeenCalledTimes(2);
+      });
+      // the confirm surface renders the refusal's own disclosure
+      await waitFor(() => {
+        expect(screen.getByTestId("filed-period-confirm")).toBeInTheDocument();
+      });
+      expect(screen.getByText(/2026-02-02/)).toBeInTheDocument();
+    } finally {
+      postSpy.mockRestore();
+    }
+  });
+
+  it("P176: the inline failure Alert does not render for the typed 403 (the duplicate-feedback gate)", async () => {
+    p176MutateAsync.mockRejectedValueOnce(typed403);
+    mockMakePayment.mockReturnValue({
+      mutateAsync: p176MutateAsync,
+      isError: true,
+      isLoading: false,
+      error: typed403,
+    });
+
+    await prepareSubmit();
+    expect(screen.queryByText(/failed to make payment/i)).not.toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: /make payment/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId("step-up-prompt")).toBeInTheDocument();
+    });
+    // still quiet — the prompt IS the feedback for this code
+    expect(screen.queryByText(/failed to make payment/i)).not.toBeInTheDocument();
+  });
+
+  it("P176: the inline failure Alert renders for a generic error (the honest guard)", async () => {
+    const genericError = new Error("the network is down");
+    p176MutateAsync.mockRejectedValueOnce(genericError);
+    mockMakePayment.mockReturnValue({
+      mutateAsync: p176MutateAsync,
+      isError: true,
+      isLoading: false,
+      error: genericError,
+    });
+
+    const user = await prepareSubmit();
+    await user.click(screen.getByRole("button", { name: /make payment/i }));
+
+    await waitFor(() => {
+      expect(p176MutateAsync).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByText(/failed to make payment/i)).toBeInTheDocument();
+  });
+});

@@ -139,6 +139,20 @@ THE_TASKS = [
         "UNIQUE(org_id, snapshot_date) makes re-runs idempotent; the DB "
         "audit trigger lands the compliance-evidence row).",
     ),
+    (
+        "gst-filing-reminder-sweep",
+        "apps.gst.tasks.send_filing_due_reminders",
+        24 * 60,
+        "minutes",
+        "P176 (audit 2's I-04): the filing-due reminder's daily cadence — "
+        "every org's unfiled returns hitting a MILESTONE day (D-14 the "
+        "fortnight warning, D-3 the final warning, D-1-overdue the first "
+        "overdue day — the stateless dedup, no stored stamp) email the "
+        "org's filing-capable members (all orgs: a deactivation is an "
+        "operational state, not a data freeze; the late flag and the "
+        "dashboard banner remain the read surface; IRAS assesses the "
+        "penalties).",
+    ),
 ]
 
 

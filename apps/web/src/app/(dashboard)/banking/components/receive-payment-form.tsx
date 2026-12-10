@@ -179,12 +179,30 @@ export function ReceivePaymentForm({
   };
 
   // P134: the acknowledged retry — the flag rides the same payload.
+  // P176 (Leg A, the P175 blast-radius fix): a typed 403 mid-flow (the
+  // step-up window expired while the operator read the filed-period
+  // disclosure — the allocate gate runs BEFORE the 409 check) re-opens
+  // the prompt. The P175 hook-level toast skip removed the generic
+  // toast from this path; without this branch the confirm dialog
+  // disappeared with ZERO feedback — the exact "silent dead end" class
+  // P175 claimed to have eliminated. The prompt is the disclosure.
   const handleAcknowledge = async () => {
     setIsSubmitting(true);
     setAckDetails(null);
     try {
       await submitPayment(true);
-    } catch {
+    } catch (error) {
+      // P176: the typed 403 re-arms the prompt — the refusal IS the
+      // disclosure, never a silent dead end (the P174/P175 retry
+      // pattern, carried to the THIRD banking retry path).
+      if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+        setStepUpFactor(
+          error.details?.factor === "webauthn" ? "webauthn" : "totp"
+        );
+        setIsSubmitting(false);
+        setNeedStepUp(true);
+        return;
+      }
       // Error is handled by the hook's onError
       setIsSubmitting(false);
     }
@@ -195,6 +213,10 @@ export function ReceivePaymentForm({
   // P174: a SECOND typed 403 on the retry (the window expired
   // mid-retry) re-opens the prompt — the refusal IS the disclosure,
   // never a silent dead end (the backend seam repair's web half).
+  // P176 (Leg A): a typed 409 on the retry (the window is FRESH — the
+  // gate passes, the crossing check fires) renders the confirm
+  // surface exactly like the first attempt, never a wasted second
+  // click. The refusal's own disclosure IS the surface.
   const handleStepUpVerified = async () => {
     setIsSubmitting(true);
     setNeedStepUp(false);
@@ -208,6 +230,18 @@ export function ReceivePaymentForm({
         setIsSubmitting(false);
         setNeedStepUp(true);
         return;
+      }
+      if (
+        error instanceof ApiError &&
+        error.code === TAX_POINT_FILED_PERIOD_ACK_REQUIRED_CODE &&
+        error.details
+      ) {
+        const parsed = taxPointFiledPeriodAckDetailsSchema.safeParse(error.details);
+        if (parsed.success) {
+          setAckDetails(parsed.data);
+          setIsSubmitting(false);
+          return;
+        }
       }
       setIsSubmitting(false);
     }
@@ -248,8 +282,22 @@ export function ReceivePaymentForm({
             />
           )}
 
-          {/* Error Alert */}
-          {receivePayment.isError && (
+          {/* Error Alert — P176 (Leg A, F-3): the typed-code gate. A
+              typed step-up refusal renders the StepUpPrompt (itself a
+              destructive panel) and a typed 409 renders the
+              FiledPeriodConfirm — never a generic failure Alert
+              ALONGSIDE (the duplicate-feedback class the P175 toast
+              skip fixed at the toast level; this is the inline level).
+              Non-typed failures (generic Error or untyped ApiError)
+              keep this surface (the honest guard). */}
+          {receivePayment.isError &&
+            !(
+              receivePayment.error instanceof ApiError &&
+              (receivePayment.error.code === "mfa_step_up_required" ||
+                receivePayment.error.code === "mfa_enrolment_required" ||
+                receivePayment.error.code ===
+                  TAX_POINT_FILED_PERIOD_ACK_REQUIRED_CODE)
+            ) && (
             <Alert variant="destructive" className="rounded-sm">
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>

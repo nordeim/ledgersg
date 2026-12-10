@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.93.0 (the P172 sprint — audit 1's M-01 + L-02: the passwordless passkey ceremony now demands user verification, and the webauthn challenge consumption is race-typed. ADDITIVE typed-error codes + one options field's value change — NO endpoint, path or envelope change. P173 addendum: a behavior REPAIR with no surface change — the `gst_payment` step-up seam now honors the P149 sid-lineage window, see the P149 addendum. P174 addendum: the same repair's banking twin — `POST /payments/receive/` and `POST /payments/make/` with allocations now honor the P149 window too: an MFA-enabled caller verifies via the step-up endpoint (sid-bound) and the create-with-allocations succeeds; the typed 403 refusal shape is unchanged). P175 addendum: the filing twin's WEB-side completion — the mfa_step_up_required 403 on `POST /gst/returns/{id}/file/` now survives the client's verified retry with the FULL payload (filing_reference included — the statutory evidence is no longer dropped); and the seeded beat sweeps now cover DEACTIVATED organisations too (the all-orgs scope restored — no API change)
+> **Version**: 3.94.0 (the P176 sprint — audit 1's H-03 residual + audit 2's I-04: **a REAL request-contract change on ONE endpoint** — `POST /gst/returns/{id}/file/` now REQUIRES `filing_reference` (the myTax acknowledgement: a missing/blank value is a 400 naming the field; the e2e/canonical payloads already carried one, and the web dialog collects it as a required input). Everything else is additive or behavior-internal: the filing-due reminder flow (a Celery task + a beat row — NO new endpoint; the reminders email the filing-capable members at D-14/D-3/first-overdue milestones), the compose beat auto-seed (deployment-surface only), and the banking web retry mechanics (client-side only). P175 addendum: the filing twin's WEB-side completion — the mfa_step_up_required 403 on `POST /gst/returns/{id}/file/` now survives the client's verified retry with the FULL payload (filing_reference included — the statutory evidence is no longer dropped); and the seeded beat sweeps now cover DEACTIVATED organisations too (the all-orgs scope restored — no API change). P174 addendum: the same repair's banking twin — `POST /payments/receive/` and `POST /payments/make/` with allocations now honor the P149 window too: an MFA-enabled caller verifies via the step-up endpoint (sid-bound) and the create-with-allocations succeeds; the typed 403 refusal shape is unchanged. P173 addendum: a behavior REPAIR with no surface change — the `gst_payment` step-up seam now honors the P149 sid-lineage window, see the P149 addendum)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -370,7 +370,7 @@ exercised live against the running stack this session):
 | `POST /banking/payments/receive/` | Allocations are capped at the document's outstanding balance (400 with the outstanding figure in the message; was: negative `amount_due`); allocation-eligible statuses are APPROVED, SENT, PARTIALLY_PAID, OVERDUE (instalment cycles now complete) |
 | `POST /invoicing/documents/` | `lines` is REQUIRED (min 1) with a real line schema — `account_id` UUID, `quantity` > 0 ≤ 10^6, `unit_price` ≥ 0 < 10^13, `discount_pct` ∈ [0,100]; a missing `lines` key is a 400 (was a KeyError 500). `*_CREDIT_NOTE` documents REQUIRE `related_document_id` (same contact, same direction, cumulative credit ≤ the original total incl. GST — the IRAS credit-note rule) |
 | `POST /organisations/` + `POST /api/v1/{org_id}/gst/` (register) | UEN must match an ACRA format (8 digits+letter / 9 digits+letter / T|S+YY+2letters+4digits+letter); GST numbers accept the M-form (M+7 or 8 digits+check letter) **or** a valid UEN (the old `startswith("M")` rejected valid UEN-form numbers and accepted garbage) |
-| `POST /gst/returns/{id}/file/` | Box overrides REQUIRE `override_reason` (≥ 10 chars); the reason + computed-vs-filed deltas persist into the return's `notes` |
+| `POST /gst/returns/{id}/file/` | Box overrides REQUIRE `override_reason` (≥ 10 chars); the reason + computed-vs-filed deltas persist into the return's `notes`. **P176: `filing_reference` is REQUIRED** — the myTax acknowledgement is the statutory evidence (a missing/blank value is a 400 naming the field; the service seam keeps the programmatic `str | None` default) |
 | `GET /banking/bank-accounts/` | NRIC-type `paynow_id` values are MASKED on read (`S*****67D`); writes reject values containing `*` (PDPA) |
 | Viewer-role members | Contact create/patch/delete and document send now 403 (read-only role) |
 | `GET /gst/tax-codes/` | Deduped per (code, effective_from, effective_to) — org bands shadow identical system bands; rate history intact |
@@ -3595,7 +3595,9 @@ unchanged):
 
 ```bash
 # 1. FILING — POST /api/v1/{org}/gst/returns/{return_id}/file/
-curl -s -X POST "$BASE/api/v1/$ORG/gst/returns/$RETURN_ID/file/"   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}'
+#    (P176: filing_reference is REQUIRED — the serializer validates
+#    it BEFORE the step-up gate fires; carry it on every attempt)
+curl -s -X POST "$BASE/api/v1/$ORG/gst/returns/$RETURN_ID/file/"   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"filing_reference": "MTX-2026-000123"}'
 # 403 {"error": {"code": "mfa_step_up_required",
 #      "message": "This action needs a fresh two-factor code — …",
 #      "details": {"ttl_seconds": 300, "scope": "filing"}}}
@@ -3607,7 +3609,7 @@ curl -s -X POST "$BASE/api/v1/$ORG/gst/returns/$RETURN_ID/file/"   -H "Authoriza
 
 # the verified re-fire (byte-identical request, the window is open):
 curl -s -X POST "$BASE/api/v1/auth/mfa/step-up/"   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json"   -d '{"totp_code": "654321"}'        # → 200
-curl -s -X POST "$BASE/api/v1/$ORG/gst/returns/$RETURN_ID/file/"   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}'
+curl -s -X POST "$BASE/api/v1/$ORG/gst/returns/$RETURN_ID/file/"   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"filing_reference": "MTX-2026-000123"}'
 # → the normal 200 filing envelope
 ```
 
@@ -4419,6 +4421,54 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 #        return: {…apportionment: {…, reg35_test_satisfied: true,
 #                exempt_incidental_supplies: "5000.00", provisional: true, …}…}}
 ```
+
+## P176 Addendum — the filing_reference requirement + the filing-due reminder flow (H-03 residual + I-04)
+
+**BREAKING for reference-less filers** (audit 1's H-03 residual):
+`POST /api/v1/{org}/gst/returns/{id}/file/` now REQUIRES
+`filing_reference` (the myTax acknowledgement). IRAS e-filing always
+yields an acknowledgement reference — recording it is the statutory
+evidence the P151 declaration promised (the receipt card's own copy
+tells the filer to copy it). A missing or blank value is a standard
+DRF 400 naming the field (validated BEFORE the step-up gate, so the
+typed 403 fires only on a payload that already carries the evidence):
+
+```bash
+curl -s -X POST "$BASE/api/v1/$ORG/gst/returns/$RETURN_ID/file/" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}'
+# 400 {"error": {"code": "validation_error",
+#      "message": "…", "details": {"filing_reference":
+#      ["This field is required."]}}}
+
+curl -s -X POST "$BASE/api/v1/$ORG/gst/returns/$RETURN_ID/file/" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"filing_reference": "MTX-2026-000123"}'
+# → 200 {"message": "GST return filed successfully", …}
+```
+
+The SERVICE seam keeps `filing_reference: str | None` (internal and
+programmatic callers construct filings directly; the API boundary is
+the operator-facing contract). A FILED record whose `iras_confirmation`
+is empty (a legacy row or a direct service construction) now shows an
+"unconfirmed" chip on the web receipt — the display never claims a
+fully-filed statutory record the evidence does not support.
+
+**The filing-due reminder flow** (audit 2's I-04 — NO new endpoint, a
+Celery task + a beat row): the daily `gst-filing-reminder-sweep`
+emails the org's filing-capable members (`role.can_file_gst` — the
+Owner role seeds the flag TRUE) when an unfiled return
+(DRAFT/COMPUTED/REVIEWED) hits a MILESTONE day: D-14 (fortnight
+warning), D-3 (final warning), or the first overdue day — at most
+three emails per return, NO stored stamp (the stateless dedup; a beat
+outage spanning a milestone day misses that day's email — the late
+flag and the dashboard banner remain the read surface). The sweep
+covers ALL orgs including deactivated ones (a deactivation is an
+operational state, not a data freeze — the statutory duty survives
+it). The subject names the period and the due date; the body is plain
+text with no links (the operator logs in themselves). The contained
+Docker stack seeds the beat rows automatically at every boot (the
+compose api/beat entrypoint hooks); a source deployment runs
+`scripts/seed_beat_tasks.py` once (DEPLOYMENT §6b — now nine rows).
 
 ## P172 Addendum — the passwordless UV demand + the race-typed challenge consumption (M-01 + L-02)
 

@@ -156,3 +156,72 @@ describe("P145 — the filing-confirmation dialog (audit 1's H-02/H-03)", () => 
     expect(fileMutateMock).not.toHaveBeenCalled();
   });
 });
+
+// ---------------------------------------------------------------------------
+// P176 / Leg D (audit 1's H-03 residual) — the filing reference is
+// REQUIRED: IRAS e-filing always yields an acknowledgement reference;
+// recording it is the statutory evidence the P151 declaration promised.
+// The API boundary refuses a missing/blank reference (a 400 naming the
+// field); the dialog gates it client-side first (never a wasted round
+// trip), and the label stops saying "(optional)".
+// ---------------------------------------------------------------------------
+
+describe("P176 — the filing reference is required (the H-03 residual)", () => {
+  beforeEach(() => {
+    vi.mocked(reportHooks.useGSTDeadlines).mockReturnValue(
+      mockQuery({ data: { results: [], count: 0 } })
+    );
+    vi.clearAllMocks();
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      currentOrg: ORG,
+      isLoading: false,
+      hasPermission: (permission: string) => permission === "can_file_gst",
+    } as unknown as ReturnType<typeof authModule.useAuth>);
+    vi.mocked(reportHooks.useFinancialReport).mockReturnValue(
+      mockQuery({ data: undefined })
+    );
+    vi.mocked(reportHooks.useAgedReport).mockReturnValue(
+      mockQuery({ data: undefined })
+    );
+  });
+
+  afterEach(() => cleanup());
+
+  it("an empty reference refuses to file (the client-side gate, never a wasted round trip)", async () => {
+    mockReturns("COMPUTED");
+    renderPage();
+    await openF5Tab();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "File" }));
+    // the input is present but EMPTY — the submit must refuse
+    await user.click(await screen.findByRole("button", { name: /mark as filed/i }));
+    expect(fileMutateMock).not.toHaveBeenCalled();
+    expect(
+      await screen.findByTestId("filing-reference-required")
+    ).toBeInTheDocument();
+  });
+
+  it("a whitespace-only reference refuses to file too", async () => {
+    mockReturns("COMPUTED");
+    renderPage();
+    await openF5Tab();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "File" }));
+    const input = await screen.findByLabelText(/mytax acknowledgement/i);
+    await user.type(input, "   ");
+    await user.click(await screen.findByRole("button", { name: /mark as filed/i }));
+    expect(fileMutateMock).not.toHaveBeenCalled();
+  });
+
+  it("the label no longer says optional (the product surface stopped instructing the evidence is disposable)", async () => {
+    mockReturns("COMPUTED");
+    renderPage();
+    await openF5Tab();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "File" }));
+    const label = await screen.findByText(/mytax acknowledgement/i, {
+      selector: "label",
+    });
+    expect(label.textContent?.toLowerCase()).not.toContain("optional");
+  });
+});

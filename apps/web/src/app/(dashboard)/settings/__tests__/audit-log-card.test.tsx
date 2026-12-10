@@ -7,7 +7,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuditLogCard } from "../components/audit-log-card";
@@ -189,5 +189,56 @@ describe("P105-B: the audit-log card (the governance console)", () => {
     expect(screen.getByLabelText("the empty state")).toHaveTextContent(
       /No audit events match/i
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// P176 / Leg E (F-5) — the export's generic error surface: a non-typed
+// failure (network, 500) must not be silently swallowed — the export
+// button's own card carries the feedback (the typed 403 already re-arms
+// the prompt; every other error now gets its surface too).
+// ---------------------------------------------------------------------------
+
+describe("P176 (Leg E) — the audit-log export's generic error surface", () => {
+  it("a generic failure surfaces the message (never a silent swallow)", async () => {
+    __useAuditLog.mockReturnValue({ data: PAGE, isLoading: false, isError: false });
+    const apiMod = await import("@/lib/api-client");
+    const blobSpy = vi
+      .spyOn(apiMod.api, "blob")
+      .mockRejectedValue(new Error("the network is down"));
+
+    try {
+      renderCard();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: /export csv/i }));
+
+      expect(
+        await screen.findByTestId("audit-export-error")
+      ).toBeInTheDocument();
+      expect(screen.getByText(/export failed/i)).toBeInTheDocument();
+    } finally {
+      blobSpy.mockRestore();
+    }
+  });
+
+  it("a successful export renders no error surface (the honest quiet)", async () => {
+    __useAuditLog.mockReturnValue({ data: PAGE, isLoading: false, isError: false });
+    const apiMod = await import("@/lib/api-client");
+    const blobSpy = vi
+      .spyOn(apiMod.api, "blob")
+      .mockResolvedValue(new Blob(["id,action\n42,APPROVE"], { type: "text/csv" }));
+
+    try {
+      renderCard();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: /export csv/i }));
+
+      await waitFor(() => {
+        expect(blobSpy).toHaveBeenCalledTimes(1);
+      });
+      expect(screen.queryByTestId("audit-export-error")).not.toBeInTheDocument();
+    } finally {
+      blobSpy.mockRestore();
+    }
   });
 });

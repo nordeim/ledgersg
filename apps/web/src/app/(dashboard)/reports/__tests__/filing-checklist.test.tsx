@@ -153,3 +153,27 @@ describe("The filing checklist (the H-02 phase-3 dialog)", () => {
     cleanup();
   });
 });
+
+// ---------------------------------------------------------------------------
+// P176 / Leg D (audit 1's H-03 residual) — the "unconfirmed" chip: a
+// FILED record whose myTax acknowledgement is empty (a legacy row, or a
+// direct service-construction) must never LOOK fully-filed — the
+// display names the missing statutory evidence.
+// ---------------------------------------------------------------------------
+
+describe("P176 — the unconfirmed FILED display (the H-03 residual)", () => {
+  it("an empty filing_reference renders the unconfirmed chip (the evidence is missing — the display says so)", () => {
+    const legacy = { ...DECLARATION, filing_reference: "" };
+    render(<FilingDeclarationCard declaration={legacy} />);
+    expect(screen.getByText(/unconfirmed/i)).toBeInTheDocument();
+    // the receipt row still renders — the chip names what is missing,
+    // it does not hide the record
+    expect(screen.getByText(/filing declaration/i)).toBeInTheDocument();
+  });
+
+  it("a present filing_reference renders no chip (the confirmed shape)", () => {
+    render(<FilingDeclarationCard declaration={DECLARATION} />);
+    expect(screen.queryByText(/unconfirmed/i)).not.toBeInTheDocument();
+    expect(screen.getByText("MYTAX-2026-01")).toBeInTheDocument();
+  });
+});
