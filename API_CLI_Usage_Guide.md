@@ -4422,6 +4422,36 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 #                exempt_incidental_supplies: "5000.00", provisional: true, …}…}}
 ```
 
+## P181 Addendum — no API-surface change; the hooks-tier fragility repair
+
+**Zero contract changes this sprint.** The P181 cycle repaired the
+frontend's own test coverage (the hooks tier passed at 1.29–2.33-point
+margins over its floors with six 0%-covered hooks — use-accounts,
+use-audit-log, use-fiscal, use-pdpa, use-peppol, use-sessions — real
+production surfaces: the chart-of-accounts picker feed, the governance
+trail read, the fiscal open/close console, the PDPA subject-rights
+surface, the InvoiceNow settings card, the account-security sessions
+console), not the API. Every endpoint's request/response contract,
+every typed refusal and every status code is UNCHANGED from the P180
+addendum below — the guide's version stays 3.96.0.
+
+The API-relevant surface that DID move: the six hooks' URL contracts are
+now TESTED (42 rows pinning every URL string — the org-scoped accounts
+list + its filter querystring, the audit-log's P24 envelope + its param
+insertion order, the fiscal years/periods/open/close/close-year routes,
+the PDPA contact sub-resources + the breach-log trio, the peppol
+settings route, the auth-namespace sessions + revoke routes — against
+the backend's URL table). A future URL regression in those families now
+fails a unit row before it can fail a page. One real edge repaired
+RED-first: `useAccounts(orgId, {})` appended a lone trailing `?` to
+the accounts list URL (harmless server-side, a different cache/URL
+surface than the no-filter read); the build now yields the bare list
+URL when no defined filter entries exist — the defined-filter URLs are
+byte-identical.
+
+The corpus: web 1189 -> 1231 (+42 rows across six new test files; the
+file count 144 -> 150); the backend suite is UNCHANGED at 3063.
+
 ## P180 Addendum — no API-surface change; the frontend coverage-ratchet standing-red repair (the F-2 register head)
 
 **Zero contract changes this sprint.** The P180 cycle repaired the

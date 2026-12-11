@@ -33,11 +33,15 @@ export function useAccounts(
     is_bank?: boolean;
   }
 ) {
-  const queryString = filters
-    ? "?" +
-      new URLSearchParams(
-        Object.entries(filters).filter(([, v]) => v !== undefined) as [string, string][]
-      ).toString()
+  // P181/Leg A: the empty-filters object (and the all-undefined case) must
+  // yield the BARE list URL — a truthy {} used to append a lone trailing
+  // "?" (harmless server-side, but a different cache/URL surface than the
+  // no-filter read; the tier test pins the bare form).
+  const definedEntries = Object.entries(filters ?? {}).filter(
+    ([, v]) => v !== undefined
+  ) as [string, string][];
+  const queryString = definedEntries.length
+    ? "?" + new URLSearchParams(definedEntries).toString()
     : "";
 
   return useQuery({
