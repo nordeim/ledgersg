@@ -56,6 +56,7 @@ import sys
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2]
+REPO = BACKEND.parent.parent
 
 COMPOSE = BACKEND / "docker-compose.yml"
 SCHEMA = BACKEND / "database_schema.sql"
@@ -490,3 +491,35 @@ class TestOrchestratorAgentErgonomicsP110:
                 "transport, not the file: verify with od or a transport-safe "
                 "probe before 'fixing' anything)"
             )
+
+
+class TestTheSchemaLoadFlagCensusP192:
+    """P192 / audit 1's AUD-14 (the register's last action row): the
+    schema's PostgreSQL ≥ 16 guard aborts only its own ``DO`` block
+    under ``psql`` without ``ON_ERROR_STOP`` — everything else loads
+    on PG 15 and the run APPEARS to succeed (an advisory guard under
+    default flags). The P179 wave landed the doctrine on the main
+    paths (DEPLOYMENT §7's note + the exact commands, the initdb
+    script's two flagged loads); this census pins the CLASS: every
+    ``psql`` load of ``database_schema.sql`` inside the repo's shell
+    scripts must carry the stop flag, so a new edge script that loads
+    unflagged fails a gate instead of shipping the advisory shape."""
+
+    def test_every_docker_family_schema_load_is_flagged(self):
+        offenders: list[str] = []
+        for script in sorted((REPO / "docker").glob("*.sh")):
+            for i, line in enumerate(script.read_text().splitlines(), 1):
+                s = line.strip()
+                if (
+                    "psql" in s
+                    and "database_schema" in s
+                    and s.startswith("psql")
+                    and "ON_ERROR_STOP" not in s
+                ):
+                    offenders.append(f"{script.name}:{i}: {s[:80]}")
+        assert not offenders, (
+            "P192 (AUD-14): every schema load in the docker/ family must "
+            "carry ON_ERROR_STOP — the guard is advisory under default "
+            "psql flags and a pre-16 host would half-load. "
+            f"Offenders: {offenders}"
+        )

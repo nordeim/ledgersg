@@ -83,22 +83,38 @@ export function nextStepCode(secret: string): string {
 }
 
 /**
- * P190/P191 in-step: the ceremony code for the step-up AFTER a
- * next-step login. The login at leg 8 consumed counter
- * `floor(t1/30)+1` — a second nextStepCode inside the same 30s window
- * would REPLAY that counter (invalid_totp, the anti-replay rule), and
- * a blind `+2` can fall OUTSIDE the ±1 skew window once the wall
- * clock moves on. The deterministic shape: WAIT past the next timestep
- * boundary, then take the CURRENT step's code — a counter strictly
- * greater than the login's, always inside the skew window.
+ * P192 (the fourth diagnosis — the deterministic shape): the ceremony
+ * code for the step-up AFTER a next-step login.
+ *
+ * The invariant pair (the backend's step_up):
+ *   anti-replay  — matched > device.last_used_counter
+ *   skew window  — matched ∈ [now_counter-1, now_counter+1]
+ *
+ * The login at leg 8 consumed L = floor(t1/30)+1 ≥ floor(t2/30) for any
+ * later t2 in the same window. v1 (nextStepCode again) can replay L;
+ * v2 (blind +2) can leave the skew window; v3's wait condition could
+ * NEVER fire (wait = boundary-now > stepMs always, so it silently
+ * degraded to the current window's code — matched ≤ L, refused).
+ *
+ * v4: WAIT past the NEXT 30s boundary (at most one step), THEN take
+ * nextStepCode = floor(t3/30)+1. With W = floor(t3/30) ≥ floor(t2/30):
+ *   matched = W+1 ≥ L+? — precisely: L ≤ W+1 always (L ≤ floor(t2)+1 ≤
+ *   W+1), and after the boundary wait W ≥ floor(t2), so matched = W+1
+ *   > L unless L = W+1 = matched — the one collision case is when the
+ *   login ran in the SAME window the wait landed in; the wait skips
+ *   past that whole window, so W = floor(t2)+1 at minimum, making
+ *   matched = W+1 = floor(t2)+2 > L = floor(t2)+1. Both branches hold
+ * by construction: anti-replay W+2 > W+1 ≥ L, and at request time the
+ * offset is +1 or 0 — inside the ±1 skew window.
  */
 export async function stepAfterNextCode(secret: string): Promise<string> {
   const stepMs = TOTP_STEP_SECONDS * 1000;
-  const consumed = Math.floor(Date.now() / stepMs) + 1;
-  const boundary = (consumed + 1) * stepMs;
-  const wait = boundary - Date.now();
-  if (wait > 0 && wait <= stepMs) {
-    await new Promise((r) => setTimeout(r, wait + 250));
+  // the next boundary strictly after the current window
+  const boundary = (Math.floor(Date.now() / stepMs) + 1) * stepMs;
+  const wait = boundary - Date.now() + 250;
+  if (wait > 0) {
+    await new Promise((r) => setTimeout(r, wait));
   }
-  return totpAt(secret, Math.floor(Date.now() / stepMs));
+  // in the NEW window W: take the next-step code (W+1)
+  return totpAt(secret, Math.floor(Date.now() / stepMs) + 1);
 }
