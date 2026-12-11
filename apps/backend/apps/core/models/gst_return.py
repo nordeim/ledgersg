@@ -147,6 +147,33 @@ class GSTReturn(TenantModel):
     legacy_fallback_rows = models.IntegerField(
         default=0, db_column="legacy_fallback_rows"
     )
+    # P183 (v1.2.49, audit 2's H-03 / audit 1's AUD-06 — ADR-P183):
+    # Box 13's basis moved to the P&L (the GL journal read on
+    # REVENUE-typed accounts). The pre-P183 document-sum survives as
+    # the disclosed reconciliation basis + the variance (the P120
+    # legacy_fallback_rows disclosure pattern — a non-zero variance
+    # WARNs, the filer never files a divergent figure blind).
+    box13_document_basis = models.DecimalField(
+        max_digits=19,
+        decimal_places=4,
+        default=0,
+        db_column="box13_document_basis",
+        help_text=(
+            "the pre-P183 document-sum Box 13 (the sales-side supply-box "
+            "aggregation — the disclosed reconciliation basis)"
+        ),
+    )
+    box13_gl_variance = models.DecimalField(
+        max_digits=19,
+        decimal_places=4,
+        default=0,
+        db_column="box13_gl_variance",
+        help_text=(
+            "box13_total_revenue minus box13_document_basis (the "
+            "disclosed divergence: journal-only revenue, non-REVENUE "
+            "document lines, the tax-point/entry-date window difference)"
+        ),
+    )
     de_minimis_satisfied = models.BooleanField(
         default=False, db_column="de_minimis_satisfied"
     )

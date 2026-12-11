@@ -693,6 +693,103 @@ describe("ReportsClient F5 — the FX-fallback count note (P124)", () => {
   });
 });
 
+describe("ReportsClient F5 — the Box-13 reconciliation note (P183)", () => {
+  const computedRow = {
+    id: "r-computed",
+    return_type: "F5",
+    period_start: "2024-01-01",
+    period_end: "2024-01-31",
+    filing_due_date: "2024-02-29",
+    status: "COMPUTED",
+    days_until_due: 12,
+    net_gst: "90.0000",
+  };
+
+  function mockGstP183(rows: unknown[]) {
+    vi.mocked(reportHooks.useFinancialReport).mockReturnValue(mockQuery({ data: undefined }));
+    vi.mocked(reportHooks.useAgedReport).mockReturnValue(mockQuery({ data: undefined }));
+    vi.mocked(reportHooks.useGSTReturns).mockReturnValue(
+      mockQuery({ data: { results: rows, count: rows.length } })
+    );
+    vi.mocked(reportHooks.useGSTDeadlines).mockReturnValue(
+      mockQuery({ data: { results: [computedRow], count: 1 } })
+    );
+  }
+
+  function mockDetailP183(
+    glVariance: string,
+    box13: string,
+    documentBasis: string
+  ) {
+    vi.mocked(reportHooks.useGSTReturn).mockReturnValue(
+      mockQuery({
+        data: {
+          id: "r-computed",
+          return_type: "F5",
+          period_start: "2024-01-01",
+          period_end: "2024-01-31",
+          filing_due_date: "2024-02-29",
+          status: "COMPUTED",
+          notes: "",
+          boxes: {
+            box13_total_revenue: box13,
+            box1_std_rated_supplies: "1000.0000",
+            box8_net_gst: "90.0000",
+          },
+          net_gst_de_minimis: false,
+          warnings: [],
+          legacy_fallback_rows: 0,
+          // P183 (ADR-P183): the Box-13 reconciliation disclosure — the
+          // serializer always sends both keys ("0.00" variance is the
+          // normal tied case).
+          box13_document_basis: documentBasis,
+          box13_gl_variance: glVariance,
+          computed_at: "2026-12-11T00:00:00Z",
+          filed_at: null,
+        },
+      })
+    );
+  }
+
+  it("renders the variance note when the P&L basis diverges from the document basis", async () => {
+    mockGstP183([computedRow]);
+    // the P&L basis 1250.00 vs the document-sum 1000.00 — the journal-only
+    // accrual (250.00) is the divergence class
+    mockDetailP183("250.00", "1250.00", "1000.00");
+
+    renderPage();
+    await userEvent.click(screen.getByRole("tab", { name: /gst f5/i }));
+    await userEvent.click(
+      (await screen.findAllByRole("button", { name: /view boxes/i }))[0]
+    );
+
+    const note = await screen.findByTestId("f5-box13-variance-note");
+    expect(note).toBeInTheDocument();
+    // both figures surface — the filer sees the reconciliation pair
+    expect(note).toHaveTextContent(/1250\.00/);
+    expect(note).toHaveTextContent(/1000\.00/);
+    expect(note).toHaveTextContent(/250\.00/);
+    // the divergence class + the attestation remedy
+    expect(note).toHaveTextContent(/P&L basis/i);
+    expect(note).toHaveTextContent(/journal-only revenue/i);
+    expect(note).toHaveTextContent(/REVIEWED/i);
+  });
+
+  it("stays quiet when the two bases tie (variance 0)", async () => {
+    mockGstP183([computedRow]);
+    mockDetailP183("0.00", "1000.00", "1000.00");
+
+    renderPage();
+    await userEvent.click(screen.getByRole("tab", { name: /gst f5/i }));
+    await userEvent.click(
+      (await screen.findAllByRole("button", { name: /view boxes/i }))[0]
+    );
+
+    await screen.findByTestId("f5-boxes-panel");
+    expect(screen.queryByTestId("f5-box13-variance-note")).toBeNull();
+  });
+});
+
 describe("ReportsClient F5 — the partial-exemption apportionment card (P109)", () => {
   const computedRow = {
     id: "r-computed",

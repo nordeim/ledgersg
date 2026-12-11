@@ -518,6 +518,25 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
                 "transition before filing (filing with a non-zero count "
                 "requires it) — never file the bare figure blind."
             )
+        # P183 (ADR-P183): the Box-13 reconciliation warning — the P&L
+        # basis diverges from the document-sum basis. The divergence
+        # sources are legitimate (journal-only revenue the document-sum
+        # can never see; document lines posted to non-REVENUE accounts —
+        # the capital-asset class; the tax-point vs entry-date window
+        # difference; void reversals landing in a later period) — the
+        # warning is the disclosure, the REVIEWED gate is the
+        # attestation. Quiet at zero variance (the tie — the P124
+        # design pin).
+        if (obj.box13_gl_variance or Decimal("0")) != 0:
+            warnings.append(
+                f"Box 13 ({obj.box13_total_revenue}) is the P&L revenue "
+                "basis and diverges from the document-sum basis "
+                f"({obj.box13_document_basis}) by "
+                f"{obj.box13_gl_variance} — review the reconciliation "
+                "(journal-only revenue, non-revenue document lines, or "
+                "period-window differences) before filing; pass the "
+                "REVIEWED transition to attest the figures."
+            )
         # P160 (audit 1's L-05): the cross-box containment checks —
         # additive WARNINGS, never refusals (the IRAS forms permit
         # legitimate edge cases the filer must attest; the warning is
@@ -661,6 +680,20 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
             # filer sees when a period's figures ride legacy
             # transaction-currency fallback rows
             "legacy_fallback_rows": obj.legacy_fallback_rows,
+            # P183 (ADR-P183): the Box-13 reconciliation disclosure —
+            # the P&L basis carries the statutory figure (the GL read);
+            # the document-sum basis + the variance are the honest
+            # reconciliation (the P120 legacy_fallback_rows shape).
+            "box13_document_basis": str(
+                (obj.box13_document_basis or Decimal("0")).quantize(
+                    Decimal("0.01")
+                )
+            ),
+            "box13_gl_variance": str(
+                (obj.box13_gl_variance or Decimal("0")).quantize(
+                    Decimal("0.01")
+                )
+            ),
         }
 
     def get_error_disclosure(self, obj: GSTReturn) -> dict[str, Any] | None:

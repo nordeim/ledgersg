@@ -560,7 +560,7 @@
 ### Key Metrics (P57, 2026-11-30)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **4,400 Tests Passing** | 3082 Backend + 1232 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
+| **Test Coverage** | **4,414 Tests Passing** | 3094 Backend + 1234 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 33 Tables + 1 View (+2 public token tables), Row-Level Security Enforced |
@@ -578,8 +578,8 @@ suite and the standing p84 corpus gate.
 ### Test Breakdown (corrected 2026-12-11, P159 — the pre-P159 block carried the P57-era 2,026: 779 web / 1199 backend / 48 e2e)
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
-| **Frontend Unit** | 1232 (150 files) | 100% | Vitest + RTL | ✅ Passing |
-| **Backend (pytest)** | 3082 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
+| **Frontend Unit** | 1234 (150 files) | 100% | Vitest + RTL | ✅ Passing |
+| **Backend (pytest)** | 3094 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
 | **E2E (Playwright)** | 86 (15 always + 71 backend-gated) | 100% live | Playwright | ✅ Passing |
 | **Total Passing** | **4,268** | — | Mixed | ✅ Verified |
 
@@ -876,7 +876,7 @@ CREATE POLICY tenant_isolation ON invoicing.document
 | 7 | Input tax claimed | `f5_tax_box = 7` AND `is_claimable` |
 | 8 | Net GST = 6 − 7 | derived (`chk_box8_net`) |
 | 9–12 | MES/3PL imports, tourist refunds, bad-debt relief, pre-registration | manual numeric boxes (override evidence + the review gate) |
-| 13 | Total revenue | = Σ approved sales documents (IRAS: total value of revenue; **the ONLY non-negative box — P179: the minus sign is legal on every other box, the IRAS primary-source rule**) |
+| 13 | Total revenue | the P&L operating revenue — the GL journal read on REVENUE-typed accounts (P183 / ADR-P183: `base_credit − base_debit`, `entry_date` within the window; the pre-P183 document-sum disclosed as `box13_document_basis` + the variance WARNed; **the ONLY non-negative box — P179: the minus sign is legal on every other box, the IRAS primary-source rule**) |
 | 14 | RC imported services / low-value goods declarations | `is_reverse_charge` |
 | 15–17 | Electronic marketplace / LVG declarations | manual numeric boxes |
 | 18 | Net GST = Box 8 copy | derived (`chk_box18_net`) |

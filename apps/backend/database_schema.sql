@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.48                                                      ║
+-- ║   Version:    1.2.49                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -823,6 +823,13 @@ CREATE TABLE gst.return (
     apportioned_input_tax           NUMERIC(19,4) NOT NULL DEFAULT 0,  -- residual × rate/100 — the claimable portion feeding Box 7
     de_minimis_satisfied            BOOLEAN NOT NULL DEFAULT FALSE,     -- The reg-28 flag (disclosure only)
     legacy_fallback_rows           INTEGER NOT NULL DEFAULT 0,        -- P120: unstamped rows read via the transaction-currency fallback (disclosure only)
+    -- P183 (v1.2.49, audit 2's H-03 / audit 1's AUD-06 — ADR-P183):
+    -- Box 13's basis moved to the P&L (the GL journal read on
+    -- REVENUE-typed accounts); the pre-P183 document-sum survives as
+    -- the disclosed reconciliation basis + the variance (the P120
+    -- legacy_fallback_rows disclosure pattern).
+    box13_document_basis    NUMERIC(19,4) NOT NULL DEFAULT 0,  -- The pre-P183 document-sum basis (the sales-side supply-box aggregation — the disclosed reconciliation figure)
+    box13_gl_variance       NUMERIC(19,4) NOT NULL DEFAULT 0,  -- box13_total_revenue − box13_document_basis (the disclosed divergence: journal-only revenue, non-REVENUE document lines, the tax-point/entry-date window difference)
 
     -- STATUS & AUDIT
     status              VARCHAR(20) NOT NULL DEFAULT 'DRAFT'
@@ -2126,6 +2133,10 @@ DECLARE
     v_box11         NUMERIC(19,4) := 0;
     v_box12         NUMERIC(19,4) := 0;
     v_box13         NUMERIC(19,4) := 0;
+    -- P183 (v1.2.49, ADR-P183): the disclosed reconciliation pair —
+    -- the pre-P183 document-sum basis + the GL-figure variance
+    v_box13_document_basis NUMERIC(19,4) := 0;
+    v_box13_gl_variance    NUMERIC(19,4) := 0;
     v_box14         NUMERIC(19,4) := 0;
     v_box15         NUMERIC(19,4) := 0;
     -- P109 (v1.2.17): the partial-exemption apportionment — the standard
@@ -2426,7 +2437,9 @@ BEGIN
     -- v_box12 remains 0 unless manual entries exist
 
     -- ═══════════════════════════════════════════
-    -- Box 13: Total revenue (all supply types including out-of-scope)
+    -- Box 13: the P&L operating revenue (P183 / ADR-P183 — the GL
+    -- journal read on REVENUE-typed accounts); the document-sum below
+    -- survives as the DISCLOSED reconciliation basis
     -- ═══════════════════════════════════════════
 
     SELECT COALESCE(SUM(
@@ -2438,7 +2451,7 @@ BEGIN
             ELSE 0
         END
     ), 0)
-    INTO v_box13
+    INTO v_box13_document_basis
     FROM invoicing.document d
     JOIN invoicing.document_line dl ON dl.document_id = d.id
     -- P148 (v1.2.37): only the MAPPED supply lines (Boxes 1/2/3) are
@@ -2451,6 +2464,28 @@ BEGIN
         AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
         AND d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE', 'SALES_CREDIT_NOTE')
         AND dl.is_bcrs_deposit = FALSE;            -- ← BCRS is NOT revenue
+
+    -- The statutory figure: the GL journal read on REVENUE-typed
+    -- accounts (the seeded type-4 family — the FK path with the
+    -- account_type VARCHAR fallback), netted base_credit - base_debit
+    -- (the SGD base columns), the entry date within the window (the
+    -- Python truth's _gl_revenue — one implementation basis, one
+    -- truth). The IRAS exclusions ride the COA: the type-7
+    -- OTHER_INCOME family (grants, disposal gains) and the
+    -- asset/liability families never match; journal-only revenue
+    -- (manual journals crediting revenue accounts) IS included — the
+    -- P&L truth the document-sum can never see.
+    SELECT COALESCE(SUM(jl.base_credit - jl.base_debit), 0)
+    INTO v_box13
+    FROM journal.line jl
+    JOIN journal.entry je ON je.id = jl.entry_id
+    JOIN coa.account a ON a.id = jl.account_id
+    LEFT JOIN coa.account_type at ON at.id = a.account_type_id
+    WHERE je.org_id = p_org_id
+        AND je.entry_date BETWEEN p_period_start AND p_period_end
+        AND COALESCE(at.code, a.account_type) = 'REVENUE';
+
+    v_box13_gl_variance := v_box13 - v_box13_document_basis;
 
     -- Box 14: Reverse charge supplies — P148 (v1.2.37): the RC
     -- aggregation computes BOTH the value (Box 14) and the output tax
@@ -2527,6 +2562,8 @@ BEGIN
         box11_bad_debt_relief,
         box12_pre_reg_input_tax,
         box13_total_revenue,
+        box13_document_basis,
+        box13_gl_variance,
         box14_reverse_charge_supplies,
         box15_electronic_marketplace,
         box18_net_gst_copy,
@@ -2555,6 +2592,8 @@ BEGIN
         v_box11,
         v_box12,
         v_box13,
+        v_box13_document_basis,
+        v_box13_gl_variance,
         v_box14,
         v_box15,
         v_box6 - v_box7,                         -- Box 18 = Box 8 (P99/A11: net GST restated)
@@ -7444,9 +7483,50 @@ ALTER TABLE gst.threshold_snapshot
     ADD COLUMN IF NOT EXISTS forecast_amount NUMERIC(12,4);
 
 
+-- ─────────────────────────────────────────────────────────────────────────────
+-- P183. The F5 Box-13 P&L-sourcing rung (v1.2.49, ADDITIVE-ONLY —
+-- audit 2's H-03 / audit 1's AUD-06, ADR-P183; the census UNCHANGED
+-- at 39/129/34: no new tables, no new policies, no new constraints).
+-- gst."return" gains the two disclosed reconciliation columns:
+-- box13_document_basis (the pre-P183 document-sum — the sales-side
+-- supply-box aggregation the characterization suites pin, kept as
+-- the disclosed basis) and box13_gl_variance (the GL figure minus
+-- the document basis — the disclosed divergence; a non-zero variance
+-- WARNs through the P120 legacy_fallback_rows pattern: the service
+-- log + the serializer warnings array + the F5 panel note). Box 13's
+-- own column (box13_total_revenue) carries the GL figure — the P&L
+-- operating revenue per ADR-P183 (journal lines on REVENUE-typed
+-- accounts, base_credit − base_debit, entry_date within the F5
+-- window). The supply-side boxes (1–8, 14) are UNCHANGED — one
+-- return, two statutes. The service layer
+-- (calculation_service + the SQL twin compute_f5_return) ships in
+-- the same release — schema + code together.
+-- Idempotence: ADD COLUMN IF NOT EXISTS is natively idempotent.
+-- ─────────────────────────────────────────────────────────────────────────────
+ALTER TABLE gst."return"
+    ADD COLUMN IF NOT EXISTS box13_document_basis NUMERIC(19,4) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS box13_gl_variance NUMERIC(19,4) NOT NULL DEFAULT 0;
+
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.49 (2026-12-11) — the P183 Box-13 P&L-sourcing rung
+-- (ADDITIVE-ONLY, the census UNCHANGED at 39/129/34): audit 2's
+-- H-03 + audit 1's AUD-06/M-08, ADR-P183-governed — gst."return"
+-- gains box13_document_basis (the pre-P183 document-sum — the
+-- disclosed reconciliation basis) and box13_gl_variance (the GL
+-- figure minus the document basis — the disclosed divergence,
+-- WARNed through the P120 pattern). Box 13's own figure moves to
+-- the P&L basis (the GL journal read on REVENUE-typed accounts,
+-- base_credit − base_debit, entry_date within the F5 window — the
+-- IRAS exclusions ride the COA: the type-7 OTHER_INCOME family and
+-- the asset/liability families never feed it); the supply-side
+-- boxes are UNCHANGED. The live application: the idempotent ALTER
+-- above (both databases); the service layer + the SQL twin ship in
+-- the same release. The gates:
+-- tests/gst/test_box13_gl_sourcing_p183.py.
 
 -- v1.2.48 (2026-12-11) — the P182 registration-monitor statutory
 -- basis rung (ADDITIVE-ONLY, the census UNCHANGED at 39/129/34):

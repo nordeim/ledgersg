@@ -29,6 +29,7 @@ from django.db import connection
 
 from apps.core.models import (
     Account,
+    AppUser,
     Contact,
     GSTReturn,
     InvoiceDocument,
@@ -135,6 +136,7 @@ def _sale(
     account: Account,
     net: Decimal,
     gst: Decimal,
+    user_id=None,
 ) -> InvoiceDocument:
     doc = create_test_invoice(
         org, contact, document_type="SALES_INVOICE",
@@ -143,6 +145,12 @@ def _sale(
         document_number=f"INV-P148-{_hex()}", currency="SGD",
     )
     _line(org, doc, tax_code, account, net, gst)
+    # P183 (ADR-P183): the sales fixture posts through the production
+    # path — Box 13 is the P&L basis (the GL journal read) and the
+    # twin's row must carry the books behind it.
+    from apps.journal.services import JournalService  # noqa: PLC0415
+
+    JournalService.post_invoice(org.id, doc, user_id=user_id)
     return doc
 
 
@@ -204,19 +212,36 @@ class TestTwinAlignmentP148:
         self,
         test_organisation: Organisation,
         test_accounts: dict[str, Account],
+        test_fiscal_period: object,
+        test_user: AppUser,
     ) -> None:
         """Box 13 counts only the supply-box 1/2/3 mapped lines — the
         out-of-scope line is not revenue."""
         org = test_organisation
         contact = create_test_contact(org)
         account = test_accounts["4000"]
-        _sale(org, contact, _std_code(org), account, Decimal("100.00"), Decimal("9.00"))
-        _sale(org, contact, _os_code(org), account, Decimal("50.00"), Decimal("0.00"))
+        _sale(org, contact, _std_code(org), account,
+              Decimal("100.00"), Decimal("9.00"), user_id=test_user.id)
+        _sale(org, contact, _os_code(org), account,
+              Decimal("50.00"), Decimal("0.00"), user_id=test_user.id)
 
         row = _twin(org)
-        assert row.box13_total_revenue == Decimal("100.0000"), (
-            "the out-of-scope line stays out of the revenue box"
+        # P183 premise flip: under the P&L basis the out-of-scope sale
+        # DOES enter Box 13 — it posts to the REVENUE account, it is
+        # accounting revenue (Box 13 is NOT gated by the supply-box
+        # mapping; IRAS's revenue figure includes non-GST revenue). The
+        # out-of-scope EXCLUSION was the document-basis rule — it rides
+        # the disclosed reconciliation key (100.00 vs the GL 150.00,
+        # variance 50.00).
+        assert row.box13_total_revenue == Decimal("150.0000"), (
+            "the P&L basis carries BOTH sales — the out-of-scope sale is "
+            "revenue in the books (posted to 4000)"
         )
+        assert row.box13_document_basis == Decimal("100.0000"), (
+            "the document-sum keeps the supply-box gating — the "
+            "out-of-scope line stays out of the document basis"
+        )
+        assert row.box13_gl_variance == Decimal("50.0000")
 
     def test_box9_stays_manual(
         self,
@@ -239,6 +264,8 @@ class TestTwinAlignmentP148:
         self,
         test_organisation: Organisation,
         test_accounts: dict[str, Account],
+        test_fiscal_period: object,
+        test_user: AppUser,
     ) -> None:
         """The P145 basis: the RC value leaves the numerator AND the
         denominator (the IRAS partial-exemption formula). taxable =
@@ -246,8 +273,10 @@ class TestTwinAlignmentP148:
         org = test_organisation
         contact = create_test_contact(org)
         account = test_accounts["4000"]
-        _sale(org, contact, _std_code(org), account, Decimal("100.00"), Decimal("9.00"))
-        _sale(org, contact, _es_code(org), account, Decimal("100.00"), Decimal("0.00"))
+        _sale(org, contact, _std_code(org), account,
+              Decimal("100.00"), Decimal("9.00"), user_id=test_user.id)
+        _sale(org, contact, _es_code(org), account,
+              Decimal("100.00"), Decimal("0.00"), user_id=test_user.id)
         _purchase(org, contact, _rc_code(org),
                   test_accounts["5000"], Decimal("100.00"), Decimal("9.00"))
 
@@ -295,13 +324,16 @@ class TestTwinAlignmentP148:
         self,
         test_organisation: Organisation,
         test_accounts: dict[str, Account],
+        test_fiscal_period: object,
+        test_user: AppUser,
     ) -> None:
         """A second call for the same period lands a fresh row (no UNIQUE
         trip — the re-compute doctrine)."""
         org = test_organisation
         contact = create_test_contact(org)
         account = test_accounts["4000"]
-        _sale(org, contact, _std_code(org), account, Decimal("100.00"), Decimal("9.00"))
+        _sale(org, contact, _std_code(org), account,
+              Decimal("100.00"), Decimal("9.00"), user_id=test_user.id)
 
         first = _twin(org)
         second = _twin(org)
@@ -352,6 +384,9 @@ class TestTwinSourceGatesP148:
 
     def test_the_header_carries_the_rung(self) -> None:
         sql = SCHEMA.read_text(encoding="utf-8")
-        # P158 in-step: v1.2.42 -> v1.2.48 (the attributable-RC catalogue rung, L-07).
-        assert "Version:    1.2.48" in sql, "the header rung"
-        assert "v1.2.48 (2026-12-11)" in sql, "the changelog row"
+        # P158 in-step: v1.2.42 -> v1.2.48; P183 in-step: -> v1.2.49 (the
+        # Box-13 P&L-sourcing rung). Both asserts read the LIVE header +
+        # the live changelog row (this suite's locator rides in-step —
+        # the P158 precedent).
+        assert "Version:    1.2.49" in sql, "the header rung"
+        assert "v1.2.49 (2026-12-11)" in sql, "the changelog row"

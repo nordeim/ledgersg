@@ -79,7 +79,7 @@ class TestTheSchemaRungP178:
         """The header bump + the changelog row (the P158/P160/P174
         in-step convention)."""
         src = SCHEMA.read_text(encoding="utf-8")
-        assert "Version:    1.2.48" in src, "the header bumps (P182: the newest rung)"
+        assert "Version:    1.2.49" in src, "the header bumps (P182: the newest rung)"
         assert (
             "v1.2.47 (2026-12-11) — the P178 Box 13 statutory CHECK rung"
             in src

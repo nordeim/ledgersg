@@ -191,6 +191,12 @@ export interface GSTReturnDetail {
   // boxes fall back to the transaction-currency amount for (the
   // serializer always sends it; 0 is the normal stamped case).
   legacy_fallback_rows: number;
+  /** P183 (ADR-P183): the Box-13 reconciliation disclosure — Box 13 is
+   * the P&L basis (the GL journal read); the document-sum basis + the
+   * variance are the honest reconciliation (the serializer always
+   * sends both; "0.00" variance is the normal tied case). */
+  box13_document_basis: string;
+  box13_gl_variance: string;
   // P109/D: the partial-exemption apportionment block — the stored
   // workings of the standard method (the residual pool, the basis
   // values, the WHOLE-percent recovery rate, the apportioned claim,

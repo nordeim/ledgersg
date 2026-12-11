@@ -64,7 +64,7 @@ OVERRIDABLE_BOX_FIELDS = frozenset(
 # refused every negative VALUE box, so a valid credit-note-heavy
 # period could not be filed as computed. The hard refusal narrows to
 # Box 13 alone (the IRAS single exception — the same boundary the
-# v1.2.48 chk_box13_nonnegative DB rung pins); every other box may
+# v1.2.49 chk_box13_nonnegative DB rung pins); every other box may
 # carry a negative amount (the minus-sign allowance, with the
 # credit-note evidence the override trail captures).
 NON_NEGATIVE_BOX_FIELDS = frozenset({"box13_total_revenue"})
@@ -391,6 +391,13 @@ class GSTReturnService:
             gst_return.box7_input_tax_claimable = Decimal(boxes["box7"])
             gst_return.box8_net_gst = Decimal(boxes["box8"])
             gst_return.box13_total_revenue = Decimal(boxes["box13"])
+            # P183 (ADR-P183): the disclosed reconciliation pair rides
+            # the row (the P120 legacy_fallback_rows precedent — the
+            # disclosure survives the review/file lifecycle). Box 13
+            # itself is the GL figure; the document-sum basis + the
+            # variance are the honest reconciliation.
+            gst_return.box13_document_basis = Decimal(boxes["box13_document_basis"])
+            gst_return.box13_gl_variance = Decimal(boxes["box13_gl_variance"])
             gst_return.box14_reverse_charge_supplies = Decimal(boxes["box14"])
 
             # P99/A11 + P111/D (R1-M-08): the derived pair of the F5's
@@ -504,6 +511,22 @@ class GSTReturnService:
             # and a non-zero count WARNs: the period's SGD figures ride
             # legacy unstamped rows read via the transaction-currency
             # fallback (audit 2: "make the fallback loud").
+            # P183 (ADR-P183): a non-zero Box-13 variance WARNs (the
+            # P120 pattern's shape) — the filer sees the divergence
+            # between the P&L basis and the document-sum basis BEFORE
+            # filing (the serializer surfaces it; the F5 panel notes
+            # it).
+            if Decimal(boxes["box13_gl_variance"]) != 0:
+                logging.getLogger(__name__).warning(
+                    "[f5-compute] Box 13 GL variance %s in period %s..%s — "
+                    "the P&L basis (%s) diverges from the document-sum basis "
+                    "(%s); review the reconciliation before filing",
+                    boxes["box13_gl_variance"],
+                    gst_return.period_start,
+                    gst_return.period_end,
+                    boxes["box13"],
+                    boxes["box13_document_basis"],
+                )
             fallback_rows = int(boxes.get("legacy_fallback_rows", 0) or 0)
             gst_return.legacy_fallback_rows = fallback_rows
             if fallback_rows:
@@ -977,7 +1000,7 @@ class GSTReturnService:
             # amount, enter a minus (-) sign before the figure.
             # However, negative amounts are not allowed in Box 13
             # (Revenue)." Compute stays truthful; the filing boundary
-            # refuses the single non-negative box (the v1.2.48
+            # refuses the single non-negative box (the v1.2.49
             # chk_box13_nonnegative rung is the DB mirror of this
             # gate); every other box may file negative (the
             # credit-note shape with the evidence trail).

@@ -30,7 +30,7 @@ The design (ADR-P182, ``docs/ADR-P182-registration-monitor-statutory-basis.md``)
   (strict, effective), WATCH at the run-rate/forecast ``>=`` 80% band,
   NONE otherwise — the DDL's own four-level vocabulary unchanged.
 
-The schema rung v1.2.48 (ADDITIVE-ONLY): ``gst.threshold_snapshot`` gains
+The schema rung v1.2.49 (ADDITIVE-ONLY): ``gst.threshold_snapshot`` gains
 ``statutory_cy_revenue`` + ``forecast_amount``; the census holds at
 129/39/34 (no new tables, no new policies).
 """
@@ -463,7 +463,7 @@ class TestTheSnapshotP182:
 
 
 class TestTheDDLRungP182:
-    """Schema rung v1.2.48 — the two additive columns on
+    """Schema rung v1.2.49 — the two additive columns on
     gst.threshold_snapshot (the census holds: no new tables/policies)."""
 
     def test_the_columns_exist_at_the_live_schema(self):
@@ -481,7 +481,7 @@ class TestTheDDLRungP182:
                 """
             )
             rows = cursor.fetchall()
-        assert len(rows) == 2, "the v1.2.48 rung's two columns must exist"
+        assert len(rows) == 2, "the v1.2.49 rung's two columns must exist"
         by_name = {r[0]: r for r in rows}
         assert by_name["statutory_cy_revenue"][1] == "numeric"
         assert by_name["statutory_cy_revenue"][2] == "NO"
@@ -495,7 +495,7 @@ class TestTheDDLRungP182:
 
         schema = Path(__file__).resolve().parents[2] / "database_schema.sql"
         text = schema.read_text(encoding="utf-8")
-        assert "Version:    1.2.48" in text
+        assert "Version:    1.2.49" in text
         # the rung's own columns are in the CREATE TABLE block
         assert "statutory_cy_revenue" in text
         assert "forecast_amount" in text

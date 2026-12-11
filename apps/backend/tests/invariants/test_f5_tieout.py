@@ -54,9 +54,11 @@ def f5_fixture(
     test_organisation: Organisation,
     test_accounts: dict[str, Account],
     test_fiscal_period: object,
+    test_user: AppUser,
 ) -> dict[str, object]:
     """Tax codes + documents covering every F5 box rule."""
     org = test_organisation
+    org_user = test_user
 
     sr = _tax_code(org, code=f"SR{uuid.uuid4().hex[:4]}", f5_supply_box=1, f5_tax_box=6)
     zr = _tax_code(
@@ -129,11 +131,24 @@ def f5_fixture(
             is_bcrs_deposit=bcrs,
         )
 
-    # Sales side
+    # Sales side. P183 (ADR-P183): the fixture's sales document posts
+    # through the production path — Box 13 is the P&L basis (the GL
+    # journal read) and the tie-out module's persisted assertion needs
+    # the books behind it. The posting credits 4000 (the REVENUE
+    # family) for the same 100 + 1000 + 500 the document basis reads —
+    # the two bases tie for this fixture (variance 0).
     sales = _doc("SALES_INVOICE", "APPROVED", "INV-F5-001")
     _line(sales, sr, Decimal("100.00"), Decimal("9.00"))
     _line(sales, zr, Decimal("1000.00"), Decimal("0.00"))  # zero-rated
     _line(sales, es, Decimal("500.00"), Decimal("0.00"))  # exempt
+    from apps.journal.services import JournalService  # noqa: PLC0415
+
+    # the posting reads the invoice's own totals for the AR leg
+    sales.total_excl = Decimal("1600.00")
+    sales.gst_total = Decimal("9.00")
+    sales.total_incl = Decimal("1609.00")
+    sales.save()
+    JournalService.post_invoice(org.id, sales, user_id=org_user.id)
 
     # BCRS deposit line: out of scope for GST — excluded from every box
     bcrs_doc = _doc("SALES_INVOICE", "APPROVED", "INV-F5-002")

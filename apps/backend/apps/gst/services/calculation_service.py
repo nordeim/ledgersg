@@ -216,8 +216,17 @@ class GSTCalculationService:
             Box 1 = standard-rated supplies      Box 6 = output tax due
             Box 2 = zero-rated supplies          Box 7 = input tax claimed
             Box 3 = exempt supplies              Box 8 = Box 6 - Box 7
-            Box 4 = Box 1 + Box 2 + Box 3       Box 13 = total revenue
+            Box 4 = Box 1 + Box 2 + Box 3       Box 13 = the P&L revenue (P183)
             Box 5 = total taxable purchases      Box 14 = reverse charge
+
+        P183 (audit 2's H-03 / audit 1's AUD-06, ADR-P183): Box 13 is
+        the period's P&L operating revenue — the GL journal read on
+        REVENUE-typed accounts (base_credit - base_debit, entry_date
+        within the window) — NOT the document-sum. The pre-P183
+        document-sum survives as the disclosed reconciliation basis
+        (``box13_document_basis``) + the variance
+        (``box13_gl_variance``); the supply-side boxes (1-8, 14) keep
+        the document basis — one return, two statutes.
 
         Period basis (P108, R1-M-04): the statutory tax point —
         COALESCE(tax_point_date, document_date) — the IRAS earlier-of
@@ -335,6 +344,11 @@ class GSTCalculationService:
             "box7": Decimal("0.00"),
             "box8": Decimal("0.00"),
             "box13": Decimal("0.00"),
+            # P183 (ADR-P183): the disclosed reconciliation pair — the
+            # pre-P183 document-sum basis + the GL-figure variance (the
+            # P120 legacy_fallback_rows disclosure pattern).
+            "box13_document_basis": Decimal("0.00"),
+            "box13_gl_variance": Decimal("0.00"),
             "box14": Decimal("0.00"),
             # P109 (v1.2.17): the residual input-tax pool — the raw
             # two-truths figure the return-level standard method
@@ -379,7 +393,13 @@ class GSTCalculationService:
                 # Supplies feed Boxes 1/2/3 (net amounts, excluding GST)
                 if supply_box in (1, 2, 3):
                     boxes[f"box{supply_box}"] += amount
-                    boxes["box13"] += amount
+                    # P183 (ADR-P183): the sales-side document
+                    # aggregation feeds the DISCLOSED reconciliation
+                    # basis — Box 13 itself is the GL read (below). The
+                    # pre-P183 behaviour is preserved verbatim on this
+                    # key: the document-sum the characterization suites
+                    # pin.
+                    boxes["box13_document_basis"] += amount
                     # P156 (audit 1's M-09): the reg-33 portion of the
                     # exempt supplies (the ES33 lines) — the sign column
                     # nets credit notes identically to Box 3.
@@ -423,6 +443,24 @@ class GSTCalculationService:
         boxes["box4"] = boxes["box1"] + boxes["box2"] + boxes["box3"]
         boxes["box8"] = boxes["box6"] - boxes["box7"]
 
+        # P183 (ADR-P183): Box 13 is the P&L operating revenue — the GL
+        # journal read on REVENUE-typed accounts (the SGD base columns,
+        # the entry date within the window). The IRAS exclusions ride the
+        # COA: the type-7 OTHER_INCOME family (grants, disposal gains)
+        # and the asset/liability families never feed it; journal-only
+        # revenue (manual journals crediting revenue accounts — accruals,
+        # year-end adjustments) IS included — the P&L truth the
+        # document-sum can never see. The document-sum survives as the
+        # disclosed reconciliation basis; the variance is the honest
+        # divergence between the two bases (journal-only revenue,
+        # non-REVENUE document lines, the tax-point/entry-date window
+        # difference, void reversals landing in a later period).
+        gl_revenue = GSTCalculationService._gl_revenue(
+            org_id, period_start, period_end
+        )
+        boxes["box13"] = gl_revenue
+        boxes["box13_gl_variance"] = gl_revenue - boxes["box13_document_basis"]
+
         # P120: the fallback count is an int — it rides alongside the
         # money strings, never through the 2-dp quantize
         payload: dict[str, str | int] = {}
@@ -440,6 +478,51 @@ class GSTCalculationService:
                 value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             )
         return payload
+
+    @staticmethod
+    def _gl_revenue(org_id: UUID, period_start: str, period_end: str) -> Decimal:
+        """The period's P&L operating revenue (P183 / ADR-P183).
+
+        ONE query over the journal lines posted to REVENUE-typed
+        accounts, netted ``base_credit - base_debit`` (the SGD base
+        columns — IRAS: the return is in SGD), the entry date within
+        the F5 window. The account-type resolution honours BOTH shapes
+        the chart carries: the seeded FK (``coa.account_type_id`` ->
+        ``coa.account_type.code``) and the ORM ``account_type`` VARCHAR
+        (``COALESCE``). The IRAS exclusions ride the COA by
+        construction — the type-7 OTHER_INCOME family (grants,
+        disposal gains) and the asset/liability families never match;
+        journal-only revenue (manual journals crediting revenue
+        accounts) is included — the P&L truth the document-sum can
+        never see. Reversal entries post contra legs on the same
+        accounts, so the window sum nets them; credit notes post
+        Dr REVENUE (the P11/C-1 shape) and net identically.
+
+        Args:
+            org_id: Organisation ID
+            period_start: Period start date (YYYY-MM-DD)
+            period_end: Period end date (YYYY-MM-DD)
+
+        Returns:
+            The period's operating revenue as a Decimal (0 when the
+            books carry no revenue postings in the window).
+        """
+        from django.db import connection
+
+        query = """
+            SELECT COALESCE(SUM(jl.base_credit - jl.base_debit), 0)
+            FROM journal.line jl
+            JOIN journal.entry je ON je.id = jl.entry_id
+            JOIN coa.account a ON a.id = jl.account_id
+            LEFT JOIN coa.account_type at ON at.id = a.account_type_id
+            WHERE je.org_id = %s
+                AND je.entry_date BETWEEN %s AND %s
+                AND COALESCE(at.code, a.account_type) = 'REVENUE'
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(query, [str(org_id), period_start, period_end])
+            row = cursor.fetchone()
+        return Decimal(str(row[0] if row and row[0] is not None else 0))
 
     # ------------------------------------------------------------------
     # P109 (v1.2.17) — the partial-exemption apportionment (the standard

@@ -16,7 +16,7 @@ However, negative amounts are not allowed in Box 13 (Revenue)."
 
 The P179 doctrine (the module's surviving rows + the P179 companion
 suite ``test_negative_box_gate_p179.py``): the hard refusal narrows to
-**Box 13 alone** (the IRAS single exception — the v1.2.48
+**Box 13 alone** (the IRAS single exception — the v1.2.49
 ``chk_box13_nonnegative`` DB rung's exact boundary); every other box
 carries the minus-sign allowance. Compute stays truthful (the working
 panel shows the negative; the filer sees the real position).

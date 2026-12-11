@@ -195,12 +195,12 @@ class TestTheClockColumns:
         # P136 in-step: v1.2.30 -> v1.2.31 (the MFA/TOTP core rung).
         # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption
         # completion rung — audit 1's M-09, COLUMN-ONLY).
-        # P158 in-step: v1.2.42 -> v1.2.48 (the attributable-RC catalogue rung, L-07).
-        assert header and header.group(1) == "1.2.48", (
+        # P158 in-step: v1.2.42 -> v1.2.49 (the attributable-RC catalogue rung, L-07).
+        assert header and header.group(1) == "1.2.49", (
             "the header must carry the changelog's latest version (v1.2.32)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
-        assert "v1.2.48" in changelog_head, "the changelog's newest row must be v1.2.48"
+        assert "v1.2.49" in changelog_head, "the changelog's newest row must be v1.2.49"
 
     def test_no_table_or_policy_changed_35_117(self):
         """The clock is two columns on an existing table — the fresh-load

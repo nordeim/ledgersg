@@ -1278,7 +1278,7 @@ const F5_BOX_LABELS: [string, string][] = [
   ["box10_tourist_refund", "Box 10 — Tourist refund claims"],
   ["box11_bad_debt_relief", "Box 11 — Bad debt relief claims"],
   ["box12_pre_reg_input_tax", "Box 12 — Pre-registration input tax claims"],
-  ["box13_total_revenue", "Box 13 — Total value of supplies"],
+  ["box13_total_revenue", "Box 13 — Total value of revenue"],
   ["box14_reverse_charge_supplies", "Box 14 — Reverse charge supplies"],
   ["box15_electronic_marketplace", "Box 15 — Marketplace digital services"],
   ["box16_lvg_marketplace", "Box 16 — LVG supplied for third parties (marketplace/redeliverer)"],
@@ -1357,6 +1357,27 @@ function F5BoxesPanel({ orgId, returnId }: { orgId: string; returnId: string }) 
           transaction-currency amount for them, which may misstate the SGD
           statutory boxes. Re-stamp the documents (or re-issue them), then
           recompute the return.
+        </p>
+      )}
+      {/* P183 (audit 2's H-03, ADR-P183): the Box-13 reconciliation
+          note — Box 13 is the P&L basis (the GL read on REVENUE-typed
+          accounts); the document-sum basis is disclosed and the
+          variance warned when the two diverge (journal-only revenue,
+          non-revenue document lines, period-window differences). The
+          filer reviews the reconciliation before filing; the REVIEWED
+          transition is the attestation. */}
+      {Number(detail.data.box13_gl_variance ?? 0) !== 0 && (
+        <p
+          data-testid="f5-box13-variance-note"
+          className="mb-2 rounded-sm border border-warning bg-warning/10 px-2 py-1 text-xs text-warning"
+        >
+          Box 13 (revenue) {detail.data.boxes.box13_total_revenue} is the
+          P&amp;L basis and diverges from the document-sum basis (
+          {detail.data.box13_document_basis}) by{" "}
+          {detail.data.box13_gl_variance} — review the reconciliation
+          (journal-only revenue, non-revenue document lines, or
+          period-window differences) before filing; pass the REVIEWED
+          transition to attest the figures.
         </p>
       )}
       {/* P109/D: the partial-exemption apportionment card — the stored

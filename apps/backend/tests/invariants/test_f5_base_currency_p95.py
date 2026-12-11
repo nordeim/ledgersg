@@ -163,14 +163,19 @@ def test_f5_boxes_are_sgd_base_amounts(test_organisation, fx_fixture):
         f"RC output tax (36.00), not the document-currency gst_amount "
         f"(90.00) — got {boxes['box6']}"
     )
-    # Box 13 = total value of supplies, also in SGD.
-    # P106/M-01 correction: Box 13 is REVENUE — the reverse-charged
-    # PURCHASE's 400.00 no longer feeds it (an RC purchase is not
-    # revenue; the pre-P106 query included it). Only the USD invoice's
-    # 1,350.00 base appears.
-    assert boxes["box13"] == "1350.00", (
-        f"Box 13 must be the SGD base of the SUPPLIES only — the RC "
-        f"purchase is not revenue (audit 1's M-01) — got {boxes['box13']}"
+    # P183 premise flip (ADR-P183): Box 13 itself is now the P&L basis
+    # (the GL journal read — these ORM fixtures post no journals, so the
+    # GL figure is 0); the document-sum rides the disclosed
+    # reconciliation key — THIS module's FX truth (the SGD base of the
+    # supplies). The P106/M-01 correction carries over verbatim on the
+    # document basis: the RC purchase's 400.00 never feeds it.
+    assert boxes["box13_document_basis"] == "1350.00", (
+        f"the document-sum Box 13 must be the SGD base of the SUPPLIES "
+        f"only — the RC purchase is not revenue (audit 1's M-01) — "
+        f"got {boxes['box13_document_basis']}"
+    )
+    assert boxes["box13"] == "0.00", (
+        f"the GL basis is 0 for an unposted fixture — got {boxes['box13']}"
     )
 
 

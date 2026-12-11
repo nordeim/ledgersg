@@ -68,25 +68,31 @@ class TestTheBoxRoutingCharacterization(TestCase):
         return GSTCalculationService.get_f5_box_amounts(org.id, period[0], period[1])
 
     def test_the_sr_sales_route(self):
-        """SR 9% SALE → Box 1 + Box 13 + Box 6 (the standard-rated
-        composition)."""
+        """SR 9% SALE → Box 1 + the Box-13 document basis + Box 6 (the
+        standard-rated composition). P183: Box 13 itself is the P&L
+        basis (the GL read — these ORM fixtures post no journals, so
+        the GL figure is 0); the document-sum rides the disclosed
+        reconciliation key — THIS module's truth (the routing
+        characterization)."""
         org = self._org()
         self._adopt(org, "SR")
         self._sales_doc(org, _code("SR"), Decimal("1000"), Decimal("90"))
         a = self._amounts(org)
         self.assertEqual(a["box1"], "1000.00")
-        self.assertEqual(a["box13"], "1000.00")
+        self.assertEqual(a["box13_document_basis"], "1000.00")
         self.assertEqual(a["box6"], "90.00")
 
     def test_the_zr_and_es_sales_route(self):
-        """ZR → Box 2 + 13; ES → Box 3 + 13 (the zero/exempt pair)."""
+        """ZR → Box 2 + the Box-13 document basis; ES → Box 3 + the
+        document basis (the zero/exempt pair). P183: the routing
+        characterization pins the DOCUMENT side — the disclosed key."""
         org = self._org()
         self._sales_doc(org, _code("ZR"), Decimal("200"), Decimal("0"))
         self._sales_doc(org, _code("ES"), Decimal("300"), Decimal("0"))
         a = self._amounts(org)
         self.assertEqual(a["box2"], "200.00")
         self.assertEqual(a["box3"], "300.00")
-        self.assertEqual(a["box13"], "500.00")
+        self.assertEqual(a["box13_document_basis"], "500.00")
         self.assertEqual(a["box1"], "0.00")
 
     def test_the_tx_purchase_route(self):

@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.97.0 (the P182 sprint — the registration monitor's STATUTORY basis, a REAL response-contract change on ONE endpoint family + one new policy key: the turnover-status payload gains the statutory keys and the two pct keys are REDEFINED [audit 2's H-02, ADR-P182 — the retrospective basis is the completed CALENDAR YEAR strictly `> S$1M` with the 30-January application window, the capital-asset exclusion riding the FIXED_ASSET COA sub-type, the operator-declared evidenced forecast as the WARNING driver (the P157 policy key `gst_registration_forecast`), the rolling run-rate informational only; schema rung v1.2.48 ADDITIVE-ONLY. See the P182 addendum]. The P179 sprint — four REAL behavior changes: the passkey login refusal contract [AUD-01, HIGH — a passkey-only account + password + any junk totp_code no longer mints tokens; the typed webauthn_required fires unconditionally], the amend seam as the FIFTH step-up seam [AUD-09 — POST /gst/returns/{id}/amend/ answers the typed mfa_step_up_required 403 without a fresh window], the Box-13-only negative-box rule [H-01, the IRAS primary source — the minus sign is legal on every box EXCEPT Box 13; the pre-P179 gate refused every negative value box], and the recovery-under-lock escape hatch [AUD-03's reachable half — the 128-bit recovery codes pass a locked TOTP device]. Behavior-internal: the GUC transaction scope [AUD-02/H-04], the non-ASCII totp_code typed refusal [AUD-07], the staleness gate's tax-point basis [AUD-05], the blank filing_reference service refusal [AUD-10], the breach stamp-before-notifications ordering [H-05], the enrolment URL repair [AUD-04], and the reminder eligibility [M-04]. See the P179 addendum. The P178 sprint — a REAL behavior change on ONE endpoint: the WebAuthn step-up finish's sid-less arm moves 200 → the typed 400 `step_up_sid_missing` refusal [the TOTP arm's own contract — a sid-less token cannot open a step-up window; the re-login is the remedy; see the P178 addendum]. P177: NO API surface change the reminder-recipient RLS repair [the P176 filing-due reminder flow was dead-on-arrival under the app-role deployment — the recipient query ran outside the tenant window; both RLS-bound reads now ride the same window, the reminders DELIVER in the contained stack], the enrolment-prompt five-surface web batch [the typed 403 mfa_enrolment_required refusal renders its persistent panel on the five step-up-gated web surfaces — the refusal envelope itself is UNCHANGED], and schema rung v1.2.46 FUNCTION-ONLY [core.list_organisation_ids' p_active_only defaults FALSE — the all-orgs statutory semantics, the safe failure direction]. P176: a REAL request-contract change on ONE endpoint — `POST /gst/returns/{id}/file/` now REQUIRES `filing_reference` (the myTax acknowledgement: a missing/blank value is a 400 naming the field; the e2e/canonical payloads already carried one, and the web dialog collects it as a required input). Everything else is additive or behavior-internal: the filing-due reminder flow (a Celery task + a beat row — NO new endpoint; the reminders email the filing-capable members at D-14/D-3/first-overdue milestones), the compose beat auto-seed (deployment-surface only), and the banking web retry mechanics (client-side only). P175 addendum: the filing twin's WEB-side completion — the mfa_step_up_required 403 on `POST /gst/returns/{id}/file/` now survives the client's verified retry with the FULL payload (filing_reference included — the statutory evidence is no longer dropped); and the seeded beat sweeps now cover DEACTIVATED organisations too (the all-orgs scope restored — no API change). P174 addendum: the same repair's banking twin — `POST /payments/receive/` and `POST /payments/make/` with allocations now honor the P149 window too: an MFA-enabled caller verifies via the step-up endpoint (sid-bound) and the create-with-allocations succeeds; the typed 403 refusal shape is unchanged. P173 addendum: a behavior REPAIR with no surface change — the `gst_payment` step-up seam now honors the P149 sid-lineage window, see the P149 addendum)
+> **Version**: 3.98.0 (the P183 sprint — the F5 Box-13 P&L basis, a REAL response-contract change on ONE endpoint family: the F5 return detail payload's Box-13 value is REDEFINED to the P&L operating revenue [the GL journal read on REVENUE-typed accounts — audit 2's H-03 + audit 1's AUD-06, ADR-P183] and the detail gains the two disclosed reconciliation keys `box13_document_basis` + `box13_gl_variance` + the non-zero-variance warnings row; schema rung v1.2.49 ADDITIVE-ONLY [gst."return"'s two disclosed columns]. See the P183 addendum. The P182 sprint — the registration monitor's STATUTORY basis, a REAL response-contract change on ONE endpoint family + one new policy key: the turnover-status payload gains the statutory keys and the two pct keys are REDEFINED [audit 2's H-02, ADR-P182 — the retrospective basis is the completed CALENDAR YEAR strictly `> S$1M` with the 30-January application window, the capital-asset exclusion riding the FIXED_ASSET COA sub-type, the operator-declared evidenced forecast as the WARNING driver (the P157 policy key `gst_registration_forecast`), the rolling run-rate informational only; schema rung v1.2.48 ADDITIVE-ONLY. See the P182 addendum]. The P179 sprint — four REAL behavior changes: the passkey login refusal contract [AUD-01, HIGH — a passkey-only account + password + any junk totp_code no longer mints tokens; the typed webauthn_required fires unconditionally], the amend seam as the FIFTH step-up seam [AUD-09 — POST /gst/returns/{id}/amend/ answers the typed mfa_step_up_required 403 without a fresh window], the Box-13-only negative-box rule [H-01, the IRAS primary source — the minus sign is legal on every box EXCEPT Box 13; the pre-P179 gate refused every negative value box], and the recovery-under-lock escape hatch [AUD-03's reachable half — the 128-bit recovery codes pass a locked TOTP device]. Behavior-internal: the GUC transaction scope [AUD-02/H-04], the non-ASCII totp_code typed refusal [AUD-07], the staleness gate's tax-point basis [AUD-05], the blank filing_reference service refusal [AUD-10], the breach stamp-before-notifications ordering [H-05], the enrolment URL repair [AUD-04], and the reminder eligibility [M-04]. See the P179 addendum. The P178 sprint — a REAL behavior change on ONE endpoint: the WebAuthn step-up finish's sid-less arm moves 200 → the typed 400 `step_up_sid_missing` refusal [the TOTP arm's own contract — a sid-less token cannot open a step-up window; the re-login is the remedy; see the P178 addendum]. P177: NO API surface change the reminder-recipient RLS repair [the P176 filing-due reminder flow was dead-on-arrival under the app-role deployment — the recipient query ran outside the tenant window; both RLS-bound reads now ride the same window, the reminders DELIVER in the contained stack], the enrolment-prompt five-surface web batch [the typed 403 mfa_enrolment_required refusal renders its persistent panel on the five step-up-gated web surfaces — the refusal envelope itself is UNCHANGED], and schema rung v1.2.46 FUNCTION-ONLY [core.list_organisation_ids' p_active_only defaults FALSE — the all-orgs statutory semantics, the safe failure direction]. P176: a REAL request-contract change on ONE endpoint — `POST /gst/returns/{id}/file/` now REQUIRES `filing_reference` (the myTax acknowledgement: a missing/blank value is a 400 naming the field; the e2e/canonical payloads already carried one, and the web dialog collects it as a required input). Everything else is additive or behavior-internal: the filing-due reminder flow (a Celery task + a beat row — NO new endpoint; the reminders email the filing-capable members at D-14/D-3/first-overdue milestones), the compose beat auto-seed (deployment-surface only), and the banking web retry mechanics (client-side only). P175 addendum: the filing twin's WEB-side completion — the mfa_step_up_required 403 on `POST /gst/returns/{id}/file/` now survives the client's verified retry with the FULL payload (filing_reference included — the statutory evidence is no longer dropped); and the seeded beat sweeps now cover DEACTIVATED organisations too (the all-orgs scope restored — no API change). P174 addendum: the same repair's banking twin — `POST /payments/receive/` and `POST /payments/make/` with allocations now honor the P149 window too: an MFA-enabled caller verifies via the step-up endpoint (sid-bound) and the create-with-allocations succeeds; the typed 403 refusal shape is unchanged. P173 addendum: a behavior REPAIR with no surface change — the `gst_payment` step-up seam now honors the P149 sid-lineage window, see the P149 addendum)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4421,6 +4421,57 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 #        return: {…apportionment: {…, reg35_test_satisfied: true,
 #                exempt_incidental_supplies: "5000.00", provisional: true, …}…}}
 ```
+
+## P183 Addendum — the F5 Box-13 P&L basis (a REAL response-contract change on the F5 return-detail family + the disclosed reconciliation keys)
+
+**The change (audit 2's H-03 + audit 1's AUD-06, the standing register's head,
+ADR-P183-governed — `docs/ADR-P183-box13-pl-sourcing.md`):** the F5 return's Box 13
+(REvenue) moves from the GST-mapped sales-document aggregation to the accounting
+basis IRAS defines for it — the period's operating revenue per the books:
+
+- **the statutory figure** — `box13_total_revenue` is now the GL journal read:
+  journal lines posted to REVENUE-typed accounts (`coa.account_type.code =
+  'REVENUE'` — the seeded 4000 Sales Revenue / 4100 Service Revenue / 4200 Other
+  Operating Revenue / 4300 Discount Allowed family), netted `base_credit -
+  base_debit` (the SGD base columns — the return is in SGD), the entry date within
+  the F5 period window;
+- **the IRAS exclusions ride the COA** — grants, disposal gains and interest (the
+  type-7 OTHER_INCOME family) and receipts collected on behalf of others (the
+  liability family) never feed it; journal-only revenue (manual journals crediting
+  revenue accounts — accruals, year-end adjustments) IS included — the P&L truth
+  the document-sum can never see;
+- **the supply-side boxes (1–8, 14) are UNCHANGED** — one return, two statutes:
+  the supply boxes keep the document-line basis (the tax-code routing, the
+  tax-point window, the status filters); the negative-box rule is unchanged (Box
+  13 is the only non-negative box — the P179 rule).
+
+**GET /api/v1/{org_id}/gst/returns/{id}/ (and every envelope carrying the F5
+detail)** — the response's NEW keys (additive, always sent):
+
+| Key | Type | Meaning |
+|---|---|---|
+| `box13_document_basis` | string | the pre-P183 document-sum basis (the sales-side supply-box aggregation) — the disclosed reconciliation figure |
+| `box13_gl_variance` | string | `box13_total_revenue - box13_document_basis` (2-dp money) — the disclosed divergence; `"0.00"` is the normal tied case |
+
+The REDEFINED key: the `boxes.box13_total_revenue` value (and the
+`filing_amounts` whole-dollar presentation of it) is now the **P&L operating
+revenue** (was: the document-sum). The `warnings` array gains a row when the
+variance is non-zero:
+
+```
+Box 13 (1250.00) is the P&L revenue basis and diverges from the
+document-sum basis (1000.00) by 250.00 — review the reconciliation
+(journal-only revenue, non-revenue document lines, or period-window
+differences) before filing; pass the REVIEWED transition to attest the
+figures.
+```
+
+**The divergence sources the filer reviews** (all legitimate, disclosed by the
+variance): journal-only revenue (the GL carries an accrual no document backs);
+document lines posted to non-REVENUE accounts (the capital-asset class — in the
+document basis, excluded from the GL basis); the tax-point vs entry-date window
+difference (a backdated tax point lands the document in the F5 window while its
+journal posted at the document date); void reversals landing in a later period.
 
 ## P182 Addendum — the registration monitor's statutory basis (a REAL response-contract change on the turnover-status family + the third policy key)
 

@@ -17,8 +17,15 @@
 <!--
   LedgerSG canonical promotional poster — single file, zero external requests.
   Figures: scripts/status_manifest.json (P178, generated 2026-12-11):
-  backend 3082 · web 1232 · e2e 86 (15 always + 71 gated) · badge 4400.
-  Schema v1.2.48 · census 39 domain objects / 129 RLS policies / 34 audit-covered tables.
+  backend 3094 · web 1234 · e2e 86 (15 always + 71 gated) · badge 4414.
+  Schema v1.2.49 · census 39 domain objects / 129 RLS policies / 34 audit-covered tables.
+  P183 (the F5 Box-13 P&L sourcing): Box 13 is the period's
+  operating revenue per the books — the GL journal read on
+  REVENUE-typed accounts (the IRAS exclusions ride the chart:
+  grants, disposal gains and agency receipts never feed it); the
+  pre-P183 document-sum is disclosed as the reconciliation basis
+  and a non-zero variance WARNs before filing (v1.2.49, the two
+  disclosed columns on gst.return).
   P178 (the gate-honesty + the M-08 CHECK + the F-7 sid gate): the
   Makefile's third ruff gate is green and PINNED (the standing-RED
   state the "ruff 0 all three gates" claims never saw); the z-sandbox
@@ -346,7 +353,7 @@ footer{padding:18px 0}}
     <p class="sub">Every figure below is re-executed by the repo's own gates. A count drift without a manifest bump fails the suite — the corpus-truth doctrine.</p>
     <div class="stats">
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">
-        <b class="num" data-n="4400" data-final="4,400" aria-hidden="true">4,268</b><span class="sr-only">4,268</span>
+        <b class="num" data-n="4414" data-final="4,414" aria-hidden="true">4,268</b><span class="sr-only">4,268</span>
         <small>Tests passing · zero skips</small>
       </a>
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/apps/backend/database_schema.sql" target="_blank" rel="noopener noreferrer">
@@ -362,7 +369,7 @@ footer{padding:18px 0}}
         <small>RED→GREEN sprints · latest P178</small>
       </a>
     </div>
-    <p class="stat-note">3,082 backend (pytest) · 1,232 web (Vitest) · 86 end-to-end (Playwright: 15 always + 71 backend-gated) — pinned by <a href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">scripts/status_manifest.json</a>.</p>
+    <p class="stat-note">3,094 backend (pytest) · 1,234 web (Vitest) · 86 end-to-end (Playwright: 15 always + 71 backend-gated) — pinned by <a href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">scripts/status_manifest.json</a>.</p>
   </div>
 </section>
 
@@ -404,7 +411,7 @@ footer{padding:18px 0}}
     <div class="cards">
       <article class="card reveal"><span class="tag">SHIPPED</span>
         <h3>GST F5 — all 21 boxes</h3>
-        <p>The current IRAS form: periods → compute → review → file → amend, with DB-enforced box arithmetic, whole-dollar filing presentation and a structured filing declaration with evidence.</p>
+        <p>The current IRAS form: periods → compute → review → file → amend, with DB-enforced box arithmetic, whole-dollar filing presentation and a structured filing declaration with evidence. Box 13 is the P&amp;L operating revenue — the GL journal read on REVENUE-typed accounts, reconciled against the document sum with the variance disclosed before filing.</p>
       </article>
       <article class="card reveal"><span class="tag">SHIPPED</span>
         <h3>Partial exemption &amp; F7</h3>

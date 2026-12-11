@@ -32,7 +32,7 @@ The design (the P155 legs that hold + the P182 statutory layer):
   the completed calendar year (``test_turnover_monitor_statutory_p182``);
 - ``record_snapshot`` — the upsert on the UNIQUE (same-day re-records
   update, never duplicate); the audit trigger lands the audit row the
-  remedy demands; the v1.2.48 columns land the statutory evidence;
+  remedy demands; the v1.2.49 columns land the statutory evidence;
 - ``record_all_org_snapshots`` — the sweep for the monthly beat task,
   targeting non-registered orgs (the DDL comment's own scope).
 """

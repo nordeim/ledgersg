@@ -74,19 +74,19 @@ against named containers needs no vars.
 
 The `db` service (postgres:17-trixie — the same generation the
 Debian 13 sandbox runs) loads the initdb chain on its **empty-volume
-first boot**: `01-schema.sql` (the full v1.2.48 schema into `ledgersg_dev`) →
+first boot**: `01-schema.sql` (the full v1.2.49 schema into `ledgersg_dev`) →
 `02-test-db.sh` (the same schema into `test_ledgersg_dev` — the
 both-databases doctrine) → `03-app-role.sh` (the `ledgersg_app` role's
 password) → `04-demo-substrate.sh` (the both-DBs object-count
 verification + the completion marker the healthcheck gates on).
 **A schema-file change requires removing the volume**
 (`docker compose down -v`) — initdb runs only on an empty volume.
-(A volume built at v1.2.47 can instead apply the P182 rung's
+(A volume built at v1.2.48 can instead apply the P183 rung's
 idempotent `ADD COLUMN IF NOT EXISTS` pair — `ALTER TABLE
-gst.threshold_snapshot ADD COLUMN IF NOT EXISTS
-statutory_cy_revenue NUMERIC(12,4) NOT NULL DEFAULT 0, ADD COLUMN
-IF NOT EXISTS forecast_amount NUMERIC(12,4` — on both databases;
-fresh volumes simply boot at v1.2.48.)
+gst."return" ADD COLUMN IF NOT EXISTS box13_document_basis
+NUMERIC(19,4) NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS
+box13_gl_variance NUMERIC(19,4` — on both databases; fresh volumes
+simply boot at v1.2.49.)
 
 **Build time expectation:** the web build context is large (host
 `node_modules` rides along unless dockerignored — ~790 MB observed)
@@ -121,7 +121,7 @@ docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
 
 ## Running the suites inside the mirror
 
-### Backend (expect 3082 passed — the manifest's own count, see below)
+### Backend (expect 3094 passed — the manifest's own count, see below)
 
 The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
 in this stack — the container exports `DB_NAME=ledgersg_dev`,
@@ -182,7 +182,7 @@ Why each piece:
   junk: `.venv`, `backup.docker`, …) fails it. The script moves such
   dirs to a sibling backup dir for the backend run and restores them.
 
-### Web unit (expect 1232 passed, 150 files)
+### Web unit (expect 1234 passed, 150 files)
 
 ```bash
 docker exec z_sandbox_web sh -c 'ln -sfn /repo/docs /docs'
@@ -352,7 +352,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3082 passed** · web **1232
+Expected suite totals: backend **3094 passed** · web **1234
 passed (150 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
