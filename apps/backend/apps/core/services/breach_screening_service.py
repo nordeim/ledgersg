@@ -14,9 +14,20 @@ P141 (the register row 1) escalates the trio: the
 
 The corpus shapes (the HIBP export convention): passwords are
 sha1-hex-per-line; emails are sha256-hex-of-the-trimmed-lowercased-
-address-per-line. Both readers share a small mtime cache — a corpus
-file is read once per mtime generation, not per call (a login-path
-screen never re-reads a static file).
+address-per-line.
+
+P188 (audit 2's M-07): the reader is FULLY STREAMING — no set is ever
+built. The probe walks the file line-by-line and compares against the
+ONE probe digest (a login-path screen against a local file is
+microseconds of page-cache IO); the gauge counts lines without
+materialising digests (health traffic can never force a large load).
+``BREACH_CORPUS_MAX_BYTES`` (default 256 MiB, 0 = unbounded) is the
+resource ceiling: a corpus over it reads as the EMPTY set — the
+availability doctrine's own arm (an operator-side corpus problem is
+screening-OFF, never a boot gate, never a login blocker) — but
+LOUDLY (``logger.error``). The P137-era mtime cache is retired with
+the set it held: its value was amortising the set-build that no
+longer exists; its cost was the O(N) memory the audit named.
 """
 
 from __future__ import annotations
@@ -31,42 +42,68 @@ from django.utils import timezone
 
 logger = logging.getLogger("ledgersg.security")
 
-# the mtime cache: {(path, purpose): (mtime_ns, set-of-hexes)} — a file
-# is read once per mtime generation
-_CORPUS_CACHE: dict[tuple[str, str], tuple[int, frozenset[str]]] = {}
 
-
-def _read_corpus(path: str, purpose: str) -> frozenset[str]:
-    """The corpus reader: hex digests per line (comments + blanks
-    tolerated), mtime-cached; an unset knob or a missing/failed file
-    reads as the EMPTY set (screening off — the availability doctrine).
-    """
-    if not path:
-        return frozenset()
+def _over_ceiling(path: str) -> bool:
+    """The resource-limit guard (audit 2's M-07): a corpus larger than
+    ``BREACH_CORPUS_MAX_BYTES`` is an operator misconfiguration — it
+    reads as OFF (the availability doctrine's own arm) but LOUDLY."""
+    ceiling = getattr(settings, "BREACH_CORPUS_MAX_BYTES", 0)
+    if not path or not ceiling:
+        return False
     try:
-        stat = os.stat(path)
-        mtime_ns = stat.st_mtime_ns
+        size = os.path.getsize(path)
     except OSError:
-        return frozenset()
+        return False
+    if size <= ceiling:
+        return False
+    logger.error(
+        "breach corpus %s is %d bytes — over BREACH_CORPUS_MAX_BYTES "
+        "(%d): screening is OFF until the corpus shrinks or the knob "
+        "is raised (the availability doctrine: never a login blocker)",
+        path,
+        size,
+        ceiling,
+    )
+    return True
 
-    cached = _CORPUS_CACHE.get((path, purpose))
-    if cached is not None and cached[0] == mtime_ns:
-        return cached[1]
 
+def _probe_corpus(path: str, digest: str) -> bool:
+    """The streaming membership probe: hex digests per line (comments +
+    blanks tolerated — malformed/partial lines are simply never hits),
+    O(1) memory, no set built. An unset knob, a missing file, an
+    unreadable file, or an over-ceiling corpus reads as NO HIT
+    (screening off — the availability doctrine)."""
+    if not path or _over_ceiling(path):
+        return False
     try:
         with open(path, encoding="utf-8") as fh:
-            lines = fh.read().splitlines()
+            for line in fh:
+                entry = line.strip()
+                if entry and not entry.startswith("#") and entry == digest:
+                    return True
     except OSError:
         logger.warning("breach corpus %s unreadable — screening off", path)
-        return frozenset()
+        return False
+    return False
 
-    digests = frozenset(
-        line.strip().lower()
-        for line in lines
-        if line.strip() and not line.strip().startswith("#")
-    )
-    _CORPUS_CACHE[(path, purpose)] = (mtime_ns, digests)
-    return digests
+
+def _count_corpus(path: str) -> int:
+    """The metadata-only count (the gauge's walk): the honest entry
+    total — comments + blanks excluded, every other non-blank line
+    counted — without materialising a single digest. Health traffic
+    costs O(1) memory, whatever the corpus size."""
+    if not path or _over_ceiling(path):
+        return 0
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return sum(
+                1
+                for line in fh
+                if line.strip() and not line.strip().startswith("#")
+            )
+    except OSError:
+        logger.warning("breach corpus %s unreadable — screening off", path)
+        return 0
 
 
 def corpus_status(purpose: str) -> dict[str, Any]:
@@ -84,27 +121,25 @@ def corpus_status(purpose: str) -> dict[str, Any]:
         if purpose == "password"
         else settings.BREACH_EMAIL_CORPUS_FILE
     )
-    digests = _read_corpus(path, purpose)
+    entries = _count_corpus(path)
     return {
-        "loaded": bool(digests),
-        "corpus_entries": len(digests),
+        "loaded": bool(entries),
+        "corpus_entries": entries,
     }
 
 
 def is_breached_password(password: str) -> bool:
     """The NIST-800-63B rejection probe: the password's sha1 against the
-    password corpus (HIBP export shape)."""
+    password corpus (HIBP export shape) — the streaming walk."""
     digest = hashlib.sha1(password.encode("utf-8")).hexdigest()  # noqa: S324 — the HIBP k-anonymity export shape is sha1 by design
-    return digest in _read_corpus(
-        settings.BREACH_PASSWORD_CORPUS_FILE, "password"
-    )
+    return _probe_corpus(settings.BREACH_PASSWORD_CORPUS_FILE, digest)
 
 
 def is_breached_email(email: str) -> bool:
     """The login-screen probe: the trimmed-lowercased address's sha256
-    against the email corpus."""
+    against the email corpus — the streaming walk."""
     digest = hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
-    return digest in _read_corpus(settings.BREACH_EMAIL_CORPUS_FILE, "email")
+    return _probe_corpus(settings.BREACH_EMAIL_CORPUS_FILE, digest)
 
 
 # ---------------------------------------------------------------------------
@@ -236,8 +271,10 @@ def sweep_corpus() -> dict[str, int]:
     if not corpus_path:
         return {"screened": 0, "alerted": 0}
 
-    corpus = _read_corpus(corpus_path, "email")
-    if not corpus:
+    # P188: the streaming era — the sweep probes per user (the same
+    # O(1)-memory walk), never a set build; an empty/missing/over-
+    # ceiling corpus screens nobody (the quiet-zero shape)
+    if _count_corpus(corpus_path) == 0:
         return {"screened": 0, "alerted": 0}
 
     alerted = 0
@@ -245,7 +282,7 @@ def sweep_corpus() -> dict[str, int]:
         digest = hashlib.sha256(
             user.email.strip().lower().encode("utf-8")
         ).hexdigest()
-        if digest in corpus:
+        if _probe_corpus(corpus_path, digest):
             try:
                 _alert_user(user)
                 alerted += 1

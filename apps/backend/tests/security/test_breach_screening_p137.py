@@ -19,8 +19,10 @@ breaks the login).
 The contract this file pins (RED first, then GREEN):
 
 - **The corpus reader**: sha1-hex-per-line passwords / sha256-hex
-  emails; comments (#) + blank lines tolerated; the mtime cache (the
-  file is re-read after a rewrite, read once per generation).
+  emails; comments (#) + blank lines tolerated; the P188 streaming
+  walk (no set, no cache — a rewrite is observed on the next probe by
+  file semantics; the P137-era mtime cache is retired with the set it
+  held).
 - **The validator**: a corpus-hit password refused at registration AND
   at password-change; a non-hit passes with the same corpus; the
   unset/missing corpus skips silently (both consumption sites).
@@ -137,6 +139,11 @@ class TestCorpusReader:
         assert bss.is_breached_email("anyone@anywhere.sg") is False
 
     def test_the_mtime_cache_rereads_after_a_rewrite(self, tmp_path, settings) -> None:
+        """P188 re-aim: the mtime cache is RETIRED with the set it held —
+        the streaming era observes a rewrite by FILE semantics (the next
+        probe walks the new bytes), never by cache identity. The row's
+        observable (a rewrite between probes is picked up) is the
+        availability doctrine's own freshness pin, unchanged."""
         from apps.core.services import breach_screening_service as bss
 
         corpus = _write_corpus(tmp_path, "pw.txt", [_sha1("firstsecret1")])
@@ -147,9 +154,11 @@ class TestCorpusReader:
 
         os.utime(corpus, (_time.time() - 3600, _time.time() - 3600))
         settings.BREACH_PASSWORD_CORPUS_FILE = corpus
+        settings.BREACH_CORPUS_MAX_BYTES = 0
         assert bss.is_breached_password("firstsecret1") is True
         assert bss.is_breached_password("secondsecret2") is False
-        # rewrite: the mtime generation changes, the reader re-reads
+        # rewrite: the next probe walks the new bytes (no cache to
+        # invalidate — the P188 streaming walk)
         _write_corpus(
             tmp_path, "pw.txt", [_sha1("firstsecret1"), _sha1("secondsecret2")]
         )

@@ -56,6 +56,11 @@ MFA_ENCRYPTION_KEY_PREVIOUS = config("MFA_ENCRYPTION_KEY_PREVIOUS", default="")
 # repo's data/ sample pair as the demonstrated posture).
 BREACH_PASSWORD_CORPUS_FILE = config("BREACH_PASSWORD_CORPUS_FILE", default="")
 BREACH_EMAIL_CORPUS_FILE = config("BREACH_EMAIL_CORPUS_FILE", default="")
+# P188 (audit 2's M-07): the corpus resource ceiling — a corpus file over
+# this many bytes reads as OFF (the availability doctrine: never a boot
+# gate, never a login blocker) with a loud logger.error; 0 = unbounded
+# (the operator's explicit escape hatch for a huge corpus on a huge host).
+BREACH_CORPUS_MAX_BYTES = config("BREACH_CORPUS_MAX_BYTES", cast=int, default=268_435_456)
 AP_URL_ALLOWLIST = config(
     "AP_URL_ALLOWLIST",
     default="api.storecove.com,api-sandbox.storecove.com",
