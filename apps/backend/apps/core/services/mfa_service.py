@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     import uuid
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
@@ -71,7 +71,7 @@ def set_login_user_context(user: AppUser) -> None:
     Every pre-auth MFA-table read is POST-identification (the
     email+password verdict already happened; the user object exists),
     so the owner-conjunct policies admit exactly the caller's own
-    rows — the ORM filter is no longer the only guard (the v1.2.49
+    rows — the ORM filter is no longer the only guard (the v1.2.50
     POLICY-ONLY rung's own design).
     """
     from django.db import connection, transaction
@@ -258,7 +258,7 @@ def _consume_recovery_code(user: AppUser, code: str) -> bool:
     minted by either the pre-P145 10-char shape or the new 128-bit
     shape consume; an uppercase or grouped entry stops failing)."""
     # P160 (L-03's SELECT residual): the fallback's read runs under the
-    # user GUC (the v1.2.49 owner-conjunct policy) — idempotent with the
+    # user GUC (the v1.2.50 owner-conjunct policy) — idempotent with the
     # verify's own set.
     set_login_user_context(user)
     normalized = code.strip().replace(" ", "").replace("-", "")
@@ -303,7 +303,18 @@ def begin_enrollment(user: AppUser, password: str) -> dict[str, str]:
     P147 (audit report _3's F-02): the password re-auth — this response
     hands back the RAW SECRET, so the seam mirrors the deactivate's own
     verifier (a stolen access token alone can no longer read the secret
-    or arm a factor)."""
+    or arm a factor).
+
+    P185 (audit 2's M-03): the ceremony is serialised per user — the
+    AppUser row is taken FOR UPDATE inside ONE atomic block FIRST (the
+    P146 per-device doctrine lifted to the user row: the account
+    itself is the serialization point), then the live-read /
+    revoke-pending / create sequence runs inside the SAME block. Two
+    parallel begins (the double-tab race) can no longer interleave the
+    read/revoke/create sequence around each other; a raced residue
+    answers the typed ``mfa_enrolment_conflict`` when the
+    ``uq_totp_device_live`` index catches it (the DDL backstop),
+    never an uncontrolled IntegrityError 500."""
     from apps.core.services.auth_service import verify_password_with_lockout
 
     verify_password_with_lockout(
@@ -312,22 +323,34 @@ def begin_enrollment(user: AppUser, password: str) -> dict[str, str]:
         message="Invalid password — the re-auth is required to start "
         "multi-factor enrollment.",
     )
-    live = _live_device(user)
-    if live is not None and live.confirmed_at is not None:
-        raise ValidationError(
-            "Multi-factor authentication is already enabled on this account — "
-            "deactivate it before starting a new enrollment (MFA is never "
-            "silently replaced).",
-            code="mfa_already_enabled",
-        )
-    if live is not None:
-        live.revoked_at = timezone.now()
-        live.save(update_fields=["revoked_at", "updated_at"])
-
     import pyotp
 
-    secret = pyotp.random_base32()
-    TotpDevice.objects.create(user=user, secret=seal(secret))
+    try:
+        with transaction.atomic():
+            # P185 (M-03): the user-row lock — the account is the
+            # ceremony's serialization point (the audit's own fix
+            # text); every begin path in both services rides it.
+            AppUser.objects.select_for_update().get(pk=user.pk)
+            live = _live_device(user)
+            if live is not None and live.confirmed_at is not None:
+                raise ValidationError(
+                    "Multi-factor authentication is already enabled on this "
+                    "account — deactivate it before starting a new enrollment "
+                    "(MFA is never silently replaced).",
+                    code="mfa_already_enabled",
+                )
+            if live is not None:
+                live.revoked_at = timezone.now()
+                live.save(update_fields=["revoked_at", "updated_at"])
+
+            secret = pyotp.random_base32()
+            TotpDevice.objects.create(user=user, secret=seal(secret))
+    except IntegrityError as exc:
+        raise ValidationError(
+            "Another enrollment ceremony is already running on this "
+            "account — finish it or start it again.",
+            code="mfa_enrolment_conflict",
+        ) from exc
     uri = _totp(secret).provisioning_uri(name=user.email, issuer_name="LedgerSG")
     return {"secret": secret, "provisioning_uri": uri}
 

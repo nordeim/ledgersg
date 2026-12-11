@@ -13,7 +13,7 @@ forced to misstate the statutory period.
 
 The P179 doctrine: the hard refusal narrows to **Box 13 alone** (the
 IRAS single exception — already pinned at the DB layer by the P178
-v1.2.49 ``chk_box13_nonnegative`` rung); every other box may carry a
+v1.2.50 ``chk_box13_nonnegative`` rung); every other box may carry a
 negative amount (the minus-sign allowance, with the credit-note
 evidence the override trail already captures). The compute path stays
 truthful — this is the FILING boundary only.

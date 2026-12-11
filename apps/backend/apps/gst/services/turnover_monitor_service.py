@@ -51,7 +51,7 @@ extrapolation. The P182 basis:
   crossing (the strict-``>`` trap symmetric to the old ``>=`` trap).
 - ``record_snapshot(org_id, as_of)`` — the upsert on the DDL's own
   ``UNIQUE(org_id, snapshot_date)``: a same-day re-record updates the
-  row, never duplicates it. The v1.2.49 rung's two additive columns
+  row, never duplicates it. The v1.2.50 rung's two additive columns
   (``statutory_cy_revenue`` + ``forecast_amount``) land the statutory
   evidence alongside the informational run-rate. The DB trigger
   (``trg_audit_threshold_snapshot`` → ``audit.log_change()``) lands
@@ -378,7 +378,7 @@ def record_snapshot(
     """Record the day's snapshot — the upsert on UNIQUE(org_id,
     snapshot_date). The DB audit trigger lands the audit row.
 
-    The v1.2.49 columns land the statutory evidence: the completed-CY
+    The v1.2.50 columns land the statutory evidence: the completed-CY
     basis amount + the declared forecast that drove the level (NULL
     when none), alongside the informational run-rate. The
     ``threshold_pct`` column carries the STATUTORY pct (its own

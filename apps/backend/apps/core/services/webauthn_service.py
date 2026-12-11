@@ -52,7 +52,7 @@ if TYPE_CHECKING:
         PublicKeyCredentialRequestOptions,
     )
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.core.models import (
@@ -154,18 +154,45 @@ def _mint_challenge(user: AppUser, kind: str) -> bytes:
 
     P146 (audit report _3's F-08): the supersede is kind-scoped — the
     pre-P146 any-kind supersede let an unrelated ceremony's begin kill
-    an in-flight login/step_up challenge (the cross-kind DoS)."""
+    an in-flight login/step_up challenge (the cross-kind DoS).
+
+    P185 (audit 2's M-03): the mint is serialised per user — the
+    AppUser row is taken FOR UPDATE inside ONE atomic block FIRST
+    (the P146 per-device doctrine lifted to the user row), then the
+    supersede/mint sequence runs inside the SAME block; the supersede
+    consumes ALL unconsumed same-kind rows (an expired-but-unconsumed
+    row is already dead — the TTL is its own lifecycle; consuming it
+    changes no ceremony outcome and keeps the v1.2.50 partial-unique
+    index's predicate IMMUTABLE). Two parallel begins can no longer
+    interleave supersede/mint sequences around each other; a raced
+    residue answers the typed ``webauthn_challenge_conflict`` when the
+    ``uq_webauthn_challenge_live_kind`` index catches it (the DDL
+    backstop), never an uncontrolled IntegrityError 500."""
     now = timezone.now()
-    WebauthnChallenge.objects.filter(
-        user=user, kind=kind, consumed_at=None, expires_at__gt=now
-    ).update(consumed_at=now, updated_at=now)
-    raw = secrets.token_bytes(32)
-    WebauthnChallenge.objects.create(
-        user=user,
-        challenge=seal(_b64url(raw)),
-        kind=kind,
-        expires_at=now + timedelta(seconds=WEBAUTHN_CHALLENGE_TTL_SECONDS),
-    )
+
+    try:
+        with transaction.atomic():
+            # P185 (M-03): the user-row lock — the account is the
+            # ceremony's serialization point; every begin caller
+            # (registration / login / passwordless / step_up) is
+            # covered by construction through this single seam.
+            AppUser.objects.select_for_update().get(pk=user.pk)
+            WebauthnChallenge.objects.filter(
+                user=user, kind=kind, consumed_at=None
+            ).update(consumed_at=now, updated_at=now)
+            raw = secrets.token_bytes(32)
+            WebauthnChallenge.objects.create(
+                user=user,
+                challenge=seal(_b64url(raw)),
+                kind=kind,
+                expires_at=now + timedelta(seconds=WEBAUTHN_CHALLENGE_TTL_SECONDS),
+            )
+    except IntegrityError as exc:
+        raise ValidationError(
+            "A passkey ceremony is already running for this purpose on "
+            "this account — finish it or start it again.",
+            code="webauthn_challenge_conflict",
+        ) from exc
     return raw
 
 
@@ -441,7 +468,7 @@ def begin_login(email: str, password: str) -> dict[str, object]:
     _reset_gate(user)
     # P160 (L-03's SELECT residual): the begin's reads (has_live_credential,
     # the allow-list, the challenge mint) run under the user GUC — the
-    # v1.2.49 owner-conjunct policies.
+    # v1.2.50 owner-conjunct policies.
     set_login_user_context(user)
     if not has_live_credential(user.id):
         raise ValidationError(
@@ -513,7 +540,7 @@ def begin_passwordless(email: str) -> dict[str, object]:
         _reset_gate(user)
         # P160 (L-03's SELECT residual): the passwordless begin's reads
         # run under the user GUC (the email-identified ceremony) — the
-        # v1.2.49 owner-conjunct policies.
+        # v1.2.50 owner-conjunct policies.
         from apps.core.services.mfa_service import set_login_user_context
 
         set_login_user_context(user)

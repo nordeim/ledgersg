@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.49                                                      ║
+-- ║   Version:    1.2.50                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -6803,7 +6803,27 @@ CREATE TABLE IF NOT EXISTS core.webauthn_challenge (
 
 
 COMMENT ON TABLE core.webauthn_challenge
-    IS 'WebAuthn challenge rows (P139/H-02): the Fernet-SEALED server challenge — single-use, 120s TTL, the kind gate (registration/login/step_up); a fresh begin supersedes the predecessor of its kind.';
+    IS 'WebAuthn challenge rows (P139/H-02): the Fernet-SEALED server challenge — single-use, 120s TTL, the kind gate (registration/login/step_up/passwordless); a fresh begin supersedes the predecessor of its kind.';
+
+-- P185 (audit 2 finding M-03): the live-challenge DDL backstop — ONE
+-- unconsumed challenge row per (user, kind). The pre-P185
+-- supersede-on-begin semantic held only at the service seam; two
+-- parallel begins could interleave supersede/mint sequences and leave
+-- TWO live same-kind challenges (the first client's ceremony dead at
+-- its finish). The begin paths now take the AppUser row FOR UPDATE
+-- inside ONE atomic block AND the supersede consumes ALL unconsumed
+-- same-kind rows (an expired-but-unconsumed row is already dead —
+-- the TTL is its own lifecycle; consuming it changes no ceremony
+-- outcome and keeps the index predicate IMMUTABLE: NOW() cannot
+-- ride an index predicate); this partial-unique index is the DDL
+-- backstop for any future begin that skips the lock — the
+-- IntegrityError answers as the typed webauthn_challenge_conflict
+-- at the seam, never a duplicate-row outcome and never an
+-- uncontrolled 500 (the audit's own "that remains an uncontrolled
+-- failure" note closed).
+CREATE UNIQUE INDEX IF NOT EXISTS uq_webauthn_challenge_live_kind
+    ON core.webauthn_challenge(user_id, kind)
+    WHERE consumed_at IS NULL;
 
 -- §17-pattern RLS: enable + force (idempotent)
 DO $$
@@ -7508,9 +7528,54 @@ ALTER TABLE gst."return"
     ADD COLUMN IF NOT EXISTS box13_gl_variance NUMERIC(19,4) NOT NULL DEFAULT 0;
 
 
+-- P185. The ceremony-serialization rung (v1.2.50, INDEX-ONLY —
+-- audit 2 finding M-03; the census UNCHANGED at 39/129/34: no new
+-- tables, no new columns, no new policies, ONE partial-unique index).
+-- core.webauthn_challenge gains uq_webauthn_challenge_live_kind:
+-- ONE unconsumed challenge row per (user, kind). The begin paths
+-- take the AppUser row FOR UPDATE inside ONE transaction.atomic()
+-- block AND the supersede consumes ALL unconsumed same-kind rows
+-- (an expired-but-unconsumed row is already dead — the TTL is its
+-- own lifecycle; consuming it keeps the index predicate IMMUTABLE:
+-- NOW() cannot ride an index predicate). This index is the DDL
+-- backstop for any future begin that skips the lock — the
+-- IntegrityError answers as the typed webauthn_challenge_conflict
+-- at the seam. The TOTP side needs NO new index: uq_totp_device_live
+-- (one live device per user) already backstops the enrollment create
+-- (the typed mfa_enrolment_conflict at the seam).
+-- Idempotence: CREATE UNIQUE INDEX IF NOT EXISTS is natively
+-- idempotent. NOTE: a host whose challenge rows already carry
+-- duplicate unconsumed (user, kind) pairs (a pre-P185 race residue)
+-- must resolve them first — SELECT user_id, kind, count(*) FROM
+-- core.webauthn_challenge WHERE consumed_at IS NULL GROUP BY 1, 2
+-- HAVING count(*) > 1; — the supersede UPDATE (consumed_at = NOW()
+-- on all but the newest per pair) is the documented recovery; a
+-- fresh load carries no such rows by construction.
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE UNIQUE INDEX IF NOT EXISTS uq_webauthn_challenge_live_kind
+    ON core.webauthn_challenge(user_id, kind)
+    WHERE consumed_at IS NULL;
+
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.50 (2026-12-11) — the P185 ceremony-serialization rung
+-- (INDEX-ONLY, the census UNCHANGED at 39/129/34): audit 2's
+-- M-03 — core.webauthn_challenge gains the partial-unique index
+-- uq_webauthn_challenge_live_kind (ONE unconsumed challenge row
+-- per (user, kind) — the DDL backstop for the begin paths' new
+-- per-user FOR UPDATE lock; the supersede now consumes ALL
+-- unconsumed same-kind rows so the index predicate stays
+-- IMMUTABLE; an unlocked begin's IntegrityError answers as the
+-- typed webauthn_challenge_conflict, never a duplicate-row
+-- outcome). The TOTP side rides the existing uq_totp_device_live.
+-- The live application: the idempotent CREATE UNIQUE INDEX above
+-- (both databases); the begin-path locks + the mfa_reseal_devices
+-- command (audit 2's M-02, the reseal completion) ship in the same
+-- release. The gates:
+-- tests/security/test_mfa_ceremony_serialization_p185.py.
 
 -- v1.2.49 (2026-12-11) — the P183 Box-13 P&L-sourcing rung
 -- (ADDITIVE-ONLY, the census UNCHANGED at 39/129/34): audit 2's

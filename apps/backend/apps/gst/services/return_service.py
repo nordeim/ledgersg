@@ -64,7 +64,7 @@ OVERRIDABLE_BOX_FIELDS = frozenset(
 # refused every negative VALUE box, so a valid credit-note-heavy
 # period could not be filed as computed. The hard refusal narrows to
 # Box 13 alone (the IRAS single exception — the same boundary the
-# v1.2.49 chk_box13_nonnegative DB rung pins); every other box may
+# v1.2.50 chk_box13_nonnegative DB rung pins); every other box may
 # carry a negative amount (the minus-sign allowance, with the
 # credit-note evidence the override trail captures).
 NON_NEGATIVE_BOX_FIELDS = frozenset({"box13_total_revenue"})
@@ -1000,7 +1000,7 @@ class GSTReturnService:
             # amount, enter a minus (-) sign before the figure.
             # However, negative amounts are not allowed in Box 13
             # (Revenue)." Compute stays truthful; the filing boundary
-            # refuses the single non-negative box (the v1.2.49
+            # refuses the single non-negative box (the v1.2.50
             # chk_box13_nonnegative rung is the DB mirror of this
             # gate); every other box may file negative (the
             # credit-note shape with the evidence trail).

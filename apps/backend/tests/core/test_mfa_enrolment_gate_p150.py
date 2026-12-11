@@ -195,5 +195,5 @@ class TestTheRungSourceGatesP150:
     def test_the_schema_rung_carries_the_column(self):
         sql = (Path("database_schema.sql")).read_text(encoding="utf-8")
         assert "mfa_enrolment_deadline" in sql, "the v1.2.39 column"
-        # P158 in-step: v1.2.42 -> v1.2.49 (the attributable-RC catalogue rung, L-07).
-        assert "Version:    1.2.49" in sql, "the header bump"
+        # P158 in-step: v1.2.42 -> v1.2.50 (the attributable-RC catalogue rung, L-07).
+        assert "Version:    1.2.50" in sql, "the header bump"

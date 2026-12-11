@@ -1,4 +1,4 @@
-"""P177 / Leg C — the lister-default footgun rung (F-4, schema v1.2.49
+"""P177 / Leg C — the lister-default footgun rung (F-4, schema v1.2.50
 FUNCTION-ONLY, the census UNCHANGED at 39/129/34).
 
 The finding (four cycles of proof): ``core.list_organisation_ids``'s
@@ -21,7 +21,7 @@ explicitly; no call site in the tree relies on the old default — all
 three task callers pass their argument).
 
 The live application (the §13 ladder, as the schema-loading
-SUPERUSER): a v1.2.49 host re-runs the CREATE OR REPLACE — idempotent.
+SUPERUSER): a v1.2.50 host re-runs the CREATE OR REPLACE — idempotent.
 """
 
 from __future__ import annotations
@@ -91,8 +91,8 @@ class TestTheSchemaRungP177:
 
     def test_the_version_family_moves_in_step(self) -> None:
         sql = SCHEMA.read_text(encoding="utf-8")
-        assert "Version:    1.2.49" in sql, "the header bump"
-        assert "v1.2.49 (2026-12-11)" in sql, "the changelog's newest row"
+        assert "Version:    1.2.50" in sql, "the header bump"
+        assert "v1.2.50 (2026-12-11)" in sql, "the changelog's newest row"
 
     def test_the_call_sites_stay_explicit(self) -> None:
         """The flip changes no call site's behaviour: every caller in the
