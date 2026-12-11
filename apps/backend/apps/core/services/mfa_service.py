@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     import uuid
 
+from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
@@ -121,10 +122,29 @@ def _confirmed_device(user: AppUser) -> TotpDevice | None:
     )
 
 
-def _emit_mfa_audit(user: AppUser, action: str) -> None:
+def _emit_mfa_audit(user: AppUser, action: str, *, critical: bool = False) -> None:
     """The auth-shape row on core.app_user (the P101 precedent — the
     service-level emission without request context; the MFA lifecycle
-    words are in the vocabulary since the v1.2.31 rung)."""
+    words are in the vocabulary since the v1.2.31 rung).
+
+    P184 (audit 2's M-01): the ``critical`` leg — the lifecycle words
+    (MFA_ENABLED / MFA_DISABLED) emit fail-closed. The emit's own
+    critical re-raise (the P126 mechanism) propagates to the caller's
+    atomic block: the arming/disarm and its audit row commit together
+    or not at all (the membership model). The DEFAULT leg keeps the
+    loud-swallow contract — the residual-availability minute: a LOGIN
+    observability row must never break the operation it observes."""
+    if critical:
+        AuditEventLog.emit(
+            user_id=user.id,
+            action=action,
+            entity_schema="core",
+            entity_table="app_user",
+            entity_id=user.id,
+            new_data={"email": user.email},
+            critical=True,
+        )
+        return
     try:
         AuditEventLog.emit(
             user_id=user.id,
@@ -358,37 +378,46 @@ def confirm_enrollment(
         raise ValidationError("Invalid two-factor code.", code="invalid_totp_code")
     if device.last_used_counter is not None and matched <= device.last_used_counter:
         raise ValidationError("Invalid two-factor code.", code="invalid_totp_code")
-    _record_success(device, matched)
-    device.confirmed_at = timezone.now()
-    device.save(update_fields=["confirmed_at", "updated_at"])
-
-    raw_codes = []
-    for _ in range(RECOVERY_CODE_COUNT):
-        # P145 (audit 2's M-01): the 128-bit single-use code — the
-        # 40-bit token_hex(5) shape moved to token_hex(16); the
-        # sha256-at-rest + single-use semantics unchanged (codes
-        # minted by the old shape keep consuming — the normalized
-        # digest candidates cover both).
-        raw = secrets.token_hex(16)
-        raw_codes.append(raw)
-    TotpRecoveryCode.objects.bulk_create(
-        TotpRecoveryCode(
-            device=device,
-            user=user,
-            code_hash=hashlib.sha256(raw.encode("ascii")).hexdigest(),
-        )
-        for raw in raw_codes
-    )
-
-    # P146 (audit report _3's F-03): arming a second factor revokes
-    # every outstanding refresh token — a stolen session rotating on a
-    # refresh token is evicted by the arming itself (the change_password
-    # posture; the acting access token rides out its TTL).
+    # P184 (audit 2's M-01): the arming's mutation tail — the confirm
+    # stamp, the recovery-code mint, the session revoke, and the
+    # MFA_ENABLED audit row — lands inside ONE atomic block: the
+    # emission rides the fail-closed contract (a critical row that
+    # cannot land re-raises and rolls the arming back with it — the
+    # P126 membership model). The failure-accounting paths above (the
+    # wrong-code counter) stay OUTSIDE the block on purpose — the
+    # lockout ledger must survive the typed refusals.
     from apps.core.services.auth_service import blacklist_all_user_tokens
 
-    blacklist_all_user_tokens(user)
+    with transaction.atomic():
+        _record_success(device, matched)
+        device.confirmed_at = timezone.now()
+        device.save(update_fields=["confirmed_at", "updated_at"])
 
-    _emit_mfa_audit(user, "MFA_ENABLED")
+        raw_codes = []
+        for _ in range(RECOVERY_CODE_COUNT):
+            # P145 (audit 2's M-01): the 128-bit single-use code — the
+            # 40-bit token_hex(5) shape moved to token_hex(16); the
+            # sha256-at-rest + single-use semantics unchanged (codes
+            # minted by the old shape keep consuming — the normalized
+            # digest candidates cover both).
+            raw = secrets.token_hex(16)
+            raw_codes.append(raw)
+        TotpRecoveryCode.objects.bulk_create(
+            TotpRecoveryCode(
+                device=device,
+                user=user,
+                code_hash=hashlib.sha256(raw.encode("ascii")).hexdigest(),
+            )
+            for raw in raw_codes
+        )
+
+        # P146 (audit report _3's F-03): arming a second factor revokes
+        # every outstanding refresh token — a stolen session rotating on a
+        # refresh token is evicted by the arming itself (the change_password
+        # posture; the acting access token rides out its TTL).
+        blacklist_all_user_tokens(user)
+
+        _emit_mfa_audit(user, "MFA_ENABLED", critical=True)
     return {"recovery_codes": raw_codes}
 
 
@@ -417,17 +446,22 @@ def deactivate(user: AppUser, password: str) -> None:
             code="mfa_not_enabled",
         )
     now = timezone.now()
-    device.revoked_at = now
-    device.save(update_fields=["revoked_at", "updated_at"])
-    TotpRecoveryCode.objects.filter(device=device, revoked_at=None).update(
-        revoked_at=now
-    )
-    # P146 (F-03): the disarm symmetry — a factor change is a security
-    # event in both directions
+    # P184 (audit 2's M-01): the disarm's mutation tail — the revoke,
+    # the recovery-set revoke, the session revoke, and the MFA_DISABLED
+    # audit row — lands inside ONE atomic block (the arming's mirror:
+    # a factor change that cannot be audited does not happen).
     from apps.core.services.auth_service import blacklist_all_user_tokens
 
-    blacklist_all_user_tokens(user)
-    _emit_mfa_audit(user, "MFA_DISABLED")
+    with transaction.atomic():
+        device.revoked_at = now
+        device.save(update_fields=["revoked_at", "updated_at"])
+        TotpRecoveryCode.objects.filter(device=device, revoked_at=None).update(
+            revoked_at=now
+        )
+        # P146 (F-03): the disarm symmetry — a factor change is a security
+        # event in both directions
+        blacklist_all_user_tokens(user)
+        _emit_mfa_audit(user, "MFA_DISABLED", critical=True)
 
 
 def status(user: AppUser) -> dict[str, bool]:

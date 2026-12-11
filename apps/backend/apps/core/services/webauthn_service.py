@@ -98,9 +98,29 @@ def _b64url_decode(value: str) -> bytes:
     return base64.urlsafe_b64decode(value + padding)
 
 
-def _emit_audit(user: AppUser, action: str) -> None:
+def _emit_audit(user: AppUser, action: str, *, critical: bool = False) -> None:
     """The auth-shape row on core.app_user (the P101 precedent — the
-    service-level emission without request context)."""
+    service-level emission without request context).
+
+    P184 (audit 2's M-01): the ``critical`` leg — the passkey
+    lifecycle words (MFA_PASSKEY_ADDED / MFA_PASSKEY_REMOVED) emit
+    fail-closed. The emit's own critical re-raise (the P126
+    mechanism) propagates to the caller's atomic block: the
+    planting/strip and its audit row commit together or not at all
+    (the membership model). The DEFAULT leg keeps the loud-swallow
+    contract — the residual-availability minute: a MFA_STEP_UP
+    observability row must never break the step-up it observes."""
+    if critical:
+        AuditEventLog.emit(
+            user_id=user.id,
+            action=action,
+            entity_schema="core",
+            entity_table="app_user",
+            entity_id=user.id,
+            new_data={"email": user.email},
+            critical=True,
+        )
+        return
     try:
         AuditEventLog.emit(
             user_id=user.id,
@@ -309,6 +329,12 @@ def finish_registration(
     # conditional consume share ONE atomic block — a lost consumption
     # race rolls the credential write back with it (no partial state
     # commits behind the typed refusal; the lint gate's own recipe).
+    # P184 (audit 2's M-01): the MFA_PASSKEY_ADDED emission rides the
+    # SAME block — the planting and its audit row commit together or
+    # not at all (the critical re-raise rolls the credential write
+    # back with it; the pre-P184 shape had the emission OUTSIDE the
+    # block, where a failed emission left the passkey planted
+    # unaudited).
     with transaction.atomic():
         WebauthnCredential.objects.create(
             user=user,
@@ -328,7 +354,7 @@ def finish_registration(
                 "This challenge has already been used — restart the registration.",
                 code="webauthn_challenge_consumed",
             )
-    _emit_audit(user, "MFA_PASSKEY_ADDED")
+        _emit_audit(user, "MFA_PASSKEY_ADDED", critical=True)
     # P146 (audit report _3's F-03): planting a credential is an arming —
     # the outstanding refresh tokens die with it (the stolen session
     # cannot outlive the passkey it never had)
@@ -805,9 +831,15 @@ def remove_credential(user: AppUser, credential_id: str, password: str) -> None:
             "That passkey is not registered on this account.",
             code="webauthn_credential_unknown",
         ) from None
-    row.revoked_at = timezone.now()
-    row.save(update_fields=["revoked_at", "updated_at"])
-    _emit_audit(user, "MFA_PASSKEY_REMOVED")
+    now = timezone.now()
+    # P184 (audit 2's M-01): the strip's mutation tail — the revoke and
+    # the MFA_PASSKEY_REMOVED audit row — lands inside ONE atomic block
+    # (the arming's mirror: a factor change that cannot be audited does
+    # not happen — the critical re-raise rolls the revoke back with it).
+    with transaction.atomic():
+        row.revoked_at = now
+        row.save(update_fields=["revoked_at", "updated_at"])
+        _emit_audit(user, "MFA_PASSKEY_REMOVED", critical=True)
     # P146 (F-03): the disarm symmetry for the passkey path
     from apps.core.services.auth_service import blacklist_all_user_tokens
 
