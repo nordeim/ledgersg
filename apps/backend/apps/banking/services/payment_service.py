@@ -7,7 +7,7 @@ SEC-001 Remediation: All operations validated and logged.
 
 import builtins
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
@@ -420,7 +420,7 @@ class PaymentService:
             raise ValidationError("Exchange rate must be a finite number.")
         if rate <= 0:
             raise ValidationError("Exchange rate must be positive.")
-        return rate.quantize(Decimal("0.000001"))
+        return rate.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
 
     @staticmethod
     @transaction.atomic()

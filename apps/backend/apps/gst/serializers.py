@@ -4,7 +4,7 @@ GST serializers for LedgerSG.
 Serializers for TaxCode and GSTReturn models.
 """
 
-from decimal import ROUND_DOWN, Decimal
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 from typing import Any
 
 from django.utils import timezone
@@ -238,7 +238,8 @@ class GSTReturnListSerializer(serializers.ModelSerializer[GSTReturn]):
         """Get net GST amount (P146/F-14: the 2dp presentation quantize —
         every other money surface quantizes; the raw 4dp storage figure
         never leaks)."""
-        return str((obj.box8_net_gst or Decimal("0.00")).quantize(Decimal("0.01")))
+        return str((obj.box8_net_gst or Decimal("0.00")).quantize(Decimal("0.01"),
+            rounding=ROUND_HALF_UP))
 
 
 class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
@@ -423,7 +424,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
                 whole = value.quantize(Decimal("1"), rounding=ROUND_DOWN)
                 amounts[key] = str(int(whole))
             else:
-                amounts[key] = str(value.quantize(Decimal("0.01")))
+                amounts[key] = str(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
         # P160 (L-05): Box 4 = the sum of the truncated 1+2+3 (the
         # myTax auto-sum; the own-figure truncation is retired)
         amounts["box4_total_supplies"] = str(
@@ -447,7 +448,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
         return {
             "paid_at": obj.paid_at.isoformat() if obj.paid_at else None,
             "payment_amount": (
-                str(obj.payment_amount.quantize(Decimal("0.01")))
+                str(obj.payment_amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
                 if obj.payment_amount is not None
                 else None
             ),
@@ -556,8 +557,9 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
             value = getattr(obj, key) or Decimal("0")
             if value > box1:
                 warnings.append(
-                    f"{label} ({value.quantize(Decimal('0.01'))}) exceeds "
-                    f"Box 1 total supplies ({box1.quantize(Decimal('0.01'))}) "
+                    f"{label} ({value.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)}) exceeds "
+                    f"Box 1 total supplies ({box1.quantize(Decimal('0.01'),
+                        rounding=ROUND_HALF_UP)}) "
                     "— the marketplace/LVG boxes are components of total "
                     "supplies; verify the figures or attest the override "
                     "with workings in the reason."
@@ -566,8 +568,8 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
         if box9 > box5:
             warnings.append(
                 f"Box 9 (imports under schemes) "
-                f"({box9.quantize(Decimal('0.01'))}) exceeds Box 5 total "
-                f"taxable purchases ({box5.quantize(Decimal('0.01'))}) — "
+                f"({box9.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)}) exceeds Box 5 total "
+                f"taxable purchases ({box5.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)}) — "
                 "scheme imports are components of taxable purchases; verify "
                 "the figures or attest the override with workings."
             )
@@ -579,9 +581,9 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
             value = getattr(obj, key) or Decimal("0")
             if value > box7:
                 warnings.append(
-                    f"{label} ({value.quantize(Decimal('0.01'))}) exceeds "
+                    f"{label} ({value.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)}) exceeds "
                     f"Box 7 claimable input tax "
-                    f"({box7.quantize(Decimal('0.01'))}) — these boxes "
+                    f"({box7.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)}) — these boxes "
                     "recover input tax and are components of the Box 7 "
                     "population; verify the figures or attest the override "
                     "with workings."
@@ -632,19 +634,22 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
         denominator_used = numerator_used + exempt_basis
         return {
             "residual_input_tax": str(
-                (obj.residual_input_tax or zero).quantize(Decimal("0.01"))
+                (obj.residual_input_tax or zero).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             ),
-            "taxable_supplies": str(taxable_n1.quantize(Decimal("0.01"))),
-            "total_supplies": str(denominator_used.quantize(Decimal("0.01"))),
+            "taxable_supplies": str(taxable_n1.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
+            "total_supplies": str(denominator_used.quantize(Decimal("0.01"),
+                rounding=ROUND_HALF_UP)),
             # P156 (audit 1's M-09): the branch's own basis — the honest
             # disclosure the pre-P156 block never carried
-            "numerator_used": str(numerator_used.quantize(Decimal("0.01"))),
-            "denominator_used": str(denominator_used.quantize(Decimal("0.01"))),
-            "exempt_reg33_supplies": str(reg33.quantize(Decimal("0.01"))),
+            "numerator_used": str(numerator_used.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
+            "denominator_used": str(denominator_used.quantize(Decimal("0.01"),
+                rounding=ROUND_HALF_UP)),
+            "exempt_reg33_supplies": str(reg33.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
             "exempt_non_reg33_supplies": str(
-                (box3 - reg33).quantize(Decimal("0.01"))
+                (box3 - reg33).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             ),
-            "exempt_incidental_supplies": str(incidental.quantize(Decimal("0.01"))),
+            "exempt_incidental_supplies": str(incidental.quantize(Decimal("0.01"),
+                rounding=ROUND_HALF_UP)),
             "reg35_test_satisfied": obj.reg35_test_satisfied,
             # para 8.2: the quarterly claim is provisional until the
             # longer-period adjustment (para 8.10 — the first F5 after
@@ -673,7 +678,8 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
             ),
             "recovery_rate": obj.apportionment_rate,
             "apportioned_input_tax": str(
-                (obj.apportioned_input_tax or zero).quantize(Decimal("0.01"))
+                (obj.apportioned_input_tax or zero).quantize(Decimal("0.01"),
+                    rounding=ROUND_HALF_UP)
             ),
             "de_minimis_satisfied": obj.de_minimis_satisfied,
             # P120 (audit 2 H-02): the FX-fallback disclosure — the
@@ -687,12 +693,12 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
             "box13_document_basis": str(
                 (obj.box13_document_basis or Decimal("0")).quantize(
                     Decimal("0.01")
-                )
+                , rounding=ROUND_HALF_UP)
             ),
             "box13_gl_variance": str(
                 (obj.box13_gl_variance or Decimal("0")).quantize(
                     Decimal("0.01")
-                )
+                , rounding=ROUND_HALF_UP)
             ),
         }
 

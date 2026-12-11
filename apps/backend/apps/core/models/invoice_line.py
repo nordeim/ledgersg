@@ -4,6 +4,8 @@ InvoiceLine model for LedgerSG.
 Maps to invoicing.document_line table.
 """
 
+from decimal import ROUND_HALF_UP
+
 from django.db import models
 
 from common.models import BaseModel
@@ -58,7 +60,7 @@ class InvoiceLine(BaseModel):
         from decimal import Decimal
 
         rate = self.tax_rate or Decimal("0")
-        return str((rate * 100).quantize(Decimal("1")))
+        return str((rate * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
     class Meta:
         managed = False

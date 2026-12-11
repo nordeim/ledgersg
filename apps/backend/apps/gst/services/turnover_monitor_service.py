@@ -336,15 +336,16 @@ def compute_turnover(
         ),
         "basis_year": basis_year,
         "statutory_cy_taxable": str(
-            statutory_cy_taxable.quantize(Decimal("0.01"))
+            statutory_cy_taxable.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         ),
-        "capital_assets_excluded": str(cy_capital.quantize(Decimal("0.01"))),
+        "capital_assets_excluded": str(cy_capital.quantize(Decimal("0.01"),
+            rounding=ROUND_HALF_UP)),
         "rolling_12m_taxable": str(
-            rolling_taxable.quantize(Decimal("0.01"))
+            rolling_taxable.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         ),
         "rolling_pct": str(_quantized_pct(rolling_taxable, REGISTRATION_THRESHOLD)),
         "prospective_annualized": str(
-            prospective_annualized.quantize(Decimal("0.01"))
+            prospective_annualized.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         ),
         "prospective_basis": (
             f"trailing {PROSPECTIVE_WINDOW_DAYS}-day taxable turnover "

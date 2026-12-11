@@ -17,7 +17,7 @@ reserved-code guard, the org-creation seed and the IRAS-info accessor
 """
 
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
@@ -383,7 +383,7 @@ class TaxCodeService:
         for code, config in get_system_tax_codes().items():
             entry = {
                 "name": config["name"],
-                "rate": str(config["rate"].quantize(Decimal("0.01"))),
+                "rate": str(config["rate"].quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
                 "is_gst_charged": config["is_gst_charged"],
                 "description": config["description"],
             }

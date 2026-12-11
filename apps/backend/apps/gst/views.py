@@ -5,7 +5,7 @@ Tax code management, GST calculation, and GST return filing.
 """
 
 from datetime import date as date_type
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
 from django.utils import timezone
@@ -290,9 +290,10 @@ class GSTCalculateView(APIView):
         two_dp = Decimal("0.01")
         return Response(
             {
-                "net_amount": str(result["net_amount"].quantize(two_dp)),
-                "gst_amount": str(result["gst_amount"].quantize(two_dp)),
-                "total_amount": str(result["total_amount"].quantize(two_dp)),
+                "net_amount": str(result["net_amount"].quantize(two_dp, rounding=ROUND_HALF_UP)),
+                "gst_amount": str(result["gst_amount"].quantize(two_dp, rounding=ROUND_HALF_UP)),
+                "total_amount": str(result["total_amount"].quantize(two_dp,
+                    rounding=ROUND_HALF_UP)),
                 "rate": str(rate) if rate else "0.00",
                 "is_bcrs_exempt": result["is_bcrs_exempt"],
             }

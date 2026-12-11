@@ -7,7 +7,7 @@ figures on the same books.
 """
 
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
@@ -160,7 +160,7 @@ def get_aged_report(org_id: UUID, report_type: str, as_at: date) -> dict[str, An
             totals[b] += row[b]
 
     def _fmt(value: Decimal) -> str:
-        return str(value.quantize(Decimal("0.0000")))
+        return str(value.quantize(Decimal("0.0000"), rounding=ROUND_HALF_UP))
 
     for row in results:
         row["outstanding_total"] = _fmt(row["outstanding_total"])

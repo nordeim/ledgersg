@@ -4,7 +4,10 @@ Invoicing views for LedgerSG.
 Contact management and document (invoice/quote) operations.
 """
 
-from decimal import Decimal  # P20/BE-L1: module-level — the function-local
+from decimal import (
+    ROUND_HALF_UP,
+    Decimal,  # P20/BE-L1: module-level — the function-local, ROUND_HALF_UP
+)
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -595,7 +598,8 @@ class DocumentSummaryView(APIView):
                 "total_count": sum(status_counts.values()),
                 "by_status": status_counts,
                 "by_type": type_counts,
-                "total_outstanding": str(total_outstanding.quantize(Decimal("0.01"))),
+                "total_outstanding": str(total_outstanding.quantize(Decimal("0.01"),
+                    rounding=ROUND_HALF_UP)),
                 "overdue_count": overdue_count,
             }
         )

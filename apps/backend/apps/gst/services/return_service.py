@@ -15,7 +15,7 @@ import json
 import logging
 from calendar import monthrange
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
@@ -1478,12 +1478,12 @@ class GSTReturnService:
                         f"{q.period_start.isoformat()}..{q.period_end.isoformat()}"
                     ),
                     "status": q.status,
-                    "taxable_n1": str(q_taxable.quantize(two_dp)),
-                    "exempt": str(q_exempt.quantize(two_dp)),
-                    "exempt_reg33": str(q_reg33.quantize(two_dp)),
-                    "exempt_incidental": str(q_incidental.quantize(two_dp)),
-                    "residual": str(q_residual.quantize(two_dp)),
-                    "claimed": str(q_claimed.quantize(two_dp)),
+                    "taxable_n1": str(q_taxable.quantize(two_dp, rounding=ROUND_HALF_UP)),
+                    "exempt": str(q_exempt.quantize(two_dp, rounding=ROUND_HALF_UP)),
+                    "exempt_reg33": str(q_reg33.quantize(two_dp, rounding=ROUND_HALF_UP)),
+                    "exempt_incidental": str(q_incidental.quantize(two_dp, rounding=ROUND_HALF_UP)),
+                    "residual": str(q_residual.quantize(two_dp, rounding=ROUND_HALF_UP)),
+                    "claimed": str(q_claimed.quantize(two_dp, rounding=ROUND_HALF_UP)),
                 }
             )
             quarterly_dm.append(bool(q.de_minimis_satisfied))
@@ -1515,14 +1515,16 @@ class GSTReturnService:
             direction, amount = "none", zero
         if direction == "over":
             remedy = (
-                f"An over-claim of S${amount.quantize(two_dp)} — deduct it from "
+                f"An over-claim of S${amount.quantize(two_dp,
+                    rounding=ROUND_HALF_UP)} — deduct it from "
                 "Box 7 of THIS return (the first F5 after the longer "
                 "period) via the box-override path with a reason (the "
                 "P108 REVIEWED gate), quoting this proposal."
             )
         elif direction == "under":
             remedy = (
-                f"An under-claim of S${amount.quantize(two_dp)} — add it to "
+                f"An under-claim of S${amount.quantize(two_dp,
+                    rounding=ROUND_HALF_UP)} — add it to "
                 "Box 7 of THIS return (the first F5 after the longer "
                 "period) via the box-override path with a reason (the "
                 "P108 REVIEWED gate), quoting this proposal."
@@ -1573,23 +1575,24 @@ class GSTReturnService:
             },
             "quarters": q_rows,
             "annual": {
-                "taxable": str(a_taxable.quantize(two_dp)),
-                "exempt": str(a_exempt.quantize(two_dp)),
-                "exempt_reg33": str(a_reg33.quantize(two_dp)),
-                "non_reg33_exempt": str(annual_non_reg33.quantize(two_dp)),
+                "taxable": str(a_taxable.quantize(two_dp, rounding=ROUND_HALF_UP)),
+                "exempt": str(a_exempt.quantize(two_dp, rounding=ROUND_HALF_UP)),
+                "exempt_reg33": str(a_reg33.quantize(two_dp, rounding=ROUND_HALF_UP)),
+                "non_reg33_exempt": str(annual_non_reg33.quantize(two_dp, rounding=ROUND_HALF_UP)),
                 "reg35_satisfied": reg35_satisfied,
-                "numerator": str(annual_numerator.quantize(two_dp)),
+                "numerator": str(annual_numerator.quantize(two_dp, rounding=ROUND_HALF_UP)),
                 "denominator": str(
-                    (annual_numerator + annual_exempt_basis).quantize(two_dp)
+                    (annual_numerator + annual_exempt_basis).quantize(two_dp,
+                        rounding=ROUND_HALF_UP)
                 ),
                 "rate": annual_rate,
-                "residual_total": str(a_residual.quantize(two_dp)),
-                "recoverable": str(annual_recoverable.quantize(two_dp)),
+                "residual_total": str(a_residual.quantize(two_dp, rounding=ROUND_HALF_UP)),
+                "recoverable": str(annual_recoverable.quantize(two_dp, rounding=ROUND_HALF_UP)),
             },
-            "claimed_total": str(a_claimed.quantize(two_dp)),
+            "claimed_total": str(a_claimed.quantize(two_dp, rounding=ROUND_HALF_UP)),
             "adjustment": {
                 "direction": direction,
-                "amount": str(amount.quantize(two_dp)),
+                "amount": str(amount.quantize(two_dp, rounding=ROUND_HALF_UP)),
                 "remedy": remedy,
             },
             "de_minimis_second_determination": {

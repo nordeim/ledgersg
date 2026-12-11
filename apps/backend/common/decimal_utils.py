@@ -69,7 +69,7 @@ def money(value: str | int | Decimal) -> Decimal:
     with localcontext() as ctx:
         ctx.rounding = ROUND_HALF_UP
         ctx.traps[InvalidOperation] = True
-        return converted.quantize(MONEY_PLACES)
+        return converted.quantize(MONEY_PLACES, rounding=ROUND_HALF_UP)
 
 
 def rate(value: str | int | Decimal) -> Decimal:
@@ -105,7 +105,7 @@ def rate(value: str | int | Decimal) -> Decimal:
     with localcontext() as ctx:
         ctx.rounding = ROUND_HALF_UP
         ctx.traps[InvalidOperation] = True
-        return converted.quantize(RATE_PLACES)
+        return converted.quantize(RATE_PLACES, rounding=ROUND_HALF_UP)
 
 
 def display_money(value: str | int | Decimal) -> str:
@@ -142,7 +142,7 @@ def display_money(value: str | int | Decimal) -> str:
     try:
         with localcontext() as ctx:
             ctx.rounding = ROUND_HALF_UP
-            return str(decimal_value.quantize(DISPLAY_PLACES))
+            return str(decimal_value.quantize(DISPLAY_PLACES, rounding=ROUND_HALF_UP))
     except (InvalidOperation, ValueError) as e:
         raise ValueError(f"Cannot format {value!r}: {e}") from None
 
@@ -164,7 +164,7 @@ def sum_money(values: Iterable[str | int | Decimal]) -> Decimal:
     total = Decimal("0")
     for value in values:
         total += money(value)
-    return total.quantize(MONEY_PLACES)
+    return total.quantize(MONEY_PLACES, rounding=ROUND_HALF_UP)
 
 
 def multiply_money(a: str | int | Decimal, b: str | int | Decimal) -> Decimal:
@@ -183,7 +183,7 @@ def multiply_money(a: str | int | Decimal, b: str | int | Decimal) -> Decimal:
         Decimal('9.0000')
     """
     result = money(a) * money(b)
-    return result.quantize(MONEY_PLACES)
+    return result.quantize(MONEY_PLACES, rounding=ROUND_HALF_UP)
 
 
 def divide_money(dividend: str | int | Decimal, divisor: str | int | Decimal) -> Decimal:
@@ -208,7 +208,7 @@ def divide_money(dividend: str | int | Decimal, divisor: str | int | Decimal) ->
         raise ZeroDivisionError("Cannot divide by zero")
 
     result = money(dividend) / money(divisor)
-    return result.quantize(MONEY_PLACES)
+    return result.quantize(MONEY_PLACES, rounding=ROUND_HALF_UP)
 
 
 def calculate_percentage(base: str | int | Decimal, percentage: str | int | Decimal) -> Decimal:
@@ -229,7 +229,7 @@ def calculate_percentage(base: str | int | Decimal, percentage: str | int | Deci
     base_dec = money(base)
     pct_dec = money(percentage)
     result = base_dec * (pct_dec / Decimal("100"))
-    return result.quantize(MONEY_PLACES)
+    return result.quantize(MONEY_PLACES, rounding=ROUND_HALF_UP)
 
 
 def round_half_up(value: str | int | Decimal, decimal_places: int = 4) -> Decimal:
@@ -246,7 +246,7 @@ def round_half_up(value: str | int | Decimal, decimal_places: int = 4) -> Decima
     places = Decimal("0.1") ** decimal_places
     with localcontext() as ctx:
         ctx.rounding = ROUND_HALF_UP
-        return Decimal(str(value)).quantize(places)
+        return Decimal(str(value)).quantize(places, rounding=ROUND_HALF_UP)
 
 
 @contextmanager
@@ -313,6 +313,6 @@ def extract_gst_from_inclusive(inclusive_amount: str | int | Decimal) -> tuple[D
         (Decimal('1000.0000'), Decimal('90.0000'))
     """
     total = money(inclusive_amount)
-    gst = (total * GST_FRACTION).quantize(MONEY_PLACES)
-    net = (total - gst).quantize(MONEY_PLACES)
+    gst = (total * GST_FRACTION).quantize(MONEY_PLACES, rounding=ROUND_HALF_UP)
+    net = (total - gst).quantize(MONEY_PLACES, rounding=ROUND_HALF_UP)
     return net, gst

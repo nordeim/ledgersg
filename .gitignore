@@ -66,3 +66,4 @@ startup_log.txt
 
 # P17: untracked runtime artifact (was committed by an earlier session)
 apps/backend/database_connection_status.txt
+.pytest_cache/
