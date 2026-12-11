@@ -83,6 +83,17 @@ def _enabled(user: AppUser) -> str:
     return secret
 
 
+
+
+def _open_window(user: AppUser, secret: str, sid: str = "sid-p184") -> None:
+    """P190 in-step: the deactivate seam is step-up-gated (AUD-08) —
+    the disarm rows open the window first (a next-step code)."""
+    import time as _time
+
+    next_step = (int(_time.time() // 30) + 1) * 30
+    mfa_service.step_up(user, _totp_for(secret).at(next_step), sid=sid)
+
+
 def _passkey_payload(user: AppUser) -> dict:
     """Build the registration payload through the service's own
     begin (the P146 API helper's shape, service-level)."""
@@ -117,9 +128,10 @@ class TestTheClassificationRowsP184:
 
     def test_deactivate_emits_critical(self):
         user = _user("p184-class-disable@t.sg")
-        _enabled(user)
+        secret = _enabled(user)
+        _open_window(user, secret)
         with mock.patch.object(AuditEventLog, "emit") as emit_mock:
-            mfa_service.deactivate(user, PW)
+            mfa_service.deactivate(user, PW, sid="sid-p184")
         calls = {c.kwargs.get("action"): c for c in emit_mock.call_args_list}
         assert calls["MFA_DISABLED"].kwargs.get("critical") is True, (
             "MFA_DISABLED (the disarm) must ride the fail-closed emission — "
@@ -174,11 +186,12 @@ class TestTheRollbackRowsP184:
 
     def test_deactivate_rolls_back_when_the_audit_row_cannot_land(self):
         user = _user("p184-rb-disable@t.sg")
-        _enabled(user)
+        secret = _enabled(user)
+        _open_window(user, secret)
         with mock.patch.object(
             AuditEventLog, "emit", side_effect=_fault_for("MFA_DISABLED")
         ), pytest.raises(RuntimeError, match="append_event down"):
-            mfa_service.deactivate(user, PW)
+            mfa_service.deactivate(user, PW, sid="sid-p184")
         device = mfa_service._live_device(user)
         assert device is not None and device.revoked_at is None, (
             "the disarm must roll back with its audit row — the factor "

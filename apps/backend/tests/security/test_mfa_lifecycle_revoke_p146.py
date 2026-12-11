@@ -59,6 +59,15 @@ def _enabled(user: AppUser) -> tuple[str, list[str]]:
     return secret, recovery_codes
 
 
+def _open_window(user: AppUser, secret: str, sid: str = "sid-p146") -> None:
+    """P190 in-step: the deactivate seam is step-up-gated (AUD-08) —
+    the disarm rows open the window first (a next-step code)."""
+    import time as _time
+
+    next_step = (int(_time.time() // 30) + 1) * 30
+    mfa_service.step_up(user, _totp_for(secret).at(next_step), sid=sid)
+
+
 def _minted_refresh(user: AppUser):
     """An outstanding refresh token standing in for the attacker's
     stolen session."""
@@ -116,10 +125,11 @@ class TestTotpLifecycleRevokeP146:
         """Disarming TOTP revokes too (the symmetric hygiene: a factor
         change is a security event on both directions)."""
         user = _user("p146-deactivate-revoke@t.sg")
-        _enabled(user)
+        secret, _codes = _enabled(user)
+        _open_window(user, secret)
         refresh = _minted_refresh(user)
         assert _blacklisted_count(refresh) == 0
-        mfa_service.deactivate(user, PW)
+        mfa_service.deactivate(user, PW, sid="sid-p146")
         assert _blacklisted_count(refresh) == 1, (
             "deactivate must blacklist the outstanding refresh tokens"
         )

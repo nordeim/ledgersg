@@ -754,6 +754,15 @@ def mfa_deactivate_view(request: Request) -> Response:
     a stolen access token alone cannot strip the factor); the device is
     revoked, the recovery set dies with it, and the MFA_DISABLED audit
     row lands.
+
+    P190 (audit 1's AUD-08): the seam joins the step-up-gated family —
+    a factor-holding caller also needs a fresh window, and the view
+    threads the caller's OWN session lineage (the verified token's sid
+    claim) so the window binds to this caller (the P149 doctrine). A
+    window-less call answers the typed 403 ``mfa_step_up_required``
+    (the envelope's details carry the scope ``mfa_deactivate`` + the
+    TTL + the factor) — the same family every sensitive seam answers;
+    the client renders the step-up ceremony on it and re-fires.
     """
     from apps.core.services import mfa_service
 
@@ -762,7 +771,9 @@ def mfa_deactivate_view(request: Request) -> Response:
 
     try:
         mfa_service.deactivate(
-            _mfa_caller(request), serializer.validated_data["password"]
+            _mfa_caller(request),
+            serializer.validated_data["password"],
+            sid=mfa_service.actor_sid(request),
         )
     except ValidationError as e:
         return Response(

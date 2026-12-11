@@ -444,7 +444,7 @@ def confirm_enrollment(
     return {"recovery_codes": raw_codes}
 
 
-def deactivate(user: AppUser, password: str) -> None:
+def deactivate(user: AppUser, password: str, sid: str | None = None) -> None:
     """Turn MFA off — the password re-auth required (a stolen access
     token alone cannot strip the factor): the device is revoked, the
     recovery set dies with it, the MFA_DISABLED audit row lands.
@@ -452,7 +452,23 @@ def deactivate(user: AppUser, password: str) -> None:
     P145 (audit 1's M-03): the re-auth rides the shared
     lockout-aware verifier — a wrong password here increments the
     P101 counter (the P140 knob stays as the view-level flood
-    guard)."""
+    guard).
+
+    P190 (audit 1's AUD-08): the disarm joins the step-up-gated seam
+    family — a factor-holding caller must ALSO show a fresh
+    step-up window (the 5-minute session-lineage-bound pair; the
+    ceremony is the factor-possession proof: a totp code or the
+    passkey assertion — the audit's "require a fresh step-up (or
+    the factor itself) to disable"). The gate sits between the
+    device read and the P184 atomic tail: the password gate stays
+    FIRST (the lockout counter moves whatever the window state),
+    and the factor-less caller keeps the ``mfa_not_enabled`` shape
+    (the gate never runs for them — there is nothing to strip). The
+    privileged clause ("unless another factor remains") is satisfied
+    BY DESIGN: the platform's model is ONE factor per user (the
+    uq_totp_device_live index + the P185 single-challenge passkey
+    doctrine) — no second factor can remain, and the window already
+    proves possession of the ONE factor being disabled."""
     from apps.core.services.auth_service import verify_password_with_lockout
 
     verify_password_with_lockout(
@@ -468,6 +484,10 @@ def deactivate(user: AppUser, password: str) -> None:
             "Multi-factor authentication is not enabled on this account.",
             code="mfa_not_enabled",
         )
+    # P190/AUD-08: the step-up gate — the disarm's own window demand
+    # (the typed MfaStepUpRequired 403 carries the scope + the TTL +
+    # the factor; the client renders the ceremony on it)
+    require_step_up(user.id, scope="mfa_deactivate", sid=sid)
     now = timezone.now()
     # P184 (audit 2's M-01): the disarm's mutation tail — the revoke,
     # the recovery-set revoke, the session revoke, and the MFA_DISABLED

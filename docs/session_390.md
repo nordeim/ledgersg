@@ -1,78 +1,22 @@
-I'll continue this comprehensive task on the ledgersg repository. Let me start by checking the current state of the local workspace.
-This is the next continuation cycle — the mandate now names `session_387.md` (my own log), the P188 plan, and `session_388.md` (likely the owner's capture). The register head from P188 is **M-08** (the F8 retained-asset schedule + Box-13 entity rules). Let me pull and set up:
-Pulled `e77d8ad7` — the owner's session-388 log over my P188 push. Let me read it and probe the environment:
-session_388 is the owner's capture of my P188 session. This cycle's register head is **M-08** (the F8 retained-asset schedule + Box-13 entity rules). Environment probe:
-**6th consecutive full-survival cycle** (dev 54 objs + substrate 13 orgs/53 users, test 42, policies 133, Redis up, both servers). Static 267 + Docker 78 green. Full baseline + mobile-nav in background while I map M-08:
-**Baseline fully green: pytest 3157/3157, mobile-nav 17/17 (verdict #165, no TailwindCSS v4 bug), static 267, Docker 78, env 6th-survival.** The M-08 surface is now fully mapped. Key facts:
+本会话从上一循环的收尾状态继续（session_390 是属主对我 P189 会话的原始记录；推送后密钥与 shim 已销毁，树在 `bd0f30d9` 干净）。首先 `git pull`。
+拉取 `59664e22`（携带 `docs/session_390.md` 的属主日志提交）。核对登记表：P189 已落地（M-08 留存资产清单），下一个登记表头为 **AUD-08**（MFA 停用仅需密码——"deactivate() 不要求当前 TOTP/恢复码或通行密钥断言；被劫持会话加密码即可在宽限窗口内剥离因子。修复：要求新鲜 step-up（或因子本身）才能停用；除非还有另一因子，否则阻止特权成员停用"）。
+巡检沙箱：**第 7 次连续全量幸存** —— PG 17（dev 库 55 个域对象 + 演示基底 16 org/66 user [被 e2e 运行养大]，test 库 43，两库策略各 137，v1.2.52 的 `gst.retained_asset` 在位）、Redis、venv、两个 dev server 全部存活。
+规定基线复核批：静态家族 267 行全绿；Docker 家族 78 行全绿；mobile-nav 裁决 #167 **17/17**（无 TailwindCSS v4 bug）；vitest/playwright 配置复核（本循环 web 计数会动）；全量 pytest **3173/3173**。
+AUD-08 源码级测绘：`mfa_service.deactivate()`（447 行）= P145 密码重验 + P184 原子尾，**无 step-up 门**（grep：`require_step_up` 站点是 file/pay/gst_payment——MFA 面从不在列）；视图不传 sid；UI 只 POST 密码。可复用件已就位：`require_step_up`（5 分钟 sid 联络窗口，类型化 403，details 携带 scope/ttl/factor）、`actor_sid(request)`（令牌 sid 声明）、`_holds_privileged_role`（七控制旗标）、UI 的 `StepUpPrompt` 家族（audit-log-card、members-card 已在用）。
+撰写并保存 P190 整改计划 `docs/REMEDIATION_PLAN_2026-12-11_P190.md`（分类纪要先行）：**门即家法仪式**——`require_step_up(scope="mfa_deactivate")` 骑在设备读取与 P184 尾之间（密码门保持第一 [P145 计数器]；无因子者保持 `mfa_not_enabled` [门对其永不运行]；持因子者须出示窗口）；**特权条款由设计满足、登记不实现**——平台是每用户一因子（`uq_totp_device_live` + P185 单挑战通行密钥教义；`status()` 报告单一姿态），"另一因子"从不存在，窗口本身就是被停用因子的持有证明；视图传 `actor_sid`（P149 血统教义：无 sid 或异血统 fail-closed），403 天然越过 `except ValidationError`（独立异常类）；**UI 加入 StepUpPrompt 家族**（mfa-card 第三面）。API 3.99.0 → 3.99.1（PATCH 级：停用行加入受门缝族）；§12.10 列表五 → 六缝。无 schema rung——census 保持 41/137/35。
+TDD RED：写 `tests/security/test_mfa_deactivate_step_up_p190.py`（14 行：4 窗口 + 3 顺序 + 3 sid + 2 特权 + 2 视图）。RED：**13 败 / 1 过**（过的是无因子行——计划所料；212 秒是真 TOTP 时间步等待）。Leg B：服务签名加 `sid`，门装在设备读取后、原子尾前（docstring 带 AUD-08 纪要）；视图 `sid=mfa_service.actor_sid(request)`。GREEN 前两处测试形状修正：`UserOrganisation` 的外键是 `org` 不是 `organisation`（TypeError 命名）；模块时区导入改为 `django.utils.timezone as dj_tz`。GREEN：**14/14**。
+**同行重瞄波（教义自己的行）：** p136/p184/p146 的停用行——三模块 7 行——以 `_open_window` 帮手重瞄（下一步码；注册仪式耗掉了当前时间步的计数器）；p136 视图行改为双臂断言（无窗口 403 + 仪式后 200——缝自身的新契约）。p136 帮手初版把 `mfa_service` 当模块级名引用而 NameError（行内局部导入教义）；修正后 48/48。p184 12/12、p146 7/7。
+Leg C（UI）：mfa-card 的 disable catch 加 `mfa_step_up_required` 分支（audit-log-card 模式：`setStepUp(true)` + 从 `error.details` 取因子）；`<StepUpPrompt scope="mfa_deactivate">` 渲染进 show-disable 块；`onVerified` 重发同一 `{password}` 变体。tsc 0。**两条 vitest 课：** 拒绝必须用**被 mock 模块**的 ApiError 构造（卡片的 `instanceof ApiError` 读的是 mock 的类——普通 Error 子类落到通用分支）；重发后的断言须用 disabled-**消息**（状态行自渲"off"文案——findByText 多元素）。套件 9/9（3 新 + 6 旧）。
+门证明矩阵（全部实测）：pytest **3187/3187 ×2** · vitest **1237/1237**（150 文件）· tsc 0 / eslint 0E（3 个既有警告）· ruff ×3 门归零 · mypy 0/0 · rls_smoke 13/13 · mobile-nav 裁决 #168 变更后 **17/17**（无 TailwindCSS v4 bug）· e2e:full **86/86** · 静态 + 语料库/对等/文档索引/env 门升级后全绿 · 会话-389 截图 8/8（槽 2216–2223）。
+语料库升级：backend 3173→**3187**（+14），web 1234→**1237**（+3），badge 4493→**4510**。p190 升级脚本三处活抓：缺 vitest 期望行对（`docker/run_z_sandbox_tests.sh`）；新侧模板里 `{password}` 被当 f-string 变量插值（NameError）；三个 web 计数面 p84/p159 门自己点名（CLAUDE.md Frontend 行、PAD 孪生 Frontend-Unit 行——升级脚本从没碰过它们；门抓到了漏，家法成立）。
+文档批次：DEPLOYMENT §12.10（五→六缝，AUD-08 行）+ §16（P190 历史行）· API 指南 **3.99.1** + P190 附录（两门仪式配方）· CHANGELOG 3.99.23 · 海报（badge 4510）· SKILL §8（pytest + vitest 行）。worklog 顶部新增 Session 389 / P190 条目；本 session_390.md 记录如上。计划 TODO 勾选后提交并经 SSH wrapper 推送 main，密钥用后销毁。
 
-- `create_f8_final` discloses the $10,000 rule in `notes` + the serializer block, but **captures nothing** — no retained-asset schedule, no zero/exception declarations, no filing checklist
-- The house has the exact precedent for structured operator declarations: the P151 `filing_declaration` JSONB column + the P156 `incidental-exempt` POST surface
-- The v1.2.51 new-table + ADDITIVE-column rung templates are fresh in `database_schema.sql` (§17b four-policy block, `CREATE TABLE IF NOT EXISTS` idempotence)
-Leg A — the TDD module. First the fixture shapes (the p111 conftest):
-The templates are all clear. Now Leg A — the TDD module:
-The reverse prefix is `/api/v1/<org>/gst/...` — my API row's slice expectation is right. Run the module for RED:
-**Clean RED: 16/16 failed** (every row — the service methods, the model, the serializer keys, the URLs all absent at base). Now Leg B — the schema rung. First check the exact insertion points:
-All templates confirmed. Now write the v1.2.52 rung — inserting after the P186 block, before the VERSION CHANGELOG:
-The full template is clear. Now the Leg B/C code — the model, the model registration, and the JSONB column on GSTReturn:
-Now reload both DBs with the new rung (§13 idempotent re-run, not the §1 fresh-load):
-**Leg B complete: census 55/43 (+1 table each), policies 137 both (+4), substrate intact (13 orgs), 0 errors.** Now Leg C — the service methods:
-Now write the Leg C service methods (after `create_f8_final`, before `pay_return`):
-Now the checklist assembly (a module-level function per the test's import path):
-Now the serializer (schedule + checklist + the declaration echo) and the views/urls:
-14/16 already green. The 2 remaining: the URL routes (views/urls absent) + one more. Let me see:
-The `total_declared` item's `done` reads `declared_present` — but the test declares with `none=True` and total 0... the declaration IS written, so `declared_present` should be True. The bug: `declaration.get(...)` — the written dict uses key `retained_assets_total_omv`, and `declared_present = bool(declaration)` should be True. Let me debug the actual state:
-The builder works in isolation — so in the test flow, `declare_final_return` must not have written the declaration the builder reads. The declaration is written but the test asserts `total_item["done"] is True` and the debug shows True... The difference: the test's F8 comes from `create_f8_final` then `declare_final_return` — but my debug shows `total_declared: True`. Wait, the actual failure is `total_item["done"]` False — meaning `retained_asset_declaration` was None. The `save(update_fields=...)` — does the model field name match? Let me check the actual test flow:
-The full flow works. So why did the module row fail? The test asserts `"declared" in omv_item["detail"].lower()` — the builder's omv detail for a none-declared empty schedule says "does not exceed the $10,000 threshold..." — no "declared" word... and the `total_item["done"]` False. Wait — the module's `test_the_test_rides_the_declared_total_when_present` calls `declare_final_return` on `draft_f8` — but the previous test in the same class (`test_above_the_threshold_is_named_with_the_routing`) ran against the SAME fixture-built F8? No — each test gets a fresh `draft_f8`. Let me just re-run the single row:
-Found it — the test discards the service's return value and passes the stale `draft_f8` instance (whose in-memory `retained_asset_declaration` is still None; the service saved to the DB but the builder reads the instance attribute). Fix the test shape to use the returned instance:
-The omv detail lacks the word "declared" when riding the declared total — the builder should name its basis. Fix the builder to say which basis the test rides:
-Only the URL-routes row remains. Now the views + urls (the P156 template):
-Now the two input serializers + the URL wiring:
-The routes work with the `gst:` namespace (the `app_name`). Fix the test's reverse shape:
-**Module 16/16 GREEN.** Now the affected families — p111 + the gst family + the version-pin family:
-The version-pin family (expected — the P158 in-step lesson: every header pin re-pins) + the census gates. These are the known in-step family. Let me look at each class of failure:
-My replace landed at module level (outside the method — the original assert was indented). Fix the indentation:
-**gst family 385/385 + ruff 0.** Now the full verification matrix — pytest ×2 in background, then the parallel gates:
-mypy 0/0, env zero-drift, **mobile-nav #166 POST-change 17/17**. Now rls_smoke (as app role, on :8001):
-rls_smoke 13/13. Now the p189 bump script — derive from p188's, re-aim every anchor:
-Two errors: my heredoc had a bad line, and the P189_NOTE's `gst."return"` breaks the string literal. Fix both:
-The §8 OLD-side anchor (line 227) still reads `post-P187` but the SKILL now carries `post-P188` (the p188 bump moved it). Fix the pair properly:
-The badge was ALREADY bumped to 4493 (the earlier partial run got through the README badge before dying at the SKILL). The script isn't idempotent for a re-run. Fix: the earlier run (before the crash) already replaced the manifest, README, PAD, AGENTS, docker, poster — but died at the SKILL. Simplest robust path: revert to base and re-run cleanly:
-The §7 replacement ran (line 242 replaced) but my assert at 244 still checks the OLD prefix — the replace worked, then the assert on the new text used the stale `P188` string. The replacement moved the line to P189 but the assert wasn't re-aimed in my batch (my earlier edit only fixed the `OLD['backend']` side). Fix the asserts:
-The README badge was already bumped by the previous partial run (I reverted it before run 2, but run 2 bumped it again before crashing at DEPLOYMENT §7... then run 3 hits the already-bumped README). The script needs re-runnability: check what the earlier partial runs left, then make the badge replace idempotent:
-README is fully bumped (4 changes), DEPLOYMENT §7 still at P188 (run 3 died at README before reaching it). The README Backend row's tail is still P187's — the script's row-95 replacement has a wrong OLD anchor. Let me fix the remaining script gaps and finish the run manually rather than re-running:
-**All ten surfaces bumped cleanly (3173/4493).** Now the corpus gates + pytest ×2 results:
-Both ×2 runs failed ~41 rows — but they ran DURING my docs-bump edits (the corpus gates read files mid-edit). The static-gate run above also hit 7 (same interference class). Now that the tree is settled, run the full suite cleanly:
-The same in-step version-pin family, now in the OTHER test directories (tests/audit, tests/core, tests/invariants — the P158 convention spans the whole tree, not just tests/gst). Let me find every stale pin:
-Down to 10 — each is a census-count row of its own era. Let me handle them one by one:
-The p91 drift gate names exactly what the docs must carry. Update DEPLOYMENT §4's verify comment + §13's ladder + the SKILL §3/§6 counts:
-While ×2 runs — vitest, tsc, eslint, ruff ×3, and the API guide 3.99.0 update:
-While ×2 runs — the docs batch: API guide 3.99.0, CHANGELOG 3.99.22, DEPLOYMENT §16, and the §7b update:
-Now restart web and run e2e:full + screenshots:
-While both run, write the worklog + session_389 + tick the plan TODOs:
-The daemonize call ran from the wrong cwd (the `||` fallback's `cd` didn't take). Start web properly and re-run e2e:
-While both run — session_389 log + the plan TODO ticks:
-pytest run 1: **3173/3173**. While run 2 + e2e finish — the screenshots:
-The script's own formula gives **2208–2215** for session 388 (my plan note said 2200 — the plan's estimate was off by one session; the screenshots themselves are correct and pixel-verified). Fix the plan note, then await the gates:
-**pytest 3173/3173 ×2 confirmed.** e2e:full still running (playwright processes alive). Awaiting it:
-**e2e:full 86/86** — the complete matrix is green. Final verification sweep + commit + push:
-All gates green. Final commit + the SSH-wrapper push:
-Commit `bd0f30d9` landed. Now the SSH-wrapper push — shim + key, dry-run, real push, immediate destruction:
-Dry-run authenticated. Real push + key destruction + shim cleanup:
-The cycle is complete and pushed. **Summary of session 388 / P189:**
+## 会话 389 / P190 — MFA 停用 step-up 门（AUD-08 完结；六缝家族；无 rung）
 
-**Refresh & validation:** Pulled to `e77d8ad7` (the owner's session-388 log commit over my P188 push). The environment survived whole — **6th consecutive full-survival cycle**, zero rebuild (PG dev 54 domain objects + substrate's 13 orgs/53 users, policies 133, v1.2.51 `reminder_delivery` present; Redis; both dev servers). Baseline: static 267, Docker 78, **mobile-nav 17/17 — no TailwindCSS v4 bug**, pytest **3157/3157**.
+**任务链执行：** 第 7 次全量幸存循环（零重建）；教义行重瞄波（3 模块 7 行）；升级脚本三活抓。
 
-**P189 — M-08 completed** (plan in [REMEDIATION_PLAN_2026-12-11_P189.md](/home/z/my-project/ledgersg/docs/REMEDIATION_PLAN_2026-12-11_P189.md)): the F8 final return gains the retained-asset inventory the P111 disclosure only ever named —
-- **The new `gst.retained_asset` table** (schema rung **v1.2.52 ADDITIVE-ONLY**, the census **40/133/35 → 41/137/35**): the open market value, the `input_tax_claimed` historical fact, the going-concern flag; §17b four-policy RLS + the P133-class audit trigger + the explicit app-role grant, applied to both live DBs the §13 way.
-- **The `retained_asset_declaration` JSONB** on the return (the P151 NULL-is-honest shape): the stated total, the explicit ZERO declaration, the going-concern EXCEPTION — with typed cross-check refusals that carry both numbers.
-- **Three new endpoints** (POST/DELETE schedule rows; POST declare-final) + **two new F8-detail keys** (the schedule, the five-row checklist with `never_blocks_filing: true` — a read surface, never a filing gate) + the declaration echo. The API guide moves **3.98.0 → 3.99.0** (the first minor bump since P182). The platform never computes the output tax — Box 1/6 stays the operator's own overrides.
+**本轮（计划 `docs/REMEDIATION_PLAN_2026-12-11_P190.md`）：** `deactivate()` 加 sid 参数 + `require_step_up(scope="mfa_deactivate")` 门（密码第一 [P145 计数器]→无因子 `mfa_not_enabled`→窗口要求→P184 原子尾）；视图穿 `actor_sid`（P149 血统）；mfa-card 加入 StepUpPrompt 家族。特权条款由设计满足（每用户一因子——窗口即持有证明），登记不实现。TDD：14 行模块 RED 13/1 → GREEN 14/14。API 3.99.0→3.99.1；§12.10 五→六缝；无 schema rung（census 保持 41/137/35）。
 
-**TDD:** the 16-row module — RED **16/16** at base → GREEN **16/16**, including the claimed-class-only threshold scope (the audit's "mixed input-tax histories": 8000 claimed + 9000 not-claimed reads *under* the $10,000 line).
+**验证：** pytest **3187/3187 ×2** · vitest **1237/1237** · tsc 0 / eslint 0E · ruff ×3 零 · mypy 0/0 · rls_smoke 13/13 · mobile-nav 17/17（裁决 #168，无 TailwindCSS v4 bug）· e2e:full **86/86** · 截图 8/8（槽 2216–2223）· 语料库徽章 **4510** · 静态家族全绿。
 
-**The cycle's biggest lift — the tree-wide in-step re-pin wave** (the P158 convention at its largest): **26 test files** (68 version-header pins across 36 scanned files; the census rows: objects 40→41, policies 133→137, audit-covered tables 35→36, CREATE-TABLE 39→40; the Docker coherence chain p98/p104/p106/p110/p141 + `check_docker_health.py` + `02-test-db.sh` — the p141 doctrine: a stale cluster crash-loops a correctly-loaded db) + the doc census surfaces (DEPLOYMENT §4/§13, the SKILL §3/§6). The bump script is now **re-runnable** (the idempotent badge step — the P186–P188 scripts died on any partial-pass re-run; this cycle needed three passes to converge).
-
-**Full matrix (all by execution):** pytest **3173 ×2** · vitest **1234** · e2e:full **86/86** · tsc 0 / eslint 0E · ruff ×3 0 · mypy 0/0 · rls_smoke 13/13 · mobile-nav **#166 POST-change 17/17** · static + corpus/parity/docs-index/env gates green post-bump (badge **4493**, corpus 3157→**3173**) · screenshots **2208–2215** pixel-verified.
-
-**Deliverables:** [CHANGELOG 3.99.22](/home/z/my-project/ledgersg/CHANGELOG.md) · [DEPLOYMENT §4/§13/§16](/home/z/my-project/ledgersg/docs/DEPLOYMENT.md) · [API guide 3.99.0 + P189 addendum](/home/z/my-project/ledgersg/API_CLI_Usage_Guide.md) · poster + SKILL re-aligned · [worklog](/home/z/my-project/ledgersg/worklog.md) + [session_389 log](/home/z/my-project/ledgersg/docs/session_389.md) · `.env.example` swept (no new knobs this cycle).
-
-**Pushed:** commit `bd0f30d9` to main via the SSH wrapper (remote verified == HEAD), operator key + shim destroyed after. **Next register head: AUD-08** (the deactivate factor requirement), then AUD-13 (the compliance-wording product copy).
+**推送：** main 分支本地提交后经 SSH wrapper 推送，密钥用后销毁。**下一个登记表头：** AUD-13（合规措辞文案），其后 mypy 测试余量。

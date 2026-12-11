@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, ApiError, endpoints } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
 
 /**
  * P136/H-02 — the Settings "Two-factor" card: the opt-in TOTP console
@@ -57,6 +58,11 @@ export function MfaCard() {
   const [showDisable, setShowDisable] = useState(false);
   const [password, setPassword] = useState("");
   const [disabledMessage, setDisabledMessage] = useState<string | null>(null);
+
+  // P190 (AUD-08): the disarm seam is step-up-gated — the 403 branch
+  // renders the shared ceremony; onVerified re-fires the same mutation
+  const [deactivateStepUp, setDeactivateStepUp] = useState(false);
+  const [deactivateStepUpFactor, setDeactivateStepUpFactor] = useState<"totp" | "webauthn">("totp");
 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -144,9 +150,20 @@ export function MfaCard() {
       setShowDisable(false);
       setPassword("");
       setStatus({ enabled: false, pending: false });
+      setDeactivateStepUp(false);
     } catch (err) {
-      // the typed invalid_credentials refusal — the password re-auth
-      setError(refusalMessage(err, "The disable request failed."));
+      // P190 (AUD-08): the step-up refusal — the disable seam joins the
+      // gated family; the ceremony opens the window and the verified
+      // re-fire runs this same mutation unchanged
+      if (err instanceof ApiError && err.code === "mfa_step_up_required") {
+        setDeactivateStepUp(true);
+        setDeactivateStepUpFactor(
+          err.details?.factor === "webauthn" ? "webauthn" : "totp"
+        );
+      } else {
+        // the typed invalid_credentials refusal — the password re-auth
+        setError(refusalMessage(err, "The disable request failed."));
+      }
     } finally {
       setBusy(false);
     }
@@ -391,6 +408,18 @@ export function MfaCard() {
                     Cancel
                   </Button>
                 </div>
+                {deactivateStepUp && (
+                  // P190 (AUD-08): the disable seam's own ceremony — the
+                  // 403 refusal rendered as the shared prompt; the verified
+                  // re-fire re-posts the same {password} mutation (the
+                  // window is open)
+                  <StepUpPrompt
+                    scope="mfa_deactivate"
+                    factor={deactivateStepUpFactor}
+                    onVerified={() => void handleDeactivate()}
+                    onCancel={() => setDeactivateStepUp(false)}
+                  />
+                )}
               </div>
             ) : (
               <Button

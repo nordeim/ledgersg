@@ -21,6 +21,11 @@ const { __mocks } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/lib/webauthn", () => ({
+  getPasskeyAssertion: vi.fn(),
+  parseAssertionOptions: vi.fn(),
+}));
+
 vi.mock("@/lib/api-client", () => ({
   api: {
     get: (...args: unknown[]) => __mocks.get(...args),
@@ -39,7 +44,8 @@ vi.mock("@/lib/api-client", () => ({
     constructor(
       public status: number,
       message: string,
-      public code?: string
+      public code?: string,
+      public details?: Record<string, unknown>
     ) {
       super(message);
     }
@@ -57,6 +63,24 @@ beforeEach(() => {
   vi.clearAllMocks();
   __mocks.get.mockResolvedValue({ enabled: false, pending: false });
 });
+
+/** P190: the window-less rejection, built from the MOCKED module's
+ * ApiError (the card's catch reads `instanceof ApiError` — a plain
+ * Error subclass would fall to the generic branch). */
+async function stepUpRefusal(): Promise<never> {
+  const { ApiError } = await import("@/lib/api-client");
+  throw new (ApiError as unknown as new (
+    status: number,
+    message: string,
+    code?: string,
+    details?: Record<string, unknown>
+  ) => Error)(
+    403,
+    "A fresh verification is required to disable two-factor authentication.",
+    "mfa_step_up_required",
+    { scope: "mfa_deactivate", ttl_seconds: 300, factor: "totp" }
+  );
+}
 
 describe("the MFA card (P136/H-02)", () => {
   it("renders the disabled status with the begin affordance", async () => {
@@ -177,5 +201,69 @@ describe("the MFA card (P136/H-02)", () => {
     await userEvent.type(screen.getByLabelText(/password/i), "wrong");
     await userEvent.click(screen.getByRole("button", { name: /confirm disable/i }));
     expect(await screen.findByText(/invalid password/i)).toBeInTheDocument();
+  });
+
+  // P190 (audit 1's AUD-08): the disable seam joins the step-up-gated
+  // family — the window-less refusal renders the shared ceremony, and
+  // the verified re-fire re-posts the same mutation.
+  it("a window-less disable renders the step-up prompt (the 403 branch)", async () => {
+    __mocks.get.mockResolvedValue({ enabled: true, pending: false });
+    __mocks.deactivate.mockImplementation(stepUpRefusal);
+    render(<MfaCard />);
+    await screen.findByText(/two-factor authentication is on/i);
+    await userEvent.click(screen.getByRole("button", { name: /disable two-factor/i }));
+    await userEvent.type(await screen.findByLabelText(/password/i), "demo1234pass");
+    await userEvent.click(screen.getByRole("button", { name: /confirm disable/i }));
+    // the 403 branch: the ceremony renders (the shared prompt), not the
+    // generic error text
+    expect(
+      await screen.findByTestId("step-up-prompt")
+    ).toBeInTheDocument();
+  });
+
+  it("the verified ceremony re-fires the disable mutation unchanged", async () => {
+    __mocks.get.mockResolvedValue({ enabled: true, pending: false });
+    const calls: unknown[][] = [];
+    __mocks.deactivate.mockImplementationOnce((...args: unknown[]) => {
+      calls.push(args);
+      return stepUpRefusal();
+    }).mockImplementationOnce((...args: unknown[]) => {
+      calls.push(args);
+      return Promise.resolve({ message: "disabled" });
+    });
+    render(<MfaCard />);
+    await screen.findByText(/two-factor authentication is on/i);
+    await userEvent.click(screen.getByRole("button", { name: /disable two-factor/i }));
+    await userEvent.type(await screen.findByLabelText(/password/i), "demo1234pass");
+    await userEvent.click(screen.getByRole("button", { name: /confirm disable/i }));
+    await screen.findByTestId("step-up-prompt");
+    // the ceremony: type the code + verify (the window opens)
+    await userEvent.type(screen.getByTestId("step-up-code"), "123456");
+    await userEvent.click(screen.getByTestId("step-up-verify"));
+    // the re-fire: the same {password} mutation posts again
+    await waitFor(() => expect(calls.length).toBe(2));
+    expect(calls[1][1]).toMatchObject({ password: "demo1234pass" });
+    // the disabled MESSAGE (the status line may render its own copy)
+    expect(
+      await screen.findByText(/sign-in no longer asks for a code/i)
+    ).toBeInTheDocument();
+  });
+
+  it("the cancel path closes the ceremony without a re-fire", async () => {
+    __mocks.get.mockResolvedValue({ enabled: true, pending: false });
+    __mocks.deactivate.mockImplementation(stepUpRefusal);
+    render(<MfaCard />);
+    await screen.findByText(/two-factor authentication is on/i);
+    await userEvent.click(screen.getByRole("button", { name: /disable two-factor/i }));
+    await userEvent.type(await screen.findByLabelText(/password/i), "demo1234pass");
+    await userEvent.click(screen.getByRole("button", { name: /confirm disable/i }));
+    await screen.findByTestId("step-up-prompt");
+    await userEvent.click(screen.getByTestId("step-up-cancel"));
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId("step-up-prompt")
+      ).not.toBeInTheDocument()
+    );
+    expect(__mocks.deactivate).toHaveBeenCalledTimes(1);
   });
 });

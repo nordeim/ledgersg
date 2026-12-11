@@ -134,6 +134,12 @@ test.describe("The MFA/TOTP journey (P140 — the register's row 1)", () => {
     await page.getByRole("button", { name: /disable two-factor/i }).click();
     await page.locator("#mfa-password").fill(runPassword());
     await page.getByRole("button", { name: /confirm disable/i }).click();
+    // P190 (AUD-08): the disable seam is step-up-gated — the window-less
+    // call answers the typed 403 and the card renders the shared
+    // StepUpPrompt; the ceremony (a fresh code) opens the window and the
+    // card re-fires the same {password} mutation itself
+    await page.locator("[data-testid='step-up-code']").fill(nextStepCode(secret));
+    await page.getByTestId("step-up-verify").click();
     // the off state re-renders — asserted on its own affordance (the
     // off-state paragraph AND the disabledMessage both render, so the
     // text locator would double-match under strict mode)

@@ -76,6 +76,7 @@ pytestmark = pytest.mark.django_db
 LOGIN = "/api/v1/auth/login/"
 MFA = "/api/v1/auth/mfa/"
 MFA_CONFIRM = "/api/v1/auth/mfa/confirm/"
+MFA_STEP_UP = "/api/v1/auth/mfa/step-up/"
 MFA_DEACTIVATE = "/api/v1/auth/mfa/deactivate/"
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -131,6 +132,16 @@ def _enabled_device(user: AppUser) -> tuple[str, list[str]]:
     code = _totp_for(secret).now()
     recovery_codes = mfa_service.confirm_enrollment(user, code, "testpassword123")["recovery_codes"]
     return secret, recovery_codes
+
+
+
+def _open_window(user: AppUser, secret: str, sid: str = "sid-p136") -> None:
+    """P190 in-step: the deactivate seam is now step-up-gated (audit
+    1's AUD-08) — the disarm rows open the 5-minute window first (the
+    next-step code; the enrollment consumed the current step)."""
+    from apps.core.services import mfa_service
+
+    mfa_service.step_up(user, _next_step_code(secret), sid=sid)
 
 
 def _fresh_key() -> str:
@@ -533,8 +544,9 @@ class TestDeactivation:
         from apps.core.models import TotpDevice, TotpRecoveryCode
         from apps.core.services import mfa_service
 
-        _, codes = _enabled_device(test_user)
-        mfa_service.deactivate(test_user, _OLD_PW)
+        secret, codes = _enabled_device(test_user)
+        _open_window(test_user, secret)
+        mfa_service.deactivate(test_user, _OLD_PW, sid="sid-p136")
         device = TotpDevice.objects.get(user=test_user)
         assert device.revoked_at is not None, "the device is revoked (residue)"
         assert (
@@ -549,8 +561,9 @@ class TestDeactivation:
     ):
         from apps.core.services import mfa_service
 
-        _enabled_device(test_user)
-        mfa_service.deactivate(test_user, _OLD_PW)
+        secret, _ = _enabled_device(test_user)
+        _open_window(test_user, secret)
+        mfa_service.deactivate(test_user, _OLD_PW, sid="sid-p136")
         response = api_client.post(
             LOGIN, {"email": test_user.email, "password": _OLD_PW}, format="json"
         )
@@ -576,8 +589,9 @@ class TestTheAuditTrail:
         from apps.core.models import AuditEventLog
         from apps.core.services import mfa_service
 
-        _enabled_device(test_user)
-        mfa_service.deactivate(test_user, _OLD_PW)
+        secret, _ = _enabled_device(test_user)
+        _open_window(test_user, secret)
+        mfa_service.deactivate(test_user, _OLD_PW, sid="sid-p136")
         rows = AuditEventLog.objects.filter(
             user_id=test_user.id, action="MFA_DISABLED"
         )
@@ -841,6 +855,16 @@ class TestTheViews:
         )
         assert wrong.status_code == status.HTTP_400_BAD_REQUEST
         assert wrong.data["error"]["code"] == "invalid_credentials"
+        # P190 in-step: the seam is now step-up-gated — a window-less
+        # right-password call answers the typed 403 (the refusal the
+        # StepUpPrompt renders), then the ceremony opens the window
+        windowless = auth_client.post(
+            MFA_DEACTIVATE, {"password": _OLD_PW}, format="json"
+        )
+        assert windowless.status_code == status.HTTP_403_FORBIDDEN
+        assert windowless.data["error"]["code"] == "mfa_step_up_required"
+        step_code = _next_step_code(enroll.data["secret"])
+        auth_client.post(MFA_STEP_UP, {"totp_code": step_code}, format="json")
         right = auth_client.post(
             MFA_DEACTIVATE, {"password": _OLD_PW}, format="json"
         )
