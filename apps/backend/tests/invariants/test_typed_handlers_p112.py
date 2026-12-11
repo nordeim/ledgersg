@@ -236,9 +236,18 @@ class TestTreeGateP112:
         split: the stamps land first, each notification failure logs a
         warning and never propagates — the P137 availability doctrine,
         pinned by test_breach_alert_ordering_p179) — examined,
-        deliberate, freeze bumped honestly."""
+        deliberate, freeze bumped honestly.
+
+        P186 in-step: 52 -> 53 — the filing-reminder outbox's ONE new
+        catch (filing_reminder_service's per-recipient delivery loop)
+        rides the DOCUMENTED class (the per-org isolation the audit's
+        own org-A/org-B scenario demands: a failed send counts in
+        `failed`, logs with the exc info, and RE-RAISES for Celery's
+        retry semantics — the claim stays unstamped, the lease recovers
+        it; NOT a swallow: the P186 module's partial-failure rows pin
+        the isolation) — examined, deliberate, freeze bumped honestly."""
         annotated = _annotated_broad_excepts()
-        assert len(annotated) <= 52, (
-            "the annotated broad-except set grew beyond the post-P137 freeze "
+        assert len(annotated) <= 53, (
+            "the annotated broad-except set grew beyond the post-P186 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

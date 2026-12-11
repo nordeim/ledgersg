@@ -147,7 +147,7 @@ class GSTReturn(TenantModel):
     legacy_fallback_rows = models.IntegerField(
         default=0, db_column="legacy_fallback_rows"
     )
-    # P183 (v1.2.50, audit 2's H-03 / audit 1's AUD-06 — ADR-P183):
+    # P183 (v1.2.51, audit 2's H-03 / audit 1's AUD-06 — ADR-P183):
     # Box 13's basis moved to the P&L (the GL journal read on
     # REVENUE-typed accounts). The pre-P183 document-sum survives as
     # the disclosed reconciliation basis + the variance (the P120

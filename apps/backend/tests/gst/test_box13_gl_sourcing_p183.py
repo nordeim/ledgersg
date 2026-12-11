@@ -34,7 +34,7 @@ The design (ADR-P183, ``docs/ADR-P183-box13-pl-sourcing.md``):
 - the supply-side boxes (1-8, 14) are UNCHANGED — one return, two
   statutes.
 
-The schema rung v1.2.50 (ADDITIVE-ONLY): ``gst."return"`` gains
+The schema rung v1.2.51 (ADDITIVE-ONLY): ``gst."return"`` gains
 ``box13_document_basis`` + ``box13_gl_variance``; the census holds at
 129/39/34 (no new tables, no new policies).
 """
@@ -378,7 +378,7 @@ class TestTheReconciliationDisclosure:
 
 class TestTheTwinAndTheDdl:
     """The SQL twin agrees; the rung columns exist at the pinned
-    v1.2.50."""
+    v1.2.51."""
 
     def test_the_sql_twin_agrees_with_the_service(
         self, test_organisation, test_accounts, test_tax_codes, test_fiscal_period, test_user
@@ -413,7 +413,7 @@ class TestTheTwinAndTheDdl:
         assert row.box13_gl_variance == Decimal("250.0000")
 
     def test_the_ddl_gate_v1_2_49(self):
-        """The rung columns exist on gst."return" at the pinned v1.2.50
+        """The rung columns exist on gst."return" at the pinned v1.2.51
         (the repin family's own information_schema convention)."""
         with connection.cursor() as cursor:
             cursor.execute(
@@ -431,4 +431,4 @@ class TestTheTwinAndTheDdl:
                 if "Version:" in line:
                     header = line.strip()
                     break
-        assert "1.2.50" in header
+        assert "1.2.51" in header

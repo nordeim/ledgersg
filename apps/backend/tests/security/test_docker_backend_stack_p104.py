@@ -131,10 +131,12 @@ class TestDockerBackendStackP104:
         # P136 in-step: 35 -> 37 (the MFA rung's two tables, v1.2.31)
         # P141 in-step: 37 -> 39 (the webauthn rung's two tables,
         # v1.2.33 — the container cluster's stale pair repaired)
-        assert m and m.group(1) == "39", (
-            "the webauthn rung (v1.2.33) + the P141 repair move the expected count to 39"
+        # P186 in-step: 39 -> 40 (the outbox rung's gst.reminder_delivery,
+        # v1.2.51 — the FIRST new table since P139)
+        assert m and m.group(1) == "40", (
+            "the outbox rung (v1.2.51) moves the expected count to 40"
         )
-        assert 'b"39\\n"' in text, "the self-test's fake db must answer 39 in step"
+        assert 'b"40\\n"' in text, "the self-test's fake db must answer 40 in step"
         assert "pdpa_breach_log" in text, "the count's own comment names the P104 table"
 
     def test_the_initdb_chain_still_provisions_both_databases(self):

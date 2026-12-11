@@ -190,7 +190,9 @@ class TestTheMilestoneSelection:
         result = send_filing_due_reminders()
 
         assert len(mail.outbox) == 0, "no milestone day, no email"
-        assert result == {"orgs": 0, "reminded": 0}
+        # P186 in-step: the sweep's return dict gains the outbox's own
+        # counters (deduped / failed) — the beat log's additive keys
+        assert result == {"orgs": 0, "reminded": 0, "deduped": 0, "failed": 0}
 
     def test_filed_and_amended_returns_are_excluded(self) -> None:
         from django.core import mail

@@ -8,7 +8,7 @@ stays on the pooled connection (CONN_MAX_AGE 600/60), while every other
 ``set_config`` in the codebase uses ``TRUE`` (the house pattern the
 helper's own docstring cites). A later request (or a Celery task) on
 the same connection can read the PREVIOUS user's id through the
-v1.2.50 owner-conjunct RLS policies — the fail-closed doctrine's own
+v1.2.51 owner-conjunct RLS policies — the fail-closed doctrine's own
 exception class.
 
 The fix: both branches move to ``TRUE`` (the transaction-scoped set —

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.50                                                      ║
+-- ║   Version:    1.2.51                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1764,7 +1764,8 @@ CREATE TABLE audit.event_log (
             -- registration + removal rows on the auth shape (the P101
             -- precedent, additive).
             'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
-        'DNC_CHECK_RECORDED'
+        'DNC_CHECK_RECORDED',
+        'REMINDER_SENT'
         )),
     entity_schema       VARCHAR(30) NOT NULL,              -- 'invoicing', 'journal', 'gst', etc.
     entity_table        VARCHAR(50) NOT NULL,              -- 'document', 'entry', 'return', etc.
@@ -5556,7 +5557,13 @@ BEGIN
             -- dedicated PERIOD_LOCK_OVERRIDE row's entity is the
             -- written line/entry, the org always derives from the
             -- real entry row the caller did not fabricate).
-            ('journal', 'entry')
+            ('journal', 'entry'),
+            -- P186/M-05 (v1.2.51): the filing-reminder delivery
+            -- evidence — the outbox row carries org_id on its own
+            -- row (the claim/stamp lifecycle's own subject; the
+            -- REMINDER_SENT emission's org source, the same
+            -- live-row doctrine).
+            ('gst', 'reminder_delivery')
         ) THEN
             RAISE EXCEPTION 'audit append: %.% is not an emission-whitelisted table',
                 v_src_schema, v_src_table
@@ -6154,7 +6161,8 @@ ALTER TABLE audit.event_log
         'MFA_ENABLED', 'MFA_DISABLED',
         'MFA_STEP_UP', 'BREACH_ALERT',
         'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
-        'DNC_CHECK_RECORDED'
+        'DNC_CHECK_RECORDED',
+        'REMINDER_SENT'
     ));
 
 -- ============================================================================
@@ -6739,7 +6747,8 @@ ALTER TABLE audit.event_log
         'MFA_ENABLED', 'MFA_DISABLED',
         'MFA_STEP_UP', 'BREACH_ALERT',
         'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
-        'DNC_CHECK_RECORDED'
+        'DNC_CHECK_RECORDED',
+        'REMINDER_SENT'
     ));
 -- ============================================================================
 -- §P139  THE WEBAUTHN/PASSKEY SURFACE (v1.2.33 — audit 2's H-02's third
@@ -7007,7 +7016,8 @@ ALTER TABLE audit.event_log
         'MFA_ENABLED', 'MFA_DISABLED',
         'MFA_STEP_UP', 'BREACH_ALERT',
         'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
-        'DNC_CHECK_RECORDED'
+        'DNC_CHECK_RECORDED',
+        'REMINDER_SENT'
     ));
 -- ============================================================================
 -- §P141  THE BREACH-ALERT FORCED-RESET ESCALATION (v1.2.34 — the P140
@@ -7250,7 +7260,8 @@ ALTER TABLE audit.event_log
         'MFA_ENABLED', 'MFA_DISABLED',
         'MFA_STEP_UP', 'BREACH_ALERT',
         'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
-        'DNC_CHECK_RECORDED'
+        'DNC_CHECK_RECORDED',
+        'REMINDER_SENT'
     ));
 
 -- v1.2.43 — the P158 attributable-RC catalogue rung (DATA-ONLY:
@@ -7557,9 +7568,114 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_webauthn_challenge_live_kind
     WHERE consumed_at IS NULL;
 
 
+-- P186. The filing-reminder delivery outbox (v1.2.51, ADDITIVE-ONLY —
+-- audit 2's M-05; the FIRST new table since P139: the census moves
+-- 39/129/34 -> 40/133/35 — one table, its four policies, its
+-- P133-class trigger). gst.reminder_delivery is the durable delivery
+-- evidence the stateless dedup never had: UNIQUE(return_id,
+-- milestone_day, recipient_email) — the audit's own dedup triple;
+-- claim-first (INSERT ... ON CONFLICT DO NOTHING), send, then stamp
+-- sent_at; a 15-minute claim lease (claim_expires_at) recovers a
+-- crashed worker's half-sent ceremony (an expired unstamped claim is
+-- re-claimable; a stamped row is NEVER re-claimable — the evidence
+-- is final). The milestone key is the SET MEMBER (14 / 3 / -1), not
+-- the calendar date: a re-run on ANY day dedupes the same milestone.
+-- The §17b four-policy RLS block (the P104/P136/P139 hand-created
+-- convention — the §12 generator set stays at its historical 19).
+-- Idempotence: every statement below is CREATE IF NOT EXISTS /
+-- DROP+CREATE — safe to re-run on any post-§17 host.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS gst.reminder_delivery (
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    return_id        UUID NOT NULL REFERENCES gst."return"(id) ON DELETE CASCADE,
+    org_id           UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
+    milestone_day    SMALLINT NOT NULL
+        CHECK (milestone_day IN (14, 3, -1)),   -- the REMINDER_MILESTONE_DAYS set
+    recipient_email  VARCHAR(254) NOT NULL,      -- the audit's own dedup triple member
+    claimed_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    claim_expires_at TIMESTAMPTZ NOT NULL,        -- the 15-minute crashed-worker lease
+    sent_at          TIMESTAMPTZ,                 -- NULL until delivered (the evidence stamp)
+
+    UNIQUE (return_id, milestone_day, recipient_email),
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TRIGGER trg_reminder_delivery_updated_at
+    BEFORE UPDATE ON gst.reminder_delivery
+    FOR EACH ROW EXECUTE FUNCTION core.set_updated_at();
+
+COMMENT ON TABLE gst.reminder_delivery
+    IS 'Filing-reminder delivery outbox (P186, audit 2 finding M-05): the durable delivery evidence for the daily filing-due reminder sweep — UNIQUE(return_id, milestone_day, recipient_email) makes every retry idempotent (a re-run dedupes what was already delivered; a partial failure retries the failed org without re-sending the succeeded one). The claim lease recovers crashed workers; a stamped row is never re-claimed.';
+
+-- §17b-pattern RLS (the P104/P136/P139 hand-created convention): enable +
+-- force (idempotent), then the four org-scoped policies.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'gst' AND c.relname = 'reminder_delivery'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE gst.reminder_delivery ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE gst.reminder_delivery FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§P186: RLS enabled on gst.reminder_delivery';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_reminder_delivery ON gst.reminder_delivery;
+DROP POLICY IF EXISTS rls_insert_reminder_delivery ON gst.reminder_delivery;
+DROP POLICY IF EXISTS rls_update_reminder_delivery ON gst.reminder_delivery;
+DROP POLICY IF EXISTS rls_delete_reminder_delivery ON gst.reminder_delivery;
+
+CREATE POLICY rls_select_reminder_delivery ON gst.reminder_delivery
+    FOR SELECT USING (org_id = core.current_org_id());
+CREATE POLICY rls_insert_reminder_delivery ON gst.reminder_delivery
+    FOR INSERT WITH CHECK (org_id = core.current_org_id());
+CREATE POLICY rls_update_reminder_delivery ON gst.reminder_delivery
+    FOR UPDATE USING (org_id = core.current_org_id());
+CREATE POLICY rls_delete_reminder_delivery ON gst.reminder_delivery
+    FOR DELETE USING (org_id = core.current_org_id());
+
+-- The P133-class audit trigger (the delivery-evidence artifact class):
+-- the shared writer lands the claim/stamp lifecycle on the immutable
+-- trail; the recipient email rides the payload (a filing-capable
+-- member's work address — the reminder's own subject).
+DROP TRIGGER IF EXISTS trg_audit_reminder_delivery ON gst.reminder_delivery;
+CREATE TRIGGER trg_audit_reminder_delivery
+    AFTER INSERT OR UPDATE OR DELETE ON gst.reminder_delivery
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- The P138 self-contained-rung convention: the explicit app-role grant
+-- (the §15 master block covers fresh loads; this line covers the
+-- §13-ladder re-run on an existing host).
+GRANT SELECT, INSERT, UPDATE, DELETE ON gst.reminder_delivery TO ledgersg_app;
+
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.51 (2026-12-11) — the P186 filing-reminder outbox rung
+-- (ADDITIVE-ONLY, the FIRST new table since P139: the census moves
+-- 39/129/34 -> 40/133/35 — one table, its four policies, its
+-- P133-class trigger): audit 2's M-05 — gst.reminder_delivery is the
+-- durable delivery evidence the stateless dedup never had:
+-- UNIQUE(return_id, milestone_day, recipient_email) makes every
+-- sweep retry idempotent (a same-day rerun or a post-failure retry
+-- dedupes what was already delivered); the claim-first order
+-- (INSERT ... ON CONFLICT DO NOTHING -> send -> stamp sent_at) with
+-- the 15-minute lease recovers crashed workers; the milestone key is
+-- the SET MEMBER (14 / 3 / -1), never the calendar date. The REMINDER_SENT
+-- vocabulary word joins every action-CHECK site (the P152 DNC
+-- precedent); the append_event entity whitelist gains the
+-- org-bearing ('gst', 'reminder_delivery') pair (the P96/P104
+-- live-row doctrine). The live application: the idempotent block
+-- above (both databases). The gates:
+-- tests/gst/test_reminder_outbox_p186.py.
 
 -- v1.2.50 (2026-12-11) — the P185 ceremony-serialization rung
 -- (INDEX-ONLY, the census UNCHANGED at 39/129/34): audit 2's

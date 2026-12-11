@@ -802,7 +802,7 @@ class GSTTurnoverStatusView(APIView):
         # the envelope spread (never a mutation of the service's typed
         # dict — the view-layer key joins a NEW dict, the value union
         # stays the view's own concern). The latest-snapshot row
-        # carries the v1.2.50 statutory columns in-step.
+        # carries the v1.2.51 statutory columns in-step.
         return Response(
             {
                 **status_body,

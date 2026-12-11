@@ -217,12 +217,12 @@ class TestSchemaFreshBootOrderingP110:
                 "SELECT count(*) FROM information_schema.tables WHERE "
                 "table_schema IN ('core','coa','gst','journal','invoicing','banking','audit')",
             )
-            assert objs.stdout.strip() == "39", (
-                f"expected 39 domain objects (the P139 webauthn rung), got {objs.stdout.strip()!r}"
+            assert objs.stdout.strip() == "40", (
+                f"expected 40 domain objects (the P186 outbox rung), got {objs.stdout.strip()!r}"
             )
             pols = run_psql("-d", scratch, "-tAc", "SELECT count(*) FROM pg_policies")
-            assert pols.stdout.strip() == "129", (
-                f"expected 129 policies (the P139 webauthn rung), got {pols.stdout.strip()!r}"
+            assert pols.stdout.strip() == "133", (
+                f"expected 133 policies (the P186 outbox rung), got {pols.stdout.strip()!r}"
             )
         finally:
             run_psql("-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {scratch}")
@@ -254,9 +254,9 @@ class TestSchemaFreshBootOrderingP110:
         # CONSTRAINT-ONLY rung — the kind CHECK admits 'passwordless';
         # the census UNCHANGED at 39/129).
         # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
-        # P158 in-step: v1.2.42 -> v1.2.50 (the attributable-RC catalogue rung, L-07).
-        assert "Version:    1.2.50" in text, "the header must carry v1.2.35"
-        assert "v1.2.50 (2026-12-11)" in text, (
+        # P158 in-step: v1.2.42 -> v1.2.51 (the attributable-RC catalogue rung, L-07).
+        assert "Version:    1.2.51" in text, "the header must carry v1.2.35"
+        assert "v1.2.51 (2026-12-11)" in text, (
             "the changelog must carry the P142 row"
         )
         assert "v1.2.34 (2026-12-09)" in text, (

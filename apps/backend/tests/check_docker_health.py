@@ -64,7 +64,9 @@ DOMAIN_OBJECTS_SQL = (
 )
 # P141 in-step: 37 -> 39 (the P139 webauthn rung's two tables, v1.2.33 —
 # the P141 repair moves the container cluster to the live census)
-EXPECTED_DOMAIN_OBJECTS = 39
+# P186 in-step: 39 -> 40 (the outbox rung's gst.reminder_delivery,
+# v1.2.51 — the FIRST new table since P139)
+EXPECTED_DOMAIN_OBJECTS = 40
 # P106: the drift pair's other half — the policy count rides the same
 # probe (the §17/§17b RLS set; unchanged at v1.2.14 — the P106 batch
 # adds no tables and no policies).
@@ -72,7 +74,9 @@ POLICIES_SQL = "SELECT count(*) FROM pg_policies"
 # P141 in-step: 123 -> 129 (the P139 webauthn rung's six policies —
 # 3 per table; the P141 repair moves the container cluster to the live
 # census the p110 gate's own load proves on every suite run)
-EXPECTED_POLICIES = 129
+# P186 in-step: 129 -> 133 (the outbox rung's four policies — the
+# §17b hand-created set)
+EXPECTED_POLICIES = 133
 # P110: the database pair is env-driven — POSTGRES_TEST_DB parity with
 # docker-initdb/02-test-db.sh (the same variable, the same default). A
 # deployment that renamed its test database made the hardcoded pair
@@ -396,7 +400,7 @@ class FakeContainer:
         # fakes.
         joined = " ".join(str(part) for part in cmd)
         if "pg_policies" in joined:
-            return 0, ((self._policies if self._policies is not None else "129") + "\n").encode()
+            return 0, ((self._policies if self._policies is not None else "133") + "\n").encode()
         if "pg_roles" in joined:
             answer = self._app_role_superuser if self._app_role_superuser is not None else "f"
             return 0, (answer + "\n").encode()
@@ -404,7 +408,7 @@ class FakeContainer:
             answer = self._beat_rows if self._beat_rows is not None else "9"
             return 0, (answer + "\n").encode()
         if self._domain_objects is None:
-            return 0, b"39\n"
+            return 0, b"40\n"
         return 0, (self._domain_objects + "\n").encode()
 
 

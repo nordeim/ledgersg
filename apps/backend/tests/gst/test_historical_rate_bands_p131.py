@@ -285,8 +285,8 @@ class TestTheSchemaShipsTheBandsP131:
         # redaction).
         header = re.search(r"Version:\s+([\d.]+)", SCHEMA.read_text(encoding="utf-8"))
         # P136 in-step: v1.2.30 -> v1.2.31 (the MFA/TOTP core rung).
-        # P158 in-step: v1.2.42 -> v1.2.50 (the attributable-RC catalogue rung, L-07).
-        assert header and header.group(1) == "1.2.50", (
+        # P158 in-step: v1.2.42 -> v1.2.51 (the attributable-RC catalogue rung, L-07).
+        assert header and header.group(1) == "1.2.51", (
             "the header must carry the changelog's latest version (v1.2.30 — "
             "the P133 audit-coverage transient security-artifact rung)"
         )
@@ -341,11 +341,13 @@ class TestTheSchemaShipsTheBandsP131:
             re.findall(rf"^CREATE TABLE (?:IF NOT EXISTS )?({schema_alt})\.", sql, re.M)
         )
         views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", sql))
-        assert tables + views == 39, f"39 domain objects — got {tables + views}"
+# P186 in-step: 39/129/34 -> 40/133/35 (the P186 outbox
+# rung — gst.reminder_delivery + its 4 policies + trigger).
+        assert tables + views == 40, f"39 domain objects — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
                 "IN ('core','coa','gst','journal','invoicing','banking','audit')"
             )
             policies = cursor.fetchone()[0]
-        assert policies == 129, f"129 policies — got {policies}"
+        assert policies == 133, f"133 policies — got {policies}"

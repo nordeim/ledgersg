@@ -84,8 +84,8 @@ class TestSchemaP111:
         # rung — audit 1's F-05 executable half).
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
-        # P158 in-step: v1.2.42 -> v1.2.50 (the attributable-RC catalogue rung, L-07).
-        assert header and header.group(1) == "1.2.50", (
+        # P158 in-step: v1.2.42 -> v1.2.51 (the attributable-RC catalogue rung, L-07).
+        assert header and header.group(1) == "1.2.51", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.19 (2026-12-07)" in SCHEMA_SQL, "the P111 changelog row"
@@ -123,8 +123,10 @@ class TestSchemaP111:
         )
         # P136 in-step: 34 -> 36 (the MFA rung's two tables, v1.2.31).
         # P139 in-step: 36 -> 38 (the webauthn rung's two tables, v1.2.33)
-        assert len(domain_tables) == 38, (
-            f"expected 38 domain-schema CREATE TABLE statements, got {len(domain_tables)}"
+        # P186 in-step: 38 -> 39 (the outbox rung's one table,
+        # gst.reminder_delivery, v1.2.51 — the FIRST new table since P139)
+        assert len(domain_tables) == 39, (
+            f"expected 39 domain-schema CREATE TABLE statements, got {len(domain_tables)}"
         )
 
     def test_the_live_columns_land(

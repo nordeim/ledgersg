@@ -206,7 +206,7 @@ def login_user(
     from apps.core.services import mfa_service
 
     # P160 (L-03's SELECT residual): the pre-auth second-factor reads run
-    # under the user GUC (the v1.2.50 owner-conjunct policies) — the user
+    # under the user GUC (the v1.2.51 owner-conjunct policies) — the user
     # is identified (the password verdict above), the read's own
     # transaction carries the context.
     mfa_service.set_login_user_context(user)

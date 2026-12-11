@@ -28,6 +28,7 @@ from .organisation_setting import OrganisationSetting
 from .payment import Payment
 from .payment_allocation import PaymentAllocation
 from .pdpa_breach_log import PdpaBreachLog
+from .reminder_delivery import ReminderDelivery
 from .role import Role
 from .tax_code import TaxCode
 from .threshold_snapshot import ThresholdSnapshot
@@ -53,6 +54,7 @@ __all__ = [
     "FiscalPeriod",
     "TaxCode",
     "GSTReturn",
+    "ReminderDelivery",
     "ThresholdSnapshot",
     "Account",
     "AccountType",

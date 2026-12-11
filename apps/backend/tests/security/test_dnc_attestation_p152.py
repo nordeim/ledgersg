@@ -206,8 +206,8 @@ class TestTheRungSourceGatesP152:
     def test_the_schema_rung_carries_the_column(self):
         sql = Path("database_schema.sql").read_text(encoding="utf-8")
         assert "dnc_attestation" in sql, "the v1.2.41 column"
-        # P158 in-step: v1.2.42 -> v1.2.50 (the attributable-RC catalogue rung, L-07).
-        assert "Version:    1.2.50" in sql, "the header bump"
+        # P158 in-step: v1.2.42 -> v1.2.51 (the attributable-RC catalogue rung, L-07).
+        assert "Version:    1.2.51" in sql, "the header bump"
 
     def test_the_model_carries_the_field(self):
         model = Path("apps/core/models/contact.py").read_text(encoding="utf-8")

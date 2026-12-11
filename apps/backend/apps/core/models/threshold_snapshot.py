@@ -5,7 +5,7 @@ Maps to gst.threshold_snapshot — the GST-registration turnover
 monitor's monthly evidence row (P155 / audit 2's M-07; the P182
 statutory basis — ADR-P182, audit 2's H-02).
 
-The P182 statutory basis (v1.2.50 rung, ADDITIVE-ONLY): the row now
+The P182 statutory basis (v1.2.51 rung, ADDITIVE-ONLY): the row now
 records the STATUTORY evidence alongside the informational run-rate —
 
 - ``statutory_cy_revenue`` — the completed CALENDAR YEAR's taxable

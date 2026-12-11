@@ -34,7 +34,7 @@ precedent): three SECURITY DEFINER discovery functions
 (``core.list_organisation_ids`` · ``gst.list_inflight_transmission_
 pairs`` · ``core.list_overdue_breach_org_ids``) — the discovery is
 the only RLS-blind step; every task body keeps its per-org
-``tenant_context`` loop. Schema rung v1.2.50, FUNCTION-ONLY, the
+``tenant_context`` loop. Schema rung v1.2.51, FUNCTION-ONLY, the
 census UNCHANGED at 39/129/34.
 """
 
@@ -103,8 +103,8 @@ class TestTheSchemaRungP174:
 
     def test_the_version_family_moves_in_step(self) -> None:
         sql = SCHEMA.read_text(encoding="utf-8")
-        assert "Version:    1.2.50" in sql, "the header bump"
-        assert "v1.2.50 (2026-12-11)" in sql, "the changelog's newest row"
+        assert "Version:    1.2.51" in sql, "the header bump"
+        assert "v1.2.51 (2026-12-11)" in sql, "the changelog's newest row"
 
 
 # ---------------------------------------------------------------------------

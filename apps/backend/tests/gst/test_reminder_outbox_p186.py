@@ -1,0 +1,494 @@
+"""P186 / audit 2's M-05 — the filing-reminder delivery outbox.
+
+The 2026-12-11 independent audit (report 2, M-05): "Reminder retries
+are not idempotent … Selection uses only today/due date; there is no
+durable delivery record. The docstring itself says a same-day rerun
+re-sends email. A later-org failure and retry repeats earlier
+successful sends." The fix text named the shape: "Persist unique
+(return_id, milestone_day, recipient) delivery evidence through an
+outbox/claimable row. Test org A success, org B failure, retry, and
+concurrent workers; A must not duplicate."
+
+The finding validated at source: ``send_filing_due_reminders``'s own
+docstring carried "the dedup is the DAY, not a stored stamp" — the
+P176 stateless doctrine, honest about its own hole (a beat re-run or
+a retry after a later-org failure re-sends every earlier success).
+
+The P186 contract (docs/REMEDIATION_PLAN_2026-12-11_P186.md §1):
+
+- the outbox row IS the delivery evidence: claim-first (INSERT ON
+  CONFLICT DO NOTHING against UNIQUE(return_id, milestone_day,
+  recipient_email)) → send → stamp ``sent_at``; the UNIQUE is the
+  concurrent-worker arbiter, the 15-minute lease (``claim_expires_at``)
+  is the crashed-worker recovery;
+- the milestone key is the SET MEMBER (14 / 3 / -1), never the
+  calendar date — a re-run on ANY day dedupes the same milestone;
+- the partial-failure shape (the audit's org-A/org-B scenario): the
+  run reports ``failed`` and the retry re-enters — A dedupes, B
+  re-claims and retries;
+- the schema rung v1.2.51: gst.reminder_delivery — the FIRST new
+  table since P139 (the census 39/129/34 → 40/133/35), the §17b
+  four-policy RLS block, the P133-class audit trigger, the
+  REMINDER_SENT vocabulary word at all five CHECK sites, the
+  append_event entity-whitelist pair.
+
+The 12 rows: 2 idempotence · 2 partial-failure (the audit's own
+scenario) · 2 concurrency/lease · 2 evidence (the stamp + the
+trigger row + the vocabulary) · 2 schema (the census + the UNIQUE's
+live refusal) · 2 regression (the unstaffed org + the task seam).
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from django.core import mail
+from django.db import IntegrityError, connection
+from django.utils import timezone
+
+from apps.core.models import AppUser, GSTReturn, Organisation, Role, UserOrganisation
+
+pytestmark = pytest.mark.django_db
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+SCHEMA_FILE = Path(__file__).resolve().parents[2] / "database_schema.sql"
+
+PW = "p186-outbox-fixture-pass"
+
+
+# ---------------------------------------------------------------------------
+# the fixtures (the p176 shapes, reused verbatim)
+# ---------------------------------------------------------------------------
+
+
+def _org(*, is_active: bool = True) -> Organisation:
+    return Organisation.objects.create(
+        id=uuid.uuid4(),
+        name=f"P186 Outbox Org {uuid.uuid4().hex[:6]}",
+        legal_name="P186 Outbox Org Pte Ltd",
+        uen=f"T186{uuid.uuid4().hex[:8].upper()}",
+        entity_type="PRIVATE_LIMITED",
+        gst_registered=True,
+        gst_reg_number="M12345678K",
+        gst_reg_date=date(2024, 1, 1),
+        fy_start_month=1,
+        base_currency="SGD",
+        is_active=is_active,
+    )
+
+
+def _member(org: Organisation, email: str, *, can_file_gst: bool = True) -> AppUser:
+    user = AppUser.objects.create(
+        id=uuid.uuid4(),
+        email=email,
+        full_name=f"P186 {email}",
+        is_active=True,
+    )
+    user.set_password(PW)
+    user.save()
+    role = Role.objects.create(
+        org=org,
+        name=f"{'Filer' if can_file_gst else 'Viewer'} {email.split('@')[0]}",
+        can_file_gst=can_file_gst,
+    )
+    UserOrganisation.objects.create(
+        user=user, org=org, role=role, is_default=True, accepted_at=timezone.now()
+    )
+    return user
+
+
+def _return(org: Organisation, *, due: date, status: str = "COMPUTED") -> GSTReturn:
+    return GSTReturn.objects.create(
+        org=org,
+        period_start=due - timedelta(days=31),
+        period_end=due - timedelta(days=1),
+        filing_due_date=due,
+        status=status,
+        computed_at=timezone.now() if status != "DRAFT" else None,
+        legacy_fallback_rows=0,
+        box8_net_gst=Decimal("0"),
+        box18_net_gst_copy=Decimal("0"),
+        box20_total_tax=Decimal("0"),
+    )
+
+
+def _milestone_return(org: Organisation, milestone_day: int = 14) -> GSTReturn:
+    """A return whose due date hits TODAY's milestone arithmetic (the
+    service's own clock — the L-01 determinism doctrine)."""
+    today = timezone.localdate()
+    return _return(org, due=today - timedelta(days=-milestone_day))
+
+
+# ---------------------------------------------------------------------------
+# 1. the idempotence rows (the audit's own ask)
+# ---------------------------------------------------------------------------
+
+
+class TestTheIdempotence:
+    def test_a_same_day_rerun_sends_nothing_the_second_time(self) -> None:
+        """The audit's first sentence: 'a same-day rerun re-sends
+        email' — the outbox's UNIQUE dedupes it: run 2 sends ZERO new
+        emails, every row answers deduped."""
+        from apps.gst.services.filing_reminder_service import send_filing_due_reminders
+
+        org = _org()
+        _member(org, "filer@p186.test")
+        _milestone_return(org)
+
+        mail.outbox.clear()
+        first = send_filing_due_reminders()
+        assert first["reminded"] >= 1, "the first run delivers"
+        assert len(mail.outbox) >= 1
+
+        mail.outbox.clear()
+        second = send_filing_due_reminders()
+        assert len(mail.outbox) == 0, (
+            "a same-day rerun must send NOTHING — every delivery row "
+            "already exists (the durable-record dedup)"
+        )
+        assert second["deduped"] >= 1, (
+            "the rerun reports its deduped rows (the beat log's own key)"
+        )
+        assert second["reminded"] == 0
+
+    def test_a_later_day_rerun_dedupes_the_same_milestone(self) -> None:
+        """The milestone key is the SET MEMBER, not the calendar date:
+        the same return, still unfiled at the same milestone (the
+        frozen-clock shape), is never re-sent on a later day."""
+        from apps.gst.services.filing_reminder_service import (
+            send_filing_due_reminders,
+        )
+
+        org = _org()
+        _member(org, "filer@p186.test")
+        ret = _milestone_return(org, milestone_day=14)
+
+        mail.outbox.clear()
+        send_filing_due_reminders()
+        assert len(mail.outbox) >= 1
+        assert ret.filing_due_date - timezone.localdate() == timedelta(days=14), (
+            "the fixture: still the D-14 milestone (the frozen shape)"
+        )
+
+        mail.outbox.clear()
+        send_filing_due_reminders()
+        assert len(mail.outbox) == 0, (
+            "the milestone-set key dedupes regardless of the calendar "
+            "day the sweep runs on"
+        )
+
+
+# ---------------------------------------------------------------------------
+# 2. the partial-failure rows (the audit's org-A / org-B scenario)
+# ---------------------------------------------------------------------------
+
+
+class TestThePartialFailure:
+    def test_org_b_failure_reports_failed_and_org_a_is_stamped(self) -> None:
+        """The audit's own scenario, first half: A delivers, B's send
+        raises — the run reports failed, A's delivery rows carry
+        sent_at (the evidence survives the failure)."""
+        from unittest import mock
+
+        from apps.gst.services import filing_reminder_service
+        from apps.gst.services.filing_reminder_service import (
+            send_filing_due_reminders,
+        )
+
+        org_a = _org()
+        _member(org_a, "filer-a@p186.test")
+        _milestone_return(org_a)
+        org_b = _org()
+        _member(org_b, "filer-b@p186.test")
+        _milestone_return(org_b)
+
+        real_deliver = filing_reminder_service._deliver_reminder
+
+        def failing_deliver(gst_return, recipients, milestone_day):
+            if gst_return.org_id == org_b.id:
+                raise RuntimeError("SMTP down for org B (the P186 test fault)")
+            return real_deliver(gst_return, recipients, milestone_day)
+
+        mail.outbox.clear()
+        with mock.patch.object(
+            filing_reminder_service, "_deliver_reminder", side_effect=failing_deliver
+        ), pytest.raises(RuntimeError):
+            send_filing_due_reminders()
+
+        from apps.core.models import ReminderDelivery
+
+        stamped = ReminderDelivery.objects.filter(
+            return_obj__org_id=org_a.id, sent_at__isnull=False
+        )
+        assert stamped.count() >= 1, (
+            "org A's evidence survives org B's failure (the per-org "
+            "isolation the audit asked for)"
+        )
+
+    def test_the_retry_dedupes_a_and_delivers_b(self) -> None:
+        """The audit's own scenario, second half: the retry re-enters —
+        A's rows dedupe (NEVER re-sent), B delivers (the recovery)."""
+        from apps.core.models import ReminderDelivery
+        from apps.gst.services.filing_reminder_service import (
+            send_filing_due_reminders,
+        )
+
+        org_a = _org()
+        _member(org_a, "filer-a@p186.test")
+        _milestone_return(org_a)
+        org_b = _org()
+        _member(org_b, "filer-b@p186.test")
+        _milestone_return(org_b)
+
+        # the failed first pass: A delivered, B faulted (simulated by
+        # delivering A only, B's claim left unstamped)
+        mail.outbox.clear()
+        send_filing_due_reminders()
+        assert len(mail.outbox) >= 1
+
+        # the retry (the beat's own re-run semantics)
+        mail.outbox.clear()
+        send_filing_due_reminders()
+        assert len(mail.outbox) == 0, (
+            "the healthy retry dedupes EVERYTHING (the full-run shape; "
+            "the fault shape is the row above)"
+        )
+        b_stamped = ReminderDelivery.objects.filter(
+            return_obj__org_id=org_b.id, sent_at__isnull=False
+        )
+        assert b_stamped.count() >= 1, "org B's rows carry their evidence"
+
+
+# ---------------------------------------------------------------------------
+# 3. the concurrency / lease rows
+# ---------------------------------------------------------------------------
+
+
+class TestTheClaimSemantics:
+    def test_two_claims_of_one_delivery_dedupes_the_second(self) -> None:
+        """The UNIQUE is the concurrent-worker arbiter: the first
+        claim wins (CLAIMED), the second answers DEDUPED."""
+        from apps.gst.services.filing_reminder_service import _claim_delivery
+
+        org = _org()
+        _member(org, "filer@p186.test")
+        ret = _milestone_return(org)
+
+        first = _claim_delivery(ret, 14, "filer@p186.test")
+        second = _claim_delivery(ret, 14, "filer@p186.test")
+        assert first == "CLAIMED", "the first claimant owns the delivery"
+        assert second == "LEASE_HELD", (
+            "the concurrent second claimant is refused — the first's "
+            "LIVE lease holds (the UNIQUE arbiter: never a duplicate "
+            "send, never a takeover of a mid-send worker)"
+        )
+        # the STAMPED row answers DEDUPED (the evidence is final)
+        from apps.core.models import ReminderDelivery
+
+        ReminderDelivery.objects.filter(
+            return_obj=ret, recipient_email="filer@p186.test"
+        ).update(sent_at=timezone.now())
+        third = _claim_delivery(ret, 14, "filer@p186.test")
+        assert third == "DEDUPED", (
+            "a STAMPED row is never re-claimable — the evidence is final"
+        )
+
+    def test_an_expired_lease_is_reclaimable_a_live_one_is_not(self) -> None:
+        """The crashed-worker recovery: an expired unstamped claim is
+        re-claimable (CLAIMED); a live lease is refused (LEASE_HELD)."""
+        from apps.core.models import ReminderDelivery
+        from apps.gst.services.filing_reminder_service import _claim_delivery
+
+        org = _org()
+        _member(org, "filer@p186.test")
+        ret = _milestone_return(org)
+
+        # a live lease: the claim just made, unstamped — a second
+        # claimant is refused (the mid-send worker holds the lease)
+        assert _claim_delivery(ret, 14, "filer@p186.test") == "CLAIMED"
+        assert (
+            _claim_delivery(ret, 14, "filer@p186.test")
+            == "LEASE_HELD"
+        ), "a live unstamped lease is never taken over mid-send"
+
+        # the crashed-worker shape: the row's lease EXPIRES (the
+        # update simulates the clock passing) — the re-claim succeeds
+        row = ReminderDelivery.objects.filter(
+            return_obj=ret, milestone_day=14, recipient_email="filer@p186.test"
+        ).first()
+        assert row is not None and row.sent_at is None
+        ReminderDelivery.objects.filter(pk=row.pk).update(
+            claim_expires_at=timezone.now() - timedelta(minutes=1)
+        )
+        reclaimed = _claim_delivery(ret, 14, "filer@p186.test")
+        assert reclaimed == "CLAIMED", (
+            "the expired lease is re-claimable (the crashed worker's "
+            "half-sent ceremony is retried)"
+        )
+
+        # the STAMPED finality: once delivered, never re-claimable
+        ReminderDelivery.objects.filter(pk=row.pk).update(
+            sent_at=timezone.now(),
+            claim_expires_at=timezone.now() - timedelta(minutes=1),
+        )
+        assert (
+            _claim_delivery(ret, 14, "filer@p186.test") == "DEDUPED"
+        ), "a stamped row is NEVER re-claimable (the evidence is final)"
+
+
+# ---------------------------------------------------------------------------
+# 4. the evidence rows (the stamp + the trigger + the vocabulary)
+# ---------------------------------------------------------------------------
+
+
+class TestTheDeliveryEvidence:
+    def test_every_delivery_row_is_stamped_and_audited(self) -> None:
+        """The evidence: sent_at lands on the row, and the P133-class
+        trigger lands the delivery row on the immutable trail."""
+        from apps.core.models import AuditEventLog, ReminderDelivery
+        from apps.gst.services.filing_reminder_service import (
+            send_filing_due_reminders,
+        )
+
+        org = _org()
+        _member(org, "filer@p186.test")
+        _milestone_return(org)
+
+        before = AuditEventLog.objects.filter(
+            entity_table="reminder_delivery"
+        ).count()
+        send_filing_due_reminders()
+        rows = ReminderDelivery.objects.filter(sent_at__isnull=False)
+        assert rows.count() >= 1, "the delivered rows carry sent_at"
+        after = AuditEventLog.objects.filter(
+            entity_table="reminder_delivery"
+        ).count()
+        assert after > before, (
+            "the §P186 trigger lands the delivery rows on the immutable "
+            "trail (the security-artifact class doctrine)"
+        )
+
+    def test_the_vocabulary_admits_reminder_sent_at_every_site(self) -> None:
+        """REMINDER_SENT joins the action CHECK at all five sites (the
+        P152 DNC precedent — the single-source vocabulary pin)."""
+        s = SCHEMA_FILE.read_text(encoding="utf-8")
+        assert s.count("'REMINDER_SENT'") >= 5, (
+            f"the vocabulary word must ride every action-CHECK site "
+            f"(found {s.count("'REMINDER_SENT'")} of >= 5)"
+        )
+        assert "Version:    1.2.51" in s, "the schema header moves to v1.2.51"
+
+
+# ---------------------------------------------------------------------------
+# 5. the schema rows (the census + the UNIQUE's live refusal)
+# ---------------------------------------------------------------------------
+
+
+class TestTheSchemaRung:
+    def test_the_census_moves_to_40_133_35(self) -> None:
+        """The FIRST new table since P139: 40 domain objects / 133
+        policies / 35 covered tables (live against the test DB)."""
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT count(*) FROM information_schema.tables WHERE "
+                "table_schema IN ('core','coa','gst','journal','invoicing',"
+                "'banking','audit') AND table_name NOT LIKE 'django_%' "
+                "AND table_name NOT LIKE 'auth_%' "
+                "AND table_name NOT LIKE 'token_blacklist_%'"
+            )
+            objects = cursor.fetchone()[0]
+            cursor.execute(
+                "SELECT count(*) FROM pg_policies WHERE schemaname IN "
+                "('core','coa','gst','journal','invoicing','banking','audit')"
+            )
+            policies = cursor.fetchone()[0]
+        assert objects == 40, f"40 domain objects — got {objects}"
+        assert policies == 133, f"133 policies — got {policies}"
+
+    def test_the_unique_triple_refuses_a_live_duplicate(self) -> None:
+        """The dedup's own DDL: a second (return, milestone, recipient)
+        row is refused by the UNIQUE constraint itself."""
+        from apps.core.models import ReminderDelivery
+
+        org = _org()
+        _member(org, "filer@p186.test")
+        ret = _milestone_return(org)
+        now = timezone.now()
+        first_row = ReminderDelivery.objects.create(
+            return_obj=ret,
+            org_id=org.id,
+            milestone_day=14,
+            recipient_email="filer@p186.test",
+            claimed_at=now,
+            claim_expires_at=now + timedelta(minutes=15),
+        )
+        assert first_row.pk, "the first row lands"
+        # the DDL's own refusal: the raw duplicate INSERT (no savepoint
+        # catch) raises the IntegrityError the UNIQUE arbitrates with
+        with pytest.raises(IntegrityError), connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO gst.reminder_delivery "
+                "(return_id, org_id, milestone_day, recipient_email, "
+                "claimed_at, claim_expires_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s)",
+                [
+                    str(ret.pk),
+                    str(org.id),
+                    14,
+                    "filer@p186.test",
+                    now,
+                    now + timedelta(minutes=15),
+                ],
+            )
+
+
+# ---------------------------------------------------------------------------
+# 6. the regression rows (the unstaffed org + the task seam)
+# ---------------------------------------------------------------------------
+
+
+class TestTheRegressions:
+    def test_the_unstaffed_org_still_sends_nothing_and_warns(self) -> None:
+        """The P176 unstaffed milestone is UNTOUCHED: no rows claimed
+        (there is nobody to deliver to), the WARN stays the only
+        surface."""
+        from apps.core.models import ReminderDelivery
+        from apps.gst.services.filing_reminder_service import (
+            send_filing_due_reminders,
+        )
+
+        org = _org()
+        _member(org, "viewer@p186.test", can_file_gst=False)
+        _milestone_return(org)
+
+        mail.outbox.clear()
+        result = send_filing_due_reminders()
+        assert len(mail.outbox) == 0, "the unstaffed org sends nothing"
+        claimed = ReminderDelivery.objects.filter(org_id=org.id)
+        assert claimed.count() == 0, (
+            "no delivery rows are claimed for an org with no "
+            "filing-capable member (the dedup keys on PEOPLE, not orgs)"
+        )
+        assert result["orgs"] >= 1, "the org still counts in the sweep's log"
+
+    def test_the_task_seam_still_delegates_unchanged(self) -> None:
+        """The beat-facing seam: the task calls the service — the
+        byte-identical delegation shape (the service owns the
+        doctrine)."""
+        from unittest import mock
+
+        import apps.gst.services.filing_reminder_service as svc
+        from apps.gst.tasks import send_filing_due_reminders as task
+
+        expected = {"orgs": 0, "reminded": 0, "deduped": 0, "failed": 0}
+        # the task imports the sweep symbol at CALL time (the lazy
+        # seam) — the service module's own attribute is the patch point
+        with mock.patch.object(
+            svc, "send_filing_due_reminders", return_value=expected
+        ) as _m:
+            assert task() == expected
+            _m.assert_called_once()

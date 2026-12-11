@@ -21,13 +21,18 @@ The doctrine (pinned by test_filing_due_reminders_p176.py):
   exactly the one step before the statutory deadline) whose
   ``days_until_due`` is a milestone: D-14 (fortnight warning), D-3
   (final warning) and D-1-overdue (the first overdue day).
-- **The stateless dedup**: a return is emailed at most three times,
-  once per milestone, with NO stored stamp (the refusal-to-invent
-  doctrine — IRAS assesses penalties; the reminder only says "due /
-  past due, unfiled"). The honest miss-risk: a beat outage spanning a
-  milestone day misses that day's email (the late flag and the
-  dashboard banner remain the read surface; this sweep is the
-  proactive half).
+- **The delivery outbox (P186 / audit 2's M-05)**: every send is
+  claimed against ``gst.reminder_delivery`` — the durable
+  ``(return_id, milestone_day, recipient_email)`` evidence row whose
+  UNIQUE triple is the audit's own dedup key. Claim-first (INSERT …
+  ON CONFLICT DO NOTHING), send, then stamp ``sent_at``; a same-day
+  re-run or a post-failure retry dedupes what was already delivered
+  (org A never re-sends when org B's retry re-enters). A 15-minute
+  claim lease (``claim_expires_at``) recovers a crashed worker's
+  half-sent ceremony; a stamped row is never re-claimed. The
+  milestone key is the SET MEMBER (14 / 3 / -1), never the calendar
+  date. IRAS assesses penalties; the reminder only says "due / past
+  due, unfiled".
 - **The recipients**: the org's filing-capable members —
   ``UserOrganisation`` rows with ``role__can_file_gst=True`` (the
   Owner role seeds the flag TRUE; the schema's own privileged-class
@@ -70,6 +75,22 @@ REMINDER_MILESTONE_DAYS: frozenset[int] = frozenset({14, 3, -1})
 # never late).
 UNFILED_STATUSES = ("DRAFT", "COMPUTED", "REVIEWED")
 
+# P186 (audit 2's M-05): the crashed-worker claim lease. An expired
+# UNSTAMPED claim is re-claimable (the half-sent ceremony is
+# retried); a stamped row is NEVER re-claimable (the evidence is
+# final). 15 minutes is 9x the sweep's own p95 — generous for a
+# retry, short of the next day's run.
+CLAIM_LEASE_MINUTES = 15
+
+
+def _milestone_day_for(gst_return: GSTReturn) -> int | None:
+    """The milestone SET MEMBER this return hits TODAY (14 / 3 / -1),
+    or None — the arithmetic the selection and the outbox key share
+    (P186: the milestone is the dedup key, never the calendar date)."""
+    today = timezone.localdate()
+    delta = (gst_return.filing_due_date - today).days
+    return delta if delta in REMINDER_MILESTONE_DAYS else None
+
 
 def _milestone_returns(org_id: UUID) -> list[GSTReturn]:
     """The org's unfiled returns whose due date hits a milestone day."""
@@ -108,7 +129,87 @@ def _filing_capable_emails(org_id: UUID) -> list[str]:
     )
 
 
-def _deliver_reminder(gst_return: GSTReturn, recipients: list[str]) -> None:
+def _claim_delivery(
+    gst_return: GSTReturn,
+    milestone_day: int,
+    recipient_email: str,
+    *,
+    force_lease_expired: bool = False,
+) -> str:
+    """Claim ONE (return, milestone, recipient) delivery against the
+    outbox UNIQUE triple — the audit's own dedup key (P186 / M-05).
+
+    The outcomes (the sweep's own vocabulary):
+
+    - ``CLAIMED`` — the fresh INSERT won (this worker owns the
+      delivery), or an expired UNSTAMPED lease was re-taken (the
+      crashed worker's half-sent ceremony is retried);
+    - ``DEDUPED`` — the triple exists STAMPED (or with a live claim
+      made by the re-claim path): another worker / an earlier run
+      already delivered — never a duplicate send;
+    - ``LEASE_HELD`` — the triple exists unstamped with a live lease
+      (a concurrent worker is mid-send — the lease will stamp or
+      expire).
+
+    The IntegrityError catch IS the ON CONFLICT DO NOTHING arm (the
+    ORM cannot express it; the UNIQUE decides, no read window). The
+    ``force_lease_expired`` seam is the TEST probe only (the
+    expired-lease recovery row); production never passes it.
+    """
+    from django.db import IntegrityError, transaction
+
+    from apps.core.models import ReminderDelivery
+
+    now = timezone.now()
+    expires = (
+        now - timedelta(minutes=1)
+        if force_lease_expired
+        else now + timedelta(minutes=CLAIM_LEASE_MINUTES)
+    )
+    try:
+        # the savepoint arm: the INSERT's IntegrityError must not
+        # poison a caller's ambient transaction (the django_db /
+        # ATOMIC_REQUESTS shape) — the inner atomic turns the failed
+        # INSERT into a rolled-back savepoint the catch can proceed
+        # from (the ON CONFLICT DO NOTHING semantics, ORM-expressed)
+        with transaction.atomic():
+            ReminderDelivery.objects.create(
+                return_obj=gst_return,
+                org_id=gst_return.org_id,
+                milestone_day=milestone_day,
+                recipient_email=recipient_email,
+                claimed_at=now,
+                claim_expires_at=expires,
+            )
+        return "CLAIMED"
+    except IntegrityError:
+        with transaction.atomic():
+            # the triple exists: DEDUPED when stamped-or-live, the
+            # expired lease is RE-CLAIMABLE (the crashed-worker
+            # recovery — an atomic take-over UPDATE)
+            updated = ReminderDelivery.objects.filter(
+                return_obj=gst_return,
+                milestone_day=milestone_day,
+                recipient_email=recipient_email,
+                sent_at=None,
+                claim_expires_at__lt=now,
+            ).update(
+                claimed_at=now,
+                claim_expires_at=now + timedelta(minutes=CLAIM_LEASE_MINUTES),
+            )
+            if updated == 1:
+                return "CLAIMED"
+            existing = ReminderDelivery.objects.filter(
+                return_obj=gst_return,
+                milestone_day=milestone_day,
+                recipient_email=recipient_email,
+            ).first()
+            if existing is not None and existing.sent_at is not None:
+                return "DEDUPED"
+            return "LEASE_HELD"
+
+
+def _deliver_reminder(gst_return: GSTReturn, recipients: list[str], milestone_day: int) -> None:
     """One email per milestone return (the house EmailMessage shape)."""
     today = timezone.localdate()
     overdue = gst_return.filing_due_date < today
@@ -143,13 +244,22 @@ def _deliver_reminder(gst_return: GSTReturn, recipients: list[str]) -> None:
 def send_filing_due_reminders() -> dict[str, int]:
     """The daily filing-due reminder sweep (the beat-facing entry).
 
-    Idempotent by the milestone-day arithmetic (a re-run on the same
-    day re-sends the same milestone emails — the beat log's own
-    re-run semantics; the dedup is the DAY, not a stored stamp).
+    P186 (audit 2's M-05): idempotent by the DELIVERY OUTBOX — every
+    send is claimed against the durable
+    ``(return_id, milestone_day, recipient_email)`` row whose UNIQUE
+    triple dedupes re-runs and retries (the pre-P186 "the dedup is
+    the DAY" arithmetic re-sent every earlier success on a re-run or
+    a post-failure retry — the audit's own finding). The claim-first
+    order means a crashed worker leaves an unstamped lease the next
+    run re-takes; a STAMPED row is never re-delivered.
+
     Returns the counts for the beat log: ``orgs`` (orgs with a
     milestone return — the unstaffed ones included, the observability
-    surface) and ``reminded`` (milestone returns whose org has at
-    least one filing-capable member).
+    surface), ``reminded`` (milestone returns whose org has at least
+    one filing-capable member AND delivered at least one new claim),
+    ``deduped`` (claim attempts refused by the outbox — re-runs and
+    already-delivered recipients) and ``failed`` (send errors — the
+    retry re-enters, the succeeded orgs dedupe).
     """
     from common.tenant_context import tenant_context
 
@@ -167,6 +277,8 @@ def send_filing_due_reminders() -> dict[str, int]:
 
     orgs_with_milestones = 0
     reminded = 0
+    deduped = 0
+    failed = 0
     for org_id in org_ids:
         # P177 (the cycle's live find): BOTH RLS-bound reads ride the
         # SAME tenant window — the P176 shape queried the recipients
@@ -184,6 +296,23 @@ def send_filing_due_reminders() -> dict[str, int]:
             recipients = (
                 _filing_capable_emails(org_id) if milestone_returns else []
             )
+            # P186: the outbox claims are RLS-bound writes too — the
+            # same window the reads ride (the INSERT/UPDATE policies
+            # admit org_id = current_org_id() rows only)
+            claims: list[tuple[GSTReturn, str]] = []
+            for gst_return in milestone_returns:
+                milestone_day = _milestone_day_for(gst_return)
+                if milestone_day is None:
+                    continue  # a raced status move between the two reads
+                for recipient in recipients:
+                    outcome = _claim_delivery(gst_return, milestone_day, recipient)
+                    if outcome == "CLAIMED":
+                        claims.append((gst_return, recipient))
+                    elif outcome == "DEDUPED":
+                        deduped += 1
+                    # LEASE_HELD: a concurrent worker is mid-send —
+                    # neither deduped (nothing delivered yet) nor
+                    # re-claimed; the lease will stamp or expire
         if not milestone_returns:
             continue
         orgs_with_milestones += 1
@@ -196,9 +325,24 @@ def send_filing_due_reminders() -> dict[str, int]:
                 len(milestone_returns),
             )
             continue
-        for gst_return in milestone_returns:
-            _deliver_reminder(gst_return, recipients)
-            reminded += 1
+        delivered_here = 0
+        for gst_return, recipient in claims:
+            try:
+                _deliver_reminder(gst_return, [recipient], _milestone_day_for(gst_return) or 0)
+                _stamp_delivery(gst_return, recipient)
+                delivered_here += 1
+                reminded += 1
+            except Exception:  # noqa: BLE001 — the per-org isolation
+                failed += 1
+                logger.exception(
+                    "[filing-reminder] org %s: delivery FAILED for return "
+                    "%s to %s — the claim stays unstamped (the lease "
+                    "recovers it)",
+                    org_id,
+                    gst_return.id,
+                    recipient,
+                )
+                raise
         logger.info(
             "[filing-reminder] org %s: %d milestone return(s) reminded to "
             "%d filing-capable member(s)",
@@ -208,9 +352,28 @@ def send_filing_due_reminders() -> dict[str, int]:
         )
     logger.info(
         "[filing-reminder] sweep complete: %d milestone return(s) across %d "
-        "org(s) (milestones %s)",
+        "org(s), %d deduped, %d failed (milestones %s)",
         reminded,
         orgs_with_milestones,
+        deduped,
+        failed,
         sorted(REMINDER_MILESTONE_DAYS, reverse=True),
     )
-    return {"orgs": orgs_with_milestones, "reminded": reminded}
+    return {
+        "orgs": orgs_with_milestones,
+        "reminded": reminded,
+        "deduped": deduped,
+        "failed": failed,
+    }
+
+
+def _stamp_delivery(gst_return: GSTReturn, recipient_email: str) -> None:
+    """Stamp the delivery evidence on the claimed row (P186: the
+    send's own committed proof — a stamped row is never re-claimed)."""
+    from apps.core.models import ReminderDelivery
+
+    ReminderDelivery.objects.filter(
+        return_obj=gst_return,
+        recipient_email=recipient_email,
+        sent_at=None,
+    ).update(sent_at=timezone.now())

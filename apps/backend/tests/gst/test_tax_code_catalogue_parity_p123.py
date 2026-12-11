@@ -84,7 +84,7 @@ CATALOGUE_SPEC = {
            "Out-of-Scope Purchase"),
     "RS": ("0.0900", True, False, False, True, True, None, 5, 7,
            "Reverse Charge"),
-    # P158 (v1.2.50, audit 1's L-07): the attributable-RC row — the
+    # P158 (v1.2.51, audit 1's L-07): the attributable-RC row — the
     # direct-attribution shape the IRAS §4.1 text describes (claims in
     # full; the mixed-use RS row keeps the fail-closed residual
     # default).
@@ -290,12 +290,12 @@ class TestTheSchemaP123:
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
         # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
-        # P158 in-step: v1.2.42 -> v1.2.50 (the attributable-RC catalogue rung, L-07).
-        assert header and header.group(1) == "1.2.50", (
+        # P158 in-step: v1.2.42 -> v1.2.51 (the attributable-RC catalogue rung, L-07).
+        assert header and header.group(1) == "1.2.51", (
             "the header must carry the changelog's latest version "
-            "(v1.2.50 — the P158 attributable-RC rung)"
+            "(v1.2.51 — the P158 attributable-RC rung)"
         )
-        assert "v1.2.50 (2026-12-11)" in sql, "the changelog's newest row"
+        assert "v1.2.51 (2026-12-11)" in sql, "the changelog's newest row"
 
     @pytest.mark.django_db
     def test_no_table_or_policy_changed_35_117(self) -> None:
@@ -313,11 +313,13 @@ class TestTheSchemaP123:
         views = len(
             re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", sql)
         )
-        assert tables + views == 39, f"39 domain objects — got {tables + views}"
+# P186 in-step: 39/129/34 -> 40/133/35 (the P186 outbox
+# rung — gst.reminder_delivery + its 4 policies + trigger).
+        assert tables + views == 40, f"39 domain objects — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
                 "IN ('core','coa','gst','journal','invoicing','banking','audit')"
             )
             policies = cursor.fetchone()[0]
-        assert policies == 129, f"129 policies — got {policies}"
+        assert policies == 133, f"133 policies — got {policies}"
