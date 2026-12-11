@@ -3,6 +3,14 @@
  * banner — the non-registered org's compulsory-registration surface on
  * the GST F5 tab. Renders ONLY for a monitored org at WATCH and above;
  * a quiet NONE and the registered org's answered question stay quiet.
+ *
+ * P182 (audit 2's H-02, ADR-P182): the STATUTORY premise — CRITICAL
+ * rides the completed calendar year (the strict > S$1M test, the
+ * 30-January application deadline, the overdue state); WARNING rides
+ * the operator's DECLARED evidenced forecast (never the run rate);
+ * WATCH rides the informational run-rate notify band. The premise rows
+ * flipped in-step; the deadline/forecast/overdue rows are the P182
+ * additions.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -62,13 +70,23 @@ const ORG = { id: "org-1", name: "Monitor Org", gst_registered: false };
 function turnoverStatus(overrides: Record<string, unknown>) {
   return {
     as_of: "2026-12-09",
+    statutory_basis:
+      "the completed calendar year 2025 (1 Jan - 31 Dec), capital-asset sales excluded, the strict > S$1M IRAS retrospective test; the application window closes 30 January",
+    basis_year: 2025,
+    statutory_cy_taxable: "1200000.00",
+    capital_assets_excluded: "0.00",
     rolling_12m_taxable: "1200000.00",
+    rolling_pct: "120.00",
     prospective_annualized: "800000.00",
-    prospective_basis: "trailing 90-day taxable turnover annualised × 4",
+    prospective_basis:
+      "trailing 90-day taxable turnover annualised × 4 — the disclosed run-rate, INFORMATIONAL ONLY since P182",
     threshold: "1000000.0000",
     retrospective_pct: "120.00",
-    prospective_pct: "80.00",
+    prospective_pct: "0.00",
+    forecast: null,
     alert_level: "CRITICAL",
+    application_deadline: "2026-01-30",
+    overdue: true,
     monitored: true,
     latest_snapshot: null,
     ...overrides,
@@ -86,7 +104,7 @@ async function openF5Tab() {
   await user.click(await screen.findByRole("tab", { name: /gst f5/i }));
 }
 
-describe("P155 — the turnover monitor banner (audit 2's M-07)", () => {
+describe("P182 — the turnover monitor banner (audit 2's H-02, the statutory basis)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(authModule.useAuth).mockReturnValue({
@@ -110,38 +128,75 @@ describe("P155 — the turnover monitor banner (audit 2's M-07)", () => {
 
   afterEach(() => cleanup());
 
-  it("renders the compulsory-registration copy at CRITICAL for a monitored org", async () => {
-    mockTurnover({ alert_level: "CRITICAL", retrospective_pct: "120.00" });
-    renderPage();
-    await openF5Tab();
-
-    const banner = await screen.findByTestId("turnover-monitor-banner");
-    expect(banner.textContent).toMatch(/compulsory registration reached/i);
-    // the pct + the IRAS 30-day duty ride the banner
-    expect(banner.textContent).toMatch(/120\.00%/);
-    expect(banner.textContent).toMatch(/within 30 days/i);
-  });
-
-  it("renders the projected copy at WARNING (the run-rate basis, disclosed)", async () => {
+  it("renders the statutory CRITICAL copy: the calendar year, the 30-January deadline, the overdue state", async () => {
     mockTurnover({
-      alert_level: "WARNING",
-      retrospective_pct: "25.00",
-      prospective_pct: "100.00",
+      alert_level: "CRITICAL",
+      retrospective_pct: "120.00",
+      application_deadline: "2026-01-30",
+      overdue: true,
     });
     renderPage();
     await openF5Tab();
 
     const banner = await screen.findByTestId("turnover-monitor-banner");
-    expect(banner.textContent).toMatch(/compulsory registration projected/i);
-    expect(banner.textContent).toMatch(/100\.00%/);
-    expect(banner.textContent).toMatch(/run rate/i);
+    expect(banner.textContent).toMatch(/compulsory registration reached/i);
+    // the calendar-year basis + the statutory pct ride the headline
+    expect(banner.textContent).toMatch(/120\.00%/);
+    expect(banner.textContent).toMatch(/2025 calendar year/i);
+    expect(banner.textContent).toMatch(/capital-asset sales excluded/i);
+    // the application deadline + the closed window
+    expect(banner.textContent).toMatch(/by 2026-01-30/i);
+    expect(banner.textContent).toMatch(/window has closed/i);
+    expect(banner.textContent).toMatch(/overdue/i);
   });
 
-  it("renders the approaching copy at WATCH (the 80% notify band)", async () => {
+  it("renders the open-window CRITICAL copy (not overdue)", async () => {
+    mockTurnover({
+      alert_level: "CRITICAL",
+      retrospective_pct: "105.00",
+      application_deadline: "2027-01-30",
+      overdue: false,
+    });
+    renderPage();
+    await openF5Tab();
+
+    const banner = await screen.findByTestId("turnover-monitor-banner");
+    expect(banner.textContent).toMatch(/by 2027-01-30/i);
+    expect(banner.textContent).not.toMatch(/overdue/i);
+  });
+
+  it("renders the declared-forecast WARNING copy (the evidence basis, never the run rate)", async () => {
+    mockTurnover({
+      alert_level: "WARNING",
+      retrospective_pct: "0.00",
+      prospective_pct: "150.00",
+      forecast: {
+        amount: "1500000.00",
+        pct: "150.00",
+        basis: "signed contracts dated 2025-11-30 (copy on file)",
+        declared_at: "2025-12-01T10:00:00Z",
+        effective_from: "2026-01-01",
+        effective_to: "2026-12-31",
+      },
+    });
+    renderPage();
+    await openF5Tab();
+
+    const banner = await screen.findByTestId("turnover-monitor-banner");
+    expect(banner.textContent).toMatch(/compulsory registration expected/i);
+    expect(banner.textContent).toMatch(/150\.00%/);
+    expect(banner.textContent).toMatch(/declared 12-month forecast/i);
+    // the operator's own evidence basis rides the copy
+    expect(banner.textContent).toMatch(/signed contracts dated 2025-11-30/i);
+    expect(banner.textContent).toMatch(/within 30 days/i);
+  });
+
+  it("renders the approaching copy at WATCH (the run-rate notify band, the disclosed basis)", async () => {
     mockTurnover({
       alert_level: "WATCH",
-      retrospective_pct: "81.00",
-      prospective_pct: "60.00",
+      rolling_pct: "81.00",
+      retrospective_pct: "0.00",
+      prospective_pct: "0.00",
     });
     renderPage();
     await openF5Tab();
@@ -149,6 +204,7 @@ describe("P155 — the turnover monitor banner (audit 2's M-07)", () => {
     const banner = await screen.findByTestId("turnover-monitor-banner");
     expect(banner.textContent).toMatch(/approaching the threshold/i);
     expect(banner.textContent).toMatch(/81\.00%/);
+    expect(banner.textContent).toMatch(/trailing 12 months/i);
   });
 
   it("stays quiet at NONE (no banner)", async () => {

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.47                                                      ║
+-- ║   Version:    1.2.48                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -943,7 +943,9 @@ ALTER TABLE gst.return
 -- ──────────────────────────────────────────────
 -- 5c. GST Threshold Monitor (for Non-Registered Businesses)
 -- ──────────────────────────────────────────────
--- Tracks rolling 12-month taxable turnover to alert when nearing S$1M.
+-- The P182 statutory basis (ADR-P182): the completed calendar-year taxable
+-- turnover (capital-asset-excluded, strict > S$1M) + the operator-declared
+-- evidenced forecast, against the IRAS compulsory-registration threshold.
 
 CREATE TABLE gst.threshold_snapshot (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -954,13 +956,31 @@ CREATE TABLE gst.threshold_snapshot (
     threshold_pct       NUMERIC(5,2) NOT NULL DEFAULT 0,              -- Current % of threshold
     alert_level         VARCHAR(20) NOT NULL DEFAULT 'NONE'
         CHECK (alert_level IN ('NONE', 'WATCH', 'WARNING', 'CRITICAL')),
+    -- P182 (v1.2.48, audit 2's H-02 — the ADR-P182 statutory basis):
+    -- the registration monitor's evidence row now records the
+    -- STATUTORY basis alongside the informational run-rate.
+    -- statutory_cy_revenue: the completed CALENDAR YEAR's taxable
+    --   turnover (Box 1 + Box 2 basis, capital-asset sales excluded,
+    --   the strict > S$1m IRAS retrospective test) — the CRITICAL
+    --   driver; threshold_pct carries THIS basis's pct (the column's
+    --   own "the retrospective basis" comment stays true — the
+    --   calendar year IS the retrospective basis now).
+    -- forecast_amount: the operator-declared evidenced 12-month
+    --   forecast that drove the WARNING level (NULL when none — the
+    --   refusal-to-invent doctrine; the declaration itself lives in
+    --   core.organisation_setting under gst_registration_forecast,
+    --   its audit trail is the §11a DB trigger).
+    -- rolling_12m_revenue keeps its own true name: the informational
+    --   run-rate (the WATCH notify band's driver, never statutory).
+    statutory_cy_revenue NUMERIC(12,4) NOT NULL DEFAULT 0,
+    forecast_amount      NUMERIC(12,4),
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
     UNIQUE(org_id, snapshot_date)
 );
 
 COMMENT ON TABLE gst.threshold_snapshot
-    IS 'Monthly snapshot of rolling turnover for non-GST-registered businesses. Triggers registration alerts.';
+    IS 'Monthly turnover snapshot for non-GST-registered businesses. The P182 statutory basis: the completed calendar-year taxable turnover (capital-asset-excluded, strict > S$1M), the operator-declared evidenced forecast, and the informational rolling run-rate, against the IRAS compulsory-registration threshold.';
 
 
 -- ============================================================================
@@ -7401,9 +7421,50 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
 
+-- ─────────────────────────────────────────────────────────────────────────────
+-- P182. The registration monitor's statutory-basis rung (v1.2.48,
+-- ADDITIVE-ONLY — audit 2's H-02, ADR-P182; the census UNCHANGED at
+-- 39/129/34: no new tables, no new policies, no new constraints).
+-- gst.threshold_snapshot gains the two statutory-evidence columns:
+-- statutory_cy_revenue (the completed calendar year's taxable
+-- turnover, capital-asset sales excluded — the strict > S$1m IRAS
+-- retrospective test, the CRITICAL driver; threshold_pct carries
+-- THIS basis's pct) and forecast_amount (the operator-declared
+-- evidenced 12-month forecast that drove the WARNING level — NULL
+-- when none; the declaration lives in core.organisation_setting
+-- under gst_registration_forecast, its trail is the §11a trigger).
+-- rolling_12m_revenue keeps its own true name (the informational
+-- run-rate — the WATCH notify band's driver, never a statutory
+-- basis). The service layer (turnover_monitor_service) ships in the
+-- same release — schema + code together.
+-- Idempotence: ADD COLUMN IF NOT EXISTS is natively idempotent.
+-- ─────────────────────────────────────────────────────────────────────────────
+ALTER TABLE gst.threshold_snapshot
+    ADD COLUMN IF NOT EXISTS statutory_cy_revenue NUMERIC(12,4) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS forecast_amount NUMERIC(12,4);
+
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.48 (2026-12-11) — the P182 registration-monitor statutory
+-- basis rung (ADDITIVE-ONLY, the census UNCHANGED at 39/129/34):
+-- audit 2's H-02, the standing register's head, ADR-P182-governed —
+-- gst.threshold_snapshot gains statutory_cy_revenue (the completed
+-- calendar year's capital-asset-excluded taxable turnover — the
+-- strict > S$1m IRAS retrospective test, the CRITICAL driver) and
+-- forecast_amount (the operator-declared evidenced forecast that
+-- drove the WARNING level — the refusal-to-invent doctrine: the
+-- platform never invents the expectation, the operator declares it
+-- through the P157 policy key gst_registration_forecast). The
+-- rolling_12m_revenue column keeps its own true name (the
+-- informational run-rate); threshold_pct is redefined to the
+-- statutory calendar-year pct (its own "the retrospective basis"
+-- comment stays true — the calendar year IS the retrospective basis
+-- now). The live application: the idempotent ALTER above (both
+-- databases); the service layer ships in the same release. The
+-- gates: tests/gst/test_turnover_monitor_statutory_p182.py.
 
 -- v1.2.47 (2026-12-11) — the P178 Box 13 statutory CHECK rung
 -- (CONSTRAINT-ONLY, the census UNCHANGED at 39/129/34): audit 1's

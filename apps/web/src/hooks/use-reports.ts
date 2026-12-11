@@ -506,26 +506,48 @@ export function useGSTDeadlines(orgId: string | null | undefined) {
 }
 
 /** P155/M-07 (audit 2): the GST-registration turnover monitor — the
- * live status read. The rolling 12-month taxable turnover (Box 1 +
- * Box 2 basis) against the IRAS S$1M compulsory-registration
- * threshold, the prospective run-rate view, and the alert level
- * (NONE / WATCH / WARNING / CRITICAL). `monitored` is false for a
+ * live status read; P182 (audit 2's H-02, ADR-P182): the STATUTORY
+ * basis. The completed calendar year's taxable turnover
+ * (capital-asset-excluded, the strict > S$1M IRAS retrospective test,
+ * the 30-January application deadline) is the CRITICAL driver; the
+ * operator's declared evidenced forecast (the P157 policy key
+ * gst_registration_forecast) is the WARNING driver; the rolling
+ * run-rate and the trailing annualisation are informational only (the
+ * WATCH notify band's own drivers). `monitored` is false for a
  * GST-registered org — the monitor's target class is the unregistered
- * org (the DDL comment's own scope); the banner renders for monitored
- * orgs at WATCH and above. */
+ * org; the banner renders for monitored orgs at WATCH and above. */
+export interface TurnoverForecast {
+  amount: string;
+  pct: string;
+  basis: string;
+  declared_at: string;
+  effective_from: string;
+  effective_to: string;
+}
+
 export interface TurnoverStatus {
   as_of: string;
+  statutory_basis: string;
+  basis_year: number;
+  statutory_cy_taxable: string;
+  capital_assets_excluded: string;
   rolling_12m_taxable: string;
+  rolling_pct: string;
   prospective_annualized: string;
   prospective_basis: string;
   threshold: string;
   retrospective_pct: string;
   prospective_pct: string;
+  forecast: TurnoverForecast | null;
   alert_level: "NONE" | "WATCH" | "WARNING" | "CRITICAL";
+  application_deadline: string | null;
+  overdue: boolean;
   monitored: boolean;
   latest_snapshot: {
     snapshot_date: string;
     rolling_12m_revenue: string;
+    statutory_cy_revenue: string;
+    forecast_amount: string | null;
     threshold_pct: string;
     alert_level: string;
   } | null;

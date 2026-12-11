@@ -634,7 +634,12 @@ export function ReportsClient() {
                   monitor — the non-registered org's compulsory-
                   registration surface. Renders ONLY for a monitored
                   org at WATCH and above (a quiet NONE and the
-                  registered org's answered question stay quiet). */}
+                  registered org's answered question stay quiet).
+                  P182 (audit 2's H-02, ADR-P182): the STATUTORY copy —
+                  CRITICAL rides the completed calendar year + the
+                  30-January application deadline; WARNING rides the
+                  operator's declared evidenced forecast; WATCH rides
+                  the informational run-rate notify band. */}
               {turnoverStatus.data?.monitored &&
                 turnoverStatus.data.alert_level !== "NONE" && (
                   <div
@@ -648,22 +653,44 @@ export function ReportsClient() {
                     <p className="font-medium">
                       GST registration threshold —{" "}
                       {turnoverStatus.data.alert_level === "CRITICAL" ? (
-                        <>compulsory registration reached</>
+                        <>
+                          compulsory registration reached
+                          {turnoverStatus.data.overdue
+                            ? " — the application window has closed"
+                            : ""}
+                        </>
                       ) : turnoverStatus.data.alert_level === "WARNING" ? (
-                        <>compulsory registration projected</>
+                        <>compulsory registration expected</>
                       ) : (
                         <>approaching the threshold</>
                       )}
-                      {" "}(
-                      {turnoverStatus.data.retrospective_pct}% of the S$1M
-                      threshold on the trailing 12 months)
+                      {turnoverStatus.data.alert_level === "CRITICAL" ? (
+                        <>
+                          {" "}(
+                          {turnoverStatus.data.retrospective_pct}% of the
+                          S$1M threshold — the {turnoverStatus.data.basis_year}{" "}
+                          calendar year, capital-asset sales excluded)
+                        </>
+                      ) : turnoverStatus.data.alert_level === "WARNING" ? (
+                        <>
+                          {" "}(
+                          {turnoverStatus.data.prospective_pct}% of the S$1M
+                          threshold on the declared 12-month forecast)
+                        </>
+                      ) : (
+                        <>
+                          {" "}(
+                          {turnoverStatus.data.rolling_pct}% of the S$1M
+                          threshold on the trailing 12 months)
+                        </>
+                      )}
                     </p>
                     <p className="mt-1 text-text-secondary">
                       {turnoverStatus.data.alert_level === "CRITICAL"
-                        ? "Your taxable turnover has reached the IRAS compulsory-registration threshold — IRAS requires registration within 30 days."
+                        ? `Your ${turnoverStatus.data.basis_year} calendar-year taxable turnover exceeded S$1M — IRAS requires the registration application by ${turnoverStatus.data.application_deadline ?? "30 January of the following year"}${turnoverStatus.data.overdue ? " (the window has closed — registration is overdue)" : ""}.`
                         : turnoverStatus.data.alert_level === "WARNING"
-                          ? `The current run rate annualises to ${turnoverStatus.data.prospective_pct}% of the S$1M threshold — if you expect turnover to exceed S$1M in the next 12 months, IRAS requires registration within 30 days of that expectation.`
-                          : "IRAS requires registration within 30 days of your taxable turnover exceeding S$1M. Monitor as you approach the threshold."}
+                          ? `Your declared 12-month forecast exceeds S$1M (${turnoverStatus.data.forecast?.basis ?? "the evidence basis on record"}) — IRAS requires registration within 30 days of that expectation.`
+                          : "IRAS requires registration within 30 days of your taxable turnover exceeding S$1M (the completed calendar year, capital-asset sales excluded). Monitor as you approach the threshold."}
                     </p>
                   </div>
                 )}

@@ -1,53 +1,75 @@
-"""P155 / audit 2's M-07 — the GST-registration turnover monitor.
+"""P155 / audit 2's M-07 — the GST-registration turnover monitor;
+P182 / audit 2's H-02 — the STATUTORY basis redesign (ADR-P182,
+``docs/ADR-P182-registration-monitor-statutory-basis.md``).
 
-The gap (validated at source at ``ac594185``): ``gst.threshold_snapshot``
-sat DDL-staged since the P124-P132 audit-coverage rungs — table, UNIQUE,
-threshold default, alert vocabulary, its own DB audit trigger — with NO
-model, service, view or task ever wired. A growing SMB could cross the
-IRAS S$1M compulsory-registration liability unknowingly.
+The P155 design rode a rolling 365-day window with ``>=`` triggers and
+a trailing-90-day annualisation x4 as the prospective WARNING driver.
+Audit 2's H-02 (the standing register's head, the IRAS registration
+page verified by the audit and re-cross-verified at P182): IRAS's
+tests are the completed CALENDAR YEAR strictly ``more than`` S$1m
+(the application window closing 30 January), capital-asset sales
+EXCLUDED from registration turnover, and the prospective test is the
+operator's own EVIDENCED expectation — never a platform
+extrapolation. The P182 basis:
 
-The design (NO schema rung — the DDL is the contract):
-
-- ``compute_turnover(org_id, as_of)`` — the READ. The rolling 12-month
-  taxable turnover is **Box 1 + Box 2** (standard-rated + zero-rated
-  supplies — the IRAS taxable-turnover basis for registration), computed
-  by the SAME audited F5 box aggregation the F7 proposal rides
-  (``GSTCalculationService.get_f5_box_amounts`` — one implementation,
-  one truth; the posting-type/status/sign/FX-base guards all ride).
-  The PROSPECTIVE view is the trailing 90-day Box1+2 annualised × 4 —
-  a disclosed run-rate basis, never an invented projection (the
-  refusal-to-invent doctrine; the operator's own expectation stays
-  theirs to declare).
+- ``_registration_turnover(org_id, start, end)`` — the monitor's own
+  read: the sales-side Box 1 + Box 2 basis (the same tax-point /
+  posting-type / status / sign / BCRS guards the F5 compute rides),
+  joined to the COA so sales lines posted to FIXED_ASSET-sub-typed GL
+  accounts (the seed chart's 1510/1520/1530 vocabulary) are identified
+  as capital-asset sales. Returns the taxable total AND the
+  capital-asset amount (the exclusion is disclosed, never silently
+  dropped). The F5/F7 compute itself is UNTOUCHED — the return's own
+  statute still carries the sale in Box 1/Box 6 (one sale, two
+  statutes).
+- ``compute_turnover(org_id, as_of)`` — the READ. The statutory basis
+  is the completed calendar year preceding ``as_of``
+  (``basis_year = as_of.year - 1``), capital-asset-excluded; the
+  rolling 12-month run-rate and the trailing quarter's annualisation
+  stay DISCLOSED INFORMATION (never a statutory driver); the
+  prospective view is the operator's declared forecast (the P157
+  policy key ``gst_registration_forecast`` — the amount, the REQUIRED
+  evidence basis, the effective window), read through the same seam
+  the MFA/classification policies ride.
 - The alert mapping is the DDL's own vocabulary
   (``CHECK (alert_level IN ('NONE','WATCH','WARNING','CRITICAL'))``):
 
-      CRITICAL — retrospective >= 100% (the liability crossed on actual
-                  evidence — IRAS: register within 30 days)
-      WARNING  — prospective >= 100% (the expected-liability rule)
-      WATCH    — either >= 80% (the audit's notify band)
+      CRITICAL — the statutory calendar-year turnover strictly > 1m
+                  (the completed-CY evidence; the application window
+                  closes 30 January of the following year — the alert
+                  carries the deadline and the overdue state)
+      WARNING  — the declared forecast strictly > 1m, effective at
+                  as_of (the IRAS prospective test — evidenced)
+      WATCH    — the rolling run-rate or the declared forecast >= 80%
+                  (the audit's notify band — a courtesy notification,
+                  never a statutory determination)
       NONE     — otherwise
 
+  The comparisons ride the AMOUNTS, never the quantized pcts: a
+  S$1,000,000.01 crossing quantizes to a displayed 100.00% — the
+  pre-P182 pct-based comparison would have hidden the one-cent
+  crossing (the strict-``>`` trap symmetric to the old ``>=`` trap).
 - ``record_snapshot(org_id, as_of)`` — the upsert on the DDL's own
   ``UNIQUE(org_id, snapshot_date)``: a same-day re-record updates the
-  row, never duplicates it. The DB trigger
-  (``trg_audit_threshold_snapshot`` → ``audit.log_change()``) lands the
-  audit row the remedy demands — no app-level emit.
-- ``record_all_org_snapshots(as_of)`` — the monthly beat sweep over the
-  monitor's target class: orgs with ``gst_registered = False`` (the
-  table comment's own scope — "non-GST-registered businesses"). A
-  registered org's row is information, not a monitor duty; the sweep
-  never mints one.
+  row, never duplicates it. The v1.2.48 rung's two additive columns
+  (``statutory_cy_revenue`` + ``forecast_amount``) land the statutory
+  evidence alongside the informational run-rate. The DB trigger
+  (``trg_audit_threshold_snapshot`` → ``audit.log_change()``) lands
+  the audit row the remedy demands — no app-level emit.
+- ``record_all_org_snapshots(as_of)`` — the monthly beat sweep over
+  the monitor's target class: orgs with ``gst_registered = False``
+  (UNCHANGED from P155/P174 — the definer-function org lister rides
+  the RLS posture the P174/P177 seams pin).
 """
 
 from __future__ import annotations
 
 import logging
 from datetime import date, timedelta
-from decimal import ROUND_HALF_UP, Decimal
-from typing import TYPE_CHECKING
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from typing import TYPE_CHECKING, cast
 
 from apps.core.models import Organisation, ThresholdSnapshot
-from apps.gst.services.calculation_service import GSTCalculationService
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -60,20 +82,51 @@ logger = logging.getLogger("ledgersg.gst")
 # (the P100 numbering doctrine); the test gate pins it to the DDL.
 REGISTRATION_THRESHOLD = Decimal("1000000.0000")
 
-# The rolling window (12 months) and the prospective run-rate window
-# (a quarter, annualised × 4). The IRAS retrospective basis.
+# The informational run-rate window (12 months) and the disclosed
+# trailing-quarter annualisation (x4) — INFORMATION ONLY since P182
+# (never a statutory driver; a mid-year rolling crossing is the WATCH
+# notify band at most).
 ROLLING_WINDOW_DAYS = 365
 PROSPECTIVE_WINDOW_DAYS = 90
 PROSPECTIVE_ANNUALISATION = Decimal("4")
 
 # The alert bands — the audit's own remedy ("notify-at-80% and
-# alert-at-100%") mapped onto the DDL's four-level vocabulary.
+# alert-at-100%") mapped onto the DDL's four-level vocabulary. The
+# statutory levels (CRITICAL/WARNING) compare the AMOUNTS strictly
+# (IRAS's "more than"); the notify band is inclusive on the pcts.
 WATCH_PCT = Decimal("80.00")
 ALERT_PCT = Decimal("100.00")
 
+# The application window: IRAS requires the registration application
+# within 30 days of the calendar year's end — the window closes
+# 30 January of the year following the crossed calendar year.
+APPLICATION_DEADLINE_MONTH = 1
+APPLICATION_DEADLINE_DAY = 30
+
+# The capital-asset exclusion's own anchor: the COA sub-type that
+# classifies the fixed-asset accounts (the seed chart's 1510 Office
+# Equipment / 1520 Furniture & Fittings / 1530 Computer Equipment).
+CAPITAL_ASSET_SUB_TYPE = "FIXED_ASSET"
+
+# The posting document types — the same P11/H-3 guard the F5 compute
+# rides (quotes and purchase orders never post).
+_REGISTRATION_POSTING_TYPES = (
+    "SALES_INVOICE",
+    "SALES_CREDIT_NOTE",
+    "SALES_DEBIT_NOTE",
+    "PURCHASE_INVOICE",
+    "PURCHASE_CREDIT_NOTE",
+    "PURCHASE_DEBIT_NOTE",
+)
+
 
 def _quantized_pct(amount: Decimal, threshold: Decimal) -> Decimal:
-    """amount/threshold × 100 at 2dp HALF_UP (the house discipline)."""
+    """amount/threshold × 100 at 2dp HALF_UP (the house discipline).
+
+    DISPLAY ONLY since P182 — the level decisions compare the amounts
+    (a S$1,000,000.01 crossing displays as 100.00%; a pct-based
+    strict comparison would hide the one-cent crossing).
+    """
     if threshold <= 0:  # pragma: no cover — the constant is positive
         return Decimal("0.00")
     return ((amount / threshold) * Decimal("100")).quantize(
@@ -82,43 +135,146 @@ def _quantized_pct(amount: Decimal, threshold: Decimal) -> Decimal:
 
 
 def evaluate_alert_level(
-    retrospective_pct: Decimal, prospective_pct: Decimal
+    statutory_cy_taxable: Decimal,
+    forecast_amount: Decimal | None,
+    rolling_taxable: Decimal,
+    threshold: Decimal = REGISTRATION_THRESHOLD,
 ) -> str:
-    """The level for a computed pair, per the DDL's vocabulary.
+    """The level for the three bases, per the DDL's vocabulary (P182).
 
-    The retrospective basis outranks: actual evidence of the crossed
-    threshold is the compulsory-registration trigger itself (CRITICAL);
-    the projected crossing is the earlier-warning band (WARNING).
+    The amounts compare strictly (IRAS's "more than"): exactly
+    S$1m never fires the statutory levels. The notify band rides the
+    inclusive 80% line (the audit's own remedy). The declared forecast
+    participates only when present (None = no effective declaration —
+    the prospective test is the operator's own evidenced statement).
     """
-    if retrospective_pct >= ALERT_PCT:
+    if statutory_cy_taxable > threshold:
         return "CRITICAL"
-    if prospective_pct >= ALERT_PCT:
+    if forecast_amount is not None and forecast_amount > threshold:
         return "WARNING"
-    if retrospective_pct >= WATCH_PCT or prospective_pct >= WATCH_PCT:
+    watch_line = (WATCH_PCT / Decimal("100")) * threshold
+    if rolling_taxable >= watch_line or (
+        forecast_amount is not None and forecast_amount >= watch_line
+    ):
         return "WATCH"
     return "NONE"
 
 
-def _window_amount(org_id: UUID, start: date, end: date) -> Decimal:
-    """Box 1 + Box 2 over [start, end] — the taxable-supplies basis.
+def _registration_turnover(
+    org_id: UUID, start: date, end: date
+) -> tuple[Decimal, Decimal]:
+    """The registration-basis read over [start, end].
 
-    The box compute returns the money values as 2-dp STRINGS (its own
-    payload contract); the Decimal() cast is the seam (the P153 F7
-    proposal's own read pattern).
+    The sales-side Box 1 + Box 2 basis (standard-rated + zero-rated
+    supplies — the IRAS taxable-turnover basis), the SAME tax-point /
+    posting-type / status / sign / BCRS guards the F5 compute rides,
+    joined to the COA so FIXED_ASSET-sub-typed sales lines are
+    identified. Returns ``(taxable_total, capital_asset_amount)`` —
+    the registration turnover is ``total - capital`` and the
+    exclusion stays DISCLOSED (never silently dropped).
+
+    The F5/F7 compute itself (``get_f5_box_amounts``) is untouched:
+    a capital-asset sale still rides Box 1/Box 6 on the GST return
+    (one sale, two statutes — the exclusion is registration-specific).
     """
-    boxes = GSTCalculationService.get_f5_box_amounts(
-        org_id, start.isoformat(), end.isoformat()
-    )
-    return Decimal(boxes["box1"]) + Decimal(boxes["box2"])
+    from django.db import connection
+
+    placeholders = ", ".join(["%s"] * len(_REGISTRATION_POSTING_TYPES))
+    # S608-class documented false positive (the F5 compute's own
+    # precedent): the f-string interpolates ONLY the %s placeholder
+    # list; every value flows through the params list.
+    query = f"""
+        SELECT
+            CASE WHEN ast.code = '{CAPITAL_ASSET_SUB_TYPE}'
+                 THEN 1 ELSE 0 END AS is_capital_asset,
+            CASE WHEN d.document_type::text LIKE '%%CREDIT_NOTE'
+                      OR d.document_type::text = 'PURCHASE_DEBIT_NOTE'
+                 THEN -1 ELSE 1 END AS sign,
+            SUM(COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)) AS total_amount
+        FROM invoicing.document_line dl
+        JOIN invoicing.document d ON d.id = dl.document_id
+        JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
+        JOIN coa.account a ON a.id = dl.account_id
+        LEFT JOIN coa.account_sub_type ast ON ast.id = a.account_sub_type_id
+        WHERE d.org_id = %s
+            AND COALESCE(d.tax_point_date, d.document_date) BETWEEN %s AND %s
+            AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
+            AND d.document_type IN ({placeholders})
+            AND d.document_type::text NOT LIKE 'PURCHASE%%'
+            AND tc.f5_supply_box IN (1, 2)
+            AND COALESCE(dl.is_bcrs_deposit, FALSE) = FALSE
+        GROUP BY 1, 2
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(
+            query,
+            [str(org_id), start.isoformat(), end.isoformat(), *_REGISTRATION_POSTING_TYPES],
+        )
+        rows = cursor.fetchall()
+
+    taxable_total = Decimal("0.00")
+    capital_assets = Decimal("0.00")
+    for is_capital, sign, total in rows:
+        amount = (total or Decimal("0")) * sign
+        taxable_total += amount
+        if is_capital:
+            capital_assets += amount
+    return taxable_total, capital_assets
 
 
-def compute_turnover(org_id: UUID, as_of: date | None = None) -> dict[str, str | bool]:
+def _effective_forecast(org: Organisation, as_of: date) -> dict[str, object] | None:
+    """The operator's declared forecast, read through the P157 policy
+    seam — the prospective test's own evidence.
+
+    A stored row participates only while ``as_of`` falls within its
+    effective window; a malformed stored row is IGNORED (never a
+    crash of the status read — the validator gate is the write side's
+    own duty). Returns the payload's forecast object, or None.
+    """
+    from apps.core.services.org_policy_service import get_policy
+
+    value = get_policy(org, "gst_registration_forecast")
+    if not isinstance(value, dict):
+        return None
+    try:
+        amount = Decimal(str(value["forecast_12m_amount"]))
+        eff_from = date.fromisoformat(str(value["effective_from"]))
+        eff_to = date.fromisoformat(str(value["effective_to"]))
+        basis = str(value["basis"])
+        declared_at = str(value.get("declared_at", ""))
+    except (KeyError, InvalidOperation, TypeError, ValueError):
+        logger.warning(
+            "turnover_forecast: org=%s stored declaration malformed — ignored",
+            org.id,
+        )
+        return None
+    if not (eff_from <= as_of <= eff_to):
+        return None
+    if amount <= 0:
+        return None
+    return {
+        "amount": str(amount),
+        "pct": str(_quantized_pct(amount, REGISTRATION_THRESHOLD)),
+        "basis": basis,
+        "declared_at": declared_at,
+        "effective_from": eff_from.isoformat(),
+        "effective_to": eff_to.isoformat(),
+    }
+
+
+def compute_turnover(
+    org_id: UUID, as_of: date | None = None
+) -> dict[str, object]:
     """The live turnover status — a pure READ (the P144 doctrine).
 
     Returns the plain dict the status view and the snapshot recorder
-    share: both pcts, both views, the level, and ``monitored`` (the
-    org's registration posture — the monitor's target class is the
-    unregistered org; the DDL comment's own scope).
+    share: the statutory calendar-year basis (the completed CY
+    preceding ``as_of``, capital-asset-excluded, the strict ``>``
+    test, the 30-January application deadline and the overdue state),
+    the declared evidenced forecast (the WARNING driver), the
+    informational rolling run-rate + the disclosed trailing-quarter
+    annualisation, and ``monitored`` (the org's registration posture —
+    the monitor's target class is the unregistered org).
     """
     if as_of is None:
         from django.utils import timezone
@@ -127,36 +283,91 @@ def compute_turnover(org_id: UUID, as_of: date | None = None) -> dict[str, str |
 
     org = Organisation.objects.get(id=org_id)
 
+    basis_year = as_of.year - 1  # the completed calendar year
+    cy_start = date(basis_year, 1, 1)
+    cy_end = date(basis_year, 12, 31)
     rolling_start = as_of - timedelta(days=ROLLING_WINDOW_DAYS)
     prospective_start = as_of - timedelta(days=PROSPECTIVE_WINDOW_DAYS)
 
-    rolling_12m = _window_amount(org_id, rolling_start, as_of)
-    prospective_run = _window_amount(org_id, prospective_start, as_of)
-    prospective_annualized = prospective_run * PROSPECTIVE_ANNUALISATION
-
-    retrospective_pct = _quantized_pct(rolling_12m, REGISTRATION_THRESHOLD)
-    prospective_pct = _quantized_pct(
-        prospective_annualized, REGISTRATION_THRESHOLD
+    cy_total, cy_capital = _registration_turnover(org_id, cy_start, cy_end)
+    roll_total, roll_capital = _registration_turnover(
+        org_id, rolling_start, as_of
     )
+    quarter_total, quarter_capital = _registration_turnover(
+        org_id, prospective_start, as_of
+    )
+
+    statutory_cy_taxable = cy_total - cy_capital
+    rolling_taxable = roll_total - roll_capital
+    prospective_annualized = (
+        quarter_total - quarter_capital
+    ) * PROSPECTIVE_ANNUALISATION
+
+    forecast = _effective_forecast(org, as_of)
+    forecast_amount = (
+        Decimal(str(forecast["amount"])) if forecast is not None else None
+    )
+
+    alert_level = evaluate_alert_level(
+        statutory_cy_taxable, forecast_amount, rolling_taxable
+    )
+
+    application_deadline: date | None = None
+    overdue = False
+    if alert_level == "CRITICAL":
+        # the crossed calendar year's application window: within 30
+        # days of the year's end — the window closes 30 January of
+        # the following year; an as_of past it carries the overdue
+        # state (the liability does not lapse — the deadline is
+        # historical)
+        application_deadline = date(
+            basis_year + 1,
+            APPLICATION_DEADLINE_MONTH,
+            APPLICATION_DEADLINE_DAY,
+        )
+        overdue = as_of > application_deadline
 
     return {
         "as_of": as_of.isoformat(),
-        "rolling_12m_taxable": str(rolling_12m.quantize(Decimal("0.01"))),
+        "statutory_basis": (
+            f"the completed calendar year {basis_year} (1 Jan - 31 Dec), "
+            "capital-asset sales excluded, the strict > S$1M IRAS "
+            "retrospective test; the application window closes 30 January"
+        ),
+        "basis_year": basis_year,
+        "statutory_cy_taxable": str(
+            statutory_cy_taxable.quantize(Decimal("0.01"))
+        ),
+        "capital_assets_excluded": str(cy_capital.quantize(Decimal("0.01"))),
+        "rolling_12m_taxable": str(
+            rolling_taxable.quantize(Decimal("0.01"))
+        ),
+        "rolling_pct": str(_quantized_pct(rolling_taxable, REGISTRATION_THRESHOLD)),
         "prospective_annualized": str(
             prospective_annualized.quantize(Decimal("0.01"))
         ),
         "prospective_basis": (
             f"trailing {PROSPECTIVE_WINDOW_DAYS}-day taxable turnover "
-            f"annualised × {PROSPECTIVE_ANNUALISATION} (the disclosed "
-            "run-rate basis — the operator's own IRAS expectation stays "
-            "theirs to declare)"
+            f"annualised × {PROSPECTIVE_ANNUALISATION} — the disclosed "
+            "run-rate, INFORMATIONAL ONLY since P182 (never a statutory "
+            "basis; the prospective test is the operator's own declared "
+            "evidenced forecast)"
         ),
         "threshold": str(REGISTRATION_THRESHOLD),
-        "retrospective_pct": str(retrospective_pct),
-        "prospective_pct": str(prospective_pct),
-        "alert_level": evaluate_alert_level(
-            retrospective_pct, prospective_pct
+        "retrospective_pct": str(
+            _quantized_pct(statutory_cy_taxable, REGISTRATION_THRESHOLD)
         ),
+        "prospective_pct": str(
+            _quantized_pct(forecast_amount or Decimal("0"), REGISTRATION_THRESHOLD)
+        ),
+        "forecast": forecast,
+        "alert_level": alert_level,
+        "application_deadline": (
+            application_deadline.isoformat()
+            if application_deadline is not None
+            else None
+        ),
+        "overdue": overdue,
         "monitored": not org.gst_registered,
     }
 
@@ -167,6 +378,13 @@ def record_snapshot(
     """Record the day's snapshot — the upsert on UNIQUE(org_id,
     snapshot_date). The DB audit trigger lands the audit row.
 
+    The v1.2.48 columns land the statutory evidence: the completed-CY
+    basis amount + the declared forecast that drove the level (NULL
+    when none), alongside the informational run-rate. The
+    ``threshold_pct`` column carries the STATUTORY pct (its own
+    "the retrospective basis" comment — the calendar year IS the
+    retrospective basis now).
+
     Returns the persisted ThresholdSnapshot row.
     """
     if as_of is None:
@@ -176,21 +394,31 @@ def record_snapshot(
 
     status = compute_turnover(org_id, as_of=as_of)
 
+    forecast_amount: Decimal | None = None
+    if status["forecast"] is not None:
+        # the status payload's own typed contract: a non-null forecast
+        # is the dict the _effective_forecast seam built
+        forecast_body = cast("dict[str, object]", status["forecast"])
+        forecast_amount = Decimal(str(forecast_body["amount"]))
+
     snapshot, _created = ThresholdSnapshot.objects.update_or_create(
         org_id=org_id,
         snapshot_date=as_of,
         defaults={
-            "rolling_12m_revenue": Decimal(status["rolling_12m_taxable"]),
-            "threshold_amount": Decimal(status["threshold"]),
-            "threshold_pct": Decimal(status["retrospective_pct"]),
+            "rolling_12m_revenue": Decimal(str(status["rolling_12m_taxable"])),
+            "statutory_cy_revenue": Decimal(str(status["statutory_cy_taxable"])),
+            "forecast_amount": forecast_amount,
+            "threshold_amount": Decimal(str(status["threshold"])),
+            "threshold_pct": Decimal(str(status["retrospective_pct"])),
             "alert_level": status["alert_level"],
         },
     )
     logger.info(
-        "turnover_snapshot: org=%s date=%s level=%s pct=%s",
+        "turnover_snapshot: org=%s date=%s level=%s statutory=%s pct=%s",
         org_id,
         as_of.isoformat(),
         status["alert_level"],
+        status["statutory_cy_taxable"],
         status["retrospective_pct"],
     )
     return snapshot

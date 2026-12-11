@@ -35,6 +35,7 @@ The two registered keys:
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from django.db.models import Exists, OuterRef, Q
@@ -48,6 +49,7 @@ if TYPE_CHECKING:
 
 MFA_POLICY_KEY = "require_mfa_for_roles"
 CLASSIFICATION_KEY = "gst_org_classification"
+FORECAST_KEY = "gst_registration_forecast"
 
 ENROLMENT_WINDOW_DAYS = 14
 # P179 (audit report 1's AUD-04): the enrolment remedy points at the
@@ -73,6 +75,14 @@ _POLICY_DESCRIPTIONS: dict[str, str] = {
         "regulation 34 business (IRAS 'GST: Partial Exemption and Input "
         "Tax Recovery', para 5.1: banks, insurers, pawnbrokers, debt "
         "factors and the like). Drives the apportionment disclosure only."
+    ),
+    FORECAST_KEY: (
+        "The P182 GST-registration prospective declaration (ADR-P182, "
+        "audit 2's H-02) — the operator's own evidenced next-12-month "
+        "turnover expectation (the amount + the REQUIRED evidence basis "
+        "+ the effective window). Drives the turnover monitor's WARNING "
+        "band: IRAS requires registration within 30 days of the "
+        "expectation when the forecast exceeds S$1M."
     ),
 }
 
@@ -367,9 +377,91 @@ def _validate_classification(org: Organisation, value: Any) -> dict[str, Any]:
     return {"classification": str(value["classification"])}
 
 
+# P182 / audit 2's H-02 (ADR-P182): the prospective registration test
+# is the operator's own EVIDENCED expectation — a 12-month forecast
+# amount + a REQUIRED evidence basis + an effective window. The
+# declaration is never invented by the platform (the refusal-to-invent
+# doctrine); the WARNING band's driver is this declared value only.
+FORECAST_KEY = "gst_registration_forecast"
+
+_BASIS_MIN_CHARS = 8
+_BASIS_MAX_CHARS = 200
+_FORECAST_MAX = Decimal("999999999999")  # NUMERIC(12,4) capacity headroom
+_FORECAST_WINDOW_MAX_DAYS = 366  # a 12-month expectation window
+
+
+def _validate_forecast(org: Organisation, value: Any) -> dict[str, Any]:
+    """The P182 forecast declaration's own gate: the amount is money,
+    the evidence basis is REQUIRED (the refusal-to-invent gate), the
+    window is ordered and at most a 12-month expectation."""
+    from datetime import date as _date
+    from decimal import InvalidOperation as _InvalidOperation
+
+    if not isinstance(value, dict):
+        raise ValidationError(
+            'The forecast must be an object like {"forecast_12m_amount": '
+            '"1500000.00", "basis": "signed contracts dated ...", '
+            '"effective_from": "2026-01-01", "effective_to": "2026-12-31"}.',
+            code="invalid_forecast_value",
+        )
+    amount_raw = value.get("forecast_12m_amount")
+    if isinstance(amount_raw, (int, float)):
+        amount_raw = str(amount_raw)
+    try:
+        amount = Decimal(str(amount_raw))
+    except (_InvalidOperation, TypeError, ValueError):
+        amount = None
+    if amount is None or not amount.is_finite() or amount <= 0 or amount > _FORECAST_MAX:
+        raise ValidationError(
+            "forecast_12m_amount must be a positive money value (a string "
+            'like "1500000.00"), at most 999,999,999,999.',
+            code="invalid_forecast_amount",
+        )
+    basis = value.get("basis")
+    if (
+        not isinstance(basis, str)
+        or not (_BASIS_MIN_CHARS <= len(basis.strip()) <= _BASIS_MAX_CHARS)
+    ):
+        raise ValidationError(
+            "basis is the REQUIRED evidence description (the signed-contracts "
+            f"class — a non-empty string of {_BASIS_MIN_CHARS}-{_BASIS_MAX_CHARS} "
+            "characters); the platform never invents the expectation.",
+            code="invalid_forecast_basis",
+        )
+    try:
+        eff_from = _date.fromisoformat(str(value.get("effective_from")))
+        eff_to = _date.fromisoformat(str(value.get("effective_to")))
+    except (TypeError, ValueError) as _exc:
+        raise ValidationError(
+            "effective_from/effective_to must be ISO dates (YYYY-MM-DD).",
+            code="invalid_forecast_window",
+        ) from _exc
+    if eff_to <= eff_from:
+        raise ValidationError(
+            "The effective window must be ordered: effective_to after "
+            "effective_from (a next-12-month expectation).",
+            code="invalid_forecast_window",
+        )
+    if (eff_to - eff_from).days > _FORECAST_WINDOW_MAX_DAYS:
+        raise ValidationError(
+            "The effective window may span at most a 12-month "
+            "expectation (366 days).",
+            code="invalid_forecast_window",
+        )
+    declared_at = timezone.now().isoformat()
+    return {
+        "forecast_12m_amount": str(amount),
+        "basis": basis.strip(),
+        "effective_from": eff_from.isoformat(),
+        "effective_to": eff_to.isoformat(),
+        "declared_at": declared_at,
+    }
+
+
 POLICY_VALIDATORS: dict[str, Any] = {
     MFA_POLICY_KEY: _validate_mfa_roles,
     CLASSIFICATION_KEY: _validate_classification,
+    FORECAST_KEY: _validate_forecast,
 }
 
 

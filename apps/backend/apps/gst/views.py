@@ -766,14 +766,20 @@ class GSTReturnDeadlinesView(APIView):
 
 class GSTTurnoverStatusView(APIView):
     """P155 / audit 2's M-07 — the GST-registration turnover monitor's
-    READ: the live rolling-12-month taxable turnover (Box 1 + Box 2
-    basis), the prospective run-rate view, both pcts and the alert
-    level, plus the org's latest snapshot row.
+    READ; P182 (audit 2's H-02, ADR-P182) — the STATUTORY basis: the
+    completed calendar year's taxable turnover (capital-asset-excluded,
+    the strict > S$1M test, the 30-January application deadline), the
+    operator's declared evidenced forecast, the informational rolling
+    run-rate, both pcts and the alert level, plus the org's latest
+    snapshot row.
 
     GET /api/v1/{org_id}/gst/turnover-status/
 
     A pure read (the P144 doctrine — a GET never writes); the snapshot
-    lands via the POST twin or the monthly beat task.
+    lands via the POST twin or the monthly beat task. The API guide's
+    3.97.0 contract: the payload's new keys are additive; the two pct
+    keys are REDEFINED (retrospective_pct = the statutory calendar-year
+    pct; prospective_pct = the declared-forecast pct).
     """
 
     authentication_classes = [JWTAuthentication]
@@ -795,7 +801,8 @@ class GSTTurnoverStatusView(APIView):
         )
         # the envelope spread (never a mutation of the service's typed
         # dict — the view-layer key joins a NEW dict, the value union
-        # stays the view's own concern)
+        # stays the view's own concern). The latest-snapshot row
+        # carries the v1.2.48 statutory columns in-step.
         return Response(
             {
                 **status_body,
@@ -803,6 +810,12 @@ class GSTTurnoverStatusView(APIView):
                     {
                         "snapshot_date": latest.snapshot_date.isoformat(),
                         "rolling_12m_revenue": str(latest.rolling_12m_revenue),
+                        "statutory_cy_revenue": str(latest.statutory_cy_revenue),
+                        "forecast_amount": (
+                            str(latest.forecast_amount)
+                            if latest.forecast_amount is not None
+                            else None
+                        ),
                         "threshold_pct": str(latest.threshold_pct),
                         "alert_level": latest.alert_level,
                     }
@@ -843,6 +856,12 @@ class GSTTurnoverSnapshotsView(APIView):
                     "id": str(snapshot.id),
                     "snapshot_date": snapshot.snapshot_date.isoformat(),
                     "rolling_12m_revenue": str(snapshot.rolling_12m_revenue),
+                    "statutory_cy_revenue": str(snapshot.statutory_cy_revenue),
+                    "forecast_amount": (
+                        str(snapshot.forecast_amount)
+                        if snapshot.forecast_amount is not None
+                        else None
+                    ),
                     "threshold_amount": str(snapshot.threshold_amount),
                     "threshold_pct": str(snapshot.threshold_pct),
                     "alert_level": snapshot.alert_level,

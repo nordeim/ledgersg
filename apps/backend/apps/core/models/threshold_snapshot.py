@@ -2,14 +2,25 @@
 ThresholdSnapshot model for LedgerSG.
 
 Maps to gst.threshold_snapshot — the GST-registration turnover
-monitor's monthly evidence row (P155 / audit 2's M-07).
+monitor's monthly evidence row (P155 / audit 2's M-07; the P182
+statutory basis — ADR-P182, audit 2's H-02).
 
-The DDL (database_schema.sql:948) predates the service: the table
-landed with the P124-P132 audit-coverage rungs (its own
-trg_audit_threshold_snapshot trigger writes audit.event_log — the
-snapshot is compliance evidence, its trail is statutory), but no
-model/service/view ever existed. P155 wires the model; the census is
-UNCHANGED at 39/129/34 (the table pre-exists — NO schema rung).
+The P182 statutory basis (v1.2.48 rung, ADDITIVE-ONLY): the row now
+records the STATUTORY evidence alongside the informational run-rate —
+
+- ``statutory_cy_revenue`` — the completed CALENDAR YEAR's taxable
+  turnover (the Box 1 + Box 2 basis, capital-asset sales excluded,
+  the strict ``>`` S$1m IRAS retrospective test) — the CRITICAL driver;
+  ``threshold_pct`` carries THIS basis's pct (its own "the retrospective
+  basis" comment stays true — the calendar year IS the retrospective
+  basis now).
+- ``forecast_amount`` — the operator-declared evidenced 12-month
+  forecast that drove the WARNING level (NULL when none — the
+  refusal-to-invent doctrine; the declaration lives in
+  core.organisation_setting under ``gst_registration_forecast``, its
+  trail is the §11a DB audit trigger).
+- ``rolling_12m_revenue`` — the informational run-rate (the WATCH
+  notify band's driver, never a statutory basis).
 
 The table carries ``created_at`` ONLY (the snapshot is an evidence row,
 never mutated in place beyond the same-day upsert the UNIQUE admits) —
@@ -23,14 +34,18 @@ from django.db import models
 
 
 class ThresholdSnapshot(models.Model):
-    """Monthly snapshot of the rolling 12-month taxable turnover
-    against the IRAS S$1M compulsory-registration threshold.
+    """Monthly turnover snapshot for a non-GST-registered business
+    against the IRAS S$1M compulsory-registration threshold — the
+    P182 statutory basis (the completed calendar year, capital-asset
+    excluded, strict ``>``; the operator-declared evidenced forecast;
+    the informational rolling run-rate).
 
     The alert vocabulary is the DDL's own CHECK constraint:
-    NONE / WATCH / WARNING / CRITICAL — CRITICAL at retrospective
-    >= 100% (the liability crossed on actual evidence — the 30-day
-    clock), WARNING at prospective >= 100% (the expected-liability
-    rule), WATCH at either >= 80% (the notify band).
+    NONE / WATCH / WARNING / CRITICAL — CRITICAL at the statutory
+    calendar-year turnover strictly ``>`` 100% (the application window
+closing 30 January), WARNING at the declared forecast strictly ``>``
+    100% (the expected-liability rule, evidenced), WATCH at the
+    run-rate/forecast ``>=`` 80% (the notify band), NONE otherwise.
     """
 
     ALERT_LEVELS = [
@@ -55,7 +70,33 @@ class ThresholdSnapshot(models.Model):
         max_digits=12,
         decimal_places=4,
         db_column="rolling_12m_revenue",
-        help_text="Rolling 12-month taxable turnover (Box 1 + Box 2 basis)",
+        help_text=(
+            "The informational rolling 12-month run-rate (Box 1 + Box 2 "
+            "basis, capital-asset sales excluded — the WATCH notify "
+            "band's driver, never a statutory basis)"
+        ),
+    )
+    statutory_cy_revenue = models.DecimalField(
+        max_digits=12,
+        decimal_places=4,
+        db_column="statutory_cy_revenue",
+        help_text=(
+            "The completed calendar year's taxable turnover (capital-asset "
+            "sales excluded — the strict > S$1M IRAS retrospective test, "
+            "the CRITICAL driver)"
+        ),
+    )
+    forecast_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=4,
+        null=True,
+        blank=True,
+        db_column="forecast_amount",
+        help_text=(
+            "The operator-declared evidenced 12-month forecast that drove "
+            "the WARNING level (NULL when none — the refusal-to-invent "
+            "doctrine)"
+        ),
     )
     threshold_amount = models.DecimalField(
         max_digits=12,
@@ -67,7 +108,10 @@ class ThresholdSnapshot(models.Model):
         max_digits=5,
         decimal_places=2,
         db_column="threshold_pct",
-        help_text="Current % of threshold (the retrospective basis)",
+        help_text=(
+            "Current % of threshold (the retrospective basis — the "
+            "completed calendar year's statutory pct)"
+        ),
     )
     alert_level = models.CharField(
         max_length=20,

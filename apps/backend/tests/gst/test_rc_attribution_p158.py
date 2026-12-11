@@ -1,5 +1,5 @@
 """P158/Leg B — audit 1's L-07: the attributable-RC catalogue rung
-(v1.2.47, DATA-ONLY; the census HOLDS at 39/129/34).
+(v1.2.48, DATA-ONLY; the census HOLDS at 39/129/34).
 
 L-07's own wording (re-validated at source this session): "All RC input
 tax is forced through the residual pool (`is_claimable=FALSE,
@@ -27,7 +27,7 @@ The contract this file pins (RED first, then GREEN):
   `rc_claimable_gst` branch): the claimable RC GST debits 1600; the
   non-claimable portion capitalises into the expense. RS-AT needs NO
   GL change — only the catalogue row was missing.
-- **The schema rung**: header v1.2.47 + the changelog row + the §14e
+- **The schema rung**: header v1.2.48 + the changelog row + the §14e
   seed rows (9% + the 8%/7% bands) + the §13 guarded INSERT for
   existing hosts (the anti-join idempotence).
 """
@@ -74,7 +74,7 @@ def _system_rsat() -> TaxCode:
         .first()
     )
     assert row is not None, (
-        "the system catalogue must carry the RS-AT row (v1.2.47's "
+        "the system catalogue must carry the RS-AT row (v1.2.48's "
         "attributable-RC seed — the L-07 remedy the audit names)"
     )
     return row
@@ -359,22 +359,22 @@ class TestTheAttributableRCSeamsP158:
 
 
 # ---------------------------------------------------------------------------
-# 3. the schema rung (v1.2.47) — the seed + the ladder + the pins
+# 3. the schema rung (v1.2.48) — the seed + the ladder + the pins
 # ---------------------------------------------------------------------------
 
 
 class TestTheSchemaRungP158:
     def test_the_header_carries_v1243(self):
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
-        # P158 in-step: v1.2.42 -> v1.2.47 (the attributable-RC
+        # P158 in-step: v1.2.42 -> v1.2.48 (the attributable-RC
         # catalogue rung, L-07).
-        assert header and header.group(1) == "1.2.47", (
+        assert header and header.group(1) == "1.2.48", (
             "the header bump rides the rung (the P156/P157 convention)"
         )
 
     def test_the_changelog_newest_row_is_v1243(self):
-        assert "v1.2.47 (2026-12-11)" in _schema_sql(), (
-            "the changelog's newest row must be v1.2.47"
+        assert "v1.2.48 (2026-12-11)" in _schema_sql(), (
+            "the changelog's newest row must be v1.2.48"
         )
 
     def test_the_seed_block_carries_rsat(self):
@@ -394,7 +394,7 @@ class TestTheSchemaRungP158:
         does NOT catch duplicate system rows because NULL org_id rows
         are distinct in PostgreSQL)."""
         s = _schema_sql()
-        # P160 in-step: the v1.2.47 rung (the pre-auth MFA read
+        # P160 in-step: the v1.2.48 rung (the pre-auth MFA read
         # hardening) is newer; THIS suite rung-block locator keeps its
         # own rung marker (the P158 in-step convention over P156).
         rung = s.find("-- v1.2.43 — the P158 attributable-RC")

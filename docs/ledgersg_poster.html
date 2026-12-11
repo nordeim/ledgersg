@@ -17,14 +17,14 @@
 <!--
   LedgerSG canonical promotional poster — single file, zero external requests.
   Figures: scripts/status_manifest.json (P178, generated 2026-12-11):
-  backend 3063 · web 1231 · e2e 86 (15 always + 71 gated) · badge 4380.
-  Schema v1.2.47 · census 39 domain objects / 129 RLS policies / 34 audit-covered tables.
+  backend 3082 · web 1232 · e2e 86 (15 always + 71 gated) · badge 4400.
+  Schema v1.2.48 · census 39 domain objects / 129 RLS policies / 34 audit-covered tables.
   P178 (the gate-honesty + the M-08 CHECK + the F-7 sid gate): the
   Makefile's third ruff gate is green and PINNED (the standing-RED
   state the "ruff 0 all three gates" claims never saw); the z-sandbox
   mirror's expected totals track the manifest (the count-parity
   gate); the FILED record's Box 13 non-negativity is a schema CHECK
-  (v1.2.47, belt-and-braces over the P146 filing gate); the sid-less
+  (v1.2.47, belt-and-braces over the P146 filing gate); the v1.2.48 statutory-basis columns (the calendar-year S$1M test + the operator-declared forecast); the sid-less
   passkey step-up finish answers the TOTP arm's typed refusal.
   P177 (the reminder RLS repair + the enrolment panel + the lister
   rung): the filing-due reminders now DELIVER in the contained
@@ -346,7 +346,7 @@ footer{padding:18px 0}}
     <p class="sub">Every figure below is re-executed by the repo's own gates. A count drift without a manifest bump fails the suite — the corpus-truth doctrine.</p>
     <div class="stats">
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">
-        <b class="num" data-n="4380" data-final="4,380" aria-hidden="true">4,268</b><span class="sr-only">4,268</span>
+        <b class="num" data-n="4400" data-final="4,400" aria-hidden="true">4,268</b><span class="sr-only">4,268</span>
         <small>Tests passing · zero skips</small>
       </a>
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/apps/backend/database_schema.sql" target="_blank" rel="noopener noreferrer">
@@ -362,7 +362,7 @@ footer{padding:18px 0}}
         <small>RED→GREEN sprints · latest P178</small>
       </a>
     </div>
-    <p class="stat-note">3,063 backend (pytest) · 1,231 web (Vitest) · 86 end-to-end (Playwright: 15 always + 71 backend-gated) — pinned by <a href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">scripts/status_manifest.json</a>.</p>
+    <p class="stat-note">3,082 backend (pytest) · 1,232 web (Vitest) · 86 end-to-end (Playwright: 15 always + 71 backend-gated) — pinned by <a href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">scripts/status_manifest.json</a>.</p>
   </div>
 </section>
 
@@ -411,8 +411,8 @@ footer{padding:18px 0}}
         <p>Standard-method apportionment with reg-33 / reg-29(3) handling, longer-period adjustments, and an F7 error-correction proposal drawn from the live subledger — never invented figures.</p>
       </article>
       <article class="card reveal"><span class="tag">SHIPPED</span>
-        <h3>S$1M turnover monitor</h3>
-        <p>Rolling 12-month taxable turnover against the IRAS compulsory-registration threshold, with WATCH / WARNING / CRITICAL alerts and a monthly sweep.</p>
+        <h3>S$1M registration monitor</h3>
+        <p>The IRAS statutory basis: the completed calendar year strictly over S$1M with the 30-January application window, capital-asset sales excluded, and the operator's own evidenced 12-month forecast — never an invented projection.</p>
       </article>
       <article class="card reveal"><span class="tag">SHIPPED</span>
         <h3>BCRS deposits</h3>
@@ -612,7 +612,7 @@ footer{padding:18px 0}}
       </ul>
     </div>
     <p class="foot-brand">LEDGERSG · SINGAPORE-BUILT · AGPL-3.0 · <span class="g">SQL-FIRST · RLS-ENFORCED · ILLUMINATED CARBON</span></p>
-    <p class="foot-prov">Figures: scripts/status_manifest.json · P178 · generated 2026-12-11 · schema v1.2.47 · census 39 objects / 129 policies / 34 audit-covered tables.<br>Single file · zero external requests · works offline · WCAG 2.2 AA targets · print-friendly.</p>
+    <p class="foot-prov">Figures: scripts/status_manifest.json · P182 · generated 2026-12-11 · schema v1.2.48 · census 39 objects / 129 policies / 34 audit-covered tables.<br>Single file · zero external requests · works offline · WCAG 2.2 AA targets · print-friendly.</p>
   </div>
 </footer>
 

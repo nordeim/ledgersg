@@ -1,10 +1,12 @@
 """The GST app's housekeeping tasks.
 
 P155 / audit 2's M-07 — the turnover monitor's task: the monthly beat
-cadence (the table comment's own "Monthly snapshot of rolling turnover
-for non-GST-registered businesses"): the sweep snapshots every
-unregistered org's rolling 12-month taxable turnover against the IRAS
-S$1M compulsory-registration threshold. Idempotent via the
+cadence (the table comment's own monthly snapshot cadence for
+non-GST-registered businesses); P182 (audit 2's H-02, ADR-P182) — the
+sweep now snapshots every unregistered org's STATUTORY basis: the
+completed calendar year's taxable turnover (capital-asset-excluded,
+the strict > S$1M IRAS retrospective test) + the declared evidenced
+forecast + the informational run-rate. Idempotent via the
 UNIQUE(org_id, snapshot_date) upsert; the DB audit trigger
 (``trg_audit_threshold_snapshot``) lands the audit row — the snapshot
 is compliance evidence, its trail is statutory.
