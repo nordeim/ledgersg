@@ -1,0 +1,91 @@
+HEAD is 52024757 (P179; manifest 3063/1119/86, schema still v1.2.47 so volumes stay valid). Rebuilding both images with current code — tests skipped per your instruction:
++1 command
+Build green. Recreating api + web on the new images, with web pinned to the external API URL so its CSP connect-src and client bundle match the tunnel origin:
++1 command, 1 thought
+CSP now reads connect-src 'self' https://ledgersg-api.jesspete.shop. Running the agent-browser sanity check on the external web URL:
++1 command
+External web renders and correctly redirects unauthenticated users to /login. Attempting the demo login through the browser to exercise the external API leg:
++1 command
+Login succeeded externally — dashboard with real data. Now checking console/network cleanliness, cookies, and the critical reload leg (split-domain session_hint visibility):
++1 command
+CORS preflights pass (200), login/metrics all 200, zero page errors. Cookies list is empty on the web host (they live on the API subdomain) — now the reload leg:
++1 command, 1 thought
+Reload bounces to /login — the split-domain limitation is real (in-memory token lost; session_hint lives on the API subdomain, invisible to JS on the web subdomain). Checking whether the cookie's Domain is env-configurable, and running the playwright-cli leg:
++3 commands
+Playwright confirms the same surface (Cloudflare beacon CSP-blocked, dev-HMR 502s through the tunnel, expected 401 boot). Completing its login leg + API health, and probing user roles:
++2 commands, 2 thoughts
+Both browsers verified the login leg externally (dashboard reached, API health JSON clean). Finishing the credential picture — staff/superuser flags and the demo user's role:
++1 command
+No staff/superuser accounts exist — admin is role-based (demo@ledgersg.sg is org Owner). Now documenting the external topology. Checking the exact on-disk anchor points first:
++1 command, 3 edits, 1 read
+Now the skill's §12 external-topology procedure and baseline refresh:
++2 edits
+Final verification of the rebuilt stack, CSP pin, and doc diffs:
++1 command, 1 thought
+Sanity checks complete on the rebuilt P179 stack. Results below — including one real limitation found live.
+Containers + CSP
+- Rebuilt both images at HEAD 52024757 (P179; manifest now 3063/1119/86), volumes preserved (schema still v1.2.47, no rung in P179). Tests skipped as instructed.
+- Web CSP configured: recreated web with NEXT_PUBLIC_API_URL=https://ledgersg-api.jesspete.shop. Both the client bundle and the CSP (connect-src 'self' ${apiUrl} in src/lib/csp.ts) follow that env at dev-server start. Verified externally: connect-src 'self' https://ledgersg-api.jesspete.shop (was http://api:8000).
+Browser sanity checks (agent-browser 0.45 + playwright-cli 0.1.26)
+Check	agent-browser	playwright-cli
+https://ledgersg.jesspete.shop/	loads → /login/?redirect=/dashboard/ ✓	loads → /login/ ✓
+Demo login (demo@ledgersg.sg)	succeeded → /dashboard/ with real data (Command Center, GST tiles, org switcher)	succeeded → /dashboard/
+API network leg	OPTIONS preflight 200, login 200, organisations 200, metrics 200	/auth/me/ 401 (expected, unauthenticated boot)
+Console / errors	0 page errors (React DevTools info + chart-size warnings only)	HMR websocket 502s + Cloudflare Insights beacon CSP-blocked (dev/tunnel noise, harmless)
+https://ledgersg-api.jesspete.shop/api/v1/health/	JSON healthy, DB connected ✓	JSON healthy ✓
+Screenshots: /tmp/opencode/ext-web-agent-browser.png, /tmp/opencode/ext-web-playwright.png.
+⚠ Limitation found live: after login, a full page reload bounces to /login. The session_hint cookie is host-only (no Domain attribute in _refresh_cookie.set_session_hint), so on the split web/api hostnames it sits on the API subdomain where web JS can't read it — no pre-flight refresh fires once the in-memory token dies with the reload. Login itself works fully. Fixes (documented, not applied): single-hostname tunnel routing (preferred) or an env-driven cookie Domain. Passkeys externally would also need WEBAUTHN_RP_ID=ledgersg.jesspete.shop.
+Configured application credentials
+- Normal + admin (same account): demo@ledgersg.sg / demo1234pass — seeded by scripts/bootstrap_demo_substrate_session40.sh (defaults; overridable via E2E_DEMO_EMAIL/PASSWORD). Verified live just now: external login HTTP 200. This user holds the Owner role in the demo org — that is the admin tier here.
+- No separate admin/staff users exist: is_staff/is_superuser are false for every row (0 staff rows in DB) — admin access is purely role-based (Owner).
+- Other DB users (e2e-*@ledgersg.sg, p88-*, p89-*, …) are ephemeral test-minted accounts with random passwords — not configured credentials.
+- Infra (dev mirror defaults): PostgreSQL ledgersg / ledgersg_secret_to_change; app role ledgersg_app / CHANGE_ME_IN_PRODUCTION; Redis password ledgersg_redis_dev_password.
+Security flag: demo1234pass is printed in the repo's own DEPLOYMENT docs and is now internet-reachable via your tunnel with an Owner account. Fine for a demo substrate, but rotate it (or gate the tunnel with Cloudflare Access) before putting anything real behind these hostnames.
+Docs updated (uncommitted)
+- docker/README.md (+52): new "External access via Cloudflare Tunnel" section (recreate command, CSP verification, CORS note, split-host limitation + fixes) and pitfalls rows #19–20.
+- docker/z-sandbox-tests-execution_SKILL.md (+64/−6): new §12 external-topology procedure (CSP pin → CLI-browser sanity walk → limitations), §8 triage rows, appendix baseline updated (P179 rebuild, suites skipped, manifest 3063).
+Build · Muse Ember 1.1 Free · 11m 15s · 367.2 tok/s
+◈Instructions updated: core/instructions
+please meticulously plan to merge @docker/README_recent_update.md (from latest codebase commit) to your @docker/README.md 
+ file  docker/README_recent_update.md  file  docker/README.md 
++2 thoughts
+Analyzing both files precisely before presenting the merge plan — diffing on-disk copies, checking git state, manifest, and the script's expect-lines (the P178 parity gate binds all three):
++2 commands, 2 thoughts
+The diff is small and clean — four hunks total. Here is the meticulous merge plan:
+Diff inventory (docker/README.md mine/working vs docker/README_recent_update.md)
+Base truth: manifest on disk is already 3063 / 1189 / 86 (P180, bf3c6660), and run_z_sandbox_tests.sh already expects 1189 — so the parity gate (test_z_sandbox_count_parity_p178) currently fails against my README's expected-totals row and passes against recent_update's. The files differ in exactly four places:
+#	Location	Mine (455 lines)	Recent update (403 lines)	Merge decision
+1	### Web unit (expect …) heading	1119 passed, 138 files	1189 passed, 144 files	take recent
+2	Expected suite totals row	web 1119 (138 files)	web 1189 (144 files)	take recent (parity-gate-pinned)
+3	Pitfalls rows #19–20 (tunnel CSP, split-host reload)	present	absent	keep mine
+4	## External access via Cloudflare Tunnel section (~50 lines, before "Publishing the ports")	present	absent	keep mine
+Everything else is byte-identical — backend 3063, provenance blockquote, localhost rule, bugs section, honest boundaries. Git state: README.md modified-unstaged (my edits), README_recent_update.md untracked, SKILL staged (untouched by this merge).
+Execution steps
+1. Apply hunks 1+3 (1119/138 → 1189/144) into docker/README.md via two surgical edits; preserve hunks 2+4 untouched.
+2. Verify zero-loss: diff merged-vs-recent_update must show only my preserved blocks (rows #19–20 + External section); merged-vs-mine must show only the two count lines. Cross-check all three count surfaces against scripts/status_manifest.json (3063/1189/86).
+3. Run the parity gate for real: single test file inside the api container from the /repo mount (test_z_sandbox_count_parity_p178.py — file-reading only, seconds). Docs-only change, so no rebuild and no suite re-run; external serving from the P179 build is unaffected (P180 was a test/coverage batch).
+4. Dispose of the staging file per your choice below; final git status/diff --stat report. No commit unless you ask.
+# Questions
+Approve the merge direction (two count hunks from recent_update into my README, preserving the tunnel additions)?
+Take counts, keep mine (Recommended)
+What should happen to docker/README_recent_update.md after the merge?
+Delete after merge (Recommended)
+How should the merged README be verified?
+Parity test in container (Recommended)
++1 thought
+Approved — applying the two count hunks from recent_update into my README, preserving the tunnel additions:
++2 edits
+Verifying zero-loss — diffing the merged README against the staging file (must show only my preserved tunnel blocks) and against HEAD:
++1 command
+Zero-loss confirmed — merged vs staging differs only by my two preserved blocks (the one remaining 1119 is the dated P178 provenance record, parity-exempt by doctrine). Running the parity gate in the api container:
++1 command
+Parity gate 6/6 passed. Deleting the staging file and confirming final state:
++1 command
+Merge complete and verified. Nothing committed by me.
+Result
+- docker/README.md (455 lines) now carries both generations: P180's manifest-true counts (3063 / 1189-passed-144-files / 86 — Web-unit heading + Expected-totals row) and my preserved tunnel additions (External-access section + pitfalls #19–20). Vs HEAD it is a pure +52-line addition, zero deletions.
+- Zero-loss proof: merged-vs-staging diff showed exactly two hunks, both pure additions of my blocks — nothing from recent_update was dropped except its duplication of content already present. The single remaining 1119 is the dated P178 provenance record (line 27), exempt from parity by doctrine.
+- Parity gate green: test_z_sandbox_count_parity_p178.py run singly in the api container (/repo mount) — 6 passed, confirming README ↔ runner script ↔ status_manifest.json coherence at 3063/1189/86.
+- docker/README_recent_update.md deleted (untracked staging artefact).
+- External serving untouched: web healthy, CSP still pinned to https://ledgersg-api.jesspete.shop.
+Git state: docker/README.md modified-unstaged (mine), docker/z-sandbox-tests-execution_SKILL.md staged (pre-existing, from the external session — untouched here). Say the word if you want these committed.

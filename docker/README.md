@@ -304,6 +304,8 @@ stays in `/app`.
 | 16 | `mkdir …/test-results` ENOENT under `/repo/apps/web` | Playwright outputDir on ro mount | run the runner from `/app` |
 | 17 | anything freshly installed "disappears" | recreates wipe the container layer (apt packages, chromium, forwarders, symlinks, `cp`'d fixes) | order: recreates first, installs second, streamer last; rebuild images for code changes |
 | 18 | e2e single-test navigation timeout (`page.goto` load exceeded / click never leaves the list URL), a *different* test each run, on a freshly rebuilt mirror | Next dev compiles routes on demand; first-hit compile under container CPU contention can exceed the spec's 15–30s navigation budgets (observed 2026-12-11: banking, then quotes; third leg 86/86) | rerun the e2e leg (`--e2e-only`) on the warm stack; the same test failing deterministically twice is a real find, not this flake |
+| 19 | external (tunnel) browser: CSP blocks API calls / `connect-src` names `api:8000` | web recreated without the external `NEXT_PUBLIC_API_URL` (bundle + CSP both follow that env) | recreate web with `NEXT_PUBLIC_API_URL=https://<api-host>` (see External access above); verify the CSP header |
+| 20 | external login works, full reload bounces to `/login` (split web/api hostnames) | host-only `session_hint` cookie on the API hostname is invisible to JS on the web hostname — no pre-flight refresh after reload | single-hostname tunnel routing, or env-driven cookie Domain (code change); see External access above |
 
 ## Bugs found by the mirror (fixed at source, P170)
 
@@ -356,6 +358,56 @@ suite growth — the provenance row above is the historical record of
 that run; a fresh Docker host re-validates live. Run suites
 **sequentially**, never overlapping a substrate-probing suite (the
 sandbox skill §0.9 race doctrine applies unchanged).
+
+## External access via Cloudflare Tunnel (two-hostname topology)
+
+Verified live 2026-12-11 (P179 rebuild, `agent-browser` +
+`playwright-cli`): the loopback services can be published through a
+Cloudflare Tunnel as `https://ledgersg.jesspete.shop/` (web :3000) and
+`https://ledgersg-api.jesspete.shop/` (api :8000). The containers and
+ports stay loopback-bound; the tunnel dials them from the host.
+
+**The one required configuration** — recreate `web` with the external
+API origin. Both the client bundle (`API_BASE_URL`) and the CSP
+(`connect-src 'self' ${apiUrl}`, `src/lib/csp.ts` via `src/proxy.ts`)
+read `NEXT_PUBLIC_API_URL` at dev-server start, so a recreate (no
+rebuild) is enough:
+
+```bash
+sudo env NEXT_PUBLIC_API_URL=https://ledgersg-api.jesspete.shop \
+  Z_SANDBOX_SECRET_KEY=… Z_SANDBOX_DB_PASSWORD=… \
+  Z_SANDBOX_APP_PASSWORD=CHANGE_ME_IN_PRODUCTION Z_SANDBOX_REDIS_PASSWORD=… \
+  docker compose -f docker/docker-compose-z-dev-sandbox.yml \
+  up -d --wait --force-recreate web
+# verify: curl -sI https://ledgersg.jesspete.shop/ | grep -i content-security-policy
+# -> connect-src 'self' https://ledgersg-api.jesspete.shop
+```
+
+Without it the CSP ships `connect-src 'self' http://api:8000` — the
+service name is unresolvable (and mixed-content) from any real
+browser. CORS then passes because development settings set
+`CORS_ALLOW_ALL_ORIGINS = True` (production settings require exact
+`CORS_ALLOWED_ORIGINS`); verified live: preflights 200, login →
+organisations → dashboard metrics all 200, zero page errors.
+
+**Known limitation — split-host session persistence.** Login works
+fully, but a **full page reload bounces to `/login`**: the JS-readable
+`session_hint` cookie is host-only (no `Domain` attribute —
+`_refresh_cookie.set_session_hint`), so it lives on the API hostname
+and is invisible to JS on the web hostname; the pre-flight refresh
+never fires after the in-memory access token is lost on reload. The
+refresh cookie itself would be sent (same registrable domain ⇒
+same-site), but the client never attempts it without the hint.
+Closures, in order of preference: (1) single-hostname tunnel routing
+(web and `/api/*` on one hostname → cookies host-aligned, no code
+change); (2) an env-driven cookie `Domain` (code change in
+`_refresh_cookie.py`). Passkey/passwordless ceremonies additionally
+need `WEBAUTHN_RP_ID=<web hostname>` (default `localhost`,
+`config/settings/base.py`) on the tunnel topology.
+
+Dev-only artefacts seen through the tunnel (harmless, do not chase):
+Next HMR websocket `502`s, and Cloudflare's injected Insights beacon
+blocked by `script-src` (the site CSP is doing its job).
 
 ## Publishing the ports (a CI host)
 

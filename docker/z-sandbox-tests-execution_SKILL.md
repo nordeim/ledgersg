@@ -295,6 +295,8 @@ substrate; a bare run's ~17 passes are the no-backend subset only.
 | `mkdir …/test-results` ENOENT | runner cwd under `/repo` | run runner from `/app` (§7d) |
 | demo login `account_locked` | prior e2e negative-login specs | unlock SQL (§4) |
 | e2e nav timeout (`page.goto` load / click never navigates), different test each run | Next dev on-demand compile latency on a fresh mirror under container CPU contention | rerun the e2e leg (warm); same test failing deterministically twice = investigate for real |
+| external browser API calls CSP-blocked (`connect-src … api:8000`) | web started with the default `NEXT_PUBLIC_API_URL=http://api:8000` | recreate web with the external API origin (§12) |
+| external login OK but reload bounces to `/login` | host-only `session_hint` on the API hostname, invisible on the web hostname (split-host tunnels) | single-host routing or env-driven cookie Domain (§12) |
 
 ## 9. The two mirror-found bugs (standing pattern)
 
@@ -364,6 +366,54 @@ line and the exit code must both be in hand (convention 8).
   the test DB; blanket-`GRANT` on `test_ledgersg_dev` (overrides
   the schema's deliberate REVOKE pair — sandbox skill §8a-bis).
 
+## 12. External tunnel topology (Cloudflare — sanity checks, NOT suites)
+
+When the mirror is published through a Cloudflare Tunnel
+(`https://ledgersg.jesspete.shop/` → web :3000,
+`https://ledgersg-api.jesspete.shop/` → api :8000; verified live
+2026-12-11, P179 rebuild):
+
+1. **Rebuild first if code moved** (`compose build api web`), volumes
+   survive — `down -v` only on a schema-rung change (P179 was
+   rung-free, v1.2.47 held).
+2. **Pin web to the external API origin** (this is the "web CSP"
+   configuration — bundle `API_BASE_URL` and CSP
+   `connect-src 'self' ${apiUrl}` both read `NEXT_PUBLIC_API_URL` at
+   dev-server start; a recreate suffices, no rebuild):
+
+   ```bash
+   sudo env NEXT_PUBLIC_API_URL=https://ledgersg-api.jesspete.shop \
+     Z_SANDBOX_*=… docker compose -f docker/docker-compose-z-dev-sandbox.yml \
+     up -d --wait --force-recreate web
+   curl -sI https://ledgersg.jesspete.shop/ | grep -i content-security-policy
+   # expect: connect-src 'self' https://ledgersg-api.jesspete.shop
+   ```
+
+   Development settings carry `CORS_ALLOW_ALL_ORIGINS = True`, so
+   preflights pass unconfigured (production needs exact
+   `CORS_ALLOWED_ORIGINS`).
+3. **Sanity-check with the preinstalled CLI browsers** (no install):
+   `agent-browser` 0.45 — `open <web>` → expect `/login/` →
+   `snapshot -i` → fill demo creds → click Sign In → expect
+   `/dashboard/` → `console`/`errors` (expect: none) →
+   `network requests --filter ledgersg-api` (OPTIONS+login+metrics
+   200) → `screenshot`. `playwright-cli` 0.1.26 — same walk with
+   `open`/`snapshot`/`fill`/`click`/`requests`/`console`/`screenshot`;
+   `goto https://<api-host>/api/v1/health/` → JSON healthy.
+   Dev-only noise through a tunnel: HMR websocket 502s, Cloudflare
+   Insights beacon CSP-blocked — harmless, do not chase.
+4. **Known split-host limitation (verified live):** login works, but
+   a full reload bounces to `/login` — the host-only `session_hint`
+   cookie (no `Domain` attr, `_refresh_cookie.set_session_hint`)
+   sits on the API hostname, invisible to JS on the web hostname, so
+   no pre-flight refresh fires once the in-memory token is gone.
+   Closures: single-hostname tunnel routing (preferred, no code
+   change) or an env-driven cookie Domain (code change). Passkeys
+   additionally need `WEBAUTHN_RP_ID=<web hostname>`.
+5. The test script restores plain config (`api:8000` / localhost
+   e2e) — after any suite run, re-apply step 2 to restore the
+   external pin. Never run the suites *through* the tunnel.
+
 ## Appendix — command index & time budget
 
 | Step | Command (short form) | ~Time |
@@ -381,9 +431,11 @@ line and the exit code must both be in hand (convention 8).
 Canonical artefacts: `docker/run_z_sandbox_tests.sh` (procedure),
 `docker/z-sandbox-loopback-forwarder.py` (5432/6379/8000 relays),
 `docker/README.md` (narrative + pitfalls table), this file (agent
-driver). Mirror-verified baseline 2026-12-11 (P178, `17eba34e`,
-volumes wiped and re-initdb'd at schema v1.2.47): backend 3022 / web
-1119 / e2e 86 green — the e2e leg needed three attempts (two
-single-test dev-compile navigation timeouts, different tests each
-run, then 86/86; see §8). Expect the manifest number at run time
-per §0.1.
+driver). Last full-suite mirror-verified baseline 2026-12-11 (P178,
+`17eba34e`, volumes wiped and re-initdb'd at schema v1.2.47): backend
+3022 / web 1119 / e2e 86 green — the e2e leg needed three attempts
+(two single-test dev-compile navigation timeouts, different tests
+each run, then 86/86; see §8). P179 (`52024757`) rebuilt the images
+only — suites skipped by instruction, external sanity checks green
+(§12); manifest has since moved backend to 3063. Expect the manifest
+number at run time per §0.1.
