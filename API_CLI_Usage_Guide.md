@@ -4422,6 +4422,28 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 #                exempt_incidental_supplies: "5000.00", provisional: true, …}…}}
 ```
 
+## P180 Addendum — no API-surface change; the frontend coverage-ratchet standing-red repair (the F-2 register head)
+
+**Zero contract changes this sprint.** The P180 cycle repaired the
+frontend's own test infrastructure (the F-2 standing-red: the
+vitest --coverage per-glob floors sat above the measured surface
+because four production files carried zero or near-zero tests — the
+WebAuthn ceremony seam, the shared UI primitives, the Providers
+composition root, and the api-client's endpoint factories), not the
+API. Every endpoint's request/response contract, every typed refusal
+and every status code is UNCHANGED from the P179 addendum above — the
+guide's version stays 3.96.0.
+
+The API-relevant surface that DID move: the api-client's own endpoint
+factories are now TESTED (eleven rows pinning every URL string in the
+six never-called factory families + the banking transaction tail
+against the backend's URL table — the alignment convention the
+endpoints family established). A future URL regression in those
+families now fails a unit row before it can fail a page.
+
+The corpus: web 1119 -> 1189 (+70 rows across six new test files; the
+file count 138 -> 144); the backend suite is UNCHANGED at 3063.
+
 ## P179 Addendum — the two 2026-12-11 audit reports' remediation: the passkey login refusal contract + the amend step-up seam (the fifth) + the Box-13-only negative rule + the recovery-under-lock escape hatch
 
 **Four REAL behavior changes this sprint** (each the remediation of a
