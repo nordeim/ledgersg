@@ -307,7 +307,7 @@ export function Shell({ children }: ShellProps) {
             </p>
           </Link>
           <p className="text-xs text-text-muted mt-1 font-mono">
-            IRAS-Compliant Accounting
+            IRAS F5-Ready Accounting
           </p>
         </div>
 

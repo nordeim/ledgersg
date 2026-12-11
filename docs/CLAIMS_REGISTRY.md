@@ -58,7 +58,16 @@
 | WCAG AA Accessibility | `apps/web/src/__tests__/contrast-pairings.test.ts` (the ≥4.5:1 token gates) · `apps/web/e2e/auth.spec.ts` (the axe-scanned login flow) · `apps/web/e2e/mobile-nav-ci.spec.ts` | `apps/backend/tests/security/test_claims_registry_p118.py` |
 | Multi-Tenant Isolation (RLS) | `apps/backend/tests/test_rls_conformance.py` · `scripts/rls_smoke.py` (the 13-step live probe) | `apps/backend/tests/security/test_claims_registry_p118.py` |
 
-## The IRAS 2026 Compliance table (§📜, 7 rows)
+## The IRAS F5 Preparation table (§📜, 7 rows)
+
+> **The neutral-wording doctrine (P191 / audit 1's AUD-13):** the rows
+> below are PREPARATION truths — the platform prepares, labels, retains
+> and reconciles what the regulations describe; it never asserts the
+> regulator's blessing. The F5 figures are prepared here; the submission
+> is made on myTax (the ADR-P154 deferral names the integration's reopen
+> conditions). A new claim row carries either the regulation's own
+> citation (Reg 11, the 5-year floor, the statutory basis) or the
+> support-truth ("F5-Ready", "prepares") — never "IRAS Compliant".
 
 | Claim | The proof link(s) | The gate that re-executes it |
 |---|---|---|

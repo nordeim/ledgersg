@@ -1,7 +1,7 @@
 /**
  * LEDGERSG GST ENGINE TEST SUITE
  *
- * Critical: 100% coverage required for IRAS compliance
+ * Critical: 100% coverage required (the IRAS F5 rounding basis)
  * Tests all GST calculation scenarios including edge cases
  */
 
@@ -660,11 +660,11 @@ describe("GST Engine", () => {
 });
 
 /**
- * IRAS COMPLIANCE TEST SCENARIOS
+ * IRAS F5 SCENARIO TESTS
  *
  * These tests verify calculations match IRAS examples and regulations
  */
-describe("IRAS Compliance Scenarios", () => {
+describe("IRAS F5 Scenarios", () => {
   it("IRAS Example: Standard-rated supply", () => {
     // Typical sale with 9% GST
     const result = calculateLineGST("1", "1000", "0", "SR");

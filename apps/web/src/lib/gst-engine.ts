@@ -7,7 +7,7 @@ import type { InvoiceLineInput, TaxCode } from "@/shared/schemas/invoice";
  * CRITICAL: This is CLIENT-SIDE PREVIEW ONLY.
  * Authoritative calculation happens server-side in Django ComplianceEngine.
  *
- * Precision Rules (IRAS Compliant):
+ * Precision Rules (IRAS F5 rounding basis):
  * - Internal: 4 decimal places (NUMERIC(10,4))
  * - Display: 2 decimal places (ROUND_HALF_UP)
  * - GST Fraction for inclusive: 9/109 for 9% rate

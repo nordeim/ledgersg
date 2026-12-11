@@ -81,3 +81,24 @@ export function nextStepCode(secret: string): string {
   const counter = Math.floor(Date.now() / (TOTP_STEP_SECONDS * 1000)) + 1;
   return totpAt(secret, counter);
 }
+
+/**
+ * P190/P191 in-step: the ceremony code for the step-up AFTER a
+ * next-step login. The login at leg 8 consumed counter
+ * `floor(t1/30)+1` — a second nextStepCode inside the same 30s window
+ * would REPLAY that counter (invalid_totp, the anti-replay rule), and
+ * a blind `+2` can fall OUTSIDE the ±1 skew window once the wall
+ * clock moves on. The deterministic shape: WAIT past the next timestep
+ * boundary, then take the CURRENT step's code — a counter strictly
+ * greater than the login's, always inside the skew window.
+ */
+export async function stepAfterNextCode(secret: string): Promise<string> {
+  const stepMs = TOTP_STEP_SECONDS * 1000;
+  const consumed = Math.floor(Date.now() / stepMs) + 1;
+  const boundary = (consumed + 1) * stepMs;
+  const wait = boundary - Date.now();
+  if (wait > 0 && wait <= stepMs) {
+    await new Promise((r) => setTimeout(r, wait + 250));
+  }
+  return totpAt(secret, Math.floor(Date.now() / stepMs));
+}

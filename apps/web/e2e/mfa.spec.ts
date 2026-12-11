@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { runEmail, runPassword } from "./creds";
-import { currentCode, nextStepCode } from "./totp";
+import { currentCode, nextStepCode, stepAfterNextCode } from "./totp";
 
 /**
  * P140 — the MFA e2e journey (the register's row 1: the TOTP
@@ -138,7 +138,9 @@ test.describe("The MFA/TOTP journey (P140 — the register's row 1)", () => {
     // call answers the typed 403 and the card renders the shared
     // StepUpPrompt; the ceremony (a fresh code) opens the window and the
     // card re-fires the same {password} mutation itself
-    await page.locator("[data-testid='step-up-code']").fill(nextStepCode(secret));
+    // the login at leg 8 consumed the next step's counter — the
+    // ceremony needs a strictly-later timestep (the anti-replay rule)
+    await page.locator("[data-testid='step-up-code']").fill(await stepAfterNextCode(secret));
     await page.getByTestId("step-up-verify").click();
     // the off state re-renders — asserted on its own affordance (the
     // off-state paragraph AND the disabledMessage both render, so the

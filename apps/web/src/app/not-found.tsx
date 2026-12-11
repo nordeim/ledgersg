@@ -75,7 +75,7 @@ export default function NotFound() {
 
       {/* Footer */}
       <p className="mt-8 text-xs text-text-muted">
-        LedgerSG — IRAS-Compliant Accounting for Singapore SMBs
+        LedgerSG — IRAS F5-Ready Accounting for Singapore SMBs
       </p>
     </div>
   );

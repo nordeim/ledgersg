@@ -109,7 +109,10 @@ class TestTheRootCensus:
         unknown: set[str] = set()
         for name in _root_entries():
             if (REPO / name).is_dir():
-                if name not in LIVE_ROOT_DIRS:
+                # the file-branch doctrine applies to dirs too: git-ignored
+                # BUILD STATE (node_modules etc.) never rides a fresh clone
+                # — a dir is drift only when it carries TRACKED content
+                if name not in LIVE_ROOT_DIRS and _git_tracks(name + "/"):
                     unknown.add(f"dir:{name}")
             else:
                 if name in LIVE_ROOT_MD or name in LIVE_ROOT_OTHER:

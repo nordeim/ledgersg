@@ -22,9 +22,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LedgerSG — IRAS-Compliant Accounting for Singapore SMBs",
+  title: "LedgerSG — IRAS F5-Ready Accounting for Singapore SMBs",
   description:
-    "Enterprise-grade double-entry accounting platform purpose-built for Singapore SMBs. IRAS compliant, InvoiceNow ready, GST-native.",
+    "Enterprise-grade double-entry accounting platform purpose-built for Singapore SMBs. Prepares IRAS GST F5 figures (submission on myTax), InvoiceNow-ready, GST-native.",
   keywords: [
     "accounting",
     "Singapore",
