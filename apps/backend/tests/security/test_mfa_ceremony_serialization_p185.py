@@ -30,7 +30,7 @@ The P185 contract (docs/REMEDIATION_PLAN_2026-12-11_P185.md §1):
   ``transaction.atomic()`` block FIRST (the P146 per-device doctrine
   lifted to the user row — the account itself is the serialization
   point), then the supersede/mint runs inside the same block; the
-  schema rung v1.2.51 adds the live-challenge partial-unique index
+  schema rung v1.2.52 adds the live-challenge partial-unique index
   ``uq_webauthn_challenge_live_kind`` (the DDL backstop — an unlocked
   begin becomes the typed ``webauthn_challenge_conflict``, never a
   duplicate-row outcome); the TOTP side's ``uq_totp_device_live``
@@ -204,7 +204,7 @@ def test_totp_device_unique_violation_answers_the_typed_conflict() -> None:
 
 @pytest.mark.django_db
 def test_webauthn_challenge_unique_violation_answers_the_typed_conflict() -> None:
-    """The v1.2.51 ``uq_webauthn_challenge_live_kind`` backstop: two
+    """The v1.2.52 ``uq_webauthn_challenge_live_kind`` backstop: two
     live same-kind challenges cannot coexist at the DDL level (the
     index refuses the second INSERT), and the seam answers the typed
     ``webauthn_challenge_conflict`` — never an IntegrityError 500."""

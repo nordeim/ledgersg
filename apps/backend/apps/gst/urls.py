@@ -11,6 +11,7 @@ from .views import (
     GSTCalculateView,
     GSTReturnAmendView,
     GSTReturnDeadlinesView,
+    GSTReturnDeclareFinalView,
     GSTReturnDetailView,
     GSTReturnF7ProposalView,
     GSTReturnFileView,
@@ -19,6 +20,8 @@ from .views import (
     GSTReturnLPAProposalView,
     GSTReturnPayView,
     GSTReturnRequestF7View,
+    GSTReturnRetainedAssetRowView,
+    GSTReturnRetainedAssetsView,
     GSTReturnReviewView,
     GSTTurnoverSnapshotsView,
     GSTTurnoverStatusView,
@@ -80,6 +83,26 @@ urlpatterns = [
         "returns/<uuid:return_id>/lpa-proposal/",
         GSTReturnLPAProposalView.as_view(),
         name="gst-return-lpa-proposal",
+    ),
+    # P189/M-08 (audit 2): the F8 retained-asset schedule + the
+    # final-return declarations — the completeness gap the disclosure
+    # never covered (the open market value, the historical input-tax
+    # fact, the going-concern exception; the explicit zero + exception
+    # declarations with the filing-declaration evidence)
+    path(
+        "returns/<uuid:return_id>/retained-assets/",
+        GSTReturnRetainedAssetsView.as_view(),
+        name="gst-return-retained-assets",
+    ),
+    path(
+        "returns/<uuid:return_id>/retained-assets/<uuid:asset_id>/",
+        GSTReturnRetainedAssetRowView.as_view(),
+        name="gst-return-retained-asset-row",
+    ),
+    path(
+        "returns/<uuid:return_id>/declare-final/",
+        GSTReturnDeclareFinalView.as_view(),
+        name="gst-return-declare-final",
     ),
     # P155/M-07 (audit 2): the GST-registration turnover monitor —
     # the live status read (pure READ, the P144 doctrine) + the

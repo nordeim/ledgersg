@@ -380,7 +380,8 @@ class TestTheDeliveryEvidence:
             f"the vocabulary word must ride every action-CHECK site "
             f"(found {s.count("'REMINDER_SENT'")} of >= 5)"
         )
-        assert "Version:    1.2.51" in s, "the schema header moves to v1.2.51"
+        # P189 in-step: the header pin follows the newest rung (v1.2.52)
+        assert "Version:    1.2.52" in s, "the schema header moves to v1.2.52"
 
 
 # ---------------------------------------------------------------------------
@@ -406,8 +407,10 @@ class TestTheSchemaRung:
                 "('core','coa','gst','journal','invoicing','banking','audit')"
             )
             policies = cursor.fetchone()[0]
-        assert objects == 40, f"40 domain objects — got {objects}"
-        assert policies == 133, f"133 policies — got {policies}"
+        # P189 in-step: the census moved again (the retained-asset
+        # rung: 40/133/35 -> 41/137/35)
+        assert objects == 41, f"41 domain objects — got {objects}"
+        assert policies == 137, f"137 policies — got {policies}"
 
     def test_the_unique_triple_refuses_a_live_duplicate(self) -> None:
         """The dedup's own DDL: a second (return, milestone, recipient)

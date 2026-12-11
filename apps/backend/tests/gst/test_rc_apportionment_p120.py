@@ -167,8 +167,8 @@ class TestRCSchemaP120:
         # rung — audit 1's F-05 executable half).
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
-        # P158 in-step: v1.2.42 -> v1.2.51 (the attributable-RC catalogue rung, L-07).
-        assert header and header.group(1) == "1.2.51", (
+        # P158/P189 in-step: the header pin follows the newest rung (v1.2.52).
+        assert header and header.group(1) == "1.2.52", (
             "the header must carry the changelog's latest version (v1.2.30 — "
             "the P132 audit-coverage core/gst rung)"
         )

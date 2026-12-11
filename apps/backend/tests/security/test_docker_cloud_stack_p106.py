@@ -138,7 +138,7 @@ class TestDockerCloudStackP106:
         # P136 in-step: 117 -> 123 (the MFA rung's six policies, v1.2.31)
         # P141 in-step: 123 -> 129 (the webauthn rung's six policies,
         # v1.2.33 — the container cluster's stale pair repaired)
-        assert m and m.group(1) == "133", "the policy-count pin rides the both-databases probe"
+        assert m and m.group(1) == "137", "the policy-count pin rides the both-databases probe"
 
     def test_the_initdb_echoes_the_policy_count(self):
         """E4: the stale-volume drift echo names the policy count."""

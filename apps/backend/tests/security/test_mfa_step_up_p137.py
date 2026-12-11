@@ -156,11 +156,11 @@ def _schema_live_columns(db_table: str, columns: list[str]) -> bool:
 class TestSchemaRung:
     def test_the_changelog_names_v132(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "v1.2.51 (2026-12-11)" in text, (
+        assert "v1.2.52 (2026-12-11)" in text, (
             "the newest changelog row (v1.2.36) is missing"
         )
-        # P158 in-step: v1.2.42 -> v1.2.51 (the attributable-RC catalogue rung, L-07).
-        assert "Version:    1.2.51" in text, "the header version is stale"
+        # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
+        assert "Version:    1.2.52" in text, "the header version is stale"
 
     def test_the_two_columns_ship_in_the_rung_section(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -203,9 +203,9 @@ class TestSchemaRung:
         # (37/123/32 -> 39/129/34 — two tables + six policies)
 # P186 in-step: 39/129/34 -> 40/133/35 (the P186 outbox
 # rung — gst.reminder_delivery + its 4 policies + trigger).
-        assert objects == 40, f"domain objects moved: {objects}"
-        assert policies == 133, f"policies moved: {policies}"
-        assert triggers == 35, f"covered tables moved: {triggers}"
+        assert objects == 41, f"domain objects moved: {objects}"
+        assert policies == 137, f"policies moved: {policies}"
+        assert triggers == 36, f"covered tables moved: {triggers}"
 
     def test_the_live_databases_carry_the_columns(self) -> None:
         assert _schema_live_columns("core.totp_device", ["last_step_up_at"])

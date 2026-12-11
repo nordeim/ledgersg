@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.51                                                      ║
+-- ║   Version:    1.2.52                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -7655,9 +7655,142 @@ CREATE TRIGGER trg_audit_reminder_delivery
 GRANT SELECT, INSERT, UPDATE, DELETE ON gst.reminder_delivery TO ledgersg_app;
 
 
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- P189. The retained-asset schedule rung (v1.2.52, ADDITIVE-ONLY —
+-- audit 2's M-08: "F8 retained-asset GST is a disclosure, not a
+-- complete filing workflow … No reviewed model captures
+-- retained-asset open market value, historical input tax or
+-- going-concern exceptions." The census moves 40/133/35 -> 41/137/35
+-- — one table, its four policies, its P133-class trigger, ONE new
+-- JSONB column on gst."return"). gst.retained_asset is the F8's
+-- schedule: one row per retained business asset (the open market
+-- value, the input_tax_claimed boolean — the audit's "historical
+-- input tax" — and the going_concern_transfer flag), with
+-- UNIQUE(return_id, description) as the typed-duplicate backstop
+-- and the $10,000 test computed as the SUM over the CLAIMED class
+-- only (IRAS: output tax is due on assets "where input tax was
+-- claimed"; the service cross-checks the operator's declared total
+-- against this sum). gst."return".retained_asset_declaration (JSONB,
+-- NULL = a pre-rung F8 — the honest state, the P151 doctrine) is the
+-- operator's three explicit declarations: the stated total, the
+-- explicit ZERO declaration (retained_assets_none), and the explicit
+-- going-concern EXCEPTION declaration — the audit's "explicit
+-- zero/exception declarations and filing-declaration evidence".
+-- The checklist is a READ surface (never_blocks_filing — the
+-- reg-28/P111 disclosure doctrine); the FILED record is immutable.
+-- Idempotence: every statement below is CREATE IF NOT EXISTS /
+-- DROP+CREATE / ADD COLUMN IF NOT EXISTS — safe to re-run on any
+-- post-§13 host.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS gst.retained_asset (
+    id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id                UUID NOT NULL REFERENCES core.organisation(id) ON DELETE CASCADE,
+    return_id             UUID NOT NULL REFERENCES gst."return"(id) ON DELETE CASCADE,
+    description           VARCHAR(200) NOT NULL,
+    open_market_value     NUMERIC(19,4) NOT NULL CHECK (open_market_value >= 0),
+    input_tax_claimed     BOOLEAN NOT NULL,
+    going_concern_transfer BOOLEAN NOT NULL DEFAULT FALSE,
+    source_document_ref   VARCHAR(120) NOT NULL DEFAULT '',
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (return_id, description)
+);
+
+DROP TRIGGER IF EXISTS trg_retained_asset_updated_at ON gst.retained_asset;
+CREATE TRIGGER trg_retained_asset_updated_at
+    BEFORE UPDATE ON gst.retained_asset
+    FOR EACH ROW EXECUTE FUNCTION core.set_updated_at();
+
+COMMENT ON TABLE gst.retained_asset
+    IS 'F8 retained-asset schedule (P189, audit 2 finding M-08): one row per retained business asset on the final return — the open market value, whether input tax was claimed (the historical input-tax fact the $10,000 test scopes to), and the going-concern transfer flag. UNIQUE(return_id, description) is the typed-duplicate backstop; the schedule is the operator''s own inventory (the P111 disclosure doctrine: the platform never invents the figure, never computes the output tax — the supply is filed via the existing Box 1/6 override surface).';
+
+COMMENT ON COLUMN gst.retained_asset.input_tax_claimed
+    IS 'P189/M-08: TRUE when input tax on the asset was claimed (or deemed claimed) — only this class counts toward the $10,000 open-market-value test (IRAS "Cancelling GST Registration": output tax is due on retained assets "where input tax was claimed").';
+
+COMMENT ON COLUMN gst.retained_asset.going_concern_transfer
+    IS 'P189/M-08: TRUE when the asset left with the whole-business going-concern transfer to a GST-registered person — the exception class; the exception declaration requires every schedule row flagged.';
+
+-- §17b-pattern RLS (the P104/P136/P139/P186 hand-created convention):
+-- enable + force (idempotent), then the four org-scoped policies.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'gst' AND c.relname = 'retained_asset'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE gst.retained_asset ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE gst.retained_asset FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§P189: RLS enabled on gst.retained_asset';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_retained_asset ON gst.retained_asset;
+DROP POLICY IF EXISTS rls_insert_retained_asset ON gst.retained_asset;
+DROP POLICY IF EXISTS rls_update_retained_asset ON gst.retained_asset;
+DROP POLICY IF EXISTS rls_delete_retained_asset ON gst.retained_asset;
+
+CREATE POLICY rls_select_retained_asset ON gst.retained_asset
+    FOR SELECT USING (org_id = core.current_org_id());
+CREATE POLICY rls_insert_retained_asset ON gst.retained_asset
+    FOR INSERT WITH CHECK (org_id = core.current_org_id());
+CREATE POLICY rls_update_retained_asset ON gst.retained_asset
+    FOR UPDATE USING (org_id = core.current_org_id());
+CREATE POLICY rls_delete_retained_asset ON gst.retained_asset
+    FOR DELETE USING (org_id = core.current_org_id());
+
+-- The P133-class audit trigger (the statutory-declaration artifact
+-- class): the shared writer lands the schedule's lifecycle on the
+-- immutable trail.
+DROP TRIGGER IF EXISTS trg_audit_retained_asset ON gst.retained_asset;
+CREATE TRIGGER trg_audit_retained_asset
+    AFTER INSERT OR UPDATE OR DELETE ON gst.retained_asset
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- The declarations column on the return itself (the P151
+-- filing_declaration shape: NULL = a pre-rung filing, the honest
+-- state; written by POST /gst/returns/{id}/declare-final/).
+ALTER TABLE gst."return"
+    ADD COLUMN IF NOT EXISTS retained_asset_declaration JSONB;
+
+COMMENT ON COLUMN gst."return".retained_asset_declaration
+    IS 'P189/M-08: the F8''s three explicit retained-asset declarations — {retained_assets_total_omv, retained_assets_none, going_concern_exception, declared_at, declared_by} — the operator''s filing-declaration evidence (the explicit ZERO and EXCEPTION declarations the audit asked for). NULL = a pre-v1.2.52 F8 (no declaration exists). Written only on DRAFT/REVIEWED F8s; the FILED record is immutable.';
+
+-- The P138 self-contained-rung convention: the explicit app-role
+-- grant (the §15 master block covers fresh loads; this line covers
+-- the §13-ladder re-run on an existing host).
+GRANT SELECT, INSERT, UPDATE, DELETE ON gst.retained_asset TO ledgersg_app;
+
+
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.52 (2026-12-11) — the P189 retained-asset schedule rung
+-- (ADDITIVE-ONLY, the second new table of the register era: the
+-- census moves 40/133/35 -> 41/137/35 — one table, its four
+-- policies, its P133-class trigger, ONE new JSONB column on
+-- gst."return"): audit 2's M-08 — gst.retained_asset is the F8's
+-- retained-asset schedule (the open market value, the
+-- input_tax_claimed historical fact, the going_concern_transfer
+-- flag; UNIQUE(return_id, description); the $10,000 test scopes to
+-- the CLAIMED class) + gst."return".retained_asset_declaration is
+-- the operator's three explicit declarations (the stated total,
+-- the explicit ZERO, the going-concern EXCEPTION — the audit's
+-- "explicit zero/exception declarations and filing-declaration
+-- evidence", the P151 NULL-is-honest shape). The checklist is a
+-- READ surface (never_blocks_filing — the reg-28/P111 disclosure
+-- doctrine); the platform never computes the output tax (the
+-- supply is the operator's Box 1/6 override, the P111 doctrine).
+-- The live application: the idempotent block above (both
+-- databases). The gates:
+-- tests/gst/test_retained_asset_schedule_p189.py.
 
 -- v1.2.51 (2026-12-11) — the P186 filing-reminder outbox rung
 -- (ADDITIVE-ONLY, the FIRST new table since P139: the census moves

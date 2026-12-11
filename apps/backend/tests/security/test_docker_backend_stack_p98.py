@@ -162,9 +162,9 @@ class TestDockerBackendStackP98:
         closes), and the self-test covers
         the failure shape (a wrong count fails the check naming it)."""
         text = HEALTH_CHECK.read_text()
-        assert "DOMAIN_OBJECTS_SQL" in text and "EXPECTED_DOMAIN_OBJECTS = 40" in text, (
+        assert "DOMAIN_OBJECTS_SQL" in text and "EXPECTED_DOMAIN_OBJECTS = 41" in text, (
             "the both-databases probe must exist with the "
-            "P91/P101/P102/P104/P136/P139/P141/P186 count (40)"
+            "P91/P101/P102/P104/P136/P139/P141/P189 count (41)"
         )
         assert "ledgersg_dev" in text and "test_ledgersg_dev" in text
         proc = subprocess.run(  # noqa: S603 — the repo's own file, trusted

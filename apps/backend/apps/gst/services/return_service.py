@@ -23,7 +23,7 @@ from django.db import transaction
 from django.db.utils import IntegrityError
 from django.utils import timezone
 
-from apps.core.models import GSTReturn, Organisation
+from apps.core.models import GSTReturn, Organisation, RetainedAsset
 from apps.gst.services.calculation_service import GSTCalculationService
 from common.exceptions import ResourceNotFound, ValidationError
 
@@ -138,6 +138,144 @@ def _org_can_file_count(org_id: UUID) -> int:
         accepted_at__isnull=False,
         role__can_file_gst=True,
     ).count()
+
+
+# ---------------------------------------------------------------------------
+# P189 (audit 2's M-08): the F8 final-return checklist — the READ
+# surface, assembled from the return's own declaration + the
+# schedule. Five items, each {item, done, detail}; the block carries
+# never_blocks_filing: True (the reg-28/P111 disclosure doctrine: the
+# checklist is the operator's pre-flight view, NEVER a gate — the
+# F8's filing path is untouched).
+# ---------------------------------------------------------------------------
+
+FINAL_RETURN_CHECKLIST_ITEMS = (
+    "schedule_entered",
+    "total_declared",
+    "omv_threshold_tested",
+    "going_concern_declared",
+    "box1_box6_routed",
+)
+
+
+def build_final_return_checklist(gst_return: GSTReturn) -> dict[str, Any]:
+    """Assemble the five checklist rows for an F8 (None for every
+    other return type — the F8-only read surface). One schedule
+    query; the declared total rides the declaration when present,
+    else the claimed-class sum."""
+    if gst_return.return_type != "F8":
+        return {"items": [], "never_blocks_filing": True}  # pragma: no cover — the F8-only seam
+
+    schedule = list(RetainedAsset.objects.filter(return_obj_id=gst_return.id))
+    claimed_sum = sum(
+        (a.open_market_value for a in schedule if a.input_tax_claimed),
+        Decimal("0"),
+    )
+    declaration = gst_return.retained_asset_declaration or {}
+    stated_total = (
+        Decimal(str(declaration.get("retained_assets_total_omv", "0")))
+        if declaration
+        else Decimal("0")
+    )
+    none_declared = bool(declaration.get("retained_assets_none", False))
+    exception_declared = bool(declaration.get("going_concern_exception", False))
+    declared_present = bool(declaration)
+    # the test rides the DECLARED total when present, else the sum
+    effective_total = stated_total if declared_present else claimed_sum
+    # a filed F8's boxes are the evidence of the routing (Box 1/6
+    # carry non-zero figures when the supply was routed); a DRAFT
+    # F8's zero boxes honestly read as not-yet-routed
+    routed = bool(
+        gst_return.status in ("FILED", "AMENDED")
+        and (gst_return.box1_std_rated_supplies or Decimal("0")) > 0
+    )
+
+    def _item(item: str, done: bool, detail: str) -> dict[str, Any]:
+        return {"item": item, "done": done, "detail": detail}
+
+    items = [
+        _item(
+            "schedule_entered",
+            bool(schedule) or none_declared,
+            (
+                f"{len(schedule)} asset row(s) on the schedule"
+                + (
+                    " — the explicit 'no retained assets' declaration is on file"
+                    if none_declared and not schedule
+                    else ""
+                )
+            ),
+        ),
+        _item(
+            "total_declared",
+            declared_present,
+            (
+                "the declared total is on file "
+                f"(S${stated_total}, the claimed-class sum {claimed_sum})"
+                if declared_present
+                else "no final-return declarations yet (POST /gst/returns/{id}/declare-final/)"
+            ),
+        ),
+        _item(
+            "omv_threshold_tested",
+            bool(schedule) or declared_present,
+            (
+                (
+                    f"the input-tax-claimed open market value S${effective_total} "
+                    + (
+                        "exceeds $10,000 — output tax is due on the whole "
+                        "value: route the supply via Box 1 (value) with the "
+                        "GST in Box 6 (the operator's own override at "
+                        "filing, the P111 doctrine)"
+                        if effective_total > Decimal("10000")
+                        else "does not exceed the $10,000 threshold — no "
+                        "output tax due on the retained assets"
+                    )
+                    + (
+                        " (the DECLARED total — the schedule's claimed-class sum is "
+                        f"S${claimed_sum})"
+                        if declared_present
+                        else " (the schedule's claimed-class sum)"
+                    )
+                )
+                if (schedule or declared_present)
+                else "enter the schedule or declare, and the threshold test reads here"
+            ),
+        ),
+        _item(
+            "going_concern_declared",
+            exception_declared or bool(schedule) or declared_present,
+            (
+                "the going-concern exception IS declared (the whole "
+                "business transferred to a GST-registered person)"
+                if exception_declared
+                else (
+                    "the going-concern exception is NOT declared"
+                    + (
+                        " — every schedule row is transfer-flagged; declare "
+                        "the exception if the whole business left"
+                        if schedule and all(a.going_concern_transfer for a in schedule)
+                        else ""
+                    )
+                    if schedule
+                    else " — tick the exception at declare-final if the whole business left"
+                )
+            ),
+        ),
+        _item(
+            "box1_box6_routed",
+            routed,
+            (
+                "the retained-asset supply carries Box 1/Box 6 figures on "
+                "the FILED record"
+                if routed
+                else "route the retained-asset supply via Box 1 (value) "
+                "with the GST in Box 6 at filing (the operator's own box "
+                "override with the override-reason trail)"
+            ),
+        ),
+    ]
+    return {"items": items, "never_blocks_filing": True}
 
 
 class GSTReturnService:
@@ -1701,6 +1839,224 @@ class GSTReturnService:
                 ),
             )
             return f8
+
+    # ------------------------------------------------------------------
+    # P189 (audit 2's M-08): the F8 retained-asset schedule + the
+    # final-return declarations + the checklist. The doctrine: the
+    # schedule is the operator's own inventory (the platform never
+    # invents the figure, never computes the output tax — the supply
+    # is filed via the existing Box 1/6 override surface, the P111
+    # disclosure doctrine); the declarations are the filing evidence
+    # (the P151 JSONB doctrine: NULL = a pre-rung F8); the checklist
+    # is a READ surface, never a filing blocker (never_blocks_filing).
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _get_f8_for_declaration(org_id: UUID, return_id: UUID) -> GSTReturn:
+        """The shared gate: the org-scoped row, the F8-only typed
+        refusal, the DRAFT/REVIEWED-only window (a FILED/AMENDED F8
+        is the statutory record — immutable, the P151 doctrine)."""
+        gst_return = GSTReturn.objects.filter(org_id=org_id, id=return_id).first()
+        if gst_return is None:
+            raise ResourceNotFound(f"GST return {return_id} not found.")
+        if gst_return.return_type != "F8":
+            raise ValidationError(
+                f"The retained-asset schedule rides only the F8 final "
+                f"return (this is return_type '{gst_return.return_type}') — "
+                "the $10,000 rule applies at deregistration only.",
+                code="retained_assets_f8_only",
+            )
+        if gst_return.status in ("FILED", "AMENDED"):
+            raise ValidationError(
+                f"Cannot change the retained-asset schedule or declarations "
+                f"on the '{gst_return.status}' return — the filed return is "
+                "the statutory record and is immutable.",
+                code="return_filed_immutable",
+            )
+        return gst_return
+
+    @staticmethod
+    def add_retained_asset(
+        *,
+        org_id: UUID,
+        return_id: UUID,
+        description: str,
+        open_market_value: Decimal,
+        input_tax_claimed: bool,
+        going_concern_transfer: bool = False,
+        source_document_ref: str = "",
+    ) -> RetainedAsset:
+        """P189/Leg C — one retained-asset row on the F8's schedule.
+
+        The $10,000 test's own facts ride the row: the open market
+        value, the input_tax_claimed boolean (the audit's "historical
+        input tax" — only the CLAIMED class counts toward the
+        threshold), and the going-concern transfer flag. The DDL's
+        UNIQUE(return_id, description) is the typed-duplicate
+        backstop; the IntegrityError surfaces as the ValidationError
+        with the description in the message.
+        """
+        if not description or not description.strip():
+            raise ValidationError(
+                "The asset description is required (the schedule's own "
+                "typed-duplicate key member).",
+                code="retained_asset_description_required",
+            )
+        value = Decimal(str(open_market_value))
+        if not value.is_finite() or value < 0:
+            raise ValidationError(
+                f"The open market value {open_market_value!r} must be a "
+                "finite non-negative number.",
+                code="retained_asset_invalid_value",
+            )
+        with transaction.atomic():
+            gst_return = GSTReturnService._get_f8_for_declaration(org_id, return_id)
+            try:
+                asset = RetainedAsset.objects.create(
+                    org_id=gst_return.org_id,
+                    return_obj=gst_return,
+                    description=description.strip(),
+                    open_market_value=value,
+                    input_tax_claimed=bool(input_tax_claimed),
+                    going_concern_transfer=bool(going_concern_transfer),
+                    source_document_ref=(source_document_ref or "").strip(),
+                )
+            except IntegrityError as exc:
+                raise ValidationError(
+                    f"'{description.strip()}' is already on the schedule for "
+                    "this F8 — the description is the per-return duplicate "
+                    "key; rename the entry or remove the existing row.",
+                    code="retained_asset_duplicate",
+                ) from exc
+        return asset
+
+    @staticmethod
+    def remove_retained_asset(
+        *,
+        org_id: UUID,
+        return_id: UUID,
+        asset_id: UUID,
+    ) -> None:
+        """P189/Leg C — remove one schedule row (the org-scope + the
+        F8-only + the DRAFT/REVIEWED gates ride the shared seam; the
+        typed refusal names the asset when the row is absent)."""
+        with transaction.atomic():
+            GSTReturnService._get_f8_for_declaration(org_id, return_id)
+            deleted, _ = RetainedAsset.objects.filter(
+                org_id=org_id, return_obj_id=return_id, id=asset_id
+            ).delete()
+            if not deleted:
+                raise ResourceNotFound(
+                    f"Retained asset {asset_id} not found on this F8's "
+                    "schedule."
+                )
+
+    @staticmethod
+    def declare_final_return(
+        *,
+        org_id: UUID,
+        return_id: UUID,
+        retained_assets_total_omv: Decimal,
+        retained_assets_none: bool,
+        going_concern_exception: bool,
+        actor_id: UUID | None = None,
+    ) -> GSTReturn:
+        """P189/Leg C — the F8's three explicit declarations (the
+        audit's "explicit zero/exception declarations and
+        filing-declaration evidence").
+
+        The cross-checks (each a typed refusal carrying both
+        numbers): a stated total > 0 must EQUAL the schedule's
+        CLAIMED-class sum (the audit's "mixed input-tax histories" —
+        only the claimed class counts toward the $10,000 test); the
+        explicit ZERO declaration (``retained_assets_none``) requires
+        the schedule EMPTY; the going-concern EXCEPTION requires
+        every schedule row transfer-flagged. The write is the P151
+        JSONB shape (NULL = a pre-rung F8; here the declaration is
+        written once, re-declarable while DRAFT/REVIEWED — the
+        pre-filing window).
+        """
+        with transaction.atomic():
+            gst_return = GSTReturnService._get_f8_for_declaration(org_id, return_id)
+
+            stated = Decimal(str(retained_assets_total_omv))
+            if not stated.is_finite() or stated < 0:
+                raise ValidationError(
+                    f"The declared total {retained_assets_total_omv!r} must "
+                    "be a finite non-negative number.",
+                    code="retained_asset_invalid_total",
+                )
+            schedule = list(RetainedAsset.objects.filter(return_obj=gst_return))
+            claimed_sum = sum(
+                (a.open_market_value for a in schedule if a.input_tax_claimed),
+                Decimal("0"),
+            )
+
+            if retained_assets_none and schedule:
+                raise ValidationError(
+                    f"The 'no retained assets' declaration cannot stand — "
+                    f"the schedule is not empty ({len(schedule)} row(s) "
+                    "totalling "
+                    f"{sum((a.open_market_value for a in schedule), Decimal('0'))} "
+                    "in open market value). Remove the rows or declare the "
+                    "total instead.",
+                    code="retained_assets_none_mismatch",
+                )
+            if not retained_assets_none and stated > 0 and stated != claimed_sum:
+                raise ValidationError(
+                    f"The declared total ({stated}) does not match the "
+                    "schedule's input-tax-CLAIMED open-market-value sum "
+                    f"({claimed_sum}) — the $10,000 test scopes to the "
+                    "claimed class only (IRAS: output tax is due on assets "
+                    "'where input tax was claimed'); the not-claimed rows "
+                    "stay on the schedule but outside the declared total. "
+                    "Adjust the declaration or the schedule.",
+                    code="retained_asset_total_mismatch",
+                )
+            if not retained_assets_none and stated == 0 and schedule:
+                raise ValidationError(
+                    f"A zero declared total with {len(schedule)} schedule "
+                    "row(s) is not the honest state — declare the claimed "
+                    f"class sum ({claimed_sum}) or tick the explicit 'no "
+                    "retained assets' declaration after clearing the "
+                    "schedule.",
+                    code="retained_asset_total_mismatch",
+                )
+            if going_concern_exception:
+                unflagged = [a for a in schedule if not a.going_concern_transfer]
+                if unflagged:
+                    raise ValidationError(
+                        f"The going-concern exception declaration cannot "
+                        f"stand — {len(unflagged)} schedule row(s) are NOT "
+                        "transfer-flagged (e.g. "
+                        f"'{unflagged[0].description}'): the exception is "
+                        "whole-business (every retained asset left with "
+                        "the going-concern transfer to a GST-registered "
+                        "person) or it does not apply; the kept-back assets "
+                        "stay inside the $10,000 test.",
+                        code="going_concern_mismatch",
+                    )
+
+            gst_return.retained_asset_declaration = {
+                "retained_assets_total_omv": str(stated),
+                "retained_assets_none": bool(retained_assets_none),
+                "going_concern_exception": bool(going_concern_exception),
+                "claimed_class_sum": str(claimed_sum),
+                "schedule_rows": len(schedule),
+                "declared_by": str(actor_id) if actor_id else None,
+                "declared_at": timezone.now().isoformat(),
+            }
+            timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
+            note = (
+                f"[{timestamp}] final-return declarations: total OMV "
+                f"S${stated}, none={bool(retained_assets_none)}, "
+                f"going-concern exception={bool(going_concern_exception)}"
+            )
+            gst_return.notes = f"{gst_return.notes}\n{note}" if gst_return.notes else note
+            gst_return.save(
+                update_fields=["retained_asset_declaration", "notes", "updated_at"]
+            )
+        return gst_return
 
     @staticmethod
     def pay_return(

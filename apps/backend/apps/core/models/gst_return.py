@@ -124,6 +124,23 @@ class GSTReturn(TenantModel):
         max_digits=19, decimal_places=4, default=0, db_column="box21_imports_under_scheme"
     )
 
+    # P189/M-08 (v1.2.52): the F8's three explicit retained-asset
+    # declarations — the operator's filing-declaration evidence (the
+    # audit's "explicit zero/exception declarations"): the stated
+    # total, the explicit ZERO declaration, the going-concern
+    # EXCEPTION declaration. NULL = a pre-v1.2.52 F8 (no declaration
+    # exists — the honest state, the P151 doctrine). Written only on
+    # DRAFT/REVIEWED F8s; the FILED record is immutable.
+    retained_asset_declaration = models.JSONField(
+        null=True,
+        blank=True,
+        db_column="retained_asset_declaration",
+        help_text=(
+            "the F8's retained-asset declarations (P189: the stated "
+            "total + the explicit zero + the going-concern exception)"
+        ),
+    )
+
     # P109 (v1.2.17): the partial-exemption apportionment block — the
     # stored workings the 2026-12-06 audits' M-02 asked for. Statutory
     # basis: IRAS e-Tax Guide "GST: Partial Exemption and Input Tax

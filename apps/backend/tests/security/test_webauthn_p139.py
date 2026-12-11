@@ -149,11 +149,11 @@ def _expired_challenge(user: AppUser) -> None:
 class TestSchemaRung:
     def test_the_changelog_names_v133(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "v1.2.51 (2026-12-11)" in text, (
+        assert "v1.2.52 (2026-12-11)" in text, (
             "the newest changelog row must be v1.2.35 (the P142 in-step)"
         )
-        # P158 in-step: v1.2.42 -> v1.2.51 (the attributable-RC catalogue rung, L-07).
-        assert "Version:    1.2.51" in text, "the header version is stale"
+        # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
+        assert "Version:    1.2.52" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -213,14 +213,14 @@ class TestSchemaRung:
         views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", sql))
 # P186 in-step: 39/129/34 -> 40/133/35 (the P186 outbox
 # rung — gst.reminder_delivery + its 4 policies + trigger).
-        assert tables + views == 40, f"39 domain objects — got {tables + views}"
+        assert tables + views == 41, f"39 domain objects — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
                 "IN ('core','coa','gst','journal','invoicing','banking','audit')"
             )
             policies = cursor.fetchone()[0]
-        assert policies == 133, f"129 policies — got {policies}"
+        assert policies == 137, f"129 policies — got {policies}"
 
     def test_the_live_census_is_34_covered_tables(self) -> None:
         """The covered-table census 32 → 34 (both webauthn tables carry
@@ -241,7 +241,7 @@ class TestSchemaRung:
                 """
             )
             covered = cursor.fetchone()[0]
-        assert covered == 35, f"the webauthn rung census — got {covered}"
+        assert covered == 36, f"the webauthn rung census — got {covered}"
 
     def test_the_live_db_carries_both_tables(self) -> None:
         with connection.cursor() as cursor:

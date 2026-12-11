@@ -384,9 +384,9 @@ class TestTwinSourceGatesP148:
 
     def test_the_header_carries_the_rung(self) -> None:
         sql = SCHEMA.read_text(encoding="utf-8")
-        # P158 in-step: v1.2.42 -> v1.2.48; P183 in-step: -> v1.2.51 (the
+        # P158 in-step: v1.2.42 -> v1.2.48; P183 in-step: -> v1.2.52 (the
         # Box-13 P&L-sourcing rung). Both asserts read the LIVE header +
         # the live changelog row (this suite's locator rides in-step —
         # the P158 precedent).
-        assert "Version:    1.2.51" in sql, "the header rung"
-        assert "v1.2.51 (2026-12-11)" in sql, "the changelog row"
+        assert "Version:    1.2.52" in sql, "the header rung"
+        assert "v1.2.52 (2026-12-11)" in sql, "the changelog row"

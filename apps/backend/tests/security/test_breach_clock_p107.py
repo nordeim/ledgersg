@@ -195,12 +195,12 @@ class TestTheClockColumns:
         # P136 in-step: v1.2.30 -> v1.2.31 (the MFA/TOTP core rung).
         # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption
         # completion rung — audit 1's M-09, COLUMN-ONLY).
-        # P158 in-step: v1.2.42 -> v1.2.51 (the attributable-RC catalogue rung, L-07).
-        assert header and header.group(1) == "1.2.51", (
+        # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
+        assert header and header.group(1) == "1.2.52", (
             "the header must carry the changelog's latest version (v1.2.32)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
-        assert "v1.2.51" in changelog_head, "the changelog's newest row must be v1.2.51"
+        assert "v1.2.52" in changelog_head, "the changelog's newest row must be v1.2.52"
 
     def test_no_table_or_policy_changed_35_117(self):
         """The clock is two columns on an existing table — the fresh-load
@@ -218,7 +218,7 @@ class TestTheClockColumns:
         # P139 in-step: 37 -> 39 (the webauthn rung's two tables, v1.2.33)
 # P186 in-step: 39/129/34 -> 40/133/35 (the P186 outbox
 # rung — gst.reminder_delivery + its 4 policies + trigger).
-        assert tables + views == 40, (
+        assert tables + views == 41, (
             "the P139 webauthn rung moved the census (39 objects)"
         )
         # the live policy pin (stable across DBs — no legacy drift class)
@@ -228,7 +228,7 @@ class TestTheClockColumns:
                 "IN ('core','coa','gst','journal','invoicing','banking','audit')"
             )
             # P139 in-step: 123 -> 129 (the webauthn rung's six policies)
-            assert cursor.fetchone()[0] == 133
+            assert cursor.fetchone()[0] == 137
 
 
 # ---------------------------------------------------------------------------

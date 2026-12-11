@@ -265,6 +265,10 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
     # blocks — disclosure only, never filing blockers (the reg-28 doctrine).
     error_disclosure = serializers.SerializerMethodField()
     final_return_disclosure = serializers.SerializerMethodField()
+    # P189/M-08: the F8's retained-asset schedule + the checklist (the
+    # read surface — never a filing blocker) + the declaration echo
+    retained_asset_schedule = serializers.SerializerMethodField()
+    final_return_checklist = serializers.SerializerMethodField()
 
     class Meta:
         model = GSTReturn
@@ -285,6 +289,8 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
             "apportionment",
             "error_disclosure",
             "final_return_disclosure",
+            "retained_asset_schedule",
+            "final_return_checklist",
             # P151/H-02: the structured filing declaration — the API
             # consumer's receipt (the boxes as filed, the snapshot +
             # its SHA-256, the overrides/amendments arrays).
@@ -761,8 +767,84 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
                 "cessation; the F8 is due 1 month after the period stated "
                 "on the return."
             ),
+            # P189/M-08: the declaration echo — the operator's own
+            # declarations rendered beside the rule they answer
+            "declared_total_omv": (
+                (obj.retained_asset_declaration or {}).get(
+                    "retained_assets_total_omv"
+                )
+            ),
+            "none_declared": bool(
+                (obj.retained_asset_declaration or {}).get(
+                    "retained_assets_none", False
+                )
+            ),
+            "going_concern_exception_declared": bool(
+                (obj.retained_asset_declaration or {}).get(
+                    "going_concern_exception", False
+                )
+            ),
             "never_blocks_filing": True,
         }
+
+    def get_retained_asset_schedule(self, obj: GSTReturn) -> list[dict[str, Any]] | None:
+        """P189/M-08: the F8's retained-asset schedule rows (the
+        operator's own inventory — description, open market value,
+        the input-tax-claimed class, the going-concern flag, the
+        source reference). None for every non-F8 return."""
+        if obj.return_type != "F8":
+            return None
+        from apps.core.models import RetainedAsset
+
+        return [
+            {
+                "id": str(asset.id),
+                "description": asset.description,
+                "open_market_value": str(asset.open_market_value),
+                "input_tax_claimed": asset.input_tax_claimed,
+                "going_concern_transfer": asset.going_concern_transfer,
+                "source_document_ref": asset.source_document_ref,
+            }
+            for asset in RetainedAsset.objects.filter(return_obj_id=obj.id)
+        ]
+
+    def get_final_return_checklist(self, obj: GSTReturn) -> dict[str, Any] | None:
+        """P189/M-08: the five-row final-return checklist (the READ
+        surface — never_blocks_filing: True, the reg-28/P111
+        disclosure doctrine). None for every non-F8 return."""
+        if obj.return_type != "F8":
+            return None
+        from apps.gst.services.return_service import build_final_return_checklist
+
+        return build_final_return_checklist(obj)
+
+
+class GSTRetainedAssetSerializer(serializers.Serializer[dict[str, Any]]):
+    """P189/M-08: one retained-asset row on the F8's schedule — the
+    open market value, the historical input-tax fact, the
+    going-concern flag, the operator's own source reference."""
+
+    description = serializers.CharField(max_length=200)
+    open_market_value = serializers.DecimalField(
+        max_digits=19, decimal_places=4, min_value=0
+    )
+    input_tax_claimed = serializers.BooleanField()
+    going_concern_transfer = serializers.BooleanField(required=False, default=False)
+    source_document_ref = serializers.CharField(
+        max_length=120, required=False, allow_blank=True, default=""
+    )
+
+
+class GSTFinalReturnDeclarationSerializer(serializers.Serializer[dict[str, Any]]):
+    """P189/M-08: the F8's three explicit declarations — the stated
+    input-tax-claimed total, the explicit ZERO, the going-concern
+    EXCEPTION (the service cross-checks each against the schedule)."""
+
+    retained_assets_total_omv = serializers.DecimalField(
+        max_digits=19, decimal_places=4, min_value=0
+    )
+    retained_assets_none = serializers.BooleanField()
+    going_concern_exception = serializers.BooleanField()
 
 
 class GSTReturnCreateSerializer(serializers.Serializer[dict[str, Any]]):

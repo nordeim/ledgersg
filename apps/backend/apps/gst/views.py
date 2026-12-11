@@ -21,7 +21,9 @@ from apps.core.services import mfa_service
 from apps.gst.serializers import (
     DocumentGSTCalculationSerializer,
     GSTCalculationRequestSerializer,
+    GSTFinalReturnDeclarationSerializer,
     GSTIncidentalExemptDeclarationSerializer,
+    GSTRetainedAssetSerializer,
     GSTReturnAmendSerializer,
     GSTReturnCreateSerializer,
     GSTReturnDetailSerializer,
@@ -762,6 +764,125 @@ class GSTReturnDeadlinesView(APIView):
             # hook reads results, so the old "data" key left the deadlines
             # banner permanently blank.
             {"results": GSTReturnListSerializer(deadlines, many=True).data, "count": len(deadlines)}
+        )
+
+
+class GSTReturnRetainedAssetsView(APIView):
+    """
+    POST: add one retained-asset row to the F8's schedule (P189/Leg C,
+    audit 2's M-08 — the retained-asset open market value + the
+    historical input-tax fact + the going-concern flag). CanFileGST —
+    the GST-surface convention; the service holds the F8-only +
+    DRAFT/REVIEWED-only gates (a FILED F8 is the statutory record);
+    the DB audit trigger trg_audit_retained_asset lands the evidence
+    row. DELETE is not on this view — the row's own endpoint carries
+    it.
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
+
+    @wrap_response
+    def post(self, request: Request, org_id: str, return_id: str) -> Response:
+        from uuid import UUID
+
+        serializer = GSTRetainedAssetSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        asset = GSTReturnService.add_retained_asset(
+            org_id=UUID(str(org_id)),
+            return_id=UUID(str(return_id)),
+            description=serializer.validated_data["description"],
+            open_market_value=serializer.validated_data["open_market_value"],
+            input_tax_claimed=serializer.validated_data["input_tax_claimed"],
+            going_concern_transfer=serializer.validated_data.get(
+                "going_concern_transfer", False
+            ),
+            source_document_ref=serializer.validated_data.get(
+                "source_document_ref", ""
+            ),
+        )
+        return Response(
+            {
+                "message": "Retained-asset row added to the F8 schedule.",
+                "asset": {
+                    "id": str(asset.id),
+                    "description": asset.description,
+                    "open_market_value": str(asset.open_market_value),
+                    "input_tax_claimed": asset.input_tax_claimed,
+                    "going_concern_transfer": asset.going_concern_transfer,
+                    "source_document_ref": asset.source_document_ref,
+                },
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class GSTReturnRetainedAssetRowView(APIView):
+    """
+    DELETE: remove one retained-asset row from the F8's schedule
+    (P189/Leg C — the row's own endpoint; the service's typed refusal
+    names the row when absent).
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
+
+    @wrap_response
+    def delete(self, request: Request, org_id: str, return_id: str, asset_id: str) -> Response:
+        from uuid import UUID
+
+        GSTReturnService.remove_retained_asset(
+            org_id=UUID(str(org_id)),
+            return_id=UUID(str(return_id)),
+            asset_id=UUID(str(asset_id)),
+        )
+        return Response(
+            {"message": "Retained-asset row removed from the F8 schedule."},
+            status=status.HTTP_200_OK,
+        )
+
+
+class GSTReturnDeclareFinalView(APIView):
+    """
+    POST: the F8's three explicit retained-asset declarations
+    (P189/Leg C, audit 2's M-08 — "explicit zero/exception
+    declarations and filing-declaration evidence"): the stated
+    input-tax-claimed total, the explicit ZERO declaration, the
+    going-concern EXCEPTION. CanFileGST — the GST-surface convention;
+    the service cross-checks the stated total against the schedule's
+    claimed-class sum and refuses the mismatch with both numbers.
+    """
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
+
+    @wrap_response
+    def post(self, request: Request, org_id: str, return_id: str) -> Response:
+        from uuid import UUID
+
+        serializer = GSTFinalReturnDeclarationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        gst_return = GSTReturnService.declare_final_return(
+            org_id=UUID(str(org_id)),
+            return_id=UUID(str(return_id)),
+            retained_assets_total_omv=serializer.validated_data[
+                "retained_assets_total_omv"
+            ],
+            retained_assets_none=serializer.validated_data["retained_assets_none"],
+            going_concern_exception=serializer.validated_data[
+                "going_concern_exception"
+            ],
+            actor_id=request.user.id if request.user and request.user.is_authenticated else None,
+        )
+        return Response(
+            {
+                "message": (
+                    "Final-return declarations recorded — the checklist on "
+                    "the F8 detail reads the declared basis."
+                ),
+                "return": GSTReturnDetailSerializer(gst_return).data,
+            },
+            status=status.HTTP_200_OK,
         )
 
 

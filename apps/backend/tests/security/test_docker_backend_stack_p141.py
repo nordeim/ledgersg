@@ -42,11 +42,11 @@ P110_GATE = BACKEND / "tests" / "security" / "test_docker_backend_stack_p110.py"
 # every suite run (the v1.2.34 era: the P139 webauthn rung's two
 # tables + six policies; the P141 rung is column-only — unchanged)
 # P186 in-step: 39/129 -> 40/133 (the outbox rung's one table + its
-# four policies, v1.2.51 — the FIRST new table since P139)
-P110_OBJECTS_PIN = "40"
-P110_POLICIES_PIN = "133"
-P110_OBJECTS_MESSAGE = "expected 40 domain objects (the P186 outbox rung)"
-P110_POLICIES_MESSAGE = "expected 133 policies (the P186 outbox rung)"
+# four policies, v1.2.52 — the FIRST new table since P139)
+P110_OBJECTS_PIN = "41"
+P110_POLICIES_PIN = "137"
+P110_OBJECTS_MESSAGE = "expected 41 domain objects (the P189 retained-asset "
+P110_POLICIES_MESSAGE = "expected 137 policies (the P189 retained-asset rung)"
 
 
 def _expected_pair(path: Path) -> tuple[str, str]:
@@ -114,8 +114,8 @@ class TestTheContainerCensusCoherence:
         )
         schema_text = SCHEMA.read_text(encoding="utf-8")
         # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
-        # P158 in-step: v1.2.42 -> v1.2.51 (the attributable-RC catalogue rung, L-07).
-        assert "Version:    1.2.51" in schema_text, (
+        # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
+        assert "Version:    1.2.52" in schema_text, (
             "the schema header must carry the current rung (v1.2.36)"
         )
 
@@ -124,7 +124,7 @@ class TestTheContainerCensusCoherence:
         census — a stale fake default breaks the self-test the moment
         the constants move (the p104 precedent's own class)."""
         text = HEALTH_CHECK.read_text(encoding="utf-8")
-        assert 'b"40\\n"' in text, (
-            "the self-test's fake db default must answer 40 domain objects"
+        assert 'b"41\\n"' in text, (
+            "the self-test's fake db default must answer 41 domain objects"
         )
-        assert '"133"' in text, "the fake policies default must answer 133"
+        assert '"137"' in text, "the fake policies default must answer 137"

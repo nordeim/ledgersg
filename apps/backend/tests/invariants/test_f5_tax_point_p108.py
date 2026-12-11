@@ -272,8 +272,8 @@ class TestTheSchemaV1216:
         # rung — audit 1's F-05 executable half).
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
-        # P158 in-step: v1.2.42 -> v1.2.51 (the attributable-RC catalogue rung, L-07).
-        assert header and header.group(1) == "1.2.51", (
+        # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
+        assert header and header.group(1) == "1.2.52", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.31 (2026-12-08)" in _schema_sql(), "the changelog's newest row"
@@ -290,14 +290,14 @@ class TestTheSchemaV1216:
         views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", schema))
 # P186 in-step: 39/129/34 -> 40/133/35 (the P186 outbox
 # rung — gst.reminder_delivery + its 4 policies + trigger).
-        assert tables + views == 40, "the P186 outbox rung's census (40 objects)"
+        assert tables + views == 41, "the P186 outbox rung's census (40 objects)"
         # the live policy pin (stable across DBs — no legacy drift class)
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
                 "IN ('core','coa','gst','journal','invoicing','banking','audit')"
             )
-            assert cursor.fetchone()[0] == 133, "the P186 outbox rung's census (133 policies)"
+            assert cursor.fetchone()[0] == 137, "the P186 outbox rung's census (133 policies)"
 
     def test_the_seed_txe_carries_no_purchase_box(self) -> None:
         """C1: the seed's TX-E row must drop f5_purchase_box (the label's

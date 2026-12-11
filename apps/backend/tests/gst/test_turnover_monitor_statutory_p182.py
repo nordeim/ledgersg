@@ -495,7 +495,7 @@ class TestTheDDLRungP182:
 
         schema = Path(__file__).resolve().parents[2] / "database_schema.sql"
         text = schema.read_text(encoding="utf-8")
-        assert "Version:    1.2.51" in text
+        assert "Version:    1.2.52" in text
         # the rung's own columns are in the CREATE TABLE block
         assert "statutory_cy_revenue" in text
         assert "forecast_amount" in text
