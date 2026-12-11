@@ -20,12 +20,14 @@ differences, stated plainly:
 | Schema | initdb chain | same initdb chain, **both DBs verified** |
 | Settings | production (least-privilege) | **development** (the sandbox's own) |
 
-> **Proven live (2026-12-10, refreshed 2026-12-11, Docker 29.7.2):**
+> **Proven live (2026-12-10, refreshed 2026-12-12, Docker 29.7.2):**
 > this stack was built and booted on a Docker host and all three
-> suites were run green inside it — latest refresh (P178 at
-> `17eba34e`, volumes wiped and re-initdb'd at schema v1.2.47):
-> backend **3022 passed**, web **1119 passed (138 files)**, e2e
-> **86 passed** (the session_366 matrix). The procedure below is the
+> suites were run green inside it — latest refresh (P192 at
+> `b3e9fb5f`, volumes wiped and re-initdb'd at schema v1.2.52,
+> census 41/137 both databases): backend **3200 passed**, web
+> **1237 passed (150 files)**, e2e **86 passed** (the session_394
+> matrix; the prior refresh was P178 at `17eba34e`, 3022/1119/86
+> at v1.2.47 — the session_366 matrix). The procedure below is the
 > exact one that produced those numbers; the pitfalls section explains
 > every deviation from the naive commands and why it is required.
 
@@ -74,7 +76,7 @@ against named containers needs no vars.
 
 The `db` service (postgres:17-trixie — the same generation the
 Debian 13 sandbox runs) loads the initdb chain on its **empty-volume
-first boot**: `01-schema.sql` (the full v1.2.49 schema into `ledgersg_dev`) →
+first boot**: `01-schema.sql` (the full v1.2.52 schema into `ledgersg_dev`) →
 `02-test-db.sh` (the same schema into `test_ledgersg_dev` — the
 both-databases doctrine) → `03-app-role.sh` (the `ledgersg_app` role's
 password) → `04-demo-substrate.sh` (the both-DBs object-count
@@ -85,8 +87,12 @@ verification + the completion marker the healthcheck gates on).
 idempotent `ADD COLUMN IF NOT EXISTS` pair — `ALTER TABLE
 gst."return" ADD COLUMN IF NOT EXISTS box13_document_basis
 NUMERIC(19,4) NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS
-box13_gl_variance NUMERIC(19,4` — on both databases; fresh volumes
-simply boot at v1.2.49.)
+box13_gl_variance NUMERIC(19,4` — on both databases; a volume more
+than one rung behind must be wiped — the P185–P189 rungs add an
+index and two tables (`gst.reminder_delivery`,
+`gst.retained_asset`), so the 2026-12-12 refresh wiped the
+v1.2.47 volume outright; fresh volumes simply boot at v1.2.52,
+census **41 objects / 137 policies** on both databases.)
 
 **Build time expectation:** the web build context is large (host
 `node_modules` rides along unless dockerignored — ~790 MB observed)
@@ -182,7 +188,7 @@ Why each piece:
   junk: `.venv`, `backup.docker`, …) fails it. The script moves such
   dirs to a sibling backup dir for the backend run and restores them.
 
-### Web unit (expect 1234 passed, 150 files)
+### Web unit (expect 1237 passed, 150 files)
 
 ```bash
 docker exec z_sandbox_web sh -c 'ln -sfn /repo/docs /docs'
@@ -300,7 +306,7 @@ stays in `/app`.
 | 6 | scripts-lint gate: ruff `Read-only file system … /repo/.ruff_cache` | ro mount | `RUFF_CACHE_DIR=/tmp/ruff-cache`; `-p no:cacheprovider` |
 | 7 | lint-gate tests: `No such file …/.venv/bin/ruff` | image venv at `/opt/venv` | host symlink shim `apps/backend/.venv → /opt/venv` (if absent; remove after) |
 | 8 | root-census gate lists host junk dirs | whitelist census over the live root | move non-whitelisted top-level dirs aside for the run, restore after (script trap) |
-| 9 | census reads **41** objects on the test DB | migrate-created `auth_group*` in `core` inflate naive counts | count via `pg_class` excluding `django_%/auth_%/token_blacklist_%` (the initdb chain's own query) → 39/129 |
+| 9 | census reads **above 41** objects on the test DB | migrate-created `auth_group*` in `core` inflate naive counts | count via `pg_class` excluding `django_%/auth_%/token_blacklist_%` (the initdb chain's own query) → 41/137 |
 | 10 | git-dependent tests fail | no `git` in the backend image | `apt-get install git` in api (lost on recreate) |
 | 11 | web suite: `cannot resolve tw-animate-css` from `/repo/apps/web` | stale host `node_modules` | run vitest from `/app`; `/docs` symlink for the parity fixture |
 | 12 | e2e runner: substrate `FAIL: no token` / health probe fails | `DisallowedHost` for `Host: api:8000` | localhost rule (above) |
@@ -335,7 +341,7 @@ on the non-org-scoped auth routes, where the tenant org GUC is unset:
    local GUC pin before the save.
 
 Both fixes are behaviour-identical under the superuser posture (the
-backend suite: 3063 passed unchanged under the current manifest counts) and are pinned end-to-end by
+backend suite: 3200 passed under the current manifest counts) and are pinned end-to-end by
 the mirror's own e2e journeys (`email-invitations.spec.ts`,
 `members.spec.ts`). **Any future non-org-scoped auth-surface code
 that joins or writes org-scoped tables must pin the org GUC first** —
@@ -344,7 +350,7 @@ grep the two fix sites for the pattern.
 ## Verification checklist
 
 ```bash
-# census (framework-excluding form — see pitfall #9), both DBs -> 39 / 129:
+# census (framework-excluding form — see pitfall #9), both DBs -> 41 / 137:
 docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc \
   "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','v') AND n.nspname IN ('core','coa','gst','journal','invoicing','banking','audit') AND c.relname NOT LIKE 'django_%' AND c.relname NOT LIKE 'auth_%' AND c.relname NOT LIKE 'token_blacklist_%'"
 curl -s http://127.0.0.1:8000/api/v1/health/     # 200, database connected
@@ -359,9 +365,9 @@ P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
 pins this row and the runner's expect-lines to the manifest — the
 mirror runs the SAME suites from the SAME tree, so the manifest IS
 the honest expectation; the re-pin is never hand-typed). The last
-LIVE mirror run (2026-12-10, Docker 29.7.2) predates the P176→P178
-suite growth — the provenance row above is the historical record of
-that run; a fresh Docker host re-validates live. Run suites
+LIVE mirror run is the provenance row above (2026-12-12, P192,
+3200/1237/86 at schema v1.2.52 — the P182–P189 rungs applied by
+volume wipe); a fresh Docker host re-validates live. Run suites
 **sequentially**, never overlapping a substrate-probing suite (the
 sandbox skill §0.9 race doctrine applies unchanged).
 

@@ -18,7 +18,7 @@
 #      testing settings — plus a loopback forwarder inside the api
 #      container (127.0.0.1:5432 -> db, 127.0.0.1:6379 -> redis with
 #      AUTH injection) for the tests that hardcode the host topology.
-#   4. Runs the web suite (1234) from the image tree (/app — its
+#   4. Runs the web suite (1237) from the image tree (/app — its
 #      node_modules are complete; a stale host node_modules lacks
 #      declared deps such as tw-animate-css) with /docs symlinked to
 #      the mounted repo so the parity fixture resolves.
@@ -33,7 +33,7 @@
 #      BREACH_EMAIL_CORPUS_FILE-equipped). Afterwards the plain
 #      api/web containers are restored.
 #
-# EXPECTED (session_349 matrix, reproduced in the mirror):
+# EXPECTED (session_394 / P192 matrix, reproduced in the mirror):
 #   backend pytest 3200 passed · vitest 1237 passed · e2e 86 passed
 #
 # USAGE
@@ -133,7 +133,7 @@ sudo docker ps --filter name=z_sandbox \
   --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
 
 # ── 3. census verification (both databases, fail-closed pair) ───────
-log "census (expect 39 objects / 129 policies in BOTH databases)"
+log "census (expect 41 objects / 137 policies in BOTH databases)"
 for db in ledgersg_dev test_ledgersg_dev; do
   # the initdb chain's own count (04-demo-substrate.sh): pg_class over
   # the seven schemas EXCLUDING framework tables — a naive
@@ -142,7 +142,7 @@ for db in ledgersg_dev test_ledgersg_dev; do
   pair=$(sudo docker exec z_sandbox_db psql -U ledgersg -d "$db" -tAc \
     "SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','v') AND n.nspname IN ('core','coa','gst','journal','invoicing','banking','audit') AND c.relname NOT LIKE 'django_%' AND c.relname NOT LIKE 'auth_%' AND c.relname NOT LIKE 'token_blacklist_%') || ' ' || (SELECT count(*) FROM pg_policies)")
   echo "$db: $pair"
-  [ "$pair" = "39 129" ] || { echo "CENSUS MISMATCH on $db"; exit 1; }
+  [ "$pair" = "41 137" ] || { echo "CENSUS MISMATCH on $db"; exit 1; }
 done
 
 # ── 4. demo substrate (idempotent; unlocks the demo account first) ──

@@ -273,3 +273,72 @@ Structure — modelled on the sibling sandbox skill, written as an agent procedu
 - §10 Verification loop + exact reporting format; §11 Teardown/restore + hard “never” list; Appendix command index with per-leg time budget (~35 min full cycle, ~25 warm).
 Manifest-first handling (per your choice): §0.1 teaches reading scripts/status_manifest.json at run start — currently 2940 / 1075 / 86 (P172) — with my mirror-verified 2931 baseline dated, so the skill won't rot as counts move.
 Cross-references verified (run_z_sandbox_tests.sh, forwarder, README, fix sites all exist); frontmatter YAML checked manually (single-quoted description, no stray apostrophes). Docs-only change, nothing committed.
+
+Merge complete and verified. Nothing committed by me.
+Result
+- docker/README.md (455 lines) now carries both generations: P180's manifest-true counts (3063 / 1189-passed-144-files / 86 — Web-unit heading + Expected-totals row) and my preserved tunnel additions (External-access section + pitfalls #19–20). Vs HEAD it is a pure +52-line addition, zero deletions.
+- Zero-loss proof: merged-vs-staging diff showed exactly two hunks, both pure additions of my blocks — nothing from recent_update was dropped except its duplication of content already present. The single remaining 1119 is the dated P178 provenance record (line 27), exempt from parity by doctrine.
+- Parity gate green: test_z_sandbox_count_parity_p178.py run singly in the api container (/repo mount) — 6 passed, confirming README ↔ runner script ↔ status_manifest.json coherence at 3063/1189/86.
+- docker/README_recent_update.md deleted (untracked staging artefact).
+- External serving untouched: web healthy, CSP still pinned to https://ledgersg-api.jesspete.shop.
+Git state: docker/README.md modified-unstaged (mine), docker/z-sandbox-tests-execution_SKILL.md staged (pre-existing, from the external session — untouched here). Say the word if you want these committed.
+Build · Muse Ember 1.1 Free · 1m 13s · 438.6 tok/s
+Compaction· 259.1K in · 3.9K out
+Objective
+- Keep the z-dev-sandbox Docker mirror (docker/docker-compose-z-dev-sandbox.yml) current with the codebase, test/external-verified, and documented in docker/README.md + docker/z-sandbox-tests-execution_SKILL.md.
+- Publish the mirror externally via Cloudflare Tunnel (https://ledgersg.jesspete.shop/ → web :3000, https://ledgersg-api.jesspete.shop/ → api :8000) and sanity-check it with CLI browsers.
+Requirements
+- All Docker commands use sudo docker <commands> syntax.
+- Dev secrets: Z_SANDBOX_SECRET_KEY=ledgersg-z-dev-sandbox-dev-secret-key-change-me-0123456789abcdef, Z_SANDBOX_DB_PASSWORD=ledgersg_secret_to_change, Z_SANDBOX_APP_PASSWORD=CHANGE_ME_IN_PRODUCTION (dev parity, required by 13 RLS tests), Z_SANDBOX_REDIS_PASSWORD=ledgersg_redis_dev_password; passed via sudo env … docker compose ….
+- Suite-count expectations are manifest-driven: read scripts/status_manifest.json at run time, never hardcode.
+- Latest user direction: rebuild with current code, skip configured test suites, go straight to external sanity checks; configure web CSP to match the external API URL before checks; document external-URL changes in docker/README.md and docker/z-sandbox-tests-execution_SKILL.md.
+Decisions
+- Mirror carries P170 repo mounts: api ../:/repo:ro + ../scripts:/repo-scripts:ro, web ../:/repo:ro; BREACH_EMAIL_CORPUS_FILE passthrough in x-dev-env; web NEXT_PUBLIC_API_URL parameterised as ${NEXT_PUBLIC_API_URL:-http://api:8000}.
+- Backend pytest runs from /repo/apps/backend with -e DB_NAME=test_ledgersg_dev -e DB_USER=ledgersg -e DB_PASSWORD=$Z_SANDBOX_DB_PASSWORD -e DJANGO_SETTINGS_MODULE=config.settings.testing -e RUFF_CACHE_DIR=/tmp/ruff-cache and -p no:cacheprovider (bare command targets dev DB as app role under development settings).
+- Created docker/z-sandbox-loopback-forwarder.py (stdlib TCP relay: 127.0.0.1:5432→db:5432 plain, 6379→redis:6379 with one-shot AUTH injection consuming +OK, optional LOOPBACK_HTTP=1 for 8000→api:8000).
+- E2E browser topology pinned to localhost everywhere (web recreated with NEXT_PUBLIC_API_URL=http://localhost:8000, HTTP relay in web, E2E_API_URL=http://localhost:8000, PLAYWRIGHT_BASE_URL unset); 127.0.0.1 variant tried and rejected (breaks WebAuthn RP-id and cookie-host visibility).
+- DB refresh for schema-rung drift: user approved wipe volumes + fresh initdb over applying rungs in place.
+- External CSP fix is runtime-only: recreate web with NEXT_PUBLIC_API_URL=https://ledgersg-api.jesspete.shop (bundle API_BASE_URL and CSP connect-src 'self' ${apiUrl} in apps/web/src/lib/csp.ts via src/proxy.ts both read that env at dev-server start; no rebuild, no code change).
+- README merge direction approved: take README_recent_update.md count hunks, keep tunnel additions; delete staging file after merge; verify via parity test in container.
+Work State
+Completed
+- Mirror built/booted and made test-green (P170 mounts, forwarder, census move-aside, .venv shim, RUFF_CACHE_DIR); canonical script docker/run_z_sandbox_tests.sh created.
+- Fixed two real app bugs at source (email_invitation_service.claim() 404, membership_service.accept_membership() 500) via transaction-local set_config('app.current_org_id', …, true) GUC pin; family tests 44/44.
+- Expanded docker/README.md and created docker/z-sandbox-tests-execution_SKILL.md (386-line proper skill; a ~64-line appended checkpoint-summary corruption was later truncated at line 386 and baselines updated).
+- 2026-12-11 refresh at P178/17eba34e: volumes wiped (down -v), images rebuilt, fresh initdb at schema v1.2.47; probes green (39/129 both DBs, chk_box13_nonnegative present, 3 listers, lister default FALSE, 9 beat rows); canonical run backend 3022, web 1119, e2e 86 passed on third leg (legs 1–2: single dev-compile navigation timeouts at banking.spec.ts:197, then quotes.spec.ts:65).
+- Rebuilt at P179 HEAD 52024757 skipping suites per user instruction; volumes preserved (P179 rung-free, v1.2.47 held); web recreated with external NEXT_PUBLIC_API_URL, CSP verified connect-src 'self' https://ledgersg-api.jesspete.shop.
+- External sanity checks via agent-browser 0.45.0 and playwright-cli 0.1.26: web loads → /login/, demo login succeeds → /dashboard/ with real data in both browsers, API health JSON healthy via both, CORS preflights/login/metrics 200, zero page errors (agent-browser); playwright noise only (HMR websocket 502, Cloudflare Insights beacon CSP-blocked, expected boot 401). Screenshots at /tmp/opencode/ext-web-agent-browser.png and /tmp/opencode/ext-web-playwright.png.
+- Credentials answered and verified live (external login HTTP 200): demo@ledgersg.sg / demo1234pass, org Owner role; no staff/superuser app users exist (0 rows).
+- Docs updated: README "External access via Cloudflare Tunnel" section + pitfalls #19–20; SKILL §12 external-topology procedure + §8 triage rows + P179 baseline note.
+- Merged docker/README_recent_update.md into docker/README.md: took P180 web counts (1189 passed, 144 files) in Web-unit heading + Expected-totals row, kept tunnel section/rows; zero-loss diff confirmed (merged-vs-staging = only the two preserved blocks); parity gate test_z_sandbox_count_parity_p178.py run singly in api container 6/6 passed; staging file deleted. README now 455 lines, +52 vs HEAD, pure additions.
+- Current manifest: backend 3063, web_unit 1189, e2e 86.
+Active
+- (none)
+Blocked
+- (none)
+Next Move
+1. (none) — all requested work complete; await user direction. Uncommitted: docker/README.md modified-unstaged, docker/z-sandbox-tests-execution_SKILL.md staged (staged by an external session, untouched by the merge); no commit/push made by assistant.
+2. Optional follow-ups previously flagged, awaiting user decision: fix split-host reload bounce (single-hostname tunnel routing preferred, or env-driven cookie Domain code change in apps/backend/apps/core/views/_refresh_cookie.py); rotate demo password or gate tunnel (Cloudflare Access) since demo1234pass is in repo docs and now internet-reachable as Owner.
+Relevant Files
+- docker/README.md: human-facing mirror doc — canonical procedure, pitfalls #1–20, tunnel section, verification checklist; 455 lines.
+- docker/z-sandbox-tests-execution_SKILL.md: agent skill for repeating mirror cycle incl. §12 external topology; staged in git index.
+- docker/run_z_sandbox_tests.sh: canonical repeatable procedure (flags --skip-build --skip-up --no-e2e --backend-only --web-only --e2e-only); expect-lines now 3063/1189/86.
+- docker/z-sandbox-loopback-forwarder.py: loopback relays (5432→db, 6379→redis AUTH injection, optional 8000→api).
+- docker/docker-compose-z-dev-sandbox.yml: mirror stack; DB mounts current database_schema.sql via initdb chain (empty-volume only).
+- scripts/status_manifest.json: live expected counts (3063/1189/86 at last read).
+- docs/session_366.md: P178 session log — the alignment target for the 2026-12-11 refresh.
+- apps/backend/apps/core/services/email_invitation_service.py: claim fix — bare fetch + GUC pin before joined reads/writes.
+- apps/backend/apps/core/services/membership_service.py: accept fix — GUC pin before membership.save(update_fields=[...]).
+- apps/backend/apps/core/views/_refresh_cookie.py: host-only session_hint/set_session_hint (no Domain attr) — root of split-host reload limitation.
+- apps/web/src/lib/csp.ts + apps/web/src/proxy.ts: CSP connect-src 'self' ${apiUrl} from NEXT_PUBLIC_API_URL.
+- /Home1/project/my-pi-agent/skills/skills-catalog.md: skills catalogue the user pointed to for agent-browser/playwright-cli skills.
+Important Context
+- Last full-suite mirror-verified baseline: 2026-12-11 P178 run 3022/1119/86 at schema v1.2.47, fresh volumes; P179/P180 code rebuilt into images but suites not re-run in mirror (skipped by instruction) — manifest since moved to 3063/1189/86, parity gate verified only.
+- Containers left running healthy in external configuration: P179-built images, web pinned NEXT_PUBLIC_API_URL=https://ledgersg-api.jesspete.shop, DB/Redis volumes at v1.2.47 with demo substrate; api breach corpus off. Re-running the test script restores plain config and loses the external pin — re-apply the web recreate afterwards.
+- Container recreates wipe in-container installs (git in api; bash/curl/python3 + Playwright chromium-1208 matching @playwright/test 1.58.2 in web; forwarders; symlinks) — order law: recreates first, installs second, log streamer last.
+- Census gate: framework-excluding pg_class query reads 39/129 (naive count reads 41 after framework tables land); census alone cannot detect rung drift — probe chk_box13_nonnegative, lister presence/default, beat rows ≥9.
+- Backend host prep for census gate: script moves non-whitelisted top-level dirs aside (backup.docker/, gg1, jj3, pp1 are pre-existing host junk, restored by trap) and shims apps/backend/.venv → /opt/venv only if absent.
+- Split-host limitation verified live: external login works, full reload bounces to /login because host-only session_hint on the API hostname is invisible to JS on the web hostname (no pre-flight refresh). Passkeys externally also need WEBAUTHN_RP_ID=<web hostname> (apps/backend/config/settings/base.py:413, default localhost).
+- Credentials: demo@ledgersg.sg/demo1234pass (Owner, seeded by scripts/bootstrap_demo_substrate_session40.sh defaults E2E_DEMO_EMAIL/PASSWORD); no is_staff/is_superuser users; other DB users are ephemeral test-minted (e2e-*, p88-*, p89-*) with random passwords. Demo account unlock SQL: UPDATE core.app_user SET failed_login_attempts=0, locked_until=NULL WHERE email='demo@ledgersg.sg'.
+- Forced-reset e2e pair is single-use per run: mint fresh, register only after corpus-armed api restart, export E2E_FORCED_RESET_EMAIL/PASSWORD.
+- Fresh-mirror e2e flake class: single-test navigation timeouts (different test each run) from Next dev on-demand compile — rerun --e2e-only leg; same test failing twice deterministically is real.

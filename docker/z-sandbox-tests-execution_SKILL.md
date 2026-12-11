@@ -120,12 +120,12 @@ for db in ledgersg_dev test_ledgersg_dev; do
   sudo docker exec z_sandbox_db psql -U ledgersg -d "$db" -tAc \
     "SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','v') AND n.nspname IN ('core','coa','gst','journal','invoicing','banking','audit') AND c.relname NOT LIKE 'django_%' AND c.relname NOT LIKE 'auth_%' AND c.relname NOT LIKE 'token_blacklist_%') || ' ' || (SELECT count(*) FROM pg_policies)"
 done
-# expect: 39 129   (both databases)
+# expect: 41 137   (both databases)
 ```
 
 Use exactly this framework-excluding `pg_class` query (the initdb
 chain's own `04-demo-substrate.sh` form). A naive
-`information_schema.tables` count reads **41** once migrate-created
+`information_schema.tables` count reads **above 41** once migrate-created
 framework tables (`auth_group`, …) land in `core` — that is
 counting-method drift, not schema drift (sandbox skill §8a-bis).
 
@@ -332,7 +332,7 @@ dodge topology outside §9's pattern) → re-run that leg only
 Report back in exactly this shape:
 
 ```
-census:      ledgersg_dev 39/129 · test_ledgersg_dev 39/129
+census:      ledgersg_dev 41/137 · test_ledgersg_dev 41/137
 backend:     <manifest> passed in <time>  (or FAIL <n> — first failing file + signature)
 web:         <manifest> passed (<files> files)
 e2e:         <manifest> passed  (or SKIP forced-reset = arming incomplete)
@@ -437,5 +437,9 @@ driver). Last full-suite mirror-verified baseline 2026-12-11 (P178,
 (two single-test dev-compile navigation timeouts, different tests
 each run, then 86/86; see §8). P179 (`52024757`) rebuilt the images
 only — suites skipped by instruction, external sanity checks green
-(§12); manifest has since moved backend to 3063. Expect the manifest
-number at run time per §0.1.
+(§12); manifest has since moved backend to 3063. P192 (`b3e9fb5f`,
+2026-12-12): volumes wiped (v1.2.47 → v1.2.52, five rungs — census
+41/137 both DBs) and the full canonical run green first attempt —
+backend 3200 (481s) / web 1237 / e2e 86 (8.1m), the session_394
+matrix; the runner's census pin moved 39/129 → 41/137 with the
+rungs. Expect the manifest number at run time per §0.1.
