@@ -690,6 +690,10 @@ class GSTReturnAmendView(APIView):
             reason=serializer.validated_data["reason"],
             # P151/M-02: the structured amendment evidence names its filer
             filer_id=request.user.id if request.user and request.user.is_authenticated else None,
+            # P179 (AUD-09): the amendment's step-up window is
+            # session-lineage-bound — the sid rides the gate exactly as
+            # the filing's own seam threads it (the P173 pay template)
+            actor_sid=mfa_service.actor_sid(request),
         )
 
         return Response(

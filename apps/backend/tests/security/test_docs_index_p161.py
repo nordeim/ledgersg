@@ -54,9 +54,16 @@ LIVE_DOCS = {
 FAMILY_PATTERNS = (
     re.compile(r"^session_\d+\.md$"),
     re.compile(r"^REMEDIATION_PLAN_\d{4}-\d{2}-\d{2}_P\d+\.md$"),
-    # the LIVE register inputs: the 2026-12-09 audit trio (the pair
-    # the sprint cycle reads + the third report)
-    re.compile(r"^Independent_Code_Review_Audit_Report_2026-12-09_\d\.md$"),
+    # P179: the AUDIT family is appended per sprint exactly like the
+    # session/plan families (this module's own docstring wording) —
+    # the dated independent code-review reports are the live register
+    # inputs each cycle reads. P161 hardcoded the 2026-12-09 trio;
+    # the owner's 2026-12-11 pair tripped the historical census at the
+    # P179 base (the cycle's live find, confirmed by execution). The
+    # dated family now generalises: every pair a cycle was GIVEN stays
+    # at top level as that cycle's record; the PRE-P161 pairs remain
+    # in docs/archive/ where the P161 sweep moved them.
+    re.compile(r"^Independent_Code_Review_Audit_Report_\d{4}-\d{2}-\d{2}_\d\.md$"),
 )
 
 # the HISTORICAL class (the archive-or-justify census): the report
@@ -72,7 +79,10 @@ HISTORICAL_PATTERNS = (
     re.compile(r"^GAP_"),
     re.compile(r"^Code_Review_Audit_2026-11-24"),
     re.compile(r"^AUDIT_REPORT_LEDGERSG_2026-12-03"),
-    re.compile(r"^Independent_Code_Review_Audit_Report_2026-1[12]-(?!12-09)"),
+    # P179: the Independent_Code_Review_Audit_Report historical pattern
+    # (2026-1[12]-(?!12-09)) was REMOVED — the dated audit family moved
+    # to FAMILY_PATTERNS (the per-sprint corpus family); the pre-P161
+    # pairs stay in docs/archive/ untouched by this census.
     re.compile(r"^(VALIDATION|STATUS|MODEL_ALIGNMENT|DATABASE|SCHEMA|DOCUMENT)"),
     re.compile(r"^(MILESTONE|GREEN_PHASE|VALIDATED)"),
     re.compile(r"^(design|prompt|plan_|status|docs_updated|coding_agent)"),

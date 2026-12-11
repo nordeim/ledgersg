@@ -806,7 +806,12 @@ M-02's real cut +
 > **The contained backend stack (the alternative deployment, P93-P98 +
 > P104's completion + P106's cloud pair + P110's reliability batch):**
 > `cd apps/backend && ./backend_api_service_docker.sh up` boots db
-> (PostgreSQL 16 with BOTH dev databases through the initdb hooks) +
+> (PostgreSQL 17-trixie with BOTH dev databases through the initdb
+> hooks — P179 moved the db image to the z-sandbox mirror's own
+> live-verified 17-trixie digest, retiring the musl alpine base so the
+> collation behaviour matches the dev sandbox and the mirror; a
+> pre-P179 postgres:16-alpine volume must `reinit` or dump/restore —
+> the 17 binaries refuse the 16 data directory) +
 > redis + api + celery + beat — a fully-contained backend environment.
 > P145 (v2.9.0): the worker pair carries compose healthchecks (an
 > UNHEALTHY celery/beat surfaces in the health check's --json), and
@@ -832,10 +837,11 @@ M-02's real cut +
 > compose -f docker-compose-z-dev-sandbox.yml up --build --wait` (the
 > four Z_SANDBOX_* secrets first — see docker/README.md; the
 > static-validation honesty note applies).
-> The orchestrator is at v2.10.0 (the P144 session re-reviewed the
+> The orchestrator is at v2.11.0 (P179 — the PG 17 family alignment +
+> the update entry's major-version warning; the P144 session re-reviewed the
 > four deployment files against the P93-P141 posture — intact, the
-> docker-named static gates green (71 at P154 — the six new
-> agent-reset pins), no new defect, and the P144
+> docker-named static gates green (77 at P179 — the in-step version
+> pins moved with the banner), no new defect, and the P144
 > read-only-transaction doctrine rides the contained backend
 > code-level: every GET an agent drives against the published API
 > executes inside a SET TRANSACTION READ ONLY transaction exactly

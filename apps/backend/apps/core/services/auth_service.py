@@ -225,9 +225,15 @@ def login_user(
         # typed webauthn_required (the mfa_required mirror: AFTER the
         # password verdict, never an oracle; the client runs the browser
         # ceremony — POST /auth/webauthn/login/begin/ then the finish).
+        # P179 (audit report 1's AUD-01, the HIGH find): the enforcement
+        # must NOT depend on what the client chose to send — the
+        # ``not totp_code`` conjunct made a junk ``totp_code`` bypass the
+        # passkey requirement entirely (password-only login minted
+        # tokens for the passkey-only population). The confirmed-TOTP
+        # population never reaches this branch (the precedence row).
         from apps.core.services import webauthn_service
 
-        if not totp_code and webauthn_service.has_live_credential(user.id):
+        if webauthn_service.has_live_credential(user.id):
             raise ValidationError(
                 webauthn_service.WEBAUTHN_REQUIRED_MESSAGE,
                 code="webauthn_required",

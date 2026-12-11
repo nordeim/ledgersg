@@ -228,9 +228,17 @@ class TestTreeGateP112:
         two library-verification catches — webauthn.WebAuthnException's
         own family is a single base, the translation to the typed
         ValidationError IS the examination) — examined, deliberate,
-        freeze bumped honestly."""
+        freeze bumped honestly.
+
+        P179 in-step: 50 -> 52 — the breach-alert ordering repair's two
+        new catches (breach_screening_service's email + audit calm
+        guards) ride the DOCUMENTED class (the notification-vs-state
+        split: the stamps land first, each notification failure logs a
+        warning and never propagates — the P137 availability doctrine,
+        pinned by test_breach_alert_ordering_p179) — examined,
+        deliberate, freeze bumped honestly."""
         annotated = _annotated_broad_excepts()
-        assert len(annotated) <= 50, (
+        assert len(annotated) <= 52, (
             "the annotated broad-except set grew beyond the post-P137 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

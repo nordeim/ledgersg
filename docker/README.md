@@ -115,7 +115,7 @@ docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
 
 ## Running the suites inside the mirror
 
-### Backend (expect 3022 passed — the manifest's own count, see below)
+### Backend (expect 3063 passed — the manifest's own count, see below)
 
 The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
 in this stack — the container exports `DB_NAME=ledgersg_dev`,
@@ -327,7 +327,7 @@ on the non-org-scoped auth routes, where the tenant org GUC is unset:
    local GUC pin before the save.
 
 Both fixes are behaviour-identical under the superuser posture (the
-backend suite: 3022 passed unchanged under the current manifest counts) and are pinned end-to-end by
+backend suite: 3063 passed unchanged under the current manifest counts) and are pinned end-to-end by
 the mirror's own e2e journeys (`email-invitations.spec.ts`,
 `members.spec.ts`). **Any future non-org-scoped auth-surface code
 that joins or writes org-scoped tables must pin the org GUC first** —
@@ -344,7 +344,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3022 passed** · web **1119
+Expected suite totals: backend **3063 passed** · web **1119
 passed (138 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`

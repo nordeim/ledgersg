@@ -29,11 +29,27 @@ x-backend-env: &backend-env
   DJANGO_SETTINGS_MODULE: config.settings.development
 
 services:
-  # PostgreSQL 16 Database
+  # PostgreSQL 17 Database — the P179 alignment: the contained stack
+  # joins the repo's PG 17 family (the dev sandbox's rootless trixie
+  # PG 17 and the docker/ z-sandbox mirror's postgres:17-trixie pin);
+  # the alpine base (musl) is retired for the glibc trixie base so the
+  # collation behaviour matches the other two environments exactly —
+  # the same test results validate independently across all three.
   db:
     # P95/L-01: digest-pinned (a floating tag can be republished under
-    # the same name with different content).
-    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    # the same name with different content). P179: the 17-trixie digest
+    # is the z-sandbox mirror's own live-verified manifest pin (the
+    # multi-platform index digest, NOT the amd64 layer digest).
+    # MAJOR-VERSION UPGRADE NOTE (P179): an existing postgres_data volume
+    # initialised by the pre-P179 postgres:16-alpine CANNOT boot under
+    # the PG 17 binaries (the data directory's version check refuses the
+    # mismatch). A pre-existing deployment must either `reinit` (the
+    # dev-database volumes are re-provisioned from database_schema.sql —
+    # data destroyed, the documented contained-stack path) or dump and
+    # restore across the majors (pg_dump from the 16 container before
+    # the pull, psql into the 17 one after). Fresh volumes are unaffected
+    # (the initdb chain runs as before, on the 17 entrypoint).
+    image: postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     container_name: ledgersg_db
     restart: unless-stopped
     environment:
@@ -89,8 +105,10 @@ services:
       timeout: 5s
       retries: 5
       # a first boot runs the whole schema load (~2 min on slow disks);
-      # the start period keeps the marker gate from flapping red.
-      start_period: 120s
+      # the start period keeps the marker gate from flapping red. P179:
+      # 120s -> 180s, parity with the z-sandbox mirror's own proven
+      # first-boot budget for the same initdb chain on the 17 image.
+      start_period: 180s
 
   # Redis for caching and Celery
   redis:

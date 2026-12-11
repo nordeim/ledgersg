@@ -376,7 +376,7 @@ class TestTheSeamGate:
         assert orgs == [
             {"name": org.name, "role": "Clerk"}
         ], "the details name every enforcing org + the listed role"
-        assert "/api/v1/auth/mfa/enroll/" in str(
+        assert "/api/v1/auth/mfa/" in str(
             err.value.details.get("enrolment", "")
         )
 

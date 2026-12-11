@@ -55,17 +55,19 @@ OVERRIDABLE_BOX_FIELDS = frozenset(
     }
 )
 
-# P146 (audit report _3's F-04, the deferred audit 1's M-08 code half):
-# the IRAS no-negative rule applies to the VALUE boxes — the supply,
-# revenue and relief boxes. The tax boxes (Box 6 output tax, Box 7
-# input tax) are EXEMPT: output tax can legitimately net negative
-# under the s26 credit provisions. Box 4/8/18/20 are derived (the DB
-# identity CHECKs) and follow their components.
-FILING_VALUE_BOX_FIELDS = frozenset(
-    field
-    for field in OVERRIDABLE_BOX_FIELDS
-    if field not in ("box6_output_tax", "box7_input_tax_claimable")
-)
+# P179 (audit report 2's H-01, the IRAS primary-source re-verification):
+# the F5 negative-box rule is Box-13-ONLY — the IRAS "Completing
+# GST returns" guidance: "If a credit note or reversal results in a
+# negative amount, enter a minus (-) sign before the figure. However,
+# negative amounts are not allowed in Box 13 (Revenue)." The P146
+# premise ("IRAS accepts no negative value box") was over-broad: it
+# refused every negative VALUE box, so a valid credit-note-heavy
+# period could not be filed as computed. The hard refusal narrows to
+# Box 13 alone (the IRAS single exception — the same boundary the
+# v1.2.47 chk_box13_nonnegative DB rung pins); every other box may
+# carry a negative amount (the minus-sign allowance, with the
+# credit-note evidence the override trail captures).
+NON_NEGATIVE_BOX_FIELDS = frozenset({"box13_total_revenue"})
 
 # P151 (H-02+M-02): the canonical 21-box key list, form order — the
 # declaration's `boxes` and `computed_snapshot` shapes (both keyed by
@@ -190,11 +192,19 @@ class GSTReturnService:
         """
         Create GST return periods for an organisation.
 
+        P179 (audit report 1's AUD-11 — the window semantics, documented):
+        ``periods`` counts the SLOTS examined from ``start_date``, not the
+        rows created — a re-run over an org that already holds some of the
+        window's periods SKIPS the existing ones (the idempotent-window
+        contract: the same call twice creates the missing tail, never a
+        duplicate). Callers wanting N NEW periods must advance
+        ``start_date`` past the existing horizon.
+
         Args:
             org_id: Organisation ID
             filing_frequency: 'MONTHLY' or 'QUARTERLY'
             start_date: First period start date
-            periods: Number of periods to create
+            periods: Number of period slots to walk from start_date
 
         Returns:
             List of created GSTReturn instances
@@ -662,6 +672,22 @@ class GSTReturnService:
         Returns:
             Filed GSTReturn instance
         """
+        # P179 (audit report 1's AUD-10): a PROVIDED-but-blank reference
+        # refuses typed at the service boundary — P176 closed the API
+        # serializer's hole, but ``iras_confirmation = filing_reference
+        # or ""`` still let a CLI/Celery/shell caller file a statutory
+        # record with an empty myTax acknowledgement. The ``None``
+        # default stays the P176 registered doctrine's internal-caller
+        # contract (the corpus constructs filings directly); a blank
+        # STRING is never legitimate evidence.
+        if filing_reference is not None and not filing_reference.strip():
+            raise ValidationError(
+                "filing_reference may not be blank — IRAS e-filing always "
+                "yields an acknowledgement reference; record it (the "
+                "statutory evidence the P151 declaration promises).",
+                code="filing_reference_blank",
+            )
+
         # P14/H-05b: box NAMES are validated first (the H-12 allow-list is
         # the older contract — an unknown key must surface as an invalid-box
         # error even when the request also lacks an override reason), then
@@ -760,21 +786,43 @@ class GSTReturnService:
 
             # P145 (audit 1's H-02, gate 3): the staleness gate — the
             # filed figures must match the books at filing time. Any
-            # document dated in the period written after computed_at
-            # (or any journal entry dated in the period posted after
-            # it) makes the computation stale; the remedy is the
-            # recompute (generate_f5's force path refreshes
-            # computed_at under the same lock discipline). The audit's
-            # own shape: "refuse when any document/journal dated in
-            # the period is newer than computed_at". (Journal entries
-            # are immutable — their created_at IS the write stamp.)
+            # document whose TAX POINT (the computation's own
+            # COALESCE(tax_point_date, document_date) basis) sits in
+            # the period, written after computed_at (or any journal
+            # entry dated in the period posted after it) makes the
+            # computation stale; the remedy is the recompute
+            # (generate_f5's force path refreshes computed_at under the
+            # same lock discipline). The audit's own shape: "refuse
+            # when any document/journal dated in the period is newer
+            # than computed_at". (Journal entries are immutable — their
+            # created_at IS the write stamp.)
+            # P179 (audit report 1's AUD-05): the predicate moves to
+            # the computation's OWN date basis — the pre-P179 shape
+            # filtered on issue_date (document_date) alone, so a
+            # payment allocation moving a later-dated invoice's tax
+            # point INTO the period (the IRAS earlier-of rule) slipped
+            # past the gate and the return filed with figures that
+            # omitted that supply (Boxes 1/6 understated).
             if gst_return.computed_at is not None:
+                from django.db.models import Q
+
                 from apps.core.models import InvoiceDocument, JournalEntry
 
+                period_basis = Q(
+                    tax_point_date__range=(
+                        gst_return.period_start,
+                        gst_return.period_end,
+                    )
+                ) | Q(
+                    tax_point_date__isnull=True,
+                    issue_date__range=(
+                        gst_return.period_start,
+                        gst_return.period_end,
+                    ),
+                )
                 stale_document = InvoiceDocument.objects.filter(
+                    period_basis,
                     org_id=org_id,
-                    issue_date__gte=gst_return.period_start,
-                    issue_date__lte=gst_return.period_end,
                     updated_at__gt=gst_return.computed_at,
                 ).exists()
                 stale_journal = JournalEntry.objects.filter(
@@ -869,16 +917,18 @@ class GSTReturnService:
                             f"Invalid value for '{box_name}': {value!r} — "
                             "box values must be finite numbers"
                         )
-                    # P146 (F-04): a negative override on a VALUE box is
-                    # refused at ENTRY — IRAS accepts no negative value
-                    # box on the F5 (carry the excess credit forward);
-                    # the tax boxes stay exempt (the s26 credit shape)
-                    if box_value < 0 and box_name in FILING_VALUE_BOX_FIELDS:
+                    # P146 (F-04) + P179 (audit report 2's H-01): a
+                    # negative override on BOX 13 is refused at ENTRY —
+                    # the IRAS single exception ("negative amounts are
+                    # not allowed in Box 13 (Revenue)"); every other
+                    # box carries the minus-sign allowance (the
+                    # credit-note shape) with the evidence trail.
+                    if box_value < 0 and box_name in NON_NEGATIVE_BOX_FIELDS:
                         raise ValidationError(
                             f"Invalid value for '{box_name}': {value!r} — "
-                            "IRAS accepts no negative value box on the F5 "
-                            "(carry the excess credit forward to a later "
-                            "period instead).",
+                            "IRAS does not allow negative amounts in Box 13 "
+                            "(Revenue); enter a minus sign only where the "
+                            "figure is genuinely negative elsewhere.",
                             code="negative_box_value",
                         )
                     setattr(gst_return, box_name, box_value)
@@ -919,24 +969,32 @@ class GSTReturnService:
 
             # Update status (H-14: 'FILED' is in the DB CHECK set; the old
             # code also wrote a phantom filing_reference column)
-            # P146 (audit report _3's F-04): IRAS accepts no negative
-            # value box on the F5 — the excess credit is carried forward,
-            # never filed negative. The gate rides the STATUTORY BOUNDARY
-            # (filing): compute stays truthful, the working panel shows
-            # the negative position, the FILED record cannot carry one.
+            # P146 (audit report _3's F-04) + P179 (audit report 2's
+            # H-01, the IRAS primary-source re-verification): the
+            # negative-box refusal at the STATUTORY BOUNDARY is
+            # Box-13-ONLY — the IRAS "Completing GST returns" guidance:
+            # "If a credit note or reversal results in a negative
+            # amount, enter a minus (-) sign before the figure.
+            # However, negative amounts are not allowed in Box 13
+            # (Revenue)." Compute stays truthful; the filing boundary
+            # refuses the single non-negative box (the v1.2.47
+            # chk_box13_nonnegative rung is the DB mirror of this
+            # gate); every other box may file negative (the
+            # credit-note shape with the evidence trail).
             # P163: the model's box fields are Optional Decimals; the
             # arithmetic's claim explicit per branch.
             negative_boxes = [
                 field
-                for field in FILING_VALUE_BOX_FIELDS
+                for field in NON_NEGATIVE_BOX_FIELDS
                 if _box_is_negative(gst_return, field)
             ]
             if negative_boxes:
                 raise ValidationError(
                     f"Net negative box value(s): {', '.join(sorted(negative_boxes))}. "
-                    "IRAS does not accept negative values on the F5 — carry "
-                    "the excess credit forward to a later period instead of "
-                    "filing a negative box.",
+                    "IRAS does not allow negative amounts in Box 13 (Revenue) — "
+                    "every other box accepts a minus sign where the figure is "
+                    "genuinely negative (the credit-note shape); restate Box 13 "
+                    "from the P&L revenue basis instead of filing it negative.",
                     code="negative_box_value",
                 )
 
@@ -1061,7 +1119,11 @@ class GSTReturnService:
 
     @staticmethod
     def amend_return(
-        org_id: UUID, return_id: UUID, reason: str, filer_id: UUID | None = None
+        org_id: UUID,
+        return_id: UUID,
+        reason: str,
+        filer_id: UUID | None = None,
+        actor_sid: str | None = None,
     ) -> GSTReturn:
         """
         Mark a filed return for amendment (FILED -> AMENDED).
@@ -1080,6 +1142,13 @@ class GSTReturnService:
         previous_status}) — the query surface; the human-readable
         notes line is retained. The pre-v1.2.40 rows (no declaration)
         keep the notes-only trail (the honest fallback).
+
+        P179 (audit report 1's AUD-09): the amendment rides the step-up
+        gate — the FILED→AMENDED transition is irreversible (only the
+        F7 disclosure follows), exactly the class the filing's own
+        seam guards; the fifth seam (DEPLOYMENT §12.10's list moves
+        in-step). The gate rides the file/pay template: AFTER the row
+        lock, BEFORE the mutation, with the sid threaded from the view.
         """
         # P16/BE-L3 + P19/BE-L3: lock the return row (same rationale as
         # file_return) inside an explicit atomic — the P16 shape ran
@@ -1094,6 +1163,18 @@ class GSTReturnService:
 
             if not reason or not reason.strip():
                 raise ValidationError("An amendment reason is required")
+
+            # P179 (AUD-09): the step-up seam — AFTER the row lock (no
+            # TOCTOU against the status read above), BEFORE the
+            # AMENDED mutation (the MFA-enabled filer needs the fresh
+            # window exactly as the filing demanded; the non-MFA actor
+            # is untouched — the opt-in zero-regression contract).
+            from apps.core.services import mfa_service
+
+            if filer_id is not None:
+                mfa_service.require_step_up(
+                    filer_id, scope="gst_amend", sid=actor_sid
+                )
 
             gst_return.status = "AMENDED"
             timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")

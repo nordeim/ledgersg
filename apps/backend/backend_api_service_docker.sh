@@ -9,16 +9,25 @@
 #           per apps/backend/docker-compose.yml — for AI agents and
 #           operators that interact with the API directly (the frontend
 #           apps/web is deliberately excluded).
-# Version : 2.10.0 (P154 — the agent-reset: the `reset` subcommand
-#           executes the canonical compactor INSIDE the api container
-#           [docker exec → /repo-scripts/compact_demo_substrate.py —
-#           the post-experiment restore of the demo book to the
-#           canonical 12-document substrate; the compose mounts the
-#           repo-root scripts/ read-only at /repo-scripts]. 2.9.0 was
-#           the P145 agent-onboarding completion (the `onboard`
-#           subcommand + the worker pair's healthchecks). 2.8.0 was
-#           the P128 colour-code repair (all six log colours restored
-#           verbatim).
+# Version : 2.11.0 (P179 — the PG 17 family alignment: the db image
+#           joins the dev sandbox and the docker/ z-sandbox mirror at
+#           postgres:17-trixie [the same live-verified manifest digest],
+#           retiring the musl alpine base for the glibc trixie one so
+#           the collation behaviour matches all three environments;
+#           the db healthcheck's first-boot start_period moves to the
+#           mirror's own proven 180s budget. The `update` entry now
+#           warns the PG-major note: a pre-P179 postgres_data volume
+#           must reinit or dump/restore — the 17 binaries refuse the
+#           16 data directory). 2.10.0 was the P154 agent-reset (the
+#           `reset` subcommand executes the canonical compactor INSIDE
+#           the api container [docker exec → /repo-scripts/
+#           compact_demo_substrate.py — the post-experiment restore of
+#           the demo book to the canonical 12-document substrate; the
+#           compose mounts the repo-root scripts/ read-only at
+#           /repo-scripts]. 2.9.0 was the P145 agent-onboarding
+#           completion (the `onboard` subcommand + the worker pair's
+#           healthchecks). 2.8.0 was the P128 colour-code repair (all
+#           six log colours restored verbatim).
 #           P119 was the cloud-ergonomics batch: the API/DB
 #           container-name constants DEFINED [the shell/version entries
 #           referenced them undefined — an "unbound variable" death
@@ -36,7 +45,7 @@
 #           pair [seed + manage]; P104 reinit + the verification pair
 #           [test + shell]. The non-Docker serving path remains
 #           docs/DEPLOYMENT.md §12.1 systemd/gunicorn.)
-# Last Updated: 2026-12-08
+# Last Updated: 2026-12-11
 # ============================================================================
 
 set -euo pipefail  # Exit on error, undefined variables, and pipe failures
@@ -478,6 +487,14 @@ stack_update() {
     require_daemon
     log_header "UPDATING THE CONTAINED BACKEND STACK (git pull --ff-only + rebuild + up)"
     log_info "the data volumes are KEPT — a schema-file change rides the §13 ladder (docs/DEPLOYMENT.md), never a silent re-load"
+    # P179: the PG-major upgrade note — an existing postgres_data volume
+    # initialised on the pre-P179 postgres:16-alpine image cannot boot
+    # under the 17 binaries (the data directory's version check refuses
+    # the mismatch); the db container crash-loops and the marker-gated
+    # healthcheck surfaces it. The contained-stack path is `reinit` (the
+    # dev databases are re-provisioned from database_schema.sql); the
+    # data-preserving path is a dump/restore across the majors.
+    log_warning "P179: the db image is postgres:17-trixie — a pre-P179 16 volume must reinit (or dump/restore across the majors): the 17 binaries refuse the 16 data directory"
     (cd "$SCRIPT_DIR/.." && git pull --ff-only) || {
         log_error "git pull --ff-only failed — local commits or a diverged remote; resolve manually (this entry never merges)"
         exit 1
@@ -491,7 +508,7 @@ stack_update() {
 
 show_help() {
     cat << EOF
-LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.10.0
+LedgerSG Backend Contained-Stack Orchestrator (Docker Compose) — v2.11.0
 
 USAGE:
     $SCRIPT_NAME [COMMAND]
@@ -559,8 +576,9 @@ THE CLOUD DEPLOYMENT (P106 + P119):
       daemonless).
 
 CONTAINED SERVICES (frontend apps/web excluded — run it natively per DEPLOYMENT.md §9):
-    db      postgres:16-alpine   ledgersg_dev + test_ledgersg_dev (the SQL-First
-                                 schema loads via the initdb hook, BOTH databases)
+    db      postgres:17-trixie   ledgersg_dev + test_ledgersg_dev (the SQL-First
+                                 schema loads via the initdb hook, BOTH databases;
+                                 the P179 17-family pin — glibc trixie, digest-pinned)
     redis   redis:7-alpine       cache + the celery queue (authenticated)
     api     built Dockerfile     Django on :8000 (manage.py check first — never migrate)
     celery  built Dockerfile     the task worker

@@ -75,11 +75,21 @@ def set_login_user_context(user: AppUser) -> None:
     """
     from django.db import connection, transaction
 
+    # P179 (audit report 1's AUD-02 = report 2's H-04): both branches
+    # set at TRANSACTION scope (``true``) — the house pattern every
+    # other seam uses (the docstring above has cited it since P160).
+    # The pre-P179 shape passed ``false`` (session scope): the value
+    # survived the request transaction and stayed on the pooled
+    # connection (CONN_MAX_AGE 600/60), so a later request or a
+    # worker task on the same connection could read the PREVIOUS
+    # user's id through the owner-conjunct RLS policies — the
+    # fail-closed doctrine's own exception class. ``true`` keeps the
+    # value alive exactly as long as the transaction that needs it.
     if transaction.get_connection().in_atomic_block:
         # already inside a transaction (the service caller's own block)
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT set_config('app.current_user_id', %s, false)",
+                "SELECT set_config('app.current_user_id', %s, true)",
                 [str(user.id)],
             )
     else:
@@ -88,7 +98,7 @@ def set_login_user_context(user: AppUser) -> None:
             connection.cursor() as cursor,
         ):
             cursor.execute(
-                "SELECT set_config('app.current_user_id', %s, false)",
+                "SELECT set_config('app.current_user_id', %s, true)",
                 [str(user.id)],
             )
 
@@ -151,7 +161,15 @@ def _matched_counter(secret: str, code: str) -> int | None:
             continue
         # P145 (audit 1's L-01): the constant-time comparison — the
         # code is attacker-influenced input, never == on a secret.
-        if hmac.compare_digest(_totp(secret).at(candidate * TOTP_STEP), code):
+        # P179 (audit report 1's AUD-07): the comparison runs on the
+        # ENCODED bytes — ``compare_digest(str, str)`` itself raises
+        # TypeError for non-ASCII str inputs (the login serializer
+        # accepts any ≤64-char string), so a non-ASCII ``totp_code``
+        # crashed the request into a 500 and skipped the device
+        # failure accounting. The bytes form never raises; a non-ASCII
+        # code simply never matches (the typed invalid_totp path).
+        expected = _totp(secret).at(candidate * TOTP_STEP)
+        if hmac.compare_digest(expected.encode(), code.encode()):
             return candidate
     return None
 
@@ -436,7 +454,15 @@ def verify_login_code(user: AppUser, code: str) -> None:
 
     Raises the typed errors: ``mfa_locked`` (the device lockout
     carrying the minutes), ``invalid_totp`` (a wrong/spent code — the
-    recovery fallback also failed)."""
+    recovery fallback also failed).
+
+    P179 (audit report 1's AUD-03, the reachable half): the NEW-shape
+    recovery codes (128-bit, 32-hex — the P145 mint) remain a working
+    escape hatch while the device is LOCKED — the lock protects the
+    6-digit TOTP space (the brute-force target); the 32-hex space is
+    unguessable, so refusing it under the lock only held the
+    legitimate holder out of their own account (the DoS shape). The
+    legacy 10-char codes and the TOTP arm stay locked out."""
     # P160 (L-03's SELECT residual): the verify's reads run under the
     # user GUC — the caller (the login path) already set it; the direct
     # service-call shape (a caller that skipped the set) sets it here.
@@ -452,22 +478,42 @@ def verify_login_code(user: AppUser, code: str) -> None:
         # single-factor again
         return
 
-    _gate_locked(device)
-    matched = _matched_counter(unseal(device.secret), code)
-    if matched is None:
-        # the recovery-code fallback BEFORE the counter accounting (a
-        # recovery code is not a wrong TOTP attempt)
-        if _consume_recovery_code(user, code):
-            return
-        _record_wrong_code(device)
-        raise ValidationError("Invalid two-factor code.", code="invalid_totp")
+    device_locked = (
+        device.locked_until is not None and device.locked_until > timezone.now()
+    )
+    if not device_locked:
+        _gate_locked(device)
+        matched = _matched_counter(unseal(device.secret), code)
+        if matched is None:
+            # the recovery-code fallback BEFORE the counter accounting (a
+            # recovery code is not a wrong TOTP attempt)
+            if _consume_recovery_code(user, code):
+                return
+            _record_wrong_code(device)
+            raise ValidationError("Invalid two-factor code.", code="invalid_totp")
 
-    if device.last_used_counter is not None and matched <= device.last_used_counter:
-        raise ValidationError("Invalid two-factor code.", code="invalid_totp")
-    if not _record_success(device, matched):
-        # P146 (F-01c): the conditional pin lost the race — the same
-        # code verified concurrently (the anti-replay proof)
-        raise ValidationError("Invalid two-factor code.", code="invalid_totp")
+        if device.last_used_counter is not None and matched <= device.last_used_counter:
+            raise ValidationError("Invalid two-factor code.", code="invalid_totp")
+        if not _record_success(device, matched):
+            # P146 (F-01c): the conditional pin lost the race — the same
+            # code verified concurrently (the anti-replay proof)
+            raise ValidationError("Invalid two-factor code.", code="invalid_totp")
+        return
+
+    # the locked arm (P179/AUD-03): the NEW-shape recovery codes stay
+    # the escape hatch — anything else is the typed mfa_locked refusal.
+    normalized = code.strip().replace(" ", "").replace("-", "")
+    is_new_shape = len(normalized) == 32 and all(
+        c in "0123456789abcdef" for c in normalized.lower()
+    )
+    if is_new_shape and _consume_recovery_code(user, code):
+        return
+    # the typed refusal rides the house helper (_gate_locked — the same
+    # minutes formula, the narrowing the inline arithmetic could not
+    # prove; the unreachable fall-through keeps the refusal typed even
+    # if the lock stamp vanished mid-flight)
+    _gate_locked(device)
+    raise ValidationError("Two-factor is locked.", code="mfa_locked")
 
 
 # ---------------------------------------------------------------------------
@@ -620,7 +666,10 @@ def _gate_privileged_enrolment(user_id: uuid.UUID, scope: str) -> None:
     if deadline is not None and deadline > now:
         # the grandfather window: the countdown continues
         return
-    details: dict[str, object] = {"scope": scope, "enrolment": "/api/v1/auth/mfa/enroll/"}
+    # P179 (audit report 1's AUD-04): the inline detail points at the
+    # LIVE route (POST /api/v1/auth/mfa/ — the org_policy constant's
+    # own value; the pre-P179 literal named the 404 /mfa/enroll/ path).
+    details: dict[str, object] = {"scope": scope, "enrolment": "/api/v1/auth/mfa/"}
     if deadline is not None:
         details["deadline"] = deadline.isoformat()
     raise MfaEnrolmentRequired(details=details)

@@ -872,6 +872,18 @@ psql -h 127.0.0.1 -U ledgersg -d ledgersg_dev     -f database_schema.sql
 psql -h 127.0.0.1 -U ledgersg -d test_ledgersg_dev -f database_schema.sql
 ```
 
+> **P179 (audit report 1's AUD-14): run psql with `-v ON_ERROR_STOP=1`**
+> (or `-1`) when loading the schema by hand. The schema's own PostgreSQL
+> ≥ 16 guard raises inside a `DO` block — under default `psql` flags the
+> tool reports the error and continues, so a pre-16 host loads EVERYTHING
+> ELSE and appears to succeed (an advisory guard only when the caller
+> doesn't stop). `ON_ERROR_STOP` turns the guard into the hard refusal it
+> was designed to be:
+> ```bash
+> psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U ledgersg -d ledgersg_dev -f database_schema.sql
+> ```
+> The §4b verification census below is the belt-and-braces check either way.
+
 **§4b The role-password bootstrap seam (P172 — the step the plain load
 skips):** the schema's §15 provisions `ledgersg_app` / `ledgersg_owner`
 as **NOLOGIN** (P122: the file ships no password — fail-closed). A bare
@@ -1092,7 +1104,7 @@ canonical fix.
 export DB_NAME=test_ledgersg_dev DB_USER=ledgersg DB_PASSWORD=ledgersg_secret_to_change \
        DB_HOST=127.0.0.1 DB_PORT=5432
 pytest --reuse-db --no-migrations -q
-# expected (post-2026-12-11 P178): 3022 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
+# expected (post-2026-12-11 P179): 3063 passed, 0 failed, 0 skipped (+12 the P154 suites: the email-verified claim gate [8] + the reviewer≠filer segregation gate [4]; carries the P145 filing-gate triplet + the P145 hardening batch verbatim; the ZERO-SKIP suite)
 # (1575 + the PDPA batch's 29 + the pdpa-doc truth gate's 7; the corpus-truth gate pins the docs to scripts/status_manifest.json)
 # — the ZERO-SKIP suite holds (P67 closed the last dead skip, the H-08
 # vacuous deferral: a test whose whole body was a docstring + pytest.skip
@@ -2398,7 +2410,11 @@ RLS tests connect unchanged; delete the file and re-run `up` to rotate).
   sets its password from `POSTGRES_APP_PASSWORD` on first boot) — the
   superuser only bootstraps (the initdb hook) and psql-wraps (`db`).
   The §12.3 production rotation path is unchanged.
-- **The digest pins (P95)**: `postgres:16-alpine`, `redis:7-alpine` and
+- **The digest pins (P95)**: `postgres:17-trixie` (the P179 17-family
+  alignment — the same live-verified manifest digest the `docker/`
+  z-sandbox mirror pins; a pre-P179 `postgres:16-alpine` volume must
+  `reinit` or dump/restore across the majors: the 17 binaries refuse
+  the 16 data directory), `redis:7-alpine` and
   the Dockerfile's `python:3.12-slim` base are pinned by sha256 digest —
   a floating tag republished under the same name cannot change the
   stack's content.
@@ -2460,10 +2476,13 @@ The operator duties:
 
 ### 12.10 The per-operation step-up + the breach-corpus posture (P137 / audit 2's H-02, the second leg)
 
-The four sensitive seams answer the typed **403
+The five sensitive seams answer the typed **403
 `mfa_step_up_required`** to an MFA-enabled actor without a fresh
-verification window — filing a GST return, allocating a payment, the
-audit-log CSV export, and a membership role change. The refusal's own
+verification window — filing a GST return, **amending a filed return
+(P179 / audit report 1's AUD-09: the fifth seam — the FILED→AMENDED
+transition is irreversible, exactly the class the filing's own seam
+guards)**, allocating a payment, the audit-log CSV export, and a
+membership role change. The refusal's own
 body IS the disclosure (`{"ttl_seconds": 300, "scope": ...}`) — the
 web's `StepUpPrompt` renders straight from it, the operator enters a
 current authenticator code, POSTs
@@ -3574,6 +3593,8 @@ PATH). `.gitignore` rejects `.env`, `.env.local`, `*.key`.
 
 
 ## 16. Revision history (appendix — moved to the end by P64/DOC-M1)
+**P179 (2026-12-11) — the two 2026-12-11 independent audit reports' remediation (four Highs closed at source + nine Mediums/Lows) + the P161 docs-index family repair (the cycle's live find):** schema rung **v1.2.47 HOLDS** (NO schema change this cycle — every fix is service/test-level; the census UNCHANGED at 39/129/34). The cycle's live find (the SEVENTH consecutive audit-revalidation find, MEDIUM — confirmed by execution at the base): the P161 docs-index gate was RED — the owner's new 2026-12-11 audit pair tripped the historical-class census because `FAMILY_PATTERNS` hardcoded the 2026-12-09 date trio (the corpus doctrine's own docstring says "the session/plan/**audit** families are appended per sprint"); the dated audit-report family now generalises (`Independent_Code_Review_Audit_Report_<date>_<N>.md`), the contradictory historical pattern is gone, and `docs/README.md` names the convention. The audit reports' remediation (each leg RED-first): **AUD-01/HIGH (the audit's executed R1)** — the passkey login bypass: a passkey-only account + password + any non-empty `totp_code` minted a full token pair (the `not totp_code` conjunct made the enforcement depend on the client's payload); the conjunct is gone, pinned by the R1 row + the sibling-bypass row. **AUD-02/H-04 (HIGH per report 2, the executed R2)** — `set_login_user_context` set the user GUC at SESSION scope (`set_config(..., false)`): the value survived the request on the pooled connection and leaked the previous user's id into the owner-conjunct RLS policies; both branches move to `true` (the transaction-scoped house pattern), pinned by the R2 leak row + the completed-login half. **H-01/HIGH (statutory, the IRAS primary source re-verified)** — the negative-box gate was over-broad: the IRAS "Completing GST returns" guidance permits the minus sign everywhere EXCEPT Box 13, while the P146 gate refused every negative VALUE box; the hard refusal narrows to `NON_NEGATIVE_BOX_FIELDS = {box13_total_revenue}` (the v1.2.47 DB rung's exact boundary), every other box files negative (the credit-note shape), and the P146 module is re-pinned in-step. **H-05/HIGH** — the breach-alert forced-reset failed OPEN on SMTP/audit outages (email → audit → stamp: an earlier exception skipped the stamp while the calm catch-all let the login proceed); `_alert_user`'s stamps land FIRST (the state-before-notifications rule), the email + audit ride the calm doctrine (the broad-except freeze moves 50 → 52 in-step, the documented class). Plus seven Mediums/Lows: **AUD-05** the staleness gate reads the computation's own COALESCE(tax_point_date, document_date) basis (the payment-allocation tax-point move into the period refuses the filing); **AUD-07** the non-ASCII `totp_code` compares as BYTES (the typed invalid_totp, never a TypeError 500 — the R3 row); **AUD-03's reachable half** the NEW-shape 128-bit recovery codes pass a locked device (the escape hatch; the 6-digit TOTP space stays guarded); **AUD-04** the enrolment remedy points at the LIVE route `POST /api/v1/auth/mfa/` (the 404 `/mfa/enroll/` gone; the three pins re-pinned); **AUD-09** the amend seam is the FIFTH step-up seam (§12.10 in-step); **AUD-10** a provided-but-blank `filing_reference` refuses typed at the service boundary; **M-04 + L-01** the reminder recipients carry the accepted-membership conjunct + the fixtures derive from the service clock; **M-06** the summary quantizes name their HALF_UP mode. The API surface: REAL behavior changes (the passkey-login refusal contract, the amend step-up 403, the negative-box statutory change, the recovery-under-lock escape hatch — the guide moves 3.95.0 → 3.96.0). Registered (the plan's forward register): H-02's statutory redesign (the next cycle's head — a product ADR first), H-03/AUD-06's Box-13 GL sourcing, M-01/M-02/M-03/M-05/M-07/M-08, AUD-08/AUD-13. Expected suites: **3063 backend (+41)** · 1119 web unit (unchanged) · 86 e2e — badge 4268.
+
 
 **P178 (2026-12-11) — the lint-scripts gate-honesty repair + the z-sandbox count re-pin + the M-08 Box 13 statutory CHECK rung + the F-7 WebAuthn step-up sid gate:** schema rung **v1.2.47 CONSTRAINT-ONLY** (the census UNCHANGED at 39/129/34; a v1.2.46 host re-runs the P178 DO-block — §13, idempotent via the duplicate_object handler, as the schema-loading SUPERUSER). The cycle's audit-revalidation live find (the SIXTH consecutive, MEDIUM — confirmed by execution, the repo's own GATE surface): the Makefile's `lint-scripts` target (the third ruff gate, the one whose own comment says "a gate nobody runs is a rubber stamp") was standing-RED with 49 E501 violations across 11 repo scripts — 44 already present at the P176/P177 bases — while the P176/P177 verification matrices claimed "ruff 0 all three gates" (the sessions' third gate was the repo-root DEFAULT profile, `ruff check scripts/`, whose E4/E7/E9/F rule set excludes E501; the P160 gate-honesty suite pinned the bare + mechanical invocations but never the scripts gate). The fix: the missing pin (the P160 suite's own subprocess shape — `tests/security/test_scripts_gate_honesty_p178.py` runs the Makefile's exact selector on `../../scripts`) + the honest repair (the P59 wrap-pair-data noqa convention extended to the `bump_status_corpus_p*.py` family + the two wrapped regex stragglers + the I001/SIM105/B904 residue) — `make lint-scripts` is green and pinned forever. The z-sandbox count re-pin: `docker/run_z_sandbox_tests.sh` + `docker/README.md` pinned the mirror's expected totals at 2931/1075 (three sprints stale vs the manifest 3000/1118; the README's provenance row even carried the older 2940) — the new count-parity gate (`tests/security/test_z_sandbox_count_parity_p178.py`) pins the runner's expect-lines + the README's Expected-suite-totals row to `scripts/status_manifest.json` (the mirror runs the SAME suites from the SAME tree — the manifest IS the honest expectation; the last LIVE mirror run stays dated 2026-12-10 as history). The M-08 DB-CHECK leg (audit 1's registered residual): `gst.return` gains `chk_box13_nonnegative CHECK (status NOT IN ('FILED','AMENDED') OR box13_total_revenue >= 0)` — the FILED/AMENDED record is the statutory record of what was transcribed to myTax (IRAS accepts no negative Box 13); the P146 service gates already refuse the negative position at the filing boundary, the CHECK is the belt-and-braces pin (8 RED rows: the schema-source pins, the live-DB insert refusals, the DRAFT compute-path guard, the version family). The F-7 closure (the registered P175 polish row): the WebAuthn step-up finish's sid-less arm mirrors the TOTP arm — the typed `step_up_sid_missing` refusal BEFORE the challenge consumption (never a 200 whose window the gate cannot honor; 4 RED rows + the P175 row re-pinned in-step; 1 vitest row pinning the prompt's inline refusal surface). The API surface: a REAL behavior change (the webauthn step-up finish's sid-less arm 200 → the typed 400 `step_up_sid_missing` — the guide moves 3.94.0 → 3.95.0). Expected suites: **3022 backend (+22)** · 1119 web unit (+1) · 86 e2e — badge 4227.
 

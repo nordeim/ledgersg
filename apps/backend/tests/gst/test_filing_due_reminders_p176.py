@@ -120,7 +120,7 @@ class TestTheMilestoneSelection:
         filer_a = _member(org, "filer-a@p176.test", can_file_gst=True)
         filer_b = _member(org, "filer-b@p176.test", can_file_gst=True)
         _member(org, "viewer@p176.test", can_file_gst=False)
-        _return(org, due=date.today() + timedelta(days=14))
+        _return(org, due=timezone.localdate() + timedelta(days=14))
 
         mail.outbox.clear()
         result = send_filing_due_reminders()
@@ -138,7 +138,7 @@ class TestTheMilestoneSelection:
 
         org = _org()
         filer = _member(org, "subject@p176.test", can_file_gst=True)
-        _return(org, due=date.today() + timedelta(days=14))
+        _return(org, due=timezone.localdate() + timedelta(days=14))
 
         mail.outbox.clear()
         send_filing_due_reminders()
@@ -150,7 +150,7 @@ class TestTheMilestoneSelection:
         assert "due" in message.subject.lower()
         # the body carries the period and the due date (the operator
         # must know WHICH return and WHEN without logging in)
-        assert str(date.today() + timedelta(days=14)) in message.body
+        assert str(timezone.localdate() + timedelta(days=14)) in message.body
 
     def test_the_d3_and_first_overdue_milestones_send(self) -> None:
         from django.core import mail
@@ -160,8 +160,8 @@ class TestTheMilestoneSelection:
         org = _org()
         _member(org, "d3@p176.test", can_file_gst=True)
         _member(org, "overdue@p176.test", can_file_gst=True)
-        _return(org, due=date.today() + timedelta(days=3))
-        _return(org, due=date.today() - timedelta(days=1))
+        _return(org, due=timezone.localdate() + timedelta(days=3))
+        _return(org, due=timezone.localdate() - timedelta(days=1))
 
         mail.outbox.clear()
         result = send_filing_due_reminders()
@@ -181,10 +181,10 @@ class TestTheMilestoneSelection:
 
         org = _org()
         _member(org, "quiet@p176.test", can_file_gst=True)
-        _return(org, due=date.today() + timedelta(days=13))
-        _return(org, due=date.today() + timedelta(days=2))
-        _return(org, due=date.today() - timedelta(days=2))
-        _return(org, due=date.today() - timedelta(days=30))
+        _return(org, due=timezone.localdate() + timedelta(days=13))
+        _return(org, due=timezone.localdate() + timedelta(days=2))
+        _return(org, due=timezone.localdate() - timedelta(days=2))
+        _return(org, due=timezone.localdate() - timedelta(days=30))
 
         mail.outbox.clear()
         result = send_filing_due_reminders()
@@ -199,8 +199,8 @@ class TestTheMilestoneSelection:
 
         org = _org()
         _member(org, "filed@p176.test", can_file_gst=True)
-        _return(org, due=date.today() + timedelta(days=14), status="FILED")
-        _return(org, due=date.today() - timedelta(days=1), status="AMENDED")
+        _return(org, due=timezone.localdate() + timedelta(days=14), status="FILED")
+        _return(org, due=timezone.localdate() - timedelta(days=1), status="AMENDED")
 
         mail.outbox.clear()
         send_filing_due_reminders()
@@ -223,7 +223,7 @@ class TestTheScopeAndRecipients:
 
         org = _org(is_active=False)
         _member(org, "inactive-org@p176.test", can_file_gst=True)
-        _return(org, due=date.today() + timedelta(days=14))
+        _return(org, due=timezone.localdate() + timedelta(days=14))
 
         mail.outbox.clear()
         send_filing_due_reminders()
@@ -254,7 +254,7 @@ class TestTheScopeAndRecipients:
 
         org = _org()
         _member(org, "no-filer@p176.test", can_file_gst=False)
-        _return(org, due=date.today() + timedelta(days=14))
+        _return(org, due=timezone.localdate() + timedelta(days=14))
 
         mail.outbox.clear()
         result = send_filing_due_reminders()

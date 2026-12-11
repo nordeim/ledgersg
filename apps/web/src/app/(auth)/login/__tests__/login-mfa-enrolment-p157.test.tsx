@@ -21,7 +21,7 @@ const loginMock = vi.fn((...args: unknown[]) => {
     throw new ApiError(
     401,
     "Your organisation requires two-factor authentication for your role " +
-      "(Bookkeeper at Acme Pte Ltd). Enable it via POST /api/v1/auth/mfa/enroll/ " +
+      "(Bookkeeper at Acme Pte Ltd). Enable it via POST /api/v1/auth/mfa/ " +
       "within your enrolment window; past it, ask your organisation manager to " +
       "re-save the MFA policy to re-issue the window.",
     undefined,

@@ -176,11 +176,29 @@ class GSTCalculationService:
         return {
             "lines": line_results,
             "summary": {
-                "total_net": str(total_net.quantize(Decimal("0.01"))),
-                "total_gst": str(total_gst.quantize(Decimal("0.01"))),
-                "total_amount": str(total_amount.quantize(Decimal("0.01"))),
-                "bcrs_exempt_total": str(bcrs_total.quantize(Decimal("0.01"))),
-                "taxable_amount": str((total_net - bcrs_total).quantize(Decimal("0.01"))),
+                # P179 (audit report 2's M-06): the summary quantizes
+                # name their rounding mode — the house money() HALF_UP
+                # convention (the pre-P179 bare quantizes inherited the
+                # ambient context's ROUND_HALF_EVEN, so a raw 4dp exact
+                # half — 1.005 — floored to 1.00 instead of the house's
+                # 1.01).
+                "total_net": str(
+                    total_net.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                ),
+                "total_gst": str(
+                    total_gst.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                ),
+                "total_amount": str(
+                    total_amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                ),
+                "bcrs_exempt_total": str(
+                    bcrs_total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                ),
+                "taxable_amount": str(
+                    (total_net - bcrs_total).quantize(
+                        Decimal("0.01"), rounding=ROUND_HALF_UP
+                    )
+                ),
             },
         }
 
@@ -414,8 +432,13 @@ class GSTCalculationService:
                 continue
             # P163: the per-box values are Decimal by construction —
             # the claim explicit at the quantize boundary.
+            # P179 (M-06): the rounding mode names the house HALF_UP —
+            # the public box-string boundary never inherits the ambient
+            # context's rounding.
             assert isinstance(value, Decimal), f"box {box} is not a Decimal"
-            payload[box] = str(value.quantize(Decimal("0.01")))
+            payload[box] = str(
+                value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            )
         return payload
 
     # ------------------------------------------------------------------

@@ -451,7 +451,11 @@ class TestOrchestratorAgentErgonomicsP110:
         script = ORCHESTRATOR.read_text()
         # P154 in-step: 2.9.0 -> 2.10.0 (the agent-reset batch — the
         # `reset` subcommand + the /repo-scripts mount).
-        assert "v2.10.0" in script, "the orchestrator version banner must read 2.10.0"
+        # P179 in-step: 2.10.0 -> 2.11.0 (the PG 17 family alignment —
+        # the db image joins the dev sandbox and the docker/ z-sandbox
+        # mirror at postgres:17-trixie, the glibc base; the db
+        # healthcheck's start_period moves to the mirror's 180s).
+        assert "v2.11.0" in script, "the orchestrator version banner must read 2.11.0"
 
     def test_the_colour_constants_carry_styling_sequences(self):
         """P142 (the display-mangling trap's structural closure): the

@@ -11,7 +11,7 @@ superseded history lives.
 | Document | Status | What it is |
 |---|---|---|
 | `DEPLOYMENT.md` | CURRENT | the deployment + operations runbook (§12 the boot gates, §13 the schema ladder, §16 the sprint history) |
-| `API_CLI_Usage_Guide.md` | CURRENT | the API + CLI contract guide (version 3.92.0) |
+| `API_CLI_Usage_Guide.md` | CURRENT | the API + CLI contract guide (version 3.96.0) |
 | `CLAIMS_REGISTRY.md` | CURRENT | the claim→proof map (every public claim's pinned evidence) |
 | `PDPA_RETENTION_MATRIX.md` | CURRENT | the PDPA retention/disclosure matrix (the H-03 reference) |
 | `TOKEN_THEFT_RUNBOOK.md` | CURRENT | the token-theft response runbook |
@@ -26,18 +26,21 @@ superseded history lives.
 
 ## The per-sprint families (appended, never indexed one-by-one)
 
-Two file families accumulate by CONVENTION, one pair per sprint, and
+Three file families accumulate by CONVENTION, one record per sprint, and
 are the corpus doctrine's own record:
 
 - `session_<N>.md` — the session log for sprint N (the owner saves
   each sprint's record; the logs are appended, never edited);
 - `REMEDIATION_PLAN_<date>_P<N>.md` — the validated remediation plan
-  for sprint P<N> (the TDD spec for the sprint it names).
-
-The LIVE register inputs — the `2026-12-09` independent code-review
-audit reports (`Independent_Code_Review_Audit_Report_2026-12-09_1/2/3.md`)
-— stay at top level: the sprint cycle re-reads them at source every
-sprint.
+  for sprint P<N> (the TDD spec for the sprint it names);
+- `Independent_Code_Review_Audit_Report_<date>_<N>.md` — the dated
+  independent code-review audit reports the cycles are GIVEN (the live
+  register inputs: the `2026-12-09` trio, the `2026-12-11` pair; each
+  cycle re-validates its pair finding-by-finding at the live tree).
+  P179 generalised this family's gate pattern (the P161-era gate
+  hardcoded the `2026-12-09` date and the owner's `2026-12-11` pair
+  tripped it); the PRE-P161 pairs (2026-11-24, 12-03, 12-05 … 12-08)
+  stay archived in `docs/archive/`.
 
 ## The superseded history
 

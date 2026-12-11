@@ -154,14 +154,21 @@ def _emit_breach_alert_audit(user: Any) -> None:
 
 
 def _alert_user(user: Any) -> None:
-    """The alert trio: the email + the audit row + the once-stamp (the
+    """The alert trio: the stamps + the email + the audit row (the
     sweep's and the login screen's shared core). P141 escalates the
     trio: the forced-reset demand rides the same atomic write — a
     corpus-hit user's password is presumed compromised (NIST 800-63B
     §5.1.1.2) and the next login is refused with the typed
-    ``password_reset_required`` until a password change clears it."""
-    _deliver_breach_alert_email(user)
-    _emit_breach_alert_audit(user)
+    ``password_reset_required`` until a password change clears it.
+
+    P179 (audit report 2's H-05): the STAMPS land FIRST — the security
+    state (the forced-reset flag + the once-stamp) must never depend on
+    notification delivery. The pre-P179 ordering (email → audit →
+    stamp) failed OPEN: an SMTP/audit outage skipped the flag entirely
+    while the calm catch-all let the login proceed — a presumed
+    compromised user logged in without the forced reset, forever. The
+    email and the audit row ride the calm doctrine AFTER the state:
+    each failure logs a warning, never propagates, never skips."""
     user.breach_alerted_at = timezone.now()
     user.password_reset_required_at = timezone.now()
     user.save(
@@ -171,6 +178,22 @@ def _alert_user(user: Any) -> None:
             "updated_at",
         ]
     )
+    try:
+        _deliver_breach_alert_email(user)
+    except Exception:  # noqa: BLE001 — the calm doctrine: the email is a courtesy
+        logger.warning(
+            "breach alert email failed for user=%s — the forced-reset stamp stands",
+            getattr(user, "id", "?"),
+            exc_info=True,
+        )
+    try:
+        _emit_breach_alert_audit(user)
+    except Exception:  # noqa: BLE001 — the calm doctrine: the evidence is best-effort
+        logger.warning(
+            "breach alert audit emit failed for user=%s — the forced-reset stamp stands",
+            getattr(user, "id", "?"),
+            exc_info=True,
+        )
 
 
 # ---------------------------------------------------------------------------

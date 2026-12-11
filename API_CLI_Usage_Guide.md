@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.95.0 (the P178 sprint — a REAL behavior change on ONE endpoint: the WebAuthn step-up finish's sid-less arm moves 200 → the typed 400 `step_up_sid_missing` refusal [the TOTP arm's own contract — a sid-less token cannot open a step-up window; the re-login is the remedy; see the P178 addendum]. P177: NO API surface change the reminder-recipient RLS repair [the P176 filing-due reminder flow was dead-on-arrival under the app-role deployment — the recipient query ran outside the tenant window; both RLS-bound reads now ride the same window, the reminders DELIVER in the contained stack], the enrolment-prompt five-surface web batch [the typed 403 mfa_enrolment_required refusal renders its persistent panel on the five step-up-gated web surfaces — the refusal envelope itself is UNCHANGED], and schema rung v1.2.46 FUNCTION-ONLY [core.list_organisation_ids' p_active_only defaults FALSE — the all-orgs statutory semantics, the safe failure direction]. P176: a REAL request-contract change on ONE endpoint — `POST /gst/returns/{id}/file/` now REQUIRES `filing_reference` (the myTax acknowledgement: a missing/blank value is a 400 naming the field; the e2e/canonical payloads already carried one, and the web dialog collects it as a required input). Everything else is additive or behavior-internal: the filing-due reminder flow (a Celery task + a beat row — NO new endpoint; the reminders email the filing-capable members at D-14/D-3/first-overdue milestones), the compose beat auto-seed (deployment-surface only), and the banking web retry mechanics (client-side only). P175 addendum: the filing twin's WEB-side completion — the mfa_step_up_required 403 on `POST /gst/returns/{id}/file/` now survives the client's verified retry with the FULL payload (filing_reference included — the statutory evidence is no longer dropped); and the seeded beat sweeps now cover DEACTIVATED organisations too (the all-orgs scope restored — no API change). P174 addendum: the same repair's banking twin — `POST /payments/receive/` and `POST /payments/make/` with allocations now honor the P149 window too: an MFA-enabled caller verifies via the step-up endpoint (sid-bound) and the create-with-allocations succeeds; the typed 403 refusal shape is unchanged. P173 addendum: a behavior REPAIR with no surface change — the `gst_payment` step-up seam now honors the P149 sid-lineage window, see the P149 addendum)
+> **Version**: 3.96.0 (the P179 sprint — four REAL behavior changes: the passkey login refusal contract [AUD-01, HIGH — a passkey-only account + password + any junk totp_code no longer mints tokens; the typed webauthn_required fires unconditionally], the amend seam as the FIFTH step-up seam [AUD-09 — POST /gst/returns/{id}/amend/ answers the typed mfa_step_up_required 403 without a fresh window], the Box-13-only negative-box rule [H-01, the IRAS primary source — the minus sign is legal on every box EXCEPT Box 13; the pre-P179 gate refused every negative value box], and the recovery-under-lock escape hatch [AUD-03's reachable half — the 128-bit recovery codes pass a locked TOTP device]. Behavior-internal: the GUC transaction scope [AUD-02/H-04], the non-ASCII totp_code typed refusal [AUD-07], the staleness gate's tax-point basis [AUD-05], the blank filing_reference service refusal [AUD-10], the breach stamp-before-notifications ordering [H-05], the enrolment URL repair [AUD-04], and the reminder eligibility [M-04]. See the P179 addendum. The P178 sprint — a REAL behavior change on ONE endpoint: the WebAuthn step-up finish's sid-less arm moves 200 → the typed 400 `step_up_sid_missing` refusal [the TOTP arm's own contract — a sid-less token cannot open a step-up window; the re-login is the remedy; see the P178 addendum]. P177: NO API surface change the reminder-recipient RLS repair [the P176 filing-due reminder flow was dead-on-arrival under the app-role deployment — the recipient query ran outside the tenant window; both RLS-bound reads now ride the same window, the reminders DELIVER in the contained stack], the enrolment-prompt five-surface web batch [the typed 403 mfa_enrolment_required refusal renders its persistent panel on the five step-up-gated web surfaces — the refusal envelope itself is UNCHANGED], and schema rung v1.2.46 FUNCTION-ONLY [core.list_organisation_ids' p_active_only defaults FALSE — the all-orgs statutory semantics, the safe failure direction]. P176: a REAL request-contract change on ONE endpoint — `POST /gst/returns/{id}/file/` now REQUIRES `filing_reference` (the myTax acknowledgement: a missing/blank value is a 400 naming the field; the e2e/canonical payloads already carried one, and the web dialog collects it as a required input). Everything else is additive or behavior-internal: the filing-due reminder flow (a Celery task + a beat row — NO new endpoint; the reminders email the filing-capable members at D-14/D-3/first-overdue milestones), the compose beat auto-seed (deployment-surface only), and the banking web retry mechanics (client-side only). P175 addendum: the filing twin's WEB-side completion — the mfa_step_up_required 403 on `POST /gst/returns/{id}/file/` now survives the client's verified retry with the FULL payload (filing_reference included — the statutory evidence is no longer dropped); and the seeded beat sweeps now cover DEACTIVATED organisations too (the all-orgs scope restored — no API change). P174 addendum: the same repair's banking twin — `POST /payments/receive/` and `POST /payments/make/` with allocations now honor the P149 window too: an MFA-enabled caller verifies via the step-up endpoint (sid-bound) and the create-with-allocations succeeds; the typed 403 refusal shape is unchanged. P173 addendum: a behavior REPAIR with no surface change — the `gst_payment` step-up seam now honors the P149 sid-lineage window, see the P149 addendum)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4421,6 +4421,82 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 #        return: {…apportionment: {…, reg35_test_satisfied: true,
 #                exempt_incidental_supplies: "5000.00", provisional: true, …}…}}
 ```
+
+## P179 Addendum — the two 2026-12-11 audit reports' remediation: the passkey login refusal contract + the amend step-up seam (the fifth) + the Box-13-only negative rule + the recovery-under-lock escape hatch
+
+**Four REAL behavior changes this sprint** (each the remediation of a
+reproduced or primary-source-verified audit finding):
+
+- **`POST /api/v1/auth/login/` — the passkey factor now refuses
+  password-only logins whatever the payload carries.** The pre-P179
+  gate fired `webauthn_required` only when `totp_code` was ABSENT
+  (`if not totp_code and has_live_credential(...)`) — so a passkey-only
+  account submitting the correct password plus ANY non-empty junk
+  `totp_code` ("000000") fell through and minted a full token pair
+  (audit report 1's AUD-01, HIGH — the audit's executed R1). The
+  enforcement no longer depends on what the client chose to send: a
+  passkey-holding user without a confirmed TOTP device gets the typed
+  401 `webauthn_required` unconditionally; the passkey ceremony
+  (`POST /auth/webauthn/login/begin/` → finish) is the only password
+  path for that population. The confirmed-TOTP population is
+  unaffected (the precedence row).
+
+- **`POST /api/v1/{org}/gst/returns/{id}/amend/` is now the FIFTH
+  step-up seam (audit report 1's AUD-09).** The FILED→AMENDED
+  transition is irreversible (only the F7 disclosure follows) —
+  exactly the class the filing's own seam guards. An MFA-enabled
+  caller without a fresh 5-minute step-up window now answers the
+  typed 403 `mfa_step_up_required` (scope `gst_amend`); the CLI
+  recipe is the filing's own: `POST /auth/mfa/step-up/` with a
+  current authenticator code, then re-fire the amend unchanged.
+  Non-MFA actors are untouched.
+
+- **`POST /api/v1/{org}/gst/returns/{id}/file/` — the negative-box
+  refusal narrows to BOX 13 alone (audit report 2's H-01, the IRAS
+  primary source re-verified: "If a credit note or reversal results
+  in a negative amount, enter a minus (-) sign before the figure.
+  However, negative amounts are not allowed in Box 13 (Revenue)").**
+  The pre-P179 gate refused EVERY negative value box — a valid
+  credit-note-heavy period could not be filed as computed. Now every
+  box except Box 13 files negative (the minus-sign allowance, with
+  the override evidence trail where figures diverge from the
+  computed subledger); negative Box 13 still refuses with the typed
+  `negative_box_value` at both the entry (a negative override) and
+  the filing boundary (the DB CHECK `chk_box13_nonnegative` mirrors
+  it on FILED/AMENDED rows — schema v1.2.47, UNCHANGED this sprint).
+
+- **`POST /api/v1/auth/login/` — a NEW-shape recovery code
+  authenticates while the TOTP device is locked (audit report 1's
+  AUD-03's reachable half).** The device lock (5 wrong codes → 15
+  minutes) used to refuse even a valid recovery code — the designed
+  escape hatch was blocked by the lock itself (the DoS shape: an
+  attacker who knows the password keeps the victim out
+  indefinitely). The 128-bit (32-hex) recovery codes now pass the
+  locked device (that space is unguessable — the lock guards the
+  6-digit TOTP space); everything else under the lock still answers
+  the typed `mfa_locked`. The step-up arm keeps the full lock.
+
+**Behavior-internal (no API surface):** the pre-auth user GUC is set
+at transaction scope (`set_config(..., true)` — audit 1's AUD-02 =
+audit 2's H-04: the pooled connection no longer carries the previous
+user's id after the request); a non-ASCII `totp_code` answers the
+typed `invalid_totp` 401 instead of a 500 (AUD-07); the filing
+staleness gate reads the computation's own
+`COALESCE(tax_point_date, document_date)` basis (AUD-05 — a payment
+allocation moving a later-dated invoice's tax point INTO the period
+refuses the filing: recompute first); a provided-but-blank
+`filing_reference` refuses typed at the service boundary (AUD-10);
+the breach-alert forced-reset stamp persists even when the email or
+audit emit fails (audit 2's H-05 — the state lands before the
+notifications); the MFA enrolment remedy points at the LIVE route
+`POST /api/v1/auth/mfa/` (AUD-04 — the 404 `/mfa/enroll/` is gone
+from every message and 403 body); the reminder emails target
+accepted members only (audit 2's M-04); and the document-preview
+summary quantizes at the explicit HALF_UP mode (audit 2's M-06).
+
+The login serializer, the WebAuthn ceremony endpoints, the F5 box
+payload shapes, and every other consumer-visible contract are
+unchanged.
 
 ## P178 Addendum — the WebAuthn step-up sid gate (the F-7 closure) + the lint-scripts gate repair + the z-sandbox count parity + the Box 13 statutory CHECK rung
 

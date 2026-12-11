@@ -136,7 +136,7 @@ class TestTheEnrolmentGateP150:
         # the refusal IS the disclosure: the scope + the enrolment
         # remedy ride details (the client renders the prompt from them)
         assert excinfo.value.details["scope"] == "role_grants"
-        assert excinfo.value.details["enrolment"] == "/api/v1/auth/mfa/enroll/"
+        assert excinfo.value.details["enrolment"] == "/api/v1/auth/mfa/"
 
     def test_the_factor_holding_privileged_actor_rides_the_sid_window(self):
         """The P149 semantics are UNCHANGED for the enrolled actor:

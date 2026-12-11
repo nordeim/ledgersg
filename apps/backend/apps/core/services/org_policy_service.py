@@ -50,7 +50,12 @@ MFA_POLICY_KEY = "require_mfa_for_roles"
 CLASSIFICATION_KEY = "gst_org_classification"
 
 ENROLMENT_WINDOW_DAYS = 14
-ENROLMENT_ENDPOINT = "/api/v1/auth/mfa/enroll/"
+# P179 (audit report 1's AUD-04): the enrolment remedy points at the
+# LIVE route — POST /api/v1/auth/mfa/ (the URL table's own row; the
+# pre-P179 constant named /api/v1/auth/mfa/enroll/, a 404 — the
+# instructed action must exist, or the fail-closed gate's remedy is a
+# dead end for exactly the population it targets).
+ENROLMENT_ENDPOINT = "/api/v1/auth/mfa/"
 
 CLASSIFICATION_VALUES = ("standard", "regulation_34_business")
 

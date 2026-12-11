@@ -87,13 +87,20 @@ def _milestone_returns(org_id: UUID) -> list[GSTReturn]:
 
 
 def _filing_capable_emails(org_id: UUID) -> list[str]:
-    """The org members whose role can file GST (the reminder's targets)."""
+    """The org members whose role can file GST (the reminder's targets).
+
+    P179 (audit report 2's M-04): the eligibility carries the
+    ACCEPTED-membership conjunct — a pending member (an invitation
+    not yet accepted) holds the role but cannot file; receiving the
+    milestone metadata would misstate the org's filing capacity.
+    """
     from apps.core.models import UserOrganisation
 
     return list(
         UserOrganisation.objects.filter(
             org_id=org_id,
             role__can_file_gst=True,
+            accepted_at__isnull=False,
             user__is_active=True,
         )
         .exclude(user__email="")
