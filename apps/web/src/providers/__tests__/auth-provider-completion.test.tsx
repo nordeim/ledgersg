@@ -298,11 +298,19 @@ describe("refreshOrganisations (the recovery path)", () => {
 });
 
 describe("register (the self-serve loop's first half)", () => {
-  it("posts the triple and answers the org-less state honestly", async () => {
-    vi.mocked(apiClient.api.post).mockResolvedValue({
-      user: userPayload,
-      tokens,
-    });
+  it("posts the register then completes through the LOGIN seam (P196: the calm register carries no tokens)", async () => {
+    // P196 (audit 1's L-1): the register answers the calm 201 message
+    // body — the session establishes through the LOGIN ceremony with
+    // the credentials the registrant just chose.
+    vi.mocked(apiClient.api.post).mockImplementation(
+      async (url: string) => {
+        if (url.includes("/auth/register/")) {
+          return { message: "Registration received. If this address is new…" };
+        }
+        // the login leg answers the {user, tokens} envelope
+        return { user: userPayload, tokens };
+      }
+    );
     vi.mocked(apiClient.api.get).mockImplementation(async (url: string) => {
       if (url.includes("/organisations/")) return { results: [], count: 0 };
       return userPayload;
@@ -322,6 +330,11 @@ describe("register (the self-serve loop's first half)", () => {
       email: "new@ledgersg.sg",
       password: "pw",
       full_name: "New User",
+    });
+    // the ceremony's second half: the login with the same credentials
+    expect(apiClient.api.post).toHaveBeenCalledWith("/api/v1/auth/login/", {
+      email: "new@ledgersg.sg",
+      password: "pw",
     });
     expect(orgs).toEqual([]);
   });

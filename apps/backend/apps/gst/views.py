@@ -398,8 +398,24 @@ class GSTReturnListCreateView(APIView):
             org_id=UUID(str(org_id)), status=status_filter, year=year_parsed
         )
 
-        serializer = GSTReturnListSerializer(returns, many=True)
-        return Response({"results": serializer.data, "count": len(serializer.data)})
+        # P196 (audit 2's L-02): the additive pagination contract — the
+        # contacts-shape (the P24/BE-M1 + P28/BE-H1 doctrine). Without
+        # `limit` the response stays byte-identical {results, count};
+        # with it, the queryset slice renders SQL LIMIT/OFFSET and
+        # page_envelope carries count as the TOTAL (the SQL COUNT) +
+        # next/previous (the caller's status/year filters preserved).
+        from common.pagination import page_envelope, parse_limit_offset
+
+        limit, offset = parse_limit_offset(request)
+        serializer = GSTReturnListSerializer(
+            returns if limit is None else returns[offset : offset + limit],
+            many=True,
+        )
+        if limit is None:
+            return Response({"results": serializer.data, "count": len(serializer.data)})
+        return page_envelope(
+            request, limit, offset, list(serializer.data), returns.count()
+        )
 
     @wrap_response
     def post(self, request: Request, org_id: str) -> Response:

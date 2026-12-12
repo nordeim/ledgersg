@@ -15,7 +15,7 @@ Counter-pins (the fix must not change them): the envelope contract —
     requested page, `next`/`previous` per the P24 semantics.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -234,4 +234,63 @@ class TestBankTransactionsPushdownP28:
             self.TABLE,
             pushdown_fx,
             total=3,
+        )
+
+
+# ---------------------------------------------------------------------------
+# P196 (audit 2's L-02): the FIFTH service-driven surface — the GST
+# returns list. The pre-P196 view materialised the org's ENTIRE return
+# set on every reports-page load (`list(queryset.order_by(...))`) and
+# the audit flagged it as the one list surface still outside the P24
+# contract. The rows mirror the family: the LIMIT-bounded SELECT + the
+# SQL COUNT(*) total, never the unbounded fetch.
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def returns_pushdown_fx(test_organisation, test_user):
+    """Five returns — MORE rows than the limit=2 probe, so the LIMIT
+    binds (the p196 pagination fixture's own convention; a mixed-status
+    DRAFT/COMPUTED/FILED set so the filtered pages bind too)."""
+    from django.utils import timezone as dj_tz
+
+    from apps.core.models import GSTReturn
+
+    def _row(month_start, month_end, status):
+        return GSTReturn.objects.create(
+            org=test_organisation,
+            period_start=date(2026, month_start, 1),
+            period_end=date(2026, month_end, 28),
+            filing_due_date=date(2026, month_end, 28) + timedelta(days=31),
+            status=status,
+            computed_at=dj_tz.now() if status != "DRAFT" else None,
+            legacy_fallback_rows=0,
+            box8_net_gst=Decimal("0"),
+            box18_net_gst_copy=Decimal("0"),
+            box20_total_tax=Decimal("0"),
+        )
+
+    row_status_windows = [
+        ("FILED", (1, 1)),
+        ("COMPUTED", (2, 2)),
+        ("DRAFT", (3, 3)),
+        ("COMPUTED", (4, 4)),
+        ("DRAFT", (5, 5)),
+    ]
+    for row_status, (m1, m2) in row_status_windows:
+        _row(m1, m2, row_status)
+    return {"org": test_organisation, "user": test_user}
+
+
+class TestReturnsPushdownP28:
+    TABLE = 'gst"."return'
+
+    @pytest.mark.django_db
+    def test_paginated_request_is_sql_bounded(self, auth_client, returns_pushdown_fx):
+        _assert_pushdown(
+            auth_client,
+            f"/api/v1/{returns_pushdown_fx['org'].id}/gst/returns/",
+            self.TABLE,
+            returns_pushdown_fx,
+            total=5,
         )

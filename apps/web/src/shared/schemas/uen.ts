@@ -22,7 +22,8 @@ export const uenSchema = z
     message:
       "UEN must match an ACRA format: 8 digits + letter (business), " +
       "9 digits + letter (local company), or T/S + YY + 2 letters + " +
-      "4 digits + letter (other entities)",
+      "4 digits + letter (other entities). Format validation only — " +
+      "the check letter is not verified against official records",
   });
 
 /** Optional UEN: empty/absent is valid (the field is optional everywhere). */

@@ -19,7 +19,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
-from django.db import transaction
+from django.db import models, transaction
 from django.db.utils import IntegrityError
 from django.utils import timezone
 
@@ -199,6 +199,82 @@ def _outstanding_f5s(org_id: UUID, dereg_date: date) -> list[GSTReturn]:
             period_end__lte=dereg_date,
         ).order_by("period_end")
     )
+
+
+def _rederive_f8_segment_if_stale(org_id: UUID, filed_f5: GSTReturn) -> None:
+    """P196 (the P195-registered edge): the F8's segment follows the
+    FILED record — a post-creation F5 filing inside a live F8's window
+    re-derives the F8's period_start with the SAME bounded formula the
+    creation used.
+
+    Runs INSIDE the F5's ``file_return`` transaction, after the F5's
+    own gates passed and its FILED transition saved. The F8 row is
+    locked (``select_for_update`` — lock order: the F5 first (the
+    filing row), the F8 second; the F8's own filing locks only the
+    F8, so no cycle). The match: a DRAFT/COMPUTED/REVIEWED F8 whose
+    segment window contains the filed F5's ``period_end`` (the
+    bounded-set doctrine caps the F5's own period_end at the
+    deregistration date, which IS the F8's period_end).
+
+    The shape: ``period_start = filed_f5.period_end + 1 day``; the
+    degenerate tail (the newly-filed F5 ends ON the deregistration
+    date — the whole remaining segment covered) reuses the F5's own
+    ``period_start``, the creation clamp mirrored exactly. A REVIEWED
+    F8 re-enters COMPUTED with the reviewer stamps cleared in the SAME
+    single save (the M-10 doctrine — "the review stamps die with the
+    mutation that invalidated them"; one UPDATE, one evidence row).
+    FILED/AMENDED F8s are NEVER touched — the statutory record never
+    mutates. The notes land the timestamped evidence line;
+    ``trg_audit_gst_return`` lands the UPDATE row (never a silent
+    write)."""
+    live_f8s = list(
+        GSTReturn.objects.select_for_update()
+        .filter(
+            org_id=org_id,
+            return_type="F8",
+            status__in=("DRAFT", "COMPUTED", "REVIEWED"),
+            period_start__lte=filed_f5.period_end,
+            period_end__gte=filed_f5.period_end,
+        )
+        .order_by("period_start")
+    )
+    for f8 in live_f8s:
+        new_start = filed_f5.period_end + timedelta(days=1)
+        if new_start > f8.period_end:
+            # the degenerate tail — the creation clamp mirrored: the
+            # newly-filed F5 IS the bounded set's latest row, so its
+            # own period_start is the clamp the creation formula reads
+            new_start = filed_f5.period_start
+        if new_start == f8.period_start:
+            continue  # the boundary: the F5 ends at the segment's eve
+
+        timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
+        evidence_line = (
+            f"[{timestamp}] F8 segment re-derived after the F5 filing "
+            f"{filed_f5.period_start} → {filed_f5.period_end} (IRAS ack on "
+            f"file): the registration segment {new_start} → "
+            f"{f8.period_end} — the final return covers only the tail "
+            "after the last FILED record."
+        )
+        # the M-10 doctrine inline (one save, one evidence row): a
+        # REVIEWED F8's certified window just changed — the stamps die
+        # with the window they certified
+        if f8.status == "REVIEWED":
+            f8.status = "COMPUTED"
+            f8.reviewed_at = None
+            f8.reviewed_by_id = None
+        f8.period_start = new_start
+        f8.notes = f"{f8.notes}\n{evidence_line}" if f8.notes else evidence_line
+        f8.save(
+            update_fields=[
+                "period_start",
+                "notes",
+                "status",
+                "reviewed_at",
+                "reviewed_by_id",
+                "updated_at",
+            ]
+        )
 
 
 # Allowed transitions per the DB CHECK set (H-14).
@@ -429,9 +505,22 @@ class GSTReturnService:
     @staticmethod
     def list_returns(
         org_id: UUID, status: str | None = None, year: int | None = None
-    ) -> list[GSTReturn]:
+    ) -> models.QuerySet[GSTReturn]:
         """
         List GST returns for an organisation.
+
+        P196 (audit 2's L-02): the LAZY queryset, ordered
+        ``-period_start, id`` — the deterministic total order the
+        pagination contract demands (Postgres tie order is not stable
+        across executions; a page boundary must never skip or
+        duplicate a row). The pre-P196 materialization
+        (``list(queryset.order_by("-period_start"))``) fetched every
+        row of the org on every reports-page load — the audit's
+        unbounded-listing finding. The VIEW owns the paging (the
+        contacts-shape: ``parse_limit_offset`` → the queryset slice
+        renders SQL LIMIT/OFFSET, ``page_envelope`` carries the SQL
+        COUNT as the TOTAL) — the service stays the single filter
+        seam.
 
         Args:
             org_id: Organisation ID
@@ -439,7 +528,8 @@ class GSTReturnService:
             year: Filter by calendar year
 
         Returns:
-            List of GSTReturn instances
+            Lazy QuerySet of GSTReturn (newest period_start first,
+            the id tiebreak; the caller slices/pages)
         """
         queryset = GSTReturn.objects.filter(org_id=org_id)
 
@@ -449,7 +539,7 @@ class GSTReturnService:
         if year:
             queryset = queryset.filter(period_start__year=year)
 
-        return list(queryset.order_by("-period_start"))
+        return queryset.order_by("-period_start", "id")
 
     @staticmethod
     def get_return(org_id: UUID, return_id: UUID) -> GSTReturn:
@@ -1540,6 +1630,16 @@ class GSTReturnService:
             gst_return.filing_declaration = declaration
 
             gst_return.save()
+
+            # P196 (the P195-registered edge): an F5's filing moves the
+            # F8's world — a live (DRAFT/COMPUTED/REVIEWED) F8 whose
+            # segment window contains this F5's period_end re-derives
+            # its period_start with the creation's own bounded formula
+            # (never a refusal of the F5 itself; FILED/AMENDED F8s are
+            # untouchable). Under this transaction, after the F5's FILED
+            # save, under the F8's row lock.
+            if gst_return.return_type == "F5":
+                _rederive_f8_segment_if_stale(org_id, gst_return)
 
             # P5/H-3: filing changes GST liability — drop the stale dashboard
             try:

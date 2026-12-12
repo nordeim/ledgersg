@@ -135,7 +135,9 @@ class OrganisationCreateSerializer(serializers.Serializer[dict[str, Any]]):
                         "UEN must match an ACRA format: 8 digits + letter "
                         "(business), 9 digits + letter (local company), or "
                         "T/S + YY + 2 letters + 4 digits + letter (other "
-                        "entities)."
+                        "entities). Format validation only — the check "
+                        "letter is not verified against official records "
+                        "(P196: ACRA publishes no checksum algorithm)."
                     )
                 }
             )
@@ -145,7 +147,9 @@ class OrganisationCreateSerializer(serializers.Serializer[dict[str, Any]]):
                 {
                     "gst_reg_number": (
                         "GST registration number must be the IRAS M-form "
-                        "(M + 7 or 8 digits + check letter) or a valid UEN."
+                        "(M + 7 or 8 digits + check letter) or a valid "
+                        "UEN. Format validation only — the check letter "
+                        "is not verified against official records."
                     )
                 }
             )
@@ -179,7 +183,9 @@ def _normalize_uen_fields(data: dict[str, Any]) -> dict[str, Any]:
                         "UEN must match an ACRA format: 8 digits + letter "
                         "(business), 9 digits + letter (local company), or "
                         "T/S + YY + 2 letters + 4 digits + letter (other "
-                        "entities)."
+                        "entities). Format validation only — the check "
+                        "letter is not verified against official records "
+                        "(P196: ACRA publishes no checksum algorithm)."
                     )
                 }
             )

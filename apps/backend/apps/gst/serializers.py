@@ -31,10 +31,21 @@ def _filed_days_late_p193(obj: "GSTReturn") -> int:
 
 
 class TaxCodeListSerializer(serializers.ModelSerializer[TaxCode]):
-    """Lightweight serializer for tax code list views."""
+    """Lightweight serializer for tax code list views.
+
+    P196 (audit 1's L-3): ``is_current`` + ``effective_to`` join the
+    row ADDITIVELY — the rate-history list's row-level truth a client
+    keyed by ``code`` needs to pick today's row (the audit's own
+    probe picked a legacy row silently). ``is_current`` is the ROW's
+    own truth against TODAY, regardless of any ``effective_on``
+    filter (a 2023 row returned by an as-of list honestly reads
+    false); the default list stays the B-3/H-04 full-history contract
+    and ``?effective_on=`` stays the picker's as-of affordance.
+    """
 
     rate_display = serializers.SerializerMethodField()
     is_system = serializers.SerializerMethodField()
+    is_current = serializers.SerializerMethodField()
 
     class Meta:
         model = TaxCode
@@ -51,6 +62,9 @@ class TaxCodeListSerializer(serializers.ModelSerializer[TaxCode]):
             "f5_purchase_box",
             "f5_tax_box",
             "effective_from",
+            # P196: the window's other bound + the row's own truth
+            "effective_to",
+            "is_current",
         ]
         read_only_fields = ["id"]
 
@@ -63,6 +77,23 @@ class TaxCodeListSerializer(serializers.ModelSerializer[TaxCode]):
     def get_is_system(self, obj: TaxCode) -> bool:
         """Check if this is a system tax code (org_id is null)."""
         return obj.org_id is None
+
+    def get_is_current(self, obj: TaxCode) -> bool:
+        """The row's own truth: is this rate row in force TODAY?
+
+        Never the filter's echo — with ``?effective_on=2023-06-01`` the
+        returned 8% SR row reads ``is_current=false`` (in force THEN,
+        not today): an as-of consumer can never mistake a historical
+        row for a current one. Rows with no effective_from read current
+        (the unbounded legacy shape).
+        """
+        from django.utils import timezone
+
+        today = timezone.localdate()
+        return not (
+            (obj.effective_from is not None and obj.effective_from > today)
+            or (obj.effective_to is not None and obj.effective_to < today)
+        )
 
 
 class TaxCodeDetailSerializer(serializers.ModelSerializer[TaxCode]):

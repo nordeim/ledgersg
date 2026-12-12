@@ -94,8 +94,13 @@ def test_login_sets_httponly_refresh_cookie(api_client, test_user):
 
 
 @pytest.mark.django_db
-def test_register_sets_httponly_refresh_cookie(db, api_client):
-    """RED for E-1: registration must set the same cookie (new-session UX)."""
+def test_register_mints_no_cookie_login_sets_it(db, api_client):
+    """P196 in-step re-aim (audit 1's L-1): the calm register mints
+    NOTHING — no token envelope, no session cookie (the pre-P196
+    register cookie was itself an enumeration oracle: it answered only
+    for a fresh address). The cookie contract moves wholly to the login
+    ceremony: the registrant's own credentials (the same pair they
+    just chose) sign in and the login sets the HttpOnly cookie."""
     response = api_client.post(
         REGISTER_URL,
         {
@@ -107,7 +112,18 @@ def test_register_sets_httponly_refresh_cookie(db, api_client):
         format="json",
     )
     assert response.status_code in (201, 200), response.data
-    _assert_refresh_cookie_contract(response)
+    assert COOKIE_NAME not in response.cookies, (
+        "the register must never mint the session cookie (the login "
+        "ceremony owns it)"
+    )
+
+    login = api_client.post(
+        "/api/v1/auth/login/",
+        {"email": "cookie-reg@ledgersg.sg", "password": "wqj2cFp8mZtR4aKy"},
+        format="json",
+    )
+    assert login.status_code == 200, login.data
+    _assert_refresh_cookie_contract(login)
 
 
 @pytest.mark.django_db

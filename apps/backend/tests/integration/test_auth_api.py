@@ -12,7 +12,10 @@ from apps.core.models import AppUser
 
 @pytest.mark.django_db
 def test_register_user_success(api_client):
-    """Test successful user registration."""
+    """P196 in-step re-aim: the register is the calm, enumeration-blind
+    seam — the 201 body is the uniform message (no ``user``, no
+    ``tokens``); the account IS created behind it and the login
+    ceremony is the minting step."""
     url = "/api/v1/auth/register/"
     data = {
         "email": "newuser@example.com",
@@ -23,20 +26,33 @@ def test_register_user_success(api_client):
     response = api_client.post(url, data, format="json")
 
     assert response.status_code == status.HTTP_201_CREATED
-    assert response.data["user"]["email"] == "newuser@example.com"
-    assert response.data["user"]["full_name"] == "New Test User"
-    assert "id" in response.data["user"]
-    assert "password" not in response.data["user"]  # Password should not be returned
+    # P196 (audit 1's L-1): the calm body — one shape for every address
+    assert set(response.data.keys()) == {"message"}, response.data
+    assert "sign in" in response.data["message"]
+    assert "tokens" not in response.data, "register never mints tokens"
 
     # Verify user was created in database
     user = AppUser.objects.get(email="newuser@example.com")
     assert user.full_name == "New Test User"
     assert user.check_password("SecurePass123!")
 
+    # P196: the LOGIN ceremony (the password proof) mints the tokens
+    login = api_client.post(
+        "/api/v1/auth/login/",
+        {"email": "newuser@example.com", "password": "SecurePass123!"},
+        format="json",
+        **{"X-LedgerSG-API-Client": "v1"},
+    )
+    assert login.status_code == status.HTTP_200_OK
+    assert login.data["user"]["email"] == "newuser@example.com"
+    assert "password" not in login.data["user"]
+
 
 @pytest.mark.django_db
 def test_register_user_duplicate_email(api_client, test_user):
-    """Test registration with duplicate email fails."""
+    """P196 in-step re-aim: a duplicate email answers the SAME calm 201
+    (the enumeration oracle is dead) and creates NOTHING — the
+    victim's password is untouched."""
     url = "/api/v1/auth/register/"
     data = {
         "email": test_user.email,  # Already exists
@@ -44,11 +60,19 @@ def test_register_user_duplicate_email(api_client, test_user):
         "full_name": "Another User",
     }
 
+    before_count = AppUser.objects.count()
+    before_hash = test_user.password
+
     response = api_client.post(url, data, format="json")
 
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
-    # DRF serializer validation returns the field-keyed error body
-    assert "email" in response.data
+    assert response.status_code == status.HTTP_201_CREATED
+    assert set(response.data.keys()) == {"message"}
+    assert AppUser.objects.count() == before_count, "no account may be created"
+    test_user.refresh_from_db()
+    assert test_user.password == before_hash, "the probe must not re-hash the victim"
+    assert not AppUser.objects.get(id=test_user.id).check_password("SecurePass123!"), (
+        "the probe's password must not work on the victim's account"
+    )
 
 
 @pytest.mark.django_db

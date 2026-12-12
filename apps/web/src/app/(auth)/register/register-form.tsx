@@ -123,6 +123,19 @@ export function RegisterForm() {
               "Too many registration attempts. Please wait and try again later."
             );
             break;
+          case 401:
+            // P196 (audit 1's L-1): the register itself answers the calm
+            // 201, so a 401 can only come from the sign-in half of the
+            // ceremony — this address already has an account whose
+            // password differs (the residual chain oracle the P196
+            // addendum documents; the copy names the likely case with a
+            // real remedy, never a dead end).
+            setError(
+              "Registration received, but automatic sign-in failed — " +
+                "this address may already have an account. Sign in with " +
+                "your existing password (or use Forgot password to reset it)."
+            );
+            break;
           default:
             setError(
               err.message || "Registration failed. Please try again."

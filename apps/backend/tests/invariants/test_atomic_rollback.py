@@ -156,9 +156,21 @@ def test_unhandled_exception_through_dispatch_rolls_back_partial_writes(db):
     AppUser.objects.filter(email=email).delete()
     client = APIClient()
 
+    # P196 in-step re-aim (audit 1's L-1): the calm register no longer
+    # calls generate_tokens (the login ceremony owns the mint), so the
+    # crash seam moves to the SERVICE symbol the view calls — the mock
+    # performs the same PARTIAL WRITE the real service would, then
+    # raises: the view wrote and then crashed, exactly the pre-P196
+    # shape (register → create → crash before the response).
+    def _partial_write_then_raise(email, password, full_name, phone=""):
+        AppUser.objects.create_user(
+            email=email.lower(), password=password, full_name=full_name
+        )
+        raise RuntimeError("simulated mid-registration failure")
+
     with patch(
-        "apps.core.views.auth.auth_service.generate_tokens",
-        side_effect=RuntimeError("simulated token-service failure"),
+        "apps.core.views.auth.auth_service.register_user",
+        side_effect=_partial_write_then_raise,
     ):
         response = client.post(
             "/api/v1/auth/register/",

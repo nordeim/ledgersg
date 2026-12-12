@@ -12,15 +12,22 @@ from apps.core.models import AppUser
 
 
 class RegisterSerializer(serializers.Serializer[dict[str, Any]]):
-    """Serializer for user registration."""
+    """Serializer for user registration.
+
+    P196 (audit 1's L-1): the taken-email check is GONE — the register
+    seam is enumeration-blind (the always-calm doctrine the
+    password-reset and verify-email requests already carry; the
+    passwordless begin since P142). ``validate_email`` validates the
+    SHAPE only; the service decides silently whether the address is
+    new (the account is created) or taken (the no-op that answers the
+    SAME 201 calm body — the disclosure dies with the field error).
+    """
 
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, min_length=12)
     full_name = serializers.CharField(max_length=255)
 
     def validate_email(self, value: str) -> str:
-        if AppUser.objects.filter(email=value.lower()).exists():
-            raise serializers.ValidationError("Email already registered.")
         return value.lower()
 
     def validate_password(self, value: str) -> str:

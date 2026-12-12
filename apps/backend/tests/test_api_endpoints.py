@@ -131,7 +131,9 @@ class TestAuthenticationAPI:
     """Test authentication endpoints."""
 
     def test_register_success(self, api_client):
-        """POST /api/v1/auth/register/ - Successful registration."""
+        """POST /api/v1/auth/register/ - the P196 calm register: the 201
+        carries the uniform message (no user/tokens — the login ceremony
+        is the minting step) and the account exists behind it."""
         response = api_client.post(
             "/api/v1/auth/register/",
             {"email": "newuser@example.com", "password": "SecurePass123!", "full_name": "New User"},
@@ -139,19 +141,24 @@ class TestAuthenticationAPI:
         )
 
         assert response.status_code == status.HTTP_201_CREATED
-        assert "user" in response.data
-        assert "tokens" in response.data
-        assert response.data["user"]["email"] == "newuser@example.com"
+        assert set(response.data.keys()) == {"message"}
+        assert "user" not in response.data
+        assert "tokens" not in response.data
+        assert AppUser.objects.filter(email="newuser@example.com").exists()
 
     def test_register_duplicate_email(self, api_client, test_user):
-        """POST /api/v1/auth/register/ - Duplicate email should fail."""
+        """POST /api/v1/auth/register/ - the P196 enumeration-blind row: a
+        duplicate email answers the SAME calm 201 and creates nothing."""
+        before = AppUser.objects.count()
         response = api_client.post(
             "/api/v1/auth/register/",
             {"email": test_user.email, "password": "SecurePass123!", "full_name": "Duplicate User"},
             format="json",
         )
 
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.status_code == status.HTTP_201_CREATED
+        assert set(response.data.keys()) == {"message"}
+        assert AppUser.objects.count() == before
 
     def test_login_success(self, api_client, test_user):
         """POST /api/v1/auth/login/ - Successful login.

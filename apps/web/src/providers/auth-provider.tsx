@@ -62,21 +62,31 @@ interface AuthContextType {
   currentRole: UserOrganisation["role"] | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (email: string, password: string, totpCode?: string) => Promise<void>;
+  login: (
+    email: string,
+    password: string,
+    totpCode?: string
+  ) => Promise<UserOrganisation[]>;
   /**
    * P139/H-02: the passkey login's second half — the assertion finish
    * answers the login_view's own {user, tokens} shape (the password
    * verdict already happened at the begin; the browser's assertion
    * completes the two factors). The login page drives the ceremony,
    * the provider owns the session setup.
+   * P196: returns the fetched organisation list (additive — the
+   * register ceremony routes on it without a second fetch; every
+   * existing caller ignores the value).
    */
   completeLogin: (response: {
     user: User;
     tokens: { access: string; access_expires: string };
-  }) => Promise<void>;
-  /** P10/H-2: register a brand-new account. The backend returns the same
-   * {user, tokens} + P4 session cookies as login; a fresh registration
-   * has no organisation — the caller routes to the org-creation page. */
+  }) => Promise<UserOrganisation[]>;
+  /** P10/H-2 + P196: register a brand-new account. The calm,
+   * enumeration-blind register (audit 1's L-1) answers a uniform 201
+   * with NO tokens — the provider completes the ceremony through the
+   * LOGIN seam with the credentials the registrant just chose (the
+   * same session establishment as login); a fresh registration has
+   * no organisation — the caller routes to the org-creation page. */
   register: (
     email: string,
     password: string,
@@ -225,7 +235,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const login = async (email: string, password: string, totpCode?: string) => {
+  const login = async (
+    email: string,
+    password: string,
+    totpCode?: string
+  ): Promise<UserOrganisation[]> => {
     // Backend returns: { user, tokens: { access, refresh, access_expires } }
     // P136/H-02: the optional totp_code — the second factor. A user with
     // a confirmed TOTP device answers the typed mfa_required 401
@@ -241,18 +255,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       totpCode ? { email, password, totp_code: totpCode } : { email, password }
     );
 
-    await completeLogin(response);
+    return completeLogin(response);
   };
 
   // P139/H-02: the shared session-setup half (login's own tail — the
   // passkey finish answers the identical {user, tokens} envelope).
+  // P196: returns the fetched organisation list so the register
+  // ceremony can route on it without a second fetch (additive — every
+  // existing caller ignores the value).
   const completeLogin = async (response: {
     user: User;
     tokens: {
       access: string;
       access_expires: string;
     };
-  }) => {
+  }): Promise<UserOrganisation[]> => {
     // Store access token in memory
     setAccessToken(response.tokens.access);
     setUser(response.user);
@@ -271,6 +288,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // Invalidate any cached queries
     queryClient.invalidateQueries();
+    return orgsData;
   };
 
   const register = async (
@@ -278,34 +296,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     password: string,
     fullName: string
   ): Promise<UserOrganisation[]> => {
-    // Backend returns: { user, tokens: { access, access_expires } } —
-    // the P194/H-05 browser envelope (the refresh secret never renders
-    // in a browser-shaped body; the P4 session cookie is the channel) —
-    // same shape as login.
-    const response = await api.post<{
-      user: User;
-      tokens: {
-        access: string;
-        access_expires: string;
-      };
-    }>(endpoints.auth.register, {
+    // P196 (audit 1's L-1): the calm, enumeration-blind register — the
+    // 201 carries a uniform message and NO tokens (the register's old
+    // token envelope was itself an enumeration oracle: a token pair
+    // answered only for a fresh address). The session establishes
+    // through the LOGIN ceremony with the credentials the registrant
+    // just chose — the same establishment the login page performs; the
+    // user-visible journey is unchanged (register → in-app, and the
+    // invitation claim keeps its register-page home).
+    await api.post(endpoints.auth.register, {
       email,
       password,
       full_name: fullName,
     });
 
-    setAccessToken(response.tokens.access);
-    setUser(response.user);
-
-    // A fresh registration is org-less (orgs are user-created by design);
-    // fetch whatever exists so the caller can route on the real state.
-    const orgsData = await fetchOrganisations();
-    setOrganisations(orgsData);
-    setCurrentOrgId(
-      orgsData.find((uo) => uo.is_default)?.org.id ??
-        (orgsData.length > 0 ? orgsData[0].org.id : null)
-    );
-    queryClient.invalidateQueries();
+    // A fresh registration cannot fail this login (the same
+    // credentials just minted the account); a TAKEN address can (the
+    // existing account's password differs) — the honest 401 copy
+    // lives on the register page's error switch (the register itself
+    // answers the calm 201, so a 401 here can only be this case).
+    const orgsData = await login(email, password);
     return orgsData;
   };
 

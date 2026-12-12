@@ -173,8 +173,16 @@ export function NewOrganisationClient() {
                   onChange={(e) => set("uen", e.target.value)}
                   placeholder="53312345A"
                   aria-invalid={Boolean(errors.uen)}
+                  aria-describedby="org-uen-note"
                   className="rounded-sm"
                 />
+                {/* P196 (audit 1's L-7): the format-only disclosure — the
+                    UI half of the audit's ask (ACRA publishes no checksum
+                    algorithm, so the check letter is never verified). */}
+                <p id="org-uen-note" className="text-xs text-text-secondary">
+                  We validate the ACRA format only — the check letter is
+                  not verified against official records.
+                </p>
                 {errors.uen && (
                   <p className="text-sm text-alert" role="alert">
                     {errors.uen}

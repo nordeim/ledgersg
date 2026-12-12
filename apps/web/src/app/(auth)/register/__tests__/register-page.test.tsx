@@ -121,9 +121,13 @@ describe("RegisterPage submit", () => {
     ).toBeInTheDocument();
   });
 
-  it("surfaces the backend error envelope (e.g. email already registered)", async () => {
+  it("surfaces the P196 taken-address copy on the sign-in half's 401 (audit 1's L-1)", async () => {
+    // P196: the register itself answers the calm 201 for a taken
+    // address — the form's 401 can only come from the ceremony's
+    // sign-in half (the address already has an account whose password
+    // differs); the copy names the case with a real remedy.
     registerMock.mockRejectedValueOnce(
-      new ApiError(400, "Email already registered.")
+      new ApiError(401, "Invalid email or password.")
     );
     const user = userEvent.setup();
     render(<RegisterPage />);
@@ -134,7 +138,26 @@ describe("RegisterPage submit", () => {
     await user.type(screen.getByLabelText(/confirm password/i), "correct-horse-battery");
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
-    expect(await screen.findByText(/email already registered/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/this address may already have an account/i)
+    ).toBeInTheDocument();
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it("surfaces the backend error envelope's own message (the shape-layer 400)", async () => {
+    registerMock.mockRejectedValueOnce(
+      new ApiError(400, "The password is too common.")
+    );
+    const user = userEvent.setup();
+    render(<RegisterPage />);
+
+    await user.type(screen.getByLabelText(/full name/i), "Tan Ah Kow");
+    await user.type(screen.getByLabelText(/email/i), "tan@example.sg");
+    await user.type(screen.getByLabelText(/^password/i), "correct-horse-battery");
+    await user.type(screen.getByLabelText(/confirm password/i), "correct-horse-battery");
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    expect(await screen.findByText(/the password is too common/i)).toBeInTheDocument();
     expect(pushMock).not.toHaveBeenCalled();
   });
 });

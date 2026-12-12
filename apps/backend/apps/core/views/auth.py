@@ -50,42 +50,44 @@ from common.exceptions import ValidationError
 @ratelimit(key="ip", rate="config.ratelimits.register_ip", block=True)
 def register_view(request: Request) -> Response:
     """
-    Register a new user.
+    Register a new user — the calm, enumeration-blind seam (P196,
+    audit 1's L-1).
 
     POST /api/v1/auth/register/
     Rate limit: 5 registrations per hour per IP (settings knob —
     config.ratelimits.register_ip / REGISTER_RATELIMIT_IP; development
     raises the budget for the local e2e suite).
+
+    The response is the SAME 201 calm body whether the address is new
+    (the account is created, unverified, the P101 verification email
+    mints calmly) or already registered (nothing happens — no account,
+    no mutation, no delivery). No tokens are minted here: the login
+    ceremony (the password the registrant just chose) is the only
+    minting step — the register response carries no ``user``, no
+    ``tokens`` and no session cookie (the pre-P196 envelope was the
+    register's own oracle: a token pair answered only for a fresh
+    address).
     """
     serializer = RegisterSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
-    try:
-        user = auth_service.register_user(
-            email=serializer.validated_data["email"],
-            password=serializer.validated_data["password"],
-            full_name=serializer.validated_data["full_name"],
-        )
+    # The silent decision: None (taken) and AppUser (fresh) BOTH answer
+    # the calm body below — the seam never discloses which.
+    auth_service.register_user(
+        email=serializer.validated_data["email"],
+        password=serializer.validated_data["password"],
+        full_name=serializer.validated_data["full_name"],
+    )
 
-        # Generate tokens
-        tokens = auth_service.generate_tokens(user)
-
-        # P194 (audit 2's H-05): the browser envelope drops the refresh
-        # secret from the body (the cookie is the browser channel); the
-        # explicit API-client header keeps the full body pair.
-        response = response_with_tokens(
-            request,
-            {"user": UserProfileSerializer(user).data},
-            tokens,
-            cookie_setter=set_session_cookies,
-            status_code=status.HTTP_201_CREATED,
-        )
-        return response
-
-    except ValidationError as e:
-        return Response(
-            {"error": {"code": e.code, "message": e.message}}, status=status.HTTP_400_BAD_REQUEST
-        )
+    return Response(
+        {
+            "message": (
+                "Registration received. If this address is new, an account "
+                "is ready — sign in to continue."
+            )
+        },
+        status=status.HTTP_201_CREATED,
+    )
 
 
 def _emit_auth_audit(user: AppUser, action: str, request: Request) -> None:
@@ -577,9 +579,9 @@ def verify_email_confirm_view(request: Request) -> Response:
 
     The token is single-use and expires 24 hours after its request. A
     successful confirm stamps ``email_verified_at`` (the soft-flag
-    contract: login and register-returns-tokens are unchanged — the
-    flag surfaces on every user object) and lands the
-    ``EMAIL_VERIFIED`` audit row.
+    contract: login is unchanged and, since P196, the calm register
+    mints no tokens at all — the flag surfaces on every user object)
+    and lands the ``EMAIL_VERIFIED`` audit row.
 
     Rate limit: 5/hour per IP (VERIFY_EMAIL_RATELIMIT_IP — shared with
     the request surface; the confirm is the rarer leg).

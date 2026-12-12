@@ -164,4 +164,18 @@ describe("NewOrganisationClient (P9/O-1)", () => {
     expect(push).not.toHaveBeenCalled();
     await act(async () => {});
   });
+
+  it("carries the P196 format-only UEN disclosure (audit 1's L-7)", async () => {
+    // P196: ACRA publishes no checksum algorithm, so the check letter is
+    // never verified — the form says so beside the field (the UI half of
+    // the audit's "document 'format-only' in the UI").
+    withProviders(<NewOrganisationClient />);
+
+    expect(
+      screen.getByText(/we validate the acra format only/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/check letter is not verified against official records/i)
+    ).toBeInTheDocument();
+  });
 });

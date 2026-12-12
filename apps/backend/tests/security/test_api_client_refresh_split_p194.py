@@ -106,12 +106,19 @@ class TestLoginEnvelopeSplitP194:
 
 
 # ---------------------------------------------------------------------------
-# 2. the mint surfaces — register
+# 2. the mint surfaces — register (P196 in-step re-aim: the register
+#    mint-site RETIRED — the calm, enumeration-blind register carries
+#    no tokens in either channel; the login ceremony owns the envelope)
 # ---------------------------------------------------------------------------
 
 
 class TestRegisterEnvelopeSplitP194:
-    def test_browser_register_omits_the_refresh_key(self, api_client):
+    def test_browser_register_mints_nothing(self, api_client):
+        """P196 (audit 1's L-1): the register seam is enumeration-blind —
+        the SAME calm body for a fresh address (the account is created)
+        and a taken one (nothing happens); the browser channel carries
+        no token pair and no cookie (the pre-P196 browser envelope was
+        itself an oracle — it answered only for a fresh address)."""
         response = api_client.post(
             REGISTER_URL,
             {
@@ -122,10 +129,16 @@ class TestRegisterEnvelopeSplitP194:
             format="json",
         )
         assert response.status_code == status.HTTP_201_CREATED, response.data
-        _assert_browser_envelope(response.data["tokens"])
-        assert COOKIE_NAME in response.cookies
+        assert set(response.data.keys()) == {"message"}, response.data
+        assert COOKIE_NAME not in response.cookies, (
+            "the register never mints the session cookie"
+        )
 
-    def test_api_client_register_keeps_the_full_body(self, api_client):
+    def test_api_client_register_mints_nothing_either(self, api_client):
+        """P196: the explicit API-client channel answers the SAME calm
+        body — the header selects nothing at register (no envelope
+        exists to select); the ceremony's own curl flow is register →
+        login."""
         response = api_client.post(
             REGISTER_URL,
             {
@@ -137,7 +150,8 @@ class TestRegisterEnvelopeSplitP194:
             **{API_CLIENT_HEADER: "v1"},
         )
         assert response.status_code == status.HTTP_201_CREATED, response.data
-        _assert_api_client_envelope(response.data["tokens"])
+        assert set(response.data.keys()) == {"message"}, response.data
+        assert "tokens" not in response.data
 
 
 # ---------------------------------------------------------------------------

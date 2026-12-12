@@ -62,7 +62,10 @@ def main():
     if not step("health", r.status_code == 200, f"status={r.status_code}"):
         return 1
 
-    # 1. register (public route, NULL tenant context)
+    # 1. register (public route, NULL tenant context) — P196 (audit 1's
+    # L-1): the calm register never mints tokens (the enumeration-blind
+    # posture); the smoke's token comes from the LOGIN ceremony, the
+    # bootstrap script's own standing fallback pattern.
     # P75/TOOLING-P75-M1: the probe-convention domain — GC-collectable
     # (the pre-P75 @example.com mint was invisible to the GC)
     email = f"rls_smoke_{run}@ledgersg.example.sg"
@@ -73,6 +76,14 @@ def main():
     )
     body = r.json() if r.status_code < 500 else {}
     tok = (body.get("tokens") or {}).get("access") or body.get("access")
+    if not tok:
+        r = s.post(
+            f"{api}/auth/login/",
+            json={"email": email, "password": f"smoke-{run}-pass12"},
+            timeout=15,
+        )
+        login_body = r.json() if r.status_code < 500 else {}
+        tok = (login_body.get("tokens") or {}).get("access") or login_body.get("access")
     if not step("register", r.status_code in (200, 201) and tok, f"status={r.status_code}"):
         return 1
     h = {"Authorization": f"Bearer {tok}"}

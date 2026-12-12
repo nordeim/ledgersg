@@ -20,6 +20,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import EmailMessage
 from django.db import transaction
 from django.db.models import F, QuerySet
+from django.db.utils import IntegrityError
 from django.template.loader import render_to_string
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken, Token
@@ -57,9 +58,27 @@ PASSWORD_RESET_REQUIRED_MESSAGE = (
 )
 
 
-def register_user(email: str, password: str, full_name: str, phone: str = "") -> AppUser:
+def register_user(
+    email: str, password: str, full_name: str, phone: str = ""
+) -> AppUser | None:
     """
-    Register a new user.
+    Register a new user — the calm, enumeration-blind seam (P196,
+    audit 1's L-1).
+
+    A FRESH email creates the account (unverified — the P101/A14
+    soft-flag contract; the first verification email mints calmly).
+    A TAKEN email is the SILENT NO-OP: ``None`` is returned, nothing
+    is created, nothing is mutated, nothing is delivered (the P142
+    state-blind precedent — the passwordless begin does not notify
+    probed owners either) — the VIEW answers the SAME 201 calm body
+    for both outcomes, so the register oracle dies at the seam. A true
+    concurrent collision (two same-email registers racing past the
+    check) lands on the unique constraint and the loser answers the
+    SAME no-op — never a 500, never a second account.
+
+    The login ceremony (the password proof) is the only token-minting
+    step for a fresh registration — the register response carries no
+    tokens by design.
 
     Args:
         email: User email address
@@ -68,25 +87,30 @@ def register_user(email: str, password: str, full_name: str, phone: str = "") ->
         phone: Optional phone number
 
     Returns:
-        Created AppUser instance
-
-    Raises:
-        ValidationError: If email already exists or password invalid
+        Created AppUser instance for a fresh address; ``None`` for a
+        taken one (the caller answers the calm body either way)
     """
-    # Check if email exists
+    # P196: the taken-address branch — the silent no-op (never the
+    # pre-P196 ValidationError the view mapped to the field-scoped
+    # 400: that error WAS the enumeration oracle the audit flagged)
     if AppUser.objects.filter(email=email.lower()).exists():
-        raise ValidationError("Email already registered.")
+        return None
 
     # Create user
-    with transaction.atomic():
-        user = AppUser.objects.create_user(
-            email=email.lower(),
-            password=password,
-            full_name=full_name,
-        )
-        if phone:
-            user.phone = phone
-            user.save()
+    try:
+        with transaction.atomic():
+            user = AppUser.objects.create_user(
+                email=email.lower(),
+                password=password,
+                full_name=full_name,
+            )
+            if phone:
+                user.phone = phone
+                user.save()
+    except IntegrityError:
+        # the concurrent same-address race lost on the unique
+        # constraint — the calm no-op, exactly like the check above
+        return None
 
     # P101/A14: registration mints the FIRST email-verification token —
     # the soft-flag contract (the register response is unchanged; the
