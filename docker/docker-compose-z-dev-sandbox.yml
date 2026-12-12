@@ -62,6 +62,16 @@ x-dev-env: &dev-env
   # and the public body shrinks to status/connectivity/version (the
   # in-network probe below sends the token through the same value).
   HEALTH_DETAIL_TOKEN: "${Z_SANDBOX_HEALTH_DETAIL_TOKEN:-}"
+  # P201 (audits 2026-12-12_5 R5-I4 / _6 LSG-L-01): the D8 build-
+  # provenance knob — the mirror's runtime channel. Unlike the P110
+  # stack (where the Dockerfile ARG/ENV bake IS the claim), the mirror
+  # COPIES the code at build and serves the baked /app copy, so the
+  # runtime env is the honest source: set Z_SANDBOX_BUILD_SHA to the
+  # commit the images were built from and /api/v1/health/ self-reports
+  # it as ``build_sha``. UNSET (the default) the key is ABSENT — the
+  # additive contract; the mirror's own refresh runs export it from
+  # `git rev-parse HEAD` at the compose invocation.
+  LEDGERSG_BUILD_SHA: "${Z_SANDBOX_BUILD_SHA:-}"
 
 services:
   # PostgreSQL 17 — the sandbox's own major version AND base generation

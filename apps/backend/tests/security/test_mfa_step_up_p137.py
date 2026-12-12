@@ -161,7 +161,8 @@ class TestSchemaRung:
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
-        assert "v1.2.57 (2026-12-12)" in text, (
+# P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
+        assert "v1.2.58 (2026-12-13)" in text, (
             "the newest changelog row (v1.2.36) is missing"
         )
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
@@ -170,7 +171,8 @@ class TestSchemaRung:
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
-        assert "Version:    1.2.57" in text, "the header version is stale"
+# P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
+        assert "Version:    1.2.58" in text, "the header version is stale"
 
     def test_the_two_columns_ship_in_the_rung_section(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")

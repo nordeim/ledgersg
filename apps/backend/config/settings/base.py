@@ -65,6 +65,12 @@ BREACH_EMAIL_CORPUS_FILE = config("BREACH_EMAIL_CORPUS_FILE", default="")
 # healthcheck's own channel) — the public body shrinks to the
 # status/connectivity/version trio.
 HEALTH_DETAIL_TOKEN = config("HEALTH_DETAIL_TOKEN", default="")
+# P201 (audits 2026-12-12_5 R5-I4 / _6 LSG-L-01): the build-provenance
+# knob — the CI/image build injects the commit SHA it built from.
+# When set, the health body carries it as ``build_sha`` (the
+# deploy-provenance surface); unset (the local/dev default) the key
+# stays absent — the additive contract.
+LEDGERSG_BUILD_SHA = config("LEDGERSG_BUILD_SHA", default="")
 # P188 (audit 2's M-07): the corpus resource ceiling — a corpus file over
 # this many bytes reads as OFF (the availability doctrine: never a boot
 # gate, never a login blocker) with a loud logger.error; 0 = unbounded

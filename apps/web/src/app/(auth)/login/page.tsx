@@ -14,6 +14,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, KeyRound, Lock, Mail } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { safeRedirect } from "@/lib/safe-redirect";
 import { useAuth } from "@/providers/auth-provider";
 import { api, ApiError, endpoints } from "@/lib/api-client";
 import {
@@ -60,17 +61,12 @@ export default function LoginPage() {
       // Check for redirect parameter — P16/FE-M1: only same-app paths
       // are honoured. Pushing the param verbatim was an open redirect
       // (CWE-601): /login?redirect=https://phish.example sent the user
-      // off-site right after authentication. Absolute URLs, protocol-
-      // relative //host and anything not starting with / go to the
-      // dashboard.
+      // off-site right after authentication. P201: the shared
+      // `safeRedirect` (audits 2026-12-12_3 N-1 / _5 R5-L1) also closes
+      // the backslash blind spot — `/\evil.com` normalizes to a
+      // protocol-relative hop the old path-only check could not see.
       const params = new URLSearchParams(window.location.search);
-      const requested = params.get("redirect") || "/dashboard";
-      const redirect =
-        requested.startsWith("/") && !requested.startsWith("//")
-          ? requested
-          : "/dashboard";
-
-      router.push(redirect);
+      router.push(safeRedirect(params.get("redirect")));
     } catch (err) {
       // Handle API errors
       if (err instanceof ApiError) {
@@ -202,12 +198,7 @@ export default function LoginPage() {
       }>(endpoints.auth.webauthnAssertionFinish, assertion);
       await completeLogin(response);
       const params = new URLSearchParams(window.location.search);
-      const requested = params.get("redirect") || "/dashboard";
-      router.push(
-        requested.startsWith("/") && !requested.startsWith("//")
-          ? requested
-          : "/dashboard"
-      );
+      router.push(safeRedirect(params.get("redirect")));
     } catch (err) {
       if (err instanceof ApiError) {
         // the typed refusals: webauthn_challenge_expired (restart the
@@ -268,12 +259,7 @@ export default function LoginPage() {
       }>(endpoints.auth.webauthnAssertionFinish, assertion);
       await completeLogin(response);
       const params = new URLSearchParams(window.location.search);
-      const requested = params.get("redirect") || "/dashboard";
-      router.push(
-        requested.startsWith("/") && !requested.startsWith("//")
-          ? requested
-          : "/dashboard"
-      );
+      router.push(safeRedirect(params.get("redirect")));
     } catch (err) {
       if (err instanceof ApiError) {
         // the typed refusals: account_locked / password_reset_required

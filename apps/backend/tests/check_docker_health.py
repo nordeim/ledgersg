@@ -190,6 +190,31 @@ def _container_state(client: Any, name: str) -> CheckResult:
     return CheckResult(name, ok, f"status={status} health={health}")
 
 
+def _provenance_suffix(body_text: str) -> str:
+    """P201 (audits 2026-12-12_5 R5-I4 / _6 LSG-L-01): the health
+    body's build provenance, parsed fail-soft. A JSON body carrying
+    ``version`` (the D8 surface — the installed package, never a
+    hardcoded literal) and optionally ``build_sha`` (the image-baked
+    commit) answers a `` version=<v> [build_sha=<sha>]`` suffix; every
+    other shape (a proxy's HTML error page, a truncated body, a JSON
+    array) answers the EMPTY suffix — a non-JSON body is not a
+    provenance claim and the parser must never fabricate one."""
+    try:
+        payload = json.loads(body_text)
+    except (json.JSONDecodeError, TypeError):
+        return ""
+    if not isinstance(payload, dict):
+        return ""
+    parts: list[str] = []
+    version = payload.get("version")
+    if isinstance(version, str) and version:
+        parts.append(f"version={version}")
+    build_sha = payload.get("build_sha")
+    if isinstance(build_sha, str) and build_sha:
+        parts.append(f"build_sha={build_sha}")
+    return (" " + " ".join(parts)) if parts else ""
+
+
 def _api_health(url: str = API_URL) -> CheckResult:
     """The API's own /api/v1/health/ (DB ping included) over HTTP.
 
@@ -198,7 +223,13 @@ def _api_health(url: str = API_URL) -> CheckResult:
     healthcheck's own channel — the compose files set the knob so the
     detail blocks stay readable by the checker while the public body
     shrinks). The token rides the env var the compose api service
-    exports (DOCKER_HEALTH_TOKEN defaults to HEALTH_DETAIL_TOKEN)."""
+    exports (DOCKER_HEALTH_TOKEN defaults to HEALTH_DETAIL_TOKEN).
+
+    P201: the read bound rises 256 → 2048 bytes (the real body crosses
+    256 with the audit_emit + breach_corpus detail blocks, truncating
+    the JSON parse exactly where the provenance pair lives) and the
+    detail line appends the parsed ``version=``/``build_sha=`` suffix —
+    the operator's at-a-glance "what build is this stack" answer."""
     name = f"{API_CONTAINER} http {url}"
     if not url.lower().startswith(("http://", "https://")):
         # S310: only real web schemes are permitted — no file:/custom.
@@ -212,9 +243,11 @@ def _api_health(url: str = API_URL) -> CheckResult:
     )
     try:
         with urllib.request.urlopen(request, timeout=10) as resp:  # noqa: S310 — scheme-checked above
-            body = resp.read(256).decode(errors="replace")
+            body = resp.read(2048).decode(errors="replace")
             if resp.status == 200:
-                return CheckResult(name, True, f"200 {body[:60]!r}")
+                return CheckResult(
+                    name, True, f"200 {body[:60]!r}{_provenance_suffix(body)}"
+                )
             return CheckResult(name, False, f"HTTP {resp.status}")
     except urllib.error.HTTPError as exc:
         return CheckResult(name, False, f"HTTP {exc.code}")
@@ -632,11 +665,49 @@ def self_test() -> bool:
     if report.exit_code() != EXIT_UNHEALTHY:
         print("self-test FAIL: missing containers must map to exit 1")
         return False
+
+    # P201: the provenance parse — the health body's version/build_sha
+    # pair (the D8 surface) must land in the api row's detail; the
+    # fail-soft pair must never fabricate (an HTML body or a body
+    # without the knob answers no suffix, a JSON body without build_sha
+    # reports the version alone).
+    full = _provenance_suffix(
+        '{"status": "healthy", "database": "connected", '
+        '"version": "1.0.0", "build_sha": "deadbeefcafe"}'
+    )
+    if full != " version=1.0.0 build_sha=deadbeefcafe":
+        print(
+            "self-test FAIL: a JSON body carrying the provenance pair "
+            "must answer the version + build_sha suffix"
+        )
+        return False
+    if _provenance_suffix("<html>502 Bad Gateway</html>") != "":
+        print(
+            "self-test FAIL: an HTML body is not a provenance claim — "
+            "the parse must fail soft, never fabricate"
+        )
+        return False
+    no_sha = _provenance_suffix(
+        '{"status": "healthy", "database": "connected", "version": "1.0.0"}'
+    )
+    if no_sha != " version=1.0.0":
+        print(
+            "self-test FAIL: a body without the build_sha knob reports "
+            "the version alone (the additive contract)"
+        )
+        return False
+    if _provenance_suffix("[]") != "" or _provenance_suffix("") != "":
+        print(
+            "self-test FAIL: a JSON array or an empty body carries no "
+            "provenance — the non-dict shapes answer the empty suffix"
+        )
+        return False
     print(
         "self-test PASS — the five-service sweep, the both-databases "
         "probe (objects + policies), the app-role posture probe, the "
         "env-driven POSTGRES_TEST_DB pair (renamed test-db case), the "
-        "exit mapping, the daemonless skip and the JSON shape all behave"
+        "build-provenance parse (version/build_sha, fail-soft off-JSON), "
+        "the exit mapping, the daemonless skip and the JSON shape all behave"
     )
     return True
 

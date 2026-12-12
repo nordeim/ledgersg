@@ -97,25 +97,74 @@ F5_DECLARATION_BOX_KEYS = (
 )
 
 
+def _derive_igds_boxes(gst_return: GSTReturn, org_id: UUID) -> bool:
+    """P201 (audits 2026-12-12_4 N-1 / _5 R5-H1 / _7 R5-H1): the ONE
+    IGDS gate for the 18/20 pair — the same derivation at every seam
+    (compute-initial, the P193 residual-apportionment restore, and the
+    ``file_return`` statutory boundary).
+
+    The pre-P201 shape gated the pair ONLY at the compute seams;
+    ``file_return`` re-derived ``box18 = box8`` and ``box20 = 18 + 19``
+    UNCONDITIONALLY — a non-IGDS org's zeroed pair re-leaked at the
+    statutory boundary and the immutable FILED receipt (the
+    declaration's ``boxes``) baked the IGDS section into the general
+    filer's fifteen-box form (the audits' live shape: Box 18 = S$58.50
+    with ``igds_section=not_applicable``).
+
+    The arms: IGDS → the identity (18 = Box 8; 20 = 18 + 19 — a filed
+    box19 override flows into Box 20, the P99/A11 contract); non-IGDS →
+    the all-zero blank the DB CHECKs accept (chk_box18_net /
+    chk_box20_total hold: 0 = 0 + 0). Returns the org's
+    ``igds_approved`` flag so the caller can refuse the degenerate
+    residual (a non-IGDS row carrying a box19 the CHECKs would then
+    reject with an IntegrityError) with a typed ValidationError instead.
+    """
+    igds_approved = (
+        Organisation.objects.filter(id=org_id)
+        .values_list("igds_approved", flat=True)
+        .first()
+        or False
+    )
+    if igds_approved:
+        gst_return.box18_net_gst_copy = gst_return.box8_net_gst
+        gst_return.box20_total_tax = (
+            gst_return.box18_net_gst_copy + gst_return.box19_deferred_import_gst
+        )
+    else:
+        gst_return.box18_net_gst_copy = Decimal("0.0000")
+        gst_return.box20_total_tax = Decimal("0.0000")
+    return igds_approved
+
+
 def _refuse_overlapping_filed_p193(org_id: UUID, gst_return: GSTReturn) -> None:
     """P193 (report 1's H-1 / report 2's H-02): the double-declaration
     gate shared by generate_f5 and file_return — an F5 whose window
     overlaps an already-FILED/AMENDED sibling of the same org refuses
     the typed 409 ``overlapping_filed_period`` naming the filed record.
 
-    F5-vs-F5 only (the row itself excluded): F7s share the amended
-    return's window BY DESIGN (filing an F7 over its FILED F5 is the
-    amendment flow's own contract — the P153 file-trail doctrine),
-    F8s are their own type, and a DRAFT/COMPUTED sibling is the
-    create-side gate's jurisdiction (the create seam refuses it; a
-    pre-rung row reaching THIS seam is the backstop's job)."""
+    P201 (audits 2026-12-12_6 LSG-M-02 / _3 N-5): the sibling set
+    extends ACROSS TYPES — a FILED/AMENDED **F8** covers its segment
+    too (the final return declares the deregistration window's
+    supplies; the statutory record never mutates), so an F5 over it
+    double-declares exactly like an F5-vs-F5 overlap. The pre-P201
+    shape scoped the predicate to F5 siblings only (the "F8s are
+    their own type" doctrine missed the FILED-F8 side) — the P196
+    control filed an F5 over a FILED F8 cleanly. F7s stay exempt
+    (the amendment contract — the P153 file-trail doctrine), and a
+    LIVE (DRAFT/COMPUTED/REVIEWED) F8 is the re-derivation's
+    jurisdiction (the P196 doctrine), never this gate's."""
     if gst_return.return_type != "F5":
         return
+    from django.db.models import Q
+
     overlapping = (
         GSTReturn.objects.filter(
+            (
+                Q(return_type="F5")
+                & Q(status__in=("FILED", "AMENDED"))
+                | (Q(return_type="F8") & Q(status__in=("FILED", "AMENDED")))
+            ),
             org_id=org_id,
-            return_type="F5",
-            status__in=("FILED", "AMENDED"),
             period_start__lte=gst_return.period_end,
             period_end__gte=gst_return.period_start,
         )
@@ -126,7 +175,8 @@ def _refuse_overlapping_filed_p193(org_id: UUID, gst_return: GSTReturn) -> None:
     if overlapping is not None:
         raise DuplicateResource(
             f"This return's window ({gst_return.period_start} to "
-            f"{gst_return.period_end}) overlaps the FILED F5 covering "
+            f"{gst_return.period_end}) overlaps the FILED "
+            f"{overlapping.return_type} covering "
             f"{overlapping.period_start} to {overlapping.period_end} — "
             "the same supplies are already declared in a filed return; "
             "re-computing or filing here would double-declare them. One "
@@ -608,7 +658,29 @@ class GSTReturnService:
         # worker's overlap predicate sees the first's committed rows
         # (the trigger's FOR UPDATE below mirrors the same lock).
         org_frequency = (org.gst_filing_frequency or "").strip().upper()
-        if org_frequency in ("MONTHLY", "QUARTERLY") and filing_frequency != org_frequency:
+        # P201 (audits 2026-12-12_5 R5-L3 / _7 R5-L1): the binding
+        # never skipped silently — the pre-fix tuple check let a
+        # legacy/unknown org value (SEMI_ANNUAL, any drift) bypass
+        # the echo-check entirely, validating the caller's calendar
+        # against nothing. An org value outside the IRAS patterns
+        # answers the SAME typed conflict naming the org's own value
+        # (the operator's remedy is the settings PATCH — IRAS assigns
+        # monthly or quarterly only).
+        if org_frequency not in ("MONTHLY", "QUARTERLY"):
+            raise ValidationError(
+                "The organisation's own GST filing frequency is "
+                f"'{org.gst_filing_frequency}' — an unknown value outside "
+                "IRAS's accounting-period patterns (MONTHLY, QUARTERLY); "
+                "the requested calendar cannot be validated against it. "
+                "Fix the organisation's frequency (the settings PATCH "
+                "surface) first.",
+                code="filing_frequency_conflict",
+                details={
+                    "org_filing_frequency": org.gst_filing_frequency,
+                    "requested_frequency": filing_frequency,
+                },
+            )
+        if filing_frequency != org_frequency:
             raise ValidationError(
                 "The organisation's own GST filing frequency is "
                 f"'{org.gst_filing_frequency}' — IRAS assigns one "
@@ -626,6 +698,20 @@ class GSTReturnService:
 
         for _ in range(periods):
             if filing_frequency == "MONTHLY":
+                # P201 (audit _7 R5-L2): the monthly branch joins the
+                # P158 FORWARD-anchor contract — the pre-fix
+                # ``replace(day=1)`` anchored BACKWARD (a 15 March
+                # start generated a period beginning 1 March, BEFORE
+                # the request) while the quarterly branch anchored
+                # forward. Two branches, now one answer: the first
+                # anchor at-or-after the start (a day-1 start is the
+                # identity; a mid-month start anchors to the NEXT
+                # month's day 1).
+                if current_date.day != 1:
+                    if current_date.month == 12:
+                        current_date = date(current_date.year + 1, 1, 1)
+                    else:
+                        current_date = date(current_date.year, current_date.month + 1, 1)
                 # Monthly period
                 period_start = current_date.replace(day=1)
                 last_day = monthrange(current_date.year, current_date.month)[1]
@@ -695,8 +781,17 @@ class GSTReturnService:
                 current_date = date(due_year, due_month, 1)
 
             # Check if period already exists
+            # P201 (audits 2026-12-12_4 N-3 / _5 R5-L4): the pre-check
+            # is SAME-TYPE only — an F8/F7 holding the identical
+            # window used to silently ``continue`` the requested F5
+            # slot away (no refusal, no row; the audits' silent-skip
+            # shape). Only an existing F5 is the idempotent skip's
+            # jurisdiction; an F8's window never suppresses an F5.
             if GSTReturn.objects.filter(
-                org_id=org_id, period_start=period_start, period_end=period_end
+                org_id=org_id,
+                return_type="F5",
+                period_start=period_start,
+                period_end=period_end,
             ).exists():
                 continue
 
@@ -709,14 +804,25 @@ class GSTReturnService:
             # the double-declaration live). The closed-interval
             # predicate: start <= other.end AND end >= other.start
             # (adjacency — 30 Sep end + 1 Oct start — is NOT overlap).
-            # F5-vs-F5 only: F7s share the amended return's window BY
-            # DESIGN and F8s are their own type. The org-row FOR UPDATE
-            # above serialises racing creates; the v1.2.53 trigger is
-            # the direct-SQL backstop.
+            # F5-vs-F5 plus the P201 cross-type arm: a FILED/AMENDED
+            # **F8** covers its segment too, so a new F5 window inside
+            # it double-declares (F7s share the amended return's
+            # window BY DESIGN; a LIVE F8 re-derives instead — the
+            # P196 doctrine). The org-row FOR UPDATE above serialises
+            # racing creates; the v1.2.58 trigger is the direct-SQL
+            # backstop.
+            from django.db.models import Q
+
             overlapping = (
                 GSTReturn.objects.filter(
+                    (
+                        Q(return_type="F5")
+                        | (
+                            Q(return_type="F8")
+                            & Q(status__in=("FILED", "AMENDED"))
+                        )
+                    ),
                     org_id=org_id,
-                    return_type="F5",
                     period_start__lte=period_end,
                     period_end__gte=period_start,
                 )
@@ -727,17 +833,20 @@ class GSTReturnService:
                 # predicate refuses PARTIAL overlaps only, so the race
                 # loser (exists pre-check misses a concurrent commit)
                 # still lands in the IntegrityError catch, never here.
+                # (The exact-window-over-FILED-F8 shape lands in the
+                # IntegrityError catch via the trigger — never created.)
                 .exclude(period_start=period_start, period_end=period_end)
                 .order_by("period_start")
                 .first()
             )
             if overlapping is not None:
                 raise DuplicateResource(
-                    f"An F5 already covers {overlapping.period_start} to "
+                    f"A previously filed {overlapping.return_type} already covers "
+                    f"{overlapping.period_start} to "
                     f"{overlapping.period_end} — the requested window "
                     f"{period_start} to {period_end} overlaps it. One "
                     "accounting-period pattern per registrant: the same "
-                    "supplies can never be declared in two F5 returns.",
+                    "supplies can never be declared in two filed returns.",
                     code="overlapping_period",
                     details={
                         "conflicting_return_id": str(overlapping.id),
@@ -872,17 +981,11 @@ class GSTReturnService:
             # 18/19/20/21 at their zero defaults (the identities hold:
             # 0 = 0 + 0); the REVIEWED-gated box override remains the
             # honest escape hatch for an operator who insists.
-            igds_approved = Organisation.objects.filter(id=org_id).values_list(
-                "igds_approved", flat=True
-            ).first() or False
-            if igds_approved:
-                gst_return.box18_net_gst_copy = gst_return.box8_net_gst
-                gst_return.box20_total_tax = (
-                    gst_return.box18_net_gst_copy + gst_return.box19_deferred_import_gst
-                )
-            else:
-                gst_return.box18_net_gst_copy = Decimal("0.0000")
-                gst_return.box20_total_tax = Decimal("0.0000")
+            # P201: the ONE shared derivation (the same helper serves
+            # the compute-final restore and the file seam below — the
+            # audits' R5-H1 residual: the pair may never re-leak at a
+            # seam the compute gates do not cover).
+            _derive_igds_boxes(gst_return, org_id)
 
             # P109 (v1.2.17): the partial-exemption apportionment — the
             # standard method applied at the return level (IRAS e-Tax
@@ -1014,12 +1117,10 @@ class GSTReturnService:
                 # payload said igds_section=not_applicable). The SQL twin
                 # (gst.compute_f5_return) carries the same predicate in
                 # the v1.2.53 rider.
-                if igds_approved:
-                    gst_return.box18_net_gst_copy = gst_return.box8_net_gst
-                    gst_return.box20_total_tax = (
-                        gst_return.box18_net_gst_copy
-                        + gst_return.box19_deferred_import_gst
-                    )
+                # P201: the shared helper replaces the local-flag shape
+                # (the zero arm is idempotent — a non-IGDS row the
+                # initial seam already zeroed re-zeroes harmlessly).
+                _derive_igds_boxes(gst_return, org_id)
             gst_return.de_minimis_satisfied = GSTCalculationService.compute_de_minimis(
                 exempt=exempt,
                 taxable=taxable,
@@ -1267,6 +1368,21 @@ class GSTReturnService:
             mfa_service.require_step_up(filed_by_id, scope="filing", sid=actor_sid)
 
             if gst_return.status not in FILEABLE_STATUSES:
+                # P201 (audit _7 R5-L4): the copy branches on status —
+                # a FILED/AMENDED record's honest remedy is the F7
+                # amendment flow, never "compute the return first"
+                # (the pre-fix copy was nonsense for an already-filed
+                # statutory record).
+                if gst_return.status in ("FILED", "AMENDED"):
+                    raise ValidationError(
+                        f"Cannot file return with status '{gst_return.status}' — "
+                        "the statutory record is already filed and never "
+                        "re-files. Corrections go through the amendment "
+                        "flow: request an F7 for this period (POST /api/v1/"
+                        "{org_id}/gst/returns/{id}/request_f7/) and file "
+                        "the correction as its own record.",
+                        code="return_already_filed",
+                    )
                 raise ValidationError(
                     f"Cannot file return with status '{gst_return.status}' — "
                     "compute the return first (POST /api/v1/{org_id}/gst/"
@@ -1492,10 +1608,28 @@ class GSTReturnService:
             gst_return.box8_net_gst = (
                 gst_return.box6_output_tax - gst_return.box7_input_tax_claimable
             )
-            gst_return.box18_net_gst_copy = gst_return.box8_net_gst
-            gst_return.box20_total_tax = (
-                gst_return.box18_net_gst_copy + gst_return.box19_deferred_import_gst
-            )
+            # P201 (R5-H1): the statutory boundary joins the compute
+            # gates — the shared derivation replaces the pre-fix
+            # UNCONDITIONAL 18 = Box 8 + 20 = 18 + 19 that re-leaked the
+            # IGDS pair into a non-IGDS org's immutable FILED receipt.
+            igds_approved = _derive_igds_boxes(gst_return, org_id)
+            if not igds_approved and (
+                gst_return.box19_deferred_import_gst or Decimal("0")
+            ) != Decimal("0"):
+                # The P99/A11 operator capture survives the gate: a
+                # REVIEWED box19 override on a non-IGDS org is the
+                # documented escape hatch (the MES-deferred import GST
+                # capture the p99 module pins — "deferred import GST
+                # under MES"), and the identity arm (18 = Box 8,
+                # 20 = 18 + 19) is the only DB-legal shape the CHECKs
+                # accept for a filed box19 — the zero arm requires
+                # 19 = 0. The override flows; the leak (the NO-override
+                # case above) stays closed.
+                gst_return.box18_net_gst_copy = gst_return.box8_net_gst
+                gst_return.box20_total_tax = (
+                    gst_return.box18_net_gst_copy
+                    + gst_return.box19_deferred_import_gst
+                )
 
             # Update status (H-14: 'FILED' is in the DB CHECK set; the old
             # code also wrote a phantom filing_reference column)
@@ -1570,7 +1704,10 @@ class GSTReturnService:
                 "boxes": declaration_boxes,
                 "computed_snapshot": declaration_snapshot,
                 "snapshot_sha256": hashlib.sha256(
-                    json.dumps(declaration_snapshot, sort_keys=True).encode("utf-8")
+                    json.dumps(
+                        {"boxes": declaration_boxes, "computed_snapshot": declaration_snapshot},
+                        sort_keys=True,
+                    ).encode("utf-8")
                 ).hexdigest(),
                 "overrides": structured_overrides,
                 "filing_reference": filing_reference or "",

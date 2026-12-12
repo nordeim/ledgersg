@@ -35,6 +35,23 @@ x-backend-env: &backend-env
   # X-Health-Token (the in-network probes send it via this same value).
   HEALTH_DETAIL_TOKEN: "${LEDGERSG_DOCKER_HEALTH_DETAIL_TOKEN:-}"
 
+# P201 (audits 2026-12-12_5 R5-I4 / _6 LSG-L-01): the shared BUILD config
+# (the P94 deduplication convention, extended to the build block —
+# api/celery/beat build line-identical copies otherwise). The
+# build-provenance knob: the operator's LEDGERSG_DOCKER_BUILD_SHA (the
+# orchestrator's `up` defaults it to the checkout's HEAD SHA) bakes the
+# commit INSIDE the image via the Dockerfile's ARG — the runtime
+# /api/v1/health/ body then self-reports it as ``build_sha`` (the D8
+# knob). Deliberately NOT re-declared in the runtime anchor: the image's
+# ENV bake is the provenance claim ("what the image IS", not "what the
+# operator told the container"), and an empty runtime re-declaration
+# would clobber the bake.
+x-backend-build: &backend-build
+  context: .
+  dockerfile: Dockerfile
+  args:
+    LEDGERSG_BUILD_SHA: "${LEDGERSG_DOCKER_BUILD_SHA:-}"
+
 services:
   # PostgreSQL 17 Database — the P179 alignment: the contained stack
   # joins the repo's PG 17 family (the dev sandbox's rootless trixie
@@ -143,9 +160,7 @@ services:
 
   # Django API Server
   api:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: *backend-build
     container_name: ledgersg_api
     restart: unless-stopped
     environment:
@@ -208,9 +223,7 @@ services:
 
   # Celery Worker
   celery:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: *backend-build
     container_name: ledgersg_celery
     restart: unless-stopped
     environment:
@@ -247,9 +260,7 @@ services:
   # (the P95 shape waited only on db; a slow redis start raced beat's
   # first dispatch cycle).
   beat:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: *backend-build
     container_name: ledgersg_beat
     restart: unless-stopped
     environment:

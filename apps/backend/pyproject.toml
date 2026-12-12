@@ -48,7 +48,7 @@ dependencies = [
     "webauthn==3.0.1",
     "redis==6.4.0",
     # Rate limiting (SEC-002) — settings import django_ratelimit (A-6)
-    "django-ratelimit>=4.1,<5",
+    "django-ratelimit==4.1.0",    # P201 (audit _3 N-4): pinned == — the range floated across the mirror's baked set
 
     # PDF Generation
     "weasyprint==70.0",
@@ -61,7 +61,7 @@ dependencies = [
     "whitenoise==6.11.0",
     "gunicorn==25.1.0",
     "sentry-sdk[django]==2.53.0",
-    "requests>=2.32,<3",                      # Storecove AP adapter HTTP client
+    "requests==2.34.2",                      # Storecove AP adapter HTTP client (P201/audit _3 N-4: pinned == at the mirror-validated version)
 ]
 
 [project.optional-dependencies]

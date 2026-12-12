@@ -212,11 +212,17 @@ class TestPeppolPaginationP26:
 
     @pytest.mark.django_db
     def test_next_is_an_absolute_url_carrying_the_callers_filter(self, auth_client, peppol_fx):
+        """P201 RE-AIM (audit _5 R5-I1): the page links are RELATIVE —
+        the pre-fix absolute URL baked the serving Host into every
+        API client's cursor. The caller's filter rides the page link
+        verbatim, re-pinned on the relative shape."""
         response = auth_client.get(_url(peppol_fx) + "?status=DELIVERED&limit=1")
         assert response.status_code == status.HTTP_200_OK, response.data
-        parsed = urlparse(response.data["next"])
-        assert parsed.scheme and parsed.netloc  # absolute
-        query = parse_qs(parsed.query)
+        nxt = response.data["next"]
+        assert nxt is not None
+        assert nxt.startswith("/api/"), "the page link is RELATIVE (P201)"
+        assert "://" not in nxt, "no authority leaks into the envelope"
+        query = parse_qs(nxt.split("?", 1)[1])
         assert query["limit"] == ["1"]
         assert query["offset"] == ["1"]
         assert query["status"] == ["DELIVERED"]  # the filter survives paging

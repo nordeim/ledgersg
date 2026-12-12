@@ -14,7 +14,7 @@ enforced for contacts too).
 
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Any, ClassVar
 
 from rest_framework import serializers
 
@@ -156,11 +156,31 @@ class ContactCreateSerializer(serializers.Serializer[dict[str, Any]]):
     is_customer = serializers.BooleanField(default=True)
     is_supplier = serializers.BooleanField(default=False)
     payment_terms_days = serializers.IntegerField(default=30)
+    # P201 (audit _7 R5-M2): the model's own classification column,
+    # finally EXPOSED — the pre-fix serializer never declared it, so a
+    # client POSTing ``{"contact_type": "SUPPLIER"}`` (the web app's
+    # own vocabulary — use-contacts.ts sends CUSTOMER/SUPPLIER/BOTH)
+    # got the CUSTOMER default silently (DRF dropped the unknown key;
+    # use-contacts.ts line 67's own comment: "The old contact_type key
+    # was silently ignored"). The word derives the flags honestly;
+    # absent keeps the documented default. Case-insensitive on entry
+    # (the DB CHECK pins the UPPERCASE values; the entry normalizes).
+    contact_type = serializers.CharField(max_length=10, required=False)
+
+    _CONTACT_TYPE_FLAGS: ClassVar[dict[str, tuple[bool, bool]]] = {
+        "CUSTOMER": (True, False),
+        "SUPPLIER": (False, True),
+        "BOTH": (True, True),
+    }
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         """P102/M-03 (the H-04b doctrine): a masked read echoed back
         through the write path must never persist the mask characters
-        into the stored identifier."""
+        into the stored identifier.
+
+        P201 (R5-M2): the ``contact_type`` word maps to the flags —
+        never passes through (the service takes the flags, not the
+        vocabulary)."""
         for field in ("email", "phone"):
             if contains_mask_characters(attrs.get(field)):
                 raise serializers.ValidationError(
@@ -171,6 +191,29 @@ class ContactCreateSerializer(serializers.Serializer[dict[str, Any]]):
                         )
                     }
                 )
+        # P201 (R5-M2): the classification word maps to the flags and
+        # NORMALIZES to the DB CHECK's UPPERCASE vocabulary — an
+        # explicit contact_type OVERRIDES the flag defaults (the
+        # caller's word is the intent); absent keeps them (the
+        # documented default stands, and an explicit is_customer/
+        # is_supplier pair rides through untouched). The word NEVER
+        # passes through: the service derives the model column from
+        # the flags (the single-writer doctrine — passing both would
+        # double-specify the column).
+        contact_type = attrs.pop("contact_type", None)
+        if contact_type is not None:
+            normalized = str(contact_type).strip().upper()
+            flags = self._CONTACT_TYPE_FLAGS.get(normalized)
+            if flags is None:
+                raise serializers.ValidationError(
+                    {
+                        "contact_type": (
+                            f"'{contact_type}' is not a valid contact type — "
+                            "choose CUSTOMER, SUPPLIER, or BOTH."
+                        )
+                    }
+                )
+            attrs["is_customer"], attrs["is_supplier"] = flags
         return attrs
 
 

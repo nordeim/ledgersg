@@ -486,5 +486,19 @@ origin refused (the P199 residual, now closed live), allowed
 origin exact, health trio, `rpId`, browser demo login green. The
 full 3451/1279/86 matrix was proven natively at P200
 (session_406); the mirror's last FULL matrix remains P199 above.
-Expect the manifest number at run time
+P201 (the audit-residual wave, 2026-12-13): schema rung
+**v1.2.58 TRIGGER-BODY-ONLY** (the cross-type overlap trigger
+`CREATE OR REPLACE` — the census HOLDS at 42/141 both DBs) — an
+existing v1.2.57 volume applies the §13 idempotent rung block in
+place, NO wipe; a fresh volume boots at v1.2.58 directly. The
+api+web images MUST rebuild from HEAD (the wave's service-code
+changes — the IGDS seam, the overlap predicates, the Low-cluster —
+all serve from the baked `/app` copy), and the refresh run should
+export `Z_SANDBOX_BUILD_SHA=$(git rev-parse HEAD)` so the mirrored
+health body self-reports the build commit (the P201 provenance
+knob; the `/api/v1/health/` `version` also derives from the
+installed package now — `1.0.0` until pyproject's version moves).
+The full 3504/1287/86 (155 files) matrix was proven natively at
+P201; the mirror's next FULL run re-validates it live. Expect the
+manifest number at run time
 per §0.1.

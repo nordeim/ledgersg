@@ -182,9 +182,16 @@ def page_envelope(
 
 
 def _page_url(request: Request, limit: int, offset: int) -> str:
-    """The absolute page URL: the caller's filters survive (paging within
-    a filtered set must not widen it), with limit/offset rewritten."""
+    """The RELATIVE page URL (P201 — audits 2026-12-12_5 R5-I1 /
+    _6's localhost-leak family): the caller's filters survive (paging
+    within a filtered set must not widen it), with limit/offset
+    rewritten — and NO authority baked in. The pre-fix
+    ``build_absolute_uri`` embedded the serving ``Host`` verbatim
+    (the audit's live ``http://localhost/api/v1/...`` on the tunnel,
+    where the proxy's Host rewrite exposed the wrong authority to
+    every API client); a relative link resolves against whatever
+    origin the client already uses — correct on every topology."""
     query = request.query_params.copy()
     query["limit"] = str(limit)
     query["offset"] = str(offset)
-    return request.build_absolute_uri(f"{request.path}?{query.urlencode()}")
+    return f"{request.path}?{query.urlencode()}"

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.57                                                      ║
+-- ║   Version:    1.2.58                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -7851,10 +7851,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON gst.retained_asset TO ledgersg_app;
 -- DESIGN — the request_f7 flow's own contract; F8s are their own
 -- type), closed intervals (start <= other.end AND end >= other.start
 -- — boundary adjacency, a 30 Sep end + 1 Oct start, is NOT overlap).
--- Chosen over the EXCLUDE/btree_gist constraint the audit also named:
--- the house schema carries NO extension dependencies (the §13 ladder
--- runs as the ledgersg role on hosts where CREATE EXTENSION may not
--- be grantable), and the §11f enforce_gst_period_lock trigger is the
+-- Chosen over the EXCLUDE/btree_gist constraint the audit also named
+-- (P201 doc-truth rider: the §1 block DOES load btree_gist — the
+-- historical "NO extension dependencies" claim was wrong; the honest
+-- ground is the rung ladder's: a trigger body is CREATE OR REPLACE
+-- on a live table, an EXCLUDE constraint is a full-table rebuild),
+-- and the §11f enforce_gst_period_lock trigger is the
 -- standing precedent for DB-level statutory backstops.
 -- Idempotence: DROP TRIGGER IF EXISTS + CREATE OR REPLACE — safe to
 -- re-run on any post-§13 host.
@@ -7863,8 +7865,13 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON gst.retained_asset TO ledgersg_app;
 CREATE OR REPLACE FUNCTION gst.enforce_gst_period_overlap()
 RETURNS trigger AS $$
 BEGIN
-    -- the F5-vs-F5 scope: F7s share the amended F5's window by design,
-    -- F8s are their own type — the predicate never bites across types.
+    -- the P201 cross-type scope: F5 candidates refuse against F5
+    -- siblings (any status — the create-side contract) AND against
+    -- FILED/AMENDED F8 siblings (the final return's segment is the
+    -- statutory record — an F5 over it double-declares; audits
+    -- 2026-12-12_6 LSG-M-02 / _3 N-5). F7s share the amended F5's
+    -- window by design; a LIVE F8 re-derives instead (the P196
+    -- doctrine) — the predicate never bites those shapes.
     IF NEW.return_type <> 'F5' THEN
         RETURN NEW;
     END IF;
@@ -7878,13 +7885,19 @@ BEGIN
         SELECT 1
           FROM gst."return" r
          WHERE r.org_id = NEW.org_id
-           AND r.return_type = 'F5'
            AND r.id <> NEW.id
+           AND (
+                (r.return_type = 'F5')
+                OR (
+                     r.return_type = 'F8'
+                     AND r.status IN ('FILED', 'AMENDED')
+                )
+           )
            AND r.period_start <= NEW.period_end
            AND r.period_end >= NEW.period_start
     ) THEN
         RAISE EXCEPTION
-            'GST-P193: the F5 period %..% overlaps an existing F5 window of this organisation — one accounting-period pattern per registrant (IRAS assigns the pattern; the same supplies can never be declared in two F5 returns). Create via the service with a non-overlapping start_date.',
+            'GST-P201: the F5 period %..% overlaps an already-filed return window of this organisation — one accounting-period pattern per registrant (IRAS assigns the pattern; the same supplies can never be declared in two filed returns, an F8 segment included). Create via the service with a non-overlapping start_date.',
             NEW.period_start, NEW.period_end
             USING ERRCODE = 'check_violation';
     END IF;
@@ -8095,9 +8108,94 @@ COMMENT ON COLUMN core.webauthn_credential.lock_count
 
 
 
+-- ─────────────────────────────────────────────────────────────────────────────
+-- P201. The F5↔FILED-F8 cross-type overlap rung (v1.2.58, TRIGGER-
+-- BODY-ONLY — audits 2026-12-12_6 LSG-M-02 / _3 N-5 / _4 N-3's family:
+-- the project's own P196 control filed an F5 over a FILED F8
+-- cleanly — the Feb–Apr segment was already declared in the statutory
+-- F8 and the F5 double-declared the same supplies). The sibling
+-- predicate of ``gst.enforce_gst_period_overlap`` extends ACROSS
+-- TYPES: an F5 candidate (INSERT or window UPDATE) now refuses
+-- against F5 siblings of any status AND against FILED/AMENDED **F8**
+-- siblings (the final return's segment is the statutory record; it
+-- never mutates). F7s stay exempt (the P153 amendment contract) and a
+-- LIVE (DRAFT/COMPUTED/REVIEWED) F8 still re-derives (the P196
+-- doctrine) — the service-side pair
+-- (``_refuse_overlapping_filed_p193`` + the create-side predicate)
+-- carries the same cross-type arm, so the trigger stays the
+-- direct-SQL/race backstop it has been since v1.2.53.
+-- The doc-truth rider: the v1.2.53 comment's "NO extension
+-- dependencies" claim is corrected above (the §1 block loads
+-- btree_gist; the trigger was chosen for rung ergonomics — CREATE OR
+-- REPLACE on a live table vs an EXCLUDE rebuild — not extension
+-- availability).
+-- TRIGGER-BODY-ONLY: the census HOLDS at 42/141 (a function body
+-- moves neither the object nor the policy count).
+-- Idempotence: CREATE OR REPLACE — safe to re-run on any post-§13
+-- host (never a full-file reload on a live DB).
+-- The gates: tests/gst/test_f5_f8_overlap_guard_p201.py.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+CREATE OR REPLACE FUNCTION gst.enforce_gst_period_overlap()
+RETURNS trigger AS $$
+BEGIN
+    -- the P201 cross-type scope: F5 candidates refuse against F5
+    -- siblings (any status — the create-side contract) AND against
+    -- FILED/AMENDED F8 siblings (the final return's segment is the
+    -- statutory record — an F5 over it double-declares). F7s share
+    -- the amended F5's window by design; a LIVE F8 re-derives instead
+    -- (the P196 doctrine) — the predicate never bites those shapes.
+    IF NEW.return_type <> 'F5' THEN
+        RETURN NEW;
+    END IF;
+
+    -- serialise on the org row (the same lock the service takes): a
+    -- racing INSERT blocks here until the sibling's transaction
+    -- commits, then the EXISTS below sees it and refuses.
+    PERFORM 1 FROM core.organisation WHERE id = NEW.org_id FOR UPDATE;
+
+    IF EXISTS (
+        SELECT 1
+          FROM gst."return" r
+         WHERE r.org_id = NEW.org_id
+           AND r.id <> NEW.id
+           AND (
+                (r.return_type = 'F5')
+                OR (
+                     r.return_type = 'F8'
+                     AND r.status IN ('FILED', 'AMENDED')
+                )
+           )
+           AND r.period_start <= NEW.period_end
+           AND r.period_end >= NEW.period_start
+    ) THEN
+        RAISE EXCEPTION
+            'GST-P201: the F5 period %..% overlaps an already-filed return window of this organisation — one accounting-period pattern per registrant (IRAS assigns the pattern; the same supplies can never be declared in two filed returns, an F8 segment included). Create via the service with a non-overlapping start_date.',
+            NEW.period_start, NEW.period_end
+            USING ERRCODE = 'check_violation';
+    END IF;
+
+    RETURN NEW;
+END $$ LANGUAGE plpgsql;
+
+
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.58 (2026-12-13) — the P201 F5↔FILED-F8 cross-type overlap rung
+-- (TRIGGER-BODY-ONLY, audits 2026-12-12_6 LSG-M-02 / _3 N-5): the
+-- ``gst.enforce_gst_period_overlap`` sibling predicate extends
+-- across types — an F5 candidate refuses against F5 siblings of any
+-- status AND against FILED/AMENDED F8 siblings (the final return's
+-- segment is the statutory record; the P196 control's own shape — an
+-- F5 filing over a FILED F8 — is now refused at create, compute,
+-- file, and direct SQL). F7s stay exempt (the P153 amendment
+-- contract); a LIVE F8 still re-derives (the P196 doctrine). The
+-- v1.2.53 comment's extension claim corrected in passing (the §1
+-- block loads btree_gist). The census HOLDS at 42/141. The gates:
+-- tests/gst/test_f5_f8_overlap_guard_p201.py.
 
 -- v1.2.57 (2026-12-12) — the P198 passkey-arm probe-ladder rung
 -- (ADD-COLUMN-ONLY, the M-2 twin — P194's own forward row):

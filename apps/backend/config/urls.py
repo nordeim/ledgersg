@@ -38,6 +38,38 @@ else:
     debug_urlpatterns = []
 
 
+def _api_version() -> str:
+    """P201 (audits 2026-12-12_5 R5-I4 / _6 LSG-L-01): the build's
+    version derived from the INSTALLED PACKAGE (pyproject's single
+    source of truth) — the pre-fix shape hardcoded "1.0.0" at two
+    sites, a literal that attests nothing about the shipped build and
+    drifts silently with every release. The degradation path: any
+    resolution failure answers the honest ``0.0.0+unknown`` marker,
+    never a fabricated number."""
+    try:
+        from importlib.metadata import PackageNotFoundError, version
+
+        try:
+            return version("ledgersg-api")
+        except PackageNotFoundError:
+            return "0.0.0+unknown"
+    except ImportError:  # the importlib surface itself degraded (never a fabricated number)
+        return "0.0.0+unknown"
+
+
+def _build_provenance(healthy_body: dict[str, object]) -> None:
+    """P201: the ``LEDGERSG_BUILD_SHA`` knob — the CI/image build
+    injects the commit SHA it built from; when present it surfaces as
+    ``build_sha`` on the health body (the deploy-provenance surface
+    LSG-L-01 named). Absent (the local/dev default) the key is
+    absent too — the additive contract, every standing pin intact."""
+    from django.conf import settings as dj_settings
+
+    build_sha = getattr(dj_settings, "LEDGERSG_BUILD_SHA", "")
+    if build_sha:
+        healthy_body["build_sha"] = build_sha
+
+
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def health_check(request: Request) -> HttpResponse:
@@ -109,8 +141,9 @@ def health_check(request: Request) -> HttpResponse:
         healthy_body: dict[str, object] = {
             "status": "healthy",
             "database": "connected",
-            "version": "1.0.0",
+            "version": _api_version(),
         }
+        _build_provenance(healthy_body)
         if audit_emit_block is not None:
             healthy_body["audit_emit"] = audit_emit_block
         if breach_corpus_block is not None:
@@ -146,7 +179,7 @@ def api_root(request: Request) -> HttpResponse:
     return JsonResponse(
         {
             "name": "LedgerSG API",
-            "version": "1.0.0",
+            "version": _api_version(),
             "endpoints": {
                 "health": "/api/v1/health/",
                 "auth": "/api/v1/auth/",

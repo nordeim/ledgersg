@@ -291,7 +291,8 @@ class TestTheSchemaShipsTheBandsP131:
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
-        assert header and header.group(1) == "1.2.57", (
+# P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
+        assert header and header.group(1) == "1.2.58", (
             "the header must carry the changelog's latest version (v1.2.30 — "
             "the P133 audit-coverage transient security-artifact rung)"
         )

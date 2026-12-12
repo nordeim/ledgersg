@@ -283,6 +283,30 @@ class DocumentService:
         except Contact.DoesNotExist as exc:
             raise ResourceNotFound(f"Contact {contact_id} not found") from exc
 
+        # P201 (audit _7 R5-M2): the ROLE GATE — the pre-fix seam
+        # fetched the contact with no role check, so a PURCHASE_*
+        # document accepted a customer-only contact (and a sales
+        # document a supplier-only one) with the wrong books silently
+        # accruing. The typed refusals name the honest remedy (set the
+        # flag on the contact, or pick the right one).
+        is_purchase = document_type.startswith("PURCHASE")
+        if is_purchase and not contact.is_supplier:
+            raise ValidationError(
+                f"Contact {contact_id} ('{contact.name}') is not marked "
+                "as a supplier — a purchase document posts against the "
+                "supplier books. Set is_supplier on the contact (or "
+                "pick a supplier contact).",
+                code="contact_not_supplier",
+            )
+        if not is_purchase and not contact.is_customer:
+            raise ValidationError(
+                f"Contact {contact_id} ('{contact.name}') is not marked "
+                "as a customer — a sales document posts against the "
+                "customer books. Set is_customer on the contact (or "
+                "pick a customer contact).",
+                code="contact_not_customer",
+            )
+
         # P14/H-5: only a GST-registered organisation may charge GST, and
         # only within its registration window. The line-level rate is
         # resolved from the dated tax-code row (date-aware since P2); a

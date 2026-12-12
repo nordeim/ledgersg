@@ -72,6 +72,19 @@ class GSTCalculationService:
             }
 
         # Calculate GST
+        # P201 (audits 2026-12-12_3 N-2 / _5 R5-L2 / _7 R3-N2): a
+        # NEGATIVE rate is a data fault (a minus-sign slip, a
+        # mis-seeded code row), never a zero-rated line — the pre-fix
+        # ``else`` arm made it indistinguishable from rate=0 on every
+        # line, document, journal posting and F5 box downstream. The
+        # typed refusal surfaces at the calculation seam.
+        if rate is not None and rate < 0:
+            raise ValidationError(
+                f"The GST rate {rate} is negative — a tax rate below zero "
+                "is a data fault, not a zero-rated line. Fix the rate "
+                "(the tax-code row or the line entry) and retry.",
+                code="gst_rate_negative",
+            )
         if rate and rate > 0:
             # P13/B-2: the quantum must be the rounding-place unit —
             # Decimal("0.01") for rounding=2 (IRAS cent-level rounding).

@@ -22,12 +22,26 @@
 # content; the Python deps are exact-pinned, the base image now is too).
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
+# P201 (audits 2026-12-12_5 R5-I4 / _6 LSG-L-01): the build-provenance
+# bake. `docker compose build --build-arg LEDGERSG_BUILD_SHA=$(git
+# rev-parse HEAD)` puts the commit INSIDE the image; the runtime
+# /api/v1/health/ body then self-reports it as ``build_sha`` (the D8
+# knob). Absent (the default) the env stays empty and the health body
+# carries no build_sha key — the additive contract. The runtime env
+# (the compose anchor's LEDGERSG_DOCKER_BUILD_SHA) can override the
+# bake, e.g. when a prebuilt image is promoted between environments.
+ARG LEDGERSG_BUILD_SHA=""
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     DEBIAN_FRONTEND=noninteractive \
     LOG_DIR=/var/log/ledgersg
+
+# P201: the ARG's value persists into this ENV layer — the image carries
+# its build commit; the runtime /api/v1/health/ body self-reports it as
+# ``build_sha`` (the D8 knob). Empty when built without --build-arg.
+ENV LEDGERSG_BUILD_SHA=${LEDGERSG_BUILD_SHA}
 
 # weasyprint's native stack (pango/harfbuzz) + libpq + healthcheck tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -74,6 +88,10 @@ USER ledgersg
 # The container speaks HTTP on 8000 (compose maps 8000:8000; the old file
 # exposed the HF-Space port 7860 that nothing in this stack listens on).
 EXPOSE 8000
+
+# P201: the build-provenance surfacing note — the healthcheck answers
+# with the version derived from the INSTALLED package (pyproject's
+# single source of truth) plus ``build_sha`` when the build baked it.
 
 # The real health endpoint (config/urls.py health_check — DB ping included).
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \

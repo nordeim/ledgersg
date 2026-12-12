@@ -39,6 +39,12 @@ DEV_DB="${POSTGRES_DB:-ledgersg_dev}"
 # that lands anything else is a BROKEN boot.
 # P197 in-step: the email-outbox rung (core.email_outbox + its four
 # §17b policies) moves the pair 41/137 -> 42/141
+# P201 in-step: the F5↔FILED-F8 cross-type overlap rung (v1.2.58) is
+# TRIGGER-BODY-ONLY — gst.enforce_gst_period_overlap's sibling
+# predicate extends across types (an F5 candidate refuses against F5
+# siblings of any status AND against FILED/AMENDED F8 siblings); the
+# pair HOLDS at 42/141 (a function body moves neither the object nor
+# the policy count).
 EXPECTED_DOMAIN_OBJECTS=42
 EXPECTED_POLICIES=141
 

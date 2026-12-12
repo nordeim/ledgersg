@@ -128,9 +128,15 @@ class TestTheForwardAnchorP158:
         assert created[0].period_start == date(2026, 5, 1)
         assert created[0].period_end == date(2026, 7, 31)
 
-    def test_monthly_is_offset_free(self, test_organisation):
+    def test_monthly_is_offset_free(self, test_organisation: Organisation) -> None:
         """MONTHLY keeps calendar months regardless of the offset (the
-        P111 doctrine — IRAS assigns monthly filers calendar months)."""
+        P111 doctrine — IRAS assigns monthly filers calendar months).
+        P201 RE-AIM (audit _7 R5-L2): the monthly branch joins the
+        P158 FORWARD-anchor contract — a 10 February start anchors to
+        the NEXT month's day 1 (the pre-fix ``replace(day=1)`` walked
+        the window BACKWARD to 1 February, before the request, while
+        the quarterly branch anchored forward; two branches, two
+        answers — now one)."""
         test_organisation.gst_prescribed_offset_months = 2
         test_organisation.gst_filing_frequency = "monthly"
         test_organisation.save(update_fields=[
@@ -139,7 +145,7 @@ class TestTheForwardAnchorP158:
         created = self._periods(
             test_organisation, frequency="MONTHLY", start=date(2026, 2, 10), periods=2
         )
-        assert [str(r.period_start) for r in created] == ["2026-02-01", "2026-03-01"]
+        assert [str(r.period_start) for r in created] == ["2026-03-01", "2026-04-01"]
 
     def test_due_dates_follow_the_forward_anchor(self, test_organisation):
         """The due date rides the anchored period, not the request date:

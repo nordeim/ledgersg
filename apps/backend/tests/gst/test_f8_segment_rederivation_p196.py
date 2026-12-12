@@ -251,13 +251,34 @@ class TestTheControls:
     def test_the_filed_f8_is_never_touched(
         self, test_organisation, test_user, jan_filed
     ) -> None:
-        """The FILED control: the statutory record never mutates — an
-        F5 filed over a FILED F8's segment leaves the F8's dates and
-        status byte-identical (the F5-vs-FILED-F8 overlap is the P193
-        gate's own standing 'F8s are their own type' posture — the
-        double-declaration there is a P193-class forward row, NOT this
-        leg's invention; this row pins the re-derivation's boundary)."""
+        """The FILED control: the statutory record never mutates —
+        P201 (audits 2026-12-12_6 LSG-M-02 / _3 N-5) CLOSED the
+        F5-over-FILED-F8 forward row this control used to pin as a
+        standing posture: the F5 candidate now meets the typed
+        ``overlapping_filed_period`` refusal at the file seam (the
+        pre-existing-F5 shape — created before the F8's filing, its
+        window past the dereg bound), and the FILED F8's dates and
+        status stay byte-identical because NOTHING may double-declare
+        over it (a stronger boundary than the old never-mutates
+        pin: the mutation path is refused outright)."""
         f8 = _f8(test_organisation, jan_filed, status="COMPUTED")
+        # the pre-existing stale F5: created WHILE the F8 is still live
+        # (a live F8 never blocks — the re-derivation doctrine), its
+        # window past the dereg bound
+        stale = GSTReturn.objects.create(
+            org=test_organisation,
+            return_type="F5",
+            period_start=date(2026, 4, 1),
+            period_end=date(2026, 5, 15),
+            filing_due_date=date(2026, 6, 28),
+            status="COMPUTED",
+            computed_at=dj_tz.now(),
+            legacy_fallback_rows=0,
+            box8_net_gst=Decimal("0"),
+            box18_net_gst_copy=Decimal("0"),
+            box20_total_tax=Decimal("0"),
+        )
+        # the F8 files over the same supplies — the stale F5 predates it
         f8.status = "FILED"
         f8.filed_at = dj_tz.now()
         f8.filed_by_id = test_user.id
@@ -265,9 +286,16 @@ class TestTheControls:
         before_start = f8.period_start
         before_notes = f8.notes
 
-        _file_computed_f5(
-            test_organisation, test_user, date(2026, 4, 1), date(2026, 4, 10)
-        )
+        from common.exceptions import DuplicateResource
+
+        with pytest.raises(DuplicateResource) as raised:
+            GSTReturnService.file_return(
+                org_id=test_organisation.id,
+                return_id=stale.id,
+                filed_by_id=test_user.id,
+                filing_reference="IRAS-P196-F8",
+            )
+        assert raised.value.code == "overlapping_filed_period"
 
         f8.refresh_from_db()
         assert f8.period_start == before_start, "a FILED F8 never moves"

@@ -155,6 +155,15 @@ ensure_docker_env() {
 
 compose_cmd() {
     ensure_docker_env
+    # P201 (audits 2026-12-12_5 R5-I4 / _6 LSG-L-01): the build-provenance
+    # knob, refreshed on EVERY compose invocation — the checkout's HEAD
+    # SHA unless the operator overrides it. Deliberately NOT minted
+    # into .docker.env (a persisted SHA would go stale after a git pull
+    # and a STALE provenance claim is worse than none); the compose
+    # build anchor forwards it into the Dockerfile's ARG, the image
+    # bakes it, and /api/v1/health/ self-reports it as build_sha.
+    # Fail-soft outside a git tree (the empty default — no build_sha).
+    export LEDGERSG_DOCKER_BUILD_SHA="${LEDGERSG_DOCKER_BUILD_SHA:-$(git -C "${SCRIPT_DIR}/../.." rev-parse HEAD 2>/dev/null || echo "")}"
     docker compose -f "$COMPOSE_FILE" --env-file "$DOCKER_ENV_FILE" "$@"
 }
 
@@ -367,6 +376,24 @@ stack_version() {
     log_info "domain objects: ${expected_objects} expected (check_docker_health.py's own pin)"
     log_info "policies:      ${expected_policies} expected (the same pin's pair)"
     log_info "api health:    $API_URL"
+    # P201: the checkout's SHA + the live image's provenance pair — the
+    # build-provenance drift detector. The compose invocation exports
+    # the checkout SHA (the compose_cmd block above); the LIVE api
+    # container's health body self-reports the SHA its image was built
+    # from — a mismatch names the stale-image class (an `up` without a
+    # rebuild after a git pull serves the OLD tree behind the NEW
+    # checkout). Fail-soft on every leg: n/a outside a git tree, n/a
+    # when the stack is down, unset when the image predates the knob.
+    local checkout_sha
+    checkout_sha=$(git -C "${SCRIPT_DIR}/../.." rev-parse HEAD 2>/dev/null || echo "n/a (not a git tree)")
+    log_info "checkout:      ${checkout_sha} (git HEAD — the tree this script runs from)"
+    if docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^${API_CONTAINER}$"; then
+        local live_provenance
+        live_provenance=$(docker exec "${API_CONTAINER}" python -c "import json,urllib.request; b=json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=5)); sha=b.get('build_sha') or 'unset (the image predates the P201 knob)'; print(f\"api image:     version={b.get('version','?')} build_sha={sha} (the health body's own claim)\")" 2>/dev/null || echo "api image:     n/a (the health probe did not answer)")
+        log_info "${live_provenance}"
+    else
+        log_info "api image:     stack down (start it: $SCRIPT_NAME up)"
+    fi
     if docker info >/dev/null 2>&1; then
         log_info "compose state:"
         (cd "$SCRIPT_DIR" && docker compose ps) || true

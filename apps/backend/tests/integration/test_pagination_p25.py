@@ -22,10 +22,11 @@ I3: the empty-string params (`?limit=&offset=`) and the full absolute
 
 from datetime import date
 from decimal import Decimal
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs
 
 import pytest
 from rest_framework import status
+from rest_framework.test import APIClient
 
 from apps.invoicing.services import ContactService, DocumentService
 from apps.journal.services import JournalService
@@ -261,19 +262,39 @@ class TestEnvelopeShapePinsP25:
 
     @pytest.mark.django_db
     def test_next_is_a_full_absolute_url_carrying_the_callers_filters(
-        self, auth_client, pagination_fx
-    ):
+        self, auth_client: APIClient, pagination_fx: dict[str, object]
+    ) -> None:
+        """P201 RE-AIM (audits 2026-12-12_5 R5-I1): the page links are
+        RELATIVE now — the pre-fix absolute URL baked the serving
+        ``Host`` into every API client's cursor (the audit's live
+        ``http://localhost/...`` leak on the tunnel). The P25
+        contract's surviving half — the caller's filters ride the
+        page link verbatim — is re-pinned on the relative shape."""
         account_id = str(pagination_fx["accounts"]["1200"].id)
         response = auth_client.get(_ledger_url(pagination_fx) + f"?account_id={account_id}&limit=2")
         assert response.status_code == status.HTTP_200_OK, response.data
         nxt = response.data["next"]
         assert nxt is not None
-        parsed = urlparse(nxt)
-        assert parsed.scheme in ("http", "https"), "next must be absolute"
-        query = parse_qs(parsed.query)
+        assert nxt.startswith("/api/"), "the page link is RELATIVE (P201)"
+        assert "://" not in nxt, "no authority leaks into the envelope"
+        query = parse_qs(nxt.split("?", 1)[1])
         assert query["limit"] == ["2"]
         assert query["offset"] == ["2"]
         assert query["account_id"] == [account_id], "the caller's filter must survive"
+
+    @pytest.mark.django_db
+    def test_previous_is_relative_too(
+        self, auth_client: APIClient, pagination_fx: dict[str, object]
+    ) -> None:
+        """P201: the ``previous`` cursor joins the relative contract —
+        no authority in the envelope, the offset riding the link."""
+        response = auth_client.get(_ledger_url(pagination_fx) + "?limit=2&offset=2")
+        assert response.status_code == status.HTTP_200_OK, response.data
+        prev = response.data["previous"]
+        assert prev is not None
+        assert prev.startswith("/api/"), "the previous link is RELATIVE (P201)"
+        assert "://" not in prev
+        assert "offset=0" in prev
 
 
 # ---------------------------------------------------------------------------

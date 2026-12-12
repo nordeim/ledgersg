@@ -95,7 +95,7 @@ against named containers needs no vars.
 
 The `db` service (postgres:17-trixie — the same generation the
 Debian 13 sandbox runs) loads the initdb chain on its **empty-volume
-first boot**: `01-schema.sql` (the full v1.2.57 schema into `ledgersg_dev`) →
+first boot**: `01-schema.sql` (the full v1.2.58 schema into `ledgersg_dev`) →
 `02-test-db.sh` (the same schema into `test_ledgersg_dev` — the
 both-databases doctrine) → `03-app-role.sh` (the `ledgersg_app` role's
 password) → `04-demo-substrate.sh` (the both-DBs object-count
@@ -112,8 +112,13 @@ index and two tables (`gst.reminder_delivery`,
 `gst.retained_asset`), and the P193–P198 rungs add a trigger,
 ladder columns and the email-outbox table, so the 2026-12-12
 refreshes wiped the v1.2.47 and then the v1.2.52 volumes outright;
-fresh volumes simply boot at v1.2.57, census **42 objects / 141
-policies** on both databases.)
+fresh volumes simply boot at v1.2.58, census **42 objects / 141
+policies** on both databases.) An existing v1.2.57 volume needs
+NO wipe for P201: the v1.2.58 rung is TRIGGER-BODY-ONLY (`CREATE OR
+REPLACE FUNCTION gst.enforce_gst_period_overlap` — the census
+HOLDS at 42/141), so the §13 idempotent rung block from
+docs/DEPLOYMENT.md applies on both databases in place; a volume more
+than one rung behind must still be wiped.
 
 **Build time expectation:** the web build context is large (host
 `node_modules` rides along unless dockerignored — ~790 MB observed)
@@ -155,7 +160,7 @@ docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
 
 ## Running the suites inside the mirror
 
-### Backend (expect 3451 passed — the manifest's own count, see below)
+### Backend (expect 3504 passed — the manifest's own count, see below)
 
 The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
 in this stack — the container exports `DB_NAME=ledgersg_dev`,
@@ -407,8 +412,8 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3451 passed** · web **1279
-passed (154 files)** · e2e **86 passed** — the counts track
+Expected suite totals: backend **3504 passed** · web **1287
+passed (155 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
 pins this row and the runner's expect-lines to the manifest — the
@@ -418,7 +423,13 @@ FULL LIVE mirror run is the provenance row above (2026-12-12, P199,
 3449/1278/86 at schema v1.2.57 — the P193–P198 rungs applied by
 volume wipe; the P200 refresh rebuilt the images on the held
 volumes and re-verified the changed rows + the external surface —
-see the provenance row); a fresh Docker host re-validates live. Run suites
+see the provenance row); the P201 counts (3504/1287/86) were proven
+NATIVELY in the authoring sandbox (the P201 matrix — the same suites
+from the same tree at the same schema rung); a fresh Docker host
+re-validates live: apply the v1.2.58 rung (or wipe the volume),
+rebuild the api+web images from HEAD, and export
+`Z_SANDBOX_BUILD_SHA=$(git rev-parse HEAD)` so the mirrored health
+body self-reports the build commit (the P201 provenance knob). Run suites
 **sequentially**, never overlapping a substrate-probing suite (the
 sandbox skill §0.9 race doctrine applies unchanged).
 

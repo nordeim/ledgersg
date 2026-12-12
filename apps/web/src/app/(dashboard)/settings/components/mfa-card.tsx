@@ -132,7 +132,7 @@ export function MfaCard() {
       setCode("");
       setStatus({ enabled: true, pending: false });
     } catch (err) {
-      // the typed invalid_totp_code / the device lockout notice
+      // the typed invalid_totp (P201: the unified word) / the device lockout notice
       setError(refusalMessage(err, "The confirm request failed."));
     } finally {
       setBusy(false);

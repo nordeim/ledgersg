@@ -90,7 +90,8 @@ class TestSchemaP111:
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
-        assert header and header.group(1) == "1.2.57", (
+# P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
+        assert header and header.group(1) == "1.2.58", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.19 (2026-12-07)" in SCHEMA_SQL, "the P111 changelog row"
@@ -243,7 +244,11 @@ class TestPrescribedPeriodsP111:
     def test_monthly_ignores_the_offset(self, test_organisation: Organisation) -> None:
         """MONTHLY filers keep calendar months (IRAS assigns monthly
         filers calendar months — the offset rides the quarterly shape
-        only; the honest scope)."""
+        only; the honest scope).
+        P201 RE-AIM (audit _7 R5-L2): the 15 January start anchors
+        FORWARD under the P158 contract now — the first period is
+        February (the pre-fix backward ``replace(day=1)`` walked the
+        window to 1 January, before the request)."""
         test_organisation.gst_prescribed_offset_months = 3
         test_organisation.gst_filing_frequency = "monthly"
         test_organisation.save(update_fields=[
@@ -251,9 +256,9 @@ class TestPrescribedPeriodsP111:
         ])
         created = self._periods(test_organisation, frequency="MONTHLY", periods=3)
         assert [str(r.period_start) for r in created] == [
-            "2026-01-01",
             "2026-02-01",
             "2026-03-01",
+            "2026-04-01",
         ]
 
     def test_the_offset_reads_the_org_row(self, test_organisation: Organisation) -> None:

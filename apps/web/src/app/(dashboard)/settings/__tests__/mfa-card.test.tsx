@@ -147,7 +147,7 @@ describe("the MFA card (P136/H-02)", () => {
     __mocks.confirm.mockRejectedValue(
       Object.assign(new Error("Invalid two-factor code."), {
         status: 400,
-        code: "invalid_totp_code",
+        code: "invalid_totp", // P201: the unified TOTP refusal word
       })
     );
     render(<MfaCard />);

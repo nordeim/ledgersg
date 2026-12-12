@@ -263,8 +263,9 @@ class TestSchemaFreshBootOrderingP110:
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
-        assert "Version:    1.2.57" in text, "the header must carry v1.2.35"
-        assert "v1.2.57 (2026-12-12)" in text, (
+# P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
+        assert "Version:    1.2.58" in text, "the header must carry v1.2.35"
+        assert "v1.2.58 (2026-12-13)" in text, (
             "the changelog must carry the P142 row"
         )
         assert "v1.2.34 (2026-12-09)" in text, (

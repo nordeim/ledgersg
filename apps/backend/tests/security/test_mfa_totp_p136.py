@@ -32,7 +32,9 @@ The contract this file pins (RED first, then GREEN):
 - **The activation**: POST /auth/mfa/confirm/ with a valid code marks
   the device confirmed, mints the 8 single-use recovery codes (raw
   shown ONCE), lands the MFA_ENABLED audit row; a wrong code is the
-  typed invalid_totp_code refusal.
+  typed invalid_totp refusal (P201: the unified word — the confirm
+  arm answered ``invalid_totp_code`` pre-P201; the same failure as
+  the login arm now answers the same code).
 - **The login gate**: the MFA-enabled user without a code gets the
   typed ``mfa_required`` 401 (the password verdict NEVER leaks — no
   oracle); with the correct code the login passes; a wrong code is
@@ -206,7 +208,8 @@ class TestSchemaRung:
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
-        assert "Version:    1.2.57" in text, "the header version is stale"
+# P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
+        assert "Version:    1.2.58" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -373,7 +376,7 @@ class TestEnrollment:
         mfa_service.begin_enrollment(test_user, "testpassword123")
         with pytest.raises(ValidationError) as err:
             mfa_service.confirm_enrollment(test_user, "000000", "testpassword123")
-        assert err.value.code == "invalid_totp_code"
+        assert err.value.code == "invalid_totp"  # P201: the unified word
 
     def test_confirm_refuses_without_a_pending_enrollment(self, test_user):
         from apps.core.services import mfa_service
@@ -854,7 +857,7 @@ class TestTheViews:
         response = auth_client.post(MFA_CONFIRM,
         {"code": "000000", "password": _OLD_PW}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert response.data["error"]["code"] == "invalid_totp_code"
+        assert response.data["error"]["code"] == "invalid_totp"  # P201: the unified word
 
     def test_the_deactivate_view_requires_the_password(
         self, auth_client: APIClient, test_user: AppUser

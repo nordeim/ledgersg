@@ -106,15 +106,23 @@ class TestTheDeclarationP151:
         assert d["computed_snapshot"]["box1_std_rated_supplies"] == "10000.0000"
 
     def test_the_snapshot_hash_is_verifiable(self):
-        """The cryptographic proof: the SHA-256 over the canonical
-        computed-snapshot JSON (sorted keys) — anyone can recompute it
-        from the declaration's own snapshot and compare."""
+        """The cryptographic proof — P201 RE-AIM: the SHA-256 covers
+        the canonical JSON of BOTH shapes (``boxes`` — the as-filed
+        figures — AND ``computed_snapshot`` — the subledger's word);
+        anyone can recompute it from the declaration's own two shapes
+        and compare. The pre-P201 hash covered the snapshot only,
+        leaving the as-filed boxes outside the receipt (the blind
+        spot that hid the IGDS file-seam leak)."""
         user, org, gst_return = _book()
         filed = GSTReturnService.file_return(
             org_id=org.id, return_id=gst_return.id, filed_by_id=user.id
         )
         d = filed.filing_declaration
-        canonical = json.dumps(d["computed_snapshot"], sort_keys=True)
+        assert d is not None, "the declaration exists"
+        canonical = json.dumps(
+            {"boxes": d["boxes"], "computed_snapshot": d["computed_snapshot"]},
+            sort_keys=True,
+        )
         expected = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         assert d["snapshot_sha256"] == expected
 
@@ -225,7 +233,8 @@ class TestTheRungSourceGatesP151:
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
-        assert "Version:    1.2.57" in sql, "the header bump"
+# P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
+        assert "Version:    1.2.58" in sql, "the header bump"
         assert "-- Version:    1.2.40" not in sql.split("VERSION CHANGELOG")[0]
 
     def test_the_model_carries_the_field(self):

@@ -471,11 +471,15 @@ def confirm_enrollment(
 
     _gate_locked(device)
     matched = _matched_counter(unseal(device.secret), code)
+    # P201 (audit _7 R5-L5): the unified TOTP refusal word — the
+    # pre-fix confirm answered ``invalid_totp_code`` while the login
+    # and step-up arms answered ``invalid_totp``; the same failure,
+    # two codes. The API guide documents the unified word.
     if matched is None:
         _record_wrong_code(device)
-        raise ValidationError("Invalid two-factor code.", code="invalid_totp_code")
+        raise ValidationError("Invalid two-factor code.", code="invalid_totp")
     if device.last_used_counter is not None and matched <= device.last_used_counter:
-        raise ValidationError("Invalid two-factor code.", code="invalid_totp_code")
+        raise ValidationError("Invalid two-factor code.", code="invalid_totp")
     # P184 (audit 2's M-01): the arming's mutation tail — the confirm
     # stamp, the recovery-code mint, the session revoke, and the
     # MFA_ENABLED audit row — lands inside ONE atomic block: the
