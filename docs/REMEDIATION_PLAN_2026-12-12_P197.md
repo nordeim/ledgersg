@@ -91,4 +91,4 @@ The owner's standing directive re-read in full (the six named docs' heads + `ses
 - [x] 8. The full post-change matrix: pytest 3431/3431 (+42, the arithmetic exact; the first pass 3429+2 — the stale p104/p98 docker pins re-aimed) · vitest 1245/1245 (151 files) · rls_smoke 17/17 LIVE (the chain split register → verify-email → login) · the doc-truth gates + the docker static family post-bump · e2e:full 86/86 POST-change (the mobile-nav verdict — no TailwindCSS v4 bug)
 - [x] 9. The corpus bump + the docs batch (CHANGELOG 3.99.30, the guide 3.99.5 → 3.99.6 + the P197 addendum, DEPLOYMENT §7/§13/§16, AGENTS 3.99.30 / CLAUDE 2.145.0 heads, the poster + the SKILL §8 + the SKILL rls_smoke line 15 → 17, the worklog)
 - [x] 10. The screenshots (session 400, slots 2276+) + the `.env.example` re-verification (zero drift — no new knobs)
-- [ ] 11. Local commit (main only) → the SSH-wrapper push → the key destroyed after
+- [x] 11. Local commit (main only) → the SSH-wrapper push → the key destroyed after (commit 3a957d1c pushed to git@github.com:nordeim/ledgersg.git refs/heads/main, remote verified == local HEAD; the operator key + the wrapper's temp copy both shredded)
