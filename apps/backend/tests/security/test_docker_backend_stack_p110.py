@@ -218,12 +218,12 @@ class TestSchemaFreshBootOrderingP110:
                 "SELECT count(*) FROM information_schema.tables WHERE "
                 "table_schema IN ('core','coa','gst','journal','invoicing','banking','audit')",
             )
-            assert objs.stdout.strip() == "41", (
-                "expected 41 domain objects (the P189 retained-asset "
+            assert objs.stdout.strip() == "42", (
+                "expected 42 domain objects (the P197 email-outbox "
                 f"rung), got {objs.stdout.strip()!r}"
             )
             pols = run_psql("-d", scratch, "-tAc", "SELECT count(*) FROM pg_policies")
-            assert pols.stdout.strip() == "137", (
+            assert pols.stdout.strip() == "141", (
                 "expected 137 policies (the P189 retained-asset rung), "
                 f"got {pols.stdout.strip()!r}"
             )
@@ -261,8 +261,9 @@ class TestSchemaFreshBootOrderingP110:
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
-        assert "Version:    1.2.55" in text, "the header must carry v1.2.35"
-        assert "v1.2.55 (2026-12-12)" in text, (
+# P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
+        assert "Version:    1.2.56" in text, "the header must carry v1.2.35"
+        assert "v1.2.56 (2026-12-12)" in text, (
             "the changelog must carry the P142 row"
         )
         assert "v1.2.34 (2026-12-09)" in text, (

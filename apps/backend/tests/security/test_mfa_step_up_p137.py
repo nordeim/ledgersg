@@ -159,14 +159,16 @@ class TestSchemaRung:
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
-        assert "v1.2.55 (2026-12-12)" in text, (
+# P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
+        assert "v1.2.56 (2026-12-12)" in text, (
             "the newest changelog row (v1.2.36) is missing"
         )
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
-        assert "Version:    1.2.55" in text, "the header version is stale"
+# P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
+        assert "Version:    1.2.56" in text, "the header version is stale"
 
     def test_the_two_columns_ship_in_the_rung_section(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -209,9 +211,11 @@ class TestSchemaRung:
         # (37/123/32 -> 39/129/34 — two tables + six policies)
 # P186 in-step: 39/129/34 -> 40/133/35 (the P186 outbox
 # rung — gst.reminder_delivery + its 4 policies + trigger).
-        assert objects == 41, f"domain objects moved: {objects}"
-        assert policies == 137, f"policies moved: {policies}"
-        assert triggers == 36, f"covered tables moved: {triggers}"
+# P197 in-step: 41/137/36 -> 42/141/37 (the generic email-outbox rung —
+# core.email_outbox + its 4 §17b policies + its trg_audit trigger).
+        assert objects == 42, f"domain objects moved: {objects}"
+        assert policies == 141, f"policies moved: {policies}"
+        assert triggers == 37, f"covered tables moved: {triggers}"
 
     def test_the_live_databases_carry_the_columns(self) -> None:
         assert _schema_live_columns("core.totp_device", ["last_step_up_at"])

@@ -384,7 +384,8 @@ class TestTheDeliveryEvidence:
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
-        assert "Version:    1.2.55" in s, "the schema header moves to v1.2.55"
+# P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
+        assert "Version:    1.2.56" in s, "the schema header moves to v1.2.56"
 
 
 # ---------------------------------------------------------------------------
@@ -412,8 +413,10 @@ class TestTheSchemaRung:
             policies = cursor.fetchone()[0]
         # P189 in-step: the census moved again (the retained-asset
         # rung: 40/133/35 -> 41/137/35)
-        assert objects == 41, f"41 domain objects — got {objects}"
-        assert policies == 137, f"137 policies — got {policies}"
+        # P197 in-step: the census moved again (the email-outbox rung:
+        # 41/137/35 -> 42/141/36)
+        assert objects == 42, f"42 domain objects — got {objects}"
+        assert policies == 141, f"141 policies — got {policies}"
 
     def test_the_unique_triple_refuses_a_live_duplicate(self) -> None:
         """The dedup's own DDL: a second (return, milestone, recipient)

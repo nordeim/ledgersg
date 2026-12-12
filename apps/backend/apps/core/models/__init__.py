@@ -15,6 +15,7 @@ from .contact import Contact
 from .currency import Currency
 from .document_sequence import DocumentSequence
 from .email_invitation import EmailInvitation
+from .email_outbox import EmailOutbox
 from .exchange_rate import ExchangeRate
 from .fiscal_period import FiscalPeriod
 from .fiscal_year import FiscalYear
@@ -43,6 +44,7 @@ __all__ = [
     "Role",
     "UserOrganisation",
     "EmailInvitation",
+    "EmailOutbox",
     "PasswordResetToken",
     "EmailVerificationToken",
     "ConsentRecord",

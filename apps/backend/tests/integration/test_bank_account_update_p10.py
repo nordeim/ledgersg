@@ -26,11 +26,16 @@ pytestmark = pytest.mark.django_db
 
 
 def _org_with_banker():
+    # P197 in-step (the verified-email gates): the org-creation gate
+    # refuses the unverified creator — VERIFIED (the P150 grandfather).
+    from django.utils import timezone as dj_tz
+
     user = AppUser.objects.create(
         id=uuid.uuid4(),
         email=f"banker_{uuid.uuid4().hex[:8]}@example.com",
         full_name="Banker",
         is_active=True,
+        email_verified_at=dj_tz.now(),
     )
     org = Organisation.objects.create(
         name="Banker Org",

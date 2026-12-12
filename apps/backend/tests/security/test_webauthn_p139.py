@@ -152,14 +152,16 @@ class TestSchemaRung:
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
-        assert "v1.2.55 (2026-12-12)" in text, (
+# P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
+        assert "v1.2.56 (2026-12-12)" in text, (
             "the newest changelog row must be v1.2.35 (the P142 in-step)"
         )
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
-        assert "Version:    1.2.55" in text, "the header version is stale"
+# P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
+        assert "Version:    1.2.56" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -219,14 +221,16 @@ class TestSchemaRung:
         views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", sql))
 # P186 in-step: 39/129/34 -> 40/133/35 (the P186 outbox
 # rung — gst.reminder_delivery + its 4 policies + trigger).
-        assert tables + views == 41, f"39 domain objects — got {tables + views}"
+# P197 in-step: 41/137 -> 42/141 (the generic email-outbox rung —
+# core.email_outbox + its 4 §17b policies).
+        assert tables + views == 42, f"the P197 email-outbox rung census — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
                 "IN ('core','coa','gst','journal','invoicing','banking','audit')"
             )
             policies = cursor.fetchone()[0]
-        assert policies == 137, f"129 policies — got {policies}"
+        assert policies == 141, f"the P197 email-outbox rung policies — got {policies}"
 
     def test_the_live_census_is_34_covered_tables(self) -> None:
         """The covered-table census 32 → 34 (both webauthn tables carry
@@ -247,7 +251,8 @@ class TestSchemaRung:
                 """
             )
             covered = cursor.fetchone()[0]
-        assert covered == 36, f"the webauthn rung census — got {covered}"
+        # P197 in-step: the email-outbox rung's trg_audit_email_outbox (36 -> 37)
+        assert covered == 37, f"the webauthn rung census — got {covered}"
 
     def test_the_live_db_carries_both_tables(self) -> None:
         with connection.cursor() as cursor:

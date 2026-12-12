@@ -193,9 +193,11 @@ test.describe("Email-token invitations (P89)", () => {
     await expect(page.getByLabel(/^email$/i)).toHaveValue(inviteeEmail, { timeout: 15000 });
     await expect(page.getByText(/accept the invitation/i)).toBeVisible();
 
-    // register — the claim fires after the account is created; P154
-    // (audit 2's M-03) gates it on the verified email: the verify-then-
-    // claim panel renders (the invitation is NOT consumed by the refusal)
+    // register — P197 (the verified-email gates): the register mints NO
+    // session and the login ceremony is verified-gated, so the page
+    // answers the VERIFY panel (the invitation stays outstanding — the
+    // copy names the re-open-the-link accept step; the P154 gate fires
+    // from the ACCEPT panel now, never at register time)
     await page.getByLabel(/full name/i).fill("P89 E2E Claimer");
     await page.locator("input[id='password']").fill(inviteePassword);
     await page.getByLabel(/confirm password/i).fill(inviteePassword);
@@ -206,19 +208,28 @@ test.describe("Email-token invitations (P89)", () => {
     await expect(
       panel.getByText(/we sent a verification link to/i)
     ).toBeVisible();
+    await expect(
+      panel.getByText(/your invitation stays open — after signing in, re-open the invitation link/i)
+    ).toBeVisible();
 
     // the verification journey: the registration minted the single-use
     // link (the console-backend log is the delivery channel) — confirm it
-    // through the API (the emailed link's one-click act), then accept
+    // through the API (the emailed link's one-click act), then SIGN IN
     const verifyToken = verifyTokenFromLog();
     const confirm = await page.request.post(
       `${apiUrl}/api/v1/auth/verify-email/confirm/`,
       { data: { token: verifyToken } }
     );
     test.expect(confirm.ok()).toBeTruthy();
+    await uiLogin(page, inviteeEmail, inviteePassword);
 
-    // the post-verification retry claims the still-outstanding invitation
-    await panel
+    // the post-verify journey's last step: the AUTHENTICATED member
+    // re-opens the invitation link — the ACCEPT panel claims the
+    // still-outstanding invitation
+    await page.goto(link);
+    const acceptPanel = page.getByTestId("accept-invitation-panel");
+    await expect(acceptPanel).toBeVisible({ timeout: 20000 });
+    await acceptPanel
       .getByRole("button", { name: /i've verified — accept the invitation/i })
       .click();
 
@@ -287,8 +298,10 @@ test.describe("Email-token invitations (P89)", () => {
     );
     test.expect(withdraw.status()).toBe(204);
 
-    // the recipient (already holding the emailed link) registers and the
-    // claim fails with the typed error — surfaced inline
+    // the recipient (already holding the emailed link) registers — P197:
+    // the register mints NO session, so the page answers the VERIFY
+    // panel; the claim (and its typed error) fires from the ACCEPT panel
+    // after the verify + sign-in + re-open-the-link steps
     const token = tokenFromLog(email);
     await page.goto(`/register?email=${encodeURIComponent(email)}&token=${token}`);
     await expect(page.getByLabel(/^email$/i)).toHaveValue(email, { timeout: 15000 });
@@ -296,6 +309,24 @@ test.describe("Email-token invitations (P89)", () => {
     await page.locator("input[id='password']").fill("E2eRevoked!2026x");
     await page.getByLabel(/confirm password/i).fill("E2eRevoked!2026x");
     await page.getByRole("button", { name: /create account/i }).click();
+    const verifyPanel = page.getByTestId("verify-then-claim-panel");
+    await expect(verifyPanel).toBeVisible({ timeout: 20000 });
+
+    // verify → sign in → re-open the link → the ACCEPT panel's claim
+    // answers the typed withdrawn error
+    const verifyToken = verifyTokenFromLog();
+    const confirm = await page.request.post(
+      `${apiUrl}/api/v1/auth/verify-email/confirm/`,
+      { data: { token: verifyToken } }
+    );
+    test.expect(confirm.ok).toBeTruthy();
+    await uiLogin(page, email, "E2eRevoked!2026x");
+    await page.goto(`/register?email=${encodeURIComponent(email)}&token=${token}`);
+    const acceptPanel = page.getByTestId("accept-invitation-panel");
+    await expect(acceptPanel).toBeVisible({ timeout: 20000 });
+    await acceptPanel
+      .getByRole("button", { name: /i've verified — accept the invitation/i })
+      .click();
 
     await expect(
       page.getByRole("alert").filter({ hasText: /withdrawn/i }).first()

@@ -813,9 +813,24 @@ def finish_assertion(
         # surfaces). Previously screen_login's ONLY caller was
         # login_user — the passkey two-factor path's session mint
         # skipped the calm screen entirely.
+        # P197: the verified-email gate — the SAME state-blind refusal
+        # + calm re-mint the password login answers (the assertion
+        # proof identified the caller; the M-04 begin's state-blind
+        # set already covered the challenge mint). The session mints
+        # NEVER for an unverified account on ANY factor path — the
+        # register→login chain oracle stays closed on the passkey arm
+        # too. (The step-up arm is NOT gated: its callers hold an
+        # authenticated session whose refresh the P197 re-check
+        # already refuses for unverified users — the pre-wave residual
+        # is bounded by the 15-minute access TTL.)
         from apps.core.services import breach_screening_service
-        from apps.core.services.auth_service import generate_tokens
+        from apps.core.services.auth_service import (
+            _refuse_unverified_calmly,
+            generate_tokens,
+        )
 
+        if user.email_verified_at is None:
+            _refuse_unverified_calmly(user)
         breach_screening_service.screen_login(user)
         _emit_audit(user, "LOGIN")
         return {"user": user, "tokens": generate_tokens(user)}

@@ -289,7 +289,8 @@ class TestTheSchemaShipsTheBandsP131:
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
-        assert header and header.group(1) == "1.2.55", (
+# P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
+        assert header and header.group(1) == "1.2.56", (
             "the header must carry the changelog's latest version (v1.2.30 — "
             "the P133 audit-coverage transient security-artifact rung)"
         )
@@ -346,11 +347,13 @@ class TestTheSchemaShipsTheBandsP131:
         views = len(re.findall(rf"CREATE (?:OR REPLACE )?VIEW ({schema_alt})\.", sql))
 # P186/P189 in-step: 39/129/34 -> 40/133/35 -> 41/137/35 (the P189 retained-asset rung)
 # rung — gst.reminder_delivery + its 4 policies + trigger).
-        assert tables + views == 41, f"the census is 40 tables + 1 view — got {tables + views}"
+        # P197 in-step: 41 -> 42 / 137 -> 141 (the email-outbox rung).
+        assert tables + views == 42, f"the census is 40 tables + 1 view — got {tables + views}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_policies WHERE schemaname "
                 "IN ('core','coa','gst','journal','invoicing','banking','audit')"
             )
             policies = cursor.fetchone()[0]
-        assert policies == 137, f"137 policies — got {policies}"
+        # P197 in-step: 41 -> 42 / 137 -> 141 (the email-outbox rung).
+        assert policies == 141, f"137 policies — got {policies}"

@@ -81,17 +81,16 @@ interface AuthContextType {
     user: User;
     tokens: { access: string; access_expires: string };
   }) => Promise<UserOrganisation[]>;
-  /** P10/H-2 + P196: register a brand-new account. The calm,
+  /** P10/H-2 + P197: register a brand-new account. The calm,
    * enumeration-blind register (audit 1's L-1) answers a uniform 201
-   * with NO tokens — the provider completes the ceremony through the
-   * LOGIN seam with the credentials the registrant just chose (the
-   * same session establishment as login); a fresh registration has
-   * no organisation — the caller routes to the org-creation page. */
-  register: (
-    email: string,
-    password: string,
-    fullName: string
-  ) => Promise<UserOrganisation[]>;
+   * and mints NOTHING — and the P197 verified-email login gate RETIRES
+   * the register→auto-login chain (the chain was itself the residual
+   * enumeration oracle the P196 addendum documented: a fresh address
+   * logged in, a taken one 401'd; the P197 gate answers the SAME 401
+   * for both). The honest post-register journey: the emailed
+   * verification link, then the sign-in — the register page owns the
+   * verify-then-sign-in copy. */
+  register: (email: string, password: string, fullName: string) => Promise<void>;
   logout: () => Promise<void>;
   switchOrg: (orgId: string) => void;
   /** P16/FE-H2: select an org WITHOUT reading the list state — the
@@ -295,28 +294,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     email: string,
     password: string,
     fullName: string
-  ): Promise<UserOrganisation[]> => {
+  ): Promise<void> => {
     // P196 (audit 1's L-1): the calm, enumeration-blind register — the
     // 201 carries a uniform message and NO tokens (the register's old
     // token envelope was itself an enumeration oracle: a token pair
-    // answered only for a fresh address). The session establishes
-    // through the LOGIN ceremony with the credentials the registrant
-    // just chose — the same establishment the login page performs; the
-    // user-visible journey is unchanged (register → in-app, and the
-    // invitation claim keeps its register-page home).
+    // answered only for a fresh address).
+    //
+    // P197 (the verified-email gates): the register→auto-login chain is
+    // RETIRED — the login ceremony is gated on the verified email (the
+    // state-blind 401), so auto-signing-in with the fresh credentials
+    // would always fail for a genuinely-fresh account. The register's
+    // answer is the calm 201; the register page walks the verify-then-
+    // sign-in journey.
     await api.post(endpoints.auth.register, {
       email,
       password,
       full_name: fullName,
     });
-
-    // A fresh registration cannot fail this login (the same
-    // credentials just minted the account); a TAKEN address can (the
-    // existing account's password differs) — the honest 401 copy
-    // lives on the register page's error switch (the register itself
-    // answers the calm 201, so a 401 here can only be this case).
-    const orgsData = await login(email, password);
-    return orgsData;
   };
 
   const logout = async () => {

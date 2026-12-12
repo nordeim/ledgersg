@@ -40,7 +40,25 @@ def create_organisation(
 ) -> Organisation:
     """
     Create a new organisation with full setup.
+
+    P197 (the verified-email gates): the typed ``email_not_verified``
+    refusal at the tenancy-consuming step — the P154 claim-gate shape
+    reused (the login gate already refuses the unverified SESSION; this
+    gate is the defense-in-depth for a pre-wave token inside its TTL or
+    any fixture mint: an unverified creator NEVER mints tenancy). The
+    typed shape is safe (the caller is authenticated — no enumeration
+    surface, unlike the state-blind login gate).
     """
+    # P197: the verified gate — BEFORE any seed (the refusal is total:
+    # no org row, no CoA, no fiscal year, no role, no membership).
+    if user.email_verified_at is None:
+        raise ValidationError(
+            "Your email address is not verified yet. Verify the link we "
+            "emailed you (POST /auth/verify-email/ re-sends the single-use "
+            "link, then follow it), then create the organisation again.",
+            code="email_not_verified",
+        )
+
     # Set default entity_type if empty
     if not entity_type:
         entity_type = "PRIVATE_LIMITED"

@@ -277,6 +277,7 @@ class TestAppendEventDefinerPath:
     def test_pre_org_auth_emission_lands_null_org(self, api_client):
         """(S4c) the pre-org LOGIN row (org NULL) still lands."""
         from django.contrib.auth.hashers import make_password
+        from django.utils import timezone as dj_tz
 
         from apps.core.models import AppUser
 
@@ -286,6 +287,9 @@ class TestAppendEventDefinerPath:
             email=f"p65_preorg_{user_id.hex[:8]}@example.com",
             full_name="P65 Pre Org",
             is_active=True,
+            # P197 in-step: the verified gate — the pre-ORG doctrine is
+            # org_id NULL, never the verification state.
+            email_verified_at=dj_tz.now(),
         )
         user.password = make_password("testpassword123")
         user.save()

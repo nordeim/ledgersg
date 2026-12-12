@@ -62,12 +62,17 @@ def seven_minute_profile(monkeypatch):
 
 
 def _user() -> AppUser:
+    # P197 in-step (the verified-email gates): the refresh gate refuses
+    # the unverified — VERIFIED (the P150 grandfather).
+    from django.utils import timezone as dj_tz
+
     uid = uuid.uuid4()
     return AppUser.objects.create(
         id=uid,
         email=f"expiry_{uid.hex[:8]}@example.com",
         full_name="Expiry Tester",
         is_active=True,
+        email_verified_at=dj_tz.now(),
     )
 
 

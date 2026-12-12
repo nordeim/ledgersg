@@ -58,8 +58,10 @@ NEW_PW = "P196-Calm-Register-Pass"
 # the calm body — ONE shape for both outcomes (the enumeration-blind
 # contract's own text; the register never confirms WHICH outcome)
 CALM_MESSAGE = (
+    # P197 in-step re-aim: the calm body names the verify step (the
+    # register→verify→login journey the gates opened).
     "Registration received. If this address is new, an account is "
-    "ready — sign in to continue."
+    "ready — verify the link we emailed you, then sign in."
 )
 
 

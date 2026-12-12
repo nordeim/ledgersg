@@ -36,6 +36,32 @@ def test_register_user_success(api_client):
     assert user.full_name == "New Test User"
     assert user.check_password("SecurePass123!")
 
+    # P197 in-step re-aim (the verified-email gates): the login ceremony
+    # follows the verify step — the state-blind gate refuses the
+    # unverified account with the same 401 a wrong password answers,
+    # so the register→login chain registers → confirms the emailed
+    # link → signs in (the P101 single-use token from the real
+    # delivery channel).
+    import re
+
+    from django.core.mail import outbox
+
+    raw_token = None
+    for message in outbox:
+        if "newuser@example.com" in (message.to or []):
+            match = re.search(r"token=([A-Za-z0-9_\-]{20,})", message.body)
+            if match:
+                raw_token = match.group(1)
+    assert raw_token is not None, "the register delivered the verification email"
+    assert (
+        api_client.post(
+            "/api/v1/auth/verify-email/confirm/",
+            {"token": raw_token},
+            format="json",
+        ).status_code
+        == status.HTTP_200_OK
+    )
+
     # P196: the LOGIN ceremony (the password proof) mints the tokens
     login = api_client.post(
         "/api/v1/auth/login/",

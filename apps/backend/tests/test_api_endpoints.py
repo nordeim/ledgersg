@@ -42,11 +42,16 @@ def api_client():
 def test_user():
     """Create and return a test user."""
     user_id = uuid.uuid4()
+    from django.utils import timezone as dj_tz
+
     user = AppUser.objects.create(
         id=user_id,
         email=f"test_{user_id.hex[:8]}@example.com",
         full_name="Test User",
         is_active=True,
+        # P197 in-step (the verified-email gates): VERIFIED by default —
+        # the P150 grandfather posture.
+        email_verified_at=dj_tz.now(),
     )
     user.password = make_password("testpassword123")
     user.save()

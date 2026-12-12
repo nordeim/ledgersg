@@ -17,7 +17,6 @@ from uuid import UUID, uuid4
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.mail import EmailMessage
 from django.db import transaction
 from django.db.models import F, QuerySet
 from django.db.utils import IntegrityError
@@ -56,6 +55,22 @@ PASSWORD_RESET_REQUIRED_MESSAGE = (
     "reset is required before you can sign in. Use the Forgot password "
     "link to receive a reset email, then sign in with your new password."
 )
+
+#: P197 — the refresh re-check's typed refusal copy (the M-05 mirror
+#: WITHOUT the blacklist: the unverified token is PREMATURE, not
+#: compromised — after the verify confirm the same token rotates).
+#: The login gate is deliberately NOT this shape — it stays
+#: state-blind ``invalid_credentials`` (a typed login refusal would
+#: re-open the register→login chain oracle P196 closed).
+EMAIL_VERIFICATION_REQUIRED_MESSAGE = (
+    "Your email address is not verified yet. Follow the verification "  # noqa: S105 — the refusal copy, not a secret
+    "link we emailed you, then try again. POST /auth/verify-email/ "
+    "re-sends the link."
+)
+
+#: P197 — the login-path re-mint guard: a login flood must not become
+#: an email flood. The latest token's mint age bounds the re-send.
+REMINT_GUARD_MINUTES = 15
 
 
 def register_user(
@@ -295,10 +310,66 @@ def login_user(
 
     breach_screening_service.screen_login(user)
 
+    # P197 — the verified-email login gate: the register→login chain
+    # oracle's FULL closure (P196 §3 forward-registered it here). The
+    # gate is STATE-BLIND — the same generic invalid_credentials a wrong
+    # password answers, byte-identical — because a TYPED unverified
+    # refusal would re-open the oracle (the attacker distinguishes a
+    # fresh account from a taken one by WHICH refusal they get). The
+    # calm re-mint (the helper) is the legitimate user's path: the
+    # inbox is the one channel the attacker cannot read without being
+    # the verified owner. The placement — AFTER the breach screen (the
+    # P141/P143 corpus-hit journey is preserved: the trio fires
+    # mid-first-login, the flag sets, the NEXT login answers the P141
+    # password_reset_required which PRECEDES this gate) and BEFORE the
+    # mint. The lockout counter stays untouched (the password was
+    # right — the ladder above never re-enters).
+    if user.email_verified_at is None:
+        _refuse_unverified_calmly(user)
+
     # Generate tokens
     tokens = generate_tokens(user)
 
     return user, tokens
+
+
+def _refuse_unverified_calmly(user: AppUser) -> None:
+    """P197 — the state-blind unverified refusal + the calm re-mint.
+
+    The M-04/P142 doctrine on the unverified state: the gates fire
+    AFTER the proof identifies the caller, and the answer carries NO
+    state differential. A CORRECT password on an unverified account
+    answers the same generic 401 a wrong password answers — the
+    register→login chain oracle dies here (P196's documented residual:
+    "the register→login chain oracle closes only here").
+
+    The re-mint: the P101 always-calm machinery re-sends the
+    verification email (best-effort, never blocking — the helper it
+    calls swallows its own delivery failures). The 15-minute
+    REMINT_GUARD_MINUTES age check on the latest minted token keeps a
+    login flood from becoming an email flood (the single-live-token
+    rotation means the flood rotates ONE token anyway — the guard
+    saves the mailbox, not the state).
+
+    Raises:
+        ValidationError: code ``invalid_credentials`` — byte-identical
+            to the wrong-password refusal (never a typed differential).
+    """
+    from apps.core.models import EmailVerificationToken
+
+    latest = (
+        EmailVerificationToken.objects.filter(user=user)
+        .order_by("-created_at")
+        .first()
+    )
+    mint_is_fresh = (
+        latest is not None
+        and latest.created_at
+        > timezone.now() - timedelta(minutes=REMINT_GUARD_MINUTES)
+    )
+    if not mint_is_fresh:
+        _deliver_verification_email_calmly(user)
+    raise ValidationError("Invalid email or password.", code="invalid_credentials")
 
 
 def generate_tokens(user: AppUser) -> dict[str, Any]:
@@ -458,6 +529,29 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
             )
             raise ValidationError(
                 PASSWORD_RESET_REQUIRED_MESSAGE, code="password_reset_required"
+            ) from None
+
+        # P197 — the verified-email re-check (the M-05 mirror WITHOUT
+        # the blacklist): the pre-P196 register minted a full token pair
+        # with ``email_verified: false`` — those long-lived refresh
+        # lineages die HERE (the 15-minute access half ended with the
+        # TTL; the 30-day refresh half ends at this gate). The
+        # presented token is NOT blacklisted: the M-05 blacklist is the
+        # retire-password doctrine (a COMPROMISED credential's lineage
+        # must die); an unverified token is PREMATURE, not compromised
+        # — after the verify confirm the SAME token rotates again. The
+        # typed shape is safe here (the refresh token identifies the
+        # caller — no enumeration surface), unlike the state-blind
+        # login gate.
+        if user_row.email_verified_at is None:
+            logger.warning(
+                "refresh refused (unverified user=%s) — token NOT "
+                "blacklisted (the verify step restores rotation)",
+                user_row.pk,
+            )
+            raise ValidationError(
+                EMAIL_VERIFICATION_REQUIRED_MESSAGE,
+                code="email_verification_required",
             ) from None
 
     try:
@@ -769,8 +863,13 @@ def _auth_link(path: str, token: str) -> str:
 
 
 def _deliver_reset_email(user: AppUser, token: str) -> None:
-    """Deliver the raw reset token by email ONLY (the P89 doctrine)."""
-    from django.conf import settings as django_settings
+    """Deliver the raw reset token by email ONLY (the P89 doctrine).
+
+    P197: the send rides the generic outbox — the queue row is the
+    durable TRANSPORT evidence (the NULL-namespace shape: the auth
+    route, org_id NULL, user-scoped)."""
+    from apps.core.models import EmailOutbox
+    from apps.core.services import email_outbox_service
 
     body = render_to_string(
         "core/email/password_reset_email.txt",
@@ -783,18 +882,21 @@ def _deliver_reset_email(user: AppUser, token: str) -> None:
             ),
         },
     )
-    message = EmailMessage(
-        subject="Reset your LedgerSG password",
-        body=body,
-        from_email=django_settings.DEFAULT_FROM_EMAIL,
-        to=[user.email],
+    email_outbox_service.send_via_outbox(
+        EmailOutbox.KIND_PASSWORD_RESET,
+        user.email,
+        "Reset your LedgerSG password",
+        body,
+        user=user,
     )
-    message.send()
 
 
 def _deliver_verification_email(user: AppUser, token: str) -> None:
-    """Deliver the raw verification token by email ONLY (the P89 doctrine)."""
-    from django.conf import settings as django_settings
+    """Deliver the raw verification token by email ONLY (the P89
+    doctrine). P197: the send rides the generic outbox (the
+    NULL-namespace transport row)."""
+    from apps.core.models import EmailOutbox
+    from apps.core.services import email_outbox_service
 
     body = render_to_string(
         "core/email/email_verification_email.txt",
@@ -807,13 +909,13 @@ def _deliver_verification_email(user: AppUser, token: str) -> None:
             ),
         },
     )
-    message = EmailMessage(
-        subject="Confirm your LedgerSG email address",
-        body=body,
-        from_email=django_settings.DEFAULT_FROM_EMAIL,
-        to=[user.email],
+    email_outbox_service.send_via_outbox(
+        EmailOutbox.KIND_VERIFICATION_EMAIL,
+        user.email,
+        "Confirm your LedgerSG email address",
+        body,
+        user=user,
     )
-    message.send()
 
 
 def _deliver_verification_email_calmly(user: AppUser) -> None:

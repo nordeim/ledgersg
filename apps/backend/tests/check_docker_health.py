@@ -67,7 +67,8 @@ DOMAIN_OBJECTS_SQL = (
 # P189 in-step: 40 -> 41 (the retained-asset rung's gst.retained_asset,
 # the P186 line kept verbatim below);
 # v1.2.52 — the FIRST new table since P139)
-EXPECTED_DOMAIN_OBJECTS = 41
+# P197 in-step: 41 -> 42 (the generic email-outbox rung's core.email_outbox)
+EXPECTED_DOMAIN_OBJECTS = 42
 # P106: the drift pair's other half — the policy count rides the same
 # probe (the §17/§17b RLS set; unchanged at v1.2.14 — the P106 batch
 # adds no tables and no policies).
@@ -79,7 +80,8 @@ POLICIES_SQL = "SELECT count(*) FROM pg_policies"
 # the P186 line kept verbatim below)
 # P186 in-step: 129 -> 133 (the outbox rung's four policies — the
 # §17b hand-created set)
-EXPECTED_POLICIES = 137
+# P197 in-step: 137 -> 141 (the email-outbox rung's four §17b policies)
+EXPECTED_POLICIES = 141
 # P110: the database pair is env-driven — POSTGRES_TEST_DB parity with
 # docker-initdb/02-test-db.sh (the same variable, the same default). A
 # deployment that renamed its test database made the hardcoded pair
@@ -417,7 +419,7 @@ class FakeContainer:
         # fakes.
         joined = " ".join(str(part) for part in cmd)
         if "pg_policies" in joined:
-            return 0, ((self._policies if self._policies is not None else "137") + "\n").encode()
+            return 0, ((self._policies if self._policies is not None else "141") + "\n").encode()
         if "pg_roles" in joined:
             answer = self._app_role_superuser if self._app_role_superuser is not None else "f"
             return 0, (answer + "\n").encode()
@@ -425,7 +427,7 @@ class FakeContainer:
             answer = self._beat_rows if self._beat_rows is not None else "9"
             return 0, (answer + "\n").encode()
         if self._domain_objects is None:
-            return 0, b"41\n"
+            return 0, b"42\n"
         return 0, (self._domain_objects + "\n").encode()
 
 

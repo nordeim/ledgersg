@@ -150,9 +150,10 @@ def is_breached_email(email: str) -> bool:
 def _deliver_breach_alert_email(user: Any) -> None:
     """The security-alert email (the ``_deliver_reset_email`` pattern:
     the plain-text template, the DEFAULT_FROM sender, the calm
-    doctrine — the caller swallows a delivery failure)."""
+    doctrine — the caller swallows a delivery failure). P197: the
+    send rides the generic outbox (the NULL-namespace transport row —
+    the screen fires on the auth routes)."""
     from django.conf import settings as django_settings
-    from django.core.mail import EmailMessage
     from django.template.loader import render_to_string
 
     body = render_to_string(
@@ -163,13 +164,16 @@ def _deliver_breach_alert_email(user: Any) -> None:
             "reset_link": f"{django_settings.INVITATION_WEB_URL}/forgot-password",
         },
     )
-    message = EmailMessage(
-        subject="Security alert: your LedgerSG email address appeared in a data breach",
-        body=body,
-        from_email=django_settings.DEFAULT_FROM_EMAIL,
-        to=[user.email],
+    from apps.core.models import EmailOutbox
+    from apps.core.services import email_outbox_service
+
+    email_outbox_service.send_via_outbox(
+        EmailOutbox.KIND_BREACH_ALERT,
+        user.email,
+        "Security alert: your LedgerSG email address appeared in a data breach",
+        body,
+        user=user,
     )
-    message.send()
 
 
 def _emit_breach_alert_audit(user: Any) -> None:

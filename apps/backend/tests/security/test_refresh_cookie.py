@@ -117,6 +117,30 @@ def test_register_mints_no_cookie_login_sets_it(db, api_client):
         "ceremony owns it)"
     )
 
+    # P197 in-step re-aim (the verified-email gates): the login ceremony
+    # needs the verify step first — the state-blind gate refuses the
+    # unverified account with the SAME 401 a wrong password answers, so
+    # the registrant follows the emailed link (the P101 single-use
+    # token, read from the locmem outbox — the real delivery channel)
+    # BEFORE the credentials sign in.
+    import re
+
+    from django.core.mail import outbox
+
+    raw_token = None
+    for message in outbox:
+        if "cookie-reg@ledgersg.sg" in (message.to or []):
+            match = re.search(r"token=([A-Za-z0-9_\-]{20,})", message.body)
+            if match:
+                raw_token = match.group(1)
+    assert raw_token is not None, "the register delivered the verification email"
+    assert (
+        api_client.post(
+            "/api/v1/auth/verify-email/confirm/", {"token": raw_token}, format="json"
+        ).status_code
+        == 200
+    ), "the emailed link confirms the address"
+
     login = api_client.post(
         "/api/v1/auth/login/",
         {"email": "cookie-reg@ledgersg.sg", "password": "wqj2cFp8mZtR4aKy"},

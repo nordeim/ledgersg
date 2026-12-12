@@ -40,8 +40,13 @@ _OLD_PW = "testpassword123"
 
 
 def _user(email: str) -> AppUser:
+    # P197 in-step (the verified-email gates): VERIFIED by default — the
+    # P150 grandfather posture (the refresh gate refuses the unverified).
+    from django.utils import timezone as dj_tz
+
     user = AppUser.objects.create(
-        id=uuid.uuid4(), email=email, full_name=f"P149 {email}", is_active=True
+        id=uuid.uuid4(), email=email, full_name=f"P149 {email}", is_active=True,
+        email_verified_at=dj_tz.now(),
     )
     user.set_password(_OLD_PW)
     user.save()

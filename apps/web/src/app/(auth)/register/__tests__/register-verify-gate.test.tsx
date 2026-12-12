@@ -1,12 +1,13 @@
 /**
- * P154 (audit 2's M-03) — the register page's verification-gated claim:
- * the register-time claim can hit the typed `email_not_verified`
- * refusal (the new backend gate). The panel must name the emailed
- * verify step (never the "invitation link is no longer valid"
- * dead-end — the invitation is NOT consumed by the refusal) and offer
- * the retry; a still-unverified retry surfaces the honest "still
- * unverified" copy; the verified retry claims and routes to the
- * dashboard.
+ * P154 (audit 2's M-03) — the register page's verification-gated claim,
+ * P197-re-aimed: the register mints NO session (the verified-email
+ * login gate retired the register→auto-login chain), so the claim
+ * fires from the ACCEPT panel — the AUTHENTICATED member re-opening
+ * the invitation link. The panel must name the emailed verify step
+ * (never the "invitation link is no longer valid" dead-end — the
+ * invitation is NOT consumed by the refusal) and offer the retry; a
+ * still-unverified retry surfaces the honest "still unverified"
+ * copy; the verified retry claims and routes to the dashboard.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -15,6 +16,7 @@ import userEvent from "@testing-library/user-event";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RegisterForm } from "../register-form";
+import { useAuth } from "@/providers/auth-provider";
 import { ApiError } from "@/lib/api-client";
 
 const { __mocks, __params } = vi.hoisted(() => ({
@@ -38,11 +40,11 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/providers/auth-provider", () => ({
-  useAuth: () => ({
+  useAuth: vi.fn(() => ({
     register: __mocks.register,
     user: null,
     refreshOrganisations: vi.fn(),
-  }),
+  })),
 }));
 
 vi.mock("@/hooks/use-members", () => ({
@@ -67,24 +69,6 @@ function renderPage() {
   );
 }
 
-const FILLER = {
-  name: "P154 Invitee",
-  password: "E2eMember!2026x1",
-};
-
-async function submitForm() {
-  const user = userEvent.setup();
-  await user.type(screen.getByLabelText(/full name/i), FILLER.name);
-  const emailField = screen.getByLabelText(/^email$/i) as HTMLInputElement;
-  if (!emailField.value) {
-    await user.clear(emailField);
-    await user.type(emailField, "gated@example.com");
-  }
-  await user.type(screen.getByLabelText(/^password$/i), FILLER.password);
-  await user.type(screen.getByLabelText(/confirm password/i), FILLER.password);
-  await user.click(screen.getByRole("button", { name: /create account/i }));
-}
-
 describe("RegisterForm (P154 — the verification-gated claim)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -95,7 +79,6 @@ describe("RegisterForm (P154 — the verification-gated claim)", () => {
   it("the email_not_verified refusal renders the verify panel (the invitation is NOT dead)", async () => {
     __params.email = "gated@example.com";
     __params.token = "the-outstanding-token";
-    __mocks.register.mockResolvedValue([]);
     __mocks.claim.mockRejectedValue(
       new ApiError(
         400,
@@ -104,9 +87,22 @@ describe("RegisterForm (P154 — the verification-gated claim)", () => {
         "email_not_verified"
       )
     );
+    // P197: the ACCEPT-panel shape — the member already signed in
+    vi.mocked(useAuth).mockReturnValue({
+      register: __mocks.register,
+      user: {
+        id: "u1",
+        email: "gated@example.com",
+        full_name: "P154 Invitee",
+      } as never,
+      refreshOrganisations: vi.fn(),
+    } as never);
     renderPage();
 
-    await submitForm();
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: /i've verified — accept the invitation/i })
+    );
     const panel = await screen.findByTestId("verify-then-claim-panel");
     expect(panel).toBeInTheDocument();
     expect(screen.getByText(/verify your email to accept the invitation/i)).toBeInTheDocument();
@@ -123,7 +119,6 @@ describe("RegisterForm (P154 — the verification-gated claim)", () => {
   it("the still-unverified retry surfaces the honest copy", async () => {
     __params.email = "gated@example.com";
     __params.token = "the-outstanding-token";
-    __mocks.register.mockResolvedValue([]);
     __mocks.claim
       .mockRejectedValueOnce(
         new ApiError(400, "verify first", undefined, "email_not_verified")
@@ -131,10 +126,22 @@ describe("RegisterForm (P154 — the verification-gated claim)", () => {
       .mockRejectedValueOnce(
         new ApiError(400, "verify first", undefined, "email_not_verified")
       );
+    // P197: the ACCEPT-panel shape — the member already signed in
+    vi.mocked(useAuth).mockReturnValue({
+      register: __mocks.register,
+      user: {
+        id: "u1",
+        email: "gated@example.com",
+        full_name: "P154 Invitee",
+      } as never,
+      refreshOrganisations: vi.fn(),
+    } as never);
     renderPage();
 
-    await submitForm();
     const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: /i've verified — accept the invitation/i })
+    );
     await screen.findByTestId("verify-then-claim-panel");
     await user.click(
       screen.getByRole("button", { name: /i've verified — accept the invitation/i })
@@ -146,7 +153,6 @@ describe("RegisterForm (P154 — the verification-gated claim)", () => {
   it("the verified retry claims and routes to the dashboard", async () => {
     __params.email = "gated@example.com";
     __params.token = "the-outstanding-token";
-    __mocks.register.mockResolvedValue([]);
     __mocks.claim
       .mockRejectedValueOnce(
         new ApiError(400, "verify first", undefined, "email_not_verified")
@@ -155,10 +161,22 @@ describe("RegisterForm (P154 — the verification-gated claim)", () => {
         message: "Invitation accepted",
         membership: { id: "m1", org: { id: "o1", name: "Invited Org" } },
       });
+    // P197: the ACCEPT-panel shape — the member already signed in
+    vi.mocked(useAuth).mockReturnValue({
+      register: __mocks.register,
+      user: {
+        id: "u1",
+        email: "gated@example.com",
+        full_name: "P154 Invitee",
+      } as never,
+      refreshOrganisations: vi.fn(),
+    } as never);
     renderPage();
 
-    await submitForm();
     const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: /i've verified — accept the invitation/i })
+    );
     await screen.findByTestId("verify-then-claim-panel");
     await user.click(
       screen.getByRole("button", { name: /i've verified — accept the invitation/i })
@@ -171,13 +189,24 @@ describe("RegisterForm (P154 — the verification-gated claim)", () => {
   it("a non-verification typed failure keeps the LEGACY copy (the scope pin)", async () => {
     __params.email = "expired@example.com";
     __params.token = "expired-token";
-    __mocks.register.mockResolvedValue([]);
     __mocks.claim.mockRejectedValue(
       Object.assign(new Error("This invitation has expired."), { status: 400 })
     );
+    vi.mocked(useAuth).mockReturnValue({
+      register: __mocks.register,
+      user: {
+        id: "u1",
+        email: "expired@example.com",
+        full_name: "P154 Invitee",
+      } as never,
+      refreshOrganisations: vi.fn(),
+    } as never);
     renderPage();
 
-    await submitForm();
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: /i've verified — accept the invitation/i })
+    );
     expect(await screen.findByText(/invitation has expired/i)).toBeInTheDocument();
     expect(
       screen.queryByTestId("verify-then-claim-panel")

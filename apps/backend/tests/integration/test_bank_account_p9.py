@@ -63,6 +63,10 @@ class TestBankAccountCreateP9:
         """paynow_type: null / paynow_id: null → 201 (the DB columns are
         nullable; "" would violate the CHECK — null is the correct wire
         value for "no PayNow")."""
+        # P197 in-step (the verified-email gates): the org-creation gate
+        # refuses the unverified creator — VERIFIED (the P150 grandfather).
+        from django.utils import timezone as dj_tz
+
         from apps.core.services.organisation_service import create_organisation
 
         user = AppUser.objects.create(
@@ -70,6 +74,7 @@ class TestBankAccountCreateP9:
             email=f"seed_{uuid.uuid4().hex[:8]}@example.com",
             full_name="Seeder",
             is_active=True,
+            email_verified_at=dj_tz.now(),
         )
         org = create_organisation(user=user, name="Seeded Banker Org")
 

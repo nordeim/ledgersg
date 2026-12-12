@@ -169,8 +169,17 @@ class TestMembershipAuditTrail:
         )
         # P126: the app emit + the app_user trigger row;
         # P133: + the email_invitation trigger row
-        assert AuditEventLog.objects.count() == before + 3
-        row = AuditEventLog.objects.order_by("-id").first()
+        # P197: + the email_outbox transport rows' evidence (the queue
+        # CREATE + the sent STAMP — the invitation email's durable
+        # delivery lifecycle)
+        assert AuditEventLog.objects.count() == before + 5
+        # P197: the invitation's OWN row (the outbox transport rows land
+        # after it — the last row is the outbox's stamp UPDATE)
+        row = (
+            AuditEventLog.objects.filter(entity_table="email_invitation")
+            .order_by("-id")
+            .first()
+        )
         assert row.action == "CREATE"
         assert row.entity_schema == "core"
         assert row.entity_table == "email_invitation"

@@ -22,6 +22,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from django.utils import timezone as dj_tz
 
 from apps.core.models import AppUser
 from apps.core.services import webauthn_service
@@ -39,6 +40,7 @@ def _user(email: str) -> AppUser:
         email=email,
         full_name=f"P194 {email}",
         is_active=True,
+        email_verified_at=dj_tz.now(),  # P197 in-step: the webauthn finish gate
     )
     user.set_password(_OLD_PW)
     user.save()

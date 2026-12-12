@@ -51,8 +51,6 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from django.conf import settings as django_settings
-from django.core.mail import EmailMessage
 from django.db import connection
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -210,7 +208,16 @@ def _claim_delivery(
 
 
 def _deliver_reminder(gst_return: GSTReturn, recipients: list[str], milestone_day: int) -> None:
-    """One email per milestone return (the house EmailMessage shape)."""
+    """One email per milestone return (the house EmailMessage shape).
+
+    P197: the send rides the generic outbox — the org-scoped transport
+    row (the sweep calls this PER RECIPIENT inside the org's tenant
+    window, so each row's org anchor is the return's own org; the
+    ``gst.reminder_delivery`` triple stays the BUSINESS evidence).
+    """
+    from apps.core.models import EmailOutbox
+    from apps.core.services import email_outbox_service
+
     today = timezone.localdate()
     overdue = gst_return.filing_due_date < today
     due_word = "is past due" if overdue else "is due"
@@ -228,17 +235,17 @@ def _deliver_reminder(gst_return: GSTReturn, recipients: list[str], milestone_da
             "return_type": gst_return.return_type,
         },
     )
-    message = EmailMessage(
-        subject=(
+    email_outbox_service.send_via_outbox(
+        EmailOutbox.KIND_FILING_REMINDER,
+        recipients[0],
+        (
             f"LedgerSG: GST {gst_return.return_type} return for "
             f"{gst_return.period_start.strftime('%b %Y')} "
             f"{due_word} {gst_return.filing_due_date.isoformat()}"
         ),
-        body=body,
-        from_email=django_settings.DEFAULT_FROM_EMAIL,
-        to=recipients,
+        body,
+        org=gst_return.org,
     )
-    message.send()
 
 
 def send_filing_due_reminders() -> dict[str, int]:

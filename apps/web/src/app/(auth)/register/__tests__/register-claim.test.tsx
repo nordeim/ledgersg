@@ -1,13 +1,13 @@
 /**
  * P89/T7 — the register page's invite-link claim journey (RED suite).
  *
- * The email-token invitation's recipient journey: the invitation email's
- * link lands on /register?email=…&token=… — the email prefills, and after
- * a successful registration the token is CLAIMED (the accept of the
- * invitation) before routing: a successful claim routes to the dashboard
- * (the claimed org is in the switcher); a typed claim failure surfaces
- * the error inline and falls back to the standard org-creation route (the
- * account exists either way).
+ * P197 (the verified-email gates) re-aim: the register mints NO session
+ * and the login ceremony is verified-gated, so the claim journey is
+ * the ACCEPT panel — the AUTHENTICATED member re-opening the
+ * invitation link. The recipient journey: the invitation email's link
+ * lands on /register?email=…&token=… → register → the verify-then-
+ * sign-in panel → the emailed link → sign in → re-open the invitation
+ * link → the ACCEPT panel claims the token → the dashboard.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -16,6 +16,7 @@ import userEvent from "@testing-library/user-event";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RegisterForm } from "../register-form";
+import { useAuth } from "@/providers/auth-provider";
 
 const { __mocks, __params } = vi.hoisted(() => ({
   __mocks: {
@@ -38,11 +39,11 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/providers/auth-provider", () => ({
-  useAuth: () => ({
+  useAuth: vi.fn(() => ({
     register: __mocks.register,
     user: null,
     refreshOrganisations: vi.fn(),
-  }),
+  })),
 }));
 
 vi.mock("@/hooks/use-members", () => ({
@@ -100,21 +101,54 @@ describe("RegisterPage (P89 — the invite-link claim journey)", () => {
     expect(emailField.value).toBe("invited.person@example.com");
   });
 
-  it("a plain registration (no token) routes to the org-creation page", async () => {
-    __mocks.register.mockResolvedValue([]); // org-less fresh account
+  it("a plain registration (no token) answers the verify-then-sign-in panel", async () => {
+    __mocks.register.mockResolvedValue(undefined); // the calm 201 — no session
     renderPage();
 
     await submitForm();
-    await waitFor(() =>
-      expect(__mocks.push).toHaveBeenCalledWith("/settings/organisations/new")
-    );
+    expect(
+      await screen.findByText(/we sent a verification link to/i)
+    ).toBeInTheDocument();
+    // P197: NO routing at register time (no session exists); the claim
+    // never fires for a plain registration.
+    expect(__mocks.push).not.toHaveBeenCalled();
     expect(__mocks.claim).not.toHaveBeenCalled();
   });
 
-  it("the claim journey: register → claim(token) → the dashboard", async () => {
+  it("the invited registration keeps the invitation open with the re-open-the-link copy", async () => {
     __params.email = "invited.person@example.com";
     __params.token = "the-token-from-the-email";
-    __mocks.register.mockResolvedValue([]); // org-less BEFORE the claim
+    __mocks.register.mockResolvedValue(undefined);
+    renderPage();
+
+    await submitForm();
+    expect(
+      await screen.findByText(/we sent a verification link to/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/your invitation stays open — after signing in, re-open the invitation link/i)
+    ).toBeInTheDocument();
+    // P197: the claim does NOT fire at register time (no session — the
+    // register mints nothing); the invitation stays outstanding for
+    // the post-sign-in accept panel.
+    expect(__mocks.claim).not.toHaveBeenCalled();
+    expect(__mocks.push).not.toHaveBeenCalled();
+  });
+
+  it("the claim journey: the AUTHENTICATED member re-opens the link → the accept panel claims → the dashboard", async () => {
+    __params.email = "invited.person@example.com";
+    __params.token = "the-token-from-the-email";
+    // P197: the ACCEPT panel shape — the member already signed in
+    // (register → verify → sign in → re-open the link).
+    vi.mocked(useAuth).mockReturnValue({
+      register: __mocks.register,
+      user: {
+        id: "u1",
+        email: "invited.person@example.com",
+        full_name: "Invited Person",
+      } as never,
+      refreshOrganisations: vi.fn(),
+    } as never);
     __mocks.claim.mockResolvedValue({
       message: "Invitation accepted",
       membership: {
@@ -124,7 +158,13 @@ describe("RegisterPage (P89 — the invite-link claim journey)", () => {
     });
     renderPage();
 
-    await submitForm();
+    expect(
+      await screen.findByText(/accept the invitation to join/i)
+    ).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: /i've verified — accept the invitation/i })
+    );
     await waitFor(() =>
       expect(__mocks.claim).toHaveBeenCalledWith("the-token-from-the-email")
     );
@@ -136,17 +176,27 @@ describe("RegisterPage (P89 — the invite-link claim journey)", () => {
   it("a typed claim failure surfaces the error and the page STAYS (routing would unmount it)", async () => {
     __params.email = "invited.person@example.com";
     __params.token = "expired-token";
-    __mocks.register.mockResolvedValue([]);
+    vi.mocked(useAuth).mockReturnValue({
+      register: __mocks.register,
+      user: {
+        id: "u1",
+        email: "invited.person@example.com",
+        full_name: "Invited Person",
+      } as never,
+      refreshOrganisations: vi.fn(),
+    } as never);
     __mocks.claim.mockRejectedValue(
       Object.assign(new Error("This invitation has expired."), { status: 400 })
     );
     renderPage();
 
-    await submitForm();
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: /i've verified — accept the invitation/i })
+    );
     expect(await screen.findByText(/invitation has expired/i)).toBeInTheDocument();
     // the page STAYS — routing away would unmount the error before it
-    // can be read; the user's next step (sign in — the account exists)
-    // rides the error message itself
+    // can be read; the member's next step rides the error message itself
     expect(__mocks.push).not.toHaveBeenCalled();
   });
 });

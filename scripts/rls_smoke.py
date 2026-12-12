@@ -51,8 +51,32 @@ def step(name, ok, detail=""):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="http://127.0.0.1:8001")
+    # P197 (the verified-email gates): the register→login chain's verify
+    # step reads the single-use token from the serving backend's console
+    # log (the e2e token channel — the real delivery record). The default
+    # is the canonical :8000 daemon log; the :8001 app-role server's own
+    # log is discovered when it is newer (the smoke's historical home).
+    ap.add_argument(
+        "--backend-log",
+        default=None,
+        help="the serving backend's stdout log (default: the newest canonical /tmp log)",
+    )
     args = ap.parse_args()
     base = args.base.rstrip("/")
+    if args.backend_log is None:
+        import os
+
+        candidates = [
+            "/tmp/backend.log",
+            "/tmp/backend_8001_p194.log",
+            "/tmp/backend-8001.log",
+            "/tmp/backend8001.log",
+            "/tmp/backend_8000_p194.log",
+        ]
+        existing = [p for p in candidates if os.path.exists(p)]
+        args.backend_log = (
+            max(existing, key=os.path.getmtime) if existing else "/tmp/backend.log"
+        )
     api = f"{base}/api/v1"
     s = requests.Session()
     run = uuid.uuid4().hex[:8]
@@ -62,29 +86,64 @@ def main():
     if not step("health", r.status_code == 200, f"status={r.status_code}"):
         return 1
 
-    # 1. register (public route, NULL tenant context) — P196 (audit 1's
-    # L-1): the calm register never mints tokens (the enumeration-blind
-    # posture); the smoke's token comes from the LOGIN ceremony, the
-    # bootstrap script's own standing fallback pattern.
+    # 1. register → VERIFY → login (the P197 gates) — P196 (audit 1's
+    # L-1): the calm register never mints tokens; P197: the login
+    # ceremony is verified-gated (the state-blind 401), so the smoke
+    # confirms the emailed link between the register and the login
+    # (the token greps the backend log — the console backend's real
+    # delivery record; the always-calm resend is the fallback when the
+    # log carries no live token).
     # P75/TOOLING-P75-M1: the probe-convention domain — GC-collectable
     # (the pre-P75 @example.com mint was invisible to the GC)
     email = f"rls_smoke_{run}@ledgersg.example.sg"
+    password = f"smoke-{run}-pass12"
     r = s.post(
         f"{api}/auth/register/",
-        json={"full_name": "RLS Smoke", "email": email, "password": f"smoke-{run}-pass12"},
+        json={"full_name": "RLS Smoke", "email": email, "password": password},
         timeout=15,
     )
-    body = r.json() if r.status_code < 500 else {}
-    tok = (body.get("tokens") or {}).get("access") or body.get("access")
-    if not tok:
-        r = s.post(
-            f"{api}/auth/login/",
-            json={"email": email, "password": f"smoke-{run}-pass12"},
-            timeout=15,
-        )
-        login_body = r.json() if r.status_code < 500 else {}
-        tok = (login_body.get("tokens") or {}).get("access") or login_body.get("access")
-    if not step("register", r.status_code in (200, 201) and tok, f"status={r.status_code}"):
+    if not step("register", r.status_code in (200, 201), f"status={r.status_code}"):
+        return 1
+
+    def _verify_token() -> str | None:
+        import re
+
+        try:
+            with open(args.backend_log, encoding="utf-8", errors="replace") as fh:
+                # The console email backend quoted-printable-wraps the
+                # link (the `=3D` escapes + the `=\n` soft breaks) — the
+                # e2e runner's own normalization (password-reset spec's
+                # tokenFromLog shape) before the extraction.
+                raw = fh.read()
+                normalized = raw.replace("=3D", "=").replace("=\n", "").replace(
+                    "=\r\n", ""
+                )
+                tokens = re.findall(
+                    r"verify-email\?token=([A-Za-z0-9_-]{20,})", normalized
+                )
+        except OSError:
+            return None
+        return tokens[-1] if tokens else None
+
+    token = _verify_token()
+    if token is None:
+        s.post(f"{api}/auth/verify-email/", json={"email": email}, timeout=15)
+        token = _verify_token()
+    ok_confirm = False
+    if token:
+        rc = s.post(f"{api}/auth/verify-email/confirm/", json={"token": token}, timeout=15)
+        ok_confirm = rc.status_code == 200
+    if not step("verify-email", ok_confirm, f"token={'yes' if token else 'none'}"):
+        return 1
+
+    r = s.post(
+        f"{api}/auth/login/",
+        json={"email": email, "password": password},
+        timeout=15,
+    )
+    login_body = r.json() if r.status_code < 500 else {}
+    tok = (login_body.get("tokens") or {}).get("access") or login_body.get("access")
+    if not step("register+login", r.status_code in (200, 201) and tok, f"status={r.status_code}"):
         return 1
     h = {"Authorization": f"Bearer {tok}"}
 

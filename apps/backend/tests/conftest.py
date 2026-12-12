@@ -55,6 +55,12 @@ def test_user() -> AppUser:
     doctrines, not the enrolment one; the dedicated suite
     (test_mfa_enrolment_gate_p150.py) owns that doctrine with its own
     fixtures. The 14-day stamp mirrors the production bootstrap.
+
+    P197 (the verified-email gates): the test user is VERIFIED by
+    default — the production bootstrap posture (a user this far into
+    the suite is a real verified account; the login/refresh/org gates
+    are the P197 doctrine, owned by the dedicated suite
+    test_verified_email_gates_p197.py with its own unverified rows).
     """
     from datetime import timedelta
 
@@ -67,6 +73,7 @@ def test_user() -> AppUser:
         full_name="Test User",
         is_active=True,
         mfa_enrolment_deadline=dj_tz.now() + timedelta(days=14),
+        email_verified_at=dj_tz.now(),
     )
     user.password = make_password("testpassword123")
     user.save()

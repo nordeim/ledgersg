@@ -357,9 +357,38 @@ class TestEmailVerification:
         replay = api_client.post(VERIFY_CONFIRM, {"token": token}, format="json")
         assert replay.status_code == status.HTTP_400_BAD_REQUEST
 
-    def test_me_carries_the_flag_false_initially(self, api_client, test_user):
-        ok = _ok_login(api_client, test_user.email, _OLD_PW)
-        assert ok.data["user"]["email_verified"] is False
+    def test_the_flag_lifecycle_rides_the_verify_journey(self, api_client):
+        """P197 in-step re-aim (the verified-email gates): the
+        ``email_verified: false`` surface moved — an unverified account
+        has NO /me session to read (the state-blind login gate refuses
+        it), so the flag's honest lifecycle is the MODEL row pre-verify
+        + the verified /me read AFTER the confirm (the register→verify→
+        login journey the register page now walks)."""
+        from apps.core.models import AppUser
+
+        email = f"flag-{uuid.uuid4().hex[:8]}@example.com"
+        api_client.post(
+            "/api/v1/auth/register/",
+            {"email": email, "password": _NEW_PW, "full_name": "Flag Journey"},
+            format="json",
+        )
+        row = AppUser.objects.get(email=email)
+        assert row.email_verified_at is None, (
+            "the fresh account row reads unverified (the flag's honest "
+            "pre-verify state — the MODEL row, never a session surface)"
+        )
+        token = _token_from_outbox(email)
+        assert (
+            api_client.post(VERIFY_CONFIRM, {"token": token}, format="json").status_code
+            == 200
+        )
+        ok = _ok_login(api_client, email, _NEW_PW)
+        assert ok.status_code == 200, ok.data
+        api_client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {ok.data['tokens']['access']}"
+        )
+        me = api_client.get("/api/v1/auth/me/")
+        assert me.data["email_verified"] is True
 
     def test_resend_for_a_verified_user_stays_silent(self, api_client, test_user):
         from django.core.mail import outbox

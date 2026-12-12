@@ -21,6 +21,7 @@ pytestmark = pytest.mark.django_db
 
 def _manager_client():
     """A user + org + authenticated client (the P11 400-test pattern)."""
+    from django.utils import timezone as dj_tz
     from rest_framework.test import APIClient
     from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -29,6 +30,9 @@ def _manager_client():
         email=f"p34curr_{uuid.uuid4().hex[:8]}@example.com",
         full_name="P34 Currency Tester",
         is_active=True,
+        # P197 in-step (the verified-email gates): the org-creation
+        # gate — VERIFIED by default (the P150 grandfather).
+        email_verified_at=dj_tz.now(),
     )
     org = Organisation.objects.create(
         name="P34 Currency Org",

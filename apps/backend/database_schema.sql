@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.55                                                      ║
+-- ║   Version:    1.2.56                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -7924,9 +7924,150 @@ COMMENT ON COLUMN core.totp_device.lock_count
 
 
 
+-- ─────────────────────────────────────────────────────────────────────────────
+-- P197. The generic email-outbox rung (v1.2.56, ADD TABLE ONLY — the
+-- standing register's own row [the P128-era "generic-email-outbox
+-- dispatcher"], executed with the verified-email gates wave). The
+-- census moves 41/137/35 -> 42/141/36 — one table, its four
+-- policies, its P133-class trigger. core.email_outbox is the durable
+-- TRANSPORT evidence every outbound email kind shares: the six
+-- ``EmailMessage(...).send()`` sites (the P101 verification email, the
+-- password reset, the P89 invitation, the breach alert, the P186
+-- filing reminder, the invoice PDF email) had NO delivery record — a
+-- failed send was lost silently. gst.reminder_delivery (P186) stays
+-- the filing-reminder BUSINESS evidence (the dedup triple); this
+-- table is the send lifecycle itself: PENDING → claim (the 15-minute
+-- crashed-worker lease) → SENT (the ``sent_at`` stamp — a stamped row
+-- is NEVER re-claimed, the P186 doctrine) with the bounded retry
+-- (``attempts`` + ``last_error``; the terminal FAILED). org_id NULL is
+-- the HONEST pre-org shape (a verification email to a user with no
+-- organisation yet — the P132/M-01 name-guarded NULL, never a wrong
+-- UUID); the org-scoped kinds (INVITATION, FILING_REMINDER, INVOICE)
+-- carry their org. The policy set is the §17b four-policy block with
+-- the P101b auth-namespace OR-arm folded in (org_id = current_org_id()
+-- OR the NULL-namespace pair). NO new vocabulary word: the trigger's
+-- own CREATE/UPDATE/DELETE rows are the delivery evidence (the outbox
+-- row IS the record the REMINDER_SENT emission used to compensate for
+-- its absence). Idempotence: every statement below is CREATE IF NOT
+-- EXISTS / DROP+CREATE — safe to re-run on any post-§13 host.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS core.email_outbox (
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id           UUID REFERENCES core.organisation(id) ON DELETE SET NULL,
+    user_id          UUID REFERENCES core.app_user(id) ON DELETE SET NULL,
+    kind             VARCHAR(30) NOT NULL CHECK (kind IN (
+                         'VERIFICATION_EMAIL', 'PASSWORD_RESET',
+                         'INVITATION', 'BREACH_ALERT',
+                         'FILING_REMINDER', 'INVOICE')),
+    recipient_email  VARCHAR(254) NOT NULL,
+    subject          VARCHAR(255) NOT NULL,
+    body             TEXT NOT NULL,
+    status           VARCHAR(10) NOT NULL DEFAULT 'PENDING'
+                         CHECK (status IN ('PENDING', 'SENT', 'FAILED')),
+    claimed_at       TIMESTAMPTZ,
+    claim_expires_at TIMESTAMPTZ,
+    attempts         SMALLINT NOT NULL DEFAULT 0,
+    last_error       TEXT,
+    sent_at          TIMESTAMPTZ,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- the dispatcher's claim path: the unstamped rows only
+CREATE INDEX IF NOT EXISTS ix_email_outbox_dispatch
+    ON core.email_outbox (status, claim_expires_at)
+    WHERE sent_at IS NULL;
+-- the recipient audit lookups (who was emailed what, when)
+CREATE INDEX IF NOT EXISTS ix_email_outbox_recipient
+    ON core.email_outbox (recipient_email, created_at);
+
+CREATE TRIGGER trg_email_outbox_updated_at
+    BEFORE UPDATE ON core.email_outbox
+    FOR EACH ROW EXECUTE FUNCTION core.set_updated_at();
+
+COMMENT ON TABLE core.email_outbox
+    IS 'Generic email outbox (P197, the standing register''s dispatcher row): the durable TRANSPORT evidence for every outbound email — the PENDING → claim/lease → SENT lifecycle (the P186 doctrine generalized), the bounded retry with the terminal FAILED, the kind vocabulary for the six send sites. org_id NULL is the honest pre-org shape (the P132 name-guarded NULL); gst.reminder_delivery stays the filing-reminder BUSINESS evidence.';
+
+-- §17b-pattern RLS (the P104/P136/P139 hand-created convention) with the
+-- P101b auth-namespace OR-arm: the org-scoped rows ride the org window,
+-- the pre-org rows (verification/reset/breach) ride the NULL namespace
+-- (current_org_id() normalizes '' to NULL — the auth routes).
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'core' AND c.relname = 'email_outbox'
+          AND NOT c.relrowsecurity
+    ) THEN
+        ALTER TABLE core.email_outbox ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE core.email_outbox FORCE ROW LEVEL SECURITY;
+        RAISE NOTICE '§P197: RLS enabled on core.email_outbox';
+    END IF;
+END;
+$$;
+
+DROP POLICY IF EXISTS rls_select_email_outbox ON core.email_outbox;
+DROP POLICY IF EXISTS rls_insert_email_outbox ON core.email_outbox;
+DROP POLICY IF EXISTS rls_update_email_outbox ON core.email_outbox;
+DROP POLICY IF EXISTS rls_delete_email_outbox ON core.email_outbox;
+
+CREATE POLICY rls_select_email_outbox ON core.email_outbox
+    FOR SELECT USING (
+        org_id = core.current_org_id()
+        OR (org_id IS NULL AND core.current_org_id() IS NULL)
+    );
+CREATE POLICY rls_insert_email_outbox ON core.email_outbox
+    FOR INSERT WITH CHECK (
+        org_id = core.current_org_id()
+        OR (org_id IS NULL AND core.current_org_id() IS NULL)
+    );
+CREATE POLICY rls_update_email_outbox ON core.email_outbox
+    FOR UPDATE USING (
+        org_id = core.current_org_id()
+        OR (org_id IS NULL AND core.current_org_id() IS NULL)
+    );
+CREATE POLICY rls_delete_email_outbox ON core.email_outbox
+    FOR DELETE USING (
+        org_id = core.current_org_id()
+        OR (org_id IS NULL AND core.current_org_id() IS NULL)
+    );
+
+-- The P133-class audit trigger: the queue/claim/stamp lifecycle lands
+-- the immutable trail (CREATE on the queue, UPDATE on the claim and
+-- the stamp). org_id NULL anchors NULL — the P132/M-01 name-guarded
+-- honest shape for org-less rows.
+DROP TRIGGER IF EXISTS trg_audit_email_outbox ON core.email_outbox;
+CREATE TRIGGER trg_audit_email_outbox
+    AFTER INSERT OR UPDATE OR DELETE ON core.email_outbox
+    FOR EACH ROW EXECUTE FUNCTION audit.log_change();
+
+-- The P138 self-contained-rung convention: the explicit app-role grant
+-- (the §15 master block covers fresh loads; this line covers the
+-- §13-ladder re-run on an existing host).
+GRANT SELECT, INSERT, UPDATE, DELETE ON core.email_outbox TO ledgersg_app;
+
+
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.56 (2026-12-12) — the P197 generic email-outbox rung
+-- (ADD-TABLE-ONLY, the standing register's own row: the census moves
+-- 41/137/35 -> 42/141/36 — one table, its four §17b policies, its
+-- P133-class trigger): core.email_outbox is the durable TRANSPORT
+-- evidence every outbound email kind shares (the kind vocabulary:
+-- VERIFICATION_EMAIL / PASSWORD_RESET / INVITATION / BREACH_ALERT /
+-- FILING_REMINDER / INVOICE) — the PENDING → claim/lease → SENT
+-- lifecycle with the bounded retry and the terminal FAILED, the P186
+-- doctrine generalized. gst.reminder_delivery stays the
+-- filing-reminder BUSINESS evidence (the dedup triple). org_id NULL
+-- is the honest pre-org shape (the P132 name-guarded NULL); the
+-- policies carry the P101b auth-namespace OR-arm. NO new vocabulary
+-- word — the trigger's own lifecycle rows are the evidence. The
+-- gates: tests/core/test_email_outbox_rung_p197.py.
 
 -- v1.2.55 (2026-12-12) — the P195 F8 retained-asset conjunct rung
 -- (ADD-COLUMN-ONLY, report 2's H-06):

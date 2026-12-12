@@ -37,8 +37,13 @@ pytestmark = pytest.mark.django_db
 
 
 def _user(email: str) -> AppUser:
+    # P197 in-step (the verified-email gates): VERIFIED by default — the
+    # P150 grandfather posture (the org-creation/refresh gates).
+    from django.utils import timezone as dj_tz
+
     user = AppUser.objects.create(
-        id=uuid.uuid4(), email=email, full_name=f"P150 {email}", is_active=True
+        id=uuid.uuid4(), email=email, full_name=f"P150 {email}", is_active=True,
+        email_verified_at=dj_tz.now(),
     )
     user.set_password("testpassword123")
     user.save()
@@ -199,4 +204,5 @@ class TestTheRungSourceGatesP150:
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
-        assert "Version:    1.2.55" in sql, "the header bump"
+# P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
+        assert "Version:    1.2.56" in sql, "the header bump"

@@ -88,7 +88,8 @@ class TestSchemaP111:
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
-        assert header and header.group(1) == "1.2.55", (
+# P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
+        assert header and header.group(1) == "1.2.56", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.19 (2026-12-07)" in SCHEMA_SQL, "the P111 changelog row"
@@ -128,7 +129,9 @@ class TestSchemaP111:
         # P139 in-step: 36 -> 38 (the webauthn rung's two tables, v1.2.33)
         # P186 in-step: 38 -> 39 (the outbox rung's one table,
         # gst.reminder_delivery, v1.2.52 — the FIRST new table since P139)
-        assert len(domain_tables) == 40, (
+        # P197 in-step: 40 -> 41 (the generic email-outbox rung's one table,
+        # core.email_outbox, v1.2.56)
+        assert len(domain_tables) == 41, (
             f"expected 39 domain-schema CREATE TABLE statements, got {len(domain_tables)}"
         )
 

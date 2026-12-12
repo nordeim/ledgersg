@@ -60,7 +60,9 @@ function tokenFromLog(linkShape: string): string {
   return matches[matches.length - 1][1];
 }
 
-async function registerThrowaway(): Promise<{ email: string; password: string }> {
+async function registerThrowaway(
+  opts: { verify?: boolean } = {}
+): Promise<{ email: string; password: string }> {
   const email = `p101-${randomUUID().slice(0, 8)}@ledgersg.sg`;
   const password = `Pw-${randomUUID()}${randomUUID()}`.slice(0, 36);
   const response = await fetch(`${apiUrl}/api/v1/auth/register/`, {
@@ -73,6 +75,19 @@ async function registerThrowaway(): Promise<{ email: string; password: string }>
     }),
   });
   test.expect(response.ok).toBeTruthy();
+  // P197 (the verified-email gates): the login ceremony is verified-gated
+  // — the throwaway confirms the emailed link right after the register
+  // (the single-use token from the real delivery channel), so the
+  // journeys' logins answer the password verdict, never the gate.
+  if (opts.verify !== false) {
+    const token = tokenFromLog("verify-email");
+    const confirm = await fetch(`${apiUrl}/api/v1/auth/verify-email/confirm/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    test.expect(confirm.ok).toBeTruthy();
+  }
   return { email, password };
 }
 
@@ -183,9 +198,12 @@ test.describe("Account security (P101/A14)", () => {
   });
 
   test("the verify-email journey: the registration email → the confirm → the flag", async ({ page }) => {
-    const { email, password } = await registerThrowaway();
-    // the registration minted the verification email — its token is in
-    // the delivered email (the log-only channel)
+    // P197: this journey owns the UNVERIFIED register→verify→login
+    // doctrine — the throwaway opts OUT of the helper's auto-verify (the
+    // register-time single-use token is the journey's own subject; the
+    // other journeys' throwaways pre-verify because the login ceremony
+    // is verified-gated now).
+    const { email, password } = await registerThrowaway({ verify: false });
     const token = tokenFromLog("verify-email");
 
     const confirm = await page.request.post(

@@ -43,9 +43,10 @@ P110_GATE = BACKEND / "tests" / "security" / "test_docker_backend_stack_p110.py"
 # tables + six policies; the P141 rung is column-only — unchanged)
 # P186 in-step: 39/129 -> 40/133 (the outbox rung's one table + its
 # four policies, v1.2.52 — the FIRST new table since P139)
-P110_OBJECTS_PIN = "41"
-P110_POLICIES_PIN = "137"
-P110_OBJECTS_MESSAGE = "expected 41 domain objects (the P189 retained-asset "
+# P197 in-step: the census pins ride the email-outbox rung
+P110_OBJECTS_PIN = "42"
+P110_POLICIES_PIN = "141"
+P110_OBJECTS_MESSAGE = "expected 42 domain objects (the P197 email-outbox "
 P110_POLICIES_MESSAGE = "expected 137 policies (the P189 retained-asset rung)"
 
 
@@ -118,7 +119,8 @@ class TestTheContainerCensusCoherence:
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
-        assert "Version:    1.2.55" in schema_text, (
+# P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
+        assert "Version:    1.2.56" in schema_text, (
             "the schema header must carry the current rung (v1.2.36)"
         )
 
@@ -127,7 +129,9 @@ class TestTheContainerCensusCoherence:
         census — a stale fake default breaks the self-test the moment
         the constants move (the p104 precedent's own class)."""
         text = HEALTH_CHECK.read_text(encoding="utf-8")
-        assert 'b"41\\n"' in text, (
-            "the self-test's fake db default must answer 41 domain objects"
+        # P197 in-step: the fakes answer the CURRENT census (42/141 —
+        # the email-outbox rung)
+        assert 'b"42\\n"' in text, (
+            "the self-test's fake db default must answer 42 domain objects"
         )
-        assert '"137"' in text, "the fake policies default must answer 137"
+        assert '"141"' in text, "the fake policies default must answer 141"

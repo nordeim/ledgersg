@@ -43,8 +43,13 @@ import { ApiError } from "@/lib/api-client";
 export function RegisterForm() {
   const [error, setError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  // P197 (the verified-email gates): the post-register state — the
+  // register mints NO session (the login ceremony is verified-gated),
+  // so the page's answer is the verify-then-sign-in copy. The account
+  // exists behind the calm 201; the emailed link is the user's path.
+  const [verificationSent, setVerificationSent] = React.useState(false);
   // P154 (audit 2's M-03): the verification-gated claim state — the
-  // register-time claim can hit the typed email_not_verified refusal;
+  // accept-panel's claim can hit the typed email_not_verified refusal;
   // the panel names the emailed verify step and offers the retry
   // (the invitation is NOT consumed by the refusal — it stays
   // outstanding until claimed or withdrawn).
@@ -52,7 +57,7 @@ export function RegisterForm() {
   const [isClaiming, setIsClaiming] = React.useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { register } = useAuth();
+  const { register, user } = useAuth();
   const claimInvitation = useClaimInvitation();
 
   // the emailed link's prefill + single-use claim token
@@ -62,6 +67,12 @@ export function RegisterForm() {
   const [fullName, setFullName] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
+
+  // P197: an AUTHENTICATED member re-opening the invitation link sees
+  // the ACCEPT panel — the outstanding invitation's claim home (the
+  // post-verify journey: register → verify → sign in → re-open this
+  // link → accept). The unauthenticated registrant sees the form.
+  const showAcceptPanel = Boolean(user && inviteToken);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -74,66 +85,19 @@ export function RegisterForm() {
 
     setIsSubmitting(true);
     try {
-      const orgs = await register(email, password, fullName);
-      if (inviteToken) {
-        // the emailed invitation's claim — the recipient just registered
-        // with the invited email; the token is the acceptance proof
-        try {
-          await claimInvitation.mutateAsync(inviteToken);
-          router.push("/dashboard");
-          return;
-        } catch (claimError) {
-          // P154 (audit 2's M-03): the verification gate — the account
-          // was created and the invitation is NOT consumed; the copy
-          // names the verify step, and the retry accepts once the
-          // emailed link was followed (never the generic dead-end).
-          if (
-            claimError instanceof ApiError &&
-            claimError.code === "email_not_verified"
-          ) {
-            setNeedsVerification(true);
-            setError(null);
-            return;
-          }
-          // the typed claim errors (expired / withdrawn / already
-          // claimed / email mismatch) surface inline — and the page
-          // STAYS: routing away would unmount the error before it can
-          // be read. The account exists (the register succeeded), so
-          // the message carries the next step itself.
-          setError(
-            claimError instanceof Error
-              ? `${claimError.message} (Your account was created — sign in to continue: the invitation link is no longer valid.)`
-              : "Could not accept the invitation."
-          );
-          return;
-        }
-      }
-      if (orgs.length === 0) {
-        // The self-serve loop: a fresh account has no organisation — the
-        // P9 org-creation page is the next step.
-        router.push("/settings/organisations/new");
-      } else {
-        router.push("/dashboard");
-      }
+      await register(email, password, fullName);
+      // P197: the register answered the calm 201 — NO session, NO
+      // auto-login (the verified gate retired the chain; the login
+      // ceremony follows the emailed link). The page owns the
+      // verify-then-sign-in copy; the invitation (if any) stays
+      // outstanding for the post-sign-in accept panel.
+      setVerificationSent(true);
     } catch (err) {
       if (err instanceof ApiError) {
         switch (err.status) {
           case 429:
             setError(
               "Too many registration attempts. Please wait and try again later."
-            );
-            break;
-          case 401:
-            // P196 (audit 1's L-1): the register itself answers the calm
-            // 201, so a 401 can only come from the sign-in half of the
-            // ceremony — this address already has an account whose
-            // password differs (the residual chain oracle the P196
-            // addendum documents; the copy names the likely case with a
-            // real remedy, never a dead end).
-            setError(
-              "Registration received, but automatic sign-in failed — " +
-                "this address may already have an account. Sign in with " +
-                "your existing password (or use Forgot password to reset it)."
             );
             break;
           default:
@@ -146,6 +110,36 @@ export function RegisterForm() {
       }
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  // P197/P154: the accept-the-invitation claim — the AUTHENTICATED,
+  // VERIFIED member clicking the outstanding invitation's claim (the
+  // re-opened link). The typed email_not_verified refusal (an edge:
+  // the member signed in before following the verify link) keeps the
+  // P154 copy + retry; the other typed claim errors surface inline.
+  const handleAcceptInvitation = async () => {
+    if (!inviteToken) return;
+    setError(null);
+    setIsClaiming(true);
+    try {
+      await claimInvitation.mutateAsync(inviteToken);
+      router.push("/dashboard");
+    } catch (claimError) {
+      if (
+        claimError instanceof ApiError &&
+        claimError.code === "email_not_verified"
+      ) {
+        setNeedsVerification(true);
+        return;
+      }
+      setError(
+        claimError instanceof Error
+          ? claimError.message
+          : "Could not accept the invitation."
+      );
+    } finally {
+      setIsClaiming(false);
     }
   };
 
@@ -199,11 +193,42 @@ export function RegisterForm() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {needsVerification ? (
+          {verificationSent ? (
+            // P197 (the verified-email gates): the post-register panel —
+            // the register answered the calm 201 and minted NO session
+            // (the login ceremony is verified-gated); the emailed link is
+            // the user's path. The invited registrant's copy names the
+            // re-open-the-link accept step (the invitation stays open).
+            <div className="space-y-4" data-testid="verify-then-claim-panel">
+              <Alert
+                variant="default"
+                className="rounded-sm border-accent-primary bg-accent-primary/10"
+              >
+                <Mail className="h-4 w-4" />
+                <AlertTitle>Check your email</AlertTitle>
+                <AlertDescription>
+                  We sent a verification link to {email}. Follow it to verify
+                  your address, then sign in.
+                  {inviteToken
+                    ? " Your invitation stays open — after signing in, re-open the invitation link from your email to accept it."
+                    : ""}
+                </AlertDescription>
+              </Alert>
+              <Link
+                href="/login"
+                className="text-sm text-accent-primary underline-offset-4 hover:underline block text-center"
+              >
+                Already verified? Sign in
+              </Link>
+            </div>
+          ) : needsVerification ? (
             // P154 (audit 2's M-03): the verification panel — the claim
             // was gated (the typed email_not_verified refusal); the
             // invitation is still outstanding, the verify step is the
-            // remedy, and the retry accepts.
+            // remedy, and the retry accepts. P197: the refusal fires
+            // from the ACCEPT panel (the authenticated member signed in
+            // before following the verify link) — this branch overrides
+            // the accept panel until the retry succeeds.
             <div className="space-y-4" data-testid="verify-then-claim-panel">
               <Alert
                 variant="destructive"
@@ -225,6 +250,37 @@ export function RegisterForm() {
               <Button
                 type="button"
                 onClick={handleClaimRetry}
+                disabled={isClaiming}
+                className="w-full"
+              >
+                {isClaiming ? "Accepting…" : "I've verified — accept the invitation"}
+              </Button>
+            </div>
+          ) : showAcceptPanel ? (
+            // P197: the AUTHENTICATED member re-opening the invitation
+            // link — the outstanding invitation's accept home (the
+            // post-verify journey's last step: register → verify →
+            // sign in → re-open this link → accept).
+            <div className="space-y-4" data-testid="accept-invitation-panel">
+              <Alert
+                variant="default"
+                className="rounded-sm border-accent-primary bg-accent-primary/10"
+              >
+                <Mail className="h-4 w-4" />
+                <AlertTitle>Accept the invitation</AlertTitle>
+                <AlertDescription>
+                  You&apos;re signed in as {email}. Accept the invitation to join
+                  the organisation.
+                </AlertDescription>
+              </Alert>
+              {error && (
+                <p className="text-sm text-alert" role="alert">
+                  {error}
+                </p>
+              )}
+              <Button
+                type="button"
+                onClick={handleAcceptInvitation}
                 disabled={isClaiming}
                 className="w-full"
               >

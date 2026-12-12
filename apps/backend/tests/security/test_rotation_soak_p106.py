@@ -32,12 +32,16 @@ pytestmark = pytest.mark.django_db
 
 
 def _user(email: str) -> AppUser:
+    from django.utils import timezone as dj_tz  # P197 in-step: the refresh gate
+
     user = AppUser.objects.create(
         id=uuid.uuid4(),
         email=email,
         full_name=f"P106 {email}",
         is_active=True,
+        email_verified_at=dj_tz.now(),  # P197 in-step: the refresh gate
     )
+
     user.set_password("testpassword123")
     user.save()
     return user

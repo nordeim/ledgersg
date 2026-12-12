@@ -245,9 +245,21 @@ class TestTreeGateP112:
         `failed`, logs with the exc info, and RE-RAISES for Celery's
         retry semantics — the claim stays unstamped, the lease recovers
         it; NOT a swallow: the P186 module's partial-failure rows pin
-        the isolation) — examined, deliberate, freeze bumped honestly."""
+        the isolation) — examined, deliberate, freeze bumped honestly.
+
+        P197 in-step: 53 -> 55 — the generic email-outbox service's TWO
+        new catches, both the DOCUMENTED house classes: (1) the
+        dispatch loop's per-row isolation (the P186 sweep's own doctrine:
+        a failed send records last_error + the attempts counter and the
+        pass continues — the terminal FAILED is the surfaced failure,
+        pinned by test_email_outbox_dispatch_p197's retry rows); (2)
+        the send-at-queue-time calm doctrine (the P101
+        registration-delivery precedent verbatim: a transport failure
+        NEVER raises — the row stays PENDING for the command's drain;
+        NOT a swallow — the row + last_error are the failure record) —
+        examined, deliberate, freeze bumped honestly."""
         annotated = _annotated_broad_excepts()
-        assert len(annotated) <= 53, (
-            "the annotated broad-except set grew beyond the post-P186 freeze "
+        assert len(annotated) <= 55, (
+            "the annotated broad-except set grew beyond the post-P197 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

@@ -142,7 +142,8 @@ class TestTheSchemaCensusP133:
                 """
             )
             covered = cursor.fetchone()[0]
-        assert covered == 36, (
+        # P197 in-step: the email-outbox rung's trg_audit_email_outbox (36 -> 37)
+        assert covered == 37, (
             f"the closed ladder + the MFA rung — 32 covered tables expected, got {covered}"
         )
 

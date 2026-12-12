@@ -81,7 +81,7 @@ describe("RegisterPage rendering", () => {
 });
 
 describe("RegisterPage submit", () => {
-  it("registers and routes the org-less user to organisation creation", async () => {
+  it("registers then answers the verify-then-sign-in copy (P197: no session, no auto-login)", async () => {
     const user = userEvent.setup();
     render(<RegisterPage />);
 
@@ -98,11 +98,16 @@ describe("RegisterPage submit", () => {
         "Tan Ah Kow"
       );
     });
-    // A fresh registration has no organisation — the P9 org-creation page
-    // is the next step of the self-serve loop.
-    await waitFor(() => {
-      expect(pushMock).toHaveBeenCalledWith("/settings/organisations/new");
-    });
+    // P197 (the verified-email gates): the register mints NO session —
+    // the page answers the verify-then-sign-in panel (the emailed link
+    // is the user's path; the routing happens AFTER the sign-in).
+    expect(
+      await screen.findByText(/we sent a verification link to/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/follow it to verify your address, then sign in/i)
+    ).toBeInTheDocument();
+    expect(pushMock).not.toHaveBeenCalled();
   });
 
   it("blocks submit when the passwords do not match", async () => {
@@ -121,11 +126,10 @@ describe("RegisterPage submit", () => {
     ).toBeInTheDocument();
   });
 
-  it("surfaces the P196 taken-address copy on the sign-in half's 401 (audit 1's L-1)", async () => {
-    // P196: the register itself answers the calm 201 for a taken
-    // address — the form's 401 can only come from the ceremony's
-    // sign-in half (the address already has an account whose password
-    // differs); the copy names the case with a real remedy.
+  it("surfaces the register's own error copy (audit 1's L-1: the register is the only call — no sign-in half)", async () => {
+    // P197: the register→auto-login chain is RETIRED — the form's only
+    // remote call is the register itself, so its error surfaces verbatim
+    // (the taken-address case is INVISIBLE by design: the calm 201).
     registerMock.mockRejectedValueOnce(
       new ApiError(401, "Invalid email or password.")
     );
@@ -139,7 +143,7 @@ describe("RegisterPage submit", () => {
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
     expect(
-      await screen.findByText(/this address may already have an account/i)
+      await screen.findByText(/invalid email or password/i)
     ).toBeInTheDocument();
     expect(pushMock).not.toHaveBeenCalled();
   });

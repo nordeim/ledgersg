@@ -39,6 +39,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
+import * as fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -151,8 +152,44 @@ if (await backendHealthy()) {
         }),
       });
       if (register.ok) {
-        forcedResetArmed = true;
-        console.log("[e2e-full] forced-reset backend armed (corpus-equipped) + the dedicated pair registered");
+        // P197 (the verified-email gates): the login ceremony is
+        // verified-gated — the pair confirms the emailed link BEFORE the
+        // spec's corpus-hit login (the token read from the canonical log,
+        // the console backend's real delivery record; the tokenFromLog
+        // shape the password-reset spec owns). The corpus leg's own
+        // sequencing is UNCHANGED (the register never runs the screen;
+        // the FIRST login is where the corpus hit fires).
+        let verified = false;
+        for (let attempt = 0; attempt < 2 && !verified; attempt++) {
+          const log = await fs.promises.readFile(BACKEND_LOG, "utf-8").catch(() => "");
+          const normalized = log.replace(/=3D/g, "=").replace(/=\r?\n/g, "");
+          const tokens = [...normalized.matchAll(/verify-email\?token=([A-Za-z0-9_-]{20,})/g)];
+          const token = tokens.length ? tokens[tokens.length - 1][1] : null;
+          if (token) {
+            const confirm = await fetch(`${API_URL}/api/v1/auth/verify-email/confirm/`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ token }),
+            });
+            verified = confirm.ok;
+          }
+          if (!verified && attempt === 0) {
+            // the always-calm resend (a stale log tail cannot happen here —
+            // the register JUST minted — but the retry keeps the step
+            // robust against a log-flush race)
+            await fetch(`${API_URL}/api/v1/auth/verify-email/`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: forcedResetEmail }),
+            });
+          }
+        }
+        if (verified) {
+          forcedResetArmed = true;
+          console.log("[e2e-full] forced-reset backend armed (corpus-equipped) + the dedicated pair registered + verified");
+        } else {
+          console.error("[e2e-full] the forced-reset pair could not verify (no token in the log) — the spec will skip visibly");
+        }
       } else {
         console.error(`[e2e-full] forced-reset registration answered ${register.status} — the spec will skip visibly`);
         // restore the plain backend — the pair never materialized

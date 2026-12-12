@@ -18,17 +18,70 @@ jsonget() { # jsonget <json> <python-expr over d>
   echo "$1" | python3 -c "import json,sys; d=json.load(sys.stdin); print($2)" 2>/dev/null || true
 }
 
-# ---- Step 1: the demo user (register on a fresh DB, else login) -------
+# ---- Step 1: the demo user (register → VERIFY → login — the P197 gates) --
+# P196 (audit 1's L-1): the calm register never mints tokens. P197
+# (the verified-email gates): the login ceremony is verified-gated
+# (the state-blind 401), so the idempotent verify step rides BETWEEN
+# the register and the login — the single-use token from the real
+# delivery channel (the daemonized backend's console log). The resend
+# (always-calm, rate-limited) is the fallback for the STANDING demo
+# user whose original token died with the log rotation — the same
+# idempotent heal for fresh and pre-P197 addresses alike.
 body=$(curl -s -X POST "$BASE/api/v1/auth/register/" \
   -H 'Content-Type: application/json' \
   -d "{\"full_name\":\"Demo User\",\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}") || true
-TOKEN=$(jsonget "$body" 'd.get("tokens",{}).get("access","")')
-if [ -z "$TOKEN" ] || [ "$TOKEN" = "None" ]; then
-  body=$(curl -s -X POST "$BASE/api/v1/auth/login/" \
+
+# the verify step: grep the LATEST token from the log (the register's
+# calm delivery); fall back to the always-calm resend when the log
+# carries none (the standing user's expired/rotated token).
+BACKEND_LOG="${E2E_BACKEND_LOG:-/tmp/backend.log}"
+verify_token() {
+  [ -f "$BACKEND_LOG" ] || { echo "None"; return 0; }
+  # The console email backend quoted-printable-encodes the link: the
+  # '=' of '?token=' lands as '=3D' and long lines soft-break with
+  # '=\n'. Normalize BOTH before the extraction — the e2e runner's own
+  # tokenFromLog shape (the password-reset spec's normalisation, the
+  # rls_smoke P197 twin).
+  python3 -c '
+import re, sys
+raw = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+normalized = raw.replace("=3D", "=").replace("=\r\n", "").replace("=\n", "")
+tokens = re.findall(r"verify-email\?token=([A-Za-z0-9_-]{20,})", normalized)
+print(tokens[-1] if tokens else "None")
+' "$BACKEND_LOG"
+}
+TOKEN=$(verify_token)
+confirm_with_token() {
+  curl -s -X POST "$BASE/api/v1/auth/verify-email/confirm/" \
     -H 'Content-Type: application/json' \
-    -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}")
-  TOKEN=$(jsonget "$body" 'd.get("tokens",{}).get("access","")')
+    -d "{\"token\":\"$1\"}" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("error" not in d and bool(d.get("verified", d.get("email_verified", True))))' 2>/dev/null || echo False
+}
+CONFIRM_OK=False
+if [ -n "$TOKEN" ] && [ "$TOKEN" != "None" ]; then
+  CONFIRM_OK=$(confirm_with_token "$TOKEN")
 fi
+if [ "$CONFIRM_OK" != "True" ]; then
+  # the STANDING-user heal: the logged token is expired (the 24h TTL
+  # died with an earlier log rotation) — the always-calm resend mints a
+  # fresh single-use token for the existing account.
+  curl -s -X POST "$BASE/api/v1/auth/verify-email/" \
+    -H 'Content-Type: application/json' \
+    -d "{\"email\":\"$EMAIL\"}" > /dev/null || true
+  sleep 1
+  TOKEN=$(verify_token)
+  [ -n "$TOKEN" ] && [ "$TOKEN" != "None" ] || { echo "FAIL: no verification token in $BACKEND_LOG (register + resend both silent)"; exit 1; }
+  CONFIRM_OK=$(confirm_with_token "$TOKEN")
+fi
+if [ "$CONFIRM_OK" != "True" ]; then
+  echo "FAIL: the verification confirm was rejected twice — no live token"
+  exit 1
+fi
+echo "[substrate] step 1a — email verified"
+
+body=$(curl -s -X POST "$BASE/api/v1/auth/login/" \
+  -H 'Content-Type: application/json' \
+  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}")
+TOKEN=$(jsonget "$body" 'd.get("tokens",{}).get("access","")')
 [ -n "$TOKEN" ] && [ "$TOKEN" != "None" ] || { echo "FAIL: no token"; exit 1; }
 echo "[substrate] step 1 — user OK"
 

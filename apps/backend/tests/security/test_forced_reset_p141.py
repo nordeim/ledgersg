@@ -61,6 +61,11 @@ _NEW_PW = "correct-horse-battery-99"
 
 
 def _user(email: str, password: str = _OLD_PW):
+    # P197 in-step (the verified-email gates): VERIFIED by default —
+    # the P150 grandfather posture (the unverified rows are the P197
+    # suite's own doctrine).
+    from django.utils import timezone as dj_tz
+
     from apps.core.models import AppUser
 
     user = AppUser.objects.create(
@@ -68,6 +73,7 @@ def _user(email: str, password: str = _OLD_PW):
         email=email,
         full_name=f"P141 {email}",
         is_active=True,
+        email_verified_at=dj_tz.now(),
     )
     user.set_password(password)
     user.save()
@@ -110,7 +116,8 @@ class TestTheRung:
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
-        assert "Version:    1.2.55" in text, (
+# P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
+        assert "Version:    1.2.56" in text, (
             "the header must carry the latest rung (v1.2.36 — the P147 rung)"
         )
         assert "ADD COLUMN IF NOT EXISTS password_reset_required_at TIMESTAMPTZ" in text, (

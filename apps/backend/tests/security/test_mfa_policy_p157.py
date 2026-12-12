@@ -79,6 +79,11 @@ MFA_POLICY_FILE = (
 
 
 def _user(email: str):
+    # P197 in-step (the verified-email gates): VERIFIED by default — the
+    # P150 grandfather posture (the unverified rows are the P197 suite's
+    # own doctrine).
+    from django.utils import timezone as dj_tz
+
     from apps.core.models import AppUser
 
     user = AppUser.objects.create(
@@ -86,6 +91,7 @@ def _user(email: str):
         email=email,
         full_name=f"P157 {email}",
         is_active=True,
+        email_verified_at=dj_tz.now(),
     )
     user.set_password(_OLD_PW)
     user.save()

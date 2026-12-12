@@ -83,7 +83,7 @@ def register_view(request: Request) -> Response:
         {
             "message": (
                 "Registration received. If this address is new, an account "
-                "is ready — sign in to continue."
+                "is ready — verify the link we emailed you, then sign in."
             )
         },
         status=status.HTTP_201_CREATED,

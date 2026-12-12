@@ -128,7 +128,24 @@ def _send_invoice_email(
     pdf_stream = DocumentService.generate_pdf(UUID(org_id), UUID(document_id))
     email.attach(f"{document.document_number}.pdf", pdf_stream.getvalue(), "application/pdf")
 
+    # P197: the generic outbox row is this send's TRANSPORT evidence —
+    # queued BEFORE the send (in this task's own transaction + tenant
+    # window), stamped AFTER. The INVOICE kind is dispatch-exempt (the
+    # PDF attachment is task-owned; the generic transport never
+    # re-sends a degraded body) — the task's own retry semantics stay
+    # the caller's.
+    from apps.core.models import EmailOutbox
+    from apps.core.services import email_outbox_service
+
+    outbox_row = email_outbox_service.queue_email(
+        EmailOutbox.KIND_INVOICE,
+        recipients[0],
+        subject,
+        text_content,
+        org=org,
+    )
     email.send()
+    email_outbox_service._stamp_sent(outbox_row)
     logger.info(
         f"Successfully sent {noun} {document.document_number} ({document_id}) to {recipients}"
     )

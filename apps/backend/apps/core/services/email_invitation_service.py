@@ -28,7 +28,6 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from django.conf import settings
-from django.core.mail import EmailMessage
 from django.db import connection, transaction
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -94,7 +93,7 @@ def _deliver_invitation_email(
 
     ``email`` is the address as the inviter typed it (the link's prefill);
     ``invitation.email`` is the lowercased claim binding."""
-    subject = f"You're invited to join {org.name} on LedgerSG"
+    message_subject = f"You're invited to join {org.name} on LedgerSG"
     body = render_to_string(
         "core/email/invitation_email.txt",
         {
@@ -106,13 +105,19 @@ def _deliver_invitation_email(
             "email": invitation.email,
         },
     )
-    message = EmailMessage(
-        subject=subject,
-        body=body,
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        to=[email],
+    # P197: the send rides the generic outbox — the org-scoped transport
+    # row (the §17b INSERT policy's own org window; the inviter's route
+    # already carries the tenant context).
+    from apps.core.models import EmailOutbox
+    from apps.core.services import email_outbox_service
+
+    email_outbox_service.send_via_outbox(
+        EmailOutbox.KIND_INVITATION,
+        email,
+        message_subject,
+        body,
+        org=org,
     )
-    message.send()
     logger.info(
         "email_invitation_delivered: org=%s email=%s invitation=%s",
         org.id,

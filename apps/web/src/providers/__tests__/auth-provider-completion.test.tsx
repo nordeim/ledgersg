@@ -298,44 +298,34 @@ describe("refreshOrganisations (the recovery path)", () => {
 });
 
 describe("register (the self-serve loop's first half)", () => {
-  it("posts the register then completes through the LOGIN seam (P196: the calm register carries no tokens)", async () => {
+  it("posts the register ONCE and mints no session (P197: the verified gate retired the register→auto-login chain)", async () => {
     // P196 (audit 1's L-1): the register answers the calm 201 message
-    // body — the session establishes through the LOGIN ceremony with
-    // the credentials the registrant just chose.
-    vi.mocked(apiClient.api.post).mockImplementation(
-      async (url: string) => {
-        if (url.includes("/auth/register/")) {
-          return { message: "Registration received. If this address is new…" };
-        }
-        // the login leg answers the {user, tokens} envelope
-        return { user: userPayload, tokens };
-      }
-    );
-    vi.mocked(apiClient.api.get).mockImplementation(async (url: string) => {
-      if (url.includes("/organisations/")) return { results: [], count: 0 };
-      return userPayload;
-    });
+    // body. P197 (the verified-email gates): the login ceremony is
+    // gated on the verified email — the register→auto-login chain is
+    // RETIRED (auto-signing-in would always 401 for a fresh account;
+    // the state-blind gate answers the same 401 a wrong password
+    // answers, closing the chain oracle P196 documented residual).
+    vi.mocked(apiClient.api.post).mockImplementation(async () => ({
+      message: "Registration received. If this address is new…",
+    }));
     const { holder, HolderProbe } = makeHolder();
     render(
       <AuthProvider>
         <HolderProbe />
       </AuthProvider>
     );
-    const orgs = (await (holder.register as unknown as (
+    await (holder.register as (
       e: string,
       p: string,
       n: string
-    ) => Promise<unknown[]>)("new@ledgersg.sg", "pw", "New User")) as unknown[];
+    ) => Promise<void>)("new@ledgersg.sg", "pw", "New User");
     expect(apiClient.api.post).toHaveBeenCalledWith("/api/v1/auth/register/", {
       email: "new@ledgersg.sg",
       password: "pw",
       full_name: "New User",
     });
-    // the ceremony's second half: the login with the same credentials
-    expect(apiClient.api.post).toHaveBeenCalledWith("/api/v1/auth/login/", {
-      email: "new@ledgersg.sg",
-      password: "pw",
-    });
-    expect(orgs).toEqual([]);
+    // P197: NO login leg — the register is the ONLY call; the session
+    // establishes through the login page AFTER the emailed verify link.
+    expect(apiClient.api.post).toHaveBeenCalledTimes(1);
   });
 });

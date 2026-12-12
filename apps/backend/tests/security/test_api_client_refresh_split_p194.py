@@ -30,12 +30,12 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from django.utils import timezone as dj_tz
 from rest_framework import status
 
 from apps.core.models import AppUser
 
 pytestmark = pytest.mark.django_db
-
 COOKIE_NAME = "refresh_token"
 API_CLIENT_HEADER = "HTTP_X_LEDGERSG_API_CLIENT"
 LOGIN_URL = "/api/v1/auth/login/"
@@ -289,6 +289,9 @@ def _enrolled_user_with_authenticator():
         email=f"p194-webauthn-{uuid.uuid4().hex[:8]}@example.com",
         full_name="P194 WebAuthn",
         is_active=True,
+        # P197 in-step (the verified-email gates): the session-mint
+        # finish refuses unverified accounts — the P150 grandfather.
+        email_verified_at=dj_tz.now(),
     )
     user.set_password(_OLD_PW)
     user.save()

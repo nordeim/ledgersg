@@ -257,6 +257,7 @@ class TestAuthEmissionStillLands:
 
     def test_login_emits_null_org_row_for_pre_org_user(self, api_client):
         from django.contrib.auth.hashers import make_password
+        from django.utils import timezone as dj_tz
 
         from apps.core.models import AppUser
 
@@ -266,6 +267,9 @@ class TestAuthEmissionStillLands:
             email=f"p64_preorg_{user_id.hex[:8]}@example.com",
             full_name="P64 Pre Org",
             is_active=True,
+            # P197 in-step: the verified gate — the pre-ORG doctrine is
+            # org_id NULL, never the verification state.
+            email_verified_at=dj_tz.now(),
         )
         user.password = make_password("testpassword123")
         user.save()

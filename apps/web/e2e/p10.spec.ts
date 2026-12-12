@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import * as fs from "node:fs";
 import { runEmail, runPassword } from "./creds";
 
 /**
@@ -18,6 +19,29 @@ import { runEmail, runPassword } from "./creds";
  */
 
 const apiUrl = process.env.E2E_API_URL;
+
+/** P197 (the verified-email gates): the console EmailBackend's delivery
+ * channel — the canonical daemonize location /tmp/backend.log. The
+ * single-use token is read from the REAL delivered email (the
+ * password-reset spec's own tokenFromLog seam), never from an API
+ * response. */
+const backendLog = process.env.E2E_BACKEND_LOG ?? "/tmp/backend.log";
+
+/** Normalise the console backend's quoted-printable MIME ("=" is encoded
+ * "=3D"; long lines carry soft breaks "=\n") — the token alphabet carries
+ * no "=", so the normalisation cannot corrupt it. */
+function readBackendLog(): string {
+  const raw = fs.readFileSync(backendLog, "utf-8");
+  return raw.replace(/=3D/g, "=").replace(/=\r?\n/g, "");
+}
+
+/** The single-use token from the LATEST delivered verify-email link. */
+function verifyTokenFromLog(): string {
+  const log = readBackendLog();
+  const matches = [...log.matchAll(/verify-email\?token=([A-Za-z0-9_-]{20,})/g)];
+  expect(matches.length > 0, `no delivered verify-email email in ${backendLog}`).toBeTruthy();
+  return matches[matches.length - 1][1];
+}
 
 interface LoginResponse {
   /** P194 (audit 2's H-05): the browser-shaped envelope — the refresh
@@ -117,7 +141,7 @@ test.describe("Registration page (P10/H-2)", () => {
 
 test.describe("Self-serve loop (P10/H-2 + P9 org-creation, live)", () => {
   test.skip(!apiUrl, "requires E2E_API_URL (live backend) — run via npm run test:e2e:full");
-  test("register → org-less → create organisation → dashboard", async ({ page }) => {
+  test("register → verify → sign in → org-less → create organisation → dashboard", async ({ page }) => {
     test.setTimeout(90_000);
     const stamp = Date.now();
 
@@ -134,15 +158,46 @@ test.describe("Self-serve loop (P10/H-2 + P9 org-creation, live)", () => {
     // orgs stood at the P76 session start). The register endpoint has
     // no domain restriction (EmailField + uniqueness only) — the
     // journey is unchanged; only the mint's address moves.
-    await page.getByLabel(/^email/i).fill(`e2e-p10-${stamp}@ledgersg.example.sg`);
+    const mintEmail = `e2e-p10-${stamp}@ledgersg.example.sg`;
+    await page.getByLabel(/^email/i).fill(mintEmail);
     await page.getByLabel(/^password/i).fill("p10-e2e-password");
     await page.getByLabel(/confirm password/i).fill("p10-e2e-password");
     await page.getByRole("button", { name: /create account/i }).click();
 
-    // A fresh account has no organisation — the register route sends it to
-    // the org-creation page (previously unreachable: the self-serve loop
-    // was closed and this page existed with no UI path to it).
-    await expect(page).toHaveURL(/\/settings\/organisations\/new/, { timeout: 20_000 });
+    // P197 (the verified-email gates): the register answers the calm
+    // 201 with NO session and NO auto-login (the register→login chain
+    // is retired — the ceremony is register → the emailed link → sign
+    // in). The page owns the verify-then-sign-in state.
+    const panel = page.getByTestId("verify-then-claim-panel");
+    await expect(panel).toBeVisible({ timeout: 20_000 });
+    const signInLink = page.getByRole("link", { name: /already verified\? sign in/i });
+    await expect(signInLink).toBeVisible();
+
+    // the emailed link's confirm — the single-use token from the real
+    // delivery channel (the password-reset spec's own seam).
+    const token = verifyTokenFromLog();
+    const confirm = await fetch(`${apiUrl}/api/v1/auth/verify-email/confirm/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    test.expect(confirm.ok).toBeTruthy();
+
+    // the sign-in half of the ceremony — the fresh verified account has
+    // no organisation; the dashboard's org-less state links the
+    // org-creation page (the P9/P10 self-serve loop's UI path).
+    await signInLink.click();
+    await expect(page).toHaveURL(/\/login/, { timeout: 20_000 });
+    await page.locator("input[type='email']").fill(mintEmail);
+    await page.locator("input[type='password']").fill("p10-e2e-password");
+    await page.getByRole("button", { name: /sign in/i }).click();
+    await expect(page).toHaveURL(/\/dashboard/, { timeout: 20_000 });
+    await page
+      .getByRole("link", { name: /create organisation/i })
+      .click();
+    await expect(page).toHaveURL(/\/settings\/organisations\/new/, {
+      timeout: 20_000,
+    });
 
     // The org-creation page completes the loop (unique UEN per run — the
     // org-create endpoint now 400s on taken UENs instead of 500ing).
