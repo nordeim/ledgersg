@@ -57,4 +57,4 @@
 - [x] 7. Leg E — the corpus bump (the ten surfaces) + the screenshots (session 402, pixel-verified) + `.env.example` re-verified
 - [x] 8. worklog.md (session 402, newest-first) + this plan's checklist ticked
 - [x] 9. The mobile-nav/Tailwind-v4 re-verify (the e2e pass's own verdict)
-- [ ] 10. Local commit (main only) → the SSH-wrapper push → the key destroyed after
+- [x] 10. Local commit (main only) → the SSH-wrapper push → the key destroyed after (the executed tick, session 402: commit `22f7e6ff` pushed through the wrapper, remote-verified `refs/heads/main == local HEAD`; the operator key + the wrapper's own temp copy both shredded)
