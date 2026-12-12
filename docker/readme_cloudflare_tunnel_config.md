@@ -133,3 +133,8 @@ Applied and verified live on this tunnel (api + web recreated; see `docker/env_s
 - Browser sanity (agent-browser + playwright-cli): `/` → `/login/`, demo login → `/dashboard/` with real data, SPA navigation works, zero page errors (agent-browser), external API login HTTP 200, CSP `connect-src 'self' https://ledgersg-api.jesspete.shop`.
 
 Still operator-side (unchanged): Cloudflare Access gating (H-3), demo-password rotation, edge Always-HTTPS/HSTS, production settings + `next build` for any real hosting (R1-H-2), and the single-hostname topology (R2-M-03 — the reload bounce was re-verified live: login works, full reload → `/login`).
+
+## Execution addendum (2026-12-12, P200 mirror refresh — supersedes the R2-M-01 row above)
+
+- **R2-M-01 CORS — CLOSED live on this tunnel:** the P200 fix (`51fc0dfa`, Leg A) makes development settings honor the knob — `CORS_ALLOWED_ORIGINS` set → `CORS_ALLOW_ALL_ORIGINS` OFF + the explicit list binds; unset → the DX allow-all default. The api image was rebuilt from HEAD (the dev server serves the baked `/app` copy — on the stale P199 image the knob stayed inert and attacker origins were still reflected, re-proven minutes before the rebuild) and recreated with the same value. Probes after: `https://ledgersg.jesspete.shop` reflected exactly with credentials; `https://attacker.invalid` receives **no CORS headers**; browser demo login green (agent-browser, zero page errors), external API login HTTP 200, CSP unchanged, health trio unchanged, `rpId` unchanged.
+- Everything else in the P199 record stands (health gate, trusted proxies wired-not-probed, operator-side list). The mirror still must not carry real data — DEBUG settings + the public demo credentials are unchanged by this fix.

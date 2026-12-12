@@ -22,14 +22,28 @@ differences, stated plainly:
 
 > **Proven live (2026-12-10, refreshed 2026-12-12, Docker 29.7.2):**
 > this stack was built and booted on a Docker host and all three
-> suites were run green inside it — latest refresh (P199 at
-> `c21b4827` plus the mirror-found register-panel fix below
-> below, volumes wiped and re-initdb'd at schema v1.2.57, census
-> 42/141 both databases): backend **3449 passed**, web **1278
-> passed (154 files)**, e2e **86 passed** (the session_403 matrix —
-> session_394's form at the P199 manifest counts; prior refreshes:
-> P192 3200/1237/86 at v1.2.52, P178 3022/1119/86 at v1.2.47). This
-> refresh also fixed, at source, the register accept-panel
+> suites were run green inside it — latest refresh (P200 at
+> `51fc0dfa`, 2026-12-12): api+web images rebuilt from HEAD,
+> volumes HELD at schema v1.2.57 (P200 carries no schema rung, no
+> dependency change, and no compose change — the census holds at
+> 42/141 both databases, so no wipe was needed). The P200 delta
+> forced the rebuild: Leg A's CORS-knob fix
+> (`config/settings/development.py` — the only production file
+> changed since P199) lives in the baked `/app` copy the dev
+> server serves, so the pre-rebuild containers still reflected
+> attacker origins externally despite the knob (re-proven live
+> immediately before the rebuild). Post-rebuild mirror checks:
+> `/app` vs `/repo` byte-match on both changed files, backend
+> CORS module 2/2 + count-parity gate 6/6, register-claim module
+> 6/6 from the baked tree, external probes (attacker origin now
+> refused, allowed origin exact, health trio, `rpId`, demo login
+> green). The last FULL mirror matrix remains P199 (volumes wiped
+> at v1.2.57): backend **3449**, web **1278 (154 files)**, e2e
+> **86** (the session_403 matrix); the P200 full matrix
+> (3451/1279/86) was proven natively (session_406) and the
+> runner's expect-lines track the manifest. Prior refreshes:
+> P192 3200/1237/86 at v1.2.52, P178 3022/1119/86 at v1.2.47. The
+> P199 refresh fixed, at source, the register accept-panel
 > wrong-session flip the mirror runs exposed (see Bugs found by the
 > mirror, item 3) and three runner substrate-arming gaps (pitfall
 > #21/#22). The procedure below is the
@@ -202,7 +216,7 @@ Why each piece:
   junk: `.venv`, `backup.docker`, …) fails it. The script moves such
   dirs to a sibling backup dir for the backend run and restores them.
 
-### Web unit (expect 1278 passed, 154 files)
+### Web unit (expect 1279 passed, 154 files)
 
 ```bash
 docker exec z_sandbox_web sh -c 'ln -sfn /repo/docs /docs'
@@ -373,8 +387,9 @@ on the non-org-scoped auth routes, where the tenant org GUC is unset:
    polluted volume fail there too; wipe or compact between e2e runs.
 
 The two P170 fixes are behaviour-identical under the superuser posture (the
-backend suite: 3449 passed under the current manifest counts); item 3
-changes only the wrong-session case (the web suite: 1278 passed). All
+backend suite: 3451 passed under the current manifest counts); item 3
+changes only the wrong-session case (the web suite: 1279 passed — the
+P200 flip-guard row included). All
 three are pinned end-to-end by
 the mirror's own e2e journeys (`email-invitations.spec.ts`,
 `members.spec.ts`). **Any future non-org-scoped auth-surface code
@@ -399,9 +414,11 @@ P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
 pins this row and the runner's expect-lines to the manifest — the
 mirror runs the SAME suites from the SAME tree, so the manifest IS
 the honest expectation; the re-pin is never hand-typed). The last
-LIVE mirror run is the provenance row above (2026-12-12, P199,
+FULL LIVE mirror run is the provenance row above (2026-12-12, P199,
 3449/1278/86 at schema v1.2.57 — the P193–P198 rungs applied by
-volume wipe); a fresh Docker host re-validates live. Run suites
+volume wipe; the P200 refresh rebuilt the images on the held
+volumes and re-verified the changed rows + the external surface —
+see the provenance row); a fresh Docker host re-validates live. Run suites
 **sequentially**, never overlapping a substrate-probing suite (the
 sandbox skill §0.9 race doctrine applies unchanged).
 
@@ -431,10 +448,13 @@ sudo env NEXT_PUBLIC_API_URL=https://ledgersg-api.jesspete.shop \
 
 Without it the CSP ships `connect-src 'self' http://api:8000` — the
 service name is unresolvable (and mixed-content) from any real
-browser. CORS then passes because development settings set
-`CORS_ALLOW_ALL_ORIGINS = True` (production settings require exact
-`CORS_ALLOWED_ORIGINS`); verified live: preflights 200, login →
-organisations → dashboard metrics all 200, zero page errors.
+browser. CORS: with the knob unset, development settings keep the
+DX `CORS_ALLOW_ALL_ORIGINS = True` default; with
+`Z_SANDBOX_CORS_ORIGINS` set, the P200 fix (`51fc0dfa`) turns
+allow-all OFF and the explicit list binds instead (production
+settings require the exact list either way). Verified live:
+preflights 200 for the allowed origin, login → organisations →
+dashboard metrics all 200, zero page errors.
 
 **P193 hardening knobs (applied live 2026-12-12):** the compose now
 plumbs all five (`docker/env_settings_explained.md` carries the table
@@ -447,11 +467,19 @@ is the immediate proxy, so per-client rate limiting can key on the
 forwarded chain), and a random `Z_SANDBOX_HEALTH_DETAIL_TOKEN`
 (public `/api/v1/health/` verified shrunk to
 status/connectivity/version; the compose healthcheck sends the token
-and stays healthy). **Execution-reality caveat:** under the mirror's
-development settings `CORS_ALLOW_ALL_ORIGINS = True` still wins — a
-preflight from an attacker origin is reflected with credentials even
-with `CORS_ORIGINS` set (verified live). The knob only bites under
-production settings; this dev mirror must never carry real data.
+and stays healthy). **CORS residual CLOSED at P200 (verified live
+2026-12-12 after the api image rebuild):** the P199 caveat — dev's
+unconditional allow-all overriding the knob, attacker origins
+reflected with credentials — was the mirror's own live find; the
+fix honors the knob (set → allow-all OFF + the explicit list
+binds; unset → the DX default). Post-rebuild probes: allowed
+origin reflected exactly, attacker origin receives NO CORS
+headers, localhost refused while the knob is set. Note the
+mechanism: the knob only binds once the api IMAGE carries the
+fix (the dev server serves the baked `/app` copy — the
+pre-rebuild containers kept reflecting attacker origins with the
+knob set). This dev mirror must still never carry real data
+(demo credentials, DEBUG settings).
 
 **Known limitation — split-host session persistence.** Login works
 fully, but a **full page reload bounces to `/login`**: the JS-readable

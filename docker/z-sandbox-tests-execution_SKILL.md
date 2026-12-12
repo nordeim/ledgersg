@@ -398,8 +398,12 @@ When the mirror is published through a Cloudflare Tunnel
    `api` alongside web with `Z_SANDBOX_WEBAUTHN_RP_ID`/`_ORIGIN` =
    the real web hostname/origin (passwordless begin then answers
    `rpId = <web host>`, verified live), `Z_SANDBOX_CORS_ORIGINS` =
-   the web origin (INERT under dev allow-all — attacker origins are
-   still reflected; verified live), `Z_SANDBOX_TRUSTED_PROXIES` =
+   the web origin (BINDS since P200 `51fc0dfa` — dev allow-all now
+   yields to the knob: set → allow-all OFF + the explicit list,
+   unset → the DX default; attacker origins refused, verified
+   live post-rebuild. Requires the rebuilt api image — the dev
+   server serves the baked `/app` copy, so the knob alone on a
+   stale image stays inert), `Z_SANDBOX_TRUSTED_PROXIES` =
    `127.0.0.1` (the tunnel's loopback peer), and a random
    `Z_SANDBOX_HEALTH_DETAIL_TOKEN` (public health shrinks to the
    trio; the compose healthcheck sends `X-Health-Token` — read it
@@ -467,5 +471,20 @@ runner. A third failure class — the register accept panel flipping
 for the demo session planted by `page.request` cookies — was an app
 bug fixed at source (`register-form.tsx` email-match guard; README
 "Bugs found by the mirror" item 3). External tunnel sanity green
-with the P193 knobs (§12). Expect the manifest number at run time
+with the P193 knobs (§12). P200 (`51fc0dfa` + session log
+`7b1900ea`, 2026-12-12): NO schema rung, NO dependency change, NO
+compose change (census holds 42/141) — but the api+web images were
+rebuilt anyway, because the only production delta (Leg A's
+`development.py` CORS-knob binding) serves from the baked `/app`
+copy, and the web suite runs from `/app` too (its new flip-guard
+row is invisible until the web image rebuilds). Volumes HELD (no
+wipe — the image rebuild is the whole refresh). Post-rebuild
+mirror verification: `/app` vs `/repo` byte-match on both changed
+files, CORS module 2/2 + parity gate 6/6 (backend, from `/repo`),
+register-claim 6/6 (web, from `/app`), external tunnel: attacker
+origin refused (the P199 residual, now closed live), allowed
+origin exact, health trio, `rpId`, browser demo login green. The
+full 3451/1279/86 matrix was proven natively at P200
+(session_406); the mirror's last FULL matrix remains P199 above.
+Expect the manifest number at run time
 per §0.1.

@@ -15,7 +15,7 @@ Verified just now: external login returns HTTP 200, and in a real browser it lan
 Non-admin — none exists. No Viewer/Accountant/Bookkeeper demo user is seeded. The other rows in the DB are ephemeral test-minted accounts (e2e-*, p88-*, p89-*, p101-*) with randomly generated passwords; most aren't even org members. The system roles available to assign are Admin, Accountant, Bookkeeper, Viewer (plus Owner). To get a non-admin login, either register your own account via "Create account" (you become Owner of your own new org), or — logged in as demo — invite an email in Settings → Members with e.g. the Viewer role; that person registers and claims the invite. I can create a seeded Viewer demo account for you in the mirror DB if you want one — say the word (it would alter the canonical demo substrate, so I didn't do it unasked).
 2. Does the login stay ≥10 minutes? — Yes, with one reload caveat
 Measured from tokens actually issued by the external API just now (lifetimes decoded from the JWT claims; values never printed):
-- Access token lifetime: 60 minutes (exp − iat = 3600s). The mirror runs config.settings.development, which overrides the base 15 min → 1 hour (development.py:123). So the token alone outlasts 10 minutes by 6×.
+- Access token lifetime: 60 minutes (exp − iat = 3600s). The mirror runs config.settings.development, which overrides the base 15 min → 1 hour (development.py:132). So the token alone outlasts 10 minutes by 6×.
 - Refresh token: 30 days, sliding (development.py:124; cookie Max-Age=2592000, HttpOnly, Path /api/v1/auth/, SameSite=Lax). POST /auth/refresh/ with the cookie returned 200 with a rotated pair — proving renewal works — and rotation blacklists the old refresh token.
 - No idle/inactivity logout exists anywhere in the frontend (searched). The only expiry pressures are token lifetimes, logout, password change, and refresh expiry.
 - Mechanics in an open tab (apps/web/src/lib/api-client.ts:162): when the access token expires and a call 401s, hasSessionEvidence() is true via the in-memory token, so the client silently refreshes (cookie sent via credentials: "include"; the two hostnames share a registrable domain, so Lax permits it) and retries. Each refresh resets the 30-day window — an open tab effectively never gets logged out. Under production settings the same design gives 15 min / 7 days (base.py:319-320) — still >10 min.
@@ -55,7 +55,7 @@ Demo-credential doctrine (report 1's H-3): the seeded pair is a dev-substrate de
 
 # Execution record — 2026-12-12 P199 mirror redeploy (this refresh)
 
-The transcript above is the P192-era capture; its lifetime claims were re-verified live this refresh (external login: access `exp−iat = 3600s` under the development settings; refresh cookie 30-day Max-Age per `development.py:123-124`). The P193 knobs were applied to the tunnel-facing api container and observed:
+The transcript above is the P192-era capture; its lifetime claims were re-verified live this refresh (external login: access `exp−iat = 3600s` under the development settings; refresh cookie 30-day Max-Age per `development.py:132-133`). The P193 knobs were applied to the tunnel-facing api container and observed:
 
 | Variable | Value set | Observed live |
 |---|---|---|
@@ -66,3 +66,19 @@ The transcript above is the P192-era capture; its lifetime claims were re-verifi
 | `Z_SANDBOX_HEALTH_DETAIL_TOKEN` | random per recreate (runtime-only, not committed; read it back with `docker exec z_sandbox_api printenv HEALTH_DETAIL_TOKEN`) | public `/api/v1/health/` shrunk to `{"status","database","version"}`; with `X-Health-Token` the full body (`audit_emit`, `breach_corpus`) returns; compose healthcheck sends it and reports healthy (audit R1-L-2 closed live) |
 
 Still operator-side, unchanged by this redeploy: Cloudflare Access gating, demo-credential rotation, edge HTTPS/HSTS, and the single-hostname topology (the split-host reload bounce was re-verified live in both CLI browsers). Token rotation: mint a new value and recreate `api` with it — sessions are unaffected (JWT signing key unchanged).
+
+---
+
+# Execution addendum — 2026-12-12 P200 mirror refresh (supersedes the CORS row above)
+
+P200 Leg A (`51fc0dfa`) fixed the residual the P199 record caught: `config/settings/development.py` read `CORS_ALLOW_ALL_ORIGINS = True` unconditionally, so the operator's `CORS_ALLOWED_ORIGINS` knob never bound under development settings. The fix: `CORS_ALLOW_ALL_ORIGINS = not _cors_config("CORS_ALLOWED_ORIGINS", default="")` — knob set (env var or the documented `.env` line) → allow-all OFF and the explicit list binds; unset → the DX allow-all default stands byte-identical.
+
+The api+web images were rebuilt from HEAD on the HELD v1.2.57 volumes (no schema rung in P200 — census holds 42/141, no wipe) and the tunnel-facing api recreated with the same P193 values (fresh random `Z_SANDBOX_HEALTH_DETAIL_TOKEN`). Observed live after the rebuild:
+
+| Probe origin | Result |
+|---|---|
+| `https://ledgersg.jesspete.shop` (the knob's value) | reflected exactly, with credentials |
+| `https://attacker.invalid` | **no Access-Control headers at all — refused** (pre-rebuild containers reflected it: the baked `/app` copy predated the fix) |
+| `http://localhost:3000` | refused while the knob is set (loopback suite legs recreate api plain, knob unset, DX default) |
+
+In-mirror rows: backend `test_cors_knob_binding_p200.py` 2/2 + the count-parity gate 6/6 (from `/repo`); web register-claim module 6/6 from the baked `/app` tree (the P200 flip-guard row). The P199 table row for `Z_SANDBOX_CORS_ORIGINS` above is retained as the dated record of that redeploy; this addendum is the current truth.
