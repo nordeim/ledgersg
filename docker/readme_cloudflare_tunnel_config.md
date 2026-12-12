@@ -121,3 +121,15 @@ Before the tunnel carries anything beyond a throw-away demo:
 ## The single-hostname topology (the M-03 fix)
 
 The reload bounce and the passkey RP-ID rows share one root: TWO public hostnames. The preferred topology: ONE hostname serving the web app and proxying `/api/*` to the api container (a Cloudflare Origin Rule or the tunnel's own service mapping does it) — then `session_hint` is same-host, the refresh cookie flows, `WEBAUTHN_RP_ID` is the real origin, and the CSP keeps a single `connect-src 'self'`.
+
+## Execution record (2026-12-12, P199 mirror redeploy)
+
+Applied and verified live on this tunnel (api + web recreated; see `docker/env_settings_explained.md`'s execution record for values):
+
+- **R1-L-2 health detail — CLOSED live:** with `Z_SANDBOX_HEALTH_DETAIL_TOKEN` set, the public health body is the status/connectivity/version trio; the token'd in-network probe returns `audit_emit` + `breach_corpus` and the compose healthcheck stays healthy.
+- **R2-M-02 passkey RP — begin shape CLOSED live:** passwordless begin answers `rpId = ledgersg.jesspete.shop` (was `localhost`). A full ceremony still needs a real authenticator passkey enrolled — not exercised by the CLI browsers this refresh.
+- **R1-M-2 trusted proxies — set, mechanism only:** `Z_SANDBOX_TRUSTED_PROXIES=127.0.0.1` (cloudflared's loopback peer). No rate-limit probe was run against it; treat as wired-not-proven.
+- **R2-M-01 CORS — set but INERT on the dev mirror:** preflight from an attacker origin is still reflected with `Access-Control-Allow-Credentials: true` because development settings force `CORS_ALLOW_ALL_ORIGINS = True`. The env knob only binds under production settings. **The dev mirror must not carry real data on this tunnel.**
+- Browser sanity (agent-browser + playwright-cli): `/` → `/login/`, demo login → `/dashboard/` with real data, SPA navigation works, zero page errors (agent-browser), external API login HTTP 200, CSP `connect-src 'self' https://ledgersg-api.jesspete.shop`.
+
+Still operator-side (unchanged): Cloudflare Access gating (H-3), demo-password rotation, edge Always-HTTPS/HSTS, production settings + `next build` for any real hosting (R1-H-2), and the single-hostname topology (R2-M-03 — the reload bounce was re-verified live: login works, full reload → `/login`).

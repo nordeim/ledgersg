@@ -50,3 +50,19 @@ The 2026-12-12 audit pair's deployment rows asked for four hardening knobs the s
 The backend stack's twin: `LEDGERSG_DOCKER_HEALTH_DETAIL_TOKEN` feeds the same knob on `apps/backend/docker-compose.yml`'s shared `x-backend-env` anchor (every backend service inherits it; the compose healthcheck sends the token when set).
 
 Demo-credential doctrine (report 1's H-3): the seeded pair is a dev-substrate default (`E2E_DEMO_EMAIL`/`E2E_DEMO_PASSWORD` override it at bootstrap time) — never the committed default on a public host; gate the tunnel with Cloudflare Access before anything real goes behind it (the tunnel README's P193 addendum carries the exact steps).
+
+---
+
+# Execution record — 2026-12-12 P199 mirror redeploy (this refresh)
+
+The transcript above is the P192-era capture; its lifetime claims were re-verified live this refresh (external login: access `exp−iat = 3600s` under the development settings; refresh cookie 30-day Max-Age per `development.py:123-124`). The P193 knobs were applied to the tunnel-facing api container and observed:
+
+| Variable | Value set | Observed live |
+|---|---|---|
+| `Z_SANDBOX_WEBAUTHN_RP_ID` | `ledgersg.jesspete.shop` | passwordless begin answers `public_key.rpId = ledgersg.jesspete.shop` (audit R2-M-02 closed for the begin shape; a full ceremony needs a real authenticator) |
+| `Z_SANDBOX_WEBAUTHN_ORIGIN` | `https://ledgersg.jesspete.shop` | in container env (with the RP pair above) |
+| `Z_SANDBOX_CORS_ORIGINS` | `https://ledgersg.jesspete.shop` | **inert under development settings** — `CORS_ALLOW_ALL_ORIGINS = True` (`development.py:52`) still reflects an attacker origin with credentials (verified live). The knob bites only under production settings; do not read this row as "CORS tightened" on the mirror |
+| `Z_SANDBOX_TRUSTED_PROXIES` | `127.0.0.1` | set (the cloudflared loopback peer is the immediate proxy on this host; rate-limit keying then follows the forwarded chain per `common/ratelimit.py`). Not independently probe-verified this refresh beyond env presence in the container |
+| `Z_SANDBOX_HEALTH_DETAIL_TOKEN` | random per recreate (runtime-only, not committed; read it back with `docker exec z_sandbox_api printenv HEALTH_DETAIL_TOKEN`) | public `/api/v1/health/` shrunk to `{"status","database","version"}`; with `X-Health-Token` the full body (`audit_emit`, `breach_corpus`) returns; compose healthcheck sends it and reports healthy (audit R1-L-2 closed live) |
+
+Still operator-side, unchanged by this redeploy: Cloudflare Access gating, demo-credential rotation, edge HTTPS/HSTS, and the single-hostname topology (the split-host reload bounce was re-verified live in both CLI browsers). Token rotation: mint a new value and recreate `api` with it — sessions are unaffected (JWT signing key unchanged).

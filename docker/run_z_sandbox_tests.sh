@@ -10,7 +10,7 @@
 #      /repo-scripts in api, because the suites' repo-relative tests
 #      (parents[4] root resolution, docs/, scripts/, .github/ walks)
 #      need the monorepo layout the per-app build contexts cannot give.
-#   2. Verifies the fail-closed census (39 objects / 129 policies, both
+#   2. Verifies the fail-closed census (42 objects / 141 policies, both
 #      databases) and seeds the demo substrate through the API.
 #   3. Runs the backend suite (3449) from the MOUNTED tree
 #      (/repo/apps/backend) with the orchestrator's env overrides —
@@ -18,7 +18,7 @@
 #      testing settings — plus a loopback forwarder inside the api
 #      container (127.0.0.1:5432 -> db, 127.0.0.1:6379 -> redis with
 #      AUTH injection) for the tests that hardcode the host topology.
-#   4. Runs the web suite (1242) from the image tree (/app — its
+#   4. Runs the web suite (1278) from the image tree (/app — its
 #      node_modules are complete; a stale host node_modules lacks
 #      declared deps such as tw-animate-css) with /docs symlinked to
 #      the mounted repo so the parity fixture resolves.
@@ -33,7 +33,7 @@
 #      BREACH_EMAIL_CORPUS_FILE-equipped). Afterwards the plain
 #      api/web containers are restored.
 #
-# EXPECTED (session_394 / P192 matrix, reproduced in the mirror):
+# EXPECTED (P199 matrix — the session_394 form at the manifest counts):
 #   backend pytest 3449 passed · vitest 1278 passed · e2e 86 passed
 #
 # USAGE
@@ -82,6 +82,11 @@ compose() { sudo env \
   Z_SANDBOX_APP_PASSWORD="$Z_SANDBOX_APP_PASSWORD" \
   Z_SANDBOX_REDIS_PASSWORD="$Z_SANDBOX_REDIS_PASSWORD" \
   BREACH_EMAIL_CORPUS_FILE="$BREACH_EMAIL_CORPUS_FILE" \
+  Z_SANDBOX_TRUSTED_PROXIES="${Z_SANDBOX_TRUSTED_PROXIES:-}" \
+  Z_SANDBOX_CORS_ORIGINS="${Z_SANDBOX_CORS_ORIGINS:-}" \
+  Z_SANDBOX_WEBAUTHN_RP_ID="${Z_SANDBOX_WEBAUTHN_RP_ID:-localhost}" \
+  Z_SANDBOX_WEBAUTHN_ORIGIN="${Z_SANDBOX_WEBAUTHN_ORIGIN:-http://localhost:3000}" \
+  Z_SANDBOX_HEALTH_DETAIL_TOKEN="${Z_SANDBOX_HEALTH_DETAIL_TOKEN:-}" \
   NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL:-http://api:8000}" \
   docker compose -f "$COMPOSE_FILE" "$@"; }
 
@@ -133,7 +138,7 @@ sudo docker ps --filter name=z_sandbox \
   --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
 
 # ── 3. census verification (both databases, fail-closed pair) ───────
-log "census (expect 41 objects / 137 policies in BOTH databases)"
+log "census (expect 42 objects / 141 policies in BOTH databases)"
 for db in ledgersg_dev test_ledgersg_dev; do
   # the initdb chain's own count (04-demo-substrate.sh): pg_class over
   # the seven schemas EXCLUDING framework tables — a naive
@@ -142,15 +147,56 @@ for db in ledgersg_dev test_ledgersg_dev; do
   pair=$(sudo docker exec z_sandbox_db psql -U ledgersg -d "$db" -tAc \
     "SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','v') AND n.nspname IN ('core','coa','gst','journal','invoicing','banking','audit') AND c.relname NOT LIKE 'django_%' AND c.relname NOT LIKE 'auth_%' AND c.relname NOT LIKE 'token_blacklist_%') || ' ' || (SELECT count(*) FROM pg_policies)")
   echo "$db: $pair"
-  [ "$pair" = "41 137" ] || { echo "CENSUS MISMATCH on $db"; exit 1; }
+  [ "$pair" = "42 141" ] || { echo "CENSUS MISMATCH on $db"; exit 1; }
 done
 
 # ── 4. demo substrate (idempotent; unlocks the demo account first) ──
 log "demo substrate"
 sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc \
   "UPDATE core.app_user SET failed_login_attempts=0, locked_until=NULL WHERE email='demo@ledgersg.sg'" >/dev/null || true
-bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000 \
-  || { echo "SUBSTRATE FAILED"; exit 1; }
+# Standing-substrate shortcut (found live 2026-12-12 on the P199
+# rerun): the bootstrap's verify step demands a LIVE token confirm —
+# for an already-verified standing demo user the resend is a calm
+# no-op and the api container's log history died with its last
+# recreate, so a rerun can never satisfy it. If the demo login already
+# answers AND the substrate documents exist, the bootstrap has
+# already run to completion on this volume — skip it.
+demo_body=$(curl -s -m 10 -X POST http://127.0.0.1:8000/api/v1/auth/login/ \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"demo@ledgersg.sg","password":"demo1234pass"}')
+demo_token=$(printf '%s' "$demo_body" | python3 -c \
+  'import json,sys; print(json.load(sys.stdin).get("tokens",{}).get("access",""))' 2>/dev/null || true)
+substrate_complete=0
+if [ -n "$demo_token" ] && [ "$demo_token" != "None" ]; then
+  demo_org=$(curl -s -m 10 -H "Authorization: Bearer $demo_token" \
+    http://127.0.0.1:8000/api/v1/organisations/ | python3 -c \
+    'import json,sys; d=json.load(sys.stdin); print(((d.get("results") or [{}])[0].get("id","")))' 2>/dev/null || true)
+  if [ -n "$demo_org" ] && [ "$demo_org" != "None" ]; then
+    doc_count=$(curl -s -m 10 -H "Authorization: Bearer $demo_token" \
+      "http://127.0.0.1:8000/api/v1/$demo_org/invoicing/documents/?type=SALES_INVOICE&status=APPROVED&limit=1" \
+      | python3 -c 'import json,sys; print(json.load(sys.stdin).get("count",0))' 2>/dev/null || true)
+    [ "${doc_count:-0}" -gt 0 ] 2>/dev/null && substrate_complete=1
+  fi
+fi
+if [ "$substrate_complete" = 1 ]; then
+  echo "demo substrate already complete on this volume — bootstrap skipped"
+else
+  # The P197 verify-email token rides the api container's stdout (the
+  # console email backend) — the bootstrap reads it from a host log
+  # file (E2E_BACKEND_LOG), so stream `docker logs` for the duration
+  # (the same channel the e2e leg uses below; found live 2026-12-12 —
+  # without it a fresh-DB bootstrap dies "no verification token").
+  SUBSTRATE_LOG="$(mktemp /tmp/z-sandbox-substrate-log.XXXXXX)"
+  sudo docker logs -f z_sandbox_api > "$SUBSTRATE_LOG" 2>&1 &
+  STREAMER_PID=$!
+  sleep 2
+  E2E_BACKEND_LOG="$SUBSTRATE_LOG" \
+    bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000
+  substrate_rc=$?
+  kill "$STREAMER_PID" 2>/dev/null || true; STREAMER_PID=""
+  rm -f "$SUBSTRATE_LOG"
+  [ "$substrate_rc" = 0 ] || { echo "SUBSTRATE FAILED"; exit 1; }
+fi
 code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 -X POST \
   http://127.0.0.1:8000/api/v1/auth/login/ -H 'Content-Type: application/json' \
   -d '{"email":"demo@ledgersg.sg","password":"demo1234pass"}')
@@ -252,6 +298,33 @@ if [ "$RUN_E2E" = 1 ]; then
     http://127.0.0.1:8000/api/v1/auth/register/ -H 'Content-Type: application/json' \
     -d "{\"email\":\"$FR_EMAIL\",\"password\":\"$FR_PASS\",\"full_name\":\"E2E Forced Reset Probe\"}")
   echo "  dedicated pair registered HTTP $reg_code (corpus: 1 line)"
+  # P197 verified-email gates: an unverified pair cannot log in (the
+  # state-blind 401) — verify it here exactly like the native runner
+  # does (e2e-full-runner.mjs §1b): read the token from the delivered
+  # email in the api stdout log, confirm, resend-as-fallback.
+  fr_verify_token() {
+    sudo docker logs z_sandbox_api 2>/dev/null | python3 -c '
+import re, sys
+raw = sys.stdin.read()
+normalized = raw.replace("=3D", "=").replace("=\r\n", "").replace("=\n", "")
+tokens = re.findall(r"verify-email\?token=([A-Za-z0-9_-]{20,})", normalized)
+print(tokens[-1] if tokens else "None")
+'
+  }
+  FR_TOKEN="None"
+  for _ in 1 2 3 4 5; do
+    FR_TOKEN="$(fr_verify_token)"
+    [ "$FR_TOKEN" != "None" ] && break
+    sleep 2
+  done
+  if [ "$FR_TOKEN" = "None" ]; then
+    curl -s -m 10 -X POST http://127.0.0.1:8000/api/v1/auth/verify-email/ \
+      -H 'Content-Type: application/json' -d "{\"email\":\"$FR_EMAIL\"}" >/dev/null || true
+    sleep 2; FR_TOKEN="$(fr_verify_token)"
+  fi
+  fr_confirm=$(curl -s -m 10 -X POST http://127.0.0.1:8000/api/v1/auth/verify-email/confirm/ \
+    -H 'Content-Type: application/json' -d "{\"token\":\"$FR_TOKEN\"}")
+  echo "  dedicated pair verify confirm: $fr_confirm"
 
   log "e2e prep — HTTP forwarder in web + backend-log streamer"
   start_forwarder z_sandbox_web "LOOPBACK_HTTP=1"

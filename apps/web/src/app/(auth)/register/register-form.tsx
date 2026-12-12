@@ -72,7 +72,17 @@ export function RegisterForm() {
   // the ACCEPT panel — the outstanding invitation's claim home (the
   // post-verify journey: register → verify → sign in → re-open this
   // link → accept). The unauthenticated registrant sees the form.
-  const showAcceptPanel = Boolean(user && inviteToken);
+  // P199 (mirror-found): the panel keys on the INVITEE's identity, not
+  // any live session — a different signed-in user (the e2e owner's
+  // cookies riding the same browser context, or an operator opening
+  // someone else's link) must keep the register form; flipping to the
+  // panel mid-fill unmounted the form under the specs (and would
+  // strand a real second registrant the same way).
+  const showAcceptPanel = Boolean(
+    user &&
+      inviteToken &&
+      user.email.toLowerCase() === invitedEmail.toLowerCase(),
+  );
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -269,7 +279,7 @@ export function RegisterForm() {
                 <Mail className="h-4 w-4" />
                 <AlertTitle>Accept the invitation</AlertTitle>
                 <AlertDescription>
-                  You&apos;re signed in as {email}. Accept the invitation to join
+                  You&apos;re signed in as {user?.email}. Accept the invitation to join
                   the organisation.
                 </AlertDescription>
               </Alert>

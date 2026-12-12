@@ -120,12 +120,12 @@ for db in ledgersg_dev test_ledgersg_dev; do
   sudo docker exec z_sandbox_db psql -U ledgersg -d "$db" -tAc \
     "SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','v') AND n.nspname IN ('core','coa','gst','journal','invoicing','banking','audit') AND c.relname NOT LIKE 'django_%' AND c.relname NOT LIKE 'auth_%' AND c.relname NOT LIKE 'token_blacklist_%') || ' ' || (SELECT count(*) FROM pg_policies)"
 done
-# expect: 41 137   (both databases)
+# expect: 42 141   (both databases)
 ```
 
 Use exactly this framework-excluding `pg_class` query (the initdb
 chain's own `04-demo-substrate.sh` form). A naive
-`information_schema.tables` count reads **above 41** once migrate-created
+`information_schema.tables` count reads **above 42** once migrate-created
 framework tables (`auth_group`, …) land in `core` — that is
 counting-method drift, not schema drift (sandbox skill §8a-bis).
 
@@ -135,7 +135,9 @@ counting-method drift, not schema drift (sandbox skill §8a-bis).
 # unlock first (a prior e2e run can lock the shared demo account):
 sudo docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -tAc \
   "UPDATE core.app_user SET failed_login_attempts=0, locked_until=NULL WHERE email='demo@ledgersg.sg'"
-bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000   # host path (canonical)
+sudo docker logs -f z_sandbox_api > /tmp/backend.log 2>&1 &   # P197: the verify token rides api stdout — stream it (else "no verification token")
+E2E_BACKEND_LOG=/tmp/backend.log \
+  bash scripts/bootstrap_demo_substrate_session40.sh http://127.0.0.1:8000   # host path (canonical)
 # expect: "[substrate] complete" — then demo login answers HTTP 200
 ```
 
@@ -332,7 +334,7 @@ dodge topology outside §9's pattern) → re-run that leg only
 Report back in exactly this shape:
 
 ```
-census:      ledgersg_dev 41/137 · test_ledgersg_dev 41/137
+census:      ledgersg_dev 42/141 · test_ledgersg_dev 42/141
 backend:     <manifest> passed in <time>  (or FAIL <n> — first failing file + signature)
 web:         <manifest> passed (<files> files)
 e2e:         <manifest> passed  (or SKIP forced-reset = arming incomplete)
@@ -392,6 +394,17 @@ When the mirror is published through a Cloudflare Tunnel
    Development settings carry `CORS_ALLOW_ALL_ORIGINS = True`, so
    preflights pass unconfigured (production needs exact
    `CORS_ALLOWED_ORIGINS`).
+   **P193 knobs (plumbed by compose, applied 2026-12-12):** recreate
+   `api` alongside web with `Z_SANDBOX_WEBAUTHN_RP_ID`/`_ORIGIN` =
+   the real web hostname/origin (passwordless begin then answers
+   `rpId = <web host>`, verified live), `Z_SANDBOX_CORS_ORIGINS` =
+   the web origin (INERT under dev allow-all — attacker origins are
+   still reflected; verified live), `Z_SANDBOX_TRUSTED_PROXIES` =
+   `127.0.0.1` (the tunnel's loopback peer), and a random
+   `Z_SANDBOX_HEALTH_DETAIL_TOKEN` (public health shrinks to the
+   trio; the compose healthcheck sends `X-Health-Token` — read it
+   back via `docker exec z_sandbox_api printenv HEALTH_DETAIL_TOKEN`
+   when a detailed body is needed in-network).
 3. **Sanity-check with the preinstalled CLI browsers** (no install):
    `agent-browser` 0.45 — `open <web>` → expect `/login/` →
    `snapshot -i` → fill demo creds → click Sign In → expect
@@ -442,4 +455,17 @@ only — suites skipped by instruction, external sanity checks green
 41/137 both DBs) and the full canonical run green first attempt —
 backend 3200 (481s) / web 1237 / e2e 86 (8.1m), the session_394
 matrix; the runner's census pin moved 39/129 → 41/137 with the
-rungs. Expect the manifest number at run time per §0.1.
+rungs. P199 (`c21b4827` + the mirror-found register-panel fix,
+2026-12-12): volumes wiped (v1.2.52 → v1.2.57 — census 42/141 both
+DBs) and the full canonical run green — backend 3449 (516s) / web
+1278 / e2e 86 (8.9m), the session_403 matrix. Two mirror-only
+divergences found and fixed in the procedure: the substrate leg now
+streams `docker logs` for the P197 verify token and skips the
+bootstrap on a verified standing substrate (pitfall #21/#22 in the
+README), and the forced-reset pair is email-verified like the native
+runner. A third failure class — the register accept panel flipping
+for the demo session planted by `page.request` cookies — was an app
+bug fixed at source (`register-form.tsx` email-match guard; README
+"Bugs found by the mirror" item 3). External tunnel sanity green
+with the P193 knobs (§12). Expect the manifest number at run time
+per §0.1.
