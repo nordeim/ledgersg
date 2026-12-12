@@ -375,6 +375,11 @@ class TestReturnPeriodsSavepointP19:
             status="DRAFT",
         )
 
+        # P193 in-step re-aim: the MONTHLY call matches a MONTHLY org
+        # (the binding's own contract); the .exists() patch below keeps
+        # the IntegrityError branch's savepoint doctrine under test.
+        test_organisation.gst_filing_frequency = "monthly"
+        test_organisation.save(update_fields=["gst_filing_frequency"])
         with patch.object(query.QuerySet, "exists", return_value=False):
             # Must complete cleanly: the conflicting create is caught in
             # a savepoint, the loop's next query is unaffected.

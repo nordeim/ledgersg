@@ -101,7 +101,7 @@ export function ResetPasswordForm() {
               </Link>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} method="post" className="space-y-4">
               {error && (
                 <Alert
                   variant="destructive"

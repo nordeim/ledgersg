@@ -353,6 +353,20 @@ case "$RETURN_COUNT" in
     ;;
 esac
 if [ "$RETURN_COUNT" = "0" ]; then
+  # P193 in-step re-aim (report 1's H-1 / report 2's H-02): the F5
+  # frequency binding — the org's own gst_filing_frequency (QUARTERLY
+  # at creation) is THE pattern, so the substrate org is aligned to
+  # MONTHLY through the settings PATCH before the monthly window
+  # create (the rls_smoke re-aim's own shape; the F5 truth substrate
+  # keeps its deterministic 2026-01 monthly window).
+  SETTINGS_BODY=$(curl -s -X PATCH "$API/settings/" "${AUTH[@]}" \
+    -H "Content-Type: application/json" \
+    -d '{"gst_filing_frequency":"MONTHLY"}')
+  SETTINGS_OK=$(jsonget "$SETTINGS_BODY" '"gst_filing_frequency" in (d.get("updated_fields") or []) if isinstance(d, dict) else False')
+  if [ "$SETTINGS_OK" != "True" ]; then
+    echo "FAIL: the org's frequency re-aim to MONTHLY was rejected — $SETTINGS_BODY"
+    exit 1
+  fi
   # P50/TOOLING-P50-M6 (caught by the M4 hardening): the return-creation
   # response is the LIST envelope {message, count, results[]} — the
   # pre-P50 `d.get("id","")` on it was ALWAYS empty, so the compute below

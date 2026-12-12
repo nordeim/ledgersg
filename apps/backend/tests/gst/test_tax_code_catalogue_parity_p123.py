@@ -291,7 +291,8 @@ class TestTheSchemaP123:
         # rung — audit 1's F-05 executable half).
         # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
         # P158 in-step: v1.2.42 -> v1.2.51 (the attributable-RC catalogue rung, L-07).
-        assert header and header.group(1) == "1.2.52", (
+        # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
+        assert header and header.group(1) == "1.2.53", (
             "the header must carry the changelog's latest version "
             "(v1.2.51 — the P158 attributable-RC rung)"
         )

@@ -13,6 +13,23 @@ from rest_framework import serializers
 from apps.core.models import GSTReturn, TaxCode
 
 
+def _filed_days_late_p193(obj: "GSTReturn") -> int:
+    """P193 (report 1's M-4): the derived filed-lateness magnitude —
+    ``filed_at::date - filing_due_date`` for a FILED/AMENDED return
+    that actually carries a filing timestamp; 0 in every other shape
+    (unfiled, no due date, on-time). Shared by the List and Detail
+    serializers so the two surfaces can never disagree."""
+    if obj.status not in ("FILED", "AMENDED"):
+        return 0
+    if not obj.filing_due_date or not obj.filed_at:
+        return 0
+    filed_day = timezone.localtime(obj.filed_at).date()
+    # lateness only: an early filing's negative difference clamps to 0
+    # (the magnitude the audit asked for — "days_late derived from
+    # filed_at::date > filing_due_date", never a "days early" reading)
+    return max(0, (filed_day - obj.filing_due_date).days)
+
+
 class TaxCodeListSerializer(serializers.ModelSerializer[TaxCode]):
     """Lightweight serializer for tax code list views."""
 
@@ -196,6 +213,10 @@ class GSTReturnListSerializer(serializers.ModelSerializer[GSTReturn]):
     # arithmetic on the stored due date + status (zero extra queries;
     # IRAS assesses the penalties, the flag only says "past due").
     filing_late = serializers.SerializerMethodField()
+    # P193 (report 1's M-4): the FILED-side twin — the durable lateness
+    # evidence that no longer vanishes at the penalty moment.
+    filed_late = serializers.SerializerMethodField()
+    days_late = serializers.SerializerMethodField()
     net_gst = serializers.SerializerMethodField()
 
     class Meta:
@@ -210,6 +231,8 @@ class GSTReturnListSerializer(serializers.ModelSerializer[GSTReturn]):
             "paid_at",
             "days_until_due",
             "filing_late",
+            "filed_late",
+            "days_late",
             "net_gst",
         ]
 
@@ -234,6 +257,21 @@ class GSTReturnListSerializer(serializers.ModelSerializer[GSTReturn]):
             return False
         return obj.filing_due_date < timezone.localdate()
 
+    def get_filed_late(self, obj: GSTReturn) -> bool:
+        """P193 (report 1's M-4): the FILED-side twin — a filing made
+        AFTER its due date keeps the durable lateness evidence. Derived
+        from the stored ``filed_at`` vs ``filing_due_date`` (both are
+        the statutory record's own facts; IRAS assesses the penalties,
+        the flag only discloses them). The P160 ``filing_late``
+        contract above is UNCHANGED."""
+        return _filed_days_late_p193(obj) > 0
+
+    def get_days_late(self, obj: GSTReturn) -> int:
+        """P193: the lateness magnitude — days between the due date
+        and the filing; 0 for an on-time filing, an unfiled return,
+        or a return with no due date."""
+        return _filed_days_late_p193(obj)
+
     def get_net_gst(self, obj: GSTReturn) -> str:
         """Get net GST amount (P146/F-14: the 2dp presentation quantize —
         every other money surface quantizes; the raw 4dp storage figure
@@ -251,6 +289,9 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
     # P160 (audit 2's I-04): the derived late flag (the List
     # serializer's own method — the days_until_due precedent).
     filing_late = serializers.SerializerMethodField()
+    # P193 (report 1's M-4): the filed-side twin pair.
+    filed_late = serializers.SerializerMethodField()
+    days_late = serializers.SerializerMethodField()
     # P108/D: the de-minimis flag (IRAS: net GST payable/refundable
     # under S$5 is not collected or refunded — and not carried forward).
     # P108/E: the statutory warnings list (pure instance arithmetic,
@@ -280,6 +321,8 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
             "filing_due_date",
             "status",
             "filing_late",
+            "filed_late",
+            "days_late",
             "notes",
             "boxes",
             "filing",
@@ -366,6 +409,15 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
         if obj.status in ("FILED", "AMENDED"):
             return False
         return obj.filing_due_date < timezone.localdate()
+
+    def get_filed_late(self, obj: GSTReturn) -> bool:
+        """P193 (report 1's M-4): the Detail surface's filed-side twin
+        — the shared derivation (the two surfaces never disagree)."""
+        return _filed_days_late_p193(obj) > 0
+
+    def get_days_late(self, obj: GSTReturn) -> int:
+        """P193: the shared lateness magnitude."""
+        return _filed_days_late_p193(obj)
 
     def get_boxes(self, obj: GSTReturn) -> dict[str, Any]:
         """Get F5 box values (IRAS convention; see return_service).

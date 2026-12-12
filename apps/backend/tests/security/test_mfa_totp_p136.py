@@ -197,7 +197,8 @@ class TestSchemaRung:
             "the v1.2.31 changelog entry is missing"
         )
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
-        assert "Version:    1.2.52" in text, "the header version is stale"
+        # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
+        assert "Version:    1.2.53" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")

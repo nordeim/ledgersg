@@ -17,16 +17,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api-client";
 import LoginPage from "../page";
 
-// the (...args: unknown[]) rest shape the page's own login seam takes;
-// typed as the login-mfa-step suite's own convention
-const loginMock = vi.fn((_email: string, _password: string, _code?: string) => {
-  throw new ApiError(
-    401,
-    "Multi-factor authentication is required",
-    undefined,
-    "mfa_required",
-  );
-});
+// the login seam's own three-slot shape carries the type (P193/L-03-r2:
+// the bare-throw impl takes no params — a 0-param impl is assignable
+// to the typed seam, the typed ARGS are asserted at the call site
+// below, and no param is left unused for the lint gate)
+const loginMock = vi.fn<(email: string, password: string, code?: string) => never>(
+  () => {
+    throw new ApiError(
+      401,
+      "Multi-factor authentication is required",
+      undefined,
+      "mfa_required",
+    );
+  },
+);
 
 vi.mock("@/providers/auth-provider", () => ({
   useAuth: () => ({
@@ -68,6 +72,14 @@ describe("P161/L-02 — the TOTP validity-window copy", () => {
     const copy = await screen.findByTestId("totp-validity-copy");
     expect(copy).toHaveTextContent(/about 90 seconds/i);
     expect(copy).toHaveTextContent(/wait for the next/i);
+    // P193/L-03-r2: the typed credentials reached the login seam — the
+    // mock's call contract pinned (the step renders only AFTER the
+    // typed pair fired the mfa_required refusal)
+    expect(loginMock).toHaveBeenCalledWith(
+      "demo@ledgersg.sg",
+      "demo1234pass",
+      undefined,
+    );
   });
 
   it("the copy names the recovery-code single-use semantics", async () => {

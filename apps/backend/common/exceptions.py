@@ -309,6 +309,37 @@ def custom_exception_handler(
             headers={"Retry-After": str(retry_after)},
         )
 
+    # P193 (report 1's M-1): Django's ObjectDoesNotExist (and its
+    # per-model subclasses) rendered as the untyped 500 through the DRF
+    # fallback — the live evidence: every unguarded
+    # `select_for_update().get(...)` site (document void/approve, the GST
+    # generate/file/review family, payments, bank writes, journal writes)
+    # answered 500 for well-formed ghost UUIDs while the same ids on GET
+    # answered 404. The single-source fix the audit names: map the shape
+    # HERE, the 404 `not_found` envelope the guarded services already
+    # produce via ResourceNotFound — every service site inherits the
+    # mapping without touching one service. Logged at INFO with the model
+    # name (the lookup miss is an ordinary client error, never a 5xx
+    # monitoring signal).
+    from django.core.exceptions import ObjectDoesNotExist
+
+    if isinstance(exc, ObjectDoesNotExist):
+        logger.info(
+            "lookup miss mapped to 404: %s: %s",
+            type(exc).__name__,
+            exc,
+        )
+        return Response(
+            {
+                "error": {
+                    "code": "not_found",
+                    "message": "Resource not found",
+                    "details": {},
+                }
+            },
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
     # Fall back to DRF's default exception handler
     response = exception_handler(exc, context)
 

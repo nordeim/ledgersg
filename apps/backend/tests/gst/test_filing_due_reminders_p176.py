@@ -93,10 +93,16 @@ def _org(*, is_active: bool = True) -> Organisation:
 
 
 def _return(org: Organisation, *, due: date, status: str = "COMPUTED") -> GSTReturn:
+    # P193 in-step re-aim: the v1.2.53 overlap backstop — each row in
+    # the org gets its own 31-day band (shifted back 41 days per
+    # existing row), so a test's D-3 + overdue + second-overdue rows
+    # never overlap (the sweep only reads filing_due_date + status;
+    # the window itself carries no contract here).
+    band = 41 * GSTReturn.objects.filter(org=org).count()
     return GSTReturn.objects.create(
         org=org,
-        period_start=due - timedelta(days=31),
-        period_end=due - timedelta(days=1),
+        period_start=due - timedelta(days=31 + band),
+        period_end=due - timedelta(days=1 + band),
         filing_due_date=due,
         status=status,
         computed_at=timezone.now() if status != "DRAFT" else None,

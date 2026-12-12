@@ -132,7 +132,10 @@ class TestTheForwardAnchorP158:
         """MONTHLY keeps calendar months regardless of the offset (the
         P111 doctrine — IRAS assigns monthly filers calendar months)."""
         test_organisation.gst_prescribed_offset_months = 2
-        test_organisation.save(update_fields=["gst_prescribed_offset_months"])
+        test_organisation.gst_filing_frequency = "monthly"
+        test_organisation.save(update_fields=[
+            "gst_prescribed_offset_months", "gst_filing_frequency"
+        ])
         created = self._periods(
             test_organisation, frequency="MONTHLY", start=date(2026, 2, 10), periods=2
         )

@@ -189,13 +189,27 @@ def _container_state(client: Any, name: str) -> CheckResult:
 
 
 def _api_health(url: str = API_URL) -> CheckResult:
-    """The API's own /api/v1/health/ (DB ping included) over HTTP."""
+    """The API's own /api/v1/health/ (DB ping included) over HTTP.
+
+    P193 (report 1's L-2): the checker sends the X-Health-Token when
+    the deployment sets HEALTH_DETAIL_TOKEN (the in-network
+    healthcheck's own channel — the compose files set the knob so the
+    detail blocks stay readable by the checker while the public body
+    shrinks). The token rides the env var the compose api service
+    exports (DOCKER_HEALTH_TOKEN defaults to HEALTH_DETAIL_TOKEN)."""
     name = f"{API_CONTAINER} http {url}"
     if not url.lower().startswith(("http://", "https://")):
         # S310: only real web schemes are permitted — no file:/custom.
         return CheckResult(name, False, f"refused scheme: {url!r}")
+    health_token = os.environ.get(
+        "DOCKER_HEALTH_TOKEN", os.environ.get("HEALTH_DETAIL_TOKEN", "")
+    )
+    request = urllib.request.Request(  # noqa: S310 — scheme-checked above
+        url,
+        headers={"X-Health-Token": health_token} if health_token else {},
+    )
     try:
-        with urllib.request.urlopen(url, timeout=10) as resp:  # noqa: S310 — scheme-checked above
+        with urllib.request.urlopen(request, timeout=10) as resp:  # noqa: S310 — scheme-checked above
             body = resp.read(256).decode(errors="replace")
             if resp.status == 200:
                 return CheckResult(name, True, f"200 {body[:60]!r}")

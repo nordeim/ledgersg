@@ -40,6 +40,28 @@ x-dev-env: &dev-env
   # the capture script sets it to a minted one-line corpus file
   # inside the /repo mount and recreates api corpus-equipped).
   BREACH_EMAIL_CORPUS_FILE: "${BREACH_EMAIL_CORPUS_FILE:-}"
+  # P193 (the 2026-12-12 audit pair's deployment rows): the four
+  # before-you-expose knobs. The dev mirror's defaults stay
+  # localhost-safe; a PUBLIC tunnel deployment sets all four — see
+  # docker/readme_cloudflare_tunnel_config.md's hardening section.
+  # TRUSTED_PROXIES: the proxy IPs/CF ranges whose CF-Connecting-IP
+  #   the rate limiter trusts (empty behind no proxy — REMOTE_ADDR;
+  #   behind the Cloudflare tunnel set the CF ranges per M-04).
+  TRUSTED_PROXIES: "${Z_SANDBOX_TRUSTED_PROXIES:-}"
+  # CORS_ALLOWED_ORIGINS: the exact web origins (the dev settings
+  #   reflect ANY origin with credentials — fine loopback-only, WRONG
+  #   publicly; set the real hostname list per M-01).
+  CORS_ALLOWED_ORIGINS: "${Z_SANDBOX_CORS_ORIGINS:-}"
+  # WEBAUTHN_RP_ID/WEBAUTHN_ORIGIN: the passkey ceremony's identity
+  #   pair — localhost defaults BREAK passkeys on any public hostname
+  #   (M-02's live find); set both to the real web origin.
+  WEBAUTHN_RP_ID: "${Z_SANDBOX_WEBAUTHN_RP_ID:-localhost}"
+  WEBAUTHN_ORIGIN: "${Z_SANDBOX_WEBAUTHN_ORIGIN:-http://localhost:3000}"
+  # P193 (report 1's L-2): the health-detail gate — UNSET keeps the
+  # full body (the dev mirror's parity); a public deployment SETS it
+  # and the public body shrinks to status/connectivity/version (the
+  # in-network probe below sends the token through the same value).
+  HEALTH_DETAIL_TOKEN: "${Z_SANDBOX_HEALTH_DETAIL_TOKEN:-}"
 
 services:
   # PostgreSQL 17 — the sandbox's own major version AND base generation
@@ -137,10 +159,11 @@ services:
         - python
         - -c
         - >-
-          import urllib.request,sys;
-          sys.exit(0 if
-          urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=5).status == 200
-          else 1)
+          import os,urllib.request,sys;
+          tok=os.environ.get('HEALTH_DETAIL_TOKEN','');
+          req=urllib.request.Request('http://127.0.0.1:8000/api/v1/health/',
+          headers={'X-Health-Token':tok} if tok else {});
+          sys.exit(0 if urllib.request.urlopen(req, timeout=5).status == 200 else 1)
       interval: 15s
       timeout: 10s
       retries: 5

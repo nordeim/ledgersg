@@ -56,6 +56,15 @@ MFA_ENCRYPTION_KEY_PREVIOUS = config("MFA_ENCRYPTION_KEY_PREVIOUS", default="")
 # repo's data/ sample pair as the demonstrated posture).
 BREACH_PASSWORD_CORPUS_FILE = config("BREACH_PASSWORD_CORPUS_FILE", default="")
 BREACH_EMAIL_CORPUS_FILE = config("BREACH_EMAIL_CORPUS_FILE", default="")
+# P193 (report 1's L-2): the health-endpoint detail gate. UNSET (the
+# default "") keeps the full detail body — the dev-parity + Docker
+# healthcheck + readiness-gate contract every standing pin holds.
+# SET on an externally reachable deployment, the detail blocks
+# (audit_emit counters, breach_corpus loaded flags) render ONLY for
+# requests carrying the matching X-Health-Token header (the in-network
+# healthcheck's own channel) — the public body shrinks to the
+# status/connectivity/version trio.
+HEALTH_DETAIL_TOKEN = config("HEALTH_DETAIL_TOKEN", default="")
 # P188 (audit 2's M-07): the corpus resource ceiling — a corpus file over
 # this many bytes reads as OFF (the availability doctrine: never a boot
 # gate, never a login blocker) with a loud logger.error; 0 = unbounded

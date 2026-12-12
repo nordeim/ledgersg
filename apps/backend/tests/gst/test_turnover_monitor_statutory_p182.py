@@ -495,7 +495,8 @@ class TestTheDDLRungP182:
 
         schema = Path(__file__).resolve().parents[2] / "database_schema.sql"
         text = schema.read_text(encoding="utf-8")
-        assert "Version:    1.2.52" in text
+        # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
+        assert "Version:    1.2.53" in text
         # the rung's own columns are in the CREATE TABLE block
         assert "statutory_cy_revenue" in text
         assert "forecast_amount" in text

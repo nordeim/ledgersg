@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.52                                                      ║
+-- ║   Version:    1.2.53                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -2155,6 +2155,11 @@ DECLARE
     v_months        SMALLINT := 1;
     v_de_minimis    BOOLEAN := FALSE;
     v_filing_due    DATE;
+    -- P193 (v1.2.53, report 2's H-03): the IGDS gate the Python truth
+    -- carries — the 18/20 derivation below consults the org's own
+    -- igds_approved, so the general filer's form keeps the fifteen-box
+    -- shape (the pre-rung twin derived the pair for EVERY org).
+    v_igds          BOOLEAN := FALSE;
     -- P148 (v1.2.37): the RC aggregation (the P95 deemed-supply + the
     -- P145 basis exclusion)
     v_rc_value     NUMERIC(19,4) := 0;
@@ -2537,6 +2542,14 @@ BEGIN
     -- INSERT THE RETURN (all 21 boxes — the current IRAS F5 form)
     -- ═══════════════════════════════════════════
 
+    -- P193 (v1.2.53, report 2's H-03): the org's own IGDS approval is
+    -- the 18/20 gate (the Python truth's `if igds_approved:` shape,
+    -- carried to the twin's final derivation).
+    SELECT COALESCE(o.igds_approved, FALSE)
+      INTO v_igds
+      FROM core.organisation o
+     WHERE o.id = p_org_id;
+
     -- P148 (v1.2.37): the recompute replaces the period's row (the
     -- pre-rung twin tripped the UNIQUE on a second call). A FILED
     -- return is never touched — the UNIQUE stays the fail-closed
@@ -2597,8 +2610,14 @@ BEGIN
         v_box13_gl_variance,
         v_box14,
         v_box15,
-        v_box6 - v_box7,                         -- Box 18 = Box 8 (P99/A11: net GST restated)
-        (v_box6 - v_box7) + 0,                   -- Box 20 = Box 18 + Box 19 (0 — manual box)
+        CASE WHEN v_igds THEN v_box6 - v_box7 ELSE 0 END,
+                                                -- P99/A11 + P193: Box 18 = Box 8
+                                                -- for an IGDS org ONLY (report 2's
+                                                -- H-03: the general filer leaves
+                                                -- the IGDS section blank)
+        CASE WHEN v_igds THEN (v_box6 - v_box7) + 0 ELSE 0 END,
+                                                -- Box 20 = Box 18 + Box 19 (0 —
+                                                -- manual box), same IGDS gate
         v_residual,                              -- P109: the stored workings
         v_rate,
         v_apportioned,
@@ -7767,10 +7786,90 @@ COMMENT ON COLUMN gst."return".retained_asset_declaration
 GRANT SELECT, INSERT, UPDATE, DELETE ON gst.retained_asset TO ledgersg_app;
 
 
+-- ─────────────────────────────────────────────────────────────────────────────
+-- P193. The F5 period-overlap rung (v1.2.53, TRIGGER-ONLY — report 1's
+-- H-1 / report 2's H-02: "F5 periods can overlap and re-declare the same
+-- supplies. A quarterly F5 was accepted over an already-filed January
+-- monthly F5 and recomputed the same S$750 of supplies." IRAS assigns
+-- ONE accounting-period pattern per registrant). The trigger is the
+-- direct-SQL + race backstop behind the service-level pair
+-- (create_return_periods' frequency binding + overlap refusal, and the
+-- generate_f5/file_return filed-overlap gates — the service serialises
+-- on the org row with SELECT ... FOR UPDATE; the trigger takes the
+-- same lock so a bypassing writer cannot race past the pre-check).
+-- The predicate: F5-vs-F5 ONLY (F7s share the amended F5's window BY
+-- DESIGN — the request_f7 flow's own contract; F8s are their own
+-- type), closed intervals (start <= other.end AND end >= other.start
+-- — boundary adjacency, a 30 Sep end + 1 Oct start, is NOT overlap).
+-- Chosen over the EXCLUDE/btree_gist constraint the audit also named:
+-- the house schema carries NO extension dependencies (the §13 ladder
+-- runs as the ledgersg role on hosts where CREATE EXTENSION may not
+-- be grantable), and the §11f enforce_gst_period_lock trigger is the
+-- standing precedent for DB-level statutory backstops.
+-- Idempotence: DROP TRIGGER IF EXISTS + CREATE OR REPLACE — safe to
+-- re-run on any post-§13 host.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+CREATE OR REPLACE FUNCTION gst.enforce_gst_period_overlap()
+RETURNS trigger AS $$
+BEGIN
+    -- the F5-vs-F5 scope: F7s share the amended F5's window by design,
+    -- F8s are their own type — the predicate never bites across types.
+    IF NEW.return_type <> 'F5' THEN
+        RETURN NEW;
+    END IF;
+
+    -- serialise on the org row (the same lock the service takes): a
+    -- racing INSERT blocks here until the sibling's transaction
+    -- commits, then the EXISTS below sees it and refuses.
+    PERFORM 1 FROM core.organisation WHERE id = NEW.org_id FOR UPDATE;
+
+    IF EXISTS (
+        SELECT 1
+          FROM gst."return" r
+         WHERE r.org_id = NEW.org_id
+           AND r.return_type = 'F5'
+           AND r.id <> NEW.id
+           AND r.period_start <= NEW.period_end
+           AND r.period_end >= NEW.period_start
+    ) THEN
+        RAISE EXCEPTION
+            'GST-P193: the F5 period %..% overlaps an existing F5 window of this organisation — one accounting-period pattern per registrant (IRAS assigns the pattern; the same supplies can never be declared in two F5 returns). Create via the service with a non-overlapping start_date.',
+            NEW.period_start, NEW.period_end
+            USING ERRCODE = 'check_violation';
+    END IF;
+
+    RETURN NEW;
+END $$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_gst_return_period_overlap ON gst."return";
+CREATE TRIGGER trg_gst_return_period_overlap
+    BEFORE INSERT OR UPDATE OF org_id, period_start, period_end, return_type
+    ON gst."return"
+    FOR EACH ROW EXECUTE FUNCTION gst.enforce_gst_period_overlap();
+
+
 
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.53 (2026-12-12) — the P193 F5 period-overlap rung (TRIGGER-ONLY,
+-- the census UNCHANGED at 41/137/35 — one function + one trigger, no
+-- tables, no columns): report 1's H-1 / report 2's H-02 — gst."return"
+-- gains the enforce_gst_period_overlap() BEFORE-INSERT/UPDATE backstop
+-- (F5-vs-F5 only, closed-interval predicate, the org-row FOR UPDATE
+-- serialisation; F7s share the amended F5's window BY DESIGN and F8s
+-- are their own type — the predicate never bites across types). The
+-- service-level pair ships in the same release:
+-- create_return_periods' frequency binding (the org's own
+-- gst_filing_frequency is THE pattern — a conflicting body is the
+-- typed 400 filing_frequency_conflict) + overlap refusal (the typed
+-- 409 overlapping_period), and the generate_f5/file_return
+-- filed-overlap gates (the typed 409 overlapping_filed_period). The
+-- live application: the idempotent block above (both databases; a
+-- v1.2.52 host re-runs it per the §13 ladder). The gates:
+-- tests/gst/test_period_overlap_p193.py.
 
 -- v1.2.52 (2026-12-11) — the P189 retained-asset schedule rung
 -- (ADDITIVE-ONLY, the second new table of the register era: the

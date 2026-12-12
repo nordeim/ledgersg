@@ -122,6 +122,9 @@ class TestReturnPeriodDedupP18:
 
         # A second create hitting the same period (the race loser's
         # post-check write) must be a typed skip, not a crash.
+        # P193 in-step re-aim: the MONTHLY call matches a MONTHLY org.
+        test_organisation.gst_filing_frequency = "monthly"
+        test_organisation.save(update_fields=["gst_filing_frequency"])
         created = GSTReturnService.create_return_periods(
             org_id=test_organisation.id,
             filing_frequency="MONTHLY",

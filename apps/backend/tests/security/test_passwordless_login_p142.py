@@ -417,7 +417,8 @@ class TestTheRouteAndPosture:
             encoding="utf-8"
         )
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
-        assert "Version:    1.2.52" in schema, "the header version must read 1.2.36"
+        # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
+        assert "Version:    1.2.53" in schema, "the header version must read 1.2.36"
         assert "kind IN ('registration', 'login', 'step_up', 'passwordless')" in schema, (
             "the kind CHECK must admit the passwordless value (both the CREATE "
             "and the ladder rung)"

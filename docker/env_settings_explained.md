@@ -32,3 +32,21 @@ Z_SANDBOX_DB_PASSWORD	db POSTGRES_PASSWORD (line 61)	Postgres entrypoint, empty-
 Z_SANDBOX_APP_PASSWORD	db POSTGRES_APP_PASSWORD (line 62) + api DB_PASSWORD (line 33)	docker-initdb/03-app-role.sh runs ALTER ROLE ledgersg_app … PASSWORD; Django DATABASES password (base.py:175)	Password of the least-privilege serving role ledgersg_app (FORCE RLS applies — the superuser never serves). Must stay CHANGE_ME_IN_PRODUCTION in dev: 13 RLS/security tests connect directly as ledgersg_app with exactly that hardcoded password; any other value fails them all with password-auth errors while the stack looks healthy. Also first-boot only — hence the wipe interplay.
 Z_SANDBOX_REDIS_PASSWORD	redis env (line 91) + embedded in api REDIS_URL (line 36)	redis-server --requirepass (line 89), healthcheck redis-cli -a (line 97); Django cache LOCATION (base.py:506) and Celery broker/result (base.py:338-339)	Redis auth. A wrong value breaks the API's cache/broker connections (AUTH errors) and the healthcheck. The backend test runner also passes it to the loopback forwarder for AUTH injection.
 So the pattern is: the four values are the mirror's dev-parity secrets — deliberately the sandbox's own .env values — and the down -v + next up cycle is exactly how a changed DB/APP password would take effect (fresh volumes, fresh initdb at the current schema).
+
+---
+
+# P193 knob addendum (2026-12-12) — the five new z-mirror variables
+
+The 2026-12-12 audit pair's deployment rows asked for four hardening knobs the settings already read but the compose never plumbed, plus the health-detail gate P193 adds. `docker/docker-compose-z-dev-sandbox.yml` now interpolates all five from the host environment (dev-safe defaults — every one is inert on a loopback-only mirror):
+
+| Variable | Compose target | Settings consumer | Default (loopback-safe) | What a PUBLIC deployment sets |
+|---|---|---|---|---|
+| `Z_SANDBOX_TRUSTED_PROXIES` | api `TRUSTED_PROXIES` (x-dev-env) | `common/ratelimit.py` + the P130 fail-closed production boot gate (`base.py:485-487`) | empty — REMOTE_ADDR is the real client on loopback | the Cloudflare tunnel egress ranges so per-client rate limiting keys on `CF-Connecting-IP` (audit 2's proxy-fail-closed note) |
+| `Z_SANDBOX_CORS_ORIGINS` | api `CORS_ALLOWED_ORIGINS` (x-dev-env) | `development.py:52-56` / production's exact-origin list | empty — the dev settings reflect any origin (fine loopback-only, WRONG publicly — audit 2's M-01) | the exact web origin list, e.g. `https://ledgersg.jesspete.shop` |
+| `Z_SANDBOX_WEBAUTHN_RP_ID` | api `WEBAUTHN_RP_ID` (x-dev-env) | `base.py:418` + the E099 production boot gate | `localhost` — the dev passkey contract | the real web hostname, e.g. `ledgersg.jesspete.shop` (localhost RP-ID leaves passkeys DEAD on the tunnel — audit 2's M-02) |
+| `Z_SANDBOX_WEBAUTHN_ORIGIN` | api `WEBAUTHN_ORIGIN` (x-dev-env) | `base.py:419` (the ceremony's clientData origin) | `http://localhost:3000` | the real origin, e.g. `https://ledgersg.jesspete.shop` |
+| `Z_SANDBOX_HEALTH_DETAIL_TOKEN` | api `HEALTH_DETAIL_TOKEN` (x-dev-env) | `config/urls.py`'s health gate (P193, report 1's L-2) | empty — the full detail body (the in-network Docker probe + the readiness gates read it) | a random per-deployment value: the PUBLIC `/api/v1/health/` shrinks to status/connectivity/version; the in-network probes (the compose healthcheck, `check_docker_health.py`) send `X-Health-Token` through the same value |
+
+The backend stack's twin: `LEDGERSG_DOCKER_HEALTH_DETAIL_TOKEN` feeds the same knob on `apps/backend/docker-compose.yml`'s shared `x-backend-env` anchor (every backend service inherits it; the compose healthcheck sends the token when set).
+
+Demo-credential doctrine (report 1's H-3): the seeded pair is a dev-substrate default (`E2E_DEMO_EMAIL`/`E2E_DEMO_PASSWORD` override it at bootstrap time) — never the committed default on a public host; gate the tunnel with Cloudflare Access before anything real goes behind it (the tunnel README's P193 addendum carries the exact steps).

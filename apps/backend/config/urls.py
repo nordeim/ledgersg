@@ -57,57 +57,82 @@ def health_check(request: Request) -> HttpResponse:
     Aggregate integers only (the P13/B-14 unauthenticated hygiene:
     no payloads, no org identifiers).
     """
+    # P193 (report 1's L-2): the detail gate. UNSET token (the
+    # default) keeps the full body — every standing pin (P134's
+    # audit_emit block, P153's breach_corpus gauge), the Docker
+    # healthcheck and the sandbox readiness gates read it. SET token:
+    # the detail blocks render only for the matching X-Health-Token
+    # header (the in-network healthcheck's channel); the public body
+    # shrinks to the status/connectivity/version trio.
+    from django.conf import settings as dj_settings
+
+    detail_token = getattr(dj_settings, "HEALTH_DETAIL_TOKEN", "")
+    detail_allowed = (
+        not detail_token
+        or request.headers.get("X-Health-Token", "") == detail_token
+    )
+
     # P134: read ONCE, outside the try — the unhealthy body must
     # carry the block too (the DB-down world is when it matters most).
     from apps.core.services.breach_screening_service import corpus_status
     from common.audit_metrics import snapshot
 
-    audit_emit = snapshot()
-    # P153/M-06: the breach-corpus gauge block (the additive P134
-    # precedent — booleans + integers only, the unauthenticated
-    # hygiene; the screening's off-state is VISIBLE, never a page)
-    breach_corpus = {
-        "password": corpus_status("password"),
-        "email": corpus_status("email"),
-    }
+    # P193 typing rider (the mypy ratchet's own catch): the detail
+    # blocks are RENDERED once, outside the try — never re-indexed
+    # from a nullable (the pre-fix except-branch indexed the None
+    # audit_emit under the gate, turning a DB outage into a 500
+    # crash). detail_allowed implies non-None blocks; each body
+    # consults the blocks' own None-ness, so the correlation never
+    # rides a second variable.
+    audit_emit_block: dict[str, int] | None = None
+    breach_corpus_block: dict[str, object] | None = None
+    if detail_allowed:
+        raw = snapshot()
+        audit_emit_block = {
+            "emit_total": raw["emit_total"],
+            "emit_failed": raw["emit_failed"],
+            "emit_failed_critical": raw["emit_failed_critical"],
+        }
+        # P153/M-06: the breach-corpus gauge block (the additive P134
+        # precedent — booleans + integers only, the unauthenticated
+        # hygiene; the screening's off-state is VISIBLE, never a page)
+        breach_corpus_block = {
+            "password": corpus_status("password"),
+            "email": corpus_status("email"),
+        }
     try:
         # Test database connection
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
             cursor.fetchone()
 
-        return JsonResponse(
-            {
-                "status": "healthy",
-                "database": "connected",
-                "version": "1.0.0",
-                "audit_emit": {
-                    "emit_total": audit_emit["emit_total"],
-                    "emit_failed": audit_emit["emit_failed"],
-                    "emit_failed_critical": audit_emit["emit_failed_critical"],
-                },
-                "breach_corpus": breach_corpus,
-            },
-            status=200,
-        )
+        healthy_body: dict[str, object] = {
+            "status": "healthy",
+            "database": "connected",
+            "version": "1.0.0",
+        }
+        if audit_emit_block is not None:
+            healthy_body["audit_emit"] = audit_emit_block
+        if breach_corpus_block is not None:
+            healthy_body["breach_corpus"] = breach_corpus_block
+        return JsonResponse(healthy_body, status=200)
     except Exception:  # noqa: BLE001 — URL-pattern loading must degrade to the plain list (a bad app import is a startup-time concern, the URLconf must still import)
         # P13/B-14: the operational detail goes to the log; the
-        # unauthenticated 503 body carries only the generic status.
+        # unauthenticated 503 body carries only the generic status +
+        # the detail blocks when the gate allows them (the P134
+        # read-once-outside-the-try doctrine; the gated body shrinks
+        # in the DB-down world exactly as it does in the healthy one).
         logger.exception("Health check failed")
-        return JsonResponse(
-            {
-                "status": "unhealthy",
-                "database": "disconnected",
-                "error": "A database error occurred. Check server logs for details.",
-                "breach_corpus": breach_corpus,
-                "audit_emit": {
-                    "emit_total": audit_emit["emit_total"],
-                    "emit_failed": audit_emit["emit_failed"],
-                    "emit_failed_critical": audit_emit["emit_failed_critical"],
-                },
-            },
-            status=503,
-        )
+        unhealthy_body: dict[str, object] = {
+            "status": "unhealthy",
+            "database": "disconnected",
+            "error": "A database error occurred. Check server logs for details.",
+        }
+        if breach_corpus_block is not None:
+            unhealthy_body["breach_corpus"] = breach_corpus_block
+        if audit_emit_block is not None:
+            unhealthy_body["audit_emit"] = audit_emit_block
+        return JsonResponse(unhealthy_body, status=503)
 
 
 @api_view(["GET"])

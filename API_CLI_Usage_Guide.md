@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.99.1 (the P190 sprint — the MFA-deactivate seam joins the step-up-gated family [audit 1's AUD-08]: `POST /auth/mfa/deactivate/` now requires a fresh step-up window like the filing/payment/export seams — the password re-auth stays (the lockout counter moves on a wrong password), then a factor-holding caller must ALSO hold the 5-minute window (the typed 403 `mfa_step_up_required` with `details: {scope: "mfa_deactivate", ttl_seconds: 300, factor}` — open it via `POST /auth/mfa/step-up/` and re-fire; the session-lineage sid binding is the P149 doctrine). A factor-less caller keeps the `mfa_not_enabled` shape. NO new endpoints, NO new keys. See the P190 addendum. The P187 sprint — NO API surface change: the ambient-rounding completion [audit 2's M-06] — presentation-only, every read boundary's exact-half tie-break is now HALF_UP explicitly, context-independent. The P186 sprint — NO API surface change: the filing-reminder delivery outbox [audit 2's M-05] — the reminder sweep is a Celery beat task, NOT an endpoint; its return dict gains the additive `deduped`/`failed` beat-log keys; every send is claimed against the durable (return_id, milestone_day, recipient_email) evidence row whose UNIQUE makes retries idempotent. See the P186 addendum. The P185 sprint — NO API surface change: the ceremony serialization [audit 2's M-03] + the reseal completion [audit 2's M-02] — every begin endpoint keeps its byte-identical request/response shape (the per-user FOR UPDATE lock + the atomic supersede/mint are service-internal; the DDL backstop's typed refusal rides the existing error envelope), and the NEW `mfa_reseal_devices` is a management command, NOT an endpoint. See the P185 addendum. The P184 sprint — NO API surface change: the MFA lifecycle audit criticality [audit 2's M-01] — the four lifecycle endpoints (`/auth/mfa/confirm/`, `/auth/mfa/deactivate/`, `/auth/webauthn/register/finish/`, the passkey removal) keep byte-identical request/response shapes; the emission contract is service-internal — a failed critical audit emission surfaces as the internal-error 500 under the ATOMIC_REQUESTS rollback, not an API behavior. See the P184 addendum. The P183 sprint — the F5 Box-13 P&L basis, a REAL response-contract change on ONE endpoint family: the F5 return detail payload's Box-13 value is REDEFINED to the P&L operating revenue [the GL journal read on REVENUE-typed accounts — audit 2's H-03 + audit 1's AUD-06, ADR-P183] and the detail gains the two disclosed reconciliation keys `box13_document_basis` + `box13_gl_variance` + the non-zero-variance warnings row; schema rung v1.2.49 ADDITIVE-ONLY [gst."return"'s two disclosed columns]. See the P183 addendum. The P182 sprint — the registration monitor's STATUTORY basis, a REAL response-contract change on ONE endpoint family + one new policy key: the turnover-status payload gains the statutory keys and the two pct keys are REDEFINED [audit 2's H-02, ADR-P182 — the retrospective basis is the completed CALENDAR YEAR strictly `> S$1M` with the 30-January application window, the capital-asset exclusion riding the FIXED_ASSET COA sub-type, the operator-declared evidenced forecast as the WARNING driver (the P157 policy key `gst_registration_forecast`), the rolling run-rate informational only; schema rung v1.2.48 ADDITIVE-ONLY. See the P182 addendum]. The P179 sprint — four REAL behavior changes: the passkey login refusal contract [AUD-01, HIGH — a passkey-only account + password + any junk totp_code no longer mints tokens; the typed webauthn_required fires unconditionally], the amend seam as the FIFTH step-up seam [AUD-09 — POST /gst/returns/{id}/amend/ answers the typed mfa_step_up_required 403 without a fresh window], the Box-13-only negative-box rule [H-01, the IRAS primary source — the minus sign is legal on every box EXCEPT Box 13; the pre-P179 gate refused every negative value box], and the recovery-under-lock escape hatch [AUD-03's reachable half — the 128-bit recovery codes pass a locked TOTP device]. Behavior-internal: the GUC transaction scope [AUD-02/H-04], the non-ASCII totp_code typed refusal [AUD-07], the staleness gate's tax-point basis [AUD-05], the blank filing_reference service refusal [AUD-10], the breach stamp-before-notifications ordering [H-05], the enrolment URL repair [AUD-04], and the reminder eligibility [M-04]. See the P179 addendum. The P178 sprint — a REAL behavior change on ONE endpoint: the WebAuthn step-up finish's sid-less arm moves 200 → the typed 400 `step_up_sid_missing` refusal [the TOTP arm's own contract — a sid-less token cannot open a step-up window; the re-login is the remedy; see the P178 addendum]. P177: NO API surface change the reminder-recipient RLS repair [the P176 filing-due reminder flow was dead-on-arrival under the app-role deployment — the recipient query ran outside the tenant window; both RLS-bound reads now ride the same window, the reminders DELIVER in the contained stack], the enrolment-prompt five-surface web batch [the typed 403 mfa_enrolment_required refusal renders its persistent panel on the five step-up-gated web surfaces — the refusal envelope itself is UNCHANGED], and schema rung v1.2.46 FUNCTION-ONLY [core.list_organisation_ids' p_active_only defaults FALSE — the all-orgs statutory semantics, the safe failure direction]. P176: a REAL request-contract change on ONE endpoint — `POST /gst/returns/{id}/file/` now REQUIRES `filing_reference` (the myTax acknowledgement: a missing/blank value is a 400 naming the field; the e2e/canonical payloads already carried one, and the web dialog collects it as a required input). Everything else is additive or behavior-internal: the filing-due reminder flow (a Celery task + a beat row — NO new endpoint; the reminders email the filing-capable members at D-14/D-3/first-overdue milestones), the compose beat auto-seed (deployment-surface only), and the banking web retry mechanics (client-side only). P175 addendum: the filing twin's WEB-side completion — the mfa_step_up_required 403 on `POST /gst/returns/{id}/file/` now survives the client's verified retry with the FULL payload (filing_reference included — the statutory evidence is no longer dropped); and the seeded beat sweeps now cover DEACTIVATED organisations too (the all-orgs scope restored — no API change). P174 addendum: the same repair's banking twin — `POST /payments/receive/` and `POST /payments/make/` with allocations now honor the P149 window too: an MFA-enabled caller verifies via the step-up endpoint (sid-bound) and the create-with-allocations succeeds; the typed 403 refusal shape is unchanged. P173 addendum: a behavior REPAIR with no surface change — the `gst_payment` step-up seam now honors the P149 sid-lineage window, see the P149 addendum)
+> **Version**: 3.99.2 (the P193 sprint — FIVE REAL behavior changes + additive fields: (1) the F5 period-overlap trio [reports 1's H-1 + 2's H-02 — `POST /{org_id}/gst/returns/` derives the frequency from the org's own `gst_filing_frequency` (a conflicting body frequency answers the typed 400 `filing_frequency_conflict` carrying `details.org_filing_frequency`); a create whose window PARTIALLY overlaps an existing F5 answers the typed 409 `overlapping_period` naming `details.conflicting_return_id`; `POST /gst/returns/{id}/` (generate) and `POST /gst/returns/{id}/file/` refuse the typed 409 `overlapping_filed_period` when the window overlaps a FILED/AMENDED sibling — F7s are exempt by design, they share the amended return's window]; (2) the IGDS pair-gating [report 2's H-03 — a NON-IGDS org's Boxes 18/20 stay 0 under residual apportionment, in BOTH the Python path and the SQL twin]; (3) well-formed ghost IDs on write endpoints answer the typed 404 `not_found` envelope, never a 500 [report 1's M-1 — the central handler maps Django's `ObjectDoesNotExist`]; (4) `access_expires` reports the CONFIGURED `SIMPLE_JWT['ACCESS_TOKEN_LIFETIME']`, matching the JWT's own exp [report 1's L-5 / report 2's M-06]; (5) the FILED/AMENDED return surface gains the additive derived `filed_late` + `days_late` keys [report 1's M-4 — the lateness evidence no longer vanishes at the penalty moment; the standing `filing_late` contract is unchanged]. Deployment-surface: the health endpoint's detail blocks gain the `HEALTH_DETAIL_TOKEN` gate [report 1's L-2 — UNSET keeps the full body; SET shrinks the public body to status/connectivity/version with the in-network `X-Health-Token` channel]. See the P193 addendum. > **Version**: 3.99.1 (the P190 sprint — the MFA-deactivate seam joins the step-up-gated family [audit 1's AUD-08]: `POST /auth/mfa/deactivate/` now requires a fresh step-up window like the filing/payment/export seams — the password re-auth stays (the lockout counter moves on a wrong password), then a factor-holding caller must ALSO hold the 5-minute window (the typed 403 `mfa_step_up_required` with `details: {scope: "mfa_deactivate", ttl_seconds: 300, factor}` — open it via `POST /auth/mfa/step-up/` and re-fire; the session-lineage sid binding is the P149 doctrine). A factor-less caller keeps the `mfa_not_enabled` shape. NO new endpoints, NO new keys. See the P190 addendum. The P187 sprint — NO API surface change: the ambient-rounding completion [audit 2's M-06] — presentation-only, every read boundary's exact-half tie-break is now HALF_UP explicitly, context-independent. The P186 sprint — NO API surface change: the filing-reminder delivery outbox [audit 2's M-05] — the reminder sweep is a Celery beat task, NOT an endpoint; its return dict gains the additive `deduped`/`failed` beat-log keys; every send is claimed against the durable (return_id, milestone_day, recipient_email) evidence row whose UNIQUE makes retries idempotent. See the P186 addendum. The P185 sprint — NO API surface change: the ceremony serialization [audit 2's M-03] + the reseal completion [audit 2's M-02] — every begin endpoint keeps its byte-identical request/response shape (the per-user FOR UPDATE lock + the atomic supersede/mint are service-internal; the DDL backstop's typed refusal rides the existing error envelope), and the NEW `mfa_reseal_devices` is a management command, NOT an endpoint. See the P185 addendum. The P184 sprint — NO API surface change: the MFA lifecycle audit criticality [audit 2's M-01] — the four lifecycle endpoints (`/auth/mfa/confirm/`, `/auth/mfa/deactivate/`, `/auth/webauthn/register/finish/`, the passkey removal) keep byte-identical request/response shapes; the emission contract is service-internal — a failed critical audit emission surfaces as the internal-error 500 under the ATOMIC_REQUESTS rollback, not an API behavior. See the P184 addendum. The P183 sprint — the F5 Box-13 P&L basis, a REAL response-contract change on ONE endpoint family: the F5 return detail payload's Box-13 value is REDEFINED to the P&L operating revenue [the GL journal read on REVENUE-typed accounts — audit 2's H-03 + audit 1's AUD-06, ADR-P183] and the detail gains the two disclosed reconciliation keys `box13_document_basis` + `box13_gl_variance` + the non-zero-variance warnings row; schema rung v1.2.49 ADDITIVE-ONLY [gst."return"'s two disclosed columns]. See the P183 addendum. The P182 sprint — the registration monitor's STATUTORY basis, a REAL response-contract change on ONE endpoint family + one new policy key: the turnover-status payload gains the statutory keys and the two pct keys are REDEFINED [audit 2's H-02, ADR-P182 — the retrospective basis is the completed CALENDAR YEAR strictly `> S$1M` with the 30-January application window, the capital-asset exclusion riding the FIXED_ASSET COA sub-type, the operator-declared evidenced forecast as the WARNING driver (the P157 policy key `gst_registration_forecast`), the rolling run-rate informational only; schema rung v1.2.48 ADDITIVE-ONLY. See the P182 addendum]. The P179 sprint — four REAL behavior changes: the passkey login refusal contract [AUD-01, HIGH — a passkey-only account + password + any junk totp_code no longer mints tokens; the typed webauthn_required fires unconditionally], the amend seam as the FIFTH step-up seam [AUD-09 — POST /gst/returns/{id}/amend/ answers the typed mfa_step_up_required 403 without a fresh window], the Box-13-only negative-box rule [H-01, the IRAS primary source — the minus sign is legal on every box EXCEPT Box 13; the pre-P179 gate refused every negative value box], and the recovery-under-lock escape hatch [AUD-03's reachable half — the 128-bit recovery codes pass a locked TOTP device]. Behavior-internal: the GUC transaction scope [AUD-02/H-04], the non-ASCII totp_code typed refusal [AUD-07], the staleness gate's tax-point basis [AUD-05], the blank filing_reference service refusal [AUD-10], the breach stamp-before-notifications ordering [H-05], the enrolment URL repair [AUD-04], and the reminder eligibility [M-04]. See the P179 addendum. The P178 sprint — a REAL behavior change on ONE endpoint: the WebAuthn step-up finish's sid-less arm moves 200 → the typed 400 `step_up_sid_missing` refusal [the TOTP arm's own contract — a sid-less token cannot open a step-up window; the re-login is the remedy; see the P178 addendum]. P177: NO API surface change the reminder-recipient RLS repair [the P176 filing-due reminder flow was dead-on-arrival under the app-role deployment — the recipient query ran outside the tenant window; both RLS-bound reads now ride the same window, the reminders DELIVER in the contained stack], the enrolment-prompt five-surface web batch [the typed 403 mfa_enrolment_required refusal renders its persistent panel on the five step-up-gated web surfaces — the refusal envelope itself is UNCHANGED], and schema rung v1.2.46 FUNCTION-ONLY [core.list_organisation_ids' p_active_only defaults FALSE — the all-orgs statutory semantics, the safe failure direction]. P176: a REAL request-contract change on ONE endpoint — `POST /gst/returns/{id}/file/` now REQUIRES `filing_reference` (the myTax acknowledgement: a missing/blank value is a 400 naming the field; the e2e/canonical payloads already carried one, and the web dialog collects it as a required input). Everything else is additive or behavior-internal: the filing-due reminder flow (a Celery task + a beat row — NO new endpoint; the reminders email the filing-capable members at D-14/D-3/first-overdue milestones), the compose beat auto-seed (deployment-surface only), and the banking web retry mechanics (client-side only). P175 addendum: the filing twin's WEB-side completion — the mfa_step_up_required 403 on `POST /gst/returns/{id}/file/` now survives the client's verified retry with the FULL payload (filing_reference included — the statutory evidence is no longer dropped); and the seeded beat sweeps now cover DEACTIVATED organisations too (the all-orgs scope restored — no API change). P174 addendum: the same repair's banking twin — `POST /payments/receive/` and `POST /payments/make/` with allocations now honor the P149 window too: an MFA-enabled caller verifies via the step-up endpoint (sid-bound) and the create-with-allocations succeeds; the typed 403 refusal shape is unchanged. P173 addendum: a behavior REPAIR with no surface change — the `gst_payment` step-up seam now honors the P149 sid-lineage window, see the P149 addendum)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4421,6 +4421,101 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 #        return: {…apportionment: {…, reg35_test_satisfied: true,
 #                exempt_incidental_supplies: "5000.00", provisional: true, …}…}}
 ```
+
+## P193 Addendum — the 2026-12-12 audit pair's statutory wave
+
+### 1. The F5 period-overlap trio (report 1's H-1 + report 2's H-02)
+
+IRAS assigns ONE accounting-period pattern per registrant. The pre-P193 service guarded only the
+exact `(org, return_type, period_start, period_end)` tuple, so an org could hold overlapping F5
+windows and re-declare the same supplies (report 2's live proof: a quarterly F5 accepted over a
+FILED January monthly, recomputing the same S$750).
+
+**`POST /api/v1/{org_id}/gst/returns/` — the frequency binding.** The org's own
+`gst_filing_frequency` is THE pattern. A request body whose `filing_frequency` conflicts with it
+answers the typed 400:
+
+```json
+{"error": {"code": "filing_frequency_conflict",
+           "message": "The organisation's own GST filing frequency is 'monthly' — IRAS assigns one accounting-period pattern per registrant; a 'QUARTERLY' calendar cannot be mixed with it.",
+           "details": {"org_filing_frequency": "monthly", "requested_frequency": "QUARTERLY"}}}
+```
+
+A body matching the org's pattern behaves exactly as before (the echo-check contract). `start_date`
+stays operator-owned.
+
+**`POST /api/v1/{org_id}/gst/returns/` — the overlap refusal.** A create whose derived window
+PARTIALLY overlaps an existing F5 of the org answers the typed 409:
+
+```json
+{"error": {"code": "overlapping_period",
+           "message": "An F5 already covers 2026-11-15 to 2027-01-14 — the requested window 2027-01-01 to 2027-03-31 overlaps it. One accounting-period pattern per registrant: the same supplies can never be declared in two F5 returns.",
+           "details": {"conflicting_return_id": "<uuid>", "conflicting_period_start": "2026-11-15",
+                       "conflicting_period_end": "2027-01-14",
+                       "requested_period_start": "2027-01-01", "requested_period_end": "2027-03-31"}}}
+```
+
+Exact-duplicate windows keep the P179 idempotent-skip contract (re-runs create nothing, refuse no
+one). Boundary adjacency (a 30 Sep end + a 1 Oct start) is NOT overlap.
+
+**`POST /api/v1/{org_id}/gst/returns/{id}/` (generate) and `.../file/` — the filed gates.** When
+the return's window overlaps an already FILED/AMENDED F5 of the org, both seams refuse the typed
+409 `overlapping_filed_period` (details: `filed_return_id`, `filed_period_start`,
+`filed_period_end`, `filed_status`). F7s are EXEMPT by design — an amendment shares the amended
+return's window; F8s are their own type. The DB trigger `gst.enforce_gst_period_overlap()`
+(schema rung v1.2.53) is the direct-SQL backstop behind all three service gates.
+
+### 2. The IGDS pair-gating (report 2's H-03)
+
+A NON-IGDS organisation's F5 leaves the IGDS section blank — `box18_net_gst_copy` and
+`box20_total_tax` stay 0 even under residual apportionment (the pre-P193 apportionment block
+restored 18 = Box 8 unconditionally; the SQL twin had no IGDS predicate at all). An
+IGDS-approved org keeps the P99/A11 derived pair: 18 = the FINAL Box 8 (post-apportionment),
+20 = 18 + 19. The read-side `igds_section` disclosure (`not_applicable` for the general filer)
+is unchanged.
+
+### 3. Ghost IDs on write endpoints answer the typed 404 (report 1's M-1)
+
+A well-formed but non-existent UUID on a write endpoint (documents approve/void, gst generate/
+file/review, payments, bank writes, journal reversal, …) now answers the SAME envelope as a
+guarded 404 — never the bare 500 the pre-P193 handler produced:
+
+```json
+{"error": {"code": "not_found", "message": "Resource not found", "details": {}}}
+```
+
+The two serializer-guarded endpoints keep their designed typed refusals (`payment-allocate` and
+`bank-tx-reconcile` answer a 400 "Payment not found in this organisation." at field validation).
+
+### 4. `access_expires` reports the configured lifetime (report 1's L-5 / report 2's M-06)
+
+`register`, `login` and the WebAuthn/passwordless login paths now report the token's OWN
+lifetime: `tokens.access_expires ≈ now + SIMPLE_JWT['ACCESS_TOKEN_LIFETIME']` — identical to the
+refresh path's shape. The pre-P193 mint paths hard-coded 15 minutes, so every non-base profile
+(development's 60-minute override, any production tune) showed a lifetime the JWT never carried.
+
+### 5. The FILED/AMENDED lateness evidence (report 1's M-4)
+
+The return detail and list payloads gain the additive derived keys `filed_late` (bool) and
+`days_late` (int) on FILED/AMENDED returns — derived from the stored `filed_at` vs
+`filing_due_date` (0 for an on-time filing, an unfiled return, or a return with no due date;
+an early filing clamps to 0). The standing `filing_late` (unfiled AND past due) contract is
+UNCHANGED — the P160 banner keeps rendering until the return is filed, and from the filing on,
+the lateness evidence is durable.
+
+### 6. The remedy-text repair (report 1's L-4)
+
+The never-computed file refusal and the stale-computation refusal now name the REAL generation
+route — `POST /api/v1/{org_id}/gst/returns/{id}/` (add `?force=true` for the stale recompute).
+The pre-P193 text advised the non-existent `/generate/` route.
+
+### 7. Deployment surface — the health-detail gate (report 1's L-2)
+
+`GET /api/v1/health/` unchanged by default (the full body with `audit_emit` + `breach_corpus`).
+A deployment that sets `HEALTH_DETAIL_TOKEN` shrinks the PUBLIC body to
+`{"status", "database", "version"}`; the detail blocks render only for the matching
+`X-Health-Token` header (the in-network Docker probes send it). The knob is templated in
+`apps/backend/.env.example`.
 
 ## P190 Addendum — the MFA-deactivate step-up gate (the seam family's newest member)
 

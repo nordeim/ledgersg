@@ -413,8 +413,9 @@ class TestTheTwinAndTheDdl:
         assert row.box13_gl_variance == Decimal("250.0000")
 
     def test_the_ddl_gate_v1_2_49(self):
-        """The rung columns exist on gst."return" at the pinned v1.2.52
+        """The rung columns exist on gst."return" at the pinned v1.2.53
         (the repin family's own information_schema convention)."""
+        # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT column_name FROM information_schema.columns "
@@ -431,4 +432,5 @@ class TestTheTwinAndTheDdl:
                 if "Version:" in line:
                     header = line.strip()
                     break
-        assert "1.2.52" in header
+        # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
+        assert "1.2.53" in header

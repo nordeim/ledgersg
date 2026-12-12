@@ -388,5 +388,6 @@ class TestTwinSourceGatesP148:
         # Box-13 P&L-sourcing rung). Both asserts read the LIVE header +
         # the live changelog row (this suite's locator rides in-step —
         # the P158 precedent).
-        assert "Version:    1.2.52" in sql, "the header rung"
-        assert "v1.2.52 (2026-12-11)" in sql, "the changelog row"
+        # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
+        assert "Version:    1.2.53" in sql, "the header rung"
+        assert "v1.2.53 (2026-12-12)" in sql, "the changelog row"

@@ -368,7 +368,8 @@ class TestTheSchemaRungP158:
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
         # P158 in-step: v1.2.42 -> v1.2.51 (the attributable-RC
         # catalogue rung, L-07).
-        assert header and header.group(1) == "1.2.52", (
+        # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
+        assert header and header.group(1) == "1.2.53", (
             "the header bump rides the rung (the P156/P157 convention)"
         )
 

@@ -27,6 +27,13 @@ x-backend-env: &backend-env
   # unauthenticated port published on every interface).
   REDIS_URL: "redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD (the orchestrator's `up` generates one into .docker.env)}@redis:6379/0"
   DJANGO_SETTINGS_MODULE: config.settings.development
+  # P193 (report 1's L-2): the health-detail gate's knob. UNSET (the
+  # default) keeps the full detail body — the compose healthcheck and
+  # the orchestration health sweep read it as-is. SET on a cloud-
+  # published deployment, the PUBLIC body shrinks to the status/
+  # connectivity trio and the detail blocks render only for the matching
+  # X-Health-Token (the in-network probes send it via this same value).
+  HEALTH_DETAIL_TOKEN: "${LEDGERSG_DOCKER_HEALTH_DETAIL_TOKEN:-}"
 
 services:
   # PostgreSQL 17 Database — the P179 alignment: the contained stack
@@ -175,10 +182,11 @@ services:
         - python
         - -c
         - >-
-          import urllib.request,sys;
-          sys.exit(0 if
-          urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=5).status == 200
-          else 1)
+          import os,urllib.request,sys;
+          tok=os.environ.get('HEALTH_DETAIL_TOKEN','');
+          req=urllib.request.Request('http://127.0.0.1:8000/api/v1/health/',
+          headers={'X-Health-Token':tok} if tok else {});
+          sys.exit(0 if urllib.request.urlopen(req, timeout=5).status == 200 else 1)
       interval: 15s
       timeout: 10s
       retries: 5

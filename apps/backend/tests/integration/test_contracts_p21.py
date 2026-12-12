@@ -207,6 +207,12 @@ class TestListEnvelopeP21:
 
     @pytest.mark.django_db
     def test_gst_return_periods_post_uses_results(self, auth_client, test_organisation):
+        # P193 in-step re-aim: the frequency binding (report 1's H-1) — the
+        # org's own gst_filing_frequency is THE pattern, so the test org is
+        # set MONTHLY to match the body's own calendar (the P21 envelope is
+        # this row's subject, never the frequency).
+        test_organisation.gst_filing_frequency = "MONTHLY"
+        test_organisation.save(update_fields=["gst_filing_frequency"])
         response = auth_client.post(
             f"/api/v1/{test_organisation.id}/gst/returns/",
             {"filing_frequency": "MONTHLY", "start_date": "2024-01-01", "periods": 1},

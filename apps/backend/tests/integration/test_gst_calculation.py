@@ -204,6 +204,10 @@ def test_gst_f5_generation(
 @pytest.mark.django_db
 def test_gst_create_return_periods(auth_client, test_organisation):
     """Test creating GST return periods."""
+    # P193 in-step re-aim: the org's own frequency is THE pattern — the
+    # MONTHLY body must match a MONTHLY org (the binding's contract)
+    test_organisation.gst_filing_frequency = "monthly"
+    test_organisation.save(update_fields=["gst_filing_frequency"])
     url = f"/api/v1/{test_organisation.id}/gst/returns/"
 
     response = auth_client.post(

@@ -239,7 +239,38 @@ def main():
         return 1
 
     # 9. F5 return + compute
+    # P193 in-step re-aim (report 1's H-1 / report 2's H-02): the
+    # frequency binding — the org's own gst_filing_frequency (QUARTERLY
+    # at creation) is THE pattern, so the smoke PROVES the typed
+    # refusal first, then re-aligns the org through the settings PATCH
+    # before the monthly create proceeds (the RLS-level proof of the
+    # binding, the pytest-side twin of test_period_overlap_p193).
     month_start = date.today().replace(day=1).isoformat()
+    r = s.post(
+        f"{api}/{org_id}/gst/returns/",
+        json={"filing_frequency": "MONTHLY", "start_date": month_start, "periods": 1},
+        headers=h,
+        timeout=30,
+    )
+    binding_refused = r.status_code == 400 and "filing_frequency_conflict" in r.text
+    if not step(
+        "F5 monthly refused on QUARTERLY org (P193 binding)",
+        binding_refused,
+        f"status={r.status_code} {r.text[:150] if not binding_refused else ''}",
+    ):
+        return 1
+    r = s.patch(
+        f"{api}/{org_id}/settings/",
+        json={"gst_filing_frequency": "MONTHLY"},
+        headers=h,
+        timeout=30,
+    )
+    if not step(
+        "org settings PATCH to MONTHLY (the P193 re-aim)",
+        r.status_code == 200,
+        f"status={r.status_code} {r.text[:150] if r.status_code != 200 else ''}",
+    ):
+        return 1
     r = s.post(
         f"{api}/{org_id}/gst/returns/",
         json={"filing_frequency": "MONTHLY", "start_date": month_start, "periods": 1},

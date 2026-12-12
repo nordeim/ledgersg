@@ -91,8 +91,9 @@ class TestTheSchemaRungP177:
 
     def test_the_version_family_moves_in_step(self) -> None:
         sql = SCHEMA.read_text(encoding="utf-8")
-        assert "Version:    1.2.52" in sql, "the header bump"
-        assert "v1.2.52 (2026-12-11)" in sql, "the changelog's newest row"
+        # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
+        assert "Version:    1.2.53" in sql, "the header bump"
+        assert "v1.2.53 (2026-12-12)" in sql, "the changelog's newest row"
 
     def test_the_call_sites_stay_explicit(self) -> None:
         """The flip changes no call site's behaviour: every caller in the

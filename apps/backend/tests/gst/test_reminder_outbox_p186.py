@@ -381,7 +381,8 @@ class TestTheDeliveryEvidence:
             f"(found {s.count("'REMINDER_SENT'")} of >= 5)"
         )
         # P189 in-step: the header pin follows the newest rung (v1.2.52)
-        assert "Version:    1.2.52" in s, "the schema header moves to v1.2.52"
+        # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
+        assert "Version:    1.2.53" in s, "the schema header moves to v1.2.53"
 
 
 # ---------------------------------------------------------------------------

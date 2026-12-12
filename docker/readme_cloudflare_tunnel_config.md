@@ -89,3 +89,35 @@ Result
 - docker/README_recent_update.md deleted (untracked staging artefact).
 - External serving untouched: web healthy, CSP still pinned to https://ledgersg-api.jesspete.shop.
 Git state: docker/README.md modified-unstaged (mine), docker/z-sandbox-tests-execution_SKILL.md staged (pre-existing, from the external session — untouched here). Say the word if you want these committed.
+
+---
+
+# P193 ADDENDUM (2026-12-12) — the before-you-expose hardening checklist
+
+The 2026-12-12 audit pair (`docs/Independent_Code_Review_Audit_Report_2026-12-12_1.md` + `_2.md`) live-tested THIS tunnel topology and filed the deployment rows below. The dev mirror is BY DESIGN a dev stack (DEBUG on, the Next dev server, dev settings) — the rows are all about what must change BEFORE the tunnel carries anything beyond a synthetic demo.
+
+## The audit rows and their remediations
+
+| Audit row | Live evidence | Remediation (this repo, P193) | Operator action (the tunnel host) |
+|---|---|---|---|
+| R1-H-2 / R2-H-04 | Django DEBUG 404 lists the URLconf; admin publicly mounted; refresh cookie has NO `Secure` flag over HTTPS; plaintext `http://` reaches the API | The production settings (`config.settings.production`) already carry `Secure = not DEBUG`, HSTS, exact CORS and the E096/E098/E099 boot gates — the mirror deliberately runs `development` | **Do not put real data behind a dev-settings tunnel.** For a production host: `DJANGO_SETTINGS_MODULE=config.settings.production`, `next build && next start` (never the dev server), `ALLOWED_HOSTS` set, HTTPS-only at the edge |
+| R1-H-3 | The documented demo credentials (demo@ledgersg.sg + the seeded password) authenticate on the public host | The substrate bootstrap takes `E2E_DEMO_EMAIL`/`E2E_DEMO_PASSWORD` overrides (P99); the docs flag rotation | **Rotate the demo password** (or mint a per-session demo pair) AND gate the tunnel — see Cloudflare Access below |
+| R2-M-01 | `OPTIONS` with `Origin: https://attacker.invalid` is reflected with `Access-Control-Allow-Credentials: true` | `CORS_ALLOWED_ORIGINS` is env-read by the settings; the z-sandbox compose now plumbs it (`Z_SANDBOX_CORS_ORIGINS`) | Set it to the exact web origin list on any public deployment — never leave the dev reflect-any default exposed |
+| R2-M-02 | The passkey begin endpoint returns `rp.id = "localhost"` — the Chromium ceremony refuses on the real hostname (enrollment/passwordless DEAD on the tunnel) | `WEBAUTHN_RP_ID`/`WEBAUTHN_ORIGIN` are env-read; the z-sandbox compose now plumbs them (`Z_SANDBOX_WEBAUTHN_RP_ID`/`_ORIGIN`) | Set both to the real web origin (e.g. `WEBAUTHN_RP_ID=ledgersg.jesspete.shop`, `WEBAUTHN_ORIGIN=https://ledgersg.jesspete.shop`) — the E099 production boot check enforces the pair on production settings |
+| R2-M-03 / R2-I-06 | A full page reload bounces to `/login` (the `session_hint` cookie is host-only on the API hostname — split-host JS cannot read it) | Documented limitation; the preferred fix is topology, not code | **Route BOTH hostnames through ONE public hostname** (the web origin serves `/api/*` by proxy to the api container) — the split-host session persistence problem disappears with the split |
+| R1-L-2 | `/api/v1/health/` publicly renders the `audit_emit` counters + the `breach_corpus` loaded flags | P193's `HEALTH_DETAIL_TOKEN` gate: UNSET keeps the full body (the in-network Docker probe contract); SET shrinks the public body to status/connectivity/version — the compose files and `check_docker_health.py` send `X-Health-Token` through the same value | Set `Z_SANDBOX_HEALTH_DETAIL_TOKEN` (or `LEDGERSG_DOCKER_HEALTH_DETAIL_TOKEN`) on any public deployment |
+| R1-M-2 (proxies) | Rate-limit IP resolution falls back to `REMOTE_ADDR` when `TRUSTED_PROXIES` is empty — behind the tunnel every client shares the tunnel's address | The P130 fail-closed proxy gate exists; the compose now plumbs `TRUSTED_PROXIES` (`Z_SANDBOX_TRUSTED_PROXIES`) | Set the Cloudflare tunnel egress ranges (or the tunnel container's IP) so per-client rate limiting keys on `CF-Connecting-IP` |
+
+## Gate the tunnel with Cloudflare Access (the H-3 answer)
+
+Before the tunnel carries anything beyond a throw-away demo:
+
+1. Zero Trust dashboard → Access → Applications → **Add a self-hosted application** for `ledgersg.jesspete.shop` (and the API hostname).
+2. Policy: allow your own email (One-time PIN or GitHub identity) — deny everything else.
+3. Repeat for `ledgersg-api.jesspete.shop` (or block it entirely at Access and let the web origin's `/api/*` proxy be the only door).
+4. Edge rules: **Always Use HTTPS** + HSTS on both hostnames (no plaintext `http://` origin path — R2-H-04's live probe reached the app over cleartext).
+5. Rotate the demo credentials (`E2E_DEMO_EMAIL`/`E2E_DEMO_PASSWORD` overrides at the substrate bootstrap — never the committed default on a public host).
+
+## The single-hostname topology (the M-03 fix)
+
+The reload bounce and the passkey RP-ID rows share one root: TWO public hostnames. The preferred topology: ONE hostname serving the web app and proxying `/api/*` to the api container (a Cloudflare Origin Rule or the tunnel's own service mapping does it) — then `session_hint` is same-host, the refresh cookie flows, `WEBAUTHN_RP_ID` is the real origin, and the CSP keeps a single `connect-src 'self'`.

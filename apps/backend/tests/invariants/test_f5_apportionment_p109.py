@@ -299,7 +299,8 @@ class TestSchemaP109:
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
-        assert header and header.group(1) == "1.2.52", (
+        # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
+        assert header and header.group(1) == "1.2.53", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
 
@@ -661,6 +662,13 @@ class TestGenerateF5AppliesApportionment:
         )
 
         row = _draft_return(org)
+        # P193 in-step re-aim: the 18 = 8 restatement is the IGDS
+        # organisation's derivation (report 2's H-03 — the general filer
+        # leaves the IGDS section blank); this row's arithmetic (the
+        # apportionment itself) is unchanged under either flag, the
+        # restatement identity needs the IGDS org.
+        org.igds_approved = True
+        org.save(update_fields=["igds_approved"])
         result = GSTReturnService.generate_f5(org_id=org.id, return_id=row.id)
 
         # taxable 1,000 / total 1,650 → 60.61% → 61 (nearest whole)

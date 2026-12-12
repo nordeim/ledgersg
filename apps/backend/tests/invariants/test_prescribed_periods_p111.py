@@ -85,7 +85,8 @@ class TestSchemaP111:
         # P134 in-step: v1.2.29 -> v1.2.30 (the app-role DB timeouts
         # rung — audit 1's F-05 executable half).
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
-        assert header and header.group(1) == "1.2.52", (
+        # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
+        assert header and header.group(1) == "1.2.53", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.19 (2026-12-07)" in SCHEMA_SQL, "the P111 changelog row"
@@ -238,7 +239,10 @@ class TestPrescribedPeriodsP111:
         filers calendar months — the offset rides the quarterly shape
         only; the honest scope)."""
         test_organisation.gst_prescribed_offset_months = 3
-        test_organisation.save(update_fields=["gst_prescribed_offset_months"])
+        test_organisation.gst_filing_frequency = "monthly"
+        test_organisation.save(update_fields=[
+            "gst_prescribed_offset_months", "gst_filing_frequency"
+        ])
         created = self._periods(test_organisation, frequency="MONTHLY", periods=3)
         assert [str(r.period_start) for r in created] == [
             "2026-01-01",
@@ -333,6 +337,11 @@ class TestIGDSGatingP111:
             base_line_amount=Decimal("1000.00"),
             base_gst_amount=Decimal("90.00"),
         )
+        # P193 in-step re-aim: the org's own frequency is THE pattern —
+        # the MONTHLY fixture org says so before the create (the
+        # binding's own contract)
+        test_organisation.gst_filing_frequency = "monthly"
+        test_organisation.save(update_fields=["gst_filing_frequency"])
         gst_return = GSTReturnService.create_return_periods(
             org_id=test_organisation.id,
             filing_frequency="MONTHLY",

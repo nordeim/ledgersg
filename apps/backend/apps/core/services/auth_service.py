@@ -297,10 +297,20 @@ def generate_tokens(user: AppUser) -> dict[str, Any]:
             refresh["default_org_id"] = str(user_org.org_id)
             refresh["default_org_name"] = user_org.org.name
 
+    # P193 (report 1's L-5 / report 2's M-06): the expiry metadata
+    # rides the CONFIGURED lifetime — the pre-fix shape hard-coded
+    # `now + 15 min`, so every non-base profile (development's 60-min
+    # override, any production tune) reported a lifetime the minted
+    # JWT never carried: clients scheduled re-login on the wrong
+    # clock while the refresh path (below) already derived from the
+    # same setting. One lifetime, one source.
+    from django.conf import settings as django_settings
+
+    access_lifetime = django_settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"]
     return {
         "access": str(refresh.access_token),
         "refresh": str(refresh),
-        "access_expires": timezone.now() + timedelta(minutes=15),
+        "access_expires": timezone.now() + access_lifetime,
     }
 
 
