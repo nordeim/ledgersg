@@ -42,8 +42,11 @@ BE-L1 (the audit's NULL-transmitted_at cleanup finding) was INVALIDATED
     audit's assumption is recorded here so the finding is not re-raised.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -54,6 +57,9 @@ from apps.gst.services import GSTReturnService
 from apps.invoicing.services import DocumentService
 from common.exceptions import ValidationError as ServiceValidationError
 from tests.integration.test_payment_allocation_contract_p14 import _receive
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, Organisation
 
 
 @pytest.fixture
@@ -356,8 +362,8 @@ class TestCreateEntryLocksAccountP19:
 class TestReturnPeriodsSavepointP19:
     @pytest.mark.django_db
     def test_integrityerror_branch_does_not_poison_the_transaction(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """BE-M4: the IntegrityError catch must run inside its own
         savepoint — without it the aborted request transaction makes
         the NEXT loop query raise TransactionManagementError (the

@@ -25,9 +25,12 @@ P121 lands the storage-layer enforcement (schema v1.2.22):
   (re-dating/re-orging re-bases the whole posting).
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from django.db import connection, transaction
@@ -43,6 +46,9 @@ from apps.core.models import (
 )
 from apps.journal.services import JournalService
 from common.exceptions import ValidationError
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -192,8 +198,8 @@ class TestPeriodLockTriggerSchemaP121:
 
 class TestPeriodLockTriggerP121:
     def test_the_direct_orm_back_post_is_refused(
-        self, test_organisation, test_accounts, test_user
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account], test_user: AppUser
+    ) -> None:
         """H-04's exact threat: a shell-grade writer (direct ORM,
         bypassing every service guard) back-posts into a FILED period.
         The DB must refuse it."""
@@ -208,8 +214,8 @@ class TestPeriodLockTriggerP121:
         ).exists(), "the refused entry must not partially land"
 
     def test_the_direct_orm_line_update_is_refused(
-        self, test_organisation, test_accounts, test_user
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account], test_user: AppUser
+    ) -> None:
         """An entry legitimately posted BEFORE the filing, then a line
         mutated after it: changing the ledger basis inside a locked
         period is refused at the storage layer."""
@@ -222,8 +228,8 @@ class TestPeriodLockTriggerP121:
             line.save()
 
     def test_the_entry_re_dating_into_a_locked_period_is_refused(
-        self, test_organisation, test_accounts, test_user
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account], test_user: AppUser
+    ) -> None:
         """Re-dating an existing entry (UPDATE journal.entry) re-bases
         its whole posting — moving it INTO a locked period is refused."""
         org = test_organisation
@@ -234,8 +240,8 @@ class TestPeriodLockTriggerP121:
             entry.save()
 
     def test_the_privileged_override_allows_the_write(
-        self, test_organisation, test_accounts, test_user
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account], test_user: AppUser
+    ) -> None:
         """The §11e privileged-bypass pattern: the documented operator
         GUC pair (session settings the service layer never sets) allows
         a maintenance/voluntary-disclosure write. P131 in-step: the
@@ -260,8 +266,8 @@ class TestPeriodLockTriggerP121:
                 cursor.execute("RESET ledgersg.period_lock_override_ticket")
 
     def test_unlocked_periods_flow_freely(
-        self, test_organisation, test_accounts, test_user
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account], test_user: AppUser
+    ) -> None:
         """The negative case: no FILED/AMENDED return covers the date —
         direct-ORM posting flows freely (the trigger is not a general
         write barrier)."""
@@ -270,8 +276,8 @@ class TestPeriodLockTriggerP121:
         assert JournalLine.objects.filter(entry=entry).exists()
 
     def test_the_service_guard_contract_is_unchanged(
-        self, test_organisation, test_accounts, test_user
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account], test_user: AppUser
+    ) -> None:
         """The typed 409 contract: the service-layer guard still fires
         BEFORE the DB write (the three guarded paths are unchanged —
         the trigger is the backstop, not the replacement)."""

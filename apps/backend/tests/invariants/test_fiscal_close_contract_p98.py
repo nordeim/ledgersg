@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from rest_framework import status
@@ -28,6 +29,9 @@ from rest_framework import status
 from apps.coa.services import AccountService
 from apps.core.models import FiscalPeriod, FiscalYear
 from apps.journal.services.journal_service import JournalService
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -144,8 +148,8 @@ class TestFiscalCloseContractP98:
         )
 
     def test_the_lock_refuses_entries_in_the_closed_year(
-        self, test_organisation, test_user, test_accounts
-    ):
+        self, test_organisation: Organisation, test_user: AppUser, test_accounts: dict[str, Account]
+    ) -> None:
         """A closed year's periods refuse new journal creation at the
         service seam (the `_get_open_period` is_open filter — the audit's
         'prevents further entries' claim, proven)."""

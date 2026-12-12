@@ -47,8 +47,19 @@ BASELINE_FILE = Path(__file__).resolve().parent / ".mypy_baseline"
 SCOPE = ["apps", "common", "config"]
 MYPY_EXCLUDE = "/tests/"
 
+# P199 — the tests-tree ratchet: the two-tree convention UPGRADED from
+# "the tests' verification is the pytest suite itself" (the tree held
+# OUTSIDE every gate; the debt grew 4045/275 [P183] -> 4647/325 [this
+# tree] with nothing to stop it) to "PINNED, shrink-only" — the same
+# doctrine as the product scope, its own pin, never upward. The first
+# shrink slice (the P199 fixture-typed annotator, the conftest's own
+# return types — never Any) landed in-step; the tail beyond the
+# mechanical class stays in the forward register.
+TESTS_BASELINE_FILE = Path(__file__).resolve().parent / ".mypy_tests_baseline"
+TESTS_SCOPE = ["tests"]
 
-def run_mypy() -> tuple[int, list[str]]:
+
+def run_mypy(tests: bool = False) -> tuple[int, list[str]]:
     """Run mypy on the scoped tree; return (error_count, error_lines).
 
     P58/BE-P58-C1: `[sys.executable, "-m", "mypy"]` — the ratchet runs
@@ -57,13 +68,18 @@ def run_mypy() -> tuple[int, list[str]]:
     P58/BE-P58-C2: a mypy crash (returncode 2) is a hard failure — it
     must never masquerade as "0 errors".
     """
+    if tests:
+        scope, exclude = TESTS_SCOPE, None
+    else:
+        scope, exclude = SCOPE, MYPY_EXCLUDE
     cmd = [
         sys.executable,
         "-m",
         "mypy",
-        *SCOPE,
-        f"--exclude={MYPY_EXCLUDE}",
+        *scope,
     ]
+    if exclude:
+        cmd.append(f"--exclude={exclude}")
     try:
         proc = subprocess.run(
             cmd,
@@ -110,21 +126,21 @@ def run_mypy() -> tuple[int, list[str]]:
     return len(lines), lines
 
 
-def read_baseline() -> int:
+def read_baseline(pin: Path = BASELINE_FILE) -> int:
     """P58/BE-P58-L5: a corrupt/missing pin is a clean gate failure,
     not a ValueError traceback."""
     try:
-        return int(BASELINE_FILE.read_text().strip())
+        return int(pin.read_text().strip())
     except (OSError, ValueError) as exc:
         print(
-            f"RATCHET FAIL — the pin file {BASELINE_FILE} is unreadable "
+            f"RATCHET FAIL — the pin file {pin} is unreadable "
             f"({exc}); re-pin it with --update-baseline after verifying the tree"
         )
         raise SystemExit(1) from exc
 
 
-def write_baseline(count: int) -> None:
-    BASELINE_FILE.write_text(f"{count}\n")
+def write_baseline(count: int, pin: Path = BASELINE_FILE) -> None:
+    pin.write_text(f"{count}\n")
 
 
 def main() -> int:
@@ -134,32 +150,45 @@ def main() -> int:
         action="store_true",
         help="re-pin at the CURRENT count (shrink commits only; never upward)",
     )
+    parser.add_argument(
+        "--tests",
+        action="store_true",
+        help="the P199 tests-tree scope: pin .mypy_tests_baseline, never upward",
+    )
     args = parser.parse_args()
 
-    count, lines = run_mypy()
+    pin = TESTS_BASELINE_FILE if args.tests else BASELINE_FILE
+    scope_name = "tests" if args.tests else "product"
+    count, lines = run_mypy(tests=args.tests)
 
     if args.update_baseline:
-        old = read_baseline() if BASELINE_FILE.exists() else None
+        old = read_baseline(pin) if pin.exists() else None
         if old is not None and count > old:
             print(
-                f"RATCHET REFUSES — the new count {count} is ABOVE the pin {old}; "
-                "the baseline may only move DOWN (--update-baseline is for shrink "
-                "commits, not regressions)"
+                f"RATCHET REFUSES — the new {scope_name} count {count} is ABOVE "
+                f"the pin {old}; the baseline may only move DOWN "
+                "(--update-baseline is for shrink commits, not regressions)"
             )
             return 1
-        write_baseline(count)
-        print(f"baseline re-pinned: {old} -> {count}")
+        write_baseline(count, pin)
+        print(f"{scope_name} baseline re-pinned: {old} -> {count}")
         return 0
 
-    if not BASELINE_FILE.exists():
-        print("RATCHET FAIL — no baseline pinned; run with --update-baseline once")
+    if not pin.exists():
+        print(
+            f"RATCHET FAIL — no {scope_name} baseline pinned at {pin}; "
+            "run with --update-baseline once"
+        )
         return 1
-    baseline = read_baseline()
+    baseline = read_baseline(pin)
 
     if count > baseline:
         delta = count - baseline
         new_files = sorted({ln.split(":")[0] for ln in lines})
-        print(f"RATCHET FAIL — {count} errors > the pinned {baseline} (+{delta})")
+        print(
+            f"RATCHET FAIL ({scope_name}) — {count} errors > the pinned "
+            f"{baseline} (+{delta})"
+        )
         print(
             f"the tree's {len(new_files)} files with findings "
             "(compare against the previous run — the NEW ones are yours):"
@@ -176,8 +205,8 @@ def main() -> int:
         return 1
 
     print(
-        f"RATCHET OK — {count}/{baseline} errors (the shrink headroom: "
-        f"{baseline - count}); the count may never grow"
+        f"RATCHET OK ({scope_name}) — {count}/{baseline} errors "
+        f"(the shrink headroom: {baseline - count}); the count may never grow"
     )
     return 0
 

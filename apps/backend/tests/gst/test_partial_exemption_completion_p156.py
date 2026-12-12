@@ -49,10 +49,13 @@ COLUMN-ONLY — the census UNCHANGED at 39/129/34):
   columns exist; the schema file carries the v1.2.42 rung).
 """
 
+from __future__ import annotations
+
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -64,6 +67,11 @@ from tests.gst.test_rc_apportionment_p120 import (
     _purchase,
     _sale,
 )
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -543,8 +551,8 @@ class TestTheDeclarationEndpointP156:
         assert response.status_code == 403, response.content
 
     def test_the_declaration_refuses_the_org_outsider(
-        self, api_client, test_organisation
-    ):
+        self, api_client: APIClient, test_organisation: Organisation
+    ) -> None:
         """The org-scoped surface is member-only (IsOrgMember)."""
         response = api_client.post(
             f"/api/v1/{test_organisation.id}/gst/returns/"

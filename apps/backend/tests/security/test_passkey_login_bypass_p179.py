@@ -25,6 +25,8 @@ Pins the two contract halves:
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 from rest_framework import status
 
@@ -35,13 +37,18 @@ from tests.security.test_webauthn_p139 import (
     _enroll_passkey,
 )
 
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import AppUser
+
 pytestmark = pytest.mark.django_db
 
 
 class TestThePasskeyLoginBypassP179:
     def test_password_plus_junk_totp_code_is_refused_typed(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         """R1 (the audit's executed repro, RED at base): a passkey-only
         account submitting the correct password + a junk ``totp_code``
         ("000000") must answer the typed ``webauthn_required`` — the
@@ -64,8 +71,8 @@ class TestThePasskeyLoginBypassP179:
         assert response.data["error"]["code"] == "webauthn_required"
 
     def test_password_plus_junk_totp_code_mints_no_tokens(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         """The same attack's payload half: the response never carries the
         token pair (the access/refresh keys are absent)."""
         _enroll_passkey(test_user)

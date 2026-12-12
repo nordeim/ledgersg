@@ -114,7 +114,7 @@ def _invite_payload(org, invited_by) -> dict:
 class TestThePdpaEmissionsFlip:
     def test_a_failed_pdpa_emission_rolls_the_consent_back(
         self,
-    ):
+    ) -> None:
         """THE flip row: a consent grant whose audit row cannot land
         does NOT happen — the helper re-raises (the swallow is gone)
         and the caller's atomic block rolls the record back."""

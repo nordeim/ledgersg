@@ -46,12 +46,16 @@ from __future__ import annotations
 import uuid
 from datetime import timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from django.utils import timezone as dj_tz
 from rest_framework import status
 
 from apps.core.models import AppUser
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
 
 pytestmark = pytest.mark.django_db
 
@@ -203,8 +207,8 @@ class TestNoEnumerationBegin:
 
 class TestBeginGates:
     def test_a_locked_account_gets_the_state_blind_real_options(
-        self, api_client, test_user, auth_client
-    ):
+        self, api_client: APIClient, test_user: AppUser, auth_client: APIClient
+    ) -> None:
         """P194 (audit 2's M-04): the begin is STATE-BLIND — a locked
         account answers the SAME real options shape a valid account
         answers (the typed 401 at the begin was the enumeration
@@ -228,8 +232,8 @@ class TestBeginGates:
         )
 
     def test_a_stale_lock_resets_at_the_finish_and_the_begin_mints(
-        self, api_client, test_user, auth_client
-    ):
+        self, api_client: APIClient, test_user: AppUser, auth_client: APIClient
+    ) -> None:
         """P194/M-04: the stale-lock counter RESET moved to the finish
         (the begin no longer consults account state) — the begin mints
         the real challenge state-blindly; the finish's own gate resets
@@ -268,8 +272,8 @@ class TestBeginGates:
         )
 
     def test_the_breach_flag_enforces_at_the_finish_state_blind_at_begin(
-        self, api_client, test_user, auth_client
-    ):
+        self, api_client: APIClient, test_user: AppUser, auth_client: APIClient
+    ) -> None:
         """The P141 conservative doctrine HOLDS — a flagged account mints
         no session on ANY factor path — but the enforcement moved to
         the FINISH (P194/M-04: the begin's typed 401 was the enumeration
@@ -312,8 +316,8 @@ class TestBeginGates:
 
 class TestTheCeremony:
     def test_the_begin_mints_the_passwordless_challenge_and_allow_list(
-        self, api_client, test_user, auth_client
-    ):
+        self, api_client: APIClient, test_user: AppUser, auth_client: APIClient
+    ) -> None:
         from apps.core.models import WebauthnChallenge, WebauthnCredential
         from tests.security.software_authenticator import b64url_decode
 
@@ -333,8 +337,8 @@ class TestTheCeremony:
         b64url_decode(options["challenge"])
 
     def test_a_fresh_begin_supersedes_the_live_predecessor(
-        self, api_client, test_user, auth_client
-    ):
+        self, api_client: APIClient, test_user: AppUser, auth_client: APIClient
+    ) -> None:
         from apps.core.models import WebauthnChallenge
 
         _register_passkey(test_user, auth_client)
@@ -350,8 +354,8 @@ class TestTheCeremony:
         assert superseded.count() == 1, "the predecessor row is consumed"
 
     def test_the_finish_mints_the_pair_and_the_login_audit_row(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         from apps.core.models import WebauthnChallenge
         from apps.core.services import webauthn_service
         from tests.security.software_authenticator import b64url_decode

@@ -17,18 +17,25 @@ inputs; the non-ASCII code simply never matches (the typed
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 from rest_framework import status
 
 from tests.security.test_webauthn_p139 import _OLD_PW, LOGIN, _enroll_totp
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import AppUser
 
 pytestmark = pytest.mark.django_db
 
 
 class TestTheNonAsciiTotpCodeP179:
     def test_a_non_ascii_totp_code_is_a_typed_refusal_not_a_500(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         """R3 (the audit's executed repro, RED at base): the non-ASCII
         code answers a 4xx typed refusal (the generic wrong-code
         surface), never a server error."""
@@ -56,8 +63,8 @@ class TestTheNonAsciiTotpCodeP179:
         )
 
     def test_the_non_ascii_code_still_counts_as_a_wrong_attempt(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         """The accounting half the 500 used to skip: the non-ASCII
         attempt increments the device failure counter exactly like any
         other wrong code."""

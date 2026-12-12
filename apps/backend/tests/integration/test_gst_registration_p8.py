@@ -7,12 +7,20 @@ this view has no PATCH; its mutating verbs are POST (register) and DELETE
 register/deregister the organisation for GST post-P7.
 """
 
+from __future__ import annotations
+
 from datetime import date
+from typing import TYPE_CHECKING
 
 import pytest
 from rest_framework import status
 
 from apps.core.models import Role, UserOrganisation
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import AppUser, Organisation
 
 
 def _make_client(api_client, user):
@@ -97,8 +105,8 @@ class TestGSTRegistrationPermissions:
         assert test_organisation.gst_registered is False
 
     def test_deregister_without_manage_org_forbidden(
-        self, api_client, test_organisation, test_user
-    ):
+        self, api_client: APIClient, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         test_organisation.gst_registered = True
         test_organisation.gst_reg_number = "M87654321W"
         test_organisation.save()

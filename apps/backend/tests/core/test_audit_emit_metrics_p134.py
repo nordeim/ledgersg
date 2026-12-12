@@ -33,11 +33,15 @@ The contract this file pins:
 from __future__ import annotations
 
 import json
+from typing import TYPE_CHECKING
 from unittest import mock
 
 import pytest
 
 from apps.core.models import AuditEventLog, UserOrganisation
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -88,8 +92,8 @@ class TestTheRegistry:
 
 class TestTheEmitWiring:
     def test_a_successful_emit_increments_total_only(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """The happy path: the row lands (the P126 happy-path shape),
         the id returns, total +1, failed untouched."""
         from common.audit_metrics import snapshot
@@ -156,8 +160,8 @@ class TestTheEmitWiring:
 
 class TestTheHealthSurface:
     def test_the_healthy_body_carries_the_audit_emit_block(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """RED: the health answer gains the additive audit_emit block —
         the counts at answer time (today: absent → RED)."""
         from django.test import RequestFactory

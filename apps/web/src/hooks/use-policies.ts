@@ -86,7 +86,7 @@ export function useSaveMfaPolicy(orgId: string) {
         title: "MFA policy saved",
         description:
           stamped > 0
-            ? `Members in the listed roles now have ${stamped === 1 ? "a" : `${stamped} fresh`} ` +
+            ? `Members in the listed roles now have ${stamped === 1 ? "a fresh" : `${stamped} fresh`} ` +
               `${stamped === 1 ? "enrolment window" : "enrolment windows"} ` +
               "(14 days to enable two-factor authentication)."
             : "No new enrolment windows were needed (already-enrolled or windowed members).",

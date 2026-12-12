@@ -34,12 +34,16 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.core.models import GSTReturn, Role, UserOrganisation
 from apps.gst.services import GSTReturnService
 from common.exceptions import ValidationError
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -129,8 +133,8 @@ def _reviewed_return(org, reviewer_id, *, period_start=date(2024, 1, 1),
 
 class TestReviewerFilerSegregationP154:
     def test_the_reviewer_filing_their_own_review_is_refused_in_a_multi_filer_org(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """Gate 1: the audit trail's control — the reviewer and the filer
         must be different people when a second filing-capable member
         exists. The typed refusal carries the remedy."""
@@ -151,8 +155,8 @@ class TestReviewerFilerSegregationP154:
         assert "segregation" in excinfo.value.message.lower()
 
     def test_a_different_filer_passes_in_a_multi_filer_org(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """Gate 2 (the control SATISFIED): the reviewer reviewed, a
         different filing-capable member files."""
         org = test_organisation
@@ -185,8 +189,8 @@ class TestReviewerFilerSegregationP154:
         assert filed.status == "FILED"
 
     def test_the_computed_path_is_unchanged(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """Gate 4 (zero regression): a COMPUTED return carries no
         reviewer stamps — the segregation gate has nothing to compare
         (the P108 override gate owns the filer-written-figures class)."""

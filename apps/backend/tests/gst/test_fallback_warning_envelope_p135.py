@@ -35,12 +35,16 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.core.models import GSTReturn, InvoiceLine
 from apps.gst.services import GSTReturnService
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -172,8 +176,8 @@ class TestTheFallbackWarningEnvelope:
         ), "a stamped period never grows a fallback warning entry"
 
     def test_the_detail_surface_carries_it(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """The every-consumer pin: the detail GET surface (the same
         serializer) carries the entry on a stored fallback return —
         the disclosure is not generate-only."""
@@ -193,8 +197,8 @@ class TestTheFallbackWarningEnvelope:
         assert any("3" in w for w in warnings), "the stored count is named"
 
     def test_the_file_envelope_carries_it(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """The FILED record's disclosure persists: after the REVIEWED
         transition and a plain filing, the file envelope (and every
         later read) still carries the fallback entry — the disclosure

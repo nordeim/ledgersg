@@ -89,11 +89,16 @@ export default defineConfig({
         // the widest rubber stamp in the config)
         "src/hooks/**": {
           // P65/CFG-M1: raised at the engine-measured floor (57.83/49.76/
-          // 51.14/58.04 — the probe-run actuals)
-          lines: 57,
-          functions: 49,
-          branches: 51,
-          statements: 58,
+          // 51.14/58.04 — the probe-run actuals); P199/CFG-M1: raised
+          // again at the wave's measured floor (79.52/79.33/66.99/79.25 —
+          // the thin-siblings wave: use-policies + use-toast gained
+          // their first modules (both at 100/100 statements/branches —
+          // toast at 90 branches), the use-reports additions lifted it
+          // to 78.94; floor(measured), never lowered)
+          lines: 79,
+          functions: 79,
+          branches: 66,
+          statements: 79,
         },
         // P20/FE-M5: the app tier floor (P20-measured 74/65/72/74;
         // P29/CFG-M2 raised at the measured floor 75.51/65.67/73.21/76.30)

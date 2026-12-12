@@ -34,6 +34,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from django.utils import timezone
@@ -41,6 +42,9 @@ from django.utils import timezone
 from apps.core.models import GSTReturn
 from apps.gst.services import GSTReturnService
 from common.exceptions import ValidationError
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -86,8 +90,8 @@ class TestFilingGateTripletP145:
         assert "DRAFT" in str(excinfo.value)
 
     def test_filing_while_the_period_is_open_is_refused(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """Gate 2: a period whose end has not passed cannot be filed —
         the books are still open. The message names the first
         fileable day."""

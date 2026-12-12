@@ -37,11 +37,15 @@ from __future__ import annotations
 import uuid
 from datetime import timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from django.utils import timezone as dj_tz
 
 from apps.core.models import AppUser
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
 
 pytestmark = pytest.mark.django_db
 
@@ -139,8 +143,8 @@ class TestBeginLoginGates:
         assert response.data["error"]["code"] == "account_locked", response.data
 
     def test_a_locked_passkeyless_user_sees_the_lock_not_the_no_credential(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         AppUser.objects.filter(pk=test_user.pk).update(
             locked_until=dj_tz.now() + timedelta(minutes=5)
         )
@@ -201,8 +205,8 @@ class TestBeginLoginGates:
         )
 
     def test_the_unlocked_begin_is_byte_identical_zero_regression(
-        self, api_client, test_user, auth_client
-    ):
+        self, api_client: APIClient, test_user: AppUser, auth_client: APIClient
+    ) -> None:
         """The P139 shape holds: the unlocked, unflagged begin answers
         the options + the allow-list exactly as before."""
         from apps.core.models import WebauthnCredential

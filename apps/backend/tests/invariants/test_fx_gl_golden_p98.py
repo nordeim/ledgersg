@@ -29,11 +29,15 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.core.models import Account, BankAccount, JournalLine
 from common.decimal_utils import money
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, FiscalPeriod, Organisation, TaxCode
 
 pytestmark = pytest.mark.django_db
 
@@ -206,12 +210,12 @@ class TestReceivedGainGoldenP98:
 
     def test_the_whole_book(
         self,
-        test_organisation,
-        test_user,
-        test_accounts,
-        test_tax_codes,
-        test_fiscal_period,
-    ):
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         from apps.banking.services.payment_service import PaymentService
         from tests.conftest import create_test_contact
 
@@ -292,12 +296,12 @@ class TestReceivedLossGoldenP98:
 
     def test_the_whole_book(
         self,
-        test_organisation,
-        test_user,
-        test_accounts,
-        test_tax_codes,
-        test_fiscal_period,
-    ):
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         from apps.banking.services.payment_service import PaymentService
         from tests.conftest import create_test_contact
 
@@ -367,12 +371,12 @@ class TestMadeLossGoldenP98:
 
     def test_the_whole_book(
         self,
-        test_organisation,
-        test_user,
-        test_accounts,
-        test_tax_codes,
-        test_fiscal_period,
-    ):
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         from apps.banking.services.payment_service import PaymentService
         from tests.conftest import create_test_contact
 
@@ -447,12 +451,12 @@ class TestRecognitionReversesOnVoidP98:
 
     def test_void_nets_the_book(
         self,
-        test_organisation,
-        test_user,
-        test_accounts,
-        test_tax_codes,
-        test_fiscal_period,
-    ):
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         from apps.banking.services.payment_service import PaymentService
         from tests.conftest import create_test_contact
 

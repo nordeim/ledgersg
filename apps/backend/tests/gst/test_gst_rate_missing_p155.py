@@ -32,7 +32,10 @@ The fix (NO schema rung):
   — pinned below); ``calculate_gst_summary`` takes an explicit rate.
 """
 
+from __future__ import annotations
+
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from rest_framework.test import APIClient
@@ -40,6 +43,9 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.gst.services import GSTCalculationService, calculate_gst_summary
 from common.exceptions import ValidationError
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, Organisation
 
 
 class TestTheServiceGate:
@@ -116,8 +122,8 @@ class TestTheEndpointShape:
         return client
 
     def test_a_codeless_rateless_payload_is_refused_with_the_typed_code(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         client = self._client(test_user)
         response = client.post(
             f"/api/v1/{test_organisation.id}/gst/calculate/document/",
@@ -130,8 +136,8 @@ class TestTheEndpointShape:
         assert "default_rate" in response.data["error"]["message"]
 
     def test_an_explicit_endpoint_default_keeps_the_preview_contract(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         client = self._client(test_user)
         response = client.post(
             f"/api/v1/{test_organisation.id}/gst/calculate/document/",

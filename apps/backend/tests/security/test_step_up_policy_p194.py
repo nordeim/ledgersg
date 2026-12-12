@@ -34,6 +34,7 @@ from __future__ import annotations
 import base64
 import json
 import uuid
+from typing import TYPE_CHECKING
 
 import pytest
 from rest_framework import status
@@ -42,6 +43,9 @@ from rest_framework.test import APIClient
 from apps.core.models import AppUser
 from apps.core.services import webauthn_service
 from apps.core.services.auth_service import generate_tokens
+
+if TYPE_CHECKING:
+    from apps.core.models import Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -194,8 +198,8 @@ class TestTheCentralRegistryP194:
 
 class TestPasskeyRemovalGateP194:
     def test_an_mfa_enabled_actor_without_window_is_refused(
-        self, test_user
-    ):
+        self, test_user: AppUser
+    ) -> None:
         _enroll_passkey(test_user)
         client, sid, password = _sid_client(test_user)
         credential_id = _live_credential_id(test_user)
@@ -263,8 +267,8 @@ def _live_credential_id(user: AppUser) -> str:
 
 class TestOrgDeactivationGateP194:
     def test_an_mfa_enabled_owner_without_window_is_refused(
-        self, test_user, test_organisation
-    ):
+        self, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         _enroll_passkey(test_user)
         client, sid, _ = _sid_client(test_user)
 
@@ -284,8 +288,8 @@ class TestOrgDeactivationGateP194:
         assert response.status_code == status.HTTP_204_NO_CONTENT, response.data
 
     def test_a_factorless_owner_within_the_window_passes(
-        self, auth_client, test_organisation
-    ):
+        self, auth_client: APIClient, test_organisation: Organisation
+    ) -> None:
         """The P150 countdown tier (the standing conftest shape: the
         factor-less Owner inside the 14-day grandfather)."""
         response = auth_client.delete(
@@ -301,8 +305,8 @@ class TestOrgDeactivationGateP194:
 
 class TestGstRegistrationGateP194:
     def test_the_registration_without_window_is_refused(
-        self, test_user, test_organisation
-    ):
+        self, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         _enroll_passkey(test_user)
         client, sid, _ = _sid_client(test_user)
 
@@ -314,8 +318,8 @@ class TestGstRegistrationGateP194:
         _assert_step_up_refusal(response, "gst_registration")
 
     def test_the_deregistration_without_window_is_refused(
-        self, test_user, test_organisation
-    ):
+        self, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         _enroll_passkey(test_user)
         client, sid, _ = _sid_client(test_user)
 
@@ -344,8 +348,8 @@ class TestGstRegistrationGateP194:
 
 class TestGstSettingsGateP194:
     def test_a_gst_critical_patch_without_window_is_refused(
-        self, test_user, test_organisation
-    ):
+        self, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         _enroll_passkey(test_user)
         client, sid, _ = _sid_client(test_user)
 
@@ -357,8 +361,8 @@ class TestGstSettingsGateP194:
         _assert_step_up_refusal(response, "gst_settings")
 
     def test_a_profile_only_patch_stays_ungated(
-        self, test_user, test_organisation
-    ):
+        self, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         """The proportionality row: a non-GST PATCH never demands the
         window (the audit asks for the tax-critical subset only)."""
         _enroll_passkey(test_user)
@@ -372,8 +376,8 @@ class TestGstSettingsGateP194:
         assert response.status_code == status.HTTP_200_OK, response.data
 
     def test_a_fresh_window_patches_the_gst_field(
-        self, test_user, test_organisation
-    ):
+        self, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         authenticator = _enroll_passkey(test_user)
         client, sid, _ = _sid_client(test_user)
         _open_step_up_window(test_user, authenticator, sid)
@@ -393,8 +397,8 @@ class TestGstSettingsGateP194:
 
 class TestBankDetailsGateP194:
     def test_a_bank_detail_patch_without_window_is_refused(
-        self, test_user, test_organisation
-    ):
+        self, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         _enroll_passkey(test_user)
         client, sid, _ = _sid_client(test_user)
         account = _bank_account_row(test_organisation, test_user.id)
@@ -409,8 +413,8 @@ class TestBankDetailsGateP194:
         _assert_step_up_refusal(response, "bank_details")
 
     def test_a_fresh_window_patches_the_bank_detail(
-        self, test_user, test_organisation
-    ):
+        self, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         authenticator = _enroll_passkey(test_user)
         client, sid, _ = _sid_client(test_user)
         _open_step_up_window(test_user, authenticator, sid)
@@ -426,8 +430,8 @@ class TestBankDetailsGateP194:
         assert response.status_code == status.HTTP_200_OK, response.data
 
     def test_the_factorless_owner_within_the_window_patches(
-        self, auth_client, test_user, test_organisation
-    ):
+        self, auth_client: APIClient, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         account = _bank_account_row(test_organisation, test_user.id)
 
         response = auth_client.patch(

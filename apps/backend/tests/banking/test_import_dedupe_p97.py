@@ -11,12 +11,18 @@ REFERENCE) — the bank's own reference is the reliable row identity
 every skipped duplicate is REPORTED, never silently absorbed.
 """
 
+from __future__ import annotations
+
 import io
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.banking.services.reconciliation_service import ReconciliationService
 from tests.conftest import create_test_contact  # noqa: F401 — fixture chain
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, Organisation
 
 
 def _csv(rows: list[str]) -> io.BytesIO:
@@ -43,8 +49,8 @@ def _bank_account(test_organisation, test_accounts):
 class TestImportDedupe:
     @pytest.mark.django_db
     def test_reimporting_the_same_file_creates_nothing_and_reports(
-        self, test_organisation, test_accounts
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account]
+    ) -> None:
         account = _bank_account(test_organisation, test_accounts)
         service = ReconciliationService()
         rows = [
@@ -79,8 +85,8 @@ class TestImportDedupe:
 
     @pytest.mark.django_db
     def test_the_same_reference_is_a_duplicate_even_with_a_new_description(
-        self, test_organisation, test_accounts
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account]
+    ) -> None:
         """The bank re-exports the same transaction with an edited
         narrative — the reference still identifies it (the pre-P97
         description key wrongly imported it twice)."""
@@ -103,8 +109,8 @@ class TestImportDedupe:
 
     @pytest.mark.django_db
     def test_a_referenceless_row_falls_back_to_the_description(
-        self, test_organisation, test_accounts
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account]
+    ) -> None:
         """Exports without references keep the P-precedent fallback
         (date+amount+description) — same row re-imported is a duplicate."""
         account = _bank_account(test_organisation, test_accounts)

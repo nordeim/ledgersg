@@ -30,11 +30,15 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.core.models import InvoiceDocument
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from apps.core.models import Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -118,8 +122,8 @@ def _issued(org, contact, *, tax_point_date=None, issue_date=TAX_POINT,
 
 class TestTheIssuanceDutyWarning:
     def test_an_issuance_31_days_after_the_tax_point_warns(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """RED: issued 31 days after the tax point → the warnings list
         carries the duty-breach entry (IRAS: within 30 days)."""
         org = test_organisation
@@ -140,8 +144,8 @@ class TestTheIssuanceDutyWarning:
         )
 
     def test_an_issuance_within_30_days_stays_quiet(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """The normal case: approved 17 days after the tax point — the
         warnings list carries no issuance-duty entry (quiet at
         compliance; the P124 quiet design pin)."""
@@ -170,8 +174,8 @@ class TestTheIssuanceDutyWarning:
         )
 
     def test_the_tax_point_fallback_reads_the_issue_date(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """The P108 semantics: a NULL tax point reads the issue date —
         the duty's lag measures against the document basis."""
         org = test_organisation

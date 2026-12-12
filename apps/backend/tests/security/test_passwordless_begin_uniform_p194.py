@@ -197,7 +197,7 @@ class TestTheFinishEnforcesAfterTheProofP194:
 
     def test_a_garbage_signature_on_a_locked_account_answers_verification_failed(
         self,
-    ):
+    ) -> None:
         """The finish's own state-blindness: a proof-less prober with a
         minted challenge answers the uniform webauthn_verification_failed
         for a locked account — the account state is disclosed only to a

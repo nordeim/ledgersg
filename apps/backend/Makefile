@@ -89,6 +89,14 @@ typecheck:
 lint-mypy:
 	python3 ../../scripts/mypy_ratchet.py
 
+# P199 — the mypy TESTS ratchet: the two-tree convention UPGRADED from
+# "excluded" to "PINNED, shrink-only" (the debt grew untracked 4045/275
+# [P183] -> 4647/325; the birth pin lands at the measured post-slice
+# count — the fixture-typed annotator's first shrink). The pin lives in
+# scripts/.mypy_tests_baseline (repo root); the count may NEVER grow.
+lint-mypy-tests:
+	python3 ../../scripts/mypy_ratchet.py --tests
+
 # Database
 # P11/M-13: the SQL-First architecture forbids migrations — the schema is
 # database_schema.sql (loaded by docs/setup_pg_z.sh / DEPLOYMENT.md).

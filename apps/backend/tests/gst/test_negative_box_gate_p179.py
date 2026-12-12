@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from django.utils import timezone
@@ -30,6 +31,9 @@ from django.utils import timezone
 from apps.core.models import GSTReturn
 from apps.gst.services import GSTReturnService
 from common.exceptions import ValidationError
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, Organisation
 
 RETURN_SERVICE_PATH = "apps/gst/services/return_service.py"
 
@@ -123,8 +127,8 @@ class TestNegativeBoxesFileP179:
             assert filed.status == "FILED", f"{box} must file (the minus-sign rule)"
 
     def test_a_negative_box13_still_refuses_at_the_boundary(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """Box 13 is the IRAS single exception — the negative revenue
         still refuses (the P178 DB rung chk_box13_nonnegative and the
         service gate agree)."""
@@ -141,8 +145,8 @@ class TestNegativeBoxesFileP179:
         assert "box13_total_revenue" in str(err.value)
 
     def test_a_negative_box13_override_still_refuses_at_entry(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """The entry gate's Box-13 half: a negative Box-13 override is
         refused at ENTRY (the REVIEWED gate already passed)."""
         ret = _base_return(test_organisation, status="REVIEWED")
@@ -157,8 +161,8 @@ class TestNegativeBoxesFileP179:
         assert err.value.code == "negative_box_value"
 
     def test_a_negative_box1_override_is_accepted_at_entry(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """The entry gate's minus-sign half: a negative Box-1 override
         lands (with the evidence trail) and files."""
         ret = _base_return(test_organisation, status="REVIEWED")

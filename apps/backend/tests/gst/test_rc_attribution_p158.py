@@ -38,6 +38,7 @@ import re
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
@@ -47,6 +48,9 @@ from apps.core.models import GSTReturn, InvoiceLine, TaxCode
 from apps.gst.services import GSTCalculationService
 from apps.gst.services.tax_code_service import TaxCodeService
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -232,8 +236,8 @@ class TestTheAttributableRCCodeP158:
 
 class TestTheAttributableRCSeamsP158:
     def test_the_python_truth_claims_the_attributable_rc(
-        self, test_organisation, test_accounts
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account]
+    ) -> None:
         """An RS-AT purchase claims its input tax in Box 7 (is_claimable
         TRUE) while the self-charge mechanics hold: Box 14 the RC
         value, Box 1 the deemed supply, Box 6 the output tax."""
@@ -259,8 +263,8 @@ class TestTheAttributableRCSeamsP158:
         )
 
     def test_the_twin_agrees_on_the_attributable_rc(
-        self, test_organisation, test_accounts
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account]
+    ) -> None:
         """The SQL twin gst.compute_f5_return computes the same boxes
         over the same RS-AT substrate (two truths, one basis)."""
         contact = create_test_contact(test_organisation, name="Overseas Svc Ltd")

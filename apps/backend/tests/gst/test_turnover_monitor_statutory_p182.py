@@ -35,9 +35,12 @@ The schema rung v1.2.51 (ADDITIVE-ONLY): ``gst.threshold_snapshot`` gains
 129/39/34 (no new tables, no new policies).
 """
 
+from __future__ import annotations
+
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -48,6 +51,11 @@ from apps.core.models import (
     ThresholdSnapshot,
 )
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -384,8 +392,8 @@ class TestTheProspectiveBasisP182:
         assert Decimal(status["prospective_pct"]) == Decimal("100.00")
 
     def test_the_forecast_declaration_is_validator_checked(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """The typed refusals: the evidence basis is REQUIRED (the
         refusal-to-invent gate), the amount is money, the window is
         ordered and at most a 12-month expectation."""
@@ -535,8 +543,8 @@ class TestTheViewP182:
         assert "statutory_basis" in body
 
     def test_the_forecast_declaration_rides_the_policy_surface(
-        self, auth_client, test_organisation
-    ):
+        self, auth_client: APIClient, test_organisation: Organisation
+    ) -> None:
         """PUT /settings/policies/gst_registration_forecast/ — the
         CanManageOrg-gated declaration (the P157 registry's third key):
         the valid payload lands, the round-trip reads back, the value

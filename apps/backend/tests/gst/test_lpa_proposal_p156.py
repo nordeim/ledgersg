@@ -43,14 +43,22 @@ box-override path with the P108 REVIEWED gate). NO new column — the
 proposal computes from the stored quarterly workings.
 """
 
+from __future__ import annotations
+
 import uuid
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.core.models import GSTReturn
 from apps.gst.services import GSTReturnService
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -124,8 +132,8 @@ def _target(org, start: date) -> GSTReturn:
 
 class TestTheGuidesAppendix3ExampleP156:
     def test_the_exact_numbers(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """The guide's own four quarters → the 86% annual rate →
         $38,473.60 recoverable vs $39,316.39 claimed → the $842.79
         OVER-claim, adjusted in Box 7 of THIS return (the first F5
@@ -181,8 +189,8 @@ class TestTheGuidesAppendix3ExampleP156:
 
 class TestTheAnnualReg35BranchP156:
     def test_the_reg33_annual_numerator_when_the_annual_test_passes(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """The annual reg-35 test (para 6.3) satisfied → the reg-33
         value rides the annual NUMERATOR: four quarters each taxable
         100,000 + reg-33 2,000 (non-reg-33 500) → annual numerator
@@ -216,8 +224,8 @@ class TestTheAnnualReg35BranchP156:
 
 class TestTheDirectionP156:
     def test_the_underclaim_direction(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """Under-claimed quarters → the adjustment is an ADD: claimed
         total 400 vs the annual recoverable 3,960 → −3,560 under."""
         org = test_organisation
@@ -234,8 +242,8 @@ class TestTheDirectionP156:
         assert Decimal(proposal["adjustment"]["amount"]) == Decimal("3560.00")
 
     def test_the_nil_year_is_the_honest_none(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """An all-zero year: no supplies, no residual (the fail-closed
         basis) → direction 'none' — never an invented adjustment."""
         org = test_organisation
@@ -258,8 +266,8 @@ class TestTheDirectionP156:
 
 class TestTheDeMinimisSecondDeterminationP156:
     def test_the_claim_back_verdict(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """Para 8.7's row: a quarter that FAILED the De Minimis inside a
         year that PASSES at the annual re-test → 'claim back the exempt
         input tax not claimed previously'. Q1 exempt 6,000 on 100,000
@@ -288,8 +296,8 @@ class TestTheDeMinimisSecondDeterminationP156:
         )
 
     def test_the_adjust_verdict_when_the_annual_retest_fails(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """Para 8.8's row: a quarter that PASSED inside a year that
         FAILS at the annual re-test → 'adjust for the input tax claimed
         previously'."""
@@ -318,8 +326,8 @@ class TestTheDeMinimisSecondDeterminationP156:
 
 class TestTheRefusalsAndTheEndpointP156:
     def test_the_non_quarterly_target_is_refused(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """A monthly period is not the LPA surface — the typed
         ``lpa_not_quarterly``."""
         from django.utils import timezone as dj_tz
@@ -338,8 +346,8 @@ class TestTheRefusalsAndTheEndpointP156:
         assert exc.value.code == "lpa_not_quarterly"
 
     def test_a_quarter_before_the_first_after_the_year_is_refused(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """The Oct-Dec return is not the first return after the longer
         period — the typed ``lpa_not_first_period`` (the LPA rides the
         Apr-Jun return per the calendar-quarter doctrine)."""
@@ -352,8 +360,8 @@ class TestTheRefusalsAndTheEndpointP156:
         assert exc.value.code == "lpa_not_first_period"
 
     def test_no_prior_period_is_refused(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """The first-ever return has no longer period behind it — the
         typed ``lpa_no_prior_period``."""
         org = test_organisation
@@ -365,8 +373,8 @@ class TestTheRefusalsAndTheEndpointP156:
         assert exc.value.code == "lpa_no_prior_period"
 
     def test_the_endpoint_read_refuses_the_outsider(
-        self, api_client, test_organisation
-    ):
+        self, api_client: APIClient, test_organisation: Organisation
+    ) -> None:
         """GET /gst/returns/{id}/lpa-proposal/ — IsOrgMember (the
         F7-proposal's own permission: a pure read)."""
         response = api_client.get(
@@ -376,8 +384,8 @@ class TestTheRefusalsAndTheEndpointP156:
         assert response.status_code in (401, 403)
 
     def test_the_endpoint_returns_the_proposal(
-        self, auth_client, test_organisation
-    ):
+        self, auth_client: APIClient, test_organisation: Organisation
+    ) -> None:
         """The read surfaces the proposal dict (the wrap_response
         convention: the payload rides the top level)."""
         org = test_organisation

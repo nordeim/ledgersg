@@ -17,10 +17,17 @@ escape hatch. The legacy 10-char codes stay locked out.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 from rest_framework import status
 
 from tests.security.test_webauthn_p139 import _OLD_PW, LOGIN
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import AppUser
 
 pytestmark = pytest.mark.django_db
 
@@ -51,8 +58,8 @@ def _lock_the_device(user) -> None:
 
 class TestTheRecoveryUnderLockP179:
     def test_a_locked_device_still_honours_a_recovery_code(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         """RED at base: the locked device + a valid NEW-shape recovery
         code authenticates (the escape hatch stays reachable under the
         lock — the 32-hex space is unguessable)."""
@@ -102,8 +109,8 @@ class TestTheRecoveryUnderLockP179:
         assert response2.status_code == status.HTTP_401_UNAUTHORIZED
 
     def test_a_wrong_recovery_code_under_the_lock_still_refuses(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         """The lock's own protection stays: a WRONG code under the lock
         is the typed mfa_locked refusal (the 6-digit TOTP space stays
         guarded; the unguessable 32-hex space is the only bypass)."""

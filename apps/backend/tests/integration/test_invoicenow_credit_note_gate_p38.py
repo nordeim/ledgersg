@@ -20,16 +20,23 @@ types, DRAFT, missing peppol_id, unconfigured org) PASS on the base tree
 and must stay green.
 """
 
+from __future__ import annotations
+
 import datetime
+from typing import TYPE_CHECKING
 from unittest.mock import Mock, patch
 
 import pytest
 from rest_framework import status
-from rest_framework.test import APIClient
 
 from apps.invoicing.services.document_service import DocumentService
 from apps.peppol.models import OrganisationPeppolSettings, PeppolTransmissionLog
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation, TaxCode
 
 # The outbound transmittable set — the ONLY types whose UBL rendering is
 # truthful (the mapper maps document_type CREDIT_NOTE for SALES_CREDIT_NOTE
@@ -151,8 +158,8 @@ class TestSendInvoiceNowCreditNoteGate:
         assert result["status"] == "QUEUED"
 
     def test_http_send_invoicenow_on_credit_note_is_200(
-        self, api_client, test_user, test_organisation
-    ):
+        self, api_client: APIClient, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         """The HTTP-level gate: POST send-invoicenow on the APPROVED credit
         note answers 200 with the log id (RED on the base tree: 400 — the
         live-probe-confirmed P9/C-3 refusal)."""
@@ -183,12 +190,12 @@ class TestApprovalAutoTransmitCreditNote:
 
     def test_approving_credit_note_queues_transmission(
         self,
-        test_organisation,
-        test_user,
-        test_accounts,
-        test_tax_codes,
-        test_fiscal_period,
-    ):
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """DRAFT -> APPROVED under auto_transmit=True creates the PENDING
         log row (RED on the base tree: the queue condition only fires for
         SALES_INVOICE — no log is created)."""

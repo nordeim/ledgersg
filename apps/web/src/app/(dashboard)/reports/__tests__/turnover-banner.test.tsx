@@ -222,4 +222,23 @@ describe("P182 — the turnover monitor banner (audit 2's H-02, the statutory ba
 
     expect(screen.queryByTestId("turnover-monitor-banner")).toBeNull();
   });
+
+  it("P199: discloses the monitor's target class — the RC/OVR regimes assess separately", async () => {
+    // P199 (the forward register's regime row, ADR-P182's own
+    // out-of-scope note made user-visible): the banner names the
+    // boundary — the monitor assesses the DOMESTIC unregistered
+    // business; the reverse-charge and overseas-vendor registration
+    // regimes are assessed separately. Copy-only, inside the banner.
+    mockTurnover({ alert_level: "CRITICAL", overdue: false });
+    renderPage();
+    await openF5Tab();
+
+    const banner = await screen.findByTestId("turnover-monitor-banner");
+    const note = await screen.findByTestId("turnover-monitor-regime-note");
+    expect(banner).toContainElement(note);
+    expect(note.textContent).toMatch(/domestic unregistered business/i);
+    expect(note.textContent).toMatch(/reverse-charge/i);
+    expect(note.textContent).toMatch(/overseas vendor/i);
+    expect(note.textContent).toMatch(/assessed separately/i);
+  });
 });

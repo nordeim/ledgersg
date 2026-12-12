@@ -38,8 +38,11 @@ discipline extended to the reference join — select_related, not a
 per-row walk).
 """
 
+from __future__ import annotations
+
 import datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from django.db import connection
@@ -49,6 +52,11 @@ from rest_framework import status
 from apps.invoicing.serializers import InvoiceDocumentDetailSerializer
 from apps.invoicing.services import DocumentService
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import AppUser, Organisation
 
 # The fiscal window the test_fiscal_period fixture opens (January 2024).
 OPEN_PERIOD_DATE = datetime.date(2024, 1, 15)
@@ -105,8 +113,8 @@ class TestRelatedDocumentOnDetailSerializer:
         assert related["issue_date"] == str(cn.related_document.issue_date)
 
     def test_http_detail_response_carries_the_real_original_number(
-        self, auth_client, test_user, test_organisation
-    ):
+        self, auth_client: APIClient, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         """The HTTP-level gate: GET /documents/{cn}/ returns the nested
         reference with the REAL original document number (RED on the
         base tree: the response JSON carries no related_document key)."""
@@ -274,8 +282,8 @@ class TestCreditNoteDetailQueryParity:
         ]
 
     def test_credit_note_detail_costs_no_more_document_selects_than_invoice(
-        self, auth_client, test_user, test_organisation
-    ):
+        self, auth_client: APIClient, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         """The parity gate: the credit-note detail endpoint issues at most
         as many SELECTs touching the document table as the invoice detail
         endpoint (select_related absorbs the reference into the main

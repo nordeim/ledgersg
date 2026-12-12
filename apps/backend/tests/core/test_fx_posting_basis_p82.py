@@ -30,12 +30,16 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
 
 from apps.core.models import ExchangeRate
 from common.decimal_utils import money
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation, TaxCode
 
 pytestmark = pytest.mark.django_db
 
@@ -150,12 +154,12 @@ class TestDocumentPostingBasis:
 
     def test_usd_invoice_posts_converted_lines(
         self,
-        test_organisation,
-        test_accounts,
-        test_tax_codes,
-        test_fiscal_period,
-        test_user,
-    ):
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """A USD invoice at a resolved rate of 1.35 posts journal lines
         carrying currency=USD, exchange_rate=1.35, and base amounts =
         transaction x rate; the entry balances in BOTH dimensions."""
@@ -202,12 +206,12 @@ class TestDocumentPostingBasis:
 
     def test_document_base_totals_stamped(
         self,
-        test_organisation,
-        test_accounts,
-        test_tax_codes,
-        test_fiscal_period,
-        test_user,
-    ):
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """The document's own base_* columns are stamped at posting
         (pre-P82: DEFAULT 0, never written)."""
         from apps.core.models import Account, Contact, InvoiceDocument
@@ -242,12 +246,12 @@ class TestDocumentPostingBasis:
 
     def test_sgd_invoice_is_unchanged(
         self,
-        test_organisation,
-        test_accounts,
-        test_tax_codes,
-        test_fiscal_period,
-        test_user,
-    ):
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """The SGD path (every substrate document, the 1306-baseline
         inertness): rate 1.0, base == transaction — byte-identical
         postings to the pre-P82 behaviour."""

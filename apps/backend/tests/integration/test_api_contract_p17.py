@@ -17,8 +17,11 @@ BE-M5: reconciling a second bank transaction to the same payment must
     400 (was a silent double-count of the payment in bank rec).
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from rest_framework import status
@@ -30,6 +33,11 @@ from apps.core.models import (
     GSTReturn,
 )
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
 
 
 def _auth(client, user):
@@ -180,8 +188,8 @@ class TestBankTransactionRouteUUIDContractP17:
 
     @pytest.mark.django_db
     def test_malformed_unreconcile_id_is_404_not_500(
-        self, api_client, test_organisation, test_user
-    ):
+        self, api_client: APIClient, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         _auth(api_client, test_user)
         url = f"/api/v1/{test_organisation.id}/banking/bank-transactions/zzz/unreconcile/"
         response = api_client.post(url, format="json")
@@ -218,12 +226,12 @@ class TestReconcilePaymentDoubleMatchP17:
     @pytest.mark.django_db
     def test_second_reconcile_of_same_payment_is_refused(
         self,
-        api_client,
-        test_organisation,
-        test_user,
-        test_accounts,
-        test_fiscal_period,
-    ):
+        api_client: APIClient,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """BE-M5: a payment matched to bank transaction A must not be
         matchable to transaction B — the bank rec would double-count it."""
         from apps.banking.services import PaymentService

@@ -13,14 +13,20 @@ an always-SGD label — and never shows the SGD GST (IRAS requires the
 GST amount in SGD on foreign-currency tax invoices).
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.invoicing.services.document_service import DocumentService
 from apps.journal.services import JournalService
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, Organisation
 
 
 @pytest.mark.django_db
@@ -88,8 +94,8 @@ class TestInvoicePdfFxPresentationP95:
 
     @pytest.mark.django_db
     def test_usd_pdf_context_carries_sgd_gst_and_rate(
-        self, test_organisation, test_accounts, test_user
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account], test_user: AppUser
+    ) -> None:
         contact = create_test_contact(test_organisation)
         invoice = create_test_invoice(
             test_organisation,

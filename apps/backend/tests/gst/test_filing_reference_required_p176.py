@@ -32,14 +32,22 @@ The contract this file pins (RED first, then GREEN):
   source pin).
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from rest_framework import status
 
 from apps.core.models import GSTReturn
 from tests.conftest import get_auth_token
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -96,8 +104,8 @@ class TestTheFilingReferenceIsRequiredAtTheApiBoundary:
         )
 
     def test_a_filing_with_a_reference_still_files(
-        self, api_client, test_organisation, test_user
-    ):
+        self, api_client: APIClient, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """The honest guard: the compliant path (reference recorded)
         never changed — the e2e specs already file this shape."""
         _auth(api_client, test_user)

@@ -30,14 +30,22 @@ org and the CHECK vocabulary. That is the strongest DB-layer-closable
 statement.
 """
 
+from __future__ import annotations
+
 import json
 import uuid
+from typing import TYPE_CHECKING
 
 import pytest
 from django.db import connection
 from psycopg.errors import InsufficientPrivilege
 
 from apps.core.models import AuditEventLog
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import Account, AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -197,8 +205,8 @@ class TestAppendEventDefinerPath:
         )
 
     def test_banking_entity_emission_lands_with_entity_org(
-        self, test_organisation, test_user, test_accounts
-    ):
+        self, test_organisation: Organisation, test_user: AppUser, test_accounts: dict[str, Account]
+    ) -> None:
         """(S4a) a banking-entity emission lands, org = the entity's org.
 
         The service-level path (the suite's own pattern — the p16
@@ -243,8 +251,8 @@ class TestAppendEventDefinerPath:
         assert row.entity_schema == "banking"
 
     def test_auth_emission_lands_with_membership_org(
-        self, api_client, test_user, test_organisation
-    ):
+        self, api_client: APIClient, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         """(S4b) the auth shape derives the user's default-membership org.
 
         A real login through the API (the production-shaped emission)

@@ -24,6 +24,7 @@ The P126 contract:
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 from unittest import mock
 
 import pytest
@@ -31,6 +32,9 @@ from django.utils import timezone
 
 from apps.core.models import AuditEventLog, Role, UserOrganisation
 from apps.core.services import membership_service
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -74,8 +78,8 @@ class TestTheEmitContract:
             )
 
     def test_critical_emission_succeeds_normally_when_the_writer_is_up(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """The critical path is free when nothing fails — the row
         lands and the id returns (no behavior change on the happy
         path)."""
@@ -96,8 +100,8 @@ class TestTheEmitContract:
 
 class TestTheMembershipAtomicRollback:
     def test_role_change_rolls_back_when_the_audit_row_cannot_land(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """RED for the leg: the audit's own remedy — a role change
         whose audit row cannot land does NOT happen (the mutation and
         its audit row are atomic). The real emit's critical re-raise
@@ -160,8 +164,8 @@ class TestTheMembershipAtomicRollback:
         )
 
     def test_role_change_lands_when_the_writer_is_up(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """The happy path is unchanged: the role change lands, its
         audit row lands (critical does not mean fragile)."""
         import uuid as _uuid

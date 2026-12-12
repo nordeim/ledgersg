@@ -18,10 +18,16 @@ BE-L7 (B11): the org-create path stores the NORMALIZED UEN (upper),
     so the case-sensitive UNIQUE pre-check cannot be dodged.
 """
 
+from __future__ import annotations
+
 from contextlib import suppress
 from datetime import date
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, FiscalPeriod, Organisation
 
 # =============================================================================
 # B5 — the line-total bound
@@ -108,8 +114,8 @@ class TestSystemTaxCodeUpdateRefusedP16:
 class TestUenNormalizationStoredP16:
     @pytest.mark.django_db
     def test_org_create_stores_the_uppercase_uen(
-        self, test_organisation, test_user, test_fiscal_period
-    ):
+        self, test_organisation: Organisation, test_user: AppUser, test_fiscal_period: FiscalPeriod
+    ) -> None:
         from apps.core.serializers.organisation import OrganisationCreateSerializer
 
         serializer = OrganisationCreateSerializer(

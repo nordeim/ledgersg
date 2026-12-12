@@ -25,11 +25,15 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.core.models import GSTReturn
 from apps.gst.serializers import GSTReturnDetailSerializer
+
+if TYPE_CHECKING:
+    from apps.core.models import Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -132,8 +136,8 @@ class TestDeMinimisWarning:
         assert data["warnings"] == []
 
     def test_the_mixing_warning_names_the_modelled_apportionment(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """P109 rewrites the P108 mixing note for the new reality: the
         residual codes ARE apportioned now (the standard method); the
         directly-exempt attribution leg stays unmodelled."""

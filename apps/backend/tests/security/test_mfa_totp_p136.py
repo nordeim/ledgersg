@@ -64,12 +64,16 @@ import sys
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from django.db import connection
 from rest_framework import status
 
 from apps.core.models import AppUser
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
 
 pytestmark = pytest.mark.django_db
 
@@ -396,8 +400,8 @@ class TestEnrollment:
 
 class TestLoginGate:
     def test_enabled_user_without_a_code_gets_the_typed_mfa_required(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         _enabled_device(test_user)
         response = api_client.post(
             LOGIN, {"email": test_user.email, "password": _OLD_PW}, format="json"
@@ -494,8 +498,8 @@ class TestLoginGate:
         assert "tokens" in response.data
 
     def test_a_recovery_code_in_the_code_field_passes_once(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         _, codes = _enabled_device(test_user)
         first = api_client.post(
             LOGIN,
@@ -514,8 +518,8 @@ class TestLoginGate:
         assert replay.data["error"]["code"] == "invalid_totp"
 
     def test_the_wrong_password_with_a_code_stays_the_plain_refusal(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         """No oracle: the password gate precedes the MFA gate — a wrong
         password with ANY code answers the standing invalid_credentials
         shape (the mfa_required refusal never leaks the password verdict)."""
@@ -565,8 +569,8 @@ class TestDeactivation:
         ), "the recovery set died with the device"
 
     def test_deactivated_user_logs_in_without_a_code_again(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         from apps.core.services import mfa_service
 
         secret, _ = _enabled_device(test_user)
@@ -853,8 +857,8 @@ class TestTheViews:
         assert response.data["error"]["code"] == "invalid_totp_code"
 
     def test_the_deactivate_view_requires_the_password(
-        self, auth_client, test_user
-    ):
+        self, auth_client: APIClient, test_user: AppUser
+    ) -> None:
         enroll = auth_client.post(MFA, {"password": _OLD_PW}, format="json")
         code = _totp_for(enroll.data["secret"]).now()
         auth_client.post(MFA_CONFIRM, {"code": code, "password": _OLD_PW}, format="json")

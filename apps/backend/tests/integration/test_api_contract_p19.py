@@ -21,10 +21,18 @@ BE-L5: suggest_matches() N+1s payment.contact.name (no
     select_related("contact")).
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import Account, AppUser, Organisation
 
 
 def _auth(client, user):
@@ -41,8 +49,8 @@ class TestUuidRouteConvertersP19:
 
     @pytest.mark.django_db
     def test_malformed_fiscal_year_close_id_is_a_route_404(
-        self, api_client, test_user, test_organisation
-    ):
+        self, api_client: APIClient, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         _auth(api_client, test_user)
         response = api_client.post(f"/api/v1/{test_organisation.id}/fiscal-years/not-a-uuid/close/")
         assert response.status_code == 404, (
@@ -52,8 +60,8 @@ class TestUuidRouteConvertersP19:
 
     @pytest.mark.django_db
     def test_malformed_fiscal_period_close_id_is_a_route_404(
-        self, api_client, test_user, test_organisation
-    ):
+        self, api_client: APIClient, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         _auth(api_client, test_user)
         response = api_client.post(
             f"/api/v1/{test_organisation.id}/fiscal-periods/not-a-uuid/close/"
@@ -62,8 +70,8 @@ class TestUuidRouteConvertersP19:
 
     @pytest.mark.django_db
     def test_malformed_fiscal_period_open_id_is_a_route_404(
-        self, api_client, test_user, test_organisation
-    ):
+        self, api_client: APIClient, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         _auth(api_client, test_user)
         response = api_client.post(
             f"/api/v1/{test_organisation.id}/fiscal-periods/not-a-uuid/open/"
@@ -78,8 +86,8 @@ class TestUuidRouteConvertersP19:
 
     @pytest.mark.django_db
     def test_malformed_account_balance_id_is_a_route_404(
-        self, api_client, test_user, test_organisation
-    ):
+        self, api_client: APIClient, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         _auth(api_client, test_user)
         response = api_client.get(f"/api/v1/{test_organisation.id}/accounts/not-a-uuid/balance/")
         assert response.status_code == 404, f"got {response.status_code} (BE-M7/P19)"
@@ -88,8 +96,8 @@ class TestUuidRouteConvertersP19:
 class TestJournalSerializerToleranceP19:
     @pytest.mark.django_db
     def test_create_serializer_rejects_the_sub_tolerance_imbalance(
-        self, test_organisation, test_accounts
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account]
+    ) -> None:
         """BE-D1: a 0.0005 imbalance is above the service/DB-trigger
         tolerance (0.0001) — the serializer must reject it at the same
         boundary, not pass it into the service's differently-shaped
@@ -325,8 +333,8 @@ class TestCsvImportSizeCapP19:
 
     @pytest.mark.django_db
     def test_row_count_ceiling_is_a_typed_refusal(
-        self, test_organisation, test_user, test_accounts
-    ):
+        self, test_organisation: Organisation, test_user: AppUser, test_accounts: dict[str, Account]
+    ) -> None:
         """X-M2: the per-row check-then-insert loop is bounded — a
         statement beyond the row ceiling is refused up front."""
         from io import BytesIO

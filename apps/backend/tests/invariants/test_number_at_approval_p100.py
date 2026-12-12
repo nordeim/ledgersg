@@ -38,6 +38,7 @@ from __future__ import annotations
 import re
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from django.db import IntegrityError, connection
@@ -45,6 +46,9 @@ from django.db import IntegrityError, connection
 from apps.core.models import DocumentSequence, InvoiceDocument
 from apps.invoicing.services.document_service import DocumentService
 from tests.conftest import create_test_contact
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation, TaxCode
 
 pytestmark = pytest.mark.django_db
 
@@ -127,12 +131,12 @@ class TestApprovalAllocation:
 
     def test_approval_allocates_the_legal_number_and_the_journal_carries_it(
         self,
-        test_user,
-        test_organisation,
-        test_accounts,
-        test_tax_codes,
-        test_fiscal_period,
-    ):
+        test_user: AppUser,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """A18: ``approve_document`` allocates INV-00001 from the
         sequence (the draft consumed nothing), and the journal entry's
         narration carries the LEGAL number — the posting follows the
@@ -163,12 +167,12 @@ class TestApprovalAllocation:
 
     def test_abandoned_draft_leaves_no_gap(
         self,
-        test_user,
-        test_organisation,
-        test_accounts,
-        test_tax_codes,
-        test_fiscal_period,
-    ):
+        test_user: AppUser,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """The A18 thesis, end to end: two drafts are created, one is
         abandoned (never approved), the other is approved — the ISSUED
         series carries no gap (INV-00001), and the next approval gets
@@ -209,12 +213,12 @@ class TestApprovalAllocation:
 
     def test_transition_status_allocates_at_approved_only(
         self,
-        test_user,
-        test_organisation,
-        test_accounts,
-        test_tax_codes,
-        test_fiscal_period,
-    ):
+        test_user: AppUser,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """The generic endpoint's path: DRAFT → SENT retains the
         reference; SENT → APPROVED allocates the legal number."""
         _sequences(test_organisation, "SALES_INVOICE")

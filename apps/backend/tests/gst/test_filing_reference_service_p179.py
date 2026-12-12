@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from django.utils import timezone
@@ -27,6 +28,9 @@ from django.utils import timezone
 from apps.core.models import GSTReturn
 from apps.gst.services import GSTReturnService
 from common.exceptions import ValidationError
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -68,8 +72,8 @@ class TestTheFilingReferenceBoundaryP179:
         assert ret.status == "COMPUTED", "the gate precedes the write"
 
     def test_a_whitespace_reference_is_refused_typed(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """The whitespace-only shape of the same hole."""
         ret = _computed_return(test_organisation)
         with pytest.raises(ValidationError):

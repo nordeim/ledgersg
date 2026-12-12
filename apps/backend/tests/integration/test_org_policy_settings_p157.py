@@ -26,8 +26,14 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -103,8 +109,8 @@ class TestThePolicyPut:
         return f"/api/v1/{org.id}/settings/policies/{key}/"
 
     def test_the_happy_path_stores_and_stamps(
-        self, auth_client, test_organisation, test_user
-    ):
+        self, auth_client: APIClient, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         from apps.core.models import AppUser
 
         # the conftest substrate carries an ACTIVE P150 window (the
@@ -127,8 +133,8 @@ class TestThePolicyPut:
         assert test_user.mfa_enrolment_deadline is not None
 
     def test_an_active_window_is_never_counted_or_moved(
-        self, auth_client, test_organisation, test_user
-    ):
+        self, auth_client: APIClient, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """The conftest substrate's ACTIVE window: the save stamps
         nothing (the never-weaken rule) and the date keeps its earlier
         value."""
@@ -237,8 +243,8 @@ class TestTheClassificationRider:
         return f"/api/v1/{org.id}/settings/policies/{key}/"
 
     def test_the_happy_path_stores_the_classification(
-        self, auth_client, test_organisation
-    ):
+        self, auth_client: APIClient, test_organisation: Organisation
+    ) -> None:
         response = auth_client.put(
             self.url(test_organisation),
             {"classification": "regulation_34_business"},
@@ -253,8 +259,8 @@ class TestTheClassificationRider:
         )
 
     def test_the_out_of_vocabulary_value_is_the_typed_400(
-        self, auth_client, test_organisation
-    ):
+        self, auth_client: APIClient, test_organisation: Organisation
+    ) -> None:
         response = auth_client.put(
             self.url(test_organisation),
             {"classification": "bank-ish"},

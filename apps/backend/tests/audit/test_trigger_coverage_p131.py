@@ -24,11 +24,15 @@ import uuid as _uuid
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from django.db import connection
 
 from apps.core.models import AuditEventLog
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -147,8 +151,8 @@ class TestBankAccountCoverage:
 
 class TestBankTransactionCoverage:
     def test_the_create_row_lands_and_the_reconcile_update_diffs(
-        self, test_organisation, test_accounts
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account]
+    ) -> None:
         """The direct writer on banking.bank_transaction (the imported
         statement row): CREATE lands; the reconciliation flag UPDATE
         carries the changed field — the auditor can reconstruct who

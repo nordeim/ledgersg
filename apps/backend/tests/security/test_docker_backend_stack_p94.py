@@ -18,6 +18,8 @@ proof is registered for a Docker-equipped host per the P11/P93
 precedent).
 """
 
+from __future__ import annotations
+
 import re
 import subprocess
 import sys
@@ -150,7 +152,7 @@ class TestDockerBackendStackP94:
 
     def test_health_check_covers_beat_and_the_orchestrator_gains_agent_commands(
         self,
-    ):
+    ) -> None:
         """The health check sweeps ledgersg_beat too (5 containers + the
         API HTTP check; the self-test passes with five-service fixtures);
         the orchestrator gains reinit + db and reads the smoke

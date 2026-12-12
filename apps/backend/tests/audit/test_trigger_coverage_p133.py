@@ -40,11 +40,15 @@ from __future__ import annotations
 import uuid as _uuid
 from datetime import date, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from django.db import connection
 
 from apps.core.models import AuditEventLog
+
+if TYPE_CHECKING:
+    from apps.core.models import Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -181,8 +185,8 @@ class TestTheSchemaCensusP133:
 
 class TestEmailInvitationCoverage:
     def test_the_create_row_lands_redacted_and_org_anchored(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """The privilege-grant artifact: a direct CREATE lands the
         audit row, org-anchored, with the token_hash REDACTED from the
         payload (the P97 doctrine) while the email rides it."""
@@ -325,8 +329,8 @@ class TestConsentRecordCoverage:
         assert (rows[0].new_data or {}).get("purpose") == "MARKETING"
 
     def test_the_withdrawal_lands_the_changed_field(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """The withdrawal: the UPDATE row carries the withdrawn_at
         change — the PDPA consent lifecycle (grant → withdraw) rides the
         DB trail."""
@@ -378,8 +382,8 @@ class TestPdpaBreachLogCoverage:
 
 class TestPeppolTransmissionLogCoverage:
     def test_the_create_row_lands_org_anchored_hash_unredacted(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """The InvoiceNow delivery evidence: a direct CREATE lands the
         org-anchored row, and request_hash rides the payload
         UNREDACTED — it is a payload digest, not a credential (the

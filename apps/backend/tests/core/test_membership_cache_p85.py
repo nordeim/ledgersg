@@ -30,8 +30,12 @@ This suite pins the new contract — the library seam
 from __future__ import annotations
 
 import uuid
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -71,8 +75,8 @@ class TestMembershipCacheInvalidation:
         assert verify_membership(test_user.id, other_org_id) is False  # re-read, not cached
 
     def test_invalidate_after_delete_returns_false_on_next_lookup(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """The core F-07 contract: revoke + invalidate → the next
         lookup re-reads the DB and denies. Pre-P85, the cached True
         survived the delete (the B-9 window) — this test was RED

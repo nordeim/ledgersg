@@ -9,13 +9,21 @@ payment allocations, and the generic status endpoint silently defaulted a
 filler reason while the dedicated /void/ required one.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from rest_framework import status
 
 from apps.core.models import Contact, InvoiceDocument, PaymentAllocation
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import AppUser, Organisation
 
 
 def _make_document(org, contact, doc_status="DRAFT"):
@@ -113,8 +121,8 @@ class TestVoidContractP8:
         assert doc.status == "VOID"
 
     def test_draft_can_be_voided_without_journal_side_effects(
-        self, auth_client, test_organisation, test_user
-    ):
+        self, auth_client: APIClient, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """DRAFT→VOID is advertised (and is how a wrong draft is retired) —
         a draft has no journal entry, so the void is a pure status flip."""
         doc = _make_document(test_organisation, _make_contact(test_organisation), "DRAFT")
@@ -130,8 +138,8 @@ class TestVoidContractP8:
         assert doc.journal_entry_id is None  # nothing to reverse
 
     def test_paid_void_refused_with_credit_note_guidance(
-        self, auth_client, test_organisation, test_user
-    ):
+        self, auth_client: APIClient, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """A paid invoice is remedied with a credit note, not a void — both
         endpoints refuse with the same actionable message (pre-P8: generic
         'Only APPROVED, SENT, or PARTIALLY_PAID' noise)."""
@@ -196,8 +204,8 @@ class TestVoidContractP8:
     # --- the reason contract (G-5) -----------------------------------------
 
     def test_generic_endpoint_requires_reason_for_void(
-        self, auth_client, test_organisation, test_user
-    ):
+        self, auth_client: APIClient, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """The generic endpoint must not persist a filler reason — the
         dedicated /void/ requires one; same operation, same contract."""
         doc = _make_document(test_organisation, _make_contact(test_organisation), "APPROVED")

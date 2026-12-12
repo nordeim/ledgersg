@@ -24,11 +24,15 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.core.models import ExchangeRate
 from common.decimal_utils import money
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation, TaxCode
 
 pytestmark = pytest.mark.django_db
 
@@ -114,12 +118,12 @@ class TestPaymentFxRecognition:
 
     def test_rate_difference_lands_in_fx_gain_loss(
         self,
-        test_organisation,
-        test_user,
-        test_accounts,
-        test_tax_codes,
-        test_fiscal_period,
-    ):
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """A USD invoice booked at 1.30, paid at 1.35: the AR leg
         settles at the booked base (130 SGD), the cash leg at the
         payment base (135 SGD) — the 5 SGD difference is a realized FX
@@ -191,12 +195,12 @@ class TestPaymentFxRecognition:
 
     def test_fx_leg_posts_to_seeded_fx_accounts(
         self,
-        test_organisation,
-        test_user,
-        test_accounts,
-        test_tax_codes,
-        test_fiscal_period,
-    ):
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """The recognition entry carries the FX leg to the seeded chart's
         FX accounts (7500 Gain / 8100 Loss — verified in the live seed)."""
         from apps.banking.services.payment_service import PaymentService

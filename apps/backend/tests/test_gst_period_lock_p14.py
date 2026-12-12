@@ -10,9 +10,12 @@ Corrections go through the amendment flow / post-filing voluntary
 disclosure, never silent back-posting.
 """
 
+from __future__ import annotations
+
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -27,6 +30,9 @@ from apps.invoicing.services import DocumentService
 from apps.journal.services import JournalService
 from common.exceptions import ValidationError
 from tests.conftest import create_test_contact
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, Organisation, TaxCode
 
 
 @pytest.fixture
@@ -227,12 +233,12 @@ class TestPaymentVoidLockP16:
     @pytest.mark.django_db
     def test_payment_void_into_filed_period_is_refused(
         self,
-        test_organisation,
-        test_user,
-        test_accounts,
-        test_tax_codes,
-        test_fiscal_period,
-    ):
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
 
         from apps.banking.services import PaymentService
         from apps.core.models import BankAccount, GSTReturn

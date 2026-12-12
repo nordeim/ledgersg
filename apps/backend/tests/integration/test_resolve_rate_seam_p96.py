@@ -19,8 +19,11 @@ mirrors the SQL semantics and FAILS CLOSED; the calculate view accepts
 client-sent rate that disagrees with the resolved rate is a 400.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from rest_framework.test import APIClient
@@ -29,6 +32,9 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.core.models import TaxCode
 from apps.gst.services.tax_code_service import TaxCodeService
 from common.exceptions import ValidationError
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, Organisation
 
 
 def _seed_historical_sr_row(org) -> TaxCode:
@@ -178,8 +184,8 @@ class TestCalculateViewResolvesServerSide:
 
     @pytest.mark.django_db
     def test_a_rateless_codeless_line_keeps_the_default_rate_contract(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """The pure-arithmetic preview contract — P155/L-06 re-pin:
         the silent 9% default died with audit 1's remedy, so the
         preview is OPT-IN: the caller names default_rate explicitly

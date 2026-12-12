@@ -721,6 +721,22 @@ export function ReportsClient() {
                           ? `Your declared 12-month forecast exceeds S$1M (${turnoverStatus.data.forecast?.basis ?? "the evidence basis on record"}) — IRAS requires registration within 30 days of that expectation.`
                           : "IRAS requires registration within 30 days of your taxable turnover exceeding S$1M (the completed calendar year, capital-asset sales excluded). Monitor as you approach the threshold."}
                     </p>
+                    {/* P199 (the forward register's regime row): the
+                        monitor's honest target class — the ADR-P182
+                        out-of-scope note made user-visible. The
+                        reverse-charge and overseas-vendor registration
+                        regimes assess under their own IRAS rules; this
+                        monitor answers the domestic unregistered
+                        business question only. */}
+                    <p
+                      data-testid="turnover-monitor-regime-note"
+                      className="mt-1 text-xs text-text-muted"
+                    >
+                      This monitor tracks the domestic unregistered
+                      business — the reverse-charge and overseas vendor
+                      (OVR) registration regimes are assessed
+                      separately.
+                    </p>
                   </div>
                 )}
 

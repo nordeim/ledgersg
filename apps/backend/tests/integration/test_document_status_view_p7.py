@@ -8,13 +8,21 @@ PARTIALLY_PAID) could be set with no payment record at all. The bare CharField
 also accepted arbitrary strings.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from rest_framework import status
 
 from apps.core.models import Contact, InvoiceDocument, Role, UserOrganisation
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import AppUser, Organisation
 
 
 def _limited_client(api_client, user):
@@ -163,8 +171,8 @@ class TestStatusTransitionAuthorization:
         assert doc.void_reason == "wrong amount"
 
     def test_payment_statuses_rejected_on_generic_endpoint(
-        self, auth_client, test_organisation, test_user
-    ):
+        self, auth_client: APIClient, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         """PAID/PARTIALLY_PAID are derived by the allocation service — the
         generic status endpoint must refuse to set them (no payment record
         would exist)."""

@@ -28,12 +28,20 @@ envelope shape + an original with no credit notes against a fresh org
 returns the empty set.
 """
 
+from __future__ import annotations
+
 import datetime
+from typing import TYPE_CHECKING
 
 import pytest
 from rest_framework import status
 
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import AppUser, Organisation
 
 # The fiscal window the test_fiscal_period fixture opens (January 2024).
 OPEN_PERIOD_DATE = datetime.date(2024, 1, 15)
@@ -70,8 +78,8 @@ class TestRelatedDocumentIdListFilter:
     """The credit-note creation UI's already-credited query."""
 
     def test_filter_returns_only_cns_correcting_the_original(
-        self, auth_client, test_user, test_organisation
-    ):
+        self, auth_client: APIClient, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         """RED on the base tree: two originals each with a credit note —
         the filtered list must return ONLY the CN correcting the asked
         original (the base view ignores the param and returns both)."""
@@ -121,8 +129,8 @@ class TestRelatedDocumentIdListFilter:
         assert results[0]["document_number"] == cn_1.document_number
 
     def test_garbage_related_document_id_is_typed_400(
-        self, auth_client, test_user, test_organisation
-    ):
+        self, auth_client: APIClient, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         """RED on the base tree: a non-UUID value is the typed 400 (the
         contact_id parse convention) — the base view ignores it."""
         url = f"/api/v1/{test_organisation.id}/invoicing/documents/?related_document_id=not-a-uuid"
@@ -155,8 +163,8 @@ class TestRelatedDocumentIdListFilter:
         assert len(body["results"]) == 1
 
     def test_original_with_no_credit_notes_returns_empty(
-        self, auth_client, test_user, test_organisation
-    ):
+        self, auth_client: APIClient, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         """Control: the filtered list for an original with no credit
         notes is the empty set (a fresh org has no CNs at all)."""
         contact = create_test_contact(test_organisation)

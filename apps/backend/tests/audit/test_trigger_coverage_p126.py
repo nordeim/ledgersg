@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -30,6 +31,9 @@ from apps.core.models import (
     Role,
     UserOrganisation,
 )
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -83,8 +87,8 @@ class TestTheSchemaCensus:
 
 class TestChartOfAccounts:
     def test_account_create_and_update_land_audit_rows(
-        self, test_organisation, test_accounts
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account]
+    ) -> None:
         """An account edit is reconstructable: the CREATE and the
         UPDATE each land an audit row (the auditor's who-changed-
         the-account-type seam)."""
@@ -151,8 +155,8 @@ class TestFiscalState:
 
 class TestMembershipsAndRoles:
     def test_membership_write_lands_an_audit_row(
-        self, test_organisation, test_user
-    ):
+        self, test_organisation: Organisation, test_user: AppUser
+    ) -> None:
         membership = UserOrganisation.objects.create(
             org=test_organisation, user=_fresh_user(),
             role=Role.objects.filter(org=test_organisation).first(),
@@ -190,8 +194,8 @@ class TestAccountingSemantics:
         assert last.org_id == code.org_id
 
     def test_a_delete_lands_the_surviving_evidence_row(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """A role DELETE lands the LAST audit row (the P119 principle:
         the audit row is the surviving evidence for a removed row)."""
         role = Role.objects.create(

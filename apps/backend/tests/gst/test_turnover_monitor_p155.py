@@ -37,14 +37,20 @@ The design (the P155 legs that hold + the P182 statutory layer):
   targeting non-registered orgs (the DDL comment's own scope).
 """
 
+from __future__ import annotations
+
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.core.models import InvoiceLine, Organisation
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
 
 pytestmark = pytest.mark.django_db
 
@@ -351,8 +357,8 @@ class TestTheSnapshotP155:
         assert registered.id not in orgs_recorded
 
     def test_the_beat_task_exercises_the_sweep(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """The @shared_task wrapper (the P102 PDPA precedent — the
         testing settings' eager mode runs .delay() inline): the task
         carries no logic of its own; it returns the sweep's count."""
@@ -394,8 +400,8 @@ class TestTheViewsP155:
         assert Decimal(body["retrospective_pct"]) == Decimal("0.00")
 
     def test_the_status_read_refuses_the_outsider(
-        self, api_client, test_organisation
-    ):
+        self, api_client: APIClient, test_organisation: Organisation
+    ) -> None:
         """The org-scoped read is member-only (IsOrgMember)."""
         response = api_client.get(
             f"/api/v1/{test_organisation.id}/gst/turnover-status/"
@@ -403,8 +409,8 @@ class TestTheViewsP155:
         assert response.status_code in (401, 403)
 
     def test_the_record_endpoint_lands_the_snapshot(
-        self, auth_client, test_organisation
-    ):
+        self, auth_client: APIClient, test_organisation: Organisation
+    ) -> None:
         """POST /gst/turnover-snapshots/ — the CanFileGST surface (the
         conftest Owner carries it); returns the row + the compute."""
         from apps.core.models import ThresholdSnapshot

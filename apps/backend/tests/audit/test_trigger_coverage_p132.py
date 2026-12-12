@@ -39,11 +39,15 @@ import uuid as _uuid
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from django.db import connection
 
 from apps.core.models import AuditEventLog
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -134,8 +138,8 @@ class TestTheSchemaCensusP132:
 
 class TestAppUserCoverage:
     def test_the_insert_lands_a_create_row_anchored_null(
-        self, test_user
-    ):
+        self, test_user: AppUser
+    ) -> None:
         """The auth-identity mutation: a direct INSERT lands the CREATE
         row. The org anchor is NULL — the user row is org-less (the
         fallback fix; the pre-P132 shape would have written the user's
@@ -158,8 +162,8 @@ class TestAppUserCoverage:
         assert (rows[0].new_data or {}).get("email") == user.email
 
     def test_the_password_change_lands_the_fact_not_the_hash(
-        self, test_user
-    ):
+        self, test_user: AppUser
+    ) -> None:
         """A password change lands the UPDATE row: changed_fields still
         records the password-change FACT (the diff is computed on the
         full rows), but neither old_data nor new_data carries the hash
@@ -282,8 +286,8 @@ class TestOrganisationSettingCoverage:
 
 class TestThresholdSnapshotCoverage:
     def test_the_direct_sql_insert_lands_the_audit_row(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """The audit's own prescribed shape — a RED-first DIRECT-SQL
         writer (no model exists for the table): the raw INSERT leaves
         its evidence row, org-attributed (the registration-threshold
@@ -349,8 +353,8 @@ class TestOrganisationPeppolSettingsCoverage:
 
 class TestTheLogChangeRegression:
     def test_the_organisation_trigger_anchor_is_unchanged(
-        self, test_user
-    ):
+        self, test_user: AppUser
+    ) -> None:
         """THE regression row (the A1 fallback fix must be
         byte-identical for the existing trigger): a direct org INSERT's
         CREATE row anchors org_id = the row's OWN id — the row IS the

@@ -36,6 +36,7 @@ gate).
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from django.conf import settings
@@ -43,6 +44,9 @@ from django.conf import settings
 from apps.core.models import AuditEventLog
 from apps.core.services import auth_service, mfa_service, webauthn_service
 from common.exceptions import ValidationError
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser
 
 pytestmark = pytest.mark.django_db
 
@@ -82,8 +86,8 @@ class TestLockoutVerifierP145:
         ).exists(), "the lock lands with the audit row"
 
     def test_wrong_passwords_at_the_webauthn_begin_increment_the_counter(
-        self, test_user
-    ):
+        self, test_user: AppUser
+    ) -> None:
         """A wrong password at the WebAuthn login begin (an
         authenticated-token-free oracle: 200/400 distinguishes the
         password) increments the same P101 counter."""
@@ -132,8 +136,8 @@ class TestLockoutVerifierP145:
         assert test_user.failed_login_attempts == 0
 
     def test_the_locked_account_is_refused_before_the_password_check(
-        self, test_user
-    ):
+        self, test_user: AppUser
+    ) -> None:
         """A live lock refuses even the CORRECT password at the shared
         seam (the login_user doctrine: the lock expiry IS the gate)."""
         test_user.set_password(_OLD_PW)

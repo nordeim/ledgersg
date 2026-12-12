@@ -17,14 +17,20 @@ The frozen clock pins the window: 2027-01-01 00:30 SGT is
 ``now().date()`` says 2026-12-31.
 """
 
+from __future__ import annotations
+
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, FiscalPeriod, Organisation
 
 SGT = ZoneInfo("Asia/Singapore")
 # The window's frozen instant, UTC-shaped (timezone.now() returns UTC):
@@ -92,8 +98,8 @@ class TestOverdueSweepDateLineP119:
 class TestPdpaRetentionFloorDateLineP119:
     @pytest.mark.django_db
     def test_the_retention_floor_uses_the_singapore_date(
-        self, test_organisation, test_user, test_fiscal_period
-    ):
+        self, test_organisation: Organisation, test_user: AppUser, test_fiscal_period: FiscalPeriod
+    ) -> None:
         """A 2021 document's IRAS floor ends 2026-12-31 (five years after
         the year of transaction) — from 2027-01-01 the record is past
         floor. At 2027-01-01 00:30 SGT the UTC clock still reads

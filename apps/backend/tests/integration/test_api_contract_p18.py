@@ -15,12 +15,20 @@ BE-L4: create_return_periods' .exists()-then-create dedup raced the
     the loser surfaced an untyped IntegrityError 500.
 """
 
+from __future__ import annotations
+
 from datetime import date
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.gst.services import GSTReturnService
 from common.exceptions import ValidationError as ServiceValidationError
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import AppUser, FiscalPeriod, Organisation
 
 
 def _auth(client, user):
@@ -33,8 +41,8 @@ def _auth(client, user):
 class TestSuggestMatchesRouteContractP18:
     @pytest.mark.django_db
     def test_malformed_transaction_id_is_a_route_404(
-        self, api_client, test_user, test_organisation
-    ):
+        self, api_client: APIClient, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         """BE-L2: a malformed UUID on suggest-matches must 404 at the
         routing layer — identical to reconcile/unreconcile (the uuid
         route converter), not a 400 from the view helper."""
@@ -52,8 +60,8 @@ class TestSuggestMatchesRouteContractP18:
 class TestSendEmailStatusGateP18:
     @pytest.mark.django_db
     def test_emailing_a_void_document_is_refused(
-        self, test_organisation, test_user, test_fiscal_period
-    ):
+        self, test_organisation: Organisation, test_user: AppUser, test_fiscal_period: FiscalPeriod
+    ) -> None:
         """BE-L5: VOID documents must not be emailed as rendered tax
         invoices (mirror the send_invoicenow gate)."""
         from apps.invoicing.services import DocumentService
@@ -71,8 +79,8 @@ class TestSendEmailStatusGateP18:
 
     @pytest.mark.django_db
     def test_emailing_a_draft_document_is_refused(
-        self, test_organisation, test_user, test_fiscal_period
-    ):
+        self, test_organisation: Organisation, test_user: AppUser, test_fiscal_period: FiscalPeriod
+    ) -> None:
         """BE-L5: DRAFT documents are not yet tax invoices — the emailed
         PDF is labelled TAX INVOICE (IRAS labelling is status-bound)."""
         from apps.invoicing.services import DocumentService

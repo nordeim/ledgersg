@@ -35,9 +35,12 @@ column) renders the rows org-scoped — the surface rider (a dedicated
 panel) stays registered forward.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from django.db import connection, transaction
@@ -52,6 +55,9 @@ from apps.core.models import (
     JournalEntry,
     JournalLine,
 )
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -149,8 +155,8 @@ def _override_rows():
 
 class TestTheTicketGateP131:
     def test_the_override_without_a_ticket_is_refused(
-        self, test_organisation, test_accounts, test_user
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account], test_user: AppUser
+    ) -> None:
         """M-03's fail-closed attribution: the override GUC alone no
         longer suffices — an unattributable override write is refused
         at the BEFORE gate, before any row lands."""
@@ -174,8 +180,8 @@ class TestTheTicketGateP131:
         assert _override_rows() == [], "no evidence row for a refused write"
 
     def test_the_blank_ticket_is_refused_too(
-        self, test_organisation, test_accounts, test_user
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account], test_user: AppUser
+    ) -> None:
         """A whitespace-only ticket is the empty ticket — the btrim
         gate treats it as absent."""
         org = test_organisation
@@ -194,8 +200,8 @@ class TestTheTicketGateP131:
             _override(False, None)
 
     def test_the_locked_period_without_the_override_still_refused(
-        self, test_organisation, test_accounts, test_user
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account], test_user: AppUser
+    ) -> None:
         """The P121 gate is unchanged: no GUC pair, no write."""
         org = test_organisation
         _fy(org)
@@ -213,8 +219,8 @@ class TestTheTicketGateP131:
 
 class TestTheEvidenceEmissionP131:
     def test_the_override_write_lands_the_dedicated_audit_rows(
-        self, test_organisation, test_accounts, test_user
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account], test_user: AppUser
+    ) -> None:
         """M-03's RED row: the GUC-pair override write into a FILED
         period now lands a dedicated PERIOD_LOCK_OVERRIDE row per
         written row (entry + line), org-attributed, ticket-carrying —
@@ -248,8 +254,8 @@ class TestTheEvidenceEmissionP131:
         )
 
     def test_the_line_row_anchors_the_entry_and_carries_the_facts(
-        self, test_organisation, test_accounts, test_user
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account], test_user: AppUser
+    ) -> None:
         """The line row's payload: the entry id + the entry date + the
         table fact — the reconstructable write."""
         org = test_organisation
@@ -270,8 +276,8 @@ class TestTheEvidenceEmissionP131:
         assert line_row.new_data["table"] == "line"
 
     def test_the_re_date_is_refused_by_the_immutability_layer(
-        self, test_organisation, test_accounts, test_user
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account], test_user: AppUser
+    ) -> None:
         """The layered truth: the §11e override lifts the PERIOD LOCK
         only — NOT the P95 header freeze. An entry re-date under the
         override GUC pair passes the period-lock gate (the override)
@@ -300,8 +306,8 @@ class TestTheEvidenceEmissionP131:
         ], "no evidence row for a refused write"
 
     def test_the_no_override_write_emits_no_evidence_row(
-        self, test_organisation, test_accounts, test_user
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account], test_user: AppUser
+    ) -> None:
         """The inertness pin: a normal (unlocked-period, no-GUC) write
         emits NO override row — the seam costs nothing on the hot path.
 
@@ -321,8 +327,8 @@ class TestTheEvidenceEmissionP131:
         assert _override_rows() == []
 
     def test_the_refused_override_writes_no_evidence_row(
-        self, test_organisation, test_accounts, test_user
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account], test_user: AppUser
+    ) -> None:
         """A write refused at the gate (locked period, no override)
         never reaches the AFTER emitter — zero rows."""
         org = test_organisation

@@ -39,6 +39,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
@@ -48,6 +49,9 @@ from apps.core.models import Contact, GSTReturn, InvoiceDocument, InvoiceLine, T
 from apps.gst.services import GSTCalculationService
 from apps.journal.services import JournalService
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -141,8 +145,8 @@ def _twin(org, start="2024-01-01", end="2024-01-31") -> GSTReturn:
 
 class TestThePythonTruthP158:
     def test_the_pdn_nets_from_boxes_5_and_7(
-        self, test_organisation, test_accounts
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account]
+    ) -> None:
         """The audit's named boxes: a 1,000+90 PI and a 200+18 PDN
         correcting it → Box 5 = 800.00, Box 7 = 72.00 (the buyer's
         debit note records credit due from the supplier)."""
@@ -165,8 +169,8 @@ class TestThePythonTruthP158:
         assert boxes["box7"] == "72.00"
 
     def test_the_pdn_rc_line_nets_from_boxes_14_1_6(
-        self, test_organisation, test_accounts
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account]
+    ) -> None:
         """The same IRAS semantics govern the RC feed: a PDN carrying a
         500+45 RS line nets Boxes 14/1/6 (the buyer un-self-charges
         the returned service)."""
@@ -193,8 +197,8 @@ class TestThePythonTruthP158:
         assert boxes["box6"] == "45.00"
 
     def test_the_sales_debit_note_keeps_the_additive_direction(
-        self, test_organisation, test_accounts
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account]
+    ) -> None:
         """The SELLER's debit note keeps the invoice direction (P11/C-1):
         it INCREASES what the customer owes — the sales-side pin the
         flip must not touch."""
@@ -255,8 +259,8 @@ class TestTheSQLTwinP158:
         return pi
 
     def test_the_pcn_rc_line_nets_from_box_14_in_both_truths(
-        self, test_organisation, test_accounts
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account]
+    ) -> None:
         """The pre-existing divergence this leg closes: the Python
         truth has ALWAYS netted a PCN's RC line from Box 14 (the sign
         column) while the twin summed it POSITIVELY — two truths, two
@@ -274,8 +278,8 @@ class TestTheSQLTwinP158:
         )
 
     def test_the_twin_agrees_on_the_pdn_shape(
-        self, test_organisation, test_accounts
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account]
+    ) -> None:
         """Two truths, one basis: over the mixed substrate the twin
         and the Python truth agree on every PDN-affected box."""
         self._substrate(test_organisation, test_accounts)
@@ -421,8 +425,8 @@ class TestTheSubledgerP158:
         assert len(report["results"]) == 1, "one supplier row (the netted pair)"
 
     def test_the_dashboard_payables_net_the_pdn_identically(
-        self, test_organisation
-    ):
+        self, test_organisation: Organisation
+    ) -> None:
         """The mirrored-surfaces contract: the dashboard's outstanding
         payables nets the same PDN the aged report nets."""
         from apps.reporting.services.dashboard_service import DashboardService
@@ -468,8 +472,8 @@ class TestTheSubledgerP158:
 
 class TestTheLegCompositionP158:
     def test_the_rsat_pdn_nets_the_claimable_input_tax(
-        self, test_organisation, test_accounts
-    ):
+        self, test_organisation: Organisation, test_accounts: dict[str, Account]
+    ) -> None:
         """The two legs of this sprint compose: a PDN against an
         RS-AT purchase nets the fully-claimable attributable input tax
         out of Box 7 (and the RC self-charge out of Boxes 14/1/6)."""

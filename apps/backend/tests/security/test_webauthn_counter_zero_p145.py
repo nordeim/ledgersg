@@ -32,11 +32,16 @@ This suite pins the rule with the software authenticator:
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 from rest_framework import status
 
 from apps.core.models import AppUser  # noqa: TC001 — the runtime import mirrors the P139 suite
 from tests.security.software_authenticator import SoftwareAuthenticator, b64url_decode
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
 
 pytestmark = pytest.mark.django_db
 
@@ -73,8 +78,8 @@ def _authenticator(user: AppUser):
 
 class TestCounterZeroRuleP145:
     def test_a_counter_zero_assertion_against_a_counter_zero_credential_passes(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         """H-04's own shape: registration stores sign_count = 0 and a
         synced platform passkey ALWAYS reports 0 — the assertion must
         be accepted (the pre-P145 tree refuses it: 0 <= 0 raises
@@ -88,8 +93,8 @@ class TestCounterZeroRuleP145:
         assert "access" in response.data["tokens"], "the JWT pair lands"
 
     def test_a_counting_authenticators_replay_is_still_refused(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         """The clone-detection contract is intact: after a
         sign_count=5 assertion, a fresh challenge answered with 5
         again is the typed ``webauthn_sign_count_stale`` refusal."""
@@ -110,8 +115,8 @@ class TestCounterZeroRuleP145:
         assert response.data["error"]["code"] == "webauthn_sign_count_stale"
 
     def test_a_counting_authenticators_increment_is_accepted(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         """The monotonic contract unchanged: 6 after 5 passes."""
         test_user.set_password(_OLD_PW)
         test_user.save(update_fields=["password"])

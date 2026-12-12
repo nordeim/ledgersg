@@ -9,12 +9,20 @@ sibling mutation) could POST an APPROVED quote and a quotation would go
 out as a tax invoice into the recipient's AP pipeline.
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 from unittest.mock import Mock, patch
 
 import pytest
 from rest_framework import status
 
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import AppUser, Organisation
 
 
 def _auth(api_client, user):
@@ -139,8 +147,8 @@ class TestInvoiceNowQuoteGate:
 @pytest.mark.django_db
 class TestInvoiceNowMissingDocumentP13:
     def test_send_invoicenow_missing_document_is_404(
-        self, api_client, test_user, test_organisation
-    ):
+        self, api_client: APIClient, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         from uuid import uuid4
 
         client = _auth(api_client, test_user)
@@ -153,8 +161,8 @@ class TestInvoiceNowMissingDocumentP13:
         assert response.data["error"]["code"] == "not_found"
 
     def test_invoicenow_status_missing_document_is_404(
-        self, api_client, test_user, test_organisation
-    ):
+        self, api_client: APIClient, test_user: AppUser, test_organisation: Organisation
+    ) -> None:
         from uuid import uuid4
 
         client = _auth(api_client, test_user)

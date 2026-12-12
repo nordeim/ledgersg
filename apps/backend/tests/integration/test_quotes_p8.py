@@ -8,13 +8,19 @@ core.document_sequence config (SALES_QUOTE: QUO vs QT-; PURCHASE_INVOICE:
 PINV vs BILL-) — the schema file is the source of truth.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.core.models import Contact, DocumentSequence, InvoiceDocument
 from apps.invoicing.services.document_service import DOCUMENT_TYPES, DocumentService
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, FiscalPeriod, Organisation
 
 
 @pytest.mark.django_db
@@ -101,8 +107,8 @@ class TestQuoteConversionP8:
         assert quote.document_number in (invoice.reference or "")
 
     def test_quote_prefix_matches_seeded_sequence(
-        self, test_user, test_organisation, test_fiscal_period
-    ):
+        self, test_user: AppUser, test_organisation: Organisation, test_fiscal_period: FiscalPeriod
+    ) -> None:
         """P8/Q-3: a new quote gets the QT- prefix the seeded
         core.document_sequence promises (pre-P8: QUO-)."""
         self._org_with_sequences(test_organisation)

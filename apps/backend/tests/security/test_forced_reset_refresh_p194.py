@@ -48,8 +48,8 @@ def _login(api_client, test_user):
 
 class TestForcedResetRefreshGateP194:
     def test_a_flagged_user_after_issuance_cannot_refresh(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         """The audit's own named row: flag the user AFTER session
         issuance, then attempt refresh — the rotation is refused with
         the typed password_reset_required (never a successor mint)."""
@@ -74,8 +74,8 @@ class TestForcedResetRefreshGateP194:
         assert response.data["error"]["code"] == "password_reset_required"
 
     def test_the_refusal_revokes_rather_than_rotates(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         """The audit's remedy — 'revoke rather than rotate': the
         presented token is BLACKLISTED by the refusal (a replay of the
         same token answers the revoked refusal, never a rotation)."""
@@ -107,8 +107,8 @@ class TestForcedResetRefreshGateP194:
         )
 
     def test_the_service_seam_refuses_the_flagged_rotation(
-        self, test_user
-    ):
+        self, test_user: AppUser
+    ) -> None:
         """The service-level row: ``refresh_access_token`` itself
         refuses the flagged user's rotation (typed
         password_reset_required) — the view is a thin wrapper."""

@@ -15,6 +15,9 @@ import {
   useFinancialReport,
   useAgedReport,
   useGSTReturns,
+  useGSTReturn,
+  useCreateGSTReturnPeriods,
+  useF7Proposal,
   useGenerateGSTReturn,
   useFileGSTReturn,
   usePayGSTReturn,
@@ -42,6 +45,7 @@ vi.mock("@/lib/api-client", async (importOriginal) => {
         returnDetail: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/`,
         returnFile: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/file/`,
         returnPay: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/pay/`,
+        f7Proposal: (id: string) => `/api/v1/${orgId}/gst/returns/${id}/f7-proposal/`,
       }),
     },
   };
@@ -267,5 +271,143 @@ describe("use-reports (P8/R-7)", () => {
     expect(toast).not.toHaveBeenCalledWith(
       expect.objectContaining({ title: "Recording the payment failed" })
     );
+  });
+
+  it("P199: the hook-level pagination contract — useGSTReturns sends the P196 page params", async () => {
+    // P198 adopted the page params at the REPORTS PAGE level; this is
+    // the HOOK-level pin (the P196 envelope's own contract surface).
+    vi.mocked(apiClient.api.get).mockResolvedValue({ results: [], count: 0 });
+
+    const { result } = renderHook(
+      () => useGSTReturns("org-1", 2024, { limit: 20, offset: 40 }),
+      { wrapper: createWrapper() }
+    );
+
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(apiClient.api.get).toHaveBeenCalledWith(
+      "/api/v1/org-1/gst/returns/?year=2024&limit=20&offset=40"
+    );
+  });
+
+  it("P199: useGSTReturn fetches the detail endpoint", async () => {
+    vi.mocked(apiClient.api.get).mockResolvedValue({
+      id: "r1",
+      return_type: "F5",
+      status: "COMPUTED",
+      boxes: {},
+      filing_amounts: {},
+    });
+
+    const { result } = renderHook(() => useGSTReturn("org-1", "r1"), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(apiClient.api.get).toHaveBeenCalledWith(
+      "/api/v1/org-1/gst/returns/r1/"
+    );
+  });
+
+  it("P199: useGSTReturn stays disabled without a return id", () => {
+    const { result } = renderHook(() => useGSTReturn("org-1", null), {
+      wrapper: createWrapper(),
+    });
+    expect(result.current.data).toBeUndefined();
+    expect(apiClient.api.get).not.toHaveBeenCalled();
+  });
+
+  it("P199: useCreateGSTReturnPeriods posts the period shell payload + the invalidation", async () => {
+    vi.mocked(apiClient.api.post).mockResolvedValue({
+      created: [{ id: "r1", status: "DRAFT" }],
+    });
+    const { QueryClient } = await import("@tanstack/react-query");
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const wrapper = function Wrapper({ children }: { children: ReactNode }) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      );
+    };
+
+    const { result } = renderHook(() => useCreateGSTReturnPeriods("org-1"), {
+      wrapper,
+    });
+    await act(async () => {
+      result.current.mutate({
+        filing_frequency: "MONTHLY",
+        start_date: "2026-01-01",
+        periods: 3,
+      });
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(apiClient.api.post).toHaveBeenCalledWith(
+      "/api/v1/org-1/gst/returns/",
+      { filing_frequency: "MONTHLY", start_date: "2026-01-01", periods: 3 }
+    );
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Return periods created" })
+    );
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: ["org-1", "gst", "returns"],
+    });
+  });
+
+  it("P199: useCreateGSTReturnPeriods toasts the typed failure copy", async () => {
+    vi.mocked(apiClient.api.post).mockRejectedValueOnce(
+      new Error("Overlapping period")
+    );
+
+    const { result } = renderHook(() => useCreateGSTReturnPeriods("org-1"), {
+      wrapper: createWrapper(),
+    });
+    await act(async () => {
+      result.current.mutate({
+        filing_frequency: "QUARTERLY",
+        start_date: "2026-01-01",
+      });
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Failed to create return periods",
+        description: "Overlapping period",
+      })
+    );
+  });
+
+  it("P199: useF7Proposal reads the assistance view endpoint", async () => {
+    vi.mocked(apiClient.api.get).mockResolvedValue({
+      f7_return: "f7-1",
+      source_return: "r1",
+      source_status: "FILED",
+      period_start: "2026-01-01",
+      period_end: "2026-03-31",
+      draft: true,
+      never_applied_automatically: true,
+      boxes: [],
+    });
+
+    const { result } = renderHook(() => useF7Proposal("org-1", "f7-1"), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(apiClient.api.get).toHaveBeenCalledWith(
+      "/api/v1/org-1/gst/returns/f7-1/f7-proposal/"
+    );
+  });
+
+  it("P199: useF7Proposal stays disabled without an F7 return id", () => {
+    const { result } = renderHook(() => useF7Proposal("org-1", null), {
+      wrapper: createWrapper(),
+    });
+    expect(result.current.data).toBeUndefined();
+    expect(apiClient.api.get).not.toHaveBeenCalled();
   });
 });

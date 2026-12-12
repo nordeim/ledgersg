@@ -63,6 +63,7 @@ import re
 import uuid
 from datetime import timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from django.db import connection
@@ -70,6 +71,9 @@ from django.utils import timezone as dj_tz
 from rest_framework import status
 
 from apps.core.models import AppUser
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
 
 pytestmark = pytest.mark.django_db
 
@@ -586,8 +590,8 @@ class TestTheStepUpFactor:
         mfa_service.require_step_up(test_user.id, scope="exports", sid=sid)
 
     def test_a_sidless_finish_does_not_extend_a_sid_bound_lineage(
-        self, auth_client, test_user
-    ):
+        self, auth_client: APIClient, test_user: AppUser
+    ) -> None:
         """P175 (the cycle's N-4): a sid-less step-up finish (the token
         absent or expired at the finish — the AllowAny view's own
         window) must NOT extend a previous sid-bound lineage. The

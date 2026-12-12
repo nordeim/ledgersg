@@ -28,12 +28,16 @@ finish) share the one helper; every row below measures the split.
 from __future__ import annotations
 
 import uuid
+from typing import TYPE_CHECKING
 
 import pytest
 from django.utils import timezone as dj_tz
 from rest_framework import status
 
 from apps.core.models import AppUser
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
 
 pytestmark = pytest.mark.django_db
 COOKIE_NAME = "refresh_token"
@@ -161,8 +165,8 @@ class TestRegisterEnvelopeSplitP194:
 
 class TestRefreshEnvelopeSplitP194:
     def test_browser_refresh_via_cookie_rotates_the_cookie_only(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         """The production browser path: the cookie is the credential;
         the rotated successor lands in the NEW cookie, never the body."""
         login_response = _login(api_client, test_user, api_client_header=True)
@@ -176,8 +180,8 @@ class TestRefreshEnvelopeSplitP194:
         assert COOKIE_NAME in response.cookies, "the rotation sets the successor cookie"
 
     def test_api_client_refresh_via_body_keeps_the_full_envelope(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         login_response = _login(api_client, test_user, api_client_header=True)
         body_refresh = login_response.data["tokens"]["refresh"]
 
@@ -189,8 +193,8 @@ class TestRefreshEnvelopeSplitP194:
         _assert_api_client_envelope(response.data["tokens"])
 
     def test_body_refresh_without_the_header_is_ignored(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         """The input channel moves with the envelope: a header-less
         caller presenting a BODY refresh falls back to the cookie; with
         no cookie it answers the standing missing-token 400 — a body
@@ -232,8 +236,8 @@ class TestLogoutInputSplitP194:
         return client
 
     def test_body_logout_without_the_header_does_not_blacklist(
-        self, api_client, test_user
-    ):
+        self, api_client: APIClient, test_user: AppUser
+    ) -> None:
         from apps.core.services import auth_service
 
         login_response = _login(api_client, test_user, api_client_header=True)
@@ -328,8 +332,8 @@ class TestWebauthnLoginEnvelopeSplitP194:
         assert COOKIE_NAME in response.cookies
 
     def test_api_client_webauthn_login_finish_keeps_the_full_body(
-        self, api_client
-    ):
+        self, api_client: APIClient
+    ) -> None:
         user, authenticator = _enrolled_user_with_authenticator()
         payload = _login_assertion_payload(user, authenticator)
 
