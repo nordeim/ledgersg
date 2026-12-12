@@ -38,12 +38,21 @@ REFRESH_URL = "/api/v1/auth/refresh/"
 LOGOUT_URL = "/api/v1/auth/logout/"
 
 
-def _login(api_client, test_user):
-    """Login through the public endpoint (the conftest fixture password)."""
+def _login(api_client, test_user, *, api_client_header: bool = False):
+    """Login through the public endpoint (the conftest fixture password).
+
+    P194/H-05: the ``api_client_header`` flag switches the call to the
+    explicit API-client channel (the body pair renders for the machine
+    contract; the browser envelope drops the refresh secret).
+    """
+    kwargs = {}
+    if api_client_header:
+        kwargs["HTTP_X_LEDGERSG_API_CLIENT"] = "v1"
     return api_client.post(
         LOGIN_URL,
         {"email": test_user.email, "password": "testpassword123"},
         format="json",
+        **kwargs,
     )
 
 
@@ -148,11 +157,17 @@ def test_refresh_rotation_blacklists_the_cookie_value(api_client, test_user):
 
 @pytest.mark.django_db
 def test_body_refresh_still_works(api_client, test_user):
-    """Backward compatibility: the documented body refresh path is unchanged."""
-    login_response = _login(api_client, test_user)
+    """P194/H-05: the body refresh path is the EXPLICIT API-client
+    channel — the header keeps the documented machine contract; the
+    browser-shaped caller is the cookie channel (the split module's
+    own rows)."""
+    login_response = _login(api_client, test_user, api_client_header=True)
     body_refresh = login_response.data["tokens"]["refresh"]
 
-    response = api_client.post(REFRESH_URL, {"refresh": body_refresh}, format="json")
+    response = api_client.post(
+        REFRESH_URL, {"refresh": body_refresh}, format="json",
+        HTTP_X_LEDGERSG_API_CLIENT="v1",
+    )
     assert response.status_code == 200
     assert response.data["tokens"]["refresh"] != body_refresh
 
@@ -216,9 +231,13 @@ def test_change_password_expires_the_refresh_cookie(api_client, test_user):
 
 @pytest.mark.django_db
 def test_logout_with_body_token_unchanged(auth_client, test_user):
-    """Backward compatibility: body logout still blacklists (existing contract)."""
+    """P194/H-05: the body logout is the EXPLICIT API-client channel
+    (the header-gated machine contract); it still blacklists."""
     refresh = RefreshToken.for_user(test_user)
-    response = auth_client.post(LOGOUT_URL, {"refresh": str(refresh)}, format="json")
+    response = auth_client.post(
+        LOGOUT_URL, {"refresh": str(refresh)}, format="json",
+        HTTP_X_LEDGERSG_API_CLIENT="v1",
+    )
     assert response.status_code == 200
 
     from common.exceptions import ValidationError as LedgerSGValidationError
@@ -352,9 +371,13 @@ def test_refresh_failure_with_cookie_expires_stale_evidence(api_client, test_use
 
 @pytest.mark.django_db
 def test_refresh_failure_with_body_does_not_touch_cookies(api_client, test_user):
-    """A failed BODY refresh (API-client path) must not send Set-Cookie
-    headers — the API client never carried browser evidence."""
-    response = api_client.post(REFRESH_URL, {"refresh": "not-a-valid-token"}, format="json")
+    """A failed BODY refresh (the P194/H-05 API-client channel — the
+    header present) must not send Set-Cookie headers — the API client
+    never carried browser evidence."""
+    response = api_client.post(
+        REFRESH_URL, {"refresh": "not-a-valid-token"}, format="json",
+        HTTP_X_LEDGERSG_API_CLIENT="v1",
+    )
     assert response.status_code == 401
 
     assert COOKIE_NAME not in response.cookies, (

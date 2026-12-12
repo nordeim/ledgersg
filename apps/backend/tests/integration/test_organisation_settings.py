@@ -27,12 +27,22 @@ class TestOrganisationSettingsView:
     @pytest.fixture
     def settings_test_user(self):
         """Create a test user for settings tests."""
+        from datetime import timedelta
+
+        from django.utils import timezone as dj_tz
+
         user_id = uuid.uuid4()
         user = AppUser.objects.create(
             id=user_id,
             email=f"settings_test_{user_id.hex[:8]}@example.com",
             full_name="Settings Test User",
             is_active=True,
+            # P194 in-step (audit 2's M-08): the GST-critical settings
+            # subset is step-up-gated now; this Owner is factor-less
+            # and PRIVILEGED — the conftest Owner's own P150 grandfather
+            # stamp (the 14-day bootstrap window) keeps the PATCH-truth
+            # rows on their own doctrine.
+            mfa_enrolment_deadline=dj_tz.now() + timedelta(days=14),
         )
         user.password = "testpassword123"
         user.save()

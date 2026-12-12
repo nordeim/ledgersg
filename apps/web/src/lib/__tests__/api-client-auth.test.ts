@@ -27,7 +27,10 @@ describe("Token Refresh - Issue #1", () => {
 
   describe("Response Structure Parsing", () => {
     it("should extract token from nested structure (BACKEND FORMAT)", async () => {
-      // Backend returns: {"tokens": {"access": "...", "refresh": "..."}}
+      // Backend returns: {"tokens": {"access": "...", "refresh": "..."}} —
+      // the P194/H-05 API-client envelope; the BROWSER shape drops the
+      // refresh secret (the cookie is the channel). The parser reads
+      // only the access field either way.
       const mockResponse = {
         ok: true,
         json: vi.fn().mockResolvedValue({

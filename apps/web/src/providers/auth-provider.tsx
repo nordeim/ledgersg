@@ -72,7 +72,7 @@ interface AuthContextType {
    */
   completeLogin: (response: {
     user: User;
-    tokens: { access: string; refresh: string; access_expires: string };
+    tokens: { access: string; access_expires: string };
   }) => Promise<void>;
   /** P10/H-2: register a brand-new account. The backend returns the same
    * {user, tokens} + P4 session cookies as login; a fresh registration
@@ -234,7 +234,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user: User;
       tokens: {
         access: string;
-        refresh: string;
         access_expires: string;
       };
     }>(
@@ -251,7 +250,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user: User;
     tokens: {
       access: string;
-      refresh: string;
       access_expires: string;
     };
   }) => {
@@ -280,13 +278,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     password: string,
     fullName: string
   ): Promise<UserOrganisation[]> => {
-    // Backend returns: { user, tokens: { access, refresh, access_expires } }
-    // and sets the P4 session cookies — same shape as login.
+    // Backend returns: { user, tokens: { access, access_expires } } —
+    // the P194/H-05 browser envelope (the refresh secret never renders
+    // in a browser-shaped body; the P4 session cookie is the channel) —
+    // same shape as login.
     const response = await api.post<{
       user: User;
       tokens: {
         access: string;
-        refresh: string;
         access_expires: string;
       };
     }>(endpoints.auth.register, {

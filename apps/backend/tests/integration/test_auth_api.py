@@ -75,11 +75,15 @@ def test_register_user_invalid_data(api_client):
 
 @pytest.mark.django_db
 def test_login_user_success(api_client, test_user):
-    """Test successful user login."""
+    """Test successful login — the P194/H-05 API-client channel (the
+    explicit header keeps the full body pair; the browser envelope
+    drops the refresh secret — the split module owns that shape)."""
     url = "/api/v1/auth/login/"
     data = {"email": test_user.email, "password": "testpassword123"}
 
-    response = api_client.post(url, data, format="json")
+    response = api_client.post(
+        url, data, format="json", HTTP_X_LEDGERSG_API_CLIENT="v1"
+    )
 
     assert response.status_code == status.HTTP_200_OK
     assert "access" in response.data["tokens"]
@@ -144,14 +148,18 @@ def test_get_profile_unauthenticated(api_client):
 
 @pytest.mark.django_db
 def test_refresh_token_success(api_client, test_user):
-    """Test refreshing access token."""
+    """Test refreshing access token (the P194/H-05 API-client channel —
+    the body ``refresh`` field is a channel only with the header)."""
     from rest_framework_simplejwt.tokens import RefreshToken
 
     # Get initial tokens
     refresh = RefreshToken.for_user(test_user)
 
     url = "/api/v1/auth/refresh/"
-    response = api_client.post(url, {"refresh": str(refresh)}, format="json")
+    response = api_client.post(
+        url, {"refresh": str(refresh)}, format="json",
+        HTTP_X_LEDGERSG_API_CLIENT="v1",
+    )
 
     assert response.status_code == status.HTTP_200_OK
     assert "access" in response.data["tokens"]
@@ -162,10 +170,15 @@ def test_refresh_token_success(api_client, test_user):
 
 @pytest.mark.django_db
 def test_refresh_token_invalid(api_client):
-    """Test refreshing with invalid token fails."""
+    """Test refreshing with invalid token fails (the P194/H-05
+    API-client channel — the body token is a channel only with the
+    header)."""
     url = "/api/v1/auth/refresh/"
 
-    response = api_client.post(url, {"refresh": "invalid.token.here"}, format="json")
+    response = api_client.post(
+        url, {"refresh": "invalid.token.here"}, format="json",
+        HTTP_X_LEDGERSG_API_CLIENT="v1",
+    )
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 

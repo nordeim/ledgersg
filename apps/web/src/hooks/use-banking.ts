@@ -135,6 +135,14 @@ export function useUpdateBankAccount(orgId: string, accountId: string) {
       queryClient.invalidateQueries({ queryKey: [orgId, "bank-accounts"] });
     },
     onError: (error: Error) => {
+      // P194 (audit 2's M-08): the update is step-up-gated — the typed
+      // 403 is the dialog's StepUpPrompt contract (the P175 skip),
+      // never a failure toast firing alongside it; the enrolment
+      // flavour renders the panel.
+      if (error instanceof ApiError) {
+        if (error.code === "mfa_step_up_required") return;
+        if (error.code === "mfa_enrolment_required") return;
+      }
       toast({
         title: "Failed to update bank account",
         description: error.message || "An error occurred while updating the bank account.",

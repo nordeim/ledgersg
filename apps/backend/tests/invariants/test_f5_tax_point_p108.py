@@ -274,7 +274,8 @@ class TestTheSchemaV1216:
         # rung — audit 1's F-05 executable half).
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
-        assert header and header.group(1) == "1.2.53", (
+        # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
+        assert header and header.group(1) == "1.2.54", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.31 (2026-12-08)" in _schema_sql(), "the changelog's newest row"

@@ -109,7 +109,8 @@ class TestSchemaHardeningP122:
         # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
-        assert header and header.group(1) == "1.2.53", (
+        # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
+        assert header and header.group(1) == "1.2.54", (
             "the header must carry the changelog's latest version "
             "(v1.2.30 — the P134 app-role timeouts rung)"
         )

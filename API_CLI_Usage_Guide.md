@@ -2,7 +2,7 @@
 
 > **Direct Backend API Interaction via Command Line**
 > **For AI Agents and Advanced Users**
-> **Version**: 3.99.2 (the P193 sprint — FIVE REAL behavior changes + additive fields: (1) the F5 period-overlap trio [reports 1's H-1 + 2's H-02 — `POST /{org_id}/gst/returns/` derives the frequency from the org's own `gst_filing_frequency` (a conflicting body frequency answers the typed 400 `filing_frequency_conflict` carrying `details.org_filing_frequency`); a create whose window PARTIALLY overlaps an existing F5 answers the typed 409 `overlapping_period` naming `details.conflicting_return_id`; `POST /gst/returns/{id}/` (generate) and `POST /gst/returns/{id}/file/` refuse the typed 409 `overlapping_filed_period` when the window overlaps a FILED/AMENDED sibling — F7s are exempt by design, they share the amended return's window]; (2) the IGDS pair-gating [report 2's H-03 — a NON-IGDS org's Boxes 18/20 stay 0 under residual apportionment, in BOTH the Python path and the SQL twin]; (3) well-formed ghost IDs on write endpoints answer the typed 404 `not_found` envelope, never a 500 [report 1's M-1 — the central handler maps Django's `ObjectDoesNotExist`]; (4) `access_expires` reports the CONFIGURED `SIMPLE_JWT['ACCESS_TOKEN_LIFETIME']`, matching the JWT's own exp [report 1's L-5 / report 2's M-06]; (5) the FILED/AMENDED return surface gains the additive derived `filed_late` + `days_late` keys [report 1's M-4 — the lateness evidence no longer vanishes at the penalty moment; the standing `filing_late` contract is unchanged]. Deployment-surface: the health endpoint's detail blocks gain the `HEALTH_DETAIL_TOKEN` gate [report 1's L-2 — UNSET keeps the full body; SET shrinks the public body to status/connectivity/version with the in-network `X-Health-Token` channel]. See the P193 addendum. > **Version**: 3.99.1 (the P190 sprint — the MFA-deactivate seam joins the step-up-gated family [audit 1's AUD-08]: `POST /auth/mfa/deactivate/` now requires a fresh step-up window like the filing/payment/export seams — the password re-auth stays (the lockout counter moves on a wrong password), then a factor-holding caller must ALSO hold the 5-minute window (the typed 403 `mfa_step_up_required` with `details: {scope: "mfa_deactivate", ttl_seconds: 300, factor}` — open it via `POST /auth/mfa/step-up/` and re-fire; the session-lineage sid binding is the P149 doctrine). A factor-less caller keeps the `mfa_not_enabled` shape. NO new endpoints, NO new keys. See the P190 addendum. The P187 sprint — NO API surface change: the ambient-rounding completion [audit 2's M-06] — presentation-only, every read boundary's exact-half tie-break is now HALF_UP explicitly, context-independent. The P186 sprint — NO API surface change: the filing-reminder delivery outbox [audit 2's M-05] — the reminder sweep is a Celery beat task, NOT an endpoint; its return dict gains the additive `deduped`/`failed` beat-log keys; every send is claimed against the durable (return_id, milestone_day, recipient_email) evidence row whose UNIQUE makes retries idempotent. See the P186 addendum. The P185 sprint — NO API surface change: the ceremony serialization [audit 2's M-03] + the reseal completion [audit 2's M-02] — every begin endpoint keeps its byte-identical request/response shape (the per-user FOR UPDATE lock + the atomic supersede/mint are service-internal; the DDL backstop's typed refusal rides the existing error envelope), and the NEW `mfa_reseal_devices` is a management command, NOT an endpoint. See the P185 addendum. The P184 sprint — NO API surface change: the MFA lifecycle audit criticality [audit 2's M-01] — the four lifecycle endpoints (`/auth/mfa/confirm/`, `/auth/mfa/deactivate/`, `/auth/webauthn/register/finish/`, the passkey removal) keep byte-identical request/response shapes; the emission contract is service-internal — a failed critical audit emission surfaces as the internal-error 500 under the ATOMIC_REQUESTS rollback, not an API behavior. See the P184 addendum. The P183 sprint — the F5 Box-13 P&L basis, a REAL response-contract change on ONE endpoint family: the F5 return detail payload's Box-13 value is REDEFINED to the P&L operating revenue [the GL journal read on REVENUE-typed accounts — audit 2's H-03 + audit 1's AUD-06, ADR-P183] and the detail gains the two disclosed reconciliation keys `box13_document_basis` + `box13_gl_variance` + the non-zero-variance warnings row; schema rung v1.2.49 ADDITIVE-ONLY [gst."return"'s two disclosed columns]. See the P183 addendum. The P182 sprint — the registration monitor's STATUTORY basis, a REAL response-contract change on ONE endpoint family + one new policy key: the turnover-status payload gains the statutory keys and the two pct keys are REDEFINED [audit 2's H-02, ADR-P182 — the retrospective basis is the completed CALENDAR YEAR strictly `> S$1M` with the 30-January application window, the capital-asset exclusion riding the FIXED_ASSET COA sub-type, the operator-declared evidenced forecast as the WARNING driver (the P157 policy key `gst_registration_forecast`), the rolling run-rate informational only; schema rung v1.2.48 ADDITIVE-ONLY. See the P182 addendum]. The P179 sprint — four REAL behavior changes: the passkey login refusal contract [AUD-01, HIGH — a passkey-only account + password + any junk totp_code no longer mints tokens; the typed webauthn_required fires unconditionally], the amend seam as the FIFTH step-up seam [AUD-09 — POST /gst/returns/{id}/amend/ answers the typed mfa_step_up_required 403 without a fresh window], the Box-13-only negative-box rule [H-01, the IRAS primary source — the minus sign is legal on every box EXCEPT Box 13; the pre-P179 gate refused every negative value box], and the recovery-under-lock escape hatch [AUD-03's reachable half — the 128-bit recovery codes pass a locked TOTP device]. Behavior-internal: the GUC transaction scope [AUD-02/H-04], the non-ASCII totp_code typed refusal [AUD-07], the staleness gate's tax-point basis [AUD-05], the blank filing_reference service refusal [AUD-10], the breach stamp-before-notifications ordering [H-05], the enrolment URL repair [AUD-04], and the reminder eligibility [M-04]. See the P179 addendum. The P178 sprint — a REAL behavior change on ONE endpoint: the WebAuthn step-up finish's sid-less arm moves 200 → the typed 400 `step_up_sid_missing` refusal [the TOTP arm's own contract — a sid-less token cannot open a step-up window; the re-login is the remedy; see the P178 addendum]. P177: NO API surface change the reminder-recipient RLS repair [the P176 filing-due reminder flow was dead-on-arrival under the app-role deployment — the recipient query ran outside the tenant window; both RLS-bound reads now ride the same window, the reminders DELIVER in the contained stack], the enrolment-prompt five-surface web batch [the typed 403 mfa_enrolment_required refusal renders its persistent panel on the five step-up-gated web surfaces — the refusal envelope itself is UNCHANGED], and schema rung v1.2.46 FUNCTION-ONLY [core.list_organisation_ids' p_active_only defaults FALSE — the all-orgs statutory semantics, the safe failure direction]. P176: a REAL request-contract change on ONE endpoint — `POST /gst/returns/{id}/file/` now REQUIRES `filing_reference` (the myTax acknowledgement: a missing/blank value is a 400 naming the field; the e2e/canonical payloads already carried one, and the web dialog collects it as a required input). Everything else is additive or behavior-internal: the filing-due reminder flow (a Celery task + a beat row — NO new endpoint; the reminders email the filing-capable members at D-14/D-3/first-overdue milestones), the compose beat auto-seed (deployment-surface only), and the banking web retry mechanics (client-side only). P175 addendum: the filing twin's WEB-side completion — the mfa_step_up_required 403 on `POST /gst/returns/{id}/file/` now survives the client's verified retry with the FULL payload (filing_reference included — the statutory evidence is no longer dropped); and the seeded beat sweeps now cover DEACTIVATED organisations too (the all-orgs scope restored — no API change). P174 addendum: the same repair's banking twin — `POST /payments/receive/` and `POST /payments/make/` with allocations now honor the P149 window too: an MFA-enabled caller verifies via the step-up endpoint (sid-bound) and the create-with-allocations succeeds; the typed 403 refusal shape is unchanged. P173 addendum: a behavior REPAIR with no surface change — the `gst_payment` step-up seam now honors the P149 sid-lineage window, see the P149 addendum)
+> **Version**: 3.99.3 (the P194 sprint — the 2026-12-12 audit pair's auth/session wave, SEVEN REAL behavior changes + ONE schema rung: (1) the header-gated refresh-body split [report 2's H-05 — the token-minting surfaces render `tokens.refresh` in the JSON body ONLY for the explicit API-client header `X-LedgerSG-API-Client: v1`; the browser envelope carries `access` + `access_expires` only (the cookie serves rotation); the refresh + logout views honour the body `refresh` field only with the same header]; (2) the forced-reset re-check at refresh [report 2's M-05 — a flagged user's refresh BLACKLISTS the presented token and answers the typed 401 `password_reset_required`, never the successor]; (3) the passwordless begin answers account-state-blind [report 2's M-04 — locked/flagged/inactive/passkey-less/unknown emails answer the same begin shape; the gates fire at the assertion finish]; (4) malformed WebAuthn authenticatorData answers the typed 400 `webauthn_verification_failed`, never a 500 [report 2's M-09]; (5) FIVE new step-up-gated surfaces join the central scope registry [report 2's M-08 — `passkey_removal`, `org_deactivation`, `gst_registration`, the conditional `gst_settings` subset, `bank_details`; the typed 403 `mfa_step_up_required` carries the scope]; (6) the TOTP lock ladder ESCALATES on the cumulative `lock_count` [report 1's M-3 — 15 min → 60 min → the 24-hour cap; at ≥ 10 the `mfa_locked` answer carries the recovery-code remedy; schema rung v1.2.54 ADD COLUMN ONLY]; (7) the honest `mfa_required` posture + the device-scoped no-code charge [report 1's M-2 — a correct-password-no-code probe increments the same counter; a valid code resets it]. See the P194 addendum. > **Version**: 3.99.2 (the P193 sprint — FIVE REAL behavior changes + additive fields: (1) the F5 period-overlap trio [reports 1's H-1 + 2's H-02 — `POST /{org_id}/gst/returns/` derives the frequency from the org's own `gst_filing_frequency` (a conflicting body frequency answers the typed 400 `filing_frequency_conflict` carrying `details.org_filing_frequency`); a create whose window PARTIALLY overlaps an existing F5 answers the typed 409 `overlapping_period` naming `details.conflicting_return_id`; `POST /gst/returns/{id}/` (generate) and `POST /gst/returns/{id}/file/` refuse the typed 409 `overlapping_filed_period` when the window overlaps a FILED/AMENDED sibling — F7s are exempt by design, they share the amended return's window]; (2) the IGDS pair-gating [report 2's H-03 — a NON-IGDS org's Boxes 18/20 stay 0 under residual apportionment, in BOTH the Python path and the SQL twin]; (3) well-formed ghost IDs on write endpoints answer the typed 404 `not_found` envelope, never a 500 [report 1's M-1 — the central handler maps Django's `ObjectDoesNotExist`]; (4) `access_expires` reports the CONFIGURED `SIMPLE_JWT['ACCESS_TOKEN_LIFETIME']`, matching the JWT's own exp [report 1's L-5 / report 2's M-06]; (5) the FILED/AMENDED return surface gains the additive derived `filed_late` + `days_late` keys [report 1's M-4 — the lateness evidence no longer vanishes at the penalty moment; the standing `filing_late` contract is unchanged]. Deployment-surface: the health endpoint's detail blocks gain the `HEALTH_DETAIL_TOKEN` gate [report 1's L-2 — UNSET keeps the full body; SET shrinks the public body to status/connectivity/version with the in-network `X-Health-Token` channel]. See the P193 addendum. > **Version**: 3.99.1 (the P190 sprint — the MFA-deactivate seam joins the step-up-gated family [audit 1's AUD-08]: `POST /auth/mfa/deactivate/` now requires a fresh step-up window like the filing/payment/export seams — the password re-auth stays (the lockout counter moves on a wrong password), then a factor-holding caller must ALSO hold the 5-minute window (the typed 403 `mfa_step_up_required` with `details: {scope: "mfa_deactivate", ttl_seconds: 300, factor}` — open it via `POST /auth/mfa/step-up/` and re-fire; the session-lineage sid binding is the P149 doctrine). A factor-less caller keeps the `mfa_not_enabled` shape. NO new endpoints, NO new keys. See the P190 addendum. The P187 sprint — NO API surface change: the ambient-rounding completion [audit 2's M-06] — presentation-only, every read boundary's exact-half tie-break is now HALF_UP explicitly, context-independent. The P186 sprint — NO API surface change: the filing-reminder delivery outbox [audit 2's M-05] — the reminder sweep is a Celery beat task, NOT an endpoint; its return dict gains the additive `deduped`/`failed` beat-log keys; every send is claimed against the durable (return_id, milestone_day, recipient_email) evidence row whose UNIQUE makes retries idempotent. See the P186 addendum. The P185 sprint — NO API surface change: the ceremony serialization [audit 2's M-03] + the reseal completion [audit 2's M-02] — every begin endpoint keeps its byte-identical request/response shape (the per-user FOR UPDATE lock + the atomic supersede/mint are service-internal; the DDL backstop's typed refusal rides the existing error envelope), and the NEW `mfa_reseal_devices` is a management command, NOT an endpoint. See the P185 addendum. The P184 sprint — NO API surface change: the MFA lifecycle audit criticality [audit 2's M-01] — the four lifecycle endpoints (`/auth/mfa/confirm/`, `/auth/mfa/deactivate/`, `/auth/webauthn/register/finish/`, the passkey removal) keep byte-identical request/response shapes; the emission contract is service-internal — a failed critical audit emission surfaces as the internal-error 500 under the ATOMIC_REQUESTS rollback, not an API behavior. See the P184 addendum. The P183 sprint — the F5 Box-13 P&L basis, a REAL response-contract change on ONE endpoint family: the F5 return detail payload's Box-13 value is REDEFINED to the P&L operating revenue [the GL journal read on REVENUE-typed accounts — audit 2's H-03 + audit 1's AUD-06, ADR-P183] and the detail gains the two disclosed reconciliation keys `box13_document_basis` + `box13_gl_variance` + the non-zero-variance warnings row; schema rung v1.2.49 ADDITIVE-ONLY [gst."return"'s two disclosed columns]. See the P183 addendum. The P182 sprint — the registration monitor's STATUTORY basis, a REAL response-contract change on ONE endpoint family + one new policy key: the turnover-status payload gains the statutory keys and the two pct keys are REDEFINED [audit 2's H-02, ADR-P182 — the retrospective basis is the completed CALENDAR YEAR strictly `> S$1M` with the 30-January application window, the capital-asset exclusion riding the FIXED_ASSET COA sub-type, the operator-declared evidenced forecast as the WARNING driver (the P157 policy key `gst_registration_forecast`), the rolling run-rate informational only; schema rung v1.2.48 ADDITIVE-ONLY. See the P182 addendum]. The P179 sprint — four REAL behavior changes: the passkey login refusal contract [AUD-01, HIGH — a passkey-only account + password + any junk totp_code no longer mints tokens; the typed webauthn_required fires unconditionally], the amend seam as the FIFTH step-up seam [AUD-09 — POST /gst/returns/{id}/amend/ answers the typed mfa_step_up_required 403 without a fresh window], the Box-13-only negative-box rule [H-01, the IRAS primary source — the minus sign is legal on every box EXCEPT Box 13; the pre-P179 gate refused every negative value box], and the recovery-under-lock escape hatch [AUD-03's reachable half — the 128-bit recovery codes pass a locked TOTP device]. Behavior-internal: the GUC transaction scope [AUD-02/H-04], the non-ASCII totp_code typed refusal [AUD-07], the staleness gate's tax-point basis [AUD-05], the blank filing_reference service refusal [AUD-10], the breach stamp-before-notifications ordering [H-05], the enrolment URL repair [AUD-04], and the reminder eligibility [M-04]. See the P179 addendum. The P178 sprint — a REAL behavior change on ONE endpoint: the WebAuthn step-up finish's sid-less arm moves 200 → the typed 400 `step_up_sid_missing` refusal [the TOTP arm's own contract — a sid-less token cannot open a step-up window; the re-login is the remedy; see the P178 addendum]. P177: NO API surface change the reminder-recipient RLS repair [the P176 filing-due reminder flow was dead-on-arrival under the app-role deployment — the recipient query ran outside the tenant window; both RLS-bound reads now ride the same window, the reminders DELIVER in the contained stack], the enrolment-prompt five-surface web batch [the typed 403 mfa_enrolment_required refusal renders its persistent panel on the five step-up-gated web surfaces — the refusal envelope itself is UNCHANGED], and schema rung v1.2.46 FUNCTION-ONLY [core.list_organisation_ids' p_active_only defaults FALSE — the all-orgs statutory semantics, the safe failure direction]. P176: a REAL request-contract change on ONE endpoint — `POST /gst/returns/{id}/file/` now REQUIRES `filing_reference` (the myTax acknowledgement: a missing/blank value is a 400 naming the field; the e2e/canonical payloads already carried one, and the web dialog collects it as a required input). Everything else is additive or behavior-internal: the filing-due reminder flow (a Celery task + a beat row — NO new endpoint; the reminders email the filing-capable members at D-14/D-3/first-overdue milestones), the compose beat auto-seed (deployment-surface only), and the banking web retry mechanics (client-side only). P175 addendum: the filing twin's WEB-side completion — the mfa_step_up_required 403 on `POST /gst/returns/{id}/file/` now survives the client's verified retry with the FULL payload (filing_reference included — the statutory evidence is no longer dropped); and the seeded beat sweeps now cover DEACTIVATED organisations too (the all-orgs scope restored — no API change). P174 addendum: the same repair's banking twin — `POST /payments/receive/` and `POST /payments/make/` with allocations now honor the P149 window too: an MFA-enabled caller verifies via the step-up endpoint (sid-bound) and the create-with-allocations succeeds; the typed 403 refusal shape is unchanged. P173 addendum: a behavior REPAIR with no surface change — the `gst_payment` step-up seam now honors the P149 sid-lineage window, see the P149 addendum)
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -2018,11 +2018,15 @@ reload-persistence contract and run green under `test:e2e:full`). For
 pure-CLI drivers without a cookie jar, the hybrid API approach below still
 applies:
 ```bash
-# 1. Authenticate via API
+# 1. Authenticate via API (the X-LedgerSG-API-Client header selects
+#    the API envelope — the body carries the refresh token [P194])
 curl -X POST http://localhost:8000/api/v1/auth/login/ \
   -H "Content-Type: application/json" \
+  -H "X-LedgerSG-API-Client: v1" \
   -d '{"email": "user@example.sg", "password": "password"}'
-# Returns: {"tokens": {"access": "...", "refresh": "..."}}
+# Returns: {"tokens": {"access": "...", "refresh": "...", "access_expires": ...}}
+# (header-less: the browser envelope — access + access_expires only,
+#  the refresh rides the HttpOnly cookie)
 
 # 2. Use access token for all API calls
 curl -H "Authorization: Bearer $ACCESS_TOKEN" \
@@ -3474,10 +3478,12 @@ curl -s -X POST "$BASE/api/v1/auth/webauthn/passwordless/begin/"   -H "Content-T
 decides the branch):
 
 ```bash
-curl -s -X POST "$BASE/api/v1/auth/webauthn/assertion/finish/"   -H "Content-Type: application/json"   -d '{"id": "…", "rawId": "…", "type": "public-key", "response": {"clientDataJSON": "…", "authenticatorData": "…", "signature": "…", "userHandle": "…"}}'
+curl -s -X POST "$BASE/api/v1/auth/webauthn/assertion/finish/"   -H "Content-Type: application/json"   -H "X-LedgerSG-API-Client: v1"   -d '{"id": "…", "rawId": "…", "type": "public-key", "response": {"clientDataJSON": "…", "authenticatorData": "…", "signature": "…", "userHandle": "…"}}'
 # 200 {"user": {…}, "tokens": {"access": "…", "refresh": "…", …}}
 #      — the login branch's own shape (+ the session cookies + the
-#        LOGIN audit row + the breach-screen rider at the mint)
+#        LOGIN audit row + the breach-screen rider at the mint);
+#        the header selects the API envelope (P194 — a browser shape
+#        carries access + access_expires only, the cookie serves rotation)
 ```
 
 **The gate repair** — the two-factor login begin now carries the
@@ -3523,9 +3529,10 @@ curl -s -X POST "$BASE/api/v1/auth/login/"   -H "Content-Type: application/json"
 curl -s -X POST "$BASE/api/v1/auth/webauthn/login/begin/"   -H "Content-Type: application/json"   -d '{"email": "…", "password": "…"}'
 # 200 {"public_key": {"challenge": "…", "allowCredentials": […], …}}
 #      (401 invalid_credentials on a wrong password — the verdict first)
-curl -s -X POST "$BASE/api/v1/auth/webauthn/assertion/finish/"   -H "Content-Type: application/json"   -d '{"id": "…", "rawId": "…", "type": "public-key", "response": {"clientDataJSON": "…", "authenticatorData": "…", "signature": "…", "userHandle": "…"}}'
+curl -s -X POST "$BASE/api/v1/auth/webauthn/assertion/finish/"   -H "Content-Type: application/json"   -H "X-LedgerSG-API-Client: v1"   -d '{"id": "…", "rawId": "…", "type": "public-key", "response": {"clientDataJSON": "…", "authenticatorData": "…", "signature": "…", "userHandle": "…"}}'
 # 200 {"user": {...}, "tokens": {"access": "…", "refresh": "…", …}}   — the
-#      login_view's own response shape (+ the session cookies)
+#      login_view's own response shape (+ the session cookies; the
+#      X-LedgerSG-API-Client header selects the API envelope — P194)
 # 400 webauthn_sign_count_stale — a non-increasing counter (the clone shape)
 # 400 webauthn_credential_revoked — the passkey was removed
 ```
@@ -3633,7 +3640,13 @@ DEPLOYMENT §12.10).
 **The login second factor** — `POST /api/v1/auth/login/` gains the
 optional `totp_code` (write-only). A user with a confirmed TOTP
 device who logs in without a code answers the TYPED 401
-`mfa_required` (the password verdict is never leaked — no oracle):
+`mfa_required` (P194, report 1's M-2 — the honest posture: the
+challenge FOLLOWS a correct password; the second factor then bounds
+the attacker. The two-request shape is the intended universal UX
+(the login page branches on the code and resubmits) and the
+NIST 800-63B-accepted industry behaviour. The no-code response joins
+the device-scoped 5-strike counter — repeated no-code probes arm the
+same escalating lock ladder as wrong codes):
 
 ```bash
 curl -s -X POST "$BASE/api/v1/auth/login/" \
@@ -4421,6 +4434,105 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 #        return: {…apportionment: {…, reg35_test_satisfied: true,
 #                exempt_incidental_supplies: "5000.00", provisional: true, …}…}}
 ```
+
+## P194 Addendum — the 2026-12-12 audit pair's auth/session wave
+
+### 1. The header-gated refresh-body split (report 2's H-05 COMPLETED — the wave's head)
+
+The four token-minting surfaces (`POST /auth/register/`, `POST /auth/login/`,
+`POST /auth/token/refresh/`, the webauthn login finish) render their JSON
+envelope by CHANNEL:
+
+* **the browser envelope** (no special header) carries `tokens: {access,
+  access_expires}` ONLY — the refresh secret never renders in a
+  browser-readable body; the refresh channel is the HttpOnly cookie;
+* **the API-client envelope** — the request carries
+  `X-LedgerSG-API-Client: v1` — keeps the full
+  `tokens: {access, refresh, access_expires}` (the CLI/script contract:
+  add the header on every token-minting or body-refresh curl).
+
+```bash
+curl -s -X POST "$BASE/api/v1/auth/login/" \
+  -H "Content-Type: application/json" \
+  -H "X-LedgerSG-API-Client: v1" \
+  -d '{"email": "user@example.sg", "password": "…"}'
+# 200 {"tokens": {"access": "…", "refresh": "…", "access_expires": …},
+#      "user": {…}}      ← the API-client shape (add the header)
+
+curl -s -X POST "$BASE/api/v1/auth/login/" \
+  -H "Content-Type: application/json" \
+  -d '{"email": "user@example.sg", "password": "…"}'
+# 200 {"tokens": {"access": "…", "access_expires": …}, "user": {…}}
+#     ^ no `refresh` key — the browser shape; the cookie channel serves rotation
+```
+
+The INPUT contract moves with it: `POST /auth/token/refresh/` and
+`POST /auth/logout/` honour the body `refresh` field ONLY for the same
+`X-LedgerSG-API-Client: v1` header — a browser is the cookie channel by
+contract (a header-less body refresh falls to the cookie; with no cookie
+it answers the standing 401 "no refresh token").
+
+### 2. The forced-reset re-check at refresh (report 2's M-05 COMPLETED)
+
+A user flagged `password_reset_required` mid-session: the login path
+already refused them; the refresh path used to keep rotating the
+pre-flag session anyway. The refresh now re-checks the flag — the
+presented token is BLACKLISTED and the typed 401 `password_reset_required`
+answers (never the successor). The already-minted short access token
+lives out its minutes; the lineage dies at the next refresh.
+
+### 3. The passwordless begin answers account-state-blind (report 2's M-04 COMPLETED)
+
+`POST /auth/webauthn/passwordless/begin/` no longer discloses account
+state: a locked, reset-flagged, inactive, passkey-less or unknown email
+answers the SAME shape as a valid one (the live challenge + allow-list
+for a live passkey; the synthesized decoy otherwise). The lockout and
+forced-reset gates fire at the ASSERTION FINISH — after the passkey
+proof identifies the caller (`account_locked` / `password_reset_required`
+on the typed 400 family).
+
+### 4. Malformed WebAuthn payloads never 500 (report 2's M-09 COMPLETED)
+
+The assertion finish's authenticatorData pre-read is guarded: invalid
+base64, empty/undersized (< 37 bytes) or oversized (> 64 KB) payloads
+answer the typed 400 `webauthn_verification_failed` — the same code the
+library's own failure path uses (one code for the whole malformed-input
+family, never a 500).
+
+### 5. The step-up scope census — five new gates (report 2's M-08 COMPLETED)
+
+The per-operation step-up family grows the central scope registry
+(`require_step_up` validates membership — an unregistered scope is a
+fail-closed internal error, drift cannot silently ungat). The NEW
+gated surfaces, each answering the typed 403 `mfa_step_up_required`
+with its own `details.scope`:
+
+| Surface | scope |
+| --- | --- |
+| the passkey removal (`DELETE /auth/webauthn/credentials/{id}/`) — now the TOTP disarm's own parity | `passkey_removal` |
+| the organisation deactivation (`DELETE /api/v1/{org_id}/`) | `org_deactivation` |
+| the GST registration toggle (post/delete) | `gst_registration` |
+| the GST-critical settings subset (PATCH touching `gst_registered`, `gst_reg_number`, `gst_reg_date`, `gst_scheme`, `gst_filing_frequency`) | `gst_settings` |
+| the bank-account PATCH | `bank_details` |
+
+The standing five (filing / payments / gst_payment / exports / role_grants
+/ mfa_deactivate) are unchanged; a profile-only settings PATCH stays
+ungated. The P150 tier doctrine binds every gate: factor-less
+UNPRIVILEGED actors pass; a PRIVILEGED factor-less actor inside the
+14-day bootstrap window passes; past it the enrolment refusal answers.
+
+### 6. The TOTP escalating lock ladder (report 1's M-3 COMPLETED; schema rung v1.2.54 ADD COLUMN ONLY)
+
+The wrong-code lock no longer self-clears into a fresh 5-strike window
+every 15 minutes: the cumulative `lock_count` escalates the window —
+lock #1 15 minutes, #2 60 minutes, #3+ the 24-hour cap; at
+`lock_count ≥ 10` the typed `mfa_locked` answer carries the
+recovery-code remedy copy (the escape hatch — a recovery code (or a
+valid code) resets the whole ladder). Each lock emits the
+`MFA_DEVICE_LOCKED` audit row. The `mfa_required` no-code response joins
+the same device-scoped counter (report 1's M-2 — the honest posture in
+the P136 addendum above: repeated correct-password-no-code probes arm
+the identical ladder).
 
 ## P193 Addendum — the 2026-12-12 audit pair's statutory wave
 

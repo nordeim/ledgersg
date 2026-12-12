@@ -88,8 +88,10 @@ def _authenticator(user: AppUser):
     return SoftwareAuthenticator(rp_id=RP_ID, origin=ORIGIN, user_id=user.id.bytes)
 
 
-def _register_passkey(user: AppUser, authed_client) -> None:
-    """Drive the full registration through the API seam."""
+def _register_passkey(user: AppUser, authed_client):
+    """Drive the full registration through the API seam; returns the
+    BOUND software authenticator (P194: the stale-lock finish row needs
+    the same key that registered)."""
     from tests.security.software_authenticator import b64url_decode
 
     begin = authed_client.post("/api/v1/auth/webauthn/register/begin/",
@@ -104,6 +106,7 @@ def _register_passkey(user: AppUser, authed_client) -> None:
         format="json",
     )
     assert finish.status_code == status.HTTP_200_OK, finish.data
+    return authenticator
 
 
 def _sha256(s: str) -> str:
@@ -199,7 +202,14 @@ class TestNoEnumerationBegin:
 
 
 class TestBeginGates:
-    def test_a_locked_account_is_refused_typed(self, api_client, test_user, auth_client):
+    def test_a_locked_account_gets_the_state_blind_real_options(
+        self, api_client, test_user, auth_client
+    ):
+        """P194 (audit 2's M-04): the begin is STATE-BLIND — a locked
+        account answers the SAME real options shape a valid account
+        answers (the typed 401 at the begin was the enumeration
+        differential the audit live-reproduced); the lock enforces at
+        the finish, after the proof."""
         _register_passkey(test_user, auth_client)
         AppUser.objects.filter(pk=test_user.pk).update(
             locked_until=dj_tz.now() + timedelta(minutes=9),
@@ -208,14 +218,26 @@ class TestBeginGates:
         response = api_client.post(
             PASSWORDLESS_BEGIN, {"email": test_user.email}, format="json"
         )
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED, response.data
-        assert response.data["error"]["code"] == "account_locked"
-        assert "9 minutes" in response.data["error"]["message"]
+        assert response.status_code == status.HTTP_200_OK, response.data
+        assert "public_key" in response.data, (
+            "the locked account's begin answers the real options shape "
+            "(identical to a valid account — no state differential)"
+        )
+        assert response.data["public_key"]["allowCredentials"], (
+            "the locked passkeyed user's begin carries the real allow-list"
+        )
 
-    def test_a_stale_lock_resets_and_proceeds(self, api_client, test_user, auth_client):
+    def test_a_stale_lock_resets_at_the_finish_and_the_begin_mints(
+        self, api_client, test_user, auth_client
+    ):
+        """P194/M-04: the stale-lock counter RESET moved to the finish
+        (the begin no longer consults account state) — the begin mints
+        the real challenge state-blindly; the finish's own gate resets
+        the stale lock."""
         from apps.core.models import WebauthnChallenge
+        from tests.security.software_authenticator import b64url_decode
 
-        _register_passkey(test_user, auth_client)
+        authenticator = _register_passkey(test_user, auth_client)
         AppUser.objects.filter(pk=test_user.pk).update(
             locked_until=dj_tz.now() - timedelta(minutes=1),
             failed_login_attempts=3,
@@ -225,15 +247,33 @@ class TestBeginGates:
         )
         assert response.status_code == status.HTTP_200_OK, response.data
         test_user.refresh_from_db()
-        assert test_user.failed_login_attempts == 0, "the stale lock resets the counter"
+        assert test_user.failed_login_attempts == 3, (
+            "the begin no longer consults account state (P194/M-04) — "
+            "the stale-lock reset is the FINISH's own gate now"
+        )
         assert WebauthnChallenge.objects.filter(
             user=test_user, kind="passwordless", consumed_at=None
         ).exists(), "the real begin mints the passwordless challenge"
 
-    def test_the_breach_flag_is_refused_typed(self, api_client, test_user, auth_client):
-        """The P141 conservative doctrine: a flagged account mints no
-        session on ANY factor path — the passwordless begin refuses the
-        flagged user with the typed password_reset_required."""
+        # the finish's own _locked_gate resets the stale lock before the mint
+        from apps.core.services import webauthn_service
+
+        challenge = b64url_decode(response.data["public_key"]["challenge"])
+        payload = authenticator.assertion_response(challenge, sign_count=1)
+        result = webauthn_service.finish_assertion(payload)
+        assert "tokens" in result, "the stale lock proceeds to the mint"
+        test_user.refresh_from_db()
+        assert test_user.failed_login_attempts == 0, (
+            "the stale lock resets the counter at the finish's own gate"
+        )
+
+    def test_the_breach_flag_enforces_at_the_finish_state_blind_at_begin(
+        self, api_client, test_user, auth_client
+    ):
+        """The P141 conservative doctrine HOLDS — a flagged account mints
+        no session on ANY factor path — but the enforcement moved to
+        the FINISH (P194/M-04: the begin's typed 401 was the enumeration
+        differential; the begin now answers the real options shape)."""
         _register_passkey(test_user, auth_client)
         AppUser.objects.filter(pk=test_user.pk).update(
             password_reset_required_at=dj_tz.now()
@@ -241,22 +281,27 @@ class TestBeginGates:
         response = api_client.post(
             PASSWORDLESS_BEGIN, {"email": test_user.email}, format="json"
         )
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED, response.data
-        assert response.data["error"]["code"] == "password_reset_required"
+        assert response.status_code == status.HTTP_200_OK, response.data
+        assert "public_key" in response.data, (
+            "the begin is state-blind (P194/M-04) — the flag enforces "
+            "at the finish, after the proof"
+        )
 
-    def test_the_lock_precedes_everything_even_a_wrong_shape(self, api_client, test_user):
-        """The login_user ordering: the lockout gate precedes all — a
-        locked account with a malformed body still sees account_locked
-        first? No: the serializer runs first (DRF's order); the LOCK
-        precedes the no-credential check (the ordering pin)."""
+    def test_the_locked_passkeyless_user_answers_the_decoy(self, api_client, test_user):
+        """P194/M-04: a locked passkey-less user answers the SAME
+        synthesized decoy any passkey-less email answers — the begin
+        has no account-state differential (the old typed 401 was the
+        state leak). The serializer still runs first (DRF's order)."""
         AppUser.objects.filter(pk=test_user.pk).update(
             locked_until=dj_tz.now() + timedelta(minutes=5)
         )
         response = api_client.post(
             PASSWORDLESS_BEGIN, {"email": test_user.email}, format="json"
         )
-        assert response.data["error"]["code"] == "account_locked", (
-            "a locked passkey-less user sees the LOCK, not webauthn_no_credential"
+        assert response.status_code == status.HTTP_200_OK, response.data
+        assert "public_key" in response.data, (
+            "the locked passkey-less user sees the decoy — the "
+            "account state is disclosed to NO email prober (P194/M-04)"
         )
 
 
@@ -418,7 +463,8 @@ class TestTheRouteAndPosture:
         )
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
-        assert "Version:    1.2.53" in schema, "the header version must read 1.2.36"
+        # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
+        assert "Version:    1.2.54" in schema, "the header version must read 1.2.36"
         assert "kind IN ('registration', 'login', 'step_up', 'passwordless')" in schema, (
             "the kind CHECK must admit the passwordless value (both the CREATE "
             "and the ladder rung)"

@@ -259,8 +259,9 @@ class TestSchemaFreshBootOrderingP110:
         # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
-        assert "Version:    1.2.53" in text, "the header must carry v1.2.35"
-        assert "v1.2.53 (2026-12-12)" in text, (
+        # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
+        assert "Version:    1.2.54" in text, "the header must carry v1.2.35"
+        assert "v1.2.54 (2026-12-12)" in text, (
             "the changelog must carry the P142 row"
         )
         assert "v1.2.34 (2026-12-09)" in text, (

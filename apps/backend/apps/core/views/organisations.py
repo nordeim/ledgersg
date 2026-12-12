@@ -44,6 +44,21 @@ from apps.core.services import organisation_service
 from common.exceptions import UnauthorizedOrgAccess, ValidationError
 from common.views import wrap_response
 
+# P194 (audit 2's M-08): the settings PATCH's GST-critical subset —
+# ONLY a payload touching one of these fields demands the step-up
+# window (the tax-registration/filing shape is the statutory mutation;
+# profile-only PATCHes stay ungated — the proportionality the audit's
+# "tax-critical settings" names).
+_GST_CRITICAL_SETTINGS: frozenset[str] = frozenset(
+    {
+        "gst_registered",
+        "gst_reg_number",
+        "gst_reg_date",
+        "gst_scheme",
+        "gst_filing_frequency",
+    }
+)
+
 
 class OrganisationListCreateView(APIView):
     """
@@ -138,11 +153,31 @@ class OrganisationDetailView(APIView):
 
     @wrap_response
     def delete(self, request: Request, org_id: UUID) -> Response:
-        """Deactivate organisation (soft delete)."""
+        """Deactivate organisation (soft delete).
+
+        P194 (audit 2's M-08): the deactivation joins the step-up-gated
+        family — a comparably-sensitive organisation-level mutation (a
+        stolen privileged token must not flip an org off on its own).
+        """
         org = self._get_org(org_id)
 
         # Check permission
         self._check_permission(request, "can_manage_org")
+
+        # P194/M-08: the step-up gate (the session-lineage-bound window;
+        # the three-tier doctrine — MFA-enabled actors need the fresh
+        # window, the factor-less tiers ride the P150 enrolment
+        # doctrine exactly like every standing seam)
+        from apps.core.services import mfa_service
+
+        # P194/M-08 + P165: the DRF user union narrowed per the
+        # _mfa_caller doctrine (the audit_log gate's own pattern)
+        caller = request.user
+        if not isinstance(caller, AppUser) or caller.id is None:
+            raise UnauthorizedOrgAccess("Authentication required.")
+        mfa_service.require_step_up(
+            caller.id, scope="org_deactivation", sid=mfa_service.actor_sid(request)
+        )
 
         # Deactivate
         org.is_active = False
@@ -184,11 +219,27 @@ class GSTRegistrationView(APIView):
 
     @wrap_response
     def post(self, request: Request, org_id: UUID) -> Response:
-        """Register organisation for GST."""
+        """Register organisation for GST.
+
+        P194 (audit 2's M-08): the GST registration toggle joins the
+        step-up-gated family (the tax-registration state is a
+        comparably-sensitive statutory mutation).
+        """
         org = self._get_org(org_id)
 
         serializer = GSTRegistrationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+
+        # P194/M-08: the step-up gate — AFTER the payload's own typed
+        # validation, BEFORE the mutation
+        from apps.core.services import mfa_service
+
+        caller = request.user
+        if not isinstance(caller, AppUser) or caller.id is None:
+            raise UnauthorizedOrgAccess("Authentication required.")
+        mfa_service.require_step_up(
+            caller.id, scope="gst_registration", sid=mfa_service.actor_sid(request)
+        )
 
         org = organisation_service.toggle_gst_registration(
             org,
@@ -201,8 +252,17 @@ class GSTRegistrationView(APIView):
 
     @wrap_response
     def delete(self, request: Request, org_id: UUID) -> Response:
-        """Deregister from GST."""
+        """Deregister from GST (the same step-up gate — P194/M-08)."""
         org = self._get_org(org_id)
+
+        from apps.core.services import mfa_service
+
+        caller = request.user
+        if not isinstance(caller, AppUser) or caller.id is None:
+            raise UnauthorizedOrgAccess("Authentication required.")
+        mfa_service.require_step_up(
+            caller.id, scope="gst_registration", sid=mfa_service.actor_sid(request)
+        )
 
         org = organisation_service.toggle_gst_registration(org, registered=False)
 
@@ -347,6 +407,25 @@ class OrganisationSettingsView(APIView):
         serializer = OrganisationSettingsSerializer(org, data=request.data)
         serializer.is_valid(raise_exception=True)
         validated = serializer.validated_data
+
+        # P194 (audit 2's M-08): the CONDITIONAL step-up gate — only a
+        # PATCH touching the GST-critical subset demands the fresh
+        # window (the tax-registration/filing shape is the sensitive
+        # mutation; a profile-only PATCH stays ungated — the
+        # proportionality the audit's "tax-critical settings" asks
+        # for). AFTER the payload's own typed validation, BEFORE the
+        # mutation.
+        if _GST_CRITICAL_SETTINGS.intersection(validated):
+            from apps.core.services import mfa_service
+
+            caller = request.user
+            if not isinstance(caller, AppUser) or caller.id is None:
+                raise UnauthorizedOrgAccess("Authentication required.")
+            mfa_service.require_step_up(
+                caller.id,
+                scope="gst_settings",
+                sid=mfa_service.actor_sid(request),
+            )
 
         # P10: DB-level uen UNIQUE must surface as a 400 field error here
         # too (the serializer has no instance context to exclude self).

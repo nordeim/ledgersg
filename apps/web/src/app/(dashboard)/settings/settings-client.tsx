@@ -22,6 +22,11 @@ import { MfaCard } from "./components/mfa-card"; // P136/H-02 — the opt-in TOT
 import { PasskeyCard } from "./components/passkey-card"; // P139/H-02 — the passkey console
 import { MfaPolicyCard } from "./components/mfa-policy-card"; // P157 — audit 1's M-12
 import { GstClassificationCard } from "./components/gst-classification-card"; // P157 — the reg-34 classification
+// P194 (audit 2's M-08): the GST toggle's step-up prompt + the enrolment
+// panel — the shared surfaces every gated seam renders
+import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
+import { EnrolmentRequiredPanel } from "@/app/(dashboard)/_components/enrolment-required-panel";
+import { ApiError } from "@/lib/api-client";
 import {
   useOrganisation,
   useUpdateOrganisation,
@@ -47,6 +52,12 @@ export function SettingsClient() {
   const deregisterGst = useGstDeregistration(orgId as string);
 
   const [form, setForm] = useState<OrganisationUpdate>({});
+  // P194 (audit 2's M-08): the GST toggle is step-up-gated — the typed
+  // 403 renders the shared prompt; the verified re-fire re-runs the same
+  // mutation. The enrolment flavour renders the panel instead.
+  const [gstStepUp, setGstStepUp] = useState<"register" | "deregister" | null>(null);
+  const [gstStepUpFactor, setGstStepUpFactor] = useState<"totp" | "webauthn">("totp");
+  const [gstEnrolment, setGstEnrolment] = useState(false);
   // P19/FE-L8: the org UEN edit's client-side validation error (declared
   // with the other hooks — the first cut landed below an early return and
   // tripped rules-of-hooks).
@@ -137,9 +148,45 @@ export function SettingsClient() {
     updateOrganisation.mutate(form, { onSuccess: handleSaveSuccess });
   };
 
+  // P194 (audit 2's M-08): the GST toggle's typed-403 branch — the
+  // prompt renders, the verified re-fire re-runs the pending direction
+  // (the window is open); the enrolment flavour renders the panel
+  const gstMutationErrorHandler =
+    (which: "register" | "deregister") => (error: Error) => {
+      if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+        setGstStepUp(which);
+        setGstStepUpFactor(
+          error.details?.factor === "webauthn" ? "webauthn" : "totp"
+        );
+      } else if (
+        error instanceof ApiError &&
+        error.code === "mfa_enrolment_required"
+      ) {
+        setGstEnrolment(true);
+      }
+    };
+
+  const refireGstStepUp = () => {
+    const which = gstStepUp;
+    setGstStepUp(null);
+    if (which === "register") {
+      registerGst.mutate(
+        { gst_reg_number: gstNumber, gst_reg_date: gstDate },
+        { onError: gstMutationErrorHandler("register") }
+      );
+    } else if (which === "deregister") {
+      deregisterGst.mutate(undefined, {
+        onError: gstMutationErrorHandler("deregister"),
+      });
+    }
+  };
+
   const handleRegister = () => {
     if (!gstNumber || !gstDate) return;
-    registerGst.mutate({ gst_reg_number: gstNumber, gst_reg_date: gstDate });
+    registerGst.mutate(
+      { gst_reg_number: gstNumber, gst_reg_date: gstDate },
+      { onError: gstMutationErrorHandler("register") }
+    );
   };
 
   return (
@@ -262,6 +309,21 @@ export function SettingsClient() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
+          {/* P194 (audit 2's M-08): the GST toggle's step-up prompt — the
+              typed 403 refusal's own surface (the window opens, the
+              pending direction re-fires); the enrolment flavour renders
+              the panel instead. */}
+          {gstStepUp && (
+            <StepUpPrompt
+              scope="gst_registration"
+              factor={gstStepUpFactor}
+              onVerified={refireGstStepUp}
+              onCancel={() => setGstStepUp(null)}
+            />
+          )}
+          {gstEnrolment && (
+            <EnrolmentRequiredPanel onClose={() => setGstEnrolment(false)} />
+          )}
           {org.gst_registered ? (
             <>
               <div className="grid gap-4 md:grid-cols-2">
@@ -280,7 +342,11 @@ export function SettingsClient() {
               </div>
               <Button
                 variant="outline"
-                onClick={() => deregisterGst.mutate()}
+                onClick={() =>
+                  deregisterGst.mutate(undefined, {
+                    onError: gstMutationErrorHandler("deregister"),
+                  })
+                }
                 disabled={deregisterGst.isPending}
                 className="rounded-sm border-border text-alert hover:text-alert hover:bg-alert/10"
               >

@@ -4,9 +4,19 @@ The opt-in TOTP lifecycle: the enrollment (a pending device row whose
 Fernet-sealed secret is shown ONCE with the provisioning URI), the
 activation (the confirm that marks the row confirmed + mints the 8
 single-use recovery codes — raw shown ONCE, sha256 stored), the login
-gate (the second factor AFTER the password verdict — ``mfa_required``
-never leaks the password validity), and the deactivation (the password
-re-auth — a stolen access token alone cannot strip the factor).
+gate (the second factor after the password verdict), and the
+deactivation (the password re-auth — a stolen access token alone
+cannot strip the factor).
+
+P194 (report 1's M-2 — the honest oracle posture): ``mfa_required``
+FOLLOWS a correct password — the two-request login is the universal
+UX (the login page branches on the code and resubmits) and the
+challenge-after-password shape is the NIST 800-63B-accepted industry
+behaviour; the second factor then bounds the attacker. The no-code
+probe joins the device-scoped 5-strike counter (the correct-password,
+no-code response is an oracle — the P194/M-3 ladder rate-limits it; a
+legitimate two-request login's success resets the window, zero UX
+cost).
 
 The verify path carries the P101 lockout mirror, DEVICE-scoped: five
 consecutive wrong codes lock the device for fifteen minutes (the typed
@@ -47,6 +57,18 @@ DEVICE_LOCKOUT_THRESHOLD = 5
 DEVICE_LOCKOUT_MINUTES = 15
 RECOVERY_CODE_COUNT = 8
 TOTP_STEP = 30  # the RFC-6238 timestep (seconds)
+
+# P194 (report 1's M-3, schema rung v1.2.54): the escalating lock
+# ladder — every lock increments the cumulative ``lock_count`` and the
+# window escalates: #1 the standing 15 minutes, #2 one hour, #3+ the
+# 24-hour cap. The audit's arithmetic: the self-clearing 5-attempt
+# window every 15 minutes gave an unobserved password-holder ≈ 480
+# TOTP guesses/day → ≈ 41 % success per year (NIST SP 800-63B
+# recommends a cumulative cap). At ``lock_count ≥ 10`` (≈ 50
+# cumulative wrong codes — the NIST ≤ 100 counsel at the conservative
+# end) the refusal copy names the recovery-code escape hatch.
+DEVICE_LOCK_LADDER_MINUTES = (15, 60, 24 * 60)
+DEVICE_LOCK_CAP = 10
 
 MFA_REQUIRED_MESSAGE = (
     "Multi-factor authentication is enabled on this account — a "
@@ -196,10 +218,19 @@ def _matched_counter(secret: str, code: str) -> int | None:
 
 def _gate_locked(device: TotpDevice) -> None:
     """The device-lockout gate — the typed refusal carrying the minutes
-    (the P101 account-lockout mirror, device-scoped)."""
+    (the P101 account-lockout mirror, device-scoped). At the ladder's
+    cap rung (P194/M-3) the copy names the recovery-code escape hatch
+    (the audit's "notify the user on each device lock" remedy contract)."""
     now = timezone.now()
     if device.locked_until is not None and device.locked_until > now:
         minutes = int(max(1, (device.locked_until - now).total_seconds() // 60))
+        if device.lock_count >= DEVICE_LOCK_CAP:
+            raise ValidationError(
+                "Two-factor is locked after repeated failures — use a "
+                "recovery code to sign in (the device lock no longer "
+                f"self-clears within the day; ≈ {minutes} minutes remain).",
+                code="mfa_locked",
+            )
         raise ValidationError(
             f"Two-factor is locked. Try again in {minutes} minutes.",
             code="mfa_locked",
@@ -209,7 +240,10 @@ def _gate_locked(device: TotpDevice) -> None:
 def _record_wrong_code(device: TotpDevice) -> None:
     """The failed-attempt accounting: the counter increments; at the
     threshold the device locks (the counter consumes on lock — the
-    P101 reset-on-lock shape).
+    P101 reset-on-lock shape) and the P194/M-3 ladder escalates the
+    window off the cumulative ``lock_count`` (15 min → 1 h → 24 h —
+    the audit's own backoff ladder; the self-clearing fresh-window
+    every 15 minutes is dead).
 
     P146 (audit report _3's F-01a): the increment is the F() expression
     and the lock is the conditional UPDATE — the pre-P146
@@ -219,12 +253,38 @@ def _record_wrong_code(device: TotpDevice) -> None:
     TotpDevice.objects.filter(pk=device.pk).update(
         failed_attempts=F("failed_attempts") + 1
     )
-    TotpDevice.objects.filter(
-        pk=device.pk, failed_attempts__gte=DEVICE_LOCKOUT_THRESHOLD
-    ).update(
-        locked_until=timezone.now() + timedelta(minutes=DEVICE_LOCKOUT_MINUTES),
-        failed_attempts=0,
+    # P194/M-3: the lock is the conditional UPDATE's OWN rowcount — the
+    # emission fires on the lock TRANSITION (never on the expired-lock
+    # reads of a later cycle's mid-count)
+    locked = (
+        TotpDevice.objects.filter(
+            pk=device.pk, failed_attempts__gte=DEVICE_LOCKOUT_THRESHOLD
+        ).update(
+            # the cumulative lock count increments and picks the window
+            # off the ladder (the pre-update value indexes it: #1 15 min,
+            # #2 60 min, #3+ the 24-hour cap — min() clamps)
+            lock_count=F("lock_count") + 1,
+            locked_until=timezone.now()
+            + timedelta(
+                minutes=DEVICE_LOCK_LADDER_MINUTES[
+                    min(
+                        TotpDevice.objects.filter(pk=device.pk)
+                        .values_list("lock_count", flat=True)
+                        .first()
+                        or 0,
+                        len(DEVICE_LOCK_LADDER_MINUTES) - 1,
+                    )
+                ]
+            ),
+            failed_attempts=0,
+        )
     )
+    # P194/M-3: every lock lands the notify-the-user evidence row (the
+    # e-mail dispatch stays the standing forward row it already is)
+    if locked:
+        row = TotpDevice.objects.filter(pk=device.pk).first()
+        if row is not None:
+            _emit_mfa_audit(row.user, "MFA_DEVICE_LOCKED")
 
 
 def _record_success(device: TotpDevice, matched: int) -> bool:
@@ -242,6 +302,11 @@ def _record_success(device: TotpDevice, matched: int) -> bool:
     ).update(
         failed_attempts=0,
         locked_until=None,
+        # P194 (report 1's M-3): a successful code resets the WHOLE
+        # ladder — the cumulative lock_count included (the legitimate
+        # holder is back; the NIST cumulative cap counts consecutive
+        # failures, and a success ends the run)
+        lock_count=0,
         last_used_counter=matched,
         last_used_at=timezone.now(),
     )
@@ -286,6 +351,16 @@ def _consume_recovery_code(user: AppUser, code: str) -> bool:
     consumed = TotpRecoveryCode.objects.filter(pk=row.pk, used_at=None).update(
         used_at=timezone.now(), updated_at=timezone.now()
     )
+    if consumed == 1:
+        # P194 (report 1's M-3): the recovery-code escape resets the
+        # WHOLE ladder — the 128-bit single-use credential is the
+        # legitimate holder's unguessable proof; the cumulative
+        # ``lock_count`` (the cap rung's key) clears with it (the
+        # audit's "requires recovery-code or email reset after N
+        # failures" — the recovery use IS the reset moment).
+        TotpDevice.objects.filter(user=user, revoked_at=None).update(
+            failed_attempts=0, locked_until=None, lock_count=0
+        )
     return consumed == 1
 
 
@@ -752,6 +827,33 @@ def _gate_privileged_enrolment(user_id: uuid.UUID, scope: str) -> None:
     raise MfaEnrolmentRequired(details=details)
 
 
+# P194 (audit 2's M-08): the ONE central sensitivity policy — every
+# gated seam's scope must live HERE; ``require_step_up`` validates
+# membership (an unregistered scope is a LOUD fail-closed programming
+# error — drift can never silently ungat a seam). The census: the P137
+# statutory family (filing / gst_amend / gst_payment / payments) + the
+# exports seam + role_grants + the P190 mfa_deactivate disarm + the
+# P194 five (passkey_removal — the TOTP disarm's parity; org
+# deactivation; the GST registration toggle; the GST-critical settings
+# subset; bank-detail changes).
+STEP_UP_SCOPES: frozenset[str] = frozenset(
+    {
+        "filing",
+        "gst_amend",
+        "gst_payment",
+        "payments",
+        "exports",
+        "role_grants",
+        "mfa_deactivate",
+        "passkey_removal",
+        "org_deactivation",
+        "gst_registration",
+        "gst_settings",
+        "bank_details",
+    }
+)
+
+
 def require_step_up(user_id: uuid.UUID, scope: str, sid: str | None = None) -> None:
     """The seam gate: an actor holding ANY confirmed second factor (a
     confirmed TOTP device or a live passkey — the P139 extension) needs
@@ -781,6 +883,13 @@ def require_step_up(user_id: uuid.UUID, scope: str, sid: str | None = None) -> N
     from datetime import timedelta
 
     from common.exceptions import MfaStepUpRequired
+
+    # P194 (audit 2's M-08): the central registry's own membership
+    # check — fail-closed on drift (a seam calling with an
+    # unregistered scope is a programming error, surfaced loudly;
+    # it may NEVER read as a silent pass).
+    if scope not in STEP_UP_SCOPES:
+        raise ValueError(f"unregistered step-up scope: {scope!r}")
 
     device = TotpDevice.objects.filter(
         user_id=user_id, revoked_at=None, confirmed_at__isnull=False

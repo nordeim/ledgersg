@@ -211,9 +211,15 @@ const exitCode = playwright.status ?? 1;
 // ── 4. teardown — the credential expiry ───────────────────────────
 async function teardown() {
   try {
+    // P194 (audit 2's H-05): the teardown IS an API client — the
+    // explicit header keeps the body pair (the browser envelope drops
+    // the refresh secret), and the body-refresh logout channel needs it.
     const login = await fetch(`${API_URL}/api/v1/auth/login/`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-LedgerSG-API-Client": "v1",
+      },
       body: JSON.stringify({ email: runEmailAddr, password: runPassword }),
     });
     if (!login.ok) {
@@ -231,6 +237,7 @@ async function teardown() {
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${body.tokens.access}`,
+        "X-LedgerSG-API-Client": "v1",
       },
       body: JSON.stringify({ refresh }),
     });

@@ -198,7 +198,7 @@ export default function LoginPage() {
           is_active: boolean;
           last_login_at?: string;
         };
-        tokens: { access: string; refresh: string; access_expires: string };
+        tokens: { access: string; access_expires: string };
       }>(endpoints.auth.webauthnAssertionFinish, assertion);
       await completeLogin(response);
       const params = new URLSearchParams(window.location.search);
@@ -264,7 +264,7 @@ export default function LoginPage() {
           is_active: boolean;
           last_login_at?: string;
         };
-        tokens: { access: string; refresh: string; access_expires: string };
+        tokens: { access: string; access_expires: string };
       }>(endpoints.auth.webauthnAssertionFinish, assertion);
       await completeLogin(response);
       const params = new URLSearchParams(window.location.search);

@@ -20,7 +20,11 @@ import { runEmail, runPassword } from "./creds";
 const apiUrl = process.env.E2E_API_URL;
 
 interface LoginResponse {
-  tokens: { access: string; refresh: string };
+  /** P194 (audit 2's H-05): the browser-shaped envelope — the refresh
+   * secret never renders in a body without the X-LedgerSG-API-Client
+   * header (this helper reads only the access token; the cookie is the
+   * browser's refresh channel). */
+  tokens: { access: string };
 }
 
 async function apiLoginToken(page: import("@playwright/test").Page): Promise<string> {

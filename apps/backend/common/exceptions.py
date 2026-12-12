@@ -191,10 +191,15 @@ class MfaEnrolmentRequired(LedgerSGException):
 
 class MfaStepUpRequired(LedgerSGException):
     """P137/P138 (audit 2's H-02, the second leg): an AUTHENTICATED,
-    MFA-enabled actor attempted one of the five sensitive operations
-    (filing / payments / gst_payment / exports / role grants) without
-    a fresh step-up window — the per-operation re-verification the
-    GitHub-sudo pattern names.
+    MFA-enabled actor attempted one of the registered sensitive
+    operations without a fresh step-up window — the per-operation
+    re-verification the GitHub-sudo pattern names. P194 (audit 2's
+    M-08): the census moved to the ONE central sensitivity registry
+    (``mfa_service.STEP_UP_SCOPES`` — the statutory family [filing /
+    gst_amend / gst_payment / payments], exports, role grants, the MFA
+    disarm + its passkey-removal parity, org deactivation, the GST
+    registration toggle, the GST-critical settings subset, bank-detail
+    changes).
 
     Deliberately **403, never 401** (the P134 doctrine): the caller is
     authenticated — a 401 would be swallowed by the web api-client's

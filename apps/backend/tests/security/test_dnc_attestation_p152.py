@@ -208,7 +208,8 @@ class TestTheRungSourceGatesP152:
         assert "dnc_attestation" in sql, "the v1.2.41 column"
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
-        assert "Version:    1.2.53" in sql, "the header bump"
+        # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
+        assert "Version:    1.2.54" in sql, "the header bump"
 
     def test_the_model_carries_the_field(self):
         model = Path("apps/core/models/contact.py").read_text(encoding="utf-8")

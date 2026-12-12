@@ -120,6 +120,16 @@ test.describe("The passkey journey (P139/H-02, the third leg)", () => {
     await page.getByTestId("passkey-row").getByRole("button", { name: /remove/i }).click();
     await page.locator("#passkey-password").fill(runPassword());
     await page.getByTestId("passkey-remove-confirm").click();
+    // P194 (audit 2's M-08): the removal is step-up-gated — the typed
+    // 403 renders the shared prompt (the passkey is this run user's
+    // only factor, so the ceremony is the passkey's own assertion);
+    // the SAME CDP virtual authenticator answers it, the window stamps,
+    // and the verified re-fire completes the removal (the TOTP disarm's
+    // parity — a stolen token strips nothing).
+    await expect(page.getByTestId("step-up-prompt")).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.getByTestId("step-up-passkey-verify").click();
     await expect(page.getByTestId("passkey-empty")).toBeVisible({
       timeout: 30_000,
     });

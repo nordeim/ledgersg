@@ -16,6 +16,9 @@ import { useCreateBankAccount, useUpdateBankAccount } from "@/hooks/use-banking"
 import { useAccounts } from "@/hooks/use-accounts";
 import { bankAccountInputSchema, type BankAccount } from "@/shared/schemas/bank-account";
 import { uenRegex } from "@/shared/schemas/uen";
+import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
+import { EnrolmentRequiredPanel } from "@/app/(dashboard)/_components/enrolment-required-panel";
+import { ApiError } from "@/lib/api-client";
 
 /**
  * P9/B-4: the bank-account creation dialog — the "Add Bank Account"/"Add
@@ -85,6 +88,13 @@ export function BankAccountDialog({ open, onOpenChange, orgId, account }: Props)
       : { ...EMPTY_FORM }
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // P194 (audit 2's M-08): the update is step-up-gated — the typed 403
+  // renders the shared prompt; the verified re-fire re-runs the same
+  // payload (the window is open); the enrolment flavour renders the
+  // panel instead.
+  const [updateStepUp, setUpdateStepUp] = useState(false);
+  const [updateStepUpFactor, setUpdateStepUpFactor] = useState<"totp" | "webauthn">("totp");
+  const [updateEnrolment, setUpdateEnrolment] = useState(false);
 
   const set = (key: keyof typeof form, value: string | boolean) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -94,6 +104,43 @@ export function BankAccountDialog({ open, onOpenChange, orgId, account }: Props)
       delete next[key];
       return next;
     });
+  };
+
+  // P194 (audit 2's M-08): the update mutation's typed-403 branch — the
+  // prompt renders, the verified re-fire re-runs the same payload
+  const updateMutationErrorHandler = (error: Error) => {
+    if (error instanceof ApiError && error.code === "mfa_step_up_required") {
+      setUpdateStepUp(true);
+      setUpdateStepUpFactor(
+        error.details?.factor === "webauthn" ? "webauthn" : "totp"
+      );
+    } else if (
+      error instanceof ApiError &&
+      error.code === "mfa_enrolment_required"
+    ) {
+      setUpdateEnrolment(true);
+    }
+  };
+
+  const refireUpdateStepUp = () => {
+    setUpdateStepUp(false);
+    updateAccount.mutate(
+      {
+        account_name: form.account_name,
+        bank_name: form.bank_name,
+        paynow_type: form.paynow_type
+          ? (form.paynow_type as "UEN" | "MOBILE" | "NRIC")
+          : null,
+        paynow_id: form.paynow_type ? form.paynow_id : null,
+        is_default: form.is_default,
+      },
+      {
+        onSuccess: () => {
+          onOpenChange(false);
+        },
+        onError: updateMutationErrorHandler,
+      }
+    );
   };
 
   // The create schema's PayNow refines (pair + per-type format), mirrored
@@ -153,6 +200,10 @@ export function BankAccountDialog({ open, onOpenChange, orgId, account }: Props)
           onSuccess: () => {
             onOpenChange(false);
           },
+          // P194 (audit 2's M-08): the step-up refusal renders the prompt
+          // (the verified re-fire runs this same payload); the enrolment
+          // flavour renders the panel
+          onError: updateMutationErrorHandler,
         }
       );
       return;
@@ -202,6 +253,20 @@ export function BankAccountDialog({ open, onOpenChange, orgId, account }: Props)
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          {/* P194 (audit 2's M-08): the edit path's step-up prompt — the
+              typed 403 refusal's own surface (the window opens, the same
+              payload re-fires); the enrolment flavour renders the panel. */}
+          {isEdit && updateStepUp && (
+            <StepUpPrompt
+              scope="bank_details"
+              factor={updateStepUpFactor}
+              onVerified={refireUpdateStepUp}
+              onCancel={() => setUpdateStepUp(false)}
+            />
+          )}
+          {isEdit && updateEnrolment && (
+            <EnrolmentRequiredPanel onClose={() => setUpdateEnrolment(false)} />
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <label htmlFor="ba-name" className="text-sm text-text-secondary">

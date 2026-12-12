@@ -94,9 +94,11 @@ def _open_window(user: AppUser, secret: str, sid: str = "sid-p184") -> None:
     mfa_service.step_up(user, _totp_for(secret).at(next_step), sid=sid)
 
 
-def _passkey_payload(user: AppUser) -> dict:
+def _passkey_payload(user: AppUser) -> tuple[dict, object]:
     """Build the registration payload through the service's own
-    begin (the P146 API helper's shape, service-level)."""
+    begin (the P146 API helper's shape, service-level); the bound
+    software authenticator rides along (the P194 removal rows re-prove
+    the factor through it for the step-up window)."""
     from tests.security.software_authenticator import (
         SoftwareAuthenticator,
         b64url_decode,
@@ -107,7 +109,20 @@ def _passkey_payload(user: AppUser) -> dict:
     authenticator = SoftwareAuthenticator(
         rp_id="localhost", origin="http://localhost:3000", user_id=user.id.bytes
     )
-    return authenticator.registration_response(challenge)
+    return authenticator.registration_response(challenge), authenticator
+
+
+def _open_passkey_window(user: AppUser, authenticator, sid: str = "sid-p184") -> None:
+    """P194 in-step (audit 2's M-08): the passkey removal is
+    step-up-gated — the factor holder re-proves the live passkey
+    (the webauthn step-up ceremony, the disarm's own parity) before
+    the strip; the window binds to the sid the removal will present."""
+    from tests.security.software_authenticator import b64url_decode
+
+    begin = webauthn_service.begin_step_up(user)
+    challenge = b64url_decode(begin["public_key"]["challenge"])
+    assertion = authenticator.assertion_response(challenge, sign_count=1)
+    webauthn_service.finish_assertion(assertion, sid=sid)
 
 
 @pytest.mark.django_db
@@ -140,7 +155,7 @@ class TestTheClassificationRowsP184:
 
     def test_passkey_registration_emits_critical(self):
         user = _user("p184-class-add@t.sg")
-        payload = _passkey_payload(user)
+        payload, _authenticator = _passkey_payload(user)
         with mock.patch.object(AuditEventLog, "emit") as emit_mock:
             webauthn_service.finish_registration(user, payload, PW)
         calls = {c.kwargs.get("action"): c for c in emit_mock.call_args_list}
@@ -151,10 +166,14 @@ class TestTheClassificationRowsP184:
 
     def test_passkey_removal_emits_critical(self):
         user = _user("p184-class-remove@t.sg")
-        webauthn_service.finish_registration(user, _passkey_payload(user), PW)
+        payload, authenticator = _passkey_payload(user)
+        webauthn_service.finish_registration(user, payload, PW)
+        _open_passkey_window(user, authenticator)
         credential = WebauthnCredential.objects.filter(user=user).first()
         with mock.patch.object(AuditEventLog, "emit") as emit_mock:
-            webauthn_service.remove_credential(user, str(credential.credential_id), PW)
+            webauthn_service.remove_credential(
+                user, str(credential.credential_id), PW, sid="sid-p184"
+            )
         calls = {c.kwargs.get("action"): c for c in emit_mock.call_args_list}
         assert calls["MFA_PASSKEY_REMOVED"].kwargs.get("critical") is True, (
             "MFA_PASSKEY_REMOVED (stripping a factor) must ride the "
@@ -203,7 +222,7 @@ class TestTheRollbackRowsP184:
 
     def test_passkey_registration_rolls_back_when_the_audit_row_cannot_land(self):
         user = _user("p184-rb-add@t.sg")
-        payload = _passkey_payload(user)
+        payload, _authenticator = _passkey_payload(user)
         with mock.patch.object(
             AuditEventLog, "emit", side_effect=_fault_for("MFA_PASSKEY_ADDED")
         ), pytest.raises(RuntimeError, match="append_event down"):
@@ -215,12 +234,16 @@ class TestTheRollbackRowsP184:
 
     def test_passkey_removal_rolls_back_when_the_audit_row_cannot_land(self):
         user = _user("p184-rb-remove@t.sg")
-        webauthn_service.finish_registration(user, _passkey_payload(user), PW)
+        payload, authenticator = _passkey_payload(user)
+        webauthn_service.finish_registration(user, payload, PW)
+        _open_passkey_window(user, authenticator)
         credential = WebauthnCredential.objects.filter(user=user).first()
         with mock.patch.object(
             AuditEventLog, "emit", side_effect=_fault_for("MFA_PASSKEY_REMOVED")
         ), pytest.raises(RuntimeError, match="append_event down"):
-            webauthn_service.remove_credential(user, str(credential.credential_id), PW)
+            webauthn_service.remove_credential(
+                user, str(credential.credential_id), PW, sid="sid-p184"
+            )
         credential.refresh_from_db()
         assert credential.revoked_at is None, (
             "the passkey strip rolls back with its audit row — the factor "
@@ -268,9 +291,13 @@ class TestTheHappyPathRowsP184:
 
     def test_passkey_removal_lands_the_removed_row_with_the_revoke(self):
         user = _user("p184-happy-remove@t.sg")
-        webauthn_service.finish_registration(user, _passkey_payload(user), PW)
+        payload, authenticator = _passkey_payload(user)
+        webauthn_service.finish_registration(user, payload, PW)
+        _open_passkey_window(user, authenticator)
         credential = WebauthnCredential.objects.filter(user=user).first()
-        webauthn_service.remove_credential(user, str(credential.credential_id), PW)
+        webauthn_service.remove_credential(
+            user, str(credential.credential_id), PW, sid="sid-p184"
+        )
         credential.refresh_from_db()
         assert credential.revoked_at is not None
         assert AuditEventLog.objects.filter(

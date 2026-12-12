@@ -82,9 +82,10 @@ def _blacklisted_count(token) -> int:
     return BlacklistedToken.objects.filter(token__jti=token["jti"]).count()
 
 
-def _register_passkey(user: AppUser, authed_client: APIClient) -> None:
+def _register_passkey(user: AppUser, authed_client: APIClient):
     """The p142 registration helper's shape (the real ceremony through
-    the API seam)."""
+    the API seam); the bound software authenticator returns for the
+    P194 removal rows' step-up ceremony."""
     from tests.security.software_authenticator import SoftwareAuthenticator, b64url_decode
 
     begin = authed_client.post(
@@ -102,6 +103,21 @@ def _register_passkey(user: AppUser, authed_client: APIClient) -> None:
         format="json",
     )
     assert finish.status_code == status.HTTP_200_OK, finish.data
+    return authenticator
+
+
+def _open_passkey_window(user: AppUser, authenticator, sid: str = "sid-p146") -> None:
+    """P194 in-step (audit 2's M-08): the passkey removal is
+    step-up-gated — the factor holder re-proves the live passkey
+    (the webauthn step-up ceremony, the disarm's own parity) before
+    the strip."""
+    from apps.core.services import webauthn_service
+    from tests.security.software_authenticator import b64url_decode
+
+    begin = webauthn_service.begin_step_up(user)
+    challenge = b64url_decode(begin["public_key"]["challenge"])
+    assertion = authenticator.assertion_response(challenge, sign_count=1)
+    webauthn_service.finish_assertion(assertion, sid=sid)
 
 
 @pytest.mark.django_db
@@ -161,17 +177,22 @@ class TestWebauthnLifecycleRevokeP146:
         )
 
     def test_passkey_removal_blacklists_the_sessions(self, api_client):
-        """Removing a passkey revokes (the disarm symmetry)."""
+        """Removing a passkey revokes (the disarm symmetry) — the
+        P194 step-up ceremony opens the window first (audit 2's
+        M-08: the removal is gated like the disarm)."""
         from apps.core.models import WebauthnCredential
         from apps.core.services import webauthn_service
 
         user = _user("p146-passkey-remove-revoke@t.sg")
         api_client.force_authenticate(user=user)
-        _register_passkey(user, api_client)
+        authenticator = _register_passkey(user, api_client)
         refresh = _minted_refresh(user)
         assert _blacklisted_count(refresh) == 0
+        _open_passkey_window(user, authenticator)
         credential = WebauthnCredential.objects.filter(user=user).first()
-        webauthn_service.remove_credential(user, str(credential.credential_id), PW)
+        webauthn_service.remove_credential(
+            user, str(credential.credential_id), PW, sid="sid-p146"
+        )
         assert _blacklisted_count(refresh) == 1, (
             "remove_credential must blacklist the outstanding refresh tokens"
         )

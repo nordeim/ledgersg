@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.53                                                      ║
+-- ║   Version:    1.2.54                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1762,8 +1762,13 @@ CREATE TABLE audit.event_log (
             'MFA_STEP_UP', 'BREACH_ALERT',
             -- P139/H-02 (v1.2.33): the passkey lifecycle words — the
             -- registration + removal rows on the auth shape (the P101
-            -- precedent, additive).
+            -- precedent, additive). P142: the device-ceremony twins of
+            -- the TOTP pair.
             'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
+            -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
+            -- — every escalating-ladder lock emits it (the notify-the-user
+            -- evidence surface; additive).
+            'MFA_DEVICE_LOCKED',
         'DNC_CHECK_RECORDED',
         'REMINDER_SENT'
         )),
@@ -5499,8 +5504,8 @@ BEGIN
             RAISE EXCEPTION 'audit append: the auth shape requires the acting user'
                 USING ERRCODE = '42501';
         END IF;
-        IF p_action NOT IN ('LOGIN', 'LOGOUT', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED', 'MFA_ENABLED', 'MFA_DISABLED', 'MFA_STEP_UP', 'BREACH_ALERT', 'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED') THEN
-            RAISE EXCEPTION 'audit append: the core.app_user shape is the auth-shape vocabulary only (LOGIN/LOGOUT/PASSWORD_RESET/EMAIL_VERIFIED/ACCOUNT_LOCKED/ACCOUNT_UNLOCKED/MFA_ENABLED/MFA_DISABLED/MFA_STEP_UP/BREACH_ALERT/MFA_PASSKEY_ADDED/MFA_PASSKEY_REMOVED)'
+        IF p_action NOT IN ('LOGIN', 'LOGOUT', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED', 'MFA_ENABLED', 'MFA_DISABLED', 'MFA_STEP_UP', 'BREACH_ALERT', 'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED', 'MFA_DEVICE_LOCKED') THEN
+            RAISE EXCEPTION 'audit append: the core.app_user shape is the auth-shape vocabulary only (LOGIN/LOGOUT/PASSWORD_RESET/EMAIL_VERIFIED/ACCOUNT_LOCKED/ACCOUNT_UNLOCKED/MFA_ENABLED/MFA_DISABLED/MFA_STEP_UP/BREACH_ALERT/MFA_PASSKEY_ADDED/MFA_PASSKEY_REMOVED/MFA_DEVICE_LOCKED)'
                 USING ERRCODE = '42501';
         END IF;
         IF p_entity_id IS DISTINCT FROM p_user_id THEN
@@ -6181,7 +6186,9 @@ ALTER TABLE audit.event_log
         'MFA_STEP_UP', 'BREACH_ALERT',
         'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
         'DNC_CHECK_RECORDED',
-        'REMINDER_SENT'
+        'REMINDER_SENT',
+        -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
+        'MFA_DEVICE_LOCKED'
     ));
 
 -- ============================================================================
@@ -6575,7 +6582,8 @@ CREATE TABLE IF NOT EXISTS core.totp_device (
     last_used_at       TIMESTAMPTZ,                    -- the last successful verify
     last_used_counter  BIGINT,                         -- the anti-replay timestep pin (RFC-6238 counter)
     failed_attempts    INTEGER NOT NULL DEFAULT 0,     -- consecutive wrong codes
-    locked_until       TIMESTAMPTZ,                    -- the device lockout (5 wrong codes / 15 min)
+    locked_until       TIMESTAMPTZ,                    -- the device lockout (5 wrong codes / the escalating ladder)
+    lock_count         INTEGER NOT NULL DEFAULT 0,     -- P194 (report 1's M-3): the cumulative lock count — the ladder's key (15 min → 1 h → 24 h; the recovery-code reset clears it)
     created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -6767,7 +6775,9 @@ ALTER TABLE audit.event_log
         'MFA_STEP_UP', 'BREACH_ALERT',
         'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
         'DNC_CHECK_RECORDED',
-        'REMINDER_SENT'
+        'REMINDER_SENT',
+        -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
+        'MFA_DEVICE_LOCKED'
     ));
 -- ============================================================================
 -- §P139  THE WEBAUTHN/PASSKEY SURFACE (v1.2.33 — audit 2's H-02's third
@@ -7036,7 +7046,9 @@ ALTER TABLE audit.event_log
         'MFA_STEP_UP', 'BREACH_ALERT',
         'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
         'DNC_CHECK_RECORDED',
-        'REMINDER_SENT'
+        'REMINDER_SENT',
+        -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
+        'MFA_DEVICE_LOCKED'
     ));
 -- ============================================================================
 -- §P141  THE BREACH-ALERT FORCED-RESET ESCALATION (v1.2.34 — the P140
@@ -7280,7 +7292,34 @@ ALTER TABLE audit.event_log
         'MFA_STEP_UP', 'BREACH_ALERT',
         'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
         'DNC_CHECK_RECORDED',
-        'REMINDER_SENT'
+        'REMINDER_SENT',
+        -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
+        'MFA_DEVICE_LOCKED'
+    ));
+
+-- CONSTRAINT rider (the census UNCHANGED — the same 137 policies): the
+-- P194 v1.2.54 word — the audit vocabulary gains MFA_DEVICE_LOCKED (the
+-- P131 PERIOD_LOCK_OVERRIDE precedent — the drop+re-add form; the inline
+-- CREATE TABLE CHECK above carries the same word for fresh installs).
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS chk_event_log_action;
+ALTER TABLE audit.event_log
+    ADD CONSTRAINT chk_event_log_action CHECK (action IN (
+        'CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'VOID',
+        'REVERSE', 'FILE', 'SEND', 'RECONCILE', 'LOGIN',
+        'LOGOUT', 'EXPORT', 'IMPORT', 'SETTINGS_CHANGE',
+        'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED',
+        'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE',
+        'PEPPOL_ACK',
+        'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED',
+        'PERIOD_LOCK_OVERRIDE',
+        'MFA_ENABLED', 'MFA_DISABLED',
+        'MFA_STEP_UP', 'BREACH_ALERT',
+        'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
+        'DNC_CHECK_RECORDED',
+        'REMINDER_SENT',
+        -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
+        -- (the escalating ladder's every-lock emission)
+        'MFA_DEVICE_LOCKED'
     ));
 
 -- v1.2.43 — the P158 attributable-RC catalogue rung (DATA-ONLY:
@@ -7850,9 +7889,39 @@ CREATE TRIGGER trg_gst_return_period_overlap
 
 
 
+-- P194. The TOTP device-lock ladder rung (v1.2.54, ADD-COLUMN-ONLY —
+-- report 1's M-3: "TOTP brute-force: the lockout self-clears and there
+-- is no cumulative cap"). The standing 5-strike lock reset its own
+-- window every 15 minutes — the audit's arithmetic: 3 accepted codes
+-- (±1 step) → 480 guesses/day → ≈ 41 % success per year for an
+-- unobserved attacker holding the password. NIST SP 800-63B
+-- recommends a cumulative cap on consecutive authenticator failures.
+-- The service-level ladder keys on this column: each lock increments
+-- ``lock_count`` and escalates the window (lock #1 15 min, #2 60 min,
+-- #3+ 24 h — the cap rung); a successful code (or the recovery-code
+-- escape) resets the whole ladder. The column is the ONLY change —
+-- the census HOLDS at 41 tables / 137 policies / 35 triggers.
+-- Idempotence: ADD COLUMN IF NOT EXISTS — safe to re-run on any
+-- post-§13 host (never a full-file reload on a live DB).
+-- ─────────────────────────────────────────────────────────────────────────────
+
+ALTER TABLE core.totp_device
+    ADD COLUMN IF NOT EXISTS lock_count INTEGER NOT NULL DEFAULT 0;
+
+COMMENT ON COLUMN core.totp_device.lock_count
+    IS 'P194 (report 1''s M-3): the cumulative lock count — the escalating ladder''s key (15 min → 1 h → 24 h cap; the successful-code/recovery reset clears it).';
+
+
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.54 (2026-12-12) — the P194 TOTP device-lock ladder rung
+-- (ADD-COLUMN-ONLY, report 1's M-3): ``core.totp_device.lock_count`` —
+-- the cumulative lock count the service-level escalation keys on
+-- (15 min → 1 h → 24 h; the recovery-code reset clears it). The census
+-- holds at 41/137/35.
 
 -- v1.2.53 (2026-12-12) — the P193 F5 period-overlap rung (TRIGGER-ONLY,
 -- the census UNCHANGED at 41/137/35 — one function + one trigger, no

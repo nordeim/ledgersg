@@ -108,7 +108,8 @@ class TestTheRung:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
-        assert "Version:    1.2.53" in text, (
+        # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
+        assert "Version:    1.2.54" in text, (
             "the header must carry the latest rung (v1.2.36 — the P147 rung)"
         )
         assert "ADD COLUMN IF NOT EXISTS password_reset_required_at TIMESTAMPTZ" in text, (

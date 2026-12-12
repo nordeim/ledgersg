@@ -221,7 +221,8 @@ class TestTheRungSourceGatesP151:
         assert "filing_declaration" in sql, "the v1.2.40 column"
         # P158/P189 in-step: v1.2.51 -> v1.2.52 (the retained-asset schedule rung, M-08).
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
-        assert "Version:    1.2.53" in sql, "the header bump"
+        # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
+        assert "Version:    1.2.54" in sql, "the header bump"
         assert "-- Version:    1.2.40" not in sql.split("VERSION CHANGELOG")[0]
 
     def test_the_model_carries_the_field(self):

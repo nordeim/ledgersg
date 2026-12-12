@@ -197,11 +197,14 @@ def login_user(
         )
 
     # P136/H-02: the second-factor gate — AFTER the password verdict
-    # (the mfa_required refusal never leaks the password validity — no
-    # oracle) and BEFORE the tokens are minted. A user with a
-    # confirmed device: no code → the typed mfa_required; a wrong code
-    # → invalid_totp (the device-scoped counter increments); a locked
-    # device → mfa_locked; a recovery code → consumed + pass.
+    # (P194, report 1's M-2 — the honest posture: ``mfa_required``
+    # FOLLOWS a correct password; the challenge-after-password shape is
+    # the intended two-request UX and the second factor bounds the
+    # attacker) and BEFORE the tokens are minted. A user with a
+    # confirmed device: no code → the typed mfa_required (the probe
+    # CHARGES the device-scoped counter — the oracle's rate budget); a
+    # wrong code → invalid_totp (the device-scoped counter increments);
+    # a locked device → mfa_locked; a recovery code → consumed + pass.
     from apps.core.models import TotpDevice
     from apps.core.services import mfa_service
 
@@ -214,6 +217,16 @@ def login_user(
     device = TotpDevice.objects.filter(user=user, revoked_at=None).first()
     if device is not None and device.confirmed_at is not None:
         if not totp_code:
+            # a LOCKED device answers mfa_locked first (the standing UX
+            # the with-code path rides — the no-code branch joins it)
+            mfa_service._gate_locked(device)
+            # P194 (report 1's M-2): the no-code probe joins the
+            # device-scoped 5-strike accounting — the audit's own
+            # throttle suggestion for the correct-password, no-code
+            # oracle. A legitimate two-request login's SUCCESS resets
+            # the window (zero UX cost); a prober accumulates to the
+            # same P194/M-3 ladder as wrong codes.
+            mfa_service._record_wrong_code(device)
             raise ValidationError(
                 mfa_service.MFA_REQUIRED_MESSAGE,
                 code="mfa_required",
@@ -384,6 +397,44 @@ def refresh_access_token(refresh_token: str) -> dict[str, Any]:
     user_row = AppUser.objects.filter(pk=refresh["user_id"]).first()
     if user_row is not None:
         org_policy_service.gate_login_enrolment(user_row)
+
+        # P194 (audit 2's M-05): the forced-reset re-check at refresh.
+        # Login refuses a flagged user; the pre-flag session used to
+        # keep rotating anyway. The audit's remedy is "revoke rather
+        # than rotate": the presented token is BLACKLISTED and the typed
+        # password_reset_required answers — the session lineage dies at
+        # the next refresh (the already-minted short access token lives
+        # out its life; the retire-password flow is the only way back).
+        if user_row.password_reset_required_at is not None:
+            # the revocation is best-effort; the typed refusal is the
+            # fail-closed guarantee (the narrow catch mirrors the
+            # rotation's own AttributeError guard + the logout seam's
+            # TokenError domain — the rotation is refused either way)
+            try:
+                refresh.blacklist()
+            except AttributeError:
+                # the P134 precedent (the rotation's own guard below):
+                # a structurally missing blacklist app still answers
+                # the typed refusal — fail-closed either way
+                logger.warning(
+                    "forced-reset refresh refusal could not blacklist "
+                    "(revocation store unavailable) — rotation refused"
+                )
+            except TokenError:
+                # an already-blacklisted token re-presented — the
+                # idempotent refusal shape (the logout seam's own domain)
+                logger.warning(
+                    "forced-reset refresh refusal: token already "
+                    "blacklisted — rotation refused"
+                )
+            logger.warning(
+                "refresh refused (forced-reset flagged user=%s) — "
+                "token revoked",
+                user_row.pk,
+            )
+            raise ValidationError(
+                PASSWORD_RESET_REQUIRED_MESSAGE, code="password_reset_required"
+            ) from None
 
     try:
         # Preserve the org context claims across rotation

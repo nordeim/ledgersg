@@ -43,12 +43,21 @@ def _make_limited_member(org, **role_flags):
     role = Role.objects.create(org=org, name="Limited P8", description="P8 test role", **defaults)
 
     import uuid
+    from datetime import timedelta
+
+    from django.utils import timezone as dj_tz
 
     user = AppUser.objects.create(
         id=uuid.uuid4(),
         email=f"limited_p8_{uuid.uuid4().hex[:8]}@example.com",
         full_name="Limited Member",
         is_active=True,
+        # P194 in-step (audit 2's M-08): the GST-registration seam is
+        # step-up-gated now; this actor is factor-less and (in the
+        # manage_org rows) PRIVILEGED — the conftest Owner's own P150
+        # grandfather stamp (the 14-day bootstrap window) keeps the
+        # permission rows on their own doctrine.
+        mfa_enrolment_deadline=dj_tz.now() + timedelta(days=14),
     )
     UserOrganisation.objects.create(
         user=user,

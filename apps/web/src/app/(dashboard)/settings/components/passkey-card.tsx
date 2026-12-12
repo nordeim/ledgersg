@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, ApiError, endpoints } from "@/lib/api-client";
+import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
 import {
   createPasskey,
   parseRegistrationOptions,
@@ -53,6 +54,11 @@ export function PasskeyCard() {
   // the remove half (the password re-auth)
   const [removing, setRemoving] = useState<PasskeyRow | null>(null);
   const [password, setPassword] = useState("");
+  // P194 (audit 2's M-08): the removal is step-up-gated — the 403
+  // refusal renders the shared prompt; the verified re-fire runs the
+  // same {password} mutation (the TOTP disarm's own parity)
+  const [removeStepUp, setRemoveStepUp] = useState(false);
+  const [removeStepUpFactor, setRemoveStepUpFactor] = useState<"totp" | "webauthn">("totp");
   // P147 (F-02): the add half's own re-auth (a separate field — the two
   // dialogs never share a half-typed secret)
   const [addPassword, setAddPassword] = useState("");
@@ -123,10 +129,22 @@ export function PasskeyCard() {
       setMessage("Passkey removed.");
       setRemoving(null);
       setPassword("");
+      setRemoveStepUp(false);
       reload();
     } catch (err) {
-      // the typed invalid_credentials refusal — the password re-auth
-      setError(refusalMessage(err, "The removal request failed."));
+      // P194 (audit 2's M-08): the step-up refusal — the removal joins
+      // the gated family; the ceremony opens the window and the
+      // verified re-fire runs this same mutation unchanged (the TOTP
+      // disarm's own parity — a stolen token strips nothing)
+      if (err instanceof ApiError && err.code === "mfa_step_up_required") {
+        setRemoveStepUp(true);
+        setRemoveStepUpFactor(
+          err.details?.factor === "webauthn" ? "webauthn" : "totp"
+        );
+      } else {
+        // the typed invalid_credentials refusal — the password re-auth
+        setError(refusalMessage(err, "The removal request failed."));
+      }
     } finally {
       setBusy(false);
     }
@@ -215,6 +233,18 @@ export function PasskeyCard() {
             )}
             {removing ? (
               <div className="space-y-2" aria-label="the removal re-auth">
+                {removeStepUp && (
+                  // P194 (audit 2's M-08): the removal's own ceremony —
+                  // the 403 refusal rendered as the shared prompt; the
+                  // verified re-fire re-sends the same {password}
+                  // mutation (the window is open)
+                  <StepUpPrompt
+                    scope="passkey_removal"
+                    factor={removeStepUpFactor}
+                    onVerified={() => void handleRemove()}
+                    onCancel={() => setRemoveStepUp(false)}
+                  />
+                )}
                 <label
                   className="text-sm font-medium text-text-secondary"
                   htmlFor="passkey-password"
@@ -253,6 +283,7 @@ export function PasskeyCard() {
                       setRemoving(null);
                       setPassword("");
                       setError(null);
+                      setRemoveStepUp(false);
                     }}
                     disabled={busy}
                   >

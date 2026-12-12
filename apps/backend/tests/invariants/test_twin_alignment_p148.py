@@ -389,5 +389,6 @@ class TestTwinSourceGatesP148:
         # the live changelog row (this suite's locator rides in-step —
         # the P158 precedent).
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
-        assert "Version:    1.2.53" in sql, "the header rung"
-        assert "v1.2.53 (2026-12-12)" in sql, "the changelog row"
+        # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
+        assert "Version:    1.2.54" in sql, "the header rung"
+        assert "v1.2.54 (2026-12-12)" in sql, "the changelog row"

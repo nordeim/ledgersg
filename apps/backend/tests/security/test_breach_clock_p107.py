@@ -196,11 +196,14 @@ class TestTheClockColumns:
         # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption
         # completion rung — audit 1's M-09, COLUMN-ONLY).
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
-        assert header and header.group(1) == "1.2.53", (
-            "the header must carry the changelog's latest version (v1.2.32)"
+        # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
+        assert header and header.group(1) == "1.2.54", (
+            "the header must carry the changelog's latest version (v1.2.54)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
-        assert "v1.2.53" in changelog_head, "the changelog's newest row must be v1.2.53"
+        # P194 in-step: the changelog's newest row moved v1.2.53 ->
+        # v1.2.54 (the TOTP ladder rung, report 1's M-3).
+        assert "v1.2.54" in changelog_head, "the changelog's newest row must be v1.2.54"
 
     def test_no_table_or_policy_changed_35_117(self):
         """The clock is two columns on an existing table — the fresh-load

@@ -433,4 +433,5 @@ class TestTheTwinAndTheDdl:
                     header = line.strip()
                     break
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
-        assert "1.2.53" in header
+        # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
+        assert "1.2.54" in header

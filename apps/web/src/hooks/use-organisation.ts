@@ -7,7 +7,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { api, endpoints } from "@/lib/api-client";
+import { api, ApiError, endpoints } from "@/lib/api-client";
 import { useAuth } from "@/providers/auth-provider";
 import { toast } from "@/hooks/use-toast";
 
@@ -129,6 +129,14 @@ export function useGstRegistration(orgId: string) {
       queryClient.invalidateQueries({ queryKey: [orgId, "organisation"] });
     },
     onError: (error: Error) => {
+      // P194 (audit 2's M-08): the toggle is step-up-gated — the typed
+      // 403 is the settings page's StepUpPrompt contract (the P175
+      // skip), never a failure toast firing alongside it; the
+      // enrolment flavour renders the EnrolmentRequiredPanel.
+      if (error instanceof ApiError) {
+        if (error.code === "mfa_step_up_required") return;
+        if (error.code === "mfa_enrolment_required") return;
+      }
       toast({
         title: "Failed to register for GST",
         description: error.message || "An error occurred while registering.",
@@ -157,6 +165,12 @@ export function useGstDeregistration(orgId: string) {
       queryClient.invalidateQueries({ queryKey: [orgId, "organisation"] });
     },
     onError: (error: Error) => {
+      // P194 (audit 2's M-08): the same skip as the registration arm —
+      // the prompt/panel is the feedback, never a duplicate toast
+      if (error instanceof ApiError) {
+        if (error.code === "mfa_step_up_required") return;
+        if (error.code === "mfa_enrolment_required") return;
+      }
       toast({
         title: "Failed to deregister",
         description: error.message || "An error occurred while deregistering.",

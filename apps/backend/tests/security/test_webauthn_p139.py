@@ -150,12 +150,14 @@ class TestSchemaRung:
     def test_the_changelog_names_v133(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
-        assert "v1.2.53 (2026-12-12)" in text, (
+        # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
+        assert "v1.2.54 (2026-12-12)" in text, (
             "the newest changelog row must be v1.2.35 (the P142 in-step)"
         )
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
-        assert "Version:    1.2.53" in text, "the header version is stale"
+        # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
+        assert "Version:    1.2.54" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -462,7 +464,14 @@ class TestTheLoginFactor:
         )
         challenge = b64url_decode(begin.data["public_key"]["challenge"])
         row = WebauthnCredential.objects.filter(user=test_user, revoked_at=None).first()
-        webauthn_service.remove_credential(test_user, row.credential_id, _OLD_PW)
+        # P194/M-08 in-step: the removal is step-up-gated — the factor
+        # holder re-proves the live passkey first (the revoked-refusal
+        # row keeps its own doctrine: the login finish below must
+        # answer webauthn_credential_revoked, not the window refusal)
+        _p194_open_step_up_window(test_user, authenticator, "sid-p139-revoke")
+        webauthn_service.remove_credential(
+            test_user, row.credential_id, _OLD_PW, sid="sid-p139-revoke"
+        )
         assertion = authenticator.assertion_response(challenge, sign_count=1)
         response = api_client.post(ASSERTION_FINISH, assertion, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
@@ -671,9 +680,14 @@ class TestRemoval:
         from apps.core.models import WebauthnCredential
         from apps.core.services import webauthn_service
 
-        _enroll_passkey(test_user)
+        # P194/M-08: the removal is step-up-gated — the passkey ceremony
+        # opens the window first (the TOTP disarm's own parity)
+        authenticator = _enroll_passkey(test_user)
         row = WebauthnCredential.objects.filter(user=test_user, revoked_at=None).first()
-        webauthn_service.remove_credential(test_user, row.credential_id, _OLD_PW)
+        _p194_open_step_up_window(test_user, authenticator, "p139-removal-sid")
+        webauthn_service.remove_credential(
+            test_user, row.credential_id, _OLD_PW, sid="p139-removal-sid"
+        )
         response = api_client.post(
             LOGIN, {"email": test_user.email, "password": _OLD_PW}, format="json"
         )
@@ -685,9 +699,13 @@ class TestRemoval:
         from apps.core.models import AuditEventLog, WebauthnCredential
         from apps.core.services import webauthn_service
 
-        _enroll_passkey(test_user)
+        # P194/M-08: the step-up window opens first
+        authenticator = _enroll_passkey(test_user)
         row = WebauthnCredential.objects.filter(user=test_user, revoked_at=None).first()
-        webauthn_service.remove_credential(test_user, row.credential_id, _OLD_PW)
+        _p194_open_step_up_window(test_user, authenticator, "p139-audit-sid")
+        webauthn_service.remove_credential(
+            test_user, row.credential_id, _OLD_PW, sid="p139-audit-sid"
+        )
         assert (
             AuditEventLog.objects.filter(user_id=test_user.id, action="MFA_PASSKEY_REMOVED").count()
             == 1
@@ -742,12 +760,20 @@ class TestTheViews:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data["error"]["code"] == "invalid_credentials"
 
-    def test_the_remove_view_revokes(self, auth_client, test_user):
+    def test_the_remove_view_revokes(self, api_client, test_user):
+        # P194/M-08: the removal is step-up-gated — mint the lineage
+        # token, open the window bound to its sid, then the view's own
+        # DELETE (the actor_sid plumb) passes
         from apps.core.models import WebauthnCredential
+        from apps.core.services.auth_service import generate_tokens
 
-        _enroll_passkey(test_user)
+        authenticator = _enroll_passkey(test_user)
         row = WebauthnCredential.objects.filter(user=test_user, revoked_at=None).first()
-        response = auth_client.delete(
+        tokens = generate_tokens(test_user)
+        sid = _sid_of_token(tokens["access"])
+        _p194_open_step_up_window(test_user, authenticator, sid)
+        api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        response = api_client.delete(
             f"{WEBAUTHN}{row.credential_id}/",
             {"password": _OLD_PW},
             format="json",
@@ -833,3 +859,29 @@ def _enroll_passkey(user: AppUser):
     payload = authenticator.registration_response(challenge)
     webauthn_service.finish_registration(user, payload, "testpassword123")
     return authenticator
+
+
+def _p194_open_step_up_window(user: AppUser, authenticator, sid: str) -> None:
+    """P194/M-08: the removal rows' own window opener — the passkey
+    step-up ceremony bound to the caller's sid lineage."""
+    from apps.core.services import webauthn_service
+    from tests.security.software_authenticator import b64url_decode
+
+    begin = webauthn_service.begin_step_up(user)
+    challenge = b64url_decode(begin["public_key"]["challenge"])
+    payload = authenticator.assertion_response(challenge, sign_count=1)
+    webauthn_service.finish_assertion(payload, sid=sid)
+
+
+def _sid_of_token(access_token: str) -> str:
+    """The P149 lineage sid off a minted access token (the window's
+    binding)."""
+    import base64
+    import json
+
+    payload = json.loads(
+        base64.urlsafe_b64decode(access_token.split(".")[1] + "==")
+    )
+    sid = payload.get("sid")
+    assert isinstance(sid, str), "generate_tokens mints the lineage sid"
+    return sid

@@ -23,11 +23,21 @@ pytestmark = pytest.mark.django_db
 
 
 def _org_with_manager(**org_kwargs):
+    from datetime import timedelta
+
+    from django.utils import timezone as dj_tz
+
     user = AppUser.objects.create(
         id=uuid.uuid4(),
         email=f"orgpatch_{uuid.uuid4().hex[:8]}@example.com",
         full_name="Org Patch Tester",
         is_active=True,
+        # P194 in-step (audit 2's M-08): the GST-critical settings
+        # subset is step-up-gated now; this Owner is factor-less and
+        # PRIVILEGED — the conftest Owner's own P150 grandfather stamp
+        # (the 14-day bootstrap window) keeps the PATCH-truth rows on
+        # their own doctrine.
+        mfa_enrolment_deadline=dj_tz.now() + timedelta(days=14),
     )
     defaults = {
         "name": "Patch Org",

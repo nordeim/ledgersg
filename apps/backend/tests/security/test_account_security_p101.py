@@ -107,11 +107,25 @@ def _fail_login(api_client, email: str):
 
 
 def _ok_login(api_client, email: str, password: str):
-    return api_client.post(LOGIN, {"email": email, "password": password}, format="json")
+    # P194/H-05: the API-client header — this suite reads the body's
+    # refresh token (the machine channel); the browser envelope drops it.
+    return api_client.post(
+        LOGIN,
+        {"email": email, "password": password},
+        format="json",
+        HTTP_X_LEDGERSG_API_CLIENT="v1",
+    )
 
 
 def _refresh(api_client, refresh_token: str):
-    return api_client.post("/api/v1/auth/refresh/", {"refresh": refresh_token}, format="json")
+    # P194/H-05: the body ``refresh`` field is a channel only with the
+    # explicit API-client header.
+    return api_client.post(
+        "/api/v1/auth/refresh/",
+        {"refresh": refresh_token},
+        format="json",
+        HTTP_X_LEDGERSG_API_CLIENT="v1",
+    )
 
 
 # ---------------------------------------------------------------------------

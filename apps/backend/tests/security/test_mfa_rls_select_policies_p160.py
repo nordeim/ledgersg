@@ -111,7 +111,8 @@ class TestTheSelectPolicySourceP160(TestCase):
     def test_the_header_carries_the_rung(self) -> None:
         s = SCHEMA.read_text(encoding="utf-8")
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
-        self.assertIn("Version:    1.2.53", s, "the header rung")
+        # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
+        self.assertIn("Version:    1.2.54", s, "the header rung")
         self.assertIn("v1.2.53 (2026-12-12)", s, "the changelog row")
 
     def test_the_census_is_unchanged_policy_only(self) -> None:

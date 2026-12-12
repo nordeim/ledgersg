@@ -38,6 +38,10 @@ from apps.core.views._refresh_cookie import (
     get_refresh_cookie,
     set_session_cookies,
 )
+from apps.core.views._token_envelope import (
+    body_refresh_channel,
+    response_with_tokens,
+)
 from common.exceptions import ValidationError
 
 
@@ -66,16 +70,16 @@ def register_view(request: Request) -> Response:
         # Generate tokens
         tokens = auth_service.generate_tokens(user)
 
-        response = Response(
-            {
-                "user": UserProfileSerializer(user).data,
-                "tokens": tokens,
-            },
-            status=status.HTTP_201_CREATED,
+        # P194 (audit 2's H-05): the browser envelope drops the refresh
+        # secret from the body (the cookie is the browser channel); the
+        # explicit API-client header keeps the full body pair.
+        response = response_with_tokens(
+            request,
+            {"user": UserProfileSerializer(user).data},
+            tokens,
+            cookie_setter=set_session_cookies,
+            status_code=status.HTTP_201_CREATED,
         )
-        # Browser session persistence: HttpOnly refresh cookie + the
-        # JS-readable session_hint evidence marker (P4/E-1)
-        set_session_cookies(response, tokens["refresh"])
         return response
 
     except ValidationError as e:
@@ -152,15 +156,14 @@ def login_view(request: Request) -> Response:
         # P11/M-8: the login event lands in the immutable audit trail.
         _emit_auth_audit(user, "LOGIN", request)
 
-        response = Response(
-            {
-                "user": UserProfileSerializer(user).data,
-                "tokens": tokens,
-            }
+        # P194 (audit 2's H-05): the browser envelope drops the refresh
+        # secret from the body (the cookie is the browser channel).
+        response = response_with_tokens(
+            request,
+            {"user": UserProfileSerializer(user).data},
+            tokens,
+            cookie_setter=set_session_cookies,
         )
-        # Browser session persistence: HttpOnly refresh cookie + the
-        # JS-readable session_hint evidence marker (P4/E-1)
-        set_session_cookies(response, tokens["refresh"])
         return response
 
     except ValidationError as e:
@@ -180,19 +183,25 @@ def refresh_view(request: Request) -> Response:
     Rate limit: 20/min per IP (settings knob REFRESH_RATELIMIT_IP —
     P6/E-1; development raises the budget for the local e2e suite).
 
-    Token sources (P4/E-1): the request body `refresh` field (API clients,
-    unchanged contract) OR the HttpOnly `refresh_token` cookie the browser
-    replays via credentials:"include" (browser clients — cross-reload
-    session persistence). Rotation is identical on both paths: the used
-    token is blacklisted and the response sets the new rotated pair (body
-    and cookie).
+    Token sources (P4/E-1 + P194/H-05): the request body `refresh` field
+    (API clients ONLY — the explicit `X-LedgerSG-API-Client: v1` header,
+    the machine channel) OR the HttpOnly `refresh_token` cookie the
+    browser replays via credentials:"include" (browser clients —
+    cross-reload session persistence; a header-less body refresh falls
+    to the cookie). Rotation is identical on both paths: the used token
+    is blacklisted; the response sets the new rotated pair (the API
+    client's body carries it, the browser's successor lands in the
+    cookie — P194/H-05: a browser-shaped body never carries the secret).
 
     On a failed COOKIE-path refresh the 401 expires both cookies: the
     browser must stop carrying dead session evidence (the JS-side hint
     gate would otherwise keep attempting refreshes against a dead token).
     A failed BODY-path refresh (API clients) sends no Set-Cookie headers.
     """
-    body_token = request.data.get("refresh")
+    # P194 (audit 2's H-05): the body ``refresh`` field is a channel
+    # ONLY for the explicit API client — a browser-shaped caller falls
+    # to the cookie (the body was never its credential store).
+    body_token = request.data.get("refresh") if body_refresh_channel(request) else None
     refresh_token = body_token or get_refresh_cookie(request)
 
     if not refresh_token:
@@ -203,8 +212,11 @@ def refresh_view(request: Request) -> Response:
 
     try:
         tokens = auth_service.refresh_access_token(refresh_token)
-        response = Response({"tokens": tokens})
-        set_session_cookies(response, tokens["refresh"])
+        # P194 (audit 2's H-05): the rotated successor renders in the
+        # body only for the API client; the browser gets the new cookie.
+        response = response_with_tokens(
+            request, {}, tokens, cookie_setter=set_session_cookies
+        )
         return response
 
     except ValidationError as e:
@@ -229,7 +241,12 @@ def logout_view(request: Request) -> Response:
     Token sources (P4/E-1): body `refresh` field or the HttpOnly refresh
     cookie — whichever is present is blacklisted, and the cookie is expired.
     """
-    refresh_token = request.data.get("refresh") or get_refresh_cookie(request)
+    # P194 (audit 2's H-05): the body ``refresh`` field is a channel
+    # ONLY for the explicit API client (the logout input split — the
+    # refresh view's own doctrine).
+    refresh_token = (
+        request.data.get("refresh") if body_refresh_channel(request) else None
+    ) or get_refresh_cookie(request)
 
     if refresh_token:
         auth_service.logout_user(refresh_token)
@@ -1054,16 +1071,20 @@ def webauthn_assertion_finish_view(request: Request) -> Response:
     if "tokens" in payload:
         # the login branch — the login_view's own response + cookies.
         # The typed shapes the service's dict[str, object] hides:
+        # P194 (audit 2's H-05): the browser envelope drops the refresh
+        # secret (the cookie is the browser channel); the API-client
+        # header keeps the full body pair.
         tokens = cast("dict[str, str]", payload["tokens"])
-        response = Response(
+        response = response_with_tokens(
+            request,
             {
                 "user": UserProfileSerializer(
                     cast("AppUser", payload["user"])
-                ).data,
-                "tokens": tokens,
-            }
+                ).data
+            },
+            tokens,
+            cookie_setter=set_session_cookies,
         )
-        set_session_cookies(response, tokens["refresh"])
         return response
     return Response(payload)
 
@@ -1087,10 +1108,15 @@ def webauthn_remove_view(request: Request, credential_id: str) -> Response:
     serializer = WebauthnRemoveSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     try:
+        # P194/M-08: the sid plumbed like the mfa deactivate seam —
+        # the removal's step-up window is session-lineage-bound
+        from apps.core.services import mfa_service as _mfa_sid
+
         webauthn_service.remove_credential(
             _mfa_caller(request),
             credential_id,
             serializer.validated_data["password"],
+            sid=_mfa_sid.actor_sid(request),
         )
     except ValidationError as e:
         return Response(

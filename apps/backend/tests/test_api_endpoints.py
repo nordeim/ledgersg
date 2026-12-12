@@ -154,11 +154,19 @@ class TestAuthenticationAPI:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
     def test_login_success(self, api_client, test_user):
-        """POST /api/v1/auth/login/ - Successful login."""
+        """POST /api/v1/auth/login/ - Successful login.
+
+        P194/H-05: this is the API-CLIENT contract row — the explicit
+        ``X-LedgerSG-API-Client: v1`` header keeps the full body pair
+        (the browser envelope drops the refresh secret; the dedicated
+        split module ``test_api_client_refresh_split_p194.py`` owns the
+        browser shape).
+        """
         response = api_client.post(
             "/api/v1/auth/login/",
             {"email": test_user.email, "password": "testpassword123"},
             format="json",
+            HTTP_X_LEDGERSG_API_CLIENT="v1",
         )
 
         assert response.status_code == status.HTTP_200_OK
@@ -178,12 +186,15 @@ class TestAuthenticationAPI:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     def test_refresh_token(self, api_client, test_user):
-        """POST /api/v1/auth/refresh/ - Token refresh."""
+        """POST /api/v1/auth/refresh/ - Token refresh (the API-client
+        channel — P194/H-05: the body ``refresh`` field is a channel
+        only with the explicit API-client header)."""
         from rest_framework_simplejwt.tokens import RefreshToken
 
         refresh = RefreshToken.for_user(test_user)
         response = api_client.post(
-            "/api/v1/auth/refresh/", {"refresh": str(refresh)}, format="json"
+            "/api/v1/auth/refresh/", {"refresh": str(refresh)}, format="json",
+            HTTP_X_LEDGERSG_API_CLIENT="v1",
         )
 
         assert response.status_code == status.HTTP_200_OK

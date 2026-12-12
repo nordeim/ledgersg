@@ -512,32 +512,31 @@ def begin_passwordless(email: str) -> dict[str, object]:
     begin: the email identifies the user, the passkey's possession
     proof authenticates, the password is NEVER involved.
 
-    The gate order (the ``login_user`` family, minus the password
-    verdict — the passkey is the only factor):
+    P194 (audit 2's M-04): the begin is STATE-BLIND. The lockout and
+    forced-reset gates moved to the ASSERTION FINISH (the P146/F-09
+    pair, re-placed AFTER ``verify_authentication_response``) — the
+    pre-P194 begin answered a typed 401 ``account_locked``/
+    ``password_reset_required`` for locked/flagged accounts while an
+    unknown email answered the synthesized 200, disclosing account
+    existence AND security state to an unauthenticated email prober.
+    Now EVERY email answers by the same rule:
 
-    1. the LOCKOUT gate — a live lock refuses the typed
-       ``account_locked`` (a stale lock resets the counter);
-    2. the P141 forced-reset gate — a flagged account mints no
-       session on ANY factor path (the suspect password must not buy
-       a passwordless ceremony either);
-    3. the NO-ENUMERATION tier — an unknown email, an inactive
-       account, or a known email with no live passkey ALL answer the
-       SAME synthesized 200 options payload (no challenge row minted;
-       indistinguishable from a real single-passkey user's answer —
-       the ``request_password_reset`` always-calm precedent);
-    4. the gates pass → the challenge row minted ``kind="passwordless"``
-       + the assertion options with the user's live credentials as
-       the allow-list (the maximally-compatible shape — serves BOTH
-       discoverable and non-discoverable credentials).
+    1. the STATE-BLIND tier — an unknown email, an inactive account,
+       a known email with no live passkey, a LOCKED account and a
+       FLAGGED account ALL answer by the same rule: a live passkey →
+       the REAL challenge + allow-list (identical to the valid user's
+       answer); otherwise the synthesized 200 options payload (no
+       challenge row minted; indistinguishable — the
+       ``request_password_reset`` always-calm precedent);
+    2. the account-state gates enforce at the FINISH, after the valid
+       passkey proof identifies the caller (the lockout gate's
+       stale-lock counter reset rides the finish's own gate).
     """
     from webauthn import generate_authentication_options
     from webauthn.helpers.structs import PublicKeyCredentialDescriptor
 
-    _locked_gate(email)
-
     user = AppUser.objects.filter(email=email.lower(), is_active=True).first()
     if user is not None:
-        _reset_gate(user)
         # P160 (L-03's SELECT residual): the passwordless begin's reads
         # run under the user GUC (the email-identified ceremony) — the
         # v1.2.51 owner-conjunct policies.
@@ -651,12 +650,6 @@ def finish_assertion(
         )
 
     user = row.user
-    # P146 (F-09): the account-state gates re-run at the FINISH — the
-    # begins' pair lifted here, so a challenge minted inside its TTL
-    # BEFORE the account locked (or breach-flagged) cannot complete
-    # into a session mint afterwards.
-    _locked_gate(user.email)
-    _reset_gate(user)
     # P146 (F-08): the assertion finish consumes only the assertion
     # ceremonies' kinds (login / passwordless / step_up)
     challenge_row = _live_challenge(
@@ -693,7 +686,29 @@ def finish_assertion(
     response = cast("dict[str, object]", payload.get("response") or {})
     adata_b64 = cast("str", response.get("authenticatorData") or "")
     if adata_b64:
-        adata = _b64url_decode(adata_b64)
+        # P194 (audit 2's M-09): ALL parsing joins the guarded path —
+        # the pre-P194 block decoded user-controlled bytes and indexed
+        # byte 32 BEFORE any guard, so invalid base64 answered the raw
+        # binascii.Error and short decoded data the raw IndexError (a
+        # 500 for a caller holding a valid challenge context). The
+        # structural minimum is 37 bytes (32-byte rpIdHash + 1 flags +
+        # 4-byte counter); anything below, anything undecodable, and
+        # anything oversized (> 64 KB decoded — the cheap cap before
+        # the library's parser runs) answers the SAME typed
+        # webauthn_verification_failed the verifier's own failure path
+        # answers — one code for the whole malformed-input family.
+        try:
+            adata = _b64url_decode(adata_b64)
+        except (ValueError, TypeError):
+            raise ValidationError(
+                "The passkey assertion could not be verified.",
+                code="webauthn_verification_failed",
+            ) from None
+        if len(adata) < 37 or len(adata) > 64 * 1024:
+            raise ValidationError(
+                "The passkey assertion could not be verified.",
+                code="webauthn_verification_failed",
+            )
         counter = int.from_bytes(adata[33:37], "big")
         # P145 (audit 1's H-04): the spec rule — a non-increasing
         # counter is clone evidence ONLY when either counter is
@@ -753,6 +768,18 @@ def finish_assertion(
             "The passkey assertion could not be verified.",
             code="webauthn_verification_failed",
         ) from exc
+
+    # P194 (audit 2's M-04): the account-state gates re-run at the
+    # FINISH — AFTER the valid proof identifies the caller (the
+    # P146/F-09 pair, re-placed here): a garbage signature answers the
+    # uniform webauthn_verification_failed for EVERY account state
+    # (no differential for the proof-less prober), while a VALID proof
+    # on a locked or breach-flagged account answers the typed
+    # account_locked / password_reset_required before the session mint
+    # (a challenge minted inside its TTL before the lock never
+    # completes into a session mint afterwards).
+    _locked_gate(user.email)
+    _reset_gate(user)
 
     now = timezone.now()
     # P172 (audit 1's L-02 + the P159 atomic rule): the sign-count write
@@ -836,12 +863,23 @@ def list_credentials(user: AppUser) -> list[dict[str, object]]:
     ]
 
 
-def remove_credential(user: AppUser, credential_id: str, password: str) -> None:
+def remove_credential(
+    user: AppUser, credential_id: str, password: str, sid: str | None = None
+) -> None:
     """The password re-auth'd removal (a stolen access token alone
     cannot strip the factor) — the revoke residue + the audit row.
 
+    P194 (audit 2's M-08): the removal joins the step-up-gated family —
+    the TOTP disarm's own parity (password + the fresh
+    session-lineage-bound window; a passkey-holding caller re-proves
+    the factor at ``begin_step_up`` first — the same ceremony class the
+    disarm rides). The gate sits AFTER the password verdict (the
+    lockout counter moves whatever the window state) and BEFORE the
+    revoke: a stale window strips nothing.
+
     P145 (audit 1's M-03): the re-auth rides the shared
     lockout-aware verifier (a wrong password trips the P101 lockout)."""
+    from apps.core.services import mfa_service
     from apps.core.services.auth_service import verify_password_with_lockout
 
     verify_password_with_lockout(
@@ -849,6 +887,10 @@ def remove_credential(user: AppUser, credential_id: str, password: str) -> None:
         password,
         message="Invalid password — the password re-auth is required to remove a passkey.",
     )
+    # P194/M-08: the step-up gate — the disarm's own parity (the
+    # passkey ceremony or a fresh TOTP window; the typed
+    # MfaStepUpRequired 403 carries the scope + TTL + the factor)
+    mfa_service.require_step_up(user.id, scope="passkey_removal", sid=sid)
     try:
         row = WebauthnCredential.objects.get(
             user=user, credential_id=credential_id, revoked_at=None

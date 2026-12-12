@@ -140,6 +140,28 @@ class BankAccountDetailView(APIView):
         )
         serializer.is_valid(raise_exception=True)
 
+        # P194 (audit 2's M-08): the bank-detail PATCH joins the
+        # step-up-gated family — the money-routing detail mutation is a
+        # comparably-sensitive operation (a stolen privileged token
+        # must not retarget the account name/number/PayNow pair). AFTER
+        # the payload's own typed validation, BEFORE the mutation; the
+        # three-tier doctrine rides (MFA-enabled actors need the fresh
+        # window; the factor-less tiers ride the P150 enrolment
+        # doctrine exactly like every standing seam).
+        # P194/M-08 + P165: the DRF user union narrowed per the
+        # _mfa_caller doctrine — IsOrgMember guarantees a real AppUser
+        # past the gate; a misroute refuses fail-closed
+        from apps.core.models import AppUser
+        from apps.core.services import mfa_service
+        from common.exceptions import UnauthorizedOrgAccess
+
+        caller = request.user
+        if not isinstance(caller, AppUser) or caller.id is None:
+            raise UnauthorizedOrgAccess("Authentication required.")
+        mfa_service.require_step_up(
+            caller.id, scope="bank_details", sid=mfa_service.actor_sid(request)
+        )
+
         account = BankAccountService.update(
             org_id=UUID(str(org_id)),
             account_id=UUID(str(account_id)),

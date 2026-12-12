@@ -72,7 +72,18 @@ class TotpDevice(BaseModel):
         null=True,
         blank=True,
         db_column="locked_until",
-        help_text="the device lockout (5 wrong codes / 15 minutes)",
+        help_text="the device lockout (5 wrong codes / the escalating ladder)",
+    )
+    # P194 (report 1's M-3, schema rung v1.2.54): the cumulative lock
+    # count — the escalating ladder's key (lock #1 15 min, #2 60 min,
+    # #3+ 24 h; the successful-code/recovery reset clears it).
+    lock_count = models.IntegerField(
+        default=0,
+        db_column="lock_count",
+        help_text=(
+            "the cumulative lock count (the ladder's key — "
+            "15 min → 1 h → 24 h; the recovery reset clears it)"
+        ),
     )
     # P137/H-02 (v1.2.32): the per-operation step-up window's stamp —
     # set by the step-up verify, read by every seam gate (NULL or
