@@ -56,7 +56,7 @@ from tests.conftest import create_test_contact, create_test_invoice
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
 
-    from apps.core.models import AppUser, Organisation
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation, TaxCode
 
 # The fiscal window the test_fiscal_period fixture opens (January 2024).
 OPEN_PERIOD_DATE = datetime.date(2024, 1, 15)
@@ -136,8 +136,13 @@ class TestRelatedDocumentOnDetailSerializer:
         assert related["issue_date"] == str(original.issue_date)
 
     def test_service_created_credit_note_serializes_its_original(
-        self, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """The create → detail journey: a credit note created through the
         SERVICE (the P14/H-4 validation path every real credit note
         rides) serializes its original reference on the detail surface

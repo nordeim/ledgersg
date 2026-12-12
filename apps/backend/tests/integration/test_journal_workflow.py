@@ -5,19 +5,31 @@ Tests double-entry accounting including balance validation and reversals.
 Updated for SQL schema field alignment (source_type, narration, source_id).
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from rest_framework import status
 
 from apps.core.models import JournalEntry, JournalLine
 
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
+
 
 @pytest.mark.django_db
 def test_create_journal_entry_success(
-    auth_client, test_organisation, test_accounts, test_fiscal_period, test_user
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_fiscal_period: FiscalPeriod,
+    test_user: AppUser,
+) -> None:
     """Test creating a balanced journal entry."""
     url = f"/api/v1/{test_organisation.id}/journal-entries/entries/"
 
@@ -55,8 +67,11 @@ def test_create_journal_entry_success(
 
 @pytest.mark.django_db
 def test_journal_entry_unbalanced_rejected(
-    auth_client, test_organisation, test_accounts, test_fiscal_period
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_fiscal_period: FiscalPeriod,
+) -> None:
     """Test that unbalanced journal entries are rejected."""
     url = f"/api/v1/{test_organisation.id}/journal-entries/entries/"
 
@@ -134,8 +149,12 @@ def test_journal_entry_validate_unbalanced(auth_client, test_organisation, test_
 
 @pytest.mark.django_db
 def test_journal_entry_reversal(
-    auth_client, test_organisation, test_accounts, test_fiscal_period, test_user
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_fiscal_period: FiscalPeriod,
+    test_user: AppUser,
+) -> None:
     """Test creating a reversal entry."""
     from apps.journal.services import JournalService
 
@@ -187,8 +206,12 @@ def test_journal_entry_reversal(
 
 @pytest.mark.django_db
 def test_trial_balance(
-    auth_client, test_organisation, test_accounts, test_fiscal_period, test_user
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_fiscal_period: FiscalPeriod,
+    test_user: AppUser,
+) -> None:
     """Test trial balance generation."""
     from apps.journal.services import JournalService
 
@@ -230,8 +253,12 @@ def test_trial_balance(
 
 @pytest.mark.django_db
 def test_account_balance(
-    auth_client, test_organisation, test_accounts, test_fiscal_period, test_user
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_fiscal_period: FiscalPeriod,
+    test_user: AppUser,
+) -> None:
     """Test getting account running balance."""
     from apps.journal.services import JournalService
 
@@ -287,8 +314,12 @@ def test_journal_entry_types(auth_client, test_organisation):
 
 @pytest.mark.django_db
 def test_journal_entry_double_reversal_refused(
-    auth_client, test_organisation, test_accounts, test_fiscal_period, test_user
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_fiscal_period: FiscalPeriod,
+    test_user: AppUser,
+) -> None:
     """P17/BE-H1: an already-reversed entry must not be reversible again.
 
     A second reversal would double-count every affected account (swap-side

@@ -29,11 +29,15 @@ import re
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.core.models import InvoiceLine
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, Organisation, TaxCode
 
 pytestmark = pytest.mark.django_db
 
@@ -108,8 +112,11 @@ class TestTheSGDBaseBackfillRung:
         assert "base_line_amount" in sql
 
     def test_sgd_unstamped_rows_get_their_provable_base(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The SGD row: line_amount IS the SGD base (rate 1.0) — the
         rung stamps all three base columns to the provably-correct
         values."""
@@ -127,8 +134,11 @@ class TestTheSGDBaseBackfillRung:
         assert line.base_total_amount == Decimal("109.00")
 
     def test_fx_unstamped_rows_are_deliberately_left_unstamped(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The conservative cut: an FX row's historical rate is
         unknowable post-hoc — the rung must NOT invent a base amount;
         the row stays governed by the count + the REVIEWED gate."""
@@ -145,8 +155,11 @@ class TestTheSGDBaseBackfillRung:
         assert line.base_gst_amount == Decimal("0") or line.base_gst_amount == Decimal("0.0000")
 
     def test_the_rung_is_idempotent(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """A second pass is a no-op (the WHERE no longer matches a
         stamped row) — the §13 ladder's re-run contract."""
         doc = _unstamped_doc(test_organisation, "SGD")

@@ -279,8 +279,13 @@ class TestPaymentFxRecognition:
         )
 
     def test_same_rate_is_zero(
-        self, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """Invoice booked at 1.35, paid at 1.35 → fx_gain_loss 0 (the
         inertness: no difference, no leg, nothing changes)."""
         from apps.banking.services.payment_service import PaymentService
@@ -338,8 +343,13 @@ class TestPaymentFxRecognition:
         assert payment.fx_gain_loss == Decimal("0.0000")
 
     def test_sgd_payment_untouched(
-        self, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """The SGD path: no rate difference can exist, fx_gain_loss
         stays 0 — the 1306-baseline inertness (every substrate payment
         is SGD)."""

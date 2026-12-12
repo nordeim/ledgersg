@@ -27,15 +27,21 @@ This suite pins the attribution end to end (schema v1.2.21):
   THROUGH the apportionment, never by code.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.core.models import GSTReturn, InvoiceLine, TaxCode
 from apps.gst.services import GSTCalculationService, GSTReturnService
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -227,8 +233,11 @@ class TestRCSchemaP120:
 
 class TestRCApportionmentP120:
     def test_the_audits_example_box7_is_247_50_at_55_percent(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """H-01's own numbers, P145-corrected basis: SR 5,500 + ES 4,500
         + an RS service 5,000 → rate 55%, RC GST 450 → Box 6 = 450,
         Box 7 = 247.50 (the apportioned claim — never the raw 450).
@@ -283,8 +292,11 @@ class TestRCApportionmentP120:
         assert computed.box8_net_gst == (Decimal("495.00") + Decimal("450.00")) - Decimal("247.50")
 
     def test_the_fail_closed_default_excludes_rc_input_tax(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The audit's fix wording: 'default RC input tax to not
         claimable until attributed'. The raw compute (no apportionment
         context) never claims the RC GST by code — a fully-taxable
@@ -306,8 +318,11 @@ class TestRCApportionmentP120:
         assert boxes["box6"] == "1350.00", "the self-charge output tax stays"
 
     def test_a_fully_taxable_filer_recovers_through_the_apportionment(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The 100 % recovery case: rate 100 % → the full 450 recovered
         THROUGH the standard method, never by code (the engine's raw
         Box 7 stays empty)."""

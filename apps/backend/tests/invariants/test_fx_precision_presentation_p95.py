@@ -26,13 +26,16 @@ from apps.journal.services import JournalService
 from tests.conftest import create_test_contact, create_test_invoice
 
 if TYPE_CHECKING:
-    from apps.core.models import Account, AppUser, Organisation
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
 
 
 @pytest.mark.django_db
 def test_fx_line_rate_keeps_six_decimals(
-    test_organisation, test_accounts, test_user, test_fiscal_period
-):
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_user: AppUser,
+    test_fiscal_period: FiscalPeriod,
+) -> None:
     """RED for A07: the journal line's exchange_rate must keep the full
     6-dp resolution (NUMERIC(12,6)) — the money() 4-dp truncation loses
     up to S$23 per million on JPY-class rates."""

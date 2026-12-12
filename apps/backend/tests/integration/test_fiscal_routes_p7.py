@@ -7,8 +7,17 @@ so every frontend call to /fiscal-periods/, /fiscal-years/{id}/close/ and
 CanManageOrg and used naive datetimes.
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import pytest
 from rest_framework import status
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import FiscalPeriod, Organisation
 
 
 @pytest.mark.django_db
@@ -22,8 +31,12 @@ class TestFiscalRoutes:
         assert response.data["count"] >= 1
 
     def test_fiscal_period_close_routed_and_managed(
-        self, api_client, auth_client, test_organisation, test_fiscal_period
-    ):
+        self,
+        api_client: APIClient,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """POST /fiscal-periods/{id}/close/ is routed, gated on can_manage_org
         and closes the period."""
         period = test_fiscal_period

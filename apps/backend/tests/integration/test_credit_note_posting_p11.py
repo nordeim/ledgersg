@@ -8,8 +8,11 @@ document types only (quotes/POs excluded, converted quotes count once) and
 nets credit notes instead of adding them.
 """
 
+from __future__ import annotations
+
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -22,6 +25,9 @@ from apps.core.models import (
 )
 from apps.gst.services.calculation_service import GSTCalculationService
 from apps.invoicing.services import DocumentService
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, Organisation, TaxCode
 
 
 @pytest.fixture
@@ -117,8 +123,13 @@ def _line_for(document, account_code):
 class TestSalesCreditNotePosting:
     @pytest.mark.django_db
     def test_sales_credit_note_reverses_ar_revenue_gst(
-        self, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """SALES_CREDIT_NOTE: Cr AR, Dr Revenue, Dr GST-output (the reversal)."""
         original = _make_document(
             test_organisation, test_accounts, test_tax_codes, test_user, "SALES_INVOICE"
@@ -156,8 +167,13 @@ class TestSalesCreditNotePosting:
 
     @pytest.mark.django_db
     def test_sales_credit_note_entry_is_balanced(
-        self, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """The reversed entry still balances (the invariant the suite enforces)."""
         original = _make_document(
             test_organisation, test_accounts, test_tax_codes, test_user, "SALES_INVOICE"
@@ -180,8 +196,13 @@ class TestSalesCreditNotePosting:
 
     @pytest.mark.django_db
     def test_sales_invoice_keeps_invoice_direction(
-        self, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """Regression guard: SALES_INVOICE keeps Dr AR / Cr Revenue / Cr GST-output."""
         doc = _make_document(
             test_organisation, test_accounts, test_tax_codes, test_user, "SALES_INVOICE"
@@ -252,8 +273,13 @@ class TestF5ComputationDocumentTypes:
 
     @pytest.mark.django_db
     def test_quotes_and_purchase_orders_never_count(
-        self, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         quote = _make_document(
             test_organisation, test_accounts, test_tax_codes, test_user, "SALES_QUOTE"
         )
@@ -324,8 +350,13 @@ class TestF5ComputationDocumentTypes:
 
     @pytest.mark.django_db
     def test_sales_credit_note_nets_box1_box6(
-        self, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """An invoice (100 SR) + a credit note (100 SR) nets Box 1/6/13 to zero."""
         invoice = _make_document(
             test_organisation, test_accounts, test_tax_codes, test_user, "SALES_INVOICE"
@@ -355,8 +386,13 @@ class TestF5ComputationDocumentTypes:
 
     @pytest.mark.django_db
     def test_sales_invoice_alone_counts_as_before(
-        self, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """Regression guard: one invoice contributes 100.00 to Box 1 and 9.00 to Box 6."""
         invoice = _make_document(
             test_organisation, test_accounts, test_tax_codes, test_user, "SALES_INVOICE"

@@ -45,7 +45,7 @@ from apps.gst.services import GSTCalculationService, calculate_gst_summary
 from common.exceptions import ValidationError
 
 if TYPE_CHECKING:
-    from apps.core.models import AppUser, Organisation
+    from apps.core.models import AppUser, Organisation, TaxCode
 
 
 class TestTheServiceGate:
@@ -148,8 +148,11 @@ class TestTheEndpointShape:
         assert Decimal(str(response.data["summary"]["total_gst"])) == Decimal("90.00")
 
     def test_a_code_resolved_line_needs_no_explicit_rate(
-        self, test_organisation, test_tax_codes, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_tax_codes: dict[str, TaxCode],
+        test_user: AppUser,
+    ) -> None:
         """The P96/A10 server-side resolution is UNCHANGED: a line that
         names its ``tax_code_id`` gets the dated row's rate injected
         before the service call — the gate never fires on a resolved

@@ -22,18 +22,28 @@ server-side ProfileID pin (audit 2's H-02 cheap half: the caller-
 supplied ``mapped_data`` no longer decides the profile).
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import pytest
 
 from apps.peppol.services.xml_generator_service import XMLGeneratorService
 from apps.peppol.services.xml_mapping_service import XMLMappingService
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, FiscalPeriod, Organisation
 
 pytestmark = pytest.mark.django_db
 
 
 class TestParticipantIdDerivation:
     def test_explicit_participant_id_survives_an_empty_uen(
-        self, test_organisation, test_accounts, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """Defect 2's exact shape: explicit ID + empty UEN — the
         pre-P106 expression returned None (the ID silently discarded)."""
         test_organisation.peppol_participant_id = "0195:SGUEN201912345A"
@@ -49,8 +59,11 @@ class TestParticipantIdDerivation:
         )
 
     def test_uen_fallback_renders_the_sguen_form(
-        self, test_organisation, test_accounts, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """Defect 1: the fallback derives IMDA's 0195:SGUEN<UEN> form."""
         test_organisation.peppol_participant_id = ""
         test_organisation.uen = "201912345A"
@@ -65,8 +78,11 @@ class TestParticipantIdDerivation:
         )
 
     def test_neither_uen_nor_explicit_id_is_none(
-        self, test_organisation, test_accounts, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         test_organisation.peppol_participant_id = ""
         test_organisation.uen = ""
         test_organisation.save()
@@ -76,8 +92,11 @@ class TestParticipantIdDerivation:
         assert supplier["peppol_id"] is None
 
     def test_explicit_id_wins_over_a_populated_uen(
-        self, test_organisation, test_accounts, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         test_organisation.peppol_participant_id = "0195:0607000000"
         test_organisation.uen = "201912345A"
         test_organisation.save()

@@ -256,8 +256,12 @@ class TestTheAllocatorGate:
     creation-time number)."""
 
     def test_sent_with_reference_is_refused_at_allocation(
-        self, test_organisation, test_user, test_accounts, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         from apps.banking.services.payment_service import PaymentService
         from apps.core.models import BankAccount
         from common.exceptions import ValidationError as LedgerSGError

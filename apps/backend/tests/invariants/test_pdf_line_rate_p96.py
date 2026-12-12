@@ -10,20 +10,30 @@ The fix (T5): the Tax cell renders the code AND the rate
 amount column.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.invoicing.services.document_service import DocumentService
 from tests.conftest import create_test_contact, create_test_invoice
 
+if TYPE_CHECKING:
+    from apps.core.models import Account, FiscalPeriod, Organisation, TaxCode
+
 
 class TestInvoicePdfLineRate:
     @pytest.mark.django_db
     def test_mixed_rate_lines_render_code_and_rate(
-        self, test_organisation, test_accounts, test_tax_codes, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         contact = create_test_contact(test_organisation)
         invoice = create_test_invoice(test_organisation, contact, issue_date=date(2024, 6, 1))
         DocumentService.add_line(

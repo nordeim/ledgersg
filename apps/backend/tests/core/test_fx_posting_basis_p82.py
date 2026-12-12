@@ -289,8 +289,13 @@ class TestDocumentPostingBasis:
             assert line.base_credit == line.credit
 
     def test_foreign_document_without_rate_fails_closed(
-        self, test_organisation, test_accounts, test_tax_codes, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """T5: a USD document with NO rate row raises the typed
         ValidationError naming the currency and date — the posting is
         refused, never silently converted at 1.0."""

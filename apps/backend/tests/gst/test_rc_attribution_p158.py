@@ -50,7 +50,7 @@ from apps.gst.services.tax_code_service import TaxCodeService
 from tests.conftest import create_test_contact, create_test_invoice
 
 if TYPE_CHECKING:
-    from apps.core.models import Account, Organisation
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -291,8 +291,12 @@ class TestTheAttributableRCSeamsP158:
         assert twin.box6_output_tax == Decimal(boxes["box6"])
 
     def test_the_gl_seam_claims_the_attributable_rc_today(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """The evergreen pin: the P106/P120 GL seam ALREADY posts the
         attributable shape (rc_claimable_gst debits 1600; the
         non-claimable portion capitalises into the expense) — RS-AT
@@ -331,8 +335,12 @@ class TestTheAttributableRCSeamsP158:
         )
 
     def test_the_gl_seam_capitalises_the_non_claimable_rc(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """The evergreen twin of the pin: the RS (non-claimable)
         portion is a cost, never a 1600 receivable (the P106
         doctrine)."""

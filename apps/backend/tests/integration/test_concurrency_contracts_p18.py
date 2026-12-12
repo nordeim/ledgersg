@@ -14,8 +14,11 @@ BE-M2: unallocate()/unreconcile() take no locks — lost-update races
     document.amount_paid/status and the reconcile flags.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
@@ -23,6 +26,9 @@ import pytest
 from apps.core.models import GSTReturn, InvoiceDocument
 from apps.gst.services import GSTReturnService
 from common.exceptions import ValidationError as ServiceValidationError
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation, TaxCode
 
 
 @pytest.fixture
@@ -326,8 +332,12 @@ class TestConvertQuoteLocksRowP18:
 
     @pytest.mark.django_db
     def test_convert_locks_the_quote_row(
-        self, test_organisation, test_user, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The lock probe: the quote row must be read under
         select_for_update() inside the convert transaction."""
         from unittest.mock import patch
@@ -353,8 +363,12 @@ class TestConvertQuoteLocksRowP18:
 
     @pytest.mark.django_db
     def test_second_convert_refused(
-        self, test_organisation, test_user, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """Sequential pin: after a successful conversion the quote is
         APPROVED — a second conversion must be refused."""
         from apps.invoicing.services import DocumentService
@@ -541,8 +555,12 @@ class TestJournalPostingAccountGateP18:
 
     @pytest.mark.django_db
     def test_posting_to_a_header_account_is_refused(
-        self, test_organisation, test_user, test_accounts, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         from apps.core.models import Account
         from apps.journal.services import JournalService
 
@@ -569,8 +587,12 @@ class TestJournalPostingAccountGateP18:
 
     @pytest.mark.django_db
     def test_posting_to_an_archived_account_is_refused(
-        self, test_organisation, test_user, test_accounts, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         from apps.core.models import Account
         from apps.journal.services import JournalService
 

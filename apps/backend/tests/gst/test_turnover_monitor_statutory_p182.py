@@ -55,7 +55,7 @@ from tests.conftest import create_test_contact, create_test_invoice
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
 
-    from apps.core.models import Organisation
+    from apps.core.models import Organisation, TaxCode
 
 pytestmark = pytest.mark.django_db
 
@@ -157,8 +157,11 @@ class TestTheStatutoryRetrospectiveP182:
     ``more than`` S$1m, the application window closing 30 January."""
 
     def test_exactly_one_million_is_not_critical(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """S$1,000,000.00 of completed-CY turnover is exactly at the
         threshold — IRAS's test is 'more than', the strict boundary."""
         org = test_organisation
@@ -174,8 +177,11 @@ class TestTheStatutoryRetrospectiveP182:
         assert status["alert_level"] == "NONE"
 
     def test_one_cent_over_is_critical_with_the_january_deadline(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """S$1,000,000.01 crosses the strict line; the CRITICAL alert
         carries the application deadline — 30 January of the following
         year — and the overdue state when as_of is past it."""
@@ -198,8 +204,11 @@ class TestTheStatutoryRetrospectiveP182:
         assert in_window["overdue"] is False
 
     def test_the_basis_flips_at_the_year_boundary(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The completed-CY window rolls 2025 -> 2026 on 1 January: the
         basis is the FULL calendar year (1 Jan - 31 Dec), and a 2026
         sale that never fed the 2025 basis becomes the statutory
@@ -225,8 +234,11 @@ class TestTheStatutoryRetrospectiveP182:
         assert at_year_start["application_deadline"] == "2027-01-30"
 
     def test_the_zeroed_sale_of_2025_reaches_the_statutory_basis(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The statutory read covers the whole completed calendar year —
         a 2025 sale that sits OUTSIDE the rolling 12-month window is
         still the statutory evidence (the p155 module's own out-of-window
@@ -248,8 +260,11 @@ class TestTheCapitalAssetExclusionP182:
     turnover — but NOT from the F5 boxes (the return's own statute)."""
 
     def test_the_equipment_only_crossing_is_not_critical(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """A S$1.2m office-equipment sale (the FIXED_ASSET account)
         does not create a registration liability; the excluded amount
         is disclosed, never silently dropped."""
@@ -265,8 +280,11 @@ class TestTheCapitalAssetExclusionP182:
         assert status["alert_level"] == "NONE"
 
     def test_the_sale_still_feeds_the_f5_boxes(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The exclusion is registration-specific: the same sale rides
         Box 1 (and its GST Box 6) in the F5 compute — one sale, two
         statutes."""
@@ -285,8 +303,11 @@ class TestTheCapitalAssetExclusionP182:
         assert Decimal(boxes["box6"]) == Decimal("108000.00")
 
     def test_the_mixed_case_excludes_only_the_equipment(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """S$700k trade + S$600k equipment (both in the completed CY):
         the statutory basis is the trade alone; the excluded amount is
         disclosed, never silently dropped."""
@@ -307,8 +328,11 @@ class TestTheCapitalAssetExclusionP182:
         assert status["alert_level"] == "NONE"
 
     def test_the_run_rate_excludes_the_equipment_too(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """A one-off equipment sale inside the rolling window must not
         inflate the run-rate's notify band either — the exclusion is
         the monitor's own basis, both reads ride it."""
@@ -329,8 +353,11 @@ class TestTheProspectiveBasisP182:
     expectation, declared — never a platform extrapolation."""
 
     def test_the_mid_year_rolling_crossing_never_fires_the_statutory_bands(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """A mid-year rolling 1.2m crossing with NO declared forecast:
         the run-rate is disclosed information — the notify band at
         most, never the statutory levels."""
@@ -350,8 +377,11 @@ class TestTheProspectiveBasisP182:
         assert Decimal(status["prospective_annualized"]) == Decimal("0.00")
 
     def test_the_declared_forecast_with_no_trailing_sales_is_warning(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The signed-contract class: a declared S$1.5m forecast with
         zero trailing sales fires the prospective liability warning —
         the evidence is the operator's own declaration."""
@@ -367,8 +397,11 @@ class TestTheProspectiveBasisP182:
         assert Decimal(status["statutory_cy_taxable"]) == Decimal("0.00")
 
     def test_the_expired_forecast_is_ignored(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """A declaration whose effective window closed before as_of is
         no evidence — the level falls back to the run-rate band."""
         org = test_organisation
@@ -380,8 +413,11 @@ class TestTheProspectiveBasisP182:
         assert status["alert_level"] == "NONE"
 
     def test_the_forecast_exactly_at_the_threshold_is_not_warning(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The strict boundary: a declared forecast of exactly
         S$1,000,000 does not cross IRAS's 'more than' line — the notify
         band catches it."""
@@ -435,8 +471,11 @@ class TestTheSnapshotP182:
     the forecast that drove the level."""
 
     def test_the_upsert_writes_the_statutory_columns(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         org = test_organisation
         contact = create_test_contact(org, is_customer=True)
         _stamped_sale(
@@ -459,8 +498,11 @@ class TestTheSnapshotP182:
         assert ThresholdSnapshot.objects.filter(org=org).count() == 1
 
     def test_the_snapshot_forecast_column_is_null_without_a_declaration(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         org = test_organisation
         from apps.gst.services.turnover_monitor_service import record_snapshot
 
@@ -520,8 +562,12 @@ class TestTheViewP182:
     P157 policy surface."""
 
     def test_the_status_read_carries_the_statutory_keys(
-        self, auth_client, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         org = test_organisation
         contact = create_test_contact(org, is_customer=True)
         _stamped_sale(

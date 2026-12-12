@@ -37,7 +37,7 @@ from tests.conftest import create_test_contact, create_test_invoice
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
 
-    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation, TaxCode
 
 
 def _auth(client, user):
@@ -104,8 +104,13 @@ class TestGSTFileBoxTypeContractP17:
 class TestBulkAllocationUUIDContractP17:
     @pytest.mark.django_db
     def test_non_uuid_document_id_is_a_400(
-        self, api_client, test_organisation, test_user, test_accounts, test_fiscal_period
-    ):
+        self,
+        api_client: APIClient,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """BE-M2: `"document_id": "abc"` must be a typed field error, not a
         raw Django ValidationError through the 500 handler."""
         from apps.banking.services import PaymentService
@@ -158,8 +163,12 @@ class TestBulkAllocationUUIDContractP17:
 class TestTaxCodeRateRangeContractP17:
     @pytest.mark.django_db
     def test_update_rate_out_of_range_is_a_400(
-        self, api_client, test_organisation, test_user, test_tax_codes
-    ):
+        self,
+        api_client: APIClient,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """BE-M6: the update serializer must mirror the create-path 0..1
         rate gate; the DB CHECK (chk_rate_range) must never be the first
         line of defense (it 500s)."""

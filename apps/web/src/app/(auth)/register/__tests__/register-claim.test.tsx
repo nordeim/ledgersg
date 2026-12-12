@@ -199,4 +199,36 @@ describe("RegisterPage (P89 — the invite-link claim journey)", () => {
     // can be read; the member's next step rides the error message itself
     expect(__mocks.push).not.toHaveBeenCalled();
   });
+
+  it("P200: a signed-in user with a DIFFERENT email keeps the register form (the mirror's flip guard)", async () => {
+    // The z-sandbox mirror's third app bug (start_log_3): the accept
+    // panel keyed on ANY live session, so the e2e owner's cookies
+    // riding the same browser context flipped the register form to the
+    // accept panel mid-fill — stranding a real second registrant the
+    // same way. The e0bd9436 fix keys the panel on the INVITEE's
+    // identity; this row is its native pin (revert the fix and this
+    // row goes red).
+    __params.email = "invited.person@example.com";
+    __params.token = "the-token-from-the-email";
+    vi.mocked(useAuth).mockReturnValue({
+      register: __mocks.register,
+      user: {
+        id: "u-other",
+        email: "someone.else@example.com",
+        full_name: "Someone Else",
+      } as never,
+      refreshOrganisations: vi.fn(),
+    } as never);
+    renderPage();
+
+    // the accept panel does NOT render for a foreign session
+    expect(
+      screen.queryByText(/accept the invitation to join/i)
+    ).not.toBeInTheDocument();
+    // the register form stays — the second registrant can complete it
+    expect(screen.getByLabelText(/full name/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /create account/i })
+    ).toBeInTheDocument();
+  });
 });

@@ -16,7 +16,10 @@ cannot rebind, and the counter isolation). The standing gate
 lesson: no unconditional @pytest.mark.skip may land again.
 """
 
+from __future__ import annotations
+
 import uuid
+from typing import TYPE_CHECKING
 
 import pytest
 from django.core.cache import cache
@@ -26,6 +29,11 @@ from rest_framework.throttling import UserRateThrottle
 
 from apps.banking.views import BankAccountListView
 from apps.core.models import BankAccount
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import Account, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -255,8 +263,12 @@ class TestGlobalThrottling:
 
     @requires_redis
     def test_banking_endpoints_throttled(
-        self, monkeypatch, auth_client, test_organisation, test_accounts
-    ):
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+    ) -> None:
         """Banking endpoints are subject to user throttling (5/minute)."""
         _flush_rate_limit_keys()
         monkeypatch.setattr(BankAccountListView, "throttle_classes", [UserRateThrottle])

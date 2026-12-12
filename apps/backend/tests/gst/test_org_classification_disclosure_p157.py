@@ -34,6 +34,7 @@ This sprint's Leg A minted the policy surface; this rider adds the
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -44,6 +45,9 @@ from tests.gst.test_partial_exemption_completion_p156 import (
     _sale,
     create_test_contact,
 )
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, Organisation, TaxCode
 
 pytestmark = pytest.mark.django_db
 
@@ -93,8 +97,11 @@ def _classified_return(test_organisation, test_accounts, test_tax_codes, value):
 
 class TestTheLiveDisclosure:
     def test_the_standard_org_keeps_the_generic_caveat(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         from apps.gst.serializers import GSTReturnDetailSerializer
 
         org = test_organisation
@@ -120,8 +127,11 @@ class TestTheLiveDisclosure:
         assert LIVE_CAVEAT_MARK not in block["reg34_caveat"]
 
     def test_the_reg34_org_carries_the_live_notice(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         from apps.gst.serializers import GSTReturnDetailSerializer
 
         computed = _classified_return(
@@ -138,8 +148,11 @@ class TestTheLiveDisclosure:
         )
 
     def test_the_classification_is_disclosure_only(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The recovery rate and the computed basis are IDENTICAL under
         both classifications — the org-managed fact is never a compute
         input (the REVIEWED box-override path is the reg-34 remedy). The

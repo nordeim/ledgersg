@@ -14,14 +14,20 @@ reversal transition — ``is_reversed`` may only move false→true and
 carries ``reversal_of_id = OLD.id``.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from django.db import connection, transaction
 from django.db.utils import InternalError, ProgrammingError
 
 from apps.journal.services import JournalService
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
 
 
 def _entry(org_id, accounts, user_id, **kwargs):
@@ -64,24 +70,36 @@ def _raw_update(entry, set_clause, params=None):
 class TestJournalHeaderImmutabilityP95:
     @pytest.mark.django_db
     def test_reference_is_immutable(
-        self, test_organisation, test_accounts, test_user, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_user: AppUser,
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         entry = _entry(test_organisation.id, test_accounts, test_user.id)
         with pytest.raises((ProgrammingError, InternalError)):
             _raw_update(entry, "reference = 'TAMPERED'")
 
     @pytest.mark.django_db
     def test_posted_at_is_immutable(
-        self, test_organisation, test_accounts, test_user, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_user: AppUser,
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         entry = _entry(test_organisation.id, test_accounts, test_user.id)
         with pytest.raises((ProgrammingError, InternalError)):
             _raw_update(entry, "posted_at = posted_at - interval '1 day'")
 
     @pytest.mark.django_db
     def test_fiscal_period_is_immutable(
-        self, test_organisation, test_accounts, test_user, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_user: AppUser,
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         entry = _entry(
             test_organisation.id,
             test_accounts,
@@ -93,8 +111,12 @@ class TestJournalHeaderImmutabilityP95:
 
     @pytest.mark.django_db
     def test_is_reversed_requires_a_matching_reversal_entry(
-        self, test_organisation, test_accounts, test_user, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_user: AppUser,
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """Flipping is_reversed without the matching reversal entry is
         rejected; the legitimate reversal flow (the reversal entry
         carrying reversal_of_id = the original) still flips the pair."""
@@ -119,8 +141,12 @@ class TestJournalHeaderImmutabilityP95:
 
     @pytest.mark.django_db
     def test_is_reversed_cannot_move_back(
-        self, test_organisation, test_accounts, test_user, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_user: AppUser,
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         entry = _entry(test_organisation.id, test_accounts, test_user.id)
         JournalService.create_reversal(
             org_id=test_organisation.id,

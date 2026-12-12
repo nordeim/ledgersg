@@ -8,13 +8,19 @@ Guards the transactional integrity of multi-step financial operations:
   posting failure rolls back the APPROVED transition.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.invoicing.services import DocumentService
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
 
 
 @pytest.fixture
@@ -289,8 +295,11 @@ def test_reversal_second_phase_failure_leaves_no_orphan(
 
 @pytest.mark.django_db
 def test_submil_imbalance_is_typed_400_not_commit_500(
-    test_organisation, test_accounts, test_fiscal_period, test_user
-):
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_fiscal_period: FiscalPeriod,
+    test_user: AppUser,
+) -> None:
     """
     RED for P13/B-13: an imbalance within the service's old tolerance
     (0.0005) but outside the DB trigger's (0.0001) must be rejected by the

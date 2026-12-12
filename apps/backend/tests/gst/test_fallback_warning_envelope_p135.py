@@ -44,7 +44,7 @@ from apps.gst.services import GSTReturnService
 from tests.conftest import create_test_contact, create_test_invoice
 
 if TYPE_CHECKING:
-    from apps.core.models import AppUser, Organisation
+    from apps.core.models import Account, AppUser, Organisation, TaxCode
 
 pytestmark = pytest.mark.django_db
 
@@ -109,8 +109,11 @@ def _warnings_payload(return_instance) -> list:
 
 class TestTheFallbackWarningEnvelope:
     def test_the_generate_envelope_carries_the_fallback_warning(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The audit's named leg — the recompute-time hard warning:
         the generate/recompute envelope carries the fallback entry
         (not just the logger line and the bare int)."""
@@ -132,8 +135,11 @@ class TestTheFallbackWarningEnvelope:
         )
 
     def test_the_message_pins_the_count_and_the_remedies(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The warning is actionable: the count is named, the
         consequence (the SGD statutory boxes may be misstated) is
         named, and BOTH remedies (re-stamp + recompute; the REVIEWED
@@ -157,8 +163,11 @@ class TestTheFallbackWarningEnvelope:
         assert "reviewed" in lowered, "remedy 2 (the REVIEWED transition) is named"
 
     def test_the_stamped_period_stays_quiet(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The P124 quiet-at-zero design pin on the API surface: a
         fully-stamped period's warnings list carries NO fallback entry."""
         org = test_organisation

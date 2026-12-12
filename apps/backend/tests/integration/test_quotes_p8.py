@@ -20,7 +20,9 @@ from apps.core.models import Contact, DocumentSequence, InvoiceDocument
 from apps.invoicing.services.document_service import DOCUMENT_TYPES, DocumentService
 
 if TYPE_CHECKING:
-    from apps.core.models import AppUser, FiscalPeriod, Organisation
+    from rest_framework.test import APIClient
+
+    from apps.core.models import AppUser, FiscalPeriod, Organisation, TaxCode
 
 
 @pytest.mark.django_db
@@ -62,8 +64,12 @@ class TestQuoteConversionP8:
         )
 
     def test_conversion_persists_the_related_document_link(
-        self, test_user, test_organisation, test_fiscal_period, test_tax_codes
-    ):
+        self,
+        test_user: AppUser,
+        test_organisation: Organisation,
+        test_fiscal_period: FiscalPeriod,
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """P8/Q-1: quote.related_document_id must point at the created
         invoice (pre-P8 the transient converted_to_id attribute was
         silently discarded by save())."""
@@ -194,8 +200,12 @@ class TestQuoteConvertEndpointEnvelopeP9:
         return quote
 
     def test_convert_response_nests_the_invoice(
-        self, auth_client, test_organisation, test_fiscal_period, test_tax_codes
-    ):
+        self,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_fiscal_period: FiscalPeriod,
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         TestQuoteConversionP8()._org_with_sequences(test_organisation)
         quote = self._quote_with_line(test_organisation, test_tax_codes)
 

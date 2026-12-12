@@ -23,7 +23,7 @@ from apps.core.models import Contact, InvoiceDocument, PaymentAllocation
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
 
-    from apps.core.models import AppUser, Organisation
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
 
 
 def _make_document(org, contact, doc_status="DRAFT"):
@@ -104,8 +104,13 @@ class TestVoidContractP8:
     # --- the state-machine contradictions -------------------------------
 
     def test_overdue_can_be_voided(
-        self, auth_client, test_organisation, test_user, test_fiscal_period, test_accounts
-    ):
+        self,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_fiscal_period: FiscalPeriod,
+        test_accounts: dict[str, Account],
+    ) -> None:
         """OVERDUE is an approved invoice past due — the advertised map lists
         OVERDUE→VOID, so both endpoints must accept it (pre-P8: NO endpoint
         could void an overdue invoice)."""
@@ -175,8 +180,13 @@ class TestVoidContractP8:
     # --- the allocation guard ---------------------------------------------
 
     def test_void_with_allocations_refused(
-        self, auth_client, test_organisation, test_user, test_accounts, test_fiscal_period
-    ):
+        self,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """Voiding must not orphan payment allocations — refuse until they
         are unallocated (pre-P8: the void succeeded and left allocations
         pointing at a VOID document)."""

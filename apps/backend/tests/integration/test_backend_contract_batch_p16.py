@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 if TYPE_CHECKING:
-    from apps.core.models import AppUser, FiscalPeriod, Organisation
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
 
 # =============================================================================
 # B5 — the line-total bound
@@ -143,8 +143,12 @@ class TestUenNormalizationStoredP16:
 class TestCsvLatin1FallbackP16:
     @pytest.mark.django_db
     def test_latin1_encoded_statement_imports_rows(
-        self, test_organisation, test_user, test_accounts, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         from io import BytesIO
 
         from apps.banking.services import ReconciliationService

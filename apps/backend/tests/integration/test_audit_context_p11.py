@@ -8,10 +8,19 @@ stayed NULL on every row. LOGIN/LOGOUT were in the CHECK vocabulary but
 never emitted by any code.
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import pytest
 from rest_framework import status
 
 from apps.core.models import AuditEventLog
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import Account, AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -74,8 +83,12 @@ class TestLoginLogoutAuditEmission:
 
 class TestTriggerRowsCarryRequestContext:
     def test_row_level_write_carries_ip_path_user_agent(
-        self, auth_client, test_organisation, test_user, test_accounts
-    ):
+        self,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+    ) -> None:
         """RED for M-8: the trigger INSERT reads the middleware's variables.
 
         A contact created through the API must produce a CREATE audit row

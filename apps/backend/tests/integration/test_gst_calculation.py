@@ -4,10 +4,18 @@ Integration tests for GST Calculation.
 Tests IRAS-compliant GST calculations including BCRS exemption.
 """
 
+from __future__ import annotations
+
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from rest_framework import status
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import Account, FiscalPeriod, Organisation, TaxCode
 
 
 @pytest.mark.django_db
@@ -178,8 +186,12 @@ def test_gst_iras_compliance_validation(auth_client, test_organisation):
 
 @pytest.mark.django_db
 def test_gst_f5_generation(
-    auth_client, test_organisation, test_fiscal_period, test_accounts, test_tax_codes
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_fiscal_period: FiscalPeriod,
+    test_accounts: dict[str, Account],
+    test_tax_codes: dict[str, TaxCode],
+) -> None:
     """Test F5 form generation."""
     from apps.core.models import GSTReturn
 

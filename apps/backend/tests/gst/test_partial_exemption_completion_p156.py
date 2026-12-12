@@ -71,7 +71,7 @@ from tests.gst.test_rc_apportionment_p120 import (
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
 
-    from apps.core.models import Organisation
+    from apps.core.models import Account, AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -136,8 +136,11 @@ def _residual_pool(org, contact, account, gst) -> None:
 
 class TestTheAggregationSplitP156:
     def test_an_es33_sale_feeds_exempt_reg33_and_box3(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """SR 100,000 + ES33 10,000 + ES 3,000: Box 3 carries ALL
         13,000 (the F5 box rule) and the reg-33 column carries the
         10,000 ES33 portion — the split the P123 seed staged and the
@@ -162,8 +165,11 @@ class TestTheAggregationSplitP156:
         )
 
     def test_an_es33_credit_note_nets_the_reg33_figure(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """ES33 10,000 netted by an ES33 credit note 2,000 → both Box 3
         and the reg-33 column land at 8,000 (the query's sign column
         nets both aggregates identically — the P40 credit-note
@@ -208,8 +214,11 @@ class TestTheAggregationSplitP156:
         assert computed.exempt_reg33_supplies == Decimal("8000.00")
 
     def test_esn33_supplies_do_not_feed_exempt_reg33(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """ESN33 10,000 is exempt but NOT regulation 33: Box 3 carries
         it, the reg-33 column stays at zero (the P123 split's whole
         point)."""
@@ -232,8 +241,11 @@ class TestTheAggregationSplitP156:
 
 class TestTheReg35BranchP156:
     def test_reg35_passes_at_the_exactly_five_pct_boundary(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The guide's own "does not exceed" boundary: non-reg-33
         exempt 5,000 on a total of 100,000 (exactly 5.00%) SATISFIES
         the Regulation 35 Test — and with no reg-33 supplies the ratio
@@ -258,8 +270,11 @@ class TestTheReg35BranchP156:
         )
 
     def test_reg35_fails_above_the_boundary_and_omits_reg33(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """SR 95,000 + ES33 10,000 + ES 6,000: the non-reg-33 6,000
         exceeds 5% of 111,000 (= 5,550) → the Test FAILS → para
         7.1(d)(ii): the numerator is the taxable supplies ALONE —
@@ -284,8 +299,11 @@ class TestTheReg35BranchP156:
         )
 
     def test_reg35_satisfied_counts_reg33_in_the_numerator(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The guide's own shape (para 7.1(d)(i) + note N2): SR 100,000
         + ES33 10,000 + ES 3,000 → the non-reg-33 3,000 is under 5% of
         113,000 (= 5,650) → the Test passes → the numerator = 100,000 +
@@ -323,8 +341,11 @@ class TestTheReg35BranchP156:
 
 class TestTheIncidentalDeductionP156:
     def test_a_declared_incidental_value_deducts_from_the_denominator(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """SR 80,000 + ES 20,000 (the Test fails: 20,000 > 5,000):
         declaring 5,000 as reg 29(3) incidental deducts it from the
         DENOMINATOR (note N3) → 80,000/95,000 = 84.21% → 84%, up from
@@ -360,8 +381,11 @@ class TestTheIncidentalDeductionP156:
         )
 
     def test_a_zero_declaration_clears_and_is_the_identity(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """value = 0 is the idempotent clear: the declaration column
         returns to zero and the recompute lands back at the undecorated
         ratio."""
@@ -425,8 +449,12 @@ def _viewer_client(api_client, test_organisation):
 
 class TestTheDeclarationEndpointP156:
     def test_the_declaration_writes_and_lands_the_audit_row(
-        self, auth_client, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """POST /gst/returns/{id}/incidental-exempt/ — the CanFileGST
         surface; the DB trigger ``trg_audit_gst_return`` lands the
         evidence row on the UPDATE."""
@@ -460,8 +488,12 @@ class TestTheDeclarationEndpointP156:
         )
 
     def test_a_value_above_box3_is_refused_with_the_typed_code(
-        self, auth_client, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The declared value cannot exceed the period's exempt supplies
         — the typed ``incidental_exceeds_exempt`` refusal (the P154
         refusal class: the code + the remedy in the message)."""
@@ -483,8 +515,12 @@ class TestTheDeclarationEndpointP156:
         assert response.data["error"]["code"] == "incidental_exceeds_exempt"
 
     def test_a_declaration_on_a_zero_exempt_return_is_refused(
-        self, auth_client, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """Nothing to deduct: a period with no exempt supplies refuses
         the declaration with the same typed code."""
         org = test_organisation
@@ -502,9 +538,13 @@ class TestTheDeclarationEndpointP156:
         assert response.data["error"]["code"] == "incidental_exceeds_exempt"
 
     def test_a_declaration_on_the_filed_record_is_refused(
-        self, auth_client, test_organisation, test_accounts, test_tax_codes,
-        test_user,
-    ):
+        self,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_user: AppUser,
+    ) -> None:
         """The statutory record is immutable — a FILED return refuses
         the declaration with the typed ``return_filed_immutable``."""
         org = test_organisation
@@ -530,8 +570,12 @@ class TestTheDeclarationEndpointP156:
         assert response.data["error"]["code"] == "return_filed_immutable"
 
     def test_the_declaration_requires_the_filing_role(
-        self, api_client, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        api_client: APIClient,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """A member whose role carries no can_file_gst is refused
         (CanFileGST — the GST-surface convention)."""
         org = test_organisation
@@ -586,8 +630,11 @@ class TestSqlTwinParityP156:
         return contact
 
     def test_the_twin_applies_the_reg33_numerator_and_the_reg35_flag(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The twin mirrors the completed basis: the returned row carries
         the reg-33 split (10,000), the satisfied Regulation 35 flag,
         and the SAME 97% / 436.50 figures the Python truth computes
@@ -616,8 +663,11 @@ class TestSqlTwinParityP156:
         assert row.box7_input_tax_claimable == Decimal("436.5000")
 
     def test_the_twin_honors_the_incidental_param(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The p_incidental_exempt param mirrors the Python's stored
         declaration: the same shape with a declared 1,000 lands at the
         98% / 441.00 figures the Python recompute produces (the
@@ -650,8 +700,12 @@ class TestSqlTwinParityP156:
 
 class TestTheDisclosureP156:
     def test_the_serializer_discloses_the_computed_basis_and_the_label(
-        self, auth_client, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The workings block must disclose the basis ACTUALLY used —
         the numerator/denominator per the branch — plus the reg-33
         split, the Reg-35 verdict, and para 8.2's PROVISIONAL label

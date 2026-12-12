@@ -7,9 +7,18 @@ balance is the account's own balance, and the account's currency is the
 truthful denomination. (For the default SGD chart the byte is unchanged.)
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import pytest
 
 from apps.core.models import Account, AccountType
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -38,8 +47,11 @@ class TestAccountBalanceCurrencyTruth:
         )
 
     def test_default_account_balance_still_carries_sgd(
-        self, auth_client, test_organisation, test_accounts
-    ):
+        self,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+    ) -> None:
         """The SGD default path is byte-stable (the model default)."""
         revenue = test_accounts["4000"]
 

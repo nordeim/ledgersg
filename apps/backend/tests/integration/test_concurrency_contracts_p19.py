@@ -59,7 +59,7 @@ from common.exceptions import ValidationError as ServiceValidationError
 from tests.integration.test_payment_allocation_contract_p14 import _receive
 
 if TYPE_CHECKING:
-    from apps.core.models import AppUser, Organisation
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
 
 
 @pytest.fixture
@@ -251,8 +251,12 @@ class TestUnallocateLockOrderP19:
 class TestArchiveAccountCacheGateP19:
     @pytest.mark.django_db
     def test_archive_gate_ignores_the_stale_balance_cache(
-        self, test_organisation, test_user, test_accounts, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """BE-M1: the archive gate must not read the 5-minute
         account_balance cache — a cached zero (seeded by a balance GET)
         lets an account with live journal lines archive, and the lines
@@ -318,8 +322,12 @@ class TestArchiveAccountCacheGateP19:
 class TestCreateEntryLocksAccountP19:
     @pytest.mark.django_db
     def test_create_entry_locks_the_account_rows(
-        self, test_organisation, test_user, test_accounts, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """BE-M2: create_entry()'s account read must take the row lock
         (it already runs inside the entry's atomic) — a plain SELECT
         does not conflict with archive_account()'s lock, so lines can

@@ -51,7 +51,7 @@ from apps.journal.services import JournalService
 from tests.conftest import create_test_contact, create_test_invoice
 
 if TYPE_CHECKING:
-    from apps.core.models import Account, Organisation
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
 
 pytestmark = pytest.mark.django_db
 
@@ -306,8 +306,12 @@ class TestTheSQLTwinP158:
 
 class TestTheGLPostingP158:
     def test_the_pdn_posts_the_pcn_exact_legs(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """The buyer's PDN posts the PCN's legs: Dr AP (the liability
         nets), Cr expense, Cr GST-input — the P11/C-1 'debit notes
         keep invoice direction' comment named the SALES-side truth; the
@@ -336,8 +340,12 @@ class TestTheGLPostingP158:
         )
 
     def test_the_pdn_rc_line_nets_the_rc_self_charge(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """The RC legs flip with the rest: a PDN carrying an RS line
         debits 2600 (the self-charge comes back) and the capitalised
         non-claimable portion credits the expense."""

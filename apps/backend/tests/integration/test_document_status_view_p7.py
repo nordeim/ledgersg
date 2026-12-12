@@ -22,7 +22,7 @@ from apps.core.models import Contact, InvoiceDocument, Role, UserOrganisation
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
 
-    from apps.core.models import AppUser, Organisation
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
 
 
 def _limited_client(api_client, user):
@@ -128,8 +128,13 @@ class TestStatusTransitionAuthorization:
         assert doc.status == "APPROVED"
 
     def test_void_with_permission_allowed_and_reverses(
-        self, auth_client, test_organisation, test_user, test_fiscal_period, test_accounts
-    ):
+        self,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_fiscal_period: FiscalPeriod,
+        test_accounts: dict[str, Account],
+    ) -> None:
         """With can_void_invoices (the owner fixture has it), VOID via /status/
         works exactly like the dedicated endpoint — status flips and the
         reversal journal entry exists."""

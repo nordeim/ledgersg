@@ -11,13 +11,19 @@ These gates fail if the monetary width ever regresses below what the
 business model of the product requires.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from django.db import connection
 
 from apps.invoicing.services import DocumentService
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation, TaxCode
 
 DOMAIN_SCHEMAS = ("core", "coa", "gst", "journal", "invoicing", "banking", "audit")
 
@@ -57,8 +63,11 @@ def _create_seven_figure_document(test_organisation, test_user, test_accounts, t
 
 @pytest.mark.django_db
 def test_document_line_accepts_seven_figure_amounts(
-    test_organisation, test_user, test_accounts, test_tax_codes
-):
+    test_organisation: Organisation,
+    test_user: AppUser,
+    test_accounts: dict[str, Account],
+    test_tax_codes: dict[str, TaxCode],
+) -> None:
     """A S$1.5M line must persist — NUMERIC(10,4) overflowed at 10^6 (H-03)."""
     document = _create_seven_figure_document(
         test_organisation, test_user, test_accounts, test_tax_codes
@@ -73,8 +82,12 @@ def test_document_line_accepts_seven_figure_amounts(
 
 @pytest.mark.django_db
 def test_approved_document_totals_and_journal_carry_seven_figures(
-    test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-):
+    test_organisation: Organisation,
+    test_user: AppUser,
+    test_accounts: dict[str, Account],
+    test_tax_codes: dict[str, TaxCode],
+    test_fiscal_period: FiscalPeriod,
+) -> None:
     """Document totals AND the posted journal lines must carry >= S$1M (H-03)."""
     document = _create_seven_figure_document(
         test_organisation, test_user, test_accounts, test_tax_codes

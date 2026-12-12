@@ -5,17 +5,29 @@ Tests end-to-end invoice lifecycle:
   Create Invoice → Add Lines → Calculate GST → Approve → Journal Posted
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from rest_framework import status
 
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation, TaxCode
+
 
 @pytest.mark.django_db
 def test_create_invoice_success(
-    auth_client, test_organisation, test_user, test_accounts, test_tax_codes
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_user: AppUser,
+    test_accounts: dict[str, Account],
+    test_tax_codes: dict[str, TaxCode],
+) -> None:
     """Test creating a new invoice via API."""
     from apps.core.models import Contact
 
@@ -65,8 +77,13 @@ def test_create_invoice_success(
 
 @pytest.mark.django_db
 def test_invoice_workflow_approval_creates_journal(
-    auth_client, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_user: AppUser,
+    test_accounts: dict[str, Account],
+    test_tax_codes: dict[str, TaxCode],
+    test_fiscal_period: FiscalPeriod,
+) -> None:
     """Test that approving an invoice creates a journal entry."""
     from apps.core.models import Contact
     from apps.invoicing.services import DocumentService
@@ -128,8 +145,13 @@ def test_invoice_workflow_approval_creates_journal(
 
 @pytest.mark.django_db
 def test_invoice_status_transitions(
-    auth_client, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_user: AppUser,
+    test_accounts: dict[str, Account],
+    test_tax_codes: dict[str, TaxCode],
+    test_fiscal_period: FiscalPeriod,
+) -> None:
     """Test valid and invalid status transitions."""
     from apps.core.models import Contact
     from apps.invoicing.services import DocumentService
@@ -181,8 +203,12 @@ def test_invoice_status_transitions(
 
 @pytest.mark.django_db
 def test_invoice_gst_calculation(
-    auth_client, test_organisation, test_user, test_accounts, test_tax_codes
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_user: AppUser,
+    test_accounts: dict[str, Account],
+    test_tax_codes: dict[str, TaxCode],
+) -> None:
     """Test GST calculation on invoice lines."""
     from apps.core.models import Contact
     from apps.invoicing.services import DocumentService
@@ -227,8 +253,12 @@ def test_invoice_gst_calculation(
 
 @pytest.mark.django_db
 def test_invoice_bcrs_exemption(
-    auth_client, test_organisation, test_user, test_accounts, test_tax_codes
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_user: AppUser,
+    test_accounts: dict[str, Account],
+    test_tax_codes: dict[str, TaxCode],
+) -> None:
     """Test BCRS deposit GST exemption."""
     from apps.core.models import Contact
     from apps.invoicing.services import DocumentService
@@ -271,8 +301,12 @@ def test_invoice_bcrs_exemption(
 
 @pytest.mark.django_db
 def test_quote_conversion_to_invoice(
-    auth_client, test_organisation, test_user, test_accounts, test_tax_codes
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_user: AppUser,
+    test_accounts: dict[str, Account],
+    test_tax_codes: dict[str, TaxCode],
+) -> None:
     """Test converting a quote to an invoice."""
     from apps.core.models import Contact
     from apps.invoicing.services import DocumentService
@@ -325,8 +359,13 @@ def test_quote_conversion_to_invoice(
 
 @pytest.mark.django_db
 def test_invoice_voiding(
-    auth_client, test_organisation, test_user, test_accounts, test_tax_codes, test_fiscal_period
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_user: AppUser,
+    test_accounts: dict[str, Account],
+    test_tax_codes: dict[str, TaxCode],
+    test_fiscal_period: FiscalPeriod,
+) -> None:
     """Test voiding an approved invoice."""
     from apps.core.models import Contact
     from apps.invoicing.services import DocumentService

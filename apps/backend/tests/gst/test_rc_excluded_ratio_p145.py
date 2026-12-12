@@ -39,8 +39,11 @@ v1.2.35 holds):
   full pool at 100% THROUGH the apportionment.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -52,6 +55,9 @@ from tests.gst.test_rc_apportionment_p120 import (
     _rs_code,
     _sale,
 )
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, Organisation, TaxCode
 
 pytestmark = pytest.mark.django_db
 
@@ -69,8 +75,11 @@ def _draft_return(org, start=date(2024, 1, 1), end=date(2024, 1, 31)) -> GSTRetu
 
 class TestRCExcludedRatioP145:
     def test_the_rc_value_is_excluded_from_the_ratio_basis(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """H-01's own numbers, IRAS-correct: SR 5,500 + ES 4,500 + an
         RS service 5,000 → Box 1 = 10,500 (the deemed supply STAYS in
         Box 1 — the IRAS box rule) but the apportionment basis is
@@ -112,8 +121,11 @@ class TestRCExcludedRatioP145:
         assert computed.box8_net_gst == expected_box8
 
     def test_de_minimis_stays_false_where_only_rc_inflates_the_basis(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The audit's De Minimis probe: exempt 12,000 / SR 150,000 /
         an RS service 400,000, one month. The honest ratio
         (12,000 / 162,000 = 7.41%) exceeds the reg-28 5% ceiling —
@@ -142,8 +154,11 @@ class TestRCExcludedRatioP145:
         )
 
     def test_a_sales_only_return_is_unchanged(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The zero-regression pin: with no RC purchases the excluded
         value is zero — the rate is identical under both bases."""
         org = test_organisation
@@ -161,8 +176,11 @@ class TestRCExcludedRatioP145:
         assert computed.de_minimis_satisfied is False
 
     def test_the_fully_taxable_rc_filer_still_recovers_the_pool(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The 100% case survives the exclusion: SR 10,000 + an RS
         service 5,000 → taxable basis 5,000 / exempt 0 → 100% — the
         full RC pool still recovered THROUGH the apportionment,

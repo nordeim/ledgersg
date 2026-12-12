@@ -97,8 +97,11 @@ class TestCalculateViewResolvesServerSide:
 
     @pytest.mark.django_db
     def test_a_code_carrying_line_resolves_its_dated_rate(
-        self, test_organisation, test_tax_codes, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_tax_codes: dict[str, TaxCode],
+        test_user: AppUser,
+    ) -> None:
         historical = _seed_historical_sr_row(test_organisation)
         client = APIClient()
         refresh = RefreshToken.for_user(test_user)
@@ -127,8 +130,11 @@ class TestCalculateViewResolvesServerSide:
 
     @pytest.mark.django_db
     def test_a_client_rate_that_disagrees_with_the_resolved_rate_is_rejected(
-        self, test_organisation, test_tax_codes, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_tax_codes: dict[str, TaxCode],
+        test_user: AppUser,
+    ) -> None:
         _seed_historical_sr_row(test_organisation)
         client = APIClient()
         refresh = RefreshToken.for_user(test_user)
@@ -159,8 +165,11 @@ class TestCalculateViewResolvesServerSide:
 
     @pytest.mark.django_db
     def test_an_ineffective_code_on_the_date_is_rejected(
-        self, test_organisation, test_tax_codes, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_tax_codes: dict[str, TaxCode],
+        test_user: AppUser,
+    ) -> None:
         historical = _seed_historical_sr_row(test_organisation)
         client = APIClient()
         refresh = RefreshToken.for_user(test_user)

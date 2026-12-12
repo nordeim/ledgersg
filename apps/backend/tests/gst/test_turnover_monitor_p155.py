@@ -52,6 +52,8 @@ from tests.conftest import create_test_contact, create_test_invoice
 if TYPE_CHECKING:
     from rest_framework.test import APIClient
 
+    from apps.core.models import Account, TaxCode
+
 pytestmark = pytest.mark.django_db
 
 # The IRAS compulsory-registration threshold — the DDL's own default
@@ -95,8 +97,11 @@ def _stamped_sale(
 
 class TestTheComputeP155:
     def test_the_rolling_12m_is_the_box1_plus_box2_basis(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """An in-window APPROVED 9% sale feeds rolling_12m_taxable; an
         out-of-window sale does not; the compute is the SAME box basis
         the F5/F7 surfaces ride."""
@@ -121,8 +126,11 @@ class TestTheComputeP155:
         assert Decimal(status["threshold"]) == THRESHOLD
 
     def test_credit_notes_net_the_window(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """IRAS: the turnover is supplies NET of credit notes issued in
         the period (the F5 sign convention rides the same compute)."""
         from apps.gst.services.turnover_monitor_service import compute_turnover
@@ -142,8 +150,11 @@ class TestTheComputeP155:
         assert Decimal(status["rolling_12m_taxable"]) == Decimal("60000.00")
 
     def test_the_prospective_view_is_the_annualised_run_rate(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The trailing 90-day Box1+2 × 4 — the disclosed run-rate
         annualisation (the operator's own projection stays theirs)."""
         from apps.gst.services.turnover_monitor_service import compute_turnover
@@ -179,8 +190,11 @@ class TestTheLevelMatrixP155:
         return compute_turnover(org.id, as_of=AS_OF, **kwargs)
 
     def test_below_the_band_is_none(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         org = test_organisation
         contact = create_test_contact(org, is_customer=True)
         _stamped_sale(
@@ -191,8 +205,11 @@ class TestTheLevelMatrixP155:
         assert status["alert_level"] == "NONE"
 
     def test_eighty_percent_is_watch(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         org = test_organisation
         contact = create_test_contact(org, is_customer=True)
         _stamped_sale(
@@ -208,8 +225,11 @@ class TestTheLevelMatrixP155:
         assert status["alert_level"] == "WATCH"
 
     def test_prospective_at_100_is_warning(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """250k in the trailing quarter annualises to exactly 100% — the
         disclosed run-rate (P182: informational only). The trailing
         ×4 annualisation NO LONGER fires the WARNING band: the
@@ -228,8 +248,11 @@ class TestTheLevelMatrixP155:
         assert status["alert_level"] == "NONE"  # P182: no declaration, no WARNING
 
     def test_retrospective_at_100_is_critical(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """S$1M in the trailing 12 months — the run-rate band at exactly
         100% (P182: the notify band, never the statutory driver — a
         mid-year rolling crossing is WATCH, the CRITICAL driver is the
@@ -246,8 +269,11 @@ class TestTheLevelMatrixP155:
         assert status["alert_level"] == "WATCH"
 
     def test_the_registered_org_is_informational_only(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The conftest org is gst_registered — the monitor's target
         class is the unregistered org (the DDL comment's own scope);
         the compute still works, flagged monitored=False (the
@@ -271,8 +297,11 @@ class TestTheLevelMatrixP155:
 
 class TestTheSnapshotP155:
     def test_record_is_an_upsert_on_the_unique(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """UNIQUE(org_id, snapshot_date): a same-day re-record updates
         the row, never duplicates it (P182: the row now lands the
         statutory basis + the informational run-rate — the
@@ -311,8 +340,11 @@ class TestTheSnapshotP155:
         assert second.alert_level == "WATCH"
 
     def test_the_audit_trigger_lands_the_row(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The remedy's '+ audit row' half: the DB trigger
         (trg_audit_threshold_snapshot) writes audit.event_log — the
         snapshot is compliance evidence, its trail is statutory."""
@@ -330,8 +362,11 @@ class TestTheSnapshotP155:
         assert after > before, "the DB audit trigger must land the row"
 
     def test_the_sweep_targets_unregistered_orgs_only(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The beat cadence's own scope: the monitor rows mint for the
         non-registered orgs (the DDL comment's 'non-GST-registered
         businesses'); a registered org stays out of the sweep."""
@@ -378,8 +413,12 @@ class TestTheSnapshotP155:
 
 class TestTheViewsP155:
     def test_the_status_read(
-        self, auth_client, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        auth_client: APIClient,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """GET /gst/turnover-status/ — the live compute + the latest
         snapshot; a read-only surface (the P144 doctrine)."""
         org = test_organisation

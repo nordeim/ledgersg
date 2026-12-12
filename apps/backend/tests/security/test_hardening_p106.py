@@ -23,8 +23,11 @@ P101 default-keying test, which is RED on a fresh documented .env).
   ``validate()`` and the ``balanced`` totals field.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
@@ -32,6 +35,9 @@ import pytest
 from apps.journal.serializers import JournalEntryCreateSerializer
 from apps.journal.services import JournalService
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation, TaxCode
 
 pytestmark = pytest.mark.django_db
 
@@ -134,8 +140,12 @@ class TestPdfHeadingMap:
         return render_to_string("invoicing/invoice_pdf.html", context)
 
     def test_debit_note_renders_a_human_label(
-        self, test_organisation, test_accounts, test_tax_codes, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         contact = create_test_contact(test_organisation)
         invoice = create_test_invoice(
             test_organisation,
@@ -163,8 +173,12 @@ class TestPdfHeadingMap:
         assert "DEBIT NOTE" in rendered.upper(), "the heading carries the human label"
 
     def test_purchase_invoice_renders_a_human_label(
-        self, test_organisation, test_accounts, test_tax_codes, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         contact = create_test_contact(test_organisation, contact_type="SUPPLIER")
         invoice = create_test_invoice(
             test_organisation,
@@ -228,8 +242,12 @@ class TestJournalSerializerExactBalance:
         assert serializer.is_valid(), serializer.errors
 
     def test_the_totals_field_agrees_with_the_exact_contract(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         from apps.journal.serializers import JournalEntryDetailSerializer
 
         entry = JournalService.create_entry(

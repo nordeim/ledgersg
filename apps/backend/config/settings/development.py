@@ -8,6 +8,8 @@ Development settings for LedgerSG API.
 - Expanded logging
 """
 
+from decouple import config as _cors_config
+
 from .base import *
 
 # Explicit re-bindings of the star-imported structures this module overrides
@@ -49,10 +51,17 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 # =============================================================================
-# CORS SETTINGS (Development - Allow All)
+# CORS SETTINGS (Development - Allow All unless the operator pins it)
 # =============================================================================
 
-CORS_ALLOW_ALL_ORIGINS = True
+# P200 (the mirror's live-verified residual, the z-sandbox start log 3):
+# the explicit CORS_ALLOWED_ORIGINS knob BINDS under development too —
+# the unconditional allow-all overrode it (django-cors-headers gives
+# allow-all precedence over the explicit list), so a tunnelled dev
+# server reflected ATTACKER origins with credentials. Knob set (env
+# var or the .env line the .env.example itself documents) → allow-all
+# OFF, the explicit list binds; unset → the DX allow-all default stands.
+CORS_ALLOW_ALL_ORIGINS = not _cors_config("CORS_ALLOWED_ORIGINS", default="")
 CORS_ALLOW_CREDENTIALS = True
 
 # =============================================================================

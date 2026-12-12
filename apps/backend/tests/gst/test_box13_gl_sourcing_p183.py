@@ -39,9 +39,12 @@ The schema rung v1.2.51 (ADDITIVE-ONLY): ``gst."return"`` gains
 129/39/34 (no new tables, no new policies).
 """
 
+from __future__ import annotations
+
 import uuid
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from django.db import connection
@@ -56,6 +59,9 @@ from apps.core.models import (
 from apps.gst.services.calculation_service import GSTCalculationService
 from apps.journal.services import JournalService
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from apps.core.models import FiscalPeriod, Organisation, TaxCode
 
 pytestmark = pytest.mark.django_db
 
@@ -149,8 +155,13 @@ class TestThePlBasis:
     read (ADR-P183 rule 1)."""
 
     def test_posted_operating_revenue_ties(
-        self, test_organisation, test_accounts, test_tax_codes, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """A posted SR sale (line account 4000, the seeded REVENUE
         family): the GL basis and the document basis tie — the books and
         the documents agree on the ordinary sale."""
@@ -166,8 +177,12 @@ class TestThePlBasis:
         assert Decimal(boxes["box13_gl_variance"]) == Decimal("0.00")
 
     def test_journal_only_revenue_is_included(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """A MANUAL journal crediting 4000 (an accrued revenue — the P&L
         truth the document-sum can never see): IN Box 13, the variance
         disclosed (audit 2's H-03: the subledger-vs-P&L divergence
@@ -186,8 +201,12 @@ class TestThePlBasis:
         assert Decimal(boxes["box13_gl_variance"]) == Decimal("250.00")
 
     def test_a_grant_never_reaches_box13(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """A grant posted to 7500 Foreign Exchange Gain (the conftest's
         OTHER_INCOME-typed account — the seeded type-7 family's
         representative): NOT operating revenue — excluded (the IRAS
@@ -204,8 +223,12 @@ class TestThePlBasis:
         )
 
     def test_an_agency_receipt_never_reaches_box13(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """Gross receipts collected on behalf of others (posted to the
         liability family — 2510 Deposits Received): NOT revenue."""
         org = test_organisation
@@ -220,8 +243,12 @@ class TestThePlBasis:
         )
 
     def test_a_fixed_asset_disposal_never_reaches_box13(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """The disposal proceeds posted against the other-income family
         (7500 — the conftest's OTHER_INCOME-typed account): the IRAS
         exclusion (income from sale/disposal of fixed assets) — never
@@ -238,8 +265,13 @@ class TestThePlBasis:
         )
 
     def test_a_capital_asset_document_line_is_excluded_from_the_gl_basis(
-        self, test_organisation, test_accounts, test_tax_codes, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """A POSTED sales document line against a FIXED_ASSET-sub-typed
         account (the P182 capital-asset class): the document basis
         CARRIES it, the GL basis EXCLUDES it, the variance discloses it
@@ -262,8 +294,13 @@ class TestThePlBasis:
         assert Decimal(boxes["box13_gl_variance"]) == Decimal("-1200.00")
 
     def test_a_credit_note_nets_the_gl_revenue(
-        self, test_organisation, test_accounts, test_tax_codes, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """A posted credit note posts Dr REVENUE (the P11/C-1 reversal
         shape): the GL nets identically to the document basis — the
         books and the documents agree on the return."""
@@ -284,8 +321,13 @@ class TestThePlBasis:
         assert Decimal(boxes["box13_gl_variance"]) == Decimal("0.00")
 
     def test_the_posted_usd_sale_lands_the_sgd_base(
-        self, test_organisation, test_accounts, test_tax_codes, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """A posted USD sale: the GL leg carries the SGD base columns
         (the P82 posting stamps them) — Box 13 is the SGD figure by
         construction, never the transaction currency."""
@@ -326,8 +368,13 @@ class TestTheReconciliationDisclosure:
     (ADR-P183 rule 3 — the P120 legacy_fallback_rows pattern)."""
 
     def test_the_mixed_book_payload(
-        self, test_organisation, test_accounts, test_tax_codes, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """A posted sale (1000) + a journal-only accrual (250): the GL
         basis 1250, the document basis 1000, the variance 250 — all
         three keys on the payload."""
@@ -347,8 +394,13 @@ class TestTheReconciliationDisclosure:
         assert Decimal(boxes["box13_gl_variance"]) == Decimal("250.00")
 
     def test_the_supply_boxes_are_unchanged(
-        self, test_organisation, test_accounts, test_tax_codes, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """The supply-side boxes keep the document basis (one return,
         two statutes): the journal-only accrual never feeds Box 1, the
         capital-asset sale's line still feeds Box 1 + Box 6 (GST is due
@@ -381,8 +433,13 @@ class TestTheTwinAndTheDdl:
     v1.2.51."""
 
     def test_the_sql_twin_agrees_with_the_service(
-        self, test_organisation, test_accounts, test_tax_codes, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """The twin's Box 13 is the same GL read and its INSERT writes
         the two disclosed columns (one implementation basis, one
         truth)."""

@@ -99,7 +99,34 @@ def _signature_closer(
     return None
 
 
-def process(path: Path, write: bool) -> tuple[int, list[str]]:
+def _rewrap_block(
+    lines: list[str],
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    closer: int,
+) -> list[str] | None:
+    """The one-param-per-line re-wrap block for the def's whole signature.
+
+    Returns the replacement lines for the span [def line .. closer]
+    inclusive, or None for any shape the tool does not own (the head not
+    ending at the open paren, the closer carrying more than ``):``).
+    """
+    head = lines[node.lineno - 1].rstrip("\n")
+    if not head.rstrip().endswith("("):
+        return None
+    if lines[closer].strip() != "):":
+        return None  # trailing content on the closer — the tail's class
+    indent = head[: len(head) - len(head.lstrip())]
+    params: list[str] = []
+    for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs):
+        line = lines[arg.lineno - 1]
+        text = line[arg.col_offset:arg.end_col_offset].strip()
+        if arg.annotation is None and arg.arg not in ("self", "cls"):
+            text += f": {FIXTURE_TYPES[arg.arg][0]}"
+        params.append(f"{indent}    {text},\n")
+    return [head + "\n", *params, f"{indent}) -> None:\n"]
+
+
+def process(path: Path, write: bool, rewrap: bool = False) -> tuple[int, list[str]]:
     """Return (edits_applied, warnings). A parse-guard failure skips the file."""
     source = path.read_text()
     try:
@@ -109,6 +136,7 @@ def process(path: Path, write: bool) -> tuple[int, list[str]]:
     lines = source.splitlines(keepends=True)
 
     edits: list[tuple[int, int, str]] = []  # (0-based line, col, insert)
+    rewraps: list[tuple[int, int, list[str]]] = []  # (start, end, block)
     needed: set[tuple[str, str]] = set()  # (name, module) pairs
     needs_pytest_import = False
 
@@ -155,13 +183,34 @@ def process(path: Path, write: bool) -> tuple[int, list[str]]:
             len(lines[idx].rstrip("\n")) + extra > 100
             for idx, extra in per_line.items()
         ):
+            # P200 (--rewrap): the E501 class, now mechanical — instead of
+            # skipping the WHOLE def, the signature is re-wrapped
+            # one-param-per-line at the def's indent (the house signature
+            # style), the same fixture-typed map applying. Only the
+            # DEFAULT-CARRYING or marker-carrying shapes still skip whole
+            # (their re-wrap needs the default source text — the tail).
+            if not rewrap or node.args.defaults or node.args.kw_defaults or (
+                node.args.posonlyargs or node.args.vararg or node.args.kwarg
+            ):
+                continue
+            block = _rewrap_block(lines, node, closer)
+            if block is None:
+                continue
+            rewraps.append((node.lineno - 1, closer, block))
+            for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs):
+                if arg.arg in ("self", "cls") or arg.annotation is not None:
+                    continue
+                _ann, imports = FIXTURE_TYPES[arg.arg]
+                needed.update(imports)
+                if arg.arg == "monkeypatch":
+                    needs_pytest_import = True
             continue
         needed.update(pending_imports)
         if pending_pytest:
             needs_pytest_import = True
         edits.extend(pending)
 
-    if not edits:
+    if not edits and not rewraps:
         return 0, []
 
     # the import additions: only the names the file does not already
@@ -212,10 +261,15 @@ def process(path: Path, write: bool) -> tuple[int, list[str]]:
         and "TYPE_CHECKING" not in have
     )
 
-    # apply the position edits in reverse document order
+    # apply the position edits in reverse document order (in-place, no
+    # line shifts — the rewrap span indices stay valid)
     for line_idx, col, text in sorted(edits, key=lambda e: (-e[0], -e[1])):
         line = lines[line_idx]
         lines[line_idx] = line[:col] + text + line[col:]
+
+    # then the rewrap span replacements, bottom-up (P200 --rewrap)
+    for start, end, block in sorted(rewraps, key=lambda r: -r[0]):
+        lines[start : end + 1] = block
 
     if type_lines:
         if typechecking_block is not None:
@@ -259,7 +313,7 @@ def process(path: Path, write: bool) -> tuple[int, list[str]]:
 
     if write:
         path.write_text(new_source)
-    return len(edits), []
+    return len(edits) + len(rewraps), []
 
 
 def main() -> int:
@@ -267,13 +321,18 @@ def main() -> int:
     parser.add_argument(
         "--write", action="store_true", help="apply the edits (default: dry run)"
     )
+    parser.add_argument(
+        "--rewrap",
+        action="store_true",
+        help="the P200 E501 class: one-param-per-line re-wrap instead of the whole-def skip",
+    )
     args = parser.parse_args()
 
     total = 0
     files = 0
     warnings: list[str] = []
     for path in sorted(TESTS.rglob("*.py")):
-        count, warns = process(path, args.write)
+        count, warns = process(path, args.write, rewrap=args.rewrap)
         warnings.extend(warns)
         if count:
             files += 1

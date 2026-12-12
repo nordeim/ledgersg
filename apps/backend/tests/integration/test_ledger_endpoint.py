@@ -6,14 +6,22 @@ line + account). The existing entries list endpoint returns aggregated
 entries (totals, line counts) which cannot drive a line-level table.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
 
 from apps.core.models import Organisation
 from apps.journal.services import JournalService
+
+if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
+    from apps.core.models import Account, AppUser, FiscalPeriod
 
 pytestmark = pytest.mark.django_db
 
@@ -44,8 +52,12 @@ def _create_entry(org, fiscal_period, user, ar_account, revenue_account, day=15)
 
 
 def test_ledger_endpoint_returns_flat_lines(
-    auth_client, test_organisation, test_accounts, test_fiscal_period, test_user
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_fiscal_period: FiscalPeriod,
+    test_user: AppUser,
+) -> None:
     _create_entry(
         test_organisation,
         test_fiscal_period,
@@ -95,8 +107,12 @@ def test_ledger_endpoint_returns_flat_lines(
 
 
 def test_ledger_endpoint_is_org_scoped(
-    auth_client, test_organisation, test_accounts, test_fiscal_period, test_user
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_fiscal_period: FiscalPeriod,
+    test_user: AppUser,
+) -> None:
     """Another organisation's ledger must not leak into the response."""
     _create_entry(
         test_organisation,
@@ -124,8 +140,12 @@ def test_ledger_endpoint_is_org_scoped(
 
 
 def test_ledger_endpoint_date_filter(
-    auth_client, test_organisation, test_accounts, test_fiscal_period, test_user
-):
+    auth_client: APIClient,
+    test_organisation: Organisation,
+    test_accounts: dict[str, Account],
+    test_fiscal_period: FiscalPeriod,
+    test_user: AppUser,
+) -> None:
     _create_entry(
         test_organisation,
         test_fiscal_period,

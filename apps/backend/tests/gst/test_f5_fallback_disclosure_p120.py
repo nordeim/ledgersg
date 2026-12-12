@@ -22,16 +22,22 @@ The fallback ARITHMETIC is unchanged (disclosure-only — the exclusion/
 gating legs are registered forward as data remediation).
 """
 
+from __future__ import annotations
+
 import logging
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.core.models import GSTReturn, InvoiceLine
 from apps.gst.services import GSTCalculationService, GSTReturnService
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, Organisation, TaxCode
 
 pytestmark = pytest.mark.django_db
 
@@ -90,8 +96,11 @@ def _draft_return(org):
 
 class TestFallbackDisclosureP120:
     def test_a_stamped_period_counts_zero(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         org = test_organisation
         contact = create_test_contact(org, is_customer=True)
         _stamped_sale(
@@ -106,8 +115,11 @@ class TestFallbackDisclosureP120:
         )
 
     def test_a_legacy_unstamped_row_is_counted(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         org = test_organisation
         contact = create_test_contact(org, is_customer=True)
         _legacy_unstamped_sale(
@@ -151,8 +163,11 @@ class TestFallbackDisclosureP120:
         ), "generate_f5 must WARN when a period rides fallback rows"
 
     def test_the_detail_serializer_surfaces_the_count(
-        self, test_organisation, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         org = test_organisation
         contact = create_test_contact(org, is_customer=True)
         _legacy_unstamped_sale(

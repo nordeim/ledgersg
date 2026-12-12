@@ -31,6 +31,8 @@ from apps.core.models import FiscalPeriod, FiscalYear
 from apps.journal.services.journal_service import JournalService
 
 if TYPE_CHECKING:
+    from rest_framework.test import APIClient
+
     from apps.core.models import Account, AppUser, Organisation
 
 pytestmark = pytest.mark.django_db
@@ -125,8 +127,12 @@ class TestFiscalCloseContractP98:
         ), "the close must post no journal — the flag-flip contract"
 
     def test_books_carry_forward_across_the_boundary(
-        self, test_organisation, test_user, test_accounts, auth_client
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        auth_client: APIClient,
+    ) -> None:
         """Closing changes NO balance: the account balances and the trial
         balance are identical before/after the close (the balances are
         date-window queries; the close is an access lock, not a reset)."""

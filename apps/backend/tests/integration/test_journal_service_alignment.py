@@ -17,8 +17,11 @@ SQL Valid source_type values:
 - YEAR_END, OPENING_BALANCE, REVERSAL
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 import pytest
@@ -26,14 +29,21 @@ import pytest
 from apps.journal.services import JournalService
 from common.exceptions import ValidationError
 
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation, TaxCode
+
 
 @pytest.mark.django_db
 class TestJournalServiceFieldAlignment:
     """Test that JournalService uses correct field names matching SQL schema."""
 
     def test_create_entry_uses_source_type_not_entry_type(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """create_entry should accept 'source_type' parameter."""
         ar_account = test_accounts["1200"]
         revenue_account = test_accounts["4000"]
@@ -64,8 +74,12 @@ class TestJournalServiceFieldAlignment:
         assert entry.narration == "Test entry with correct field names"
 
     def test_create_entry_validates_source_type_values(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """source_type must be one of the SQL CHECK constraint values."""
         ar_account = test_accounts["1200"]
         revenue_account = test_accounts["4000"]
@@ -109,8 +123,11 @@ class TestJournalServiceFieldAlignment:
             assert entry.source_type == source_type
 
     def test_create_entry_rejects_invalid_source_type(
-        self, test_organisation, test_accounts, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """Invalid source_type should raise ValidationError."""
         ar_account = test_accounts["1200"]
         revenue_account = test_accounts["4000"]
@@ -143,8 +160,12 @@ class TestJournalServiceFieldAlignment:
             ) or "Invalid entry type" in str(exc_info.value.message)
 
     def test_list_entries_uses_source_type_filter(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """list_entries should filter by 'source_type'."""
         ar_account = test_accounts["1200"]
         revenue_account = test_accounts["4000"]
@@ -200,8 +221,12 @@ class TestJournalServiceFieldAlignment:
         assert entries[0].source_type == "MANUAL"
 
     def test_create_entry_uses_narration_not_description(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """create_entry parameter should be 'narration'."""
         ar_account = test_accounts["1200"]
         revenue_account = test_accounts["4000"]
@@ -231,8 +256,12 @@ class TestJournalServiceFieldAlignment:
         assert entry.narration == "This is the narration field per SQL schema"
 
     def test_source_id_parameter_name(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """create_entry should use 'source_id' for source document reference."""
         ar_account = test_accounts["1200"]
         revenue_account = test_accounts["4000"]
@@ -264,8 +293,13 @@ class TestJournalServiceFieldAlignment:
         assert entry.source_id == test_source_id
 
     def test_post_invoice_uses_sales_invoice_source_type(
-        self, test_organisation, test_accounts, test_fiscal_period, test_tax_codes, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_tax_codes: dict[str, TaxCode],
+        test_user: AppUser,
+    ) -> None:
         """post_invoice should create entry with source_type='SALES_INVOICE'."""
         from apps.core.models import Contact, InvoiceDocument
 
@@ -328,8 +362,12 @@ class TestJournalServiceBackwardsCompatibility:
     """Test backwards compatibility during transition period."""
 
     def test_old_entry_type_parameter_still_works_with_warning(
-        self, test_organisation, test_accounts, test_fiscal_period, test_user
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_fiscal_period: FiscalPeriod,
+        test_user: AppUser,
+    ) -> None:
         """Old parameter names should still work via backwards compatibility layer."""
         ar_account = test_accounts["1200"]
         revenue_account = test_accounts["4000"]

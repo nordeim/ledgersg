@@ -15,13 +15,19 @@ currency at rate 1) — the tolerance's job is done by a real, visible,
 auditable line instead of a silent fudge.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.journal.services import JournalService
 from common.decimal_utils import money
+
+if TYPE_CHECKING:
+    from apps.core.models import Account, AppUser, FiscalPeriod, Organisation
 
 
 def _fx_residue_entry(org, accounts, user, period, rate: Decimal, debit_copies: int = 2):
@@ -70,8 +76,12 @@ def _fx_residue_entry(org, accounts, user, period, rate: Decimal, debit_copies: 
 class TestExactBalance:
     @pytest.mark.django_db
     def test_the_fx_residue_commits_with_a_rounding_line(
-        self, test_organisation, test_accounts, test_user, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_user: AppUser,
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """The headline: the multi-line FX entry COMMITS and balances
         EXACTLY in base currency — the residue lands on 6990 as a real
         line, not inside a tolerance."""
@@ -116,8 +126,12 @@ class TestExactBalance:
 
     @pytest.mark.django_db
     def test_the_tolerance_case_now_commits(
-        self, test_organisation, test_accounts, test_user, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_user: AppUser,
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """The class the OLD trigger rejected: 4 x 0.5000 debit at
         1.00012 leaves a 0.0002 residue — ABOVE the pre-v1.2.7 0.0001
         tolerance, so the old entry FAILED at commit (the audit's own
@@ -144,8 +158,12 @@ class TestExactBalance:
 
     @pytest.mark.django_db
     def test_a_deliberately_unbalanced_entry_is_rejected(
-        self, test_organisation, test_accounts, test_user, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_user: AppUser,
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """The audit's probe P7: debit 100.0001 / credit 100.0000 at
         rate 1 — a REAL imbalance the old tolerance waved through (and
         the exact contract must reject at either the typed pre-check or
@@ -174,8 +192,12 @@ class TestExactBalance:
 
     @pytest.mark.django_db
     def test_a_balanced_sgd_entry_adds_no_rounding_line(
-        self, test_organisation, test_accounts, test_user, test_fiscal_period
-    ):
+        self,
+        test_organisation: Organisation,
+        test_accounts: dict[str, Account],
+        test_user: AppUser,
+        test_fiscal_period: FiscalPeriod,
+    ) -> None:
         """The guard: SGD entries (rate 1, exact money) never grow a
         rounding line — the seam must stay silent when there is no
         residue."""

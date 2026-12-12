@@ -44,7 +44,7 @@ from apps.gst.services import GSTReturnService
 from common.exceptions import ValidationError
 
 if TYPE_CHECKING:
-    from apps.core.models import AppUser, Organisation
+    from apps.core.models import Account, AppUser, Organisation, TaxCode
 
 pytestmark = pytest.mark.django_db
 
@@ -129,8 +129,12 @@ class TestFilingGateTripletP145:
         assert filed.status == "FILED"
 
     def test_a_stale_computation_is_refused(
-        self, test_organisation, test_user, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """Gate 3: a document dated inside the period but written
         AFTER computed_at makes the computation stale — the filed
         figures would diverge from the books. Refused with the
@@ -169,8 +173,12 @@ class TestFilingGateTripletP145:
         assert "recompute" in str(excinfo.value).lower()
 
     def test_a_stale_computation_recomputed_then_filed_still_files(
-        self, test_organisation, test_user, test_accounts, test_tax_codes
-    ):
+        self,
+        test_organisation: Organisation,
+        test_user: AppUser,
+        test_accounts: dict[str, Account],
+        test_tax_codes: dict[str, TaxCode],
+    ) -> None:
         """The gate's designed exit: after the post-compute write, a
         RECOMPUTE refreshes computed_at and the filing goes through
         (generate_f5's force path on a COMPUTED row)."""
