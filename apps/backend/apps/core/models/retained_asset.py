@@ -12,12 +12,16 @@ The schedule contract (docs/REMEDIATION_PLAN_2026-12-11_P189.md §1):
 
 - one row per retained business asset on the final return: the open
   market value, the ``input_tax_claimed`` boolean (the audit's
-  "historical input tax"), and the ``going_concern_transfer`` flag;
-- the $10,000 test scopes to the CLAIMED class only (IRAS
-  "Cancelling GST Registration": output tax is due on retained
-  assets "where input tax was claimed") — the service sums
-  ``open_market_value`` WHERE ``input_tax_claimed`` and
-  cross-checks the operator's declared total against it;
+  "historical input tax"), the ``going_concern_transfer`` flag, and
+  the P195 ``acquired_as_going_concern`` fact (the incoming class);
+- the $10,000 test scopes to the CLAIMED-OR-ACQUIRED class (IRAS
+  "Cancelling GST Registration", re-fetched P195: "assets on which
+  input tax has been claimed; and any assets which were obtained by
+  you as part of the business assets transferred to you as a going
+  concern") — the service sums ``open_market_value`` WHERE
+  ``input_tax_claimed OR acquired_as_going_concern`` and
+  cross-checks the operator's declared total against that conjunct
+  sum;
 - the DDL's UNIQUE(return_id, description) is the typed-duplicate
   backstop — the service surfaces it as the ValidationError with
   both descriptions in the message;
@@ -81,8 +85,9 @@ class RetainedAsset(models.Model):
         editable=False,
         help_text=(
             "TRUE when input tax on the asset was claimed (or deemed "
-            "claimed) — only this class counts toward the $10,000 "
-            "open-market-value test"
+            "claimed — the MES/A3PL representation rides this flag). "
+            "P195/H-06: this class JOINS acquired_as_going_concern in "
+            "the $10,000 open-market-value test (the conjunct class)"
         ),
     )
     going_concern_transfer = models.BooleanField(
@@ -94,6 +99,19 @@ class RetainedAsset(models.Model):
             "going-concern transfer to a GST-registered person — the "
             "exception class; the exception declaration requires "
             "every schedule row flagged"
+        ),
+    )
+    acquired_as_going_concern = models.BooleanField(
+        db_column="acquired_as_going_concern",
+        editable=False,
+        default=False,
+        help_text=(
+            "P195 (report 2's H-06): TRUE when the asset was obtained "
+            "as part of the business assets transferred to the "
+            "registrant as a going concern from a GST-registered "
+            "person — the INCOMING class that JOINS input_tax_claimed "
+            "in the $10,000 open-market-value test (distinct from the "
+            "outgoing going_concern_transfer exception flag)"
         ),
     )
     source_document_ref = models.CharField(
@@ -129,5 +147,6 @@ class RetainedAsset(models.Model):
         return (
             f"RetainedAsset(return={self.return_obj_id}, "
             f"{self.description}, OMV={self.open_market_value}, "
-            f"input_tax_claimed={self.input_tax_claimed})"
+            f"input_tax_claimed={self.input_tax_claimed}, "
+            f"acquired_as_going_concern={self.acquired_as_going_concern})"
         )

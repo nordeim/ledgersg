@@ -164,6 +164,43 @@ def _declaration_value(box_value: Decimal | None) -> str | None:
     return str(box_value) if box_value is not None else None
 
 
+def _one_calendar_month_later(d: date) -> date:
+    """P195 (report 2's M-07): one calendar month after ``d``, the day
+    preserved, clamped to the target month's length (30 Apr → 30 May;
+    31 Jan → 28 Feb; 14 Nov → 14 Dec).
+
+    The IRAS F8 rule is "within one month from the end of the
+    prescribed accounting period stated on the return" — the F8's
+    period end is the deregistration date, which can be mid-month,
+    and IRAS's own liquidation example maps 14 Nov to 14 Dec (not the
+    following month's end). The F5's month-end convention stays the
+    F5's: its periods are calendar-aligned so the two readings
+    coincide there."""
+    year, month = d.year, d.month + 1
+    if month > 12:
+        month, year = 1, year + 1
+    day = min(d.day, monthrange(year, month)[1])
+    return date(year, month, day)
+
+
+def _outstanding_f5s(org_id: UUID, dereg_date: date) -> list[GSTReturn]:
+    """P195 (report 2's M-07): the org's UNFILED F5s whose periods
+    fall inside the registration's life (DRAFT/COMPUTED/REVIEWED with
+    period_end <= the deregistration date) — the statutory business
+    that must be filed before the final return completes the record
+    (IRAS Cancelling GST Registration: "File all outstanding GST
+    returns"). A future-dated DRAFT beyond the deregistration date is
+    NOT outstanding for the F8's purposes — the bound excludes it."""
+    return list(
+        GSTReturn.objects.filter(
+            org_id=org_id,
+            return_type="F5",
+            status__in=("DRAFT", "COMPUTED", "REVIEWED"),
+            period_end__lte=dereg_date,
+        ).order_by("period_end")
+    )
+
+
 # Allowed transitions per the DB CHECK set (H-14).
 # P145 (audit 1's H-02): DRAFT dropped — a never-computed return
 # must not be fileable (the all-zeros shell class); the FILED
@@ -206,13 +243,24 @@ def build_final_return_checklist(gst_return: GSTReturn) -> dict[str, Any]:
     """Assemble the five checklist rows for an F8 (None for every
     other return type — the F8-only read surface). One schedule
     query; the declared total rides the declaration when present,
-    else the claimed-class sum."""
+    else the claimed-or-acquired conjunct sum (P195/H-06)."""
     if gst_return.return_type != "F8":
         return {"items": [], "never_blocks_filing": True}  # pragma: no cover — the F8-only seam
 
     schedule = list(RetainedAsset.objects.filter(return_obj_id=gst_return.id))
-    claimed_sum = sum(
-        (a.open_market_value for a in schedule if a.input_tax_claimed),
+    # P195/H-06: the threshold class is the CONJUNCT — input-tax-claimed
+    # OR acquired-as-going-concern (IRAS "Cancelling GST
+    # Registration": "assets on which input tax has been claimed; and
+    # any assets which were obtained by you as part of the business
+    # assets transferred to you as a going concern"). The never-
+    # claimed, never-acquired class stays outside (the P189
+    # mixed-histories doctrine).
+    threshold_sum = sum(
+        (
+            a.open_market_value
+            for a in schedule
+            if a.input_tax_claimed or a.acquired_as_going_concern
+        ),
         Decimal("0"),
     )
     declaration = gst_return.retained_asset_declaration or {}
@@ -224,15 +272,73 @@ def build_final_return_checklist(gst_return: GSTReturn) -> dict[str, Any]:
     none_declared = bool(declaration.get("retained_assets_none", False))
     exception_declared = bool(declaration.get("going_concern_exception", False))
     declared_present = bool(declaration)
-    # the test rides the DECLARED total when present, else the sum
-    effective_total = stated_total if declared_present else claimed_sum
-    # a filed F8's boxes are the evidence of the routing (Box 1/6
-    # carry non-zero figures when the supply was routed); a DRAFT
-    # F8's zero boxes honestly read as not-yet-routed
+    # the test rides the DECLARED total when present, else the
+    # claimed-or-acquired conjunct sum (P195/H-06)
+    effective_total = stated_total if declared_present else threshold_sum
+    # a filed F8's boxes are the evidence of the routing; a DRAFT
+    # F8's zero boxes honestly read as not-yet-routed.
+    # P195 (report 2's L-01-r2): the item's own name is
+    # box1_box6_routed — BOTH boxes must carry figures (the pre-fix
+    # shape read routed on Box 1 alone: output tax unrecorded but the
+    # item claimed complete).
+    box1_filed = gst_return.box1_std_rated_supplies or Decimal("0")
+    box6_filed = gst_return.box6_output_tax or Decimal("0")
     routed = bool(
         gst_return.status in ("FILED", "AMENDED")
-        and (gst_return.box1_std_rated_supplies or Decimal("0")) > 0
+        and box1_filed > 0
+        and box6_filed > 0
     )
+    # the reconciliation observation (the read surface, never a gate):
+    # the filed figures beside the 9% standard-rate computation on the
+    # threshold class; a divergent Box 6 is the mixed-rate/override
+    # history the P14 evidence trail documents
+    if routed:
+        expected_std_rate = (box1_filed * Decimal("0.09")).quantize(
+            Decimal("0.0001"), rounding=ROUND_HALF_UP
+        )
+        routed_detail = (
+            f"the retained-asset supply carries Box 1 S${box1_filed} + "
+            f"Box 6 S${box6_filed} on the FILED record — Box 6 "
+        )
+        if box6_filed == expected_std_rate:
+            routed_detail += (
+                f"matches the 9% standard-rate computation on Box 1 "
+                f"(S${expected_std_rate})"
+            )
+        else:
+            routed_detail += (
+                f"differs from the 9% standard-rate computation on Box 1 "
+                f"(S${expected_std_rate}) — the mixed-rate history the "
+                "operator's own box override with the override-reason "
+                "trail documents (the P14 evidence doctrine)"
+            )
+    elif gst_return.status in ("FILED", "AMENDED"):
+        if box1_filed > 0:
+            routed_detail = (
+                "Box 1 carries a routed supply but Box 6 is ZERO — the "
+                "output tax is unrecorded: route the GST via Box 6 at "
+                "filing (the operator's own box override with the "
+                "override-reason trail)"
+            )
+        elif box6_filed > 0:
+            routed_detail = (
+                "Box 6 carries output tax but Box 1 is ZERO — the supply "
+                "value is unrecorded: route the value via Box 1 at "
+                "filing (the operator's own box override with the "
+                "override-reason trail)"
+            )
+        else:
+            routed_detail = (
+                "route the retained-asset supply via Box 1 (value) "
+                "with the GST in Box 6 at filing (the operator's own box "
+                "override with the override-reason trail)"
+            )
+    else:
+        routed_detail = (
+            "route the retained-asset supply via Box 1 (value) "
+            "with the GST in Box 6 at filing (the operator's own box "
+            "override with the override-reason trail)"
+        )
 
     def _item(item: str, done: bool, detail: str) -> dict[str, Any]:
         return {"item": item, "done": done, "detail": detail}
@@ -255,7 +361,8 @@ def build_final_return_checklist(gst_return: GSTReturn) -> dict[str, Any]:
             declared_present,
             (
                 "the declared total is on file "
-                f"(S${stated_total}, the claimed-class sum {claimed_sum})"
+                f"(S${stated_total}, the claimed-or-acquired class sum "
+                f"S${threshold_sum})"
                 if declared_present
                 else "no final-return declarations yet (POST /gst/returns/{id}/declare-final/)"
             ),
@@ -265,7 +372,8 @@ def build_final_return_checklist(gst_return: GSTReturn) -> dict[str, Any]:
             bool(schedule) or declared_present,
             (
                 (
-                    f"the input-tax-claimed open market value S${effective_total} "
+                    f"the input-tax-claimed or acquired-as-going-concern "
+                    f"open market value S${effective_total} "
                     + (
                         "exceeds $10,000 — output tax is due on the whole "
                         "value: route the supply via Box 1 (value) with the "
@@ -276,10 +384,10 @@ def build_final_return_checklist(gst_return: GSTReturn) -> dict[str, Any]:
                         "output tax due on the retained assets"
                     )
                     + (
-                        " (the DECLARED total — the schedule's claimed-class sum is "
-                        f"S${claimed_sum})"
+                        " (the DECLARED total — the schedule's claimed-or-"
+                        f"acquired class sum is S${threshold_sum})"
                         if declared_present
-                        else " (the schedule's claimed-class sum)"
+                        else " (the schedule's claimed-or-acquired class sum)"
                     )
                 )
                 if (schedule or declared_present)
@@ -309,14 +417,7 @@ def build_final_return_checklist(gst_return: GSTReturn) -> dict[str, Any]:
         _item(
             "box1_box6_routed",
             routed,
-            (
-                "the retained-asset supply carries Box 1/Box 6 figures on "
-                "the FILED record"
-                if routed
-                else "route the retained-asset supply via Box 1 (value) "
-                "with the GST in Box 6 at filing (the operator's own box "
-                "override with the override-reason trail)"
-            ),
+            routed_detail,
         ),
     ]
     return {"items": items, "never_blocks_filing": True}
@@ -1034,6 +1135,36 @@ class GSTReturnService:
             # audit's own named regression: file_refused_when_
             # overlapping_filed_period_exists).
             _refuse_overlapping_filed_p193(org_id, gst_return)
+
+            # P195 (report 2's M-07): the F8 finalization gate — the
+            # final return cannot complete the registration's record
+            # while unfiled F5s remain inside the registration's life
+            # (IRAS Cancelling GST Registration: "File all outstanding
+            # GST returns"). F8-CONDITIONAL: an F5's own filing is
+            # untouched. Under the row lock with the P193 gate (no
+            # TOCTOU). An org with gst_dereg_date cleared has no bound
+            # to enforce — the gate skips (the row's own period_end
+            # still governs the P145 gates below).
+            if gst_return.return_type == "F8":
+                org_dereg = (
+                    Organisation.objects.filter(id=org_id)
+                    .values_list("gst_dereg_date", flat=True)
+                    .first()
+                )
+                if org_dereg is not None:
+                    outstanding = _outstanding_f5s(org_id, org_dereg)
+                    if outstanding:
+                        first = outstanding[0]
+                        raise ValidationError(
+                            f"Cannot file the F8 final return while "
+                            f"{len(outstanding)} GST return(s) remain "
+                            f"unfiled — e.g. the F5 for {first.period_start} "
+                            f"→ {first.period_end} (status "
+                            f"'{first.status}'). File all outstanding GST "
+                            "returns first (IRAS Cancelling GST "
+                            "Registration).",
+                            code="outstanding_returns_unfiled",
+                        )
 
             # P137/H-02 (the second leg): the step-up gate — the MFA-enabled
             # filer needs a fresh 5-minute re-verification window (the
@@ -1903,17 +2034,29 @@ class GSTReturnService:
         """P111/C (R1-M-08): the F8 final return on GST deregistration.
 
         The statutory basis (IRAS "Cancelling GST Registration",
-        fetched live): the F8 covers "GST up till the last day of the
-        registration, which is one day before the effective date of
-        cancellation" — i.e. the segment from the day after the last
-        filed period's end to gst_dereg_date — and is filed "within
-        one month from the end of the prescribed accounting period
-        stated on the return". Output tax is due on retained business
-        assets whose input tax was claimed when their total open
-        market value exceeds $10,000 (a going-concern transfer to a
-        GST-registered person is exempt) — DISCLOSED on the read
-        surface, never computed here (the asset supply is a document
-        the operator issues: Box 1 + Box 6).
+        fetched live, re-fetched P195): the F8 covers "GST up till the
+        last day of the registration, which is one day before the
+        effective date of cancellation" — i.e. the segment from the
+        day after the last FILED period's end to gst_dereg_date — and
+        is filed "within one month from the end of the prescribed
+        accounting period stated on the return" (P195: the calendar
+        month preserving the day — 14 Nov → 14 Dec, the IRAS
+        liquidation example — NOT the following month's end). Output
+        tax is due on retained business assets whose input tax was
+        claimed, or which were obtained as part of a going-concern
+        transfer from a GST-registered person (P195/H-06), when their
+        total open market value exceeds $10,000 (a going-concern
+        transfer TO a GST-registered person is the exempt exception)
+        — DISCLOSED on the read surface, never computed here (the
+        asset supply is a document the operator issues: Box 1 +
+        Box 6).
+
+        P195/M-07: the segment derives from the FILED/AMENDED record
+        ONLY (a future DRAFT can no longer push the segment past the
+        deregistration date), and the creation REFUSES while
+        outstanding F5s remain inside the registration's life (the
+        IRAS "file all outstanding GST returns" order — the typed
+        ``outstanding_returns_unfiled`` refusal names them).
         """
         with transaction.atomic():
             try:
@@ -1928,24 +2071,60 @@ class GSTReturnService:
                     "(the settings PATCH surface) first."
                 )
 
-            # the final segment: from the day after the LAST filed
+            # P195/M-07: the outstanding-returns refusal — an unfiled
+            # F5 inside the registration's life blocks the final
+            # return's creation (file them first; the segment then
+            # derives from the newly-FILED boundary). A future-dated
+            # DRAFT beyond the deregistration date is not outstanding
+            # (the period_end <= dereg bound excludes it).
+            outstanding = _outstanding_f5s(org_id, org.gst_dereg_date)
+            if outstanding:
+                first = outstanding[0]
+                raise ValidationError(
+                    f"Cannot create the F8 final return while "
+                    f"{len(outstanding)} GST return(s) remain unfiled — "
+                    f"e.g. the F5 for {first.period_start} → "
+                    f"{first.period_end} (status '{first.status}'). File "
+                    "all outstanding GST returns first (IRAS Cancelling "
+                    "GST Registration: the final return completes the "
+                    "registration's record; its segment then derives "
+                    "from the last FILED period's end).",
+                    code="outstanding_returns_unfiled",
+                )
+
+            # the final segment: from the day after the LAST FILED
             # period's end (falling back to the registration start) to
-            # the deregistration date
+            # the deregistration date — P195/M-07: FILED/AMENDED ONLY,
+            # bounded by the deregistration date (a future DRAFT can
+            # no longer move the segment past the registration's end)
             last_end = (
-                GSTReturn.objects.filter(org_id=org_id, return_type="F5")
+                GSTReturn.objects.filter(
+                    org_id=org_id,
+                    return_type="F5",
+                    status__in=("FILED", "AMENDED"),
+                    period_end__lte=org.gst_dereg_date,
+                )
                 .order_by("-period_end")
                 .values_list("period_end", flat=True)
                 .first()
             )
             fallback_start = org.gst_reg_date or org.gst_dereg_date
             segment_start = (last_end + timedelta(days=1)) if last_end else fallback_start
-            # the empty-segment shape: the dereg date IS the last period's
-            # end — the F8 reuses the period's OWN bounds (chk_return_dates
-            # requires period_start < period_end; a zero-day period is
-            # invalid, and the final period IS the last F5's)
+            # the empty-segment shape: the dereg date IS the last FILED
+            # period's end — the F8 reuses the period's OWN bounds
+            # (chk_return_dates requires period_start < period_end; a
+            # zero-day period is invalid, and the final period IS the
+            # last F5's). P195/M-07: the fallback reads the SAME
+            # bounded FILED/AMENDED set — the pre-fix unfiltered read
+            # handed chk_return_dates an inverted pair.
             if segment_start > org.gst_dereg_date:
                 segment_start = (
-                    GSTReturn.objects.filter(org_id=org_id, return_type="F5")
+                    GSTReturn.objects.filter(
+                        org_id=org_id,
+                        return_type="F5",
+                        status__in=("FILED", "AMENDED"),
+                        period_end__lte=org.gst_dereg_date,
+                    )
                     .order_by("-period_end")
                     .values_list("period_start", flat=True)
                     .first()
@@ -1960,13 +2139,13 @@ class GSTReturnService:
             if existing is not None:
                 return existing
 
-            # due 1 month after the period end (the fetched rule); the
-            # same-day-next-month shape with month-end clamping
-            due_year = org.gst_dereg_date.year + (1 if org.gst_dereg_date.month == 12 else 0)
-            due_month = 1 if org.gst_dereg_date.month == 12 else org.gst_dereg_date.month + 1
-            # the month-END shape (the platform's filing-due convention:
-            # every due date lands on a month end — IRAS's own examples do)
-            due_date = date(due_year, due_month, monthrange(due_year, due_month)[1])
+            # P195/M-07: due ONE CALENDAR MONTH after the period end
+            # (the deregistration date is the prescribed accounting
+            # period's end), the day preserved, month-length clamped —
+            # the IRAS liquidation example maps 14 Nov → 14 Dec; the
+            # disclosure block's own copy ("due 1 month after the
+            # period stated on the return") finally holds
+            due_date = _one_calendar_month_later(org.gst_dereg_date)
 
             timestamp = timezone.now().strftime("%Y-%m-%d %H:%M")
             f8 = GSTReturn.objects.create(
@@ -1978,12 +2157,15 @@ class GSTReturnService:
                 status="DRAFT",
                 notes=(
                     f"[{timestamp}] F8 final return — the registration segment "
-                    f"{segment_start} → {org.gst_dereg_date}. Output tax is due "
-                    "on retained business assets whose input tax was claimed "
-                    "when their total open market value exceeds $10,000 (a "
-                    "going-concern transfer to a GST-registered person is "
-                    "exempt); apply to cancel the registration within 30 days "
-                    "of cessation (IRAS Cancelling GST Registration)."
+                    f"{segment_start} → {org.gst_dereg_date}, due "
+                    f"{due_date} (one month from the period end). Output tax "
+                    "is due on retained business assets whose input tax was "
+                    "claimed, or which were obtained as part of a going-concern "
+                    "transfer from a GST-registered person, when their total "
+                    "open market value exceeds $10,000 (a going-concern "
+                    "transfer TO a GST-registered person is the exempt "
+                    "exception); apply to cancel the registration within 30 "
+                    "days of cessation (IRAS Cancelling GST Registration)."
                 ),
             )
             return f8
@@ -2024,6 +2206,31 @@ class GSTReturnService:
         return gst_return
 
     @staticmethod
+    def _reset_f8_review_on_mutation(gst_return: GSTReturn) -> None:
+        """P195 (report 2's M-10): the review attestation dies with the
+        evidence it certified.
+
+        The mutation surfaces (add asset / remove asset / the final
+        declarations) run on a DRAFT-or-REVIEWED row; a REVIEWED row
+        whose schedule or declarations just changed can no longer
+        carry its reviewer stamps — the P158 recompute precedent
+        ("the review stamps die with the status they certify")
+        applied at the evidence seam: the row returns to COMPUTED and
+        the stamps clear, under the CALLER'S transaction (the
+        ``trg_audit_gst_return`` trigger lands the UPDATE evidence
+        row — the invalidation is never a silent write). A DRAFT row
+        is untouched (nothing certified, nothing to clear — no
+        invented COMPUTED)."""
+        if gst_return.status != "REVIEWED":
+            return
+        gst_return.status = "COMPUTED"
+        gst_return.reviewed_at = None
+        gst_return.reviewed_by_id = None
+        gst_return.save(
+            update_fields=["status", "reviewed_at", "reviewed_by_id", "updated_at"]
+        )
+
+    @staticmethod
     def add_retained_asset(
         *,
         org_id: UUID,
@@ -2032,14 +2239,20 @@ class GSTReturnService:
         open_market_value: Decimal,
         input_tax_claimed: bool,
         going_concern_transfer: bool = False,
+        acquired_as_going_concern: bool = False,
         source_document_ref: str = "",
     ) -> RetainedAsset:
         """P189/Leg C — one retained-asset row on the F8's schedule.
 
         The $10,000 test's own facts ride the row: the open market
         value, the input_tax_claimed boolean (the audit's "historical
-        input tax" — only the CLAIMED class counts toward the
-        threshold), and the going-concern transfer flag. The DDL's
+        input tax" — the claimed class), the going-concern transfer
+        flag (the OUTGOING whole-business exception), and the P195
+        acquired_as_going_concern fact (the INCOMING class — assets
+        obtained as part of a business transferred as a going concern
+        from a GST-registered person JOIN the claimed class in the
+        threshold; the deemed-claimed MES/A3PL class rides
+        input_tax_claimed itself). The DDL's
         UNIQUE(return_id, description) is the typed-duplicate
         backstop; the IntegrityError surfaces as the ValidationError
         with the description in the message.
@@ -2067,6 +2280,7 @@ class GSTReturnService:
                     open_market_value=value,
                     input_tax_claimed=bool(input_tax_claimed),
                     going_concern_transfer=bool(going_concern_transfer),
+                    acquired_as_going_concern=bool(acquired_as_going_concern),
                     source_document_ref=(source_document_ref or "").strip(),
                 )
             except IntegrityError as exc:
@@ -2076,6 +2290,9 @@ class GSTReturnService:
                     "key; rename the entry or remove the existing row.",
                     code="retained_asset_duplicate",
                 ) from exc
+            # P195/M-10: the row's evidence changed under the review —
+            # the attestation resets with the stamps (the P158 clear)
+            GSTReturnService._reset_f8_review_on_mutation(gst_return)
         return asset
 
     @staticmethod
@@ -2089,7 +2306,7 @@ class GSTReturnService:
         F8-only + the DRAFT/REVIEWED gates ride the shared seam; the
         typed refusal names the asset when the row is absent)."""
         with transaction.atomic():
-            GSTReturnService._get_f8_for_declaration(org_id, return_id)
+            gst_return = GSTReturnService._get_f8_for_declaration(org_id, return_id)
             deleted, _ = RetainedAsset.objects.filter(
                 org_id=org_id, return_obj_id=return_id, id=asset_id
             ).delete()
@@ -2098,6 +2315,9 @@ class GSTReturnService:
                     f"Retained asset {asset_id} not found on this F8's "
                     "schedule."
                 )
+            # P195/M-10: evidence that disappears is as material as
+            # evidence that appears — the review resets identically
+            GSTReturnService._reset_f8_review_on_mutation(gst_return)
 
     @staticmethod
     def declare_final_return(
@@ -2115,14 +2335,16 @@ class GSTReturnService:
 
         The cross-checks (each a typed refusal carrying both
         numbers): a stated total > 0 must EQUAL the schedule's
-        CLAIMED-class sum (the audit's "mixed input-tax histories" —
-        only the claimed class counts toward the $10,000 test); the
-        explicit ZERO declaration (``retained_assets_none``) requires
-        the schedule EMPTY; the going-concern EXCEPTION requires
-        every schedule row transfer-flagged. The write is the P151
-        JSONB shape (NULL = a pre-rung F8; here the declaration is
-        written once, re-declarable while DRAFT/REVIEWED — the
-        pre-filing window).
+        CLAIMED-OR-ACQUIRED conjunct sum (P195/H-06 — the $10,000
+        test's class; IRAS "Cancelling GST Registration": assets on
+        which input tax was claimed, and assets obtained as part of
+        a business transferred as a going concern); the explicit
+        ZERO declaration (``retained_assets_none``) requires the
+        schedule EMPTY; the going-concern EXCEPTION requires every
+        schedule row transfer-flagged. The write is the P151 JSONB
+        shape (NULL = a pre-rung F8; here the declaration is written
+        once, re-declarable while DRAFT/REVIEWED — the pre-filing
+        window).
         """
         with transaction.atomic():
             gst_return = GSTReturnService._get_f8_for_declaration(org_id, return_id)
@@ -2139,6 +2361,15 @@ class GSTReturnService:
                 (a.open_market_value for a in schedule if a.input_tax_claimed),
                 Decimal("0"),
             )
+            # P195/H-06: the declared total answers the CONJUNCT class
+            threshold_sum = sum(
+                (
+                    a.open_market_value
+                    for a in schedule
+                    if a.input_tax_claimed or a.acquired_as_going_concern
+                ),
+                Decimal("0"),
+            )
 
             if retained_assets_none and schedule:
                 raise ValidationError(
@@ -2150,22 +2381,26 @@ class GSTReturnService:
                     "total instead.",
                     code="retained_assets_none_mismatch",
                 )
-            if not retained_assets_none and stated > 0 and stated != claimed_sum:
+            if not retained_assets_none and stated > 0 and stated != threshold_sum:
                 raise ValidationError(
                     f"The declared total ({stated}) does not match the "
-                    "schedule's input-tax-CLAIMED open-market-value sum "
-                    f"({claimed_sum}) — the $10,000 test scopes to the "
-                    "claimed class only (IRAS: output tax is due on assets "
-                    "'where input tax was claimed'); the not-claimed rows "
-                    "stay on the schedule but outside the declared total. "
-                    "Adjust the declaration or the schedule.",
+                    "schedule's CLAIMED-OR-ACQUIRED open-market-value sum "
+                    f"({threshold_sum}) — the $10,000 test scopes to the "
+                    "conjunct class (IRAS Cancelling GST Registration: "
+                    "assets on which input tax was claimed, and assets "
+                    "obtained as part of a business transferred as a going "
+                    "concern from a GST-registered person); the "
+                    "never-claimed, never-acquired rows stay on the "
+                    "schedule but outside the declared total. Adjust the "
+                    "declaration or the schedule.",
                     code="retained_asset_total_mismatch",
                 )
             if not retained_assets_none and stated == 0 and schedule:
                 raise ValidationError(
                     f"A zero declared total with {len(schedule)} schedule "
-                    "row(s) is not the honest state — declare the claimed "
-                    f"class sum ({claimed_sum}) or tick the explicit 'no "
+                    "row(s) is not the honest state — declare the "
+                    "claimed-or-acquired class sum "
+                    f"({threshold_sum}) or tick the explicit 'no "
                     "retained assets' declaration after clearing the "
                     "schedule.",
                     code="retained_asset_total_mismatch",
@@ -2190,6 +2425,10 @@ class GSTReturnService:
                 "retained_assets_none": bool(retained_assets_none),
                 "going_concern_exception": bool(going_concern_exception),
                 "claimed_class_sum": str(claimed_sum),
+                # P195/H-06: the conjunct class the cross-check sums —
+                # additive beside the claimed-class sum (old rows lack
+                # the key exactly like NULL-declaration rows)
+                "threshold_class_sum": str(threshold_sum),
                 "schedule_rows": len(schedule),
                 "declared_by": str(actor_id) if actor_id else None,
                 "declared_at": timezone.now().isoformat(),
@@ -2204,6 +2443,10 @@ class GSTReturnService:
             gst_return.save(
                 update_fields=["retained_asset_declaration", "notes", "updated_at"]
             )
+            # P195/M-10: replacing the filing declarations after review
+            # invalidates that review — the reset (under this same
+            # transaction) clears the stale attestation
+            GSTReturnService._reset_f8_review_on_mutation(gst_return)
         return gst_return
 
     @staticmethod

@@ -249,7 +249,12 @@ class TestErrorDisclosureP111:
 class TestCreateF8P111:
     def test_the_final_segment_period(self, test_organisation, filed_period):
         """gst_dereg_date 2026-04-30 with the last F5 period ending
-        2026-01-31 → the F8 covers 2026-02-01 → 2026-04-30."""
+        2026-01-31 → the F8 covers 2026-02-01 → 2026-04-30.
+        P195 in-step re-aim (report 2's M-07): the due date moved from
+        the following month's END (05-31) to ONE CALENDAR MONTH
+        preserving the day (05-30) — the IRAS F8 rule ("within one
+        month from the end of the prescribed accounting period"; the
+        liquidation example maps 14 Nov → 14 Dec)."""
         test_organisation.gst_dereg_date = date(2026, 4, 30)
         test_organisation.save(update_fields=["gst_dereg_date"])
         f8 = GSTReturnService.create_f8_final(org_id=test_organisation.id)
@@ -257,8 +262,8 @@ class TestCreateF8P111:
         assert f8.status == "DRAFT"
         assert f8.period_start == date(2026, 2, 1)
         assert f8.period_end == date(2026, 4, 30)
-        # due 1 month after the period end (the fetched rule)
-        assert f8.filing_due_date == date(2026, 5, 31)
+        # due one calendar month after the period end (the P195 shape)
+        assert f8.filing_due_date == date(2026, 5, 30)
 
     def test_the_dereg_date_is_required(self, test_organisation):
         with pytest.raises(ValidationError) as exc:

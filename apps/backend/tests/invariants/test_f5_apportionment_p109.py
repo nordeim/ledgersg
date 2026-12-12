@@ -301,7 +301,8 @@ class TestSchemaP109:
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
-        assert header and header.group(1) == "1.2.54", (
+# P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
+        assert header and header.group(1) == "1.2.55", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
 

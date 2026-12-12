@@ -808,11 +808,14 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
             "assets_rule": (
                 "Output tax is due on business assets held on the last day "
                 "of registration where input tax was claimed (or deemed "
-                "claimed), when their total open market value exceeds "
-                "$10,000 — the supply goes in Box 1 with the GST in Box 6 "
-                "(IRAS worked example: 9% of $1,120,000 = S$100,800). No "
-                "output tax where the whole business transferred as a "
-                "going concern to a GST-registered person."
+                "claimed), and on any assets obtained as part of the "
+                "business assets transferred to you as a going concern "
+                "from a GST-registered person, when their total open "
+                "market value exceeds $10,000 — the supply goes in Box 1 "
+                "with the GST in Box 6 (IRAS worked example: 9% of "
+                "$1,120,000 = S$100,800). No output tax where the whole "
+                "business transferred as a going concern to a "
+                "GST-registered person."
             ),
             "application_window": (
                 "Apply to cancel the GST registration within 30 days of "
@@ -855,6 +858,7 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
                 "open_market_value": str(asset.open_market_value),
                 "input_tax_claimed": asset.input_tax_claimed,
                 "going_concern_transfer": asset.going_concern_transfer,
+                "acquired_as_going_concern": asset.acquired_as_going_concern,
                 "source_document_ref": asset.source_document_ref,
             }
             for asset in RetainedAsset.objects.filter(return_obj_id=obj.id)
@@ -872,9 +876,11 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
 
 
 class GSTRetainedAssetSerializer(serializers.Serializer[dict[str, Any]]):
-    """P189/M-08: one retained-asset row on the F8's schedule — the
-    open market value, the historical input-tax fact, the
-    going-concern flag, the operator's own source reference."""
+    """P189/M-08, re-aimed P195/H-06: one retained-asset row on the
+    F8's schedule — the open market value, the historical input-tax
+    fact, the OUTGOING going-concern exception flag, the INCOMING
+    acquired-as-going-concern class (the $10,000 test's conjunct),
+    the operator's own source reference."""
 
     description = serializers.CharField(max_length=200)
     open_market_value = serializers.DecimalField(
@@ -882,6 +888,7 @@ class GSTRetainedAssetSerializer(serializers.Serializer[dict[str, Any]]):
     )
     input_tax_claimed = serializers.BooleanField()
     going_concern_transfer = serializers.BooleanField(required=False, default=False)
+    acquired_as_going_concern = serializers.BooleanField(required=False, default=False)
     source_document_ref = serializers.CharField(
         max_length=120, required=False, allow_blank=True, default=""
     )

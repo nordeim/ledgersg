@@ -337,11 +337,18 @@ class TestTheChecklist:
 
 
 class TestTheMixedHistories:
-    def test_the_threshold_scope_names_the_claimed_class_only(self, draft_f8) -> None:
+    def test_the_threshold_scope_excludes_the_never_claimed_class(self, draft_f8) -> None:
+        """P195 in-step re-aim: the row was
+        ``test_the_threshold_scope_names_the_claimed_class_only`` —
+        the doctrine widened to the claimed-OR-acquired conjunct
+        (report 2's H-06), so the name's "claimed class only" is
+        stale; the LOGIC stands: the never-claimed, never-acquired
+        class stays OUTSIDE the $10,000 test."""
         from apps.gst.services.return_service import build_final_return_checklist
 
-        # claimed: 8000; not-claimed: 9000 — the claimed class alone is
-        # UNDER the threshold; the naive sum would be over
+        # claimed: 8000; never-claimed-never-acquired: 9000 — the
+        # conjunct class alone is UNDER the threshold; the naive sum
+        # would be over
         GSTReturnService.add_retained_asset(
             org_id=draft_f8.org_id,
             return_id=draft_f8.id,
@@ -355,13 +362,15 @@ class TestTheMixedHistories:
             description="Land (no input tax claimed)",
             open_market_value=Decimal("9000.00"),
             input_tax_claimed=False,
+            acquired_as_going_concern=False,
         )
         checklist = build_final_return_checklist(draft_f8)
         omv_item = next(i for i in checklist["items"] if i["item"] == "omv_threshold_tested")
         assert "does not exceed" in omv_item["detail"], (
-            "only the input-tax-CLAIMED class counts toward the $10,000 "
-            "test (IRAS: output tax is due on assets 'where input tax was "
-            "claimed') — 8000 claimed vs the 17000 naive sum"
+            "the never-claimed, never-acquired class stays outside the "
+            "$10,000 test (IRAS: the class is the claimed-or-acquired "
+            "conjunct) — 8000 in the conjunct class vs the 17000 "
+            "naive sum"
         )
 
     def test_the_schedule_read_carries_both_classes(self, draft_f8) -> None:

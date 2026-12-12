@@ -770,13 +770,14 @@ class GSTReturnDeadlinesView(APIView):
 class GSTReturnRetainedAssetsView(APIView):
     """
     POST: add one retained-asset row to the F8's schedule (P189/Leg C,
-    audit 2's M-08 — the retained-asset open market value + the
-    historical input-tax fact + the going-concern flag). CanFileGST —
-    the GST-surface convention; the service holds the F8-only +
-    DRAFT/REVIEWED-only gates (a FILED F8 is the statutory record);
-    the DB audit trigger trg_audit_retained_asset lands the evidence
-    row. DELETE is not on this view — the row's own endpoint carries
-    it.
+    audit 2's M-08 + P195/H-06 — the retained-asset open market value
+    + the historical input-tax fact + the OUTGOING going-concern
+    exception flag + the INCOMING acquired-as-going-concern class).
+    CanFileGST — the GST-surface convention; the service holds the
+    F8-only + DRAFT/REVIEWED-only gates (a FILED F8 is the statutory
+    record); the DB audit trigger trg_audit_retained_asset lands the
+    evidence row. DELETE is not on this view — the row's own endpoint
+    carries it.
     """
 
     authentication_classes = [JWTAuthentication]
@@ -797,6 +798,9 @@ class GSTReturnRetainedAssetsView(APIView):
             going_concern_transfer=serializer.validated_data.get(
                 "going_concern_transfer", False
             ),
+            acquired_as_going_concern=serializer.validated_data.get(
+                "acquired_as_going_concern", False
+            ),
             source_document_ref=serializer.validated_data.get(
                 "source_document_ref", ""
             ),
@@ -810,6 +814,7 @@ class GSTReturnRetainedAssetsView(APIView):
                     "open_market_value": str(asset.open_market_value),
                     "input_tax_claimed": asset.input_tax_claimed,
                     "going_concern_transfer": asset.going_concern_transfer,
+                    "acquired_as_going_concern": asset.acquired_as_going_concern,
                     "source_document_ref": asset.source_document_ref,
                 },
             },

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.54                                                      ║
+-- ║   Version:    1.2.55                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -7750,6 +7750,7 @@ CREATE TABLE IF NOT EXISTS gst.retained_asset (
     open_market_value     NUMERIC(19,4) NOT NULL CHECK (open_market_value >= 0),
     input_tax_claimed     BOOLEAN NOT NULL,
     going_concern_transfer BOOLEAN NOT NULL DEFAULT FALSE,
+    acquired_as_going_concern BOOLEAN NOT NULL DEFAULT FALSE,  -- P195 (report 2's H-06): the INCOMING class — assets obtained via a TOGC JOIN the claimed class in the $10,000 test
     source_document_ref   VARCHAR(120) NOT NULL DEFAULT '',
     created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -7766,10 +7767,20 @@ COMMENT ON TABLE gst.retained_asset
     IS 'F8 retained-asset schedule (P189, audit 2 finding M-08): one row per retained business asset on the final return — the open market value, whether input tax was claimed (the historical input-tax fact the $10,000 test scopes to), and the going-concern transfer flag. UNIQUE(return_id, description) is the typed-duplicate backstop; the schedule is the operator''s own inventory (the P111 disclosure doctrine: the platform never invents the figure, never computes the output tax — the supply is filed via the existing Box 1/6 override surface).';
 
 COMMENT ON COLUMN gst.retained_asset.input_tax_claimed
-    IS 'P189/M-08: TRUE when input tax on the asset was claimed (or deemed claimed) — only this class counts toward the $10,000 open-market-value test (IRAS "Cancelling GST Registration": output tax is due on retained assets "where input tax was claimed").';
+    IS 'P189/M-08, re-aimed P195/H-06: TRUE when input tax on the asset was claimed (or deemed claimed — the MES/A3PL representation rides this flag). This class JOINS acquired_as_going_concern in the $10,000 open-market-value test (IRAS "Cancelling GST Registration": the class is the conjunct — claimed, or obtained as part of a going-concern transfer).';
 
 COMMENT ON COLUMN gst.retained_asset.going_concern_transfer
     IS 'P189/M-08: TRUE when the asset left with the whole-business going-concern transfer to a GST-registered person — the exception class; the exception declaration requires every schedule row flagged.';
+
+COMMENT ON COLUMN gst.retained_asset.acquired_as_going_concern
+    IS 'P195 (report 2''s H-06): TRUE when the asset was obtained as part of the business assets transferred to the registrant as a going concern from a GST-registered person — the INCOMING class that JOINS input_tax_claimed in the $10,000 open-market-value test (IRAS "Cancelling GST Registration": assets "on which input tax has been claimed; and any assets which were obtained by you as part of the business assets transferred to you as a going concern"). DISTINCT from the outgoing going_concern_transfer exception flag; the MES/A3PL deemed-claimed class rides input_tax_claimed itself.';
+
+-- P195 (v1.2.55, report 2's H-06): the incoming going-concern fact — the
+-- idempotent ADD COLUMN for every post-§13 host re-running this file
+-- (fresh installs carry the column inline in the CREATE TABLE above).
+-- ADD COLUMN ONLY — the census HOLDS at 41/137/35.
+ALTER TABLE gst.retained_asset
+    ADD COLUMN IF NOT EXISTS acquired_as_going_concern BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- §17b-pattern RLS (the P104/P136/P139/P186 hand-created convention):
 -- enable + force (idempotent), then the four org-scoped policies.
@@ -7916,6 +7927,19 @@ COMMENT ON COLUMN core.totp_device.lock_count
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.55 (2026-12-12) — the P195 F8 retained-asset conjunct rung
+-- (ADD-COLUMN-ONLY, report 2's H-06):
+-- ``gst.retained_asset.acquired_as_going_concern`` — the INCOMING
+-- going-concern fact (assets obtained as part of the business assets
+-- transferred to the registrant as a going concern from a
+-- GST-registered person) JOINING ``input_tax_claimed`` in the $10,000
+-- open-market-value test (IRAS "Cancelling GST Registration": the
+-- class is the conjunct). DISTINCT from the outgoing
+-- ``going_concern_transfer`` exception flag; the MES/A3PL
+-- deemed-claimed class rides ``input_tax_claimed`` itself. The census
+-- holds at 41/137/35. The gates:
+-- tests/gst/test_f8_going_concern_acquisition_p195.py.
 
 -- v1.2.54 (2026-12-12) — the P194 TOTP device-lock ladder rung
 -- (ADD-COLUMN-ONLY, report 1's M-3): ``core.totp_device.lock_count`` —

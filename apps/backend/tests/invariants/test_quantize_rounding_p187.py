@@ -109,9 +109,8 @@ class TestTheQuantizeRoundingGate:
         )
 
     def test_the_pinned_call_count_holds(self) -> None:
-        """The corpus pin: the production quantize population is 66
-        total (82 corpus-wide minus the 16 guarded at base — the
-        honest count for the next drift)."""
+        """The corpus pin: the production quantize population is 75
+        total — the honest count for the next drift."""
         total = 0
         for root in PROD_ROOTS:
             for path in root.rglob("*.py"):
@@ -128,12 +127,12 @@ class TestTheQuantizeRoundingGate:
                         and node.func.attr == "quantize"
                     ):
                         total += 1
-        # 74 = the 60 P187 sites (now explicit) + the 14 already
-        # explicit at base (the calculation_service P179 block, the
-        # ROUND_DOWN truncations, apportionment) — the honest measured
-        # denominator, re-pin in-step when a rung adds one
-        assert total == 74, (
-            f"the production quantize population moved ({total} != 66) — "
+        # 75 = the 74 P187-era sites (60 made explicit + the 14 already
+        # explicit at base) + the P195 reconciliation observation's
+        # 9% × Box-1 figure (explicit ROUND_HALF_UP in-step) — the honest
+        # measured denominator, re-pin in-step when a rung adds one
+        assert total == 75, (
+            f"the production quantize population moved ({total} != 75) — "
             "re-pin this row in-step when a rung adds one"
         )
 

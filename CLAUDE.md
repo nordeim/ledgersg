@@ -1,7 +1,7 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.142.0
+> **Version**: 2.143.0
 > **Last Updated**: 2026-12-12
 > **Status**: P144 Remediated 🟢 (the P144 headline — THE READ-ONLY-
 > TRANSACTION DOCTRINE for safe-method requests [audit 1's F-05 deeper
