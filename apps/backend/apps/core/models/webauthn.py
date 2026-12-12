@@ -66,6 +66,28 @@ class WebauthnCredential(BaseModel):
         db_column="revoked_at",
         help_text="the removal stamp (the residue doctrine — no DELETE)",
     )
+    # P198 (the M-2 twin, schema rung v1.2.57 ADD COLUMN ONLY): the
+    # passkey arm's probe ladder — the three v1.2.54 totp_device
+    # columns mirrored verbatim. The no-ceremony webauthn_required
+    # probe charges the user's WHOLE live credential set; the
+    # escalating window keys on the cumulative lock_count; a
+    # successful assertion resets the whole live set's ladder.
+    failed_attempts = models.IntegerField(
+        default=0,
+        db_column="failed_attempts",
+        help_text="the no-ceremony probe counter (the F() set-wide charge)",
+    )
+    locked_until = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_column="locked_until",
+        help_text="the ladder window boundary (the finish refuses a locked credential)",
+    )
+    lock_count = models.IntegerField(
+        default=0,
+        db_column="lock_count",
+        help_text="the cumulative lock count — the escalating ladder's key",
+    )
 
     class Meta:
         managed = False

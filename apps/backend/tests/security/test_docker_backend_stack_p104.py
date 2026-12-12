@@ -136,7 +136,7 @@ class TestDockerBackendStackP104:
         # P197 in-step: 41 -> 42 (the generic email-outbox rung's
         # core.email_outbox, v1.2.56)
         assert m and m.group(1) == "42", (
-            "the outbox rung (v1.2.56) moves the expected count to 42"
+            "the outbox rung (v1.2.57) moves the expected count to 42"
         )
         assert 'b"42\\n"' in text, "the self-test's fake db must answer 42 in step"
         assert "pdpa_breach_log" in text, "the count's own comment names the P104 table"

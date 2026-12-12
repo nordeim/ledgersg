@@ -114,7 +114,8 @@ class TestTheSelectPolicySourceP160(TestCase):
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
-        self.assertIn("Version:    1.2.56", s, "the header rung")
+# P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
+        self.assertIn("Version:    1.2.57", s, "the header rung")
         self.assertIn("v1.2.53 (2026-12-12)", s, "the changelog row")
 
     def test_the_census_is_unchanged_policy_only(self) -> None:

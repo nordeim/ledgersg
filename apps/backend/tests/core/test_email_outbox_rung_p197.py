@@ -245,10 +245,13 @@ class TestTheModelMap:
 
 
 class TestTheSchemaHeaderRung:
-    def test_the_schema_header_reads_v1_2_56(self) -> None:
+    def test_the_schema_header_reads_the_current_rung(self) -> None:
         """The header rung pin (the p103/p107 doc-truth gates derive
-        from it — the residue sweep script confirms the standing pins)."""
+        from it — the residue sweep script confirms the standing pins).
+        P198 in-step: the CURRENT rung is v1.2.57 (the passkey-arm
+        probe-ladder ADD COLUMN rung — this row rides the header, not
+        the rung it was born in)."""
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "Version:    1.2.56" in text, (
-            "the schema header must read 1.2.56"
+        assert "Version:    1.2.57" in text, (
+            "the schema header must read 1.2.57"
         )

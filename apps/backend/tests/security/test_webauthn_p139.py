@@ -153,7 +153,8 @@ class TestSchemaRung:
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
-        assert "v1.2.56 (2026-12-12)" in text, (
+# P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
+        assert "v1.2.57 (2026-12-12)" in text, (
             "the newest changelog row must be v1.2.35 (the P142 in-step)"
         )
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
@@ -161,7 +162,8 @@ class TestSchemaRung:
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
-        assert "Version:    1.2.56" in text, "the header version is stale"
+# P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
+        assert "Version:    1.2.57" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")

@@ -67,6 +67,7 @@ def main():
         import os
 
         candidates = [
+            "/tmp/rls_backend.log",
             "/tmp/backend.log",
             "/tmp/backend_8001_p194.log",
             "/tmp/backend-8001.log",
@@ -74,8 +75,20 @@ def main():
             "/tmp/backend_8000_p194.log",
         ]
         existing = [p for p in candidates if os.path.exists(p)]
+        # the targeted server's own family wins (the discovery's own
+        # purpose): the :8001 app-role server's log is the smoke's
+        # channel — the :8000 canonical log is under ACTIVE DEBUG writes
+        # and its mtime would always win the naive max, handing the
+        # smoke a token channel it is not testing (the P198 live find).
+        family = ":8001" if ":8001" in base else ":8000"
+        family_logs = [
+            p
+            for p in existing
+            if ("8001" in p or "rls_backend" in p) == (family == ":8001")
+        ]
+        pool = family_logs or existing
         args.backend_log = (
-            max(existing, key=os.path.getmtime) if existing else "/tmp/backend.log"
+            max(pool, key=os.path.getmtime) if pool else "/tmp/backend.log"
         )
     api = f"{base}/api/v1"
     s = requests.Session()

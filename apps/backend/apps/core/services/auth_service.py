@@ -283,9 +283,20 @@ def login_user(
         # passkey requirement entirely (password-only login minted
         # tokens for the passkey-only population). The confirmed-TOTP
         # population never reaches this branch (the precedence row).
+        # P198 (the M-2 twin, P194's own forward row): the probe CHARGES
+        # — the TOTP arm's no-code probe joined the device-scoped
+        # 5-strike accounting in P194/M-2; the passkey arm's twin joins
+        # it here. The charge is SET-wide (the whole live credential
+        # set — one probe budget regardless of the device count); the
+        # all-locked set answers the typed webauthn_locked instead (the
+        # throttle differential); a legitimate two-request login pays
+        # nothing (the ceremony's success resets the whole set's
+        # ladder). The account lockout counter stays untouched — the
+        # password was right (the standing doctrine).
         from apps.core.services import webauthn_service
 
         if webauthn_service.has_live_credential(user.id):
+            webauthn_service._charge_required_probe(user)
             raise ValidationError(
                 webauthn_service.WEBAUTHN_REQUIRED_MESSAGE,
                 code="webauthn_required",

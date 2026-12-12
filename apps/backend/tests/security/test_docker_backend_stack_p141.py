@@ -120,7 +120,8 @@ class TestTheContainerCensusCoherence:
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
-        assert "Version:    1.2.56" in schema_text, (
+# P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
+        assert "Version:    1.2.57" in schema_text, (
             "the schema header must carry the current rung (v1.2.36)"
         )
 

@@ -157,13 +157,28 @@ export interface GSTReturnRow {
   net_gst: string;
 }
 
-export function useGSTReturns(orgId: string | null | undefined, year?: number) {
-  const search = year ? `?year=${year}` : "";
+export function useGSTReturns(
+  orgId: string | null | undefined,
+  year?: number,
+  /** P198 (L-02-r2's consumer half): the page params — the P196
+   * paginated envelope (the P28 pushdown family's fifth surface).
+   * Without them the fetch stays the byte-identical no-limit shape
+   * (the back-compat contract); with them the envelope gains
+   * count(TOTAL) + next/previous. */
+  page?: { limit: number; offset: number }
+) {
+  const params = new URLSearchParams();
+  if (year) params.set("year", String(year));
+  if (page) {
+    params.set("limit", String(page.limit));
+    params.set("offset", String(page.offset));
+  }
+  const search = params.toString();
   return useQuery({
-    queryKey: [orgId, "gst", "returns", year],
+    queryKey: [orgId, "gst", "returns", year, page?.limit, page?.offset],
     queryFn: async () =>
       api.get<{ results: GSTReturnRow[]; count: number }>(
-        `${endpoints.gst(orgId as string).returns}${search}`
+        `${endpoints.gst(orgId as string).returns}${search ? `?${search}` : ""}`
       ),
     enabled: !!orgId,
   });

@@ -1,0 +1,147 @@
+"""
+P198 (the M-2 twin's own rung) — the passkey-arm probe ladder: the
+schema rung **v1.2.57, ADD COLUMN ONLY**.
+
+The standing row (P194's own forward register): "the
+``webauthn_required`` login-gate oracle (the M-2 twin on the passkey
+arm — registered here, out of that wave's scope)". The P194 answer to
+M-2 charged the TOTP arm's no-code probe with the device-scoped
+5-strike ladder; the passkey branch raised the typed
+``webauthn_required`` with NO charge — a correct password on a
+passkey-holding (TOTP-less) account was an UNTHROTTLED
+password-validity confirmation.
+
+The rung's shape (the v1.2.54 ``totp_device`` mirror, verbatim):
+``core.webauthn_credential`` gains the three ladder columns —
+``failed_attempts INTEGER NOT NULL DEFAULT 0``,
+``locked_until TIMESTAMPTZ NULL``, ``lock_count INTEGER NOT NULL
+DEFAULT 0``. ADD COLUMN moves NEITHER the domain-object count NOR the
+policy count — **the census HOLDS at 42/141** (the v1.2.54 precedent).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from django.db import connection
+
+pytestmark = pytest.mark.django_db
+
+SCHEMA_FILE = Path(__file__).resolve().parents[2] / "database_schema.sql"
+
+
+def _count(sql: str) -> int:
+    with connection.cursor() as cursor:
+        cursor.execute(sql)
+        return int(cursor.fetchone()[0])
+
+
+class TestTheSchemaRung:
+    def test_the_census_holds_at_42_141(self) -> None:
+        """ADD COLUMN ONLY: the canonical p186 census window is
+        untouched by the rung — 42 domain objects / 141 policies (the
+        v1.2.54 'the census HOLDS' precedent, re-proven at the new
+        rung)."""
+        objects = _count(
+            "SELECT count(*) FROM information_schema.tables WHERE "
+            "table_schema IN ('core','coa','gst','journal','invoicing',"
+            "'banking','audit') AND table_name NOT LIKE 'django_%' "
+            "AND table_name NOT LIKE 'auth_%' "
+            "AND table_name NOT LIKE 'token_blacklist_%'"
+        )
+        policies = _count(
+            "SELECT count(*) FROM pg_policies WHERE schemaname IN "
+            "('core','coa','gst','journal','invoicing','banking','audit')"
+        )
+        assert objects == 42, f"42 domain objects — got {objects}"
+        assert policies == 141, f"141 policies — got {policies}"
+
+    def test_the_three_ladder_columns_exist(self) -> None:
+        """failed_attempts / locked_until / lock_count on
+        core.webauthn_credential — the v1.2.54 totp_device mirror."""
+        rows = _count(
+            "SELECT count(*) FROM information_schema.columns WHERE "
+            "table_schema='core' AND table_name='webauthn_credential' "
+            "AND column_name IN ('failed_attempts','locked_until',"
+            "'lock_count')"
+        )
+        assert rows == 3, f"the three ladder columns — got {rows}"
+        # the int pair carries the house shape: NOT NULL DEFAULT 0
+        ints = _count(
+            "SELECT count(*) FROM information_schema.columns WHERE "
+            "table_schema='core' AND table_name='webauthn_credential' "
+            "AND column_name IN ('failed_attempts','lock_count') "
+            "AND is_nullable='NO' AND column_default='0'"
+        )
+        assert ints == 2, "failed_attempts + lock_count are NOT NULL DEFAULT 0"
+        # the stamp is the nullable window boundary
+        stamp = _count(
+            "SELECT count(*) FROM information_schema.columns WHERE "
+            "table_schema='core' AND table_name='webauthn_credential' "
+            "AND column_name='locked_until' AND is_nullable='YES'"
+        )
+        assert stamp == 1, "locked_until is the nullable TIMESTAMPTZ window"
+
+    def test_the_model_maps_the_ladder(self) -> None:
+        """The managed=False model mirrors the rung (the SQL-First
+        contract): the three fields + their db_column pins."""
+        from apps.core.models import WebauthnCredential
+
+        for field_name in ("failed_attempts", "locked_until", "lock_count"):
+            field = WebauthnCredential._meta.get_field(field_name)
+            assert field.db_column == field_name, (
+                f"{field_name} maps its own column (the SQL-First pin)"
+            )
+
+    def test_the_schema_header_is_at_the_new_rung(self) -> None:
+        """The header pin + the VERSION CHANGELOG row — the p91
+        doc-drift gate derives from the same pair."""
+        text = SCHEMA_FILE.read_text(encoding="utf-8")
+        assert "Version:    1.2.57" in text, (
+            "the schema header carries the new rung pin"
+        )
+        assert "v1.2.57 (2026-12-12)" in text, (
+            "the VERSION CHANGELOG carries the rung's row"
+        )
+
+    def test_the_ddl_block_is_idempotent(self) -> None:
+        """The three ADD COLUMNs are IF NOT EXISTS — the rung re-runs
+        clean on both live databases (the house convention)."""
+        text = SCHEMA_FILE.read_text(encoding="utf-8")
+        for column in ("failed_attempts", "locked_until", "lock_count"):
+            needle = (
+                f"ADD COLUMN IF NOT EXISTS {column} "
+                "INTEGER NOT NULL DEFAULT 0"
+                if column != "locked_until"
+                else f"ADD COLUMN IF NOT EXISTS {column} TIMESTAMPTZ"
+            )
+            assert needle in text, (
+                f"the {column} DDL rides the IF NOT EXISTS shape"
+            )
+
+    def test_the_standing_rls_and_index_shape_untouched(self) -> None:
+        """The §17b three-policy set (no delete policy — the residue
+        doctrine: rows are revoked, never deleted) + ENABLE/FORCE + the
+        live-unique partial index stand EXACTLY as P139 landed them —
+        the rung adds columns and touches nothing else."""
+        rls_forced = _count(
+            "SELECT count(*) FROM pg_catalog.pg_class c JOIN "
+            "pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname='core' AND c.relname='webauthn_credential' "
+            "AND c.relrowsecurity AND c.relforcerowsecurity"
+        )
+        assert rls_forced == 1, "RLS stays enabled AND forced"
+        names = _count(
+            "SELECT count(*) FROM pg_policies WHERE schemaname='core' "
+            "AND tablename='webauthn_credential' AND policyname IN ("
+            "'rls_select_webauthn_credential',"
+            "'rls_insert_webauthn_credential',"
+            "'rls_update_webauthn_credential')"
+        )
+        assert names == 3, f"the three §17b policies stand — got {names}"
+        live_index = _count(
+            "SELECT count(*) FROM pg_indexes WHERE schemaname='core' "
+            "AND indexname='uq_webauthn_credential_live'"
+        )
+        assert live_index == 1, "the live-unique partial index stands"

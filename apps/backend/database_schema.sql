@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.56                                                      ║
+-- ║   Version:    1.2.57                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -8050,9 +8050,69 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON core.email_outbox TO ledgersg_app;
 
 
 
+-- ─────────────────────────────────────────────────────────────────────────────
+-- P198. The passkey-arm probe-ladder rung (v1.2.57, ADD COLUMN ONLY —
+-- the M-2 twin, P194's own forward row: "the webauthn_required
+-- login-gate oracle (the M-2 twin on the passkey arm — registered
+-- here, out of that wave's scope)"). The P194 answer to M-2 charged
+-- the TOTP arm's no-code probe with the device-scoped 5-strike
+-- ladder; the passkey branch raised the typed webauthn_required with
+-- NO charge — a correct password on a passkey-holding (TOTP-less)
+-- account was an UNTHROTTLED password-validity confirmation. The
+-- honest mirror: core.webauthn_credential gains the three v1.2.54
+-- totp_device ladder columns verbatim — the F() charge + the
+-- conditional-UPDATE lock (the P146/F-01a concurrency doctrine), the
+-- escalating window keyed on the cumulative lock_count (15 min →
+-- 1 h → 24 h cap), the success reset clearing the whole live set's
+-- ladder. The charge targets the user's WHOLE live credential set
+-- (the SET is the account's passkey factor — one probe budget
+-- regardless of the device count); the all-locked probe answers the
+-- typed webauthn_locked; the finish gates the PRESENTED locked
+-- credential (an unlocked sibling still finishes — the multi-device
+-- recovery path the single-device TOTP arm never had). The account
+-- lockout counter stays untouched (the password was right — the
+-- standing doctrine). The DoS lever is the accepted I-2 class
+-- (anyone WITH the password can lock the victim's second factor —
+-- the TOTP arm's own accepted trade-off since P136). NO new policy,
+-- NO trigger change, NO index — ADD COLUMN moves neither the object
+-- nor the policy count: the census HOLDS at 42/141 (the v1.2.54
+-- "the census holds" precedent).
+-- ─────────────────────────────────────────────────────────────────────────────
+
+ALTER TABLE core.webauthn_credential
+    ADD COLUMN IF NOT EXISTS failed_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE core.webauthn_credential
+    ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ;
+ALTER TABLE core.webauthn_credential
+    ADD COLUMN IF NOT EXISTS lock_count INTEGER NOT NULL DEFAULT 0;
+
+COMMENT ON COLUMN core.webauthn_credential.failed_attempts
+    IS 'P198 (the M-2 twin): the no-ceremony probe counter — the P194 totp_device mirror (the F() charge on every webauthn_required probe, the set-wide accounting).';
+COMMENT ON COLUMN core.webauthn_credential.locked_until
+    IS 'P198 (the M-2 twin): the ladder window boundary — the escalating lock (15 min → 1 h → 24 h cap) keyed on lock_count; the finish gates the presented locked credential.';
+COMMENT ON COLUMN core.webauthn_credential.lock_count
+    IS 'P198 (the M-2 twin): the cumulative lock count — the escalating ladder''s key (a successful assertion resets the user''s whole live set, lock_count included).';
+
+
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.57 (2026-12-12) — the P198 passkey-arm probe-ladder rung
+-- (ADD-COLUMN-ONLY, the M-2 twin — P194's own forward row):
+-- core.webauthn_credential gains the three v1.2.54 totp_device
+-- ladder columns verbatim (failed_attempts / locked_until /
+-- lock_count). The no-ceremony webauthn_required probe charges the
+-- user's WHOLE live credential set with the F() + conditional-UPDATE
+-- lock (the P146/F-01a doctrine); the escalating window 15 min →
+-- 1 h → 24 h keys on the cumulative lock_count; the all-locked
+-- probe answers the typed webauthn_locked; the finish gates the
+-- PRESENTED locked credential (an unlocked sibling still finishes —
+-- the multi-device recovery path); a successful assertion resets the
+-- whole live set's ladder. The account lockout counter stays
+-- untouched. The census HOLDS at 42/141. The gates:
+-- tests/security/test_webauthn_probe_ladder_rung_p198.py.
 
 -- v1.2.56 (2026-12-12) — the P197 generic email-outbox rung
 -- (ADD-TABLE-ONLY, the standing register's own row: the census moves

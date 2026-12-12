@@ -232,12 +232,14 @@ def test_the_version_header_is_v11213(schema_sql):
         # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
-    assert header and header.group(1) == "1.2.56", (
+# P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
+    assert header and header.group(1) == "1.2.57", (
         "the header must carry the changelog's latest version (v1.2.36 — the P147 rung)"
     )
     changelog_head = schema_sql.split("VERSION CHANGELOG")[1][:120]
     # P194 in-step: v1.2.53 -> v1.2.54 (the TOTP ladder rung, report 1's M-3).
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
-    assert "v1.2.56" in changelog_head, "the changelog's newest row must be v1.2.56"
+# P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
+    assert "v1.2.57" in changelog_head, "the changelog's newest row must be v1.2.57"
     # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung)

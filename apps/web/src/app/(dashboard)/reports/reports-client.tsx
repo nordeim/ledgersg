@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TablePagination } from "@/components/ui/table-pagination";
 import {
   Dialog,
   DialogContent,
@@ -48,6 +49,10 @@ import { EnrolmentRequiredPanel } from "@/app/(dashboard)/_components/enrolment-
 import { PaymentDialog } from "./payment-dialog";
 import { F7ProposalDialog } from "./f7-proposal-dialog";
 import { FilingDeclarationCard } from "./filing-declaration-card";
+
+// P198 (L-02-r2's consumer half): the returns list's page size — the
+// contacts surface's own CONTACTS_PAGE_SIZE mirror.
+const RETURNS_PAGE_SIZE = 20;
 
 /**
  * Real reports page (P8/R-7 — replaced the static Generate-button shell).
@@ -143,7 +148,24 @@ export function ReportsClient() {
   // read the RUNNER's year (2025 for "2026-01-01" behind UTC) and the F5
   // tab queried the wrong year's returns.
   const gstYear = React.useMemo(() => isoYearOf(asAt), [asAt]);
-  const gstReturns = useGSTReturns(orgId, gstYear);
+  // P198 (L-02-r2's consumer half): the returns list ADOPTS the paginated
+  // envelope — the contacts surface's own mirror (RETURNS_PAGE_SIZE + the
+  // offset state + the shared TablePagination). The P27/FE-M3 contract:
+  // the switched org is never fetched at a stale offset — the render-time
+  // reset (the P25/FE-L3 ledger contract), never an effect (an effect's
+  // reset fires a render too late: the new year's FIRST fetch would ride
+  // the stale offset).
+  const [returnsOffset, setReturnsOffset] = React.useState(0);
+  const [lastReturnsOrgId, setLastReturnsOrgId] = React.useState(orgId);
+  if (orgId !== lastReturnsOrgId) {
+    setLastReturnsOrgId(orgId);
+    setReturnsOffset(0);
+  }
+  const gstReturns = useGSTReturns(orgId, gstYear, {
+    limit: RETURNS_PAGE_SIZE,
+    offset: returnsOffset,
+  });
+  const returnsCount = gstReturns.data?.count ?? 0;
   const generateReturn = useGenerateGSTReturn(orgId ?? "");
   const fileReturn = useFileGSTReturn(orgId ?? "");
   // P10/H-3: the full F5 lifecycle — review/amend actions, the deadlines
@@ -371,7 +393,14 @@ export function ReportsClient() {
           id="report-as-at"
           type="date"
           value={asAt}
-          onChange={(e) => setAsAt(e.target.value)}
+          onChange={(e) => {
+            setAsAt(e.target.value);
+            // P198: the year rides the as-at date — the restart batches
+            // into the SAME event (one render, one fetch at offset 0 —
+            // the contacts debounce-timer contract, never a stale-offset
+            // first fetch)
+            setReturnsOffset(0);
+          }}
           className="h-9 w-40 border-border bg-surface"
         />
       </div>
@@ -756,6 +785,7 @@ export function ReportsClient() {
                   </p>
                 </div>
               ) : (
+                <React.Fragment>
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border text-left text-text-muted">
@@ -900,6 +930,18 @@ export function ReportsClient() {
                     ))}
                   </tbody>
                 </table>
+                {/* P198 (L-02-r2's consumer half): the shared page control —
+                    the truthful total under the returns table (the contacts
+                    surface's own mirror; rendered only when rows exist). */}
+                {returnsCount > 0 && (
+                  <TablePagination
+                    offset={returnsOffset}
+                    limit={RETURNS_PAGE_SIZE}
+                    count={returnsCount}
+                    onPageChange={setReturnsOffset}
+                  />
+                )}
+                </React.Fragment>
               )}
 
                 {/* P145 (audit 1's H-02/H-03): the filing-confirmation

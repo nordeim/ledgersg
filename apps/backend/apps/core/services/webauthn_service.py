@@ -53,6 +53,7 @@ if TYPE_CHECKING:
     )
 
 from django.db import IntegrityError, transaction
+from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.core.models import (
@@ -60,6 +61,21 @@ from apps.core.models import (
     AuditEventLog,
     WebauthnChallenge,
     WebauthnCredential,
+)
+
+# P198 (the M-2 twin, schema rung v1.2.57): the passkey arm's probe
+# ladder — the P194/M-2 answer mirrored. The ladder's own budget keys
+# come from the mfa_service module-level constants (the SHARED ladder:
+# a future window change moves both factor arms together — the honest
+# single source; the P194 DEVICE_LOCKOUT_THRESHOLD / LADDER / CAP).
+# mfa_service imports nothing from here at module level — the seam
+# is circular-import-free.
+from apps.core.services.mfa_service import DEVICE_LOCK_CAP as _PROBE_LOCK_CAP
+from apps.core.services.mfa_service import (
+    DEVICE_LOCK_LADDER_MINUTES as _PROBE_LADDER_MINUTES,
+)
+from apps.core.services.mfa_service import (
+    DEVICE_LOCKOUT_THRESHOLD as _PROBE_LOCKOUT_THRESHOLD,
 )
 from common.exceptions import ValidationError
 from common.mfa_crypto import seal, unseal
@@ -145,6 +161,120 @@ def has_live_credential(user_id: uuid.UUID) -> bool:
     """Whether the user holds ANY live passkey (the login-gate
     precedence check + the privileged-role enforcement read)."""
     return WebauthnCredential.objects.filter(user_id=user_id, revoked_at=None).exists()
+
+
+def _locked_copy(minutes: int, *, cap: bool = False) -> str:
+    """The typed ``webauthn_locked`` message — the minutes-carrying
+    mirror of ``mfa_service._gate_locked``'s copy, with the PASSKEY
+    arm's own honest difference: NO recovery-code hatch (the recovery
+    codes are the TOTP enrolment's own rows — a passkey-only user has
+    none), so the copy names the WAIT remedy alone at every rung. The
+    cap decision keys on the CUMULATIVE lock_count (the mfa mirror —
+    never the floor-divided minutes, which read 1439 inside a 24-hour
+    window)."""
+    if cap or minutes >= _PROBE_LADDER_MINUTES[-1]:
+        # the cap rung's wait copy (the honest difference — never the
+        # mfa_locked recovery-code escape the TOTP arm carries)
+        return (
+            f"Passkey sign-in is locked after repeated probes — try "
+            f"again in ≈ {minutes} minutes (the wait is the remedy on "
+            "this factor; a passkey-only account carries no recovery codes)."
+        )
+    return f"Passkey sign-in is locked. Try again in {minutes} minutes."
+
+
+def _gate_locked_set(user: AppUser) -> None:
+    """P198 — the all-locked gate: refuse when the user's WHOLE live
+    credential set is inside the lock window (the mfa_locked mirror;
+    an unlocked sibling keeps the honest ceremony available — the
+    finish gates the PRESENTED credential, this gate the SET)."""
+    now = timezone.now()
+    unlocked = WebauthnCredential.objects.filter(
+        user=user, revoked_at=None
+    ).filter(Q(locked_until=None) | Q(locked_until__lte=now))
+    if not unlocked.exists():
+        any_locked = (
+            WebauthnCredential.objects.filter(user=user, revoked_at=None)
+            .filter(locked_until__gt=now)
+            .order_by("-locked_until")
+            .first()
+        )
+        if any_locked is not None and any_locked.locked_until is not None:
+            minutes = int(
+                max(1, (any_locked.locked_until - now).total_seconds() // 60)
+            )
+            raise ValidationError(
+                _locked_copy(minutes, cap=any_locked.lock_count >= _PROBE_LOCK_CAP),
+                code="webauthn_locked",
+            )
+
+
+def _charge_required_probe(user: AppUser) -> None:
+    """P198 — the no-ceremony probe charge: the M-2 twin of the TOTP
+    arm's ``_record_wrong_code`` no-code accounting.
+
+    The set-wide doctrine: the SET is the account's passkey factor —
+    one probe budget regardless of the device count (the single-budget
+    mirror of the one-TOTP-device arm). The F() expression + the
+    conditional-UPDATE lock (the P146/F-01a concurrency doctrine,
+    verbatim mirror): the increment is atomic, the lock is the
+    conditional UPDATE's own rowcount keyed on the pre-update
+    ``lock_count`` (the M-3 ladder 15 min → 1 h → 24 h), and the
+    counter CONSUMES on lock (the P101 reset-on-lock shape).
+
+    A legitimate two-request login pays nothing: the client's own
+    ceremony (the webauthn_required response drives begin → finish)
+    resets the whole live set's ladder on the successful assertion —
+    the "zero UX cost" doctrine (P194's own minute)."""
+    _gate_locked_set(user)
+    live = WebauthnCredential.objects.filter(user=user, revoked_at=None)
+    if not live.exists():
+        # the precedence caller (login_user) already checked
+        # has_live_credential — the honest no-op for the direct caller
+        return
+    WebauthnCredential.objects.filter(user=user, revoked_at=None).update(
+        failed_attempts=F("failed_attempts") + 1
+    )
+    # the lock is the conditional UPDATE's OWN rowcount — the emission
+    # fires on the lock TRANSITION (the P194 mirror; the lock_count
+    # pre-update value indexes the ladder: #1 15 min, #2 60 min, #3+
+    # the 24-hour cap — min() clamps)
+    locked = 0
+    for row in live:
+        pre = (
+            WebauthnCredential.objects.filter(pk=row.pk)
+            .values_list("lock_count", flat=True)
+            .first()
+            or 0
+        )
+        locked += WebauthnCredential.objects.filter(
+            Q(pk=row.pk),
+            Q(failed_attempts__gte=_PROBE_LOCKOUT_THRESHOLD),
+            # the stale-lock guard: an expired lock is a fresh window
+            Q(locked_until=None) | Q(locked_until__lte=timezone.now()),
+        ).update(
+            lock_count=F("lock_count") + 1,
+            locked_until=timezone.now()
+            + timedelta(
+                minutes=_PROBE_LADDER_MINUTES[
+                    min(pre, len(_PROBE_LADDER_MINUTES) - 1)
+                ]
+            ),
+            failed_attempts=0,
+        )
+    if locked:
+        _emit_audit(user, "MFA_DEVICE_LOCKED", critical=False)
+
+
+def _reset_live_set_ladder(user: AppUser) -> None:
+    """P198 — the successful assertion's reset: the possession proof
+    is the legitimate holder's, and the WHOLE live set's ladder clears
+    (``lock_count`` included — the ``_consume_recovery_code``
+    precedent: a success ends the run; the NIST cumulative cap counts
+    consecutive failures)."""
+    WebauthnCredential.objects.filter(user=user, revoked_at=None).update(
+        failed_attempts=0, locked_until=None, lock_count=0
+    )
 
 
 def _mint_challenge(user: AppUser, kind: str) -> bytes:
@@ -648,6 +778,22 @@ def finish_assertion(
             "This passkey has been removed from the account.",
             code="webauthn_credential_revoked",
         )
+    # P198 (the M-2 twin): the PRESENTED-credential lock gate — the
+    # verify_login_code mirror (a locked TOTP device refuses the code
+    # path; a locked passkey refuses the assertion). The gate burns NO
+    # state: the challenge row survives (the refusal is the honest
+    # typed answer, never a silent consumption); an unlocked SIBLING
+    # credential still finishes — the multi-device recovery path the
+    # single-device TOTP arm never had.
+    now_gate = timezone.now()
+    if row.locked_until is not None and row.locked_until > now_gate:
+        minutes = int(
+            max(1, (row.locked_until - now_gate).total_seconds() // 60)
+        )
+        raise ValidationError(
+            _locked_copy(minutes, cap=row.lock_count >= _PROBE_LOCK_CAP),
+            code="webauthn_locked",
+        )
 
     user = row.user
     # P146 (F-08): the assertion finish consumes only the assertion
@@ -806,6 +952,13 @@ def finish_assertion(
             )
 
     if challenge_row.kind in ("login", "passwordless"):
+        # P198 (the M-2 twin): the session-mint success resets the
+        # user's WHOLE live set's ladder (the possession proof is the
+        # legitimate holder's; lock_count included — a success ends
+        # the run, the _consume_recovery_code precedent). The zero-UX
+        # doctrine: the legitimate two-request login never feels the
+        # probe charge it paid at the login form.
+        _reset_live_set_ladder(user)
         # P142 (the live find): the breach-screen rider now fires at
         # EVERY login-path session mint (the login_user placement
         # verbatim — the calm rider: a corpus-hit user's trio fires
