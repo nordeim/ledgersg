@@ -1,0 +1,4 @@
+# LedgerSG VPS watchdog poller — every 2 minutes (installed 2026-12-13)
+# Polls the VPS watchdog heartbeat/service table over SSH; revives watchdog+guard if stale.
+# Poller: /home/pete/bin/ledgersg-vps-poll.py  Log: ~/.local/state/ledgersg-poller/poller.log
+*/2 * * * * /usr/bin/python3 /home/pete/bin/ledgersg-vps-poll.py
