@@ -560,3 +560,22 @@ Docs updated to execution reality (uncommitted)
 - docker/run_z_sandbox_tests.sh — compose() now forwards both new knobs; the two invisible-drift spots the parity gate can't see (line-21 comment, EXPECTED label) re-pinned to P205/1312
 - docker/z_sandbox_last_refresh_summary.md — P205 refresh recorded end-to-end
 Stack left healthy in external configuration at HEAD. Still operator-side: Cloudflare Access, demo-password rotation, edge HTTPS/HSTS.
+
+---
+
+## P206 addendum (2026-12-14 — the assistant's post-P205 note)
+
+The repo moved past the P205 tree this log refreshed (commit `b86e5ca3`
++ the P206 wave): the file-seam integrity wave landed at 2026-12-14
+(the IGDS file-seam refusal `igds_section_requires_approval` finally
+raised as the typed error the docs claimed; the payment_date
+persistence + the DETAIL's `payment` block; the period-creation
+IntegrityError swallow narrowed to the exact-duplicate race; the
+journal create surface MANUAL-only; the blank UEN stores NULL; the
+rider pair). NO schema rung — the census HOLDS at 42/141 and the
+version pins stay v1.2.61, so the NEXT mirror refresh needs only the
+image rebuild (no volume wipe — every rung column is unchanged). The
+canonical matrix to reproduce in-mirror on the next refresh:
+**pytest 3615 / vitest 1312 / e2e 86** (badge 5013; the expect-lines
+in `docker/run_z_sandbox_tests.sh` are bumped to match). The mirror's
+own live-refresh procedure is unchanged (the owner's side action).

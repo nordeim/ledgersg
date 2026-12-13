@@ -37,9 +37,16 @@ class Organisation(BaseModel):
     )
 
     # Singapore-specific identifiers
+    # P206 (F-03): null=True — the schema's ``uen VARCHAR(20) UNIQUE``
+    # column is nullable, and the blank-as-NULL normalisation (the
+    # distinct-NULL UNIQUE semantics that let a second UEN-less org
+    # register) needs the model mirror to carry NULL. The SQL-First
+    # contract: the model mirrors the DDL; the DDL column has no NOT
+    # NULL — this is the alignment, not a schema change.
     uen = models.CharField(
         max_length=20,
         blank=True,
+        null=True,
         db_column="uen",
         verbose_name="UEN (Unique Entity Number)",
     )

@@ -162,7 +162,7 @@ docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
 
 ## Running the suites inside the mirror
 
-### Backend (expect 3594 passed — the manifest's own count, see below)
+### Backend (expect 3615 passed — the manifest's own count, see below)
 
 The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
 in this stack — the container exports `DB_NAME=ledgersg_dev`,
@@ -414,13 +414,23 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3594 passed** · web **1312
+Expected suite totals: backend **3615 passed** · web **1312
 passed (160 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
 pins this row and the runner's expect-lines to the manifest — the
 mirror runs the SAME suites from the SAME tree, so the manifest IS
 the honest expectation; the re-pin is never hand-typed). The last
+**P206 addendum (2026-12-14):** the repo's canonical counts moved
+3594 → **3615** backend (+21 the file-seam-integrity wave's rows — the
+IGDS refusal family, the payment-evidence pair, the period-creation
+integrity narrowing, the journal MANUAL-only guard, the UEN NULL
+normalisation, the rider pair; NO schema rung — the census HOLDS at
+42/141, the pins stay v1.2.61, so a mirror refresh needs NO volume
+wipe — only the image rebuild for the baked app code). The next
+`bash docker/run_z_sandbox_tests.sh` expect-line is 3615/1312/86
+(badge 5013).
+
 FULL LIVE mirror run is the provenance row above (2026-12-13, P205,
 3594/1312/86 at schema v1.2.61 — the P201–P204 rungs applied by
 volume wipe + image rebuild; the P200 refresh before it rebuilt

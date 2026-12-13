@@ -29,7 +29,7 @@ def create_organisation(
     user: AppUser,
     name: str,
     legal_name: str = "",
-    uen: str = "",
+    uen: str | None = "",
     entity_type: str = "",
     gst_registered: bool = False,
     gst_reg_number: str = "",
@@ -63,13 +63,24 @@ def create_organisation(
     if not entity_type:
         entity_type = "PRIVATE_LIMITED"
 
+    # P206 (audit 2026-12-13 report 1's F-03): a BLANK UEN stores NULL,
+    # not the empty string — the schema's ``uen VARCHAR(20) UNIQUE``
+    # treats '' as a VALUE, so the second UEN-less org collided on the
+    # constraint and read the twice-false "UEN already exists" message
+    # (a caller who filed no UEN at all). PG's UNIQUE holds NULLs
+    # distinct: the normalisation lets UEN-less orgs register while a
+    # REAL duplicate still refuses.
+    normalised_uen: str | None = (
+        uen.strip() if isinstance(uen, str) else uen
+    ) or None
+
     with transaction.atomic():
         # Create organisation
         try:
             org = Organisation.objects.create(
                 name=name,
                 legal_name=legal_name or name,
-                uen=uen,
+                uen=normalised_uen,
                 entity_type=entity_type,
                 gst_registered=gst_registered,
                 gst_reg_number=gst_reg_number,
@@ -372,6 +383,11 @@ def update_organisation(org: Organisation, **kwargs: Any) -> Organisation:
     applied = False
     for key, value in kwargs.items():
         if key in UPDATABLE_ORG_FIELDS:
+            # P206 (F-03's update twin): a PATCH clearing the UEN stores
+            # NULL (the same distinct-NULL semantics as the create
+            # path), never the empty string.
+            if key == "uen" and isinstance(value, str) and not value.strip():
+                value = None
             setattr(org, key, value)
             applied = True
         else:

@@ -35,7 +35,7 @@ import pytest
 from django.db import IntegrityError, connection
 from django.db.utils import DataError
 
-from apps.core.models import GSTReturn, InvoiceDocument, InvoiceLine, TaxCode
+from apps.core.models import GSTReturn, InvoiceDocument, InvoiceLine, Organisation, TaxCode
 from apps.gst.serializers import GSTReturnDetailSerializer
 from apps.gst.services import GSTReturnService
 from common.exceptions import ValidationError as LedgerSGValidationError
@@ -251,7 +251,13 @@ def test_filing_with_manual_boxes_and_the_derived_follow(
     box4/box8 already follow theirs.
     P108: the review gate — the manual-box capture passes the human
     review transition first (the in-step pin update; the pre-P108 pin
-    filed straight from COMPUTED)."""
+    filed straight from COMPUTED).
+    P206 (R1-F-01 / R4-R8-M1): the box19/box21 capture is now the
+    IGDS-APPROVED filer's own section — the org flips to the approved
+    posture first (IRAS: Boxes 18-21 are the IGDS section; the
+    non-IGDS refusal is its own row below)."""
+    Organisation.objects.filter(id=test_organisation.id).update(igds_approved=True)
+    test_organisation.refresh_from_db()
     GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=gst_return_period.id)
     GSTReturnService.review_return(
         org_id=test_organisation.id,
@@ -285,6 +291,35 @@ def test_filing_with_manual_boxes_and_the_derived_follow(
     )
     # the evidence trail is in the notes
     assert "OVERRIDE REASON" in (persisted.notes or "")
+
+
+def test_non_igds_box19_box21_filing_is_refused_p206(
+    test_user, test_organisation, f5_fixture, gst_return_period
+):
+    """P206 (audits 2026-12-13: R1-F-01 / R2-R9-L3 / R4-R8-M1): a
+    NON-IGDS org's box19/box21 override filing is the typed
+    ``igds_section_requires_approval`` refusal — the pre-P206 shape
+    filed the IGDS-only pair into the fifteen-box filer's immutable
+    receipt (three audits' live proof)."""
+    GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=gst_return_period.id)
+    GSTReturnService.review_return(
+        org_id=test_organisation.id,
+        return_id=gst_return_period.id,
+        reviewed_by_id=test_user.id,
+    )
+    with pytest.raises(LedgerSGValidationError) as raised:
+        GSTReturnService.file_return(
+            org_id=test_organisation.id,
+            return_id=gst_return_period.id,
+            filed_by_id=test_user.id,
+            filing_reference="IRAS-ACK-P206",
+            boxes={
+                "box19_deferred_import_gst": Decimal("80.00"),
+                "box21_imports_under_scheme": Decimal("4000.00"),
+            },
+            override_reason="the pre-P206 escape hatch's own shape",
+        )
+    assert raised.value.code == "igds_section_requires_approval"
 
 
 def test_the_derived_boxes_are_never_filer_settable(

@@ -14,7 +14,7 @@ import hashlib
 import json
 import logging
 from calendar import monthrange
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
@@ -872,12 +872,72 @@ class GSTReturnService:
                         filing_due_date=due_date,
                         status="DRAFT",
                     )
-            except IntegrityError:
+            except IntegrityError as exc:
                 # P18/BE-L4: a concurrent create won the UNIQUE(org, type,
                 # period_start, period_end) race between our .exists()
                 # pre-check and this insert — the period exists; treat it
                 # as created-by-the-other-worker and skip cleanly.
-                continue
+                #
+                # P206 (audit 2026-12-13 report 4's R8-M3): the swallow
+                # NARROWS to that exact race alone — the pre-P206 shape
+                # caught EVERY IntegrityError, so the P201 overlap
+                # trigger's ``check_violation`` (the exact-window-over-
+                # FILED-F8 shape the pre-check deliberately routes here)
+                # died in the same silent ``continue`` and the API
+                # answered ``201 Created 0 return periods`` — the
+                # statutory refusal encoded in the trigger never
+                # surfaced (one error byte, zero). Every NON-unique
+                # violation now re-raises through the typed mapping:
+                # the trigger's own message (the GST-P201 signature)
+                # rides ``overlapping_period``; anything else is the
+                # honest ``period_create_refused`` with the constraint's
+                # text in details.
+                cause = exc.__cause__ or exc
+                sqlstate = (
+                    getattr(cause, "sqlstate", None)
+                    or getattr(exc, "pgcode", None)
+                    or ""
+                )
+                message = str(cause) or str(exc)
+                if sqlstate == "23505":
+                    continue
+                if "GST-P201" in message:
+                    # the trigger's refusal — two shapes. The EXACT-window
+                    # F5 sibling (an any-status duplicate of the window
+                    # being inserted) is the idempotent skip's own
+                    # jurisdiction: the trigger raises BEFORE the INSERT,
+                    # so the UNIQUE(org, type, window) race the P18/BE-L4
+                    # catch exists for actually surfaces HERE (the
+                    # 23514 trigger path, never a 23505 — the constraint
+                    # never evaluates). Every OTHER trigger refusal (a
+                    # partial overlap, an F8 segment) is the typed
+                    # ``overlapping_period`` the audits' R8-M3 demands —
+                    # never the silent 201/0-periods skip.
+                    exact_sibling = (
+                        GSTReturn.objects.filter(
+                            org_id=org_id,
+                            return_type="F5",
+                            period_start=period_start,
+                            period_end=period_end,
+                        ).first()
+                    )
+                    if exact_sibling is not None:
+                        continue
+                    raise ValidationError(
+                        "The requested period overlaps an existing "
+                        "return window of this organisation — one "
+                        "accounting-period pattern per registrant: "
+                        "the same supplies can never be declared in two "
+                        "returns. " + message[:400],
+                        code="overlapping_period",
+                    ) from exc
+                raise ValidationError(
+                    "The period-create failed a database integrity "
+                    "constraint and was refused (never silently "
+                    "skipped): " + message[:400],
+                    code="period_create_refused",
+                    details={"sqlstate": sqlstate},
+                ) from exc
             created.append(gst_return)
 
         return created
@@ -1379,7 +1439,7 @@ class GSTReturnService:
                         "the statutory record is already filed and never "
                         "re-files. Corrections go through the amendment "
                         "flow: request an F7 for this period (POST /api/v1/"
-                        "{org_id}/gst/returns/{id}/request_f7/) and file "
+                        "{org_id}/gst/returns/{id}/request-f7/) and file "
                         "the correction as its own record.",
                         code="return_already_filed",
                     )
@@ -1553,14 +1613,20 @@ class GSTReturnService:
                     try:
                         box_value = Decimal(str(value))
                     except (TypeError, ValueError, ArithmeticError) as exc:
-                        raise ValidationError(f"Invalid value for '{box_name}': {value!r}") from exc
+                        # P206 (audit 2026-12-13 report 2's R9-L7): the
+                        # plain value (never the Python repr — the
+                        # ``Decimal('-5')`` noise the audit caught in
+                        # the operator-facing message).
+                        raise ValidationError(
+                            f"Invalid value for '{box_name}': {value!s}"
+                        ) from exc
                     # P16/BE-M2: NaN/Infinity parse cleanly out of Decimal()
                     # and PostgreSQL numeric accepts both — without this
                     # gate a non-finite value could be FILED into the
                     # statutory record.
                     if not box_value.is_finite():
                         raise ValidationError(
-                            f"Invalid value for '{box_name}': {value!r} — "
+                            f"Invalid value for '{box_name}': {value!s} — "
                             "box values must be finite numbers"
                         )
                     # P146 (F-04) + P179 (audit report 2's H-01): a
@@ -1571,7 +1637,7 @@ class GSTReturnService:
                     # credit-note shape) with the evidence trail.
                     if box_value < 0 and box_name in NON_NEGATIVE_BOX_FIELDS:
                         raise ValidationError(
-                            f"Invalid value for '{box_name}': {value!r} — "
+                            f"Invalid value for '{box_name}': {value!s} — "
                             "IRAS does not allow negative amounts in Box 13 "
                             "(Revenue); enter a minus sign only where the "
                             "figure is genuinely negative elsewhere.",
@@ -1613,22 +1679,36 @@ class GSTReturnService:
             # UNCONDITIONAL 18 = Box 8 + 20 = 18 + 19 that re-leaked the
             # IGDS pair into a non-IGDS org's immutable FILED receipt.
             igds_approved = _derive_igds_boxes(gst_return, org_id)
+            # P206 (audits 2026-12-13: R1-F-01 / R2-R9-L3 / R4-R8-M1):
+            # the IGDS-only section closes at the statutory boundary —
+            # IRAS's F5 guidance reserves Boxes 18-21 for the IGDS
+            # section (the Comptroller's approval carries
+            # ``igds_approved``), and the MES figures belong to Box 9.
+            # The pre-P206 escape hatch re-applied the identity arms
+            # (18 = Box 8, 20 = 18 + 19) for a NON-IGDS org's REVIEWED
+            # box19/box21 override — a fifteen-box filer's immutable
+            # receipt carried the IGDS pair the docs refused ("the
+            # typed ``igds_section_requires_approval`` refusal" the
+            # CHANGELOG P201 row and the test docstrings claim — a code
+            # that existed nowhere in ``apps/``; three independent
+            # greps returned 0 hits). The refusal the docs promise is
+            # the behaviour the code now delivers; the DB CHECKs stay
+            # satisfied (the non-IGDS shape is the all-zero arm — no
+            # schema change).
             if not igds_approved and (
-                gst_return.box19_deferred_import_gst or Decimal("0")
-            ) != Decimal("0"):
-                # The P99/A11 operator capture survives the gate: a
-                # REVIEWED box19 override on a non-IGDS org is the
-                # documented escape hatch (the MES-deferred import GST
-                # capture the p99 module pins — "deferred import GST
-                # under MES"), and the identity arm (18 = Box 8,
-                # 20 = 18 + 19) is the only DB-legal shape the CHECKs
-                # accept for a filed box19 — the zero arm requires
-                # 19 = 0. The override flows; the leak (the NO-override
-                # case above) stays closed.
-                gst_return.box18_net_gst_copy = gst_return.box8_net_gst
-                gst_return.box20_total_tax = (
-                    gst_return.box18_net_gst_copy
-                    + gst_return.box19_deferred_import_gst
+                (gst_return.box19_deferred_import_gst or Decimal("0")) != Decimal("0")
+                or (gst_return.box21_imports_under_scheme or Decimal("0"))
+                != Decimal("0")
+            ):
+                raise ValidationError(
+                    "Boxes 18-21 are the IGDS-only section of the F5 "
+                    "return — this organisation is not IGDS-approved, so "
+                    "a nonzero Box 19 (deferred import GST) or Box 21 "
+                    "(imports under scheme) cannot be filed. File the MES "
+                    "figures in Box 9 (total taxable purchases — the "
+                    "operator's own channel), or obtain IGDS approval for "
+                    "the organisation before filing this section.",
+                    code="igds_section_requires_approval",
                 )
 
             # Update status (H-14: 'FILED' is in the DB CHECK set; the old
@@ -2753,14 +2833,26 @@ class GSTReturnService:
                     "recorded amount must be a positive number."
                 )
 
-            paid_at = dj_tz.now()
+            # P206 (audit 2026-12-13 report 4's R8-M2): the operator's
+            # declared settlement date IS the evidence — ``paid_at``
+            # carries it (the org-timezone convention: midnight of the
+            # declared date in the active zone), while ``updated_at``
+            # stays the write clock. The pre-P206 shape discarded the
+            # signature's ``payment_date`` entirely and stamped
+            # ``dj_tz.now()`` — a payment declared for 2026-11-15 read
+            # back the write instant, and the existing test's
+            # ``paid_at is not None`` assertion could never see the
+            # discard.
+            paid_at = dj_tz.make_aware(
+                datetime.combine(payment_date, time.min)
+            )
             updated = GSTReturn.objects.filter(
                 org_id=org_id, id=return_id, paid_at__isnull=True
             ).update(
                 paid_at=paid_at,
                 payment_amount=payment_amount,
                 payment_reference=payment_reference,
-                updated_at=paid_at,
+                updated_at=dj_tz.now(),
             )
             if updated != 1:
                 # the interleaved writer won the race — the one-shot

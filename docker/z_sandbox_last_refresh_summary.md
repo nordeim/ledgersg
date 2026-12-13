@@ -67,3 +67,9 @@ Important Context
 - Container recreates wipe in-container installs (git in api; bash/curl/python3 + Playwright chromium matching @playwright/test 1.58.2 in web; forwarders; symlinks) — order law: recreates first, installs second, log streamer last. Test script restores plain config (api:8000, corpus off) — external pin + knobs must be re-applied after any suite run; never run suites through the tunnel.
 - Current containers: healthy in external configuration (P205-built images at 2e3c1a2d, web NEXT_PUBLIC_API_URL=https://ledgersg-api.jesspete.shop, api P193 five + BUILD_SHA + SESSION_HINT_DOMAIN knobs set, volumes FRESH at v1.2.61 with demo substrate; full matrix 3594/1312/86 green in-mirror this refresh). Screenshots: /tmp/opencode/ext-p205-agent-browser.png (+ ext-p199/ext-p200 priors).
 - Env-var roles (for down -v-style commands): all four Z_SANDBOX_* secrets are interpolation-guard-required (:?) but functionally inert for down; on up: SECRET_KEY→Django/SimpleJWT HS256 signing (base.py:28,325), DB_PASSWORD→Postgres superuser bootstrap (empty-volume only, compose line 61), APP_PASSWORD→ledgersg_app role via 03-app-role.sh + api serving DSN (first-boot only, dev parity CHANGE_ME_IN_PRODUCTION), REDIS_PASSWORD→redis --requirepass + api REDIS_URL cache/broker.
+
+**P206 note (2026-12-14):** the canonical counts moved 3594 → 3615
+backend (+21 the file-seam-integrity wave's rows — no schema rung, the
+census holds at 42/141, the pins stay v1.2.61; a mirror refresh needs
+only the image rebuild). The expect-lines in
+`docker/run_z_sandbox_tests.sh` now read 3615/1312/86.

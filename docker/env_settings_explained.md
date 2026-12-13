@@ -97,3 +97,9 @@ The mirror was refreshed from HEAD (`2e3c1a2d`): volumes wiped (four schema rung
 | `Z_SANDBOX_SESSION_HINT_DOMAIN` → `SESSION_HINT_COOKIE_DOMAIN` (P202) | `jesspete.shop` (the shared registrable domain) | login answers `set-cookie: session_hint=1; Domain=jesspete.shop; …` — the web host's JS now sees the marker, the pre-flight silent refresh fires after a full reload, and **the split-host reload bounce is closed live** (both CLI browsers: login → reload stays on `/dashboard/`). The HttpOnly refresh token stays host-only on the API host. Unset = the host-only DX posture, byte-identical |
 
 The P193 five were re-applied unchanged (CORS still binds — attacker origin refused, allowed origin exact; health token rotated fresh, runtime-only). The runner's `compose()` now forwards both new knobs like the P193 five. Dated records above are retained as history; this addendum is the current truth.
+
+**P206 note (2026-12-14):** the canonical counts moved 3594 → 3615
+backend (+21 the file-seam-integrity wave's rows — no schema rung, the
+census holds at 42/141, the pins stay v1.2.61; a mirror refresh needs
+only the image rebuild). The expect-lines in
+`docker/run_z_sandbox_tests.sh` now read 3615/1312/86.

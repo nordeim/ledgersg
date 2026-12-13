@@ -579,3 +579,18 @@ knob (`SESSION_HINT_COOKIE_DOMAIN`, the mirror passthrough
 `Z_SANDBOX_SESSION_HINT_DOMAIN` — UNSET keeps today's posture) ship
 in the same release. Expect the manifest number at run time
 per §0.1.
+
+## P206 addendum (2026-12-14) — the file-seam-integrity wave's own refresh note
+
+The canonical counts moved again (the P206 wave, 2026-12-14): backend
+**3594 → 3615** (+21 the file-seam-integrity rows — the IGDS refusal
+family, the payment-evidence pair, the period-creation integrity
+narrowing, the journal MANUAL-only guard, the UEN NULL normalisation,
+the rider pair), web 1312 unchanged, e2e 86 unchanged. **NO schema
+rung** — the census HOLDS at 42/141 and the version pins stay
+v1.2.61, so the next mirror refresh needs ONLY the image rebuild (NO
+volume wipe: every rung column is unchanged — the rung-column probes
+the §12 doctrine names would all answer present). The runner's
+expect-lines read 3615/1312/86; the badge 5013. The mobile-nav 17/17
+standing TailwindCSS v4 verdict was re-proven at the P206 tree in the
+foreground e2e (no v4 bug).

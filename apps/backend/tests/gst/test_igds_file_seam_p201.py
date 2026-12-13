@@ -32,6 +32,7 @@ from django.utils import timezone
 
 from apps.core.models import AppUser, GSTReturn, Organisation, Role, UserOrganisation
 from apps.gst.services.return_service import GSTReturnService
+from common.exceptions import ValidationError
 
 pytestmark = pytest.mark.django_db
 
@@ -137,32 +138,31 @@ class TestIgesFileSeamP201:
         assert filed.box18_net_gst_copy == Decimal("900.0000")
         assert filed.box20_total_tax == Decimal("950.0000")
 
-    def test_non_igds_box19_override_keeps_the_p99_capture(self) -> None:
-        """The P99/A11 escape hatch survives the gate: a non-IGDS org's
-        REVIEWED box19 override (the MES-deferred import GST capture —
-        the p99 module's own pinned shape) flows into Box 20 through
-        the identity arm, the only DB-legal shape for a filed box19
-        (the zero arm requires 19 = 0). The LEAK row above stays the
-        leak's own refusal: only the NO-override case zeroes the pair.
+    def test_non_igds_box19_override_is_refused_p206(self) -> None:
+        """P206 (R1-F-01 / R2-R9-L3 / R4-R8-M1): the escape hatch
+        CLOSES — a non-IGDS org's REVIEWED box19 override is refused
+        with the typed ``igds_section_requires_approval`` error the
+        repo's own docs promise (the CHANGELOG P201 row named it; the
+        code never carried it). The pre-P206 row blessed the leak this
+        very shape pins: the identity arms filed IGDS-only boxes into
+        the fifteen-box filer's immutable receipt — the exact defect
+        three 2026-12-13 audits live-proved. The MES figures belong to
+        Box 9 (the operator's channel); the IGDS section opens only on
+        Comptroller approval.
         """
         user, org, gst_return = _book(igds=False, email_domain="p201c.test")
         GSTReturn.objects.filter(pk=gst_return.pk).update(status="REVIEWED")
         gst_return.refresh_from_db()
-        filed = GSTReturnService.file_return(
-            org_id=org.id,
-            return_id=gst_return.id,
-            filed_by_id=user.id,
-            filing_reference="MYTAX-P201-C",
-            boxes={"box19_deferred_import_gst": Decimal("50.0000")},
-            override_reason="deferred import GST under MES",
-        )
-        filed.refresh_from_db()
-        assert filed.box19_deferred_import_gst == Decimal("50.0000")
-        assert filed.box18_net_gst_copy == Decimal("900.0000"), (
-            "the operator's box19 capture rides the identity arm — the "
-            "only DB-legal shape (chk_box20_total: 20 = 18 + 19)"
-        )
-        assert filed.box20_total_tax == Decimal("950.0000")
+        with pytest.raises(ValidationError) as raised:
+            GSTReturnService.file_return(
+                org_id=org.id,
+                return_id=gst_return.id,
+                filed_by_id=user.id,
+                filing_reference="MYTAX-P201-C",
+                boxes={"box19_deferred_import_gst": Decimal("50.0000")},
+                override_reason="deferred import GST under MES",
+            )
+        assert raised.value.code == "igds_section_requires_approval"
 
     def test_igds_box19_override_still_flows_into_box20(self) -> None:
         """The operator's honest escape hatch stays: an IGDS org's

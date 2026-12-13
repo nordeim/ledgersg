@@ -153,24 +153,32 @@ class JournalEntryDetailSerializer(serializers.ModelSerializer[JournalEntry]):
 
 
 class JournalEntryCreateSerializer(serializers.Serializer[dict[str, Any]]):
-    """Serializer for creating journal entries."""
+    """Serializer for creating journal entries.
+
+    P206 (audit 2026-12-13 report 2's R9-M1): the API create surface's
+    ``source_type`` is MANUAL ALONE — the pre-P206 shape accepted the
+    model's full twelve-word vocabulary, so a client could POST an
+    entry typed ``SALES_INVOICE`` (or any system word) with no source
+    document: the stored row carried a system-looking provenance, and
+    the GL's GST control accounts could move without a Box 6 movement
+    (the silent GL-to-F5 reconciliation break). The system vocabulary
+    stays the SERVICES' own — the invoice/posting services write their
+    ``source_type`` internally, never through this serializer.
+    """
 
     entry_date = serializers.DateField()
     source_type = serializers.ChoiceField(
         choices=[
             ("MANUAL", "Manual Entry"),
-            ("SALES_INVOICE", "Sales Invoice"),
-            ("PURCHASE_INVOICE", "Purchase Invoice"),
-            ("SALES_CREDIT_NOTE", "Sales Credit Note"),
-            ("PURCHASE_CREDIT_NOTE", "Purchase Credit Note"),
-            ("PAYMENT_RECEIVED", "Payment Received"),
-            ("PAYMENT_MADE", "Payment Made"),
-            ("BANK_FEE", "Bank Fee"),
-            ("FX_REVALUATION", "FX Revaluation"),
-            ("YEAR_END", "Year End"),
-            ("OPENING_BALANCE", "Opening Balance"),
-            ("REVERSAL", "Reversal Entry"),
-        ]
+        ],
+        error_messages={
+            "invalid_choice": (
+                "The API's journal-create surface accepts MANUAL entries "
+                "only — system source types (invoices, payments, "
+                "reversals, year-end) are posted by their own services "
+                "with their own provenance, never by a client payload."
+            )
+        },
     )
     narration = serializers.CharField(max_length=500)
     lines = JournalLineCreateSerializer(many=True)

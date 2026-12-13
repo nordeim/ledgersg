@@ -317,6 +317,11 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
     boxes = serializers.SerializerMethodField()
     filing = serializers.SerializerMethodField()
     filing_amounts = serializers.SerializerMethodField()
+    # P206 (R8-L1): the payment evidence's declared carrier — the
+    # ``get_payment`` method below finally has its field declaration
+    # (the DRF contract: a SerializerMethodField needs BOTH the
+    # declaration and the Meta row; the method alone rendered nothing).
+    payment = serializers.SerializerMethodField()
     # P160 (audit 2's I-04): the derived late flag (the List
     # serializer's own method — the days_until_due precedent).
     filing_late = serializers.SerializerMethodField()
@@ -372,6 +377,15 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
             "computed_at",
             "reviewed_at",
             "filed_at",
+            # P206 (audit 2026-12-13 report 4's R8-L1): the payment
+            # evidence joins the DETAIL read — the serializer's own
+            # ``get_payment`` (the amount/reference/date triple, the
+            # P149 evidence contract) finally rides ``Meta.fields``
+            # alongside the settlement stamp. The unpaid row renders
+            # ``payment: null`` / ``paid_at: null`` (the honest empty
+            # state; the LIST carried the pair since P149).
+            "payment",
+            "paid_at",
             "created_at",
             "updated_at",
         ]
