@@ -303,6 +303,15 @@ function ContactRow({
               Peppol
             </Badge>
           )}
+          {/* P205: the counterparty-classification badge — the P203
+              monitors' own read column, visible at list glance (the
+              registered counterparty is excluded from the RC/OVR
+              thresholds). */}
+          {contact.is_gst_registered && (
+            <Badge variant="outline" className="rounded-sm text-xs text-accent-primary">
+              GST registered
+            </Badge>
+          )}
         </div>
         <div className="text-xs text-text-secondary mt-1 flex flex-wrap gap-x-3">
           {contact.email && <span>{contact.email}</span>}
@@ -397,6 +406,11 @@ const EDIT_FIELDS = [
   { key: "peppol_id", label: "Peppol ID", type: "text" },
   { key: "address_line_1", label: "Address Line 1", type: "text" },
   { key: "postal_code", label: "Postal Code", type: "text" },
+  // P205: the OVR belonging test's own column — the country the
+  // monitors' SQL reads (c.country = 'SG'); the edit dialog was its
+  // only missing write surface (the backend PATCH has carried it
+  // since P11).
+  { key: "country", label: "Country (ISO 2-letter code)", type: "text" },
 ] as const;
 
 function EditContactDialog({
@@ -472,6 +486,14 @@ function EditContactForm({
       ])
     )
   );
+  // P205: the counterparty-classification switch — the P203 monitors'
+  // own read column (the RC counterparty test / the OVR §3.2 B2C
+  // test), finally operable from the dialog; preffilled from the
+  // DETAIL payload (the P11/H-1 doctrine — never the list row's
+  // absence).
+  const [isGstRegistered, setIsGstRegistered] = useState(
+    Boolean(detail.is_gst_registered)
+  );
   const [error, setError] = useState<string | null>(null);
 
   const handleSave = async () => {
@@ -485,8 +507,13 @@ function EditContactForm({
     }
     try {
       // The fields ride along with their TRUE prefilled values — a blank
-      // only ever means the user cleared it.
-      await update.mutateAsync(form as Parameters<typeof update.mutateAsync>[0]);
+      // only ever means the user cleared it. The classification switch
+      // rides the same PATCH (P205): the flag the monitors read is the
+      // operator's own correction surface.
+      await update.mutateAsync({
+        ...form,
+        is_gst_registered: isGstRegistered,
+      } as Parameters<typeof update.mutateAsync>[0]);
       toast({ title: "Contact updated", description: contactName });
       onOpenChange(false);
     } catch (err) {
@@ -507,6 +534,27 @@ function EditContactForm({
             disabled={update.isPending}
           />
         ))}
+        <div className="sm:col-span-2">
+          <label
+            htmlFor="contact-gst-registered"
+            className="flex items-center gap-2 text-sm text-text-primary"
+          >
+            <input
+              id="contact-gst-registered"
+              type="checkbox"
+              checked={isGstRegistered}
+              onChange={(e) => setIsGstRegistered(e.target.checked)}
+              disabled={update.isPending}
+              className="h-4 w-4 rounded-sm border-border accent-accent-primary"
+            />
+            GST-registered
+          </label>
+          <p className="text-xs text-text-muted mt-1">
+            The counterparty is registered for Singapore GST — registered
+            counterparties are excluded from the reverse-charge and OVR
+            B2C thresholds.
+          </p>
+        </div>
       </div>
       {error && (
         <p className="text-sm text-alert" role="alert">

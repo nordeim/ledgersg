@@ -386,6 +386,22 @@ export function InvoiceDetailClient({ id, variant = "invoice" }: InvoiceDetailCl
                   InvoiceNow: {formatStatus(invoiceNowStatus.status)}
                 </Badge>
               )}
+              {/* P205 (the P204 form's web twin): the supply-class badge —
+                  the classification that feeds the OVR B2C slice, visible
+                  on the read side; the non-STANDARD classes render their
+                  display word (the P204 select's own labels), STANDARD
+                  renders nothing (the ordinary supply is the default —
+                  zero clutter). */}
+              {invoice.supply_class === "REMOTE_SERVICE" && (
+                <Badge variant="outline" className="bg-surface text-text-secondary">
+                  Remote service (OVR B2C)
+                </Badge>
+              )}
+              {invoice.supply_class === "LVG" && (
+                <Badge variant="outline" className="bg-surface text-text-secondary">
+                  Low-value goods (OVR B2C)
+                </Badge>
+              )}
               <span className="text-sm text-text-secondary flex items-center gap-1">
                 <Clock className="h-3 w-3" />
                 Due {formatDate(invoice.due_date)}

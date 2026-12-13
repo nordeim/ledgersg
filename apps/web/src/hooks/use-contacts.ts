@@ -16,6 +16,11 @@ export interface Contact {
   country: string;
   uen?: string;
   gst_reg_number?: string;
+  // P205: the counterparty-classification flag the P203 monitors read
+  // (the RC counterparty test / the OVR §3.2 B2C test) — the list row
+  // carries it since the backend's additive Meta row; the edit dialog's
+  // switch threads it on save.
+  is_gst_registered: boolean;
   peppol_id?: string;
   is_peppol_enabled: boolean;
   payment_terms_days: number;
@@ -39,6 +44,7 @@ interface ContactInput {
   country?: string;
   uen?: string;
   gst_reg_number?: string;
+  is_gst_registered?: boolean;
   peppol_id?: string;
   is_peppol_enabled?: boolean;
   payment_terms_days?: number;

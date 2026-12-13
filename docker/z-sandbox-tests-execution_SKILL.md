@@ -502,6 +502,17 @@ The full 3504/1287/86 (155 files) matrix was proven natively at
 P201; the mirror's next FULL run re-validates it live. Expect the
 manifest number at run time
 per §0.1.
+P205 (the counterparty-classification wave, 2026-12-13): **NO schema
+rung** — the contact columns (`is_gst_registered`, `country`) exist
+since seed; the version pins stay v1.2.61; the census-trio stays
+42/141; an existing v1.2.61 volume needs NO rung application. The
+api+web images MUST still rebuild from HEAD (the contact serializers'
+additive declarations + the derivation + the service's country
+normalisation + the list Meta row serve from the baked `/app` copy;
+the edit dialog's classification pair + the row badge + the detail's
+supply-class badge ride the web image). The expect-lines move to
+3594/1312/86 (160 files) — the runner's parity gate reads the
+manifest. Expect the manifest number at run time per §0.1.
 P204 (the regime-evidence wave, 2026-12-13): schema rung
 **v1.2.61 ADD COLUMN ONLY ×5** (`gst.threshold_snapshot`'s
 registration_regime + rc_imported_services_value +

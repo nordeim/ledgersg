@@ -35,6 +35,9 @@ const listRow = {
   country: "SG",
   uen: "201912345A",
   peppol_id: "0209-201912345A-1234",
+  // P205 in-step: the REAL list-serializer shape now carries the
+  // classification flag (the additive Meta row).
+  is_gst_registered: true,
 };
 
 // The REAL detail-serializer shape (ContactDetailSerializer — the full

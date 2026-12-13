@@ -227,6 +227,15 @@ class ContactService:
                 raise ValidationError(f"Invalid Peppol ID format: {new_peppol}")
             updates["peppol_id"] = new_peppol
 
+        # P205: the country code normalises on BOTH paths — create_contact
+        # uppercases at creation, but the pre-fix setattr loop persisted a
+        # lowercase PATCH raw, and the OVR belonging test reads
+        # c.country = 'SG' exactly: a lowercase PATCH silently
+        # de-classified the contact (the single-writer doctrine — the
+        # service normalises, every caller benefits).
+        if "country" in updates and updates["country"]:
+            updates["country"] = str(updates["country"]).upper()
+
         # Update fields
         for key, value in updates.items():
             if hasattr(contact, key):

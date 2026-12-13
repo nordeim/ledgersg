@@ -72,6 +72,10 @@ class ContactListSerializer(serializers.ModelSerializer[Contact]):
             # also claim them.
             "uen",
             "peppol_id",
+            # P205: the classification badge's carrier — the row renders
+            # the GST-registered state the P203 monitors read (the detail
+            # read already carried it).
+            "is_gst_registered",
         ]
         read_only_fields = ["id"]
 
@@ -166,6 +170,17 @@ class ContactCreateSerializer(serializers.Serializer[dict[str, Any]]):
     # absent keeps the documented default. Case-insensitive on entry
     # (the DB CHECK pins the UPPERCASE values; the entry normalizes).
     contact_type = serializers.CharField(max_length=10, required=False)
+    # P205 (the counterparty-classification seam): the model's own GST
+    # columns finally EXPOSED on the create surface — the pre-fix
+    # serializer declared neither, so a client POSTing a number-on-file
+    # customer got the blank default silently (DRF dropped the unknown
+    # keys; the update surface has accepted the number since P11/M-4 —
+    # the create/PATCH asymmetry closed). Absent keys keep the
+    # documented defaults; the derivation runs in validate() below.
+    gst_reg_number = serializers.CharField(
+        max_length=20, required=False, allow_blank=True
+    )
+    is_gst_registered = serializers.BooleanField(required=False)
 
     _CONTACT_TYPE_FLAGS: ClassVar[dict[str, tuple[bool, bool]]] = {
         "CUSTOMER": (True, False),
@@ -214,6 +229,14 @@ class ContactCreateSerializer(serializers.Serializer[dict[str, Any]]):
                     }
                 )
             attrs["is_customer"], attrs["is_supplier"] = flags
+        # P205: the number IS the registration evidence — a non-empty
+        # gst_reg_number derives is_gst_registered=True when the flag is
+        # ABSENT from the payload (the P201 mapping's own shape: the
+        # caller's explicit word always wins, the absent key derives;
+        # the cancelled-registration edge — a number on file with the
+        # counterparty deregistered — stays operator-owned).
+        if "is_gst_registered" not in attrs and attrs.get("gst_reg_number"):
+            attrs["is_gst_registered"] = True
         return attrs
 
 
@@ -242,6 +265,13 @@ class ContactUpdateSerializer(serializers.Serializer[dict[str, Any]]):
     # P102/M-03: the org-side DNC suppression flag (the edit dialog's
     # do-not-contact switch).
     do_not_contact = serializers.BooleanField(required=False)
+    # P205 (the counterparty-classification seam): the monitors' own
+    # read column finally EXPOSED on the PATCH surface — the pre-fix
+    # serializer accepted the NUMBER (P11/M-4) but never the FLAG, so
+    # the operator's classification PATCH was silently dropped and
+    # an OVR/RC org could never correct its counterparty tests
+    # through the API (the P201/R5-M2 silent-drop class).
+    is_gst_registered = serializers.BooleanField(required=False)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         """P102/M-03 (the H-04b doctrine): a masked read echoed back
@@ -257,6 +287,15 @@ class ContactUpdateSerializer(serializers.Serializer[dict[str, Any]]):
                         )
                     }
                 )
+        # P205: the number IS the registration evidence — a non-empty
+        # gst_reg_number derives is_gst_registered=True when the flag is
+        # ABSENT from the payload (the create surface's own derivation,
+        # mirrored here; an EXPLICIT flag always wins — the
+        # cancelled-registration edge stays operator-owned). A cleared
+        # number derives nothing (a cleared number does not deregister
+        # the counterparty).
+        if "is_gst_registered" not in attrs and attrs.get("gst_reg_number"):
+            attrs["is_gst_registered"] = True
         return attrs
 
 
