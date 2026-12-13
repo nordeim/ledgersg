@@ -386,6 +386,14 @@ def record_snapshot(
     "the retrospective basis" comment — the calendar year IS the
     retrospective basis now).
 
+    The P204 regime evidence (v1.2.61): the row also records the
+    org's regime class and the class monitors' figures — the RC
+    completed-CY imported read, the OVR trailing-12-month B2C slice
+    + the declared global figure — while the DOMESTIC columns keep
+    their own reads for EVERY org (the domestic registration
+    question stays live for RC/OVR orgs too — zero drift for every
+    existing reader; ``alert_level`` keeps the domestic word).
+
     Returns the persisted ThresholdSnapshot row.
     """
     if as_of is None:
@@ -394,6 +402,33 @@ def record_snapshot(
         as_of = timezone.localdate()
 
     status = compute_turnover(org_id, as_of=as_of)
+
+    # P204: the class evidence rides the org's own regime word (the
+    # P203 dispatch's class bodies — lazy imports: the regime service
+    # imports THIS module, never the reverse at module load).
+    from apps.core.models import Organisation
+
+    regime = Organisation.objects.get(id=org_id).gst_registration_regime
+    rc_value = Decimal("0")
+    ovr_value = Decimal("0")
+    declared_global: Decimal | None = None
+    regime_alert = "NONE"
+    if regime == "RC":
+        from apps.gst.services.regime_monitor_service import compute_rc_liability
+
+        class_body = compute_rc_liability(org_id, as_of)
+        rc_value = Decimal(str(class_body["imported_services_cy"]))
+        regime_alert = str(class_body["alert_level"])
+    elif regime == "OVR":
+        from apps.gst.services.regime_monitor_service import compute_ovr_liability
+
+        class_body = compute_ovr_liability(org_id, as_of)
+        ovr_value = Decimal(str(class_body["b2c_remote_lvg_12m"]))
+        declared = class_body["declared_global_turnover"]
+        declared_global = (
+            Decimal(str(declared)) if declared is not None else None
+        )
+        regime_alert = str(class_body["alert_level"])
 
     forecast_amount: Decimal | None = None
     if status["forecast"] is not None:
@@ -412,15 +447,24 @@ def record_snapshot(
             "threshold_amount": Decimal(str(status["threshold"])),
             "threshold_pct": Decimal(str(status["retrospective_pct"])),
             "alert_level": status["alert_level"],
+            # P204 (v1.2.61): the class evidence columns
+            "registration_regime": regime,
+            "rc_imported_services_value": rc_value,
+            "ovr_b2c_remote_value": ovr_value,
+            "ovr_global_turnover_declared": declared_global,
+            "regime_alert_level": regime_alert,
         },
     )
     logger.info(
-        "turnover_snapshot: org=%s date=%s level=%s statutory=%s pct=%s",
+        "turnover_snapshot: org=%s date=%s level=%s statutory=%s pct=%s "
+        "regime=%s regime_level=%s",
         org_id,
         as_of.isoformat(),
         status["alert_level"],
         status["statutory_cy_taxable"],
         status["retrospective_pct"],
+        regime,
+        regime_alert,
     )
     return snapshot
 

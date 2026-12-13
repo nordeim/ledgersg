@@ -248,7 +248,12 @@ export function CreditNoteForm({ originalId }: CreditNoteFormProps) {
       const creditNote = await createCreditNote.mutateAsync(
         buildCreditNotePayload(
           data as Invoice,
-          { id: original.id, contact: { id: original.contact.id } },
+          {
+            id: original.id,
+            contact: { id: original.contact.id },
+            // P204: the original's class inherits (the OVR netting rule)
+            supply_class: original.supply_class,
+          },
           taxCodeIdByCode
         )
       );

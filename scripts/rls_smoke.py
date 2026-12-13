@@ -73,6 +73,14 @@ def main():
             "/tmp/backend-8001.log",
             "/tmp/backend8001.log",
             "/tmp/backend_8000_p194.log",
+            # P204 (the session-411 escape): the daemonized-runserver
+            # family THIS environment actually starts — the discovery
+            # missed them and the :8001 smoke grepped the :8000
+            # canonical log (the P198 foreign-channel class recurred;
+            # the "8001" family filter below keeps its semantics: the
+            # daemon names carry their port in the filename).
+            "/tmp/daemon-8001.log",
+            "/tmp/daemon-8000.log",
         ]
         existing = [p for p in candidates if os.path.exists(p)]
         # the targeted server's own family wins (the discovery's own
@@ -118,30 +126,53 @@ def main():
     if not step("register", r.status_code in (200, 201), f"status={r.status_code}"):
         return 1
 
-    def _verify_token() -> str | None:
-        import re
+    # P204 (the session-410/411 escape, reproduced live twice): the
+    # calm register mints NO token (P196), so grepping the log's LAST
+    # token can only ever find ANOTHER run's already-consumed token
+    # (the `token_used` false-FAIL whenever the log carries history —
+    # the fresh-log rotation workaround both sessions needed). The
+    # step is now SELF-CONTAINED: mark the channel's byte size, POST
+    # the always-calm resend (THE delivery this run owns), then grep
+    # only the appended TAIL in a bounded retry — the token channel
+    # stays the console backend's real delivery record, never a
+    # guess at which stale token might be live.
+    import os
+    import re
+    import time
 
+    def _tail_token(marker: int) -> str | None:
         try:
+            size = os.path.getsize(args.backend_log)
+            if size <= marker:
+                return None
             with open(args.backend_log, encoding="utf-8", errors="replace") as fh:
+                fh.seek(max(marker, 0))
                 # The console email backend quoted-printable-wraps the
                 # link (the `=3D` escapes + the `=\n` soft breaks) — the
                 # e2e runner's own normalization (password-reset spec's
                 # tokenFromLog shape) before the extraction.
                 raw = fh.read()
-                normalized = raw.replace("=3D", "=").replace("=\n", "").replace(
-                    "=\r\n", ""
-                )
-                tokens = re.findall(
-                    r"verify-email\?token=([A-Za-z0-9_-]{20,})", normalized
-                )
+            normalized = raw.replace("=3D", "=").replace("=\n", "").replace(
+                "=\r\n", ""
+            )
+            tokens = re.findall(
+                r"verify-email\?token=([A-Za-z0-9_-]{20,})", normalized
+            )
         except OSError:
             return None
         return tokens[-1] if tokens else None
 
-    token = _verify_token()
-    if token is None:
-        s.post(f"{api}/auth/verify-email/", json={"email": email}, timeout=15)
-        token = _verify_token()
+    try:
+        marker = os.path.getsize(args.backend_log)
+    except OSError:
+        marker = 0
+    s.post(f"{api}/auth/verify-email/", json={"email": email}, timeout=15)
+    token = None
+    for _attempt in range(4):  # the console write's bounded retry
+        token = _tail_token(marker)
+        if token is not None:
+            break
+        time.sleep(0.5)
     ok_confirm = False
     if token:
         rc = s.post(f"{api}/auth/verify-email/confirm/", json={"token": token}, timeout=15)

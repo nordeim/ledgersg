@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.60                                                      ║
+-- ║   Version:    1.2.61                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -8270,9 +8270,94 @@ COMMENT ON COLUMN invoicing.document.supply_class
 
 
 
+-- P204. The regime-evidence rung (v1.2.61, ADD COLUMN ONLY ×5 — the
+-- P203 forward register's snapshot row, the P182 evidence-table
+-- pattern extended to the P203 class monitors,
+-- docs/REMEDIATION_PLAN_2026-12-13_P204.md §1 Leg A). The monthly
+-- snapshot gains the class evidence alongside the domestic reads:
+-- registration_regime (the org's word at snapshot),
+-- rc_imported_services_value (the RC monitor's completed-CY
+-- imported read), ovr_b2c_remote_value (the OVR monitor's
+-- trailing-12-month B2C slice), ovr_global_turnover_declared (the
+-- operator's declaration — NULL when none, the P182
+-- refusal-to-invent doctrine), regime_alert_level (the class
+-- monitor's ladder word — 'NONE' when no class monitor runs). The
+-- EXISTING columns keep their domestic meaning for EVERY org (the
+-- domestic registration question stays live for RC/OVR orgs too);
+-- the CHECKs are the DDL's own refusal (the P182/P203 precedents).
+-- NO new table, NO policy, NO trigger, NO index — ADD COLUMN + CHECK
+-- move neither the object nor the policy count: the census HOLDS at
+-- 42/141 (the v1.2.54/v1.2.57/v1.2.59/v1.2.60 precedents). The
+-- gates: tests/gst/test_regime_snapshots_p204.py.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+ALTER TABLE gst.threshold_snapshot
+    ADD COLUMN IF NOT EXISTS registration_regime VARCHAR(16)
+        NOT NULL DEFAULT 'NONE';
+-- Idempotence: no ADD CONSTRAINT IF NOT EXISTS — the duplicate_object
+-- handler is the idempotence (the P104 DO-block precedent).
+DO $$
+BEGIN
+    ALTER TABLE gst.threshold_snapshot
+        ADD CONSTRAINT threshold_snapshot_registration_regime_check
+            CHECK (registration_regime
+                   IN ('NONE', 'DOMESTIC', 'RC', 'OVR'));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+COMMENT ON COLUMN gst.threshold_snapshot.registration_regime
+    IS 'P204 (v1.2.61): the org registration-regime class at snapshot — the evidence row context (NONE/DOMESTIC/RC/OVR, the P203 org vocabulary)';
+
+ALTER TABLE gst.threshold_snapshot
+    ADD COLUMN IF NOT EXISTS rc_imported_services_value NUMERIC(12,4)
+        NOT NULL DEFAULT 0;
+COMMENT ON COLUMN gst.threshold_snapshot.rc_imported_services_value
+    IS 'P204 (v1.2.61): the RC monitor completed-CY imported-services + LVG read (the §10.1.1(a) retrospective basis, strict > S$1M) — 0 when the org is not RC';
+
+ALTER TABLE gst.threshold_snapshot
+    ADD COLUMN IF NOT EXISTS ovr_b2c_remote_value NUMERIC(12,4)
+        NOT NULL DEFAULT 0;
+COMMENT ON COLUMN gst.threshold_snapshot.ovr_b2c_remote_value
+    IS 'P204 (v1.2.61): the OVR monitor trailing-12-month B2C remote-services/LVG slice (the §3.2 non-GST-registered SG-customer test, > S$100K) — 0 when the org is not OVR';
+
+ALTER TABLE gst.threshold_snapshot
+    ADD COLUMN IF NOT EXISTS ovr_global_turnover_declared NUMERIC(12,4);
+COMMENT ON COLUMN gst.threshold_snapshot.ovr_global_turnover_declared
+    IS 'P204 (v1.2.61): the operator-declared global turnover (the ovr_global_turnover_declared policy key) — NULL when none (the refusal-to-invent doctrine: the platform never computes the number it cannot see)';
+
+ALTER TABLE gst.threshold_snapshot
+    ADD COLUMN IF NOT EXISTS regime_alert_level VARCHAR(20)
+        NOT NULL DEFAULT 'NONE';
+DO $$
+BEGIN
+    ALTER TABLE gst.threshold_snapshot
+        ADD CONSTRAINT threshold_snapshot_regime_alert_level_check
+            CHECK (regime_alert_level
+                   IN ('NONE', 'WATCH', 'WARNING', 'CRITICAL'));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+COMMENT ON COLUMN gst.threshold_snapshot.regime_alert_level
+    IS 'P204 (v1.2.61): the class monitor ladder word for the org regime (the P182 vocabulary) — the DOMESTIC alert_level column keeps the domestic monitor word for every org (zero drift)';
+
+
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.61 (2026-12-13) — the P204 regime-evidence rung (ADD COLUMN
+-- ONLY ×5, the P203 forward register's snapshot row): the monthly
+-- gst.threshold_snapshot gains the class evidence — registration_regime
+-- (the org word), rc_imported_services_value (the RC completed-CY
+-- imported read), ovr_b2c_remote_value (the OVR trailing-12-month B2C
+-- slice), ovr_global_turnover_declared (the operator declaration,
+-- NULL when none), regime_alert_level (the class ladder word). The
+-- existing columns keep their domestic meaning for every org; the
+-- domestic alert_level column is untouched (zero drift for every
+-- existing reader). record_snapshot threads the regime dispatch; the
+-- beat sweep unchanged; the two API snapshot bodies gain the five
+-- additive keys (the 3.99.11 contract); the quote→invoice conversion
+-- carries the quote supply_class (the class-loss rider). The census
+-- HOLDS at 42/141. The gates: tests/gst/test_regime_snapshots_p204.py.
 
 -- v1.2.60 (2026-12-13) — the P203 RC/OVR regime rung (ADD COLUMN ONLY
 -- ×2, the ADR-P202 execution contract): core.organisation gains

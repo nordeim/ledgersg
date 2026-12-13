@@ -22,6 +22,15 @@ records the STATUTORY evidence alongside the informational run-rate —
 - ``rolling_12m_revenue`` — the informational run-rate (the WATCH
   notify band's driver, never a statutory basis).
 
+The P204 regime evidence (v1.2.61 rung, ADD COLUMN ONLY ×5): the row
+also records the org's regime class and the P203 class monitors'
+figures — ``registration_regime`` / ``rc_imported_services_value`` /
+``ovr_b2c_remote_value`` / ``ovr_global_turnover_declared`` /
+``regime_alert_level`` — while the EXISTING columns keep their
+domestic meaning for EVERY org (the domestic registration question
+stays live for RC/OVR orgs too; the ``alert_level`` column keeps the
+domestic monitor's word — zero drift for every existing reader).
+
 The table carries ``created_at`` ONLY (the snapshot is an evidence row,
 never mutated in place beyond the same-day upsert the UNIQUE admits) —
 so the model maps directly on ``models.Model`` (the AuditEventLog
@@ -29,6 +38,7 @@ precedent) rather than riding ``BaseModel``'s ``updated_at``.
 """
 
 import uuid
+from decimal import Decimal
 
 from django.db import models
 
@@ -53,6 +63,14 @@ closing 30 January), WARNING at the declared forecast strictly ``>``
         ("WATCH", "Watch"),
         ("WARNING", "Warning"),
         ("CRITICAL", "Critical"),
+    ]
+
+    # P203 (the org column's own vocabulary — the ADR-P202 contract)
+    REGIME_CLASSES = [
+        ("NONE", "None"),
+        ("DOMESTIC", "Domestic"),
+        ("RC", "Reverse charge"),
+        ("OVR", "Overseas vendor registration"),
     ]
 
     id = models.UUIDField(
@@ -117,6 +135,65 @@ closing 30 January), WARNING at the declared forecast strictly ``>``
         max_length=20,
         choices=ALERT_LEVELS,
         db_column="alert_level",
+    )
+    # P204 (v1.2.61, the P182 evidence-table pattern extended to the
+    # P203 class monitors): the class evidence alongside the domestic
+    # reads — the regime word, the RC completed-CY imported read, the
+    # OVR trailing-12-month B2C slice, the operator-declared global
+    # figure (NULL when none), and the class monitor's ladder word.
+    registration_regime = models.CharField(
+        max_length=16,
+        choices=REGIME_CLASSES,
+        default="NONE",
+        db_column="registration_regime",
+        help_text=(
+            "The org's registration-regime class at snapshot (the P203 "
+            "vocabulary — the evidence row's context)"
+        ),
+    )
+    rc_imported_services_value = models.DecimalField(
+        max_digits=12,
+        decimal_places=4,
+        default=Decimal("0"),
+        db_column="rc_imported_services_value",
+        help_text=(
+            "The RC monitor's completed-CY imported-services + LVG read "
+            "(the §10.1.1(a) retrospective basis) — 0 when the org is not RC"
+        ),
+    )
+    ovr_b2c_remote_value = models.DecimalField(
+        max_digits=12,
+        decimal_places=4,
+        default=Decimal("0"),
+        db_column="ovr_b2c_remote_value",
+        help_text=(
+            "The OVR monitor's trailing-12-month B2C remote-services/LVG "
+            "slice (the §3.2 non-GST-registered SG-customer test) — 0 when "
+            "the org is not OVR"
+        ),
+    )
+    ovr_global_turnover_declared = models.DecimalField(
+        max_digits=12,
+        decimal_places=4,
+        null=True,
+        blank=True,
+        db_column="ovr_global_turnover_declared",
+        help_text=(
+            "The operator-declared global turnover (the "
+            "ovr_global_turnover_declared policy key) — NULL when none "
+            "(the refusal-to-invent doctrine)"
+        ),
+    )
+    regime_alert_level = models.CharField(
+        max_length=20,
+        choices=ALERT_LEVELS,
+        default="NONE",
+        db_column="regime_alert_level",
+        help_text=(
+            "The class monitor's ladder word for the org's regime — 'NONE' "
+            "when no class monitor runs; the domestic alert_level column "
+            "keeps the domestic monitor's word for every org"
+        ),
     )
     created_at = models.DateTimeField(
         auto_now_add=True, db_column="created_at"

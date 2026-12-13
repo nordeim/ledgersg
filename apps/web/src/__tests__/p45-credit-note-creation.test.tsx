@@ -180,6 +180,8 @@ const A_FORM: Invoice = {
   notes: "P45 spec",
   reference: "",
   terms: "",
+  // P204: the schema's additive supply_class (the ordinary supply)
+  supply_class: "STANDARD",
 };
 
 describe("P45 — the credit-note creation UI (the follow-through)", () => {

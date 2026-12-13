@@ -87,7 +87,8 @@ class TestTheSchemaRungP178:
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
 # P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
 # P203 in-step: v1.2.59 -> v1.2.60 (the RC/OVR regime rung — ADD COLUMN ONLY x2).
-        assert "Version:    1.2.60" in src, "the header bumps (P182: the newest rung)"
+# P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
+        assert "Version:    1.2.61" in src, "the header bumps (P182: the newest rung)"
         assert (
             "v1.2.47 (2026-12-11) — the P178 Box 13 statutory CHECK rung"
             in src

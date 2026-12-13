@@ -538,6 +538,44 @@ export function InvoiceForm({
                     placeholder="Payment terms and conditions..."
                   />
                 </div>
+                <div>
+                  {/* P204 (the P203 forward register's web-polish tail): the
+                      supply class — the P20/FE-H1 programmatic label
+                      association idiom (WCAG 1.3.1/4.1.2); the SALES-side
+                      words only (the imported words stay the purchase-side
+                      API's own channel); STANDARD = the ordinary supply
+                      keeps every pre-existing flow byte-identical. */}
+                  <label
+                    htmlFor="invoice-supply-class"
+                    className="text-sm font-medium text-text-secondary mb-1.5 block"
+                  >
+                    Supply class
+                  </label>
+                  <select
+                    id="invoice-supply-class"
+                    {...methods.register("supply_class")}
+                    className={cn(
+                      "flex w-full rounded-sm border bg-surface px-3 py-2 text-sm",
+                      "text-text-primary",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/50 focus-visible:border-accent-primary",
+                      "disabled:opacity-50 disabled:cursor-not-allowed",
+                      "transition-colors border-border"
+                    )}
+                    aria-describedby="invoice-supply-class-help"
+                  >
+                    <option value="STANDARD">Standard supply</option>
+                    <option value="REMOTE_SERVICE">Remote service (OVR B2C)</option>
+                    <option value="LVG">Low-value goods (OVR B2C)</option>
+                  </select>
+                  <p
+                    id="invoice-supply-class-help"
+                    className="text-xs text-text-muted mt-1"
+                  >
+                    Remote services and low-value goods supplied to
+                    non-GST-registered customers in Singapore count toward
+                    the overseas vendor registration (OVR) B2C threshold.
+                  </p>
+                </div>
               </CardContent>
             </Card>
           </div>

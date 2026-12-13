@@ -785,6 +785,13 @@ class DocumentService:
                 notes=quote.notes,
                 lines=lines,
                 user_id=user_id,
+                # P204 (the class-loss rider): the quote's supply class
+                # CARRIES — a REMOTE_SERVICE quote converts to a
+                # REMOTE_SERVICE invoice (the converted supply stays
+                # assessable; the OVR B2C read keeps the correction's
+                # twin — the same doctrine as the credit-note's
+                # same-contact rule)
+                supply_class=quote.supply_class,
             )
 
             # Mark quote as approved (converted) - use valid status from SQL enum

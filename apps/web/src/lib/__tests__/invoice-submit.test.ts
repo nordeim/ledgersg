@@ -102,6 +102,9 @@ describe("buildDocumentPayload", () => {
       due_date: "2024-07-15",
       reference: "PO-77",
       notes: "thank you",
+      // P204 in-step: the create contract's additive supply_class (the
+      // schema default — every pre-existing flow keeps the ordinary supply)
+      supply_class: "STANDARD",
       lines: [
         {
           account_id: "acc-4000",

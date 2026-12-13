@@ -202,13 +202,14 @@ class TestTheClockColumns:
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
 # P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
 # P203 in-step: v1.2.59 -> v1.2.60 (the RC/OVR regime rung — ADD COLUMN ONLY x2).
-        assert header and header.group(1) == "1.2.60", (
-            "the header must carry the changelog's latest version (v1.2.60)"
+# P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
+        assert header and header.group(1) == "1.2.61", (
+            "the header must carry the changelog's latest version (v1.2.61)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
         # P194 in-step: the changelog's newest row moved v1.2.53 ->
         # v1.2.54 (the TOTP ladder rung, report 1's M-3).
-        assert "v1.2.60" in changelog_head, "the changelog's newest row must be v1.2.60"
+        assert "v1.2.61" in changelog_head, "the changelog's newest row must be v1.2.61"
 
     def test_no_table_or_policy_changed_35_117(self) -> None:
         """The clock is two columns on an existing table — the fresh-load

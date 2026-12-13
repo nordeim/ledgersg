@@ -171,6 +171,9 @@ describe("useCreateCreditNote (P45)", () => {
     contact_id: "22222222-2222-4222-8222-222222222222",
     related_document_id: "11111111-1111-4111-8111-111111111111",
     issue_date: "2026-11-29",
+    // P204: the CN create contract's additive supply_class (the
+    // original's class inherits — the OVR netting rule)
+    supply_class: "STANDARD",
     lines: [
       {
         account_id: "a-4000",

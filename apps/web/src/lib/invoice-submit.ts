@@ -55,6 +55,10 @@ export interface DocumentPayload {
   reference?: string;
   notes?: string;
   lines: DocumentLinePayload[];
+  /** P204: the picked supply class (the 3.99.10 create contract's
+   * ChoiceField — the sales-side words only; STANDARD = the ordinary
+   * supply, the backend's own default). */
+  supply_class: string;
 }
 
 export function buildContactPayload(invoice: Invoice): ContactPayload {
@@ -82,6 +86,9 @@ export function buildDocumentPayload(
     due_date: invoice.due_date,
     reference: invoice.reference || undefined,
     notes: invoice.notes || undefined,
+    // P204: the picked supply class threads through the create
+    // contract (the schema's own default keeps it STANDARD)
+    supply_class: invoice.supply_class,
     lines: invoice.lines.map((line) => ({
       account_id: line.account_id,
       description: line.description,
@@ -101,6 +108,11 @@ export function buildDocumentPayload(
  * so the payload derives its identity from the original rather than a
  * picked contact. No `due_date` — the service derives it from the
  * contact's payment terms; the numbering stays the backend's.
+ * P204: the original's supply class INHERITS — the OVR netting
+ * correctness (a REMOTE_SERVICE correction must net the B2C slice,
+ * else the monitor inflates by the un-netted credit note; the
+ * backend's CREDIT_NOTE sign nets negative only for flagged rows —
+ * the same doctrine as the same-contact rule).
  */
 export interface CreditNotePayload {
   document_type: "SALES_CREDIT_NOTE";
@@ -110,6 +122,9 @@ export interface CreditNotePayload {
   reference?: string;
   notes?: string;
   lines: DocumentLinePayload[];
+  /** P204: the ORIGINAL's class (the correction inherits what it
+   * corrects; a legacy original with no class falls back STANDARD). */
+  supply_class: string;
 }
 
 /**
@@ -120,7 +135,7 @@ export interface CreditNotePayload {
  */
 export function buildCreditNotePayload(
   invoice: Invoice,
-  original: { id: string; contact: { id: string } },
+  original: { id: string; contact: { id: string }; supply_class?: string | null },
   taxCodeIdByCode: ReadonlyMap<TaxCode, string>
 ): CreditNotePayload {
   return {
@@ -130,6 +145,9 @@ export function buildCreditNotePayload(
     issue_date: invoice.issue_date,
     reference: invoice.reference || undefined,
     notes: invoice.notes || undefined,
+    // P204: the original's class inherits (the OVR netting rule); a
+    // legacy original with no class falls back the backend's default
+    supply_class: original.supply_class ?? "STANDARD",
     lines: invoice.lines.map((line) => ({
       account_id: line.account_id,
       description: line.description,

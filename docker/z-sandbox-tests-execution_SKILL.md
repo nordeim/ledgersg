@@ -502,6 +502,21 @@ The full 3504/1287/86 (155 files) matrix was proven natively at
 P201; the mirror's next FULL run re-validates it live. Expect the
 manifest number at run time
 per §0.1.
+P204 (the regime-evidence wave, 2026-12-13): schema rung
+**v1.2.61 ADD COLUMN ONLY ×5** (`gst.threshold_snapshot`'s
+registration_regime + rc_imported_services_value +
+ovr_b2c_remote_value + ovr_global_turnover_declared +
+regime_alert_level — the P203 forward register's snapshot rows, the
+P182 evidence-table pattern extended to the class monitors; the
+census HOLDS at 42/141 both DBs) — an existing v1.2.60 volume
+applies the §13 idempotent rung block in place, NO wipe. The api+web
+images MUST rebuild from HEAD (the record_snapshot regime dispatch +
+the two snapshot bodies' additive keys + the quote→invoice
+conversion carry serve from the baked `/app` copy; the web form's
+supply-class select rides the web image). The rls_smoke's
+self-contained verify channel ships in the same release (the
+daemon-family discovery candidates + the tail-grep resend doctrine).
+Expect the manifest number at run time per §0.1.
 P203 (the RC/OVR regime wave, 2026-12-13): schema rung
 **v1.2.60 ADD COLUMN ONLY ×2** (`core.organisation.gst_registration_regime`
 + the four-word CHECK, and `invoicing.document.supply_class` + the

@@ -121,6 +121,10 @@ export interface InvoiceDetail {
   amount_due: string;
   journal_entry_id: string | null;
   peppol_status: string;
+  // P204: the P203 supply class on the detail read surface (the
+  // credit-note form's inheritance seam — the correction carries the
+  // original's class; a legacy row reads STANDARD via the column default)
+  supply_class?: string | null;
   approved_at: string | null;
   voided_at: string | null;
   status_history: unknown[];

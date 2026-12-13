@@ -99,9 +99,19 @@ def _classify(node: ast.FunctionDef | ast.AsyncFunctionDef) -> str | None:
     if not _none_returning(node):
         return None  # value-returning — the hard tail, refused
     if not blockers:
-        return "pure-none"  # zero-arg/no-return (should have been taken)
-    if len(blockers) == literal_fixable:
-        return "literal-default"
+        # P204 (the classification-truth fix, the P203 visitor doctrine's
+        # sibling): the old predicate ``len(blockers) == literal_fixable``
+        # was a COINCIDENCE match — a def holding an unknown param
+        # WITHOUT a literal default (walk(patterns, prefix="") /
+        # _seed_coa(org_id, gst_registered=True)) counted as a candidate
+        # whenever the remaining blockers happened to equal the fixable
+        # count; the annotator's own doctrine (the P199 predicates the
+        # house applies) refuses the WHOLE def on any unknown param —
+        # the measurement tool must measure what the doctrine would
+        # actually take. The honest classes: a def whose ONLY unannotated
+        # params carry literal defaults is the literal-default class;
+        # a def with NO unannotated params is the pure-none class.
+        return "literal-default" if literal_fixable else "pure-none"
     return None
 
 

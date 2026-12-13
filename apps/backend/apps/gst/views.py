@@ -967,6 +967,20 @@ class GSTTurnoverStatusView(APIView):
                         ),
                         "threshold_pct": str(latest.threshold_pct),
                         "alert_level": latest.alert_level,
+                        # P204 (v1.2.61, the 3.99.11 additive contract): the
+                        # regime evidence keys — the class figures the
+                        # v1.2.61 rung added to the evidence row
+                        "registration_regime": latest.registration_regime,
+                        "rc_imported_services_value": str(
+                            latest.rc_imported_services_value
+                        ),
+                        "ovr_b2c_remote_value": str(latest.ovr_b2c_remote_value),
+                        "ovr_global_turnover_declared": (
+                            str(latest.ovr_global_turnover_declared)
+                            if latest.ovr_global_turnover_declared is not None
+                            else None
+                        ),
+                        "regime_alert_level": latest.regime_alert_level,
                     }
                     if latest
                     else None
@@ -1014,6 +1028,19 @@ class GSTTurnoverSnapshotsView(APIView):
                     "threshold_amount": str(snapshot.threshold_amount),
                     "threshold_pct": str(snapshot.threshold_pct),
                     "alert_level": snapshot.alert_level,
+                    # P204 (v1.2.61, the 3.99.11 additive contract): the
+                    # regime evidence keys on the recorded row's own body
+                    "registration_regime": snapshot.registration_regime,
+                    "rc_imported_services_value": str(
+                        snapshot.rc_imported_services_value
+                    ),
+                    "ovr_b2c_remote_value": str(snapshot.ovr_b2c_remote_value),
+                    "ovr_global_turnover_declared": (
+                        str(snapshot.ovr_global_turnover_declared)
+                        if snapshot.ovr_global_turnover_declared is not None
+                        else None
+                    ),
+                    "regime_alert_level": snapshot.regime_alert_level,
                 },
                 "status": status_body,
             }

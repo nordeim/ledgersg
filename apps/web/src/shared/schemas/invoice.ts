@@ -111,6 +111,14 @@ export const invoiceSchema = z.object({
   notes: z.string().max(1000).optional().default(""),
   reference: z.string().max(100).optional().default(""),
   terms: z.string().max(1000).optional().default(""),
+
+  // P204 (the P203 forward register's web-polish tail): the supply
+  // class — the SALES-side vocabulary only (the imported words stay
+  // the purchase-side API's own channel, the 3.99.10 contract); the
+  // default keeps every pre-existing flow byte-identical.
+  supply_class: z
+    .enum(["STANDARD", "REMOTE_SERVICE", "LVG"])
+    .default("STANDARD"),
 });
 
 // Output types - these represent the actual validated data
@@ -185,5 +193,7 @@ export function createEmptyInvoice(): Invoice {
     notes: "",
     reference: "",
     terms: "Payment due within 30 days",
+    // P204: the ordinary supply — every empty form starts STANDARD
+    supply_class: "STANDARD",
   };
 }

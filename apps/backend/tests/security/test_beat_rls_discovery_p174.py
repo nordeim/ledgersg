@@ -111,8 +111,9 @@ class TestTheSchemaRungP174:
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
 # P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
 # P203 in-step: v1.2.59 -> v1.2.60 (the RC/OVR regime rung — ADD COLUMN ONLY x2).
-        assert "Version:    1.2.60" in sql, "the header bump"
-        assert "v1.2.60 (2026-12-13)" in sql, "the changelog's newest row"
+# P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
+        assert "Version:    1.2.61" in sql, "the header bump"
+        assert "v1.2.61 (2026-12-13)" in sql, "the changelog's newest row"
 
 
 # ---------------------------------------------------------------------------
