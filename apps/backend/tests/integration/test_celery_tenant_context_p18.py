@@ -20,12 +20,18 @@ BE-M7: the production-only `on_commit` branch of queue_task had zero
     invisible to CI.
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 import pytest
 from django.db import connection, transaction
 
 from tests.conftest import create_test_contact, create_test_invoice
+
+if TYPE_CHECKING:
+    from apps.core.models import Organisation
 
 
 class _FakeStatusResult:
@@ -52,7 +58,7 @@ class TestRetryTaskTenantContextP18:
         seen = {}
 
         class _ProbeService:
-            def __init__(self, *a, **kw):
+            def __init__(self, *a, **kw) -> None:
                 pass
 
             def retry_transmission(self, transmission_log_id):
@@ -116,7 +122,7 @@ class TestCheckStatusTaskTenantContextP18:
                 return _FakeStatusResult()
 
         class _ProbeService:
-            def __init__(self, *a, **kw):
+            def __init__(self, *a, **kw) -> None:
                 pass
 
             def get_adapter_for_org(self, org_id):
@@ -152,7 +158,7 @@ class TestCheckStatusTaskTenantContextP18:
 
 class TestCleanupTaskTenantContextP18:
     @pytest.mark.django_db
-    def test_cleanup_task_with_org_runs_scoped(self, test_organisation):
+    def test_cleanup_task_with_org_runs_scoped(self, test_organisation: Organisation) -> None:
         """With an org_id the cleanup runs under that org's tenant context
         (per-org dispatch — the targeted shape the per-message paths
         use). The unscoped call is the all-orgs sweep, pinned by its

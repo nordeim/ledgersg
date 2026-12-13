@@ -564,6 +564,23 @@ export interface TurnoverStatus {
   application_deadline: string | null;
   overdue: boolean;
   monitored: boolean;
+  /**
+   * P203 (the ADR-P202 execution contract): the org's own registration
+   * class — the dispatch key. NONE answers the domestic monitor below
+   * (the additive-first doctrine: every key above holds unchanged);
+   * RC/OVR answer their own class monitors (the optional keys below).
+   */
+  registration_regime?: "NONE" | "DOMESTIC" | "RC" | "OVR";
+  /** the RC class body — present when registration_regime === "RC" */
+  imported_services_cy?: string;
+  imported_services_rolling_12m?: string;
+  declared_forecast?: TurnoverForecast | null;
+  /** the OVR class body — present when registration_regime === "OVR" */
+  b2c_remote_lvg_12m?: string;
+  declared_global_turnover?: string | null;
+  global_threshold?: string;
+  b2c_pct?: string;
+  global_pct?: string;
   latest_snapshot: {
     snapshot_date: string;
     rolling_12m_revenue: string;

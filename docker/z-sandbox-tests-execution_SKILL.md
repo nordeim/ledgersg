@@ -502,6 +502,18 @@ The full 3504/1287/86 (155 files) matrix was proven natively at
 P201; the mirror's next FULL run re-validates it live. Expect the
 manifest number at run time
 per §0.1.
+P203 (the RC/OVR regime wave, 2026-12-13): schema rung
+**v1.2.60 ADD COLUMN ONLY ×2** (`core.organisation.gst_registration_regime`
++ the four-word CHECK, and `invoicing.document.supply_class` + the
+five-word CHECK — the ADR-P202 execution contract; the census HOLDS
+at 42/141 both DBs) — an existing v1.2.59 volume applies the §13
+idempotent rung block in place, NO wipe. The api+web images MUST
+rebuild from HEAD (the regime monitors + the serializers/views + the
+web registration-class card + the reports banner's regime dispatch —
+all serve from the baked `/app` copy). The two declaration policy
+keys (`rc_imported_services_forecast`, `ovr_global_turnover_declared`)
+and the turnover-status regime dispatch ship in the same release.
+Expect the manifest number at run time per §0.1.
 P202 (the standing-register wave, 2026-12-13): schema rung
 **v1.2.59 ADD COLUMN ONLY** (`core.app_user.mfa_step_up_scope` —
 the scope-stamped step-up windows, report 7's R5-I2; the census

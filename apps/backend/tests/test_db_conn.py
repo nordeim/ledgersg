@@ -1,3 +1,6 @@
+
+from __future__ import annotations
+
 import os
 import sys
 from pathlib import Path
@@ -5,7 +8,7 @@ from pathlib import Path
 import psycopg
 
 
-def load_env(file_path=".env"):
+def load_env(file_path: str=".env") -> None:
     """
     Meticulously load environment variables from a .env file.
     Avoids dependency on potentially conflicted 'decouple' package.

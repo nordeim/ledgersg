@@ -374,6 +374,9 @@ class InvoiceDocumentListSerializer(serializers.ModelSerializer[InvoiceDocument]
             # P9/C-6: the quotes list's CONVERTED badge gates on the link
             # (an approved-but-unconverted quote is APPROVED, not CONVERTED).
             "related_document_id",
+            # P203 (the ADR-P202 execution contract): the supply class
+            # rides the read surface (the assessable flag's own word).
+            "supply_class",
         ]
 
     def get_amount_due(self, obj: InvoiceDocument) -> str:
@@ -532,6 +535,15 @@ class InvoiceDocumentCreateSerializer(serializers.Serializer[dict[str, Any]]):
     """Serializer for creating a new document."""
 
     document_type = serializers.ChoiceField(choices=InvoiceDocument.DOCUMENT_TYPES)
+    # P203 (the ADR-P202 execution contract): the supply class — a
+    # ChoiceField over the model's own vocabulary (the P11/M-5
+    # doctrine; STANDARD = the ordinary supply, the default posture
+    # every pre-rung document re-reads as).
+    supply_class = serializers.ChoiceField(
+        choices=InvoiceDocument.SUPPLY_CLASSES,
+        required=False,
+        default="STANDARD",
+    )
     contact_id = serializers.UUIDField()
     issue_date = serializers.DateField()
     due_date = serializers.DateField(required=False, allow_null=True)

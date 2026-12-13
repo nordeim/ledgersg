@@ -136,7 +136,7 @@ class TestJournalSerializerToleranceP19:
             f"field (saw {list(serializer.errors)})"
         )
 
-    def test_detail_serializer_balanced_flag_matches_the_service_tolerance(self):
+    def test_detail_serializer_balanced_flag_matches_the_service_tolerance(self) -> None:
         """BE-D1: the computed 'balanced' flag must use the same 0.0001
         boundary as the service/DB trigger — 0.0005 is NOT balanced."""
         from apps.journal.serializers import JournalEntryDetailSerializer

@@ -253,6 +253,7 @@ class DocumentService:
         lines: list[dict[str, Any]] | None = None,
         user_id: UUID | None = None,
         related_document_id: UUID | None = None,
+        supply_class: str = "STANDARD",
     ) -> InvoiceDocument:
         """
         Create a new invoice document with lines.
@@ -269,6 +270,10 @@ class DocumentService:
             user_id: Creating user ID
             related_document_id: The original invoice a credit note
                 corrects (REQUIRED for *_CREDIT_NOTE — P14/H-4)
+            supply_class: The P203 supply class (the ADR-P202 execution
+                contract's assessable flag — STANDARD default; the
+                imported words mark the purchase-side RC assessable, the
+                remote/LVG words the sales-side OVR B2C slice)
 
         Returns:
             Created InvoiceDocument instance
@@ -276,6 +281,15 @@ class DocumentService:
         if document_type not in DOCUMENT_TYPES:
             valid_types = ", ".join(DOCUMENT_TYPES.keys())
             raise ValidationError(f"Invalid document type. Valid: {valid_types}")
+        # P203: the typed vocabulary refusal at the service boundary
+        # (the serializer's ChoiceField is the API seam; a direct
+        # service caller gets the same typed refusal, never the DB's
+        # IntegrityError 500)
+        if supply_class not in dict(InvoiceDocument.SUPPLY_CLASSES):
+            valid_classes = ", ".join(dict(InvoiceDocument.SUPPLY_CLASSES))
+            raise ValidationError(
+                f"Invalid supply class. Valid: {valid_classes}"
+            )
 
         # Get contact
         try:
@@ -365,6 +379,7 @@ class DocumentService:
                 reference=reference,
                 notes=notes,
                 status="DRAFT",
+                supply_class=supply_class,
             )
 
             # Add lines

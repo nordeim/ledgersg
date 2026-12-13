@@ -31,6 +31,8 @@ The boundary doctrine: adjacency is NOT overlap — a period ending
 ``start <= other.end AND end >= other.start`` predicate).
 """
 
+from __future__ import annotations
+
 import uuid
 from datetime import UTC, date
 
@@ -383,7 +385,7 @@ class TestTriggerBackstopP193:
 
 class TestConcurrencySerializationP193:
     @pytest.mark.django_db(transaction=True)
-    def test_org_row_lock_serializes_racing_creates(self):
+    def test_org_row_lock_serializes_racing_creates(self) -> None:
         """The race the trigger's FOR UPDATE closes: two threads
         creating overlapping windows for the same org cannot both pass
         the pre-check (the second blocks on the org row until the

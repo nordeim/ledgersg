@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0A0A0C">
 <title>LedgerSG — Accounting that agents can trust</title>
-<meta name="description" content="Open-source, SQL-first double-entry accounting for Singapore SMBs — IRAS GST F5, InvoiceNow/Peppol, BCRS, RLS multi-tenancy and 4,910 gate-pinned tests. Built for humans and AI agents.">
+<meta name="description" content="Open-source, SQL-first double-entry accounting for Singapore SMBs — IRAS GST F5, InvoiceNow/Peppol, BCRS, RLS multi-tenancy and 4,950 gate-pinned tests. Built for humans and AI agents.">
 <meta property="og:title" content="LedgerSG — Accounting that agents can trust">
 <meta property="og:description" content="SQL-first double-entry accounting for Singapore SMBs. GST F5, InvoiceNow/Peppol, BCRS, database-enforced multi-tenancy, deterministic money — and every claim pinned by a gate that can fail.">
 <meta property="og:type" content="website">
@@ -17,8 +17,19 @@
 <!--
   LedgerSG canonical promotional poster — single file, zero external requests.
   Figures: scripts/status_manifest.json (P178, generated 2026-12-11):
-  backend 3537 · web 1287 · e2e 86 (15 always + 71 gated) · badge 4910.
-  Schema v1.2.49 · census 39 domain objects / 129 RLS policies / 34 audit-covered tables.
+  backend 3567 · web 1297 · e2e 86 (15 always + 71 gated) · badge 4950.
+  Schema v1.2.60 · census 42 domain objects / 141 RLS policies / 37 audit-covered tables.
+  P203 (the RC/OVR registration-class wave — the ADR-P202
+  execution): the org's registration class picks WHICH statutory
+  question the turnover monitor answers — the domestic S$1M
+  completed-calendar-year test; the RC imported-services + LVG
+  slice against the S$1M 12-month reverse-charge threshold (IRAS
+  e-Tax Guide *GST: Reverse Charge* 10th ed.); the OVR B2C
+  remote-services slice against S$100K on the operator-declared
+  global turnover (the overseas-vendor registration guide) — the
+  Settings card is step-up-gated, the reports banner is
+  regime-aware (schema rung v1.2.60 ADD COLUMN ONLY x2; the census
+  holds at 42/141).
   P183 (the F5 Box-13 P&L sourcing): Box 13 is the period's
   operating revenue per the books — the GL journal read on
   REVENUE-typed accounts (the IRAS exclusions ride the chart:
@@ -353,7 +364,7 @@ footer{padding:18px 0}}
     <p class="sub">Every figure below is re-executed by the repo's own gates. A count drift without a manifest bump fails the suite — the corpus-truth doctrine.</p>
     <div class="stats">
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">
-        <b class="num" data-n="4910" data-final="4,910" aria-hidden="true">4,268</b><span class="sr-only">4,268</span>
+        <b class="num" data-n="4950" data-final="4,950" aria-hidden="true">4,268</b><span class="sr-only">4,268</span>
         <small>Tests passing · zero skips</small>
       </a>
       <a class="stat reveal" href="https://github.com/nordeim/ledgersg/blob/main/apps/backend/database_schema.sql" target="_blank" rel="noopener noreferrer">
@@ -369,7 +380,7 @@ footer{padding:18px 0}}
         <small>RED→GREEN sprints · latest P178</small>
       </a>
     </div>
-    <p class="stat-note">3,537 backend (pytest) · 1,287 web (Vitest) · 86 end-to-end (Playwright: 15 always + 71 backend-gated) — pinned by <a href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">scripts/status_manifest.json</a>.</p>
+    <p class="stat-note">3,567 backend (pytest) · 1,297 web (Vitest) · 86 end-to-end (Playwright: 15 always + 71 backend-gated) — pinned by <a href="https://github.com/nordeim/ledgersg/blob/main/scripts/status_manifest.json" target="_blank" rel="noopener noreferrer">scripts/status_manifest.json</a>.</p>
   </div>
 </section>
 
@@ -418,8 +429,8 @@ footer{padding:18px 0}}
         <p>Standard-method apportionment with reg-33 / reg-29(3) handling, longer-period adjustments, and an F7 error-correction proposal drawn from the live subledger — never invented figures.</p>
       </article>
       <article class="card reveal"><span class="tag">SHIPPED</span>
-        <h3>S$1M registration monitor</h3>
-        <p>The IRAS statutory basis: the completed calendar year strictly over S$1M with the 30-January application window, capital-asset sales excluded, and the operator's own evidenced 12-month forecast — never an invented projection.</p>
+        <h3>Registration-class monitors</h3>
+        <p>Every class's IRAS statutory basis: the domestic S$1M completed-calendar-year test with the 30-January window, the reverse-charge imported-services monitor at S$1M over 12 months, and the overseas-vendor B2C remote-services slice at S$100K on your declared global turnover — one step-up-gated Settings card, a regime-aware reports banner, cited to the IRAS e-Tax guides.</p>
       </article>
       <article class="card reveal"><span class="tag">SHIPPED</span>
         <h3>BCRS deposits</h3>

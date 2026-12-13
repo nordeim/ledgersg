@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.django_db
 
 
-def _always_raise(*_a, **_kw):
+def _always_raise(*_a, **_kw) -> None:
     raise RuntimeError("append_event down (P126 test)")
 
 

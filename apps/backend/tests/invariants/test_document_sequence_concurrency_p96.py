@@ -13,6 +13,8 @@ unchanged tree — it PINS the atomicity so a future refactor that
 splits the lock from the increment fails loudly here.)
 """
 
+from __future__ import annotations
+
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -41,7 +43,7 @@ class DocumentSequenceConcurrencyP96(TransactionTestCase):
             cursor.execute("DELETE FROM core.document_sequence WHERE org_id = %s", [str(org_id)])
             cursor.execute("DELETE FROM core.organisation WHERE id = %s", [str(org_id)])
 
-    def test_concurrent_allocations_are_unique_and_contiguous(self):
+    def test_concurrent_allocations_are_unique_and_contiguous(self) -> None:
         org = Organisation.objects.create(
             id=uuid.uuid4(),
             name="Sequence Stress Org",

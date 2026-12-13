@@ -22,6 +22,8 @@ import { MfaCard } from "./components/mfa-card"; // P136/H-02 — the opt-in TOT
 import { PasskeyCard } from "./components/passkey-card"; // P139/H-02 — the passkey console
 import { MfaPolicyCard } from "./components/mfa-policy-card"; // P157 — audit 1's M-12
 import { GstClassificationCard } from "./components/gst-classification-card"; // P157 — the reg-34 classification
+// P203 (the ADR-P202 execution contract) — the registration-class card
+import { RegistrationClassCard } from "./components/registration-class-card";
 // P194 (audit 2's M-08): the GST toggle's step-up prompt + the enrolment
 // panel — the shared surfaces every gated seam renders
 import { StepUpPrompt } from "@/app/(dashboard)/_components/step-up-prompt";
@@ -290,6 +292,11 @@ export function SettingsClient() {
           apportionment workings' caveat; the box-override path stays
           the remedy. */}
       <GstClassificationCard orgId={currentOrg.id} />
+
+      {/* P203 (the ADR-P202 execution contract): the registration
+          class — the four-word vocabulary; the Reports banner's
+          monitor dispatches on it. */}
+      <RegistrationClassCard orgId={currentOrg.id} />
 
       {/* GST Registration */}
       <Card className="border-border bg-carbon rounded-sm">

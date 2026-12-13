@@ -84,7 +84,7 @@ class TestTheBreachAlertOrderingP179:
         user = _user("p179-order-audit@t.sg")
         settings.BREACH_EMAIL_CORPUS_FILE = _corpus(tmp_path, user.email)
 
-        def _broken_emit(*args, **kwargs):
+        def _broken_emit(*args, **kwargs) -> None:
             raise RuntimeError("audit emit is down")
 
         monkeypatch.setattr(

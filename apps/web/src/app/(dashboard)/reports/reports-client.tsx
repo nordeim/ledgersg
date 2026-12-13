@@ -673,70 +673,149 @@ export function ReportsClient() {
                 turnoverStatus.data.alert_level !== "NONE" && (
                   <div
                     data-testid="turnover-monitor-banner"
+                    data-regime={
+                      turnoverStatus.data.registration_regime ?? "NONE"
+                    }
                     className={`rounded-sm border px-4 py-3 text-sm ${
                       turnoverStatus.data.alert_level === "CRITICAL"
                         ? "border-alert bg-alert/10 text-text-primary"
                         : "border-warning/40 bg-warning/10 text-text-primary"
                     }`}
                   >
-                    <p className="font-medium">
-                      GST registration threshold —{" "}
-                      {turnoverStatus.data.alert_level === "CRITICAL" ? (
-                        <>
-                          compulsory registration reached
-                          {turnoverStatus.data.overdue
-                            ? " — the application window has closed"
-                            : ""}
-                        </>
-                      ) : turnoverStatus.data.alert_level === "WARNING" ? (
-                        <>compulsory registration expected</>
-                      ) : (
-                        <>approaching the threshold</>
-                      )}
-                      {turnoverStatus.data.alert_level === "CRITICAL" ? (
-                        <>
+                    {turnoverStatus.data.registration_regime === "RC" ? (
+                      /* P203 (the ADR-P202 execution contract): the RC
+                          class monitor — the banner names the org's OWN
+                          regime class and renders THAT class's IRAS test
+                          (IRAS e-Tax Guide *GST: Reverse Charge* 10th
+                          ed. §10.1.1: the imported services + LVG within
+                          the RC scope strictly > S$1M in a 12-month
+                          period). */
+                      <>
+                        <p className="font-medium">
+                          GST reverse-charge threshold —{" "}
+                          {turnoverStatus.data.alert_level === "CRITICAL"
+                            ? "compulsory reverse-charge registration reached"
+                            : turnoverStatus.data.alert_level === "WARNING"
+                              ? "compulsory reverse-charge registration expected"
+                              : "approaching the threshold"}
                           {" "}(
-                          {turnoverStatus.data.retrospective_pct}% of the
-                          S$1M threshold — the {turnoverStatus.data.basis_year}{" "}
-                          calendar year, capital-asset sales excluded)
-                        </>
-                      ) : turnoverStatus.data.alert_level === "WARNING" ? (
-                        <>
+                          {turnoverStatus.data.alert_level === "CRITICAL"
+                            ? `${turnoverStatus.data.retrospective_pct}% of the S$1M imported-services threshold — the ${turnoverStatus.data.basis_year} calendar year`
+                            : turnoverStatus.data.alert_level === "WARNING"
+                              ? `${turnoverStatus.data.prospective_pct}% of the S$1M imported-services threshold on the declared 12-month forecast`
+                              : `${turnoverStatus.data.rolling_pct}% of the S$1M imported-services threshold on the trailing 12 months`}
+                          )
+                        </p>
+                        <p className="mt-1 text-text-secondary">
+                          {turnoverStatus.data.alert_level === "CRITICAL"
+                            ? `Your ${turnoverStatus.data.basis_year} calendar-year imported services and low-value goods exceeded S$1M — IRAS requires reverse-charge registration (the self-accounted output tax then lands in the F5's verified boxes).`
+                            : turnoverStatus.data.alert_level === "WARNING"
+                              ? `Your declared 12-month imported-services forecast exceeds S$1M (${turnoverStatus.data.declared_forecast?.basis ?? "the evidence basis on record"}) — IRAS requires reverse-charge registration within 30 days of that expectation.`
+                              : "IRAS requires reverse-charge registration within 30 days of your imported services and low-value goods exceeding S$1M in a 12-month period. Monitor as you approach the threshold."}
+                        </p>
+                        <p
+                          data-testid="turnover-monitor-regime-note"
+                          className="mt-1 text-xs text-text-muted"
+                        >
+                          This monitor tracks the reverse-charge (RC)
+                          regime — the domestic and overseas-vendor (OVR)
+                          questions assess under their own IRAS rules.
+                        </p>
+                      </>
+                    ) : turnoverStatus.data.registration_regime === "OVR" ? (
+                      /* P203: the OVR class monitor (the OVR
+                          remote-services guide §2.1: the global turnover
+                          > S$1M condition is operator-DECLARED — the
+                          platform never invents the figure it cannot
+                          see — AND the B2C remote/LVG slice > S$100K). */
+                      <>
+                        <p className="font-medium">
+                          Overseas vendor registration threshold —{" "}
+                          {turnoverStatus.data.alert_level === "CRITICAL"
+                            ? "compulsory OVR registration reached"
+                            : "approaching the thresholds"}
                           {" "}(
-                          {turnoverStatus.data.prospective_pct}% of the S$1M
-                          threshold on the declared 12-month forecast)
-                        </>
-                      ) : (
-                        <>
-                          {" "}(
-                          {turnoverStatus.data.rolling_pct}% of the S$1M
-                          threshold on the trailing 12 months)
-                        </>
-                      )}
-                    </p>
-                    <p className="mt-1 text-text-secondary">
-                      {turnoverStatus.data.alert_level === "CRITICAL"
-                        ? `Your ${turnoverStatus.data.basis_year} calendar-year taxable turnover exceeded S$1M — IRAS requires the registration application by ${turnoverStatus.data.application_deadline ?? "30 January of the following year"}${turnoverStatus.data.overdue ? " (the window has closed — registration is overdue)" : ""}.`
-                        : turnoverStatus.data.alert_level === "WARNING"
-                          ? `Your declared 12-month forecast exceeds S$1M (${turnoverStatus.data.forecast?.basis ?? "the evidence basis on record"}) — IRAS requires registration within 30 days of that expectation.`
-                          : "IRAS requires registration within 30 days of your taxable turnover exceeding S$1M (the completed calendar year, capital-asset sales excluded). Monitor as you approach the threshold."}
-                    </p>
-                    {/* P199 (the forward register's regime row): the
-                        monitor's honest target class — the ADR-P182
-                        out-of-scope note made user-visible. The
-                        reverse-charge and overseas-vendor registration
-                        regimes assess under their own IRAS rules; this
-                        monitor answers the domestic unregistered
-                        business question only. */}
-                    <p
-                      data-testid="turnover-monitor-regime-note"
-                      className="mt-1 text-xs text-text-muted"
-                    >
-                      This monitor tracks the domestic unregistered
-                      business — the reverse-charge and overseas vendor
-                      (OVR) registration regimes are assessed
-                      separately.
-                    </p>
+                          {turnoverStatus.data.alert_level === "CRITICAL"
+                            ? `${turnoverStatus.data.b2c_pct}% of the S$100K B2C threshold and ${turnoverStatus.data.global_pct}% of the S$1M global-turnover condition on the declared figure`
+                            : `${turnoverStatus.data.b2c_pct}% of the S$100K B2C threshold on the trailing 12 months`}
+                          )
+                        </p>
+                        <p className="mt-1 text-text-secondary">
+                          {turnoverStatus.data.alert_level === "CRITICAL"
+                            ? "Your B2C supplies of remote services and low-value goods to Singapore customers exceeded S$100K on a declared global turnover exceeding S$1M — IRAS requires overseas vendor registration."
+                            : "IRAS requires overseas vendor registration when the annual global turnover exceeds S$1M AND the B2C supplies of remote services and low-value goods to Singapore exceed S$100K — the global figure rides your declaration (Settings → Registration class)."}
+                        </p>
+                        <p
+                          data-testid="turnover-monitor-regime-note"
+                          className="mt-1 text-xs text-text-muted"
+                        >
+                          This monitor tracks the overseas-vendor (OVR)
+                          regime — the domestic and reverse-charge (RC)
+                          questions assess under their own IRAS rules.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-medium">
+                          GST registration threshold —{" "}
+                          {turnoverStatus.data.alert_level === "CRITICAL" ? (
+                            <>
+                              compulsory registration reached
+                              {turnoverStatus.data.overdue
+                                ? " — the application window has closed"
+                                : ""}
+                            </>
+                          ) : turnoverStatus.data.alert_level === "WARNING" ? (
+                            <>compulsory registration expected</>
+                          ) : (
+                            <>approaching the threshold</>
+                          )}
+                          {turnoverStatus.data.alert_level === "CRITICAL" ? (
+                            <>
+                              {" "}(
+                              {turnoverStatus.data.retrospective_pct}% of the
+                              S$1M threshold — the {turnoverStatus.data.basis_year}{" "}
+                              calendar year, capital-asset sales excluded)
+                            </>
+                          ) : turnoverStatus.data.alert_level === "WARNING" ? (
+                            <>
+                              {" "}(
+                              {turnoverStatus.data.prospective_pct}% of the S$1M
+                              threshold on the declared 12-month forecast)
+                            </>
+                          ) : (
+                            <>
+                              {" "}(
+                              {turnoverStatus.data.rolling_pct}% of the S$1M
+                              threshold on the trailing 12 months)
+                            </>
+                          )}
+                        </p>
+                        <p className="mt-1 text-text-secondary">
+                          {turnoverStatus.data.alert_level === "CRITICAL"
+                            ? `Your ${turnoverStatus.data.basis_year} calendar-year taxable turnover exceeded S$1M — IRAS requires the registration application by ${turnoverStatus.data.application_deadline ?? "30 January of the following year"}${turnoverStatus.data.overdue ? " (the window has closed — registration is overdue)" : ""}.`
+                            : turnoverStatus.data.alert_level === "WARNING"
+                              ? `Your declared 12-month forecast exceeds S$1M (${turnoverStatus.data.forecast?.basis ?? "the evidence basis on record"}) — IRAS requires registration within 30 days of that expectation.`
+                              : "IRAS requires registration within 30 days of your taxable turnover exceeding S$1M (the completed calendar year, capital-asset sales excluded). Monitor as you approach the threshold."}
+                        </p>
+                        {/* P199 (the forward register's regime row): the
+                            monitor's honest target class — the ADR-P182
+                            out-of-scope note made user-visible. The
+                            reverse-charge and overseas-vendor registration
+                            regimes assess under their own IRAS rules; this
+                            monitor answers the domestic unregistered
+                            business question only. */}
+                        <p
+                          data-testid="turnover-monitor-regime-note"
+                          className="mt-1 text-xs text-text-muted"
+                        >
+                          This monitor tracks the domestic unregistered
+                          business — the reverse-charge and overseas vendor
+                          (OVR) registration regimes are assessed
+                          separately.
+                        </p>
+                      </>
+                    )}
                   </div>
                 )}
 

@@ -10,13 +10,19 @@ BE-H1 (journal): see test_journal_workflow.py::test_journal_entry_double_
     reversal_refused — the sequential guard + row lock in create_reversal.
 """
 
+from __future__ import annotations
+
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.banking.services import PaymentService
 from tests.integration.test_payment_allocation_contract_p14 import _receive
+
+if TYPE_CHECKING:
+    from apps.core.models import AppUser, FiscalPeriod, Organisation
 
 
 class TestVoidLocksPaymentRowP17:
@@ -78,8 +84,8 @@ class TestCeleryTenantContextP17:
 
     @pytest.mark.django_db
     def test_email_task_opens_tenant_context(
-        self, test_organisation, test_user, test_fiscal_period
-    ):
+        self, test_organisation: Organisation, test_user: AppUser, test_fiscal_period: FiscalPeriod
+    ) -> None:
         from unittest.mock import patch
 
         from django.db import connection
@@ -207,10 +213,10 @@ class _EmailProbe:
     def __init__(self, send):
         self._send = send
 
-    def attach_alternative(self, *a, **k):
+    def attach_alternative(self, *a, **k) -> None:
         pass
 
-    def attach(self, *a, **k):
+    def attach(self, *a, **k) -> None:
         pass
 
     def send(self):

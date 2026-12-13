@@ -49,6 +49,8 @@ The P110 fixes this gate pins:
   ``test`` mints .docker.env before reading it.
 """
 
+from __future__ import annotations
+
 import os
 import re
 import subprocess
@@ -155,7 +157,7 @@ class TestSchemaFreshBootOrderingP110:
                 "end-of-file convention); guard it or move it below the CREATE"
             )
 
-    def test_the_live_on_error_stop_fresh_boot_load(self):
+    def test_the_live_on_error_stop_fresh_boot_load(self) -> None:
         """THE keystone: load database_schema.sql into a scratch database
         with ON_ERROR_STOP=1 — the Docker entrypoint's own contract
         (psql -v ON_ERROR_STOP=1 under set -Eeo pipefail). RED while the
@@ -265,8 +267,9 @@ class TestSchemaFreshBootOrderingP110:
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
 # P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
-        assert "Version:    1.2.59" in text, "the header must carry v1.2.35"
-        assert "v1.2.59 (2026-12-13)" in text, (
+# P203 in-step: v1.2.59 -> v1.2.60 (the RC/OVR regime rung — ADD COLUMN ONLY x2).
+        assert "Version:    1.2.60" in text, "the header must carry v1.2.35"
+        assert "v1.2.60 (2026-12-13)" in text, (
             "the changelog must carry the P142 row"
         )
         assert "v1.2.34 (2026-12-09)" in text, (

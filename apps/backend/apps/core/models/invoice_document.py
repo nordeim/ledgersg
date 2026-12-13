@@ -53,6 +53,28 @@ class InvoiceDocument(TenantModel):
     status = models.CharField(
         max_length=20, default="DRAFT", db_column="status", choices=STATUS_CHOICES
     )
+    # P203 (v1.2.60, the ADR-P202 execution contract): the supply
+    # class — ONE vocabulary column carrying BOTH assessable sides at
+    # the document grain. The imported words mark the PURCHASE side
+    # (the RC assessable: the imported-services/LVG document class the
+    # §10.1.1 threshold reads, the counterparty carrying no SG GST
+    # registration); the remote/LVG words mark the SALES side (the
+    # OVR B2C slice: the remote-services/LVG supplies to the §3.2
+    # non-GST-registered SG customer). STANDARD = the ordinary supply
+    # (today's posture — every pre-rung row re-reads as STANDARD).
+    SUPPLY_CLASSES = [
+        ("STANDARD", "Standard supply"),
+        ("IMPORTED_SERVICE", "Imported service (RC)"),
+        ("IMPORTED_LVG", "Imported low-value goods (RC)"),
+        ("REMOTE_SERVICE", "Remote service (OVR B2C)"),
+        ("LVG", "Low-value goods (OVR B2C)"),
+    ]
+    supply_class = models.CharField(
+        max_length=16,
+        default="STANDARD",
+        db_column="supply_class",
+        choices=SUPPLY_CLASSES,
+    )
 
     # Currency & Exchange Rate
     currency = models.CharField(max_length=3, default="SGD", db_column="currency")

@@ -50,8 +50,17 @@ if TYPE_CHECKING:
 MFA_POLICY_KEY = "require_mfa_for_roles"
 CLASSIFICATION_KEY = "gst_org_classification"
 FORECAST_KEY = "gst_registration_forecast"
+# P203 (the ADR-P202 execution contract) — the two regime-declaration
+# keys: the RC prospective (the §10.1.1(b) imported-services
+# expectation) and the OVR global figure (the §2.1 first condition's
+# operator-declared number). Both ride the FORECAST_KEY's own dict
+# shape (the amount + the REQUIRED evidence basis + the ordered
+# ≤366-day window).
+RC_FORECAST_KEY = "rc_imported_services_forecast"
+OVR_GLOBAL_KEY = "ovr_global_turnover_declared"
 
 ENROLMENT_WINDOW_DAYS = 14
+
 # P179 (audit report 1's AUD-04): the enrolment remedy points at the
 # LIVE route — POST /api/v1/auth/mfa/ (the URL table's own row; the
 # pre-P179 constant named /api/v1/auth/mfa/enroll/, a 404 — the
@@ -83,6 +92,23 @@ _POLICY_DESCRIPTIONS: dict[str, str] = {
         "+ the effective window). Drives the turnover monitor's WARNING "
         "band: IRAS requires registration within 30 days of the "
         "expectation when the forecast exceeds S$1M."
+    ),
+    RC_FORECAST_KEY: (
+        "The P203 RC prospective declaration (ADR-P202's execution "
+        "contract) — the operator's own evidenced next-12-month "
+        "expectation of the imported-services + LVG value within the "
+        "reverse-charge scope (IRAS e-Tax Guide *GST: Reverse Charge* "
+        "10th ed. §10.1.1(b)). Drives the RC monitor's WARNING band "
+        "when the declared value exceeds S$1M."
+    ),
+    OVR_GLOBAL_KEY: (
+        "The P203 OVR global-turnover declaration (ADR-P202's execution "
+        "contract) — the operator's own evidenced statement of the "
+        "annual GLOBAL turnover figure (the OVR remote-services guide "
+        "§2.1's first condition; the number the platform can never "
+        "see — the refusal-to-invent doctrine). Completes the OVR "
+        "monitor's conjunctive test alongside the computed S$100K B2C "
+        "slice."
     ),
 }
 
@@ -458,10 +484,48 @@ def _validate_forecast(org: Organisation, value: Any) -> dict[str, Any]:
     }
 
 
+def _make_regime_forecast_validator(amount_field: str) -> Any:
+    """P203 (the ADR-P202 execution contract): the two regime
+    declarations (the RC prospective §10.1.1(b) + the OVR global
+    figure §2.1) ride the SAME evidenced-forecast contract as the
+    P182 key — a fresh closure per key with the class's own amount
+    field name, so the cleaned dict preserves the caller's field
+    (``forecast_12m_amount`` / ``global_turnover_12m``) verbatim."""
+
+    def _validate_regime_declaration(
+        org: Organisation, value: Any
+    ) -> dict[str, Any]:
+        # the class's own amount word (``global_turnover_12m`` for the
+        # OVR key) rebinds to the P182 contract's field before the
+        # shared validation — the caller's dict keeps its own word in
+        # the CLEANED output below
+        if isinstance(value, dict) and amount_field in value:
+            value = {**value, "forecast_12m_amount": value[amount_field]}
+        cleaned = _validate_forecast(org, value)
+        # ... and back out to the class's own word, preserving every
+        # other member (the basis, the window, the declared_at stamp)
+        # verbatim
+        return {
+            amount_field: cleaned["forecast_12m_amount"],
+            "basis": cleaned["basis"],
+            "effective_from": cleaned["effective_from"],
+            "effective_to": cleaned["effective_to"],
+            "declared_at": cleaned["declared_at"],
+        }
+
+    return _validate_regime_declaration
+
+
 POLICY_VALIDATORS: dict[str, Any] = {
     MFA_POLICY_KEY: _validate_mfa_roles,
     CLASSIFICATION_KEY: _validate_classification,
     FORECAST_KEY: _validate_forecast,
+    # P203 (the ADR-P202 execution contract): the two regime
+    # declarations ride the SAME evidenced-forecast contract — a
+    # fresh validator bound per key (the shared shape, the class's
+    # own amount field name)
+    RC_FORECAST_KEY: _make_regime_forecast_validator("forecast_12m_amount"),
+    OVR_GLOBAL_KEY: _make_regime_forecast_validator("global_turnover_12m"),
 }
 
 

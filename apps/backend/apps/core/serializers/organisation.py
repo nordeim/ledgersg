@@ -55,6 +55,7 @@ class OrganisationSerializer(serializers.ModelSerializer[Organisation]):
             "uen",
             "entity_type",
             "gst_registered",
+            "gst_registration_regime",
             "gst_reg_number",
             "gst_reg_date",
             "peppol_participant_id",
@@ -342,6 +343,16 @@ class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
     base_currency = serializers.CharField(min_length=3, max_length=3, required=False)
     fy_start_month = serializers.IntegerField(min_value=1, max_value=12, required=False)
     gst_registered = serializers.BooleanField(required=False)
+    # P203 (the ADR-P202 execution contract): the registration-regime
+    # class — a ChoiceField over the model's own vocabulary (the
+    # P11/M-5 doctrine: a vocabulary field is a ChoiceField, never
+    # free text that violates the DB CHECK with an IntegrityError
+    # 500). The P194/M-08 rider: the regime is the tax-registration
+    # shape, so the settings PATCH demands the fresh step-up window
+    # (the GST-critical subset — the vocabulary module's own row).
+    gst_registration_regime = serializers.ChoiceField(
+        choices=Organisation.REGIME_CLASSES, required=False
+    )
     gst_reg_number = serializers.CharField(max_length=20, required=False, allow_blank=True)
     peppol_participant_id = serializers.CharField(max_length=64, required=False, allow_blank=True)
     invoicenow_enabled = serializers.BooleanField(required=False)

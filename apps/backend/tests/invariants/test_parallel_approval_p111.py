@@ -245,7 +245,7 @@ class ParallelApprovalP111(TransactionTestCase):
     def tearDown(self) -> None:
         self._cleanup(self.org.id)
 
-    def test_parallel_approvals_are_unique_and_contiguous(self):
+    def test_parallel_approvals_are_unique_and_contiguous(self) -> None:
         outcomes: list[tuple[bool, object]] = []
 
         def approve(doc_id):

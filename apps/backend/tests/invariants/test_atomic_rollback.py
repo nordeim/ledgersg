@@ -45,7 +45,7 @@ def test_wrap_response_reraises_unexpected_exception() -> None:
     from common.views import wrap_response
 
     @wrap_response
-    def boom(*args, **kwargs):
+    def boom(*args, **kwargs) -> None:
         raise RuntimeError("simulated mid-operation failure")
 
     with pytest.raises(RuntimeError, match="simulated mid-operation failure"):

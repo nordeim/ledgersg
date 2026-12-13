@@ -61,7 +61,17 @@ def _none_returning(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
             return
 
     probe = _Probe()
-    probe.visit(node)
+    # P203 (the visitor bug this wave found live): the old call shape
+    # ``probe.visit(node)`` dispatched straight to visit_FunctionDef,
+    # which early-returns — the OUTER def's own body was NEVER visited
+    # and every def measured none-returning (the always-True probe that
+    # mis-measured the tail's candidate classes). The scoped truth:
+    # visit the outer def's OWN body statements directly — its own
+    # return/yield statements count; a nested def statement (and any
+    # def nested deeper) is skipped by the visit_FunctionDef early
+    # return above, which is the scoping the probe always intended.
+    for stmt in node.body:
+        probe.visit(stmt)
     return not probe.returns_value and not probe.yields
 
 

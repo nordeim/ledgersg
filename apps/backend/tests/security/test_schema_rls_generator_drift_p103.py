@@ -234,7 +234,8 @@ def test_the_version_header_is_v11213(schema_sql):
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
 # P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
-    assert header and header.group(1) == "1.2.59", (
+# P203 in-step: v1.2.59 -> v1.2.60 (the RC/OVR regime rung — ADD COLUMN ONLY x2).
+    assert header and header.group(1) == "1.2.60", (
         "the header must carry the changelog's latest version (v1.2.36 — the P147 rung)"
     )
     changelog_head = schema_sql.split("VERSION CHANGELOG")[1][:120]
@@ -243,5 +244,6 @@ def test_the_version_header_is_v11213(schema_sql):
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
 # P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
-    assert "v1.2.59" in changelog_head, "the changelog's newest row must be v1.2.59"
+# P203 in-step: v1.2.59 -> v1.2.60 (the RC/OVR regime rung — ADD COLUMN ONLY x2).
+    assert "v1.2.60" in changelog_head, "the changelog's newest row must be v1.2.60"
     # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung)

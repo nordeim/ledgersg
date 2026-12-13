@@ -126,6 +126,11 @@ known-first-party = ["apps", "common", "config"]
 # diagnostic beyond a noqa comment's reach) — the same documented
 # home for the same verified false positive.
 "apps/gst/services/turnover_monitor_service.py" = ["S608"]
+# P203: the RC/OVR regime monitors' reads are the P182 read's own
+# shape (the same placeholder-list-only interpolation of the inlined
+# constant vocabularies, the same params-list values) — the same
+# documented home for the same verified false positive.
+"apps/gst/services/regime_monitor_service.py" = ["S608"]
 # P32/BE-P32-M2: test fixtures use literal passwords BY DESIGN (they
 # seed throwaway users against the test DB — they are not secrets), and
 # the p11 boot gate asserts the LOG_DIR override with its own fixed

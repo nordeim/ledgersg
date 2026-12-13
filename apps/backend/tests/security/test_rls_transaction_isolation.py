@@ -11,6 +11,8 @@ autocommit semantics as production) and assert the session variable is live
 *while the view executes*, which is the only place it matters.
 """
 
+from __future__ import annotations
+
 import uuid
 
 from django.db import connection
@@ -78,7 +80,7 @@ class TestRLSTransactionScoping(TransactionTestCase):
             Organisation.objects.filter(id=org.id).delete()
         AppUser.objects.filter(id__in=[u.id for u in self._users]).delete()
 
-    def test_set_local_is_live_inside_view_under_autocommit(self):
+    def test_set_local_is_live_inside_view_under_autocommit(self) -> None:
         """
         RED for C-03: with the middleware fixed, the org session variable
         must be visible to queries made BY THE VIEW (inside the request
@@ -105,7 +107,7 @@ class TestRLSTransactionScoping(TransactionTestCase):
             "the request transaction (C-03)"
         )
 
-    def test_unauthenticated_request_fails_closed(self):
+    def test_unauthenticated_request_fails_closed(self) -> None:
         """Unauthenticated org-scoped requests must leave RLS in deny-all mode."""
 
         class AnonymousUser:

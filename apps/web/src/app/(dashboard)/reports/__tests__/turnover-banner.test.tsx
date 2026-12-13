@@ -242,3 +242,145 @@ describe("P182 — the turnover monitor banner (audit 2's H-02, the statutory ba
     expect(note.textContent).toMatch(/assessed separately/i);
   });
 });
+
+describe("P203 — the regime-aware banner (the ADR-P202 execution contract)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      currentOrg: ORG,
+      isLoading: false,
+      hasPermission: (permission: string) => permission === "can_file_gst",
+    } as unknown as ReturnType<typeof authModule.useAuth>);
+    vi.mocked(reportHooks.useFinancialReport).mockReturnValue(
+      mockQuery({ data: undefined })
+    );
+    vi.mocked(reportHooks.useAgedReport).mockReturnValue(
+      mockQuery({ data: undefined })
+    );
+    vi.mocked(reportHooks.useGSTReturns).mockReturnValue(
+      mockQuery({ data: { results: [], count: 0 } })
+    );
+    vi.mocked(reportHooks.useGSTDeadlines).mockReturnValue(
+      mockQuery({ data: { results: [], count: 0 } })
+    );
+  });
+
+  afterEach(() => cleanup());
+
+  it("NONE keeps the domestic monitor byte-identical + the additive key on the surface", async () => {
+    // the additive-first doctrine: the regime key rides the banner's
+    // data attribute; the copy stays today's domestic monitor
+    mockTurnover({ registration_regime: "NONE" });
+    renderPage();
+    await openF5Tab();
+
+    const banner = await screen.findByTestId("turnover-monitor-banner");
+    expect(banner.getAttribute("data-regime")).toBe("NONE");
+    expect(banner.textContent).toMatch(/GST registration threshold/i);
+    expect(banner.textContent).toMatch(/capital-asset sales excluded/i);
+  });
+
+  it("RC renders the RC class monitor — the imported-services S$1M test (the e-Tax Guide §10.1.1)", async () => {
+    mockTurnover({
+      registration_regime: "RC",
+      alert_level: "CRITICAL",
+      retrospective_pct: "125.00",
+      imported_services_cy: "1250000.00",
+      imported_services_rolling_12m: "1250000.00",
+      declared_forecast: null,
+    });
+    renderPage();
+    await openF5Tab();
+
+    const banner = await screen.findByTestId("turnover-monitor-banner");
+    expect(banner.getAttribute("data-regime")).toBe("RC");
+    expect(banner.textContent).toMatch(/GST reverse-charge threshold/i);
+    expect(banner.textContent).toMatch(
+      /compulsory reverse-charge registration reached/i
+    );
+    expect(banner.textContent).toMatch(/S\$1M imported-services threshold/i);
+    expect(banner.textContent).toMatch(/125\.00%/);
+    expect(banner.textContent).toMatch(/imported services and low-value goods/i);
+    // the note names the org's OWN class (the honest boundary
+    // collapses into the real surface — the ADR §2)
+    const note = await screen.findByTestId("turnover-monitor-regime-note");
+    expect(note.textContent).toMatch(/reverse-charge \(RC\) regime/i);
+  });
+
+  it("RC renders the declared-forecast WARNING copy (the §10.1.1(b) prospective basis)", async () => {
+    mockTurnover({
+      registration_regime: "RC",
+      alert_level: "WARNING",
+      retrospective_pct: "0.00",
+      prospective_pct: "150.00",
+      declared_forecast: {
+        amount: "1500000.00",
+        pct: "150.00",
+        basis: "signed supplier contracts dated 2026-11-30",
+        declared_at: "2026-12-01T10:00:00Z",
+        effective_from: "2026-12-01",
+        effective_to: "2027-11-30",
+      },
+    });
+    renderPage();
+    await openF5Tab();
+
+    const banner = await screen.findByTestId("turnover-monitor-banner");
+    expect(banner.textContent).toMatch(
+      /compulsory reverse-charge registration expected/i
+    );
+    expect(banner.textContent).toMatch(/150\.00%/);
+    expect(banner.textContent).toMatch(
+      /signed supplier contracts dated 2026-11-30/i
+    );
+  });
+
+  it("OVR renders the OVR class monitor — the conjunctive S$100K/S$1M test on the declared global figure", async () => {
+    mockTurnover({
+      registration_regime: "OVR",
+      alert_level: "CRITICAL",
+      threshold: "100000.0000",
+      b2c_remote_lvg_12m: "120000.00",
+      declared_global_turnover: "2000000.00",
+      global_threshold: "1000000.0000",
+      b2c_pct: "120.00",
+      global_pct: "200.00",
+    });
+    renderPage();
+    await openF5Tab();
+
+    const banner = await screen.findByTestId("turnover-monitor-banner");
+    expect(banner.getAttribute("data-regime")).toBe("OVR");
+    expect(banner.textContent).toMatch(
+      /Overseas vendor registration threshold/i
+    );
+    expect(banner.textContent).toMatch(/compulsory OVR registration reached/i);
+    expect(banner.textContent).toMatch(/S\$100K B2C threshold/i);
+    expect(banner.textContent).toMatch(/S\$1M global-turnover condition/i);
+    expect(banner.textContent).toMatch(/declared global turnover/i);
+    const note = await screen.findByTestId("turnover-monitor-regime-note");
+    expect(note.textContent).toMatch(/overseas-vendor \(OVR\) regime/i);
+  });
+
+  it("OVR never invents the global figure — the undeclared slice crossing stays the approaching copy", async () => {
+    mockTurnover({
+      registration_regime: "OVR",
+      alert_level: "WATCH",
+      threshold: "100000.0000",
+      b2c_remote_lvg_12m: "120000.00",
+      declared_global_turnover: null,
+      global_threshold: "1000000.0000",
+      b2c_pct: "120.00",
+      global_pct: "0.00",
+    });
+    renderPage();
+    await openF5Tab();
+
+    const banner = await screen.findByTestId("turnover-monitor-banner");
+    expect(banner.textContent).toMatch(/approaching the thresholds/i);
+    expect(banner.textContent).not.toMatch(/compulsory OVR registration reached/i);
+    // the refusal-to-invent doctrine rides the copy: the global
+    // figure is the operator's declaration
+    expect(banner.textContent).toMatch(/rides your declaration/i);
+  });
+});

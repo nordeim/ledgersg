@@ -65,6 +65,29 @@ class Organisation(BaseModel):
         default=False,
         db_column="gst_registered",
     )
+    # P203 (v1.2.60, the ADR-P202 execution contract): the org's
+    # registration-regime class — the four-word vocabulary the ADR §2
+    # names. NONE (the default) = today's posture (the domestic
+    # S$1M question the P182 monitor answers); DOMESTIC = the explicit
+    # domestic class; RC = the imported-services reverse-charge regime
+    # (IRAS e-Tax Guide *GST: Reverse Charge* 10th ed. §10.1.1 — the
+    # imported services + LVG strictly > S$1M in a 12-month period);
+    # OVR = the overseas vendor B2C regime (the remote-services guide
+    # §2.1 — global turnover > S$1M AND the SG B2C slice > S$100K).
+    # ONE class per organisation in this first cut (the ADR's own
+    # YAGNI rider — the multi-regime tail is registered forward).
+    REGIME_CLASSES = [
+        ("NONE", "None (the domestic question)"),
+        ("DOMESTIC", "Domestic registration"),
+        ("RC", "Reverse Charge"),
+        ("OVR", "Overseas Vendor Registration"),
+    ]
+    gst_registration_regime = models.CharField(
+        max_length=16,
+        default="NONE",
+        db_column="gst_registration_regime",
+        choices=REGIME_CLASSES,
+    )
     gst_reg_number = models.CharField(
         max_length=50,
         blank=True,

@@ -552,7 +552,8 @@ class TestTheDDLRungP182:
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
 # P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
-        assert "Version:    1.2.59" in text
+# P203 in-step: v1.2.59 -> v1.2.60 (the RC/OVR regime rung — ADD COLUMN ONLY x2).
+        assert "Version:    1.2.60" in text
         # the rung's own columns are in the CREATE TABLE block
         assert "statutory_cy_revenue" in text
         assert "forecast_amount" in text

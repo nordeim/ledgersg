@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ruff: noqa: E501 — this file's business is long lines: the wrap pairs carry the exact corpus replace-pair strings as data (the P59 convention, the P178-P200 header; the P203 escape fix — the script landed after session 409's background matrix had passed its scripts-gate rows)
 """P202 — the corpus bump (the measured matrix moves the ten status surfaces).
 
 The surfaces (the test_no_status_corpus_drift_p84 gate pins them to the

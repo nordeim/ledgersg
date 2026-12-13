@@ -932,10 +932,16 @@ class GSTTurnoverStatusView(APIView):
     def get(self, request: Request, org_id: str) -> Response:
         """The live turnover status + the latest snapshot row."""
         from apps.core.models import ThresholdSnapshot
-        from apps.gst.services import compute_turnover
+        from apps.gst.services import compute_registration_liability
 
         org_uuid = org_id if isinstance(org_id, UUID) else UUID(str(org_id))
-        status_body = compute_turnover(org_uuid)
+        # P203 (the ADR-P202 execution contract): the regime-aware
+        # dispatch — the NONE/DOMESTIC org answers today's domestic
+        # body byte-identical PLUS the one registration_regime key
+        # (additive-first); the RC/OVR org answers its own class
+        # monitor (the 3.99.10 contract). The snapshot row stays the
+        # domestic monitor's evidence store in this first cut.
+        status_body = compute_registration_liability(org_uuid)
 
         latest = (
             ThresholdSnapshot.objects.filter(org_id=org_uuid)

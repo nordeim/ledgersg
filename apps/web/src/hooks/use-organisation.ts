@@ -19,6 +19,10 @@ export interface OrganisationDetail {
   uen: string;
   entity_type: string;
   gst_registered: boolean;
+  /** P203 (the ADR-P202 execution contract): the org's own
+   * registration class — the four-word vocabulary (the banner
+   * dispatches its monitor on this key). */
+  gst_registration_regime: "NONE" | "DOMESTIC" | "RC" | "OVR";
   gst_reg_number: string;
   gst_reg_date: string | null;
   peppol_participant_id: string;
@@ -60,6 +64,53 @@ export type OrganisationUpdate = Partial<
 export interface GstRegistrationInput {
   gst_reg_number: string;
   gst_reg_date: string;
+}
+
+/** P203 (the ADR-P202 execution contract): the registration-class
+ * PATCH's payload — the typed allowlist the backend's settings
+ * serializer owns (the four-word vocabulary; the choice renders in the
+ * RegistrationClassCard). The regime is step-up-gated server-side
+ * (the GST-critical subset) — the mutation skips the toast on the
+ * typed 403 exactly like the GST toggle does (the P175 skip). */
+export interface OrganisationSettingsPatch {
+  gst_registration_regime?: "NONE" | "DOMESTIC" | "RC" | "OVR";
+}
+
+export function useUpdateOrgSettings(orgId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (updates: OrganisationSettingsPatch) => {
+      const response = await api.patch<OrganisationDetail>(
+        endpoints.organisations.settings(orgId),
+        updates
+      );
+      return response;
+    },
+    onSuccess: () => {
+      toast({
+        title: "Registration class saved",
+        description:
+          "The organisation's registration class has been updated.",
+        variant: "success",
+      });
+      queryClient.invalidateQueries({ queryKey: [orgId, "organisation"] });
+    },
+    onError: (error: Error) => {
+      // the P194/M-08 skip, verbatim: the regime PATCH is step-up
+      // gated (the GST-critical subset) — the typed 403 IS the
+      // StepUpPrompt contract, never a failure toast alongside it
+      if (error instanceof ApiError) {
+        if (error.code === "mfa_step_up_required") return;
+        if (error.code === "mfa_enrolment_required") return;
+      }
+      toast({
+        title: "Failed to save the registration class",
+        description: error.message || "An error occurred while saving.",
+        variant: "error",
+      });
+    },
+  });
 }
 
 export function useOrganisation(orgId: string | null | undefined) {

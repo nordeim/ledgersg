@@ -1,6 +1,6 @@
 # ADR-P202 — The reverse-charge (RC) and overseas-vendor-registration (OVR) regimes: the design contract
 
-- **Status:** Accepted (2026-12-13, the P202 cycle — the standing register's named deliverable: "the RC/OVR regime implementation — needs its own ADR")
+- **Status:** Accepted (2026-12-13, the P202 cycle — the standing register's named deliverable: "the RC/OVR regime implementation — needs its own ADR"). **IMPLEMENTED at P203** (2026-12-13 — schema rung v1.2.60 ADD COLUMN ONLY ×2, the regime monitors, the regime-aware turnover-status dispatch, the banner's class copy, the API guide 3.99.10; the execution contract's step 1 — the box-mapping gate — verified against the IRAS e-Tax Guide *GST: Reverse Charge* (10th ed.) §11.1.1/§11.2 at implementation time, cited in `docs/REMEDIATION_PLAN_2026-12-13_P203.md` §0a and the P203 Addendum)
 - **Deciders:** The owner + the P202 sprint (the P201 forward register's own row; the P182 ADR's out-of-scope note made user-visible at P199 as copy-only disclosure)
 - **Context:** `docs/REMEDIATION_PLAN_2026-12-13_P202.md` §1 Leg E · `docs/ADR-P182-registration-monitor-statutory-basis.md` (the monitor's DOMESTIC basis — the adjacent regimes this ADR scopes) · the P199 disclosure copy (the turnover banner's honest boundary)
 - **Supersedes:** Nothing — the P182 ADR explicitly registered these regimes as out of its scope; the P199 user-visible copy named them as assessing separately. This ADR is the design contract the P203+ implementation executes against.

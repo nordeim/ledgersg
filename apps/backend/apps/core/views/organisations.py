@@ -56,6 +56,12 @@ _GST_CRITICAL_SETTINGS: frozenset[str] = frozenset(
         "gst_reg_date",
         "gst_scheme",
         "gst_filing_frequency",
+        # P203 (the ADR-P202 execution contract): the registration
+        # regime is the tax-registration shape (the P194/M-08
+        # doctrine's own class — the statutory question the org's
+        # registration answers); a PATCH touching it demands the
+        # fresh step-up window like its GST siblings do.
+        "gst_registration_regime",
     }
 )
 

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.59                                                      ║
+-- ║   Version:    1.2.60                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -8211,9 +8211,87 @@ COMMENT ON COLUMN core.app_user.mfa_step_up_scope
 
 
 
+-- P203. The RC/OVR regime rung (v1.2.60, ADD COLUMN ONLY ×2 — the
+-- ADR-P202 execution contract's schema step,
+-- docs/ADR-P202-RC-OVR-regime.md §2). The organisation gains the
+-- registration-regime vocabulary ('NONE'/'DOMESTIC'/'RC'/'OVR' —
+-- at most ONE regime class per organisation in this first cut, the
+-- ADR's own YAGNI rider) and the document gains the supply-class
+-- vocabulary ('STANDARD'/'IMPORTED_SERVICE'/'IMPORTED_LVG'/
+-- 'REMOTE_SERVICE'/'LVG' — ONE column carrying BOTH assessable
+-- sides: the imported classes mark the purchase-side RC assessable,
+-- the remote/LVG classes the sales-side OVR B2C slice). The two
+-- CHECKs are the DDL's own refusal (the P182 CHECK precedent); the
+-- statutory thresholds are cited-then-coded (IRAS e-Tax Guide *GST:
+-- Reverse Charge* 10th ed. §10.1.1 — imported services + LVG > S$1M
+-- in a 12-month period; the OVR remote-services guide §2.1 — global
+-- turnover > S$1M AND B2C remote services/LVG > S$100K) and the F5
+-- box mapping is VERIFIED against the 10th ed. §11.1.1 (value →
+-- Box 1/5/14, output tax → Box 6, input claim → Box 7) — the F5
+-- compute already renders is_reverse_charge rows in exactly that
+-- shape (P95/A02), so this rung moves NO box arithmetic. NO new
+-- table, NO policy, NO trigger, NO index — ADD COLUMN + CHECK move
+-- neither the object nor the policy count: the census HOLDS at
+-- 42/141 (the v1.2.54/v1.2.57/v1.2.59 precedents). The gates:
+-- tests/core/test_regime_vocabularies_p203.py +
+-- tests/gst/test_rc_ovr_regime_p203.py.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+ALTER TABLE core.organisation
+    ADD COLUMN IF NOT EXISTS gst_registration_regime VARCHAR(16)
+        NOT NULL DEFAULT 'NONE';
+-- Idempotence: no ADD CONSTRAINT IF NOT EXISTS — the duplicate_object
+-- handler is the idempotence (the P104 DO-block precedent).
+DO $$
+BEGIN
+    ALTER TABLE core.organisation
+        ADD CONSTRAINT organisation_gst_registration_regime_check
+            CHECK (gst_registration_regime
+                   IN ('NONE', 'DOMESTIC', 'RC', 'OVR'));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+COMMENT ON COLUMN core.organisation.gst_registration_regime
+    IS 'P203 (v1.2.60): the org registration-regime class — NONE (default, the domestic question) / DOMESTIC / RC (the imported-services reverse-charge regime) / OVR (the overseas vendor B2C regime); one class per org (ADR-P202)';
+
+ALTER TABLE invoicing.document
+    ADD COLUMN IF NOT EXISTS supply_class VARCHAR(16)
+        NOT NULL DEFAULT 'STANDARD';
+DO $$
+BEGIN
+    ALTER TABLE invoicing.document
+        ADD CONSTRAINT invoice_document_supply_class_check
+            CHECK (supply_class
+                   IN ('STANDARD', 'IMPORTED_SERVICE', 'IMPORTED_LVG',
+                       'REMOTE_SERVICE', 'LVG'));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+COMMENT ON COLUMN invoicing.document.supply_class
+    IS 'P203 (v1.2.60): the supply class — the imported words mark the purchase-side RC assessable (counterparty not SG-GST-registered), the remote/LVG words the sales-side OVR B2C slice; STANDARD = the ordinary supply';
+
+
+
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.60 (2026-12-13) — the P203 RC/OVR regime rung (ADD COLUMN ONLY
+-- ×2, the ADR-P202 execution contract): core.organisation gains
+-- gst_registration_regime (the NONE/DOMESTIC/RC/OVR vocabulary — the
+-- org's own registration class) and invoicing.document gains
+-- supply_class (the STANDARD/IMPORTED_SERVICE/IMPORTED_LVG/
+-- REMOTE_SERVICE/LVG vocabulary — the two assessables' flags at the
+-- document grain). The RC monitor reads the purchase-side imported
+-- classes against the SG$1M 12-month threshold (IRAS e-Tax Guide
+-- *GST: Reverse Charge* 10th ed. §10.1.1); the OVR monitor reads
+-- the sales-side B2C slice (the §3.2 non-GST-registered SG customer
+-- test) against S$100K with the global figure operator-declared; the
+-- turnover-status endpoint dispatches on the regime (the 3.99.10
+-- additive contract). The F5 box mapping VERIFIED against the 10th
+-- ed. §11.1.1 (Box 1/5/14 value, Box 6 output, Box 7 input claim,
+-- Box 11 the refund claims) — the compute is UNTOUCHED (P95/A02
+-- already renders the RC rows in exactly those boxes). The census
+-- HOLDS at 42/141. The gates: tests/core/test_regime_vocabularies_p203.py
+-- + tests/gst/test_rc_ovr_regime_p203.py.
 
 -- v1.2.59 (2026-12-13) — the P202 scope-stamped step-up-window rung
 -- (ADD-COLUMN-ONLY, report 7's R5-I2): core.app_user gains

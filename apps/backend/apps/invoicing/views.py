@@ -309,6 +309,10 @@ class InvoiceDocumentListCreateView(APIView):
             # P14/H-4: the original invoice a credit note corrects (the
             # service enforces the same-contact + cap rules).
             related_document_id=data.get("related_document_id"),
+            # P203 (the ADR-P202 execution contract): the supply class
+            # rides the typed seam (the serializer's ChoiceField
+            # default keeps every pre-change caller byte-identical).
+            supply_class=data.get("supply_class", "STANDARD"),
         )
 
         return Response(
