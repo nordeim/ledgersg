@@ -345,3 +345,56 @@ pre-login `/auth/me/` 401 probe.
 guard needs a bound plus a dependency-ordered escape hatch —
 an unbounded deferral is indistinguishable from giving up.
 SKILL §13 policy point 4 + log glossary updated accordingly.
+
+---
+
+## Addendum 4 (2026-12-13) — Second outage: watchdog killed too; guard + local cron poller added
+
+**Recurrence**: at ~13:43 UTC the host mass-killed PG, Redis,
+backend8000 and bridge-api *and the watchdog itself* (heartbeat
+stale from 13:43:54; last watchdog log line 13:43:09). API
+returned 502 via the domain until manual recovery — the
+distress-guard fix (Addendum 3) could not help a dead watchdog.
+Also observed: PG `FATAL: remaining connection slots are
+reserved for roles with the SUPERUSER attribute` at 12:55 and
+13:42:54 (the backend8001 500-flap times) — `max_connections=50`
+was undersized for two Django runservers; raised to **100**
+(`ALTER SYSTEM` + restart; ~14 connections typical, spikes at
+exhaustion moments).
+
+**In-cage hardening added**:
+
+- **Guard process** (`ledgersg_watchdog.py --guard`, daemonized
+  as `watchdog-guard`, log `~/logs/watchdog-guard.log`): watches
+  heartbeat age; >75s stale → respawns the watchdog. Proven:
+  killed watchdog → guard revived it in ~100s (new pid).
+- **`.profile` ensure** (backup `~/.profile.bak-20261213-watchdog`):
+  on SSH login, if heartbeat >120s old and no watchdog process,
+  respawns watchdog+guard. Proven via the cron poller's tier-1
+  `bash -lc true` (below).
+- PHP-side revival ruled out by measurement: LiteSpeed handler
+  `disable_functions` includes exec/shell_exec/popen/proc_open.
+
+**External layer — workstation cron poller (user `pete`)**:
+
+- Script `/home/pete/bin/ledgersg-vps-poll.py`; crontab
+  `*/2 * * * * /usr/bin/python3 /home/pete/bin/ledgersg-vps-poll.py`;
+  cron daemon enabled + active (systemd); log
+  `~/.local/state/ledgersg-poller/poller.log`.
+- Every 2 min: independent domain-health probe + SSH status/
+  heartbeat. Tiers: all-UP log; DOWN+fresh-heartbeat WARN only
+  (watchdog owns recovery); stale heartbeat (>120s) → tier-1
+  login-profile ensure → tier-2 direct daemonize spawn;
+  SSH-unreachable → ALERT log.
+- Testing caught and fixed an ordering bug (all-UP early return
+  skipped the staleness check, missing dead-watchdog/healthy-
+  services). After fix: killed watchdog+guard, waited stale
+  (163s), poller revived both via tier 1 (pids 1495080/1494977).
+  Cron firing proven unattended (systemd journal CMD line +
+  poll log on the next even-minute boundary).
+
+**Current state**: 7/7 services UP (`--status` exit 0), domain
+health 200, three independent revival layers under the manual
+A.9 fallback: watchdog → guard → workstation cron poller.
+SKILL §13 (limits + external-poller subsection) and A.12
+(full current watchdog source incl. `--guard`) updated to match.

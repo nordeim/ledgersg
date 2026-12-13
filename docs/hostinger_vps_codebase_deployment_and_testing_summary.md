@@ -193,3 +193,272 @@ tok = json.loads(urllib.request.urlopen(req).read())["tokens"]["access"]
 req = urllib.request.Request(B + "/auth/me/", headers={"Authorization": f"Bearer {tok}"})
 print(urllib.request.urlopen(req).read().decode())
 Caveats: this is the demo/dev-settings instance (demo substrate data — treat accordingly), standard rate limits apply (anon/user throttles per IP/user), keep trailing slashes on paths, and CORS doesn't affect non-browser clients.
+
+---
+
+Checking live — domain/API from here, and the watchdog's view (status, heartbeat, recent log) on the VPS:
+−2 commands, 1 edit, 4 thoughts
+$ D=https://velvety-olivedrab-narwhal-24.hostingersite.com; date -u +%FT%T; curl -s -m 20 -o /dev/null -w "root:%{http_code}\n" $D/ || echo "root FAIL"; curl -s -m 20 -o /dev/null -w "login:%{http_code}\n" -L $D/login || echo "login FAIL"; curl -s -m 20 -w "\nhealth:%{http_code}\n" $D/api/v1/health/ | head -c 40…
+2026-12-13T13:52:22
+root:307
+login:200
+Bad Gateway: upstream socket unavailable (/home/u413004886/pgrun/api.sock)
+health:502
+# Wrote/tmp/opencode/deploy/step74-apidiag.sh
+#!/usr/bin/env bash
+set -u
+export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"
+date -u +%FT%T; uptime
+echo "== watchdog status =="
+timeout 90 python3 ~/ledgersg_watchdog.py --status; echo "status_exit=$?"
+echo "== heartbeat =="; cat ~/watchdog.heartbeat 2>/dev/null
+echo "== watchdog pid =="; cat /tmp/daemon-watchdog.pid 2>/dev/null; pgrep -a -f ledgersg_watchdog.py | cut -c1-100
+echo "== watchdog log tail =="
+tail -30 ~/logs/watchdog.log | cut -c1-180
+echo "== processes =="
+pgrep -a -f "postgres|redis-server|runserver|unixbridge|next-server" | cut -c1-130
+echo "== PG log tail =="
+tail -c 2500 ~/pgdata/server.log 2>/dev/null | cut -c1-180
+echo "== backend8000 in-box =="
+curl -s -m 10 -o /dev/null -w "api8000:%{http_code}\n" http://194.164.64.163:8000/api/v1/health/ || echo FAIL
+
+$ scp -P 65002 -i /home/pete/.ssh/id_ed25519-host-jp890 /tmp/opencode/deploy/step74-apidiag.sh u413004886@194.164.64.163:/tmp/step74.sh 2>&1 | tail -1; ssh -p 65002 -i /home/pete/.ssh/id_ed25519-host-jp890 -o BatchMode=yes u413004886@194.164.64.163 'bash /tmp/step74.sh' 2>&1 | grep -v "Unsupported option"
+(67 earlier lines)
+2026-12-13 12:42:32.442 UTC [4148868] HINT:  Future log output will appear in directory "/home/u413004886/pgdata/log".
+2026-12-13 12:46:14.142 UTC [65329] LOG:  redirecting log output to logging collector process
+2026-12-13 12:46:14.142 UTC [65329] HINT:  Future log output will appear in directory "/home/u413004886/pgdata/log".
+== backend8000 in-box ==
+api8000:000
+FAIL
+Thought: 405ms
+Correlating service outages and identifying watchdog process death due to host-level kill event at ~13:43 under high load.
+Thought: 7.2s
+Evaluating a PHP-triggered self-healing mechanism and its throttling risks under host constraints.
+Thought: 8.5s
+Adding a PHP-triggered recovery path with throttling, exec probing, and a .profile fallback.
+Thought: 608ms
+Sequencing the PHP-triggered --once pass and daemon respawn with a delayed shell wrapper to avoid lock contention.
+Same mass-death pattern, but worse: the watchdog itself was killed too (heartbeat stale since 13:43:54, log stops mid-recovery). PG/Redis/backend8000/bridge-api dead again; web survived. Recovering everything and restarting the watchdog, then checking whether PHP exec is available — the LiteSpeed handler is host-managed, so a PHP-side revival trigger would be a second, independent recovery layer:
++1 command, 1 edit, 3 thoughts
+API is back (7/7 UP, external health 200), but two deeper findings:
+1. PHP exec is fully disabled in the LiteSpeed handler (disable_functions includes exec/shell_exec/popen/proc_open) — no PHP-side revival trigger possible.
+2. PG connection-slot exhaustion in its log (remaining connection slots are reserved for SUPERUSER at 12:55 and 13:42:54 — exactly the backend8001 500-flap times): max_connections=50 is too small for two Django runservers. That needs a bump to 100.
+For watchdog resilience without exec, I'll add two more layers: a guard process that revives the watchdog when its heartbeat goes stale, and a .profile ensure that revives both on any SSH login. Implementing the guard mode first:
+−1 command, 3 edits, 2 thoughts
+← Edit/tmp/opencode/deploy/ledgersg_watchdog.py
+Usage:Usage:
+  ledgersg_watchdog.py            # foreground loop (daemonize me)  ledgersg_watchdog.py            # foreground loop (daemonize me)
+  ledgersg_watchdog.py --status   # one check pass, print table, no restarts  ledgersg_watchdog.py --status   # one check pass, print table, no restarts
+  ledgersg_watchdog.py --once     # one pass incl. immediate restart of any down service  ledgersg_watchdog.py --once     # one pass incl. immediate restart of any down service
+  ledgersg_watchdog.py --guard    # meta-watchdog: revive the watchdog if its heartbeat goes stale
+
+Start (detached, survives SSH logout):
+Start (detached, survives SSH logout):  python3 ~/ledgersg/scripts/daemonize.py watchdog ~/logs/watchdog.log "$HOME" \
+  python3 ~/ledgersg/scripts/daemonize.py watchdog ~/logs/watchdog.log "$HOME" \      /usr/bin/bash -lc 'exec python3 ~/ledgersg_watchdog.py'
+      /usr/bin/bash -lc 'exec python3 ~/ledgersg_watchdog.py'
+← Edit/tmp/opencode/deploy/ledgersg_watchdog.py
+    except Exception:    except Exception:
+        pass        pass
+
+
+def guard_loop():
+    """Meta-watchdog layer (added after the 2026-12-13 incident where the
+    host killed the watchdog together with PG/Redis/backends).
+
+    The guard does no service supervision itself. Every 20s it checks
+    the watchdog heartbeat file age; if stale (>75s, i.e. ~4 missed
+    ticks), it spawns a fresh watchdog daemon (which then takes the
+    single-instance flock — a still-alive primary would simply make
+    the spawn exit harmlessly). The guard is itself started via
+    daemonize.py (name watchdog-guard, log ~/logs/watchdog-guard.log)
+    and is revived on SSH login by the ~/.profile ensure snippet
+    alongside the watchdog. PHP cannot be used for revival here:
+    the LiteSpeed handler disables exec/shell_exec/popen/proc_open.
+    """
+    log(f"guard start (pid={os.getpid()}) — watching {HEARTBEAT}")
+    while not STOP:
+        try:
+            age = time.time() - os.path.getmtime(HEARTBEAT)
+        except OSError:
+            age = float("inf")
+        if age > 75:
+            log(f"guard: watchdog heartbeat stale ({age:.0f}s) — spawning watchdog")
+            rc, out = run([
+                "python3", DAEMONIZE, "watchdog", LOG_PATH, HOME,
+                "/usr/bin/bash", "-lc", f"exec python3 {HOME}/ledgersg_watchdog.py",
+            ], timeout=20)
+            log(f"guard: spawn rc={rc} {out[:120]}")
+        for _ in range(20):
+            if STOP:
+                break
+            time.sleep(1)
+    log("guard stopping")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--status", action="store_true", help="check once, print table, exit")
+def main():    ap.add_argument("--once", action="store_true", help="one pass incl. immediate restarts")
+    ap = argparse.ArgumentParser()    ap.add_argument("--guard", action="store_true", help="run the meta-watchdog loop")
+    ap.add_argument("--status", action="store_true", help="check once, print table, exit")    args = ap.parse_args()
+    ap.add_argument("--once", action="store_true", help="one pass incl. immediate restarts")
+    if args.guard:
+        lock_fd = open(f"{HOME}/watchdog-guard.lock", "w")
+    args = ap.parse_args()        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            log("another guard instance holds the lock — exiting")
+            return 1
+        signal.signal(signal.SIGTERM, _sig)
+        signal.signal(signal.SIGINT, _sig)
+        guard_loop()
+        return 0
+
+    if args.status:
+        all_up = True
+        for svc in SERVICES:
+            try:
+    if args.status:
+        all_up = True
+        for svc in SERVICES:
+            try:
+# Wrote/tmp/opencode/deploy/step76-pgbump-guard.sh
+#!/usr/bin/env bash
+set -u
+export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"
+export LD_LIBRARY_PATH="$HOME/pgsql/usr/pgsql-17/lib:$HOME/pgsql/usr/lib:${LD_LIBRARY_PATH:-}"
+PUBIP=194.164.64.163
+echo "== PG connections now =="
+psql -h ~/pgrun -p 5432 -U ledgersg -d ledgersg_dev -Atc \
+  "SELECT 'total='||count(*)||' max='||(SELECT setting FROM pg_settings WHERE name='max_connections') FROM pg_stat_activity;"
+psql -h ~/pgrun -p 5432 -U ledgersg -d ledgersg_dev -Atc \
+  "SELECT usename||' / '||coalesce(application_name,'')||' = '||count(*) FROM pg_stat_activity GROUP BY 1 ORDER BY 2 DESC;" 2>/dev/null || \
+psql -h ~/pgrun -p 5432 -U ledgersg -d ledgersg_dev -Atc \
+  "SELECT usename, coalesce(application_name,''), count(*) FROM pg_stat_activity GROUP BY usename, application_name ORDER BY 3 DESC;"
+
+echo "== pause watchdog, bump max_connections 50->100, restart PG =="
+for p in $(pgrep -f ledgersg_watchdog.py); do kill "$p" 2>/dev/null; done
+sleep 2
+psql -h ~/pgrun -p 5432 -U ledgersg -d postgres -Atc "ALTER SYSTEM SET max_connections = 100;"
+cp /tmp/ledgersg_watchdog.py ~/ledgersg_watchdog.py
+python3 -m py_compile ~/ledgersg_watchdog.py && echo "watchdog compile OK"
+pg_ctl -D ~/pgdata -l ~/pgdata/server.log -m fast -w restart
+sleep 3
+psql -h ~/pgrun -p 5432 -U ledgersg -d ledgersg_dev -Atc "SELECT 'max_connections_now='||setting FROM pg_settings WHERE name='max_connections';"
+
+echo "== start watchdog + guard =="
+mkdir -p ~/logs
+python3 ~/ledgersg/scripts/daemonize.py watchdog ~/logs/watchdog.log "$HOME" \
+  /usr/bin/bash -lc 'exec python3 ~/ledgersg_watchdog.py'
+python3 ~/ledgersg/scripts/daemonize.py watchdog-guard ~/logs/watchdog-guard.log "$HOME" \
+  /usr/bin/bash -lc 'exec python3 ~/ledgersg_watchdog.py --guard'
+sleep 20
+echo "watchdog pid=$(cat /tmp/daemon-watchdog.pid) guard pid=$(cat /tmp/daemon-watchdog-guard.pid 2>/dev/null)"
+tail -3 ~/logs/watchdog-guard.log 2>/dev/null | cut -c1-160
+rm -f ~/domains/velvety-olivedrab-narwhal-24.hostingersite.com/public_html/__probe3.php
+echo "probe3 removed"
+for i in 1 2 3 4; do
+  a=$(curl -s -m 10 -o /dev/null -w "%{http_code}" http://$PUBIP:8000/api/v1/health/ || echo 000)
+  echo "try$i api8000:$a"; [ "$a" = "200" ] && break; sleep 8
+done
+python3 ~/ledgersg_watchdog.py --status; echo "status_exit=$?"
+
+$ python3 -m py_compile /tmp/opencode/deploy/ledgersg_watchdog.py && echo local-compile-ok; scp -P 65002 -i /home/pete/.ssh/id_ed25519-host-jp890 /tmp/opencode/deploy/ledgersg_watchdog.py u413004886@194.164.64.163:/tmp/ledgersg_watchdog.py 2>&1 | tail -1; scp -P 65002 -i /home/pete/.ssh/id_ed25519-host-jp890 /tm…
+(27 earlier lines)
+UP   backend8000    HTTP 200
+UP   backend8001    HTTP 200
+UP   web            HTTP 307
+UP   bridge-web     HTTP/1.1 308 Permanent Redirect
+UP   bridge-api     HTTP/1.1 200 OK
+status_exit=0
+Thought: 2.7s
+Analyzing connection exhaustion with background workers and thread pools, then designing watchdog and guard process recovery tests.
+Thought: 2.4s
+Adding a conditional profile snippet with heartbeat checks and background process restarts.
+PG now at max_connections=100, watchdog + guard both running, 7/7 UP. Adding the .profile ensure layer, then testing guard-revival:
+
+# Wrote/tmp/opencode/deploy/step77-profile-guardtest.sh
+#!/usr/bin/env bash
+set -u
+echo "== install .profile ensure (backup first) =="
+[ -f ~/.profile.bak-20261213-watchdog ] || cp ~/.profile ~/.profile.bak-20261213-watchdog
+if grep -q "LedgerSG watchdog ensure" ~/.profile; then
+  echo "already present"
+else
+  cat >> ~/.profile <<'EOF'
+
+# --- LedgerSG watchdog ensure (added 2026-12-13) ---
+# Revive watchdog + guard on login if both are dead (heartbeat stale >120s).
+_age=9999
+if [ -f "$HOME/watchdog.heartbeat" ]; then
+  _age=$(( $(date +%s) - $(stat -c %Y "$HOME/watchdog.heartbeat" 2>/dev/null || echo 0) ))
+fi
+if [ "$_age" -gt 120 ] && ! pgrep -f ledgersg_watchdog.py >/dev/null 2>&1; then
+  mkdir -p "$HOME/logs"
+  nohup python3 "$HOME/ledgersg/scripts/daemonize.py" watchdog "$HOME/logs/watchdog.log" "$HOME" /usr/bin/bash -lc 'exec python3 ~/ledgersg_watchdog.py' >/dev/null 2>&1 &
+  nohup python3 "$HOME/ledgersg/scripts/daemonize.py" watchdog-guard "$HOME/logs/watchdog-guard.log" "$HOME" /usr/bin/bash -lc 'exec python3 ~/ledgersg_watchdog.py --guard' >/dev/null 2>&1 &
+fi
+unset _age
+# --- end LedgerSG watchdog ensure ---
+EOF
+  echo "appended"
+fi
+bash -n ~/.profile && echo "profile syntax OK"
+tail -16 ~/.profile
+
+echo "== TEST A: kill watchdog only; guard should revive it =="
+OLDPID=$(cat /tmp/daemon-watchdog.pid)
+echo "killing watchdog pid=$OLDPID at $(date +%T)"
+kill "$OLDPID"
+for i in $(seq 1 14); do
+  sleep 10
+  NEWPID=$(cat /tmp/daemon-watchdog.pid 2>/dev/null)
+  AGE=$(( $(date +%s) - $(stat -c %Y ~/watchdog.heartbeat 2>/dev/null || echo 0) ))
+  echo "poll$i (+$((i*10))s) pidfile=$NEWPID heartbeat_age=${AGE}s alive=$(pgrep -f 'ledgersg_watchdog.py$' | head -1)"
+  if [ "$NEWPID" != "$OLDPID" ] && [ "$AGE" -lt 40 ]; then echo "GUARD REVIVAL PROVEN"; break; fi
+done
+echo "== guard log =="; tail -5 ~/logs/watchdog-guard.log | cut -c1-170
+echo "== watchdog log tail =="; tail -4 ~/logs/watchdog.log | cut -c1-170
+export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"
+python3 ~/ledgersg_watchdog.py --status | grep -c '^UP'
+
+$ scp -P 65002 -i /home/pete/.ssh/id_ed25519-host-jp890 /tmp/opencode/deploy/step77-profile-guardtest.sh u413004886@194.164.64.163:/tmp/step77.sh 2>&1 | tail -1; ssh -p 65002 -i /home/pete/.ssh/id_ed25519-host-jp890 -o BatchMode=yes u413004886@194.164.64.163 'bash /tmp/step77.sh' 2>&1 | grep -v "Unsupported opti…
+(39 earlier lines)
+== watchdog log tail ==
+https://hpanel.hostinger.com/ 
+
+[2026-12-13T13:57:24] watchdog start (pid=1379552, interval=15s, threshold=3)
+[2026-12-13T13:57:24] services: postgresql, redis, backend8000, backend8001, web, bridge-web, bridge-api
+
+Good idea — that's the external layer this host can't provide for itself. (Note: the guard-revival test from the last step already passed — guard revived a killed watchdog in ~100s; I'll fold the remaining login-revival test into the poller's remediation test.) Checking the local cron setup first:
++1 command
+No existing crontab for pete, and the cron daemon is currently inactive — I'll write the poller, install the entry, and try to start the daemon. Writing the poller with a three-tier response (observe → login-shell ensure → direct respawn):
++1 command, 1 edit, 1 thought
+Poller works against the live VPS (7/7 UP, heartbeat 10s). Installing the crontab entry and enabling the cron daemon:
++1 command, 2 thoughts
+Cron daemon active + enabled. Fixing a typo in the crontab comment, then the remediation proof: kill watchdog and guard, wait for the heartbeat to go stale, and let the poller (exactly as cron runs it) revive them:
++1 command, 2 thoughts
+The test caught a real bug in my poller: with all services UP it returned early before checking heartbeat staleness, so a dead watchdog with healthy services would never be revived. Fixing the order (staleness check first) and re-running against the still-dead watchdog/guard:
++1 command, 2 edits, 1 thought
+Tier-1 revival proven end-to-end (poller → login-profile ensure → watchdog+guard respawned, heartbeat fresh). Final proof: cron firing unattended on the next even-minute boundary:
++1 command, 2 thoughts
+Cron firing proven unattended (journal: pete CMD …ledgersg-vps-poll.py at 22:04:01, all-UP poll logged). Updating both docs — SKILL gets the external-poller subsection, corrected limits, and refreshed A.12 source (guard mode); report gets Addendum 4:
++2 commands
+Installed and proven. Also note the context: your "API down" report was a second mass-kill at ~13:43 UTC that took the watchdog itself out too — the stack is recovered and now has three revival layers (below).
+Local cron poller (user pete)
+- Script: /home/pete/bin/ledgersg-vps-poll.py (stdlib only, flock-protected against overlap)
+- Crontab: */2 * * * * /usr/bin/python3 /home/pete/bin/ledgersg-vps-poll.py (prior crontab backed up to ~/.crontab.bak-20261213)
+- Daemon: cron was inactive — now enable --now cron (active + enabled, survives reboot)
+- Log: ~/.local/state/ledgersg-poller/poller.log
+Every 2 minutes it probes the domain health URL independently, then SSHes in for the watchdog's service table + heartbeat age, and responds in tiers: all-UP → log only · some DOWN but heartbeat fresh → WARN (the watchdog owns recovery) · heartbeat stale >120s → revival: tier 1 via login-shell .profile ensure, tier 2 direct daemonize spawn · SSH unreachable → ALERT log.
+Proven, including a bug caught in testing
+1. Manual run: 7/7 UP, heartbeat 10s ✓
+2. Killed watchdog and guard, waited stale (163s): first poller draft returned early on "all UP" without checking staleness — caught and fixed (staleness now checked first), re-ran: tier-1 revival respawned both (new pids 1495080/1494977), heartbeat fresh ✓
+3. Unattended cron firing: journal shows CRON (pete) CMD (…ledgersg-vps-poll.py) on the even-minute boundary with a corresponding all-UP poll line ✓
+In-cage hardening added alongside
+- Guard process (--guard): revives the watchdog if its heartbeat ages >75s (proven: killed watchdog → guard revived in ~100s)
+- .profile ensure: any SSH login revives watchdog+guard when both are dead (this is what poller tier-1 triggers)
+- PostgreSQL max_connections 50 → 100: its log showed slot-exhaustion FATALs exactly at the backend8001 500-flap times (PHP-side revival was ruled out — LiteSpeed disables exec entirely)
+Current state: 7/7 UP, domain healthy, docs updated on both machines (SKILL §13 external-poller subsection + corrected limits + refreshed A.12 source; report Addendum 4) with matching hashes.
+One honest limit: the poller needs this workstation on/networked, and during a VPS freeze it can only log ALERT — it revives everything once SSH is reachable again.
+

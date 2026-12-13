@@ -742,19 +742,55 @@ kill $(cat /tmp/daemon-watchdog.pid)      # stop watchdog (services keep running
 
 #### Limits (host-imposed, read before relying on this)
 
-- **Nothing revives the watchdog.** No scheduler exists in the
-  cage; a host reboot/account reset kills everything and only
-  the A.9 manual procedure (or an operator restarting the
-  watchdog, which then converges services) brings the stack
-  back. The heartbeat's staleness is the signal — poll it (and
-  the domain) from outside the VPS if unattended operation
-  matters.
+- **Nothing *in the cage* revives the watchdog.** The in-cage
+  layers are watchdog → guard (`--guard`, revives the watchdog
+  when its heartbeat ages >75s; proven live) → `~/.profile`
+  ensure on SSH login (revives both when no watchdog process
+  exists and heartbeat is >120s old). But one mass-kill event
+  at 13:43 on 2026-12-13 took the watchdog itself (heartbeat
+  stale from 13:43:54; API stayed down until manual recovery).
+  The workstation cron poller (next subsection) is the
+  independent external layer. A host reboot/account reset
+  still kills everything; the poller revives the stack once
+  SSH returns, or A.9 does it manually.
 - Within host uptime the watchdog bounds any single-service
   outage to ~1–2 minutes (threshold + start time) and any
   crash-loop to one restart per ≤5 minutes.
 - PostgreSQL wedged-restart uses `-m fast` (drops connections;
   data is durable on disk). Redis has `save ''` — a restart
   loses cache contents only, by design (§5).
+
+#### External layer: workstation cron poller (user `pete`)
+
+Installed 2026-12-13 on the operator workstation — an independent
+failure domain from the cage:
+
+- **Script**: `/home/pete/bin/ledgersg-vps-poll.py` (stdlib only;
+  flock single-instance; log `~/.local/state/ledgersg-poller/poller.log`,
+  self-truncates at 5 MB).
+- **Cron** (user `pete`, daemon `enable --now cron`, verified
+  active+enabled; prior crontab backed up to
+  `~/.crontab.bak-20261213`):
+  `*/2 * * * * /usr/bin/python3 /home/pete/bin/ledgersg-vps-poll.py`
+- **Each run**: probes the public domain health URL independently,
+  then SSHes in for the watchdog `--status` table + heartbeat age.
+  Response tiers: all-UP → log OK. Some DOWN + fresh heartbeat →
+  log WARN and leave recovery to the watchdog. **Heartbeat stale
+  (>120s) → revival**: tier 1 `bash -lc true` (login-profile ensure
+  respawns watchdog+guard), recheck after 25s; tier 2 direct
+  `daemonize.py` spawn of both. SSH unreachable → ALERT log only.
+  Staleness is checked *before* the all-UP early return — testing
+  caught the dead-watchdog-with-healthy-services case slipping
+  past the naive order (fixed before deployment completion).
+- **Proven**: manual run all-UP; killed watchdog+guard → at 163s
+  stale the poller revived both via tier 1 (new pids
+  1495080/1494977, heartbeat fresh); cron fired unattended
+  (journal `CRON … (pete) CMD (…ledgersg-vps-poll.py)` + poll log
+  line on the next even minute).
+- **Limits**: requires the workstation powered/on-network; cannot
+  resurrect a frozen/unreachable VPS (logs ALERT; revives on
+  return). PHP-side revival was ruled out first: the LiteSpeed
+  handler disables `exec`/`shell_exec`/`popen`/`proc_open`.
 
 - **Restart everything** (after a freeze/kill): the Appendix A.9
   script — PG (pg_ctl start), Redis (with `~/.redis_pass`), both
@@ -1608,6 +1644,7 @@ Usage:
   ledgersg_watchdog.py            # foreground loop (daemonize me)
   ledgersg_watchdog.py --status   # one check pass, print table, no restarts
   ledgersg_watchdog.py --once     # one pass incl. immediate restart of any down service
+  ledgersg_watchdog.py --guard    # meta-watchdog: revive the watchdog if its heartbeat goes stale
 
 Start (detached, survives SSH logout):
   python3 ~/ledgersg/scripts/daemonize.py watchdog ~/logs/watchdog.log "$HOME" \
@@ -1980,11 +2017,58 @@ def maybe_truncate_log():
         pass
 
 
+def guard_loop():
+    """Meta-watchdog layer (added after the 2026-12-13 incident where the
+    host killed the watchdog together with PG/Redis/backends).
+
+    The guard does no service supervision itself. Every 20s it checks
+    the watchdog heartbeat file age; if stale (>75s, i.e. ~4 missed
+    ticks), it spawns a fresh watchdog daemon (which then takes the
+    single-instance flock — a still-alive primary would simply make
+    the spawn exit harmlessly). The guard is itself started via
+    daemonize.py (name watchdog-guard, log ~/logs/watchdog-guard.log)
+    and is revived on SSH login by the ~/.profile ensure snippet
+    alongside the watchdog. PHP cannot be used for revival here:
+    the LiteSpeed handler disables exec/shell_exec/popen/proc_open.
+    """
+    log(f"guard start (pid={os.getpid()}) — watching {HEARTBEAT}")
+    while not STOP:
+        try:
+            age = time.time() - os.path.getmtime(HEARTBEAT)
+        except OSError:
+            age = float("inf")
+        if age > 75:
+            log(f"guard: watchdog heartbeat stale ({age:.0f}s) — spawning watchdog")
+            rc, out = run([
+                "python3", DAEMONIZE, "watchdog", LOG_PATH, HOME,
+                "/usr/bin/bash", "-lc", f"exec python3 {HOME}/ledgersg_watchdog.py",
+            ], timeout=20)
+            log(f"guard: spawn rc={rc} {out[:120]}")
+        for _ in range(20):
+            if STOP:
+                break
+            time.sleep(1)
+    log("guard stopping")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--status", action="store_true", help="check once, print table, exit")
     ap.add_argument("--once", action="store_true", help="one pass incl. immediate restarts")
+    ap.add_argument("--guard", action="store_true", help="run the meta-watchdog loop")
     args = ap.parse_args()
+
+    if args.guard:
+        lock_fd = open(f"{HOME}/watchdog-guard.lock", "w")
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            log("another guard instance holds the lock — exiting")
+            return 1
+        signal.signal(signal.SIGTERM, _sig)
+        signal.signal(signal.SIGINT, _sig)
+        guard_loop()
+        return 0
 
     if args.status:
         all_up = True
