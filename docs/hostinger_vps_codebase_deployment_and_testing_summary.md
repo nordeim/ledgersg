@@ -128,3 +128,35 @@ ledgersg-hostinger-vps-deployment_SKILL.md (§13, now a full keep-alive runbook)
 codebase_deployment_and_testing_status.md (Addendum 2 rewritten)
 Deployed artefacts table, supervised-service checks, restart policy, both verification proofs with timestamps, operations cheat-sheet (--status, log tail, heartbeat, stop/restart watchdog), and the host-imposed limit with the external-monitoring recommendation.
 The one-line summary now in both docs: within host uptime, any single-service outage self-heals in ~1–2 minutes with no operator action; if ~/watchdog.heartbeat ever goes stale, restarting the watchdog is the only manual step left.
+
+---
+
+sign-in to `https://velvety-olivedrab-narwhal-24.hostingersite.com/login/?redirect=%2Fdashboard%2F` seems to not working
++3 thoughts
+Let me reproduce it — first checking whether the domain/API/login are healthy right now, and what the backend log says about recent sign-in attempts:
++1 command, 1 edit
+Found the symptom's cause immediately: the login page loads, but every /api/* call returns 502 Bad Gateway: upstream socket unavailable (/home/u413004886/pgrun/api.sock) — the API bridge socket is dead. Checking what the watchdog sees and why it hasn't revived it:
++1 command, 2 thoughts
+Root cause found — and it's a watchdog design bug, not the login: PostgreSQL, Redis, backend8000 and bridge-api all died together (5 of 7 services down), and my host-distress guard then deadlocked recovery: with ≥4 down it defers restarts every tick, forever, because nothing recovers on its own. The guard needs a bound: defer briefly, then restart one service per tick in dependency order (PG first).
+Recovering the stack manually first, then fixing the guard:
++1 command, 1 edit, 2 thoughts
+Stack manually recovered (7/7 UP). Now fixing the guard: bounded deferral (4 ticks ≈ 1 min), then priority-ordered recovery — one service per tick, PostgreSQL first as the root dependency:
++2 commands, 6 edits
+Fixed watchdog is live. Now the regression test that reproduces the incident — mass-kill PG + Redis + backend8000 + bridge-api simultaneously and watch autonomous priority recovery:
++2 commands, 1 edit, 1 thought
+Mass-kill regression passed perfectly: bounded defer → priority recovery (PG 12:46:14, Redis 12:46:29) → normal policy finished backend8000 + bridge-api (12:46:44) → 7/7 UP in ~105s, fully autonomous. Now the actual browser sign-in test with local Playwright:
++2 commands, 2 edits, 1 thought
+Sign-in works now — real Chromium loads the login page, submits, and lands on the authenticated dashboard with live data ("Ledger Demo Pte Ltd", real overdue-invoice count; only benign favicon-404 and pre-login 401 probe noise). Updating both docs with the incident, guard fix, and regression proof:
++2 commands
+Fixed — sign-in works again, verified in a real browser. It wasn't the login page or your credentials; the API behind it was down, and my watchdog had a deadlock bug that prevented recovery.
+Root cause (two layers)
+1. Mass service death: the host killed PostgreSQL, Redis, backend8000, and bridge-api simultaneously (backend8001 survived but 500'd with no database). Every /api/* call failed — through the domain you saw the login page fine, but sign-in POSTs hit 502 Bad Gateway: upstream socket unavailable.
+2. Watchdog distress-guard deadlock (my bug): the guard deferred all restarts whenever ≥4 services were down in a tick. With 5 permanently down, every tick deferred again — forever. The log showed host distress suspected — deferring repeating every 15s until I intervened manually.
+Fix
+- Manually recovered PG/Redis/backend8000/bridge-api (7/7 UP)
+- Made the guard bounded: defer 4 ticks (~1 min, still protects against freeze-storms), then priority recovery — one restart per tick in dependency order (PostgreSQL → Redis → bridge-api → backends → web), respecting backoffs
+- Regression test: mass-killed PG+Redis+backend8000+bridge-api again → defer ticks → PG restarted → Redis → backends/bridges followed → 7/7 UP in ~105s, fully unaided
+Browser verification
+Real Chromium (Playwright, this workstation) against your exact URL: page loads, demo credentials submit, authenticated dashboard renders with live data (org, user, overdue invoices). Only benign noise: favicon 404 and the expected pre-login 401 probe.
+Please retry sign-in now — it should go straight through.
+Both docs updated and synced (hash-verified): SKILL §13 policy point 4 + log glossary + mass-kill proof #3 + refreshed A.12 source (byte-identical to the deployed watchdog); report Addendum 3 with the incident timeline. The lesson is recorded in both: any "defer when everything is broken" guard needs a bound and a dependency-ordered escape hatch — unbounded deferral is indistinguishable from giving up.

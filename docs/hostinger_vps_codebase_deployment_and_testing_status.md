@@ -291,3 +291,57 @@ scheduler). A host reboot/reset still requires the manual A.9
 procedure. Recommended external check: poll the domain and the
 heartbeat age from the workstation; if stale, restart the
 watchdog (above) — the only manual step remaining.
+
+---
+
+## Addendum 3 (2026-12-13) — Sign-in outage: root cause, watchdog fix, browser-verified
+
+**Symptom (user-reported)**: sign-in at
+`https://velvety-olivedrab-narwhal-24.hostingersite.com/login/?redirect=%2Fdashboard%2F`
+did not work. The login *page* loaded fine; submitting credentials
+failed.
+
+**Root cause (two layers)**:
+
+1. The host killed five services at once — PostgreSQL, Redis,
+   backend8000 and bridge-api dead outright, backend8001
+   answering HTTP 500 with no database. Every `/api/*` call
+   therefore failed (through the domain: `502 Bad Gateway:
+   upstream socket unavailable (…/api.sock)`), so sign-in could
+   not complete. Web + bridge-web survived.
+2. **Watchdog distress-guard deadlock**: the original guard
+   deferred *all* restarts whenever ≥4 services were down in a
+   tick. With 5 permanently down, every tick deferred again —
+   recovery was postponed forever. (Log evidence: repeated
+   `host distress suspected — deferring restarts this tick`
+   every 15 s until manual intervention.)
+
+**Fixes applied**:
+
+- Manual recovery of PG/Redis/backend8000/bridge-api (SKILL A.9
+  commands) — stack 7/7 UP.
+- Watchdog distress guard made **bounded**: defer 4 ticks
+  (~1 min), then priority recovery — one restart per tick in
+  dependency order (postgresql → redis → bridge-api →
+  backend8000 → backend8001 → bridge-web → web), respecting
+  per-service backoff. Fixed code redeployed
+  (`~/ledgersg_watchdog.py`, watchdog restarted, pid 4166232);
+  SKILL A.12 source refreshed to match.
+- **Mass-kill regression test**: SIGTERM to PG + Redis +
+  backend8000 + bridge-api simultaneously → defer ticks →
+  PG restarted 12:46:14 → Redis 12:46:29 → normal policy
+  restarted backend8000 + bridge-api 12:46:44 → **7/7 UP in
+  ~105 s, fully unaided**. The exact incident shape now
+  self-heals.
+
+**Browser verification (real Chromium via Playwright,
+workstation)**: login page loads, demo credentials
+(demo@ledgersg.sg) submit successfully, authenticated dashboard
+renders with live data (org, user, overdue-invoice count).
+Only benign console noise: favicon 404 and the expected
+pre-login `/auth/me/` 401 probe.
+
+**Lesson recorded**: any "defer when everything is broken"
+guard needs a bound plus a dependency-ordered escape hatch —
+an unbounded deferral is indistinguishable from giving up.
+SKILL §13 policy point 4 + log glossary updated accordingly.

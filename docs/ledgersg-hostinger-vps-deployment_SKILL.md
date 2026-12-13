@@ -647,11 +647,21 @@ over a socket/path proven reachable from a cage process.
    restart attempts; level resets on the first UP check. A
    crash-looping (bad) deploy therefore restarts at most every
    5 minutes — read the log instead of expecting recovery.
-4. **Host-distress guard**: if **≥4 services fail in the same
-   tick**, log `host distress suspected` and restart *nothing*
-   that tick (failures keep counting). Mass simultaneous failure
-   is the freeze signature (§13 below); restart-storming a frozen
-   host only deepens the `EAGAIN` ration exhaustion.
+4. **Host-distress guard (BOUNDED — learned from a real outage)**:
+   if **≥4 services fail in the same tick**, defer restarts for
+   `DISTRESS_DEFER_TICKS = 4` ticks (~1 min — mass simultaneous
+   failure is the freeze signature, and restart-storming a frozen
+   host deepens `EAGAIN` exhaustion). **But deferral must be
+   bounded**: on 2026-12-13 the host killed PG + Redis +
+   backend8000 + bridge-api together and the original
+   defer-forever guard deadlocked recovery (every tick still ≥4
+   down, nothing ever restarted — sign-in 502'd until manual
+   recovery). After 4 deferred ticks the watchdog therefore
+   switches to **priority recovery**: restart ONE service per
+   tick in dependency order — postgresql → redis → bridge-api →
+   backend8000 → backend8001 → bridge-web → web — skipping any
+   still in backoff. Once <4 are down, the normal per-service
+   policy resumes. Regression-proven by mass-kill (proof 3).
 5. **Stop discipline**: SIGTERM to the pidfile PID **only if**
    `/proc/<pid>/cmdline` contains the service token (guards
    against recycled PIDs); after 10s SIGTERM grace, SIGKILL
@@ -701,7 +711,9 @@ kill $(cat /tmp/daemon-watchdog.pid)      # stop watchdog (services keep running
 | `daemonize <svc>: rc=0` | fresh instance launched |
 | `<svc>: next restart eligible in Ns` | backoff armed if it stays down |
 | `<svc>: recovered` | UP again after failures (note: after a *watchdog* restart the counter was reset, so recovery shows via heartbeat/`--status`, not this line) |
-| `host distress suspected (N services down)` | freeze guard engaged; restarts deferred |
+| `host distress suspected (N services down, tick K) — deferring restarts (M ticks left)` | freeze guard engaged (bounded: 4 ticks) |
+| `distress persisted N ticks — priority recovery: restarting X` | bounded deferral expired; one-per-tick dependency-ordered recovery |
+| `distress persisted N ticks — all down services in backoff, waiting` | priority recovery waiting out per-service backoffs |
 | `another watchdog instance holds the lock` | duplicate start refused |
 | `cmdline mismatch … refusing` | pidfile PID recycled by something else — watchdog will not kill it; investigate manually |
 
@@ -716,7 +728,14 @@ kill $(cat /tmp/daemon-watchdog.pid)      # stop watchdog (services keep running
    `daemonize web rc=0` 12:09:09 → healthy by +50s poll, new pid
    3495092 (bridge-web, whose upstream was frozen, restarted in
    the same tick — harmless).
-3. **Post-test audit**: exactly one instance each of watchdog,
+3. **Mass-kill regression (the distress-guard deadlock fix)**:
+   after the 2026-12-13 outage (below), SIGTERMed PG + Redis +
+   backend8000 + bridge-api simultaneously (5/7 down incl.
+   backend8001's DB-less 500s) → 4 deferred ticks → priority
+   recovery PG (12:46:14) → Redis (12:46:29) → <4 down, normal
+   policy restarted backend8000 + bridge-api (12:46:44) →
+   **7/7 UP in ~105 s, fully unaided**.
+4. **Post-test audit**: exactly one instance each of watchdog,
    web, both runservers, both bridges, redis, postmaster;
    `--status` 7/7 UP; external domain root 307 / login 200 /
    health 200.
@@ -1572,8 +1591,9 @@ Why: this host has no systemd/cron/at, and its daemons (PG, Django,
 Next, Redis) get killed under load storms and host freezes. This
 single detached watchdog (started via scripts/daemonize.py) polls
 every service every 15s and restarts only the dead ones, with
-per-service backoff and a host-distress guard (4+ simultaneous
-failures = probable host freeze -> defer restarts instead of storming).
+per-service backoff and a bounded host-distress guard (4+ simultaneous
+failures = probable host freeze -> defer ~1 min, then restart one
+service per tick in dependency order: PG, Redis, bridges, backends, web).
 
 Supervised services (the named four + the load-bearing extras):
   postgresql   rootless PG17 cluster ~/pgdata (socket ~/pgrun)
@@ -1620,6 +1640,9 @@ LOG_PATH = f"{HOME}/logs/watchdog.log"
 INTERVAL = 15          # seconds between ticks
 FAIL_THRESHOLD = 3     # consecutive failed checks before a restart (~45s)
 MAX_BACKOFF = 300      # seconds, per-service restart backoff cap
+DISTRESS_DEFER_TICKS = 4   # ticks to defer under mass failure before priority recovery (~1 min)
+DISTRESS_PRIORITY = ["postgresql", "redis", "bridge-api", "backend8000",
+                     "backend8001", "bridge-web", "web"]
 
 ENV = dict(os.environ)
 ENV["PATH"] = f"{HOME}/bin:{HOME}/pgsql/usr/pgsql-17/bin:" + ENV.get("PATH", "")
@@ -1629,6 +1652,7 @@ ENV["LD_LIBRARY_PATH"] = (
 )
 
 STOP = False
+DISTRESS_TICKS = 0
 
 
 def _sig(_signum, _frame):
@@ -1888,16 +1912,7 @@ def tick(force=False):
             if svc.failures == 1 or svc.failures % 6 == 0:
                 log(f"{svc.name}: DOWN x{svc.failures} ({detail})")
 
-    # Host-distress guard: mass simultaneous failure smells like a host
-    # freeze/load storm — restarting everything at once makes it worse.
-    distress = len(down) >= 4 and not force
-    if distress:
-        log(f"host distress suspected ({len(down)} services down) — deferring restarts this tick")
-
-    for svc in down:
-        due = force or (svc.failures >= FAIL_THRESHOLD and now >= svc.next_retry_ts)
-        if distress or not due:
-            continue
+    def do_restart(svc):
         log(f"{svc.name}: RESTARTING (failures={svc.failures}, backoff_level={svc.backoff_level})")
         try:
             svc.restart()
@@ -1909,6 +1924,44 @@ def tick(force=False):
         svc.next_retry_ts = time.time() + delay
         log(f"{svc.name}: next restart eligible in {delay}s if still down")
 
+    # Host-distress guard (BOUNDED): mass simultaneous failure smells
+    # like a host freeze/load storm — restarting everything at once
+    # makes it worse. But deferring forever deadlocks when the host
+    # has genuinely killed many services (observed 2026-12-13: PG,
+    # Redis, backend8000, bridge-api all dead, guard deferred every
+    # tick, stack stayed down). So: defer DISTRESS_DEFER_TICKS, then
+    # restart ONE service per tick in dependency-priority order.
+    global DISTRESS_TICKS
+    if not force and len(down) >= 4:
+        DISTRESS_TICKS += 1
+        if DISTRESS_TICKS <= DISTRESS_DEFER_TICKS:
+            log(f"host distress suspected ({len(down)} services down, tick {DISTRESS_TICKS})"
+                f" — deferring restarts ({DISTRESS_DEFER_TICKS - DISTRESS_TICKS} ticks left)")
+        else:
+            by_name = {s.name: s for s in down}
+            for name in DISTRESS_PRIORITY:
+                svc = by_name.get(name)
+                if svc is not None and now >= svc.next_retry_ts:
+                    log(f"distress persisted {DISTRESS_TICKS} ticks — priority recovery: restarting {name}")
+                    do_restart(svc)
+                    break
+            else:
+                log(f"distress persisted {DISTRESS_TICKS} ticks — all down services in backoff, waiting")
+        write_heartbeat(states)
+        return states
+    DISTRESS_TICKS = 0
+
+    for svc in down:
+        due = force or (svc.failures >= FAIL_THRESHOLD and now >= svc.next_retry_ts)
+        if not due:
+            continue
+        do_restart(svc)
+
+    write_heartbeat(states)
+    return states
+
+
+def write_heartbeat(states):
     try:
         with open(HEARTBEAT, "w") as f:
             f.write(datetime.now().isoformat(timespec="seconds") + "\n")
@@ -1916,7 +1969,6 @@ def tick(force=False):
                 f.write(f"{name}: {st}\n")
     except Exception:
         pass
-    return states
 
 
 def maybe_truncate_log():
