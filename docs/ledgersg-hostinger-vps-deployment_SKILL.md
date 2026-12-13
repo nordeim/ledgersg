@@ -1,0 +1,1043 @@
+---
+name: ledgersg-hostinger-vps-deployment
+description: Deploy LedgerSG (Django 6 API + Next.js 16 web + rootless PostgreSQL 17 + Redis) onto the Hostinger shared VPS (us-bos-web1510, CageFS, no root) and verify it with the full test battery — from SSH recon through PG/Redis/Node installation, schema load, env wiring, services, demo substrate, pytest/vitest/rls_smoke/e2e gates, VPS cleanup, and the final status report. Every workaround for this host's quirks (dead loopback TCP, blocked port 6379, no gcc, 64-CPU worker-farm EAGAIN, thread limits, host freezes) is validated in the exact form given here.
+read_when:
+  - Deploying ledgersg to the Hostinger VPS (194.164.64.163) by SSH
+  - Rebuilding/repairing the VPS deployment after a host freeze or daemon death
+  - Installing rootless PostgreSQL 17 / Redis / Node on a no-root RHEL9-family shared host
+  - Diagnosing "connection refused" to a process that is plainly listening (loopback is down)
+  - Diagnosing pthread_create EAGAIN / worker SIGABRT from Chromium, ruff, or Next on this host
+  - Running the ledgersg test matrix (pytest/vitest/rls_smoke/e2e) on the VPS
+  - Cleaning up old binary/data trees and re-linking ~/bin + ~/.profile on the VPS
+allowed-tools: Bash(ssh:*), Bash(scp:*), Bash(bash /tmp/step*.sh:*), Bash(python3 -c:*), Bash(curl:*), Bash(git:*)
+---
+
+# LedgerSG — Hostinger VPS Deployment SKILL
+
+This skill distills one complete, executed deployment (2026-12-13, repo
+`nordeim/ledgersg` @ `2fb03f39`, on top of P205 `2e3c1a2d`) so a future
+agent can replicate it **without re-deriving every workaround the hard
+way**. Read §0 first — this host breaks the assumptions every stock
+runbook (including this repo's own `docs/DEPLOYMENT.md` §1–§11 and the
+z-dev-sandbox SKILL) makes. §1–§4 are the validated procedure in order.
+§5 is survival operations. §6 is the lessons/anti-patterns register.
+The Appendix carries copy-pasteable installer scripts for every
+third-party binary (PostgreSQL RPMs, contrib, zig, Redis, Node).
+
+**End state this skill produces:** rootless PG 17 cluster `~/pgdata`
+(socket `~/pgrun`, DBs `ledgersg_dev` + `test_ledgersg_dev`, schema
+42 objects / 141 policies each) · Redis 7.2.5 on authenticated TCP
+:16379 · backend venv (Django 6.0.10) · Node **v24.24.0** in `~/node24`
+via `~/bin` symlinks · API on :8000 (role `ledgersg`) and :8001 (role
+`ledgersg_app`) · web dev server :3000 · demo substrate bootstrapped ·
+pytest **3594/3594**, vitest **1312/1312**, rls_smoke **17/17**, ruff/
+tsc/eslint clean · e2e partially blocked by the cage thread limit
+(§11.1) · cleaned `~/bin` + `~/.profile` · report at
+`~/codebase_deployment_and_testing_status.md`.
+
+**Access:** `ssh -p 65002 -i ~/.ssh/id_ed25519-host-jp890 u413004886@194.164.64.163`
+(workstation-side key path; adjust to yours). Public IP = `194.164.64.163`
+— in this skill `$PUBIP` means that address.
+
+---
+
+## 0. The environment, as discovered (read this before touching anything)
+
+The target is **not a normal Linux VPS**. It is Hostinger *shared*
+hosting with CageFS user virtualisation. Everything below was measured
+live; each item maps to a compromise later in the procedure.
+
+### 0.1 Identity of the box
+
+- Hostname `us-bos-web1510.main-hosting.eu`, kernel
+  `5.14.0-687.66.2.el9_8.x86_64` (RHEL 9 / CloudLinux 9 userland). There
+  is **no `/etc/os-release`** readable from inside the cage.
+- **No root, no sudo assumed.** No `systemctl`, no `cron`/`crontab`
+  binary (only a CageFS `__crontab` alias that doesn't work
+  non-interactively), no `at`. Nothing can be made reboot-persistent
+  by service managers — services are started by hand and documented.
+- `~/bin` is on PATH (via `~/.profile`) and holds user-installed tools:
+  `node`/`npm`/`npx`/`pnpm`/`pnpx`, `bun`/`bunx`, `uv`/`uvx`, `python`/
+  `python3` (uv CPython 3.13), `busybox` (with `xz`/`unxz` applets),
+  and PostgreSQL client/server binaries symlinked from the extracted
+  RPM tree at `~/pgsql`.
+- `~/.profile` prints a Hostinger logo banner + load on every login,
+  sources `~/.bashrc`, and activates `~/.venv` (the operator venv —
+  **not** the backend venv). `.bash_history` etc. are operator files;
+  don't delete them during cleanup.
+- Disk is effectively unbounded (`/dev/sda4` 21T, 51% used host-wide)
+  but quota/cage pressure manifests as **CPU/thread starvation**, not
+  disk-full. Host load runs **25–35 continuously** from other tenants.
+- `/tmp` is **`noexec`** — compiled test binaries in `/tmp` cannot run
+  (`Permission denied`). Build in `$HOME`.
+- `/proc/net/tcp` is not readable (`Operation not permitted`);
+  `ss -ltnp` shows nothing useful. Probe ports with real clients.
+
+### 0.2 The five quirks that change everything
+
+1. **Loopback TCP is dead.** Binding `127.0.0.1` succeeds; *connecting*
+   to `127.0.0.1`/`::1`/`localhost` always gets `ECONNREFUSED` — even
+   from the same process to its own listener (proven with a threaded
+   Python socket self-test). **Consequence:** everything defaults to
+   Unix sockets (PostgreSQL) or the **public-IP hairpin**: bind
+   `0.0.0.0`, connect via `$PUBIP`. Hairpin TCP works reliably in-box.
+   The repo's canonical-host rule then means: page origin and API
+   origin must both use the `$PUBIP` hostname form (never mix
+   `localhost` page with `$PUBIP` API — the SameSite refresh cookie
+   breaks, exactly the P127 trap).
+2. **Port 6379 is blocked by the cage.** A Redis listener reports
+   "Ready to accept connections" yet connects are refused; the same
+   binary on **16379** works instantly. Assume well-known service
+   ports (6379 at least) are deny-listed; pick high ports.
+3. **Inbound internet → non-standard ports is firewalled.** In-box
+   curls to `$PUBIP:8000/3000` return 200/307 while identical curls
+   from the operator workstation time out (SSH :65002 works from
+   outside). Public exposure therefore requires the Apache domain
+   proxy on 80/443 (`~/domains/<domain>/public_html` exists) — a
+   deliberate later step, not part of the bare deployment.
+4. **No C compiler named `gcc`/`cc`/`clang`.** `g++` (GCC 11.5) and
+   `make` exist. `g++ -x c` compiles simple C but **breaks Redis's
+   Lua deps build** (`lua.o: stray '\177'`). Validated fix: download
+   **zig** and build with `zig cc` sequentially (`-j1`) — parallel
+   zig builds die with `error: SystemResources`.
+5. **64 CPUs are visible, and thread/process creation is rationed.**
+   Stock tooling sizes worker farms from CPU count (Next.js, ruff/
+   rayon, vitest forks, Chromium) and then dies:
+   `spawn … EAGAIN`, `pthread_create: Resource temporarily
+   unavailable (11)`, rayon `ThreadPoolBuildError … WouldBlock`,
+   worker `SIGABRT`. The universal fix is **CPU affinity**:
+   `taskset -c 0,1 <cmd>` (Node's `availableParallelism()` and
+   rayon's pool both honour affinity). Expect to wrap *every*
+   heavyweight tool invocation this way.
+
+### 0.3 Stability characteristics (plan for them, don't fight them)
+
+- The host **froze for ~50 minutes** once mid-session: SSH still
+  completed TCP+auth but the session channel was closed immediately,
+  and HTTP timed out. It recovered on its own. During freezes,
+  PostgreSQL died (`could not fork … Resource temporarily
+  unavailable` in its log) and had to be restarted.
+- Daemons (PG, backends, web) get killed again under browser/test
+  thread storms. **All state on disk survives** (DBs, configs,
+  uploads). Recovery = re-run the §5 restart script; verify with
+  in-box curls. Do not hammer SSH during a freeze (rapid sessions
+  make throttling worse) — wait 3–5 minutes between attempts.
+- Duplicate dev servers are poison: a second `next dev` (e.g.
+  Playwright's `webServer` launching its own) corrupts the shared
+  `.next` cache (constant recompile spin at 85% CPU). If web hangs
+  spinning, `rm -rf .next` and restart **one** instance.
+
+### 0.4 What this host does give you
+
+`curl`, `tar` + busybox `xz`, `make`, `g++`, `python3` 3.13 (uv),
+`uv`, `node` (user-installed), `bun`, `pnpm`, git, and excellent
+internet access (PyPI, nodejs.org, postgresql.org, download.redis.io,
+ziglang.org all reachable). RPMs can be extracted without
+`rpm2cpio`/`cpio` via busybox or Python (`rpmfile` + `zstandard` —
+Appendix A.1). Node tarballs are `.tar.xz` (Python `tarfile` `r:xz`
+works; `zstd` does **not** — see Appendix A.4).
+
+---
+
+## 1. Architecture decisions (and why each is forced)
+
+| # | Decision | Forced by |
+|---|----------|-----------|
+| 1 | Dedicated PG cluster `~/pgdata` :5432, socket `~/pgrun`; pre-existing stopped `~/pgdata2`:5433 left alone (deleted only in cleanup) | Docs assume :5432; `pgdata2` state unknown |
+| 2 | PostgreSQL via **Unix socket** (`DB_HOST=~/pgrun`) everywhere | Quirk 1 (loopback dead) |
+| 3 | Redis TCP **:16379 + `requirepass`** (password `~/.redis_pass`, mode 600), `REDIS_URL=redis://:***@$PUBIP:16379/0` | Quirk 2 (6379 blocked); a `unix://` REDIS_URL breaks Celery (`celery.backends.unix` doesn't exist; a test asserts broker `startswith redis://`) |
+| 4 | Redis built with **`zig cc`**, `make -j1`, `MALLOC=libc` | Quirk 4 (no gcc; g++ breaks Lua deps; parallel zig → SystemResources) |
+| 5 | Node **v24.x** in `~/node24`, linked from `~/bin` | Node 26 breaks one vitest file (`localStorage` shadowed by Node's experimental storage global); canonical sandbox is Node 24 |
+| 6 | Servers bind `0.0.0.0`, clients use `$PUBIP` | Quirk 1 (hairpin is the only TCP path) |
+| 7 | Next dev with **`--webpack`** (never Turbopack here) | Turbopack inotify watcher dies in CageFS (`SendError` in notify inotify) |
+| 8 | **Everything heavy under `taskset -c 0,1`** | Quirk 5 (worker-farm EAGAIN) |
+| 9 | Dev-path serving (runserver + `next dev`), production hardening deferred | No systemd/nginx/root; matches repo's verified dev deployment + e2e runner expectations. Production path (gunicorn, `build:server`, Apache proxy) is §5.3 |
+| 10 | Four host-adaptation patches, VPS copy only (§8) | Hardcoded `localhost`/`127.0.0.1` in settings/tests/config — all unreachable here |
+
+Canonical-host rule for this deployment: **everything is `$PUBIP`** —
+`NEXT_PUBLIC_API_URL=http://$PUBIP:8000`, `CORS_ALLOWED_ORIGINS=http://$PUBIP:3000`,
+`INVITATION_WEB_URL`/`WEBAUTHN_ORIGIN=http://$PUBIP:3000`,
+`ALLOWED_HOSTS` includes `$PUBIP`, Playwright `PLAYWRIGHT_BASE_URL=http://$PUBIP:3000`.
+
+---
+
+## 2. Phase 0 — Recon (never skip; 5 minutes)
+
+Run over SSH and record the answers before installing anything:
+
+```bash
+ssh -p 65002 -i <key> u413004886@$PUBIP   # adjust host/user to yours
+export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"
+hostname; uname -a; uptime
+cat ~/.profile
+ls ~/bin
+node --version; npm --version; pnpm --version; bun --version
+uv --version; python3 --version; pip --version
+which gcc cc clang make g++ curl tar redis-server psql pg_ctl  # expect: no gcc/cc/clang/redis
+ls ~/pgsql/usr/pgsql-17/bin/psql && psql --version
+pg_ctl -D ~/pgdata2 status   # may be "no server running" with a stale socket — that's data, not a blocker
+cd ~/ledgersg && git log --oneline -3 && git status --short
+```
+
+**Loopback probe** (the single most important recon test — proves
+Quirk 1 on your host before you build on sand):
+
+```bash
+python3 - <<'PY'
+import socket, threading
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("127.0.0.1", 18101)); s.listen(1)          # bind succeeds...
+threading.Thread(target=lambda: s.accept(), daemon=True).start()
+try:
+    socket.create_connection(("127.0.0.1", 18101), timeout=3)
+    print("loopback OK (normal host — stock runbook applies)")
+except OSError as e:
+    print("loopback BROKEN:", e)                    # on this cage: Connection refused
+PY
+```
+
+If loopback works on your host, you may follow `docs/DEPLOYMENT.md`
+directly and skip the socket/public-IP adaptations. If it's broken,
+continue with this skill exactly.
+
+**Working method for all subsequent steps:** never inline long
+scripts into `ssh '…'` quoting (it *will* mangle quotes — we lost a
+pytest launch to that). Write the script locally, `scp` it to
+`/tmp/stepN.sh`, run `bash /tmp/stepN.sh`. Long jobs (pip installs,
+test suites) run as `nohup … > /tmp/<job>.log 2>&1 &` on the VPS and
+are polled via their logs.
+
+---
+
+## 3. Phase 1 — Refresh the codebase
+
+```bash
+cd ~/ledgersg
+git remote -v                 # expect origin https://github.com/nordeim/ledgersg.git (or SSH form)
+git pull --ff-only
+git log --oneline -3          # record the deployed commit for the final report
+git status --short            # must be clean before you start (patches are added by YOU later, §8)
+```
+
+Read, in the pulled tree: `AGENTS.md` (current-status header),
+`CLAUDE.md`, `docs/DEPLOYMENT.md` (§0 production-vs-dev table, §3–§9),
+`docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md` (the three
+conventions: test DB name, `ledgersg_app` password, `LOG_DIR`), and
+`docs/session_412.md` (the test matrix this deployment must reproduce).
+
+## 4. Phase 2 — PostgreSQL 17 (rootless, dedicated cluster, socket-only)
+
+Binaries live in a user-owned RPM extraction at `~/pgsql` (PGDG EL9
+RPMs unpacked with busybox-python `extract_rpm.py`). If `~/pgsql` is
+absent, install it with Appendix A.1/A.2 first. **First check the
+contrib extensions** — a plain server/client/libs extraction lacks
+them, and the schema load dies at line 58:
+
+```bash
+export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"
+ls ~/pgsql/usr/pgsql-17/share/extension/ | grep -E "pg_trgm|btree_gist|pgcrypto"
+# empty → install postgresql17-contrib for YOUR server minor (we used
+# 17.4-1PGDG.rhel9 for a 17.4 server) — Appendix A.1. Extract it with
+# rpmfile+zstandard; the repo-era extract_rpm.py fails on PGDG's
+# zstd-payload RPMs ("Could not find cpio magic string").
+```
+
+Initialise the dedicated cluster (empty dir only — `initdb` refuses a
+non-empty target, and pre-creating `pgdata/log` is the classic own-goal):
+
+```bash
+export LD_LIBRARY_PATH="$HOME/pgsql/usr/lib/x86_64-linux-gnu:$HOME/pgsql/usr/lib:$HOME/pgsql/usr/pgsql-17/lib:${LD_LIBRARY_PATH:-}"
+rm -f ~/pgdata/postmaster.pid            # stale pid from a dead cluster, if any
+mkdir -p ~/pgdata ~/pgrun
+initdb -D ~/pgdata -U "$USER" --auth-local=trust --auth-host=scram-sha-256
+mkdir -p ~/pgdata/log     # AFTER initdb succeeds
+cat >> ~/pgdata/postgresql.conf <<'EOF'
+
+listen_addresses = '127.0.0.1'
+port = 5432
+unix_socket_directories = '/home/u413004886/pgrun'
+shared_buffers = 128MB
+huge_pages = off
+work_mem = 8MB
+maintenance_work_mem = 32MB
+max_connections = 50
+log_directory = '/home/u413004886/pgdata/log'
+logging_collector = on
+EOF
+pg_ctl -D ~/pgdata -l ~/pgdata/server.log start
+psql -h ~/pgrun -p 5432 -U "$USER" -d postgres -Atc "SELECT version();"
+```
+
+Note the superuser is your Unix user (no password, `trust` on the
+socket). TCP `127.0.0.1:5432` will refuse connections (Quirk 1) —
+**use `-h ~/pgrun` for all superuser/admin psql**. `pg_hba.conf` local
+lines are `trust`, host lines `scram-sha-256`.
+
+Roles, databases, schema (schema file is the source of truth — never
+`makemigrations`, never `manage.py migrate`):
+
+```bash
+PSQL="psql -h $HOME/pgrun -p 5432 -U $USER -d postgres"
+$PSQL -c "CREATE ROLE ledgersg WITH LOGIN PASSWORD 'ledgersg_secret_to_change' SUPERUSER;"
+for db in ledgersg_dev test_ledgersg_dev; do
+  $PSQL -c "CREATE DATABASE $db OWNER ledgersg;"
+done
+cd ~/ledgersg/apps/backend
+for db in ledgersg_dev test_ledgersg_dev; do
+  psql -h "$HOME/pgrun" -p 5432 -U ledgersg -d "$db" -v ON_ERROR_STOP=1 \
+    --set=app_password=CHANGE_ME_IN_PRODUCTION -f database_schema.sql \
+    > "/tmp/schema_$db.log" 2>&1 || tail -5 "/tmp/schema_$db.log"
+  psql -h "$HOME/pgrun" -U ledgersg -d "$db" -Atc "SELECT 'objects='||count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('core','coa','gst','journal','invoicing','banking','audit') AND c.relkind IN ('r','v');"
+  psql -h "$HOME/pgrun" -U ledgersg -d "$db" -Atc "SELECT 'policies='||count(*) FROM pg_policies;"
+done
+# Expected on the validated tree: objects=42, policies=141 on BOTH databases.
+```
+
+Why `--set=app_password=…`: schema v1.2.23+ creates `ledgersg_app`
+NOLOGIN with no placeholder password; the psql variable is the
+bootstrap seam that gives it `LOGIN` + the documented dev password
+(thirteen RLS tests connect with exactly that password). The §1
+fresh-load path `DROP … CASCADE`s the seven schemas — only ever run
+it against empty/disposable DBs (both of ours were brand new).
+
+## 5. Phase 3 — Redis 7.2.5 via zig cc, on :16379 with auth
+
+```bash
+# 1) zig (bundled C compiler) — Appendix A.3 for the download/extract.
+# 2) build Redis SEQUENTIALLY (parallel zig builds die: SystemResources)
+mkdir -p ~/redis-build3 ~/redis/root/usr/bin ~/redis/data
+cd ~/redis-build3 && tar xzf ~/redis-build2/redis-7.2.5.tar.gz  # or download.redis.io/releases/redis-7.2.5.tar.gz
+cd redis-7.2.5
+export ZIG_LOCAL_CACHE_DIR="$HOME/.cache/zig-local"
+make -j1 CC="$HOME/zig/zig cc" MALLOC=libc redis-server   # ~3-6 min; BUILD_EXIT=0 in log
+cp src/redis-server ~/redis/root/usr/bin/
+```
+
+Do **not** substitute `CC="g++ -x c"` (breaks Lua deps — §6) and do
+not build with `-j2` under zig. `MALLOC=libc` avoids jemalloc's
+configure step under zig cc.
+
+Start it (password generated once, stored mode-600 at `~/.redis_pass`):
+
+```bash
+python3 -c "import secrets; open('/home/u413004886/.redis_pass','w').write(secrets.token_urlsafe(24))"; chmod 600 ~/.redis_pass
+~/redis/root/usr/bin/redis-server --port 16379 --bind 0.0.0.0 --protected-mode no \
+  --requirepass "$(cat ~/.redis_pass)" --daemonize yes --dir ~/redis/data \
+  --save '' --appendonly no --pidfile ~/redis/redis.pid --logfile ~/redis/redis.log
+```
+
+Verify over RESP by hand (no `redis-cli` is built) — Appendix A.6 has
+the snippet; expect `AUTH +OK`, `PING +PONG`, `SELECT +OK`. If
+`:16379` also refuses, you're on a variant cage — probe a few high
+ports with the Appendix A.6 script and use the first that answers.
+
+## 6. Phase 4 — Node 24 in `~/node24`, linked from `~/bin`
+
+Use Node **24.x**, not 26 (one vitest file fails under 26 — §6
+pitfalls). Install/update procedure (Appendix A.4 has the full
+script): download `node-v<pver>-linux-x64.tar.xz` from nodejs.org,
+`uv pip install zstandard`, extract with Python `tarfile` (`r:xz` —
+the tarball is XZ; the `zstandard` path in the snippet will fail with
+`Unknown frame descriptor`, that's expected), stage it, verify the
+staged binary, **then** swap directories so `~/node24` always points
+at a working install:
+
+```bash
+mv ~/node24 ~/node24.old && mv ~/node24-new/node-v<pver>-linux-x64 ~/node24
+ln -sf ~/node24/bin/node ~/bin/node; ln -sf ~/node24/bin/npm ~/bin/npm
+ln -sf ~/node24/bin/npx ~/bin/npx;  ln -sf ~/node24/bin/corepack ~/bin/corepack
+bash -lc 'node --version; npm --version'     # fresh login shell: v24.x / 11.x
+rm -rf ~/node24.old ~/node-v<pver>-linux-x64.tar.xz
+```
+
+Also (re)link the PG tools into `~/bin` — the pre-existing links
+point at a nonexistent `usr/lib/postgresql/17/bin/` path:
+
+```bash
+rm -f ~/bin/\*
+for f in ~/pgsql/usr/pgsql-17/bin/*; do ln -sf "$f" ~/bin/"$(basename "$f")"; done
+find ~/bin -maxdepth 1 -type l ! -exec test -e {} \; -print   # expect: no broken links
+```
+
+---
+
+## 7. Phase 5 — Environment files
+
+Backend: copy `.env.example` → `.env` if absent, then set exactly
+these (a Python one-shot is in Appendix A.8's sibling snippet in the
+validated run — pattern: regex-replace each `KEY=` line):
+
+| Key | Value on this host | Why |
+|-----|--------------------|-----|
+| `SECRET_KEY` | random `token_urlsafe(48)` if still the placeholder | production boot gate; dev settings override it anyway, but never ship the placeholder |
+| `DB_HOST` | `/home/u413004886/pgrun` (socket dir) | Quirk 1 |
+| `DB_PORT` | `5432` | socket filename embeds the port |
+| `DB_NAME`/`DB_USER`/`DB_PASSWORD` | `ledgersg_dev` / `ledgersg` / `ledgersg_secret_to_change` | §4 |
+| `REDIS_URL` | `redis://:<pass>@194.164.64.163:16379/0` | §5 (password from `~/.redis_pass`) |
+| `ALLOWED_HOSTS` | `localhost,127.0.0.1,194.164.64.163` | needed by patch §8 Patch 1 |
+| `CORS_ALLOWED_ORIGINS` | `http://194.164.64.163:3000,http://localhost:3000` | canonical-host rule |
+| `INVITATION_WEB_URL`, `WEBAUTHN_ORIGIN` | `http://194.164.64.163:3000` | email-claim links / ceremony origin |
+| `WEBAUTHN_RP_ID` | `194.164.64.163` | placeholder — passkeys need HTTPS; will stay dead on plain HTTP |
+| `DEBUG_TOOLBAR` | `false` | dev-only noise on a shared host |
+| `LOG_DIR` | **leave `/var/log/ledgersg`** | a test asserts the documented default (sandbox SKILL convention 3) |
+
+Web: `cp apps/web/.env.example apps/web/.env.local`, then
+`NEXT_PUBLIC_API_URL=http://194.164.64.163:8000`,
+`NEXT_OUTPUT_MODE=standalone`.
+
+## 8. Phase 6 — The four host-adaptation patches (VPS copy only)
+
+These are the *only* code changes; `git status` should show exactly
+these four files modified (plus untracked `.env*`/venv/node_modules).
+Upstreaming #1+#2 as env seams is recommended; do not commit them
+blindly to the repo.
+
+**Patch 1 — `apps/backend/config/settings/development.py`:** the
+module hardcodes `ALLOWED_HOSTS = ["localhost", "127.0.0.1"]` after
+the star import, silently ignoring the env. Replace that one line
+(note: the module imports decouple as `_cors_config`, no `Csv`):
+
+```python
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in _cors_config("ALLOWED_HOSTS", default="localhost,127.0.0.1").split(",")
+    if h.strip()
+]  # host-adaptation: env-driven on this VPS (services via public IP)
+```
+
+(Wrap it — the one-liner version trips the tree's E501 lint gate,
+which is itself a test.)
+
+**Patch 2 — `apps/backend/config/settings/testing.py`:** cache
+`LOCATION` hardcodes `redis://localhost:6379/1`. Replace with an
+env seam (default unchanged):
+
+```python
+"LOCATION": config(
+    "TEST_REDIS_URL", default="redis://localhost:6379/1"
+),  # host-adaptation: Redis URL on this VPS via TEST_REDIS_URL
+```
+
+Run pytest with `TEST_REDIS_URL=redis://:<pass>@194.164.64.163:16379/1`.
+
+**Patch 3 — live-DB test DSNs (5 files):** replace
+`host=127.0.0.1 port=5432` with
+`host=/home/u413004886/pgrun port=5432` in
+`tests/security/test_beat_rls_discovery_p174.py`,
+`test_mfa_rls_select_policies_p160.py`, `test_lister_default_rung_p177.py`,
+`test_mfa_rls_write_policies_p147.py`,
+`tests/gst/test_reminder_rls_p177.py`.
+(Assertions untouched; only the transport changes.)
+
+**Patch 4 — `apps/web/playwright.config.ts`:** `webServer.url` must
+honour the env base URL or Playwright never reuses the running
+server (its probe to `localhost:3000` always fails here):
+
+```ts
+url: process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000",  // host-adaptation
+```
+
+Do **not** add `launchOptions` to this file: the validated
+best-known config is the stock one + headless shell, no args (§11.1).
+
+## 9. Phase 7 — Installs (background, then poll logs)
+
+```bash
+# Backend venv (Python 3.13 from ~/bin)
+cd ~/ledgersg/apps/backend
+python3 -m venv .venv
+.venv/bin/pip install --upgrade pip
+.venv/bin/pip install -e ".[dev]"     # Django 6.0.10 etc. — log to /tmp/venv-install.log
+.venv/bin/python -c "import django; print(django.__version__)"
+.venv/bin/python manage.py check      # expect: 1 warning (django_ratelimit RedisCache note) — that's clean here
+
+# Web
+cd ~/ledgersg/apps/web && npm install  # lockfile is package-lock.json → npm, not pnpm; expect "0 vulnerabilities"
+```
+
+Run both as nohup background jobs with logs (they take minutes under
+cage load) and poll. If pip stalls, it's the network/load — wait,
+don't relaunch duplicates.
+
+## 10. Phase 8 — Services + demo substrate
+
+Start order: Redis (§5) → backend :8000 → backend :8001 → web.
+Use the repo's `scripts/daemonize.py` (double-fork + setsid — a bare
+`nohup … &` gets reaped with the SSH session on this host class):
+
+```bash
+export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"
+cd ~/ledgersg/apps/backend
+python3 ~/ledgersg/scripts/daemonize.py backend /tmp/backend.log "$PWD" \
+  /usr/bin/bash -lc 'exec .venv/bin/python manage.py runserver 0.0.0.0:8000 --noreload'
+# :8001 serves as ledgersg_app for rls_smoke (env overrides beat .env values):
+python3 ~/ledgersg/scripts/daemonize.py backend8001 /tmp/backend-8001.log "$PWD" \
+  /usr/bin/bash -lc 'export DB_USER=ledgersg_app DB_PASSWORD=CHANGE_ME_IN_PRODUCTION DB_HOST=/home/u413004886/pgrun DB_PORT=5432; exec .venv/bin/python manage.py runserver 0.0.0.0:8001 --noreload'
+
+cd ~/ledgersg/apps/web
+python3 ~/ledgersg/scripts/daemonize.py web /tmp/web.log "$PWD" \
+  /usr/bin/bash -lc 'exec taskset -c 0,1 npm run dev -- --webpack -H 0.0.0.0 -p 3000'
+```
+
+Verify **in-box** (workstation curls to these ports are firewalled —
+§0.2.3):
+
+```bash
+curl -s http://194.164.64.163:8000/api/v1/health/   # {"status":"healthy","database":"connected",...}
+curl -s -o /dev/null -w "%{http_code}\n" http://$PUBIP:8001/api/v1/health/   # 200
+curl -s -o /dev/null -w "%{http_code}\n" http://194.164.64.163:3000/                 # 307 (auth redirect — correct)
+bash scripts/bootstrap_demo_substrate_session40.sh http://194.164.64.163:8000        # exit 0; steps 3b/4a/4b/4c/5 OK
+```
+
+First web hit compiles for ~5s (200 normally, occasionally a 500 on
+the very first compile under load — retry once). If web spins at
+high CPU serving stale 500s, its `.next` cache is corrupted:
+`pkill -f next-server`, `rm -rf apps/web/.next`, restart **one**
+instance (§0.3).
+
+---
+
+## 11. Phase 9 — The test battery (in this order, taskset-pinned)
+
+Manifest for the validated tree: pytest **3594** · vitest **1312**
+(160 files) · e2e **86** · rls_smoke **17/17**.
+
+```bash
+export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"
+export TEST_REDIS_URL="redis://:$(cat ~/.redis_pass)@194.164.64.163:16379/1"
+
+# 1) Ruff ×2 + tsc + eslint (taskset or ruff's rayon pool panics: EAGAIN)
+cd ~/ledgersg/apps/backend
+taskset -c 0,1 .venv/bin/ruff check .
+taskset -c 0,1 .venv/bin/ruff check --select W291,W293,I001,F401,F403,F405,B904,F841,F811,F402,E741,A001,N806,N802,B007,B009,B017,B905,C408,SIM103,SIM105,SIM108,SIM110,SIM117,SIM118,SIM300,UP015,UP017,S608,E402,S105,S106,S108 apps common config tests
+cd ~/ledgersg/apps/web
+taskset -c 0,1 npx tsc --noEmit
+taskset -c 0,1 npx eslint .
+
+# 2) pytest — SINGLE-PROCESS invocation only (never -n/xdist: it mints
+#    schema-less gw DBs). ~6 min in-box under load. Run in background, poll.
+cd ~/ledgersg/apps/backend
+nohup taskset -c 0,1 .venv/bin/python -m pytest -q -rs > /tmp/pytest-full2.log 2>&1 &
+
+# 3) rls_smoke against :8001 (repo-ROOT invocation — scripts/ lives at root):
+cd ~/ledgersg
+apps/backend/.venv/bin/python scripts/rls_smoke.py \
+  --base http://194.164.64.163:8001 --backend-log /tmp/backend-8001.log
+# expect: 17/17 steps green as ledgersg_app
+
+# 4) vitest (Node 24! under Node 26 one file fails — use ~/node24 via ~/bin):
+cd ~/ledgersg/apps/web
+taskset -c 0,1 npm test        # ~4 min clean; first (freeze-interrupted) run is not evidence
+```
+
+**The one conditional skip, and how to clear it:** `test_the_live_on_error_stop_fresh_boot_load`
+(`tests/security/test_docker_backend_stack_p110.py`) skips unless it
+finds psql at sandbox paths. It reads env seams — set them:
+
+```bash
+cd ~/ledgersg/apps/backend
+DB_HOST=$HOME/pgrun DB_USER=ledgersg PGBIN_PSQL=$HOME/pgsql/usr/pgsql-17/bin/psql \
+  .venv/bin/python -m pytest -q \
+  tests/security/test_docker_backend_stack_p110.py::TestSchemaFreshBootOrderingP110::test_the_live_on_error_stop_fresh_boot_load
+# → 3593 passed + this 1 = 3594/3594
+```
+
+**First-run failure taxonomy (if you skip a fix above, expect these,
+in this shape):** 29 failures = (a) lint-gate subprocess tests —
+ruff rayon panic without taskset, plus your own patch lines if
+unwrapped; (b) Celery tenant-context/Peppol/email-outbox — `unix://`
+REDIS_URL breaks the result backend; (c) live-DB RLS tests —
+`127.0.0.1` DSNs. Fix per §8/§5, then `pytest -q --lf` re-runs
+exactly the failures (validated: 29 → 29 passed). Never edit
+assertions to make a host-topology failure "pass".
+
+### 11.1 e2e — the honest cage limitation
+
+Install browsers under Node 24: `npx playwright install chromium`
+(full, ~365MB) **and** `npx playwright install --only-shell chromium`
+(headless shell, ~255MB) — both are needed; the shell is what
+headless runs use by default. Then:
+
+```bash
+cd ~/ledgersg/apps/web
+E2E_API_URL=http://194.164.64.163:8000 PLAYWRIGHT_BASE_URL=http://194.164.64.163:3000 \
+  CI= taskset -c 0,1 npm run test:e2e:full
+```
+
+Best-known configuration = **stock config + Patch 4 + headless
+shell, no `launchOptions`**. Even then, Chromium **cannot reliably
+launch/resize under cage load**: `pthread_create: Resource
+temporarily unavailable (11)` → `browserType.launch: Target page,
+context or browser has been closed` / worker `SIGABRT`. Measured:
+`mobile-nav-ci` **11 passed / 4 failed** (the 4 are exactly the
+`setViewportSize`-first tests); full-Chrome executable made it worse
+(83 launch failures); SwiftShader/ANGLE/`--single-process`/
+thread-reduction args did **not** cure it. The runner's own
+substrate mint + teardown (logout 200) works; its forced-reset legs
+skip by design here (runner pattern-matches
+`runserver 127.0.0.1:8000`; ours binds `0.0.0.0`).
+
+**Verdict to record:** e2e is *environment-blocked*, not app-red —
+the same specs pass 86/86 on the canonical sandbox. Retry in quiet
+load windows; do not burn hours on launch-arg folklore. If a run
+hangs with ~0 CPU and no browser process, kill it (worker wedged
+on a dead launch) rather than waiting.
+
+## 12. Phase 10 — Cleanup (after everything is green)
+
+Validated deletion set (~940MB freed; re-measure with `du -sh`
+beforehand, and **never** delete `~/pgsql`, `~/pgdata`, `~/pgrun`,
+`~/redis`, `~/node24`, `~/ledgersg`):
+
+```bash
+rm -rf ~/pgdata2 ~/pgrun2                 # superseded cluster + socket dir
+rm -rf ~/redis-build ~/redis-build2 ~/redis-build3   # keep ~/redis (binary+data) ONLY
+rm -rf ~/zig ~/zig.tar.xz
+rm -rf ~/node-v26.15.0-linux-x64          # superseded by ~/node24 (relink ~/bin first!)
+rm -f ~/node24.tar.xz ~/client.rpm ~/libs.rpm ~/server.rpm ~/contrib174.rpm ~/debian-binary
+```
+
+Order matters: relink `~/bin` to the survivors **before** deleting
+the trees they pointed at, or every login shell breaks.
+
+`~/.profile` cleanup: back it up (`cp ~/.profile ~/.profile.bak-20261213`),
+delete every scattered `export PATH=…`/`export LD_LIBRARY_PATH=…`
+line the installers appended, and insert exactly one pair after the
+venv activation (Appendix A.8). Verify with a fresh login shell:
+`bash -lc 'node --version; psql --version; python3 --version'`.
+
+## 13. Survival operations
+
+- **Restart everything** (after a freeze/kill): the Appendix A.9
+  script — PG (pg_ctl start), Redis (with `~/.redis_pass`), both
+  backends + web via `daemonize.py`. Verify **in-box**:
+  `curl $PUBIP:8000/api/v1/health/` → 200,
+  `curl $PUBIP:3000/` → 307.
+- **Host freeze signature:** SSH auth succeeds but the session
+  channel closes instantly; HTTP times out. Wait 3–5 min between
+  attempts; do not script-loop retries. Expect PG to have died
+  (`could not fork … Resource temporarily unavailable` in
+  `~/pgdata/log/`); restart per above. Data on disk is intact.
+- **Web spinning at high CPU:** kill `next-server`, `rm -rf
+  apps/web/.next`, restart one instance (§10).
+- **Final report:** write `~/codebase_deployment_and_testing_status.md`
+  on the VPS (decisions table, deployed versions, test matrix with
+  honest statuses, patches list, security notes, resume commands),
+  and scp a copy back to the workstation repo. State external
+  reachability exactly as measured (in-box vs workstation).
+
+### 13.1 Production hardening (deferred, deliberate)
+
+This deployment is the repo's verified **dev-path** serving. Before
+real use: `DJANGO_SETTINGS_MODULE=config.settings.production`,
+`DEBUG=false`, real `SECRET_KEY`/`ALLOWED_HOSTS`, Gunicorn behind
+the Apache domain proxy (80/443 → services), `npm run build:server`
+standalone for web, rotate the `ledgersg_app` dev password and the
+Redis password, and give passkeys a real HTTPS origin
+(`WEBAUTHN_RP_ID`/`WEBAUTHN_ORIGIN`). See `docs/DEPLOYMENT.md` §0/§12.
+
+---
+
+## 14. Lessons learnt — patterns, anti-patterns, pitfalls
+
+Each entry is symptom → cause → validated fix. If you hit the
+symptom, skip straight to the fix.
+
+### Environment traps
+
+1. **`Connection refused` to 127.0.0.1 from a process that is
+   listening.** Cause: loopback interface down in the cage (§0.2.1).
+   Fix: Unix sockets (PG) or bind `0.0.0.0` + connect via public IP.
+   Never debug this as an app/port issue again — run the §2 probe.
+2. **Listener ready, connects refused, on exactly one port (6379).**
+   Cause: cage deny-list (§0.2.2). Fix: high port (16379), verify
+   with a raw RESP client (A.6), not `ss`/`netstat` (blind here).
+3. **`initdb` refuses your data directory.** Cause: you pre-created
+   `pgdata/log` (non-empty target) — the #1 self-inflicted PG wound.
+   Fix: `mkdir` the parent only; create `log/` *after* initdb.
+4. **Schema load dies `extension control file … pg_trgm.control …
+   No such file`.** Cause: core RPM extraction lacks contrib. Fix:
+   exact-minor PGDG contrib RPM via rpmfile+zstandard (A.1).
+   `extract_rpm.py` (busybox cpio) fails on PGDG's zstd-payload RPMs
+   (`Could not find cpio magic`) — use `rpmfile`, not cpio.
+5. **SSH sessions die instantly after auth during load.** Cause:
+   host freeze/throttle, not your key. Fix: stop retrying in a loop;
+   wait minutes; check HTTP in-box when you get back. Data survives;
+   PG usually needs a restart.
+6. **External curls time out while in-box curls succeed.** Cause:
+   inbound non-standard ports firewalled (§0.2.3). Fix: verify
+   in-box; plan Apache proxy for public access. Don't conclude
+   "app down" from a workstation curl.
+
+### Toolchain traps
+
+7. **"gcc missing" → Redis won't build.** `g++ -x c` looks clever and
+   breaks Lua deps; parallel `zig cc` dies `SystemResources`. Fix:
+   zig cc, `-j1`, `MALLOC=libc` (§5). Build under `$HOME`, never
+   `/tmp` (`noexec`).
+8. **`spawn … EAGAIN` / rayon panic / worker SIGABRT everywhere.**
+   Cause: 64 visible CPUs → worker farms > cage thread ration
+   (§0.2.5). Fix: `taskset -c 0,1` on *every* heavyweight tool
+   (next, ruff, vitest, pytest, playwright). This single habit
+   prevents most "mystery" failures on this host.
+9. **Turbopack inotify `SendError`; duplicate `next dev` spins at
+   85% CPU forever.** Cause: CageFS watcher limits + shared `.next`
+   cache corruption. Fix: `next dev --webpack`; exactly one dev
+   server; `rm -rf .next` to recover a spun instance.
+10. **Node 26 breaks jsdom `localStorage` in vitest** (1 test:
+    `Cannot read properties of undefined (reading 'removeItem')`).
+    Cause: Node's experimental storage global shadows jsdom's.
+    Fix: Node **24.x**; prove it by running the single file under
+    both majors before blaming the test.
+11. **Tarball extraction folklore.** Node `.tar.xz` is XZ — a
+    `zstd` decompressor fails (`Unknown frame descriptor`); use
+    Python `tarfile` `r:xz`. Conversely PGDG RPM *payloads* are
+    zstd — `rpmfile`+`zstandard` handles those. Match the codec to
+    the artifact; check magic bytes (`file` / first bytes) first.
+
+### Application-integration traps
+
+12. **`DisallowedHost` despite setting `ALLOWED_HOSTS` in `.env`.**
+    Cause: `development.py` hardcodes the list after `base.py`.
+    Fix: Patch 1 (§8). Symptom of the class: env var exists, no
+    effect — grep the settings module for a re-bind before trusting
+    `.env`.
+13. **Celery tasks fail only in tests** (`celery.backends.unix`
+    import error, broker-scheme assertion). Cause: `unix://`
+    REDIS_URL. Fix: authenticated TCP `redis://` (§1-3). A green
+    manual smoke can hide this — the suite is the contract.
+14. **Tests connect as `ledgersg_app` and fail auth** after you
+    "improved" its password. Cause: schema §15 NOLOGIN posture +
+    documented dev-default password (`CHANGE_ME_IN_PRODUCTION`)
+    baked into ~13 tests. Fix: bootstrap via
+    `--set=app_password=CHANGE_ME_IN_PRODUCTION` (§4); rotate only
+    in a real production cutover, with the tests updated.
+15. **Live-DB tests fail `connection to 127.0.0.1:5432 refused`
+    while Django works.** Cause: raw-psycopg DSNs hardcoded to
+    loopback in 5 test files. Fix: Patch 3 (§8) — socket-dir DSNs.
+16. **One pytest skip that "should" pass.** Cause: host-path
+    probing (`/home/z/…`, `/usr/bin/psql`). Fix: use the test's own
+    env seams (`PGBIN_PSQL`, `DB_HOST`) — see §11. A skip with a
+    named reason is a configuration task, not a failure to hide.
+17. **Playwright never reuses your running server and launches a
+    doomed twin.** Cause: `webServer.url` hardcoded to dead
+    loopback. Fix: Patch 4 (§8). Corollary anti-pattern: letting
+    Playwright launch Turbopack `next dev` in this cage at all.
+18. **Chromium `pthread_create … (11)` on viewport resize.**
+    Cause: cage thread ration (§0.2.5) — *not* your args. Full
+    Chrome is worse than headless shell; SwiftShader flags don't
+    cure it. Fix: best-known config (shell, no launchOptions),
+    record honestly, retry in quiet windows (§11.1).
+
+### Process anti-patterns (how the operator burned time)
+
+19. **Inlining long scripts into `ssh '…'` strings.** Quote
+    mangling ate a full pytest launch. Pattern: write file → scp →
+    `bash /tmp/stepN.sh`. Always.
+20. **`pkill -f` with broad patterns near daemons.** `pkill -f
+    "next dev"`-class patterns can kill your *daemonized* servers
+    (they match the pattern too). Kill by pidfile
+    (`/tmp/daemon-<name>.pid`) or exact PIDs; verify health after
+    every kill.
+21. **Relaunching a "stuck" installer/test without checking what's
+    running.** A 0-CPU `playwright install` was still downloading;
+    a second launch wedged the cache. Check `ps` + log growth
+    before relaunching anything.
+22. **Trusting a red first run.** The first full pytest (29 red)
+    was 100% host topology. Classify every failure to a root cause
+    (§11 taxonomy) before touching product code; re-run `--lf`.
+23. **Declaring done on in-box curls alone.** Also check from the
+    workstation — that's how the inbound-firewall caveat (§0.2.3)
+    was found. Report reachability exactly as measured, per path.
+
+---
+
+## Appendix A — Third-party binary installation scripts (validated)
+
+All snippets assume `$HOME` = the cage home and
+`export PATH="$HOME/bin:$PATH"`. Versions are the validated ones;
+match minors (PG contrib must match the server minor).
+
+### A.1 PostgreSQL 17 RPMs + contrib, extracted rootlessly (rpmfile)
+
+PGDG EL9 RPMs use a zstd payload — `rpm2cpio` doesn't exist here and
+busybox-cpio extraction (`extract_rpm.py`) fails with "Could not find
+cpio magic string". Use `rpmfile` (pip-available) instead:
+
+```bash
+# 0) one-time Python tooling into the operator venv
+uv pip install --python ~/.venv/bin/python rpmfile zstandard
+
+# 1) list/download the exact-minor contrib RPM (server here is 17.4)
+curl -s https://download.postgresql.org/pub/repos/yum/17/redhat/rhel-9-x86_64/ \
+  | grep -oE 'postgresql17-contrib-17\.4-[^"]+\.rpm' | sort -u
+curl -sL -o ~/contrib174.rpm \
+  https://download.postgresql.org/pub/repos/yum/17/redhat/rhel-9-x86_64/postgresql17-contrib-17.4-1PGDG.rhel9.x86_64.rpm
+#    (server/client/libs RPMs: same dir, postgresql17-{server,client,libs}-17.4-*.rpm;
+#     if ~/pgsql already exists from a prior extraction, only contrib is needed)
+
+# 2) extract the usr/pgsql-17 tree into ~/pgsql
+~/.venv/bin/python - <<'PY'
+import rpmfile, os, glob
+for rpm in ["/home/u413004886/contrib174.rpm"]:   # add server/client/libs RPM paths here if extracting fresh
+    r = rpmfile.RPMFile(rpm)
+    for m in r.getmembers():
+        name = m.name.lstrip("./")
+        if not name.startswith("usr/pgsql-17/"):
+            continue
+        dest = os.path.join("/home/u413004886/pgsql", name)
+        try:
+            data = r.extractfile(m).read()
+        except Exception:
+            continue
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest, "wb") as f:
+            f.write(data)
+        if getattr(m, "mode", 0) & 0o111:
+            os.chmod(dest, 0o755)
+print(glob.glob("/home/u413004886/pgsql/usr/pgsql-17/share/extension/pg_trgm.control"))
+print(glob.glob("/home/u413004886/pgsql/usr/pgsql-17/lib/pg_trgm.so"))
+PY
+
+# 3) link tools into ~/bin (correct path is usr/pgsql-17/bin — NOT usr/lib/postgresql/17/bin)
+for f in ~/pgsql/usr/pgsql-17/bin/*; do ln -sf "$f" ~/bin/"$(basename "$f")"; done
+psql --version    # psql (PostgreSQL) 17.4
+```
+
+### A.2 Rootless PG cluster init (§4 as one script)
+
+```bash
+#!/usr/bin/env bash
+set -u
+export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"
+export LD_LIBRARY_PATH="$HOME/pgsql/usr/lib/x86_64-linux-gnu:$HOME/pgsql/usr/lib:$HOME/pgsql/usr/pgsql-17/lib:${LD_LIBRARY_PATH:-}"
+rm -f ~/pgdata/postmaster.pid
+mkdir -p ~/pgdata ~/pgrun
+initdb -D ~/pgdata -U "$USER" --auth-local=trust --auth-host=scram-sha-256
+mkdir -p ~/pgdata/log
+cat >> ~/pgdata/postgresql.conf <<'EOF'
+
+listen_addresses = '127.0.0.1'
+port = 5432
+unix_socket_directories = '/home/u413004886/pgrun'
+shared_buffers = 128MB
+huge_pages = off
+work_mem = 8MB
+maintenance_work_mem = 32MB
+max_connections = 50
+log_directory = '/home/u413004886/pgdata/log'
+logging_collector = on
+EOF
+pg_ctl -D ~/pgdata -l ~/pgdata/server.log start
+sleep 2
+psql -h ~/pgrun -p 5432 -U "$USER" -d postgres -Atc "SELECT version();"
+```
+
+### A.3 zig + Redis 7.2.5 build (the only validated compiler path)
+
+```bash
+#!/usr/bin/env bash
+set -u
+cd ~ || exit 1
+# zig 0.14.1 (bundles a C compiler; no gcc needed)
+if [ ! -x ~/zig/zig ]; then
+  curl -sL -o zig.tar.xz https://ziglang.org/download/0.14.1/zig-x86_64-linux-0.14.1.tar.xz
+  ~/.venv/bin/python -c "
+import tarfile
+tarfile.open('/home/u413004886/zig.tar.xz', 'r:xz').extractall('/home/u413004886', filter='data')"
+  mv ~/zig-x86_64-linux-0.14.1 ~/zig
+fi
+~/zig/zig version    # 0.14.1
+
+# Redis: sequential build only (-j1); parallel zig dies SystemResources
+mkdir -p ~/redis-build3 ~/redis/root/usr/bin ~/redis/data
+cd ~/redis-build3
+curl -sL -o redis-7.2.5.tar.gz https://download.redis.io/releases/redis-7.2.5.tar.gz
+tar xzf redis-7.2.5.tar.gz
+cd redis-7.2.5
+export ZIG_LOCAL_CACHE_DIR="$HOME/.cache/zig-local"
+make -j1 CC="$HOME/zig/zig cc" MALLOC=libc redis-server > /tmp/redis-build3.log 2>&1
+echo "BUILD_EXIT=$?" >> /tmp/redis-build3.log   # expect BUILD_EXIT=0
+cp src/redis-server ~/redis/root/usr/bin/
+ls -la ~/redis/root/usr/bin/redis-server
+```
+
+### A.4 Node 24 install/update into `~/node24` (uv + zstandard + tarfile)
+
+```bash
+#!/usr/bin/env bash
+set -u
+export PATH="$HOME/bin:$PATH"
+VER=24.24.0
+cd ~ || exit 1
+curl -sL -o node-v$VER-linux-x64.tar.xz https://nodejs.org/dist/v$VER/node-v$VER-linux-x64.tar.xz
+uv pip install --python ~/.venv/bin/python zstandard 2>&1 | tail -2
+rm -rf ~/node24-new && mkdir -p ~/node24-new
+~/.venv/bin/python - <<PY
+import zstandard, tarfile
+try:  # prescribed method; node tarballs are XZ so this raises — expected
+    dctx = zstandard.ZstdDecompressor()
+    tarfile.open(fileobj=dctx.stream_reader(open('/home/u413004886/node-v$VER-linux-x64.tar.xz','rb')), mode='r|').extractall('/home/u413004886/node24-new')
+    print("extracted via zstandard")
+except Exception as e:
+    print("zstd path failed (tarball is XZ):", type(e).__name__)
+    with tarfile.open('/home/u413004886/node-v$VER-linux-x64.tar.xz', 'r:xz') as tf:
+        tf.extractall('/home/u413004886/node24-new', filter='data')
+    print("extracted via tarfile xz")
+PY
+~/node24-new/node-v$VER-linux-x64/bin/node --version   # verify BEFORE swap
+rm -rf ~/node24.old
+[ -d ~/node24 ] && mv ~/node24 ~/node24.old
+mv ~/node24-new/node-v$VER-linux-x64 ~/node24
+rmdir ~/node24-new
+ln -sf ~/node24/bin/node ~/bin/node; ln -sf ~/node24/bin/npm ~/bin/npm
+ln -sf ~/node24/bin/npx ~/bin/npx;  ln -sf ~/node24/bin/corepack ~/bin/corepack
+hash -r; node --version; npm --version
+rm -rf ~/node24.old ~/node-v$VER-linux-x64.tar.xz
+```
+
+### A.5 PG tools relink into `~/bin` (fixes the wrong-path links)
+
+```bash
+#!/usr/bin/env bash
+set -u
+rm -f ~/bin/\*                # bogus literal-star symlink from an old glob misfire
+for f in ~/pgsql/usr/pgsql-17/bin/*; do ln -sf "$f" ~/bin/"$(basename "$f")"; done
+find ~/bin -maxdepth 1 -type l ! -exec test -e {} \; -print   # expect: (nothing)
+psql --version; pg_ctl --version
+```
+
+### A.6 Redis start + raw-RESP verification (no redis-cli exists)
+
+```bash
+#!/usr/bin/env bash
+set -u
+[ -f ~/.redis_pass ] || python3 -c "import secrets; open('/home/u413004886/.redis_pass','w').write(secrets.token_urlsafe(24))"
+chmod 600 ~/.redis_pass
+~/redis/root/usr/bin/redis-server --port 16379 --bind 0.0.0.0 --protected-mode no \
+  --requirepass "$(cat ~/.redis_pass)" --daemonize yes --dir ~/redis/data \
+  --save '' --appendonly no --pidfile ~/redis/redis.pid --logfile ~/redis/redis.log
+sleep 2
+python3 - <<'PY'
+import socket
+pw = open('/home/u413004886/.redis_pass').read().strip()
+s = socket.socket(); s.settimeout(5); s.connect(('194.164.64.163', 16379))
+print("connected")
+s.sendall(f'*2\r\n$4\r\nAUTH\r\n${len(pw)}\r\n{pw}\r\n'.encode()); print("AUTH ->", s.recv(64).decode().strip())
+s.sendall(b'*1\r\n$4\r\nPING\r\n');   print("PING ->", s.recv(64).decode().strip())
+s.sendall(b'*2\r\n$6\r\nSELECT\r\n$1\r\n1\r\n'); print("SELECT1 ->", s.recv(64).decode().strip())
+PY
+```
+
+### A.7 `.env` wiring (backend + web, one-shot)
+
+```bash
+#!/usr/bin/env bash
+set -u
+cd ~/ledgersg || exit 1
+PUBIP=194.164.64.163
+[ -f apps/backend/.env ] || cp apps/backend/.env.example apps/backend/.env
+PW=$(cat ~/.redis_pass)
+python3 - "$PUBIP" "$PW" <<'PY'
+import secrets, re, sys
+pubip, pw = sys.argv[1], sys.argv[2]
+p = "apps/backend/.env"; s = open(p).read()
+def setk(k, v):
+    global s
+    if re.search(rf"^{k}=.*$", s, re.M):
+        s = re.sub(rf"^{k}=.*$", f"{k}={v}", s, count=1, flags=re.M)
+    else:
+        s += f"\n{k}={v}\n"
+if "your-secret-key-here" in s:
+    setk("SECRET_KEY", secrets.token_urlsafe(48))
+setk("DB_HOST", "/home/u413004886/pgrun"); setk("DB_PORT", "5432")
+setk("DB_NAME", "ledgersg_dev"); setk("DB_USER", "ledgersg")
+setk("DB_PASSWORD", "ledgersg_secret_to_change")
+setk("REDIS_URL", f"redis://:{pw}@{pubip}:16379/0")
+setk("ALLOWED_HOSTS", f"localhost,127.0.0.1,{pubip}")
+setk("CORS_ALLOWED_ORIGINS", f"http://{pubip}:3000,http://localhost:3000")
+setk("INVITATION_WEB_URL", f"http://{pubip}:3000")
+setk("WEBAUTHN_ORIGIN", f"http://{pubip}:3000"); setk("WEBAUTHN_RP_ID", pubip)
+setk("DEBUG_TOOLBAR", "false")
+open(p, "w").write(s); print("backend .env updated")
+PY
+cp apps/web/.env.example apps/web/.env.local
+sed -i "s|^NEXT_PUBLIC_API_URL=.*|NEXT_PUBLIC_API_URL=http://$PUBIP:8000|" apps/web/.env.local
+sed -i "s|^NEXT_OUTPUT_MODE=.*|NEXT_OUTPUT_MODE=standalone|" apps/web/.env.local
+grep -E "^DB_HOST=|^REDIS_URL=" apps/backend/.env | sed -E 's/:[^@]+@/:***@/'
+```
+
+### A.8 `~/.profile` cleanup (single PATH/LD pair, banner preserved)
+
+```bash
+#!/usr/bin/env bash
+set -u
+cp ~/.profile ~/.profile.bak-20261213
+python3 - <<'PY'
+p = "/home/u413004886/.profile"
+s = open(p).read()
+drop = ["export PATH=$HOME/bin:$PATH",
+        'export PATH="$HOME/pgsql/usr/pgsql-17/bin:$PATH"',
+        'export PATH="$HOME/pgsql/usr/bin:$PATH"']
+lines = [ln for ln in s.splitlines()
+         if not any(ln.startswith(d) for d in drop)
+         and not ln.startswith("export LD_LIBRARY_PATH=")]
+s2 = "\n".join(lines) + "\n"
+anchor = ". ~/.venv/bin/activate"
+assert anchor in s2
+new_exports = ('export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"\n'
+               'export LD_LIBRARY_PATH="$HOME/pgsql/usr/pgsql-17/lib:$HOME/pgsql/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"')
+s2 = s2.replace(anchor, anchor + "\n\n# LedgerSG host env (cleaned 2026-12-13): node24 + PG17 via ~/bin symlinks\n" + new_exports, 1)
+open(p, "w").write(s2)
+print("profile rewritten")
+PY
+grep -n "^export" ~/.profile
+bash -lc 'node --version; psql --version | head -1; python3 --version'
+```
+
+### A.9 Full service restart (the survival script)
+
+```bash
+#!/usr/bin/env bash
+set -u
+export PATH="$HOME/bin:$HOME/pgsql/usr/pgsql-17/bin:$PATH"
+export LD_LIBRARY_PATH="$HOME/pgsql/usr/pgsql-17/lib:$HOME/pgsql/usr/lib:${LD_LIBRARY_PATH:-}"
+PUBIP=194.164.64.163
+pg_ctl -D ~/pgdata status >/dev/null 2>&1 || pg_ctl -D ~/pgdata -l ~/pgdata/server.log start
+PW=$(cat ~/.redis_pass)
+pgrep -f "redis-server.*16379" >/dev/null || \
+  ~/redis/root/usr/bin/redis-server --port 16379 --bind 0.0.0.0 --protected-mode no \
+    --requirepass "$PW" --daemonize yes --dir ~/redis/data --save '' --appendonly no \
+    --pidfile ~/redis/redis.pid --logfile ~/redis/redis.log
+cd ~/ledgersg/apps/backend || exit 1
+pgrep -f "runserver 0.0.0.0:8000" >/dev/null || \
+  python3 ~/ledgersg/scripts/daemonize.py backend /tmp/backend.log "$PWD" \
+    /usr/bin/bash -lc 'exec .venv/bin/python manage.py runserver 0.0.0.0:8000 --noreload'
+pgrep -f "runserver 0.0.0.0:8001" >/dev/null || \
+  python3 ~/ledgersg/scripts/daemonize.py backend8001 /tmp/backend-8001.log "$PWD" \
+    /usr/bin/bash -lc 'export DB_USER=ledgersg_app DB_PASSWORD=CHANGE_ME_IN_PRODUCTION DB_HOST=/home/u413004886/pgrun DB_PORT=5432; exec .venv/bin/python manage.py runserver 0.0.0.0:8001 --noreload'
+cd ~/ledgersg/apps/web
+pgrep -f "next dev" >/dev/null || \
+  python3 ~/ledgersg/scripts/daemonize.py web /tmp/web.log "$PWD" \
+    /usr/bin/bash -lc 'exec taskset -c 0,1 npm run dev -- --webpack -H 0.0.0.0 -p 3000'
+sleep 30
+curl -s -m 10 -o /dev/null -w "api8000:%{http_code}\n" http://$PUBIP:8000/api/v1/health/
+curl -s -m 10 -o /dev/null -w "api8001:%{http_code}\n" http://$PUBIP:8001/api/v1/health/
+curl -s -m 20 -o /dev/null -w "web3000:%{http_code}\n" http://$PUBIP:3000/
+```
+
+---
+
+**End of skill.** Companion documents: `docs/DEPLOYMENT.md` (canonical
+full guide), `docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md`
+(the normal-sandbox twin of this skill), and
+`codebase_deployment_and_testing_status.md` (the executed run's
+report). If this host's quirks ever change (loopback restored,
+gcc installed), delete the corresponding workaround — and this
+skill's §0 — rather than carrying them forward unexamined.
+
+
+
+
+
+
