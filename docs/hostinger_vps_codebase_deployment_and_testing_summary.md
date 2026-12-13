@@ -462,3 +462,26 @@ In-cage hardening added alongside
 Current state: 7/7 UP, domain healthy, docs updated on both machines (SKILL §13 external-poller subsection + corrected limits + refreshed A.12 source; report Addendum 4) with matching hashes.
 One honest limit: the poller needs this workstation on/networked, and during a VPS freeze it can only log ALERT — it revives everything once SSH is reachable again.
 
+---
+
+$ scp -P 65002 -i /home/pete/.ssh/id_ed25519-host-jp890 /home/project/Ledger-SG/docs/ledgersg-hostinger-vps-deployment_SKILL.md u413004886@194.164.64.163:~/ledgersg-hostinger-vps-deployment_SKILL.md 2>&1 | tail -1; scp -P 65002 -i /home/pete/.ssh/id_ed25519-host-jp890 /h…
+(8 earlier lines)
+UP   web            HTTP 307
+UP   bridge-web     HTTP/1.1 308 Permanent Redirect
+UP   bridge-api     HTTP/1.1 200 OK
+exit=0
+watchdog=2962172/2962172 guard=2962191/2962191
+domain root:307 web-login:200 health:200
+Both verified. Summary:
+VPS after restart — all daemonized processes running correctly
+The cage restarted ~21:30 UTC and the stack self-recovered without manual starts: watchdog/guard start lines at 21:29:37 (via the login-profile ensure), services back in dependency order. Current verified state:
+- PostgreSQL 17 (running, pg_ctl confirmed), Redis :16379, backend :8000, backend :8001, Next standalone :3000, both bridges — all alive, pidfile-verified; in-box curls 200/200/307; watchdog --status 7/7 UP, heartbeat fresh
+- Domain externally: root 307, login 200, API health 200
+One defect found and fixed: watchdog/guard pidfiles pointed at dead PIDs (a flock-refused respawn clobbered the pre-exec pidfile). The watchdog now rewrites its own pidfile after acquiring the flock — redeployed, restarted, pidfile == actual PID for both (2962172 / 2962191).
+Local monitor — relocated per your instruction, installed via sudo
+- Script: /home/project/Ledger-SG/docs/hostinger-vps-watchdog-monitor.py — filled in from your template (previous poller logic, staleness-first ordering, shebang /opt/venv/bin/python3). Nothing cron-driven lives in /tmp anymore — the reboot wiped my /tmp/opencode staging (I recovered the watchdog source from the SKILL embed, which is why it's kept byte-identical).
+- Job: /etc/cron.d/pete-jobs (root-owned 644, installed with sudo tee), exactly your line:
+*/2 * * * * pete /opt/venv/bin/python3 /home/project/Ledger-SG/docs/hostinger-vps-watchdog-monitor.py
+- Old ~/bin/ledgersg-vps-poll.py retired; user pete crontab empty (its spool didn't survive the reboot — another reason cron.d is the durable home); cron daemon active + enabled across the reboot.
+- Proven firing unattended: journal shows CRON (pete) CMD (/opt/venv/bin/python3 …/hostinger-vps-watchdog-monitor.py) at 06:20:01 and 06:22:01, each with an all-UP poll line (heartbeat age 2–3s).
+Docs updated and hash-synced everywhere (SKILL §13 + refreshed A.12 embed; report Addendum 5). Note the root-level *.md files are symlinks into docs/, so there's a single canonical copy of each.

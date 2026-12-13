@@ -398,3 +398,49 @@ health 200, three independent revival layers under the manual
 A.9 fallback: watchdog → guard → workstation cron poller.
 SKILL §13 (limits + external-poller subsection) and A.12
 (full current watchdog source incl. `--guard`) updated to match.
+
+---
+
+## Addendum 5 (2026-12-14) — Post-reboot verification; monitor relocated to project docs + /etc/cron.d
+
+Both hosts rebooted overnight. Verified state afterwards:
+
+**VPS (cage restart ~21:30 UTC 2026-12-13)**: self-recovered
+without manual start commands — watchdog/guard start lines at
+21:29:37, services back in dependency order (PG socket 21:30,
+bridges/backends 21:31). All 7 services UP on inspection:
+pidfile-verified alive processes for PG, Redis, backend8000,
+backend8001, web standalone, both bridges, watchdog + guard;
+in-box health 200/200/307; heartbeat fresh, all-up. This is the
+§13 layering working as designed after a real restart.
+
+**Defect found + fixed**: watchdog/guard pidfiles pointed at
+dead PIDs — `daemonize.py` writes the pidfile pre-exec, so a
+later flock-refused respawn attempt clobbered it. The watchdog
+now rewrites its own pidfile *after* acquiring the flock
+(guard likewise); redeployed and restarted: pidfile == actual
+PID for both. (Service pidfiles were unaffected — only
+flock-refused respawns clobber.) A.12 embed refreshed.
+
+**Local monitor relocated (per operator instruction)**:
+
+- Canonical script now **`/home/project/Ledger-SG/docs/hostinger-vps-watchdog-monitor.py`**
+  (filled from the operator's template; shebang + install docs
+  updated). Nothing cron-driven lives in `/tmp` (the reboot
+  wiped `/tmp/opencode` staging copies — watchdog source was
+  recovered from the SKILL A.12 embed, which is why the embed
+  is kept byte-identical).
+- Job installed **via sudo** in **`/etc/cron.d/pete-jobs`**
+  (root 644): `*/2 * * * * pete /opt/venv/bin/python3
+  /home/project/Ledger-SG/docs/hostinger-vps-watchdog-monitor.py`.
+  User `pete` crontab empty (spool did not survive reboot;
+  no duplicates). Cron daemon active + enabled across reboot.
+  Old `~/bin/ledgersg-vps-poll.py` retired.
+- **Proven firing unattended**: journal `CRON (pete) CMD
+  (/opt/venv/bin/python3 …/hostinger-vps-watchdog-monitor.py)`
+  at 06:20:01 and 06:22:01 local, each with an all-UP poll log
+  line (heartbeat age 2–3 s).
+
+**Current state**: VPS 7/7 UP (watchdog `--status` exit 0),
+domain healthy, three revival layers intact (watchdog → guard →
+workstation cron.d poller), docs synced (hash-verified).

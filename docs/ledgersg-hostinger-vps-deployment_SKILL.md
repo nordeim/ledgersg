@@ -765,13 +765,21 @@ kill $(cat /tmp/daemon-watchdog.pid)      # stop watchdog (services keep running
 Installed 2026-12-13 on the operator workstation — an independent
 failure domain from the cage:
 
-- **Script**: `/home/pete/bin/ledgersg-vps-poll.py` (stdlib only;
-  flock single-instance; log `~/.local/state/ledgersg-poller/poller.log`,
-  self-truncates at 5 MB).
-- **Cron** (user `pete`, daemon `enable --now cron`, verified
-  active+enabled; prior crontab backed up to
-  `~/.crontab.bak-20261213`):
-  `*/2 * * * * /usr/bin/python3 /home/pete/bin/ledgersg-vps-poll.py`
+- **Script**: `/home/project/Ledger-SG/docs/hostinger-vps-watchdog-monitor.py`
+  (in-repo, reboot-persistent — never run cron from `/tmp`, which a
+  reboot wipes; stdlib only, flock single-instance; log
+  `~/.local/state/ledgersg-poller/poller.log`, self-truncates at 5 MB).
+  The earlier `~/bin/ledgersg-vps-poll.py` + user-crontab incarnation
+  was retired 2026-12-14 (the user crontab spool did not survive the
+  local reboot anyway — system-managed `/etc/cron.d` is the durable home).
+- **Cron**: `/etc/cron.d/pete-jobs` (root-owned 644, installed via
+  `sudo`; daemon `enable --now cron`, verified active+enabled
+  across reboots):
+  `*/2 * * * * pete /opt/venv/bin/python3 /home/project/Ledger-SG/docs/hostinger-vps-watchdog-monitor.py`
+  (user `pete`'s own crontab intentionally left empty — no duplicate
+  pollers). Firing proven via journal:
+  `CRON … (pete) CMD (/opt/venv/bin/python3 …/hostinger-vps-watchdog-monitor.py)`
+  on even-minute boundaries.
 - **Each run**: probes the public domain health URL independently,
   then SSHes in for the watchdog `--status` table + heartbeat age.
   Response tiers: all-UP → log OK. Some DOWN + fresh heartbeat →
@@ -2065,6 +2073,13 @@ def main():
         except OSError:
             log("another guard instance holds the lock — exiting")
             return 1
+        # Self-heal pidfile: daemonize.py writes it pre-exec, so a later
+        # flock-refused respawn attempt clobbers it with a dead PID.
+        try:
+            with open("/tmp/daemon-watchdog-guard.pid", "w") as f:
+                f.write(str(os.getpid()))
+        except OSError:
+            pass
         signal.signal(signal.SIGTERM, _sig)
         signal.signal(signal.SIGINT, _sig)
         guard_loop()
@@ -2089,6 +2104,12 @@ def main():
         log("another watchdog instance holds the lock — exiting")
         return 1
 
+    # Self-heal pidfile after flock (see guard branch above).
+    try:
+        with open("/tmp/daemon-watchdog.pid", "w") as f:
+            f.write(str(os.getpid()))
+    except OSError:
+        pass
     signal.signal(signal.SIGTERM, _sig)
     signal.signal(signal.SIGINT, _sig)
     log(f"watchdog start (pid={os.getpid()}, interval={INTERVAL}s, threshold={FAIL_THRESHOLD})")
