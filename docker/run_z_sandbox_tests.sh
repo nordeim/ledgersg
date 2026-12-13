@@ -18,7 +18,7 @@
 #      testing settings — plus a loopback forwarder inside the api
 #      container (127.0.0.1:5432 -> db, 127.0.0.1:6379 -> redis with
 #      AUTH injection) for the tests that hardcode the host topology.
-#   4. Runs the web suite (1279) from the image tree (/app — its
+#   4. Runs the web suite (1312) from the image tree (/app — its
 #      node_modules are complete; a stale host node_modules lacks
 #      declared deps such as tw-animate-css) with /docs symlinked to
 #      the mounted repo so the parity fixture resolves.
@@ -33,7 +33,7 @@
 #      BREACH_EMAIL_CORPUS_FILE-equipped). Afterwards the plain
 #      api/web containers are restored.
 #
-# EXPECTED (P200 matrix — the session_394 form at the manifest counts):
+# EXPECTED (P205 matrix — the session_394 form at the manifest counts):
 #   backend pytest 3594 passed · vitest 1312 passed · e2e 86 passed
 #
 # USAGE
@@ -87,6 +87,8 @@ compose() { sudo env \
   Z_SANDBOX_WEBAUTHN_RP_ID="${Z_SANDBOX_WEBAUTHN_RP_ID:-localhost}" \
   Z_SANDBOX_WEBAUTHN_ORIGIN="${Z_SANDBOX_WEBAUTHN_ORIGIN:-http://localhost:3000}" \
   Z_SANDBOX_HEALTH_DETAIL_TOKEN="${Z_SANDBOX_HEALTH_DETAIL_TOKEN:-}" \
+  Z_SANDBOX_BUILD_SHA="${Z_SANDBOX_BUILD_SHA:-}" \
+  Z_SANDBOX_SESSION_HINT_DOMAIN="${Z_SANDBOX_SESSION_HINT_DOMAIN:-}" \
   NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL:-http://api:8000}" \
   docker compose -f "$COMPOSE_FILE" "$@"; }
 

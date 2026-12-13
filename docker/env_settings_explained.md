@@ -84,3 +84,16 @@ The api+web images were rebuilt from HEAD on the HELD v1.2.57 volumes (no schema
 | `http://localhost:3000` | refused while the knob is set (loopback suite legs recreate api plain, knob unset, DX default) |
 
 In-mirror rows: backend `test_cors_knob_binding_p200.py` 2/2 + the count-parity gate 6/6 (from `/repo`); web register-claim module 6/6 from the baked `/app` tree (the P200 flip-guard row). The P199 table row for `Z_SANDBOX_CORS_ORIGINS` above is retained as the dated record of that redeploy; this addendum is the current truth.
+
+---
+
+# Execution addendum — 2026-12-13 P205 mirror refresh (the two new compose knobs)
+
+The mirror was refreshed from HEAD (`2e3c1a2d`): volumes wiped (four schema rungs behind at v1.2.57 → fresh initdb at v1.2.61), images rebuilt, FULL canonical run green in-mirror (3594/1312/86 — backend 506s, e2e 9.0m). The compose gained two knobs since P200 (`x-dev-env`): both were applied to the tunnel-facing containers this refresh and observed live:
+
+| Variable (host) → container | Value set | Observed live |
+|---|---|---|
+| `Z_SANDBOX_BUILD_SHA` → `LEDGERSG_BUILD_SHA` (P201) | `git rev-parse HEAD` at the compose invocation (the compose's own documented refresh-run contract) | public `/api/v1/health/` carries the additive `build_sha` beside the status/connectivity/version trio (no detail-block leak); the token'd body carries it too. Unset = key absent (the additive contract) |
+| `Z_SANDBOX_SESSION_HINT_DOMAIN` → `SESSION_HINT_COOKIE_DOMAIN` (P202) | `jesspete.shop` (the shared registrable domain) | login answers `set-cookie: session_hint=1; Domain=jesspete.shop; …` — the web host's JS now sees the marker, the pre-flight silent refresh fires after a full reload, and **the split-host reload bounce is closed live** (both CLI browsers: login → reload stays on `/dashboard/`). The HttpOnly refresh token stays host-only on the API host. Unset = the host-only DX posture, byte-identical |
+
+The P193 five were re-applied unchanged (CORS still binds — attacker origin refused, allowed origin exact; health token rotated fresh, runtime-only). The runner's `compose()` now forwards both new knobs like the P193 five. Dated records above are retained as history; this addendum is the current truth.

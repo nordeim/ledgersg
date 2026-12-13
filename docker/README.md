@@ -22,27 +22,29 @@ differences, stated plainly:
 
 > **Proven live (2026-12-10, refreshed 2026-12-12, Docker 29.7.2):**
 > this stack was built and booted on a Docker host and all three
-> suites were run green inside it — latest refresh (P200 at
-> `51fc0dfa`, 2026-12-12): api+web images rebuilt from HEAD,
-> volumes HELD at schema v1.2.57 (P200 carries no schema rung, no
-> dependency change, and no compose change — the census holds at
-> 42/141 both databases, so no wipe was needed). The P200 delta
-> forced the rebuild: Leg A's CORS-knob fix
-> (`config/settings/development.py` — the only production file
-> changed since P199) lives in the baked `/app` copy the dev
-> server serves, so the pre-rebuild containers still reflected
-> attacker origins externally despite the knob (re-proven live
-> immediately before the rebuild). Post-rebuild mirror checks:
-> `/app` vs `/repo` byte-match on both changed files, backend
-> CORS module 2/2 + count-parity gate 6/6, register-claim module
-> 6/6 from the baked tree, external probes (attacker origin now
-> refused, allowed origin exact, health trio, `rpId`, demo login
-> green). The last FULL mirror matrix remains P199 (volumes wiped
-> at v1.2.57): backend **3449**, web **1278 (154 files)**, e2e
-> **86** (the session_403 matrix); the P200 full matrix
-> (3451/1279/86) was proven natively (session_406) and the
-> runner's expect-lines track the manifest. Prior refreshes:
-> P192 3200/1237/86 at v1.2.52, P178 3022/1119/86 at v1.2.47. The
+> suites were run green inside it — latest refresh (P205 at
+> `2e3c1a2d`, session log `93038159`, 2026-12-13): volumes WIPED
+> and re-initdb'd at schema **v1.2.61** (the P201–P204 rungs —
+> v1.2.58 trigger-body, v1.2.59 step-up scope, v1.2.60 regime
+> columns, v1.2.61 snapshot columns — all ADD-COLUMN class, the
+> census holds at 42/141 both databases; the pre-wipe volumes
+> were four rungs behind with every rung column absent, the
+> census count alone would have lied), api+web images rebuilt
+> from HEAD (P201–P205 production code + the two dependency pins
+> tightened at P201), and the FULL canonical run green in the
+> mirror: backend **3594 passed** (506s), web **1312 passed
+> (160 files)**, e2e **86 passed** (9.0m) — the session_412
+> matrix reproduced in-mirror. External phase: P193 knobs
+> re-applied plus the two new compose knobs —
+> `Z_SANDBOX_BUILD_SHA` = HEAD (public health now self-reports
+> the additive `build_sha`) and `Z_SANDBOX_SESSION_HINT_DOMAIN`
+> = the registrable domain, which **closed the split-host
+> reload bounce live** (both CLI browsers: login → full reload
+> stays on the dashboard — see the limitation row below).
+> Prior refreshes: P200 (`51fc0dfa`, images rebuilt on HELD
+> v1.2.57 volumes, CORS residual closed live, targeted rows),
+> P199 full matrix 3449/1278/86 at v1.2.57 (session_403), P192
+> 3200/1237/86 at v1.2.52, P178 3022/1119/86 at v1.2.47. The
 > P199 refresh fixed, at source, the register accept-panel
 > wrong-session flip the mirror runs exposed (see Bugs found by the
 > mirror, item 3) and three runner substrate-arming gaps (pitfall
@@ -221,7 +223,7 @@ Why each piece:
   junk: `.venv`, `backup.docker`, …) fails it. The script moves such
   dirs to a sibling backup dir for the backend run and restores them.
 
-### Web unit (expect 1279 passed, 154 files)
+### Web unit (expect 1312 passed, 160 files)
 
 ```bash
 docker exec z_sandbox_web sh -c 'ln -sfn /repo/docs /docs'
@@ -350,7 +352,7 @@ stays in `/app`.
 | 17 | anything freshly installed "disappears" | recreates wipe the container layer (apt packages, chromium, forwarders, symlinks, `cp`'d fixes) | order: recreates first, installs second, streamer last; rebuild images for code changes |
 | 18 | e2e single-test navigation timeout (`page.goto` load exceeded / click never leaves the list URL), a *different* test each run, on a freshly rebuilt mirror | Next dev compiles routes on demand; first-hit compile under container CPU contention can exceed the spec's 15–30s navigation budgets (observed 2026-12-11: banking, then quotes; third leg 86/86) | rerun the e2e leg (`--e2e-only`) on the warm stack; the same test failing deterministically twice is a real find, not this flake |
 | 19 | external (tunnel) browser: CSP blocks API calls / `connect-src` names `api:8000` | web recreated without the external `NEXT_PUBLIC_API_URL` (bundle + CSP both follow that env) | recreate web with `NEXT_PUBLIC_API_URL=https://<api-host>` (see External access above); verify the CSP header |
-| 20 | external login works, full reload bounces to `/login` (split web/api hostnames) | host-only `session_hint` cookie on the API hostname is invisible to JS on the web hostname — no pre-flight refresh after reload | single-hostname tunnel routing (option 1), or **the P202 `SESSION_HINT_COOKIE_DOMAIN` knob (option 2 — SHIPPED)**: set it to the shared registrable domain (the mirror's passthrough is `Z_SANDBOX_SESSION_HINT_DOMAIN`) and the hint morsel carries `Domain=`; the HttpOnly refresh token stays host-only; see External access above |
+| 20 | external login works, full reload bounces to `/login` (split web/api hostnames) | host-only `session_hint` cookie on the API hostname is invisible to JS on the web hostname — no pre-flight refresh after reload | single-hostname tunnel routing (option 1), or **the P202 `SESSION_HINT_COOKIE_DOMAIN` knob (option 2 — SHIPPED; applied + verified live at the P205 refresh: both CLI browsers stay on `/dashboard/` across a full reload)**: set it to the shared registrable domain (the mirror's passthrough is `Z_SANDBOX_SESSION_HINT_DOMAIN`) and the hint morsel carries `Domain=`; the HttpOnly refresh token stays host-only; see External access above |
 | 21 | substrate bootstrap: `FAIL: no verification token in /tmp/backend.log` on a fresh DB | since P197 the verify-email token is delivered to the api container's stdout (console backend; the outbox row still stamps SENT inline) — the host has no `/tmp/backend.log` unless one is streamed | stream `sudo docker logs -f z_sandbox_api` to the file `E2E_BACKEND_LOG` points at for the bootstrap (the runner does this since 2026-12-12; the e2e leg's in-web streamer is the same channel) |
 | 22 | mirror reruns only: substrate bootstrap fails *again* (`no verification token` / `confirm rejected twice`) on a verified standing demo; forced-reset spec stuck at `/login/` | two P197 edges the mirror arming missed: the bootstrap demands a live token confirm even for an already-verified user (resend is a calm no-op; the token history died with the last api recreate), and the mirror's forced-reset pair was registered but never verified (native runner verifies it — `e2e-full-runner.mjs` §1b — the verified-email login gate then refuses the pair) | runner (2026-12-12): skip the bootstrap when demo login + substrate documents already exist; verify the forced-reset pair from the streamed log exactly like the native runner |
 
@@ -392,8 +394,8 @@ on the non-org-scoped auth routes, where the tenant org GUC is unset:
    polluted volume fail there too; wipe or compact between e2e runs.
 
 The two P170 fixes are behaviour-identical under the superuser posture (the
-backend suite: 3451 passed under the current manifest counts); item 3
-changes only the wrong-session case (the web suite: 1279 passed — the
+backend suite: 3594 passed under the current manifest counts); item 3
+changes only the wrong-session case (the web suite: 1312 passed — the
 P200 flip-guard row included). All
 three are pinned end-to-end by
 the mirror's own e2e journeys (`email-invitations.spec.ts`,
@@ -419,10 +421,11 @@ P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
 pins this row and the runner's expect-lines to the manifest — the
 mirror runs the SAME suites from the SAME tree, so the manifest IS
 the honest expectation; the re-pin is never hand-typed). The last
-FULL LIVE mirror run is the provenance row above (2026-12-12, P199,
-3449/1278/86 at schema v1.2.57 — the P193–P198 rungs applied by
-volume wipe; the P200 refresh rebuilt the images on the held
-volumes and re-verified the changed rows + the external surface —
+FULL LIVE mirror run is the provenance row above (2026-12-13, P205,
+3594/1312/86 at schema v1.2.61 — the P201–P204 rungs applied by
+volume wipe + image rebuild; the P200 refresh before it rebuilt
+the images on the held volumes and re-verified the changed rows +
+the external surface —
 see the provenance row); the P201 counts (3504/1287/86) were proven
 NATIVELY in the authoring sandbox (the P201 matrix — the same suites
 from the same tree at the same schema rung); a fresh Docker host
@@ -467,9 +470,11 @@ settings require the exact list either way). Verified live:
 preflights 200 for the allowed origin, login → organisations →
 dashboard metrics all 200, zero page errors.
 
-**P193 hardening knobs (applied live 2026-12-12):** the compose now
-plumbs all five (`docker/env_settings_explained.md` carries the table
-and this refresh's execution record). The values set on this tunnel:
+**P193 hardening knobs (applied live 2026-12-12; two more plumbed
+by the P201/P202 compose change, applied at the P205 refresh):**
+the compose now plumbs all seven (`docker/env_settings_explained.md`
+carries the table and the execution records). The values set on
+this tunnel:
 `Z_SANDBOX_WEBAUTHN_RP_ID`/`_ORIGIN` = the real web hostname/origin
 (passwordless begin now answers `rpId = ledgersg.jesspete.shop` —
 was `localhost`), `Z_SANDBOX_CORS_ORIGINS` = the web origin,
@@ -490,24 +495,35 @@ mechanism: the knob only binds once the api IMAGE carries the
 fix (the dev server serves the baked `/app` copy — the
 pre-rebuild containers kept reflecting attacker origins with the
 knob set). This dev mirror must still never carry real data
-(demo credentials, DEBUG settings).
+(demo credentials, DEBUG settings). **Two further knobs applied
+at the P205 refresh:** `Z_SANDBOX_BUILD_SHA` = `git rev-parse HEAD`
+(the public health body now carries the additive build-provenance
+`build_sha` beside the trio — no detail-block leak), and
+`Z_SANDBOX_SESSION_HINT_DOMAIN` = the shared registrable domain
+(the split-host reload closure below — verified live).
 
-**Known limitation — split-host session persistence.** Login works
-fully, but a **full page reload bounces to `/login`**: the JS-readable
-`session_hint` cookie is host-only (no `Domain` attribute —
-`_refresh_cookie.set_session_hint`), so it lives on the API hostname
-and is invisible to JS on the web hostname; the pre-flight refresh
-never fires after the in-memory access token is lost on reload. The
-refresh cookie itself would be sent (same registrable domain ⇒
-same-site), but the client never attempts it without the hint.
-Closures, in order of preference: (1) single-hostname tunnel routing
-(web and `/api/*` on one hostname → cookies host-aligned, no config);
-(2) **the P202 knob — `SESSION_HINT_COOKIE_DOMAIN` (SHIPPED)**: set
-it to the shared registrable domain and `set_session_hint` writes the
-morsel with `Domain=` (the delete clears under the same domain); the
-HttpOnly refresh token deliberately stays host-only on the API host.
-The mirror's passthrough is `Z_SANDBOX_SESSION_HINT_DOMAIN`
-(unset = today's posture, byte-identical). Passkey/passwordless
+**Split-host session persistence — CLOSED at the P205 refresh
+(option 2, applied live).** The limitation as it stood while the
+knob was unset: a **full page reload bounces to `/login`** — the
+JS-readable `session_hint` cookie was host-only (no `Domain`
+attribute — `_refresh_cookie.set_session_hint`), so it lived on
+the API hostname and was invisible to JS on the web hostname; the
+pre-flight refresh never fired after the in-memory access token
+was lost on reload (the refresh cookie itself would be sent —
+same registrable domain ⇒ same-site — but the client never
+attempted it without the hint). Closure (2) is now the live
+posture: **`SESSION_HINT_COOKIE_DOMAIN` set to the shared
+registrable domain** (`Z_SANDBOX_SESSION_HINT_DOMAIN=jesspete.shop`
+on this tunnel) — the hint morsel carries `Domain=` (verified on
+the wire), the delete clears under the same domain, and the
+HttpOnly refresh token deliberately stays host-only on the API
+host. Verified live 2026-12-13 in BOTH CLI browsers: demo login →
+`/dashboard/` → full reload → **stays on `/dashboard/`** (the
+pre-flight silent refresh fires; zero page errors in
+agent-browser). Option (1), single-hostname tunnel routing,
+remains available but is no longer required for reload
+persistence. Unset keeps the host-only posture byte-identical.
+Passkey/passwordless
 ceremonies additionally need `WEBAUTHN_RP_ID=<web hostname>`
 (default `localhost`, `config/settings/base.py`) on the tunnel
 topology.

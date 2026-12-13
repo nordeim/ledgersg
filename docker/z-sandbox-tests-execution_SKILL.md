@@ -409,6 +409,18 @@ When the mirror is published through a Cloudflare Tunnel
    trio; the compose healthcheck sends `X-Health-Token` — read it
    back via `docker exec z_sandbox_api printenv HEALTH_DETAIL_TOKEN`
    when a detailed body is needed in-network).
+   **P201/P202 knobs (plumbed by compose since, applied at the
+   P205 refresh):** `Z_SANDBOX_BUILD_SHA` = `git rev-parse HEAD`
+   exported at the compose invocation (the public health body
+   self-reports the additive `build_sha` beside the trio — no
+   detail leak; unset = key absent), and
+   `Z_SANDBOX_SESSION_HINT_DOMAIN` = the shared registrable
+   domain (the P202 split-host closure: the JS-readable
+   `session_hint` morsel carries `Domain=` so the web host's JS
+   sees it and the pre-flight refresh survives a full reload —
+   VERIFIED LIVE at P205 in both CLI browsers, login → reload
+   stays on `/dashboard/`; the HttpOnly refresh token stays
+   host-only; unset keeps the host-only posture byte-identical).
 3. **Sanity-check with the preinstalled CLI browsers** (no install):
    `agent-browser` 0.45 — `open <web>` → expect `/login/` →
    `snapshot -i` → fill demo creds → click Sign In → expect
@@ -513,6 +525,20 @@ the edit dialog's classification pair + the row badge + the detail's
 supply-class badge ride the web image). The expect-lines move to
 3594/1312/86 (160 files) — the runner's parity gate reads the
 manifest. Expect the manifest number at run time per §0.1.
+P205 mirror refresh EXECUTED (owner-side, 2026-12-13): the mirror
+volumes were four rungs behind (v1.2.57 → v1.2.61 — every rung
+column absent on both DBs while the census count misleadingly
+held 42/141) → volumes WIPED + fresh initdb, images rebuilt from
+HEAD, FULL canonical run green in-mirror — backend 3594 (506s) /
+web 1312 / e2e 86 (9.0m), the session_412 matrix reproduced;
+rung-column probes present ×8 (stepup 1, regime 1, supply 1,
+snapshot ×5, both DBs). External phase applied the P201/P202
+knobs beside the P193 five (§12): `Z_SANDBOX_BUILD_SHA` = HEAD
+(public health self-reports `build_sha`) and
+`Z_SANDBOX_SESSION_HINT_DOMAIN` = the registrable domain — the
+latter CLOSED the split-host reload bounce live (both CLI
+browsers: login → full reload stays on `/dashboard/`). The
+runner's compose() now forwards both knobs.
 P204 (the regime-evidence wave, 2026-12-13): schema rung
 **v1.2.61 ADD COLUMN ONLY ×5** (`gst.threshold_snapshot`'s
 registration_regime + rc_imported_services_value +
