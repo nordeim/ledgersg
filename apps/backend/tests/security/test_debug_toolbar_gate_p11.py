@@ -38,7 +38,7 @@ class TestDebugToolbarGate:
         # The __debug__ routes are simply absent — no crash, no routes.
         assert not any("__debug__" in str(pattern.pattern) for pattern in urls.urlpatterns)
 
-    def test_urls_mount_when_toolbar_app_listed(self, monkeypatch):
+    def test_urls_mount_when_toolbar_app_listed(self, monkeypatch) -> None:
         """With the app in INSTALLED_APPS, the __debug__ routes mount.
 
         The real app's registry populate is incompatible with the suite's

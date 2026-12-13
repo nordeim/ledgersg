@@ -48,7 +48,7 @@ class TestInvoiceSendRecipients:
     def url(self, org, doc):
         return f"/api/v1/{org.id}/invoicing/documents/{doc.id}/send/"
 
-    def test_string_to_is_normalized_to_list(self, auth_client, test_organisation):
+    def test_string_to_is_normalized_to_list(self, auth_client, test_organisation) -> None:
         """A single string recipient is accepted and reaches the task as a
         one-element list (the pre-P7 path crashed the task)."""
         doc = _make_approved_invoice(test_organisation)
@@ -61,7 +61,7 @@ class TestInvoiceSendRecipients:
         args = task.call_args[0]
         assert args[2] == ["someone@example.com"], args
 
-    def test_list_to_passes_through(self, auth_client, test_organisation):
+    def test_list_to_passes_through(self, auth_client, test_organisation) -> None:
         doc = _make_approved_invoice(test_organisation)
         with patch("apps.invoicing.tasks.send_invoice_email_task.delay") as task:
             response = auth_client.post(
@@ -73,7 +73,7 @@ class TestInvoiceSendRecipients:
         args = task.call_args[0]
         assert args[2] == ["a@example.com", "b@example.com"]
 
-    def test_non_email_recipient_rejected(self, auth_client, test_organisation):
+    def test_non_email_recipient_rejected(self, auth_client, test_organisation) -> None:
         """A non-email string is a 400, not a queued task that will crash."""
         doc = _make_approved_invoice(test_organisation)
         with patch("apps.invoicing.tasks.send_invoice_email_task.delay") as task:
@@ -83,7 +83,7 @@ class TestInvoiceSendRecipients:
         assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
         task.assert_not_called()
 
-    def test_invalid_in_list_rejected(self, auth_client, test_organisation):
+    def test_invalid_in_list_rejected(self, auth_client, test_organisation) -> None:
         doc = _make_approved_invoice(test_organisation)
         with patch("apps.invoicing.tasks.send_invoice_email_task.delay") as task:
             response = auth_client.post(
@@ -105,7 +105,7 @@ class TestInvoiceSendCarbonCopies:
     def url(self, org, doc):
         return f"/api/v1/{org.id}/invoicing/documents/{doc.id}/send/"
 
-    def test_cc_bcc_reach_the_task(self, auth_client, test_organisation):
+    def test_cc_bcc_reach_the_task(self, auth_client, test_organisation) -> None:
         doc = _make_approved_invoice(test_organisation)
         with patch("apps.invoicing.tasks.send_invoice_email_task.delay") as task:
             response = auth_client.post(
@@ -123,7 +123,7 @@ class TestInvoiceSendCarbonCopies:
         assert kwargs.get("cc") == ["boss@example.com"], task.call_args
         assert kwargs.get("bcc") == ["audit@example.com"], task.call_args
 
-    def test_cc_reach_the_task_as_string_normalized(self, auth_client, test_organisation):
+    def test_cc_reach_the_task_as_string_normalized(self, auth_client, test_organisation) -> None:
         doc = _make_approved_invoice(test_organisation)
         with patch("apps.invoicing.tasks.send_invoice_email_task.delay") as task:
             response = auth_client.post(
@@ -135,7 +135,7 @@ class TestInvoiceSendCarbonCopies:
         kwargs = task.call_args.kwargs
         assert kwargs.get("cc") == ["boss@example.com"], task.call_args
 
-    def test_message_field_is_gone_from_the_contract(self):
+    def test_message_field_is_gone_from_the_contract(self) -> None:
         """The serializer no longer advertises a `message` field it never
         delivered (the frontend was actively sending one)."""
         from apps.invoicing.serializers import InvoiceSendSerializer

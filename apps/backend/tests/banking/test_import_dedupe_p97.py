@@ -67,7 +67,7 @@ class TestImportDedupe:
         )
 
     @pytest.mark.django_db
-    def test_the_reference_is_the_identity(self, test_organisation, test_accounts):
+    def test_the_reference_is_the_identity(self, test_organisation, test_accounts) -> None:
         """Two same-day same-amount same-description rows with DIFFERENT
         references are DISTINCT transactions (the pre-P97 description
         key wrongly deduped them)."""

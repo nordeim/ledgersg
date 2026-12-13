@@ -159,7 +159,8 @@ class TestSchemaRung:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert "v1.2.58 (2026-12-13)" in text, (
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert "v1.2.59 (2026-12-13)" in text, (
             "the newest changelog row must be v1.2.35 (the P142 in-step)"
         )
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
@@ -169,7 +170,8 @@ class TestSchemaRung:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert "Version:    1.2.58" in text, "the header version is stale"
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert "Version:    1.2.59" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -281,7 +283,7 @@ class TestSchemaRung:
 
 
 class TestRegistration:
-    def test_begin_answers_the_options_and_seals_the_challenge(self, test_user):
+    def test_begin_answers_the_options_and_seals_the_challenge(self, test_user) -> None:
         from apps.core.services import webauthn_service
 
         payload = webauthn_service.begin_registration(test_user, "testpassword123")
@@ -300,7 +302,7 @@ class TestRegistration:
             "the server challenge is a secret — it must ship in the envelope"
         )
 
-    def test_finish_verifies_and_lands_the_credential(self, test_user):
+    def test_finish_verifies_and_lands_the_credential(self, test_user) -> None:
         from apps.core.models import WebauthnCredential
         from apps.core.services import webauthn_service
         from tests.security.software_authenticator import b64url_decode
@@ -318,7 +320,7 @@ class TestRegistration:
         assert row.sign_count == 0
         assert result, "the finish answers a body (the list-friendly shape)"
 
-    def test_a_duplicate_credential_id_is_refused(self, test_user):
+    def test_a_duplicate_credential_id_is_refused(self, test_user) -> None:
         """The REAL duplicate shape: a fresh begin + a NEW attestation for
         the SAME authenticator (the browser re-offering the registered
         passkey) — the verification passes, the live row rejects."""
@@ -339,7 +341,7 @@ class TestRegistration:
             webauthn_service.finish_registration(test_user, payload, "testpassword123")
         assert exc.value.code == "webauthn_credential_exists"
 
-    def test_an_expired_challenge_is_refused(self, test_user):
+    def test_an_expired_challenge_is_refused(self, test_user) -> None:
         from apps.core.services import webauthn_service
         from common.exceptions import ValidationError
         from tests.security.software_authenticator import b64url_decode
@@ -352,7 +354,7 @@ class TestRegistration:
             webauthn_service.finish_registration(test_user, payload, "testpassword123")
         assert exc.value.code == "webauthn_challenge_expired"
 
-    def test_finish_lands_the_passkey_audit_row(self, test_user):
+    def test_finish_lands_the_passkey_audit_row(self, test_user) -> None:
         from apps.core.models import AuditEventLog
         from apps.core.services import webauthn_service
         from tests.security.software_authenticator import b64url_decode
@@ -366,7 +368,7 @@ class TestRegistration:
             == 1
         ), "the MFA_PASSKEY_ADDED auth-shape row must land"
 
-    def test_begin_revokes_the_predecessor_challenge(self, test_user):
+    def test_begin_revokes_the_predecessor_challenge(self, test_user) -> None:
         from apps.core.models import WebauthnChallenge
         from apps.core.services import webauthn_service
 
@@ -392,7 +394,7 @@ class TestTheLoginFactor:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert response.data["error"]["code"] == "webauthn_required"
 
-    def test_the_totp_factor_wins_the_precedence(self, api_client, test_user):
+    def test_the_totp_factor_wins_the_precedence(self, api_client, test_user) -> None:
         """A user with BOTH factors: the P136 login gate is untouched —
         the typed mfa_required (never webauthn_required)."""
         _enroll_totp(test_user)
@@ -403,7 +405,7 @@ class TestTheLoginFactor:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert response.data["error"]["code"] == "mfa_required"
 
-    def test_the_login_begin_verifies_the_password(self, api_client, test_user):
+    def test_the_login_begin_verifies_the_password(self, api_client, test_user) -> None:
         _enroll_passkey(test_user)
         response = api_client.post(
             LOGIN_BEGIN,
@@ -413,7 +415,7 @@ class TestTheLoginFactor:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert response.data["error"]["code"] == "invalid_credentials"
 
-    def test_the_login_begin_mints_the_assertion_options(self, api_client, test_user):
+    def test_the_login_begin_mints_the_assertion_options(self, api_client, test_user) -> None:
         _enroll_passkey(test_user)
         response = api_client.post(
             LOGIN_BEGIN,
@@ -423,7 +425,7 @@ class TestTheLoginFactor:
         assert response.status_code == status.HTTP_200_OK
         assert response.data["public_key"]["challenge"], "the challenge ships"
 
-    def test_the_full_assertion_journey_mints_tokens(self, api_client, test_user):
+    def test_the_full_assertion_journey_mints_tokens(self, api_client, test_user) -> None:
         from tests.security.software_authenticator import b64url_decode
 
         authenticator = _enroll_passkey(test_user)
@@ -439,7 +441,7 @@ class TestTheLoginFactor:
         assert "access" in finish.data["tokens"], "the JWT pair lands"
         assert finish.data["user"]["email"] == test_user.email
 
-    def test_a_replayed_assertion_is_refused_by_the_sign_count(self, api_client, test_user):
+    def test_a_replayed_assertion_is_refused_by_the_sign_count(self, api_client, test_user) -> None:
         from tests.security.software_authenticator import b64url_decode
 
         authenticator = _enroll_passkey(test_user)
@@ -466,7 +468,7 @@ class TestTheLoginFactor:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data["error"]["code"] == "webauthn_sign_count_stale"
 
-    def test_a_revoked_credential_is_refused(self, api_client, test_user):
+    def test_a_revoked_credential_is_refused(self, api_client, test_user) -> None:
         from apps.core.models import WebauthnCredential
         from apps.core.services import webauthn_service
         from tests.security.software_authenticator import b64url_decode
@@ -492,7 +494,7 @@ class TestTheLoginFactor:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data["error"]["code"] == "webauthn_credential_revoked"
 
-    def test_the_non_passkey_user_is_untouched(self, api_client, test_user):
+    def test_the_non_passkey_user_is_untouched(self, api_client, test_user) -> None:
         """The opt-in zero-regression pin: a user with NO second factor
         logs in byte-identically (no webauthn surface ever fires)."""
         response = api_client.post(
@@ -508,7 +510,7 @@ class TestTheLoginFactor:
 
 
 class TestTheStepUpFactor:
-    def test_the_assertion_begin_mints_the_step_up_challenge(self, auth_client, test_user):
+    def test_the_assertion_begin_mints_the_step_up_challenge(self, auth_client, test_user) -> None:
         from apps.core.models import WebauthnChallenge
 
         _enroll_passkey(test_user)
@@ -518,7 +520,7 @@ class TestTheStepUpFactor:
             WebauthnChallenge.objects.filter(user=test_user, kind="step_up", consumed_at=None)
         ), "the step_up-kind challenge row lands"
 
-    def test_the_finish_opens_the_window_for_every_seam(self, auth_client, test_user):
+    def test_the_finish_opens_the_window_for_every_seam(self, auth_client, test_user) -> None:
         from apps.core.services import mfa_service
 
         authenticator = _enroll_passkey(test_user)
@@ -541,7 +543,7 @@ class TestTheStepUpFactor:
         assert sid, "the finish wrote the lineage sid"
         mfa_service.require_step_up(test_user.id, scope="exports", sid=sid)
 
-    def test_the_window_expires_at_the_ttl(self, auth_client, test_user):
+    def test_the_window_expires_at_the_ttl(self, auth_client, test_user) -> None:
         from apps.core.models import AppUser
         from apps.core.services import mfa_service
         from common.exceptions import MfaStepUpRequired
@@ -560,7 +562,7 @@ class TestTheStepUpFactor:
         with pytest.raises(MfaStepUpRequired):
             mfa_service.require_step_up(test_user.id, scope="exports")
 
-    def test_the_gate_refusal_carries_the_factor(self, auth_client, test_user):
+    def test_the_gate_refusal_carries_the_factor(self, auth_client, test_user) -> None:
         """The refusal IS the disclosure: the details carry the factor —
         the prompt branches on it (totp / webauthn)."""
         from apps.core.services import mfa_service
@@ -576,7 +578,7 @@ class TestTheStepUpFactor:
             mfa_service.require_step_up(test_user.id, scope="exports")
         assert exc.value.details["factor"] == "totp"
 
-    def test_the_totp_step_up_still_stamps_the_user_row(self, auth_client, test_user):
+    def test_the_totp_step_up_still_stamps_the_user_row(self, auth_client, test_user) -> None:
         """The P137 behavior held: the totp step-up stamps the user row
         too (the gate reads the user-level stamp)."""
         from apps.core.services import mfa_service
@@ -680,7 +682,7 @@ class TestTheStepUpFactor:
 
 
 class TestRemoval:
-    def test_remove_requires_the_password(self, test_user):
+    def test_remove_requires_the_password(self, test_user) -> None:
         from apps.core.models import WebauthnCredential
         from apps.core.services import webauthn_service
         from common.exceptions import ValidationError
@@ -691,7 +693,7 @@ class TestRemoval:
             webauthn_service.remove_credential(test_user, row.credential_id, "wrong-password")
         assert exc.value.code == "invalid_credentials"
 
-    def test_remove_revokes_and_the_login_needs_no_factor(self, api_client, test_user):
+    def test_remove_revokes_and_the_login_needs_no_factor(self, api_client, test_user) -> None:
         from apps.core.models import WebauthnCredential
         from apps.core.services import webauthn_service
 
@@ -710,7 +712,7 @@ class TestRemoval:
             "with the factor stripped the login is single-factor again"
         )
 
-    def test_remove_lands_the_passkey_audit_row(self, test_user):
+    def test_remove_lands_the_passkey_audit_row(self, test_user) -> None:
         from apps.core.models import AuditEventLog, WebauthnCredential
         from apps.core.services import webauthn_service
 
@@ -733,12 +735,12 @@ class TestRemoval:
 
 
 class TestTheViews:
-    def test_get_answers_the_credential_list(self, auth_client, test_user):
+    def test_get_answers_the_credential_list(self, auth_client, test_user) -> None:
         response = auth_client.get(WEBAUTHN)
         assert response.status_code == status.HTTP_200_OK
         assert response.data["credentials"] == [], "the fresh user has none"
 
-    def test_the_register_view_journey(self, auth_client, test_user):
+    def test_the_register_view_journey(self, auth_client, test_user) -> None:
         payload = _register_passkey(test_user, auth_client)
         listing = auth_client.get(WEBAUTHN)
         assert len(listing.data["credentials"]) == 1
@@ -758,11 +760,11 @@ class TestTheViews:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data["error"]["code"] == "webauthn_challenge_expired"
 
-    def test_the_login_begin_view_requires_both_fields(self, api_client):
+    def test_the_login_begin_view_requires_both_fields(self, api_client) -> None:
         response = api_client.post(LOGIN_BEGIN, {"email": "x@example.com"}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
-    def test_the_remove_view_requires_the_password(self, auth_client, test_user):
+    def test_the_remove_view_requires_the_password(self, auth_client, test_user) -> None:
         from apps.core.models import WebauthnCredential
 
         _enroll_passkey(test_user)
@@ -775,7 +777,7 @@ class TestTheViews:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data["error"]["code"] == "invalid_credentials"
 
-    def test_the_remove_view_revokes(self, api_client, test_user):
+    def test_the_remove_view_revokes(self, api_client, test_user) -> None:
         # P194/M-08: the removal is step-up-gated — mint the lineage
         # token, open the window bound to its sid, then the view's own
         # DELETE (the actor_sid plumb) passes
@@ -814,13 +816,13 @@ class TestTheViews:
 
 
 class TestTheKnobs:
-    def test_the_settings_carry_the_posture(self):
+    def test_the_settings_carry_the_posture(self) -> None:
         from django.conf import settings as dj_settings
 
         assert dj_settings.WEBAUTHN_RP_ID == RP_ID
         assert dj_settings.WEBAUTHN_ORIGIN == ORIGIN
 
-    def test_the_env_template_carries_the_knobs(self):
+    def test_the_env_template_carries_the_knobs(self) -> None:
         text = TEMPLATE.read_text(encoding="utf-8")
         for knob in (
             "WEBAUTHN_RP_ID",

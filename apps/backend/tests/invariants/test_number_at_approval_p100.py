@@ -77,7 +77,7 @@ def _sequences(org, doc_type: str) -> DocumentSequence:
 class TestDraftReference:
     """The creation-time contract: fiscal drafts carry references."""
 
-    def test_draft_invoice_carries_reference_and_consumes_nothing(self, test_organisation):
+    def test_draft_invoice_carries_reference_and_consumes_nothing(self, test_organisation) -> None:
         """A18: a DRAFT SALES_INVOICE carries a non-legal ``DRAFT-``
         reference and the INV sequence counter is UNMOVED."""
         seq = _sequences(test_organisation, "SALES_INVOICE")
@@ -99,7 +99,7 @@ class TestDraftReference:
             "a draft creation must not consume the legal sequence"
         )
 
-    def test_quote_keeps_creation_numbering(self, test_organisation):
+    def test_quote_keeps_creation_numbering(self, test_organisation) -> None:
         """The carve-out: SALES_QUOTE is a NON-fiscal document — its
         number IS the customer-facing identifier (the quote PDF heading,
         the conversion's "Quote QT-…" reference) and stays creation-time.
@@ -331,21 +331,21 @@ class TestTheDBTruth:
             status=status,
         )
 
-    def test_fiscal_draft_with_legal_number_is_refused(self, test_organisation):
+    def test_fiscal_draft_with_legal_number_is_refused(self, test_organisation) -> None:
         """The CHECK bites: a fiscal DRAFT row carrying a legal-looking
         number violates the allocation contract."""
         contact = create_test_contact(test_organisation)
         with pytest.raises(IntegrityError):
             self._row(test_organisation, contact, "SALES_INVOICE", "INV-99999", "DRAFT")
 
-    def test_quote_draft_with_own_number_is_accepted(self, test_organisation):
+    def test_quote_draft_with_own_number_is_accepted(self, test_organisation) -> None:
         """The carve-out: a non-fiscal DRAFT row carries its creation-time
         number lawfully."""
         contact = create_test_contact(test_organisation)
         quote = self._row(test_organisation, contact, "SALES_QUOTE", "QT-00001", "DRAFT")
         assert quote.document_number == "QT-00001"
 
-    def test_fiscal_approved_with_reference_is_refused(self, test_organisation):
+    def test_fiscal_approved_with_reference_is_refused(self, test_organisation) -> None:
         """The CHECK bites the other way: an APPROVED fiscal row must
         carry its legal number — everything downstream (journal, email
         PDF, Peppol) sits behind APPROVED."""
@@ -359,7 +359,7 @@ class TestTheDBTruth:
                 "APPROVED",
             )
 
-    def test_fiscal_void_accepts_either_history(self, test_organisation):
+    def test_fiscal_void_accepts_either_history(self, test_organisation) -> None:
         """VOID accepts both lawful histories: the voided-after-issue row
         retains its legal number; the voided-as-draft row never had one
         (the audit's own "voids retain numbers (good)" plus the new
@@ -379,7 +379,7 @@ class TestTheDBTruth:
         assert voided_issued.status == voided_draft.status == "VOID"
         assert sent_pre.status == sent_post.status == "SENT"
 
-    def test_the_check_exists_in_the_schema(self):
+    def test_the_check_exists_in_the_schema(self) -> None:
         """The DB-shape proof: the constraint is present on a fresh load."""
         with connection.cursor() as cursor:
             cursor.execute(

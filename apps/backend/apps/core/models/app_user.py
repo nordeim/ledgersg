@@ -168,6 +168,25 @@ class AppUser(AbstractBaseUser, BaseModel):
             "session-lineage-bound, never user-wide)"
         ),
     )
+    # P202/Leg A (v1.2.59, report 7's R5-I2): the scope the ceremony was
+    # opened FOR — the window key's third member. A window covers its
+    # OWN scope plus every NON-stamped scope; the two crown jewels
+    # (filing / role_grants) demand a window stamped for themselves
+    # (one fresh code no longer opens every gated seam). NULL = an
+    # unstamped window (a pre-change row, a ceremony without the scope
+    # param) — the shared model for ordinary scopes, a re-step-up for
+    # the stamped pair; never a silent pass.
+    mfa_step_up_scope = models.CharField(
+        max_length=32,
+        null=True,
+        blank=True,
+        db_column="mfa_step_up_scope",
+        help_text=(
+            "the step-up scope the ceremony was opened for (filing / "
+            "role_grants demand their own stamp; NULL = the shared "
+            "window for ordinary scopes)"
+        ),
+    )
 
     # P150/H-01 (v1.2.39): the enrolment deadline — the 14-day
     # grandfather for a factor-less PRIVILEGED role-holder (the

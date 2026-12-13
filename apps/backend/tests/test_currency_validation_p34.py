@@ -74,13 +74,13 @@ _ORG_CREATE_PAYLOAD = {
 class TestCurrencyVocabularyModule:
     """The shared allowlist pins (no DB — the module's own truth)."""
 
-    def test_the_core_codes_are_present(self):
+    def test_the_core_codes_are_present(self) -> None:
         from common.currency import ISO_4217_ACTIVE_CODES
 
         for code in ("SGD", "USD", "EUR", "GBP", "JPY", "AUD", "MYR", "CNY", "HKD", "INR"):
             assert code in ISO_4217_ACTIVE_CODES, f"{code} must be in the allowlist"
 
-    def test_placeholder_and_metal_codes_are_excluded(self):
+    def test_placeholder_and_metal_codes_are_excluded(self) -> None:
         from common.currency import ISO_4217_ACTIVE_CODES
 
         for code in ("XXX", "XTS", "XDR", "XAU", "XAG"):
@@ -88,7 +88,7 @@ class TestCurrencyVocabularyModule:
                 f"{code} carries no business meaning for an accounting platform"
             )
 
-    def test_withdrawn_codes_are_absent(self):
+    def test_withdrawn_codes_are_absent(self) -> None:
         from common.currency import ISO_4217_ACTIVE_CODES
 
         # HRK (euro 2023), ANG (XCG 2025), ZWL (ZWG 2024), SLL (SLE 2022),
@@ -96,7 +96,7 @@ class TestCurrencyVocabularyModule:
         for code in ("HRK", "ANG", "ZWL", "SLL", "VEF", "XYZ", "SGE", "USDD", "US"):
             assert code not in ISO_4217_ACTIVE_CODES
 
-    def test_normalize_case_and_whitespace(self):
+    def test_normalize_case_and_whitespace(self) -> None:
         from common.currency import normalize_currency_code
 
         assert normalize_currency_code("usd") == "USD"
@@ -109,7 +109,7 @@ class TestCurrencyVocabularyModule:
 class TestOrganisationBaseCurrencyVocabulary:
     """The org create/PATCH currency inputs must be active ISO-4217 codes."""
 
-    def test_create_rejects_out_of_vocabulary_code(self):
+    def test_create_rejects_out_of_vocabulary_code(self) -> None:
         client, _ = _manager_client()
 
         response = client.post(
@@ -124,7 +124,7 @@ class TestOrganisationBaseCurrencyVocabulary:
         )
         assert "base_currency" in str(response.data)
 
-    def test_create_rejects_two_char_code(self):
+    def test_create_rejects_two_char_code(self) -> None:
         """The create path's missing min_length hole: 'US' is not a currency code."""
         client, _ = _manager_client()
 
@@ -139,7 +139,7 @@ class TestOrganisationBaseCurrencyVocabulary:
             f"currency code), got {response.status_code}"
         )
 
-    def test_create_normalizes_case(self):
+    def test_create_normalizes_case(self) -> None:
         """A lower-case valid code is accepted and stored upper-cased."""
         client, _ = _manager_client()
         payload = {**_ORG_CREATE_PAYLOAD, "base_currency": "usd"}
@@ -156,7 +156,7 @@ class TestOrganisationBaseCurrencyVocabulary:
             f"the stored base_currency must be the normalized 'USD', got {stored!r}"
         )
 
-    def test_create_defaults_to_sgd(self):
+    def test_create_defaults_to_sgd(self) -> None:
         """The control: no base_currency → the SGD default."""
         client, _ = _manager_client()
 
@@ -166,7 +166,7 @@ class TestOrganisationBaseCurrencyVocabulary:
         org = Organisation.objects.get(id=response.data["id"])
         assert org.base_currency == "SGD"
 
-    def test_patch_rejects_out_of_vocabulary_code(self):
+    def test_patch_rejects_out_of_vocabulary_code(self) -> None:
         client, org = _manager_client()
 
         response = client.patch(f"/api/v1/{org.id}/", {"base_currency": "SGE"}, format="json")
@@ -177,7 +177,7 @@ class TestOrganisationBaseCurrencyVocabulary:
         )
         assert "base_currency" in str(response.data)
 
-    def test_patch_accepts_valid_code(self):
+    def test_patch_accepts_valid_code(self) -> None:
         """The control: a valid ISO-4217 code PATCHes cleanly."""
         client, org = _manager_client()
 

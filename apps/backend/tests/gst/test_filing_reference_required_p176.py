@@ -75,7 +75,7 @@ def _computed_return(organisation) -> GSTReturn:
 
 
 class TestTheFilingReferenceIsRequiredAtTheApiBoundary:
-    def test_a_missing_reference_is_a_400(self, api_client, test_organisation, test_user):
+    def test_a_missing_reference_is_a_400(self, api_client, test_organisation, test_user) -> None:
         """Today: accepted and FILED with an empty ``iras_confirmation``
         — the statutory evidence silently discarded. The RED row."""
         _auth(api_client, test_user)
@@ -93,7 +93,7 @@ class TestTheFilingReferenceIsRequiredAtTheApiBoundary:
         ret.refresh_from_db()
         assert ret.status == "COMPUTED", "the return was NOT filed (the refusal)"
 
-    def test_a_blank_reference_is_a_400(self, api_client, test_organisation, test_user):
+    def test_a_blank_reference_is_a_400(self, api_client, test_organisation, test_user) -> None:
         """The ``allow_blank`` hole: ``""`` is not an acknowledgement."""
         _auth(api_client, test_user)
         ret = _computed_return(test_organisation)
@@ -124,7 +124,7 @@ class TestTheFilingReferenceIsRequiredAtTheApiBoundary:
 
 
 class TestTheServiceKeepsTheProgrammaticSeam:
-    def test_the_service_signature_keeps_the_none_default(self):
+    def test_the_service_signature_keeps_the_none_default(self) -> None:
         """The service seam pin: internal/programmatic callers and the
         test corpus construct filings directly — the API boundary is
         where the statutory evidence bites (the scope decision, named

@@ -148,7 +148,7 @@ class TestThePdpaEmissionsFlip:
             contact_id=contact.id, purpose="MARKETING", channel="EMAIL"
         ).exists(), "the consent grant must roll back with its audit row"
 
-    def test_the_pdpa_helper_requests_critical(self):
+    def test_the_pdpa_helper_requests_critical(self) -> None:
         """The helper contract: the emission is requested fail-closed."""
         from apps.core.services import pdpa_service
 
@@ -169,7 +169,7 @@ class TestThePdpaEmissionsFlip:
 
 
 class TestTheBreachEmissionsFlip:
-    def test_a_failed_breach_emission_rolls_the_record_back(self):
+    def test_a_failed_breach_emission_rolls_the_record_back(self) -> None:
         """The breach record and its audit row are atomic — a breach
         that cannot be audited does not land."""
         from apps.core.services import breach_log_service
@@ -202,7 +202,7 @@ class TestTheBreachEmissionsFlip:
             "the breach record must roll back with its audit row"
         )
 
-    def test_the_breach_helper_requests_critical(self):
+    def test_the_breach_helper_requests_critical(self) -> None:
         from apps.core.services import breach_log_service
 
         org = _org()
@@ -229,7 +229,7 @@ class TestTheBreachEmissionsFlip:
 
 
 class TestTheInvitationEmissionsFlip:
-    def test_a_failed_invitation_emission_rolls_the_invite_back(self):
+    def test_a_failed_invitation_emission_rolls_the_invite_back(self) -> None:
         """The invitation is a privilege grant — the issue whose audit
         row cannot land does not happen."""
         from apps.core.services import email_invitation_service
@@ -259,7 +259,7 @@ class TestTheInvitationEmissionsFlip:
             "the invitation must roll back with its audit row"
         )
 
-    def test_the_invitation_emission_requests_critical(self):
+    def test_the_invitation_emission_requests_critical(self) -> None:
         from apps.core.services import email_invitation_service
 
         org = _org()
@@ -283,7 +283,7 @@ class TestTheInvitationEmissionsFlip:
 
 
 class TestTheObservabilityEmissionsStayFailOpen:
-    def test_the_auth_emission_still_swallows(self, test_user):
+    def test_the_auth_emission_still_swallows(self, test_user) -> None:
         """The classification's documented fail-open row: the auth
         LOGIN emissions keep the loud-swallow contract — a failed login
         audit must never break the login."""
@@ -301,7 +301,7 @@ class TestTheObservabilityEmissionsStayFailOpen:
         ):
             _emit_auth_audit(test_user, "LOGIN", request)  # no raise
 
-    def test_the_default_emit_contract_still_swallows(self):
+    def test_the_default_emit_contract_still_swallows(self) -> None:
         """The classification's other documented fail-open row: the
         banking/Peppol emissions ride the DEFAULT (non-critical) emit
         contract — the P126 loud-swallow pin, re-proven here for the
@@ -326,14 +326,14 @@ class TestTheObservabilityEmissionsStayFailOpen:
 
 
 class TestTheClassificationTable:
-    def test_the_deployment_carries_the_classification_section(self):
+    def test_the_deployment_carries_the_classification_section(self) -> None:
         doc = DEPLOYMENT.read_text(encoding="utf-8")
         assert "12.7" in doc, "DEPLOYMENT §12.7 must exist"
         assert "emit classification" in doc.lower(), (
             "the classification table's section must be findable by name"
         )
 
-    def test_the_table_classifies_the_census_sites(self):
+    def test_the_table_classifies_the_census_sites(self) -> None:
         doc = DEPLOYMENT.read_text(encoding="utf-8")
         # the critical classes: membership (P126) + the P132 flips
         for marker in (
@@ -350,7 +350,7 @@ class TestTheClassificationTable:
             "the alerting convention must name the log marker"
         )
 
-    def test_the_default_rule_for_new_emissions(self):
+    def test_the_default_rule_for_new_emissions(self) -> None:
         doc = DEPLOYMENT.read_text(encoding="utf-8")
         assert "critical=True" in doc, (
             "the default rule for NEW security-adjacent emissions must be "

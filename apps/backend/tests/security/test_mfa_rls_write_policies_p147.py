@@ -36,7 +36,7 @@ class TestMfaWritePolicyConjunctP147:
     # transaction=True: the app-role connection runs OUTSIDE the test
     # transaction — the fixture user must be really committed for the
     # FK to resolve across the two connections
-    def test_the_orgless_userless_context_cannot_insert(self):
+    def test_the_orgless_userless_context_cannot_insert(self) -> None:
         """The RLS behavioral pin: an app-role connection with NO tenant
         context (both GUCs unset — the unauthenticated shape) cannot
         INSERT a totp_device row. Pre-v1.2.36 the bare ``IS NULL`` policy
@@ -60,7 +60,7 @@ class TestMfaWritePolicyConjunctP147:
                 [str(user.id)],
             )
 
-    def test_the_user_scoped_context_writes(self):
+    def test_the_user_scoped_context_writes(self) -> None:
         """The user-scoped context (the middleware's own shape —
         ``current_user_id`` set, ``current_org_id`` unset) still
         writes: the service paths are untouched."""
@@ -95,7 +95,7 @@ class TestMfaWritePolicyConjunctP147:
 
 
 class TestMfaWritePolicySourceP147:
-    def test_the_eight_write_policies_carry_the_conjunct(self):
+    def test_the_eight_write_policies_carry_the_conjunct(self) -> None:
         """The static source gate: all four pairs gain the user-id
         conjunct — structurally, not by convention."""
         s = SCHEMA.read_text(encoding="utf-8")
@@ -112,7 +112,7 @@ class TestMfaWritePolicySourceP147:
                     f"{needle} must carry the user-id conjunct (v1.2.36)"
                 )
 
-    def test_the_header_carries_the_rung(self):
+    def test_the_header_carries_the_rung(self) -> None:
         s = SCHEMA.read_text(encoding="utf-8")
         # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung, M-09).
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
@@ -122,5 +122,6 @@ class TestMfaWritePolicySourceP147:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert "Version:    1.2.58" in s, "the header rung"
-        assert "v1.2.58 (2026-12-13)" in s, "the changelog row"
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert "Version:    1.2.59" in s, "the header rung"
+        assert "v1.2.59 (2026-12-13)" in s, "the changelog row"

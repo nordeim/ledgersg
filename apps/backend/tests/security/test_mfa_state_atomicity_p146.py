@@ -85,7 +85,7 @@ def _next_step_code(secret: str) -> str:
 
 @pytest.mark.django_db
 class TestWrongCodeAtomicityP146:
-    def test_two_stale_instances_both_account(self):
+    def test_two_stale_instances_both_account(self) -> None:
         """The lost-increment repro: two STALE instances of the same row
         (exactly what two concurrent readers hold) each record a wrong
         code — BOTH increments must land in the database. The pre-P146
@@ -105,7 +105,7 @@ class TestWrongCodeAtomicityP146:
             "threshold inflates: audit report _3's F-01a)"
         )
 
-    def test_the_counter_is_the_f_expression_shape(self):
+    def test_the_counter_is_the_f_expression_shape(self) -> None:
         """The static source gate (the L-09 precedent): the wrong-code
         accounting is the conditional UPDATE — F() for the increment,
         the filter for the lock — never an instance save."""
@@ -122,7 +122,7 @@ class TestWrongCodeAtomicityP146:
             "the instance save is gone from the wrong-code path"
         )
 
-    def test_the_lock_at_threshold_still_fires(self):
+    def test_the_lock_at_threshold_still_fires(self) -> None:
         """The zero-regression pin: the threshold lock (the counter
         consumes on lock — the P101 reset-on-lock shape) is unchanged."""
         user = _user("p146-lock@t.sg")
@@ -142,7 +142,7 @@ class TestWrongCodeAtomicityP146:
 
 @pytest.mark.django_db
 class TestRecoveryConsumeAtomicityP146:
-    def test_the_consume_is_the_rowcount_shape(self):
+    def test_the_consume_is_the_rowcount_shape(self) -> None:
         """The static source gate: the consume is the conditional
         UPDATE checked by rowcount (the L-09 shape) — the
         check-then-set window is closed structurally."""
@@ -159,7 +159,7 @@ class TestRecoveryConsumeAtomicityP146:
             "the instance save is gone from the consume path"
         )
 
-    def test_one_code_verifies_one_login(self):
+    def test_one_code_verifies_one_login(self) -> None:
         """The behavioral pin: the recovery-code fallback through the
         login seam — one code, one verify, the second refused."""
         from common.exceptions import ValidationError
@@ -178,7 +178,7 @@ class TestRecoveryConsumeAtomicityP146:
 
 @pytest.mark.django_db
 class TestAntiReplayPinP146:
-    def test_two_stale_successes_one_lands(self):
+    def test_two_stale_successes_one_lands(self) -> None:
         """The replay repro: two STALE instances (the concurrent
         readers) each record success for the SAME matched counter — the
         second write must LOSE (the conditional pin). The pre-P146
@@ -199,7 +199,7 @@ class TestAntiReplayPinP146:
             "concurrently)"
         )
 
-    def test_the_success_is_the_conditional_shape(self):
+    def test_the_success_is_the_conditional_shape(self) -> None:
         """The static source gate: the success write is the conditional
         UPDATE with the anti-replay predicate in the WHERE clause."""
         source = MFA_SERVICE.read_text(encoding="utf-8")
@@ -213,7 +213,7 @@ class TestAntiReplayPinP146:
             "the instance save is gone from the success path"
         )
 
-    def test_the_same_code_twice_is_refused(self):
+    def test_the_same_code_twice_is_refused(self) -> None:
         """The zero-regression pin through the login seam: the same
         TOTP code verifies once; the replay is refused with the typed
         invalid_totp."""
@@ -234,7 +234,7 @@ class TestAntiReplayPinP146:
 
 @pytest.mark.django_db
 class TestConfirmAtomicityP146:
-    def test_the_confirm_takes_the_row_lock(self):
+    def test_the_confirm_takes_the_row_lock(self) -> None:
         """The static source gate: the confirm's device read is
         select_for_update inside transaction.atomic() — the two-
         concurrent-confirms-one-mint window (16 recovery codes + two
@@ -247,7 +247,7 @@ class TestConfirmAtomicityP146:
             "house pattern: the ambient request transaction holds the lock"
         )
 
-    def test_the_double_confirm_is_refused(self):
+    def test_the_double_confirm_is_refused(self) -> None:
         """The behavioral pin: the second confirm raises the typed
         mfa_already_enabled (the serial half of the contract)."""
         from common.exceptions import ValidationError
@@ -270,7 +270,7 @@ class TestConfirmAtomicityP146:
 
 @pytest.mark.django_db
 class TestHelperOwnsTheLockP146:
-    def test_the_confirmed_device_helper_takes_the_row_lock(self):
+    def test_the_confirmed_device_helper_takes_the_row_lock(self) -> None:
         """The delegation target: `_confirmed_device` owns the
         select_for_update (verify_login_code + step_up ride it)."""
         source = MFA_SERVICE.read_text(encoding="utf-8")
@@ -282,7 +282,7 @@ class TestHelperOwnsTheLockP146:
 
 
 class TestStepUpAtomicityP146:
-    def test_the_step_up_takes_the_row_lock(self):
+    def test_the_step_up_takes_the_row_lock(self) -> None:
         """The static source gate: the step-up's three writes (the
         wrong-code/success accounting + the step-up stamp) are one
         locked section."""

@@ -297,7 +297,8 @@ class TestTheSchemaP123:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert header and header.group(1) == "1.2.58", (
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert header and header.group(1) == "1.2.59", (
             "the header must carry the changelog's latest version "
             "(v1.2.51 — the P158 attributable-RC rung)"
         )

@@ -85,7 +85,7 @@ def _git_tracks(name: str) -> bool:
 
 
 class TestTheRootCensus:
-    def test_every_root_md_file_is_live_contract(self):
+    def test_every_root_md_file_is_live_contract(self) -> None:
         """The whitelist census: every root ``.md`` must be a named live
         contract file — session reports/plans belong in docs/archive/."""
         stray = _root_md_files() - LIVE_ROOT_MD
@@ -96,13 +96,13 @@ class TestTheRootCensus:
             "LIVE_ROOT_MD in this gate"
         )
 
-    def test_the_live_contract_files_exist(self):
+    def test_the_live_contract_files_exist(self) -> None:
         """Every whitelisted live file really exists at the root (the
         census is two-sided: nothing extra, nothing missing)."""
         missing = {n for n in LIVE_ROOT_MD if not (REPO / n).exists()}
         assert not missing, f"live contract files missing at the root: {missing}"
 
-    def test_every_root_entry_is_known(self):
+    def test_every_root_entry_is_known(self) -> None:
         """The full-entry census (files AND dirs): the root carries the
         apps/docs/scripts/skills/docker dirs + the git/config + the live
         documents — anything else is drift."""
@@ -134,7 +134,7 @@ class TestTheRootCensus:
 
 
 class TestTheArchiveExists:
-    def test_the_archive_readme_exists_and_states_the_policy(self):
+    def test_the_archive_readme_exists_and_states_the_policy(self) -> None:
         readme = REPO / "docs" / "archive" / "README.md"
         assert readme.exists(), (
             "docs/archive/README.md must exist — the archive's policy index "
@@ -146,7 +146,7 @@ class TestTheArchiveExists:
         # the policy names the live-contract boundary
         assert "root" in text or "live" in text
 
-    def test_the_archive_holds_the_moved_artefacts(self):
+    def test_the_archive_holds_the_moved_artefacts(self) -> None:
         """The move is lossless: the archive directory holds the class of
         artefacts the audit counted (the pre-P159 root reports) — the count
         is structural, not a filename list."""
@@ -165,7 +165,7 @@ class TestTheArchiveExists:
                 "named class of root artefacts)"
             )
 
-    def test_the_archived_files_left_the_root(self):
+    def test_the_archived_files_left_the_root(self) -> None:
         """The two-sided proof: an archived file is NOT at the root."""
         assert not (REPO / "PAD_1.md").exists()
         assert not (REPO / "GEMINI.md").exists()

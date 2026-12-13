@@ -73,7 +73,7 @@ def _login_refresh(user):
 
 
 class TestRotationChainSoak:
-    def test_every_successor_in_a_rotation_chain_is_tracked(self):
+    def test_every_successor_in_a_rotation_chain_is_tracked(self) -> None:
         from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 
         user = _user("soak_chain@example.com")
@@ -88,7 +88,7 @@ class TestRotationChainSoak:
                 "the P105 outstand() step must hold for every hop of a chain"
             )
 
-    def test_bulk_revoke_kills_the_whole_rotation_chain(self):
+    def test_bulk_revoke_kills_the_whole_rotation_chain(self) -> None:
         from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 
         from apps.core.services.auth_service import _blacklist_all_user_tokens
@@ -113,7 +113,7 @@ class TestRotationChainSoak:
             )
             assert not alive, f"a rotated session survived the password-change bulk revoke ({jti})"
 
-    def test_the_live_rotated_chain_is_invisible_after_revoke(self):
+    def test_the_live_rotated_chain_is_invisible_after_revoke(self) -> None:
         from apps.core.services.auth_service import _blacklist_all_user_tokens, list_sessions
 
         user = _user("soak_list@example.com")
@@ -131,7 +131,7 @@ class TestRotationChainSoak:
 
 
 class TestRevokeDuringRotation:
-    def test_revoking_an_outstanding_predecessor_spares_the_successor(self):
+    def test_revoking_an_outstanding_predecessor_spares_the_successor(self) -> None:
         from apps.core.services.auth_service import (
             list_sessions,
             refresh_access_token,

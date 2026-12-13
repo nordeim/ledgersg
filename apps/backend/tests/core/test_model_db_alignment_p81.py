@@ -33,7 +33,7 @@ pytestmark = pytest.mark.django_db
 class TestAuditModelAlignment:
     """T4a: the audit model expresses the no-FK design."""
 
-    def test_audit_event_log_org_on_delete_is_do_nothing(self):
+    def test_audit_event_log_org_on_delete_is_do_nothing(self) -> None:
         """The documented design: the audit table carries no FK and the
         trail is immutable — the model must not declare a cascade the
         DDL never sanctioned (audit H-02)."""
@@ -46,7 +46,7 @@ class TestAuditModelAlignment:
             "CASCADE plans audit-row deletions the design forbids"
         )
 
-    def test_audit_event_log_is_unmanaged(self):
+    def test_audit_event_log_is_unmanaged(self) -> None:
         """The SQL-First doctrine: the model never owns the DDL."""
         from apps.core.models.audit_event_log import AuditEventLog
 
@@ -56,7 +56,7 @@ class TestAuditModelAlignment:
 class TestContactTypeAlignment:
     """T4b: the contact model accepts what the DB CHECK demands."""
 
-    def test_contact_type_has_db_check_compatible_default(self, test_organisation):
+    def test_contact_type_has_db_check_compatible_default(self, test_organisation) -> None:
         """A contact saved WITHOUT an explicit contact_type must land a
         row the DB's contact_contact_type_check accepts (P80's live
         IntegrityError, closed at the model layer)."""
@@ -71,7 +71,7 @@ class TestContactTypeAlignment:
             "(blank is forbidden at the DB; the model must not emit it)"
         )
 
-    def test_contact_type_default_is_declared(self):
+    def test_contact_type_default_is_declared(self) -> None:
         """The field declaration itself carries the default (not just
         the serializer path)."""
         from apps.core.models import Contact

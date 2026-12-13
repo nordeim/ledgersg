@@ -41,7 +41,7 @@ FROZEN_INSTANT = datetime(2026, 12, 31, 16, 30, tzinfo=UTC)
 
 class TestOverdueSweepDateLineP119:
     @pytest.mark.django_db
-    def test_the_sweep_uses_the_singapore_date(self, test_organisation):
+    def test_the_sweep_uses_the_singapore_date(self, test_organisation) -> None:
         """A document due yesterday-Singapore (2026-12-31, still
         2026-12-31 under the UTC clock at 16:30) must be OVERDUE under
         the frozen clock — only ``timezone.localdate()`` (2027-01-01)
@@ -71,7 +71,7 @@ class TestOverdueSweepDateLineP119:
         )
 
     @pytest.mark.django_db
-    def test_a_document_due_today_singapore_stays_unmarked(self, test_organisation):
+    def test_a_document_due_today_singapore_stays_unmarked(self, test_organisation) -> None:
         """The same frozen clock must not sweep a document due
         today-Singapore (2027-01-01) — the localdate fix does not
         over-sweep."""

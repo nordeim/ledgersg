@@ -125,7 +125,7 @@ def _sha256(s: str) -> str:
 
 
 class TestNoEnumerationBegin:
-    def test_unknown_email_answers_the_synthesized_options(self, api_client):
+    def test_unknown_email_answers_the_synthesized_options(self, api_client) -> None:
         """The never-registered email answers the SAME 200 options shape
         a real single-passkey user would get — with NO challenge row
         minted (the ceremony is a decoy; it can never finish)."""
@@ -145,7 +145,7 @@ class TestNoEnumerationBegin:
             user__email="stranger@example.com"
         ).exists(), "no challenge row may be minted for a decoy begin"
 
-    def test_no_credential_answers_the_same_synthesized_shape(self, api_client, test_user):
+    def test_no_credential_answers_the_same_synthesized_shape(self, api_client, test_user) -> None:
         """A REAL account with NO live passkey is indistinguishable from
         the unknown email: the same 200, the same one-descriptor shape,
         and NO challenge row minted for that user."""
@@ -161,7 +161,7 @@ class TestNoEnumerationBegin:
             "no challenge row may be minted for a passkey-less user"
         )
 
-    def test_inactive_account_answers_the_synthesized_shape(self, api_client, test_user):
+    def test_inactive_account_answers_the_synthesized_shape(self, api_client, test_user) -> None:
         from apps.core.models import WebauthnChallenge
 
         AppUser.objects.filter(pk=test_user.pk).update(is_active=False)
@@ -171,7 +171,7 @@ class TestNoEnumerationBegin:
         assert response.status_code == status.HTTP_200_OK, response.data
         assert not WebauthnChallenge.objects.filter(user=test_user).exists()
 
-    def test_the_decoy_shapes_are_byte_uniform(self, api_client, test_user):
+    def test_the_decoy_shapes_are_byte_uniform(self, api_client, test_user) -> None:
         """The three decoy paths answer byte-shape-identical payloads
         (keys and array lengths) — the enumeration residual is closed."""
         unknown = api_client.post(
@@ -184,11 +184,11 @@ class TestNoEnumerationBegin:
         assert set(unknown.keys()) == set(inactive.keys()) == {"public_key"}
         assert set(unknown["public_key"].keys()) == set(inactive["public_key"].keys())
 
-    def test_a_missing_email_is_the_serializer_refusal(self, api_client):
+    def test_a_missing_email_is_the_serializer_refusal(self, api_client) -> None:
         response = api_client.post(PASSWORDLESS_BEGIN, {}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
 
-    def test_a_password_field_is_ignored_not_required(self, api_client, test_user):
+    def test_a_password_field_is_ignored_not_required(self, api_client, test_user) -> None:
         """The serializer takes the email ONLY — the passwordless
         contract: the password is never involved (a stray password
         field is ignored, never a required input)."""
@@ -291,7 +291,7 @@ class TestBeginGates:
             "at the finish, after the proof"
         )
 
-    def test_the_locked_passkeyless_user_answers_the_decoy(self, api_client, test_user):
+    def test_the_locked_passkeyless_user_answers_the_decoy(self, api_client, test_user) -> None:
         """P194/M-04: a locked passkey-less user answers the SAME
         synthesized decoy any passkey-less email answers — the begin
         has no account-state differential (the old typed 401 was the
@@ -423,13 +423,13 @@ class TestTheCeremony:
 
 
 class TestTheRouteAndPosture:
-    def test_the_url_is_wired(self):
+    def test_the_url_is_wired(self) -> None:
         text = URLS_AUTH.read_text(encoding="utf-8")
         assert "webauthn/passwordless/begin/" in text, (
             "the passwordless begin route must be wired in the auth urls"
         )
 
-    def test_the_view_carries_the_ratelimit_pair_and_allowany(self):
+    def test_the_view_carries_the_ratelimit_pair_and_allowany(self) -> None:
         text = VIEWS_AUTH.read_text(encoding="utf-8")
         assert "webauthn_passwordless_begin_view" in text
         # the ratelimit pair + AllowAny + api_view — the login begin's own
@@ -445,19 +445,19 @@ class TestTheRouteAndPosture:
         assert "AllowAny" in head, "the view is unauthenticated"
         assert 'api_view(["POST"])' in head
 
-    def test_the_service_seam_exists(self):
+    def test_the_service_seam_exists(self) -> None:
         text = SERVICE.read_text(encoding="utf-8")
         assert "def begin_passwordless" in text, (
             "the service seam must exist: begin_passwordless(email)"
         )
 
-    def test_the_finish_dispatches_the_passwordless_kind(self):
+    def test_the_finish_dispatches_the_passwordless_kind(self) -> None:
         text = SERVICE.read_text(encoding="utf-8")
         assert 'kind == "login"' not in text or "passwordless" in text, (
             "the finish's kind dispatch must include the passwordless branch"
         )
 
-    def test_no_schema_change_this_sprint(self):
+    def test_no_schema_change_this_sprint(self) -> None:
         """v1.2.36 (P147 in-step: the header moved with the MFA
         write-policy rung — the passwordless sprint itself stayed
         constraint-only at v1.2.35): the kind CHECK admits
@@ -472,7 +472,8 @@ class TestTheRouteAndPosture:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert "Version:    1.2.58" in schema, "the header version must read 1.2.36"
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert "Version:    1.2.59" in schema, "the header version must read 1.2.36"
         assert "kind IN ('registration', 'login', 'step_up', 'passwordless')" in schema, (
             "the kind CHECK must admit the passwordless value (both the CREATE "
             "and the ladder rung)"

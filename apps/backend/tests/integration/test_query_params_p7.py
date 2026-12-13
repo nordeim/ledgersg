@@ -116,7 +116,7 @@ class TestQueryParamValidation:
             getattr(response, "data", None),
         )
 
-    def test_valid_params_still_work(self, auth_client, test_organisation):
+    def test_valid_params_still_work(self, auth_client, test_organisation) -> None:
         """Sanity: the same endpoints accept valid values (200) — the fix
         must not over-reject."""
         url = f"/api/v1/{test_organisation.id}/journal-entries/entries/?date_from=2024-01-01"
@@ -131,7 +131,7 @@ class TestSuggestMatchesRoute404P18:
     the 400 sweep above; its contract lives here."""
 
     @pytest.mark.django_db
-    def test_malformed_transaction_id_is_route_404(self, auth_client, test_organisation):
+    def test_malformed_transaction_id_is_route_404(self, auth_client, test_organisation) -> None:
         url = (
             f"/api/v1/{test_organisation.id}/banking/bank-transactions/not-a-uuid/suggest-matches/"
         )

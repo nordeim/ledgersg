@@ -46,7 +46,7 @@ def _import_base_then_production(monkeypatch, **env):
 
 
 class TestProductionBootTruth:
-    def test_cache_backend_module_resolves(self, monkeypatch):
+    def test_cache_backend_module_resolves(self, monkeypatch) -> None:
         """RED for C-2(1): the production cache backend must be importable.
 
         django_redis.cache was never a declared dependency — resolving
@@ -59,7 +59,7 @@ class TestProductionBootTruth:
         module_name, _, _class = backend_path.rpartition(".")
         importlib.import_module(module_name)  # must not raise
 
-    def test_importing_production_does_not_mutate_base_logging(self, monkeypatch):
+    def test_importing_production_does_not_mutate_base_logging(self, monkeypatch) -> None:
         """RED for C-2(3): production must copy-on-write LOGGING.
 
         The old code assigned into LOGGING["handlers"]["file"] — the SHARED
@@ -73,7 +73,7 @@ class TestProductionBootTruth:
             "config.settings.base.LOGGING in place"
         )
 
-    def test_log_dir_env_flows_into_file_handler_path(self, monkeypatch):
+    def test_log_dir_env_flows_into_file_handler_path(self, monkeypatch) -> None:
         """RED for C-2(2): LOG_DIR override must drive the handler filename."""
         _, _, production = _import_base_then_production(
             monkeypatch, LOG_DIR="/tmp/ledgersg-p11-gate"
@@ -84,7 +84,7 @@ class TestProductionBootTruth:
             f"LOG_DIR must flow into the file handler path (got {filename})"
         )
 
-    def test_log_dir_default_is_var_log_ledgersg(self, monkeypatch):
+    def test_log_dir_default_is_var_log_ledgersg(self, monkeypatch) -> None:
         """The LOG_DIR default keeps the documented deploy path."""
         monkeypatch.delenv("LOG_DIR", raising=False)
         _, _, production = _import_base_then_production(monkeypatch)
@@ -92,7 +92,7 @@ class TestProductionBootTruth:
         assert production.LOG_DIR == "/var/log/ledgersg"
         assert production.LOGGING["handlers"]["file"]["filename"] == "/var/log/ledgersg/django.log"
 
-    def test_file_handler_wired_to_django_and_ledgersg_loggers(self, monkeypatch):
+    def test_file_handler_wired_to_django_and_ledgersg_loggers(self, monkeypatch) -> None:
         """Both loggers keep console AND file handlers (as before the fix)."""
         _, _, production = _import_base_then_production(monkeypatch)
 
@@ -105,7 +105,7 @@ class TestProductionBootTruth:
             "file",
         ]
 
-    def test_base_console_handler_survives_production_import(self, monkeypatch):
+    def test_base_console_handler_survives_production_import(self, monkeypatch) -> None:
         """Copy-on-write must not drop base's console handler definition."""
         base, _, production = _import_base_then_production(monkeypatch)
 

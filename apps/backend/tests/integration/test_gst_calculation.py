@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 
 @pytest.mark.django_db
-def test_gst_standard_rated_calculation(auth_client, test_organisation, test_tax_codes):
+def test_gst_standard_rated_calculation(auth_client, test_organisation, test_tax_codes) -> None:
     """Test standard-rated (9%) GST calculation."""
     url = f"/api/v1/{test_organisation.id}/gst/calculate/"
 
@@ -42,7 +42,7 @@ def test_gst_standard_rated_calculation(auth_client, test_organisation, test_tax
 
 
 @pytest.mark.django_db
-def test_gst_zero_rated_calculation(auth_client, test_organisation, test_tax_codes):
+def test_gst_zero_rated_calculation(auth_client, test_organisation, test_tax_codes) -> None:
     """Test zero-rated (0%) GST calculation."""
     url = f"/api/v1/{test_organisation.id}/gst/calculate/"
 
@@ -64,7 +64,7 @@ def test_gst_zero_rated_calculation(auth_client, test_organisation, test_tax_cod
 
 
 @pytest.mark.django_db
-def test_gst_bcrs_exemption(auth_client, test_organisation, test_tax_codes):
+def test_gst_bcrs_exemption(auth_client, test_organisation, test_tax_codes) -> None:
     """Test BCRS deposit GST exemption (Singapore-specific)."""
     url = f"/api/v1/{test_organisation.id}/gst/calculate/"
 
@@ -87,7 +87,7 @@ def test_gst_bcrs_exemption(auth_client, test_organisation, test_tax_codes):
 
 
 @pytest.mark.django_db
-def test_gst_document_calculation(auth_client, test_organisation, test_tax_codes):
+def test_gst_document_calculation(auth_client, test_organisation, test_tax_codes) -> None:
     """Test multi-line document GST calculation."""
     url = f"/api/v1/{test_organisation.id}/gst/calculate/document/"
 
@@ -120,7 +120,7 @@ def test_gst_document_calculation(auth_client, test_organisation, test_tax_codes
 
 
 @pytest.mark.django_db
-def test_gst_precision_rounding(auth_client, test_organisation, test_tax_codes):
+def test_gst_precision_rounding(auth_client, test_organisation, test_tax_codes) -> None:
     """Test GST rounding to 2 decimal places (IRAS standard)."""
     url = f"/api/v1/{test_organisation.id}/gst/calculate/"
 
@@ -143,7 +143,7 @@ def test_gst_precision_rounding(auth_client, test_organisation, test_tax_codes):
 
 
 @pytest.mark.django_db
-def test_gst_tax_code_info(auth_client, test_organisation):
+def test_gst_tax_code_info(auth_client, test_organisation) -> None:
     """Test getting IRAS tax code information."""
     url = f"/api/v1/{test_organisation.id}/gst/tax-codes/iras-info/"
 
@@ -162,7 +162,7 @@ def test_gst_tax_code_info(auth_client, test_organisation):
 
 
 @pytest.mark.django_db
-def test_gst_iras_compliance_validation(auth_client, test_organisation):
+def test_gst_iras_compliance_validation(auth_client, test_organisation) -> None:
     """Test IRAS compliance validation."""
     from apps.gst.services import GSTCalculationService
 
@@ -214,7 +214,7 @@ def test_gst_f5_generation(
 
 
 @pytest.mark.django_db
-def test_gst_create_return_periods(auth_client, test_organisation):
+def test_gst_create_return_periods(auth_client, test_organisation) -> None:
     """Test creating GST return periods."""
     # P193 in-step re-aim: the org's own frequency is THE pattern — the
     # MONTHLY body must match a MONTHLY org (the binding's contract)
@@ -233,7 +233,7 @@ def test_gst_create_return_periods(auth_client, test_organisation):
 
 
 @pytest.mark.django_db
-def test_gst_deadlines(auth_client, test_organisation, test_fiscal_period):
+def test_gst_deadlines(auth_client, test_organisation, test_fiscal_period) -> None:
     """Test upcoming GST filing deadlines."""
     from apps.core.models import GSTReturn
 
@@ -266,7 +266,7 @@ def test_gst_deadlines(auth_client, test_organisation, test_fiscal_period):
 
 
 @pytest.mark.django_db
-def test_gst_subcent_base_rounds_to_cents(auth_client, test_organisation, test_tax_codes):
+def test_gst_subcent_base_rounds_to_cents(auth_client, test_organisation, test_tax_codes) -> None:
     """
     RED for P13/B-2: a sub-cent GST base must round to 2 decimal places,
     not 3. 100.05 × 0.09 = 9.0045 → IRAS half-up at cents → 9.00.

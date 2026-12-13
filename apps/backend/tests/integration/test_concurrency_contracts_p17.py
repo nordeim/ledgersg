@@ -150,7 +150,7 @@ class TestCeleryTenantContextP17:
         )
 
     @pytest.mark.django_db(transaction=True)
-    def test_tenant_context_satisfies_rls_for_runtime_role(self, test_user):
+    def test_tenant_context_satisfies_rls_for_runtime_role(self, test_user) -> None:
         """The production failure mode, reproduced for real: as the
         non-superuser runtime role, tenant rows are invisible without the
         GUC and visible inside tenant_context()."""
@@ -341,7 +341,7 @@ class TestListQueryPlansP17:
 
 class TestMembershipCacheNegativeP17:
     @pytest.mark.django_db
-    def test_negative_membership_is_not_cached(self, test_user, test_organisation):
+    def test_negative_membership_is_not_cached(self, test_user, test_organisation) -> None:
         """BE-M4 interim: a False lookup must not be cached — a freshly
         accepted member would otherwise be denied until the TTL expired
         (there is no invalidation surface; positive-only caching bounds

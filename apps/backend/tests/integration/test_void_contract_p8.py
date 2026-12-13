@@ -164,7 +164,7 @@ class TestVoidContractP8:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "credit note" in str(response.data).lower()
 
-    def test_advertised_map_matches_enforced_contract(self, auth_client, test_organisation):
+    def test_advertised_map_matches_enforced_contract(self, auth_client, test_organisation) -> None:
         """ValidStatusTransitionsView must not advertise transitions the
         engine refuses: PAID no longer lists VOID (remedy = credit note)."""
         response = auth_client.get(

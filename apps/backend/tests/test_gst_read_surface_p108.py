@@ -66,30 +66,30 @@ def _return(test_organisation, **boxes) -> GSTReturn:
 
 
 class TestDeMinimis:
-    def test_a_small_payable_flags_de_minimis(self, test_organisation):
+    def test_a_small_payable_flags_de_minimis(self, test_organisation) -> None:
         row = _return(test_organisation, box8_net_gst=Decimal("4.99"))
         data = GSTReturnDetailSerializer(row).data
         assert data["net_gst_de_minimis"] is True
 
-    def test_a_small_refundable_flags_de_minimis(self, test_organisation):
+    def test_a_small_refundable_flags_de_minimis(self, test_organisation) -> None:
         row = _return(test_organisation, box8_net_gst=Decimal("-4.99"))
         data = GSTReturnDetailSerializer(row).data
         assert data["net_gst_de_minimis"] is True
 
-    def test_the_boundary_at_five_dollars_is_not_de_minimis(self, test_organisation):
+    def test_the_boundary_at_five_dollars_is_not_de_minimis(self, test_organisation) -> None:
         """IRAS: 'less than $5' — the $5 boundary itself is collected."""
         row = _return(test_organisation, box8_net_gst=Decimal("5.00"))
         data = GSTReturnDetailSerializer(row).data
         assert data["net_gst_de_minimis"] is False
 
-    def test_a_normal_net_gst_is_not_de_minimis(self, test_organisation):
+    def test_a_normal_net_gst_is_not_de_minimis(self, test_organisation) -> None:
         row = _return(test_organisation, box8_net_gst=Decimal("90.00"))
         data = GSTReturnDetailSerializer(row).data
         assert data["net_gst_de_minimis"] is False
 
 
 class TestApportionmentWarning:
-    def test_exempt_plus_reverse_charge_warns(self, test_organisation):
+    def test_exempt_plus_reverse_charge_warns(self, test_organisation) -> None:
         """box3 (exempt supplies) and box14 (reverse charge) both
         nonzero — the partially-exempt population; the warning must
         name apportionment."""
@@ -103,7 +103,7 @@ class TestApportionmentWarning:
         warnings = " ".join(data["warnings"]).lower()
         assert "apportionment" in warnings
 
-    def test_exempt_without_reverse_charge_is_quiet(self, test_organisation):
+    def test_exempt_without_reverse_charge_is_quiet(self, test_organisation) -> None:
         row = _return(
             test_organisation,
             box3_exempt_supplies=Decimal("500.00"),
@@ -112,12 +112,12 @@ class TestApportionmentWarning:
         data = GSTReturnDetailSerializer(row).data
         assert data["warnings"] == []
 
-    def test_reverse_charge_without_exempt_is_quiet(self, test_organisation):
+    def test_reverse_charge_without_exempt_is_quiet(self, test_organisation) -> None:
         row = _return(test_organisation, box14_reverse_charge_supplies=Decimal("1000.00"))
         data = GSTReturnDetailSerializer(row).data
         assert data["warnings"] == []
 
-    def test_the_plain_return_is_quiet(self, test_organisation):
+    def test_the_plain_return_is_quiet(self, test_organisation) -> None:
         row = _return(test_organisation)
         data = GSTReturnDetailSerializer(row).data
         assert data["warnings"] == []

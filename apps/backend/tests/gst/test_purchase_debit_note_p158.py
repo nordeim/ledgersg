@@ -413,7 +413,7 @@ class TestTheSubledgerP158:
         )
         return contact, bill, pdn
 
-    def test_the_aged_payables_net_the_pdn(self, test_organisation):
+    def test_the_aged_payables_net_the_pdn(self, test_organisation) -> None:
         """The P47 allocation doctrine extends to the buyer's debit
         note: the unapplied PDN nets against ITS original bill (the
         related_document pairing), in the original's own bucket."""
@@ -448,7 +448,7 @@ class TestTheSubledgerP158:
         assert total == Decimal("1000.0000"), (
             f"the dashboard must agree with the aged report (got {total})"
         )
-    def test_the_orphan_pdn_never_nets(self, test_organisation):
+    def test_the_orphan_pdn_never_nets(self, test_organisation) -> None:
         """A PDN with NO related_document is an orphan: the P47 pairing
         is the netting's own basis, so it never nets — and it no longer
         counts as a face-value payable either (the honest absence; the

@@ -106,7 +106,7 @@ class TestBankAccountUpdatePayNowP10:
     def _url(self, org, account):
         return f"/api/v1/{org.id}/banking/bank-accounts/{account.id}/"
 
-    def test_patch_null_paynow_type_is_accepted_and_clears(self):
+    def test_patch_null_paynow_type_is_accepted_and_clears(self) -> None:
         """The exact wire value P9 fixed for create, on the update path."""
         user, _org = _org_with_banker()
         org, account = _create_account(user, _org, "000-111-333")
@@ -123,7 +123,7 @@ class TestBankAccountUpdatePayNowP10:
         assert account.paynow_type is None
         assert account.paynow_id is None
 
-    def test_patch_empty_string_paynow_type_stores_null_not_check_violation(self):
+    def test_patch_empty_string_paynow_type_stores_null_not_check_violation(self) -> None:
         """'' is the other "unset" wire value — it must normalise to NULL,
         not reach the DB and violate the CHECK (IntegrityError 500)."""
         user, _org = _org_with_banker()
@@ -141,7 +141,7 @@ class TestBankAccountUpdatePayNowP10:
         assert account.paynow_type is None
         assert account.paynow_id is None
 
-    def test_clearing_paynow_id_alone_refuses_the_dangling_pair(self):
+    def test_clearing_paynow_id_alone_refuses_the_dangling_pair(self) -> None:
         """A type without an id is a semantically broken pair — refuse it
         with a clean 400 instead of storing paynow_type='UEN', id=NULL."""
         user, _org = _org_with_banker()

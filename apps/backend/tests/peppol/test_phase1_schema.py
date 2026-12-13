@@ -8,7 +8,7 @@ from django.db import connection
 
 
 @pytest.mark.django_db
-def test_peppol_transmission_log_has_xml_payload_hash():
+def test_peppol_transmission_log_has_xml_payload_hash() -> None:
     """Test that xml_payload_hash column exists in peppol_transmission_log."""
     with connection.cursor() as cursor:
         cursor.execute("""
@@ -23,7 +23,7 @@ def test_peppol_transmission_log_has_xml_payload_hash():
 
 
 @pytest.mark.django_db
-def test_peppol_transmission_log_has_access_point_provider():
+def test_peppol_transmission_log_has_access_point_provider() -> None:
     """Test that access_point_provider column exists."""
     with connection.cursor() as cursor:
         cursor.execute("""
@@ -38,7 +38,7 @@ def test_peppol_transmission_log_has_access_point_provider():
 
 
 @pytest.mark.django_db
-def test_peppol_transmission_log_has_mlr_fields():
+def test_peppol_transmission_log_has_mlr_fields() -> None:
     """Test that MLR tracking columns exist."""
     with connection.cursor() as cursor:
         cursor.execute("""
@@ -53,7 +53,7 @@ def test_peppol_transmission_log_has_mlr_fields():
 
 
 @pytest.mark.django_db
-def test_peppol_transmission_log_has_iras_submission_id():
+def test_peppol_transmission_log_has_iras_submission_id() -> None:
     """Test that iras_submission_id column exists for 5th corner."""
     with connection.cursor() as cursor:
         cursor.execute("""
@@ -68,7 +68,7 @@ def test_peppol_transmission_log_has_iras_submission_id():
 
 
 @pytest.mark.django_db
-def test_organisation_peppol_settings_table_exists():
+def test_organisation_peppol_settings_table_exists() -> None:
     """Test that organisation_peppol_settings table was created."""
     with connection.cursor() as cursor:
         cursor.execute("""
@@ -83,7 +83,7 @@ def test_organisation_peppol_settings_table_exists():
 
 
 @pytest.mark.django_db
-def test_organisation_has_access_point_fields():
+def test_organisation_has_access_point_fields() -> None:
     """Test that Organisation has new Peppol fields."""
     with connection.cursor() as cursor:
         cursor.execute("""

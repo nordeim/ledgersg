@@ -66,7 +66,7 @@ def _return(*, box4: str = "1000.9900", box6: str = "90.1234") -> GSTReturn:
 
 
 class TestFilingAmountsBox4P146:
-    def test_box4_joins_the_whole_dollar_set(self):
+    def test_box4_joins_the_whole_dollar_set(self) -> None:
         """Box 4 (total supplies — a VALUE box, auto-summed by myTax
         from Boxes 1+2+3) truncates with its components, never presents
         cents beside truncated figures."""
@@ -78,7 +78,7 @@ class TestFilingAmountsBox4P146:
         assert data["filing_amounts"]["box1_std_rated_supplies"] == "1000"
         assert data["filing_amounts"]["box13_total_revenue"] == "1000"
 
-    def test_the_tax_boxes_keep_their_exact_figures(self):
+    def test_the_tax_boxes_keep_their_exact_figures(self) -> None:
         """The tax boxes are untouched by the truncation (the IRAS F7
         concession covers the VALUE boxes alone)."""
         data = GSTReturnDetailSerializer(_return()).data
@@ -86,7 +86,7 @@ class TestFilingAmountsBox4P146:
 
 
 class TestListNetGstQuantizeP146:
-    def test_the_list_surface_quantizes_to_2dp(self):
+    def test_the_list_surface_quantizes_to_2dp(self) -> None:
         """F-14: the list's net GST emits 2dp like every other money
         surface (the raw 4dp leak)."""
         data = GSTReturnListSerializer(_return()).data

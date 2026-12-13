@@ -17,7 +17,7 @@ from apps.core.models import Account, BankAccount, BankTransaction
 class TestAPIContractStandardization:
     """Test suite to ensure consistent API response structure."""
 
-    def test_account_list_contract(self, auth_client, test_organisation):
+    def test_account_list_contract(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/accounts/ - Should use 'results' and 'count'."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/accounts/")
         assert response.status_code == status.HTTP_200_OK
@@ -25,7 +25,7 @@ class TestAPIContractStandardization:
         assert "count" in response.data
         assert isinstance(response.data["results"], list)
 
-    def test_account_hierarchy_contract(self, auth_client, test_organisation):
+    def test_account_hierarchy_contract(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/accounts/hierarchy/ - Should use 'results' and 'count'."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/accounts/hierarchy/")
         assert response.status_code == status.HTTP_200_OK
@@ -33,7 +33,7 @@ class TestAPIContractStandardization:
         assert "count" in response.data
         assert isinstance(response.data["results"], list)
 
-    def test_account_types_contract(self, auth_client, test_organisation):
+    def test_account_types_contract(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/accounts/types/ - Should use 'results' and 'count'."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/accounts/types/")
         assert response.status_code == status.HTTP_200_OK
@@ -41,7 +41,7 @@ class TestAPIContractStandardization:
         assert "count" in response.data
         assert isinstance(response.data["results"], list)
 
-    def test_trial_balance_contract(self, auth_client, test_organisation):
+    def test_trial_balance_contract(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/accounts/trial-balance/ - Should use 'results' and 'count'.
 
         P66: the historical hard skip ("Requires coa.account_balance view
@@ -56,7 +56,7 @@ class TestAPIContractStandardization:
         assert "count" in response.data
         assert isinstance(response.data["results"], list)
 
-    def test_account_search_contract(self, auth_client, test_organisation):
+    def test_account_search_contract(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/accounts/search/ - Should use 'results' and 'count'."""
         # Create a test account to ensure we have results
         # code must be numeric string 3-10 digits
@@ -72,7 +72,7 @@ class TestAPIContractStandardization:
         assert "count" in response.data
         assert isinstance(response.data["results"], list)
 
-    def test_bank_account_list_contract(self, auth_client, test_organisation):
+    def test_bank_account_list_contract(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/banking/bank-accounts/ - Should use 'results' and 'count'."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/banking/bank-accounts/")
         assert response.status_code == status.HTTP_200_OK
@@ -80,7 +80,7 @@ class TestAPIContractStandardization:
         assert "count" in response.data
         assert isinstance(response.data["results"], list)
 
-    def test_payment_list_contract(self, auth_client, test_organisation):
+    def test_payment_list_contract(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/banking/payments/ - Should use 'results' and 'count'."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/banking/payments/")
         assert response.status_code == status.HTTP_200_OK
@@ -88,7 +88,7 @@ class TestAPIContractStandardization:
         assert "count" in response.data
         assert isinstance(response.data["results"], list)
 
-    def test_bank_transaction_list_contract(self, auth_client, test_organisation):
+    def test_bank_transaction_list_contract(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/banking/bank-transactions/ - Should use 'results' and 'count'."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/banking/bank-transactions/")
         assert response.status_code == status.HTTP_200_OK

@@ -469,7 +469,7 @@ class TestTheTwinAndTheDdl:
         assert row.box13_document_basis == Decimal("1000.0000")
         assert row.box13_gl_variance == Decimal("250.0000")
 
-    def test_the_ddl_gate_v1_2_49(self):
+    def test_the_ddl_gate_v1_2_49(self) -> None:
         """The rung columns exist on gst."return" at the pinned v1.2.53
         (the repin family's own information_schema convention)."""
         # P193 in-step: v1.2.52 -> v1.2.53 (the F5 period-overlap rung, report 1's H-1).
@@ -495,4 +495,5 @@ class TestTheTwinAndTheDdl:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert "1.2.58" in header
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert "1.2.59" in header

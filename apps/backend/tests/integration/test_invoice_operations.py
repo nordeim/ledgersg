@@ -32,42 +32,42 @@ class TestInvoiceOperationsAPI:
         self.document_id = str(uuid4())
         self.contact_id = str(uuid4())
 
-    def test_approve_document_endpoint_exists(self):
+    def test_approve_document_endpoint_exists(self) -> None:
         """Test that approve endpoint exists and requires auth."""
         url = f"/api/v1/{self.org_id}/invoicing/documents/{self.document_id}/approve/"
         response = self.client.post(url)
         # Should fail with 401 (unauthorized) not 404 (not found)
         assert response.status_code == 401, f"Expected 401, got {response.status_code}"
 
-    def test_void_document_endpoint_exists(self):
+    def test_void_document_endpoint_exists(self) -> None:
         """Test that void endpoint exists and requires auth."""
         url = f"/api/v1/{self.org_id}/invoicing/documents/{self.document_id}/void/"
         response = self.client.post(url)
         # Should fail with 401 (unauthorized) not 404 (not found)
         assert response.status_code == 401, f"Expected 401, got {response.status_code}"
 
-    def test_pdf_endpoint_exists(self):
+    def test_pdf_endpoint_exists(self) -> None:
         """Test that PDF endpoint exists and requires auth."""
         url = f"/api/v1/{self.org_id}/invoicing/documents/{self.document_id}/pdf/"
         response = self.client.get(url)
         # Should fail with 401 (unauthorized) not 404 (not found)
         assert response.status_code == 401, f"Expected 401, got {response.status_code}"
 
-    def test_send_email_endpoint_exists(self):
+    def test_send_email_endpoint_exists(self) -> None:
         """Test that send endpoint exists and requires auth."""
         url = f"/api/v1/{self.org_id}/invoicing/documents/{self.document_id}/send/"
         response = self.client.post(url)
         # Should fail with 401 (unauthorized) not 404 (not found)
         assert response.status_code == 401, f"Expected 401, got {response.status_code}"
 
-    def test_send_invoicenow_endpoint_exists(self):
+    def test_send_invoicenow_endpoint_exists(self) -> None:
         """Test that InvoiceNow endpoint exists and requires auth."""
         url = f"/api/v1/{self.org_id}/invoicing/documents/{self.document_id}/send-invoicenow/"
         response = self.client.post(url)
         # Should fail with 401 (unauthorized) not 404 (not found)
         assert response.status_code == 401, f"Expected 401, got {response.status_code}"
 
-    def test_invoicenow_status_endpoint_exists(self):
+    def test_invoicenow_status_endpoint_exists(self) -> None:
         """Test that InvoiceNow status endpoint exists and requires auth."""
         url = f"/api/v1/{self.org_id}/invoicing/documents/{self.document_id}/invoicenow-status/"
         response = self.client.get(url)
@@ -247,7 +247,7 @@ class TestInvoiceOperationsBusinessLogic:
             mock_delay.assert_called_once()
 
     @pytest.mark.django_db
-    def test_invoicenow_queuing(self, test_organisation):
+    def test_invoicenow_queuing(self, test_organisation) -> None:
         """
         When an invoice is queued for InvoiceNow transmission:
         - The real Celery task must be queued

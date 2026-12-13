@@ -13,7 +13,7 @@ import pytest
 
 
 @pytest.mark.django_db
-def test_refresh_rotates_the_refresh_token(test_user):
+def test_refresh_rotates_the_refresh_token(test_user) -> None:
     """RED for H-05: refresh must mint a NEW refresh token, not echo the old one."""
     from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -30,7 +30,7 @@ def test_refresh_rotates_the_refresh_token(test_user):
 
 
 @pytest.mark.django_db
-def test_blacklisted_refresh_token_is_rejected(test_user):
+def test_blacklisted_refresh_token_is_rejected(test_user) -> None:
     """RED for H-05: after rotation the old refresh token must be unusable."""
     from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -45,7 +45,7 @@ def test_blacklisted_refresh_token_is_rejected(test_user):
 
 
 @pytest.mark.django_db
-def test_logout_blacklists_refresh_token(test_user):
+def test_logout_blacklists_refresh_token(test_user) -> None:
     """RED for H-05: logout must make the refresh token unusable."""
     from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -60,7 +60,7 @@ def test_logout_blacklists_refresh_token(test_user):
 
 
 @pytest.mark.django_db
-def test_change_password_revokes_refresh_tokens(test_user):
+def test_change_password_revokes_refresh_tokens(test_user) -> None:
     """RED for H-05: a password change must revoke existing sessions."""
     from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -76,7 +76,7 @@ def test_change_password_revokes_refresh_tokens(test_user):
 
 
 @pytest.mark.django_db
-def test_refresh_expiry_uses_timezone_aware_datetime(test_user):
+def test_refresh_expiry_uses_timezone_aware_datetime(test_user) -> None:
     """L-05: access_expires must be timezone-aware (USE_TZ = True)."""
     from rest_framework_simplejwt.tokens import RefreshToken
 

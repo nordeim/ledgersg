@@ -156,7 +156,7 @@ class TestListEnvelopeP21:
     list surface (reports keep their {data: {...}} payload shape)."""
 
     @pytest.mark.django_db
-    def test_organisations_list_uses_results(self, auth_client, test_organisation):
+    def test_organisations_list_uses_results(self, auth_client, test_organisation) -> None:
         response = auth_client.get("/api/v1/organisations/")
         assert response.status_code == status.HTTP_200_OK
         assert "results" in response.data, response.data
@@ -164,14 +164,14 @@ class TestListEnvelopeP21:
         assert response.data["count"] >= 1
 
     @pytest.mark.django_db
-    def test_fiscal_years_uses_results(self, auth_client, test_organisation):
+    def test_fiscal_years_uses_results(self, auth_client, test_organisation) -> None:
         response = auth_client.get(f"/api/v1/{test_organisation.id}/fiscal-years/")
         assert response.status_code == status.HTTP_200_OK
         assert "results" in response.data, response.data
         assert "data" not in response.data
 
     @pytest.mark.django_db
-    def test_my_organisations_uses_results(self, auth_client, test_organisation):
+    def test_my_organisations_uses_results(self, auth_client, test_organisation) -> None:
         response = auth_client.get("/api/v1/auth/organisations/")
         assert response.status_code == status.HTTP_200_OK
         assert "results" in response.data, response.data
@@ -182,7 +182,7 @@ class TestListEnvelopeP21:
         )
 
     @pytest.mark.django_db
-    def test_trial_balance_uses_results(self, auth_client, test_organisation):
+    def test_trial_balance_uses_results(self, auth_client, test_organisation) -> None:
         response = auth_client.get(f"/api/v1/{test_organisation.id}/journal-entries/trial-balance/")
         assert response.status_code == status.HTTP_200_OK
         assert "results" in response.data, response.data
@@ -191,7 +191,7 @@ class TestListEnvelopeP21:
         assert "as_of_date" in response.data
 
     @pytest.mark.django_db
-    def test_entry_types_uses_results(self, auth_client, test_organisation):
+    def test_entry_types_uses_results(self, auth_client, test_organisation) -> None:
         response = auth_client.get(f"/api/v1/{test_organisation.id}/journal-entries/entries/types/")
         assert response.status_code == status.HTTP_200_OK
         assert "results" in response.data, response.data
@@ -199,14 +199,14 @@ class TestListEnvelopeP21:
         assert response.data["count"] >= 1
 
     @pytest.mark.django_db
-    def test_iras_tax_code_info_uses_results(self, auth_client, test_organisation):
+    def test_iras_tax_code_info_uses_results(self, auth_client, test_organisation) -> None:
         response = auth_client.get(f"/api/v1/{test_organisation.id}/gst/tax-codes/iras-info/")
         assert response.status_code == status.HTTP_200_OK
         assert "results" in response.data, response.data
         assert "data" not in response.data
 
     @pytest.mark.django_db
-    def test_gst_return_periods_post_uses_results(self, auth_client, test_organisation):
+    def test_gst_return_periods_post_uses_results(self, auth_client, test_organisation) -> None:
         # P193 in-step re-aim: the frequency binding (report 1's H-1) — the
         # org's own gst_filing_frequency is THE pattern, so the test org is
         # set MONTHLY to match the body's own calendar (the P21 envelope is
@@ -398,7 +398,7 @@ class TestDashboardCacheCommitTruthP21:
 
 class TestInvoicenowSentAtStampP21:
     @pytest.mark.django_db
-    def test_delivered_transmission_stamps_the_document(self, test_organisation):
+    def test_delivered_transmission_stamps_the_document(self, test_organisation) -> None:
         from apps.peppol.models import PeppolTransmissionLog
         from apps.peppol.services.transmission_service import TransmissionService
         from tests.peppol.test_transmission_wiring import (
@@ -456,7 +456,7 @@ def _success_result():
 
 class TestValidateBalance400P21:
     @pytest.mark.django_db
-    def test_non_numeric_amount_is_a_400(self, auth_client, test_organisation):
+    def test_non_numeric_amount_is_a_400(self, auth_client, test_organisation) -> None:
         response = auth_client.post(
             f"/api/v1/{test_organisation.id}/journal-entries/entries/validate/",
             {
@@ -473,7 +473,7 @@ class TestValidateBalance400P21:
         )
 
     @pytest.mark.django_db
-    def test_lines_as_dict_is_a_400(self, auth_client, test_organisation):
+    def test_lines_as_dict_is_a_400(self, auth_client, test_organisation) -> None:
         response = auth_client.post(
             f"/api/v1/{test_organisation.id}/journal-entries/entries/validate/",
             {"lines": {"a": 1, "b": 2}},
@@ -485,7 +485,7 @@ class TestValidateBalance400P21:
         )
 
     @pytest.mark.django_db
-    def test_lines_as_string_is_a_400(self, auth_client, test_organisation):
+    def test_lines_as_string_is_a_400(self, auth_client, test_organisation) -> None:
         response = auth_client.post(
             f"/api/v1/{test_organisation.id}/journal-entries/entries/validate/",
             {"lines": "not-a-list"},
@@ -494,7 +494,7 @@ class TestValidateBalance400P21:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
     @pytest.mark.django_db
-    def test_valid_body_still_validates(self, auth_client, test_organisation):
+    def test_valid_body_still_validates(self, auth_client, test_organisation) -> None:
         response = auth_client.post(
             f"/api/v1/{test_organisation.id}/journal-entries/entries/validate/",
             {

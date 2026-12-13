@@ -66,14 +66,14 @@ def runbook() -> str:
 
 
 class TestTheResponseLadder:
-    def test_the_runbook_exists(self):
+    def test_the_runbook_exists(self) -> None:
         assert RUNBOOK.exists(), (
             "docs/TOKEN_THEFT_RUNBOOK.md must exist — the audit's "
             "'add token-theft runbook' leg (M-03, Accepted-risk's "
             "recommended companion)"
         )
 
-    def test_the_ladder_names_the_live_endpoints(self, runbook: str):
+    def test_the_ladder_names_the_live_endpoints(self, runbook: str) -> None:
         """Every rung of the response ladder must name its LIVE
         endpoint path — and those paths must match the urlconf
         (pinned against drift: a renamed route must fail here)."""
@@ -95,7 +95,7 @@ class TestTheResponseLadder:
         urls = AUTH_URLS.read_text()
         assert 'path("sessions/"' in urls and 'path("logout/"' in urls
 
-    def test_the_password_change_rung(self, runbook: str):
+    def test_the_password_change_rung(self, runbook: str) -> None:
         """The both-artifacts rung: the password change revokes
         everything (auth.py:444) — the escalation end of the
         ladder."""
@@ -105,7 +105,7 @@ class TestTheResponseLadder:
             "be present"
         )
 
-    def test_the_triage_table_carries_the_two_numbers(self, runbook: str):
+    def test_the_triage_table_carries_the_two_numbers(self, runbook: str) -> None:
         """THE BLAST-RADIUS HONESTY: the two artifacts' windows —
         the 15-minute access token and the 7-day refresh session —
         stated as numbers, not adjectives."""
@@ -127,7 +127,7 @@ class TestTheResponseLadder:
 
 
 class TestTheTripwires:
-    def test_the_trusted_types_tripwire(self, runbook: str):
+    def test_the_trusted_types_tripwire(self, runbook: str) -> None:
         """The audit's own conditional: '+ Trusted Types/DOMPurify
         if HTML notes ever render'. The runbook must carry the
         tripwire so the day an HTML rendering surface ships, the
@@ -137,7 +137,7 @@ class TestTheTripwires:
             "tripwire (the audit's conditional CSP leg)"
         )
 
-    def test_the_csp_report_surface_is_named(self, runbook: str):
+    def test_the_csp_report_surface_is_named(self, runbook: str) -> None:
         """The detection surface: the CSP report endpoint (the
         P106-hardened sink) — where XSS-suspicion evidence lands."""
         assert "CSP" in runbook and "report" in runbook.lower(), (
@@ -152,7 +152,7 @@ class TestTheTripwires:
 
 
 class TestTheMandateReword:
-    def test_the_readme_security_table_carries_the_m03_row(self):
+    def test_the_readme_security_table_carries_the_m03_row(self) -> None:
         """The security table gains the M-03 row — the honest
         blast-radius statement + the runbook link (the operator's
         map from the claim to the procedure)."""
@@ -165,7 +165,7 @@ class TestTheMandateReword:
             "the README's security table must carry the M-03 row"
         )
 
-    def test_the_claim_sites_scope_the_zero_to_at_rest(self):
+    def test_the_claim_sites_scope_the_zero_to_at_rest(self) -> None:
         """THE REWORD'S EXACT WORD: the mandate's "zero" is
         zero-exposure AT REST (never storage) — not zero in
         flight. The README claim site (the zero-JWT-exposure
@@ -180,7 +180,7 @@ class TestTheMandateReword:
             "access blast radius honestly')"
         )
 
-    def test_the_blast_radius_pair_stated_together(self):
+    def test_the_blast_radius_pair_stated_together(self) -> None:
         """The refresh-vs-access pair stated together at the claim
         site — the two windows side by side (the honest
         comparison, not the one-sided design statement)."""

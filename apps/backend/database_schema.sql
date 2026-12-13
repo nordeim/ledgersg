@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.58                                                      ║
+-- ║   Version:    1.2.59                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -8179,10 +8179,54 @@ BEGIN
 END $$ LANGUAGE plpgsql;
 
 
+-- ─────────────────────────────────────────────────────────────────────────────
+-- P202. The scope-stamped step-up-window rung (v1.2.59, ADD COLUMN ONLY —
+-- report 7's R5-I2, the P201 forward register's first actionable row).
+-- The step-up window key gains its third member: the scope the
+-- ceremony was opened FOR. Pre-v1.2.59 the window was USER+SESSION-
+-- level — ``require_step_up(user_id, scope, sid)`` read
+-- ``(mfa_step_up_at, mfa_step_up_sid)`` only, so ONE fresh code
+-- opened EVERY gated seam (filing, role grants, MFA deactivation,
+-- GST settings…) for 300 s — the GitHub-sudo model the report called
+-- acceptable while asking for the high-value seam to demand a window
+-- stamped for its scope. The fix: both factor arms (the TOTP confirm
+-- and the webauthn step-up finish) accept the optional registry-
+-- validated scope and stamp it beside the lineage pair; the gate's
+-- coverage rule — a window covers its OWN scope plus every NON-
+-- stamped scope, and the two crown jewels (filing / role_grants)
+-- demand a window stamped for themselves. A NULL stamp (a pre-change
+-- row, an unstamped ceremony) keeps the shared model for ordinary
+-- scopes and simply re-steps-up for the stamped pair — fail-closed,
+-- additive, non-breaking; the 300 s TTL bounds the deploy-time
+-- disruption to nil. NO new policy, NO trigger change, NO index —
+-- ADD COLUMN moves neither the object nor the policy count: the
+-- census HOLDS at 42/141 (the v1.2.54/v1.2.57 precedents). The gates:
+-- tests/security/test_step_up_scope_stamp_p202.py.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+ALTER TABLE core.app_user
+    ADD COLUMN IF NOT EXISTS mfa_step_up_scope VARCHAR(32);
+COMMENT ON COLUMN core.app_user.mfa_step_up_scope
+    IS 'P202 (v1.2.59): the step-up scope the ceremony was opened for — filing/role_grants demand a window stamped for themselves; NULL = the shared window (ordinary scopes only)';
+
+
 
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.59 (2026-12-13) — the P202 scope-stamped step-up-window rung
+-- (ADD-COLUMN-ONLY, report 7's R5-I2): core.app_user gains
+-- mfa_step_up_scope — the window key's third member. Both factor
+-- arms accept the optional registry-validated scope and stamp it
+-- beside the lineage pair; the gate's coverage rule — a window
+-- covers its OWN scope plus every NON-stamped scope, and the two
+-- crown jewels (filing / role_grants) demand a window stamped for
+-- themselves (one fresh code no longer opens every gated seam). A
+-- NULL stamp keeps the shared model for ordinary scopes and
+-- re-steps-up for the stamped pair — fail-closed, additive,
+-- non-breaking. The census HOLDS at 42/141. The gates:
+-- tests/security/test_step_up_scope_stamp_p202.py.
 
 -- v1.2.58 (2026-12-13) — the P201 F5↔FILED-F8 cross-type overlap rung
 -- (TRIGGER-BODY-ONLY, audits 2026-12-12_6 LSG-M-02 / _3 N-5): the

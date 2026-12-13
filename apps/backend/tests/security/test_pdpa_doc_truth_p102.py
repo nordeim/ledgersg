@@ -70,7 +70,7 @@ def matrix_md() -> str:
 
 
 class TestPdpaDocTruthP102:
-    def test_the_matrix_exists_and_names_the_doctrine(self, matrix_md: str):
+    def test_the_matrix_exists_and_names_the_doctrine(self, matrix_md: str) -> None:
         # the blockquote wraps — normalize whitespace AND the blockquote
         # markers before matching
         flat = re.sub(r"[\s>]+", " ", matrix_md)
@@ -79,7 +79,7 @@ class TestPdpaDocTruthP102:
         assert "5 years" in flat
         assert "DNC Registry" in flat
 
-    def test_every_inventory_table_exists_in_the_schema(self, schema_sql: str):
+    def test_every_inventory_table_exists_in_the_schema(self, schema_sql: str) -> None:
         for schema_name, table in PII_TABLES:
             pattern = rf"CREATE TABLE (IF NOT EXISTS )?{schema_name}\.{table} "
             assert re.search(pattern, schema_sql), (
@@ -88,20 +88,20 @@ class TestPdpaDocTruthP102:
                 "drifted (move the matrix with the schema sprint)"
             )
 
-    def test_the_contact_pii_columns_exist(self, schema_sql: str):
+    def test_the_contact_pii_columns_exist(self, schema_sql: str) -> None:
         for column in CONTACT_PII_COLUMNS:
             assert re.search(rf"^\s+{column}\s+VARCHAR|^\s+{column}\s+TEXT", schema_sql, re.M), (
                 f"the contact PII column {column} (the inventory + the erasure "
                 "redaction list) is not in the schema"
             )
 
-    def test_the_consent_table_and_doctrine_columns(self, schema_sql: str):
+    def test_the_consent_table_and_doctrine_columns(self, schema_sql: str) -> None:
         for column in ("granted_at", "withdrawn_at", "superseded_at", "purpose", "channel"):
             assert f"{column} " in schema_sql.split("core.consent_record")[1][:2000] or re.search(
                 rf"CREATE TABLE IF NOT EXISTS core\.consent_record.*?{column}", schema_sql, re.S
             ), f"core.consent_record must carry {column} (the consent lifecycle)"
 
-    def test_the_purge_grace_constant_matches_the_matrix(self):
+    def test_the_purge_grace_constant_matches_the_matrix(self) -> None:
         tasks = TASKS.read_text()
         assert "PURGE_GRACE_DAYS = 30" in tasks, (
             "the retention matrix's row 1 names the 30-day purpose-expiry — "
@@ -110,7 +110,7 @@ class TestPdpaDocTruthP102:
         matrix = MATRIX.read_text()
         assert "30 days past expiry" in matrix
 
-    def test_the_erasure_field_list_matches_the_service(self):
+    def test_the_erasure_field_list_matches_the_service(self) -> None:
         service = PDPA_SERVICE.read_text()
         for field in CONTACT_PII_COLUMNS:
             assert f'"{field}"' in service, (
@@ -118,7 +118,7 @@ class TestPdpaDocTruthP102:
                 "(the matrix's redaction row names the same class)"
             )
 
-    def test_the_matrix_names_the_standing_gates(self, matrix_md: str):
+    def test_the_matrix_names_the_standing_gates(self, matrix_md: str) -> None:
         assert "test_pdpa_doc_truth_p102" in matrix_md
         assert "test_pdpa_p102" in matrix_md
         assert "test_no_schema_doc_drift_p91" in matrix_md
@@ -147,7 +147,7 @@ class TestThePlatformWideRowsP103:
     schedule) — every named class's tables exist in the schema and the
     matrix carries the IRAS floor doctrine for them."""
 
-    def test_the_financial_classes_exist_in_the_schema(self, schema_sql: str):
+    def test_the_financial_classes_exist_in_the_schema(self, schema_sql: str) -> None:
         for schema, table in FINANCIAL_TABLES:
             pattern = (
                 rf"CREATE TABLE\s+(?:IF NOT EXISTS\s+)?{re.escape(schema)}\.{re.escape(table)}\s*\("
@@ -157,7 +157,7 @@ class TestThePlatformWideRowsP103:
                 f"from database_schema.sql"
             )
 
-    def test_the_matrix_names_the_financial_schedule(self, matrix_md: str):
+    def test_the_matrix_names_the_financial_schedule(self, matrix_md: str) -> None:
         flat = matrix_md
         assert "statutory financial schedule" in flat.lower() or (
             "financial retention" in flat.lower()
@@ -167,7 +167,7 @@ class TestThePlatformWideRowsP103:
         # the IRAS floor doctrine generalised to the financial classes
         assert "5 years after the year of transaction" in flat
 
-    def test_the_matrix_names_the_ack_sla(self, matrix_md: str):
+    def test_the_matrix_names_the_ack_sla(self, matrix_md: str) -> None:
         """M-08's operator surface: the transmission-log evidence row
         carries the ack-SLA reconciliation duty."""
         assert "peppol-ack-sla-sweep" in matrix_md or "ACK_OVERDUE" in matrix_md, (
@@ -175,7 +175,7 @@ class TestThePlatformWideRowsP103:
             "reconciliation (the P103 addendum)"
         )
 
-    def test_the_export_digest_is_pinned(self, matrix_md: str, pdpa_service: str = None):
+    def test_the_export_digest_is_pinned(self, matrix_md: str, pdpa_service: str = None) -> None:
         """M-07b: the tamper-evidence row — the digest anchored in the
         audit trail."""
         service = (BACKEND_ROOT / "apps" / "core" / "services" / "pdpa_service.py").read_text(

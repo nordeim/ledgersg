@@ -75,12 +75,12 @@ def _return(*, due: date, status: str = "COMPUTED") -> GSTReturn:
 
 
 class TestTheFilingLateFlag:
-    def test_an_unfiled_return_past_due_is_late(self):
+    def test_an_unfiled_return_past_due_is_late(self) -> None:
         r = _return(due=date(2024, 1, 31), status="COMPUTED")
         assert GSTReturnListSerializer().get_filing_late(r) is True
         assert GSTReturnDetailSerializer().get_filing_late(r) is True
 
-    def test_the_field_rides_both_surfaces(self):
+    def test_the_field_rides_both_surfaces(self) -> None:
         """The field is on BOTH serializers' envelope (the list + the
         detail — the dashboard reads the list, the return page reads
         the detail)."""
@@ -90,25 +90,25 @@ class TestTheFilingLateFlag:
         assert list_data["filing_late"] is True
         assert detail_data["filing_late"] is True
 
-    def test_a_filed_return_is_never_late(self):
+    def test_a_filed_return_is_never_late(self) -> None:
         for status in FILED_STATUSES:
             r = _return(due=date(2024, 1, 31), status=status)
             assert GSTReturnListSerializer().get_filing_late(r) is False, (
                 f"a {status} return is never late (the filing happened)"
             )
 
-    def test_an_unfiled_future_due_date_is_not_late(self):
+    def test_an_unfiled_future_due_date_is_not_late(self) -> None:
         r = _return(due=date.today() + timedelta(days=30), status="COMPUTED")
         assert GSTReturnListSerializer().get_filing_late(r) is False
 
-    def test_a_return_with_no_due_date_is_not_late(self):
+    def test_a_return_with_no_due_date_is_not_late(self) -> None:
         # the column is NOT NULL — the None branch is the unsaved
         # instance's shape (the method's own guard)
         r = _return(due=date(2024, 1, 31), status="DRAFT")
         r.filing_due_date = None
         assert GSTReturnListSerializer().get_filing_late(r) is False
 
-    def test_the_due_date_boundary(self):
+    def test_the_due_date_boundary(self) -> None:
         """Due TODAY is not late (the filer still has the day); due
         YESTERDAY is late."""
         r_today = _return(due=date.today(), status="COMPUTED")
@@ -118,7 +118,7 @@ class TestTheFilingLateFlag:
 
 
 class TestTheSourcePins:
-    def test_the_flag_is_derived_not_stored(self):
+    def test_the_flag_is_derived_not_stored(self) -> None:
         """The refusal-to-invent doctrine: pure instance arithmetic on
         the stored due date + status — no new column, no recompute
         trigger, the days_until_due precedent's own shape."""

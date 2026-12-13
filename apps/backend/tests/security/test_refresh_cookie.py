@@ -86,7 +86,7 @@ def _assert_refresh_cookie_contract(response):
 
 
 @pytest.mark.django_db
-def test_login_sets_httponly_refresh_cookie(api_client, test_user):
+def test_login_sets_httponly_refresh_cookie(api_client, test_user) -> None:
     """RED for E-1: the login response must carry the HttpOnly refresh cookie."""
     response = _login(api_client, test_user)
     assert response.status_code == 200
@@ -151,7 +151,7 @@ def test_register_mints_no_cookie_login_sets_it(db, api_client):
 
 
 @pytest.mark.django_db
-def test_refresh_with_cookie_and_no_body_returns_tokens(api_client, test_user):
+def test_refresh_with_cookie_and_no_body_returns_tokens(api_client, test_user) -> None:
     """RED for E-1: refresh must accept the cookie when the body is empty.
 
     This is the exact production path of the remediated client: the browser
@@ -168,7 +168,7 @@ def test_refresh_with_cookie_and_no_body_returns_tokens(api_client, test_user):
 
 
 @pytest.mark.django_db
-def test_refresh_rotation_blacklists_the_cookie_value(api_client, test_user):
+def test_refresh_rotation_blacklists_the_cookie_value(api_client, test_user) -> None:
     """RED for E-1: rotating via the cookie must kill the old cookie value.
 
     Rotation semantics must be identical to the body path (H-05): the cookie
@@ -196,7 +196,7 @@ def test_refresh_rotation_blacklists_the_cookie_value(api_client, test_user):
 
 
 @pytest.mark.django_db
-def test_body_refresh_still_works(api_client, test_user):
+def test_body_refresh_still_works(api_client, test_user) -> None:
     """P194/H-05: the body refresh path is the EXPLICIT API-client
     channel — the header keeps the documented machine contract; the
     browser-shaped caller is the cookie channel (the split module's
@@ -213,7 +213,7 @@ def test_body_refresh_still_works(api_client, test_user):
 
 
 @pytest.mark.django_db
-def test_logout_with_cookie_blacklists_and_expires(api_client, test_user):
+def test_logout_with_cookie_blacklists_and_expires(api_client, test_user) -> None:
     """RED for E-1: logout must accept the cookie, blacklist it, and delete it."""
     login_response = _login(api_client, test_user)
     cookie_value = login_response.cookies[COOKIE_NAME].value
@@ -239,7 +239,7 @@ def test_logout_with_cookie_blacklists_and_expires(api_client, test_user):
 
 
 @pytest.mark.django_db
-def test_change_password_expires_the_refresh_cookie(api_client, test_user):
+def test_change_password_expires_the_refresh_cookie(api_client, test_user) -> None:
     """RED for E-1: password change revokes all refresh tokens; the cookie must die too."""
     login_response = _login(api_client, test_user)
     cookie_value = login_response.cookies[COOKIE_NAME].value
@@ -270,7 +270,7 @@ def test_change_password_expires_the_refresh_cookie(api_client, test_user):
 
 
 @pytest.mark.django_db
-def test_logout_with_body_token_unchanged(auth_client, test_user):
+def test_logout_with_body_token_unchanged(auth_client, test_user) -> None:
     """P194/H-05: the body logout is the EXPLICIT API-client channel
     (the header-gated machine contract); it still blacklists."""
     refresh = RefreshToken.for_user(test_user)
@@ -328,7 +328,7 @@ def _assert_hint_cookie_contract(response):
 
 
 @pytest.mark.django_db
-def test_login_sets_js_readable_session_hint(api_client, test_user):
+def test_login_sets_js_readable_session_hint(api_client, test_user) -> None:
     """RED: login must set the evidence marker with the hint contract."""
     response = _login(api_client, test_user)
     assert response.status_code == 200
@@ -336,7 +336,7 @@ def test_login_sets_js_readable_session_hint(api_client, test_user):
 
 
 @pytest.mark.django_db
-def test_refresh_success_renews_the_session_hint(api_client, test_user):
+def test_refresh_success_renews_the_session_hint(api_client, test_user) -> None:
     """RED: a successful (rotating) refresh must renew the evidence marker."""
     login_response = _login(api_client, test_user)
     api_client.cookies[COOKIE_NAME] = login_response.cookies[COOKIE_NAME].value
@@ -347,7 +347,7 @@ def test_refresh_success_renews_the_session_hint(api_client, test_user):
 
 
 @pytest.mark.django_db
-def test_logout_deletes_the_session_hint(api_client, test_user):
+def test_logout_deletes_the_session_hint(api_client, test_user) -> None:
     """RED: logout must expire the hint with the refresh cookie."""
     login_response = _login(api_client, test_user)
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_response.data['tokens']['access']}")
@@ -365,7 +365,7 @@ def test_logout_deletes_the_session_hint(api_client, test_user):
 
 
 @pytest.mark.django_db
-def test_change_password_deletes_the_session_hint(api_client, test_user):
+def test_change_password_deletes_the_session_hint(api_client, test_user) -> None:
     """RED: password change revokes every session — the hint must die too."""
     login_response = _login(api_client, test_user)
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_response.data['tokens']['access']}")
@@ -390,7 +390,7 @@ def test_change_password_deletes_the_session_hint(api_client, test_user):
 
 
 @pytest.mark.django_db
-def test_refresh_failure_with_cookie_expires_stale_evidence(api_client, test_user):
+def test_refresh_failure_with_cookie_expires_stale_evidence(api_client, test_user) -> None:
     """RED: a dead refresh cookie must not leave stale evidence behind — the
     401 response expires BOTH cookies so the browser stops carrying them."""
     api_client.cookies[COOKIE_NAME] = "not-a-valid-refresh-token"
@@ -410,7 +410,7 @@ def test_refresh_failure_with_cookie_expires_stale_evidence(api_client, test_use
 
 
 @pytest.mark.django_db
-def test_refresh_failure_with_body_does_not_touch_cookies(api_client, test_user):
+def test_refresh_failure_with_body_does_not_touch_cookies(api_client, test_user) -> None:
     """A failed BODY refresh (the P194/H-05 API-client channel — the
     header present) must not send Set-Cookie headers — the API client
     never carried browser evidence."""

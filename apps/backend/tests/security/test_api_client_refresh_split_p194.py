@@ -93,7 +93,7 @@ def _assert_api_client_envelope(tokens: dict) -> None:
 
 
 class TestLoginEnvelopeSplitP194:
-    def test_browser_login_omits_the_refresh_key(self, api_client, test_user):
+    def test_browser_login_omits_the_refresh_key(self, api_client, test_user) -> None:
         """The audit's own contract row: no ``refresh`` key reaches the
         browser bundle's responses."""
         response = _login(api_client, test_user)
@@ -103,7 +103,7 @@ class TestLoginEnvelopeSplitP194:
             "the browser channel keeps the HttpOnly cookie (P4/E-1)"
         )
 
-    def test_api_client_login_keeps_the_full_body(self, api_client, test_user):
+    def test_api_client_login_keeps_the_full_body(self, api_client, test_user) -> None:
         response = _login(api_client, test_user, api_client_header=True)
         assert response.status_code == status.HTTP_200_OK, response.data
         _assert_api_client_envelope(response.data["tokens"])
@@ -117,7 +117,7 @@ class TestLoginEnvelopeSplitP194:
 
 
 class TestRegisterEnvelopeSplitP194:
-    def test_browser_register_mints_nothing(self, api_client):
+    def test_browser_register_mints_nothing(self, api_client) -> None:
         """P196 (audit 1's L-1): the register seam is enumeration-blind —
         the SAME calm body for a fresh address (the account is created)
         and a taken one (nothing happens); the browser channel carries
@@ -138,7 +138,7 @@ class TestRegisterEnvelopeSplitP194:
             "the register never mints the session cookie"
         )
 
-    def test_api_client_register_mints_nothing_either(self, api_client):
+    def test_api_client_register_mints_nothing_either(self, api_client) -> None:
         """P196: the explicit API-client channel answers the SAME calm
         body — the header selects nothing at register (no envelope
         exists to select); the ceremony's own curl flow is register →
@@ -256,7 +256,7 @@ class TestLogoutInputSplitP194:
             "token — the cookie is the only browser channel"
         )
 
-    def test_body_logout_with_the_header_blacklists(self, api_client, test_user):
+    def test_body_logout_with_the_header_blacklists(self, api_client, test_user) -> None:
         login_response = _login(api_client, test_user, api_client_header=True)
         body_refresh = login_response.data["tokens"]["refresh"]
         client = self._authed_client(login_response.data["tokens"]["access"])
@@ -321,7 +321,7 @@ def _login_assertion_payload(user, authenticator) -> dict:
 
 
 class TestWebauthnLoginEnvelopeSplitP194:
-    def test_browser_webauthn_login_finish_omits_the_refresh_key(self, api_client):
+    def test_browser_webauthn_login_finish_omits_the_refresh_key(self, api_client) -> None:
         user, authenticator = _enrolled_user_with_authenticator()
         payload = _login_assertion_payload(user, authenticator)
 

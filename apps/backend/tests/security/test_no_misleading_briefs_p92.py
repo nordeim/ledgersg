@@ -40,7 +40,7 @@ def _head(rel_path: str) -> str:
 
 
 class TestNoMisleadingBriefsP92:
-    def test_the_brief_family_carries_the_archive_banner(self):
+    def test_the_brief_family_carries_the_archive_banner(self) -> None:
         """Every archived brief must carry its dated banner + the two
         live-surface pointers (CLAUDE.md and the corpus manifest) in
         the file's head — an agent landing on the archive must be one
@@ -59,7 +59,7 @@ class TestNoMisleadingBriefsP92:
                 f"{rel_path}'s banner must point at the live corpus (scripts/status_manifest.json)"
             )
 
-    def test_the_archived_update_plan_carries_the_archive_banner(self):
+    def test_the_archived_update_plan_carries_the_archive_banner(self) -> None:
         """AGENT_BRIEF_UPDATE_PLAN.md's goal was never executed — the
         stale plan must carry its own banner pointing at the live
         surfaces."""
@@ -73,7 +73,7 @@ class TestNoMisleadingBriefsP92:
             f"{rel_path}'s banner must point at the live surfaces"
         )
 
-    def test_readme_annotates_the_brief_family(self):
+    def test_readme_annotates_the_brief_family(self) -> None:
         """The README presents the brief family as CURRENT guidance in
         two places — the Documentation Map rows and the repo tree. Both
         must carry the historical annotation."""
@@ -100,7 +100,7 @@ class TestNoMisleadingBriefsP92:
             "README's repo tree must annotate the brief family as archived"
         )
 
-    def test_pad_directory_tree_annotates_the_brief_family(self):
+    def test_pad_directory_tree_annotates_the_brief_family(self) -> None:
         """The PAD's directory tree labels the brief family
         "Progress Tracker" / "Developer Guidelines" — the annotations
         must be there."""

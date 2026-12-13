@@ -191,7 +191,7 @@ class TestJournalSerializerToleranceP19:
 
 
 class TestDisplayMoneyFiniteGateP19:
-    def test_display_money_rejects_nan(self):
+    def test_display_money_rejects_nan(self) -> None:
         """BE-D2: display_money must mirror money()'s finite gate —
         'NaN' in, typed error out (never the string 'NaN' rendered to a
         user)."""
@@ -200,13 +200,13 @@ class TestDisplayMoneyFiniteGateP19:
         with pytest.raises((ValueError, TypeError)):
             display_money("NaN")
 
-    def test_display_money_rejects_infinity(self):
+    def test_display_money_rejects_infinity(self) -> None:
         from common.decimal_utils import display_money
 
         with pytest.raises((ValueError, TypeError)):
             display_money("Infinity")
 
-    def test_display_money_still_formats_finite_values(self):
+    def test_display_money_still_formats_finite_values(self) -> None:
         from common.decimal_utils import display_money
 
         assert display_money("100.5") == "100.50"

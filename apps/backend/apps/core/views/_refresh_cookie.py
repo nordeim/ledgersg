@@ -35,6 +35,20 @@ REFRESH_COOKIE_PATH = "/api/v1/auth/"
 SESSION_HINT_COOKIE_NAME = "session_hint"
 
 
+def _hint_domain() -> str | None:
+    """P202 — the split-host closure knob (``docker/README.md`` row 20's
+    registered fix): unset/empty = HOST-ONLY (the localhost DX posture
+    and the z_sandbox mirror untouched); set = the hint morsel carries
+    the ``Domain`` attribute so the web hostname's JS can read the
+    evidence marker across the split topology. Only the HINT moves —
+    the HttpOnly refresh token stays host-only on the API host (where
+    it is sent and needed; widening its domain would only loosen it)."""
+    from django.conf import settings
+
+    raw = getattr(settings, "SESSION_HINT_COOKIE_DOMAIN", "")
+    return raw or None
+
+
 def _refresh_lifetime_seconds() -> int:
     return int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds())
 
@@ -62,6 +76,7 @@ def set_session_hint(response: HttpResponse) -> None:
         samesite="Lax",
         secure=not settings.DEBUG,
         path="/",
+        domain=_hint_domain(),
     )
 
 
@@ -75,11 +90,14 @@ def delete_refresh_cookie(response: HttpResponse) -> None:
 
 
 def delete_session_hint(response: HttpResponse) -> None:
-    """Expire the evidence marker (dead evidence must not linger)."""
+    """Expire the evidence marker (dead evidence must not linger).
+    The delete carries the SAME domain the set wrote — a mismatched
+    delete would strand a live cookie on the scoped path."""
     response.delete_cookie(
         SESSION_HINT_COOKIE_NAME,
         path="/",
         samesite="Lax",
+        domain=_hint_domain(),
     )
 
 

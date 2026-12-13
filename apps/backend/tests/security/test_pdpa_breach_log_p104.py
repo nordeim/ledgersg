@@ -152,7 +152,7 @@ def _audit_count(action: str, entity_table: str, entity_id) -> int:
 
 
 class TestBreachLogService:
-    def test_log_breach_mints_the_open_record_with_the_audit_row(self):
+    def test_log_breach_mints_the_open_record_with_the_audit_row(self) -> None:
         from apps.core.services import breach_log_service
 
         org = _org()
@@ -168,7 +168,7 @@ class TestBreachLogService:
         assert record.assessment_outcome is None
         assert _audit_count("PDPA_BREACH_LOGGED", "pdpa_breach_log", record.id) == 1
 
-    def test_assess_breach_stamps_the_outcome_and_the_duty_stamps(self):
+    def test_assess_breach_stamps_the_outcome_and_the_duty_stamps(self) -> None:
         from apps.core.services import breach_log_service
 
         org = _org()
@@ -188,7 +188,7 @@ class TestBreachLogService:
         assert assessed.status == "ASSESSED"
         assert _audit_count("PDPA_BREACH_UPDATED", "pdpa_breach_log", record.id) == 1
 
-    def test_the_changed_outcome_supersedes_and_re_audits(self):
+    def test_the_changed_outcome_supersedes_and_re_audits(self) -> None:
         from apps.core.services import breach_log_service
 
         org = _org()
@@ -215,7 +215,7 @@ class TestBreachLogService:
         assert _audit_count("PDPA_BREACH_LOGGED", "pdpa_breach_log", record.id) == 1
         assert _audit_count("PDPA_BREACH_UPDATED", "pdpa_breach_log", record.id) == 2
 
-    def test_list_breaches_is_org_scoped_and_newest_first(self):
+    def test_list_breaches_is_org_scoped_and_newest_first(self) -> None:
         from apps.core.services import breach_log_service
 
         org = _org()
@@ -235,7 +235,7 @@ class TestBreachLogService:
 
 
 class TestBreachLogViews:
-    def test_post_creates_the_record(self):
+    def test_post_creates_the_record(self) -> None:
         org = _org()
         dpo = _member(org, MANAGER)
         resp = _client(dpo).post(BREACH_LOG.format(org=org.id), _log_payload(), format="json")
@@ -244,13 +244,13 @@ class TestBreachLogViews:
         assert body["status"] == "OPEN"
         assert body["breach_class"] == "UNAUTHORISED_DISCLOSURE"
 
-    def test_post_is_manage_org_gated(self):
+    def test_post_is_manage_org_gated(self) -> None:
         org = _org()
         viewer = _member(org, VIEWER)
         resp = _client(viewer).post(BREACH_LOG.format(org=org.id), _log_payload(), format="json")
         assert resp.status_code == status.HTTP_403_FORBIDDEN
 
-    def test_get_lists_the_orgs_records_and_is_member_readable(self):
+    def test_get_lists_the_orgs_records_and_is_member_readable(self) -> None:
         org = _org()
         dpo = _member(org, MANAGER)
         viewer = _member(org, VIEWER)
@@ -260,7 +260,7 @@ class TestBreachLogViews:
         assert resp.status_code == status.HTTP_200_OK
         assert resp.json()["count"] == 1
 
-    def test_get_is_org_scoped(self):
+    def test_get_is_org_scoped(self) -> None:
         org = _org()
         other = _org("Other")
         dpo = _member(org, MANAGER)
@@ -270,7 +270,7 @@ class TestBreachLogViews:
         resp = _client(dpo).get(BREACH_LOG.format(org=org.id))
         assert resp.json()["count"] == 1
 
-    def test_patch_records_the_assessment(self):
+    def test_patch_records_the_assessment(self) -> None:
         org = _org()
         dpo = _member(org, MANAGER)
         client = _client(dpo)
@@ -288,7 +288,7 @@ class TestBreachLogViews:
         assert resp.json()["assessment_outcome"] == "NOTIFIABLE_PDPC"
         assert resp.json()["status"] == "ASSESSED"
 
-    def test_patch_is_manage_org_gated(self):
+    def test_patch_is_manage_org_gated(self) -> None:
         org = _org()
         dpo = _member(org, MANAGER)
         viewer = _member(org, VIEWER)
@@ -302,7 +302,7 @@ class TestBreachLogViews:
         )
         assert resp.status_code == status.HTTP_403_FORBIDDEN
 
-    def test_the_foreign_orgs_record_is_not_found(self):
+    def test_the_foreign_orgs_record_is_not_found(self) -> None:
         org = _org()
         other = _org("Other")
         dpo = _member(org, MANAGER)
@@ -326,7 +326,7 @@ class TestBreachLogViews:
 
 
 class TestBreachLogTable:
-    def test_the_table_exists_with_the_expected_columns(self):
+    def test_the_table_exists_with_the_expected_columns(self) -> None:
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT column_name FROM information_schema.columns "
@@ -352,7 +352,7 @@ class TestBreachLogTable:
         }
         assert expected <= cols, f"missing: {expected - cols}"
 
-    def test_the_class_status_and_outcome_check_constraints(self):
+    def test_the_class_status_and_outcome_check_constraints(self) -> None:
         from django.db import transaction
         from django.db.utils import IntegrityError
 
@@ -398,7 +398,7 @@ class TestBreachLogTable:
                 [str(org.id), str(dpo.id)],
             )
 
-    def test_the_table_is_rls_enabled_and_forced(self):
+    def test_the_table_is_rls_enabled_and_forced(self) -> None:
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT relrowsecurity, relforcerowsecurity "
@@ -410,12 +410,12 @@ class TestBreachLogTable:
         assert rls is True
         assert forced is True
 
-    def test_the_file_admits_the_breach_words_in_both_lists(self):
+    def test_the_file_admits_the_breach_words_in_both_lists(self) -> None:
         source = SCHEMA_FILE.read_text()
         assert source.count("'PDPA_BREACH_LOGGED'") >= 2
         assert source.count("'PDPA_BREACH_UPDATED'") >= 2
 
-    def test_the_entity_whitelist_admits_the_breach_log(self):
+    def test_the_entity_whitelist_admits_the_breach_log(self) -> None:
         from django.db.utils import ProgrammingError
 
         org = _org()
@@ -446,7 +446,7 @@ class TestBreachLogTable:
                 [str(dpo.id), str(uuid.uuid4())],
             )
 
-    def test_pdpa_doc_truth_gate_names_the_breach_log(self):
+    def test_pdpa_doc_truth_gate_names_the_breach_log(self) -> None:
         """The retention matrix (docs/PDPA_RETENTION_MATRIX.md) gains the
         breach-log row — the PDPA-03 breach-readiness class the audit
         asked for, pinned by the extended doc-truth gate."""

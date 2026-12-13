@@ -71,7 +71,7 @@ def _base_return(org, *, status: str, period_start: date, period_end: date,
 
 
 class TestFilingGateTripletP145:
-    def test_filing_from_draft_is_refused(self, test_organisation, test_user):
+    def test_filing_from_draft_is_refused(self, test_organisation, test_user) -> None:
         """Gate 1: a never-computed return cannot be filed — the
         all-zeros shell class is closed. The message names the
         remedy (the compute step)."""
@@ -111,7 +111,7 @@ class TestFilingGateTripletP145:
             )
         assert "period" in str(excinfo.value).lower()
 
-    def test_filing_an_ended_period_is_allowed(self, test_organisation, test_user):
+    def test_filing_an_ended_period_is_allowed(self, test_organisation, test_user) -> None:
         """The zero-regression pin: a COMPUTED return for a closed
         period with no post-compute writes still files."""
         ret = _base_return(
@@ -236,7 +236,7 @@ class TestFilingGateTripletP145:
         )
         assert filed.status == "FILED"
 
-    def test_the_dropped_draft_status_is_pinned(self):
+    def test_the_dropped_draft_status_is_pinned(self) -> None:
         """The static contract: DRAFT is no longer fileable — the
         allow-list is exactly {COMPUTED, REVIEWED}."""
         from apps.gst.services.return_service import FILEABLE_STATUSES

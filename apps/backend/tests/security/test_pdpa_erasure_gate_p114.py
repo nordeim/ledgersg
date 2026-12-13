@@ -150,7 +150,7 @@ def _doc(org, contact, *, issue, status_="SENT", number=None) -> InvoiceDocument
 
 
 class TestBlockedHardErase:
-    def test_delete_mode_with_in_window_document_is_409_with_retention_until(self):
+    def test_delete_mode_with_in_window_document_is_409_with_retention_until(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -174,7 +174,7 @@ class TestBlockedHardErase:
         contact.refresh_from_db()
         assert contact.email == "ahkow@example.com"
 
-    def test_delete_mode_blocked_keeps_every_row(self):
+    def test_delete_mode_blocked_keeps_every_row(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -189,7 +189,7 @@ class TestBlockedHardErase:
         assert InvoiceDocument.objects.filter(id=doc.id).exists()
         assert Contact.objects.filter(id=contact.id).exists()
 
-    def test_blocked_by_lists_every_in_window_document(self):
+    def test_blocked_by_lists_every_in_window_document(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -216,7 +216,7 @@ class TestBlockedHardErase:
 
 
 class TestPastFloorHardDelete:
-    def test_delete_mode_past_floor_deletes_documents_and_contact(self):
+    def test_delete_mode_past_floor_deletes_documents_and_contact(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -234,7 +234,7 @@ class TestPastFloorHardDelete:
         assert not InvoiceDocument.objects.filter(id=doc.id).exists()
         assert not Contact.objects.filter(id=contact.id).exists()
 
-    def test_hard_delete_keeps_the_journal_entry(self):
+    def test_hard_delete_keeps_the_journal_entry(self) -> None:
         """The books survive: document.journal_entry is SET_NULL — the
         journal lines (the GL truth) must outlive the document row."""
         from apps.core.models import FiscalPeriod, FiscalYear, JournalEntry
@@ -275,7 +275,7 @@ class TestPastFloorHardDelete:
         assert JournalEntry.objects.filter(id=entry.id).exists()
         assert not InvoiceDocument.objects.filter(id=doc.id).exists()
 
-    def test_hard_delete_cascades_the_transmission_log_row(self):
+    def test_hard_delete_cascades_the_transmission_log_row(self) -> None:
         """The DB-level truth (validated this sprint): the transmission
         log's document FK is ON DELETE CASCADE in the raw SQL schema
         (the Django field is a plain UUIDField that hides it). The hard
@@ -319,7 +319,7 @@ class TestPastFloorHardDelete:
         assert row is not None
         assert doc.document_number in row[0]
 
-    def test_hard_delete_writes_the_data_delete_audit_row(self):
+    def test_hard_delete_writes_the_data_delete_audit_row(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -342,7 +342,7 @@ class TestPastFloorHardDelete:
         assert row is not None, "the DELETE audit row is missing"
         assert row[0] == "DELETE"
 
-    def test_second_delete_on_deleted_contact_is_404(self):
+    def test_second_delete_on_deleted_contact_is_404(self) -> None:
         """The honest answer once the row is gone (unlike the anonymise
         path's calm no-op — the row no longer exists to be calm about)."""
         org = _org()
@@ -363,7 +363,7 @@ class TestPastFloorHardDelete:
 
 
 class TestAllocationHazardAndDerivation:
-    def test_past_floor_document_with_allocations_is_409(self):
+    def test_past_floor_document_with_allocations_is_409(self) -> None:
         """payment_allocation RESTRICTs the document delete — a paid
         document's trail can never be hard-deleted; mapped to the same
         409 with the allocation count."""
@@ -420,7 +420,7 @@ class TestAllocationHazardAndDerivation:
         # the rows survive
         assert InvoiceDocument.objects.filter(id=doc.id).exists()
 
-    def test_tax_point_date_overrides_issue_date_for_the_floor(self):
+    def test_tax_point_date_overrides_issue_date_for_the_floor(self) -> None:
         """P108's earlier-of rule: the transaction year is the
         tax_point_date's when present."""
         org = _org()
@@ -437,7 +437,7 @@ class TestAllocationHazardAndDerivation:
         # the 2019 tax point puts the document past-floor (2024-12-31)
         assert r.status_code == status.HTTP_200_OK, r.content[:400]
 
-    def test_anonymise_mode_reports_retention_until_too(self):
+    def test_anonymise_mode_reports_retention_until_too(self) -> None:
         """The transparency surface: even a granted anonymise answers
         'when does full deletion become lawful?'."""
         org = _org()
@@ -456,7 +456,7 @@ class TestAllocationHazardAndDerivation:
         contact.refresh_from_db()
         assert contact.name.startswith("Anonymised")
 
-    def test_default_mode_is_anonymise_backward_compatible(self):
+    def test_default_mode_is_anonymise_backward_compatible(self) -> None:
         """No mode kwarg → the P102 behavior, byte-identical."""
         org = _org()
         actor = _member(org, OWNER)
@@ -475,7 +475,7 @@ class TestAllocationHazardAndDerivation:
         assert contact.is_active is False
         assert InvoiceDocument.objects.filter(id=doc.id).exists()
 
-    def test_viewer_cannot_delete(self):
+    def test_viewer_cannot_delete(self) -> None:
         org = _org()
         actor = _member(org, VIEWER)
         contact = _contact(org)

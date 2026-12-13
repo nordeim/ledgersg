@@ -80,7 +80,7 @@ class TestThePaymentRungP149:
         assert row.payment_reference == "GIRO-2026-01"
         assert row.status == "FILED", "the payment never mutates the lifecycle"
 
-    def test_only_a_filed_return_is_payable(self, test_organisation):
+    def test_only_a_filed_return_is_payable(self, test_organisation) -> None:
         """A COMPUTED return refuses (the payment is evidence against
         the FILED statutory record — compute → review → file → pay)."""
         computed = GSTReturn.objects.create(
@@ -152,7 +152,7 @@ class TestTheRouteFamilyRestoredP149:
     """The P148 removal pin's replacement: the family is BACK with the
     real semantics (source pins)."""
 
-    def test_the_url_and_view_and_serializer_are_back(self):
+    def test_the_url_and_view_and_serializer_are_back(self) -> None:
         urls = (Path("apps/gst/urls.py")).read_text(encoding="utf-8")
         assert "returns/<uuid:return_id>/pay/" in urls, "the dropped path returns"
         views = (Path("apps/gst/views.py")).read_text(encoding="utf-8")
@@ -172,7 +172,7 @@ class TestTheRouteFamilyRestoredP149:
         assert "paid_at IS NULL" in body, "the lost-update-safe conditional write"
         assert 'scope="gst_payment"' in body, "the step-up seam"
 
-    def test_the_model_and_detail_surface_the_payment(self):
+    def test_the_model_and_detail_surface_the_payment(self) -> None:
         model = (Path("apps/core/models/gst_return.py")).read_text(encoding="utf-8")
         for field in ("paid_at", "payment_amount", "payment_reference"):
             assert field in model, f"{field} on the model"

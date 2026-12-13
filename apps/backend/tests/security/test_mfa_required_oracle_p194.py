@@ -67,7 +67,7 @@ def _device(test_user: AppUser) -> TotpDevice:
 
 
 class TestTheOraclePostureDocP194:
-    def test_the_module_docstring_carries_the_honest_wording(self):
+    def test_the_module_docstring_carries_the_honest_wording(self) -> None:
         from pathlib import Path
 
         text = Path(mfa_service.__file__).read_text(encoding="utf-8")
@@ -79,7 +79,7 @@ class TestTheOraclePostureDocP194:
             "attacker — the challenge-after-password shape NIST accepts)"
         )
 
-    def test_the_auth_service_comment_carries_the_honest_wording(self):
+    def test_the_auth_service_comment_carries_the_honest_wording(self) -> None:
         from pathlib import Path
 
         from apps.core.services import auth_service
@@ -88,7 +88,7 @@ class TestTheOraclePostureDocP194:
         assert "the mfa_required refusal never leaks the password validity" not in text
         assert "FOLLOWS a correct password" in text
 
-    def test_the_guide_carries_the_honest_wording(self):
+    def test_the_guide_carries_the_honest_wording(self) -> None:
         from pathlib import Path
 
         guide = Path(__file__).resolve().parents[4] / "API_CLI_Usage_Guide.md"
@@ -117,7 +117,7 @@ class TestTheNoCodeChargeP194:
             "oracle's rate budget)"
         )
 
-    def test_the_two_request_login_still_succeeds_and_resets(self, api_client, test_user):
+    def test_the_two_request_login_still_succeeds_and_resets(self, api_client, test_user) -> None:
         import time
 
         import pyotp
@@ -142,7 +142,7 @@ class TestTheNoCodeChargeP194:
             "window — the charge costs the honest user nothing"
         )
 
-    def test_five_no_code_probes_lock_the_device(self, api_client, test_user):
+    def test_five_no_code_probes_lock_the_device(self, api_client, test_user) -> None:
         _armed(test_user)
         for _ in range(5):
             response = _login(api_client, test_user, password=_OLD_PW)
@@ -158,7 +158,7 @@ class TestTheNoCodeChargeP194:
             "wrong codes"
         )
 
-    def test_a_wrong_password_does_not_charge_the_device(self, api_client, test_user):
+    def test_a_wrong_password_does_not_charge_the_device(self, api_client, test_user) -> None:
         _armed(test_user)
         response = _login(api_client, test_user, password="definitely-wrong")
         assert response.data["error"]["code"] == "invalid_credentials"

@@ -120,7 +120,7 @@ def _return(**boxes) -> GSTReturn:
 
 
 class TestBoxes9To12JoinTheWholeDollarSet:
-    def test_the_static_set_carries_boxes_9_to_12(self):
+    def test_the_static_set_carries_boxes_9_to_12(self) -> None:
         src = SRC.read_text(encoding="utf-8")
         block = src.split("_WHOLE_DOLLAR_BOXES = frozenset(")[1].split("}")[0]
         for key in (
@@ -134,12 +134,12 @@ class TestBoxes9To12JoinTheWholeDollarSet:
                 "Boxes 6 and 7 carry cents)"
             )
 
-    def test_box9_cents_drop_toward_zero(self):
+    def test_box9_cents_drop_toward_zero(self) -> None:
         r = _return(box9_imports_under_schemes=Decimal("1234.5678"))
         amounts = GSTReturnDetailSerializer(r).data["filing_amounts"]
         assert amounts["box9_imports_under_schemes"] == "1234"
 
-    def test_box10_11_12_present_whole_dollars(self):
+    def test_box10_11_12_present_whole_dollars(self) -> None:
         r = _return(
             box10_tourist_refund=Decimal("99.99"),
             box11_bad_debt_relief=Decimal("88.50"),
@@ -150,7 +150,7 @@ class TestBoxes9To12JoinTheWholeDollarSet:
         assert amounts["box11_bad_debt_relief"] == "88"
         assert amounts["box12_pre_reg_input_tax"] == "77"
 
-    def test_the_tax_boxes_keep_their_exact_figures(self):
+    def test_the_tax_boxes_keep_their_exact_figures(self) -> None:
         """Boxes 6 and 7 keep cents (the IRAS literal text's own pair)."""
         r = _return(
             box6_output_tax=Decimal("90.12"),
@@ -165,7 +165,7 @@ class TestBoxes9To12JoinTheWholeDollarSet:
 
 
 class TestBox4IsTheSumOfTruncatedComponents:
-    def test_the_component_sum_not_the_own_figure(self):
+    def test_the_component_sum_not_the_own_figure(self) -> None:
         """1+2+3 = 999.99 + 0.99 + 0.00: the truncated components are
         999+0+0 → the Box-4 FILING figure is 999 (the myTax auto-sum),
         never the truncated own figure 1000."""
@@ -184,7 +184,7 @@ class TestBox4IsTheSumOfTruncatedComponents:
             "(the myTax auto-sum identity)"
         )
 
-    def test_a_whole_component_set_is_unchanged(self):
+    def test_a_whole_component_set_is_unchanged(self) -> None:
         """The identity shape: whole components sum to the same answer
         the own-figure truncation would give (no regression)."""
         r = _return(
@@ -196,7 +196,7 @@ class TestBox4IsTheSumOfTruncatedComponents:
         amounts = GSTReturnDetailSerializer(r).data["filing_amounts"]
         assert amounts["box4_total_supplies"] == "1500"
 
-    def test_the_exact_boxes_figure_stays_in_boxes(self):
+    def test_the_exact_boxes_figure_stays_in_boxes(self) -> None:
         """The subledger truth is never degraded by the presentation:
         the exact 4dp figures stay in `boxes` while `filing_amounts`
         presents the whole-dollar form (the CHECK identity's own
@@ -223,7 +223,7 @@ class TestTheCrossBoxValidators:
         r = _return(**boxes)
         return list(GSTReturnDetailSerializer(r).data["warnings"])
 
-    def test_box15_above_box1_warns(self):
+    def test_box15_above_box1_warns(self) -> None:
         warnings = self._warnings(
             box1_std_rated_supplies=Decimal("1000"),
             box15_electronic_marketplace=Decimal("1500"),
@@ -232,7 +232,7 @@ class TestTheCrossBoxValidators:
             f"the Box-15 containment warning rides the envelope: {warnings}"
         )
 
-    def test_box9_above_box5_warns(self):
+    def test_box9_above_box5_warns(self) -> None:
         warnings = self._warnings(
             box5_total_taxable_purchases=Decimal("500"),
             box9_imports_under_schemes=Decimal("600"),
@@ -241,7 +241,7 @@ class TestTheCrossBoxValidators:
             f"the Box-9 containment warning rides the envelope: {warnings}"
         )
 
-    def test_box10_above_box7_warns(self):
+    def test_box10_above_box7_warns(self) -> None:
         warnings = self._warnings(
             box7_input_tax_claimable=Decimal("30"),
             box10_tourist_refund=Decimal("40"),
@@ -250,7 +250,7 @@ class TestTheCrossBoxValidators:
             f"the Box-10 containment warning rides the envelope: {warnings}"
         )
 
-    def test_box11_and_12_above_box7_warn(self):
+    def test_box11_and_12_above_box7_warn(self) -> None:
         warnings = self._warnings(
             box7_input_tax_claimable=Decimal("30"),
             box11_bad_debt_relief=Decimal("35"),
@@ -259,7 +259,7 @@ class TestTheCrossBoxValidators:
         assert any("11" in w for w in warnings)
         assert any("12" in w for w in warnings)
 
-    def test_the_clean_shape_stays_warning_free(self):
+    def test_the_clean_shape_stays_warning_free(self) -> None:
         """Containment satisfied everywhere → no cross-box entries
         (the zero-warning pin — the P124 design doctrine)."""
         warnings = self._warnings(
@@ -278,7 +278,7 @@ class TestTheCrossBoxValidators:
             "exceed" in w.lower() and "box" in w.lower() for w in warnings
         ), f"the clean containment stays quiet: {warnings}"
 
-    def test_equality_does_not_warn(self):
+    def test_equality_does_not_warn(self) -> None:
         """A component EQUAL to its container is the boundary shape —
         containment is satisfied at equality (never warn)."""
         warnings = self._warnings(

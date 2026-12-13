@@ -11,7 +11,7 @@ from apps.core.models import AppUser
 
 
 @pytest.mark.django_db
-def test_register_user_success(api_client):
+def test_register_user_success(api_client) -> None:
     """P196 in-step re-aim: the register is the calm, enumeration-blind
     seam — the 201 body is the uniform message (no ``user``, no
     ``tokens``); the account IS created behind it and the login
@@ -75,7 +75,7 @@ def test_register_user_success(api_client):
 
 
 @pytest.mark.django_db
-def test_register_user_duplicate_email(api_client, test_user):
+def test_register_user_duplicate_email(api_client, test_user) -> None:
     """P196 in-step re-aim: a duplicate email answers the SAME calm 201
     (the enumeration oracle is dead) and creates NOTHING — the
     victim's password is untouched."""
@@ -102,7 +102,7 @@ def test_register_user_duplicate_email(api_client, test_user):
 
 
 @pytest.mark.django_db
-def test_register_user_invalid_data(api_client):
+def test_register_user_invalid_data(api_client) -> None:
     """Test registration with invalid data fails."""
     url = "/api/v1/auth/register/"
 
@@ -124,7 +124,7 @@ def test_register_user_invalid_data(api_client):
 
 
 @pytest.mark.django_db
-def test_login_user_success(api_client, test_user):
+def test_login_user_success(api_client, test_user) -> None:
     """Test successful login — the P194/H-05 API-client channel (the
     explicit header keeps the full body pair; the browser envelope
     drops the refresh secret — the split module owns that shape)."""
@@ -142,7 +142,7 @@ def test_login_user_success(api_client, test_user):
 
 
 @pytest.mark.django_db
-def test_login_user_invalid_credentials(api_client, test_user):
+def test_login_user_invalid_credentials(api_client, test_user) -> None:
     """Test login with invalid credentials fails."""
     url = "/api/v1/auth/login/"
 
@@ -160,7 +160,7 @@ def test_login_user_invalid_credentials(api_client, test_user):
 
 
 @pytest.mark.django_db
-def test_login_user_inactive(api_client, test_user):
+def test_login_user_inactive(api_client, test_user) -> None:
     """Test login with inactive user fails."""
     test_user.is_active = False
     test_user.save()
@@ -174,7 +174,7 @@ def test_login_user_inactive(api_client, test_user):
 
 
 @pytest.mark.django_db
-def test_get_profile_success(auth_client, test_user):
+def test_get_profile_success(auth_client, test_user) -> None:
     """Test getting user profile when authenticated."""
     url = "/api/v1/auth/me/"
 
@@ -187,7 +187,7 @@ def test_get_profile_success(auth_client, test_user):
 
 
 @pytest.mark.django_db
-def test_get_profile_unauthenticated(api_client):
+def test_get_profile_unauthenticated(api_client) -> None:
     """Test getting profile without authentication fails."""
     url = "/api/v1/auth/me/"
 
@@ -197,7 +197,7 @@ def test_get_profile_unauthenticated(api_client):
 
 
 @pytest.mark.django_db
-def test_refresh_token_success(api_client, test_user):
+def test_refresh_token_success(api_client, test_user) -> None:
     """Test refreshing access token (the P194/H-05 API-client channel —
     the body ``refresh`` field is a channel only with the header)."""
     from rest_framework_simplejwt.tokens import RefreshToken
@@ -219,7 +219,7 @@ def test_refresh_token_success(api_client, test_user):
 
 
 @pytest.mark.django_db
-def test_refresh_token_invalid(api_client):
+def test_refresh_token_invalid(api_client) -> None:
     """Test refreshing with invalid token fails (the P194/H-05
     API-client channel — the body token is a channel only with the
     header)."""
@@ -234,7 +234,7 @@ def test_refresh_token_invalid(api_client):
 
 
 @pytest.mark.django_db
-def test_logout_success(auth_client, test_user):
+def test_logout_success(auth_client, test_user) -> None:
     """Test user logout."""
     from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -248,7 +248,7 @@ def test_logout_success(auth_client, test_user):
 
 
 @pytest.mark.django_db
-def test_change_password_success(auth_client, test_user):
+def test_change_password_success(auth_client, test_user) -> None:
     """Test changing password."""
     url = "/api/v1/auth/change-password/"
 
@@ -266,7 +266,7 @@ def test_change_password_success(auth_client, test_user):
 
 
 @pytest.mark.django_db
-def test_change_password_wrong_current(auth_client, test_user):
+def test_change_password_wrong_current(auth_client, test_user) -> None:
     """Test changing password with wrong current password fails."""
     url = "/api/v1/auth/change-password/"
 
@@ -284,7 +284,7 @@ def test_change_password_wrong_current(auth_client, test_user):
 
 
 @pytest.mark.django_db
-def test_change_password_unauthenticated(api_client):
+def test_change_password_unauthenticated(api_client) -> None:
     """Test changing password without authentication fails."""
     url = "/api/v1/auth/change-password/"
 
@@ -296,7 +296,7 @@ def test_change_password_unauthenticated(api_client):
 
 
 @pytest.mark.django_db
-def test_token_expiration(api_client, test_user):
+def test_token_expiration(api_client, test_user) -> None:
     """Test that expired tokens are rejected."""
     from datetime import datetime, timedelta
 

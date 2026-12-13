@@ -57,7 +57,7 @@ def _totp_for(secret: str):
 
 @pytest.mark.django_db
 class TestEnrollReAuthP147:
-    def test_the_missing_password_is_refused(self):
+    def test_the_missing_password_is_refused(self) -> None:
         """The enroll POST without the password is the typed refusal —
         the raw secret never rides a bare token."""
         from common.exceptions import ValidationError
@@ -70,7 +70,7 @@ class TestEnrollReAuthP147:
             "_3's F-02: the response hands back the raw secret)"
         )
 
-    def test_the_wrong_password_refuses_and_increments(self):
+    def test_the_wrong_password_refuses_and_increments(self) -> None:
         """A wrong password is the lockout-aware refusal — the P101
         counter increments (the shared verifier's accounting)."""
         from common.exceptions import ValidationError
@@ -81,7 +81,7 @@ class TestEnrollReAuthP147:
         user.refresh_from_db()
         assert user.failed_login_attempts == 1, "the re-auth failure counts"
 
-    def test_the_right_password_mints_the_enrollment(self):
+    def test_the_right_password_mints_the_enrollment(self) -> None:
         """The correct password proceeds — the secret + the
         provisioning URI flow (the legitimate user's journey)."""
         user = _user("p147-enroll-right@t.sg")
@@ -96,7 +96,7 @@ class TestEnrollReAuthP147:
 
 @pytest.mark.django_db
 class TestConfirmReAuthP147:
-    def test_the_missing_password_is_refused(self):
+    def test_the_missing_password_is_refused(self) -> None:
         from common.exceptions import ValidationError
 
         user = _user("p147-confirm-miss@t.sg")
@@ -104,7 +104,7 @@ class TestConfirmReAuthP147:
         with pytest.raises(ValidationError):
             mfa_service.confirm_enrollment(user, _totp_for(secret).now(), "")
 
-    def test_the_wrong_password_refuses(self):
+    def test_the_wrong_password_refuses(self) -> None:
         from common.exceptions import ValidationError
 
         user = _user("p147-confirm-wrong@t.sg")
@@ -116,7 +116,7 @@ class TestConfirmReAuthP147:
         user.refresh_from_db()
         assert user.failed_login_attempts == 1
 
-    def test_the_right_password_confirms(self):
+    def test_the_right_password_confirms(self) -> None:
         user = _user("p147-confirm-right@t.sg")
         secret = mfa_service.begin_enrollment(user, PW)["secret"]
         payload = mfa_service.confirm_enrollment(user, _totp_for(secret).now(), PW)
@@ -130,14 +130,14 @@ class TestConfirmReAuthP147:
 
 @pytest.mark.django_db
 class TestWebauthnRegisterReAuthP147:
-    def test_the_begin_without_password_is_refused(self):
+    def test_the_begin_without_password_is_refused(self) -> None:
         from common.exceptions import ValidationError
 
         user = _user("p147-pk-miss@t.sg")
         with pytest.raises(ValidationError):
             webauthn_service.begin_registration(user, "")
 
-    def test_the_begin_wrong_password_refuses(self):
+    def test_the_begin_wrong_password_refuses(self) -> None:
         from common.exceptions import ValidationError
 
         user = _user("p147-pk-wrong@t.sg")
@@ -146,7 +146,7 @@ class TestWebauthnRegisterReAuthP147:
         user.refresh_from_db()
         assert user.failed_login_attempts == 1
 
-    def test_the_finish_without_password_is_refused(self):
+    def test_the_finish_without_password_is_refused(self) -> None:
         """The finish re-verifies too — a begin-authenticated ceremony
         cannot be completed by a later stolen-token request."""
         from common.exceptions import ValidationError
@@ -155,7 +155,7 @@ class TestWebauthnRegisterReAuthP147:
         with pytest.raises(ValidationError):
             webauthn_service.finish_registration(user, {"id": "x"}, "")
 
-    def test_the_right_password_opens_the_ceremony(self):
+    def test_the_right_password_opens_the_ceremony(self) -> None:
         """The correct password mints the registration challenge (the
         legitimate add-passkey journey)."""
         user = _user("p147-pk-right@t.sg")
@@ -170,7 +170,7 @@ class TestWebauthnRegisterReAuthP147:
 
 @pytest.mark.django_db
 class TestReAuthViewShapeP147:
-    def test_the_enroll_post_without_password_is_the_typed_400(self):
+    def test_the_enroll_post_without_password_is_the_typed_400(self) -> None:
         client = APIClient()
         user = _user("p147-view-enroll@t.sg")
         client.force_authenticate(user=user)
@@ -181,7 +181,7 @@ class TestReAuthViewShapeP147:
         # invalid_credentials envelope (the verifier's refusal)
         assert "password" in response.data, "the missing-field refusal names the field"
 
-    def test_the_confirm_post_without_password_is_the_typed_400(self):
+    def test_the_confirm_post_without_password_is_the_typed_400(self) -> None:
         client = APIClient()
         user = _user("p147-view-confirm@t.sg")
         client.force_authenticate(user=user)
@@ -190,7 +190,7 @@ class TestReAuthViewShapeP147:
         )
         assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
 
-    def test_the_webauthn_register_begin_without_password_is_the_typed_400(self):
+    def test_the_webauthn_register_begin_without_password_is_the_typed_400(self) -> None:
         client = APIClient()
         user = _user("p147-view-pk@t.sg")
         client.force_authenticate(user=user)
@@ -206,7 +206,7 @@ class TestReAuthViewShapeP147:
 
 
 class TestReAuthSourceGateP147:
-    def test_all_four_seams_call_the_lockout_verifier(self):
+    def test_all_four_seams_call_the_lockout_verifier(self) -> None:
         mfa = MFA_SERVICE.read_text(encoding="utf-8")
         enroll_body = mfa.split("def begin_enrollment")[1].split("\ndef ")[0]
         confirm_body = mfa.split("def confirm_enrollment")[1].split("\ndef ")[0]

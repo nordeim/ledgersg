@@ -184,7 +184,7 @@ class TestHalfUpLineRoundingP128:
             f"total_amount: expected {total}; got {line.total_amount}"
         )
 
-    def test_the_discount_boundary_is_half_up_at_4dp(self, test_organisation):
+    def test_the_discount_boundary_is_half_up_at_4dp(self, test_organisation) -> None:
         """F-02's discount leg: the 4dp discount quantize is explicit.
 
         100.0005 x 10% = 10.00005 -> 10.0001 under HALF_UP; the
@@ -199,7 +199,7 @@ class TestHalfUpLineRoundingP128:
             f"got {line.discount_amount}"
         )
 
-    def test_the_preview_contract_is_the_persisted_contract(self, test_organisation):
+    def test_the_preview_contract_is_the_persisted_contract(self, test_organisation) -> None:
         """F-07's half: the values the web engine's shared table asserts
         (the same BOUNDARY_TABLE rows in the vitest suite) are exactly
         what add_line persists — one cent, one mode, one contract.

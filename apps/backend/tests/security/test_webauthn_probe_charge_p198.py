@@ -132,7 +132,7 @@ def _finish_login(user: AppUser, authenticator) -> dict:
 
 
 class TestTheProbeChargeP198:
-    def test_the_probe_charges_the_whole_live_set(self, test_user):
+    def test_the_probe_charges_the_whole_live_set(self, test_user) -> None:
         """ONE no-ceremony probe increments ``failed_attempts`` on
         EVERY live credential — the SET is the factor (one probe
         budget regardless of the device count)."""
@@ -147,7 +147,7 @@ class TestTheProbeChargeP198:
             "every live credential carries the probe charge (the set-wide F())"
         )
 
-    def test_the_fifth_probe_locks_the_set(self, test_user):
+    def test_the_fifth_probe_locks_the_set(self, test_user) -> None:
         """The threshold consumes the counter and stamps the window —
         the P194 lock shape (failed_attempts=0 on lock, lock_count+1)."""
         _enroll_passkey(test_user)
@@ -162,7 +162,7 @@ class TestTheProbeChargeP198:
                 "the first lock keeps the standing 15-minute window"
             )
 
-    def test_the_all_locked_probe_answers_the_typed_webauthn_locked(self, test_user):
+    def test_the_all_locked_probe_answers_the_typed_webauthn_locked(self, test_user) -> None:
         """The throttle differential: with NO unlocked live credential
         the probe answers the typed ``webauthn_locked`` carrying the
         minutes — never ``webauthn_required``."""
@@ -182,7 +182,7 @@ class TestTheProbeChargeP198:
             "the copy carries the minutes"
         )
 
-    def test_the_ladder_escalates(self, test_user):
+    def test_the_ladder_escalates(self, test_user) -> None:
         """Lock #2 escalates to 60 minutes; #3 caps at 24 hours — the
         M-3 ladder keyed on the cumulative lock_count."""
         _enroll_passkey(test_user)
@@ -203,7 +203,7 @@ class TestTheProbeChargeP198:
             "the third lock caps at 24 hours"
         )
 
-    def test_the_cap_rung_names_the_wait_remedy_never_a_recovery_code(self, test_user):
+    def test_the_cap_rung_names_the_wait_remedy_never_a_recovery_code(self, test_user) -> None:
         """At ``lock_count >= 10`` the copy names the honest WAIT
         remedy — the passkey arm has NO recovery-code hatch (the
         recovery codes are the TOTP enrolment's own rows; the honest
@@ -227,7 +227,7 @@ class TestTheProbeChargeP198:
             "is the copy's own anti-hatch statement)"
         )
 
-    def test_the_account_lockout_counter_stays_untouched(self, test_user):
+    def test_the_account_lockout_counter_stays_untouched(self, test_user) -> None:
         """The standing doctrine: the password was RIGHT — the P101
         account ladder never accumulates from the second-factor probe
         (the P194 M-2 + the P197 verified-gate precedent). The 6th
@@ -254,7 +254,7 @@ class TestTheProbeChargeP198:
 
 
 class TestTheFinishGateP198:
-    def test_the_finish_refuses_a_presented_locked_credential(self, test_user):
+    def test_the_finish_refuses_a_presented_locked_credential(self, test_user) -> None:
         """The verify_login_code mirror: the finish gates the
         PRESENTED credential — a locked passkey answers the typed
         ``webauthn_locked`` before the proof consumes the challenge."""
@@ -266,7 +266,7 @@ class TestTheFinishGateP198:
             "the presented locked credential refuses at the finish"
         )
 
-    def test_an_unlocked_sibling_still_finishes(self, test_user):
+    def test_an_unlocked_sibling_still_finishes(self, test_user) -> None:
         """The multi-device recovery path: with one locked + one
         unlocked credential the CEREMONY stays available — the probe
         answers webauthn_required (an unlocked credential exists) and
@@ -289,7 +289,7 @@ class TestTheFinishGateP198:
         result = _finish_login(test_user, second)
         assert "tokens" in result, "the unlocked sibling finishes the login"
 
-    def test_the_successful_assertion_resets_the_whole_live_set(self, test_user):
+    def test_the_successful_assertion_resets_the_whole_live_set(self, test_user) -> None:
         """The _consume_recovery_code precedent: the possession proof
         is the legitimate holder's — the WHOLE live set's ladder
         clears (lock_count included; a success ends the run)."""

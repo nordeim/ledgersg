@@ -25,7 +25,7 @@ def _load_production_settings(monkeypatch, secret):
     return prod
 
 
-def test_production_rejects_default_secret_key(monkeypatch):
+def test_production_rejects_default_secret_key(monkeypatch) -> None:
     """RED for H-06: the published default SECRET_KEY must fail fast."""
     pytest = __import__("pytest")
     from django.core.exceptions import ImproperlyConfigured
@@ -34,7 +34,7 @@ def test_production_rejects_default_secret_key(monkeypatch):
         _load_production_settings(monkeypatch, "django-insecure-change-in-production")
 
 
-def test_production_rejects_short_secret_key(monkeypatch):
+def test_production_rejects_short_secret_key(monkeypatch) -> None:
     """RED for H-06: a <50 char SECRET_KEY is not acceptable for HS256 JWT signing."""
     pytest = __import__("pytest")
     from django.core.exceptions import ImproperlyConfigured
@@ -43,14 +43,14 @@ def test_production_rejects_short_secret_key(monkeypatch):
         _load_production_settings(monkeypatch, "tooshort")
 
 
-def test_production_accepts_strong_secret_key(monkeypatch):
+def test_production_accepts_strong_secret_key(monkeypatch) -> None:
     """A 50+ char random SECRET_KEY passes the gate."""
     strong = "a" * 64
     prod = _load_production_settings(monkeypatch, strong)
     assert strong == prod.SECRET_KEY
 
 
-def test_rate_limiting_enabled_by_default():
+def test_rate_limiting_enabled_by_default() -> None:
     """RED for H-07: RATELIMIT_ENABLE must default to True (SEC-002)."""
     from config.settings import base
 
@@ -60,7 +60,7 @@ def test_rate_limiting_enabled_by_default():
     )
 
 
-def test_rate_limiting_disabled_in_testing():
+def test_rate_limiting_disabled_in_testing() -> None:
     """Tests must explicitly disable rate limiting (documented decision)."""
     from config.settings import testing
 
@@ -72,7 +72,7 @@ def test_rate_limiting_disabled_in_testing():
 # =============================================================================
 
 
-def test_refresh_throttle_is_a_settings_knob():
+def test_refresh_throttle_is_a_settings_knob() -> None:
     """RED for P6/E-1: the refresh endpoint's throttle must be a settings
     knob (base default 20/minute), not a decorator literal — the full e2e
     suite legitimately issues ~37 refreshes against the local dev server
@@ -91,7 +91,7 @@ def test_refresh_throttle_is_a_settings_knob():
     )
 
 
-def test_refresh_view_uses_the_settings_knob():
+def test_refresh_view_uses_the_settings_knob() -> None:
     """The refresh_view decorator must resolve its rate through
     config.ratelimits (lazily, per request) — not a hardcoded literal."""
     import inspect
@@ -105,7 +105,7 @@ def test_refresh_view_uses_the_settings_knob():
     assert 'rate="20/minute"' not in source, "the hardcoded refresh literal must be gone"
 
 
-def test_development_raises_refresh_and_anon_budgets():
+def test_development_raises_refresh_and_anon_budgets() -> None:
     """Development raises the refresh + DRF anonymous/user budgets so the
     local e2e suite is not throttled; testing keeps them off."""
     from config.settings import development
@@ -116,7 +116,7 @@ def test_development_raises_refresh_and_anon_budgets():
     assert rates["user"] == "600/minute"
 
 
-def test_base_throttle_posture_unchanged():
+def test_base_throttle_posture_unchanged() -> None:
     """The production posture in base must stay 20/min anon, 100/min user —
     only the development budget moves (guardrail never weakened)."""
     from config.settings import base
@@ -132,7 +132,7 @@ def test_base_throttle_posture_unchanged():
 # =============================================================================
 
 
-def test_register_throttle_is_a_settings_knob():
+def test_register_throttle_is_a_settings_knob() -> None:
     """RED for the P11 live gate: the register endpoint's throttle must be
     a settings knob (base default 5/hour), not a decorator literal — the
     P10 spec's self-serve loop registers one user per `test:e2e:full` run,
@@ -153,7 +153,7 @@ def test_register_throttle_is_a_settings_knob():
     )
 
 
-def test_register_view_uses_the_settings_knob():
+def test_register_view_uses_the_settings_knob() -> None:
     """The register_view decorator must resolve its rate through
     config.ratelimits (lazily, per request) — not the hardcoded literal."""
     import inspect
@@ -167,7 +167,7 @@ def test_register_view_uses_the_settings_knob():
     assert 'rate="5/hour"' not in source, "the hardcoded register literal must be gone"
 
 
-def test_development_raises_register_budget():
+def test_development_raises_register_budget() -> None:
     """Development raises the register budget so repeated local e2e runs
     are not throttled; testing keeps rate limiting off entirely."""
     from config.settings import development
@@ -175,7 +175,7 @@ def test_development_raises_register_budget():
     assert development.REGISTER_RATELIMIT_IP == "120/hour"
 
 
-def test_custom_exception_handler_is_active():
+def test_custom_exception_handler_is_active() -> None:
     """P7/F-19 posture gate: DRF must resolve the custom exception handler.
 
     The pre-P7 settings used the wrong key ("DEFAULT_EXCEPTION_HANDLER" —
@@ -193,7 +193,7 @@ def test_custom_exception_handler_is_active():
     )
 
 
-def test_wrap_response_exceptions_map_to_status_codes():
+def test_wrap_response_exceptions_map_to_status_codes() -> None:
     """A LedgerSGException raised inside a wrapped view must produce its
     mapped status code (not an unhandled 500) — end-to-end through DRF
     dispatch with the custom exception handler active."""
@@ -253,7 +253,7 @@ def _load_service_settings(monkeypatch, secret, hosts=None):
     return service
 
 
-def test_service_rejects_default_secret_key(monkeypatch):
+def test_service_rejects_default_secret_key(monkeypatch) -> None:
     """P14/H-9: the Docker path's service module must enforce the same
     key-strength gate as production (the Dockerfile previously generated
     SECRET_KEY=django-secret-key-for-hf-space-$(date +%s) — predictable)."""
@@ -264,7 +264,7 @@ def test_service_rejects_default_secret_key(monkeypatch):
         _load_service_settings(monkeypatch, "django-secret-key-for-hf-space-1760000000")
 
 
-def test_service_rejects_short_secret_key(monkeypatch):
+def test_service_rejects_short_secret_key(monkeypatch) -> None:
     """P14/H-9: a short key is brute-forceable for HS256 JWT forging."""
     import pytest
     from django.core.exceptions import ImproperlyConfigured
@@ -273,7 +273,7 @@ def test_service_rejects_short_secret_key(monkeypatch):
         _load_service_settings(monkeypatch, "short-service-key")
 
 
-def test_service_boots_with_a_strong_key(monkeypatch):
+def test_service_boots_with_a_strong_key(monkeypatch) -> None:
     """Control: a strong key boots, and ALLOWED_HOSTS comes from env (the
     wildcard default is gone — H-9)."""
     strong = "svc-" + "k" * 80
@@ -307,27 +307,27 @@ def _load_settings_module(name):
     return __import__(f"config.settings.{name}", fromlist=["*"])
 
 
-def test_base_has_the_tenant_audit_csp_whitenoise_middleware():
+def test_base_has_the_tenant_audit_csp_whitenoise_middleware() -> None:
     """Control: the base stack carries all four (the source of truth)."""
     base = _load_settings_module("base")
     for entry in (TENANT_MIDDLEWARE, AUDIT_MIDDLEWARE, CSP_MIDDLEWARE, WHITENOISE_MIDDLEWARE):
         assert entry in base.MIDDLEWARE, f"{entry} missing from base MIDDLEWARE"
 
 
-def test_development_keeps_the_tenant_audit_middleware():
+def test_development_keeps_the_tenant_audit_middleware() -> None:
     dev = _load_settings_module("development")
     assert TENANT_MIDDLEWARE in dev.MIDDLEWARE
     assert AUDIT_MIDDLEWARE in dev.MIDDLEWARE
 
 
-def test_production_keeps_the_tenant_audit_middleware(monkeypatch):
+def test_production_keeps_the_tenant_audit_middleware(monkeypatch) -> None:
     monkeypatch.setenv("SECRET_KEY", "p" * 64)
     prod = _load_settings_module("production")
     assert TENANT_MIDDLEWARE in prod.MIDDLEWARE
     assert AUDIT_MIDDLEWARE in prod.MIDDLEWARE
 
 
-def test_service_keeps_the_tenant_audit_middleware(monkeypatch):
+def test_service_keeps_the_tenant_audit_middleware(monkeypatch) -> None:
     """RED for P16/BE-H1: the shipped Docker/script entrypoint must serve
     the API through the SAME middleware stack as every other mode —
     org context (RLS), audit attribution, CSP and static files included.
@@ -384,7 +384,7 @@ def test_admin_route_is_gated_off_in_testing_and_production(monkeypatch):
     assert "admin" in match.app_name or "admin" in match.view_name
 
 
-def test_production_uses_storages_not_legacy_staticfiles_storage(monkeypatch):
+def test_production_uses_storages_not_legacy_staticfiles_storage(monkeypatch) -> None:
     """P17/BE-L4: Django 6 reads STORAGES only — STATICFILES_STORAGE is a
     silent no-op, so the intended WhiteNoise manifest/compressed storage
     never actually engaged. Production must set the modern dict."""

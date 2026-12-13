@@ -28,7 +28,7 @@ class TestFiscalYearClosePreconditionP8:
             is_closed=False,
         )
 
-    def test_close_with_open_periods_is_400(self, auth_client, test_organisation):
+    def test_close_with_open_periods_is_400(self, auth_client, test_organisation) -> None:
         """A year with open periods cannot be closed — the 400 names the
         open periods (pre-P8: the flag flipped and history locked)."""
         fy = self._fy(test_organisation)
@@ -57,7 +57,7 @@ class TestFiscalYearClosePreconditionP8:
         fy.refresh_from_db()
         assert fy.is_closed is False
 
-    def test_close_after_all_periods_closed(self, auth_client, test_organisation):
+    def test_close_after_all_periods_closed(self, auth_client, test_organisation) -> None:
         fy = self._fy(test_organisation)
         FiscalPeriod.objects.create(
             org=test_organisation,
@@ -74,7 +74,7 @@ class TestFiscalYearClosePreconditionP8:
         fy.refresh_from_db()
         assert fy.is_closed is True
 
-    def test_double_close_is_400(self, auth_client, test_organisation):
+    def test_double_close_is_400(self, auth_client, test_organisation) -> None:
         fy = self._fy(test_organisation)
         fy.is_closed = True
         fy.save()
@@ -85,7 +85,7 @@ class TestFiscalYearClosePreconditionP8:
 
 @pytest.mark.django_db
 class TestCoreDashboardRetiredP8:
-    def test_core_dashboard_route_is_gone(self, auth_client, test_organisation):
+    def test_core_dashboard_route_is_gone(self, auth_client, test_organisation) -> None:
         """The dead duplicate surface (frontend only ever calls
         /reports/dashboard/metrics/) returns 404 — one dashboard service
         remains."""

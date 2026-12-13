@@ -70,7 +70,7 @@ class TestQuotePdfP8:
             template_name = render.call_args[0][0]
             assert template_name == "invoicing/invoice_pdf.html", template_name
 
-    def test_quote_template_renders_the_quote_number(self, test_organisation):
+    def test_quote_template_renders_the_quote_number(self, test_organisation) -> None:
         """The template itself renders quote framing (title + number)."""
         from django.template.loader import render_to_string
 

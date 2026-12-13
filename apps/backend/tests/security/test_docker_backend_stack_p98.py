@@ -74,7 +74,7 @@ def _bash_function_span(script: str, fn: str) -> str:
 
 
 class TestDockerBackendStackP98:
-    def test_orchestrator_gains_the_agent_ergonomics_pair(self):
+    def test_orchestrator_gains_the_agent_ergonomics_pair(self) -> None:
         """`seed` bootstraps the canonical substrate through the published
         API port (the repo's own idempotent HTTP bootstrap); `manage`
         passes arbitrary manage.py commands into the api container."""
@@ -112,7 +112,7 @@ class TestDockerBackendStackP98:
             "the turnkey AI-agent path must be documented in the help"
         )
 
-    def test_compose_api_carries_a_real_healthcheck(self):
+    def test_compose_api_carries_a_real_healthcheck(self) -> None:
         """The api service's own healthcheck — `up --wait` gates on the
         serving process answering /api/v1/health/ (the pure-python
         probe; the slim image carries no curl)."""
@@ -130,7 +130,7 @@ class TestDockerBackendStackP98:
         assert "python" in flat, "the probe must be pure python (no curl in the slim image)"
         assert hc.get("start_period"), "a start period must let runserver boot first"
 
-    def test_beat_waits_on_the_broker(self):
+    def test_beat_waits_on_the_broker(self) -> None:
         """beat dispatches through the Redis broker — its depends_on must
         include redis (the P95 shape waited only on db)."""
         import yaml
@@ -139,7 +139,7 @@ class TestDockerBackendStackP98:
         beat_deps = compose["services"]["beat"]["depends_on"]
         assert "redis" in beat_deps, "beat must wait for the redis broker"
 
-    def test_initdb_test_db_name_is_env_driven(self):
+    def test_initdb_test_db_name_is_env_driven(self) -> None:
         """POSTGRES_TEST_DB overrides the test database name; the default
         keeps the parity name (test_ledgersg_dev) the suite and the 13
         RLS tests expect."""
@@ -151,7 +151,7 @@ class TestDockerBackendStackP98:
         )
         assert "${TEST_DB}" in text, "the created + loaded database must use the variable"
 
-    def test_health_check_asserts_both_databases(self):
+    def test_health_check_asserts_both_databases(self) -> None:
         """The P62 both-databases doctrine, asserted inside the db
         container: both ledgersg_dev AND test_ledgersg_dev carry the
         SQL-First schema (39 domain objects — P101 added the two
@@ -187,7 +187,7 @@ class TestDockerBackendStackP98:
             "the self-test's PASS line must name the both-databases probe"
         )
 
-    def test_daemonless_skip_contract_unchanged(self):
+    def test_daemonless_skip_contract_unchanged(self) -> None:
         """The P93/P94 exit contract survives the P98 additions: no daemon
         → the designed SKIP (exit 2), never a traceback."""
         proc = subprocess.run(  # noqa: S603 — the repo's own file, trusted

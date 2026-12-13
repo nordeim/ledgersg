@@ -99,7 +99,7 @@ class TestSendEmailStatusGateP18:
 
 class TestExchangeRateServiceSeamP18:
     @pytest.mark.django_db
-    def test_garbage_string_rate_is_a_typed_400(self):
+    def test_garbage_string_rate_is_a_typed_400(self) -> None:
         """BE-L6: a garbage exchange_rate reaching the service directly
         (any future caller bypassing the DRF DecimalField) must surface
         as a ValidationError, not an InvalidOperation 500."""
@@ -111,7 +111,7 @@ class TestExchangeRateServiceSeamP18:
 
 class TestReturnPeriodDedupP18:
     @pytest.mark.django_db
-    def test_service_survives_the_unique_race_typed(self, test_organisation):
+    def test_service_survives_the_unique_race_typed(self, test_organisation) -> None:
         """BE-L4: when the .exists() pre-check loses to a concurrent
         create (the UNIQUE(org, type, period_start, period_end) race),
         the service must treat the constraint hit as 'another worker

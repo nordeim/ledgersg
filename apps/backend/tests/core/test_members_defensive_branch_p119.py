@@ -78,7 +78,7 @@ def _fake_non_appuser_request(path, method, data=None):
 
 class TestMembersDefensiveBranchP119:
     @pytest.mark.django_db
-    def test_patch_non_appuser_answers_403_not_a_crash(self):
+    def test_patch_non_appuser_answers_403_not_a_crash(self) -> None:
         from apps.core.views.members import MemberDetailView
 
         org, role, membership = _org_and_membership()
@@ -94,7 +94,7 @@ class TestMembersDefensiveBranchP119:
         assert response.data["error"]["code"] == "permission_denied"
 
     @pytest.mark.django_db
-    def test_delete_non_appuser_answers_403_not_a_crash(self):
+    def test_delete_non_appuser_answers_403_not_a_crash(self) -> None:
         from unittest.mock import patch
 
         from apps.core.views.members import MemberDetailView
@@ -113,7 +113,7 @@ class TestMembersDefensiveBranchP119:
         assert response.status_code == 403
         assert response.data["error"]["code"] == "permission_denied"
 
-    def test_no_production_assert_remains_in_the_members_view(self):
+    def test_no_production_assert_remains_in_the_members_view(self) -> None:
         """Bandit B101's own contract: no ``assert`` ships in the view
         (the two L-03 sites are the whole register)."""
         from pathlib import Path

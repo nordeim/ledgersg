@@ -113,7 +113,7 @@ def _token_from_outbox(email: str) -> str:
 
 
 class TestInviteDispatch:
-    def test_existing_user_takes_the_p87_membership_path(self):
+    def test_existing_user_takes_the_p87_membership_path(self) -> None:
         admin = _user(f"p89-admin-{uuid.uuid4().hex[:8]}@example.com")
         org, role = _org(admin)
         invitee = _user("p89-existing@example.com")
@@ -132,7 +132,7 @@ class TestInviteDispatch:
         assert UserOrganisation.objects.filter(user=invitee, org=org, role=role).exists()
         assert not EmailInvitation.objects.filter(org=org).exists()
 
-    def test_unregistered_email_takes_the_email_token_path(self):
+    def test_unregistered_email_takes_the_email_token_path(self) -> None:
         admin = _user(f"p89-inviter-{uuid.uuid4().hex[:8]}@example.com")
         org, role = _org(admin)
 
@@ -156,7 +156,7 @@ class TestInviteDispatch:
         # zero membership rows — the email-token path writes no memberships
         assert not UserOrganisation.objects.exclude(user=admin).filter(org=org).exists()
 
-    def test_duplicate_outstanding_invitation_is_typed_409(self):
+    def test_duplicate_outstanding_invitation_is_typed_409(self) -> None:
         admin = _user(f"p89-dupe-{uuid.uuid4().hex[:8]}@example.com")
         org, role = _org(admin)
         client = _client(admin)
@@ -176,7 +176,7 @@ class TestInviteDispatch:
         assert second.status_code == status.HTTP_409_CONFLICT
         assert second.json()["error"]["code"] == "invitation_already_sent"
 
-    def test_a_member_without_can_manage_users_is_403(self):
+    def test_a_member_without_can_manage_users_is_403(self) -> None:
         admin = _user(f"p89-gate-{uuid.uuid4().hex[:8]}@example.com")
         org, _ = _org(admin)
         viewer_role = Role.objects.create(
@@ -206,7 +206,7 @@ class TestInviteDispatch:
 
 
 class TestRosterEnvelopeAndWithdraw:
-    def test_roster_envelope_lists_pending_invitations(self):
+    def test_roster_envelope_lists_pending_invitations(self) -> None:
         admin = _user(f"p89-envelope-{uuid.uuid4().hex[:8]}@example.com")
         org, role = _org(admin)
         client = _client(admin)
@@ -229,7 +229,7 @@ class TestRosterEnvelopeAndWithdraw:
         assert pending[0]["expires_at"] is not None
         assert pending[0]["id"] is not None
 
-    def test_withdraw_returns_204_and_revokes(self):
+    def test_withdraw_returns_204_and_revokes(self) -> None:
         admin = _user(f"p89-withdraw-{uuid.uuid4().hex[:8]}@example.com")
         org, role = _org(admin)
         client = _client(admin)
@@ -254,7 +254,7 @@ class TestRosterEnvelopeAndWithdraw:
         )
         assert again.status_code == status.HTTP_201_CREATED
 
-    def test_withdraw_a_claimed_invitation_is_typed_404(self):
+    def test_withdraw_a_claimed_invitation_is_typed_404(self) -> None:
         admin = _user(f"p89-w404-{uuid.uuid4().hex[:8]}@example.com")
         org, role = _org(admin)
         client = _client(admin)
@@ -271,7 +271,7 @@ class TestRosterEnvelopeAndWithdraw:
         r = client.delete(f"/api/v1/{org.id}/members/invitations/{invitation.id}/")
         assert r.status_code == status.HTTP_404_NOT_FOUND
 
-    def test_withdraw_without_can_manage_users_is_403(self):
+    def test_withdraw_without_can_manage_users_is_403(self) -> None:
         admin = _user(f"p89-wgate-{uuid.uuid4().hex[:8]}@example.com")
         org, role = _org(admin)
         client = _client(admin)
@@ -305,7 +305,7 @@ class TestRosterEnvelopeAndWithdraw:
 
 
 class TestClaimEndpoint:
-    def test_the_full_round_trip_invite_email_register_claim_gate(self):
+    def test_the_full_round_trip_invite_email_register_claim_gate(self) -> None:
         from common.membership_cache import verify_membership
 
         admin = _user(f"p89-claim-{uuid.uuid4().hex[:8]}@example.com")
@@ -339,7 +339,7 @@ class TestClaimEndpoint:
         roster = client.get(f"/api/v1/{org.id}/members/")
         assert roster.status_code == status.HTTP_200_OK
 
-    def test_claim_is_unauthenticated_401(self):
+    def test_claim_is_unauthenticated_401(self) -> None:
         r = APIClient().post(
             "/api/v1/auth/email-invitations/claim/",
             {"token": "anything"},
@@ -347,7 +347,7 @@ class TestClaimEndpoint:
         )
         assert r.status_code == status.HTTP_401_UNAUTHORIZED
 
-    def test_claim_email_mismatch_is_typed_403(self):
+    def test_claim_email_mismatch_is_typed_403(self) -> None:
         admin = _user(f"p89-mm-{uuid.uuid4().hex[:8]}@example.com")
         org, role = _org(admin)
         _client(admin).post(
@@ -366,7 +366,7 @@ class TestClaimEndpoint:
         assert r.status_code == status.HTTP_403_FORBIDDEN
         assert r.json()["error"]["code"] == "email_mismatch"
 
-    def test_claim_expired_is_typed_400(self):
+    def test_claim_expired_is_typed_400(self) -> None:
         admin = _user(f"p89-exp-{uuid.uuid4().hex[:8]}@example.com")
         org, role = _org(admin)
         _client(admin).post(
@@ -389,7 +389,7 @@ class TestClaimEndpoint:
         assert r.status_code == status.HTTP_400_BAD_REQUEST
         assert r.json()["error"]["code"] == "invitation_expired"
 
-    def test_claim_unknown_token_is_typed_404(self):
+    def test_claim_unknown_token_is_typed_404(self) -> None:
         user = _user(f"p89-ghost-{uuid.uuid4().hex[:8]}@example.com")
         r = _client(user).post(
             "/api/v1/auth/email-invitations/claim/",

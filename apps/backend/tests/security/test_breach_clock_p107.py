@@ -154,17 +154,17 @@ def _schema_sql() -> str:
 
 
 class TestTheClockColumns:
-    def test_assessed_notifiable_at_exists_nullable_timestamptz(self):
+    def test_assessed_notifiable_at_exists_nullable_timestamptz(self) -> None:
         nullable, dtype = _column_meta("assessed_notifiable_at")
         assert nullable == "YES", "pre-existing rows carry NULL by design"
         assert dtype == "timestamp with time zone"
 
-    def test_pdpc_due_at_exists_nullable_timestamptz(self):
+    def test_pdpc_due_at_exists_nullable_timestamptz(self) -> None:
         nullable, dtype = _column_meta("pdpc_due_at")
         assert nullable == "YES", "pre-existing rows carry NULL by design"
         assert dtype == "timestamp with time zone"
 
-    def test_the_schema_file_declares_the_pair_and_the_p107_block(self):
+    def test_the_schema_file_declares_the_pair_and_the_p107_block(self) -> None:
         schema = _schema_sql()
         assert "assessed_notifiable_at" in schema, "the CREATE TABLE carries the stamp"
         assert "pdpc_due_at" in schema, "the CREATE TABLE carries the deadline"
@@ -172,7 +172,7 @@ class TestTheClockColumns:
         # the idempotent re-apply form
         assert "ADD COLUMN IF NOT EXISTS" in schema
 
-    def test_the_schema_header_is_v11215(self):
+    def test_the_schema_header_is_v11215(self) -> None:
         import re
 
         # P108 in-step: the header moved v1.2.15 → v1.2.16 (the P108
@@ -200,15 +200,16 @@ class TestTheClockColumns:
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert header and header.group(1) == "1.2.58", (
-            "the header must carry the changelog's latest version (v1.2.58)"
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert header and header.group(1) == "1.2.59", (
+            "the header must carry the changelog's latest version (v1.2.59)"
         )
         changelog_head = _schema_sql().split("VERSION CHANGELOG")[1][:120]
         # P194 in-step: the changelog's newest row moved v1.2.53 ->
         # v1.2.54 (the TOTP ladder rung, report 1's M-3).
-        assert "v1.2.58" in changelog_head, "the changelog's newest row must be v1.2.58"
+        assert "v1.2.59" in changelog_head, "the changelog's newest row must be v1.2.59"
 
-    def test_no_table_or_policy_changed_35_117(self):
+    def test_no_table_or_policy_changed_35_117(self) -> None:
         """The clock is two columns on an existing table — the fresh-load
         object count (derived from the schema file, the P91 doctrine)
         and the live policy count are UNCHANGED."""
@@ -245,7 +246,7 @@ class TestTheClockColumns:
 
 
 class TestTheServiceStamp:
-    def test_the_first_notifiable_assessment_stamps_the_pair(self):
+    def test_the_first_notifiable_assessment_stamps_the_pair(self) -> None:
         org = _org()
         actor = _member(org, MANAGER)
         breach = _log_breach(org, actor)
@@ -253,7 +254,7 @@ class TestTheServiceStamp:
         assert assessed.assessed_notifiable_at is not None
         assert assessed.pdpc_due_at is not None
 
-    def test_pdpc_due_at_is_the_end_of_the_third_calendar_day(self):
+    def test_pdpc_due_at_is_the_end_of_the_third_calendar_day(self) -> None:
         """s26D(1): no later than 3 calendar days after the day of the
         assessment — the deadline is the END of the 3rd day (SGT)."""
         org = _org()
@@ -273,7 +274,7 @@ class TestTheServiceStamp:
         # and the deadline is after the assessment moment
         assert due > assessed.assessed_notifiable_at
 
-    def test_a_not_notifiable_assessment_stamps_neither(self):
+    def test_a_not_notifiable_assessment_stamps_neither(self) -> None:
         org = _org()
         actor = _member(org, MANAGER)
         breach = _log_breach(org, actor)
@@ -281,7 +282,7 @@ class TestTheServiceStamp:
         assert assessed.assessed_notifiable_at is None
         assert assessed.pdpc_due_at is None
 
-    def test_reassessment_does_not_extend_the_clock(self):
+    def test_reassessment_does_not_extend_the_clock(self) -> None:
         """First-notifiable-wins: a changed outcome re-assessed later
         cannot move the statutory stamps (the clock is not gameable)."""
         org = _org()
@@ -293,7 +294,7 @@ class TestTheServiceStamp:
         assert second.assessed_notifiable_at == stamp
         assert second.pdpc_due_at == due
 
-    def test_the_stamps_ride_the_audit_emission(self):
+    def test_the_stamps_ride_the_audit_emission(self) -> None:
         """The PDPA_BREACH_UPDATED row's new_data carries the stamps (the
         P106 changed_fields contract — the diff shows the new pair)."""
         org = _org()
@@ -336,7 +337,7 @@ class TestTheClockStatus:
         breach.refresh_from_db()
         return BreachLogSerializer(breach).data
 
-    def test_a_fresh_notifiable_assessment_reads_due_in_3_days(self):
+    def test_a_fresh_notifiable_assessment_reads_due_in_3_days(self) -> None:
         """The calendar-count regression pin: the deadline is the END of
         the 3rd calendar day, so a fresh assessment reads DUE_IN_3_DAYS
         — never DUE_IN_4_DAYS (the ceil-of-remaining-hours bug the
@@ -355,7 +356,7 @@ class TestTheClockStatus:
         assert breach.clock_status() == "DUE_IN_3_DAYS"
         assert PdpaBreachLog.objects.filter(id=breach.id).exists()
 
-    def test_the_clock_counts_calendar_days_not_remaining_hours(self):
+    def test_the_clock_counts_calendar_days_not_remaining_hours(self) -> None:
         """An assessment late in the SGT day still reads the calendar
         distance: due 23:59:59 three calendar days out, now 23:00 SGT —
         2d0h59m remain, but the statutory count is 3 calendar days."""
@@ -377,19 +378,19 @@ class TestTheClockStatus:
         # pin is the BOUND form (>= 1, <= 2) — never the hours
         assert breach.clock_status() in ("DUE_IN_1_DAYS", "DUE_IN_2_DAYS")
 
-    def test_not_running_while_the_assessment_is_open(self):
+    def test_not_running_while_the_assessment_is_open(self) -> None:
         org = _org()
         actor = _member(org, MANAGER)
         row = self._serializer_row(org, actor, None)
         assert row["clock_status"] == "NOT_RUNNING"
 
-    def test_not_running_after_a_not_notifiable_assessment(self):
+    def test_not_running_after_a_not_notifiable_assessment(self) -> None:
         org = _org()
         actor = _member(org, MANAGER)
         row = self._serializer_row(org, actor, "NOT_NOTIFIABLE")
         assert row["clock_status"] == "NOT_RUNNING"
 
-    def test_overdue_when_past_due_and_unnotified(self):
+    def test_overdue_when_past_due_and_unnotified(self) -> None:
         org = _org()
         actor = _member(org, MANAGER)
         row = self._serializer_row(
@@ -397,7 +398,7 @@ class TestTheClockStatus:
         )
         assert row["clock_status"] == "OVERDUE"
 
-    def test_due_in_n_days_while_the_clock_runs(self):
+    def test_due_in_n_days_while_the_clock_runs(self) -> None:
         org = _org()
         actor = _member(org, MANAGER)
         row = self._serializer_row(
@@ -405,7 +406,7 @@ class TestTheClockStatus:
         )
         assert row["clock_status"] == "DUE_IN_2_DAYS"
 
-    def test_notified_when_the_duty_stamp_is_set(self):
+    def test_notified_when_the_duty_stamp_is_set(self) -> None:
         org = _org()
         actor = _member(org, MANAGER)
         row = self._serializer_row(
@@ -413,14 +414,14 @@ class TestTheClockStatus:
         )
         assert row["clock_status"] == "NOTIFIED"
 
-    def test_the_serializer_carries_the_stamp_pair(self):
+    def test_the_serializer_carries_the_stamp_pair(self) -> None:
         org = _org()
         actor = _member(org, MANAGER)
         row = self._serializer_row(org, actor, "NOTIFIABLE_PDPC")
         assert "assessed_notifiable_at" in row
         assert "pdpc_due_at" in row
 
-    def test_the_list_endpoint_carries_the_clock(self):
+    def test_the_list_endpoint_carries_the_clock(self) -> None:
         from apps.core.models import PdpaBreachLog
 
         org = _org()
@@ -448,7 +449,7 @@ class TestTheClockStatus:
 
 
 class TestTheSweep:
-    def test_the_sweep_task_exists_and_counts(self):
+    def test_the_sweep_task_exists_and_counts(self) -> None:
         from apps.core.models import PdpaBreachLog
         from apps.core.tasks import sweep_breach_clocks
 
@@ -463,7 +464,7 @@ class TestTheSweep:
         assert result["clock_overdue"] == 1
         assert result["orgs"] == 1
 
-    def test_the_sweep_ignores_notified_and_unassessed_rows(self):
+    def test_the_sweep_ignores_notified_and_unassessed_rows(self) -> None:
         from apps.core.tasks import sweep_breach_clocks
 
         org = _org()
@@ -480,7 +481,7 @@ class TestTheSweep:
         result = sweep_breach_clocks()
         assert result["clock_overdue"] == 0
 
-    def test_the_seed_beat_script_carries_the_sweep_row(self):
+    def test_the_seed_beat_script_carries_the_sweep_row(self) -> None:
         source = SEED_BEAT.read_text(encoding="utf-8")
         assert "pdpa-breach-clock-sweep" in source
         assert "sweep_breach_clocks" in source
@@ -492,7 +493,7 @@ class TestTheSweep:
 
 
 class TestNoPrintInProductionCode:
-    def test_no_bare_print_in_apps_common_config(self):
+    def test_no_bare_print_in_apps_common_config(self) -> None:
         """R2-M-01's genuine residue: the debug prints in the AP adapter
         and the celery debug handler become logger.debug calls."""
         backend_root = Path(__file__).resolve().parents[2]

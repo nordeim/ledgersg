@@ -68,7 +68,7 @@ def _bash_function_span(script: str, fn: str) -> str:
 
 
 class TestDockerCloudStackP106:
-    def test_the_api_port_binds_loopback_by_default(self):
+    def test_the_api_port_binds_loopback_by_default(self) -> None:
         """L-04: the published api port defaults to 127.0.0.1 with an
         overridable bind host for the cloud deployment."""
         import yaml
@@ -80,7 +80,7 @@ class TestDockerCloudStackP106:
             f"the api port must bind loopback by default with the cloud knob (got {entry!r})"
         )
 
-    def test_the_compose_service_set_is_unchanged(self):
+    def test_the_compose_service_set_is_unchanged(self) -> None:
         import yaml
 
         compose = yaml.safe_load(COMPOSE.read_text())
@@ -89,7 +89,7 @@ class TestDockerCloudStackP106:
             "the contained backend service set is unchanged (apps/web stays native)"
         )
 
-    def test_db_and_redis_remain_loopback_only(self):
+    def test_db_and_redis_remain_loopback_only(self) -> None:
         import yaml
 
         compose = yaml.safe_load(COMPOSE.read_text())
@@ -105,7 +105,7 @@ class TestDockerCloudStackP106:
                     f"{svc} stays loopback-only (infrastructure plumbing, not a served surface)"
                 )
 
-    def test_the_orchestrator_api_url_is_env_driven(self):
+    def test_the_orchestrator_api_url_is_env_driven(self) -> None:
         """E2: seed/smoke/health drive LEDGERSG_API_URL, not a hardwired
         loopback literal — the off-host/cloud operator seam."""
         script = ORCHESTRATOR.read_text()
@@ -122,7 +122,7 @@ class TestDockerCloudStackP106:
                 f"{fn} must route through the env-driven API base URL"
             )
 
-    def test_the_health_check_proves_the_app_role_serving_posture(self):
+    def test_the_health_check_proves_the_app_role_serving_posture(self) -> None:
         """E3: the stack proves its own least-privilege posture — the
         ledgersg_app role connects inside the db container and is not a
         superuser (FORCE RLS applies)."""
@@ -130,7 +130,7 @@ class TestDockerCloudStackP106:
         assert "ledgersg_app" in text, "the serving-role probe must exist"
         assert "rolsuper" in text, "the superuser refusal is asserted in-container"
 
-    def test_the_health_check_pins_the_policy_count(self):
+    def test_the_health_check_pins_the_policy_count(self) -> None:
         """E3b: the both-databases probe pins the policies next to the
         domain objects (the drift pair)."""
         text = HEALTH_CHECK.read_text()
@@ -141,7 +141,7 @@ class TestDockerCloudStackP106:
         # P197 in-step: 137 -> 141 (the email-outbox rung's four policies)
         assert m and m.group(1) == "141", "the policy-count pin rides the both-databases probe"
 
-    def test_the_initdb_echoes_the_policy_count(self):
+    def test_the_initdb_echoes_the_policy_count(self) -> None:
         """E4: the stale-volume drift echo names the policy count."""
         text = INITDB.read_text()
         assert "pg_policies" in text, (

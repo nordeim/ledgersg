@@ -19,17 +19,17 @@ from tests.integration.test_document_status_view_p7 import (
 
 @pytest.mark.django_db
 class TestOrganisationSettingsPatch:
-    def test_invalid_entity_type_is_400_not_500(self, auth_client, test_organisation):
+    def test_invalid_entity_type_is_400_not_500(self, auth_client, test_organisation) -> None:
         url = f"/api/v1/{test_organisation.id}/settings/"
         response = auth_client.patch(url, {"entity_type": "not-a-real-type"}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
 
-    def test_invalid_fy_start_month_is_400(self, auth_client, test_organisation):
+    def test_invalid_fy_start_month_is_400(self, auth_client, test_organisation) -> None:
         url = f"/api/v1/{test_organisation.id}/settings/"
         response = auth_client.patch(url, {"fy_start_month": 13}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
 
-    def test_valid_patch_round_trips(self, auth_client, test_organisation):
+    def test_valid_patch_round_trips(self, auth_client, test_organisation) -> None:
         url = f"/api/v1/{test_organisation.id}/settings/"
         response = auth_client.patch(
             url, {"fy_start_month": 4, "base_currency": "SGD"}, format="json"
@@ -38,7 +38,7 @@ class TestOrganisationSettingsPatch:
         test_organisation.refresh_from_db()
         assert test_organisation.fy_start_month == 4
 
-    def test_member_without_manage_org_forbidden(self, api_client, test_organisation):
+    def test_member_without_manage_org_forbidden(self, api_client, test_organisation) -> None:
         limited = _make_limited_member(test_organisation)
         client = _limited_client(api_client, limited)
         url = f"/api/v1/{test_organisation.id}/settings/"
@@ -59,13 +59,13 @@ class TestPeppolSettingsPatch:
         )
         assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
 
-    def test_member_without_manage_org_forbidden(self, api_client, test_organisation):
+    def test_member_without_manage_org_forbidden(self, api_client, test_organisation) -> None:
         limited = _make_limited_member(test_organisation)
         client = _limited_client(api_client, limited)
         response = client.patch(self.url(test_organisation), {"enabled": True}, format="json")
         assert response.status_code == status.HTTP_403_FORBIDDEN, response.data
 
-    def test_valid_patch_round_trips(self, auth_client, test_organisation):
+    def test_valid_patch_round_trips(self, auth_client, test_organisation) -> None:
         response = auth_client.patch(
             self.url(test_organisation),
             {"enabled": True, "retry_attempts": 5},
@@ -78,7 +78,7 @@ class TestPeppolSettingsPatch:
 
 @pytest.mark.django_db
 class TestDashboardMetricsPermission:
-    def test_member_without_view_reports_forbidden(self, api_client, test_organisation):
+    def test_member_without_view_reports_forbidden(self, api_client, test_organisation) -> None:
         """P7/F-15: financial dashboard metrics require can_view_reports
         (any member could read them pre-P7)."""
         limited = _make_limited_member(test_organisation, can_view_reports=False)

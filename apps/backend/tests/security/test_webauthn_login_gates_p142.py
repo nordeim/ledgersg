@@ -155,7 +155,7 @@ class TestBeginLoginGates:
         )
         assert response.data["error"]["code"] == "account_locked", response.data
 
-    def test_a_stale_lock_resets_and_proceeds(self, api_client, test_user, auth_client):
+    def test_a_stale_lock_resets_and_proceeds(self, api_client, test_user, auth_client) -> None:
         from apps.core.models import WebauthnChallenge
 
         _register_passkey(test_user, auth_client)
@@ -175,7 +175,7 @@ class TestBeginLoginGates:
             user=test_user, kind="login", consumed_at=None
         ).exists()
 
-    def test_the_breach_flag_is_refused_typed(self, api_client, test_user, auth_client):
+    def test_the_breach_flag_is_refused_typed(self, api_client, test_user, auth_client) -> None:
         """The P141 escalation must hold on the passkey path too — a
         flagged user's webauthn begin refuses the typed refusal."""
         from apps.core.models import WebauthnChallenge
@@ -195,7 +195,7 @@ class TestBeginLoginGates:
             "no LIVE challenge row may be minted for a flagged user"
         )
 
-    def test_the_service_carries_the_gate_seams(self):
+    def test_the_service_carries_the_gate_seams(self) -> None:
         """The static pin: begin_login's source must carry the lockout
         and the forced-reset gates (the login_user family)."""
         text = SERVICE.read_text(encoding="utf-8")
@@ -262,7 +262,7 @@ class TestTheFinishRider:
             "the P141 demand landed at the mint"
         )
 
-    def test_the_service_carries_the_screen_rider(self):
+    def test_the_service_carries_the_screen_rider(self) -> None:
         text = SERVICE.read_text(encoding="utf-8")
         assert "screen_login" in text, (
             "finish_assertion's login branch must fire the breach screen rider"

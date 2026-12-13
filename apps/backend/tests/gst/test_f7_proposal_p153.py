@@ -57,7 +57,7 @@ def _filed_source(org: Organisation) -> GSTReturn:
 
 
 class TestTheF7ProposalP153:
-    def test_the_proposal_is_the_21_box_side_by_side(self):
+    def test_the_proposal_is_the_21_box_side_by_side(self) -> None:
         """The filed figures against the live subledger compute — the
         explicitly-labelled draft the operator confirms box-by-box."""
         org = _org()
@@ -81,7 +81,7 @@ class TestTheF7ProposalP153:
             b1["filed"]
         )
 
-    def test_the_proposed_figures_are_the_live_subledger_compute(self):
+    def test_the_proposed_figures_are_the_live_subledger_compute(self) -> None:
         """The subledger NOW — not a copy of the source figures: the
         proposal's proposed side IS the F5 box computation for the
         period, whatever it currently says."""
@@ -103,7 +103,7 @@ class TestTheF7ProposalP153:
                     f"the proposed figure for {box} must be the live compute"
                 )
 
-    def test_the_refusal_cases(self):
+    def test_the_refusal_cases(self) -> None:
         org = _org()
         source = _filed_source(org)
         GSTReturnService.request_f7(
@@ -139,7 +139,7 @@ class TestTheF7ProposalP153:
         with pytest.raises(ValidationError):
             GSTReturnService.propose_f7_figures(org_id=org.id, f7_return_id=orphan.id)
 
-    def test_the_proposal_is_never_applied(self):
+    def test_the_proposal_is_never_applied(self) -> None:
         """The refusal-to-invent doctrine UNCHANGED: the proposal is a
         read — the F7 row's boxes stay empty until the operator's own
         compute/confirm."""
@@ -162,7 +162,7 @@ class TestTheF7ProposalP153:
 
 
 class TestTheF7FileTrailP153:
-    def test_filing_an_f7_lands_the_m02_style_delta_trail(self):
+    def test_filing_an_f7_lands_the_m02_style_delta_trail(self) -> None:
         """The confirm trail: the declaration's additive f7_proposal
         key — the source figures against the confirmed values, the
         same delta-trail as M-02."""
@@ -206,7 +206,7 @@ class TestTheF7FileTrailP153:
             - Decimal("10000.0000")
         )
 
-    def test_a_plain_f5_filing_carries_no_f7_trail(self):
+    def test_a_plain_f5_filing_carries_no_f7_trail(self) -> None:
         """The key is additive and F7-specific — a plain F5 filing
         keeps its declaration shape unchanged."""
         from apps.core.models import AppUser

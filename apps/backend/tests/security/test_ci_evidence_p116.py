@@ -58,7 +58,7 @@ def ci_text() -> str:
 
 
 class TestBackendJobEmitsEvidence:
-    def test_pytest_step_writes_junitxml(self, ci_text: str):
+    def test_pytest_step_writes_junitxml(self, ci_text: str) -> None:
         """The machine-readable record: --junitxml (GitHub
         summarizes the suite count/failures/skips natively — the
         release-evidence format)."""
@@ -67,7 +67,7 @@ class TestBackendJobEmitsEvidence:
             "--junitxml=pytest-report.xml (the P116 evidence artifact)"
         )
 
-    def test_pytest_step_tees_the_console(self, ci_text: str):
+    def test_pytest_step_tees_the_console(self, ci_text: str) -> None:
         """The human record: the full console (tracebacks
         included) preserved to a file, not only the ephemeral
         runner scrollback."""
@@ -76,7 +76,7 @@ class TestBackendJobEmitsEvidence:
             "pytest-console.log (the P116 human-readable artifact)"
         )
 
-    def test_pipefail_guards_the_tee(self, ci_text: str):
+    def test_pipefail_guards_the_tee(self, ci_text: str) -> None:
         """THE FAIL-CLOSED GUARD: under a bare pipe, tee's exit
         code (0) would mask pytest's failure. ``set -o pipefail``
         must precede the tee so a red suite still fails the step —
@@ -93,7 +93,7 @@ class TestBackendJobEmitsEvidence:
             "tee pytest-console.log"
         ), "pipefail must precede the tee'd pytest invocation"
 
-    def test_the_artifact_upload_step_exists_and_always_runs(self, ci_text: str):
+    def test_the_artifact_upload_step_exists_and_always_runs(self, ci_text: str) -> None:
         """The upload: ``if: always()`` — red runs attach evidence
         too. This is the audit's exact ask ("logs attached to
         releases") and the playwright/bandit precedent already in
@@ -127,7 +127,7 @@ class TestBackendJobEmitsEvidence:
 
 
 class TestTheFailClosedPosture:
-    def test_zero_continue_on_error_in_the_workflow(self, ci_text: str):
+    def test_zero_continue_on_error_in_the_workflow(self, ci_text: str) -> None:
         """Leg 1's pin: no test job may opt out of its own
         failure. A ``continue-on-error`` on a test step is the
         vacuous-PASS shape the audit found in the skills runner —
@@ -143,7 +143,7 @@ class TestTheFailClosedPosture:
             "fail-closed posture is the M-07 leg 1 contract"
         )
 
-    def test_no_pipe_true_on_the_test_invocations(self, ci_text: str):
+    def test_no_pipe_true_on_the_test_invocations(self, ci_text: str) -> None:
         """The other vacuous-PASS shape: a test invocation
         disjoined with ``|| true`` (the bandit advisory keeps its
         own documented one; the TEST steps must not)."""
@@ -163,7 +163,7 @@ class TestTheFailClosedPosture:
 
 
 class TestFrontendJobEmitsEvidence:
-    def test_vitest_step_writes_junit(self, ci_text: str):
+    def test_vitest_step_writes_junit(self, ci_text: str) -> None:
         """The twin: the vitest job emits the same machine-
         readable record (the junit reporter) so the frontend
         count is provable from the artifact record too."""
@@ -177,7 +177,7 @@ class TestFrontendJobEmitsEvidence:
             "the P116 frontend twin)"
         )
 
-    def test_the_frontend_artifact_upload_exists(self, ci_text: str):
+    def test_the_frontend_artifact_upload_exists(self, ci_text: str) -> None:
         """And uploads it under the same always() contract."""
         m = re.search(r"name: frontend-test-report\s*\n\s*path: ([^\n]+)", ci_text)
         assert m, (

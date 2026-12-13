@@ -44,7 +44,7 @@ class _FakeCursor:
 
 
 class _FakeConnection:
-    def __init__(self, privileged: bool):
+    def __init__(self, privileged: bool) -> None:
         self._privileged = privileged
         self.captured_sql = ""
 
@@ -54,7 +54,7 @@ class _FakeConnection:
 
 
 class TestSuperuserBootGuardP95:
-    def test_guard_exists_and_is_registered(self, monkeypatch):
+    def test_guard_exists_and_is_registered(self, monkeypatch) -> None:
         from django.core.checks.registry import registry
 
         production = _import_production(monkeypatch)
@@ -68,7 +68,7 @@ class TestSuperuserBootGuardP95:
             "pre-runserver gate)"
         )
 
-    def test_guard_errors_on_superuser_role(self, monkeypatch):
+    def test_guard_errors_on_superuser_role(self, monkeypatch) -> None:
         import django.db
 
         production = _import_production(monkeypatch)
@@ -80,7 +80,7 @@ class TestSuperuserBootGuardP95:
         )
         assert "superuser" in errors[0].msg.lower()
 
-    def test_guard_errors_on_bypassrls_role(self, monkeypatch):
+    def test_guard_errors_on_bypassrls_role(self, monkeypatch) -> None:
         import django.db
 
         production = _import_production(monkeypatch)
@@ -88,7 +88,7 @@ class TestSuperuserBootGuardP95:
         errors = production.check_runtime_db_role(app_configs=None)
         assert errors, "the guard must also fire for BYPASSRLS roles"
 
-    def test_guard_passes_for_the_app_role(self, monkeypatch):
+    def test_guard_passes_for_the_app_role(self, monkeypatch) -> None:
         import django.db
 
         production = _import_production(monkeypatch)
@@ -100,7 +100,7 @@ class TestSuperuserBootGuardP95:
         )
 
 
-def test_guard_sql_reads_the_role_privilege_flags(monkeypatch):
+def test_guard_sql_reads_the_role_privilege_flags(monkeypatch) -> None:
     """The guard's SQL must read rolsuper OR rolbypassrls for
     current_user — the two privilege flags that disable FORCE RLS."""
     production = _import_production(monkeypatch)

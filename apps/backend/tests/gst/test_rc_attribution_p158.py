@@ -152,7 +152,7 @@ def _purchase(org, contact, tax_code, account, net, gst, issue=date(2024, 1, 10)
 
 
 class TestTheAttributableRCCodeP158:
-    def test_the_rsat_system_row_exists_with_the_full_spec(self):
+    def test_the_rsat_system_row_exists_with_the_full_spec(self) -> None:
         """The L-07 remedy the audit names, as the live catalogue row:
         claimable IN FULL, NOT residual, still reverse charge, Boxes
         5/7 mapped — the direct-attribution shape the IRAS §4.1 text
@@ -177,7 +177,7 @@ class TestTheAttributableRCCodeP158:
             "attribution basis)"
         )
 
-    def test_the_rsat_three_band_history_resolves(self):
+    def test_the_rsat_three_band_history_resolves(self) -> None:
         """The P131 doctrine: every positive-rate system code carries
         the full band history — and the P120-era retrospective
         attribution means an RS-AT row must resolve on HISTORICAL
@@ -200,7 +200,7 @@ class TestTheAttributableRCCodeP158:
                 f"{on_date.year} band), got {newest.rate}"
             )
 
-    def test_rs_itself_is_unchanged(self):
+    def test_rs_itself_is_unchanged(self) -> None:
         """The conservative pool stands: the audit calls the current
         RS direction "Verified (conservative)", not wrong — the
         mixed-use default keeps its fail-closed shape."""
@@ -214,7 +214,7 @@ class TestTheAttributableRCCodeP158:
         assert system.is_residual_input_tax is True
         assert system.is_reverse_charge is True
 
-    def test_the_p123_catalogue_spec_gains_the_row(self):
+    def test_the_p123_catalogue_spec_gains_the_row(self) -> None:
         """The parity gate's own source of truth carries the RS-AT row
         (the spec drives the live-DB parity assertions)."""
         from tests.gst.test_tax_code_catalogue_parity_p123 import CATALOGUE_SPEC
@@ -376,7 +376,7 @@ class TestTheAttributableRCSeamsP158:
 
 
 class TestTheSchemaRungP158:
-    def test_the_header_carries_v1243(self):
+    def test_the_header_carries_v1243(self) -> None:
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
         # P158 in-step: v1.2.42 -> v1.2.51 (the attributable-RC
         # catalogue rung, L-07).
@@ -386,16 +386,17 @@ class TestTheSchemaRungP158:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert header and header.group(1) == "1.2.58", (
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert header and header.group(1) == "1.2.59", (
             "the header bump rides the rung (the P156/P157 convention)"
         )
 
-    def test_the_changelog_newest_row_is_v1243(self):
+    def test_the_changelog_newest_row_is_v1243(self) -> None:
         assert "v1.2.51 (2026-12-11)" in _schema_sql(), (
             "the changelog's newest row must be v1.2.51"
         )
 
-    def test_the_seed_block_carries_rsat(self):
+    def test_the_seed_block_carries_rsat(self) -> None:
         s = _schema_sql()
         assert "('RS-AT'" in s, "the §14e seed row"
         assert RS_AT_DESCRIPTION[:44] in s, (
@@ -405,7 +406,7 @@ class TestTheSchemaRungP158:
         # the three bands in the seed blocks
         assert "'RS-AT'" in s, "the band rows join the P131 blocks"
 
-    def test_the_ladder_rung_is_guarded(self):
+    def test_the_ladder_rung_is_guarded(self) -> None:
         """The §13 ladder rung for existing hosts: the guarded INSERT's
         WHERE NOT EXISTS anti-join is the idempotence (the P131
         doctrine: the UNIQUE(org_id, code, effective_from) constraint
@@ -423,7 +424,7 @@ class TestTheSchemaRungP158:
             "the guarded INSERT's anti-join (the idempotence)"
         )
 
-    def test_the_description_fits_the_column(self):
+    def test_the_description_fits_the_column(self) -> None:
         """The VARCHAR(150) limit the live-DB apply taught: the RS-AT
         description, CONCATENATED from its adjacent SQL literals (the
         file splits it across lines), must fit the column — a longer

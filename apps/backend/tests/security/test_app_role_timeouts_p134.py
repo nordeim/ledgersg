@@ -53,7 +53,7 @@ SCHEMA = BACKEND_ROOT / "database_schema.sql"
 #    ground truth; the dev-parity connection convention from the RLS suite)
 # ---------------------------------------------------------------------------
 @pytest.mark.django_db
-def test_the_live_role_carries_both_timeouts():
+def test_the_live_role_carries_both_timeouts() -> None:
     """RED for P134: ``pg_roles.rolconfig`` for ledgersg_app must carry
     both named guards — the pre-rung role answers an empty rolconfig."""
     from django.db import connection
@@ -78,7 +78,7 @@ def test_the_live_role_carries_both_timeouts():
 
 
 @pytest.mark.django_db
-def test_the_fresh_app_role_connection_sees_the_timeouts():
+def test_the_fresh_app_role_connection_sees_the_timeouts() -> None:
     """RED for P134: a FRESH connection as ledgersg_app (the deployed
     posture — the role-level SET is the connection default) must answer
     ``SHOW statement_timeout`` with 30s. The dev-parity password
@@ -123,7 +123,7 @@ def test_the_fresh_app_role_connection_sees_the_timeouts():
 # ---------------------------------------------------------------------------
 # 2. the schema file — the rung block + the version pins
 # ---------------------------------------------------------------------------
-def test_the_schema_file_carries_the_rung():
+def test_the_schema_file_carries_the_rung() -> None:
     """RED for P134: the two ALTER ROLE … SET lines + the end-of-file
     ladder position (the p104 convention: after the P133 rung)."""
     sql = SCHEMA.read_text(encoding="utf-8")
@@ -144,7 +144,7 @@ def test_the_schema_file_carries_the_rung():
     )
 
 
-def test_the_version_header_carries_v130():
+def test_the_version_header_carries_v130() -> None:
     """RED for P134: the header version + the changelog's newest row."""
     sql = SCHEMA.read_text(encoding="utf-8")
     header = re.search(r"Version:\s+([0-9.]+)", sql)
@@ -156,7 +156,8 @@ def test_the_version_header_carries_v130():
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-    assert header and header.group(1) == "1.2.58", (
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+    assert header and header.group(1) == "1.2.59", (
         f"the schema header must carry 1.2.30 (the P134 rung); got "
         f"{header.group(1) if header else None!r}"
     )
@@ -169,7 +170,7 @@ def test_the_version_header_carries_v130():
 # ---------------------------------------------------------------------------
 # 3. the doctrine rows — the deferral census the rung's comment pins
 # ---------------------------------------------------------------------------
-def test_the_rung_comment_names_the_deferral_census():
+def test_the_rung_comment_names_the_deferral_census() -> None:
     """RED for P134: the rung's comment must name the honest scope —
     SMTP/AP already Celery/on_commit-deferred (the P7/P18 groundwork);
     this rung is the DB-level bound. The census pins against drift

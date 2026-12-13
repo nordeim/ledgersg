@@ -56,7 +56,7 @@ def _computed_return(org) -> GSTReturn:
 
 
 class TestTheFilingReferenceBoundaryP179:
-    def test_an_empty_reference_is_refused_typed(self, test_organisation, test_user):
+    def test_an_empty_reference_is_refused_typed(self, test_organisation, test_user) -> None:
         """RED at base: a PROVIDED empty string never lands in the
         statutory record's iras_confirmation."""
         ret = _computed_return(test_organisation)
@@ -84,7 +84,7 @@ class TestTheFilingReferenceBoundaryP179:
                 filing_reference="   ",
             )
 
-    def test_a_real_reference_files(self, test_organisation, test_user):
+    def test_a_real_reference_files(self, test_organisation, test_user) -> None:
         """The honest guard: the compliant path (a real myTax
         acknowledgement) still files."""
         ret = _computed_return(test_organisation)

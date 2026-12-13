@@ -56,7 +56,7 @@ def _today() -> date:
 class TestMarkOverdueDocumentsTask:
     """The F-10 producer's own contract (the P83 unit batch)."""
 
-    def test_past_due_approved_document_flips_to_overdue(self, test_organisation):
+    def test_past_due_approved_document_flips_to_overdue(self, test_organisation) -> None:
         """The core F-10 contract: APPROVED + past due → OVERDUE."""
         from apps.peppol.tasks import mark_overdue_documents_task
 
@@ -76,7 +76,7 @@ class TestMarkOverdueDocumentsTask:
         )
         assert result == {"marked": 1}, f"the return shape is the marked count (got {result})"
 
-    def test_future_dated_approved_document_stays_approved(self, test_organisation):
+    def test_future_dated_approved_document_stays_approved(self, test_organisation) -> None:
         """A document not yet due is never touched by the sweep."""
         from apps.peppol.tasks import mark_overdue_documents_task
 
@@ -96,7 +96,7 @@ class TestMarkOverdueDocumentsTask:
         )
         assert result == {"marked": 0}, f"nothing was due to mark (got {result})"
 
-    def test_past_due_draft_document_is_untouched(self, test_organisation):
+    def test_past_due_draft_document_is_untouched(self, test_organisation) -> None:
         """The state machine's own guard: only APPROVED transitions to
         OVERDUE — a DRAFT (or SENT) past-due document keeps its status."""
         from apps.peppol.tasks import mark_overdue_documents_task
@@ -117,7 +117,7 @@ class TestMarkOverdueDocumentsTask:
         )
         assert result == {"marked": 0}
 
-    def test_sweep_iterates_every_org(self, test_organisation, test_user):
+    def test_sweep_iterates_every_org(self, test_organisation, test_user) -> None:
         """The housekeeping contract: the sweep runs org by org — a
         past-due document in a SECOND org is also marked (the sweep
         cannot degrade into a single-org bug under RLS)."""

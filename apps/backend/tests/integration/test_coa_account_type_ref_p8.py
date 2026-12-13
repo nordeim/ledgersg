@@ -73,7 +73,7 @@ class TestCustomAccountTypeRefP8:
     """A custom account created through the API must carry its
     account_type_ref so the financial statements can see it."""
 
-    def test_create_revenue_account_sets_type_ref(self):
+    def test_create_revenue_account_sets_type_ref(self) -> None:
         user, org = _make_user_org()
         client = _client(user)
 
@@ -96,7 +96,7 @@ class TestCustomAccountTypeRefP8:
         )
         assert account.account_type_ref.code == "REVENUE"
 
-    def test_group_to_coarse_fk_mapping(self):
+    def test_group_to_coarse_fk_mapping(self) -> None:
         """Every ACCOUNT_TYPE_GROUPS entry with a category that exists as a
         coarse AccountType maps correctly on create (spot-check the
         non-trivial ones: COS->COGS, LIABILITY_LONG_TERM->LIABILITY,
@@ -128,7 +128,7 @@ class TestCustomAccountTypeRefP8:
             assert acc.account_type_ref is not None, (group, "no FK set")
             assert acc.account_type_ref.code == expected_fk, (group, acc.account_type_ref.code)
 
-    def test_custom_revenue_account_visible_in_profit_loss(self):
+    def test_custom_revenue_account_visible_in_profit_loss(self) -> None:
         """End-to-end truth: book revenue on a CUSTOM account; the P&L must
         include it (pre-P8 the account_type_ref filter made it vanish)."""
         user, org = _make_user_org()

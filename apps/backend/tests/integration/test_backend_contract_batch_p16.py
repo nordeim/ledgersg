@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 
 
 class TestLineTotalBoundP16:
-    def test_in_bounds_fields_with_out_of_bounds_product_is_refused(self):
+    def test_in_bounds_fields_with_out_of_bounds_product_is_refused(self) -> None:
         from apps.invoicing.serializers import InvoiceLineCreateSerializer
 
         serializer = InvoiceLineCreateSerializer(
@@ -57,7 +57,7 @@ class TestLineTotalBoundP16:
             or ("non_field_errors" in serializer.errors)
         )
 
-    def test_in_bounds_product_passes(self):
+    def test_in_bounds_product_passes(self) -> None:
         from apps.invoicing.serializers import InvoiceLineCreateSerializer
 
         serializer = InvoiceLineCreateSerializer(
@@ -79,7 +79,7 @@ class TestLineTotalBoundP16:
 
 class TestSystemTaxCodeUpdateRefusedP16:
     @pytest.mark.django_db
-    def test_update_tax_code_refuses_system_rows(self, test_organisation, test_tax_codes):
+    def test_update_tax_code_refuses_system_rows(self, test_organisation, test_tax_codes) -> None:
         from apps.core.models import TaxCode
         from apps.gst.services import TaxCodeService
         from common.exceptions import ValidationError
@@ -93,7 +93,7 @@ class TestSystemTaxCodeUpdateRefusedP16:
             )
 
     @pytest.mark.django_db
-    def test_update_tax_code_allows_org_rows(self, test_organisation, test_tax_codes):
+    def test_update_tax_code_allows_org_rows(self, test_organisation, test_tax_codes) -> None:
         from apps.core.models import TaxCode
         from apps.gst.services import TaxCodeService
 
@@ -190,7 +190,7 @@ class TestCsvLatin1FallbackP16:
 
 class TestReturnRowLockP16:
     @pytest.mark.django_db
-    def test_file_return_locks_the_return_row(self, test_organisation, test_user):
+    def test_file_return_locks_the_return_row(self, test_organisation, test_user) -> None:
         from unittest.mock import patch
 
         from apps.core.models import GSTReturn

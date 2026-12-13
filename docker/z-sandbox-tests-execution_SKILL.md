@@ -502,3 +502,16 @@ The full 3504/1287/86 (155 files) matrix was proven natively at
 P201; the mirror's next FULL run re-validates it live. Expect the
 manifest number at run time
 per §0.1.
+P202 (the standing-register wave, 2026-12-13): schema rung
+**v1.2.59 ADD COLUMN ONLY** (`core.app_user.mfa_step_up_scope` —
+the scope-stamped step-up windows, report 7's R5-I2; the census
+HOLDS at 42/141 both DBs) — an existing v1.2.58 volume applies the
+§13 idempotent rung block in place, NO wipe. The api+web images
+MUST rebuild from HEAD (the step-up scope threading — the
+serializer/view/service seams + the web prompt's scope-carrying
+POSTs — all serve from the baked `/app` copy). The TOTP cap
+enforcement (`DEVICE_LOCK_CAP_WINDOW`) and the hint-cookie Domain
+knob (`SESSION_HINT_COOKIE_DOMAIN`, the mirror passthrough
+`Z_SANDBOX_SESSION_HINT_DOMAIN` — UNSET keeps today's posture) ship
+in the same release. Expect the manifest number at run time
+per §0.1.

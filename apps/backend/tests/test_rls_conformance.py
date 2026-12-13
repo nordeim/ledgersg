@@ -54,7 +54,7 @@ def _tenant_tables(cursor):
 
 class TestRLSConformanceP14:
     @pytest.mark.django_db
-    def test_every_tenant_table_has_rls_enabled(self):
+    def test_every_tenant_table_has_rls_enabled(self) -> None:
         """RED for H-6: all tenant-data tables must have relrowsecurity.
 
         The sweep INTERSECTS the unprotected set with the tenant-table set
@@ -95,7 +95,7 @@ class TestRLSConformanceP14:
             assert expected in tenant_tables, f"{expected} must carry tenant data"
 
     @pytest.mark.django_db
-    def test_audit_log_change_pins_search_path(self):
+    def test_audit_log_change_pins_search_path(self) -> None:
         """RED for M-6a: the SECURITY DEFINER audit function must not
         resolve names through the caller's search_path."""
         with connection.cursor() as cursor:
@@ -130,7 +130,7 @@ class TestRLSConformanceP14:
 
 class TestOrgCreationContextP14:
     @pytest.mark.django_db
-    def test_create_organisation_sets_rls_context_before_seeding(self, test_user):
+    def test_create_organisation_sets_rls_context_before_seeding(self, test_user) -> None:
         """C-1: the set_config happens BEFORE the CoA seed. Verified via a
         trigger-style probe: a constraint on coa.account that reads
         current_setting('app.current_org_id') at INSERT time must see the

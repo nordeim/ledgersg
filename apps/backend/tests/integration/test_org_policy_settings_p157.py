@@ -78,7 +78,7 @@ class TestThePolicyList:
     def url(self, org):
         return f"/api/v1/{org.id}/settings/policies/"
 
-    def test_lists_the_stored_rows_member_readable(self, auth_client, test_organisation):
+    def test_lists_the_stored_rows_member_readable(self, auth_client, test_organisation) -> None:
         from apps.core.models import OrganisationSetting
 
         OrganisationSetting.objects.create(
@@ -97,7 +97,7 @@ class TestThePolicyList:
         assert row["setting_value"] == {"roles": ["Owner"]}
         assert row["updated_at"]
 
-    def test_the_plain_member_reads_the_list(self, api_client, test_organisation):
+    def test_the_plain_member_reads_the_list(self, api_client, test_organisation) -> None:
         limited = _make_limited_member(test_organisation)
         client = _limited_client(api_client, limited)
         response = client.get(self.url(test_organisation))
@@ -152,7 +152,7 @@ class TestThePolicyPut:
         test_user.refresh_from_db()
         assert test_user.mfa_enrolment_deadline == earlier
 
-    def test_the_audit_row_lands_via_the_db_trigger(self, auth_client, test_organisation):
+    def test_the_audit_row_lands_via_the_db_trigger(self, auth_client, test_organisation) -> None:
         from apps.core.models import AuditEventLog, OrganisationSetting
 
         assert not OrganisationSetting.objects.filter(
@@ -165,7 +165,7 @@ class TestThePolicyPut:
             entity_table="organisation_setting"
         ).exists(), "the §11a trigger lands the evidence row on the INSERT"
 
-    def test_the_unknown_key_is_the_typed_400(self, auth_client, test_organisation):
+    def test_the_unknown_key_is_the_typed_400(self, auth_client, test_organisation) -> None:
         response = auth_client.put(
             self.url(test_organisation, "not_a_real_key"),
             {"anything": True},
@@ -174,7 +174,7 @@ class TestThePolicyPut:
         assert response.status_code == 400, response.data
         assert response.json()["error"]["code"] == "unknown_policy_key"
 
-    def test_the_unknown_role_is_the_typed_400(self, auth_client, test_organisation):
+    def test_the_unknown_role_is_the_typed_400(self, auth_client, test_organisation) -> None:
         response = auth_client.put(
             self.url(test_organisation), {"roles": ["Not A Role"]}, format="json"
         )
@@ -182,21 +182,21 @@ class TestThePolicyPut:
         assert response.json()["error"]["code"] == "unknown_role"
         assert "Not A Role" in response.json()["error"]["message"]
 
-    def test_the_duplicate_role_is_the_typed_400(self, auth_client, test_organisation):
+    def test_the_duplicate_role_is_the_typed_400(self, auth_client, test_organisation) -> None:
         response = auth_client.put(
             self.url(test_organisation), {"roles": ["Owner", "Owner"]}, format="json"
         )
         assert response.status_code == 400, response.data
         assert response.json()["error"]["code"] == "duplicate_role"
 
-    def test_the_non_dict_payload_is_the_typed_400(self, auth_client, test_organisation):
+    def test_the_non_dict_payload_is_the_typed_400(self, auth_client, test_organisation) -> None:
         response = auth_client.put(
             self.url(test_organisation), ["Owner"], format="json"
         )
         assert response.status_code == 400, response.data
         assert response.json()["error"]["code"] == "invalid_policy_value"
 
-    def test_the_knob_off_empty_list_is_accepted(self, auth_client, test_organisation):
+    def test_the_knob_off_empty_list_is_accepted(self, auth_client, test_organisation) -> None:
         response = auth_client.put(
             self.url(test_organisation), {"roles": []}, format="json"
         )
@@ -205,7 +205,7 @@ class TestThePolicyPut:
         assert body["setting_value"] == {"roles": []}
         assert body["stamped_enrolment_windows"] == 0
 
-    def test_a_plain_member_cannot_put(self, api_client, test_organisation):
+    def test_a_plain_member_cannot_put(self, api_client, test_organisation) -> None:
         limited = _make_limited_member(test_organisation)
         client = _limited_client(api_client, limited)
         response = client.put(
@@ -213,7 +213,7 @@ class TestThePolicyPut:
         )
         assert response.status_code == 403, response.data
 
-    def test_the_upsert_reuses_the_row_on_resave(self, auth_client, test_organisation):
+    def test_the_upsert_reuses_the_row_on_resave(self, auth_client, test_organisation) -> None:
         from apps.core.models import OrganisationSetting
 
         auth_client.put(
@@ -269,7 +269,7 @@ class TestTheClassificationRider:
         assert response.status_code == 400, response.data
         assert response.json()["error"]["code"] == "invalid_classification"
 
-    def test_both_keys_list_together(self, auth_client, test_organisation):
+    def test_both_keys_list_together(self, auth_client, test_organisation) -> None:
         auth_client.put(
             self.url(test_organisation), {"classification": "standard"}, format="json"
         )

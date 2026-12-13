@@ -42,7 +42,17 @@ if TYPE_CHECKING:
     import uuid
 
 from django.db import IntegrityError, transaction
-from django.db.models import F, Q
+from django.db.models import (
+    Case,
+    DateTimeField,
+    DurationField,
+    ExpressionWrapper,
+    F,
+    Q,
+    Value,
+    When,
+)
+from django.db.models.functions import Now
 from django.utils import timezone
 
 from apps.core.models import AppUser, AuditEventLog, TotpDevice, TotpRecoveryCode
@@ -69,6 +79,39 @@ TOTP_STEP = 30  # the RFC-6238 timestep (seconds)
 # end) the refusal copy names the recovery-code escape hatch.
 DEVICE_LOCK_LADDER_MINUTES = (15, 60, 24 * 60)
 DEVICE_LOCK_CAP = 10
+
+# P202 (report 4's N-4 — the copy-only cap becomes real enforcement):
+# the TOTP arm's 10th lock lands this window — the device lock never
+# self-clears; the recovery-code path (the ladder reset it already is)
+# stays the ONLY self-service exit, exactly what the cap copy has
+# promised since P194. The PASSKEY arm deliberately does NOT adopt it:
+# a passkey-only account carries no recovery codes — hard-locking it
+# would brick the account (the asymmetry IS the design; the twin keeps
+# the 24-hour wait at its cap rung).
+DEVICE_LOCK_CAP_WINDOW = timedelta(days=365 * 100)
+
+
+def _ladder_window_case(cap_window: timedelta) -> Case:
+    """P202 — the escalation window as an in-UPDATE ``Case()`` on the
+    row's OWN pre-update ``lock_count`` (report 7's race residue,
+    closed): one statement, atomic per-row — PostgreSQL serialises
+    same-row UPDATEs, so two concurrent crossings can never again
+    both read the same pre-update rung and pick the same window. The
+    cap arm comes FIRST (the first matching ``When`` wins — a row at
+    the cap-1 rung also matches the ladder default). The parametre:
+    the TOTP arm passes ``DEVICE_LOCK_CAP_WINDOW`` (the never-clearing
+    cap); the passkey twin passes the rung-3 wait (its honest WAIT —
+    no recovery-code exit exists there)."""
+    return Case(
+        When(
+            lock_count__gte=DEVICE_LOCK_CAP - 1,
+            then=Value(cap_window),
+        ),
+        When(lock_count=0, then=Value(timedelta(minutes=DEVICE_LOCK_LADDER_MINUTES[0]))),
+        When(lock_count=1, then=Value(timedelta(minutes=DEVICE_LOCK_LADDER_MINUTES[1]))),
+        default=Value(timedelta(minutes=DEVICE_LOCK_LADDER_MINUTES[2])),
+        output_field=DurationField(),
+    )
 
 MFA_REQUIRED_MESSAGE = (
     "Multi-factor authentication is enabled on this account — a "
@@ -219,18 +262,21 @@ def _matched_counter(secret: str, code: str) -> int | None:
 def _gate_locked(device: TotpDevice) -> None:
     """The device-lockout gate — the typed refusal carrying the minutes
     (the P101 account-lockout mirror, device-scoped). At the ladder's
-    cap rung (P194/M-3) the copy names the recovery-code escape hatch
-    (the audit's "notify the user on each device lock" remedy contract)."""
+    cap rung (P194/M-3, made REAL at P202) the copy names the
+    recovery-code escape hatch — the 10th lock never self-clears
+    (``DEVICE_LOCK_CAP_WINDOW``), so the minutes are dropped from the
+    cap copy (a never-clearing window's minutes are nonsense) and the
+    escape is the whole message."""
     now = timezone.now()
     if device.locked_until is not None and device.locked_until > now:
-        minutes = int(max(1, (device.locked_until - now).total_seconds() // 60))
         if device.lock_count >= DEVICE_LOCK_CAP:
             raise ValidationError(
                 "Two-factor is locked after repeated failures — use a "
                 "recovery code to sign in (the device lock no longer "
-                f"self-clears within the day; ≈ {minutes} minutes remain).",
+                "self-clears).",
                 code="mfa_locked",
             )
+        minutes = int(max(1, (device.locked_until - now).total_seconds() // 60))
         raise ValidationError(
             f"Two-factor is locked. Try again in {minutes} minutes.",
             code="mfa_locked",
@@ -249,32 +295,38 @@ def _record_wrong_code(device: TotpDevice) -> None:
     and the lock is the conditional UPDATE — the pre-P146
     read-modify-write LOST increments under concurrency (two
     concurrent wrong codes both read the same counter and one attempt
-    vanished, inflating the effective lockout threshold)."""
+    vanished, inflating the effective lockout threshold).
+
+    P202 (report 7's race residue): the rung pick moves INTO the UPDATE
+    — ``_ladder_window_case(DEVICE_LOCK_CAP_WINDOW)`` derives the
+    window from the row's OWN pre-update ``lock_count`` (one
+    statement, atomic per-row). The pre-P202 shape read ``lock_count``
+    in a SEPARATE query evaluated inside the ``update()`` args, so two
+    concurrent crossings could both read the same pre-update rung and
+    pick the same window (one rung short — never a bypass, but the
+    escalation the ladder promises). At the cap rung the window is
+    ``DEVICE_LOCK_CAP_WINDOW`` — the 10th lock never self-clears
+    (N-4's real enforcement; the recovery-code path stays the only
+    exit)."""
     TotpDevice.objects.filter(pk=device.pk).update(
         failed_attempts=F("failed_attempts") + 1
     )
     # P194/M-3: the lock is the conditional UPDATE's OWN rowcount — the
     # emission fires on the lock TRANSITION (never on the expired-lock
-    # reads of a later cycle's mid-count)
+    # reads of a later cycle's mid-count). P202: the window derives
+    # from the row's own lock_count INSIDE this one statement.
     locked = (
         TotpDevice.objects.filter(
             pk=device.pk, failed_attempts__gte=DEVICE_LOCKOUT_THRESHOLD
         ).update(
-            # the cumulative lock count increments and picks the window
-            # off the ladder (the pre-update value indexes it: #1 15 min,
-            # #2 60 min, #3+ the 24-hour cap — min() clamps)
+            # the cumulative lock count increments and the window
+            # escalates off the row's own pre-update lock_count (the
+            # Case(): #1 15 min, #2 60 min, #3+ the 24-hour cap, #10+
+            # the never-clearing DEVICE_LOCK_CAP_WINDOW)
             lock_count=F("lock_count") + 1,
-            locked_until=timezone.now()
-            + timedelta(
-                minutes=DEVICE_LOCK_LADDER_MINUTES[
-                    min(
-                        TotpDevice.objects.filter(pk=device.pk)
-                        .values_list("lock_count", flat=True)
-                        .first()
-                        or 0,
-                        len(DEVICE_LOCK_LADDER_MINUTES) - 1,
-                    )
-                ]
+            locked_until=ExpressionWrapper(
+                Now() + _ladder_window_case(DEVICE_LOCK_CAP_WINDOW),
+                output_field=DateTimeField(),
             ),
             failed_attempts=0,
         )
@@ -684,7 +736,12 @@ def verify_login_code(user: AppUser, code: str) -> None:
 MFA_STEP_UP_TTL_SECONDS = 300
 
 
-def step_up(user: AppUser, code: str, sid: str | None = None) -> dict[str, str]:
+def step_up(
+    user: AppUser,
+    code: str,
+    sid: str | None = None,
+    scope: str | None = None,
+) -> dict[str, str]:
     """Open the per-operation re-verification window (the second leg of
     audit 2's H-02): a fresh authenticator code stamps the window on
     the device row — every sensitive seam within the window proceeds,
@@ -696,6 +753,14 @@ def step_up(user: AppUser, code: str, sid: str | None = None) -> dict[str, str]:
     (a pre-change lineage) is refused (fail-closed: an unbindable
     window is no window — the re-login mints the sid).
 
+    P202 (report 7's R5-I2, v1.2.59): the window is SCOPE-STAMPED — the
+    scope the ceremony was opened FOR rides the stamp beside the
+    lineage pair. An unregistered scope is a LOUD programming error
+    (the ``require_step_up`` registry precedent — drift can never
+    silently ungat a seam); a NULL scope keeps the shared model for
+    the ordinary seams and re-steps-up for the stamped pair
+    (``filing``/``role_grants``).
+
     Rides the login gate's machinery verbatim (one shared failure
     budget, one doctrine): ``_gate_locked`` (the device lockout),
     ``_matched_counter`` (the ±1-step skew window), the anti-replay
@@ -705,6 +770,11 @@ def step_up(user: AppUser, code: str, sid: str | None = None) -> dict[str, str]:
     Returns ``{"step_up_expires_at": <iso>}`` — the window's expiry.
     """
     from common.exceptions import ValidationError
+
+    # P202: the scope validates against the SAME registry the gate
+    # checks — fail-closed loud on drift (never a silent ungat).
+    if scope is not None and scope not in STEP_UP_SCOPES:
+        raise ValueError(f"unregistered step-up scope: {scope!r}")
 
     # P146 (F-01e): the step-up's three writes (the accounting + the
     # device window stamp + the user-level stamp) serialise on the
@@ -752,7 +822,10 @@ def step_up(user: AppUser, code: str, sid: str | None = None) -> dict[str, str]:
     # device row; the device stamp stays as the diagnostic write, it
     # retired from the gate — it cannot be token-bound)
     AppUser.objects.filter(pk=user.pk).update(
-        mfa_step_up_at=now, mfa_step_up_sid=sid, updated_at=now
+        mfa_step_up_at=now,
+        mfa_step_up_sid=sid,
+        mfa_step_up_scope=scope,
+        updated_at=now,
     )
     _emit_mfa_audit(user, "MFA_STEP_UP")
     from datetime import timedelta
@@ -857,6 +930,15 @@ STEP_UP_SCOPES: frozenset[str] = frozenset(
     }
 )
 
+# P202 (report 7's R5-I2): the crown jewels demand a window stamped for
+# THEIR own scope — one fresh code no longer opens every gated seam. A
+# window covers its OWN scope plus every NON-stamped scope; the
+# stamped pair never covers each other. An unstamped window (a NULL
+# scope — a pre-change row, a ceremony without the param) keeps the
+# shared model for the ordinary scopes and simply re-steps-up for the
+# two here — fail-closed, additive, non-breaking.
+STEP_UP_STAMPED_SCOPES: frozenset[str] = frozenset({"filing", "role_grants"})
+
 
 def require_step_up(user_id: uuid.UUID, scope: str, sid: str | None = None) -> None:
     """The seam gate: an actor holding ANY confirmed second factor (a
@@ -935,19 +1017,25 @@ def require_step_up(user_id: uuid.UUID, scope: str, sid: str | None = None) -> N
             org_policy_service.gate_seam_enrolment(user_id, scope)
             return
 
-    # the user-level pair ONLY (the sid-bound window); the P137
-    # device-row stamp retired from the gate at P149/Leg B
+    # the user-level TRIPLE only (the sid-bound window + the P202
+    # scope stamp); the P137 device-row stamp retired from the gate
+    # at P149/Leg B
     row = (
         AppUser.objects.filter(pk=user_id)
-        .values_list("mfa_step_up_at", "mfa_step_up_sid")
+        .values_list("mfa_step_up_at", "mfa_step_up_sid", "mfa_step_up_scope")
         .first()
     )
-    stamp, stamp_sid = row if row else (None, None)
+    stamp, stamp_sid, stamp_scope = row if row else (None, None, None)
     if (
         stamp is not None
         and stamp_sid is not None
         and sid is not None
         and stamp_sid == sid
+        # P202 (report 7's R5-I2): the coverage rule — a window
+        # covers its OWN scope plus every NON-stamped scope; the two
+        # crown jewels demand a window stamped for themselves. An
+        # unstamped (NULL-scope) window never covers a stamped seam.
+        and (stamp_scope == scope or scope not in STEP_UP_STAMPED_SCOPES)
         and (timezone.now() - stamp) <= timedelta(seconds=MFA_STEP_UP_TTL_SECONDS)
     ):
         return

@@ -104,7 +104,7 @@ def _unstamped_line(org, doc, account, tax_code):
 
 
 class TestTheSGDBaseBackfillRung:
-    def test_the_rung_exists_in_the_schema(self):
+    def test_the_rung_exists_in_the_schema(self) -> None:
         """The drift pin: the migration ships in database_schema.sql
         (a v1.2.24 host re-runs it via the §13 ladder)."""
         sql = _extract_rung_sql()
@@ -174,7 +174,7 @@ class TestTheSGDBaseBackfillRung:
         line.refresh_from_db()
         assert line.base_line_amount == Decimal("100.00")
 
-    def test_the_rung_scopes_to_nonzero_lines_only(self):
+    def test_the_rung_scopes_to_nonzero_lines_only(self) -> None:
         """The count's own shape (line_amount <> 0): a zero-value
         unstamped line (e.g. a comment-only row) is not the fallback
         seam and must not be stamped either."""

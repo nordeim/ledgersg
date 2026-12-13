@@ -53,7 +53,7 @@ class TestTheServiceGate:
     the opt-in contract, and the two regression pins (explicit per-line
     rates and the zero-rated zero)."""
 
-    def test_a_rateless_line_with_no_default_is_refused(self):
+    def test_a_rateless_line_with_no_default_is_refused(self) -> None:
         with pytest.raises(ValidationError) as excinfo:
             GSTCalculationService.calculate_document_gst(
                 [{"id": "line-1", "amount": "100.00"}]
@@ -63,13 +63,13 @@ class TestTheServiceGate:
         assert "line-1" in excinfo.value.message
         assert "default_rate" in excinfo.value.message
 
-    def test_the_refusal_names_the_line_position_when_no_id(self):
+    def test_the_refusal_names_the_line_position_when_no_id(self) -> None:
         with pytest.raises(ValidationError) as excinfo:
             GSTCalculationService.calculate_document_gst([{"amount": "100.00"}])
         assert excinfo.value.code == "gst_rate_missing"
         assert "line 1" in excinfo.value.message
 
-    def test_an_explicit_default_rate_is_the_opt_in_contract(self):
+    def test_an_explicit_default_rate_is_the_opt_in_contract(self) -> None:
         """The documented pure-arithmetic-preview contract SURVIVES —
         now opt-in: the caller names the rate, the service never
         invents one."""
@@ -78,7 +78,7 @@ class TestTheServiceGate:
         )
         assert Decimal(result["summary"]["total_gst"]) == Decimal("9.00")
 
-    def test_per_line_explicit_rates_pass_with_no_default(self):
+    def test_per_line_explicit_rates_pass_with_no_default(self) -> None:
         result = GSTCalculationService.calculate_document_gst(
             [
                 {"amount": "100.00", "rate": "0.09"},
@@ -87,7 +87,7 @@ class TestTheServiceGate:
         )
         assert Decimal(result["summary"]["total_gst"]) == Decimal("9.00")
 
-    def test_a_zero_rate_line_is_zero_rated_not_missing(self):
+    def test_a_zero_rate_line_is_zero_rated_not_missing(self) -> None:
         """The distinction the silent default blurred: ``"rate": 0`` is
         an EXPLICIT zero-rated supply, not a missing rate — it must
         keep passing when the gate is armed."""
@@ -96,13 +96,13 @@ class TestTheServiceGate:
         )
         assert Decimal(result["summary"]["total_gst"]) == Decimal("0.00")
 
-    def test_the_silent_default_constant_is_retired(self):
+    def test_the_silent_default_constant_is_retired(self) -> None:
         assert not hasattr(GSTCalculationService, "DEFAULT_GST_RATE"), (
             "audit 1's L-06 remedy: the silent-default constant must not "
             "exist — nothing may reference a silent 9%"
         )
 
-    def test_the_convenience_summary_requires_an_explicit_rate(self):
+    def test_the_convenience_summary_requires_an_explicit_rate(self) -> None:
         """``calculate_gst_summary`` had no callers and the constant as
         its own default — the rate is now an explicit argument."""
         with pytest.raises(TypeError):

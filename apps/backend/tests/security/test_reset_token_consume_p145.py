@@ -74,7 +74,7 @@ def _mint_reset_token(user: AppUser) -> str:
 
 
 class TestConditionalResetConsumeP145:
-    def test_the_consume_is_a_conditional_update(self):
+    def test_the_consume_is_a_conditional_update(self) -> None:
         """The static source gate: the consume inside
         ``confirm_password_reset``'s atomic is the conditional
         UPDATE (rowcount-checked) — the check-then-set window is
@@ -94,7 +94,7 @@ class TestConditionalResetConsumeP145:
             "a zero-rowcount consume raises the typed token_used refusal"
         )
 
-    def test_the_double_submission_gets_the_typed_refusal(self):
+    def test_the_double_submission_gets_the_typed_refusal(self) -> None:
         """The behavioral pin: one token, one confirmation, the
         replay refused with the typed ``token_used``."""
         user = _user("p145-consume@t.sg")
@@ -126,7 +126,7 @@ class TestConditionalResetConsumeP145:
 
 
 class TestConcurrentSubmissionP159:
-    def test_the_rowcount_asymmetry_is_the_single_use_proof(self):
+    def test_the_rowcount_asymmetry_is_the_single_use_proof(self) -> None:
         """Two racing confirmations minted against ONE token: the first
         consume's conditional UPDATE matches 1 row; the second's — the
         SAME conditional UPDATE, the arbitration the WHERE clause makes —
@@ -159,7 +159,7 @@ class TestConcurrentSubmissionP159:
             "arbitrates, the race cannot beat it (the single-use proof)"
         )
 
-    def test_the_loser_never_lands_its_password(self):
+    def test_the_loser_never_lands_its_password(self) -> None:
         """The end-to-end consequence: the winner's confirmation lands
         (the typed flow), the loser — driving the real service after the
         consume — gets the typed ``token_used`` refusal and the WINNER's
@@ -184,7 +184,7 @@ class TestConcurrentSubmissionP159:
             "write never landed"
         )
 
-    def test_the_two_racers_shape_is_documented_at_the_consume(self):
+    def test_the_two_racers_shape_is_documented_at_the_consume(self) -> None:
         """The static pin: the consume's own comment names the
         concurrent-submission class (the audit's L-09 sentence) — the
         code documents the race it closes."""

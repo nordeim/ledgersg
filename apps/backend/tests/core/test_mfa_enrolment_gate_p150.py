@@ -87,7 +87,7 @@ def _org(name: str) -> Organisation:
 
 
 class TestTheEnrolmentGateP150:
-    def test_the_factorless_privileged_actor_is_refused(self):
+    def test_the_factorless_privileged_actor_is_refused(self) -> None:
         """THE fix: a privileged role-holder with no second factor is
         refused at the sensitive seam with the typed
         ``mfa_enrolment_required`` (the audit's own code name) — no
@@ -97,7 +97,7 @@ class TestTheEnrolmentGateP150:
         with pytest.raises(MfaEnrolmentRequired):
             mfa_service.require_step_up(user.id, scope="filing")
 
-    def test_the_grandfather_window_passes(self):
+    def test_the_grandfather_window_passes(self) -> None:
         """The 14-day enrolment window: the grandfathered privileged
         actor passes while the deadline is in the future (the
         countdown — the enrolment demand comes at expiry)."""
@@ -108,7 +108,7 @@ class TestTheEnrolmentGateP150:
         )
         mfa_service.require_step_up(user.id, scope="filing")  # silent in-window
 
-    def test_the_unprivileged_factorless_actor_stays_silent(self):
+    def test_the_unprivileged_factorless_actor_stays_silent(self) -> None:
         """The zero-regression contract: the creation tier (invoices /
         journals / reports — NOT the control class) is never forced
         into MFA; the audit's own scoping."""
@@ -116,7 +116,7 @@ class TestTheEnrolmentGateP150:
         _member(user, _unprivileged_role(_org("h01-quiet")))
         mfa_service.require_step_up(user.id, scope="filing")  # silent
 
-    def test_the_elapsed_deadline_refuses(self):
+    def test_the_elapsed_deadline_refuses(self) -> None:
         """Past the 14-day window the grandfather ends — the refusal
         (the enrolment demand) replaces the silent pass."""
         user = _user("privileged-elapsed@p150.test")
@@ -127,7 +127,7 @@ class TestTheEnrolmentGateP150:
         with pytest.raises(MfaEnrolmentRequired):
             mfa_service.require_step_up(user.id, scope="payments")
 
-    def test_the_refusal_carries_the_remedy(self):
+    def test_the_refusal_carries_the_remedy(self) -> None:
         """The typed envelope IS the disclosure: the details carry the
         scope + the remaining window (when one exists) — the client
         renders the enrolment prompt straight from them."""
@@ -143,7 +143,7 @@ class TestTheEnrolmentGateP150:
         assert excinfo.value.details["scope"] == "role_grants"
         assert excinfo.value.details["enrolment"] == "/api/v1/auth/mfa/"
 
-    def test_the_factor_holding_privileged_actor_rides_the_sid_window(self):
+    def test_the_factor_holding_privileged_actor_rides_the_sid_window(self) -> None:
         """The P149 semantics are UNCHANGED for the enrolled actor:
         the stamp + the sid must match (a privileged user with a
         factor never sees the enrolment gate)."""
@@ -155,7 +155,11 @@ class TestTheEnrolmentGateP150:
             user=user, secret="seed", confirmed_at=timezone.now()
         )
         AppUser.objects.filter(pk=user.pk).update(
-            mfa_step_up_at=timezone.now(), mfa_step_up_sid="sid-a"
+            mfa_step_up_at=timezone.now(),
+            mfa_step_up_sid="sid-a",
+            # P202 in-step: the filing scope rides the stamp — the
+            # crown jewel demands its own window (the R5-I2 triple).
+            mfa_step_up_scope="filing",
         )
         mfa_service.require_step_up(user.id, scope="filing", sid="sid-a")
         from common.exceptions import MfaStepUpRequired
@@ -165,7 +169,7 @@ class TestTheEnrolmentGateP150:
 
 
 class TestTheBootstrapSeedingP150:
-    def test_the_org_creation_stamps_the_deadline(self):
+    def test_the_org_creation_stamps_the_deadline(self) -> None:
         """The org-creation bootstrap: the brand-new Owner (factor-less
         by construction — a brand-new user cannot have a second factor
         yet) gets the 14-day enrolment window stamped at grant time."""
@@ -182,11 +186,11 @@ class TestTheBootstrapSeedingP150:
 
 
 class TestTheRungSourceGatesP150:
-    def test_the_model_carries_the_deadline_column(self):
+    def test_the_model_carries_the_deadline_column(self) -> None:
         model = (Path("apps/core/models/app_user.py")).read_text(encoding="utf-8")
         assert "mfa_enrolment_deadline" in model, "the model column"
 
-    def test_the_gate_asks_the_privileged_class(self):
+    def test_the_gate_asks_the_privileged_class(self) -> None:
         svc = (Path("apps/core/services/mfa_service.py")).read_text(encoding="utf-8")
         gate = re.search(
             r"def require_step_up.*?(?=\ndef |\Z)", svc, re.S
@@ -197,7 +201,7 @@ class TestTheRungSourceGatesP150:
         ).group(0)
         assert "MfaEnrolmentRequired" in helper, "the typed refusal"
 
-    def test_the_schema_rung_carries_the_column(self):
+    def test_the_schema_rung_carries_the_column(self) -> None:
         sql = (Path("database_schema.sql")).read_text(encoding="utf-8")
         assert "mfa_enrolment_deadline" in sql, "the v1.2.39 column"
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
@@ -207,4 +211,5 @@ class TestTheRungSourceGatesP150:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert "Version:    1.2.58" in sql, "the header bump"
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert "Version:    1.2.59" in sql, "the header bump"

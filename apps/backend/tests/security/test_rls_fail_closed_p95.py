@@ -67,7 +67,7 @@ def _connect_app_role():
 class TestTenantRootPoliciesFailClosedP95(TransactionTestCase):
     """The A04 contract: no context → no rows; user context → own rows."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.org = Organisation.objects.create(
             name="P95 Org A",
             base_currency="SGD",
@@ -87,7 +87,7 @@ class TestTenantRootPoliciesFailClosedP95(TransactionTestCase):
         self._orgs = [self.org]
         self._users = [self.user]
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         # unmanaged models are outside Django's truncation — clean up
         # manually so later tests do not hit unique leftovers
         UserOrganisation.objects.filter(user__in=self._users).delete()
@@ -95,7 +95,7 @@ class TestTenantRootPoliciesFailClosedP95(TransactionTestCase):
             Organisation.objects.filter(id=org.id).delete()
         AppUser.objects.filter(id__in=[u.id for u in self._users]).delete()
 
-    def test_null_context_reads_zero_organisation_rows(self):
+    def test_null_context_reads_zero_organisation_rows(self) -> None:
         conn = _connect_app_role()
         try:
             rows = conn.execute("SELECT count(*) FROM core.organisation").fetchone()
@@ -107,7 +107,7 @@ class TestTenantRootPoliciesFailClosedP95(TransactionTestCase):
         finally:
             conn.close()
 
-    def test_null_context_reads_zero_membership_rows(self):
+    def test_null_context_reads_zero_membership_rows(self) -> None:
         conn = _connect_app_role()
         try:
             rows = conn.execute("SELECT count(*) FROM core.user_organisation").fetchone()
@@ -118,7 +118,7 @@ class TestTenantRootPoliciesFailClosedP95(TransactionTestCase):
         finally:
             conn.close()
 
-    def test_user_context_sees_only_own_membership_rows(self):
+    def test_user_context_sees_only_own_membership_rows(self) -> None:
         conn = _connect_app_role()
         try:
             with conn.transaction():
@@ -146,7 +146,7 @@ class TestTenantRootPoliciesFailClosedP95(TransactionTestCase):
         finally:
             conn.close()
 
-    def test_foreign_user_context_sees_no_other_org(self):
+    def test_foreign_user_context_sees_no_other_org(self) -> None:
         other = AppUser.objects.create_user(
             email=f"p95_other_{uuid.uuid4().hex[:8]}@example.com",
             password="pass12345",
@@ -175,7 +175,7 @@ class TestMiddlewareUserContextOrderingP95:
     require), and the authenticated non-org-scoped path carries the
     user context (the org-list route's read)."""
 
-    def test_user_context_precedes_membership_verification(self):
+    def test_user_context_precedes_membership_verification(self) -> None:
         from pathlib import Path
 
         source = Path(settings.BASE_DIR / "common" / "middleware" / "tenant_context.py").read_text()

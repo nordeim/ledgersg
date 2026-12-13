@@ -64,7 +64,7 @@ def _redis_cache_available() -> bool:
 _RATE_KEY_PATTERNS = ("*ratelimit*", "*throttle*")
 
 
-def _flush_rate_limit_keys():
+def _flush_rate_limit_keys() -> None:
     """Isolate the counters: the register window is 5/hour with TTL=3600s —
     residue from a previous run would 429 request 1 of the next run."""
     client = _redis_cache_client()
@@ -87,13 +87,13 @@ requires_redis = pytest.mark.skipif(
 class TestRateLimitConfiguration:
     """Test that rate limiting is properly configured."""
 
-    def test_django_ratelimit_installed(self):
+    def test_django_ratelimit_installed(self) -> None:
         """django-ratelimit should be in INSTALLED_APPS."""
         from django.conf import settings
 
         assert "django_ratelimit" in settings.INSTALLED_APPS
 
-    def test_ratelimit_settings_configured(self):
+    def test_ratelimit_settings_configured(self) -> None:
         """Rate limit settings should be configured."""
         from django.conf import settings
 
@@ -101,7 +101,7 @@ class TestRateLimitConfiguration:
         assert hasattr(settings, "RATELIMIT_CACHE_PREFIX")
         assert hasattr(settings, "RATELIMIT_VIEW")
 
-    def test_login_rate_is_settings_driven_and_resolves(self):
+    def test_login_rate_is_settings_driven_and_resolves(self) -> None:
         """P4: the login IP rate is a settings knob, resolved lazily by
         django-ratelimit's dotted-path loader — production keeps the
         documented default while the development settings raise the budget
@@ -140,7 +140,7 @@ class TestRateLimitConfiguration:
         assert base.LOGIN_RATELIMIT_IP == "10/minute"
         assert base.LOGIN_RATELIMIT_USER == "30/minute"
 
-    def test_custom_rate_limit_handler_defined(self):
+    def test_custom_rate_limit_handler_defined(self) -> None:
         """Custom rate limit handler should be defined."""
         from common.exceptions import rate_limit_exceeded_view
 
@@ -150,13 +150,13 @@ class TestRateLimitConfiguration:
 class TestRateLimitException:
     """Test RateLimitExceeded exception."""
 
-    def test_rate_limit_exceeded_exception_exists(self):
+    def test_rate_limit_exceeded_exception_exists(self) -> None:
         """RateLimitExceeded exception should be defined."""
         from common.exceptions import RateLimitExceeded
 
         assert RateLimitExceeded is not None
 
-    def test_rate_limit_exceeded_status_code(self):
+    def test_rate_limit_exceeded_status_code(self) -> None:
         """RateLimitExceeded should return 429 status."""
         from common.exceptions import RateLimitExceeded
 
@@ -164,7 +164,7 @@ class TestRateLimitException:
         assert exc.status_code == 429
         assert exc.code == "rate_limit_exceeded"
 
-    def test_custom_handler_maps_ratelimited_to_429(self):
+    def test_custom_handler_maps_ratelimited_to_429(self) -> None:
         """P10: django-ratelimit's Ratelimited is a bare PermissionDenied
         subclass, so on a DRF view it falls through to DRF's fallback and
         surfaces as 403 "You do not have permission to perform this
@@ -184,7 +184,7 @@ class TestRateLimitException:
         assert response.data["error"]["code"] == "rate_limit_exceeded"
         assert response.headers["Retry-After"] == "60"
 
-    def test_dev_settings_raise_login_user_budget_for_e2e(self):
+    def test_dev_settings_raise_login_user_budget_for_e2e(self) -> None:
         """P10: the full e2e suite legitimately issues ~30 logins per run
         against the local dev server; LOGIN_RATELIMIT_USER (30/minute,
         per user_or_ip — the IP for anonymous logins) blocked the tail of
@@ -206,7 +206,7 @@ class TestAuthRateLimiting:
 
     @requires_redis
     @override_settings(RATELIMIT_ENABLE=True)
-    def test_register_rate_limit_5_per_hour(self, api_client):
+    def test_register_rate_limit_5_per_hour(self, api_client) -> None:
         """Registration is limited to 5 per hour per IP."""
         _flush_rate_limit_keys()
         url = "/api/v1/auth/register/"
@@ -229,7 +229,7 @@ class TestAuthRateLimiting:
 
     @requires_redis
     @override_settings(RATELIMIT_ENABLE=True)
-    def test_login_rate_limit_10_per_minute(self, api_client):
+    def test_login_rate_limit_10_per_minute(self, api_client) -> None:
         """Login is limited to 10 per minute per IP."""
         _flush_rate_limit_keys()
         url = "/api/v1/auth/login/"

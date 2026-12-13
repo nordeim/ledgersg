@@ -97,7 +97,7 @@ def _precision_drift_problem(model, field, schema, table, column, live) -> str |
 
 
 @pytest.mark.django_db
-def test_every_model_column_exists_in_schema():
+def test_every_model_column_exists_in_schema() -> None:
     columns_by_table = {}
     problems = []
 
@@ -165,7 +165,7 @@ def test_every_model_column_exists_in_schema():
 
 
 @pytest.mark.django_db
-def test_conformance_gate_catches_deliberate_drift():
+def test_conformance_gate_catches_deliberate_drift() -> None:
     """
     Meta-test: prove the gate actually detects drift by checking a
     deliberately fake column name against the introspection logic.

@@ -130,7 +130,7 @@ class TestTheClassificationRowsP184:
     """The four lifecycle emissions request the fail-closed emission
     (the critical kwarg — the P126 classification-row shape)."""
 
-    def test_confirm_emits_critical(self):
+    def test_confirm_emits_critical(self) -> None:
         user = _user("p184-class-enable@t.sg")
         secret = mfa_service.begin_enrollment(user, PW)["secret"]
         with mock.patch.object(AuditEventLog, "emit") as emit_mock:
@@ -141,7 +141,7 @@ class TestTheClassificationRowsP184:
             "emission — audit 2's M-01: the arming and its audit row are atomic"
         )
 
-    def test_deactivate_emits_critical(self):
+    def test_deactivate_emits_critical(self) -> None:
         user = _user("p184-class-disable@t.sg")
         secret = _enabled(user)
         _open_window(user, secret)
@@ -153,7 +153,7 @@ class TestTheClassificationRowsP184:
             "a factor change is a security event in both directions (P146)"
         )
 
-    def test_passkey_registration_emits_critical(self):
+    def test_passkey_registration_emits_critical(self) -> None:
         user = _user("p184-class-add@t.sg")
         payload, _authenticator = _passkey_payload(user)
         with mock.patch.object(AuditEventLog, "emit") as emit_mock:
@@ -164,7 +164,7 @@ class TestTheClassificationRowsP184:
             "fail-closed emission"
         )
 
-    def test_passkey_removal_emits_critical(self):
+    def test_passkey_removal_emits_critical(self) -> None:
         user = _user("p184-class-remove@t.sg")
         payload, authenticator = _passkey_payload(user)
         webauthn_service.finish_registration(user, payload, PW)
@@ -187,7 +187,7 @@ class TestTheRollbackRowsP184:
     atomic: a lifecycle change that cannot be audited does not
     happen (the P126 rollback shape, fault-injected per action)."""
 
-    def test_confirm_rolls_back_when_the_audit_row_cannot_land(self):
+    def test_confirm_rolls_back_when_the_audit_row_cannot_land(self) -> None:
         user = _user("p184-rb-enable@t.sg")
         secret = mfa_service.begin_enrollment(user, PW)["secret"]
         with mock.patch.object(
@@ -203,7 +203,7 @@ class TestTheRollbackRowsP184:
             "the recovery-code mint rolls back with the arming"
         )
 
-    def test_deactivate_rolls_back_when_the_audit_row_cannot_land(self):
+    def test_deactivate_rolls_back_when_the_audit_row_cannot_land(self) -> None:
         user = _user("p184-rb-disable@t.sg")
         secret = _enabled(user)
         _open_window(user, secret)
@@ -220,7 +220,7 @@ class TestTheRollbackRowsP184:
             user=user, revoked_at=None
         ).exists(), "the recovery set stays live (nothing happened)"
 
-    def test_passkey_registration_rolls_back_when_the_audit_row_cannot_land(self):
+    def test_passkey_registration_rolls_back_when_the_audit_row_cannot_land(self) -> None:
         user = _user("p184-rb-add@t.sg")
         payload, _authenticator = _passkey_payload(user)
         with mock.patch.object(
@@ -232,7 +232,7 @@ class TestTheRollbackRowsP184:
             "passkey that cannot be audited is not planted"
         )
 
-    def test_passkey_removal_rolls_back_when_the_audit_row_cannot_land(self):
+    def test_passkey_removal_rolls_back_when_the_audit_row_cannot_land(self) -> None:
         user = _user("p184-rb-remove@t.sg")
         payload, authenticator = _passkey_payload(user)
         webauthn_service.finish_registration(user, payload, PW)
@@ -258,7 +258,7 @@ class TestTheFailOpenPinsP184:
     audit writer must never refuse a legitimate login or step-up
     (the P126 default's own doctrine)."""
 
-    def test_login_emission_stays_fail_open(self):
+    def test_login_emission_stays_fail_open(self) -> None:
         user = _user("p184-failopen-login@t.sg")
         with mock.patch.object(
             AuditEventLog, "emit", side_effect=RuntimeError("append_event down")
@@ -266,7 +266,7 @@ class TestTheFailOpenPinsP184:
             mfa_service._emit_mfa_audit(user, "LOGIN")  # must not raise
         # reached here = swallowed — the observability posture holds
 
-    def test_step_up_emission_stays_fail_open(self):
+    def test_step_up_emission_stays_fail_open(self) -> None:
         user = _user("p184-failopen-stepup@t.sg")
         with mock.patch.object(
             AuditEventLog, "emit", side_effect=RuntimeError("append_event down")
@@ -280,7 +280,7 @@ class TestTheHappyPathRowsP184:
     """Critical is not fragile: the writer up, the lifecycle lands
     and its curated audit row lands with it (the P126 happy shape)."""
 
-    def test_confirm_lands_the_enabled_row_with_the_codes(self):
+    def test_confirm_lands_the_enabled_row_with_the_codes(self) -> None:
         user = _user("p184-happy-enable@t.sg")
         secret = mfa_service.begin_enrollment(user, PW)["secret"]
         payload = mfa_service.confirm_enrollment(user, _totp_for(secret).now(), PW)
@@ -289,7 +289,7 @@ class TestTheHappyPathRowsP184:
             user_id=user.id, action="MFA_ENABLED"
         ).exists(), "the MFA_ENABLED audit row lands with the arming"
 
-    def test_passkey_removal_lands_the_removed_row_with_the_revoke(self):
+    def test_passkey_removal_lands_the_removed_row_with_the_revoke(self) -> None:
         user = _user("p184-happy-remove@t.sg")
         payload, authenticator = _passkey_payload(user)
         webauthn_service.finish_registration(user, payload, PW)

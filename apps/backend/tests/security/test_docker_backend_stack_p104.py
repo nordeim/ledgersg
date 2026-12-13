@@ -66,7 +66,7 @@ def _bash_function_span(script: str, fn: str) -> str:
 
 
 class TestDockerBackendStackP104:
-    def test_orchestrator_gains_the_test_entry(self):
+    def test_orchestrator_gains_the_test_entry(self) -> None:
         """`test` runs the contained suite with the two DB overrides that
         make it safe (the test database, never the dev database) and
         correct (the superuser posture the suite itself runs under)."""
@@ -95,7 +95,7 @@ class TestDockerBackendStackP104:
             "the Makefile's canonical invocation, verbatim"
         )
 
-    def test_orchestrator_gains_the_shell_entry(self):
+    def test_orchestrator_gains_the_shell_entry(self) -> None:
         """`shell` is the interactive bash path into the RUNNING api
         container, with the running-stack precondition named."""
         script = ORCHESTRATOR.read_text()
@@ -113,7 +113,7 @@ class TestDockerBackendStackP104:
             "the up precondition must be named when the stack is down"
         )
 
-    def test_the_help_text_teaches_both_entries(self):
+    def test_the_help_text_teaches_both_entries(self) -> None:
         script = ORCHESTRATOR.read_text()
         help_span = _bash_function_span(script, "show_help")
         assert "test" in help_span and "shell" in help_span, (
@@ -121,7 +121,7 @@ class TestDockerBackendStackP104:
         )
         assert "$SCRIPT_NAME test" in help_span, "the turnkey path must name the contained gate"
 
-    def test_the_health_check_counts_the_breach_log_table(self):
+    def test_the_health_check_counts_the_breach_log_table(self) -> None:
         """The v1.2.13 batch's own drift pin: EXPECTED_DOMAIN_OBJECTS
         moves 34 → 35 (the breach-log table), and the self-test's fake
         db answers in step (the version probe rides the same
@@ -136,12 +136,12 @@ class TestDockerBackendStackP104:
         # P197 in-step: 41 -> 42 (the generic email-outbox rung's
         # core.email_outbox, v1.2.56)
         assert m and m.group(1) == "42", (
-            "the outbox rung (v1.2.58) moves the expected count to 42"
+            "the outbox rung (v1.2.59) moves the expected count to 42"
         )
         assert 'b"42\\n"' in text, "the self-test's fake db must answer 42 in step"
         assert "pdpa_breach_log" in text, "the count's own comment names the P104 table"
 
-    def test_the_initdb_chain_still_provisions_both_databases(self):
+    def test_the_initdb_chain_still_provisions_both_databases(self) -> None:
         """02-test-db.sh is the contained suite's substrate — the test
         entry's database exists because of this chain (unchanged this
         sprint; pinned as the consumer contract)."""
@@ -149,7 +149,7 @@ class TestDockerBackendStackP104:
         assert "test_ledgersg_dev" in text
         assert "POSTGRES_TEST_DB" in text, "the env-driven test database name (P98)"
 
-    def test_the_compose_stack_serves_the_agent_purpose_unchanged(self):
+    def test_the_compose_stack_serves_the_agent_purpose_unchanged(self) -> None:
         """The five-service contained backend (db + redis + api + the
         celery serving pair; frontend apps/web deliberately excluded)
         is the P98 shape — P104 adds no services, only the verification

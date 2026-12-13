@@ -745,7 +745,7 @@ class TestTheDisclosureP156:
 
 
 class TestTheSchemaRungP156:
-    def test_the_es33_system_row_carries_the_reg33_flag(self):
+    def test_the_es33_system_row_carries_the_reg33_flag(self) -> None:
         """The idempotent seed UPDATE: the system catalogue's ES33 row
         carries is_reg33_exempt = TRUE (ES and ESN33 stay FALSE — the
         org mirrors copy it at adoption)."""
@@ -769,7 +769,7 @@ class TestTheSchemaRungP156:
         )
         assert esn33 is not None and esn33.is_reg33_exempt is False
 
-    def test_the_new_columns_exist_on_the_live_test_db(self):
+    def test_the_new_columns_exist_on_the_live_test_db(self) -> None:
         """The v1.2.42 COLUMN-ONLY rung lands the three return columns
         + the tax-code flag (the census UNCHANGED at 39/129/34)."""
         from django.db import connection
@@ -795,7 +795,7 @@ class TestTheSchemaRungP156:
             )
             assert cursor.fetchone() is not None
 
-    def test_the_schema_file_carries_the_v1242_rung(self):
+    def test_the_schema_file_carries_the_v1242_rung(self) -> None:
         """The rung text: the column-only ALTERs + the idempotent seed
         UPDATE + the census-preservation note + the changelog row."""
         sql = _schema_sql()

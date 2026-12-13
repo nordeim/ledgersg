@@ -70,8 +70,11 @@ describe("StepUpPrompt (P137/H-02, the second leg)", () => {
     await user.click(screen.getByTestId("step-up-verify"));
 
     await waitFor(() => {
+      // P202 (the R5-I2 stamp): the scope rides the POST — the crown
+      // jewels demand a window stamped for themselves.
       expect(postMock).toHaveBeenCalledWith("/api/v1/auth/mfa/step-up/", {
         totp_code: "123456",
+        scope: "filing",
       });
     });
     expect(onVerified).toHaveBeenCalledTimes(1);
@@ -195,9 +198,11 @@ describe("StepUpPrompt's webauthn mode (P139/H-02, the third leg)", () => {
         "/api/v1/auth/webauthn/assertion/begin/"
       );
       expect(assertionMock).toHaveBeenCalledTimes(1);
+      // P202 (the R5-I2 stamp): the scope rides the finish POST too
+      // — the crown jewels demand their own stamped window.
       expect(postMock).toHaveBeenCalledWith(
         "/api/v1/auth/webauthn/assertion/finish/",
-        expect.objectContaining({ id: "cred" })
+        expect.objectContaining({ id: "cred", scope: "filing" })
       );
     });
     expect(onVerified).toHaveBeenCalledTimes(1);

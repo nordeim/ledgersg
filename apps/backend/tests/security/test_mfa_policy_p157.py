@@ -212,7 +212,7 @@ def _substrate(
 
 
 class TestTheLoginGate:
-    def test_refuses_a_factorless_listed_member_without_a_window(self):
+    def test_refuses_a_factorless_listed_member_without_a_window(self) -> None:
         from apps.core.services import auth_service
         from common.exceptions import ValidationError
 
@@ -224,7 +224,7 @@ class TestTheLoginGate:
         assert org.name in err.value.message, "the refusal names the enforcing org"
         assert "Owner" in err.value.message, "the refusal names the listed role"
 
-    def test_refuses_a_factorless_listed_member_past_window(self):
+    def test_refuses_a_factorless_listed_member_past_window(self) -> None:
         from datetime import timedelta
 
         from apps.core.services import auth_service
@@ -238,7 +238,7 @@ class TestTheLoginGate:
             auth_service.login_user(user.email, _OLD_PW)
         assert err.value.code == "mfa_enrolment_required"
 
-    def test_passes_within_the_window(self):
+    def test_passes_within_the_window(self) -> None:
         from datetime import timedelta
 
         from django.utils import timezone as dj_tz
@@ -251,7 +251,7 @@ class TestTheLoginGate:
         assert actor.pk == user.pk
         assert "access" in tokens
 
-    def test_the_refusal_never_leaks_the_password_verdict(self):
+    def test_the_refusal_never_leaks_the_password_verdict(self) -> None:
         from apps.core.services import auth_service
         from common.exceptions import ValidationError
 
@@ -265,7 +265,7 @@ class TestTheLoginGate:
             "no-oracle doctrine)"
         )
 
-    def test_a_totp_enrolled_member_rides_the_p136_branch(self):
+    def test_a_totp_enrolled_member_rides_the_p136_branch(self) -> None:
         import pyotp
 
         from apps.core.services import auth_service
@@ -288,7 +288,7 @@ class TestTheLoginGate:
         )
         assert actor.pk == user.pk
 
-    def test_a_passkey_member_gets_the_webauthn_branch(self):
+    def test_a_passkey_member_gets_the_webauthn_branch(self) -> None:
         from apps.core.services import auth_service
         from common.exceptions import ValidationError
 
@@ -299,7 +299,7 @@ class TestTheLoginGate:
             auth_service.login_user(user.email, _OLD_PW)
         assert err.value.code == "webauthn_required"
 
-    def test_a_member_of_a_knob_off_org_is_unaffected(self):
+    def test_a_member_of_a_knob_off_org_is_unaffected(self) -> None:
         from apps.core.services import auth_service
 
         user, _org, _ = _substrate("login-knoboff", ["Owner"], knob=False)
@@ -320,7 +320,7 @@ class TestTheRefreshGate:
         _, tokens = auth_service.login_user(user.email, _OLD_PW)
         return tokens["refresh"]
 
-    def test_refuses_a_past_window_listed_member(self):
+    def test_refuses_a_past_window_listed_member(self) -> None:
         from datetime import timedelta
 
         from django.utils import timezone as dj_tz
@@ -336,7 +336,7 @@ class TestTheRefreshGate:
             auth_service.refresh_access_token(refresh)
         assert err.value.code == "mfa_enrolment_required"
 
-    def test_passes_within_the_window(self):
+    def test_passes_within_the_window(self) -> None:
         from datetime import timedelta
 
         from django.utils import timezone as dj_tz
@@ -349,7 +349,7 @@ class TestTheRefreshGate:
         tokens = auth_service.refresh_access_token(refresh)
         assert "access" in tokens and "refresh" in tokens
 
-    def test_a_knob_off_member_mints_freely(self):
+    def test_a_knob_off_member_mints_freely(self) -> None:
         from apps.core.services import auth_service
 
         user, _org, _ = _substrate("refresh-knoboff", ["Owner"], knob=False)
@@ -365,7 +365,7 @@ class TestTheRefreshGate:
 
 
 class TestTheSeamGate:
-    def test_refuses_a_past_window_listed_actor_with_the_disclosure(self):
+    def test_refuses_a_past_window_listed_actor_with_the_disclosure(self) -> None:
         from datetime import timedelta
 
         from django.utils import timezone as dj_tz
@@ -386,7 +386,7 @@ class TestTheSeamGate:
             err.value.details.get("enrolment", "")
         )
 
-    def test_passes_within_the_window(self):
+    def test_passes_within_the_window(self) -> None:
         from datetime import timedelta
 
         from django.utils import timezone as dj_tz
@@ -397,7 +397,7 @@ class TestTheSeamGate:
         _deadline(user, dj_tz.now() + timedelta(days=5))
         assert mfa_service.require_step_up(user.id, scope="filing") is None
 
-    def test_the_p150_precedence_pin(self):
+    def test_the_p150_precedence_pin(self) -> None:
         """A PRIVILEGED + listed actor past-window: the P150 global gate
         fires FIRST — the details carry the P150 shape (the enrolment
         scope + deadline, NO orgs key)."""
@@ -413,7 +413,7 @@ class TestTheSeamGate:
             "class — the knob gate is never reached"
         )
 
-    def test_the_knob_off_seam_stays_silent(self):
+    def test_the_knob_off_seam_stays_silent(self) -> None:
         from apps.core.services import mfa_service
 
         user, _org, _ = _substrate("seam-knoboff", ["Clerk"], knob=False, role_name="Clerk")
@@ -432,7 +432,7 @@ class TestTheGrantSeam:
         _accepted_member(org, target, _role(org, f"seed-{email_domain}"))
         return target
 
-    def test_granting_a_listed_role_to_a_factorless_member_refuses(self):
+    def test_granting_a_listed_role_to_a_factorless_member_refuses(self) -> None:
         from apps.core.models import Role
         from apps.core.services import membership_service
         from common.exceptions import ValidationError
@@ -454,7 +454,7 @@ class TestTheGrantSeam:
         assert "Bookkeeper" in err.value.message
         assert "two-factor" in err.value.message, "the remedy rides the message"
 
-    def test_granting_an_unlisted_role_passes(self):
+    def test_granting_an_unlisted_role_passes(self) -> None:
         from apps.core.services import membership_service
 
         user, org, _ = _substrate("grant-unlisted", ["Accountant"], knob=True)
@@ -466,7 +466,7 @@ class TestTheGrantSeam:
         )
         assert updated.role_id == role.id
 
-    def test_granting_a_listed_role_to_an_enrolled_member_passes(self):
+    def test_granting_a_listed_role_to_an_enrolled_member_passes(self) -> None:
         from apps.core.models import Role
         from apps.core.services import membership_service
 
@@ -485,7 +485,7 @@ class TestTheGrantSeam:
         )
         assert updated.role_id == role.id
 
-    def test_granting_in_a_knob_off_org_passes(self):
+    def test_granting_in_a_knob_off_org_passes(self) -> None:
         from apps.core.models import Role
         from apps.core.services import membership_service
 
@@ -510,7 +510,7 @@ class TestTheGrantSeam:
 
 
 class TestTheStamping:
-    def test_the_save_stamps_a_fresh_window_for_covered_factorless_members(self):
+    def test_the_save_stamps_a_fresh_window_for_covered_factorless_members(self) -> None:
         from datetime import timedelta
 
         from django.utils import timezone as dj_tz
@@ -525,7 +525,7 @@ class TestTheStamping:
         remaining = user.mfa_enrolment_deadline - dj_tz.now()
         assert timedelta(days=13) < remaining <= timedelta(days=14)
 
-    def test_an_active_window_is_never_moved(self):
+    def test_an_active_window_is_never_moved(self) -> None:
         from datetime import timedelta
 
         from django.utils import timezone as dj_tz
@@ -540,7 +540,7 @@ class TestTheStamping:
         user.refresh_from_db()
         assert abs((user.mfa_enrolment_deadline - earlier).total_seconds()) < 5
 
-    def test_the_past_window_rescue_restamps(self):
+    def test_the_past_window_rescue_restamps(self) -> None:
         from datetime import timedelta
 
         from django.utils import timezone as dj_tz
@@ -554,7 +554,7 @@ class TestTheStamping:
         user.refresh_from_db()
         assert user.mfa_enrolment_deadline > dj_tz.now()
 
-    def test_the_enrolled_member_is_not_stamped(self):
+    def test_the_enrolled_member_is_not_stamped(self) -> None:
         from apps.core.services import org_policy_service
 
         user, org, _ = _substrate("stamp-enrolled", ["Owner"], knob=True)
@@ -563,7 +563,7 @@ class TestTheStamping:
         stamped = org_policy_service.stamp_enrolment_windows(org, ["Owner"])
         assert stamped == 0, "an enrolled member needs no window"
 
-    def test_the_knob_off_list_stamps_nothing(self):
+    def test_the_knob_off_list_stamps_nothing(self) -> None:
         from apps.core.services import org_policy_service
 
         user, org, _ = _substrate("stamp-empty", ["Owner"], knob=True)
@@ -579,7 +579,7 @@ class TestTheStamping:
 
 
 class TestTheBindings:
-    def test_names_every_enforcing_org_and_the_listed_role(self):
+    def test_names_every_enforcing_org_and_the_listed_role(self) -> None:
         from apps.core.services import org_policy_service
 
         user = _user("p157-bindings@t.sg")
@@ -595,7 +595,7 @@ class TestTheBindings:
         bindings = org_policy_service.enforced_mfa_bindings(user.pk)
         assert bindings == [{"org_id": org_a.id, "org_name": org_a.name, "role": "Owner"}]
 
-    def test_empty_without_a_knob_row(self):
+    def test_empty_without_a_knob_row(self) -> None:
         from apps.core.services import org_policy_service
 
         user = _user("p157-bindings-off@t.sg")
@@ -610,13 +610,13 @@ class TestTheBindings:
 
 
 class TestTheSourcePins:
-    def test_the_service_module_exists_with_the_knob_key(self):
+    def test_the_service_module_exists_with_the_knob_key(self) -> None:
         source = MFA_POLICY_FILE.read_text()
         assert 'MFA_POLICY_KEY = "require_mfa_for_roles"' in source
         assert "mfa_enrolment_required" in source
         assert "stamp_enrolment_windows" in source
 
-    def test_the_gates_live_in_the_named_seams(self):
+    def test_the_gates_live_in_the_named_seams(self) -> None:
         backend_root = MFA_POLICY_FILE.parents[3]
         login = (backend_root / "apps/core/services/auth_service.py").read_text()
         assert "gate_login_enrolment" in login, "the login + refresh consult"

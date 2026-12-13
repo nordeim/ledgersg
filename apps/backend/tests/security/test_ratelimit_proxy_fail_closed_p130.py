@@ -39,7 +39,7 @@ def _request(remote: str, forwarded: str | None = None):
 
 class TestTheResolverTrustGate:
     @override_settings(TRUSTED_PROXIES=["10.0.0.1"])
-    def test_untrusted_remote_addr_ignores_the_spoofed_chain(self):
+    def test_untrusted_remote_addr_ignores_the_spoofed_chain(self) -> None:
         """THE audit row (the spoofed-XFF deploy test): a request from
         an address NOT in TRUSTED_PROXIES carrying a forged XFF chain
         keys on its own REMOTE_ADDR — the chain is ignored (the
@@ -50,7 +50,7 @@ class TestTheResolverTrustGate:
         assert client_ip_from_trusted_proxy(spoofed) == "203.0.113.9"
 
     @override_settings(TRUSTED_PROXIES=["10.0.0.1"])
-    def test_trusted_remote_addr_takes_the_rightmost_entry(self):
+    def test_trusted_remote_addr_takes_the_rightmost_entry(self) -> None:
         """The P101 semantics, now GATED: a request arriving FROM the
         trusted proxy takes the rightmost XFF entry (the proxy's own
         observation — the leading entries are client-controlled)."""
@@ -60,7 +60,7 @@ class TestTheResolverTrustGate:
         assert client_ip_from_trusted_proxy(via_proxy) == "1.2.3.4"
 
     @override_settings(TRUSTED_PROXIES=[])
-    def test_empty_trusted_proxies_never_trusts_the_chain(self):
+    def test_empty_trusted_proxies_never_trusts_the_chain(self) -> None:
         """The empty-list posture: the knob unset means NO XFF trust at
         all — every request keys on REMOTE_ADDR (the visible degraded
         posture, never a fabricated one)."""
@@ -70,7 +70,7 @@ class TestTheResolverTrustGate:
         assert client_ip_from_trusted_proxy(spoofed) == "203.0.113.9"
 
     @override_settings(TRUSTED_PROXIES=["10.0.0.1"])
-    def test_trusted_proxy_without_forward_header_keys_on_remote(self):
+    def test_trusted_proxy_without_forward_header_keys_on_remote(self) -> None:
         """No XFF header from the trusted proxy: REMOTE_ADDR (the
         shared-bucket posture the P101 resolver already documented)."""
         from common.ratelimit import client_ip_from_trusted_proxy
@@ -79,7 +79,7 @@ class TestTheResolverTrustGate:
         assert client_ip_from_trusted_proxy(no_header) == "10.0.0.1"
 
     @override_settings(TRUSTED_PROXIES=["10.0.0.1"])
-    def test_the_multi_proxy_list_is_honoured(self):
+    def test_the_multi_proxy_list_is_honoured(self) -> None:
         """The comma-separated env knob parses to the full list."""
         from common.ratelimit import client_ip_from_trusted_proxy
 
@@ -115,7 +115,7 @@ class TestTheProductionBootCheck:
 
         return base, snapshot, production
 
-    def test_meta_key_with_empty_trusted_proxies_refuses_to_boot(self, monkeypatch):
+    def test_meta_key_with_empty_trusted_proxies_refuses_to_boot(self, monkeypatch) -> None:
         """THE boot row: ``RATELIMIT_IP_META_KEY`` active with an empty
         ``TRUSTED_PROXIES`` — production must refuse to start (the
         audit's own ask: an empty trusted list means every client
@@ -129,7 +129,7 @@ class TestTheProductionBootCheck:
                 TRUSTED_PROXIES="",
             )
 
-    def test_meta_key_with_the_trusted_list_boots(self, monkeypatch):
+    def test_meta_key_with_the_trusted_list_boots(self, monkeypatch) -> None:
         """The healthy shape: the knob set AND the proxy list set —
         production imports cleanly (the pair the docs prescribe)."""
         base, snapshot, production = self._import_production(
@@ -143,7 +143,7 @@ class TestTheProductionBootCheck:
         # LOGGING dict untouched by the production import
         assert snapshot == base.LOGGING
 
-    def test_unset_meta_key_boots_regardless_of_the_list(self, monkeypatch):
+    def test_unset_meta_key_boots_regardless_of_the_list(self, monkeypatch) -> None:
         """The default posture (REMOTE_ADDR keying — spoof-resistant):
         no meta key, no constraint on the proxy list."""
         base, snapshot, production = self._import_production(monkeypatch)
@@ -158,7 +158,7 @@ class TestTheProductionBootCheck:
 
 
 class TestTheBaseKnob:
-    def test_base_carries_the_knob_defaulting_empty(self):
+    def test_base_carries_the_knob_defaulting_empty(self) -> None:
         """The knob exists in base settings, defaulting to the empty
         list (fail-closed by default)."""
         import importlib
@@ -175,7 +175,7 @@ class TestTheBaseKnob:
         assert isinstance(getattr(base, "TRUSTED_PROXIES", None), list)
         importlib.reload(base)  # restore (the module-level state)
 
-    def test_the_env_template_carries_the_key(self):
+    def test_the_env_template_carries_the_key(self) -> None:
         """The env sweep gate's own contract: the new knob is templated
         in apps/backend/.env.example (a config() read without a template
         key would drift the sweep gate)."""

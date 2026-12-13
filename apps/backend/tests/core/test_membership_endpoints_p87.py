@@ -102,7 +102,7 @@ def _user(email: str, *, verified: bool = False) -> AppUser:
 
 
 class TestMembersRoster:
-    def test_owner_lists_members_with_pending_state(self):
+    def test_owner_lists_members_with_pending_state(self) -> None:
         admin = _user(f"p87-admin-{uuid.uuid4().hex[:8]}@example.com")
         org, role = _org(admin)
         invitee = _user("p87-roster-invitee@example.com")
@@ -121,7 +121,7 @@ class TestMembersRoster:
         assert pending and pending[0]["is_active"] is False
         assert pending[0]["role"]["name"] == role.name
 
-    def test_non_member_cannot_list(self):
+    def test_non_member_cannot_list(self) -> None:
         admin = _user(f"p87-admin2-{uuid.uuid4().hex[:8]}@example.com")
         org, _ = _org(admin)
         outsider = _user("p87-outsider@example.com")
@@ -131,7 +131,7 @@ class TestMembersRoster:
 
 
 class TestInviteEndpoint:
-    def test_invite_existing_user_creates_pending(self):
+    def test_invite_existing_user_creates_pending(self) -> None:
         admin = _user(f"p87-inv-admin-{uuid.uuid4().hex[:8]}@example.com")
         org, _ = _org(admin)
         invitee = _user("p87-inv-invitee@example.com")
@@ -158,7 +158,7 @@ class TestInviteEndpoint:
     # + the duplicate/gate matrix). This comment stays so the contract's
     # history is findable.
 
-    def test_invite_duplicate_is_409(self):
+    def test_invite_duplicate_is_409(self) -> None:
         admin = _user(f"p87-inv409-{uuid.uuid4().hex[:8]}@example.com")
         org, role = _org(admin)
         invitee = _user("p87-dup@example.com")
@@ -176,7 +176,7 @@ class TestInviteEndpoint:
         )
         assert r.status_code == status.HTTP_409_CONFLICT
 
-    def test_member_without_can_manage_users_is_403(self):
+    def test_member_without_can_manage_users_is_403(self) -> None:
         admin = _user(f"p87-inv403a-{uuid.uuid4().hex[:8]}@example.com")
         org, _ = _org(admin)
         plain = _user("p87-plain@example.com")
@@ -198,7 +198,7 @@ class TestInviteEndpoint:
 
 
 class TestAcceptInvitationEndpoint:
-    def test_invitee_accepts_then_passes_the_org_gate(self):
+    def test_invitee_accepts_then_passes_the_org_gate(self) -> None:
         """The full P87 journey: invite → the invitee accepts on the auth
         surface → the SAME user can now reach the org-scoped surface
         (the middleware's accepted-only gate was the design constraint)."""
@@ -236,7 +236,7 @@ class TestAcceptInvitationEndpoint:
         r = inv_client.get(f"/api/v1/{org.id}/members/")
         assert r.status_code == status.HTTP_200_OK
 
-    def test_accept_idempotent(self):
+    def test_accept_idempotent(self) -> None:
         admin = _user(f"p87-acc-idem-{uuid.uuid4().hex[:8]}@example.com")
         org, role = _org(admin)
         invitee = _user("p87-idem@example.com")
@@ -252,7 +252,7 @@ class TestAcceptInvitationEndpoint:
         membership.refresh_from_db()
         assert membership.accepted_at == membership.accepted_at  # unchanged
 
-    def test_cannot_accept_another_users_invitation(self):
+    def test_cannot_accept_another_users_invitation(self) -> None:
         admin = _user(f"p87-acc-other-{uuid.uuid4().hex[:8]}@example.com")
         org, role = _org(admin)
         invitee = _user("p87-real-invitee@example.com")
@@ -269,7 +269,7 @@ class TestAcceptInvitationEndpoint:
 
 
 class TestRevokeEndpoint:
-    def test_revoke_closes_the_cached_true_window_live(self):
+    def test_revoke_closes_the_cached_true_window_live(self) -> None:
         """THE B-9 closer, through the live API: a member whose positive
         membership is cached keeps access until the DELETE; after it,
         the next lookup is the DB's truth."""
@@ -293,7 +293,7 @@ class TestRevokeEndpoint:
         assert verify_membership(member.id, org.id) is False  # B-9 CLOSED
         assert not UserOrganisation.objects.filter(id=membership.id).exists()
 
-    def test_revoke_last_owner_is_guarded_live(self):
+    def test_revoke_last_owner_is_guarded_live(self) -> None:
         admin = _user(f"p87-rev-last-{uuid.uuid4().hex[:8]}@example.com")
         org, _ = _org(admin)  # admin is the only accepted Owner
         membership = UserOrganisation.objects.get(user=admin, org=org)
@@ -301,7 +301,7 @@ class TestRevokeEndpoint:
         assert r.status_code == status.HTTP_400_BAD_REQUEST
         assert r.json()["error"]["code"] == "last_owner"
 
-    def test_member_without_can_manage_users_cannot_revoke(self):
+    def test_member_without_can_manage_users_cannot_revoke(self) -> None:
         admin = _user(f"p87-rev403-{uuid.uuid4().hex[:8]}@example.com")
         org, role = _org(admin)
         plain = _user("p87-rev-plain@example.com")
@@ -330,7 +330,7 @@ class TestRevokeEndpoint:
 
 
 class TestChangeRoleEndpoint:
-    def test_role_change_round_trip(self):
+    def test_role_change_round_trip(self) -> None:
         admin = _user(f"p87-cr-admin-{uuid.uuid4().hex[:8]}@example.com")
         org, _ = _org(admin)
         member = _user("p87-cr-member@example.com")
@@ -352,7 +352,7 @@ class TestChangeRoleEndpoint:
         membership.refresh_from_db()
         assert membership.role_id == new_role.id
 
-    def test_demote_last_owner_is_guarded_live(self):
+    def test_demote_last_owner_is_guarded_live(self) -> None:
         admin = _user(f"p87-cr-last-{uuid.uuid4().hex[:8]}@example.com")
         org, _ = _org(admin)
         other_role = Role.objects.create(org=org, name="Viewer", **MEMBER_NO_MANAGE)

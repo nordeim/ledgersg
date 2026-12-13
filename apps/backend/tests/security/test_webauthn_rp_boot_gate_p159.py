@@ -42,7 +42,7 @@ def _import_production(monkeypatch):
 
 
 class TestTheE099Gate:
-    def test_the_check_exists_and_is_registered(self, monkeypatch):
+    def test_the_check_exists_and_is_registered(self, monkeypatch) -> None:
         from django.core.checks.registry import registry
 
         production = _import_production(monkeypatch)
@@ -57,7 +57,7 @@ class TestTheE099Gate:
             "check never runs at boot (the E095-E098 convention)"
         )
 
-    def test_the_localhost_rp_id_fails_the_boot(self, monkeypatch):
+    def test_the_localhost_rp_id_fails_the_boot(self, monkeypatch) -> None:
         production = _import_production(monkeypatch)
         errors = production.check_webauthn_rp_pair(
             app_configs=None, _rp_id="localhost", _origin="https://ledgersg.example.sg",
@@ -70,7 +70,7 @@ class TestTheE099Gate:
             "the refusal must name the knob the operator must set"
         )
 
-    def test_the_localhost_origin_fails_the_boot(self, monkeypatch):
+    def test_the_localhost_origin_fails_the_boot(self, monkeypatch) -> None:
         production = _import_production(monkeypatch)
         errors = production.check_webauthn_rp_pair(
             app_configs=None, _rp_id="ledgersg.example.sg",
@@ -82,7 +82,7 @@ class TestTheE099Gate:
         )
         assert "WEBAUTHN_ORIGIN" in errors[0].msg
 
-    def test_the_plain_http_origin_fails_the_boot(self, monkeypatch):
+    def test_the_plain_http_origin_fails_the_boot(self, monkeypatch) -> None:
         production = _import_production(monkeypatch)
         errors = production.check_webauthn_rp_pair(
             app_configs=None, _rp_id="ledgersg.example.sg",
@@ -95,7 +95,7 @@ class TestTheE099Gate:
             "fails it at boot, never at the first ceremony)"
         )
 
-    def test_a_real_pair_boots_clean(self, monkeypatch):
+    def test_a_real_pair_boots_clean(self, monkeypatch) -> None:
         production = _import_production(monkeypatch)
         errors = production.check_webauthn_rp_pair(
             app_configs=None, _rp_id="ledgersg.example.sg",
@@ -107,7 +107,7 @@ class TestTheE099Gate:
             "misconfigured shapes"
         )
 
-    def test_the_origin_must_match_the_rp_host(self, monkeypatch):
+    def test_the_origin_must_match_the_rp_host(self, monkeypatch) -> None:
         """A https origin on a DIFFERENT host than the RP id is the
         split-brain shape — the browser binds the credential to the RP id
         while the ceremony is served from another origin; every
@@ -122,7 +122,7 @@ class TestTheE099Gate:
             "describe ONE deployment host"
         )
 
-    def test_the_hint_points_at_the_deployment_runbook(self, monkeypatch):
+    def test_the_hint_points_at_the_deployment_runbook(self, monkeypatch) -> None:
         production = _import_production(monkeypatch)
         errors = production.check_webauthn_rp_pair(
             app_configs=None, _rp_id="localhost", _origin="http://localhost:3000",
@@ -136,7 +136,7 @@ class TestTheE099Gate:
 
 
 class TestTheDevDefaultsStay:
-    def test_base_keeps_the_documented_dev_defaults(self):
+    def test_base_keeps_the_documented_dev_defaults(self) -> None:
         """The dev/test defaults are DOCUMENTED and correct (audit 2's
         L-04 says so itself: 'Documented; production sets its own knobs').
         The gate is production-path-only — base.py keeps the defaults."""
@@ -155,7 +155,7 @@ class TestTheDevDefaultsStay:
             "base.py's WEBAUTHN_ORIGIN keeps the documented dev default"
         )
 
-    def test_development_and_testing_never_register_the_check(self, monkeypatch):
+    def test_development_and_testing_never_register_the_check(self, monkeypatch) -> None:
         for mod_name in ("config.settings.development", "config.settings.testing"):
             for mod in list(sys.modules):
                 if mod.startswith("config.settings"):

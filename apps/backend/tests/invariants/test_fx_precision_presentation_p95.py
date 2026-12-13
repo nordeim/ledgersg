@@ -81,7 +81,7 @@ def test_fx_line_rate_keeps_six_decimals(
 
 
 @pytest.mark.django_db
-def test_rate_quantiser_exists_and_is_six_dp():
+def test_rate_quantiser_exists_and_is_six_dp() -> None:
     """The 6-dp rate quantiser exists in decimal_utils (the A07 fix's
     own seam — rates are NUMERIC(12,6), not money (19,4))."""
     from common.decimal_utils import rate

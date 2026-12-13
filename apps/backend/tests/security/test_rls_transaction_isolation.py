@@ -52,7 +52,7 @@ def _make_org(name):
 class TestRLSTransactionScoping(TransactionTestCase):
     """The setting must be live inside the view under autocommit semantics."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.factory = RequestFactory()
         self.org = _make_org("RLS Org A")
         self.role = _make_role(self.org)
@@ -67,7 +67,7 @@ class TestRLSTransactionScoping(TransactionTestCase):
         self._orgs = [self.org]
         self._users = [self.user]
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         # Unmanaged models are outside Django's truncation — clean up manually
         # so later test classes do not hit unique constraints on leftovers.
         UserOrganisation.objects.filter(user__in=self._users).delete()
@@ -128,7 +128,7 @@ class TestRLSTransactionScoping(TransactionTestCase):
             f"Unauthenticated requests must not leak an org context; got {seen['org_id']!r}"
         )
 
-    def test_cross_org_access_denied(self):
+    def test_cross_org_access_denied(self) -> None:
         """A member of org A requesting org B's URL gets 403, not data."""
         org_b = _make_org("RLS Org B")
         role_b = _make_role(org_b)
@@ -147,7 +147,7 @@ class TestRLSTransactionScoping(TransactionTestCase):
         response = TenantContextMiddleware(lambda r: HttpResponse("ok"))(request)
         assert response.status_code == 403
 
-    def test_rls_actually_filters_rows_for_app_role(self):
+    def test_rls_actually_filters_rows_for_app_role(self) -> None:
         """
         End-to-end RLS from the application role's perspective (C-03
         verification ledger item: "raw cross-tenant SELECT returns no

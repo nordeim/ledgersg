@@ -92,7 +92,7 @@ def _begin(email: str):
 
 
 class TestTheBeginAnswersStateBlindP194:
-    def test_a_locked_account_with_a_passkey_gets_the_real_options(self):
+    def test_a_locked_account_with_a_passkey_gets_the_real_options(self) -> None:
         """A locked account answers the SAME 200 options shape a valid
         account answers — the typed 401 at the begin was the state
         leak."""
@@ -113,7 +113,7 @@ class TestTheBeginAnswersStateBlindP194:
             "(identical to a valid account — no state differential)"
         )
 
-    def test_a_flagged_account_with_a_passkey_gets_the_real_options(self):
+    def test_a_flagged_account_with_a_passkey_gets_the_real_options(self) -> None:
         user = _user("p194-flagged-begin@t.sg")
         _registered(user)
         AppUser.objects.filter(pk=user.pk).update(
@@ -127,14 +127,14 @@ class TestTheBeginAnswersStateBlindP194:
         )
         assert "public_key" in response.data
 
-    def test_the_unknown_email_keeps_the_synthesized_decoy(self):
+    def test_the_unknown_email_keeps_the_synthesized_decoy(self) -> None:
         """The standing no-enumeration tier (pinned — the fix must not
         break it): an unknown email answers the synthesized 200."""
         response = _begin(f"stranger-{uuid.uuid4().hex[:8]}@example.com")
         assert response.status_code == 200
         assert "public_key" in response.data
 
-    def test_the_inactive_account_keeps_the_synthesized_decoy(self):
+    def test_the_inactive_account_keeps_the_synthesized_decoy(self) -> None:
         user = _user("p194-inactive-begin@t.sg")
         _registered(user)
         AppUser.objects.filter(pk=user.pk).update(is_active=False)
@@ -143,7 +143,7 @@ class TestTheBeginAnswersStateBlindP194:
         assert response.status_code == 200
         assert "public_key" in response.data
 
-    def test_the_passkeyless_account_keeps_the_synthesized_decoy(self):
+    def test_the_passkeyless_account_keeps_the_synthesized_decoy(self) -> None:
         user = _user("p194-passkeyless-begin@t.sg")
 
         response = _begin(user.email)
@@ -159,7 +159,7 @@ class TestTheBeginAnswersStateBlindP194:
 
 
 class TestTheFinishEnforcesAfterTheProofP194:
-    def test_a_valid_proof_on_a_locked_account_refuses_account_locked(self):
+    def test_a_valid_proof_on_a_locked_account_refuses_account_locked(self) -> None:
         """The P146/F-09 contract re-pinned under the new placement: a
         challenge minted before the lock never finishes into a session
         mint — the gate fires after the proof, before the mint."""
@@ -179,7 +179,7 @@ class TestTheFinishEnforcesAfterTheProofP194:
             webauthn_service.finish_assertion(payload)
         assert err.value.code == "account_locked"
 
-    def test_a_valid_proof_on_a_flagged_account_refuses_the_flag(self):
+    def test_a_valid_proof_on_a_flagged_account_refuses_the_flag(self) -> None:
         from common.exceptions import ValidationError
 
         user = _user("p194-finish-flag@t.sg")
@@ -229,7 +229,7 @@ class TestTheFinishEnforcesAfterTheProofP194:
             "after the proof"
         )
 
-    def test_a_valid_proof_on_an_unlocked_account_still_mints(self):
+    def test_a_valid_proof_on_an_unlocked_account_still_mints(self) -> None:
         """The control row: the gates' new placement never disturbs the
         standing mint (the P142 flow re-pinned)."""
         user = _user("p194-finish-valid@t.sg")

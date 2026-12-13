@@ -49,7 +49,7 @@ class TestTheForwardAnchorP158:
             org_id=org.id, filing_frequency=frequency, start_date=start, periods=periods
         )
 
-    def test_calendar_mid_quarter_start_anchors_forward(self, test_organisation):
+    def test_calendar_mid_quarter_start_anchors_forward(self, test_organisation) -> None:
         """10 Feb (calendar-aligned, offset NULL) anchors FORWARD to the
         Apr–Jun quarter — never the Jan–Mar period that starts BEFORE
         the request. The pre-P158 floor snapped backward."""
@@ -58,7 +58,7 @@ class TestTheForwardAnchorP158:
         assert created[0].period_start == date(2026, 4, 1)
         assert created[0].period_end == date(2026, 6, 30)
 
-    def test_calendar_late_quarter_start_anchors_forward(self, test_organisation):
+    def test_calendar_late_quarter_start_anchors_forward(self, test_organisation) -> None:
         """20 Mar (the quarter's last month) still anchors forward to
         Apr–Jun — the containing-quarter floor would land 1 Jan, three
         months before the request."""
@@ -66,21 +66,21 @@ class TestTheForwardAnchorP158:
         assert created[0].period_start == date(2026, 4, 1)
         assert created[0].period_end == date(2026, 6, 30)
 
-    def test_calendar_november_start_crosses_the_year(self, test_organisation):
+    def test_calendar_november_start_crosses_the_year(self, test_organisation) -> None:
         """5 Nov anchors forward ACROSS the year boundary to Jan–Mar
         2027 (the year-crossing ceil case)."""
         created = self._periods(test_organisation, start=date(2026, 11, 5))
         assert created[0].period_start == date(2027, 1, 1)
         assert created[0].period_end == date(2027, 3, 31)
 
-    def test_calendar_at_anchor_start_is_identity(self, test_organisation):
+    def test_calendar_at_anchor_start_is_identity(self, test_organisation) -> None:
         """15 Jan (an anchor month, calendar-aligned) is the identity
         case — Jan–Mar, the P111 pin shape, unchanged under the ceil."""
         created = self._periods(test_organisation, start=date(2026, 1, 15))
         assert created[0].period_start == date(2026, 1, 1)
         assert created[0].period_end == date(2026, 3, 31)
 
-    def test_no_period_starts_before_the_request_month(self, test_organisation):
+    def test_no_period_starts_before_the_request_month(self, test_organisation) -> None:
         """The invariant across BOTH shapes: a calendar-aligned org and
         an offset org, each asked for periods from 10 Feb — neither may
         return a period whose start predates the request (two orgs, the
@@ -119,7 +119,7 @@ class TestTheForwardAnchorP158:
                     "the 2026-02-10 request (the backward floor)"
                 )
 
-    def test_offset_pair_still_anchors_forward(self, test_organisation):
+    def test_offset_pair_still_anchors_forward(self, test_organisation) -> None:
         """The offset branch's own shape, re-pinned (the P111
         contract): 20 Mar with offset 1 anchors to May–Jul."""
         test_organisation.gst_prescribed_offset_months = 1
@@ -147,7 +147,7 @@ class TestTheForwardAnchorP158:
         )
         assert [str(r.period_start) for r in created] == ["2026-03-01", "2026-04-01"]
 
-    def test_due_dates_follow_the_forward_anchor(self, test_organisation):
+    def test_due_dates_follow_the_forward_anchor(self, test_organisation) -> None:
         """The due date rides the anchored period, not the request date:
         Apr–Jun is due 31 Jul (the P111 '1 month after the period end'
         rule on the forward shape)."""
@@ -166,7 +166,7 @@ class TestTheReviewStampRegressionP158:
         )
         return GSTReturnService.generate_f5(org_id=org.id, return_id=created[0].id)
 
-    def test_force_recompute_clears_the_review_stamps(self, test_organisation, test_user):
+    def test_force_recompute_clears_the_review_stamps(self, test_organisation, test_user) -> None:
         """The force path regresses REVIEWED → COMPUTED; the stale
         `reviewed_at`/`reviewed_by_id` the pre-P158 shape left behind
         claimed a review of figures the recompute just replaced."""
@@ -189,7 +189,7 @@ class TestTheReviewStampRegressionP158:
         )
         assert regressed.reviewed_by_id is None
 
-    def test_plain_recompute_never_invents_stamps(self, test_organisation, test_user):
+    def test_plain_recompute_never_invents_stamps(self, test_organisation, test_user) -> None:
         """A plain recompute (DRAFT or fresh COMPUTED) never INVENTS
         stamps — the clear is a regression cleanup, not a write."""
         gst_return = self._computed_return(test_organisation)

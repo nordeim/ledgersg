@@ -25,7 +25,7 @@ def _fresh_import(module: str):
     return importlib.import_module(module)
 
 
-def test_development_rebinds_simple_jwt_not_mutates():
+def test_development_rebinds_simple_jwt_not_mutates() -> None:
     """RED for P13/B-7: development's SIMPLE_JWT must be a fresh dict."""
     base = _fresh_import("config.settings.base")
     dev = _fresh_import("config.settings.development")
@@ -41,7 +41,7 @@ def test_development_rebinds_simple_jwt_not_mutates():
     )
 
 
-def test_development_rebinds_databases_not_mutates():
+def test_development_rebinds_databases_not_mutates() -> None:
     """RED for P13/B-7: development's DATABASES dicts must be fresh objects."""
     dev = _fresh_import("config.settings.development")
     base2 = sys.modules["config.settings.base"]
@@ -55,7 +55,7 @@ def test_development_rebinds_databases_not_mutates():
     )
 
 
-def test_testing_rebinds_databases_not_mutates():
+def test_testing_rebinds_databases_not_mutates() -> None:
     """RED for P13/B-7: testing's DATABASES dicts must be fresh objects."""
     _fresh_import("config.settings.base")
     testing = _fresh_import("config.settings.testing")

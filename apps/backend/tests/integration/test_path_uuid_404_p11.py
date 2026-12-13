@@ -81,7 +81,7 @@ class TestGarbagePathUUIDs404:
             f"got {response.status_code}"
         )
 
-    def test_valid_uuid_in_path_still_routes(self):
+    def test_valid_uuid_in_path_still_routes(self) -> None:
         """Regression guard: a well-formed (nonexistent) UUID 404s via the view."""
         user, org = _org_with_member()
         client = _client(user)

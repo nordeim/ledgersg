@@ -23,7 +23,7 @@ pytestmark = pytest.mark.django_db
 
 
 class TestTheSummaryRoundingP179:
-    def test_an_exact_half_cent_summarizes_up(self):
+    def test_an_exact_half_cent_summarizes_up(self) -> None:
         """RED at base: 1.005 at the cent boundary summarizes to 1.01
         (the house HALF_UP convention), never the ambient HALF_EVEN's
         1.00."""
@@ -35,7 +35,7 @@ class TestTheSummaryRoundingP179:
             "— the summary quantize inherits the ambient ROUND_HALF_EVEN (M-06)"
         )
 
-    def test_the_explicit_mode_wins_over_a_polluted_context(self):
+    def test_the_explicit_mode_wins_over_a_polluted_context(self) -> None:
         """The immunity half: even under an ambient context pinned to
         HALF_EVEN (a caller's localcontext), the summary quantizes
         HALF_UP — the explicit mode, not the ambient default."""
@@ -50,7 +50,7 @@ class TestTheSummaryRoundingP179:
             "an ambient HALF_EVEN context must not leak into the summary"
         )
 
-    def test_the_summary_quantizes_carry_the_explicit_mode(self):
+    def test_the_summary_quantizes_carry_the_explicit_mode(self) -> None:
         """The source pin: every summary quantize in the calculation
         service names its rounding mode (the money() house rule)."""
         from pathlib import Path

@@ -139,7 +139,7 @@ def _posting_credit_note(org, accounts, tax_codes, user):
 class TestSendInvoiceNowCreditNoteGate:
     """The P9/C-3 gate widens to the outbound transmittable set."""
 
-    def test_approved_credit_note_is_transmittable(self, test_organisation):
+    def test_approved_credit_note_is_transmittable(self, test_organisation) -> None:
         """The service-level gate: an APPROVED SALES_CREDIT_NOTE queues a
         REAL transmission log (RED on the base tree: the Only-SALES_INVOICE
         refusal)."""
@@ -260,7 +260,7 @@ class TestSendInvoiceNowControls:
         with pytest.raises(ValidationError, match="InvoiceNow"):
             DocumentService.send_invoicenow(test_organisation.id, doc.id, user=None)
 
-    def test_draft_credit_note_is_still_refused(self, test_organisation):
+    def test_draft_credit_note_is_still_refused(self, test_organisation) -> None:
         """The status gate: only APPROVED documents may transmit."""
         _configure_peppol(test_organisation)
         cn = _credit_note(test_organisation, status="DRAFT")
@@ -270,7 +270,7 @@ class TestSendInvoiceNowControls:
         with pytest.raises(ValidationError, match="APPROVED"):
             DocumentService.send_invoicenow(test_organisation.id, cn.id, user=None)
 
-    def test_credit_note_without_contact_peppol_id_is_refused(self, test_organisation):
+    def test_credit_note_without_contact_peppol_id_is_refused(self, test_organisation) -> None:
         """The recipient gate: a contact without a Peppol participant id
         cannot receive a transmission."""
         _configure_peppol(test_organisation)
@@ -281,7 +281,7 @@ class TestSendInvoiceNowControls:
         with pytest.raises(ValidationError, match="Peppol ID"):
             DocumentService.send_invoicenow(test_organisation.id, cn.id, user=None)
 
-    def test_credit_note_without_peppol_config_is_refused(self, test_organisation):
+    def test_credit_note_without_peppol_config_is_refused(self, test_organisation) -> None:
         """The configuration gate: an unconfigured org queues nothing."""
         cn = _credit_note(test_organisation)
 

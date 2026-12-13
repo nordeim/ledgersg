@@ -39,7 +39,7 @@ from common.exceptions import ResourceNotFound
 
 @pytest.mark.django_db
 class TestServiceLookupChainingP31:
-    def test_get_document_not_found_chains_does_not_exist(self, test_organisation):
+    def test_get_document_not_found_chains_does_not_exist(self, test_organisation) -> None:
         from apps.core.models import InvoiceDocument
         from apps.invoicing.services import DocumentService
 
@@ -52,7 +52,7 @@ class TestServiceLookupChainingP31:
             f"__cause__ (the P31 Class-A contract); got {cause!r}"
         )
 
-    def test_get_transaction_not_found_chains_does_not_exist(self, test_organisation):
+    def test_get_transaction_not_found_chains_does_not_exist(self, test_organisation) -> None:
         from apps.banking.services import ReconciliationService
         from apps.core.models import BankTransaction
 
@@ -73,7 +73,7 @@ class TestServiceLookupChainingP31:
 
 
 class TestSerializerParseChainingP31:
-    def test_allocation_amount_parse_chains_value_error(self):
+    def test_allocation_amount_parse_chains_value_error(self) -> None:
         from apps.banking.serializers import BulkAllocationSerializer
 
         with pytest.raises(serializers.ValidationError) as exc_info:
@@ -96,7 +96,7 @@ class TestSerializerParseChainingP31:
 
 
 class TestDeliberateSuppressionP31:
-    def test_money_parse_error_suppresses_context(self):
+    def test_money_parse_error_suppresses_context(self) -> None:
         with pytest.raises(ValueError) as exc_info:
             money("garbage")
 

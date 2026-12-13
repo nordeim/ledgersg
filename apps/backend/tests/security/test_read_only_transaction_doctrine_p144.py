@@ -247,7 +247,7 @@ class TestReadOnlyTransactionDoctrineP144:
 
     # -- 3. the static source gate (the byte-pin pattern) ----------------------
 
-    def test_the_doctrine_covers_every_transaction_site(self):
+    def test_the_doctrine_covers_every_transaction_site(self) -> None:
         """The static gate: the middleware source must carry the
         read-only helper call at ALL FOUR transaction sites (the
         unauthenticated org-scoped branch, the authenticated

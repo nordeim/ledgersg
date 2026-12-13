@@ -37,26 +37,26 @@ CUSTOMIZATION_ID = "urn:peppol:pint:billing-1@sg-1"
 
 
 class TestPintSGIdentityEqualityP119:
-    def test_the_generator_pins_the_primary_source_pair(self):
+    def test_the_generator_pins_the_primary_source_pair(self) -> None:
         assert XMLGeneratorService.PROFILE_ID == PROFILE_ID, (
             "the generator's ProfileID pin (docs.peppol.eu/poac/sg/pint-sg/bis: "
             "urn:peppol:bis:billing)"
         )
 
-    def test_the_mapper_pins_the_primary_source_pair(self):
+    def test_the_mapper_pins_the_primary_source_pair(self) -> None:
         assert XMLMappingService.PROFILE_ID == PROFILE_ID
         assert XMLMappingService.CUSTOMIZATION_ID == CUSTOMIZATION_ID, (
             "the Singapore PINT customization (the @sg-1 regional variant)"
         )
 
-    def test_generator_and_mapper_pin_the_same_pair(self):
+    def test_generator_and_mapper_pin_the_same_pair(self) -> None:
         """The two ProfileID pin sites must never disagree again (the
         audit's exact finding was two sites carrying different values;
         the generator sources its CustomizationID from the mapper's
         mapped_data, so the ProfileID pair is the dedupe surface)."""
         assert XMLGeneratorService.PROFILE_ID == XMLMappingService.PROFILE_ID
 
-    def test_the_p34_fixture_carries_the_primary_source_pair(self):
+    def test_the_p34_fixture_carries_the_primary_source_pair(self) -> None:
         """The canonical credit-note fixture's expected ProfileID aligns
         with the generator/mapper pin (the pre-P119 fixture repeated the
         CustomizationID in the ProfileID slot — the audit's internal
@@ -75,7 +75,7 @@ class TestPintSGIdentityEqualityP119:
             f"<cbc:CustomizationID>{CUSTOMIZATION_ID}</cbc:CustomizationID>" in text
         ), "the fixture's expected XML must carry the @sg-1 customization"
 
-    def test_the_mapper_cites_the_primary_sources(self):
+    def test_the_mapper_cites_the_primary_sources(self) -> None:
         """The pin's authority is inspectable: the mapper carries the
         OpenPeppol rulebook + IMDA TX2 annex citations (the audit's
         'reconcile to the primary source' leg)."""

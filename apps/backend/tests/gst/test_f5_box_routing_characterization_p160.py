@@ -67,7 +67,7 @@ class TestTheBoxRoutingCharacterization(TestCase):
 
         return GSTCalculationService.get_f5_box_amounts(org.id, period[0], period[1])
 
-    def test_the_sr_sales_route(self):
+    def test_the_sr_sales_route(self) -> None:
         """SR 9% SALE → Box 1 + the Box-13 document basis + Box 6 (the
         standard-rated composition). P183: Box 13 itself is the P&L
         basis (the GL read — these ORM fixtures post no journals, so
@@ -82,7 +82,7 @@ class TestTheBoxRoutingCharacterization(TestCase):
         self.assertEqual(a["box13_document_basis"], "1000.00")
         self.assertEqual(a["box6"], "90.00")
 
-    def test_the_zr_and_es_sales_route(self):
+    def test_the_zr_and_es_sales_route(self) -> None:
         """ZR → Box 2 + the Box-13 document basis; ES → Box 3 + the
         document basis (the zero/exempt pair). P183: the routing
         characterization pins the DOCUMENT side — the disclosed key."""
@@ -95,7 +95,7 @@ class TestTheBoxRoutingCharacterization(TestCase):
         self.assertEqual(a["box13_document_basis"], "500.00")
         self.assertEqual(a["box1"], "0.00")
 
-    def test_the_tx_purchase_route(self):
+    def test_the_tx_purchase_route(self) -> None:
         """TX 9% PURCHASE → Box 5 + Box 7 (the claimable composition)."""
         org = self._org()
         self._purchase_doc(org, _code("TX"), Decimal("500"), Decimal("45"))
@@ -103,7 +103,7 @@ class TestTheBoxRoutingCharacterization(TestCase):
         self.assertEqual(a["box5"], "500.00")
         self.assertEqual(a["box7"], "45.00")
 
-    def test_the_rs_route(self):
+    def test_the_rs_route(self) -> None:
         """RS PURCHASE → Box 14 + Box 1 + Box 6 + Box 5 + Box 7 (the
         P120 RC composition: the deemed supply + the output tax, the
         purchase itself + the attributable input tax)."""
@@ -117,7 +117,7 @@ class TestTheBoxRoutingCharacterization(TestCase):
         self.assertEqual(a["box6"], "36.00")
         self.assertEqual(a["box5"], "400.00")
 
-    def test_the_residual_pool_route(self):
+    def test_the_residual_pool_route(self) -> None:
         """A residual (mixed-use) PURCHASE → Box 5 + the residual pool,
         NEVER Box 7 (the fail-closed P120 doctrine)."""
         org = self._org()
@@ -131,7 +131,7 @@ class TestTheBoxRoutingCharacterization(TestCase):
         self.assertEqual(a["box5"], "200.00")
         self.assertNotIn("18.00", a["box7"], "the residual never claims Box 7")
 
-    def test_the_derived_identities(self):
+    def test_the_derived_identities(self) -> None:
         """Box 4 = 1+2+3 and Box 8 = 6-7 (the derived pair the DB CHECKs
         enforce) hold on the compute path."""
         org = self._org()
@@ -143,7 +143,7 @@ class TestTheBoxRoutingCharacterization(TestCase):
             Decimal(a["box8"]), Decimal(a["box6"]) - Decimal(a["box7"])
         )
 
-    def test_the_ovr_absence_pin(self):
+    def test_the_ovr_absence_pin(self) -> None:
         """The catalogue carries NO OVR row — the IRAS Simplified
         Payback Scheme for Retailers is retired; adding the code is a
         deliberate product decision (the registered forward row, never

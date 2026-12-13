@@ -135,7 +135,7 @@ def org_scoped_client(auth_client, test_organisation):
 class TestAuthenticationAPI:
     """Test authentication endpoints."""
 
-    def test_register_success(self, api_client):
+    def test_register_success(self, api_client) -> None:
         """POST /api/v1/auth/register/ - the P196 calm register: the 201
         carries the uniform message (no user/tokens — the login ceremony
         is the minting step) and the account exists behind it."""
@@ -151,7 +151,7 @@ class TestAuthenticationAPI:
         assert "tokens" not in response.data
         assert AppUser.objects.filter(email="newuser@example.com").exists()
 
-    def test_register_duplicate_email(self, api_client, test_user):
+    def test_register_duplicate_email(self, api_client, test_user) -> None:
         """POST /api/v1/auth/register/ - the P196 enumeration-blind row: a
         duplicate email answers the SAME calm 201 and creates nothing."""
         before = AppUser.objects.count()
@@ -165,7 +165,7 @@ class TestAuthenticationAPI:
         assert set(response.data.keys()) == {"message"}
         assert AppUser.objects.count() == before
 
-    def test_login_success(self, api_client, test_user):
+    def test_login_success(self, api_client, test_user) -> None:
         """POST /api/v1/auth/login/ - Successful login.
 
         P194/H-05: this is the API-CLIENT contract row — the explicit
@@ -187,7 +187,7 @@ class TestAuthenticationAPI:
         assert "access" in response.data["tokens"]
         assert "refresh" in response.data["tokens"]
 
-    def test_login_invalid_credentials(self, api_client, test_user):
+    def test_login_invalid_credentials(self, api_client, test_user) -> None:
         """POST /api/v1/auth/login/ - Invalid credentials should fail."""
         response = api_client.post(
             "/api/v1/auth/login/",
@@ -197,7 +197,7 @@ class TestAuthenticationAPI:
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
-    def test_refresh_token(self, api_client, test_user):
+    def test_refresh_token(self, api_client, test_user) -> None:
         """POST /api/v1/auth/refresh/ - Token refresh (the API-client
         channel — P194/H-05: the body ``refresh`` field is a channel
         only with the explicit API-client header)."""
@@ -213,7 +213,7 @@ class TestAuthenticationAPI:
         assert "tokens" in response.data
         assert "access" in response.data["tokens"]
 
-    def test_logout(self, auth_client, test_user):
+    def test_logout(self, auth_client, test_user) -> None:
         """POST /api/v1/auth/logout/ - Logout."""
         from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -224,14 +224,14 @@ class TestAuthenticationAPI:
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_get_profile(self, auth_client, test_user):
+    def test_get_profile(self, auth_client, test_user) -> None:
         """GET /api/v1/auth/me/ - Get user profile."""
         response = auth_client.get("/api/v1/auth/me/")
 
         assert response.status_code == status.HTTP_200_OK
         assert response.data["email"] == test_user.email
 
-    def test_update_profile(self, auth_client, test_user):
+    def test_update_profile(self, auth_client, test_user) -> None:
         """PATCH /api/v1/auth/me/ - Update user profile."""
         response = auth_client.patch(
             "/api/v1/auth/me/", {"full_name": "Updated Name"}, format="json"
@@ -240,7 +240,7 @@ class TestAuthenticationAPI:
         assert response.status_code == status.HTTP_200_OK
         assert response.data["full_name"] == "Updated Name"
 
-    def test_change_password(self, auth_client, test_user):
+    def test_change_password(self, auth_client, test_user) -> None:
         """POST /api/v1/auth/change-password/ - Change password."""
         response = auth_client.post(
             "/api/v1/auth/change-password/",
@@ -260,14 +260,14 @@ class TestAuthenticationAPI:
 class TestOrganisationAPI:
     """Test organisation endpoints."""
 
-    def test_list_organisations(self, auth_client, test_organisation):
+    def test_list_organisations(self, auth_client, test_organisation) -> None:
         """GET /api/v1/organisations/ - List user's organisations."""
         response = auth_client.get("/api/v1/organisations/")
 
         assert response.status_code == status.HTTP_200_OK
         # Should return list with at least the test organisation
 
-    def test_create_organisation(self, auth_client):
+    def test_create_organisation(self, auth_client) -> None:
         """POST /api/v1/organisations/ - Create new organisation."""
         response = auth_client.post(
             "/api/v1/organisations/",
@@ -285,14 +285,14 @@ class TestOrganisationAPI:
 
         assert response.status_code in [status.HTTP_201_CREATED, status.HTTP_200_OK]
 
-    def test_get_organisation_detail(self, auth_client, test_organisation):
+    def test_get_organisation_detail(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/ - Get organisation details."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/")
 
         assert response.status_code == status.HTTP_200_OK
         # Should return org details
 
-    def test_update_organisation(self, auth_client, test_organisation):
+    def test_update_organisation(self, auth_client, test_organisation) -> None:
         """PATCH /api/v1/{org_id}/ - Update organisation."""
         response = auth_client.patch(
             f"/api/v1/{test_organisation.id}/", {"name": "Updated Org Name"}, format="json"
@@ -300,13 +300,13 @@ class TestOrganisationAPI:
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_get_fiscal_years(self, auth_client, test_organisation):
+    def test_get_fiscal_years(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/fiscal-years/ - List fiscal years."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/fiscal-years/")
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_get_org_summary(self, auth_client, test_organisation):
+    def test_get_org_summary(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/summary/ - Get organisation summary."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/summary/")
 
@@ -322,13 +322,13 @@ class TestOrganisationAPI:
 class TestChartOfAccountsAPI:
     """Test Chart of Accounts endpoints."""
 
-    def test_list_accounts(self, auth_client, test_organisation):
+    def test_list_accounts(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/accounts/ - List accounts."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/accounts/")
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_create_account(self, auth_client, test_organisation):
+    def test_create_account(self, auth_client, test_organisation) -> None:
         """POST /api/v1/{org_id}/accounts/ - Create account."""
         response = auth_client.post(
             f"/api/v1/{test_organisation.id}/accounts/",
@@ -339,25 +339,25 @@ class TestChartOfAccountsAPI:
         # May fail if CoA not seeded yet
         assert response.status_code in [status.HTTP_201_CREATED, status.HTTP_400_BAD_REQUEST]
 
-    def test_search_accounts(self, auth_client, test_organisation):
+    def test_search_accounts(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/accounts/search/ - Search accounts."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/accounts/search/?q=cash")
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_get_account_types(self, auth_client, test_organisation):
+    def test_get_account_types(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/accounts/types/ - Get account types."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/accounts/types/")
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_get_account_hierarchy(self, auth_client, test_organisation):
+    def test_get_account_hierarchy(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/accounts/hierarchy/ - Get account tree."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/accounts/hierarchy/")
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_get_trial_balance(self, auth_client, test_organisation):
+    def test_get_trial_balance(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/accounts/trial-balance/ - Get trial balance."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/accounts/trial-balance/")
 
@@ -373,20 +373,20 @@ class TestChartOfAccountsAPI:
 class TestGSTAPI:
     """Test GST module endpoints."""
 
-    def test_list_tax_codes(self, auth_client, test_organisation):
+    def test_list_tax_codes(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/gst/tax-codes/ - List tax codes."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/gst/tax-codes/")
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_get_iras_tax_code_info(self, auth_client):
+    def test_get_iras_tax_code_info(self, auth_client) -> None:
         """GET /api/v1/{org_id}/gst/tax-codes/iras-info/ - Get IRAS info."""
         # This endpoint doesn't require org_id
         response = auth_client.get("/api/v1/gst/tax-codes/iras-info/")
 
         assert response.status_code in [status.HTTP_200_OK, status.HTTP_404_NOT_FOUND]
 
-    def test_calculate_gst(self, auth_client, test_organisation):
+    def test_calculate_gst(self, auth_client, test_organisation) -> None:
         """POST /api/v1/{org_id}/gst/calculate/ - Calculate GST."""
         response = auth_client.post(
             f"/api/v1/{test_organisation.id}/gst/calculate/",
@@ -396,7 +396,7 @@ class TestGSTAPI:
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_calculate_document_gst(self, auth_client, test_organisation):
+    def test_calculate_document_gst(self, auth_client, test_organisation) -> None:
         """POST /api/v1/{org_id}/gst/calculate/document/ - Calculate document GST."""
         response = auth_client.post(
             f"/api/v1/{test_organisation.id}/gst/calculate/document/",
@@ -412,13 +412,13 @@ class TestGSTAPI:
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_list_gst_returns(self, auth_client, test_organisation):
+    def test_list_gst_returns(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/gst/returns/ - List GST returns."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/gst/returns/")
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_get_gst_deadlines(self, auth_client, test_organisation):
+    def test_get_gst_deadlines(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/gst/returns/deadlines/ - Get filing deadlines."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/gst/returns/deadlines/")
 
@@ -434,13 +434,13 @@ class TestGSTAPI:
 class TestInvoicingAPI:
     """Test invoicing module endpoints."""
 
-    def test_list_contacts(self, auth_client, test_organisation):
+    def test_list_contacts(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/invoicing/contacts/ - List contacts."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/invoicing/contacts/")
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_create_contact(self, auth_client, test_organisation):
+    def test_create_contact(self, auth_client, test_organisation) -> None:
         """POST /api/v1/{org_id}/invoicing/contacts/ - Create contact."""
         response = auth_client.post(
             f"/api/v1/{test_organisation.id}/invoicing/contacts/",
@@ -456,19 +456,19 @@ class TestInvoicingAPI:
 
         assert response.status_code in [status.HTTP_201_CREATED, status.HTTP_400_BAD_REQUEST]
 
-    def test_list_documents(self, auth_client, test_organisation):
+    def test_list_documents(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/invoicing/documents/ - List documents."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/invoicing/documents/")
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_get_document_summary(self, auth_client, test_organisation):
+    def test_get_document_summary(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/invoicing/documents/summary/ - Get document stats."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/invoicing/documents/summary/")
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_get_status_transitions(self, auth_client, test_organisation):
+    def test_get_status_transitions(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/invoicing/documents/status-transitions/ - Get transitions."""
         response = auth_client.get(
             f"/api/v1/{test_organisation.id}/invoicing/documents/status-transitions/"
@@ -486,19 +486,19 @@ class TestInvoicingAPI:
 class TestJournalAPI:
     """Test journal module endpoints."""
 
-    def test_list_journal_entries(self, auth_client, test_organisation):
+    def test_list_journal_entries(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/journal-entries/entries/ - List entries."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/journal-entries/entries/")
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_get_entry_types(self, auth_client, test_organisation):
+    def test_get_entry_types(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/journal-entries/entries/types/ - Get entry types."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/journal-entries/entries/types/")
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_validate_journal_entry(self, auth_client, test_organisation):
+    def test_validate_journal_entry(self, auth_client, test_organisation) -> None:
         """POST /api/v1/{org_id}/journal-entries/entries/validate/ - Validate entry."""
         response = auth_client.post(
             f"/api/v1/{test_organisation.id}/journal-entries/entries/validate/",
@@ -514,7 +514,7 @@ class TestJournalAPI:
         # Will fail due to invalid account IDs, but endpoint works
         assert response.status_code in [status.HTTP_200_OK, status.HTTP_400_BAD_REQUEST]
 
-    def test_get_trial_balance(self, auth_client, test_organisation):
+    def test_get_trial_balance(self, auth_client, test_organisation) -> None:
         """GET /api/v1/{org_id}/journal-entries/trial-balance/ - Get trial balance."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/journal-entries/trial-balance/")
 
@@ -530,13 +530,13 @@ class TestJournalAPI:
 class TestSecurity:
     """Test security controls."""
 
-    def test_unauthenticated_access_rejected(self, api_client, test_organisation):
+    def test_unauthenticated_access_rejected(self, api_client, test_organisation) -> None:
         """Unauthenticated requests should be rejected."""
         response = api_client.get(f"/api/v1/{test_organisation.id}/accounts/")
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
-    def test_rls_isolation(self, auth_client, test_user):
+    def test_rls_isolation(self, auth_client, test_user) -> None:
         """Users should not access other orgs' data."""
         # Create another org that user doesn't belong to
         other_org = Organisation.objects.create(
@@ -553,14 +553,14 @@ class TestSecurity:
         # Should be forbidden or return empty
         assert response.status_code in [status.HTTP_403_FORBIDDEN, status.HTTP_200_OK]
 
-    def test_invalid_token_rejected(self, api_client):
+    def test_invalid_token_rejected(self, api_client) -> None:
         """Invalid JWT tokens should be rejected."""
         api_client.credentials(HTTP_AUTHORIZATION="Bearer invalidtoken123")
         response = api_client.get("/api/v1/organisations/")
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
-    def test_permission_enforcement(self, auth_client, test_organisation):
+    def test_permission_enforcement(self, auth_client, test_organisation) -> None:
         """Permission checks should work correctly."""
         # User has Owner role, should have all permissions
         response = auth_client.get(f"/api/v1/{test_organisation.id}/invoicing/documents/")
@@ -577,7 +577,7 @@ class TestSecurity:
 class TestHealthCheck:
     """Test health check endpoint."""
 
-    def test_health_check(self, api_client):
+    def test_health_check(self, api_client) -> None:
         """GET /api/v1/health/ - Health check."""
         import json
 

@@ -213,7 +213,7 @@ class TestGhostIdWriteEndpoints404:
                 f"envelope — got {data}"
             )
 
-    def test_ghost_id_get_still_404(self):
+    def test_ghost_id_get_still_404(self) -> None:
         """The GET side's standing contract (P11's doctrine) — unchanged
         by the handler mapping; the row pins that the fix never narrows
         the GET path."""
@@ -226,7 +226,7 @@ class TestGhostIdWriteEndpoints404:
         )
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
-    def test_handler_maps_objectdoesnotexist_directly(self):
+    def test_handler_maps_objectdoesnotexist_directly(self) -> None:
         """The single-source pin: the handler converts a bare
         `ObjectDoesNotExist` into the typed 404 envelope (the mapping
         the 29+ service sites inherit — the audit's own fix doctrine)."""

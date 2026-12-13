@@ -836,6 +836,11 @@ def mfa_step_up_view(request: Request) -> Response:  # the login_view sibling's 
             _mfa_caller(request),
             serializer.validated_data["totp_code"],
             sid=mfa_service.actor_sid(request),
+            # P202 (report 7's R5-I2): the ceremony's own scope rides
+            # the stamp — the client threads the 403's disclosure so
+            # the two crown jewels (filing/role_grants) get a window
+            # stamped for themselves.
+            scope=serializer.validated_data.get("scope"),
         )
     except ValidationError as e:
         return Response(
@@ -1060,9 +1065,31 @@ def webauthn_assertion_finish_view(request: Request) -> Response:
 
     serializer = WebauthnBrowserPayloadSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
+    # P202 (report 7's R5-I2): the optional scope rides BESIDE the
+    # browser payload (the client threads the 403's own disclosure) —
+    # popped here, validated against the gate's registry, and passed
+    # to the finish so the step_up arm stamps the lineage TRIPLE.
+    # A bogus scope answers the typed invalid_step_up_scope 400.
+    payload = dict(serializer.validated_data)
+    scope = payload.pop("scope", None)
+    if isinstance(scope, str):
+        scope = scope.strip() or None
+    if scope is not None and scope not in mfa_service.STEP_UP_SCOPES:
+        return Response(
+            {
+                "error": {
+                    "code": "invalid_step_up_scope",
+                    "message": (
+                        "Unknown step-up scope — the ceremony can only be "
+                        "opened for a scope the gate itself registered."
+                    ),
+                }
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
     try:
         payload = webauthn_service.finish_assertion(
-            serializer.validated_data, sid=mfa_service.actor_sid(request)
+            payload, sid=mfa_service.actor_sid(request), scope=scope
         )
     except ValidationError as e:
         return Response(

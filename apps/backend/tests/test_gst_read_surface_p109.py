@@ -78,7 +78,7 @@ def _return(test_organisation, **kwargs) -> GSTReturn:
 
 
 class TestApportionmentBlock:
-    def test_the_block_exposes_the_stored_workings(self, test_organisation):
+    def test_the_block_exposes_the_stored_workings(self, test_organisation) -> None:
         row = _return(
             test_organisation,
             box2_zero_rated_supplies=Decimal("0.00"),
@@ -96,13 +96,13 @@ class TestApportionmentBlock:
         assert apportionment["apportioned_input_tax"] == "5.49"
         assert apportionment["de_minimis_satisfied"] is False
 
-    def test_a_plain_return_carries_the_zeroed_block(self, test_organisation):
+    def test_a_plain_return_carries_the_zeroed_block(self, test_organisation) -> None:
         row = _return(test_organisation)
         data = GSTReturnDetailSerializer(row).data
         assert data["apportionment"]["residual_input_tax"] == "0.00"
         assert data["apportionment"]["recovery_rate"] is None
 
-    def test_the_unattributed_rate_stays_null(self, test_organisation):
+    def test_the_unattributed_rate_stays_null(self, test_organisation) -> None:
         row = _return(
             test_organisation,
             residual_input_tax=Decimal("9.0000"),
@@ -114,7 +114,7 @@ class TestApportionmentBlock:
 
 
 class TestDeMinimisWarning:
-    def test_the_reg28_note_fires_when_the_flag_is_set(self, test_organisation):
+    def test_the_reg28_note_fires_when_the_flag_is_set(self, test_organisation) -> None:
         row = _return(
             test_organisation,
             box3_exempt_supplies=Decimal("1000.00"),
@@ -126,7 +126,7 @@ class TestDeMinimisWarning:
         assert "de minimis" in warnings
         assert "box 7" in warnings or "box7" in warnings
 
-    def test_the_flag_off_keeps_the_warnings_quiet(self, test_organisation):
+    def test_the_flag_off_keeps_the_warnings_quiet(self, test_organisation) -> None:
         row = _return(
             test_organisation,
             box3_exempt_supplies=Decimal("500.00"),
@@ -161,7 +161,7 @@ class TestDeMinimisWarning:
 
 
 class TestNoBareTodayInProductionCode:
-    def test_no_bare_clock_calls_in_apps_common_config(self):
+    def test_no_bare_clock_calls_in_apps_common_config(self) -> None:
         """R2-M-05's residue closed structurally: production code never
         calls a bare ``.today()`` / ``datetime.now()`` / ``datetime.utcnow()``
         (any receiver — the closed site read ``date_type.today()``) —

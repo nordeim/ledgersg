@@ -36,7 +36,7 @@ def period_invoice(test_organisation):
 
 
 @pytest.mark.django_db
-def test_wrap_response_reraises_unexpected_exception():
+def test_wrap_response_reraises_unexpected_exception() -> None:
     """
     RED for C-04: a view decorated with @wrap_response that raises an
     unexpected exception must propagate it (so Django's atomic request

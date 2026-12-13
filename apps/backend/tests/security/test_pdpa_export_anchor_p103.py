@@ -135,7 +135,7 @@ def _contact(org: Organisation, **kwargs) -> Contact:
 
 
 class TestTheIntegrityBlock:
-    def test_the_export_carries_the_digest(self, test_organisation):
+    def test_the_export_carries_the_digest(self, test_organisation) -> None:
         """The response's integrity block: sha256 over the canonical
         subjects list — re-derivable by the receiver."""
         member = _member(test_organisation, EXPORTER)
@@ -155,7 +155,7 @@ class TestTheIntegrityBlock:
         assert re_fullmatch_hex64(integrity["digest"])
         assert integrity["digest"] == _canonical_digest(data["subjects"])
 
-    def test_the_verifier_re_derives(self, test_organisation):
+    def test_the_verifier_re_derives(self, test_organisation) -> None:
         """SubjectAccessService.verify_subject_access_export: the public
         later-dispute check."""
         member = _member(test_organisation, EXPORTER)
@@ -189,7 +189,7 @@ def re_fullmatch_hex64(value) -> bool:
 
 
 class TestTheAuditAnchor:
-    def test_the_data_export_row_carries_the_digest(self, test_organisation):
+    def test_the_data_export_row_carries_the_digest(self, test_organisation) -> None:
         """The DATA_EXPORT audit row's new_data gains the digest — the
         append-only 5-year trail is the tamper evidence."""
         member = _member(test_organisation, EXPORTER)
@@ -232,7 +232,7 @@ class TestTheAuditAnchor:
 
 
 class TestTheAlwaysCalmShapeHolds:
-    def test_the_stranger_digests_the_empty_list(self, test_organisation):
+    def test_the_stranger_digests_the_empty_list(self, test_organisation) -> None:
         """The stranger's export: 200, count 0, the same integrity
         block (the digest of the empty list) — no enumeration."""
         member = _member(test_organisation, EXPORTER)

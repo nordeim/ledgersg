@@ -173,7 +173,7 @@ def _audit_peppol_acks(log_id) -> int:
 
 
 class TestAckIngest:
-    def test_accepted_ingest_reconciles_the_log(self, test_organisation):
+    def test_accepted_ingest_reconciles_the_log(self, test_organisation) -> None:
         """ACCEPTED on a TRANSMITTING row: mlr stamped, the reference
         column written (its first-ever writer), DELIVERED, one audit row."""
         manager = _member(test_organisation, MANAGER)
@@ -198,7 +198,7 @@ class TestAckIngest:
         assert body.get("reconciled") is True
         assert _audit_peppol_acks(log.id) == 1
 
-    def test_rejected_ingest_lands_the_rejection(self, test_organisation):
+    def test_rejected_ingest_lands_the_rejection(self, test_organisation) -> None:
         manager = _member(test_organisation, MANAGER)
         log = _log(test_organisation, log_status="DELIVERED", message_id=str(uuid.uuid4()))
 
@@ -217,7 +217,7 @@ class TestAckIngest:
         assert log.mlr_status == "REJECTED"
         assert _audit_peppol_acks(log.id) == 1
 
-    def test_ingest_by_iras_reference_alone(self, test_organisation):
+    def test_ingest_by_iras_reference_alone(self, test_organisation) -> None:
         """The IRAS reference is a first-class lookup key (the reference
         field the audit's fix names)."""
         manager = _member(test_organisation, MANAGER)
@@ -234,7 +234,7 @@ class TestAckIngest:
         assert log.mlr_status == "ACCEPTED"
         assert _audit_peppol_acks(log.id) == 1
 
-    def test_the_re_ingest_is_idempotent_calm(self, test_organisation):
+    def test_the_re_ingest_is_idempotent_calm(self, test_organisation) -> None:
         """Same decision + reference: the same 200, idempotent=true, no
         second audit row, the original mlr_received_at unchanged."""
         manager = _member(test_organisation, MANAGER)
@@ -260,7 +260,7 @@ class TestAckIngest:
         assert log.mlr_received_at == stamp
         assert _audit_peppol_acks(log.id) == 1
 
-    def test_the_changed_decision_supersedes(self, test_organisation):
+    def test_the_changed_decision_supersedes(self, test_organisation) -> None:
         """ACCEPTED then REJECTED: the new decision wins + a second audit
         row (the lifecycle is real, not frozen)."""
         manager = _member(test_organisation, MANAGER)
@@ -282,7 +282,7 @@ class TestAckIngest:
         assert log.status == "REJECTED"
         assert _audit_peppol_acks(log.id) == 2
 
-    def test_the_unknown_reference_is_calm_404(self, test_organisation):
+    def test_the_unknown_reference_is_calm_404(self, test_organisation) -> None:
         """A reference matching nothing: the calm 404 (no enumeration of
         what was transmitted)."""
         manager = _member(test_organisation, MANAGER)
@@ -294,7 +294,7 @@ class TestAckIngest:
         assert r.status_code == status.HTTP_404_NOT_FOUND, r.content[:300]
         assert r.json()["error"]["code"] == "ack_not_found"
 
-    def test_the_cross_wired_references_are_the_typed_conflict(self, test_organisation):
+    def test_the_cross_wired_references_are_the_typed_conflict(self, test_organisation) -> None:
         """Both keys given and they resolve to DIFFERENT logs — the true
         cross-wired reference pair (a reconciliation that would stamp
         one log with another's IRAS reference)."""
@@ -317,7 +317,7 @@ class TestAckIngest:
         log_a.refresh_from_db()
         assert log_a.iras_submission_id != "IRAS-CROSSED"  # nothing stamped
 
-    def test_neither_reference_is_the_typed_requirement(self, test_organisation):
+    def test_neither_reference_is_the_typed_requirement(self, test_organisation) -> None:
         manager = _member(test_organisation, MANAGER)
         r = _client(manager).post(
             f"/api/v1/{test_organisation.id}/peppol/acks/",
@@ -326,7 +326,7 @@ class TestAckIngest:
         )
         assert r.status_code == status.HTTP_400_BAD_REQUEST
 
-    def test_the_bad_decision_is_typed(self, test_organisation):
+    def test_the_bad_decision_is_typed(self, test_organisation) -> None:
         manager = _member(test_organisation, MANAGER)
         r = _client(manager).post(
             f"/api/v1/{test_organisation.id}/peppol/acks/",
@@ -335,7 +335,7 @@ class TestAckIngest:
         )
         assert r.status_code == status.HTTP_400_BAD_REQUEST
 
-    def test_the_ingest_is_manager_only(self, test_organisation):
+    def test_the_ingest_is_manager_only(self, test_organisation) -> None:
         """The read-only role cannot ingest an ack (403)."""
         viewer = _member(test_organisation, VIEWER)
         r = _client(viewer).post(
@@ -352,7 +352,7 @@ class TestAckIngest:
 
 
 class TestTheExceptionQueue:
-    def test_the_three_classes_surface_with_ages(self, test_organisation):
+    def test_the_three_classes_surface_with_ages(self, test_organisation) -> None:
         manager = _member(test_organisation, MANAGER)
         # the three exceptions + the reconciled row that leaves the queue
         _log(test_organisation, log_status="DELIVERED", message_id=str(uuid.uuid4()), age_days=5)
@@ -379,12 +379,12 @@ class TestTheExceptionQueue:
             assert isinstance(entry["age_days"], (int, float)) and entry["age_days"] >= 0
         assert str(settled.id) not in {e["log_id"] for e in entries}
 
-    def test_the_queue_is_member_readable(self, test_organisation):
+    def test_the_queue_is_member_readable(self, test_organisation) -> None:
         viewer = _member(test_organisation, VIEWER)
         r = _client(viewer).get(f"/api/v1/{test_organisation.id}/peppol/exception-queue/")
         assert r.status_code == status.HTTP_200_OK, r.content[:300]
 
-    def test_the_empty_queue_is_calm(self, test_organisation):
+    def test_the_empty_queue_is_calm(self, test_organisation) -> None:
         manager = _member(test_organisation, MANAGER)
         r = _client(manager).get(f"/api/v1/{test_organisation.id}/peppol/exception-queue/")
         assert r.status_code == 200
@@ -398,7 +398,7 @@ class TestTheExceptionQueue:
 
 
 class TestTheSlaSweep:
-    def test_the_sweep_counts_the_overdue_class(self, test_organisation, monkeypatch):
+    def test_the_sweep_counts_the_overdue_class(self, test_organisation, monkeypatch) -> None:
         """sweep_ack_overdue: the per-org overdue count + the logged SLA
         alert (the beat log is the alert surface).
 
@@ -443,7 +443,7 @@ class TestTheSlaSweep:
 
 
 class TestTheFifthBeatTask:
-    def test_the_seed_set_gains_the_ack_sla_sweep(self):
+    def test_the_seed_set_gains_the_ack_sla_sweep(self) -> None:
         """The P81 pin extended: the seeded set grows to SIX (the P107
         breach-clock alert joins the P103 ack-SLA row)."""
         import importlib.util

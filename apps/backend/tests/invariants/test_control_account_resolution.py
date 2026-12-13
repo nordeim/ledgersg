@@ -127,7 +127,7 @@ def _invoice_with_line(org, tax_code, gst_amount=Decimal("9.00")):
 class TestControlAccountResolution:
     """P5/H-4: exact control-account resolution, fail-closed."""
 
-    def test_ar_resolver_returns_the_1200_control_account(self, test_organisation):
+    def test_ar_resolver_returns_the_1200_control_account(self, test_organisation) -> None:
         _seed_coa(test_organisation.id, gst_registered=True)
 
         ar = JournalService._get_ar_account(test_organisation.id)
@@ -137,7 +137,7 @@ class TestControlAccountResolution:
             "(unordered .first() over a broad OR-match can return any asset)"
         )
 
-    def test_gst_output_resolver_returns_2600_not_accrued(self, test_organisation):
+    def test_gst_output_resolver_returns_2600_not_accrued(self, test_organisation) -> None:
         _seed_coa(test_organisation.id, gst_registered=True)
 
         gst = JournalService._get_gst_output_account(test_organisation.id)
@@ -147,7 +147,7 @@ class TestControlAccountResolution:
             "(the old code__startswith='220' matched 2200 Accrued Expenses)"
         )
 
-    def test_gst_input_resolver_returns_1600(self, test_organisation):
+    def test_gst_input_resolver_returns_1600(self, test_organisation) -> None:
         _seed_coa(test_organisation.id, gst_registered=True)
 
         gst = JournalService._get_gst_input_account(test_organisation.id)
@@ -177,7 +177,7 @@ class TestControlAccountResolution:
             f"{gst_line.account.name} (must be 2600 GST Output Tax)"
         )
 
-    def test_non_gst_org_fails_closed_on_gst_lines(self, test_organisation, test_user):
+    def test_non_gst_org_fails_closed_on_gst_lines(self, test_organisation, test_user) -> None:
         """No GST control accounts seeded -> ValidationError, no journal."""
         _seed_coa(test_organisation.id, gst_registered=False)
         _fy_and_period(test_organisation)
@@ -195,7 +195,7 @@ class TestControlAccountResolution:
 class TestMoneyQuantization:
     """P5/H-5: line amounts reconcile to the cent with the GST base."""
 
-    def test_line_amount_is_the_2dp_gst_base(self, test_organisation):
+    def test_line_amount_is_the_2dp_gst_base(self, test_organisation) -> None:
         _seed_coa(test_organisation.id, gst_registered=True)
         tax_code = _sr_tax_code(test_organisation)
         contact = Contact.objects.create(

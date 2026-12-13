@@ -153,7 +153,7 @@ class TestFiscalPeriodOpenP10:
         closed_period.refresh_from_db()
         assert closed_period.is_open is False
 
-    def test_open_unknown_period_is_404(self, api_client, test_user, test_organisation):
+    def test_open_unknown_period_is_404(self, api_client, test_user, test_organisation) -> None:
         _auth(api_client, test_user)
 
         response = api_client.post(f"/api/v1/{test_organisation.id}/fiscal-periods/{uuid4()}/open/")

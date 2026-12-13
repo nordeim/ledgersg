@@ -49,7 +49,7 @@ def _auth(client, user):
 
 class TestGSTFileBoxTypeContractP17:
     @pytest.mark.django_db
-    def test_non_numeric_box_value_is_a_400(self, api_client, test_organisation, test_user):
+    def test_non_numeric_box_value_is_a_400(self, api_client, test_organisation, test_user) -> None:
         """BE-M1: `boxes: {"box1": "garbage"}` must surface as a typed
         field error, not a 500."""
         _auth(api_client, test_user)
@@ -220,7 +220,7 @@ class TestOrgPatchUENNormalizationP17:
         )
 
     @pytest.mark.django_db
-    def test_patch_rejects_invalid_uen_form(self, api_client, test_organisation, test_user):
+    def test_patch_rejects_invalid_uen_form(self, api_client, test_organisation, test_user) -> None:
         _auth(api_client, test_user)
         url = f"/api/v1/{test_organisation.id}/"
         response = api_client.patch(url, {"uen": "not-a-uen!!"}, format="json")

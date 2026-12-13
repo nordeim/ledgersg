@@ -82,7 +82,7 @@ def _base_return(
 
 
 class TestNegativeBoxesFileP179:
-    def test_a_negative_box1_computed_position_files(self, test_organisation, test_user):
+    def test_a_negative_box1_computed_position_files(self, test_organisation, test_user) -> None:
         """A credit-note-heavy period whose Box 1 nets negative FILES —
         the IRAS minus-sign allowance (RED at base: the P146 gate
         refuses every negative value box)."""
@@ -99,7 +99,7 @@ class TestNegativeBoxesFileP179:
             "standard-rated supplies) files per the IRAS minus-sign rule"
         )
 
-    def test_negative_boxes_2_3_5_file(self, test_organisation, test_user):
+    def test_negative_boxes_2_3_5_file(self, test_organisation, test_user) -> None:
         """The other supply/purchase boxes: each negative member files
         (the parameterised form of the same rule)."""
         for index, (box, value) in enumerate(
@@ -179,7 +179,7 @@ class TestNegativeBoxesFileP179:
             "the derived identity follows the override"
         )
 
-    def test_the_gate_source_pins_the_box13_only_set(self):
+    def test_the_gate_source_pins_the_box13_only_set(self) -> None:
         """The static shape: the negative rule rides a Box-13-only set
         (NON_NEGATIVE_BOX_FIELDS), never the old every-value-box set."""
         from pathlib import Path

@@ -14,7 +14,7 @@ from rest_framework import status
 pytestmark = pytest.mark.django_db
 
 
-def test_create_custom_tax_code_succeeds(auth_client, test_organisation):
+def test_create_custom_tax_code_succeeds(auth_client, test_organisation) -> None:
     """POST /api/v1/{org}/gst/tax-codes/ creates a custom code (201)."""
     response = auth_client.post(
         f"/api/v1/{test_organisation.id}/gst/tax-codes/",
@@ -35,7 +35,7 @@ def test_create_custom_tax_code_succeeds(auth_client, test_organisation):
     assert data["is_gst_charged"] is True
 
 
-def test_create_custom_tax_code_with_f5_boxes(auth_client, test_organisation):
+def test_create_custom_tax_code_with_f5_boxes(auth_client, test_organisation) -> None:
     """Declared f5_* serializer fields are persisted, not silently dropped."""
     response = auth_client.post(
         f"/api/v1/{test_organisation.id}/gst/tax-codes/",
@@ -55,7 +55,7 @@ def test_create_custom_tax_code_with_f5_boxes(auth_client, test_organisation):
     assert response.data["f5_tax_box"] == 6
 
 
-def test_create_reserved_tax_code_rejected(auth_client, test_organisation):
+def test_create_reserved_tax_code_rejected(auth_client, test_organisation) -> None:
     """IRAS-reserved codes stay reserved (service raises ValidationError -> 400)."""
     response = auth_client.post(
         f"/api/v1/{test_organisation.id}/gst/tax-codes/",

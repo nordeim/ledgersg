@@ -75,7 +75,7 @@ def _bank_account(org, gl_account):
 
 
 class TestTheSchemaCensusP131:
-    def test_the_four_triggers_exist_in_the_schema(self):
+    def test_the_four_triggers_exist_in_the_schema(self) -> None:
         """The drift pin: all four P131 triggers ship in
         database_schema.sql, each behind its §13-ladder idempotence
         DROP (the P119/P126 re-run contract)."""
@@ -86,7 +86,7 @@ class TestTheSchemaCensusP131:
             )
             assert f"CREATE TRIGGER {trigger}" in text, f"{trigger} missing"
 
-    def test_the_changelog_names_v127(self):
+    def test_the_changelog_names_v127(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
         assert "v1.2.27 (2026-12-08)" in text, (
             "the v1.2.27 changelog entry is missing"
@@ -95,7 +95,7 @@ class TestTheSchemaCensusP131:
             "the v1.2.28 changelog entry is missing (the P132 in-step)"
         )
 
-    def test_the_live_db_carries_all_four_triggers(self):
+    def test_the_live_db_carries_all_four_triggers(self) -> None:
         """The live census: the four triggers exist on the tables (the
         rung-applied DB — the same assertion shape as the P126
         coverage gate)."""
@@ -117,7 +117,7 @@ class TestTheSchemaCensusP131:
 
 
 class TestBankAccountCoverage:
-    def test_the_create_update_delete_rows_land(self, test_organisation, test_accounts):
+    def test_the_create_update_delete_rows_land(self, test_organisation, test_accounts) -> None:
         """The direct-ORM writer on banking.bank_account: CREATE +
         UPDATE + DELETE each land the audit row, org-attributed, with
         the changed-field diff on the UPDATE."""

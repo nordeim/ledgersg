@@ -104,7 +104,7 @@ def _iter_backend_source() -> list[tuple[str, str]]:
 
 
 class TestTheBannedPhraseCensus:
-    def test_the_root_docs_carry_no_compliance_assertion(self):
+    def test_the_root_docs_carry_no_compliance_assertion(self) -> None:
         offenders: list[str] = []
         for rel in ROOT_DOCS:
             p = REPO_ROOT / rel
@@ -128,7 +128,7 @@ class TestTheBannedPhraseCensus:
             f"Offenders: {offenders}"
         )
 
-    def test_the_web_src_carries_no_compliance_assertion(self):
+    def test_the_web_src_carries_no_compliance_assertion(self) -> None:
         offenders = [
             f"{rel}: {_banned_in_text(text)}"
             for rel, text in _iter_web_source()
@@ -142,7 +142,7 @@ class TestTheBannedPhraseCensus:
             f"Offenders: {offenders}"
         )
 
-    def test_the_backend_apps_carry_no_compliance_assertion(self):
+    def test_the_backend_apps_carry_no_compliance_assertion(self) -> None:
         offenders = [
             f"{rel}: {_banned_in_text(text)}"
             for rel, text in _iter_backend_source()
@@ -155,7 +155,7 @@ class TestTheBannedPhraseCensus:
             f"Offenders: {offenders}"
         )
 
-    def test_the_readme_badge_block_carries_no_assertion_badge(self):
+    def test_the_readme_badge_block_carries_no_assertion_badge(self) -> None:
         text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
         badge_block = "\n".join(
             line for line in text.splitlines() if "img.shields.io" in line
@@ -180,7 +180,7 @@ class TestTheBannedPhraseCensus:
 
 
 class TestTheRequiredWording:
-    def test_the_readme_tagline_carries_the_support_truth(self):
+    def test_the_readme_tagline_carries_the_support_truth(self) -> None:
         text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
         head = "\n".join(text.splitlines()[:30])
         assert "IRAS F5-Ready" in head, (
@@ -188,7 +188,7 @@ class TestTheRequiredWording:
             "(IRAS F5-Ready) — the audit's own fix at the label altitude"
         )
 
-    def test_the_layout_metadata_carries_the_full_support_truth(self):
+    def test_the_layout_metadata_carries_the_full_support_truth(self) -> None:
         t = (WEB_SRC / "app" / "layout.tsx").read_text(encoding="utf-8")
         assert "IRAS F5-Ready" in t, "the layout title carries the label shape"
         assert "submission on myTax" in t, (
@@ -196,7 +196,7 @@ class TestTheRequiredWording:
             "'Prepares IRAS GST F5 figures (submission on myTax)'"
         )
 
-    def test_the_filing_surfaces_keep_the_mytax_truth(self):
+    def test_the_filing_surfaces_keep_the_mytax_truth(self) -> None:
         """The platform's ONE honest disclosure stays pinned: the file
         toast names the myTax portal + the declaration card captures
         the confirmation — a copy edit cannot silently drop them."""
@@ -227,7 +227,7 @@ class TestTheRequiredWording:
 
 
 class TestTheBadges:
-    def test_the_readme_carries_the_triaged_pair(self):
+    def test_the_readme_carries_the_triaged_pair(self) -> None:
         text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
         badge_block = "\n".join(
             line for line in text.splitlines() if "img.shields.io" in line
@@ -240,7 +240,7 @@ class TestTheBadges:
             "(the P183–P191 waves are a living triage, never a closed set)"
         )
 
-    def test_the_poster_meta_count_matches_the_manifest_badge(self):
+    def test_the_poster_meta_count_matches_the_manifest_badge(self) -> None:
         poster = (
             REPO_ROOT / "docs" / "ledgersg_poster.html"
         ).read_text(encoding="utf-8")
@@ -264,7 +264,7 @@ class TestTheBadges:
 
 
 class TestTheHeaders:
-    def test_the_readme_section_header_is_the_support_truth(self):
+    def test_the_readme_section_header_is_the_support_truth(self) -> None:
         text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
         assert "### IRAS F5 Preparation" in text, (
             "the README's seven proof-linked rows are preparation truths "
@@ -275,7 +275,7 @@ class TestTheHeaders:
             "the old § header was the assertion shape"
         )
 
-    def test_the_registry_carries_the_doctrine_preamble(self):
+    def test_the_registry_carries_the_doctrine_preamble(self) -> None:
         registry = (
             REPO_ROOT / "docs" / "CLAIMS_REGISTRY.md"
         ).read_text(encoding="utf-8")
@@ -296,7 +296,7 @@ class TestTheHeaders:
 
 
 class TestTheCitationDoctrineSurvives:
-    def test_the_regulation_citations_stay(self):
+    def test_the_regulation_citations_stay(self) -> None:
         """'IRAS Reg 11' names the regulation as the SOURCE of the tax
         invoice label requirement — the honest shape the audit's fix
         preserves. If this row fails, the wording wave over-scrubbed."""

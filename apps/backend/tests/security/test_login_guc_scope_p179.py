@@ -63,7 +63,7 @@ def _guc() -> str | None:
 
 
 class TestTheLoginGucScopeP179:
-    def test_the_guc_does_not_survive_the_login_request(self, api_client, test_user):
+    def test_the_guc_does_not_survive_the_login_request(self, api_client, test_user) -> None:
         """R2 (the audit's executed repro, RED at base): the login
         request (which refuses mfa_required mid-flight) leaves NO
         ``app.current_user_id`` on the pooled connection — the
@@ -82,7 +82,7 @@ class TestTheLoginGucScopeP179:
             f"{value!r} persists on the pooled connection (AUD-02/H-04)"
         )
 
-    def test_the_guc_does_not_survive_a_completed_login(self, api_client, test_user):
+    def test_the_guc_does_not_survive_a_completed_login(self, api_client, test_user) -> None:
         """The completed-login half: a login that MINTS tokens (the
         happy TOTP path) also leaves the connection clean — the leak
         never depended on the refusal path."""
@@ -106,7 +106,7 @@ class TestTheLoginGucScopeP179:
             f"LEAK after a completed login: {value!r}"
         )
 
-    def test_the_service_seam_itself_sets_transaction_scope(self):
+    def test_the_service_seam_itself_sets_transaction_scope(self) -> None:
         """The source pin: both ``set_config`` sites carry ``true`` (the
         transaction-scoped house pattern — the docstring's own cited
         convention); the session-scoped SQL form is gone."""

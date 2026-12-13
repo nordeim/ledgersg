@@ -66,6 +66,10 @@ export function StepUpPrompt({
   // begin mints the step_up-kind challenge, the browser asserts, the
   // finish stamps the window (the same 5-minute TTL); the host re-fires
   // its mutation unchanged.
+  // P202 (the R5-I2 stamp): the scope rides BOTH finish POSTs — the
+  // crown jewels (filing / role_grants) demand a window stamped for
+  // themselves, and this prompt already holds the scope the 403
+  // disclosed.
   async function handlePasskeyVerify() {
     setBusy(true);
     setError(null);
@@ -76,7 +80,10 @@ export function StepUpPrompt({
       const assertion = await getPasskeyAssertion(
         parseAssertionOptions(begin.public_key)
       );
-      await api.post(endpoints.auth.webauthnAssertionFinish, assertion);
+      await api.post(endpoints.auth.webauthnAssertionFinish, {
+        ...assertion,
+        scope,
+      });
       onVerified();
     } catch (err) {
       setError(
@@ -95,7 +102,13 @@ export function StepUpPrompt({
     setBusy(true);
     setError(null);
     try {
-      await api.post(endpoints.auth.mfaStepUp, { totp_code: trimmed });
+      // P202 (the R5-I2 stamp): the scope rides the POST — the crown
+      // jewels (filing / role_grants) demand a window stamped for
+      // themselves; the ordinary scopes accept the shared window.
+      await api.post(endpoints.auth.mfaStepUp, {
+        totp_code: trimmed,
+        scope,
+      });
       onVerified();
     } catch (err) {
       setError(

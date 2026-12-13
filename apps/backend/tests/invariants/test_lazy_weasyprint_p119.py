@@ -18,7 +18,7 @@ import sys
 
 
 class TestLazyWeasyPrintImportP119:
-    def test_the_service_tree_imports_without_weasyprint(self):
+    def test_the_service_tree_imports_without_weasyprint(self) -> None:
         """The collection-time contract: importing
         document_service must not drag weasyprint into sys.modules
         (the fresh-clone, Pango-less host's exact failure)."""
@@ -45,7 +45,7 @@ class TestLazyWeasyPrintImportP119:
             f"stderr={result.stderr[-400:]!r})"
         )
 
-    def test_the_pdf_function_still_imports_html_lazily(self):
+    def test_the_pdf_function_still_imports_html_lazily(self) -> None:
         """The render path keeps its import: the function body carries
         the ``from weasyprint import HTML`` (the PDF call still requires
         Pango — inherent, documented)."""

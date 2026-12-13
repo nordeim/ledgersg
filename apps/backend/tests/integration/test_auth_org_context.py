@@ -194,7 +194,7 @@ class TestMyOrganisationsView:
         # P21/BE-M6: the unified list envelope ({results, count}).
         assert response.data["count"] == 0
 
-    def test_requires_authentication(self, api_client):
+    def test_requires_authentication(self, api_client) -> None:
         """Test that unauthenticated requests are rejected."""
         response = api_client.get("/api/v1/auth/organisations/")
 
@@ -322,7 +322,7 @@ class TestJWTTokenOrgClaims:
         assert "default_org_id" in refresh
         assert refresh["default_org_id"] == str(test_org_1.id)
 
-    def test_token_no_org_claim_when_no_orgs(self, test_user):
+    def test_token_no_org_claim_when_no_orgs(self, test_user) -> None:
         """Test that JWT token has no org claims when user has no orgs."""
         from apps.core.services.auth_service import generate_tokens
 

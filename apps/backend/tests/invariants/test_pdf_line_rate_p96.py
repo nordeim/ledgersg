@@ -74,7 +74,7 @@ class TestInvoicePdfLineRate:
         assert "90.00" in rendered, "the SR line's GST amount must render per line"
 
     @pytest.mark.django_db
-    def test_the_line_table_gains_a_gst_amount_column(self):
+    def test_the_line_table_gains_a_gst_amount_column(self) -> None:
         from pathlib import Path
 
         template = Path("apps/invoicing/templates/invoicing/invoice_pdf.html").read_text()

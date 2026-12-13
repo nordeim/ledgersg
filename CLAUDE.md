@@ -1,9 +1,9 @@
 # LedgerSG — Comprehensive Developer Briefing
 
 > **Single Source of Truth** for coding agents and human developers
-> **Version**: 2.149.0
+> **Version**: 2.150.0
 > **Last Updated**: 2026-12-13
-> **Status**: P201 delivered 🟢 — CURRENT STATUS: see `CHANGELOG.md`'s top
+> **Status**: P202 delivered 🟢 — CURRENT STATUS: see `CHANGELOG.md`'s top
 > entry + `scripts/status_manifest.json` (the N-3 head-drift doctrine:
 > those are the ONLY current-status surfaces; the counts in the
 > historical notes below are wave-era records, superseded — at P201:

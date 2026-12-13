@@ -209,7 +209,8 @@ class TestSchemaRung:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert "Version:    1.2.58" in text, "the header version is stale"
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert "Version:    1.2.59" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -306,7 +307,7 @@ class TestSchemaRung:
 
 
 class TestEnrollment:
-    def test_begin_seals_and_answers_the_uri(self, test_user):
+    def test_begin_seals_and_answers_the_uri(self, test_user) -> None:
         from apps.core.services import mfa_service
 
         payload = mfa_service.begin_enrollment(test_user, "testpassword123")
@@ -326,7 +327,7 @@ class TestEnrollment:
             "the secret is sealed at rest (the Fernet envelope — never plaintext)"
         )
 
-    def test_rebegin_revokes_the_pending_predecessor(self, test_user):
+    def test_rebegin_revokes_the_pending_predecessor(self, test_user) -> None:
         from apps.core.services import mfa_service
 
         first = mfa_service.begin_enrollment(test_user, "testpassword123")["secret"]
@@ -340,7 +341,7 @@ class TestEnrollment:
         assert TotpDevice.objects.filter(user=test_user).count() == 2
         assert live.first().secret != first
 
-    def test_begin_refuses_an_already_enabled_user(self, test_user):
+    def test_begin_refuses_an_already_enabled_user(self, test_user) -> None:
         from apps.core.services import mfa_service
         from common.exceptions import ValidationError
 
@@ -349,7 +350,7 @@ class TestEnrollment:
             mfa_service.begin_enrollment(test_user, "testpassword123")
         assert err.value.code == "mfa_already_enabled"
 
-    def test_confirm_activates_and_mints_the_recovery_set(self, test_user):
+    def test_confirm_activates_and_mints_the_recovery_set(self, test_user) -> None:
         from apps.core.services import mfa_service
 
         secret = mfa_service.begin_enrollment(test_user, "testpassword123")["secret"]
@@ -369,7 +370,7 @@ class TestEnrollment:
             assert row.code_hash == hashlib.sha256(raw.encode("ascii")).hexdigest()
             assert row.used_at is None, "fresh codes are unused"
 
-    def test_confirm_refuses_a_wrong_code_typed(self, test_user):
+    def test_confirm_refuses_a_wrong_code_typed(self, test_user) -> None:
         from apps.core.services import mfa_service
         from common.exceptions import ValidationError
 
@@ -378,7 +379,7 @@ class TestEnrollment:
             mfa_service.confirm_enrollment(test_user, "000000", "testpassword123")
         assert err.value.code == "invalid_totp"  # P201: the unified word
 
-    def test_confirm_refuses_without_a_pending_enrollment(self, test_user):
+    def test_confirm_refuses_without_a_pending_enrollment(self, test_user) -> None:
         from apps.core.services import mfa_service
         from common.exceptions import ValidationError
 
@@ -386,7 +387,7 @@ class TestEnrollment:
             mfa_service.confirm_enrollment(test_user, "123456", "testpassword123")
         assert err.value.code == "no_pending_enrollment"
 
-    def test_a_second_confirm_is_refused(self, test_user):
+    def test_a_second_confirm_is_refused(self, test_user) -> None:
         from apps.core.services import mfa_service
         from common.exceptions import ValidationError
 
@@ -413,7 +414,7 @@ class TestLoginGate:
         assert response.data["error"]["code"] == "mfa_required"
         assert "two-factor" in response.data["error"]["message"].lower()
 
-    def test_enabled_user_with_the_correct_code_logs_in(self, api_client, test_user):
+    def test_enabled_user_with_the_correct_code_logs_in(self, api_client, test_user) -> None:
         secret, _ = _enabled_device(test_user)
         code = _next_step_code(secret)
         response = api_client.post(
@@ -424,7 +425,7 @@ class TestLoginGate:
         assert response.status_code == status.HTTP_200_OK
         assert "tokens" in response.data
 
-    def test_a_wrong_code_is_the_typed_invalid_totp(self, api_client, test_user):
+    def test_a_wrong_code_is_the_typed_invalid_totp(self, api_client, test_user) -> None:
         _enabled_device(test_user)
         response = api_client.post(
             LOGIN,
@@ -434,7 +435,7 @@ class TestLoginGate:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert response.data["error"]["code"] == "invalid_totp"
 
-    def test_a_wrong_code_increments_the_device_counter(self, api_client, test_user):
+    def test_a_wrong_code_increments_the_device_counter(self, api_client, test_user) -> None:
         from apps.core.models import TotpDevice
 
         _enabled_device(test_user)
@@ -446,7 +447,7 @@ class TestLoginGate:
         device = TotpDevice.objects.get(user=test_user)
         assert device.failed_attempts == 1
 
-    def test_five_wrong_codes_lock_the_device(self, api_client, test_user):
+    def test_five_wrong_codes_lock_the_device(self, api_client, test_user) -> None:
         from apps.core.models import TotpDevice
 
         secret, _ = _enabled_device(test_user)
@@ -472,7 +473,7 @@ class TestLoginGate:
         assert response.data["error"]["code"] == "mfa_locked"
         assert "minute" in response.data["error"]["message"].lower()
 
-    def test_a_replayed_code_is_refused_within_its_window(self, api_client, test_user):
+    def test_a_replayed_code_is_refused_within_its_window(self, api_client, test_user) -> None:
         """The anti-replay counter: a code that already succeeded cannot
         be replayed in the same window (a shoulder-surfed code is spent)."""
         secret, _ = _enabled_device(test_user)
@@ -491,7 +492,7 @@ class TestLoginGate:
         assert replay.status_code == status.HTTP_401_UNAUTHORIZED
         assert replay.data["error"]["code"] == "invalid_totp"
 
-    def test_the_non_mfa_user_is_unchanged(self, api_client, test_user):
+    def test_the_non_mfa_user_is_unchanged(self, api_client, test_user) -> None:
         """The opt-in zero-regression pin: a user with no device logs in
         exactly as before — no extra field, no gate, no error."""
         response = api_client.post(
@@ -546,7 +547,7 @@ class TestLoginGate:
 
 
 class TestDeactivation:
-    def test_the_wrong_password_is_refused_typed(self, test_user):
+    def test_the_wrong_password_is_refused_typed(self, test_user) -> None:
         from apps.core.services import mfa_service
         from common.exceptions import ValidationError
 
@@ -555,7 +556,7 @@ class TestDeactivation:
             mfa_service.deactivate(test_user, "definitely-wrong")
         assert err.value.code == "invalid_credentials"
 
-    def test_the_correct_password_deactivates_everything(self, test_user):
+    def test_the_correct_password_deactivates_everything(self, test_user) -> None:
         from apps.core.models import TotpDevice, TotpRecoveryCode
         from apps.core.services import mfa_service
 
@@ -591,7 +592,7 @@ class TestDeactivation:
 
 
 class TestTheAuditTrail:
-    def test_activation_lands_the_mfa_enabled_row(self, test_user):
+    def test_activation_lands_the_mfa_enabled_row(self, test_user) -> None:
         from apps.core.models import AuditEventLog
 
         _enabled_device(test_user)
@@ -600,7 +601,7 @@ class TestTheAuditTrail:
         )
         assert rows.count() == 1
 
-    def test_deactivation_lands_the_mfa_disabled_row(self, test_user):
+    def test_deactivation_lands_the_mfa_disabled_row(self, test_user) -> None:
         from apps.core.models import AuditEventLog
         from apps.core.services import mfa_service
 
@@ -612,7 +613,7 @@ class TestTheAuditTrail:
         )
         assert rows.count() == 1
 
-    def test_the_direct_writer_is_trailed_and_redacted(self, test_user):
+    def test_the_direct_writer_is_trailed_and_redacted(self, test_user) -> None:
         """A direct INSERT into core.totp_device (the P133 direct-writer
         doctrine) lands the CREATE row through the shared writer — with
         NO secret in the payload (the redaction pin)."""
@@ -633,7 +634,7 @@ class TestTheAuditTrail:
             "the sealed secret never rides the immutable trail"
         )
 
-    def test_the_recovery_rows_are_trailed_and_redacted(self, test_user):
+    def test_the_recovery_rows_are_trailed_and_redacted(self, test_user) -> None:
         from apps.core.models import AuditEventLog
 
         with connection.cursor() as cursor:
@@ -659,7 +660,7 @@ class TestTheAuditTrail:
         payload = rows.first().new_data or {}
         assert "code_hash" not in payload, "the code hash never rides the trail"
 
-    def test_a_non_vocabulary_action_is_refused(self, test_user):
+    def test_a_non_vocabulary_action_is_refused(self, test_user) -> None:
         """The auth-shape vocabulary gate: append_event refuses a word
         outside the IN-list (the 42501 pin — the MFA pair rides INSIDE
         it, the gate itself unchanged in character; the direct-SQL
@@ -682,7 +683,7 @@ class TestTheAuditTrail:
 
 
 class TestE098Gate:
-    def test_the_check_exists_and_is_registered(self, monkeypatch):
+    def test_the_check_exists_and_is_registered(self, monkeypatch) -> None:
         from django.core.checks.registry import registry
 
         production = _import_production(monkeypatch)
@@ -693,7 +694,7 @@ class TestE098Gate:
         )
         assert check in set(registry.registered_checks)
 
-    def test_an_invalid_key_fails_the_boot(self, monkeypatch):
+    def test_an_invalid_key_fails_the_boot(self, monkeypatch) -> None:
         import django.db
 
         production = _import_production(monkeypatch)
@@ -706,7 +707,7 @@ class TestE098Gate:
         assert errors and errors[0].id == "ledgersg.E098"
         assert "not a valid Fernet key" in errors[0].msg
 
-    def test_sealed_rows_with_no_key_fail_the_boot(self, monkeypatch):
+    def test_sealed_rows_with_no_key_fail_the_boot(self, monkeypatch) -> None:
         import django.db
 
         production = _import_production(monkeypatch)
@@ -718,7 +719,7 @@ class TestE098Gate:
         )
         assert errors and errors[0].id == "ledgersg.E098"
 
-    def test_sealed_rows_with_the_working_pair_boot(self, monkeypatch):
+    def test_sealed_rows_with_the_working_pair_boot(self, monkeypatch) -> None:
         import django.db
 
         from common.mfa_crypto import seal
@@ -737,7 +738,7 @@ class TestE098Gate:
         )
         assert errors == []
 
-    def test_rotation_drift_fails_the_boot(self, monkeypatch):
+    def test_rotation_drift_fails_the_boot(self, monkeypatch) -> None:
         import django.db
 
         from common.mfa_crypto import seal
@@ -759,7 +760,7 @@ class TestE098Gate:
         )
         assert errors and errors[0].id == "ledgersg.E098"
 
-    def test_no_sealed_rows_and_no_key_boot_clean(self, monkeypatch):
+    def test_no_sealed_rows_and_no_key_boot_clean(self, monkeypatch) -> None:
         import django.db
 
         production = _import_production(monkeypatch)
@@ -778,7 +779,7 @@ class TestE098Gate:
 
 
 class TestTheCryptoEnvelope:
-    def test_seal_marks_and_unseal_roundtrips(self):
+    def test_seal_marks_and_unseal_roundtrips(self) -> None:
         from common.mfa_crypto import seal, unseal
 
         key = _fresh_key()
@@ -790,7 +791,7 @@ class TestTheCryptoEnvelope:
         with override_settings(MFA_ENCRYPTION_KEY=key, MFA_ENCRYPTION_KEY_PREVIOUS=""):
             assert unseal(stored) == "JBSWY3DPEHPK3PXP"
 
-    def test_seal_without_a_key_fails_closed(self):
+    def test_seal_without_a_key_fails_closed(self) -> None:
         from django.test import override_settings
 
         from common.exceptions import ValidationError
@@ -802,7 +803,7 @@ class TestTheCryptoEnvelope:
             seal("JBSWY3DPEHPK3PXP")
         assert err.value.code == "mfa_encryption_key_missing"
 
-    def test_the_previous_key_unseals_the_old_token(self):
+    def test_the_previous_key_unseals_the_old_token(self) -> None:
         from common.mfa_crypto import seal, unseal
 
         old_key = _fresh_key()
@@ -820,7 +821,7 @@ class TestTheCryptoEnvelope:
                 "the rotation window keeps the old tokens working"
             )
 
-    def test_the_env_template_carries_both_keys(self):
+    def test_the_env_template_carries_both_keys(self) -> None:
         text = TEMPLATE.read_text(encoding="utf-8")
         assert "MFA_ENCRYPTION_KEY" in text
         assert "MFA_ENCRYPTION_KEY_PREVIOUS" in text
@@ -832,19 +833,19 @@ class TestTheCryptoEnvelope:
 
 
 class TestTheViews:
-    def test_get_answers_the_status(self, auth_client, test_user):
+    def test_get_answers_the_status(self, auth_client, test_user) -> None:
         response = auth_client.get(MFA)
         assert response.status_code == status.HTTP_200_OK
         assert response.data["enabled"] is False
         assert response.data["pending"] is False
 
-    def test_the_enroll_view_answers_the_pair(self, auth_client, test_user):
+    def test_the_enroll_view_answers_the_pair(self, auth_client, test_user) -> None:
         response = auth_client.post(MFA, {"password": _OLD_PW}, format="json")
         assert response.status_code == status.HTTP_200_OK
         assert "secret" in response.data
         assert "provisioning_uri" in response.data
 
-    def test_the_confirm_view_activates(self, auth_client, test_user):
+    def test_the_confirm_view_activates(self, auth_client, test_user) -> None:
         enroll = auth_client.post(MFA, {"password": _OLD_PW}, format="json")
         secret = enroll.data["secret"]
         code = _totp_for(secret).now()
@@ -852,7 +853,7 @@ class TestTheViews:
         assert confirm.status_code == status.HTTP_200_OK
         assert len(confirm.data["recovery_codes"]) == 8
 
-    def test_the_confirm_view_refuses_a_wrong_code(self, auth_client, test_user):
+    def test_the_confirm_view_refuses_a_wrong_code(self, auth_client, test_user) -> None:
         auth_client.post(MFA, {"password": _OLD_PW}, format="json")
         response = auth_client.post(MFA_CONFIRM,
         {"code": "000000", "password": _OLD_PW}, format="json")
@@ -885,6 +886,6 @@ class TestTheViews:
         )
         assert right.status_code == status.HTTP_200_OK
 
-    def test_unauthenticated_access_is_refused(self, api_client):
+    def test_unauthenticated_access_is_refused(self, api_client) -> None:
         response = api_client.post(MFA, {}, format="json")
         assert response.status_code == status.HTTP_401_UNAUTHORIZED

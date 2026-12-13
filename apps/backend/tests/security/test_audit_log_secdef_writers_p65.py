@@ -82,7 +82,7 @@ def _append_event_proconfig() -> str | None:
 
 
 class TestAuditWriteSurfaceShape:
-    def test_no_insert_policy_on_event_log(self):
+    def test_no_insert_policy_on_event_log(self) -> None:
         """(S1) Direct INSERT must be policy-denied for the runtime role.
 
         RED on the base tree: the v1.2.3 scoped INSERT policy exists (one
@@ -96,7 +96,7 @@ class TestAuditWriteSurfaceShape:
             f"(the §19 closure; found: {policies})"
         )
 
-    def test_append_event_exists_with_pinned_search_path(self):
+    def test_append_event_exists_with_pinned_search_path(self) -> None:
         """(S2) The definer function exists and pins its search_path.
 
         The audit.log_change precedent (the conformance gate's own pin):
@@ -134,7 +134,7 @@ class TestAuditWriteSurfaceBehavior:
             password=APP_PASSWORD,
         )
 
-    def test_null_org_noise_insert_rejected(self):
+    def test_null_org_noise_insert_rejected(self) -> None:
         """(S3a) the noise forgery is closed: a NULL-org row, any shape.
 
         This exact INSERT landed on the base tree (row id 716, proven
@@ -155,7 +155,7 @@ class TestAuditWriteSurfaceBehavior:
         finally:
             conn.close()
 
-    def test_context_setting_bypass_rejected(self):
+    def test_context_setting_bypass_rejected(self) -> None:
         """(S3b) the context-setting bypass is closed.
 
         set_config('app.current_org_id', X) + an INSERT whose org matches
@@ -282,7 +282,7 @@ class TestAppendEventDefinerPath:
         )
         assert row.org_id == test_organisation.id
 
-    def test_pre_org_auth_emission_lands_null_org(self, api_client):
+    def test_pre_org_auth_emission_lands_null_org(self, api_client) -> None:
         """(S4c) the pre-org LOGIN row (org NULL) still lands."""
         from django.contrib.auth.hashers import make_password
         from django.utils import timezone as dj_tz
@@ -330,7 +330,7 @@ class TestAppendEventGuards:
             password=APP_PASSWORD,
         )
 
-    def test_non_auth_action_on_app_user_rejected(self, test_user):
+    def test_non_auth_action_on_app_user_rejected(self, test_user) -> None:
         """(S5a) the auth shape is LOGIN/LOGOUT only — the noise guard."""
         conn = self._connect_as_app()
         try:
@@ -343,7 +343,7 @@ class TestAppendEventGuards:
         finally:
             conn.close()
 
-    def test_non_whitelisted_entity_table_rejected(self, test_organisation):
+    def test_non_whitelisted_entity_table_rejected(self, test_organisation) -> None:
         """(S5b) the entity whitelist — core.organisation is not an
         emission table; the org would be derived from NEW.id semantics
         the emission shape never carries."""
@@ -358,7 +358,7 @@ class TestAppendEventGuards:
         finally:
             conn.close()
 
-    def test_unknown_entity_id_rejected(self, test_user):
+    def test_unknown_entity_id_rejected(self, test_user) -> None:
         """(S5c) an emission about a nonexistent entity is rejected."""
         conn = self._connect_as_app()
         try:
@@ -371,7 +371,7 @@ class TestAppendEventGuards:
         finally:
             conn.close()
 
-    def test_auth_shape_without_actor_rejected(self, test_organisation):
+    def test_auth_shape_without_actor_rejected(self, test_organisation) -> None:
         """(S5d) the auth shape always carries the acting user — a NULL
         actor LOGIN row is the noise shape, rejected (the banking
         entity-bearing shapes may legitimately carry a NULL actor: the

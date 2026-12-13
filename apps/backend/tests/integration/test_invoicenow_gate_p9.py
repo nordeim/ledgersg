@@ -90,7 +90,7 @@ def _peppol_settings(org):
 class TestInvoiceNowQuoteGate:
     """The type gate and the view permission, at the HTTP surface."""
 
-    def test_approved_quote_is_refused(self, api_client, test_user, test_organisation):
+    def test_approved_quote_is_refused(self, api_client, test_user, test_organisation) -> None:
         """An APPROVED SALES_QUOTE must not be transmittable — 400 naming the type."""
         _peppol_settings(test_organisation)
         contact = create_test_contact(test_organisation, peppol_id="0195:SG-UUID:demo-recipient")
@@ -121,7 +121,7 @@ class TestInvoiceNowQuoteGate:
         assert response.status_code == status.HTTP_200_OK, response.data
         assert mock_delay.called, "the real Celery task must still be queued"
 
-    def test_member_without_create_invoices_gets_403(self, api_client, test_organisation):
+    def test_member_without_create_invoices_gets_403(self, api_client, test_organisation) -> None:
         """View permission parity with QuoteConvertView (CanCreateInvoices)."""
         _peppol_settings(test_organisation)
         contact = create_test_contact(test_organisation, peppol_id="0195:SG-UUID:demo-recipient")

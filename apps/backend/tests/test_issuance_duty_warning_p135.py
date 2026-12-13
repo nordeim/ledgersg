@@ -161,7 +161,7 @@ class TestTheIssuanceDutyWarning:
             "a compliant issuance window never grows the duty entry"
         )
 
-    def test_an_unapproved_draft_stays_quiet(self, test_organisation):
+    def test_an_unapproved_draft_stays_quiet(self, test_organisation) -> None:
         """The duty attaches to the ISSUING act (P100/A18): a DRAFT
         (approved_at NULL) has not been issued — no entry."""
         org = test_organisation

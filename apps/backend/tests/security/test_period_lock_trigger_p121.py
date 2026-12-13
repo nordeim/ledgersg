@@ -129,7 +129,7 @@ def _direct_entry(org, the_date, account, poster, entry_number=1):
 
 
 class TestPeriodLockTriggerSchemaP121:
-    def test_the_schema_header_is_v1222(self):
+    def test_the_schema_header_is_v1222(self) -> None:
         import re
 
         header = re.search(r"Version:\s+([\d.]+)", _schema_sql())
@@ -146,13 +146,14 @@ class TestPeriodLockTriggerSchemaP121:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert header and header.group(1) == "1.2.58", (
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert header and header.group(1) == "1.2.59", (
             "the header must carry the changelog's latest version (v1.2.30 — "
             "the P132 audit-coverage core/gst rung)"
         )
         assert "v1.2.27 (2026-12-08)" in _schema_sql(), "the changelog's newest row"
 
-    def test_the_trigger_function_and_both_triggers_ship(self):
+    def test_the_trigger_function_and_both_triggers_ship(self) -> None:
         sql = _schema_sql()
         assert "enforce_gst_period_lock" in sql, (
             "the P121 trigger function must exist in the schema file"
@@ -167,7 +168,7 @@ class TestPeriodLockTriggerSchemaP121:
             "(BEFORE UPDATE OF entry_date, org_id — the re-basing path)"
         )
 
-    def test_no_table_or_policy_changed_35_117(self):
+    def test_no_table_or_policy_changed_35_117(self) -> None:
         """The P121 batch is a function + two triggers: no table, view,
         or policy changes (the P108 counting doctrine)."""
         import re
@@ -307,7 +308,7 @@ class TestPeriodLockTriggerP121:
                 ],
             )
 
-    def test_the_guard_helper_still_queries_the_same_predicate(self):
+    def test_the_guard_helper_still_queries_the_same_predicate(self) -> None:
         """The service helper keeps its predicate (FILED/AMENDED covers
         the date) — the trigger mirrors it, not replaces it."""
         sql = _schema_sql()

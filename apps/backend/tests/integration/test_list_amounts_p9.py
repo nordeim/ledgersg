@@ -17,7 +17,7 @@ from apps.core.models import Contact, InvoiceDocument
 
 @pytest.mark.django_db
 class TestListAmountsP9:
-    def test_list_rows_carry_amount_paid_and_due(self, auth_client, test_organisation):
+    def test_list_rows_carry_amount_paid_and_due(self, auth_client, test_organisation) -> None:
         contact = Contact.objects.create(
             org=test_organisation,
             contact_type="CUSTOMER",

@@ -26,7 +26,7 @@ pytestmark = pytest.mark.django_db
 class TestAccountBalanceCurrencyTruth:
     """The balance endpoint must carry the account's own currency."""
 
-    def test_usd_account_balance_carries_usd(self, auth_client, test_organisation):
+    def test_usd_account_balance_carries_usd(self, auth_client, test_organisation) -> None:
         at = AccountType.objects.get(code="ASSET")
         account = Account.objects.create(
             org=test_organisation,

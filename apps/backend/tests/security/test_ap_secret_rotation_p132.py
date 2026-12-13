@@ -91,7 +91,7 @@ class _FakeConnection:
 
 
 class TestDualReadRotation:
-    def test_the_previous_key_unseals_the_old_token(self):
+    def test_the_previous_key_unseals_the_old_token(self) -> None:
         """THE audit row: a rotation must not brick the sealed rows —
         the old-key token keeps transmitting under the KEY/PREVIOUS
         pair (the dual-read window)."""
@@ -108,7 +108,7 @@ class TestDualReadRotation:
                 "AP_ENCRYPTION_KEY_PREVIOUS"
             )
 
-    def test_seal_always_uses_the_primary(self):
+    def test_seal_always_uses_the_primary(self) -> None:
         """New writes rotate forward: ``seal`` uses the PRIMARY only —
         the PREVIOUS key is decrypt-only."""
         old_key, new_key = _fresh_key(), _fresh_key()
@@ -127,7 +127,7 @@ class TestDualReadRotation:
         ):
             unseal(old_token)  # the old token without the previous key
 
-    def test_both_stale_raises_the_typed_error(self):
+    def test_both_stale_raises_the_typed_error(self) -> None:
         """A token NEITHER key decrypts raises the typed
         ``ap_credential_undecryptable`` — never garbage."""
         third = _fresh_key()
@@ -144,7 +144,7 @@ class TestDualReadRotation:
             unseal(stale)
         assert "cannot be decrypted" in str(exc.value)
 
-    def test_the_rotation_is_idempotent_for_sealed_values(self):
+    def test_the_rotation_is_idempotent_for_sealed_values(self) -> None:
         """``seal`` on an already-sealed value passes through (the
         model's re-save contract — re-sealing a rotated row is a plain
         save)."""
@@ -161,7 +161,7 @@ class TestDualReadRotation:
 
 
 class TestTheProductionBootCheck:
-    def test_the_check_exists_and_is_registered(self, monkeypatch):
+    def test_the_check_exists_and_is_registered(self, monkeypatch) -> None:
         from django.core.checks.registry import registry
 
         production = _import_production(monkeypatch)
@@ -176,7 +176,7 @@ class TestTheProductionBootCheck:
             "pre-runserver gate)"
         )
 
-    def test_an_invalid_key_fails_the_boot(self, monkeypatch):
+    def test_an_invalid_key_fails_the_boot(self, monkeypatch) -> None:
         """A key that is not a valid Fernet key fails the boot — every
         seal/unseal would raise at use (the misconfigured envelope)."""
         import django.db
@@ -193,7 +193,7 @@ class TestTheProductionBootCheck:
         )
         assert "not a valid Fernet key" in errors[0].msg
 
-    def test_sealed_rows_with_no_key_fail_the_boot(self, monkeypatch):
+    def test_sealed_rows_with_no_key_fail_the_boot(self, monkeypatch) -> None:
         """THE audit's own row: a deployment holding sealed
         credentials with NO key boots GREEN today and fails confusingly
         at the first transmission — the boot must refuse."""
@@ -209,7 +209,7 @@ class TestTheProductionBootCheck:
         assert errors and errors[0].id == "ledgersg.E097"
         assert "cannot" in errors[0].msg.lower()
 
-    def test_sealed_rows_with_the_working_pair_boot(self, monkeypatch):
+    def test_sealed_rows_with_the_working_pair_boot(self, monkeypatch) -> None:
         """The healthy shape: sealed rows + a key that decrypts them —
         the boot is clean."""
         import django.db
@@ -226,7 +226,7 @@ class TestTheProductionBootCheck:
         )
         assert errors == []
 
-    def test_rotation_drift_fails_the_boot(self, monkeypatch):
+    def test_rotation_drift_fails_the_boot(self, monkeypatch) -> None:
         """The rotation-drift catch: a sealed row NEITHER key decrypts
         (an incomplete rotation) surfaces at boot, not at the first
         send."""
@@ -247,7 +247,7 @@ class TestTheProductionBootCheck:
         assert errors and errors[0].id == "ledgersg.E097"
         assert "rotation" in errors[0].msg.lower()
 
-    def test_no_sealed_rows_and_no_key_boot_clean(self, monkeypatch):
+    def test_no_sealed_rows_and_no_key_boot_clean(self, monkeypatch) -> None:
         """Peppol unused: no sealed rows, no key — the platform runs
         (``seal`` still fails closed at use, the P97 doctrine)."""
         import django.db
@@ -261,7 +261,7 @@ class TestTheProductionBootCheck:
         )
         assert errors == []
 
-    def test_the_census_reads_the_sealed_rows(self, monkeypatch):
+    def test_the_census_reads_the_sealed_rows(self, monkeypatch) -> None:
         """The SQL pin: the census reads the sealed credential rows
         (the probe surface the drift gate walks)."""
         import django.db
@@ -284,7 +284,7 @@ class TestTheProductionBootCheck:
 
 
 class TestTheEnvTemplateAndRunbook:
-    def test_the_env_template_carries_both_keys(self):
+    def test_the_env_template_carries_both_keys(self) -> None:
         template = TEMPLATE.read_text(encoding="utf-8")
         assert "AP_ENCRYPTION_KEY=" in template
         assert "AP_ENCRYPTION_KEY_PREVIOUS=" in template, (
@@ -292,7 +292,7 @@ class TestTheEnvTemplateAndRunbook:
             "(the sweep gate's contract: a config() read needs its key)"
         )
 
-    def test_the_runbook_documents_the_rotation(self):
+    def test_the_runbook_documents_the_rotation(self) -> None:
         doc = DEPLOYMENT.read_text(encoding="utf-8")
         assert "12.6" in doc and "AP-secret" in doc or "AP secret" in doc, (
             "DEPLOYMENT §12.6 (the AP-secret rotation runbook) must exist"
@@ -304,7 +304,7 @@ class TestTheEnvTemplateAndRunbook:
             "the runbook must document the E097 boot gate"
         )
 
-    def test_the_base_settings_carry_the_previous_knob(self):
+    def test_the_base_settings_carry_the_previous_knob(self) -> None:
         from config.settings import base  # type: ignore[attr-defined]
 
         assert getattr(base, "AP_ENCRYPTION_KEY_PREVIOUS", None) is not None, (

@@ -43,7 +43,7 @@ class TestSendInvoiceNow:
     """DocumentService.send_invoicenow must use the real transmission path."""
 
     @pytest.mark.django_db
-    def test_unconfigured_org_is_rejected(self, test_organisation):
+    def test_unconfigured_org_is_rejected(self, test_organisation) -> None:
         """No Peppol settings -> ValidationError with a configure-first message."""
         invoice = _peppol_ready_invoice(test_organisation)
 
@@ -53,7 +53,7 @@ class TestSendInvoiceNow:
             DocumentService.send_invoicenow(test_organisation.id, invoice.id, user=None)
 
     @pytest.mark.django_db
-    def test_creates_real_transmission_log_and_returns_its_id(self, test_organisation):
+    def test_creates_real_transmission_log_and_returns_its_id(self, test_organisation) -> None:
         """The returned transmission_log_id must belong to a real DB row."""
         _configure_peppol(test_organisation)
         invoice = _peppol_ready_invoice(test_organisation)
@@ -70,7 +70,7 @@ class TestSendInvoiceNow:
         assert result["queued_at"]
 
     @pytest.mark.django_db
-    def test_draft_document_rejected(self, test_organisation):
+    def test_draft_document_rejected(self, test_organisation) -> None:
         """Only APPROVED documents may be transmitted (existing contract)."""
         _configure_peppol(test_organisation)
         invoice = _peppol_ready_invoice(test_organisation, status="DRAFT")
@@ -81,7 +81,7 @@ class TestSendInvoiceNow:
             DocumentService.send_invoicenow(test_organisation.id, invoice.id, user=None)
 
     @pytest.mark.django_db
-    def test_contact_without_peppol_id_rejected(self, test_organisation):
+    def test_contact_without_peppol_id_rejected(self, test_organisation) -> None:
         """Existing contract preserved: contact must have a Peppol id."""
         _configure_peppol(test_organisation)
         contact = create_test_contact(test_organisation)  # no peppol_id
@@ -97,7 +97,7 @@ class TestInvoiceNowStatus:
     """get_invoicenow_status must report the real transmission log rows."""
 
     @pytest.mark.django_db
-    def test_returns_real_log_rows(self, test_organisation):
+    def test_returns_real_log_rows(self, test_organisation) -> None:
         _configure_peppol(test_organisation)
         invoice = _peppol_ready_invoice(test_organisation)
         log = PeppolTransmissionLog.objects.create(
@@ -117,7 +117,7 @@ class TestInvoiceNowStatus:
         assert result["logs"][0]["status"] == "DELIVERED"
 
     @pytest.mark.django_db
-    def test_unconfigured_org_reports_not_configured(self, test_organisation):
+    def test_unconfigured_org_reports_not_configured(self, test_organisation) -> None:
         invoice = _peppol_ready_invoice(test_organisation)
 
         result = DocumentService.get_invoicenow_status(test_organisation.id, invoice.id)
@@ -139,7 +139,7 @@ class TestTaskServiceSeam:
     """transmit_peppol_invoice_task must execute against the existing log."""
 
     @pytest.mark.django_db
-    def test_execute_transmission_for_log_updates_existing_log(self, test_organisation):
+    def test_execute_transmission_for_log_updates_existing_log(self, test_organisation) -> None:
         """The service seam updates the pre-created log; no duplicate rows."""
         from apps.peppol.services.ap_adapter_base import TransmissionResult
         from apps.peppol.services.transmission_service import TransmissionService
@@ -181,7 +181,7 @@ class TestTaskServiceSeam:
         )
 
     @pytest.mark.django_db
-    def test_task_reaches_adapter_with_precreated_log(self, test_organisation):
+    def test_task_reaches_adapter_with_precreated_log(self, test_organisation) -> None:
         """End-to-end task path: pre-created log + mocked adapter -> DELIVERED."""
         from apps.peppol.services.ap_adapter_base import TransmissionResult
         from apps.peppol.tasks import transmit_peppol_invoice_task
@@ -238,7 +238,7 @@ class TestRetentionSafeCleanup:
     """cleanup must never delete DELIVERED/REJECTED (IRAS 5-year retention)."""
 
     @pytest.mark.django_db
-    def test_delivered_logs_are_never_deleted(self, test_organisation):
+    def test_delivered_logs_are_never_deleted(self, test_organisation) -> None:
         invoice = _peppol_ready_invoice(test_organisation)
         old = timezone.now() - timedelta(days=400)
         delivered = PeppolTransmissionLog.objects.create(
@@ -257,7 +257,7 @@ class TestRetentionSafeCleanup:
         assert PeppolTransmissionLog.objects.filter(id=delivered.id).exists()
 
     @pytest.mark.django_db
-    def test_stale_pending_logs_are_removed(self, test_organisation):
+    def test_stale_pending_logs_are_removed(self, test_organisation) -> None:
         invoice = _peppol_ready_invoice(test_organisation)
         old = timezone.now() - timedelta(days=400)
         stale = PeppolTransmissionLog.objects.create(
@@ -278,7 +278,7 @@ class TestRetentionSafeCleanup:
         assert not PeppolTransmissionLog.objects.filter(id=stale.id).exists()
 
     @pytest.mark.django_db
-    def test_fresh_logs_are_kept(self, test_organisation):
+    def test_fresh_logs_are_kept(self, test_organisation) -> None:
         invoice = _peppol_ready_invoice(test_organisation)
         pending = PeppolTransmissionLog.objects.create(
             org=test_organisation,

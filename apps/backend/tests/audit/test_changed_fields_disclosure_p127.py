@@ -112,7 +112,7 @@ def _seed_event(org_id) -> None:
 
 
 class TestTheDisclosureKey:
-    def test_the_unlimited_envelope_carries_null_when_unset(self):
+    def test_the_unlimited_envelope_carries_null_when_unset(self) -> None:
         org = _org()
         _seed_event(org.id)
         client = _client(_manager(org))
@@ -131,7 +131,7 @@ class TestTheDisclosureKey:
             "unset = full coverage = no disclosure (the blank-is-unset idiom)"
         )
 
-    def test_the_unlimited_envelope_carries_the_host_cutoff_when_set(self):
+    def test_the_unlimited_envelope_carries_the_host_cutoff_when_set(self) -> None:
         org = _org()
         _seed_event(org.id)
         client = _client(_manager(org))
@@ -141,7 +141,7 @@ class TestTheDisclosureKey:
 
         assert data["field_level_deltas_from"] == "2026-12-06T00:00:00+00:00"
 
-    def test_the_paginated_envelope_carries_the_key_too(self):
+    def test_the_paginated_envelope_carries_the_key_too(self) -> None:
         org = _org()
         _seed_event(org.id)
         client = _client(_manager(org))
@@ -157,7 +157,7 @@ class TestTheDisclosureKey:
         )
         assert data["field_level_deltas_from"] == "2026-12-06T00:00:00+00:00"
 
-    def test_the_csv_export_stays_byte_identical(self):
+    def test_the_csv_export_stays_byte_identical(self) -> None:
         """The disclosure lives in the LIST envelope + the UI + the docs —
         never in the CSV (a leading comment line would break strict CSV
         consumers; a PDPA export's cells must stay exactly as they were)."""
@@ -178,7 +178,7 @@ class TestTheDisclosureKey:
 
 
 class TestTheGatingPin:
-    def test_every_new_row_carries_a_non_null_changed_fields(self):
+    def test_every_new_row_carries_a_non_null_changed_fields(self) -> None:
         """The writers' diff: an UPDATE emission computes the changed
         fields; a CREATE carries the empty array — NULL is impossible
         (the P106 SET NOT NULL DEFAULT '{}')."""
@@ -200,7 +200,7 @@ class TestTheGatingPin:
         update_rows = [r for r in rows if r.action == "UPDATE"]
         assert update_rows and "name" in (update_rows[-1].changed_fields or [])
 
-    def test_a_raw_null_insert_is_refused_by_the_constraint(self):
+    def test_a_raw_null_insert_is_refused_by_the_constraint(self) -> None:
         """The P106 NOT NULL: even a direct write cannot reintroduce the
         NULL window."""
         org = _org()
@@ -221,7 +221,7 @@ class TestTheGatingPin:
                 [str(org.id), str(uuid.uuid4())],
             )
 
-    def test_the_append_event_writer_computes_the_diff(self):
+    def test_the_append_event_writer_computes_the_diff(self) -> None:
         """The app-level writer (P106/H-05's own backfill author) computes
         the changed-field diff for old/new payloads — the forward
         posture the audit called 'correct'."""

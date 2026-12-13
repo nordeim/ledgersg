@@ -161,7 +161,7 @@ def test_add_line_applies_discount_pct(test_organisation, test_user, test_accoun
 
 
 @pytest.mark.django_db
-def test_no_ten_six_monetary_columns_remain():
+def test_no_ten_six_monetary_columns_remain() -> None:
     """Zero NUMERIC(10,4) columns may remain in the domain schemas (H-03)."""
     with connection.cursor() as cursor:
         cursor.execute(
@@ -185,7 +185,7 @@ def test_no_ten_six_monetary_columns_remain():
 
 
 @pytest.mark.django_db
-def test_gst_return_boxes_widened():
+def test_gst_return_boxes_widened() -> None:
     """All 15 gst.return box columns must be NUMERIC(19,4) (H-03)."""
     expected_boxes = {
         "box1_std_rated_supplies",

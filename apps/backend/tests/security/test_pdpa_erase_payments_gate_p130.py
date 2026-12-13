@@ -171,7 +171,7 @@ def _unallocated_deposit(org, contact, *, payment_date, seq=1) -> "object":
 
 
 class TestPaymentsHazard:
-    def test_unallocated_deposit_without_documents_is_409_payments(self):
+    def test_unallocated_deposit_without_documents_is_409_payments(self) -> None:
         """THE audit row: a contact whose ONLY referencing row is the
         unallocated payment — no documents, no allocations. The docs
         checks pass vacuously; contact.delete() raises RestrictedError
@@ -195,7 +195,7 @@ class TestPaymentsHazard:
         assert body["payment_dates"] == ["2018-06-10"], body
         assert body["retention_until"] == "2023-12-31", body
 
-    def test_payment_on_contact_with_past_floor_documents_is_409_payments(self):
+    def test_payment_on_contact_with_past_floor_documents_is_409_payments(self) -> None:
         """The mixed row: the docs floor passes (2018 < today-5y), the
         allocation check passes (zero allocations) — the payment FK is
         the blocker the audit says the current tree 500s on."""
@@ -215,7 +215,7 @@ class TestPaymentsHazard:
         assert body.get("blocked_reason") == "payments", body
         assert body["payment_count"] == 1, body
 
-    def test_recent_payment_derives_the_later_floor(self):
+    def test_recent_payment_derives_the_later_floor(self) -> None:
         """The same retention derivation as the documents: 5 years after
         the year of the EARLIEST payment (2024 + 5 = 2029-12-31)."""
         org = _org()
@@ -243,7 +243,7 @@ class TestPaymentsHazard:
 
 
 class TestPaymentsGateInertness:
-    def test_no_payment_past_floor_contact_still_deletes(self):
+    def test_no_payment_past_floor_contact_still_deletes(self) -> None:
         """The inertness pin: a contact with NO payments (the P114
         shape) deletes unchanged — the new pre-check is inert on the
         no-payment world."""
@@ -260,7 +260,7 @@ class TestPaymentsGateInertness:
         assert r.status_code == status.HTTP_200_OK, r.content[:400]
         assert not Contact.objects.filter(id=contact.id).exists()
 
-    def test_blocked_erase_keeps_every_row(self):
+    def test_blocked_erase_keeps_every_row(self) -> None:
         """Fail-closed inertness: the 409 leaves the contact AND the
         payment row untouched (never a silent partial delete)."""
         org = _org()

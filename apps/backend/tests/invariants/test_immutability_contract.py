@@ -22,7 +22,7 @@ class _CanaryImmutable(ImmutableModel):
         managed = False
 
 
-def test_immutable_save_raises_typed_exception():
+def test_immutable_save_raises_typed_exception() -> None:
     """
     RED for P13/B-5: saving an existing (pk set) immutable record must
     raise the LedgerSGException-typed ImmutabilityError.
@@ -45,7 +45,7 @@ def test_immutable_save_raises_typed_exception():
     assert excinfo.value.code == "immutable_record"
 
 
-def test_immutable_error_maps_to_409_envelope():
+def test_immutable_error_maps_to_409_envelope() -> None:
     """The typed error renders as a 409 through the DRF exception handler."""
     from rest_framework.test import APIRequestFactory
 

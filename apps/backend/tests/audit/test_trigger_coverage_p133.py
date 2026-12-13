@@ -85,7 +85,7 @@ def _audit_rows(table: str) -> list[AuditEventLog]:
 
 
 class TestTheSchemaCensusP133:
-    def test_the_six_triggers_exist_in_the_schema(self):
+    def test_the_six_triggers_exist_in_the_schema(self) -> None:
         """The drift pin: all six P133 triggers ship in
         database_schema.sql, each behind its §13-ladder idempotence
         DROP (the P119/P126/P131/P132 re-run contract)."""
@@ -96,13 +96,13 @@ class TestTheSchemaCensusP133:
             )
             assert f"CREATE TRIGGER {trigger}" in text, f"{trigger} missing"
 
-    def test_the_changelog_names_v129(self):
+    def test_the_changelog_names_v129(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
         assert "v1.2.29 (2026-12-08)" in text, (
             "the v1.2.29 changelog entry is missing"
         )
 
-    def test_the_live_db_carries_all_six_triggers(self):
+    def test_the_live_db_carries_all_six_triggers(self) -> None:
         """The live census: the six triggers exist on the tables (the
         rung-applied DB — the same assertion shape as the P126/P131/
         P132 coverage gates)."""
@@ -121,7 +121,7 @@ class TestTheSchemaCensusP133:
             f"the live DB trigger census — got {sorted(names)}"
         )
 
-    def test_the_live_db_census_is_30_of_34(self):
+    def test_the_live_db_census_is_30_of_34(self) -> None:
         """THE LADDER'S CLOSE: 30 of the 34 domain tables carried the
         audit trigger at v1.2.29/30 (the four exclusions are the named
         design posture — live DB census, the audit's own `grep -c`
@@ -151,7 +151,7 @@ class TestTheSchemaCensusP133:
             f"the closed ladder + the MFA rung — 32 covered tables expected, got {covered}"
         )
 
-    def test_the_log_change_redacts_the_token_hash(self):
+    def test_the_log_change_redacts_the_token_hash(self) -> None:
         """The A1 extension pin: the shared writer's redaction block
         covers the three token-artifact tables — the single-use
         credential's hash is never an audit payload."""
@@ -163,7 +163,7 @@ class TestTheSchemaCensusP133:
         # distinction for peppol_transmission_log rides the comment too)
         assert "request_hash" in text
 
-    def test_the_schema_names_the_four_exclusions(self):
+    def test_the_schema_names_the_four_exclusions(self) -> None:
         """The CLOSED-posture pin: the §11a rung comment names the four
         deliberate exclusions — the design call the P132 §4 register
         registered forward is now a documented decision, not a gap."""
@@ -212,7 +212,7 @@ class TestEmailInvitationCoverage:
         )
         assert (rows[0].new_data or {}).get("email") == invite.email
 
-    def test_the_delete_row_survives_as_evidence(self, test_organisation):
+    def test_the_delete_row_survives_as_evidence(self, test_organisation) -> None:
         """The revocation: the DELETE row survives as evidence (the
         invitation's lifecycle is reconstructable)."""
         from apps.core.models import EmailInvitation, Role
@@ -238,7 +238,7 @@ class TestEmailInvitationCoverage:
 
 
 class TestPasswordResetTokenCoverage:
-    def test_the_create_row_lands_org_null_and_redacted(self, test_user):
+    def test_the_create_row_lands_org_null_and_redacted(self, test_user) -> None:
         """The single-use reset artifact (org-less): the CREATE row
         anchors NULL (the name-guarded fallback) and the token_hash is
         REDACTED from the payload."""
@@ -258,7 +258,7 @@ class TestPasswordResetTokenCoverage:
         )
         assert (rows[0].new_data or {}).get("user_id") == str(test_user.id)
 
-    def test_the_use_flip_lands_the_fact_not_the_hash(self, test_user):
+    def test_the_use_flip_lands_the_fact_not_the_hash(self, test_user) -> None:
         """The single-use consumption: the UPDATE row records the
         used_at change FACT (changed_fields) while neither payload
         carries the hash."""
@@ -282,7 +282,7 @@ class TestPasswordResetTokenCoverage:
 
 
 class TestEmailVerificationTokenCoverage:
-    def test_the_create_row_lands_org_null_and_redacted(self, test_user):
+    def test_the_create_row_lands_org_null_and_redacted(self, test_user) -> None:
         """The verification artifact (org-less): CREATE anchors NULL,
         token_hash REDACTED, the user anchor rides the payload."""
         from apps.core.models import EmailVerificationToken
@@ -303,7 +303,7 @@ class TestEmailVerificationTokenCoverage:
 
 
 class TestConsentRecordCoverage:
-    def test_the_create_row_lands_org_anchored(self, test_organisation):
+    def test_the_create_row_lands_org_anchored(self, test_organisation) -> None:
         """The PDPA consent history: a direct CREATE lands the
         org-anchored audit row (the consent trail is reconstructable
         from the DB layer alone)."""
@@ -426,7 +426,7 @@ class TestPeppolTransmissionLogCoverage:
 
 
 class TestTheLogChangeRegressionP133:
-    def test_the_app_user_redaction_is_unchanged(self, test_user):
+    def test_the_app_user_redaction_is_unchanged(self, test_user) -> None:
         """THE regression row (the A1 extension must not disturb the
         P132 shape): the app_user password redaction still holds."""
         from apps.core.models import AppUser
@@ -445,7 +445,7 @@ class TestTheLogChangeRegressionP133:
         )
         assert (rows[0].new_data or {}).get("email") == user.email
 
-    def test_the_organisation_anchor_is_unchanged(self, test_user):
+    def test_the_organisation_anchor_is_unchanged(self, test_user) -> None:
         """THE regression row (the name-guarded fallback must not
         change): the organisation trigger's own-id anchor holds."""
         from apps.core.models import Organisation

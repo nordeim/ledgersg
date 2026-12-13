@@ -161,7 +161,7 @@ def _bank_account_row(org, user_id):
 
 
 class TestTheCentralRegistryP194:
-    def test_the_registry_lists_every_gated_scope(self):
+    def test_the_registry_lists_every_gated_scope(self) -> None:
         from apps.core.services.mfa_service import STEP_UP_SCOPES
 
         assert STANDING_SCOPES.issubset(STEP_UP_SCOPES), (
@@ -171,7 +171,7 @@ class TestTheCentralRegistryP194:
             "the P194 five must ride the central registry"
         )
 
-    def test_an_unregistered_scope_fails_closed(self, test_user):
+    def test_an_unregistered_scope_fails_closed(self, test_user) -> None:
         """Drift can never silently ungat a seam: an unknown scope is a
         LOUD programming error, never a silent pass."""
         from apps.core.services.mfa_service import require_step_up
@@ -179,7 +179,7 @@ class TestTheCentralRegistryP194:
         with pytest.raises(ValueError, match="unregistered step-up scope"):
             require_step_up(test_user.id, scope="never-registered")
 
-    def test_the_gates_family_source_parity(self):
+    def test_the_gates_family_source_parity(self) -> None:
         """The audit's own parity ask: passkey removal joins the
         password + step-up family TOTP deactivation rides (the
         source-level row — both removal services carry the gate)."""
@@ -211,7 +211,7 @@ class TestPasskeyRemovalGateP194:
         )
         _assert_step_up_refusal(response, "passkey_removal")
 
-    def test_a_fresh_window_passes_the_removal(self, test_user):
+    def test_a_fresh_window_passes_the_removal(self, test_user) -> None:
         authenticator = _enroll_passkey(test_user)
         client, sid, password = _sid_client(test_user)
         _open_step_up_window(test_user, authenticator, sid)
@@ -277,7 +277,7 @@ class TestOrgDeactivationGateP194:
         )
         _assert_step_up_refusal(response, "org_deactivation")
 
-    def test_a_fresh_window_deactivates(self, test_user, test_organisation):
+    def test_a_fresh_window_deactivates(self, test_user, test_organisation) -> None:
         authenticator = _enroll_passkey(test_user)
         client, sid, _ = _sid_client(test_user)
         _open_step_up_window(test_user, authenticator, sid)
@@ -328,7 +328,7 @@ class TestGstRegistrationGateP194:
         )
         _assert_step_up_refusal(response, "gst_registration")
 
-    def test_a_fresh_window_registers(self, test_user, test_organisation):
+    def test_a_fresh_window_registers(self, test_user, test_organisation) -> None:
         authenticator = _enroll_passkey(test_user)
         client, sid, _ = _sid_client(test_user)
         _open_step_up_window(test_user, authenticator, sid)

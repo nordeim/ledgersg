@@ -45,7 +45,7 @@ def _uses_lines(text: str) -> list[str]:
 
 
 class TestThePermissionsGate:
-    def test_the_top_level_permissions_block_carries_read_only(self):
+    def test_the_top_level_permissions_block_carries_read_only(self) -> None:
         """THE least-privilege default: the top-level
         ``permissions: { contents: read }`` — no job in this workflow
         writes (the audit's own fix)."""
@@ -57,7 +57,7 @@ class TestThePermissionsGate:
             "the top-level permissions block (contents: read) is missing"
         )
 
-    def test_no_job_level_permissions_broadens_the_default(self):
+    def test_no_job_level_permissions_broadens_the_default(self) -> None:
         """No job carries its own permissions block (the read-only
         default covers every job — no silent scope broadening)."""
         text = WORKFLOW.read_text(encoding="utf-8")
@@ -69,7 +69,7 @@ class TestThePermissionsGate:
 
 
 class TestTheShaPins:
-    def test_every_uses_line_is_sha_pinned(self):
+    def test_every_uses_line_is_sha_pinned(self) -> None:
         """THE supply-chain gate: every ``uses:`` value carries a
         full-length 40-hex commit SHA — no mutable tag anywhere in the
         workflow (the audit's own fix)."""
@@ -83,7 +83,7 @@ class TestTheShaPins:
                 "action must be commit-SHA pinned"
             )
 
-    def test_the_four_actions_carry_the_resolved_shas(self):
+    def test_the_four_actions_carry_the_resolved_shas(self) -> None:
         """The census row: the workflow uses exactly the four actions,
         each pinned to the session-resolved SHA."""
         text = WORKFLOW.read_text(encoding="utf-8")
@@ -101,7 +101,7 @@ class TestTheShaPins:
                 f"{action} must be pinned at {sha} everywhere"
             )
 
-    def test_every_pin_carries_the_dependabot_comment(self):
+    def test_every_pin_carries_the_dependabot_comment(self) -> None:
         """The update path: every ``uses:`` line carries the ``# vN``
         trailing comment — the Dependabot-readable convention (it
         rewrites the comment when it bumps the pin)."""
@@ -117,7 +117,7 @@ class TestTheShaPins:
 
 
 class TestTheDocSurface:
-    def test_the_workflow_documents_the_pinning_convention(self):
+    def test_the_workflow_documents_the_pinning_convention(self) -> None:
         """The doc-truth row: the workflow's own header carries the
         P133 note (the pinning convention + the Dependabot update
         path)."""

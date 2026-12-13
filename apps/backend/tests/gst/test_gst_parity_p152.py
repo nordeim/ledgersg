@@ -53,7 +53,7 @@ class TestTheServerSideParityBatchP152:
 
 
 class TestTheDocumentTotalsP152:
-    def test_the_summary_equals_the_sum_of_the_lines(self):
+    def test_the_summary_equals_the_sum_of_the_lines(self) -> None:
         """Per IRAS: the GST sums per line, never on totals — the
         document summary is the exact sum of the line figures."""
         lines = [
@@ -81,7 +81,7 @@ class TestTheDocumentTotalsP152:
 
 
 class TestTheConstantsPinP152:
-    def test_the_shared_contract_constants(self):
+    def test_the_shared_contract_constants(self) -> None:
         """The rounding quantum (the cent) + the standard rate — the
         two constants the preview engine's TS suite pins on its side
         (the 9/109 tax fraction)."""

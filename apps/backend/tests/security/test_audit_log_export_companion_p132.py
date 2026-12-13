@@ -132,7 +132,7 @@ class TestTheCompanionHeader:
             "2027-01-01T00:00:00+00:00"
         ), "the companion header must carry the host cutoff"
 
-    def test_the_header_is_absent_on_full_coverage(self):
+    def test_the_header_is_absent_on_full_coverage(self) -> None:
         """Full coverage = no disclosure: unset cutoff → NO header (the
         same None-means-full-coverage contract the API envelope rides)."""
         org = _org()
@@ -146,7 +146,7 @@ class TestTheCompanionHeader:
             "no cutoff, no header — the honest full-coverage shape"
         )
 
-    def test_the_csv_bytes_stay_stable_across_the_cutoff(self):
+    def test_the_csv_bytes_stay_stable_across_the_cutoff(self) -> None:
         """THE byte-stability gate (the audit's own "keep CSV bytes
         stable"): the canonical body's digest is IDENTICAL with the
         cutoff set and unset — the companion is the header, never the
@@ -174,7 +174,7 @@ class TestTheCompanionHeader:
 
 
 class TestTheDocSurface:
-    def test_the_api_guide_documents_the_companion(self):
+    def test_the_api_guide_documents_the_companion(self) -> None:
         from pathlib import Path
 
         guide = (

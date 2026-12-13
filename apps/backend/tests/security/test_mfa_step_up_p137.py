@@ -162,7 +162,8 @@ class TestSchemaRung:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert "v1.2.58 (2026-12-13)" in text, (
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert "v1.2.59 (2026-12-13)" in text, (
             "the newest changelog row (v1.2.36) is missing"
         )
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
@@ -172,7 +173,8 @@ class TestSchemaRung:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert "Version:    1.2.58" in text, "the header version is stale"
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert "Version:    1.2.59" in text, "the header version is stale"
 
     def test_the_two_columns_ship_in_the_rung_section(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -358,10 +360,13 @@ class TestStepUpWindow:
         device.save(update_fields=["last_step_up_at", "updated_at"])
         # P149: the window is the user-level (sid-bound) pair — the
         # device-row stamp retired from the gate (kept fresh here to
-        # prove it is NOT the gate's source)
+        # prove it is NOT the gate's source). P202 in-step: the filing
+        # scope rides the stamp — the crown jewel demands its own
+        # window (the lineage pair is a triple now).
         AppUser.objects.filter(pk=user.pk).update(
             mfa_step_up_at=timezone.now() - timedelta(minutes=4),
             mfa_step_up_sid="ttl-pass-lineage",
+            mfa_step_up_scope="filing",
         )
 
         # within the window: the gate is silent for the stepping lineage
@@ -449,8 +454,13 @@ class TestTheFourSeamGates:
 
         user = _user("seam-file-ok@t.sg")
         secret = _enabled_device(user)
+        # P202 in-step: the filing scope is STAMPED — the crown jewel
+        # demands a window opened for itself (the R5-I2 triple).
         mfa_service.step_up(
-            user, _fresh_step_code(secret), sid="p137-filing-lineage"
+            user,
+            _fresh_step_code(secret),
+            sid="p137-filing-lineage",
+            scope="filing",
         )
         # within the window: the gate is silent for the stepping lineage
         mfa_service.require_step_up(

@@ -61,7 +61,7 @@ def _client(user):
 
 
 class TestBankAccountPatch404:
-    def test_patch_missing_account_returns_404_not_500(self):
+    def test_patch_missing_account_returns_404_not_500(self) -> None:
         """RED for M-2: PATCH on a random UUID must 404 (today: 500)."""
         user, org = _org_with_banker()
         client = _client(user)
@@ -77,7 +77,7 @@ class TestBankAccountPatch404:
             f"PATCH on a missing bank account must 404 like GET/DELETE — got {response.status_code}"
         )
 
-    def test_get_and_delete_missing_account_still_404(self):
+    def test_get_and_delete_missing_account_still_404(self) -> None:
         """Regression guard: the GET/DELETE paths keep their 404s."""
         user, org = _org_with_banker()
         client = _client(user)

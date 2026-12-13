@@ -516,7 +516,7 @@ class TestTheDDLRungP182:
     """Schema rung v1.2.51 — the two additive columns on
     gst.threshold_snapshot (the census holds: no new tables/policies)."""
 
-    def test_the_columns_exist_at_the_live_schema(self):
+    def test_the_columns_exist_at_the_live_schema(self) -> None:
         from django.db import connection
 
         with connection.cursor() as cursor:
@@ -538,7 +538,7 @@ class TestTheDDLRungP182:
         assert by_name["forecast_amount"][1] == "numeric"
         assert by_name["forecast_amount"][2] == "YES"
 
-    def test_the_schema_file_pins_the_rung(self):
+    def test_the_schema_file_pins_the_rung(self) -> None:
         """The header's version pin (the repin family's own
         convention)."""
         from pathlib import Path
@@ -551,7 +551,8 @@ class TestTheDDLRungP182:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert "Version:    1.2.58" in text
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert "Version:    1.2.59" in text
         # the rung's own columns are in the CREATE TABLE block
         assert "statutory_cy_revenue" in text
         assert "forecast_amount" in text

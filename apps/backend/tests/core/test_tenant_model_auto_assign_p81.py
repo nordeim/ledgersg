@@ -35,7 +35,7 @@ pytestmark = pytest.mark.django_db
 class TestTenantModelAutoAssign:
     """T3: the middleware-context auto-assignment actually runs."""
 
-    def test_save_without_org_populates_from_context(self, test_organisation):
+    def test_save_without_org_populates_from_context(self, test_organisation) -> None:
         """A TenantModel saved with NO org and a current-org context in
         place must populate org_id from the context — the documented
         contract of TenantModel.save(). Pre-P81 this raised
@@ -58,7 +58,7 @@ class TestTenantModelAutoAssign:
             "context when no org was passed (audit H-01)"
         )
 
-    def test_save_with_explicit_org_is_untouched(self, test_organisation):
+    def test_save_with_explicit_org_is_untouched(self, test_organisation) -> None:
         """The explicit-org path is unchanged: the context must never
         OVERRIDE an org the caller passed."""
         from apps.core.models import Organisation

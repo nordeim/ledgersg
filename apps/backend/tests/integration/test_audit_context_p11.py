@@ -26,7 +26,7 @@ pytestmark = pytest.mark.django_db
 
 
 class TestLoginLogoutAuditEmission:
-    def test_login_writes_audit_row_with_request_context(self, api_client, test_user):
+    def test_login_writes_audit_row_with_request_context(self, api_client, test_user) -> None:
         """RED for M-8: a successful login emits a LOGIN audit row with ip/path."""
         response = api_client.post(
             "/api/v1/auth/login/",
@@ -47,7 +47,7 @@ class TestLoginLogoutAuditEmission:
         assert row.request_path == "/api/v1/auth/login/"
         assert row.entity_id == test_user.id
 
-    def test_logout_writes_audit_row(self, api_client, test_user):
+    def test_logout_writes_audit_row(self, api_client, test_user) -> None:
         """RED for M-8: logout emits a LOGOUT audit row."""
         from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -62,7 +62,7 @@ class TestLoginLogoutAuditEmission:
         assert row is not None, "logout must emit a LOGOUT audit row"
         assert str(row.ip_address) == "127.0.0.1"
 
-    def test_failed_login_writes_no_row(self, api_client, test_user):
+    def test_failed_login_writes_no_row(self, api_client, test_user) -> None:
         """A failed login emits nothing (audit trails record successes).
 
         Scoped to THIS user: the suite shares the dev database with the

@@ -87,7 +87,7 @@ class TestRefreshTokenLeakP112:
     """R2-M-01's real defect: the refresh path must answer a FIXED
     message, never the library's own error text."""
 
-    def test_malformed_token_returns_the_fixed_message(self):
+    def test_malformed_token_returns_the_fixed_message(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
             refresh_access_token("not-a-jwt-at-all")
         message = str(exc_info.value)
@@ -95,7 +95,7 @@ class TestRefreshTokenLeakP112:
             f"the client must see the FIXED message, got: {message!r}"
         )
 
-    def test_garbage_token_never_leaks_library_internals(self):
+    def test_garbage_token_never_leaks_library_internals(self) -> None:
         """The pre-P112 shape interpolated {str(e)} — a malformed token
         leaked SimpleJWT's own text (algorithm/structure hints)."""
         with pytest.raises(ValidationError) as exc_info:
@@ -106,13 +106,13 @@ class TestRefreshTokenLeakP112:
                 f"library internals leaked into the response: {message!r}"
             )
 
-    def test_structurally_broken_base64_returns_the_fixed_message(self):
+    def test_structurally_broken_base64_returns_the_fixed_message(self) -> None:
         # valid base64 shape, broken JWT semantics — still the fixed message
         with pytest.raises(ValidationError) as exc_info:
             refresh_access_token("aaa.bbb.ccc")
         assert str(exc_info.value) == "Invalid or expired refresh token."
 
-    def test_revoked_token_message_is_unchanged(self, test_user):
+    def test_revoked_token_message_is_unchanged(self, test_user) -> None:
         """The explicit revocation message is the platform's own text
         (not a library leak) — it stays."""
         from rest_framework_simplejwt.tokens import RefreshToken
@@ -132,7 +132,7 @@ class TestRefreshTokenLeakP112:
 
 
 class TestTypedHandlersP112:
-    def test_auth_service_token_seams_are_typed(self):
+    def test_auth_service_token_seams_are_typed(self) -> None:
         """The token-parsing seams catch TokenError (SimpleJWT's base
         for malformed/expired/blacklisted), not bare Exception."""
         source = (BACKEND_ROOT / "apps/core/services/auth_service.py").read_text()
@@ -157,7 +157,7 @@ class TestTypedHandlersP112:
             f"the refresh path must not interpolate library error text: {interpolating}"
         )
 
-    def test_xml_validation_seams_are_typed(self):
+    def test_xml_validation_seams_are_typed(self) -> None:
         """The lxml seams catch etree's typed errors (XMLSyntaxError +
         XMLSchemaError + the Schematron escape), not bare Exception."""
         source = (
@@ -167,7 +167,7 @@ class TestTypedHandlersP112:
             "the XML-parse seam must catch lxml's typed XMLSyntaxError"
         )
 
-    def test_never_fail_caller_seams_carry_the_annotation(self):
+    def test_never_fail_caller_seams_carry_the_annotation(self) -> None:
         """The genuinely-broad seams (audit emission, email delivery,
         logout idempotency) keep the broad catch WITH the noqa: BLE001
         annotation — the WHY is machine-checkable."""
@@ -189,7 +189,7 @@ class TestTypedHandlersP112:
 
 
 class TestTreeGateP112:
-    def test_zero_unannotated_broad_excepts_in_production_trees(self):
+    def test_zero_unannotated_broad_excepts_in_production_trees(self) -> None:
         findings = _unannotated_broad_excepts()
         assert not findings, (
             "P112/C: every `except Exception` in apps/ + common/ + config/ must "
@@ -198,7 +198,7 @@ class TestTreeGateP112:
             f"{[f'{p}:{n}' for p, n in findings[:12]]}"
         )
 
-    def test_the_annotated_set_is_frozen_at_post_p112(self):
+    def test_the_annotated_set_is_frozen_at_post_p112(self) -> None:
         """The annotated (deliberately-broad) set may only SHRINK after
         P112: 44 sites across 24 files (the post-sweep tally — the
         never-fail-the-caller seams: the auth audit/email/logout trio,

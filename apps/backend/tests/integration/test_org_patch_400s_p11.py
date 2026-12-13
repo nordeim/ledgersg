@@ -77,7 +77,7 @@ def _client(user):
 
 
 class TestOrganisationDetailPatch400s:
-    def test_patch_entity_type_out_of_vocabulary_returns_400(self):
+    def test_patch_entity_type_out_of_vocabulary_returns_400(self) -> None:
         """RED for M-5: `PTE_LTD` violates the DB CHECK (today: 500)."""
         user, org = _org_with_manager()
         client = _client(user)
@@ -89,7 +89,7 @@ class TestOrganisationDetailPatch400s:
             f"got {response.status_code}"
         )
 
-    def test_patch_base_currency_too_long_returns_400(self):
+    def test_patch_base_currency_too_long_returns_400(self) -> None:
         """RED for M-5: `SGDD` exceeds CHAR(3) (today: DataError 500)."""
         user, org = _org_with_manager()
         client = _client(user)
@@ -98,7 +98,7 @@ class TestOrganisationDetailPatch400s:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
-    def test_patch_country_too_long_returns_400(self):
+    def test_patch_country_too_long_returns_400(self) -> None:
         """RED for M-5: `SGP` exceeds CHAR(2) (today: DataError 500)."""
         user, org = _org_with_manager()
         client = _client(user)
@@ -107,7 +107,7 @@ class TestOrganisationDetailPatch400s:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
-    def test_patch_valid_fields_still_work(self):
+    def test_patch_valid_fields_still_work(self) -> None:
         """Regression guard: a truthful PATCH keeps its 200."""
         user, org = _org_with_manager()
         client = _client(user)
@@ -125,7 +125,7 @@ class TestOrganisationDetailPatch400s:
 
 
 class TestOrganisationSettingsPatch400s:
-    def test_patch_gst_scheme_out_of_vocabulary_returns_400(self):
+    def test_patch_gst_scheme_out_of_vocabulary_returns_400(self) -> None:
         """RED for M-5: free-text gst_scheme violates the DB CHECK (500)."""
         user, org = _org_with_manager()
         client = _client(user)
@@ -136,7 +136,7 @@ class TestOrganisationSettingsPatch400s:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST, f"got {response.status_code}"
 
-    def test_patch_gst_filing_frequency_out_of_vocabulary_returns_400(self):
+    def test_patch_gst_filing_frequency_out_of_vocabulary_returns_400(self) -> None:
         """RED for M-5: free-text frequency violates the DB CHECK (500)."""
         user, org = _org_with_manager()
         client = _client(user)
@@ -149,7 +149,7 @@ class TestOrganisationSettingsPatch400s:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
-    def test_patch_timezone_longer_than_db_column_returns_400(self):
+    def test_patch_timezone_longer_than_db_column_returns_400(self) -> None:
         """RED for M-5: serializer allows 63 chars, the DB column is 50."""
         user, org = _org_with_manager()
         client = _client(user)
@@ -162,7 +162,7 @@ class TestOrganisationSettingsPatch400s:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
-    def test_patch_gst_registered_true_without_reg_date_returns_400(self):
+    def test_patch_gst_registered_true_without_reg_date_returns_400(self) -> None:
         """RED for M-5: violates chk_gst_consistency (today: 500)."""
         user, org = _org_with_manager()
         client = _client(user)
@@ -177,7 +177,7 @@ class TestOrganisationSettingsPatch400s:
             f"registering for GST without a reg date must be a 400 — got {response.status_code}"
         )
 
-    def test_patch_gst_registered_true_with_reg_date_works(self):
+    def test_patch_gst_registered_true_with_reg_date_works(self) -> None:
         """The truthful registration PATCH keeps its 200."""
         user, org = _org_with_manager()
         client = _client(user)

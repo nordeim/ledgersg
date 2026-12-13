@@ -56,7 +56,7 @@ def _org_with_draft_return() -> tuple[Organisation, GSTReturn]:
 
 
 class TestRemedyRouteTruthP193:
-    def test_never_computed_refusal_names_the_real_route(self):
+    def test_never_computed_refusal_names_the_real_route(self) -> None:
         """RED for L-4: the never-computed file refusal must name
         `POST .../gst/returns/{id}/` (the real generation seam), never
         the non-existent `/generate/` route."""
@@ -76,7 +76,7 @@ class TestRemedyRouteTruthP193:
             "(GSTReturnDetailView.post — POST .../gst/returns/{id}/)"
         )
 
-    def test_the_named_route_exists_in_the_urlconf(self):
+    def test_the_named_route_exists_in_the_urlconf(self) -> None:
         """The contract's structural pin: the URLconf carries the
         generation route the remedy names (a detail-path POST on the
         returns prefix — never a /generate/ path)."""

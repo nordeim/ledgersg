@@ -129,7 +129,7 @@ class TestSingleSourcePolicies:
 
 
 class TestNoSilentRlsGap:
-    def test_every_org_id_table_is_guarded_live(self):
+    def test_every_org_id_table_is_guarded_live(self) -> None:
         """Live (the suite's test DB): every table with an org_id column
         in the seven domain schemas has RLS enabled + forced + >=1
         policy. A table that misses both DDL sources fails here."""
@@ -233,7 +233,8 @@ def test_the_version_header_is_v11213(schema_sql):
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-    assert header and header.group(1) == "1.2.58", (
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+    assert header and header.group(1) == "1.2.59", (
         "the header must carry the changelog's latest version (v1.2.36 — the P147 rung)"
     )
     changelog_head = schema_sql.split("VERSION CHANGELOG")[1][:120]
@@ -241,5 +242,6 @@ def test_the_version_header_is_v11213(schema_sql):
 # P195 in-step: v1.2.54 -> v1.2.55 (the F8 retained-asset conjunct rung, report 2's H-06).
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-    assert "v1.2.58" in changelog_head, "the changelog's newest row must be v1.2.58"
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+    assert "v1.2.59" in changelog_head, "the changelog's newest row must be v1.2.59"
     # P156 in-step: v1.2.41 -> v1.2.42 (the partial-exemption rung)

@@ -172,7 +172,7 @@ class TestReviewerFilerSegregationP154:
         assert filed.status == "FILED"
         assert filed.filed_by_id == second.id
 
-    def test_the_single_filer_org_self_files(self, test_organisation, test_user):
+    def test_the_single_filer_org_self_files(self, test_organisation, test_user) -> None:
         """Gate 3 (the documented exception): an org whose ONLY
         filing-capable member is the reviewer — the one-person org
         cannot conjure a second filer; the filing proceeds (the

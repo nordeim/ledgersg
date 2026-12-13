@@ -49,7 +49,7 @@ class TestTheCorpusGaugeP153:
         assert gauge["loaded"] is True
         assert gauge["corpus_entries"] == 1  # the comment + blank excluded
 
-    def test_the_absent_gauge_is_false_not_silent(self):
+    def test_the_absent_gauge_is_false_not_silent(self) -> None:
         """An unset knob → loaded: FALSE — the off state is a visible
         boolean, not a silent empty set."""
         with override_settings(BREACH_PASSWORD_CORPUS_FILE=""):
@@ -67,7 +67,7 @@ class TestTheCorpusGaugeP153:
         assert gauge["loaded"] is False
         assert gauge["corpus_entries"] == 0
 
-    def test_the_fail_open_doctrine_is_unchanged(self):
+    def test_the_fail_open_doctrine_is_unchanged(self) -> None:
         """The audit's own constraint: keep fail-open at request time —
         a missing corpus never raises, the probe just returns False."""
         with override_settings(BREACH_PASSWORD_CORPUS_FILE=""):
@@ -108,7 +108,7 @@ class TestTheBootCheckP153:
 
         return importlib.reload(mod)
 
-    def test_the_boot_check_warns_on_empty_knobs(self, production: ModuleType):
+    def test_the_boot_check_warns_on_empty_knobs(self, production: ModuleType) -> None:
         """The E095/E096 convention's WARNING class: an empty corpus
         knob in production boots (the availability doctrine — the
         check never fails the boot) but the warning is VISIBLE."""

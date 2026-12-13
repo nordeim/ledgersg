@@ -64,7 +64,7 @@ def _org(frequency: str = "quarterly") -> Organisation:
 
 
 class TestFrequencyBindingP193:
-    def test_frequency_taken_from_org(self):
+    def test_frequency_taken_from_org(self) -> None:
         """The org's own frequency drives creation — a body matching it
         is accepted (the echo-check contract)."""
         org = _org("quarterly")
@@ -76,7 +76,7 @@ class TestFrequencyBindingP193:
         assert created[0].period_start == date(2026, 1, 1)
         assert created[0].period_end == date(2026, 3, 31)
 
-    def test_conflicting_body_frequency_is_the_typed_400(self):
+    def test_conflicting_body_frequency_is_the_typed_400(self) -> None:
         """RED for H-1: the body's QUARTERLY against the org's own
         MONTHLY pattern must refuse — the pre-fix service never
         consulted the org and would create the mixed calendar IRAS
@@ -90,7 +90,7 @@ class TestFrequencyBindingP193:
         assert ei.value.code == "filing_frequency_conflict"
         assert ei.value.details.get("org_filing_frequency") == "monthly"
 
-    def test_view_echo_check_endpoint(self, auth_client, test_organisation):
+    def test_view_echo_check_endpoint(self, auth_client, test_organisation) -> None:
         """The API boundary carries the same binding: a conflicting body
         answers the typed 400 envelope."""
         test_organisation.gst_filing_frequency = "monthly"
@@ -110,7 +110,7 @@ class TestFrequencyBindingP193:
 
 
 class TestOverlapRefusalP193:
-    def test_quarterly_then_monthly_is_refused(self):
+    def test_quarterly_then_monthly_is_refused(self) -> None:
         """RED for H-1/H-02: the audit's live shape — a Q4 window exists
         and a service create whose derived window falls INSIDE it must
         answer the typed 409 naming the conflict (the mixed-calendar
@@ -138,7 +138,7 @@ class TestOverlapRefusalP193:
         assert ei.value.code == "overlapping_period"
         assert ei.value.details["conflicting_return_id"] == str(q4.id)
 
-    def test_monthly_then_quarterly_is_refused(self):
+    def test_monthly_then_quarterly_is_refused(self) -> None:
         """The other direction (report 2's live proof): a FILED monthly
         window exists and a service create covering it must refuse —
         the same supplies can never compute into two F5s."""
@@ -164,7 +164,7 @@ class TestOverlapRefusalP193:
         assert ei.value.code == "overlapping_period"
         assert ei.value.details["conflicting_return_id"] == str(jan.id)
 
-    def test_boundary_adjacency_is_accepted(self):
+    def test_boundary_adjacency_is_accepted(self) -> None:
         """The boundary doctrine: 30 Sep end + 1 Oct start is NOT an
         overlap (the closed-interval predicate)."""
         org = _org("monthly")
@@ -176,7 +176,7 @@ class TestOverlapRefusalP193:
         assert created[0].period_end == date(2026, 9, 30)
         assert created[1].period_start == date(2026, 10, 1)
 
-    def test_exact_duplicate_still_skips_idempotently(self):
+    def test_exact_duplicate_still_skips_idempotently(self) -> None:
         """The P179 idempotent-window contract HOLDS: a re-run over an
         existing window creates nothing and refuses no one."""
         org = _org("monthly")
@@ -191,7 +191,7 @@ class TestOverlapRefusalP193:
         assert len(first) == 1
         assert second == []
 
-    def test_f8_window_is_exempt_from_the_f5_predicate(self):
+    def test_f8_window_is_exempt_from_the_f5_predicate(self) -> None:
         """F8s are their own return_type — an F8 spanning an F5's window
         is the designed shape (the final return covers the deregistration
         segment); the overlap predicate never bites across types."""
@@ -212,7 +212,7 @@ class TestOverlapRefusalP193:
 
 
 class TestFiledOverlapGatesP193:
-    def test_generate_f5_refused_when_overlapping_filed_period_exists(self):
+    def test_generate_f5_refused_when_overlapping_filed_period_exists(self) -> None:
         """RED for H-1: the audit's named regression — a return whose
         window overlaps a FILED sibling must refuse its own computation
         (the double-declaration window closes at generate, not at file).
@@ -258,7 +258,7 @@ class TestFiledOverlapGatesP193:
         assert ei.value.code == "overlapping_filed_period"
         assert ei.value.details["filed_return_id"] == str(jan.id)
 
-    def test_file_refused_when_overlapping_filed_period_exists(self):
+    def test_file_refused_when_overlapping_filed_period_exists(self) -> None:
         """The file gate carries the same refusal (the audit's own
         named test: `test_file_refused_when_overlapping_filed_period_
         exists`). Same pre-rung construction as the generate row."""
@@ -305,7 +305,7 @@ class TestFiledOverlapGatesP193:
 
 
 class TestTriggerBackstopP193:
-    def test_direct_insert_overlap_is_refused_by_the_trigger(self):
+    def test_direct_insert_overlap_is_refused_by_the_trigger(self) -> None:
         """The v1.2.53 backstop: a direct INSERT bypassing the service
         (the race window the service check leaves open, and any raw-SQL
         writer) is refused by the DB itself."""
@@ -329,7 +329,7 @@ class TestTriggerBackstopP193:
             )
         assert "P193" in str(ei.value) or "overlap" in str(ei.value).lower()
 
-    def test_direct_update_into_overlap_is_refused(self):
+    def test_direct_update_into_overlap_is_refused(self) -> None:
         """The trigger's UPDATE arm: widening a period into a sibling
         refuses at the DB (the failing save sits in its own savepoint
         so the refusal never poisons the surrounding block)."""
@@ -356,7 +356,7 @@ class TestTriggerBackstopP193:
         march.refresh_from_db()
         assert march.period_end == date(2026, 3, 31)
 
-    def test_f7_sharing_the_f5_window_is_allowed(self):
+    def test_f7_sharing_the_f5_window_is_allowed(self) -> None:
         """The F7 exemption: the amendment return shares the amended
         F5's window BY DESIGN (the request_f7 flow's own contract) —
         the trigger never bites across types."""

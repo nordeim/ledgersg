@@ -188,7 +188,7 @@ def _audit_count(action: str, entity_table: str, entity_id) -> int:
 
 
 class TestConsentContract:
-    def test_grant_creates_the_live_consent(self):
+    def test_grant_creates_the_live_consent(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -204,7 +204,7 @@ class TestConsentContract:
         assert body["withdrawn_at"] is None
         assert body["superseded_at"] is None
 
-    def test_second_grant_supersedes_the_predecessor(self):
+    def test_second_grant_supersedes_the_predecessor(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -228,7 +228,7 @@ class TestConsentContract:
             )
             assert cursor.fetchone()[0] is True
 
-    def test_withdraw_stamps_and_audits(self):
+    def test_withdraw_stamps_and_audits(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -246,7 +246,7 @@ class TestConsentContract:
         assert r.status_code == status.HTTP_200_OK, r.content[:200]
         assert _audit_count("CONSENT_WITHDRAW", "consent_record", row["id"]) == 1
 
-    def test_list_shows_live_and_history(self):
+    def test_list_shows_live_and_history(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -272,7 +272,7 @@ class TestConsentContract:
         rows = body["results"] if isinstance(body, dict) else body
         assert len(rows) == 2  # the withdrawn EMAIL row + the live PHONE row
 
-    def test_grant_audits_on_the_consent_entity(self):
+    def test_grant_audits_on_the_consent_entity(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -287,7 +287,7 @@ class TestConsentContract:
         )
         assert _audit_count("CONSENT_GRANT", "consent_record", row["id"]) == 1
 
-    def test_viewer_reads_but_cannot_grant(self):
+    def test_viewer_reads_but_cannot_grant(self) -> None:
         org = _org()
         viewer = _member(org, VIEWER)
         contact = _contact(org)
@@ -308,7 +308,7 @@ class TestConsentContract:
 
 
 class TestMarketingClearance:
-    def test_email_cleared_with_live_consent(self):
+    def test_email_cleared_with_live_consent(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -325,7 +325,7 @@ class TestMarketingClearance:
         assert r.status_code == status.HTTP_200_OK
         assert r.json()["cleared"] is True
 
-    def test_sms_without_consent_is_blocked(self):
+    def test_sms_without_consent_is_blocked(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -338,7 +338,7 @@ class TestMarketingClearance:
         assert body["cleared"] is False
         assert "consent_missing" in body["reasons"]
 
-    def test_do_not_contact_blocks_every_channel(self):
+    def test_do_not_contact_blocks_every_channel(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org, do_not_contact=True)
@@ -363,7 +363,7 @@ class TestMarketingClearance:
 
 
 class TestSubjectAccessExport:
-    def test_report_carries_pii_consents_documents_payments(self):
+    def test_report_carries_pii_consents_documents_payments(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -393,7 +393,7 @@ class TestSubjectAccessExport:
         assert isinstance(subject["payments"], list)
         assert _audit_count("DATA_EXPORT", "contact", contact.id) == 1
 
-    def test_stranger_email_is_always_calm(self):
+    def test_stranger_email_is_always_calm(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         _contact(org)  # exists, different address
@@ -410,7 +410,7 @@ class TestSubjectAccessExport:
             cursor.execute("SELECT count(*) FROM audit.event_log WHERE action = 'DATA_EXPORT'")
             assert cursor.fetchone()[0] == 0
 
-    def test_viewer_without_export_flag_is_forbidden(self):
+    def test_viewer_without_export_flag_is_forbidden(self) -> None:
         org = _org()
         viewer = _member(org, VIEWER)
         r = _client(viewer).post(
@@ -427,7 +427,7 @@ class TestSubjectAccessExport:
 
 
 class TestErasure:
-    def test_erase_redacts_pii_and_keeps_the_floor(self):
+    def test_erase_redacts_pii_and_keeps_the_floor(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -465,7 +465,7 @@ class TestErasure:
             )
             assert cursor.fetchone()[0] == 0
 
-    def test_erase_audit_row_carries_the_field_list_not_the_values(self):
+    def test_erase_audit_row_carries_the_field_list_not_the_values(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -485,7 +485,7 @@ class TestErasure:
             assert "ahkow@example.com" not in blob  # the values never ride the audit trail
             assert "91234567" not in blob
 
-    def test_erase_is_calm_and_idempotent(self):
+    def test_erase_is_calm_and_idempotent(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -500,7 +500,7 @@ class TestErasure:
         assert r2.status_code == status.HTTP_200_OK
         assert _audit_count("DATA_ERASE", "contact", contact.id) == 1  # one row, not two
 
-    def test_erase_is_manager_gated(self):
+    def test_erase_is_manager_gated(self) -> None:
         org = _org()
         viewer = _member(org, VIEWER)
         contact = _contact(org)
@@ -516,7 +516,7 @@ class TestErasure:
 
 
 class TestPiiMasking:
-    def test_viewer_reads_masked_contact_list_and_detail(self):
+    def test_viewer_reads_masked_contact_list_and_detail(self) -> None:
         org = _org()
         viewer = _member(org, VIEWER)
         contact = _contact(org)
@@ -532,7 +532,7 @@ class TestPiiMasking:
         assert "*" in body["email"]
         assert "*" in body["phone"]
 
-    def test_pii_role_reads_the_true_values(self):
+    def test_pii_role_reads_the_true_values(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -541,7 +541,7 @@ class TestPiiMasking:
         assert body["email"] == "ahkow@example.com"
         assert body["phone"] == "91234567"
 
-    def test_masked_echo_through_patch_is_rejected(self):
+    def test_masked_echo_through_patch_is_rejected(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -554,7 +554,7 @@ class TestPiiMasking:
         contact.refresh_from_db()
         assert contact.email == "ahkow@example.com"
 
-    def test_mask_email_shape(self):
+    def test_mask_email_shape(self) -> None:
         from common.masking import mask_email
 
         assert mask_email("ahkow@example.com") == "a***@example.com"
@@ -562,7 +562,7 @@ class TestPiiMasking:
         assert mask_email("") == ""
         assert mask_email(None) is None
 
-    def test_mask_phone_shape(self):
+    def test_mask_phone_shape(self) -> None:
         from common.masking import mask_phone
 
         # the NRIC style: first char + (len-4) stars + last 3
@@ -570,7 +570,7 @@ class TestPiiMasking:
         assert mask_phone("") == ""
         assert mask_phone(None) is None
 
-    def test_mask_nric_unchanged_from_the_bank_seam(self):
+    def test_mask_nric_unchanged_from_the_bank_seam(self) -> None:
         from common.masking import mask_nric
 
         # the H-04b shape verbatim (first char + (len-4) stars + last 3)
@@ -596,7 +596,7 @@ class TestTokenPurge:
                 [str(user.id), uuid.uuid4().hex, expired_at],
             )
 
-    def test_purge_deletes_stale_token_rows(self):
+    def test_purge_deletes_stale_token_rows(self) -> None:
         from apps.core.tasks import purge_expired_pdpa_tokens
 
         user = _user("purge-probe@example.com")
@@ -609,7 +609,7 @@ class TestTokenPurge:
                 cursor.execute(f"SELECT count(*) FROM {table} WHERE user_id = %s", [str(user.id)])  # noqa: S608
                 assert cursor.fetchone()[0] == 0
 
-    def test_purge_keeps_live_tokens(self):
+    def test_purge_keeps_live_tokens(self) -> None:
         from apps.core.tasks import purge_expired_pdpa_tokens
 
         user = _user("purge-live@example.com")
@@ -634,7 +634,7 @@ class TestTokenPurge:
 
 
 class TestSchemaShape:
-    def test_consent_table_and_live_index_present(self):
+    def test_consent_table_and_live_index_present(self) -> None:
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM information_schema.tables "
@@ -646,7 +646,7 @@ class TestSchemaShape:
             )
             assert cursor.fetchone()[0] == 1
 
-    def test_contact_do_not_contact_column_present(self):
+    def test_contact_do_not_contact_column_present(self) -> None:
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM information_schema.columns "
@@ -655,7 +655,7 @@ class TestSchemaShape:
             )
             assert cursor.fetchone()[0] == 1
 
-    def test_role_can_view_contact_pii_column_present(self):
+    def test_role_can_view_contact_pii_column_present(self) -> None:
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM information_schema.columns "
@@ -664,7 +664,7 @@ class TestSchemaShape:
             )
             assert cursor.fetchone()[0] == 1
 
-    def test_append_event_accepts_the_new_entities(self):
+    def test_append_event_accepts_the_new_entities(self) -> None:
         org = _org()
         actor = _member(org, OWNER)
         contact = _contact(org)
@@ -689,7 +689,7 @@ class TestSchemaShape:
             )
             assert cursor.fetchone()[0] > 0
 
-    def test_append_event_still_refuses_a_non_vocabulary_action(self):
+    def test_append_event_still_refuses_a_non_vocabulary_action(self) -> None:
         from django.db.utils import ProgrammingError
 
         user = _user("vocab-refuse-p102@example.com")

@@ -64,7 +64,7 @@ def _enabled_device(user: AppUser) -> tuple[str, list[str]]:
 
 
 class TestRecoveryCodeHardeningP145:
-    def test_new_recovery_codes_are_128_bit(self, test_user):
+    def test_new_recovery_codes_are_128_bit(self, test_user) -> None:
         """Audit 2's M-01: the mint moves from 40 bits (10 hex chars)
         to 128 bits (32 hex chars) — the sha256/single-use semantics
         unchanged."""
@@ -76,7 +76,7 @@ class TestRecoveryCodeHardeningP145:
             )
             int(raw, 16), "hex charset"
 
-    def test_mixed_case_and_spaced_entry_consumes_the_row(self, test_user):
+    def test_mixed_case_and_spaced_entry_consumes_the_row(self, test_user) -> None:
         """Audit 1's L-01: an uppercase, dash- and space-padded entry
         consumes the row — the normalisation (trim, strip spaces and
         dashes, case-insensitive digest candidates)."""
@@ -91,7 +91,7 @@ class TestRecoveryCodeHardeningP145:
         # single-use: the same row is gone
         assert mfa_service._consume_recovery_code(test_user, raw) is False
 
-    def test_legacy_short_codes_still_consume(self, test_user):
+    def test_legacy_short_codes_still_consume(self, test_user) -> None:
         """The back-compat pin: codes minted by the pre-P145 shape
         (10-char lowercase hex, sha256 stored) still consume — the
         digest candidates cover the raw form."""
@@ -107,7 +107,7 @@ class TestRecoveryCodeHardeningP145:
         )
         assert mfa_service._consume_recovery_code(test_user, legacy_raw) is True
 
-    def test_the_totp_compare_rides_compare_digest(self):
+    def test_the_totp_compare_rides_compare_digest(self) -> None:
         """The static source pin: the code compare in
         ``_matched_counter`` is the constant-time comparison."""
         source = MFA_SERVICE.read_text(encoding="utf-8")
@@ -115,7 +115,7 @@ class TestRecoveryCodeHardeningP145:
             "audit 1's L-01: the TOTP compare must be constant-time"
         )
 
-    def test_the_pure_totp_fields_reject_non_digit_input(self):
+    def test_the_pure_totp_fields_reject_non_digit_input(self) -> None:
         """The MFA confirm + step-up fields are the write-only 6-digit
         shape — a RegexField, not an open CharField."""
         assert (
@@ -129,7 +129,7 @@ class TestRecoveryCodeHardeningP145:
         ), "the step-up field rejects 7-digit input"
         assert MFAConfirmSerializer(data={"code": "123456", "password": "x"}).is_valid() is True
 
-    def test_the_login_code_field_is_bounded(self):
+    def test_the_login_code_field_is_bounded(self) -> None:
         """The login ``totp_code`` carries BOTH shapes (the 6-digit
         TOTP and the recovery fallback) — the honest bound is a
         max_length, never an open field."""

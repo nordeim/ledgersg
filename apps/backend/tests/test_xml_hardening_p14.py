@@ -51,7 +51,7 @@ ENTITY_BOMB = """<?xml version="1.0"?>
 
 
 class TestHardenedXMLParserP14:
-    def test_xxe_local_file_entity_is_not_resolved(self):
+    def test_xxe_local_file_entity_is_not_resolved(self) -> None:
         """RED for X-1: file:///etc/passwd must not be readable through an
         external entity — the parse either fails or yields a doc whose
         text does NOT contain /etc/passwd content (root: markers)."""
@@ -61,7 +61,7 @@ class TestHardenedXMLParserP14:
             content = (doc.text or "") + str(doc.itertext())
             assert "root:" not in content, "XXE: local file content leaked"
 
-    def test_xxe_url_entity_is_not_fetched(self):
+    def test_xxe_url_entity_is_not_fetched(self) -> None:
         """RED for X-1: external entities must not fetch URLs (SSRF). With
         no_network=True + resolve_entities=False the parse must fail (no
         entity content) — port 9 is discard, nothing should connect."""
@@ -73,7 +73,7 @@ class TestHardenedXMLParserP14:
                 "XXE/SSRF: the remote entity's content must not appear"
             )
 
-    def test_entity_expansion_bomb_is_rejected(self):
+    def test_entity_expansion_bomb_is_rejected(self) -> None:
         """RED for X-1: nested entity expansion is refused outright (the
         parser must not expand entities at all)."""
         svc = XMLValidationService()
@@ -84,14 +84,14 @@ class TestHardenedXMLParserP14:
                 f"billion-laughs: entity expansion ran away ({len(content)} chars)"
             )
 
-    def test_valid_xml_still_parses(self):
+    def test_valid_xml_still_parses(self) -> None:
         """Control: hardening must not break the legitimate path."""
         svc = XMLValidationService()
         doc, err = svc._parse_xml(VALID_UBL)
         assert doc is not None, f"valid UBL must parse (err={err})"
         assert err is None
 
-    def test_parser_flags_are_hardened(self):
+    def test_parser_flags_are_hardened(self) -> None:
         """The parser policy itself: no entities, no network, no DTD, no
         huge trees. lxml.etree.XMLParser does NOT expose its construction
         flags for introspection (session-29 lesson — the committed test

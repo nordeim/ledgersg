@@ -25,7 +25,7 @@ class TestConfigPackageLoadsTheCeleryApp:
     """Importing the config package (what every Django process does) must
     load the configured Celery app — the shared tasks bind to it."""
 
-    def test_config_import_exposes_the_ledgersg_app(self):
+    def test_config_import_exposes_the_ledgersg_app(self) -> None:
         """import config -> celery.current_app is the configured app (RED on
         the base tree: the empty __init__ leaves the "default" app)."""
         import config  # noqa: F401 — the import itself is the wiring
@@ -37,7 +37,7 @@ class TestConfigPackageLoadsTheCeleryApp:
             "fallback broker)"
         )
 
-    def test_shared_transmit_task_binds_to_the_configured_app(self):
+    def test_shared_transmit_task_binds_to_the_configured_app(self) -> None:
         """The transmit task's app is the configured one, carrying the
         settings broker (never the kombu amqp fallback)."""
         from apps.peppol.tasks import transmit_peppol_invoice_task
@@ -51,7 +51,7 @@ class TestConfigPackageLoadsTheCeleryApp:
         assert app.conf.broker_url == settings.CELERY_BROKER_URL
         assert app.conf.broker_url.startswith("redis://")
 
-    def test_eager_contract_matches_the_settings_namespace(self):
+    def test_eager_contract_matches_the_settings_namespace(self) -> None:
         """CELERY_TASK_ALWAYS_EAGER flows to the app (True under testing —
         the inline dispatch contract queue_task documents)."""
         assert settings.CELERY_TASK_ALWAYS_EAGER is True

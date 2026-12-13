@@ -87,7 +87,7 @@ def _drive_locks(test_user: AppUser, count: int) -> None:
 
 
 class TestTheLockLadderP194:
-    def test_lock_one_answers_the_standing_fifteen_minutes(self, test_user):
+    def test_lock_one_answers_the_standing_fifteen_minutes(self, test_user) -> None:
         _armed(test_user)
         for _ in range(mfa_service.DEVICE_LOCKOUT_THRESHOLD):
             mfa_service._record_wrong_code(_device(test_user))
@@ -98,7 +98,7 @@ class TestTheLockLadderP194:
             "the first lock keeps the standing 15-minute window"
         )
 
-    def test_lock_two_escalates_to_sixty_minutes(self, test_user):
+    def test_lock_two_escalates_to_sixty_minutes(self, test_user) -> None:
         _armed(test_user)
         _drive_locks(test_user, 1)
         for _ in range(mfa_service.DEVICE_LOCKOUT_THRESHOLD):
@@ -111,7 +111,7 @@ class TestTheLockLadderP194:
             "ladder — 15 min → 1 h)"
         )
 
-    def test_lock_three_caps_at_twenty_four_hours(self, test_user):
+    def test_lock_three_caps_at_twenty_four_hours(self, test_user) -> None:
         _armed(test_user)
         _drive_locks(test_user, 2)
         for _ in range(mfa_service.DEVICE_LOCKOUT_THRESHOLD):
@@ -123,14 +123,14 @@ class TestTheLockLadderP194:
             "the third lock caps at 24 hours (the audit's own ladder)"
         )
 
-    def test_every_later_lock_stays_at_the_cap(self, test_user):
+    def test_every_later_lock_stays_at_the_cap(self, test_user) -> None:
         _armed(test_user)
         _drive_locks(test_user, 5)
         row = _device(test_user)
         assert row.lock_count == 5, "the cumulative column holds the lock count"
         assert row.failed_attempts == 0, "the per-window counter still resets on lock"
 
-    def test_the_self_clearing_window_is_dead(self, test_user):
+    def test_the_self_clearing_window_is_dead(self, test_user) -> None:
         """The audit's arithmetic row: the pre-P194 shape reset the
         window to 15 minutes after every lock — the ladder's second
         lock must answer 60, never 15 again."""
@@ -145,7 +145,7 @@ class TestTheLockLadderP194:
             "self-clearing fresh-5-attempt-every-15-minutes shape is dead"
         )
 
-    def test_the_cap_rung_demands_the_recovery_code(self, test_user):
+    def test_the_cap_rung_demands_the_recovery_code(self, test_user) -> None:
         from common.exceptions import ValidationError
 
         _armed(test_user)
@@ -166,7 +166,7 @@ class TestTheLockLadderP194:
             "the cap rung's copy names the recovery-code escape hatch"
         )
 
-    def test_each_lock_lands_the_audit_row(self, test_user):
+    def test_each_lock_lands_the_audit_row(self, test_user) -> None:
         from apps.core.models import AuditEventLog
 
         _armed(test_user)
@@ -179,7 +179,7 @@ class TestTheLockLadderP194:
             "notify-the-user evidence surface)"
         )
 
-    def test_a_successful_code_resets_the_whole_ladder(self, test_user):
+    def test_a_successful_code_resets_the_whole_ladder(self, test_user) -> None:
         import time
 
         import pyotp
@@ -208,7 +208,7 @@ class TestTheLockLadderP194:
 
 
 class TestTheRecoveryEscapeResetsTheLadderP194:
-    def test_a_recovery_code_clears_the_cap(self, test_user):
+    def test_a_recovery_code_clears_the_cap(self, test_user) -> None:
         """The cap rung's remedy contract: the P179 escape hatch is the
         way back in — consuming a recovery code resets the WHOLE ladder
         (the audit's "requires recovery-code or email reset after N

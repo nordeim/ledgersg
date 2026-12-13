@@ -81,7 +81,7 @@ class TestTheRecoveryUnderLockP179:
             "the escape hatch mints the session"
         )
 
-    def test_the_recovery_code_consumes_under_the_lock(self, api_client, test_user):
+    def test_the_recovery_code_consumes_under_the_lock(self, api_client, test_user) -> None:
         """The single-use semantics hold under the lock too (the
         conditional consume is the same row)."""
         codes = _recovery_codes(test_user)
@@ -128,7 +128,7 @@ class TestTheRecoveryUnderLockP179:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert response.data["error"]["code"] == "mfa_locked"
 
-    def test_the_step_up_arm_stays_locked(self, api_client, test_user):
+    def test_the_step_up_arm_stays_locked(self, api_client, test_user) -> None:
         """The step-up arm keeps the full lock (the audit's own scope:
         the escape hatch is the LOGIN gate's remedy — the step-up
         ceremony stays serialised on the device's lock)."""

@@ -62,7 +62,7 @@ def second_org(test_user):
 class TestMembershipCacheInvalidation:
     """The F-07 cache seam's own contract (the P85 unit batch)."""
 
-    def test_positive_lookup_caches_negative_does_not(self, test_organisation, test_user):
+    def test_positive_lookup_caches_negative_does_not(self, test_organisation, test_user) -> None:
         """The P17 interim posture, carried into the library seam."""
         from common.membership_cache import verify_membership
 
@@ -119,7 +119,7 @@ class TestMembershipCacheInvalidation:
         assert verify_membership(test_user.id, test_organisation.id) is True
         assert verify_membership(test_user.id, second_org.id) is False
 
-    def test_invalidate_org_clears_every_user_key(self, test_organisation, test_user):
+    def test_invalidate_org_clears_every_user_key(self, test_organisation, test_user) -> None:
         """An org-wide sweep (org deactivation) clears every member's
         cached key for that org — the next lookup re-reads the DB, so
         a membership deleted mid-flight is honored immediately."""
@@ -136,7 +136,7 @@ class TestMembershipCacheInvalidation:
         invalidate_org(test_organisation.id)
         assert verify_membership(test_user.id, test_organisation.id) is False
 
-    def test_invalidation_is_idempotent(self, test_organisation, test_user):
+    def test_invalidation_is_idempotent(self, test_organisation, test_user) -> None:
         """A second invalidate() is a no-op (never raises, never grants)."""
         from apps.core.models import UserOrganisation
         from common.membership_cache import invalidate, verify_membership

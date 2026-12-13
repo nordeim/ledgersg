@@ -33,15 +33,15 @@ from tests.integration.test_payment_allocation_contract_p14 import _receive
 
 
 class TestMoneyRejectsNonFiniteP16:
-    def test_money_rejects_nan(self):
+    def test_money_rejects_nan(self) -> None:
         with pytest.raises(ValueError, match="(?i)nan|finite"):
             money("NaN")
 
-    def test_money_rejects_infinity(self):
+    def test_money_rejects_infinity(self) -> None:
         with pytest.raises(ValueError, match="(?i)inf|finite"):
             money("Infinity")
 
-    def test_money_accepts_finite_values(self):
+    def test_money_accepts_finite_values(self) -> None:
         assert money("100.50") == Decimal("100.5000")
 
 

@@ -43,7 +43,7 @@ pytestmark = pytest.mark.django_db
 
 
 class TestCspReportHardening:
-    def test_an_oversized_report_is_ignored_calmly(self):
+    def test_an_oversized_report_is_ignored_calmly(self) -> None:
         from rest_framework.test import APIRequestFactory
 
         from apps.core.views.security import csp_report_view
@@ -60,7 +60,7 @@ class TestCspReportHardening:
 
         assert response.status_code == 204, "the CSP endpoint stays 204-calm on any input"
 
-    def test_the_log_line_never_carries_the_raw_payload(self, monkeypatch):
+    def test_the_log_line_never_carries_the_raw_payload(self, monkeypatch) -> None:
         import logging
 
         from rest_framework.test import APIRequestFactory
@@ -115,7 +115,7 @@ class TestCspReportHardening:
 
 
 class TestOrganisationDeleteBody:
-    def test_delete_returns_a_bodyless_204(self, auth_client, test_organisation):
+    def test_delete_returns_a_bodyless_204(self, auth_client, test_organisation) -> None:
         response = auth_client.delete(f"/api/v1/{test_organisation.id}/")
 
         assert response.status_code == 204
@@ -124,7 +124,7 @@ class TestOrganisationDeleteBody:
             "proxies may drop or choke on body-carrying 204s"
         )
 
-    def test_the_organisation_is_still_deactivated(self, auth_client, test_organisation):
+    def test_the_organisation_is_still_deactivated(self, auth_client, test_organisation) -> None:
         auth_client.delete(f"/api/v1/{test_organisation.id}/")
         test_organisation.refresh_from_db()
         assert test_organisation.is_active is False
@@ -207,7 +207,7 @@ class TestPdfHeadingMap:
 class TestJournalSerializerExactBalance:
     """H-04 part 1: the serializer advertises exactly what the DB enforces."""
 
-    def test_a_subquantum_imbalance_is_rejected_at_validation(self):
+    def test_a_subquantum_imbalance_is_rejected_at_validation(self) -> None:
         a, b = uuid4(), uuid4()
         serializer = JournalEntryCreateSerializer(
             data={
@@ -226,7 +226,7 @@ class TestJournalSerializerExactBalance:
         )
         assert "Debits" in str(serializer.errors)
 
-    def test_an_exactly_balanced_entry_validates(self):
+    def test_an_exactly_balanced_entry_validates(self) -> None:
         a, b = uuid4(), uuid4()
         serializer = JournalEntryCreateSerializer(
             data={

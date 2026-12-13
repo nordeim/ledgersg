@@ -67,7 +67,7 @@ def _filed_return(
 
 
 class TestFiledLateP193:
-    def test_late_filing_keeps_its_lateness_evidence(self):
+    def test_late_filing_keeps_its_lateness_evidence(self) -> None:
         """RED for M-4: a return filed 41 days past its due date shows
         ``filed_late: true`` + ``days_late: 41`` — the pre-fix surface
         answered ``filing_late: false`` the moment it was filed, and
@@ -89,7 +89,7 @@ class TestFiledLateP193:
         assert listed["filed_late"] is True
         assert listed["days_late"] == 41
 
-    def test_on_time_filing_is_not_late(self):
+    def test_on_time_filing_is_not_late(self) -> None:
         """The honest complement: an on-time filing shows
         ``filed_late: false`` + ``days_late: 0``."""
         org = _org()
@@ -100,7 +100,7 @@ class TestFiledLateP193:
         assert detail["filed_late"] is False
         assert detail["days_late"] == 0
 
-    def test_due_day_filing_is_not_late(self):
+    def test_due_day_filing_is_not_late(self) -> None:
         """Filed ON the due date: not late (the boundary)."""
         org = _org()
         row = _filed_return(
@@ -109,7 +109,7 @@ class TestFiledLateP193:
         detail = GSTReturnDetailSerializer(row).data
         assert detail["filed_late"] is False
 
-    def test_amended_returns_carry_the_flag_too(self):
+    def test_amended_returns_carry_the_flag_too(self) -> None:
         """The AMENDED twin keeps the same derivation (both are the
         filed statutory record)."""
         org = _org()
@@ -120,7 +120,7 @@ class TestFiledLateP193:
         detail = GSTReturnDetailSerializer(row).data
         assert detail["filed_late"] is True
 
-    def test_unfiled_returns_keep_the_p160_contract(self):
+    def test_unfiled_returns_keep_the_p160_contract(self) -> None:
         """The standing ``filing_late`` contract is UNCHANGED: an
         UNFILED past-due return shows ``filing_late: true`` (the P160
         banner) and no ``filed_late`` truth (it has not been filed —

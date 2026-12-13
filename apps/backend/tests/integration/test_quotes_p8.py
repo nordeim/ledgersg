@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
 @pytest.mark.django_db
 class TestQuoteConversionP8:
-    def _org_with_sequences(self, test_organisation):
+    def _org_with_sequences(self, test_organisation) -> None:
         for doc_type, prefix in [
             ("SALES_QUOTE", "QT-"),
             ("SALES_INVOICE", "INV-"),
@@ -137,7 +137,7 @@ class TestQuoteConversionP8:
         )
         assert quote.document_number.startswith("QT-"), quote.document_number
 
-    def test_document_types_match_seeded_prefixes(self):
+    def test_document_types_match_seeded_prefixes(self) -> None:
         """The DOCUMENT_TYPES prefixes align with the seeded sequence
         config (schema = source of truth)."""
         seeded = {

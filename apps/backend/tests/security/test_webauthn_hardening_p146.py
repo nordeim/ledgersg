@@ -78,7 +78,7 @@ def _registered(user: AppUser):
 
 @pytest.mark.django_db
 class TestChallengeKindIsolationP146:
-    def test_a_registration_challenge_is_not_consumable_by_the_assertion_finish(self):
+    def test_a_registration_challenge_is_not_consumable_by_the_assertion_finish(self) -> None:
         """A registration challenge is invisible to the assertion
         ceremony's live lookup — the typed mismatch refusal (today the
         assertion finish happily consumes a registration challenge)."""
@@ -93,7 +93,7 @@ class TestChallengeKindIsolationP146:
             "consumable challenge (audit report _3's F-08)"
         )
 
-    def test_a_passwordless_begin_does_not_kill_a_login_ceremony(self):
+    def test_a_passwordless_begin_does_not_kill_a_login_ceremony(self) -> None:
         """The supersede is kind-scoped: minting a passwordless
         challenge leaves the in-flight login challenge live (today the
         supersede kills it — the cross-kind DoS)."""
@@ -107,7 +107,7 @@ class TestChallengeKindIsolationP146:
             "supersede was the DoS)"
         )
 
-    def test_the_kind_predicate_source_gate(self):
+    def test_the_kind_predicate_source_gate(self) -> None:
         """The static gate: the live lookup carries the kind predicate
         and the supersede is kind-scoped — structurally, not by
         convention."""
@@ -129,7 +129,7 @@ class TestChallengeKindIsolationP146:
 
 @pytest.mark.django_db
 class TestFinishAccountStateGatesP146:
-    def test_the_locked_account_cannot_finish_a_minted_challenge(self):
+    def test_the_locked_account_cannot_finish_a_minted_challenge(self) -> None:
         """The full ceremony: register + begin_passwordless (the
         challenge mints), THEN the account locks — the finish must
         refuse account_locked (today it mints the token pair)."""
@@ -152,7 +152,7 @@ class TestFinishAccountStateGatesP146:
             "session (audit report _3's F-09)"
         )
 
-    def test_the_breach_flag_cannot_finish_a_minted_challenge(self):
+    def test_the_breach_flag_cannot_finish_a_minted_challenge(self) -> None:
         """The forced-reset flag: the same mid-ceremony escalation —
         the finish refuses password_reset_required."""
         from common.exceptions import ValidationError
@@ -169,7 +169,7 @@ class TestFinishAccountStateGatesP146:
             webauthn_service.finish_assertion(payload)
         assert err.value.code == "password_reset_required"
 
-    def test_the_finish_gates_source_gate(self):
+    def test_the_finish_gates_source_gate(self) -> None:
         source = WEBAUTHN_SERVICE.read_text(encoding="utf-8")
         body = source.split("def finish_assertion")[1].split("\ndef ")[0]
         assert "_locked_gate" in body and "_reset_gate" in body, (
@@ -184,7 +184,7 @@ class TestFinishAccountStateGatesP146:
 
 
 class TestWebauthnRateLimitsP146:
-    def test_the_three_views_carry_ratelimits(self):
+    def test_the_three_views_carry_ratelimits(self) -> None:
         source = VIEWS_AUTH.read_text(encoding="utf-8")
         for view in (
             "def webauthn_register_begin_view",
@@ -199,7 +199,7 @@ class TestWebauthnRateLimitsP146:
                 "are the unthrottled error-shape oracles)"
             )
 
-    def test_the_register_pair_exists(self):
+    def test_the_register_pair_exists(self) -> None:
         rl = RATELIMITS.read_text(encoding="utf-8")
         settings_source = SETTINGS.read_text(encoding="utf-8")
         assert "def webauthn_register_ip(" in rl, "the dotted-path callable"

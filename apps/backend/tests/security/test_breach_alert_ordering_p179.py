@@ -133,7 +133,7 @@ class TestTheBreachAlertOrderingP179:
             "P141 register's semantics — reachable under an outage)"
         )
 
-    def test_the_source_pins_the_stamp_first_ordering(self):
+    def test_the_source_pins_the_stamp_first_ordering(self) -> None:
         """The static pin: the stamps' save precedes the email + audit
         calls inside _alert_user (the state-before-notifications rule)."""
         from pathlib import Path

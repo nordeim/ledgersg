@@ -61,7 +61,7 @@ Ratelimits_FILE = (
 
 
 class TestLockoutVerifierP145:
-    def test_five_wrong_change_password_calls_lock_the_account(self, test_user):
+    def test_five_wrong_change_password_calls_lock_the_account(self, test_user) -> None:
         """The audit's own first test: 5 wrong ``change-password``
         attempts lock the account (the P101 threshold + the typed
         ``account_locked`` + the ACCOUNT_LOCKED audit row)."""
@@ -103,7 +103,7 @@ class TestLockoutVerifierP145:
             "accounting"
         )
 
-    def test_wrong_passwords_at_the_mfa_deactivate_increment(self, test_user):
+    def test_wrong_passwords_at_the_mfa_deactivate_increment(self, test_user) -> None:
         test_user.set_password(_OLD_PW)
         test_user.save(update_fields=["password"])
         with pytest.raises(ValidationError):
@@ -111,7 +111,7 @@ class TestLockoutVerifierP145:
         test_user.refresh_from_db()
         assert test_user.failed_login_attempts == 1
 
-    def test_wrong_passwords_at_the_passkey_removal_increment(self, test_user):
+    def test_wrong_passwords_at_the_passkey_removal_increment(self, test_user) -> None:
         test_user.set_password(_OLD_PW)
         test_user.save(update_fields=["password"])
         with pytest.raises(ValidationError):
@@ -121,7 +121,7 @@ class TestLockoutVerifierP145:
         test_user.refresh_from_db()
         assert test_user.failed_login_attempts == 1
 
-    def test_a_correct_password_resets_the_consecutive_window(self, test_user):
+    def test_a_correct_password_resets_the_consecutive_window(self, test_user) -> None:
         """The login_user semantics at the shared seam: a successful
         verification resets the counter (consecutive, not cumulative)."""
         test_user.set_password(_OLD_PW)
@@ -151,20 +151,20 @@ class TestLockoutVerifierP145:
 
 
 class TestTheTwoNewRateLimits:
-    def test_change_password_view_carries_the_ratelimit(self):
+    def test_change_password_view_carries_the_ratelimit(self) -> None:
         source = AUTH_VIEWS.read_text(encoding="utf-8")
         assert 'rate="config.ratelimits.change_password_user"' in source, (
             "audit 1's M-03: change_password_view needs @ratelimit"
         )
 
-    def test_webauthn_remove_view_carries_the_ratelimit(self):
+    def test_webauthn_remove_view_carries_the_ratelimit(self) -> None:
         source = AUTH_VIEWS.read_text(encoding="utf-8")
         assert 'rate="config.ratelimits.webauthn_remove_user"' in source, (
             "the audit's unnamed gap: webauthn_remove_view verifies a "
             "password and needs @ratelimit too"
         )
 
-    def test_the_knobs_ship_in_settings_and_ratelimits(self):
+    def test_the_knobs_ship_in_settings_and_ratelimits(self) -> None:
         """The knobs are plain settings constants (the house pattern —
         LOGIN_RATELIMIT_* et al. are not config()-read either, so no
         .env.example rows; the env sweep stays zero-drift)."""

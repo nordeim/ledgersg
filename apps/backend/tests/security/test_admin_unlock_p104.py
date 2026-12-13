@@ -139,7 +139,7 @@ def _audit_rows(action: str) -> list[tuple]:
 
 
 class TestUnlockService:
-    def test_unlock_clears_the_lockout_state(self):
+    def test_unlock_clears_the_lockout_state(self) -> None:
         from apps.core.services import auth_service
 
         org = _org()
@@ -155,7 +155,7 @@ class TestUnlockService:
         assert result["user_email"] == target.user.email
         assert result["was_locked"] is True
 
-    def test_unlock_is_idempotent_calm(self):
+    def test_unlock_is_idempotent_calm(self) -> None:
         from apps.core.services import auth_service
 
         org = _org()
@@ -166,7 +166,7 @@ class TestUnlockService:
         result = auth_service.unlock_member_account(org.id, target.id, manager.user)
         assert result["was_locked"] is False
 
-    def test_unlock_emits_the_account_unlocked_audit_row(self):
+    def test_unlock_emits_the_account_unlocked_audit_row(self) -> None:
         from apps.core.services import auth_service
 
         org = _org()
@@ -182,7 +182,7 @@ class TestUnlockService:
         assert (entity_schema, entity_table) == ("core", "app_user")
         assert entity_id == target.user.id
 
-    def test_self_unlock_is_refused(self):
+    def test_self_unlock_is_refused(self) -> None:
         from apps.core.services import auth_service
         from common.exceptions import ValidationError
 
@@ -194,7 +194,7 @@ class TestUnlockService:
             auth_service.unlock_member_account(org.id, manager.id, manager.user)
         assert exc.value.code == "self_unlock_refused"
 
-    def test_foreign_membership_is_not_found(self):
+    def test_foreign_membership_is_not_found(self) -> None:
         from apps.core.services import auth_service
         from common.exceptions import ResourceNotFound
 
@@ -213,7 +213,7 @@ class TestUnlockService:
 
 
 class TestUnlockView:
-    def test_post_unlocks_the_member(self):
+    def test_post_unlocks_the_member(self) -> None:
         org = _org()
         manager = _membership(org, MANAGER)
         target = _membership(org, MANAGER, email="api-target@example.com")
@@ -227,7 +227,7 @@ class TestUnlockView:
         assert target.user.locked_until is None
         assert resp.json()["user_email"] == target.user.email
 
-    def test_post_is_manager_gated(self):
+    def test_post_is_manager_gated(self) -> None:
         org = _org()
         viewer = _membership(org, VIEWER)
         target = _membership(org, MANAGER, email="locked-target@example.com")
@@ -238,7 +238,7 @@ class TestUnlockView:
 
         assert resp.status_code == status.HTTP_403_FORBIDDEN
 
-    def test_post_unknown_membership_is_the_typed_404(self):
+    def test_post_unknown_membership_is_the_typed_404(self) -> None:
         org = _org()
         manager = _membership(org, MANAGER)
         client = _client(manager.user)
@@ -248,7 +248,7 @@ class TestUnlockView:
         assert resp.status_code == status.HTTP_404_NOT_FOUND
         assert resp.json()["error"]["code"] == "not_found"
 
-    def test_post_unauthenticated_is_401(self):
+    def test_post_unauthenticated_is_401(self) -> None:
         org = _org()
         target = _membership(org, MANAGER)
 
@@ -263,7 +263,7 @@ class TestUnlockView:
 
 
 class TestRosterCarriesLockState:
-    def test_membership_serializer_exposes_the_lock_fields(self):
+    def test_membership_serializer_exposes_the_lock_fields(self) -> None:
         from apps.core.serializers.organisation import MembershipSerializer
 
         org = _org()
@@ -275,7 +275,7 @@ class TestRosterCarriesLockState:
         assert data["user_locked"] is True
         assert data["user_locked_until"] is not None
 
-    def test_membership_serializer_reports_the_unlocked_state(self):
+    def test_membership_serializer_reports_the_unlocked_state(self) -> None:
         from apps.core.serializers.organisation import MembershipSerializer
 
         org = _org()
@@ -292,14 +292,14 @@ class TestRosterCarriesLockState:
 
 
 class TestSchemaVocabulary:
-    def test_the_file_admits_account_unlocked_in_both_lists(self):
+    def test_the_file_admits_account_unlocked_in_both_lists(self) -> None:
         source = SCHEMA_FILE.read_text()
         assert source.count("'ACCOUNT_UNLOCKED'") >= 2, (
             "ACCOUNT_UNLOCKED must appear in BOTH the §9 fresh-load "
             "CHECK and the accumulated re-add block"
         )
 
-    def test_the_auth_shape_accepts_account_unlocked_on_app_user(self):
+    def test_the_auth_shape_accepts_account_unlocked_on_app_user(self) -> None:
         user = AppUser.objects.create(
             id=uuid.uuid4(), email="unlock-vocab@example.com", full_name="Probe"
         )
@@ -311,7 +311,7 @@ class TestSchemaVocabulary:
             )
             assert cursor.fetchone()[0] > 0
 
-    def test_append_event_still_refuses_a_non_vocabulary_action(self):
+    def test_append_event_still_refuses_a_non_vocabulary_action(self) -> None:
         from django.db.utils import ProgrammingError
 
         user = AppUser.objects.create(

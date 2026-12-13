@@ -111,14 +111,14 @@ def _proof_paths(row: str) -> list[str]:
 
 
 class TestTheClaimsRegistry:
-    def test_the_registry_exists(self):
+    def test_the_registry_exists(self) -> None:
         assert REGISTRY.exists(), (
             "docs/CLAIMS_REGISTRY.md must exist — the audit's "
             "'extend drift gate to Complete-markers→proof links' "
             "leg (M-06): the behavioural claims rely on prose today"
         )
 
-    def test_every_complete_row_is_registered(self):
+    def test_every_complete_row_is_registered(self) -> None:
         """THE CENSUS PIN: every ✅ Complete row of the README's
         Compliance table must appear in the registry — a NEW
         claim row without a registry entry FAILS (the drift the
@@ -137,7 +137,7 @@ class TestTheClaimsRegistry:
             )
         assert not missing or all(m in COMPLIANCE_ROWS for m in missing)
 
-    def test_every_proof_path_exists(self):
+    def test_every_proof_path_exists(self) -> None:
         """The registry's proof links are REPO PATHS — a deleted
         test file breaks the registry loudly at gate time."""
         for name, row in _registry_rows().items():
@@ -150,7 +150,7 @@ class TestTheClaimsRegistry:
                         "registry)"
                     )
 
-    def test_the_named_gates_exist(self):
+    def test_the_named_gates_exist(self) -> None:
         """Each registry row names the gate that re-executes the
         claim — that gate file must exist in the suite."""
         text = REGISTRY.read_text()
@@ -163,7 +163,7 @@ class TestTheClaimsRegistry:
         for g in gates:
             assert (REPO_ROOT / g).exists(), f"gate {g} does not exist"
 
-    def test_the_technical_claims_are_registered(self):
+    def test_the_technical_claims_are_registered(self) -> None:
         """The audit's own named examples (WCAG AA) + the
         financial-integrity core (double-entry, audit trail)
         carry proof links too."""
@@ -176,7 +176,7 @@ class TestTheClaimsRegistry:
 
 
 class TestTheOnboardingPath:
-    def test_the_readme_links_the_registry(self):
+    def test_the_readme_links_the_registry(self) -> None:
         """The audit's 'slow onboarding' impact: the claims tables
         must point at the registry (the reader's path from the
         claim to the proof)."""
@@ -186,7 +186,7 @@ class TestTheOnboardingPath:
             "docs/CLAIMS_REGISTRY.md"
         )
 
-    def test_the_precedence_note(self):
+    def test_the_precedence_note(self) -> None:
         """The 'promote this report as authoritative' leg's
         lightweight landing: the registry's preamble states the
         authoritative audit report + the corpus precedence."""
@@ -198,13 +198,13 @@ class TestTheOnboardingPath:
 
 
 class TestTheChangelogSeed:
-    def test_the_changelog_exists(self):
+    def test_the_changelog_exists(self) -> None:
         assert CHANGELOG.exists(), (
             "CHANGELOG.md must exist — the audit's 'move sprint "
             "notes to CHANGELOG links' leg needs its landing surface"
         )
 
-    def test_the_latest_entry_names_the_sprint(self):
+    def test_the_latest_entry_names_the_sprint(self) -> None:
         t = CHANGELOG.read_text()
         assert "P118" in t and "2026-12-07" in t, (
             "the CHANGELOG's latest entry must name the current "

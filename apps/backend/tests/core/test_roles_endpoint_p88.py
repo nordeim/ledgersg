@@ -91,7 +91,7 @@ def _user(email: str) -> AppUser:
 
 
 class TestRolesList:
-    def test_member_gets_system_and_org_roles(self):
+    def test_member_gets_system_and_org_roles(self) -> None:
         """The merged set: the org's own roles + the system roles, in the
         list envelope, via the RoleSerializer shape."""
         admin = _user(f"p88-roles-{uuid.uuid4().hex[:8]}@example.com")
@@ -145,7 +145,7 @@ class TestRolesList:
         assert row["can_view_contact_pii"] is True
         assert row["id"] == str(system_role.id)
 
-    def test_viewer_member_can_list(self):
+    def test_viewer_member_can_list(self) -> None:
         """Roster visibility is not admin-gated: a member whose role has
         can_manage_users=False still reads the roles (the dropdown data)."""
         admin = _user(f"p88-viewer-{uuid.uuid4().hex[:8]}@example.com")
@@ -162,7 +162,7 @@ class TestRolesList:
         r = _client(viewer).get(f"/api/v1/{org.id}/roles/")
         assert r.status_code == status.HTTP_200_OK
 
-    def test_unauthenticated_rejected(self):
+    def test_unauthenticated_rejected(self) -> None:
         admin = _user(f"p88-unauth-{uuid.uuid4().hex[:8]}@example.com")
         org, _ = _org(admin)
         r = APIClient().get(f"/api/v1/{org.id}/roles/")
@@ -171,7 +171,7 @@ class TestRolesList:
             status.HTTP_403_FORBIDDEN,
         )
 
-    def test_non_member_cannot_list(self):
+    def test_non_member_cannot_list(self) -> None:
         """The org-scoped middleware gate denies the non-member."""
         admin = _user(f"p88-nonmember-{uuid.uuid4().hex[:8]}@example.com")
         org, _ = _org(admin)
@@ -182,7 +182,7 @@ class TestRolesList:
             status.HTTP_401_UNAUTHORIZED,
         )
 
-    def test_pending_member_cannot_list(self):
+    def test_pending_member_cannot_list(self) -> None:
         """A PENDING member cannot reach org-scoped routes (the P87
         design constraint — the middleware's accepted-only gate)."""
         admin = _user(f"p88-pending-{uuid.uuid4().hex[:8]}@example.com")
@@ -201,7 +201,7 @@ class TestRolesList:
             status.HTTP_401_UNAUTHORIZED,
         )
 
-    def test_system_roles_only_when_org_has_none_extra(self):
+    def test_system_roles_only_when_org_has_none_extra(self) -> None:
         """An org whose only role is the seeded Owner still sees the
         system roles merged in (the dropdown always has choices)."""
         admin = _user(f"p88-min-{uuid.uuid4().hex[:8]}@example.com")

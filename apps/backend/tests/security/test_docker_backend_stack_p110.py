@@ -100,7 +100,7 @@ class TestSchemaFreshBootOrderingP110:
     own ON_ERROR_STOP contract — no statement may reference a table
     created later in the file."""
 
-    def test_the_pdpa_upgrade_block_is_forward_reference_guarded(self):
+    def test_the_pdpa_upgrade_block_is_forward_reference_guarded(self) -> None:
         """The P107 ALTER pair on core.pdpa_breach_log must live inside a
         to_regclass-guarded DO block: a fresh load (the table not yet
         created — its CREATE sits in the P104 end-of-file section)
@@ -230,7 +230,7 @@ class TestSchemaFreshBootOrderingP110:
         finally:
             run_psql("-d", "postgres", "-c", f"DROP DATABASE IF EXISTS {scratch}")
 
-    def test_the_schema_header_and_changelog_carry_v1_2_18(self):
+    def test_the_schema_header_and_changelog_carry_v1_2_18(self) -> None:
         """The schema header + changelog carry the latest version (the
         every-change-ships-a-version convention; P111 in-step: the pin
         moved v1.2.18 → v1.2.19)."""
@@ -264,8 +264,9 @@ class TestSchemaFreshBootOrderingP110:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert "Version:    1.2.58" in text, "the header must carry v1.2.35"
-        assert "v1.2.58 (2026-12-13)" in text, (
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert "Version:    1.2.59" in text, "the header must carry v1.2.35"
+        assert "v1.2.59 (2026-12-13)" in text, (
             "the changelog must carry the P142 row"
         )
         assert "v1.2.34 (2026-12-09)" in text, (
@@ -282,7 +283,7 @@ class TestInitdbFailClosedP110:
     completion — a fresh volume can never silently serve a partial
     schema."""
 
-    def test_02_test_db_verifies_the_counts_it_loaded(self):
+    def test_02_test_db_verifies_the_counts_it_loaded(self) -> None:
         """After loading the schema into ${TEST_DB}, the script must probe
         the domain-object and policy counts and FAIL the boot on a
         mismatch (the ON_ERROR_STOP semantics extended to the
@@ -298,7 +299,7 @@ class TestInitdbFailClosedP110:
             "the probe must compare against an expected pair and name a mismatch"
         )
 
-    def test_03_app_role_touches_the_completion_marker(self):
+    def test_03_app_role_touches_the_completion_marker(self) -> None:
         """The LAST init script touches the marker file the compose db
         healthcheck waits for — the initdb temp-server race (bare
         pg_isready answers on the socket DURING initialization, so
@@ -315,7 +316,7 @@ class TestInitdbFailClosedP110:
 class TestComposeFirstBootHealthP110:
     """P110-C: the db healthcheck gates on the init completion marker."""
 
-    def test_db_healthcheck_waits_for_the_init_marker(self):
+    def test_db_healthcheck_waits_for_the_init_marker(self) -> None:
         """pg_isready AND the marker file: during the initdb temp-server
         phase the socket answers but the marker does not exist, so db
         stays starting until the whole init chain has landed."""
@@ -335,7 +336,7 @@ class TestHealthCheckParityP110:
     """P110-D: the health check's database pair is env-driven — the same
     POSTGRES_TEST_DB variable 02-test-db.sh reads."""
 
-    def test_both_databases_is_env_driven(self):
+    def test_both_databases_is_env_driven(self) -> None:
         text = HEALTH_CHECK.read_text()
         assert "POSTGRES_TEST_DB" in text, (
             "the test database name must read POSTGRES_TEST_DB (02-test-db.sh parity)"
@@ -344,7 +345,7 @@ class TestHealthCheckParityP110:
             "the default must stay the parity name test_ledgersg_dev"
         )
 
-    def test_self_test_covers_the_renamed_test_db(self):
+    def test_self_test_covers_the_renamed_test_db(self) -> None:
         """The self-test walks the env-driven pair: a renamed test
         database is probed by NAME, not the hardcoded default."""
         proc = subprocess.run(  # noqa: S603 — the repo's own file, trusted
@@ -368,7 +369,7 @@ class TestOrchestratorAgentErgonomicsP110:
     """P110-E: the orchestrator v2.6.0 — TTY-agnostic exec, the query
     one-shot, the update entry, the extended version probe."""
 
-    def test_exec_entries_are_tty_agnostic(self):
+    def test_exec_entries_are_tty_agnostic(self) -> None:
         """db/manage/shell pass -it only when a TTY exists — a
         non-interactive AI agent gets clean piped stdio (the documented
         'agents interact with the stack' contract)."""
@@ -398,7 +399,7 @@ class TestOrchestratorAgentErgonomicsP110:
             f"refused: {bare!r}"
         )
 
-    def test_the_query_one_shot_exists(self):
+    def test_the_query_one_shot_exists(self) -> None:
         """`query [-d DB] \"SQL\"` — the agent's zero-ceremony psql probe
         (no TTY, no interactive session)."""
         script = ORCHESTRATOR.read_text()
@@ -412,7 +413,7 @@ class TestOrchestratorAgentErgonomicsP110:
         help_span = _bash_function_span(script, "show_help")
         assert "query" in help_span, "the help text must teach query"
 
-    def test_the_update_entry_exists(self):
+    def test_the_update_entry_exists(self) -> None:
         """`update` — the cloud agent's one-command upgrade path:
         git pull (ff-only) + rebuild + up -d --wait + the drift report,
         volumes KEPT."""
@@ -430,7 +431,7 @@ class TestOrchestratorAgentErgonomicsP110:
         help_span = _bash_function_span(script, "show_help")
         assert "update" in help_span, "the help text must teach update"
 
-    def test_version_probe_gains_the_policy_count_and_marker(self):
+    def test_version_probe_gains_the_policy_count_and_marker(self) -> None:
         """The version drift detector names the policy count and the
         schema-version marker (a same-count older volume is caught)."""
         script = ORCHESTRATOR.read_text()
@@ -440,7 +441,7 @@ class TestOrchestratorAgentErgonomicsP110:
             "the live probe must check the v1.2.17+ schema marker column"
         )
 
-    def test_stack_test_mints_docker_env_before_reading_it(self):
+    def test_stack_test_mints_docker_env_before_reading_it(self) -> None:
         """A fresh host that runs `test` first must not fail on a missing
         .docker.env — ensure_docker_env runs before the grep."""
         script = ORCHESTRATOR.read_text()
@@ -451,7 +452,7 @@ class TestOrchestratorAgentErgonomicsP110:
             "stack_test must call ensure_docker_env before reading .docker.env"
         )
 
-    def test_the_version_banner_moved_to_2_6_0(self):
+    def test_the_version_banner_moved_to_2_6_0(self) -> None:
         # P119 in-step: 2.6.0 -> 2.7.0 (the cloud-ergonomics batch);
         # P128 in-step: 2.7.0 -> 2.8.0 (the colour-code repair — all six
         # log colours carried only the ESC escape text, no styling
@@ -466,7 +467,7 @@ class TestOrchestratorAgentErgonomicsP110:
         # healthcheck's start_period moves to the mirror's 180s).
         assert "v2.11.0" in script, "the orchestrator version banner must read 2.11.0"
 
-    def test_the_colour_constants_carry_styling_sequences(self):
+    def test_the_colour_constants_carry_styling_sequences(self) -> None:
         """P142 (the display-mangling trap's structural closure): the
         six colour constants on disk are STYLED (the CSI shape
         ``\\033[<params>m``) — and they always were (verified against
@@ -511,7 +512,7 @@ class TestTheSchemaLoadFlagCensusP192:
     scripts must carry the stop flag, so a new edge script that loads
     unflagged fails a gate instead of shipping the advisory shape."""
 
-    def test_every_docker_family_schema_load_is_flagged(self):
+    def test_every_docker_family_schema_load_is_flagged(self) -> None:
         offenders: list[str] = []
         for script in sorted((REPO / "docker").glob("*.sh")):
             for i, line in enumerate(script.read_text().splitlines(), 1):

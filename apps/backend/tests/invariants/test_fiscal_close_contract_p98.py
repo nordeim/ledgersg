@@ -168,7 +168,7 @@ class TestFiscalCloseContractP98:
         with pytest.raises(Exception, match="[Nn]o open fiscal period"):
             _posted_entry(test_organisation, test_accounts, test_user, date(2024, 1, 20))
 
-    def test_closed_year_period_cannot_be_reopened(self, test_organisation, auth_client):
+    def test_closed_year_period_cannot_be_reopened(self, test_organisation, auth_client) -> None:
         """P10/M-8 re-proven inside the golden story: a closed year's
         period cannot be reopened (the close precondition must not be
         circumventable)."""
@@ -185,7 +185,7 @@ class TestFiscalCloseContractP98:
         january.refresh_from_db()
         assert january.is_open is False
 
-    def test_close_precondition_names_open_periods(self, test_organisation, auth_client):
+    def test_close_precondition_names_open_periods(self, test_organisation, auth_client) -> None:
         """P8/S-1 re-proven inside the golden story: closing with an open
         period is a 400 that names it."""
         fy, january = _fy_with_two_periods(test_organisation)

@@ -465,7 +465,7 @@ class FakeContainer:
 
 
 class FakeContainers:
-    def __init__(self, containers: dict[str, FakeContainer]):
+    def __init__(self, containers: dict[str, FakeContainer]) -> None:
         self._containers = containers
 
     def get(self, name: str) -> FakeContainer:
@@ -475,7 +475,7 @@ class FakeContainers:
 
 
 class FakeClient:
-    def __init__(self, containers: dict[str, FakeContainer]):
+    def __init__(self, containers: dict[str, FakeContainer]) -> None:
         self.containers = FakeContainers(containers)
 
 

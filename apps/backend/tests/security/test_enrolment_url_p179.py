@@ -13,7 +13,7 @@ from __future__ import annotations
 
 
 class TestTheEnrolmentUrlP179:
-    def test_the_enrolment_endpoint_constant_is_a_live_route(self):
+    def test_the_enrolment_endpoint_constant_is_a_live_route(self) -> None:
         """RED at base: ``ENROLMENT_ENDPOINT`` must resolve against the
         live URL table (the instructed action must EXIST — a remedy
         that 404s is a dead end for exactly the population the gate
@@ -29,7 +29,7 @@ class TestTheEnrolmentUrlP179:
         )
         assert "mfa" in ENROLMENT_ENDPOINT
 
-    def test_the_mfa_service_detail_carries_the_live_route(self):
+    def test_the_mfa_service_detail_carries_the_live_route(self) -> None:
         """The mfa_service enrolment detail's inline URL (the 403
         body's own remedy) — the same rule (the quoted literal is the
         code value; the comments carry the historical narrative)."""
@@ -45,7 +45,7 @@ class TestTheEnrolmentUrlP179:
             "the dead /mfa/enroll/ literal survives in mfa_service (AUD-04)"
         )
 
-    def test_org_policy_source_carries_no_dead_url(self):
+    def test_org_policy_source_carries_no_dead_url(self) -> None:
         """The org_policy_service's own message sites (the login
         refusal + the 403 details) reference the live route only."""
         from pathlib import Path

@@ -74,7 +74,7 @@ class TestRetryTaskTenantContextP18:
         )
 
     @pytest.mark.django_db
-    def test_retry_task_missing_log_is_terminal_no_retry(self, test_organisation):
+    def test_retry_task_missing_log_is_terminal_no_retry(self, test_organisation) -> None:
         """BE-L3 class: a deleted log is permanent — the task returns a
         terminal FAILED result without burning the retry cycle."""
         from apps.peppol.tasks import retry_failed_transmission_task
@@ -135,7 +135,7 @@ class TestCheckStatusTaskTenantContextP18:
         assert result["message_id"] == message_uuid
 
     @pytest.mark.django_db
-    def test_check_status_task_requires_org_id(self):
+    def test_check_status_task_requires_org_id(self) -> None:
         """The org-scoped contract: the signature now carries org_id (the
         transmit task's pattern) — a NULL-GUC worker cannot resolve the
         org from the RLS-blocked log row."""
@@ -205,7 +205,7 @@ class TestCleanupTaskTenantContextP18:
 
 class TestEmailTaskPermanentFailureP18:
     @pytest.mark.django_db
-    def test_deleted_document_is_terminal_not_retried(self, test_organisation):
+    def test_deleted_document_is_terminal_not_retried(self, test_organisation) -> None:
         """BE-L3: a document deleted mid-flight is a PERMANENT failure —
         the task must return a terminal result, not retry 3x60s while the
         API already answered {"sent": true}."""

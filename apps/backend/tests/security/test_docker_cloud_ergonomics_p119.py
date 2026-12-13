@@ -33,7 +33,7 @@ def _orchestrator() -> str:
 
 
 class TestOrchestratorCloudErgonomicsP119:
-    def test_the_container_name_constants_are_defined(self):
+    def test_the_container_name_constants_are_defined(self) -> None:
         """The unbound-variable bug: ``$API_CONTAINER`` / ``$DB_CONTAINER``
         were referenced (shell, version) but never defined — both entries
         died with "unbound variable" under ``set -u`` on any daemon host."""
@@ -47,7 +47,7 @@ class TestOrchestratorCloudErgonomicsP119:
                 "entries die with 'unbound variable' under set -u (the P119 bug)"
             )
 
-    def test_every_referenced_variable_is_defined_or_defaulted(self):
+    def test_every_referenced_variable_is_defined_or_defaulted(self) -> None:
         """The class-level census: every bare ``$VAR`` reference in the
         orchestrator must be defined in the file (``VAR=``), and every
         brace reference must carry a default or guard (``${VAR:-…}`` /
@@ -75,7 +75,7 @@ class TestOrchestratorCloudErgonomicsP119:
                 "in the orchestrator — an unbound-variable crash under set -u"
             )
 
-    def test_bash_n_stays_clean(self):
+    def test_bash_n_stays_clean(self) -> None:
         """The standing syntax gate (kept from the P93/P94 class)."""
         result = subprocess.run(  # noqa: S603 — constant args: the repo's own orchestrator
             ["bash", "-n", str(ORCHESTRATOR)],  # noqa: S607 — bash from PATH, the repo's own file
@@ -84,7 +84,7 @@ class TestOrchestratorCloudErgonomicsP119:
         )
         assert result.returncode == 0, f"bash -n failed: {result.stderr}"
 
-    def test_the_help_names_the_cloud_bind_knobs(self):
+    def test_the_help_names_the_cloud_bind_knobs(self) -> None:
         """The cloud-deployment path stays documented at the point of
         use: the help text names all three bind knobs."""
         text = _orchestrator()
@@ -97,7 +97,7 @@ class TestOrchestratorCloudErgonomicsP119:
 
 
 class TestComposeBindKnobsP119:
-    def test_the_three_backend_services_carry_bind_knobs(self):
+    def test_the_three_backend_services_carry_bind_knobs(self) -> None:
         """API (P106) is joined by the DB and Redis bind knobs — a cloud
         host deliberately publishes the backend services for AI agents,
         while the default stays loopback-only (the P95/A05 posture)."""
@@ -114,7 +114,7 @@ class TestComposeBindKnobsP119:
                 "default, cloud-publishable deliberately)"
             )
 
-    def test_the_default_is_loopback_only(self):
+    def test_the_default_is_loopback_only(self) -> None:
         """Every published port defaults to 127.0.0.1 (no bare
         ``"5432:5432"`` publish that binds every interface)."""
         text = COMPOSE.read_text()
@@ -132,14 +132,14 @@ class TestComposeBindKnobsP119:
 
 
 class TestHealthCheckJsonP119:
-    def test_the_json_flag_exists(self):
+    def test_the_json_flag_exists(self) -> None:
         """``--json`` ships (the AI-agent contract: machine-readable
         health without scraping the human output)."""
         text = HEALTH_CHECK.read_text()
         assert '"--json"' in text, "check_docker_health.py must carry the --json flag"
         assert "import json" in text, "the JSON output needs the json module"
 
-    def test_the_json_output_is_valid_and_complete(self):
+    def test_the_json_output_is_valid_and_complete(self) -> None:
         """The --json shape: an object with per-check rows and the exit
         code — parseable by an agent with json.loads."""
         result = subprocess.run(  # noqa: S603 — constant args: sys.executable + the repo's own health check
@@ -165,7 +165,7 @@ class TestHealthCheckJsonP119:
                 f"each row carries name/ok/detail (got {sorted(row)})"
             )
 
-    def test_the_self_test_covers_the_json_shape(self):
+    def test_the_self_test_covers_the_json_shape(self) -> None:
         """The deterministic self-test (no daemon) covers the JSON
         serialization path — the P93/P94 gate keeps asserting it."""
         text = HEALTH_CHECK.read_text()

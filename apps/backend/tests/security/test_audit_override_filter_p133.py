@@ -112,7 +112,7 @@ def _seed_rows(org, user) -> None:
 
 
 class TestTheOverrideActionFilter:
-    def test_the_filter_returns_the_override_rows_only(self):
+    def test_the_filter_returns_the_override_rows_only(self) -> None:
         """THE seam the card rides: ``?action=PERIOD_LOCK_OVERRIDE``
         returns the org's override evidence rows — and ONLY those (the
         ordinary row from the same org stays out)."""
@@ -132,7 +132,7 @@ class TestTheOverrideActionFilter:
         assert row["new_data"]["ticket"] == "CORR-2026-1208-001"
         assert row["new_data"]["moved_from"] == "2026-11-30"
 
-    def test_the_ungated_member_gets_403(self):
+    def test_the_ungated_member_gets_403(self) -> None:
         """The governance gate holds on the filter path (the card's
         own gate mirrors it)."""
         org = _org()

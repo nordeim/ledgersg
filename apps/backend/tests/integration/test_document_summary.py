@@ -85,7 +85,7 @@ class TestDocumentSummary:
         body = response.json()
         assert body["overdue_count"] == 1
 
-    def test_summary_with_no_documents_does_not_crash(self, auth_client, test_organisation):
+    def test_summary_with_no_documents_does_not_crash(self, auth_client, test_organisation) -> None:
         """Empty org: sum() must start at Decimal zero so .quantize() works."""
         response = auth_client.get(f"/api/v1/{test_organisation.id}/invoicing/documents/summary/")
         assert response.status_code == 200

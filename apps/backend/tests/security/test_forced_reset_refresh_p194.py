@@ -120,7 +120,7 @@ class TestForcedResetRefreshGateP194:
             auth_service.refresh_access_token(tokens["refresh"])
         assert raised.value.code == "password_reset_required"
 
-    def test_an_unflagged_user_rotates_unchanged(self, api_client, test_user):
+    def test_an_unflagged_user_rotates_unchanged(self, api_client, test_user) -> None:
         """The control row: the re-check is additive — the unflagged
         user's rotation keeps the standing shape (new pair, sid
         preserved)."""

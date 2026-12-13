@@ -57,21 +57,21 @@ def _rate_row(org, currency: str, d: date, rate: str) -> None:
 class TestRateResolution:
     """T1: the rate table's first consumer."""
 
-    def test_sgd_is_one_by_definition(self, test_organisation):
+    def test_sgd_is_one_by_definition(self, test_organisation) -> None:
         """SGD is the platform base — no rate row needed, rate = 1."""
         from apps.core.services.exchange_rate_service import ExchangeRateService
 
         rate = ExchangeRateService.resolve_rate(str(test_organisation.id), "SGD", date(2024, 1, 15))
         assert rate == Decimal("1.000000")
 
-    def test_exact_date_hit(self, test_organisation):
+    def test_exact_date_hit(self, test_organisation) -> None:
         from apps.core.services.exchange_rate_service import ExchangeRateService
 
         _rate_row(test_organisation, "USD", date(2024, 1, 15), "1.350000")
         rate = ExchangeRateService.resolve_rate(str(test_organisation.id), "USD", date(2024, 1, 15))
         assert rate == Decimal("1.350000")
 
-    def test_at_or_before_fallback(self, test_organisation):
+    def test_at_or_before_fallback(self, test_organisation) -> None:
         """No row on the exact date → the LATEST row at-or-before (the
         IRAS consistent-source doctrine — a weekend invoice uses
         Friday's rate, never a silent 1.0)."""
@@ -82,7 +82,7 @@ class TestRateResolution:
         rate = ExchangeRateService.resolve_rate(str(test_organisation.id), "USD", date(2024, 1, 17))
         assert rate == Decimal("1.350000"), "the latest at-or-before row wins"
 
-    def test_no_rate_fails_closed(self, test_organisation):
+    def test_no_rate_fails_closed(self, test_organisation) -> None:
         """A foreign currency with no rate row raises a typed
         ValidationError naming the currency — NEVER a silent 1.0 (the
         pre-P82 behaviour that mixed currencies in the TB)."""
@@ -93,7 +93,7 @@ class TestRateResolution:
             ExchangeRateService.resolve_rate(str(test_organisation.id), "EUR", date(2024, 1, 15))
         assert "EUR" in str(exc_info.value)
 
-    def test_rate_is_org_scoped(self, test_organisation):
+    def test_rate_is_org_scoped(self, test_organisation) -> None:
         """Another org's rate rows are invisible (RLS-scoped lookup)."""
         from apps.core.models import Organisation
         from apps.core.services.exchange_rate_service import ExchangeRateService
@@ -104,7 +104,7 @@ class TestRateResolution:
         with pytest.raises(ValidationError):
             ExchangeRateService.resolve_rate(str(test_organisation.id), "USD", date(2024, 1, 15))
 
-    def test_future_rows_are_not_used(self, test_organisation):
+    def test_future_rows_are_not_used(self, test_organisation) -> None:
         """A rate dated AFTER the document date is not a fallback (a
         future rate is not a posting rate)."""
         from apps.core.services.exchange_rate_service import ExchangeRateService

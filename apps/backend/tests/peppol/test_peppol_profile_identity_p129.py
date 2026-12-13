@@ -129,7 +129,7 @@ def _element_text(root, local_name: str) -> str:
 class TestPeppolProfileSingleSourcingP129:
     """H-01's code half: ONE shared constant, honoured everywhere."""
 
-    def test_the_shared_profiles_module_exists(self):
+    def test_the_shared_profiles_module_exists(self) -> None:
         """The single source of truth: apps/peppol/peppol_profiles.py.
 
         RED at the P128 tree: the module does not exist — the pair was
@@ -141,7 +141,7 @@ class TestPeppolProfileSingleSourcingP129:
         assert peppol_profiles.PROFILE_ID == CANONICAL_PROFILE_ID
         assert peppol_profiles.CUSTOMIZATION_ID == CANONICAL_CUSTOMIZATION_ID
 
-    def test_the_generator_profile_id_is_single_sourced(self):
+    def test_the_generator_profile_id_is_single_sourced(self) -> None:
         """The generator's pin IS the shared module's constant (identity,
         not equality — the two-site duplication must be structurally
         gone)."""
@@ -149,14 +149,14 @@ class TestPeppolProfileSingleSourcingP129:
 
         assert XMLGeneratorService.PROFILE_ID is peppol_profiles.PROFILE_ID
 
-    def test_the_mapper_constants_are_single_sourced(self):
+    def test_the_mapper_constants_are_single_sourced(self) -> None:
         """The mapper's pins ARE the shared module's constants."""
         from apps.peppol import peppol_profiles
 
         assert XMLMappingService.PROFILE_ID is peppol_profiles.PROFILE_ID
         assert XMLMappingService.CUSTOMIZATION_ID is peppol_profiles.CUSTOMIZATION_ID
 
-    def test_the_services_agree_with_the_shared_module(self):
+    def test_the_services_agree_with_the_shared_module(self) -> None:
         """The audit's own equality, now one step stronger: both services
         and the shared module carry the SAME canonical pair."""
         from apps.peppol import peppol_profiles
@@ -164,7 +164,7 @@ class TestPeppolProfileSingleSourcingP129:
         assert XMLGeneratorService.PROFILE_ID == XMLMappingService.PROFILE_ID
         assert peppol_profiles.CUSTOMIZATION_ID == XMLMappingService.CUSTOMIZATION_ID
 
-    def test_the_generator_emits_the_canonical_pair_on_invoices(self):
+    def test_the_generator_emits_the_canonical_pair_on_invoices(self) -> None:
         """The audit's prescribed XML-ELEMENT equality gate — parsing, not
         substring containment. The emitted cbc:ProfileID text IS the
         canonical ProfileID and the emitted cbc:CustomizationID text IS
@@ -182,7 +182,7 @@ class TestPeppolProfileSingleSourcingP129:
             "PINT customization"
         )
 
-    def test_the_generator_emits_the_canonical_pair_on_credit_notes(self):
+    def test_the_generator_emits_the_canonical_pair_on_credit_notes(self) -> None:
         """The same element-level gate on the CreditNote leg (the p34
         surface)."""
         service = XMLGeneratorService()
@@ -194,7 +194,7 @@ class TestPeppolProfileSingleSourcingP129:
         assert _element_text(root, "ProfileID") == CANONICAL_PROFILE_ID
         assert _element_text(root, "CustomizationID") == CANONICAL_CUSTOMIZATION_ID
 
-    def test_every_peppol_fixture_profile_slot_is_canonical(self):
+    def test_every_peppol_fixture_profile_slot_is_canonical(self) -> None:
         """The audit's internal inconsistency, swept: every checked-in
         peppol fixture that feeds a ``profile_id`` slot carries the
         canonical ProfileID value — NOT the CustomizationID value the

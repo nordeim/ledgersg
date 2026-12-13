@@ -76,7 +76,7 @@ def _audit_rows(table: str) -> list[AuditEventLog]:
 
 
 class TestTheSchemaCensusP132:
-    def test_the_six_triggers_exist_in_the_schema(self):
+    def test_the_six_triggers_exist_in_the_schema(self) -> None:
         """The drift pin: all six P132 triggers ship in
         database_schema.sql, each behind its §13-ladder idempotence
         DROP (the P119/P126/P131 re-run contract)."""
@@ -87,13 +87,13 @@ class TestTheSchemaCensusP132:
             )
             assert f"CREATE TRIGGER {trigger}" in text, f"{trigger} missing"
 
-    def test_the_changelog_names_v128(self):
+    def test_the_changelog_names_v128(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
         assert "v1.2.28 (2026-12-08)" in text, (
             "the v1.2.28 changelog entry is missing"
         )
 
-    def test_the_live_db_carries_all_six_triggers(self):
+    def test_the_live_db_carries_all_six_triggers(self) -> None:
         """The live census: the six triggers exist on the tables (the
         rung-applied DB — the same assertion shape as the P126/P131
         coverage gates)."""
@@ -110,7 +110,7 @@ class TestTheSchemaCensusP132:
             f"the live DB trigger census — got {sorted(names)}"
         )
 
-    def test_the_log_change_orgless_fallback_is_name_guarded(self):
+    def test_the_log_change_orgless_fallback_is_name_guarded(self) -> None:
         """The A1 extension pin: the shared writer's org-less fallback
         anchors the org only for the organisation table itself; every
         other org-less table anchors NULL (the honest shape — never a
@@ -122,7 +122,7 @@ class TestTheSchemaCensusP132:
             "table)"
         )
 
-    def test_the_log_change_redacts_the_app_user_password(self):
+    def test_the_log_change_redacts_the_app_user_password(self) -> None:
         """The A1 extension pin: the app_user row's payload drops the
         password key — the hash is never an audit payload."""
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -185,7 +185,7 @@ class TestAppUserCoverage:
         assert "password" not in (row.old_data or {}), "the old payload"
         assert row.org_id is None
 
-    def test_the_security_state_columns_ride_unredacted(self, test_user):
+    def test_the_security_state_columns_ride_unredacted(self, test_user) -> None:
         """The P101/P104 security-state columns are the auditable
         facts — a lockout bump rides the payload unredacted."""
         captured = test_user.id
@@ -201,7 +201,7 @@ class TestAppUserCoverage:
 
 
 class TestExchangeRateCoverage:
-    def test_the_create_and_update_rows_land(self, test_organisation):
+    def test_the_create_and_update_rows_land(self, test_organisation) -> None:
         """The FX global (org-scoped): CREATE lands org-attributed; the
         rate UPDATE carries the changed field — the FX history is
         reconstructable from the trail alone."""
@@ -230,7 +230,7 @@ class TestExchangeRateCoverage:
 
 
 class TestDocumentSequenceCoverage:
-    def test_the_create_and_update_rows_land(self, test_organisation):
+    def test_the_create_and_update_rows_land(self, test_organisation) -> None:
         """The numbering row (the gap-free sequence the legal-number
         allocation walks): CREATE + the next_number bump land
         org-attributed — the numbering history is reconstructable."""
@@ -259,7 +259,7 @@ class TestDocumentSequenceCoverage:
 
 
 class TestOrganisationSettingCoverage:
-    def test_the_create_and_update_rows_land(self, test_organisation):
+    def test_the_create_and_update_rows_land(self, test_organisation) -> None:
         """The key-value config: CREATE + the setting change land
         org-attributed."""
         from apps.core.models import OrganisationSetting
@@ -317,7 +317,7 @@ class TestThresholdSnapshotCoverage:
 
 
 class TestOrganisationPeppolSettingsCoverage:
-    def test_the_create_and_update_rows_land(self, test_organisation):
+    def test_the_create_and_update_rows_land(self, test_organisation) -> None:
         """The Peppol credentials row: CREATE + the is_active flip land
         org-attributed — the credential lifecycle is reconstructable
         from the trail (the sealed envelope rides the payload; the

@@ -58,7 +58,7 @@ HEALTH_CHECK = BACKEND_ROOT / "tests" / "check_docker_health.py"
 
 
 class TestSpawnSitesAreInterpreterHermetic:
-    def test_every_spawn_site_uses_sys_executable(self):
+    def test_every_spawn_site_uses_sys_executable(self) -> None:
         """The three health-check spawn sites must spawn through
         ``sys.executable`` — the interpreter already running the
         suite — so a fresh clone under any venv name (or a system
@@ -70,7 +70,7 @@ class TestSpawnSitesAreInterpreterHermetic:
                 "(the P115 hermeticity fix)"
             )
 
-    def test_no_test_spawns_the_venv_python(self):
+    def test_no_test_spawns_the_venv_python(self) -> None:
         """The ``.venv/bin/python`` spawn assumption is GONE from
         the tree — the drift-breaker (a re-added hardcoded path
         fails here, not on some future fresh clone). The pin
@@ -95,7 +95,7 @@ class TestSpawnSitesAreInterpreterHermetic:
             f"hardcoded .venv python spawns remain: {offenders}"
         )
 
-    def test_the_health_check_self_test_runs_under_sys_executable(self):
+    def test_the_health_check_self_test_runs_under_sys_executable(self) -> None:
         """The live proof: the health check's pure-logic --self-test
         passes when spawned through THIS interpreter — the exact
         path the three spawn sites now take."""
@@ -118,7 +118,7 @@ class TestSpawnSitesAreInterpreterHermetic:
 
 
 class TestTheAlreadyRemediatedLegs:
-    def test_the_rate_limit_guard_and_its_reason_exist(self):
+    def test_the_rate_limit_guard_and_its_reason_exist(self) -> None:
         """The P66 contract: the live-Redis suite skips WITH A
         REASON when the cache is unreachable — never a traceback."""
         text = RATE_LIMIT_SUITE.read_text()
@@ -129,7 +129,7 @@ class TestTheAlreadyRemediatedLegs:
             "the P66 skip-reason string is gone (the doctrine: skip WITH a reason)"
         )
 
-    def test_no_test_reaches_the_pango_layer(self):
+    def test_no_test_reaches_the_pango_layer(self) -> None:
         """The mock-at-the-seam doctrine: no test in the tree calls
         WeasyPrint's ``HTML(...).write_pdf(...)`` directly — every
         PDF assertion patches at ``render_to_string`` or renders the
@@ -155,7 +155,7 @@ class TestTheAlreadyRemediatedLegs:
 
 
 class TestTestingMdPrerequisitesAreTrue:
-    def test_prerequisites_name_redis_and_its_skip_doctrine(self):
+    def test_prerequisites_name_redis_and_its_skip_doctrine(self) -> None:
         """TESTING.md must tell the operator that 11 rate-limit
         tests need a live Redis and skip-with-reason without it —
         the audit's own remedy leg ("document prerequisites")."""
@@ -169,7 +169,7 @@ class TestTestingMdPrerequisitesAreTrue:
             "for the Redis-gated tests"
         )
 
-    def test_prerequisites_name_the_native_pg_path(self):
+    def test_prerequisites_name_the_native_pg_path(self) -> None:
         """The suite runs against BOTH deployment shapes — the doc
         must name the native rootless-PG path (docs/setup_pg_z.sh),
         not only docker-compose."""
@@ -179,7 +179,7 @@ class TestTestingMdPrerequisitesAreTrue:
             "(docs/setup_pg_z.sh) alongside docker-compose"
         )
 
-    def test_prerequisites_state_the_self_test_degradation_contract(self):
+    def test_prerequisites_state_the_self_test_degradation_contract(self) -> None:
         """The --self-test contract (exit 2 = SKIP without a Docker
         daemon, never a traceback) is the hermeticity backstop —
         the doc must state it so operators read skips as designed

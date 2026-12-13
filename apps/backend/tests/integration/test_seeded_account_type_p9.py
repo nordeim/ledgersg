@@ -27,7 +27,7 @@ class TestSeededAccountTypeP9:
             uen="123456789B",
         )
 
-    def test_seeded_accounts_carry_the_account_type_column(self, test_user):
+    def test_seeded_accounts_carry_the_account_type_column(self, test_user) -> None:
         """The seed must populate the VARCHAR, not just the FK."""
         org = self._seeded_org(test_user)
 
@@ -39,7 +39,7 @@ class TestSeededAccountTypeP9:
             f"({len(missing)} of {seeded.count()} rows)"
         )
 
-    def test_revenue_filter_returns_seeded_rows(self, test_user):
+    def test_revenue_filter_returns_seeded_rows(self, test_user) -> None:
         """The filter the invoice form's account dropdown uses
         (useRevenueAccounts → ?account_type=REVENUE) must find the
         seeded 4000-series on a fresh org."""
@@ -71,7 +71,7 @@ class TestSeededAccountTypeP9:
         rows = AccountService.list_accounts(org_id=test_organisation.id, account_type="REVENUE")
         assert any(r.code == "4900" for r in rows), [r.code for r in rows]
 
-    def test_account_type_filter_includes_child_accounts(self, test_user):
+    def test_account_type_filter_includes_child_accounts(self, test_user) -> None:
         """P9/B-4 follow-up: the seeded bank accounts (1100 series) are
         CHILDREN of the 1000 header — the list service's default
         top-level-only filter hid them from every ?account_type= query,
@@ -88,7 +88,7 @@ class TestSeededAccountTypeP9:
             f"appear in the ASSET-filtered list; got {codes[:15]}…"
         )
 
-    def test_is_bank_filter_returns_bank_accounts(self, test_user):
+    def test_is_bank_filter_returns_bank_accounts(self, test_user) -> None:
         """P9/B-4 (second follow-up): the dialog queries the plain list and
         filters is_bank client-side — but the top-level-only default hid
         the bank children. The explicit is_bank filter must return them."""

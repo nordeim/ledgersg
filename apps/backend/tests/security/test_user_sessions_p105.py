@@ -84,7 +84,7 @@ def _token_pair(user: AppUser):
 
 
 class TestSessionService:
-    def test_list_sessions_returns_the_users_own_active_rows(self):
+    def test_list_sessions_returns_the_users_own_active_rows(self) -> None:
         from apps.core.services.auth_service import list_sessions
 
         user = _user("sess_a@example.com")
@@ -105,7 +105,7 @@ class TestSessionService:
             assert s["created_at"] is not None
             assert s["expires_at"] is not None
 
-    def test_blacklisted_rows_leave_the_list(self):
+    def test_blacklisted_rows_leave_the_list(self) -> None:
         from apps.core.services.auth_service import list_sessions, revoke_session
 
         user = _user("sess_c@example.com")
@@ -119,7 +119,7 @@ class TestSessionService:
         assert r2["jti"] not in jtis
         assert r1["jti"] in jtis  # still active
 
-    def test_revoke_session_blacklists_exactly_one(self):
+    def test_revoke_session_blacklists_exactly_one(self) -> None:
         from rest_framework_simplejwt.token_blacklist.models import (
             BlacklistedToken,
             OutstandingToken,
@@ -139,7 +139,7 @@ class TestSessionService:
         assert blacklisted == {r1["jti"]}
         assert r2["jti"] in outstanding  # the other session untouched
 
-    def test_revoke_session_is_user_scoped(self):
+    def test_revoke_session_is_user_scoped(self) -> None:
         from apps.core.services.auth_service import revoke_session
 
         user = _user("sess_e@example.com")
@@ -151,7 +151,7 @@ class TestSessionService:
 
         assert excinfo.value.code == "session_not_found"
 
-    def test_revoke_session_refuses_the_current_session(self):
+    def test_revoke_session_refuses_the_current_session(self) -> None:
         from apps.core.services.auth_service import revoke_session
 
         user = _user("sess_g@example.com")
@@ -162,7 +162,7 @@ class TestSessionService:
 
         assert excinfo.value.code == "current_session_refused"
 
-    def test_revoke_session_is_idempotent_calm(self):
+    def test_revoke_session_is_idempotent_calm(self) -> None:
         from apps.core.services.auth_service import revoke_session
 
         user = _user("sess_h@example.com")
@@ -181,7 +181,7 @@ class TestSessionService:
 
 
 class TestSessionsEndpoint:
-    def test_get_lists_the_callers_sessions_with_the_current_marker(self):
+    def test_get_lists_the_callers_sessions_with_the_current_marker(self) -> None:
         user = _user("sess_api_a@example.com")
         r_live, t_live = _token_pair(user)
         _token_pair(user)
@@ -198,7 +198,7 @@ class TestSessionsEndpoint:
         assert len(current_rows) == 1
         assert current_rows[0]["jti"] == r_live["jti"]
 
-    def test_get_without_the_cookie_marks_no_current(self):
+    def test_get_without_the_cookie_marks_no_current(self) -> None:
         user = _user("sess_api_b@example.com")
         r_live, _ = _token_pair(user)
 
@@ -207,7 +207,7 @@ class TestSessionsEndpoint:
         assert response.status_code == status.HTTP_200_OK
         assert all(not s["is_current"] for s in response.json()["results"])
 
-    def test_delete_revokes_one_session(self):
+    def test_delete_revokes_one_session(self) -> None:
         user = _user("sess_api_c@example.com")
         r_live, t_live = _token_pair(user)
         r_other, _ = _token_pair(user)
@@ -223,7 +223,7 @@ class TestSessionsEndpoint:
         assert r_other["jti"] not in jtis
         assert r_live["jti"] in jtis
 
-    def test_delete_refuses_the_current_session(self):
+    def test_delete_refuses_the_current_session(self) -> None:
         user = _user("sess_api_d@example.com")
         r_live, t_live = _token_pair(user)
 
@@ -235,7 +235,7 @@ class TestSessionsEndpoint:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.json()["error"]["code"] == "current_session_refused"
 
-    def test_delete_a_foreign_jti_is_the_calm_404(self):
+    def test_delete_a_foreign_jti_is_the_calm_404(self) -> None:
         user = _user("sess_api_e@example.com")
         other = _user("sess_api_f@example.com")
         r_other, _ = _token_pair(other)
@@ -246,7 +246,7 @@ class TestSessionsEndpoint:
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert response.json()["error"]["code"] == "session_not_found"
 
-    def test_unauthenticated_access_is_refused(self):
+    def test_unauthenticated_access_is_refused(self) -> None:
         client = APIClient()
 
         response = client.get(SESSIONS_URL)
@@ -273,7 +273,7 @@ class TestRotationTracking:
     ``outstand()``; the project's custom seam now does the same.
     """
 
-    def test_the_rotated_successor_lands_in_the_outstanding_list(self):
+    def test_the_rotated_successor_lands_in_the_outstanding_list(self) -> None:
         from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 
         from apps.core.services.auth_service import refresh_access_token
@@ -294,7 +294,7 @@ class TestRotationTracking:
             "the rotated successor must be tracked from the moment it is minted"
         )
 
-    def test_the_rotated_successor_survives_in_list_sessions(self):
+    def test_the_rotated_successor_survives_in_list_sessions(self) -> None:
         from apps.core.services.auth_service import list_sessions, refresh_access_token
 
         user = _user("sess_rot_b@example.com")
@@ -309,7 +309,7 @@ class TestRotationTracking:
         assert r1["jti"] not in jtis  # the predecessor is blacklisted
         assert [s for s in sessions if s["is_current"]][0]["jti"] == r2["jti"]
 
-    def test_revoke_all_sessions_covers_the_rotated_token(self):
+    def test_revoke_all_sessions_covers_the_rotated_token(self) -> None:
         from rest_framework_simplejwt.tokens import RefreshToken
 
         from apps.core.services.auth_service import _blacklist_all_user_tokens, refresh_access_token

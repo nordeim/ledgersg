@@ -157,14 +157,14 @@ def test_gst_reg_number_validation(gst, valid):
 
 class TestContactUenValidatorP14:
     @pytest.mark.django_db
-    def test_contact_uen_uses_the_real_formats(self, test_organisation):
+    def test_contact_uen_uses_the_real_formats(self, test_organisation) -> None:
         """M-1: ContactService._validate_uen now delegates to the honest
         validator (the bare 10-digit branch is gone)."""
         assert ContactService._validate_uen("12345678A") is True
         assert ContactService._validate_uen("1234567890") is False
 
     @pytest.mark.django_db
-    def test_org_serializer_accepts_uen_form_gst_number(self, test_organisation):
+    def test_org_serializer_accepts_uen_form_gst_number(self, test_organisation) -> None:
         """M-1: the GST registration serializer (the serializer that OWNS
         gst_reg_number per the P5/M-6 design — OrganisationUpdateSerializer
         deliberately excludes it) accepts UEN-form GST numbers; the

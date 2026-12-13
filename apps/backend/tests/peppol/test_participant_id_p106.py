@@ -111,7 +111,7 @@ class TestGeneratorProfilePin:
     constant, never the caller's dict — a hand-built mapped_data cannot
     downgrade the document to a non-PINT profile."""
 
-    def test_the_generator_pins_the_profile_id(self):
+    def test_the_generator_pins_the_profile_id(self) -> None:
         generator = XMLGeneratorService()
         mapped = {
             "document_id": "INV-P106",

@@ -44,7 +44,7 @@ def _always_raise(*_a, **_kw):
 
 
 class TestTheEmitContract:
-    def test_default_emission_still_swallows(self, test_organisation):
+    def test_default_emission_still_swallows(self, test_organisation) -> None:
         """The fail-open default is UNCHANGED: an observability
         emission failure is logged and swallowed — the audited
         operation itself must not break."""
@@ -61,7 +61,7 @@ class TestTheEmitContract:
             )
         assert result is None  # swallowed, never raised
 
-    def test_critical_emission_fails_closed(self, test_organisation):
+    def test_critical_emission_fails_closed(self, test_organisation) -> None:
         """RED for the leg: a critical emission re-raises — the
         security-relevant audit row is not silently lost."""
         with mock.patch(

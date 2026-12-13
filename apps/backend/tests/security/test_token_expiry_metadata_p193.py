@@ -34,7 +34,7 @@ _TEST_LIFETIME = timedelta(minutes=7)
 
 
 @pytest.fixture
-def seven_minute_profile(monkeypatch):
+def seven_minute_profile(monkeypatch) -> None:
     """Move the access lifetime to 7 minutes at BOTH layers: the
     Django `SIMPLE_JWT` dict (what `generate_tokens`/the refresh path
     read) AND SimpleJWT's cached layers (the import-time

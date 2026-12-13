@@ -128,7 +128,7 @@ def _direct_entry(org, the_date, account, poster, entry_number=1):
     return entry
 
 
-def _override(on: bool, ticket: str | None):
+def _override(on: bool, ticket: str | None) -> None:
     """The GUC pair helper: (on, ticket) — ticket=None clears it."""
     with connection.cursor() as cursor:
         cursor.execute(
@@ -347,7 +347,7 @@ class TestTheEvidenceEmissionP131:
 
 
 class TestTheSchemaSeamP131:
-    def test_the_ticket_gate_and_the_evidence_function_ship(self):
+    def test_the_ticket_gate_and_the_evidence_function_ship(self) -> None:
         sql = _schema_sql()
         assert "ledgersg.period_lock_override_ticket" in sql, (
             "the ticket GUC must be the documented seam"
@@ -361,7 +361,7 @@ class TestTheSchemaSeamP131:
         )
         assert "PERIOD_LOCK_OVERRIDE" in sql, "the action word"
 
-    def test_the_vocabulary_admission_is_whitelisted(self):
+    def test_the_vocabulary_admission_is_whitelisted(self) -> None:
         """append_event's entity whitelist admits ('journal', 'entry')
         — the org-anchor of the override evidence."""
         sql = _schema_sql()
@@ -369,7 +369,7 @@ class TestTheSchemaSeamP131:
             "the whitelist entry (the live org-bearing row doctrine)"
         )
 
-    def test_the_p121_override_docstring_is_updated(self):
+    def test_the_p121_override_docstring_is_updated(self) -> None:
         """The service docstring records the landed seam (the P121
         precedent's own contract)."""
         doc = (

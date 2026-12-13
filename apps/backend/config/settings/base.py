@@ -65,6 +65,16 @@ BREACH_EMAIL_CORPUS_FILE = config("BREACH_EMAIL_CORPUS_FILE", default="")
 # healthcheck's own channel) — the public body shrinks to the
 # status/connectivity/version trio.
 HEALTH_DETAIL_TOKEN = config("HEALTH_DETAIL_TOKEN", default="")
+# P202 (docker/README.md row 20's registered closure, option 2): the
+# split-host hint-cookie Domain knob. Unset/empty (the default) = the
+# JS-readable ``session_hint`` marker stays HOST-ONLY — the localhost
+# DX posture and the mirror untouched; set (e.g. "ledgersg.example")
+# = the hint cookie carries the ``Domain`` attribute so the WEB
+# hostname's JS can read the evidence marker across the split-host
+# topology and the pre-flight refresh fires after a reload. Only the
+# HINT moves — the HttpOnly refresh token stays host-only on the API
+# host (where it is sent and needed).
+SESSION_HINT_COOKIE_DOMAIN = config("SESSION_HINT_COOKIE_DOMAIN", default="")
 # P201 (audits 2026-12-12_5 R5-I4 / _6 LSG-L-01): the build-provenance
 # knob — the CI/image build injects the commit SHA it built from.
 # When set, the health body carries it as ``build_sha`` (the

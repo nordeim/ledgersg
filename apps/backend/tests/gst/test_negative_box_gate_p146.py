@@ -61,7 +61,7 @@ def _base_return(org, *, status: str, box13: str = "1000.00", box6: str = "90.00
 
 
 class TestNegativeBoxGateP146:
-    def test_the_negative_computed_box_is_refused(self, test_organisation, test_user):
+    def test_the_negative_computed_box_is_refused(self, test_organisation, test_user) -> None:
         """A credit-note-heavy quarter (negative Box 13, computed and
         stored truthfully) is refused at the statutory boundary — the
         typed refusal names the box (P179 re-pin: Box 13 is the IRAS
@@ -82,7 +82,7 @@ class TestNegativeBoxGateP146:
             "the P179 re-pin: the refusal names the IRAS single exception"
         )
 
-    def test_the_negative_override_is_refused_at_entry(self, test_organisation, test_user):
+    def test_the_negative_override_is_refused_at_entry(self, test_organisation, test_user) -> None:
         """A negative file-time override on a value box is refused at
         ENTRY (the REVIEWED gate already passed) — the filer learns at
         the override, not at the submit."""
@@ -97,7 +97,7 @@ class TestNegativeBoxGateP146:
             )
         assert err.value.code == "negative_box_value"
 
-    def test_the_zero_regression_pin_still_files(self, test_organisation, test_user):
+    def test_the_zero_regression_pin_still_files(self, test_organisation, test_user) -> None:
         """The clean positive filing is untouched by the gate."""
         ret = _base_return(test_organisation, status="COMPUTED")
         filed = GSTReturnService.file_return(
@@ -107,7 +107,7 @@ class TestNegativeBoxGateP146:
         )
         assert filed.status == "FILED"
 
-    def test_the_negative_tax_box_is_exempt(self, test_organisation, test_user):
+    def test_the_negative_tax_box_is_exempt(self, test_organisation, test_user) -> None:
         """The tax boxes stay fileable negative — output tax can
         legitimately net negative under the s26 credit provisions
         (P179: with the Box-13-only rule this row is the general
@@ -125,7 +125,7 @@ class TestNegativeBoxGateP146:
             "only Box 13 is gated"
         )
 
-    def test_the_gate_source_shape(self):
+    def test_the_gate_source_shape(self) -> None:
         """The static gate (P179 re-pin): the Box-13-only set exists and
         the refusal is the typed negative_box_value inside
         file_return."""

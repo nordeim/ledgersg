@@ -37,7 +37,7 @@ def _manifest() -> dict:
 
 
 class TestTheKeyMetricsRow:
-    def test_both_copies_match_the_manifest(self):
+    def test_both_copies_match_the_manifest(self) -> None:
         """The Key Metrics Test Coverage row carries the manifest's numbers
         in BOTH PAD copies (the p84 gate pins only the PAD copy — this
         suite closes the AGENTS gap the audit measured)."""
@@ -55,7 +55,7 @@ class TestTheKeyMetricsRow:
                 "and with the manifest"
             )
 
-    def test_the_stale_2753_is_gone_from_the_key_metrics_row(self):
+    def test_the_stale_2753_is_gone_from_the_key_metrics_row(self) -> None:
         for doc in (AGENTS, PAD):
             text = doc.read_text()
             assert "2,753 Tests Passing" not in text, (
@@ -63,7 +63,7 @@ class TestTheKeyMetricsRow:
                 "pre-P159 Key Metrics value (audit 1's I-01)"
             )
 
-    def test_the_correction_is_date_stamped(self):
+    def test_the_correction_is_date_stamped(self) -> None:
         """The correction block names the pre-P159 values — the history
         is annotated, never silently rewritten."""
         for doc in (AGENTS, PAD):
@@ -81,7 +81,7 @@ class TestTheKeyMetricsRow:
 
 
 class TestTheTestBreakdownTable:
-    def test_both_copies_carry_the_current_per_suite_numbers(self):
+    def test_both_copies_carry_the_current_per_suite_numbers(self) -> None:
         m = _manifest()
         for doc in (AGENTS, PAD):
             text = doc.read_text()
@@ -99,7 +99,7 @@ class TestTheTestBreakdownTable:
                 f"{doc.name}'s Test Breakdown must carry the live e2e count"
             )
 
-    def test_the_stale_2026_block_is_gone(self):
+    def test_the_stale_2026_block_is_gone(self) -> None:
         for doc in (AGENTS, PAD):
             text = doc.read_text()
             assert "| **Total Passing** | **2,026**" not in text, (
@@ -109,7 +109,7 @@ class TestTheTestBreakdownTable:
 
 
 class TestTheEngineAndRelationsRows:
-    def test_the_engine_line_says_postgres_17(self):
+    def test_the_engine_line_says_postgres_17(self) -> None:
         """README's own badge says PostgreSQL 17 (the dev-verified
         version); the PAD's 'PostgreSQL 16+' engine line is the drift the
         audit named. The honest fix: 17 as the verified floor."""
@@ -124,7 +124,7 @@ class TestTheEngineAndRelationsRows:
                 f"{doc.name}: the stale 'PostgreSQL 16+' engine line must go"
             )
 
-    def test_the_relations_row_says_39(self):
+    def test_the_relations_row_says_39(self) -> None:
         """The live census: 39 domain objects (38 tables + 1 view) — the
         §4 verification query's own number. The PAD's '30 relations (29
         tables + 1 view)' row is three schema rungs stale."""
@@ -138,7 +138,7 @@ class TestTheEngineAndRelationsRows:
                 f"{doc.name}: the stale '30 relations' row must go"
             )
 
-    def test_the_schema_table_counts_row(self):
+    def test_the_schema_table_counts_row(self) -> None:
         """The Schemas table's Total row — same drift class (the per-
         schema counts + the total)."""
         for doc in (AGENTS, PAD):
@@ -152,7 +152,7 @@ class TestTheEngineAndRelationsRows:
 
 
 class TestTheSecurityScoreLine:
-    def test_the_self_asserted_percentage_is_retired(self):
+    def test_the_self_asserted_percentage_is_retired(self) -> None:
         """The p118 claims-registry doctrine: never a self-asserted score.
         The '100% Security Score' line becomes the verifiable
         defense-in-depth statement (the four-layer claim the architecture

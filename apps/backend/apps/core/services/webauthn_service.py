@@ -53,7 +53,8 @@ if TYPE_CHECKING:
     )
 
 from django.db import IntegrityError, transaction
-from django.db.models import F, Q
+from django.db.models import DateTimeField, ExpressionWrapper, F, Q
+from django.db.models.functions import Now
 from django.utils import timezone
 
 from apps.core.models import (
@@ -77,6 +78,7 @@ from apps.core.services.mfa_service import (
 from apps.core.services.mfa_service import (
     DEVICE_LOCKOUT_THRESHOLD as _PROBE_LOCKOUT_THRESHOLD,
 )
+from apps.core.services.mfa_service import STEP_UP_SCOPES as _STEP_UP_SCOPES
 from common.exceptions import ValidationError
 from common.mfa_crypto import seal, unseal
 
@@ -226,6 +228,8 @@ def _charge_required_probe(user: AppUser) -> None:
     ceremony (the webauthn_required response drives begin → finish)
     resets the whole live set's ladder on the successful assertion —
     the "zero UX cost" doctrine (P194's own minute)."""
+    from apps.core.services import mfa_service
+
     _gate_locked_set(user)
     live = WebauthnCredential.objects.filter(user=user, revoked_at=None)
     if not live.exists():
@@ -236,17 +240,18 @@ def _charge_required_probe(user: AppUser) -> None:
         failed_attempts=F("failed_attempts") + 1
     )
     # the lock is the conditional UPDATE's OWN rowcount — the emission
-    # fires on the lock TRANSITION (the P194 mirror; the lock_count
-    # pre-update value indexes the ladder: #1 15 min, #2 60 min, #3+
-    # the 24-hour cap — min() clamps)
+    # fires on the lock TRANSITION (the P194 mirror). P202 (report 7's
+    # race residue, the twin's mirror): the rung pick moves INTO the
+    # per-row UPDATE — ``mfa_service._ladder_window_case`` derives the
+    # window from the row's OWN pre-update ``lock_count`` (one
+    # statement per row, atomic — the separate `pre` read is gone; two
+    # concurrent probes can never again pick the same rung). The cap
+    # parametre is the rung-3 WAIT, NOT the TOTP arm's
+    # never-clearing window: a passkey-only account carries no
+    # recovery codes — hard-locking it would brick the account (the
+    # asymmetry IS the design).
     locked = 0
     for row in live:
-        pre = (
-            WebauthnCredential.objects.filter(pk=row.pk)
-            .values_list("lock_count", flat=True)
-            .first()
-            or 0
-        )
         locked += WebauthnCredential.objects.filter(
             Q(pk=row.pk),
             Q(failed_attempts__gte=_PROBE_LOCKOUT_THRESHOLD),
@@ -254,11 +259,12 @@ def _charge_required_probe(user: AppUser) -> None:
             Q(locked_until=None) | Q(locked_until__lte=timezone.now()),
         ).update(
             lock_count=F("lock_count") + 1,
-            locked_until=timezone.now()
-            + timedelta(
-                minutes=_PROBE_LADDER_MINUTES[
-                    min(pre, len(_PROBE_LADDER_MINUTES) - 1)
-                ]
+            locked_until=ExpressionWrapper(
+                Now()
+                + mfa_service._ladder_window_case(
+                    timedelta(minutes=_PROBE_LADDER_MINUTES[-1])
+                ),
+                output_field=DateTimeField(),
             ),
             failed_attempts=0,
         )
@@ -724,7 +730,7 @@ def begin_step_up(user: AppUser) -> dict[str, object]:
 
 
 def finish_assertion(
-    payload: dict[str, object], sid: str | None = None
+    payload: dict[str, object], sid: str | None = None, scope: str | None = None
 ) -> dict[str, object]:
     """Verify the assertion against the row's challenge + the stored
     public key, then branch on the challenge's kind:
@@ -732,9 +738,17 @@ def finish_assertion(
     - ``login`` → mint the JWT pair (the login_view's own response
       shape — the password verdict already happened at the begin).
     - ``step_up`` → open the per-operation window (the user-level
-      stamp — the same 300s TTL as the totp path).
+      stamp — the same 300s TTL as the totp path; P202: the scope
+      the ceremony was opened FOR rides the stamp beside the
+      lineage pair, the TOTP arm's own triple).
     """
     from webauthn import verify_authentication_response
+
+    # P202: the scope validates against the gate's registry — the
+    # service-seam loud ValueError (the view pre-validates for the
+    # typed 400; this is the drift backstop, the step_up precedent).
+    if scope is not None and scope not in _STEP_UP_SCOPES:
+        raise ValueError(f"unregistered step-up scope: {scope!r}")
 
     credential_id = str(payload.get("id") or "")
     if not credential_id:
@@ -998,9 +1012,13 @@ def finish_assertion(
     # retained the old sid with a fresh stamp, extending a lineage the
     # sid-less finish never proved ownership of; the login arm returns
     # above, before this write — no login semantics are affected).
+    # P202: the scope rides beside them — the lineage pair becomes a
+    # triple (a NULL scope keeps the shared window for the ordinary
+    # seams, exactly the TOTP arm's semantics).
     update_kwargs: dict[str, object] = {
         "mfa_step_up_at": now,
         "mfa_step_up_sid": sid,
+        "mfa_step_up_scope": scope,
         "updated_at": now,
     }
     AppUser.objects.filter(pk=user.pk).update(**update_kwargs)

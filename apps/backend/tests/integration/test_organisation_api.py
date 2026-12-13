@@ -11,7 +11,7 @@ from apps.core.models import Account, FiscalPeriod, FiscalYear, Organisation
 
 
 @pytest.mark.django_db
-def test_list_organisations_success(auth_client, test_user, test_organisation):
+def test_list_organisations_success(auth_client, test_user, test_organisation) -> None:
     """Test listing user's organisations."""
     url = "/api/v1/organisations/"
 
@@ -29,7 +29,7 @@ def test_list_organisations_success(auth_client, test_user, test_organisation):
 
 
 @pytest.mark.django_db
-def test_list_organisations_unauthenticated(api_client):
+def test_list_organisations_unauthenticated(api_client) -> None:
     """Test listing organisations without auth fails."""
     url = "/api/v1/organisations/"
 
@@ -39,7 +39,7 @@ def test_list_organisations_unauthenticated(api_client):
 
 
 @pytest.mark.django_db
-def test_create_organisation_success(auth_client, test_user):
+def test_create_organisation_success(auth_client, test_user) -> None:
     """Test creating a new organisation."""
     url = "/api/v1/organisations/"
     data = {
@@ -70,7 +70,7 @@ def test_create_organisation_success(auth_client, test_user):
 
 
 @pytest.mark.django_db
-def test_get_organisation_detail_success(auth_client, test_organisation):
+def test_get_organisation_detail_success(auth_client, test_organisation) -> None:
     """Test getting organisation details."""
     url = f"/api/v1/{test_organisation.id}/"
 
@@ -83,7 +83,7 @@ def test_get_organisation_detail_success(auth_client, test_organisation):
 
 
 @pytest.mark.django_db
-def test_get_organisation_detail_not_member(auth_client):
+def test_get_organisation_detail_not_member(auth_client) -> None:
     """Test getting org details when not a member fails."""
     # Create org without adding user
     import uuid
@@ -105,7 +105,7 @@ def test_get_organisation_detail_not_member(auth_client):
 
 
 @pytest.mark.django_db
-def test_update_organisation_success(auth_client, test_organisation):
+def test_update_organisation_success(auth_client, test_organisation) -> None:
     """Test updating organisation settings."""
     url = f"/api/v1/{test_organisation.id}/"
     data = {"name": "Updated Organisation Name", "contact_email": "new@example.com"}
@@ -122,7 +122,7 @@ def test_update_organisation_success(auth_client, test_organisation):
 
 
 @pytest.mark.django_db
-def test_deactivate_organisation_success(auth_client, test_organisation):
+def test_deactivate_organisation_success(auth_client, test_organisation) -> None:
     """Test deactivating an organisation."""
     url = f"/api/v1/{test_organisation.id}/"
 
@@ -137,7 +137,7 @@ def test_deactivate_organisation_success(auth_client, test_organisation):
 
 
 @pytest.mark.django_db
-def test_gst_registration_success(auth_client, test_organisation):
+def test_gst_registration_success(auth_client, test_organisation) -> None:
     """Test registering organisation for GST."""
     # First, create org without GST
     test_organisation.gst_registered = False
@@ -159,7 +159,7 @@ def test_gst_registration_success(auth_client, test_organisation):
 
 
 @pytest.mark.django_db
-def test_gst_deregistration_success(auth_client, test_organisation):
+def test_gst_deregistration_success(auth_client, test_organisation) -> None:
     """Test deregistering from GST."""
     url = f"/api/v1/{test_organisation.id}/gst/"
 
@@ -171,7 +171,7 @@ def test_gst_deregistration_success(auth_client, test_organisation):
 
 
 @pytest.mark.django_db
-def test_list_fiscal_years_success(auth_client, test_organisation, test_fiscal_period):
+def test_list_fiscal_years_success(auth_client, test_organisation, test_fiscal_period) -> None:
     """Test listing fiscal years for organisation."""
     url = f"/api/v1/{test_organisation.id}/fiscal-years/"
 
@@ -198,7 +198,7 @@ def test_get_organisation_summary_success(auth_client, test_organisation, test_f
 
 
 @pytest.mark.django_db
-def test_organisation_creation_seeds_coa(auth_client, test_user):
+def test_organisation_creation_seeds_coa(auth_client, test_user) -> None:
     """Test that organisation creation seeds Chart of Accounts."""
     url = "/api/v1/organisations/"
     data = {
@@ -225,7 +225,7 @@ def test_organisation_creation_seeds_coa(auth_client, test_user):
 
 
 @pytest.mark.django_db
-def test_organisation_creation_creates_fiscal_year(auth_client, test_user):
+def test_organisation_creation_creates_fiscal_year(auth_client, test_user) -> None:
     """Test that organisation creation creates fiscal year."""
     url = "/api/v1/organisations/"
     data = {
@@ -251,7 +251,7 @@ def test_organisation_creation_creates_fiscal_year(auth_client, test_user):
 
 
 @pytest.mark.django_db
-def test_update_organisation_address_fields(auth_client, test_organisation):
+def test_update_organisation_address_fields(auth_client, test_organisation) -> None:
     """P6/F-10: the real address fields must be updatable via PATCH.
 
     The view and service allowlists forwarded a phantom `address` key (the
@@ -283,7 +283,7 @@ def test_update_organisation_address_fields(auth_client, test_organisation):
 
 
 @pytest.mark.django_db
-def test_update_organisation_phantom_address_is_noop(auth_client, test_organisation):
+def test_update_organisation_phantom_address_is_noop(auth_client, test_organisation) -> None:
     """P6/F-10: a PATCH carrying the old phantom `address` key must not
     corrupt anything — the key does not map to a model field."""
     url = f"/api/v1/{test_organisation.id}/"
@@ -297,7 +297,7 @@ def test_update_organisation_phantom_address_is_noop(auth_client, test_organisat
 
 
 @pytest.mark.django_db
-def test_create_organisation_with_address_field_is_no_crash(auth_client):
+def test_create_organisation_with_address_field_is_no_crash(auth_client) -> None:
     """P7/F-3: the create serializer advertised an `address` field the
     Organisation model does not have — POSTing it (a field the API itself
     declared) crashed with TypeError -> 500. The phantom field is gone;
@@ -324,7 +324,7 @@ def test_create_organisation_with_address_field_is_no_crash(auth_client):
 
 
 @pytest.mark.django_db
-def test_create_organisation_serializer_has_no_address_field():
+def test_create_organisation_serializer_has_no_address_field() -> None:
     """The serializer must not declare a field the model lacks (schema-truth
     gate for the P7/F-3 fix)."""
     from apps.core.serializers.organisation import OrganisationCreateSerializer
@@ -349,7 +349,7 @@ def _org_create_payload(**overrides):
 
 
 @pytest.mark.django_db
-def test_create_organisation_duplicate_uen_is_a_clean_400(auth_client, test_user):
+def test_create_organisation_duplicate_uen_is_a_clean_400(auth_client, test_user) -> None:
     """P10 (found during the live e2e gate): the DB enforces uen UNIQUE
     (core.organisation.uen) but the create serializer never checked, so a
     taken UEN surfaced as an unhandled IntegrityError -> 500 instead of a
@@ -365,7 +365,7 @@ def test_create_organisation_duplicate_uen_is_a_clean_400(auth_client, test_user
 
 
 @pytest.mark.django_db
-def test_update_organisation_duplicate_uen_is_a_clean_400(auth_client, test_organisation):
+def test_update_organisation_duplicate_uen_is_a_clean_400(auth_client, test_organisation) -> None:
     """Same guard on the settings PATCH: pointing an org's UEN at another
     org's UEN must be a 400 field error, not an IntegrityError 500."""
     Organisation.objects.create(

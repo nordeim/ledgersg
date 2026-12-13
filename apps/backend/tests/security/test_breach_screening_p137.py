@@ -341,7 +341,7 @@ class _BrokenBackend:
     def open(self):
         return False
 
-    def close(self):
+    def close(self) -> None:
         pass
 
 

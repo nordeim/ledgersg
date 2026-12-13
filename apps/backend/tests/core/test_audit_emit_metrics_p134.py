@@ -71,7 +71,7 @@ def _successful_emit_shape(test_user, membership):
 
 
 class TestTheRegistry:
-    def test_the_registry_exposes_the_snapshot_shape(self):
+    def test_the_registry_exposes_the_snapshot_shape(self) -> None:
         """RED: common.audit_metrics exposes emit_total /
         emit_failed / emit_failed_critical + the snapshot accessor."""
         from common.audit_metrics import snapshot
@@ -79,7 +79,7 @@ class TestTheRegistry:
         snap = snapshot()
         assert set(snap.keys()) == {"emit_total", "emit_failed", "emit_failed_critical"}, snap
 
-    def test_the_snapshot_is_a_copy_not_the_live_dict(self):
+    def test_the_snapshot_is_a_copy_not_the_live_dict(self) -> None:
         """The accessor returns a copy — a read cannot mutate the
         registry (the counter arithmetic stays single-writer: the
         emit path alone increments)."""
@@ -109,7 +109,7 @@ class TestTheEmitWiring:
         assert snap["emit_failed"] == 0, snap
         assert snap["emit_failed_critical"] == 0, snap
 
-    def test_a_fail_open_failure_increments_total_and_failed(self):
+    def test_a_fail_open_failure_increments_total_and_failed(self) -> None:
         """The rider's own subject: the fail-open drop (the cursor
         down, critical=False) is counted — the silent drop becomes an
         operations-visible number."""
@@ -133,7 +133,7 @@ class TestTheEmitWiring:
         assert snap["emit_failed"] == 1, snap
         assert snap["emit_failed_critical"] == 0, snap
 
-    def test_a_critical_failure_also_increments_failed_critical(self):
+    def test_a_critical_failure_also_increments_failed_critical(self) -> None:
         """The fail-closed shape (P126): the re-raise stands, and the
         critical failure is counted in its own bucket (the operator's
         alarm priority)."""
@@ -186,7 +186,7 @@ class TestTheHealthSurface:
             "emit_failed_critical": snapshot()["emit_failed_critical"],
         }, body
 
-    def test_the_unhealthy_body_also_carries_the_block(self):
+    def test_the_unhealthy_body_also_carries_the_block(self) -> None:
         """The outage-shape pin: the DB-down body carries the counts
         too — the emission counters are meaningful exactly when the DB
         is down (the outage class they measure); a DB-backed metric
@@ -214,7 +214,7 @@ class TestTheHealthSurface:
             "emit_failed_critical": 1,
         }, body
 
-    def test_the_block_carries_aggregate_counts_only(self):
+    def test_the_block_carries_aggregate_counts_only(self) -> None:
         """The unauthenticated-surface doctrine: the block is three
         aggregate integers — no payloads, no org identifiers, no user
         identifiers (the P13/B-14 hygiene the health surface holds)."""

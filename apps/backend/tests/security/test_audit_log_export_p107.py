@@ -165,7 +165,7 @@ def _digest_of(payload: str) -> str | None:
 
 
 class TestAuditLogExport:
-    def test_a_manager_gets_the_csv_attachment(self):
+    def test_a_manager_gets_the_csv_attachment(self) -> None:
         org = _org()
         manager = _member(org, MANAGER)
         _seed(org, manager, 3)
@@ -175,7 +175,7 @@ class TestAuditLogExport:
         assert response.headers["Content-Type"].startswith("text/csv")
         assert "attachment" in response.headers.get("Content-Disposition", "")
 
-    def test_the_shape_header_rows_and_trailer(self):
+    def test_the_shape_header_rows_and_trailer(self) -> None:
         org = _org()
         manager = _member(org, MANAGER)
         _seed(org, manager, 3)
@@ -195,7 +195,7 @@ class TestAuditLogExport:
         digest = _digest_of(payload)
         assert digest and len(digest) == 64, "the SHA-256 hex digest rides the trailer"
 
-    def test_the_digest_is_deterministic_and_matches_the_body(self):
+    def test_the_digest_is_deterministic_and_matches_the_body(self) -> None:
         org = _org()
         manager = _member(org, MANAGER)
         _seed(org, manager, 3)
@@ -209,7 +209,7 @@ class TestAuditLogExport:
         recomputed = hashlib.sha256(body.encode("utf-8")).hexdigest()
         assert _digest_of(first) == recomputed, "the digest is the SHA-256 of the body"
 
-    def test_the_action_filter_rides_the_export(self):
+    def test_the_action_filter_rides_the_export(self) -> None:
         org = _org()
         manager = _member(org, MANAGER)
         _event(org.id, manager.id, "APPROVE", "document", stamp=0)
@@ -220,7 +220,7 @@ class TestAuditLogExport:
         assert len(rows) == 1
         assert rows[0][1] == "VOID"
 
-    def test_the_org_scoping_holds(self):
+    def test_the_org_scoping_holds(self) -> None:
         org_a = _org("A")
         org_b = _org("B")
         manager_a = _member(org_a, MANAGER)
@@ -233,14 +233,14 @@ class TestAuditLogExport:
         _, rows = _parse_export(payload)
         assert len(rows) == 2, "the foreign org's rows never reach the export"
 
-    def test_a_viewer_without_the_flag_gets_403(self):
+    def test_a_viewer_without_the_flag_gets_403(self) -> None:
         org = _org()
         viewer = _member(org, VIEWER)
         client = _client(viewer)
         response = client.get(EXPORT_URL.format(org=org.id))
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
-    def test_the_export_emits_no_audit_row_of_its_own(self):
+    def test_the_export_emits_no_audit_row_of_its_own(self) -> None:
         org = _org()
         manager = _member(org, MANAGER)
         _seed(org, manager, 2)
@@ -261,7 +261,7 @@ class TestAuditLogExport:
             after = cursor.fetchone()[0]
         assert before == after == 0, "the export is a read — no audit emission"
 
-    def test_the_bound_refuses_beyond_the_cap_with_a_typed_400(self, monkeypatch):
+    def test_the_bound_refuses_beyond_the_cap_with_a_typed_400(self, monkeypatch) -> None:
         from apps.core.views import audit_log as audit_log_view
 
         monkeypatch.setattr(audit_log_view, "AUDIT_EXPORT_MAX_ROWS", 2, raising=True) if hasattr(

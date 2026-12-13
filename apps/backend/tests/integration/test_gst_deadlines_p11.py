@@ -76,7 +76,7 @@ def _client(user):
 
 
 class TestDeadlinesEnvelope:
-    def test_deadlines_endpoint_uses_results_envelope(self):
+    def test_deadlines_endpoint_uses_results_envelope(self) -> None:
         """RED for M-1: the envelope is {results, count}, the repo's list convention."""
         user, org = _org_with_owner()
         _return(org, "DRAFT", date.today() + timedelta(days=10))
@@ -99,7 +99,7 @@ class TestDeadlinesEnvelope:
 
 
 class TestReviewedVisibility:
-    def test_reviewed_return_visible_in_deadlines(self):
+    def test_reviewed_return_visible_in_deadlines(self) -> None:
         """RED for M-11: a REVIEWED-but-unfiled return must surface.
 
         REVIEWED is the state between compute and file — exactly one step
@@ -116,7 +116,7 @@ class TestReviewedVisibility:
         )
         assert deadlines[0].status == "REVIEWED"
 
-    def test_filed_returns_stay_invisible(self):
+    def test_filed_returns_stay_invisible(self) -> None:
         """FILED returns are done — they never surface in deadlines."""
         _, org = _org_with_owner()
         _return(org, "FILED", date.today() + timedelta(days=5))

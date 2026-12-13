@@ -27,7 +27,7 @@ def load_env(file_path=".env"):
                 os.environ[key.strip()] = value
 
 
-def test_database_connection():
+def test_database_connection() -> None:
     """
     Meticulously verify the database connection using environment variables.
     """

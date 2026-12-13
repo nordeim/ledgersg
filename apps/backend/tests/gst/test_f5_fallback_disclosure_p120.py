@@ -185,7 +185,7 @@ class TestFallbackDisclosureP120:
             "disclosure surface)"
         )
 
-    def test_the_schema_carries_the_column(self):
+    def test_the_schema_carries_the_column(self) -> None:
         sql = SCHEMA_FILE.read_text(encoding="utf-8")
         assert "legacy_fallback_rows" in sql, (
             "gst.return must carry the legacy_fallback_rows column "

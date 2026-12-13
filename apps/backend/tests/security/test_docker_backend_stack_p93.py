@@ -55,7 +55,7 @@ def _bash_n(path: Path) -> str:
 
 
 class TestDockerBackendStackP93:
-    def test_compose_serves_the_full_contained_backend_stack(self):
+    def test_compose_serves_the_full_contained_backend_stack(self) -> None:
         """The service set is exactly the contained backend (NO frontend),
         every service is health-pinned or health-carrying, the schema
         mounts through the initdb hook, the api publishes :8000 with the
@@ -101,7 +101,7 @@ class TestDockerBackendStackP93:
             f"settings module that does not exist on disk"
         )
 
-    def test_compose_provisions_both_dev_databases(self):
+    def test_compose_provisions_both_dev_databases(self) -> None:
         """The pytest suite's test_ledgersg_dev must exist inside the
         contained stack: an initdb bootstrap script creates it when
         absent and loads the SAME schema file into it; the compose
@@ -127,7 +127,7 @@ class TestDockerBackendStackP93:
             "the schema file must mount BEFORE the bootstrap script"
         )
 
-    def test_dockerfile_and_dockerignore_pin_the_image_contracts(self):
+    def test_dockerfile_and_dockerignore_pin_the_image_contracts(self) -> None:
         """python:3.12-slim, the editable pinned install, the build-time
         collectstatic, the non-root USER before EXPOSE/CMD, the real
         health endpoint (cross-checked against config/urls.py), the
@@ -188,7 +188,7 @@ class TestDockerBackendStackP93:
             "traceback) when no docker SDK/daemon exists"
         )
 
-    def test_orchestration_script_is_a_compose_wrapper(self):
+    def test_orchestration_script_is_a_compose_wrapper(self) -> None:
         """backend_api_service_docker.sh must do what its name says: wrap
         `docker compose` (up/down/restart/status/logs/health/smoke/help),
         degrade with exit 2 when no daemon exists, and carry no

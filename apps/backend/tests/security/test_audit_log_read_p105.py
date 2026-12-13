@@ -147,7 +147,7 @@ def _event(org_id, user_id, action: str, entity_table: str, *, stamp: int = 0) -
 
 
 class TestAuditReadService:
-    def test_list_events_is_org_scoped_and_newest_first(self):
+    def test_list_events_is_org_scoped_and_newest_first(self) -> None:
         from apps.core.services import audit_read_service
 
         org = _org()
@@ -165,7 +165,7 @@ class TestAuditReadService:
         assert actions == ["APPROVE", "CREATE"]  # newest first, foreign row absent
         assert total == 2
 
-    def test_null_org_rows_are_not_in_the_org_list(self):
+    def test_null_org_rows_are_not_in_the_org_list(self) -> None:
         from apps.core.services import audit_read_service
 
         org = _org()
@@ -184,7 +184,7 @@ class TestAuditReadService:
         assert total >= 1  # the probe row + the org-creation trigger row
         assert all(row.action == "CREATE" for row in rows)
 
-    def test_the_action_and_entity_filters_ride_the_query(self):
+    def test_the_action_and_entity_filters_ride_the_query(self) -> None:
         from apps.core.services import audit_read_service
 
         org = _org()
@@ -203,7 +203,7 @@ class TestAuditReadService:
         assert contact_total == 1
         assert list(only_contacts)[0].entity_table == "contact"
 
-    def test_limit_offset_slices_while_count_reads_the_total(self):
+    def test_limit_offset_slices_while_count_reads_the_total(self) -> None:
         from apps.core.services import audit_read_service
 
         org = _org()
@@ -226,7 +226,7 @@ class TestAuditReadService:
 
 
 class TestAuditLogEndpoint:
-    def test_get_returns_the_paginated_envelope_to_a_manager(self):
+    def test_get_returns_the_paginated_envelope_to_a_manager(self) -> None:
         org = _org()
         manager = _member(org, MANAGER)
         _event(org.id, manager.id, "CREATE", "document")
@@ -243,7 +243,7 @@ class TestAuditLogEndpoint:
         assert body["next"] is None
         assert body["previous"] is None
 
-    def test_the_row_shape_carries_the_trail_substance(self):
+    def test_the_row_shape_carries_the_trail_substance(self) -> None:
         org = _org()
         actor = _member(org, MANAGER, email="actor@example.com")
         row_id = _event(org.id, actor.id, "APPROVE", "document")
@@ -262,7 +262,7 @@ class TestAuditLogEndpoint:
         assert row["user_agent"] == "p105-probe/1.0"
         assert row["created_at"] is not None
 
-    def test_a_viewer_without_the_flag_gets_403(self):
+    def test_a_viewer_without_the_flag_gets_403(self) -> None:
         org = _org()
         viewer = _member(org, VIEWER)
 
@@ -270,7 +270,7 @@ class TestAuditLogEndpoint:
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
-    def test_limit_and_offset_ride_the_endpoint(self):
+    def test_limit_and_offset_ride_the_endpoint(self) -> None:
         org = _org()
         manager = _member(org, MANAGER)
         for stamp in range(3):
@@ -284,7 +284,7 @@ class TestAuditLogEndpoint:
         assert len(body["results"]) == 2
         assert body["count"] == 3
 
-    def test_the_foreign_orgs_rows_never_reach_the_response(self):
+    def test_the_foreign_orgs_rows_never_reach_the_response(self) -> None:
         org = _org()
         other = _org("Foreign")
         manager = _member(org, MANAGER)
@@ -294,7 +294,7 @@ class TestAuditLogEndpoint:
 
         assert response.json()["count"] == 0
 
-    def test_a_non_member_cannot_read(self):
+    def test_a_non_member_cannot_read(self) -> None:
         org = _org()
         stranger = _user("stranger@example.com")
 

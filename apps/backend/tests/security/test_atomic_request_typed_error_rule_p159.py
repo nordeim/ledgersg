@@ -46,7 +46,7 @@ LINT_SCRIPT = REPO / "scripts" / "atomic_error_lint_p159.py"
 
 
 class TestTheRuleIsDocumented:
-    def test_the_pad_service_layer_section_carries_the_commit_rule(self):
+    def test_the_pad_service_layer_section_carries_the_commit_rule(self) -> None:
         """AGENTS.md §2 (Service Layer Supremacy) — the service pattern row
         names the ATOMIC_REQUESTS commit rule and the atomic() obligation."""
         text = AGENTS.read_text()
@@ -68,7 +68,7 @@ class TestTheRuleIsDocumented:
             "intentional commits the rule exists FOR) must be named"
         )
 
-    def test_the_second_pad_copy_carries_the_same_rule(self):
+    def test_the_second_pad_copy_carries_the_same_rule(self) -> None:
         """Project_Architecture_Document.md is the second copy of the PAD —
         the two-file doctrine (the I-01 lesson: one-file-only patches are
         exactly how the drift class starts)."""
@@ -77,7 +77,7 @@ class TestTheRuleIsDocumented:
         section = section.split("### 3.", 1)[0]
         assert "ATOMIC_REQUESTS" in section
 
-    def test_the_deployment_classification_table_carries_the_row(self):
+    def test_the_deployment_classification_table_carries_the_row(self) -> None:
         """DEPLOYMENT.md §12.7 — the audit emit classification table gains
         the commit-rule row (the register's own precedent surface)."""
         text = DEPLOYMENT.read_text()
@@ -100,14 +100,14 @@ class TestTheRuleIsDocumented:
 
 
 class TestTheLintGateExists:
-    def test_the_script_exists(self):
+    def test_the_script_exists(self) -> None:
         assert LINT_SCRIPT.exists(), (
             "scripts/atomic_error_lint_p159.py must exist — the L-10 lint "
             "(writes preceding raises outside atomic()) is the audit's own "
             "named fix"
         )
 
-    def test_the_live_tree_is_clean(self):
+    def test_the_live_tree_is_clean(self) -> None:
         """The real gate: the walk over apps/*/services/ finds ZERO
         violations (the tree's write-then-raise sites all sit inside their
         own atomic() blocks or carry the intent marker)."""
@@ -215,7 +215,7 @@ class TestTheLintGateExists:
 
 
 class TestTheLockoutIntentIsMarked:
-    def test_the_auth_lockout_sites_carry_the_marker(self):
+    def test_the_auth_lockout_sites_carry_the_marker(self) -> None:
         """The audit's own named intent: the lockout counters in
         auth_service (the failed-attempt stamps that MUST survive the 401)
         carry the intent marker — the marker documents the intentional

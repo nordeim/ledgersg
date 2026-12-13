@@ -68,7 +68,7 @@ def _bash_n(path: Path) -> str:
 
 
 class TestDockerBackendStackP94:
-    def test_compose_ships_the_full_celery_serving_pair(self):
+    def test_compose_ships_the_full_celery_serving_pair(self) -> None:
         """beat joins the contained stack: the DatabaseScheduler is pinned
         in the settings, the serving pair is the documented deployment
         shape — the compose ships worker AND beat."""
@@ -100,7 +100,7 @@ class TestDockerBackendStackP94:
         worker = compose["services"]["celery"]
         assert "worker" in str(worker["command"]), "the worker service stays unchanged"
 
-    def test_compose_env_blocks_are_anchored_not_duplicated(self):
+    def test_compose_env_blocks_are_anchored_not_duplicated(self) -> None:
         """The api/celery/beat env comes from ONE YAML anchor (x-backend-env):
         the raw service blocks carry no literal credential lines, and the
         PARSED environment still carries the full contract (the anchor
@@ -138,7 +138,7 @@ class TestDockerBackendStackP94:
                 f"the {svc} env must resolve to the SAME contract as api"
             )
 
-    def test_compose_services_carry_restart_policies(self):
+    def test_compose_services_carry_restart_policies(self) -> None:
         """A contained cloud stack survives crashes and host reboots but
         RESPECTS a deliberate down: every service restarts
         unless-stopped."""
@@ -206,7 +206,7 @@ class TestDockerBackendStackP94:
             "credentials, not a hardcoded JSON literal"
         )
 
-    def test_initdb_bootstrap_guards_the_schema_file(self):
+    def test_initdb_bootstrap_guards_the_schema_file(self) -> None:
         """02-test-db.sh fails fast with a clear message when the schema
         file is not mounted, and echoes its progress (the both-database
         landing visible in `docker compose logs db`)."""

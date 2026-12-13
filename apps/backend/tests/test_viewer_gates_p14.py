@@ -84,7 +84,7 @@ MANAGER = {**VIEWER, "can_create_invoices": True}
 
 class TestViewerGatesP14:
     @pytest.mark.django_db
-    def test_viewer_cannot_create_contacts(self):
+    def test_viewer_cannot_create_contacts(self) -> None:
         """RED for M-5: Viewer POST /invoicing/contacts/ → 403."""
         user, org = _org_with_role(VIEWER)
         client = _client(user)
@@ -98,7 +98,7 @@ class TestViewerGatesP14:
         )
 
     @pytest.mark.django_db
-    def test_viewer_cannot_delete_contacts(self):
+    def test_viewer_cannot_delete_contacts(self) -> None:
         """RED for M-5: Viewer DELETE /invoicing/contacts/{id}/ → 403."""
         user, org = _org_with_role(VIEWER)
         contact = create_test_contact(org, is_customer=True)
@@ -109,7 +109,7 @@ class TestViewerGatesP14:
         )
 
     @pytest.mark.django_db
-    def test_viewer_cannot_patch_contacts(self):
+    def test_viewer_cannot_patch_contacts(self) -> None:
         """RED for M-5: Viewer PATCH /invoicing/contacts/{id}/ → 403."""
         user, org = _org_with_role(VIEWER)
         contact = create_test_contact(org, is_customer=True)
@@ -124,7 +124,7 @@ class TestViewerGatesP14:
         )
 
     @pytest.mark.django_db
-    def test_viewer_can_read_contacts(self):
+    def test_viewer_can_read_contacts(self) -> None:
         """Control: the Viewer's read paths stay green."""
         user, org = _org_with_role(VIEWER)
         create_test_contact(org, is_customer=True)
@@ -133,7 +133,7 @@ class TestViewerGatesP14:
         assert r.status_code == status.HTTP_200_OK
 
     @pytest.mark.django_db
-    def test_viewer_cannot_send_documents(self):
+    def test_viewer_cannot_send_documents(self) -> None:
         """RED for M-5: the send path requires can_create_invoices."""
         from apps.invoicing.services import DocumentService
 
@@ -158,7 +158,7 @@ class TestViewerGatesP14:
         )
 
     @pytest.mark.django_db
-    def test_manager_can_create_contacts(self):
+    def test_manager_can_create_contacts(self) -> None:
         """Control: can_create_invoices carries the contact mutations."""
         user, org = _org_with_role(MANAGER)
         client = _client(user)

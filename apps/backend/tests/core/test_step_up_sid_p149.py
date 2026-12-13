@@ -76,7 +76,7 @@ def _fresh_step_code(secret: str) -> str:
 
 
 class TestTheSidBoundWindowP149:
-    def test_another_session_cannot_ride_the_window(self):
+    def test_another_session_cannot_ride_the_window(self) -> None:
         """THE fix: session A steps up; session B (a different sid) is
         refused at the seam — the window is session-lineage-bound, not
         user-wide."""
@@ -86,14 +86,21 @@ class TestTheSidBoundWindowP149:
         with pytest.raises(MfaStepUpRequired):
             mfa_service.require_step_up(user.id, scope="filing", sid="sid-session-b")
 
-    def test_the_stepping_session_passes_within_the_ttl(self):
+    def test_the_stepping_session_passes_within_the_ttl(self) -> None:
         user = _user("b@p149.test")
         secret = _enabled_device(user)
-        mfa_service.step_up(user, _fresh_step_code(secret), sid="sid-session-a")
+        # P202 in-step: the filing scope is STAMPED now — the crown
+        # jewel demands a window opened for itself (the R5-I2 triple).
+        mfa_service.step_up(
+            user,
+            _fresh_step_code(secret),
+            sid="sid-session-a",
+            scope="filing",
+        )
         # the same sid passes silently within the window
         mfa_service.require_step_up(user.id, scope="filing", sid="sid-session-a")
 
-    def test_the_device_row_stamp_retires_from_the_gate(self):
+    def test_the_device_row_stamp_retires_from_the_gate(self) -> None:
         """A fresh device-row stamp alone NEVER opens the window — it
         cannot be token-bound (no sid column on the device row); it
         stays a diagnostic write only."""
@@ -105,7 +112,7 @@ class TestTheSidBoundWindowP149:
         with pytest.raises(MfaStepUpRequired):
             mfa_service.require_step_up(user.id, scope="filing", sid="sid-session-a")
 
-    def test_the_sidless_token_fails_closed(self):
+    def test_the_sidless_token_fails_closed(self) -> None:
         """A token WITHOUT the sid claim (a pre-change lineage, a
         foreign mint) can never open the window — an unbindable step-up
         is no step-up; the re-login is the remedy."""
@@ -119,7 +126,7 @@ class TestTheSidBoundWindowP149:
 
 
 class TestTheSidClaimP149:
-    def test_every_login_mints_a_fresh_sid(self):
+    def test_every_login_mints_a_fresh_sid(self) -> None:
         """The single mint site: generate_tokens stamps the sid on the
         refresh token (and SimpleJWT's access_token copy carries it to
         every access token of the lineage)."""
@@ -136,7 +143,7 @@ class TestTheSidClaimP149:
         access = AccessToken(tokens["access"])
         assert "sid" in access.payload, "the access inherits the sid"
 
-    def test_the_rotation_preserves_the_sid(self):
+    def test_the_rotation_preserves_the_sid(self) -> None:
         """The window must SURVIVE a mid-session refresh (the rotation
         mints a new jti — the sid is the lineage, not the token)."""
         from rest_framework_simplejwt.tokens import RefreshToken
@@ -150,7 +157,7 @@ class TestTheSidClaimP149:
         new_sid = RefreshToken(rotated["refresh"]).payload.get("sid")
         assert new_sid == old_sid, "the successor refresh carries the lineage sid"
 
-    def test_two_logins_mint_two_lineages(self):
+    def test_two_logins_mint_two_lineages(self) -> None:
         from rest_framework_simplejwt.tokens import RefreshToken
 
         from apps.core.services.auth_service import generate_tokens
@@ -165,12 +172,12 @@ class TestTheSidSourceGatesP149:
     """The plumbing pins: the mint, the rotation copy, the four seams,
     the model column."""
 
-    def test_the_mint_and_rotation_carry_the_sid(self):
+    def test_the_mint_and_rotation_carry_the_sid(self) -> None:
         auth = (Path("apps/core/services/auth_service.py")).read_text(encoding="utf-8")
         assert 'refresh["sid"]' in auth, "the mint stamps the sid"
         assert 'new_refresh["sid"]' in auth, "the rotation copies the sid"
 
-    def test_the_gate_binds_the_sid_and_retires_the_device_stamp(self):
+    def test_the_gate_binds_the_sid_and_retires_the_device_stamp(self) -> None:
         svc = (Path("apps/core/services/mfa_service.py")).read_text(encoding="utf-8")
         body = re.search(
             r"def require_step_up.*?(?=\ndef |\Z)", svc, re.S
@@ -180,7 +187,7 @@ class TestTheSidSourceGatesP149:
             "the device-row stamp retired from the gate"
         )
 
-    def test_the_four_seams_thread_the_sid(self):
+    def test_the_four_seams_thread_the_sid(self) -> None:
         seams = [
             "apps/gst/services/return_service.py",
             "apps/banking/services/payment_service.py",
@@ -196,10 +203,10 @@ class TestTheSidSourceGatesP149:
                 f"{path}: the seam threads the sid"
             )
 
-    def test_the_model_carries_the_sid_column(self):
+    def test_the_model_carries_the_sid_column(self) -> None:
         model = (Path("apps/core/models/app_user.py")).read_text(encoding="utf-8")
         assert "mfa_step_up_sid" in model, "the model column"
 
-    def test_the_webauthn_step_up_writes_the_sid(self):
+    def test_the_webauthn_step_up_writes_the_sid(self) -> None:
         svc = (Path("apps/core/services/webauthn_service.py")).read_text(encoding="utf-8")
         assert "mfa_step_up_sid" in svc, "the passkey step-up writes the sid too"

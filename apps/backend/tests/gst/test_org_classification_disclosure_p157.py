@@ -192,14 +192,14 @@ class TestTheLiveDisclosure:
 
 
 class TestTheFailSafeReader:
-    def test_the_missing_row_reads_standard(self, test_organisation):
+    def test_the_missing_row_reads_standard(self, test_organisation) -> None:
         from apps.core.services import org_policy_service
 
         assert (
             org_policy_service.get_classification(test_organisation) == "standard"
         )
 
-    def test_the_corrupt_row_also_reads_standard(self, test_organisation):
+    def test_the_corrupt_row_also_reads_standard(self, test_organisation) -> None:
         """A stored out-of-vocabulary value (a pre-validator row, a direct
         DB poke) must NOT invent a classification — the reader fails to
         the standard disclosure."""

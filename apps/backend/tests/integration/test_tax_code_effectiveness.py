@@ -66,7 +66,7 @@ def _seed_sr_history(org) -> dict:
 
 
 class TestServiceRateResolution:
-    def test_resolves_rate_in_force_on_as_of_date(self, test_organisation):
+    def test_resolves_rate_in_force_on_as_of_date(self, test_organisation) -> None:
         _seed_sr_history(test_organisation)
 
         resolved = TaxCodeService.get_tax_code_by_code(
@@ -76,7 +76,7 @@ class TestServiceRateResolution:
         assert resolved is not None
         assert resolved.rate == Decimal("0.0800")
 
-    def test_resolves_current_rate_when_no_as_of_given(self, test_organisation):
+    def test_resolves_current_rate_when_no_as_of_given(self, test_organisation) -> None:
         _seed_sr_history(test_organisation)
 
         resolved = TaxCodeService.get_tax_code_by_code(test_organisation.id, "SR")
@@ -84,7 +84,7 @@ class TestServiceRateResolution:
         assert resolved is not None
         assert resolved.rate == Decimal("0.0900")
 
-    def test_resolves_open_ended_row_after_its_effective_from(self, test_organisation):
+    def test_resolves_open_ended_row_after_its_effective_from(self, test_organisation) -> None:
         _seed_sr_history(test_organisation)
 
         resolved = TaxCodeService.get_tax_code_by_code(
@@ -94,7 +94,7 @@ class TestServiceRateResolution:
         assert resolved is not None
         assert resolved.rate == Decimal("0.0900")
 
-    def test_returns_none_when_nothing_in_force(self, test_organisation):
+    def test_returns_none_when_nothing_in_force(self, test_organisation) -> None:
         _seed_sr_history(test_organisation)
 
         # Before the first row's effective_from.
@@ -104,7 +104,7 @@ class TestServiceRateResolution:
 
         assert resolved is None
 
-    def test_org_specific_row_shadows_system_row(self, test_organisation):
+    def test_org_specific_row_shadows_system_row(self, test_organisation) -> None:
         """An org-scoped effective row wins over the system row in force.
 
         The schema seed already provides the system SR history (org_id NULL:
@@ -131,7 +131,7 @@ class TestServiceRateResolution:
 
 
 class TestListEndpointEffectiveFilter:
-    def test_effective_on_returns_single_row_per_code(self, auth_client, test_organisation):
+    def test_effective_on_returns_single_row_per_code(self, auth_client, test_organisation) -> None:
         _seed_sr_history(test_organisation)
 
         response = auth_client.get(
@@ -179,7 +179,7 @@ class TestCalculateEndpointRateResolution:
         assert response.data["rate"] == "0.0800"
         assert response.data["gst_amount"] == "8.00"
 
-    def test_unknown_code_is_404_not_silent_fallback(self, auth_client, test_organisation):
+    def test_unknown_code_is_404_not_silent_fallback(self, auth_client, test_organisation) -> None:
         response = auth_client.post(
             f"/api/v1/{test_organisation.id}/gst/calculate/",
             {"amount": "100.00", "tax_code": "NOPE"},
@@ -188,7 +188,7 @@ class TestCalculateEndpointRateResolution:
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
-    def test_legacy_tax_code_id_field_still_accepted(self, auth_client, test_organisation):
+    def test_legacy_tax_code_id_field_still_accepted(self, auth_client, test_organisation) -> None:
         """The deprecated tax_code_id field (holding a code) keeps working."""
         _seed_sr_history(test_organisation)
 
@@ -232,7 +232,7 @@ class TestAddLineEffectiveness:
                 tax_code_id=rows["old"].id,
             )
 
-    def test_effective_tax_code_snapshots_its_rate(self, test_organisation, test_accounts):
+    def test_effective_tax_code_snapshots_its_rate(self, test_organisation, test_accounts) -> None:
         rows = _seed_sr_history(test_organisation)
         document = self._document(test_organisation, date(2026, 11, 21))
 

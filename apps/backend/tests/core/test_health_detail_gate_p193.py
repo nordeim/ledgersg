@@ -40,7 +40,7 @@ def _get_health():
 
 
 class TestHealthDetailGateP193:
-    def test_unset_token_keeps_the_full_detail_default_open(self):
+    def test_unset_token_keeps_the_full_detail_default_open(self) -> None:
         """The default-OPEN contract: with HEALTH_DETAIL_TOKEN unset
         (the dev/Docker parity default) the body carries the full
         detail — every standing pin (P134's audit_emit block, P153's
@@ -57,7 +57,7 @@ class TestHealthDetailGateP193:
                 "the default-open body keeps the P153 gauge"
             )
 
-    def test_set_token_shrinks_the_bare_public_body(self):
+    def test_set_token_shrinks_the_bare_public_body(self) -> None:
         """RED for L-2: with the token SET, a bare request gets the
         shrunk body — no audit_emit counters, no breach_corpus flags
         (the public posture report 1 asked for)."""
@@ -75,7 +75,7 @@ class TestHealthDetailGateP193:
                 "internals — behind the gate"
             )
 
-    def test_matching_header_restores_the_detail(self):
+    def test_matching_header_restores_the_detail(self) -> None:
         """The in-network healthcheck path: the matching X-Health-Token
         header restores the full detail (check_docker_health.py's own
         contract)."""
@@ -90,7 +90,7 @@ class TestHealthDetailGateP193:
             assert "audit_emit" in body
             assert "breach_corpus" in body
 
-    def test_wrong_header_keeps_the_shrunk_body(self):
+    def test_wrong_header_keeps_the_shrunk_body(self) -> None:
         """A wrong token is the shrunk body (never a 403 — the health
         endpoint must answer probes from every layer, including the
         unauthenticated uptime pollers)."""
@@ -105,7 +105,7 @@ class TestHealthDetailGateP193:
             assert body["status"] == "healthy"
             assert "audit_emit" not in body
 
-    def test_the_503_body_shrinks_under_the_gate_no_typeerror(self):
+    def test_the_503_body_shrinks_under_the_gate_no_typeerror(self) -> None:
         """The DB-down world under the gate: the 503 body carries the
         generic status WITHOUT the detail blocks — and never the
         None-indexing TypeError (the mypy ratchet's own catch: the
@@ -117,10 +117,10 @@ class TestHealthDetailGateP193:
         from django.db import DatabaseError
 
         class _Down:
-            def cursor(self):
+            def cursor(self) -> None:
                 raise DatabaseError("simulated outage")
 
-            def enter_allow_sharing(self):
+            def enter_allow_sharing(self) -> None:
                 pass
 
         from config.urls import health_check
@@ -140,7 +140,7 @@ class TestHealthDetailGateP193:
             )
             assert "breach_corpus" not in body
 
-    def test_the_503_body_keeps_the_detail_when_open(self):
+    def test_the_503_body_keeps_the_detail_when_open(self) -> None:
         """The default-open DB-down contract (the P134 doctrine): the
         metrics read ONCE outside the try, so the 503 body carries the
         blocks when the gate is open."""
@@ -150,10 +150,10 @@ class TestHealthDetailGateP193:
         from django.db import DatabaseError
 
         class _Down:
-            def cursor(self):
+            def cursor(self) -> None:
                 raise DatabaseError("simulated outage")
 
-            def enter_allow_sharing(self):
+            def enter_allow_sharing(self) -> None:
                 pass
 
         from config.urls import health_check
@@ -172,7 +172,7 @@ class TestHealthDetailGateP193:
             )
             assert "breach_corpus" in body
 
-    def test_the_knob_is_templated_in_env_example(self):
+    def test_the_knob_is_templated_in_env_example(self) -> None:
         """The knob's documentation pin: `.env.example` carries the
         templated HEALTH_DETAIL_TOKEN with the before-you-expose
         doctrine (the env-sweep gate family's own contract)."""

@@ -56,7 +56,7 @@ def _peppol_ready_invoice(org):
 class TestTransmittingAfterAcceptance:
     """T2: 201 = TRANSMITTING, never DELIVERED."""
 
-    def test_201_acceptance_writes_transmitting(self, test_organisation):
+    def test_201_acceptance_writes_transmitting(self, test_organisation) -> None:
         """The pre-P81 code wrote DELIVERED on the AP's 201 — the
         premature-DELIVERED. P81: the log carries the adapter's
         truthful status (TRANSMITTING) until a poll confirms delivery."""
@@ -105,7 +105,7 @@ class TestTransmittingAfterAcceptance:
         )
         assert updated.peppol_message_id is not None
 
-    def test_successful_send_schedules_the_status_poll(self, test_organisation):
+    def test_successful_send_schedules_the_status_poll(self, test_organisation) -> None:
         """The pre-P81 gap: nothing ever enqueued
         check_transmission_status_task — the recipient-side verdict
         could never land. P81: every accepted send dispatches the poll."""

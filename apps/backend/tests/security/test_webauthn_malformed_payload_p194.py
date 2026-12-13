@@ -116,7 +116,7 @@ class TestTheMalformedAuthenticatorDataMatrixP194:
             f"pre-check's parsing may never escape as a 500"
         )
 
-    def test_the_valid_payload_still_mints(self):
+    def test_the_valid_payload_still_mints(self) -> None:
         """The control row: the guard never disturbs the standing
         ceremony (a well-formed authenticatorData completes)."""
         user = _user("p194-malformed-valid@t.sg")

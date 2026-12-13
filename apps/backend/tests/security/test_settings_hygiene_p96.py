@@ -21,14 +21,14 @@ STRONG_KEY = "a" * 64
 DEV_KEY = "django-insecure-dev-only-key-do-not-use-in-any-other-profile-0001"
 
 
-def _purge_settings_modules():
+def _purge_settings_modules() -> None:
     for mod in list(sys.modules):
         if mod.startswith("config.settings"):
             del sys.modules[mod]
 
 
 class TestSecretKeyHygiene:
-    def test_base_settings_carry_no_insecure_default(self):
+    def test_base_settings_carry_no_insecure_default(self) -> None:
         source = Path("config/settings/base.py").read_text()
         assert "django-insecure-change-in-production" not in source, (
             "M-01: base settings must not carry the insecure SECRET_KEY "
@@ -36,7 +36,7 @@ class TestSecretKeyHygiene:
             "exist to be rejected"
         )
 
-    def test_base_secret_key_is_required_from_the_environment(self):
+    def test_base_secret_key_is_required_from_the_environment(self) -> None:
         """The base SECRET_KEY lookup carries NO default kwarg — without
         one, python-decouple raises when neither the environment nor a
         .env file provides the value (fail fast, the M-01 fix). The
@@ -51,7 +51,7 @@ class TestSecretKeyHygiene:
             "M-01: the base profile must not carry a SECRET_KEY default"
         )
 
-    def test_development_and_testing_set_explicit_keys(self):
+    def test_development_and_testing_set_explicit_keys(self) -> None:
         dev = Path("config/settings/development.py").read_text()
         testing = Path("config/settings/testing.py").read_text()
         assert "SECRET_KEY" in dev, (
@@ -63,7 +63,7 @@ class TestSecretKeyHygiene:
 
 
 class TestingCorsHygiene:
-    def test_testing_cors_is_an_explicit_localhost_list(self, monkeypatch):
+    def test_testing_cors_is_an_explicit_localhost_list(self, monkeypatch) -> None:
         _purge_settings_modules()
         monkeypatch.setenv("SECRET_KEY", STRONG_KEY)
         monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/1")
@@ -80,7 +80,7 @@ class TestingCorsHygiene:
 
 
 class DevelopmentHostsHygiene:
-    def test_development_allowed_hosts_carry_no_wildcard(self, monkeypatch):
+    def test_development_allowed_hosts_carry_no_wildcard(self, monkeypatch) -> None:
         _purge_settings_modules()
         monkeypatch.setenv("SECRET_KEY", STRONG_KEY)
         monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/1")

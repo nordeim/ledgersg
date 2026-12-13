@@ -110,7 +110,7 @@ HISTORICAL_PATTERNS = (
 
 
 class TestDocsIndexP161:
-    def test_the_index_exists_and_names_the_live_contract(self):
+    def test_the_index_exists_and_names_the_live_contract(self) -> None:
         """RED at base: no docs/README.md exists."""
         assert README.exists(), (
             "docs/README.md — the live-docs index (audit 1's I-02: "
@@ -130,7 +130,7 @@ class TestDocsIndexP161:
             "the index's convention section names the per-sprint families"
         )
 
-    def test_no_historical_class_at_docs_top_level(self):
+    def test_no_historical_class_at_docs_top_level(self) -> None:
         """The census: the historical class lives in docs/archive/."""
         historical = []
         for entry in sorted(DOCS.glob("*.md")):
@@ -148,7 +148,7 @@ class TestDocsIndexP161:
             f"{historical}"
         )
 
-    def test_the_archive_receives_the_sweep(self):
+    def test_the_archive_receives_the_sweep(self) -> None:
         """The moved class is IN the archive (the history-preserving
         git mv — the files exist under docs/archive/)."""
         archive = DOCS / "archive"

@@ -143,7 +143,7 @@ class TestRequestF7P111:
         )
         assert first.id == second.id
 
-    def test_a_draft_period_cannot_spawn_an_f7(self, test_organisation):
+    def test_a_draft_period_cannot_spawn_an_f7(self, test_organisation) -> None:
         draft = GSTReturn.objects.create(
             org=test_organisation,
             return_type="F5",
@@ -265,7 +265,7 @@ class TestCreateF8P111:
         # due one calendar month after the period end (the P195 shape)
         assert f8.filing_due_date == date(2026, 5, 30)
 
-    def test_the_dereg_date_is_required(self, test_organisation):
+    def test_the_dereg_date_is_required(self, test_organisation) -> None:
         with pytest.raises(ValidationError) as exc:
             GSTReturnService.create_f8_final(org_id=test_organisation.id)
         assert "gst_dereg_date" in str(exc.value)

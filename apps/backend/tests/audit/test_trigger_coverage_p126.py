@@ -69,7 +69,7 @@ def _audit_rows(table: str) -> list[AuditEventLog]:
 
 
 class TestTheSchemaCensus:
-    def test_the_six_triggers_exist_in_the_schema(self):
+    def test_the_six_triggers_exist_in_the_schema(self) -> None:
         """The drift pin: all six M-03 triggers ship in
         database_schema.sql, each behind its §13-ladder idempotence
         DROP (the P119 re-run contract)."""
@@ -80,7 +80,7 @@ class TestTheSchemaCensus:
             )
             assert f"CREATE TRIGGER {trigger}" in text, f"{trigger} missing"
 
-    def test_the_changelog_names_v126(self):
+    def test_the_changelog_names_v126(self) -> None:
         text = SCHEMA_FILE.read_text()
         assert "v1.2.26" in text, "the v1.2.26 changelog entry is missing"
 
@@ -104,7 +104,7 @@ class TestChartOfAccounts:
         assert update, "the account UPDATE landed no audit row"
         assert update[-1].org_id == test_organisation.id
 
-    def test_account_update_carries_the_changed_field(self, test_accounts):
+    def test_account_update_carries_the_changed_field(self, test_accounts) -> None:
         account = test_accounts["4000"]
         account.name = "Sales Revenue (P126 edit)"
         account.save(update_fields=["name"])
@@ -113,7 +113,7 @@ class TestChartOfAccounts:
 
 
 class TestTaxCodes:
-    def test_tax_code_update_lands_an_audit_row(self, test_tax_codes):
+    def test_tax_code_update_lands_an_audit_row(self, test_tax_codes) -> None:
         code = test_tax_codes["SR"]
         code.description = "Standard-Rated (edited)"
         code.save(update_fields=["description"])
@@ -121,7 +121,7 @@ class TestTaxCodes:
         rows = _audit_rows("tax_code")
         assert any(r.action in ("UPDATE", "CREATE") and r.entity_id == code.id for r in rows)
 
-    def test_the_org_seed_lands_create_rows(self, test_tax_codes):
+    def test_the_org_seed_lands_create_rows(self, test_tax_codes) -> None:
         """The org-creation's 18-code seed is itself audited — the
         append-only evidence property trg_audit_organisation already
         has (the accepted volume, not noise to filter)."""
@@ -131,7 +131,7 @@ class TestTaxCodes:
 
 
 class TestFiscalState:
-    def test_fiscal_year_and_period_writes_land_audit_rows(self, test_organisation):
+    def test_fiscal_year_and_period_writes_land_audit_rows(self, test_organisation) -> None:
         fy = FiscalYear.objects.create(
             org=test_organisation, label="FY2026", start_date=date(2026, 1, 1),
             end_date=date(2026, 12, 31),
@@ -169,7 +169,7 @@ class TestMembershipsAndRoles:
         assert any(r.action == "UPDATE" for r in rows)
         assert all(r.org_id == test_organisation.id for r in rows)
 
-    def test_role_write_lands_an_audit_row(self, test_organisation):
+    def test_role_write_lands_an_audit_row(self, test_organisation) -> None:
         role = Role.objects.create(
             org=test_organisation, name="P126-test-role",
             can_create_invoices=True,
@@ -184,7 +184,7 @@ class TestMembershipsAndRoles:
 
 
 class TestAccountingSemantics:
-    def test_the_org_resolution_on_a_tax_code_row(self, test_tax_codes):
+    def test_the_org_resolution_on_a_tax_code_row(self, test_tax_codes) -> None:
         """The org-scoped tax-code row audits with ITS org (the
         function's own row-based resolution — the org-less fallback
         must not fire for org-scoped rows)."""

@@ -11,7 +11,7 @@ from apps.core.models import Account, Organisation
 
 
 @pytest.mark.django_db
-def test_rls_organisation_isolation(auth_client, test_user):
+def test_rls_organisation_isolation(auth_client, test_user) -> None:
     """Test that users cannot access other organisations' data."""
     # Create another organisation without test_user as member
     other_org = Organisation.objects.create(
@@ -30,7 +30,7 @@ def test_rls_organisation_isolation(auth_client, test_user):
 
 
 @pytest.mark.django_db
-def test_rls_accounts_isolation(auth_client, test_organisation, test_user):
+def test_rls_accounts_isolation(auth_client, test_organisation, test_user) -> None:
     """Test that accounts from other orgs are not visible."""
     # Create another org with accounts
     other_org = Organisation.objects.create(
@@ -65,7 +65,7 @@ def test_rls_accounts_isolation(auth_client, test_organisation, test_user):
 
 
 @pytest.mark.django_db
-def test_rls_middleware_sets_context(auth_client, test_organisation):
+def test_rls_middleware_sets_context(auth_client, test_organisation) -> None:
     """Test that RLS middleware sets the tenant context."""
 
     # Make a request to org-scoped endpoint
@@ -77,7 +77,7 @@ def test_rls_middleware_sets_context(auth_client, test_organisation):
 
 
 @pytest.mark.django_db
-def test_cross_org_data_access_blocked(auth_client, test_organisation, test_user):
+def test_cross_org_data_access_blocked(auth_client, test_organisation, test_user) -> None:
     """Test explicit cross-organisation data access is blocked."""
     from apps.core.models import Contact
 
@@ -107,7 +107,7 @@ def test_cross_org_data_access_blocked(auth_client, test_organisation, test_user
 
 
 @pytest.mark.django_db
-def test_rls_sql_injection_protection(auth_client, test_organisation):
+def test_rls_sql_injection_protection(auth_client, test_organisation) -> None:
     """Test that RLS prevents SQL injection attempts."""
     # Try SQL injection in org_id
     malicious_url = "/api/v1/'; DROP TABLE core.organisation; --/"
@@ -127,7 +127,7 @@ def test_rls_sql_injection_protection(auth_client, test_organisation):
 
 
 @pytest.mark.django_db
-def test_rls_with_invalid_org_id(auth_client):
+def test_rls_with_invalid_org_id(auth_client) -> None:
     """Test that invalid org IDs are rejected (no view executes)."""
     url = "/api/v1/invalid-uuid/"
     response = auth_client.get(url)
@@ -139,7 +139,7 @@ def test_rls_with_invalid_org_id(auth_client):
 
 
 @pytest.mark.django_db
-def test_rls_nonexistent_org(auth_client):
+def test_rls_nonexistent_org(auth_client) -> None:
     """Test that non-existent org IDs are handled."""
     import uuid
 

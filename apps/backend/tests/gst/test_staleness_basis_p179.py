@@ -243,7 +243,7 @@ class TestTheStalenessBasisP179:
             "the stale-computation refusal with its remedy"
         )
 
-    def test_the_gate_source_uses_the_tax_point_basis(self):
+    def test_the_gate_source_uses_the_tax_point_basis(self) -> None:
         """The source pin: the staleness predicate reads the
         computation's own COALESCE basis (a Q(tax_point_date__range) |
         Q(tax_point_date__isnull, issue_date__range) shape), never a

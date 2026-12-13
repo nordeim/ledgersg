@@ -72,6 +72,18 @@ x-dev-env: &dev-env
   # additive contract; the mirror's own refresh runs export it from
   # `git rev-parse HEAD` at the compose invocation.
   LEDGERSG_BUILD_SHA: "${Z_SANDBOX_BUILD_SHA:-}"
+  # P202 (docker/README row 20's registered closure, option 2): the
+  # split-host hint-cookie Domain knob. UNSET (the default — the
+  # mirror's own posture today) keeps the JS-readable session_hint
+  # marker HOST-ONLY on the API hostname: a full reload of the web
+  # origin still bounces to /login on the split-hostname tunnel
+  # topology (docker/README's known-limitation row — the single-
+  # hostname routing remains option (1)). SET it to the shared
+  # registrable domain (e.g. jesspete.shop) when the operator wants
+  # the closure: the hint morsel carries Domain= and the web host's
+  # JS sees the marker; only the HINT moves — the HttpOnly refresh
+  # token stays host-only on the API host.
+  SESSION_HINT_COOKIE_DOMAIN: "${Z_SANDBOX_SESSION_HINT_DOMAIN:-}"
 
 services:
   # PostgreSQL 17 — the sandbox's own major version AND base generation

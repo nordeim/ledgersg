@@ -65,7 +65,7 @@ def _pg_policies_for_event_log() -> dict[str, str]:
 
 
 class TestAuditInsertPolicyShape:
-    def test_insert_policy_is_gone_not_true(self):
+    def test_insert_policy_is_gone_not_true(self) -> None:
         """(S1) The INSERT policy must NOT exist — the definer path is the
         only write (the §19 closure, v1.2.4).
 
@@ -120,7 +120,7 @@ class TestAuditInsertPolicyBehavior:
             password=APP_PASSWORD,
         )
 
-    def test_forged_foreign_org_insert_rejected(self):
+    def test_forged_foreign_org_insert_rejected(self) -> None:
         """(S2) the forgery is closed: a foreign-org row, no context.
 
         This exact statement SUCCEEDED on the base tree (proven live,
@@ -143,7 +143,7 @@ class TestAuditInsertPolicyBehavior:
         finally:
             conn.close()
 
-    def test_null_org_no_context_insert_rejected(self):
+    def test_null_org_no_context_insert_rejected(self) -> None:
         """(S3a) the pre-org LOGIN shape is no longer insertable DIRECTLY.
 
         At P64 this row landed (the policy's NULL branch existed for
@@ -169,7 +169,7 @@ class TestAuditInsertPolicyBehavior:
         finally:
             conn.close()
 
-    def test_context_scoped_insert_rejected(self):
+    def test_context_scoped_insert_rejected(self) -> None:
         """(S3b) the context-scoped direct INSERT is rejected — the
         context-setting bypass, closed.
 
@@ -197,7 +197,7 @@ class TestAuditInsertPolicyBehavior:
         finally:
             conn.close()
 
-    def test_context_mismatch_rejected(self):
+    def test_context_mismatch_rejected(self) -> None:
         """(S3c) a row whose org does not match the context is rejected."""
         conn = self._connect_as_app()
         try:
@@ -255,7 +255,7 @@ class TestAuthEmissionStillLands:
         assert row.org_id == test_organisation.id
         assert row.entity_id == test_user.id
 
-    def test_login_emits_null_org_row_for_pre_org_user(self, api_client):
+    def test_login_emits_null_org_row_for_pre_org_user(self, api_client) -> None:
         from django.contrib.auth.hashers import make_password
         from django.utils import timezone as dj_tz
 

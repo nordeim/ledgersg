@@ -44,7 +44,7 @@ def _column_shape() -> dict:
 
 
 class TestColumnContract:
-    def test_changed_fields_is_not_null_with_the_empty_default(self):
+    def test_changed_fields_is_not_null_with_the_empty_default(self) -> None:
         shape = _column_shape()
         assert shape["is_nullable"] == "NO", (
             "the NULL class must be structurally impossible — the P105 "
@@ -58,7 +58,7 @@ class TestColumnContract:
 class TestEmissionDiff:
     """The append_event path lands the diff (the NULL-class root cause)."""
 
-    def test_update_shaped_emission_lands_the_diff(self, test_organisation):
+    def test_update_shaped_emission_lands_the_diff(self, test_organisation) -> None:
         contact = create_test_contact(test_organisation)
 
         row_id = AuditEventLog.emit(
@@ -77,7 +77,7 @@ class TestEmissionDiff:
             f"the writer must compute the changed-field diff (got {row.changed_fields!r})"
         )
 
-    def test_single_sided_emission_lands_the_empty_list(self, test_organisation):
+    def test_single_sided_emission_lands_the_empty_list(self, test_organisation) -> None:
         contact = create_test_contact(test_organisation)
 
         row_id = AuditEventLog.emit(
@@ -96,7 +96,7 @@ class TestEmissionDiff:
             f"(got {row.changed_fields!r})"
         )
 
-    def test_no_payload_emission_lands_the_empty_list(self, test_organisation):
+    def test_no_payload_emission_lands_the_empty_list(self, test_organisation) -> None:
         contact = create_test_contact(test_organisation)
 
         row_id = AuditEventLog.emit(
@@ -115,7 +115,7 @@ class TestEmissionDiff:
 class TestTriggerPathUnchanged:
     """The trigger already computed the diff — it must keep doing so."""
 
-    def test_an_update_through_the_trigger_lands_its_diff(self, test_organisation):
+    def test_an_update_through_the_trigger_lands_its_diff(self, test_organisation) -> None:
         contact = create_test_contact(test_organisation, name="Before Name")
         AuditEventLog.objects.filter(
             entity_table="contact", entity_id=contact.id

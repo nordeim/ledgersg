@@ -122,7 +122,7 @@ def _open_passkey_window(user: AppUser, authenticator, sid: str = "sid-p146") ->
 
 @pytest.mark.django_db
 class TestTotpLifecycleRevokeP146:
-    def test_confirm_enrollment_blacklists_the_sessions(self):
+    def test_confirm_enrollment_blacklists_the_sessions(self) -> None:
         """Arming TOTP revokes every outstanding refresh token (the
         stolen-session eviction — the attacker's rotation dies with the
         arming)."""
@@ -137,7 +137,7 @@ class TestTotpLifecycleRevokeP146:
             "stolen session)"
         )
 
-    def test_deactivate_blacklists_the_sessions(self):
+    def test_deactivate_blacklists_the_sessions(self) -> None:
         """Disarming TOTP revokes too (the symmetric hygiene: a factor
         change is a security event on both directions)."""
         user = _user("p146-deactivate-revoke@t.sg")
@@ -150,7 +150,7 @@ class TestTotpLifecycleRevokeP146:
             "deactivate must blacklist the outstanding refresh tokens"
         )
 
-    def test_the_acting_access_token_survives_its_ttl(self):
+    def test_the_acting_access_token_survives_its_ttl(self) -> None:
         """The doctrine pin: the revoke kills the REFRESH rotation, not
         the acting session's live access token (the change_password
         posture — the 15-minute access TTL rides out)."""
@@ -164,7 +164,7 @@ class TestTotpLifecycleRevokeP146:
 
 @pytest.mark.django_db
 class TestWebauthnLifecycleRevokeP146:
-    def test_passkey_registration_blacklists_the_sessions(self, api_client):
+    def test_passkey_registration_blacklists_the_sessions(self, api_client) -> None:
         """Planting a passkey (the F-02 sharp edge's sibling) revokes
         the stolen sessions too — the registration is an arming."""
         user = _user("p146-passkey-revoke@t.sg")
@@ -176,7 +176,7 @@ class TestWebauthnLifecycleRevokeP146:
             "tokens (the passkey arming)"
         )
 
-    def test_passkey_removal_blacklists_the_sessions(self, api_client):
+    def test_passkey_removal_blacklists_the_sessions(self, api_client) -> None:
         """Removing a passkey revokes (the disarm symmetry) — the
         P194 step-up ceremony opens the window first (audit 2's
         M-08: the removal is gated like the disarm)."""
@@ -203,14 +203,14 @@ class TestLifecycleRevokeSourceP146:
     exists and all four lifecycle events call it — structurally, not
     by convention."""
 
-    def test_the_public_seam_exists(self):
+    def test_the_public_seam_exists(self) -> None:
         source = AUTH_SERVICE.read_text(encoding="utf-8")
         assert "def blacklist_all_user_tokens(" in source, (
             "the public seam (the MFA lifecycle's session revoke) — the "
             "private helper is the implementation detail"
         )
 
-    def test_all_four_lifecycle_events_call_it(self):
+    def test_all_four_lifecycle_events_call_it(self) -> None:
         mfa = MFA_SERVICE.read_text(encoding="utf-8")
         confirm_body = mfa.split("def confirm_enrollment")[1].split("\ndef ")[0]
         deactivate_body = mfa.split("def deactivate")[1].split("\ndef ")[0]

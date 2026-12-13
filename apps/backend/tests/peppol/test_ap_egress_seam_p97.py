@@ -38,7 +38,7 @@ def _peppol_row(org, **kw):
 
 class TestTheKeyEnvelope:
     @pytest.mark.django_db
-    def test_a_written_key_is_stored_sealed(self, test_organisation):
+    def test_a_written_key_is_stored_sealed(self, test_organisation) -> None:
         row = _peppol_row(test_organisation)
         row.refresh_from_db()
         assert row.access_point_api_key.startswith("enc:"), (
@@ -49,7 +49,7 @@ class TestTheKeyEnvelope:
         assert unseal(row.access_point_api_key) == "sk-live-test-1234567890"
 
     @pytest.mark.django_db
-    def test_a_legacy_plaintext_row_still_transmits(self, test_organisation):
+    def test_a_legacy_plaintext_row_still_transmits(self, test_organisation) -> None:
         """A pre-envelope row (written past the ORM seal) keeps working —
         unseal passes non-enc: values through unchanged."""
         row = _peppol_row(test_organisation)
@@ -61,7 +61,7 @@ class TestTheKeyEnvelope:
             == "legacy-plaintext-key"
         )
 
-    def test_unseal_fails_closed_on_a_wrong_key(self):
+    def test_unseal_fails_closed_on_a_wrong_key(self) -> None:
         sealed = seal("sk-live-secret")
         # a DIFFERENT key (rotation without re-sealing) must fail closed,
         # never hand back garbage
@@ -72,7 +72,7 @@ class TestTheKeyEnvelope:
         with override_settings(AP_ENCRYPTION_KEY=other), pytest.raises(ValidationError):
             unseal(sealed)
 
-    def test_seal_requires_an_encryption_key(self):
+    def test_seal_requires_an_encryption_key(self) -> None:
         from django.test import override_settings
 
         with override_settings(AP_ENCRYPTION_KEY=""), pytest.raises(ValidationError):
@@ -81,7 +81,7 @@ class TestTheKeyEnvelope:
 
 class TestTheEgressAllowList:
     @pytest.mark.django_db
-    def test_the_adapter_receives_the_unsealed_key(self, test_organisation):
+    def test_the_adapter_receives_the_unsealed_key(self, test_organisation) -> None:
         row = _peppol_row(test_organisation)
         service = TransmissionService()
         adapter = service.get_adapter_for_org(test_organisation.id, row)
@@ -90,14 +90,14 @@ class TestTheEgressAllowList:
         )
 
     @pytest.mark.django_db
-    def test_a_non_allowlisted_url_is_refused_at_egress(self, test_organisation):
+    def test_a_non_allowlisted_url_is_refused_at_egress(self, test_organisation) -> None:
         row = _peppol_row(test_organisation, access_point_api_url="https://evil.example.com")
         service = TransmissionService()
         with pytest.raises(Exception, match="(?i)allow"):
             service.get_adapter_for_org(test_organisation.id, row)
 
     @pytest.mark.django_db
-    def test_the_documented_hosts_are_allowed(self, test_organisation):
+    def test_the_documented_hosts_are_allowed(self, test_organisation) -> None:
         """The two documented hosts construct cleanly (the allow-list's
         own contract)."""
         service = TransmissionService()

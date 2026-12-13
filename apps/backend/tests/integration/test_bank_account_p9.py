@@ -59,7 +59,7 @@ def _client(user):
 
 
 class TestBankAccountCreateP9:
-    def test_null_paynow_is_accepted(self):
+    def test_null_paynow_is_accepted(self) -> None:
         """paynow_type: null / paynow_id: null → 201 (the DB columns are
         nullable; "" would violate the CHECK — null is the correct wire
         value for "no PayNow")."""

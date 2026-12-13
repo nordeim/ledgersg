@@ -134,7 +134,7 @@ def _refresh(api_client, refresh_token: str):
 
 
 class TestPasswordReset:
-    def test_request_delivers_the_token_by_email_only(self, api_client, test_user):
+    def test_request_delivers_the_token_by_email_only(self, api_client, test_user) -> None:
         response = api_client.post(RESET, {"email": test_user.email}, format="json")
         assert response.status_code == status.HTTP_200_OK
         token = _token_from_outbox(test_user.email)
@@ -148,19 +148,19 @@ class TestPasswordReset:
         assert row.token_hash == hashlib.sha256(token.encode("ascii")).hexdigest()
         assert row.used_at is None and row.revoked_at is None
 
-    def test_request_is_calm_for_an_unregistered_email(self, api_client):
+    def test_request_is_calm_for_an_unregistered_email(self, api_client) -> None:
         response = api_client.post(RESET, {"email": "stranger@example.com"}, format="json")
         assert response.status_code == status.HTTP_200_OK
         assert set(response.data.keys()) == {"message"}
 
-    def test_request_identical_shape_registered_vs_not(self, api_client, test_user):
+    def test_request_identical_shape_registered_vs_not(self, api_client, test_user) -> None:
         registered = api_client.post(RESET, {"email": test_user.email}, format="json")
         stranger = api_client.post(RESET, {"email": "stranger@example.com"}, format="json")
         assert registered.status_code == stranger.status_code
         assert set(registered.data.keys()) == set(stranger.data.keys())
         assert list(registered.data.values())[0] == list(stranger.data.values())[0]
 
-    def test_confirm_changes_the_password(self, api_client, test_user):
+    def test_confirm_changes_the_password(self, api_client, test_user) -> None:
         api_client.post(RESET, {"email": test_user.email}, format="json")
         token = _token_from_outbox(test_user.email)
         response = api_client.post(
@@ -176,7 +176,7 @@ class TestPasswordReset:
         test_user.refresh_from_db()
         assert test_user.password_changed_at is not None
 
-    def test_confirm_refuses_a_replayed_token(self, api_client, test_user):
+    def test_confirm_refuses_a_replayed_token(self, api_client, test_user) -> None:
         api_client.post(RESET, {"email": test_user.email}, format="json")
         token = _token_from_outbox(test_user.email)
         first = api_client.post(
@@ -189,7 +189,7 @@ class TestPasswordReset:
         assert replay.status_code == status.HTTP_400_BAD_REQUEST
         assert replay.data["error"]["code"] == "token_used"
 
-    def test_confirm_refuses_an_expired_token(self, api_client, test_user):
+    def test_confirm_refuses_an_expired_token(self, api_client, test_user) -> None:
         api_client.post(RESET, {"email": test_user.email}, format="json")
         from django.utils import timezone as tz
 
@@ -205,7 +205,7 @@ class TestPasswordReset:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data["error"]["code"] == "token_expired"
 
-    def test_confirm_refuses_a_stranger_token(self, api_client, test_user):
+    def test_confirm_refuses_a_stranger_token(self, api_client, test_user) -> None:
         response = api_client.post(
             RESET_CONFIRM,
             {"token": "A" * 43, "new_password": _NEW_PW},
@@ -213,7 +213,7 @@ class TestPasswordReset:
         )
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
-    def test_second_request_revokes_the_first_token(self, api_client, test_user):
+    def test_second_request_revokes_the_first_token(self, api_client, test_user) -> None:
         api_client.post(RESET, {"email": test_user.email}, format="json")
         first_token = _token_from_outbox(test_user.email)
         api_client.post(RESET, {"email": test_user.email}, format="json")
@@ -228,7 +228,7 @@ class TestPasswordReset:
         )
         assert live.status_code == status.HTTP_200_OK
 
-    def test_confirm_revokes_every_outstanding_session(self, api_client, test_user):
+    def test_confirm_revokes_every_outstanding_session(self, api_client, test_user) -> None:
         ok = _ok_login(api_client, test_user.email, _OLD_PW)
         refresh_token = ok.data["tokens"]["refresh"]
         api_client.post(RESET, {"email": test_user.email}, format="json")
@@ -236,7 +236,7 @@ class TestPasswordReset:
         api_client.post(RESET_CONFIRM, {"token": token, "new_password": _NEW_PW}, format="json")
         assert _refresh(api_client, refresh_token).status_code == 401
 
-    def test_confirm_clears_the_lockout_state(self, api_client, test_user):
+    def test_confirm_clears_the_lockout_state(self, api_client, test_user) -> None:
         for _ in range(5):
             _fail_login(api_client, test_user.email)
         locked = _ok_login(api_client, test_user.email, _OLD_PW)
@@ -247,7 +247,7 @@ class TestPasswordReset:
         fresh = _ok_login(api_client, test_user.email, _NEW_PW)
         assert fresh.status_code == status.HTTP_200_OK
 
-    def test_confirm_refuses_a_weak_new_password(self, api_client, test_user):
+    def test_confirm_refuses_a_weak_new_password(self, api_client, test_user) -> None:
         api_client.post(RESET, {"email": test_user.email}, format="json")
         token = _token_from_outbox(test_user.email)
         response = api_client.post(
@@ -262,7 +262,7 @@ class TestPasswordReset:
 
 
 class TestAccountLockout:
-    def test_five_consecutive_failures_lock_the_account(self, api_client, test_user):
+    def test_five_consecutive_failures_lock_the_account(self, api_client, test_user) -> None:
         for _ in range(4):
             response = _fail_login(api_client, test_user.email)
             assert response.status_code == 401
@@ -279,7 +279,7 @@ class TestAccountLockout:
         assert response.status_code == 401
         assert response.data["error"]["code"] == "account_locked"
 
-    def test_a_success_resets_the_window(self, api_client, test_user):
+    def test_a_success_resets_the_window(self, api_client, test_user) -> None:
         for _ in range(4):
             _fail_login(api_client, test_user.email)
         assert _ok_login(api_client, test_user.email, _OLD_PW).status_code == 200
@@ -288,7 +288,7 @@ class TestAccountLockout:
                 "invalid_credentials"
             )
 
-    def test_the_lock_expires_into_a_fresh_window(self, api_client, test_user):
+    def test_the_lock_expires_into_a_fresh_window(self, api_client, test_user) -> None:
         for _ in range(5):
             _fail_login(api_client, test_user.email)
         from django.utils import timezone as tz
@@ -300,7 +300,7 @@ class TestAccountLockout:
         assert test_user.failed_login_attempts == 0
         assert test_user.locked_until is None
 
-    def test_the_lock_emits_the_audit_row(self, api_client, test_user):
+    def test_the_lock_emits_the_audit_row(self, api_client, test_user) -> None:
         for _ in range(5):
             _fail_login(api_client, test_user.email)
         with connection.cursor() as cursor:
@@ -319,7 +319,7 @@ class TestAccountLockout:
 
 
 class TestEmailVerification:
-    def test_register_mints_the_verification_email(self, api_client):
+    def test_register_mints_the_verification_email(self, api_client) -> None:
         email = f"verify-{uuid.uuid4().hex[:8]}@example.com"
         response = api_client.post(
             "/api/v1/auth/register/",
@@ -330,7 +330,7 @@ class TestEmailVerification:
         token = _token_from_outbox(email)
         assert re.fullmatch(r"[A-Za-z0-9_\-]{32,}", token)
 
-    def test_confirm_sets_the_verified_flag(self, api_client):
+    def test_confirm_sets_the_verified_flag(self, api_client) -> None:
         email = f"verify-{uuid.uuid4().hex[:8]}@example.com"
         api_client.post(
             "/api/v1/auth/register/",
@@ -345,7 +345,7 @@ class TestEmailVerification:
         ok = _ok_login(api_client, email, _NEW_PW)
         assert ok.data["user"]["email_verified"] is True
 
-    def test_confirm_refuses_a_replay(self, api_client):
+    def test_confirm_refuses_a_replay(self, api_client) -> None:
         email = f"verify-{uuid.uuid4().hex[:8]}@example.com"
         api_client.post(
             "/api/v1/auth/register/",
@@ -357,7 +357,7 @@ class TestEmailVerification:
         replay = api_client.post(VERIFY_CONFIRM, {"token": token}, format="json")
         assert replay.status_code == status.HTTP_400_BAD_REQUEST
 
-    def test_the_flag_lifecycle_rides_the_verify_journey(self, api_client):
+    def test_the_flag_lifecycle_rides_the_verify_journey(self, api_client) -> None:
         """P197 in-step re-aim (the verified-email gates): the
         ``email_verified: false`` surface moved — an unverified account
         has NO /me session to read (the state-blind login gate refuses
@@ -390,7 +390,7 @@ class TestEmailVerification:
         me = api_client.get("/api/v1/auth/me/")
         assert me.data["email_verified"] is True
 
-    def test_resend_for_a_verified_user_stays_silent(self, api_client, test_user):
+    def test_resend_for_a_verified_user_stays_silent(self, api_client, test_user) -> None:
         from django.core.mail import outbox
         from django.utils import timezone as tz
 
@@ -400,7 +400,7 @@ class TestEmailVerification:
         assert response.status_code == status.HTTP_200_OK
         assert len(outbox) == before
 
-    def test_confirm_emits_the_audit_row(self, api_client):
+    def test_confirm_emits_the_audit_row(self, api_client) -> None:
         email = f"verify-{uuid.uuid4().hex[:8]}@example.com"
         api_client.post(
             "/api/v1/auth/register/",
@@ -426,7 +426,7 @@ class TestEmailVerification:
 
 
 class TestRateLimitKeying:
-    def test_default_keying_ignores_the_forwarded_header(self):
+    def test_default_keying_ignores_the_forwarded_header(self) -> None:
         from django.conf import settings as dj_settings
         from django_ratelimit.core import _get_ip
 
@@ -436,7 +436,7 @@ class TestRateLimitKeying:
         )
         assert _get_ip(request) == "127.0.0.1"
 
-    def test_the_trusted_proxy_resolver_takes_the_rightmost_entry(self):
+    def test_the_trusted_proxy_resolver_takes_the_rightmost_entry(self) -> None:
         from django.test import override_settings
 
         from common.ratelimit import client_ip_from_trusted_proxy
@@ -463,7 +463,7 @@ class TestRateLimitKeying:
 
 
 class TestSchemaV1210:
-    def test_app_user_gains_the_three_columns(self):
+    def test_app_user_gains_the_three_columns(self) -> None:
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM information_schema.columns "
@@ -473,7 +473,7 @@ class TestSchemaV1210:
             )
             assert cursor.fetchone()[0] == 3
 
-    def test_the_two_token_tables_exist_with_their_live_indexes(self):
+    def test_the_two_token_tables_exist_with_their_live_indexes(self) -> None:
         with connection.cursor() as cursor:
             for table in ("password_reset_token", "email_verification_token"):
                 cursor.execute(
@@ -488,7 +488,7 @@ class TestSchemaV1210:
             )
             assert cursor.fetchone()[0] == 2
 
-    def test_the_audit_vocabulary_admits_the_three_new_actions(self):
+    def test_the_audit_vocabulary_admits_the_three_new_actions(self) -> None:
         user = AppUser.objects.create(
             id=uuid.uuid4(), email="vocab-probe@example.com", full_name="Probe"
         )
@@ -501,7 +501,7 @@ class TestSchemaV1210:
                 )
                 assert cursor.fetchone()[0] > 0
 
-    def test_append_event_refuses_a_non_vocabulary_action(self):
+    def test_append_event_refuses_a_non_vocabulary_action(self) -> None:
         from django.db.utils import ProgrammingError
 
         user = AppUser.objects.create(

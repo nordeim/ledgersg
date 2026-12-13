@@ -82,7 +82,7 @@ def _book(channels: tuple[str, ...] = ("SMS", "EMAIL")):
 
 
 class TestTheClearanceGateP152:
-    def test_a_registry_channel_without_an_attestation_is_refused(self):
+    def test_a_registry_channel_without_an_attestation_is_refused(self) -> None:
         """THE fix: the SMS clearance no longer passes on the consent
         gate alone — the registry check's evidence is required."""
         _, org, contact = _book()
@@ -91,7 +91,7 @@ class TestTheClearanceGateP152:
         assert result["cleared"] is False
         assert "dnc_check_missing" in result["reasons"]
 
-    def test_a_fresh_attestation_clears_the_registry_channel(self):
+    def test_a_fresh_attestation_clears_the_registry_channel(self) -> None:
         user, org, contact = _book()
         ConsentService.record_dnc_check(
             org_id=org.id,
@@ -109,7 +109,7 @@ class TestTheClearanceGateP152:
         assert att["ticket"] == "IRAS-2026-0042"
         assert att["age_days"] == 0
 
-    def test_a_stale_attestation_is_refused(self):
+    def test_a_stale_attestation_is_refused(self) -> None:
         """The 30-day freshness window — the registry check is a
         campaign-time control, not a one-off."""
         user, org, contact = _book()
@@ -133,7 +133,7 @@ class TestTheClearanceGateP152:
         assert "dnc_check_stale" in result["reasons"]
         assert result["dnc_attestation"]["age_days"] >= 31
 
-    def test_email_never_requires_an_attestation(self):
+    def test_email_never_requires_an_attestation(self) -> None:
         """The statutory-honest shape: the DNC Registry does not cover
         email addresses — the consent + unsubscribe regime governs it;
         the two-source gate stands alone for EMAIL."""
@@ -142,7 +142,7 @@ class TestTheClearanceGateP152:
         assert result["attestation_required"] is False
         assert result["cleared"] is True  # the live consent + no flag
 
-    def test_the_do_not_contact_flag_still_refuses_everything(self):
+    def test_the_do_not_contact_flag_still_refuses_everything(self) -> None:
         user, org, contact = _book()
         ConsentService.record_dnc_check(
             org_id=org.id, contact_id=contact.id,
@@ -155,7 +155,7 @@ class TestTheClearanceGateP152:
 
 
 class TestTheWritePathP152:
-    def test_record_dnc_check_writes_the_evidence_and_the_audit_row(self):
+    def test_record_dnc_check_writes_the_evidence_and_the_audit_row(self) -> None:
         """The compliance mutation is audited — the P96/P132 doctrine."""
         user, org, contact = _book()
         before = AuditEventLog.objects.filter(action="DNC_CHECK_RECORDED").count()
@@ -184,7 +184,7 @@ class TestTheWritePathP152:
         assert row is not None
         assert row.new_data["ticket"] == "IRAS-2026-0042"
 
-    def test_the_source_and_ticket_are_required(self):
+    def test_the_source_and_ticket_are_required(self) -> None:
         """An empty attestation is worse than none — the evidence must
         name its source and carry the operator's ticket."""
         user, org, contact = _book()
@@ -203,7 +203,7 @@ class TestTheWritePathP152:
 
 
 class TestTheRungSourceGatesP152:
-    def test_the_schema_rung_carries_the_column(self):
+    def test_the_schema_rung_carries_the_column(self) -> None:
         sql = Path("database_schema.sql").read_text(encoding="utf-8")
         assert "dnc_attestation" in sql, "the v1.2.41 column"
         # P158 in-step: v1.2.42 -> v1.2.52 (the attributable-RC catalogue rung, L-07).
@@ -213,8 +213,9 @@ class TestTheRungSourceGatesP152:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert "Version:    1.2.58" in sql, "the header bump"
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert "Version:    1.2.59" in sql, "the header bump"
 
-    def test_the_model_carries_the_field(self):
+    def test_the_model_carries_the_field(self) -> None:
         model = Path("apps/core/models/contact.py").read_text(encoding="utf-8")
         assert "dnc_attestation" in model, "the model field"

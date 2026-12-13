@@ -32,7 +32,7 @@ def _import_settings(name: str):
 
 
 class TestCSPEnforced:
-    def test_the_production_profile_enforces_csp(self):
+    def test_the_production_profile_enforces_csp(self) -> None:
         production = _import_settings("production")
         assert production.CONTENT_SECURITY_POLICY is not None, (
             "A20: the production profile must ENFORCE the CSP (the "
@@ -42,7 +42,7 @@ class TestCSPEnforced:
         assert directives.get("default-src") == ["'none'"]
         assert directives.get("object-src") == ["'none'"]
 
-    def test_base_keeps_the_report_only_posture_documented(self):
+    def test_base_keeps_the_report_only_posture_documented(self) -> None:
         """Base/dev keep report-only (the migration path for local
         tooling); the posture is explicit in the source."""
         source = Path("config/settings/base.py").read_text()
@@ -50,6 +50,6 @@ class TestCSPEnforced:
             "the report-only posture stays visible in base (the local tooling surface)"
         )
 
-    def test_the_prod_csp_smoke_script_exists(self):
+    def test_the_prod_csp_smoke_script_exists(self) -> None:
         script = Path("../../scripts/prod-csp-smoke.js")
         assert script.exists(), "the prod CSP smoke gate must exist"

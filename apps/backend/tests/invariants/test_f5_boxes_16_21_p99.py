@@ -144,7 +144,7 @@ def gst_return_period(test_organisation):
 # ─── 1. the schema shape ────────────────────────────────────────────
 
 
-def test_the_six_box_columns_exist():
+def test_the_six_box_columns_exist() -> None:
     """RED for A11: gst.return must carry box16–box21 as typed columns."""
     with connection.cursor() as cursor:
         cursor.execute(
@@ -164,7 +164,7 @@ def test_the_six_box_columns_exist():
     assert set(found.values()) == {"numeric"}
 
 
-def test_the_derived_box_check_constraints_exist():
+def test_the_derived_box_check_constraints_exist() -> None:
     """RED for A11: the derived-box identities must be DB-enforced like
     chk_box4_total / chk_box8_net (status-gated — DRAFT rows are exempt)."""
     with connection.cursor() as cursor:

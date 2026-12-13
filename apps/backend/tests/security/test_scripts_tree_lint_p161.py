@@ -35,7 +35,7 @@ PYPROJECT = REPO / "pyproject.toml"
 
 
 class TestScriptsTreeLintP161:
-    def test_the_root_pyproject_exists_and_gates_scripts(self):
+    def test_the_root_pyproject_exists_and_gates_scripts(self) -> None:
         """RED at base: no root pyproject.toml exists."""
         assert PYPROJECT.exists(), (
             "the repo-root pyproject.toml — the scripts/ tree's gate "
@@ -50,7 +50,7 @@ class TestScriptsTreeLintP161:
             "the scoped E402 allowance for the probe bootstrap class"
         )
 
-    def test_scripts_default_profile_zero_findings(self):
+    def test_scripts_default_profile_zero_findings(self) -> None:
         """The register's gate: `ruff check scripts/` from the root."""
         result = subprocess.run(
             [sys.executable, "-m", "ruff", "check", "scripts/"],

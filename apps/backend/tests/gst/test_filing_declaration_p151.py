@@ -82,7 +82,7 @@ def _book(email_domain: str = "p151.test"):
 
 
 class TestTheDeclarationP151:
-    def test_a_plain_filing_writes_the_declaration(self):
+    def test_a_plain_filing_writes_the_declaration(self) -> None:
         """THE fix: the FILED transition writes the structured record —
         the boxes as filed, the filer, the timestamp, the myTax
         confirmation, the snapshot with its hash, the empty
@@ -105,7 +105,7 @@ class TestTheDeclarationP151:
         # the computed snapshot: the subledger's word, pre-override
         assert d["computed_snapshot"]["box1_std_rated_supplies"] == "10000.0000"
 
-    def test_the_snapshot_hash_is_verifiable(self):
+    def test_the_snapshot_hash_is_verifiable(self) -> None:
         """The cryptographic proof — P201 RE-AIM: the SHA-256 covers
         the canonical JSON of BOTH shapes (``boxes`` — the as-filed
         figures — AND ``computed_snapshot`` — the subledger's word);
@@ -126,7 +126,7 @@ class TestTheDeclarationP151:
         expected = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         assert d["snapshot_sha256"] == expected
 
-    def test_an_override_filing_carries_the_structured_overrides(self):
+    def test_an_override_filing_carries_the_structured_overrides(self) -> None:
         """M-02's own shape: {box, computed, filed, reason, filer, at} —
         the query surface ('all filings with Box 6 overrides > $X'),
         not a formatted string. The P108 review gate: filer-written
@@ -153,7 +153,7 @@ class TestTheDeclarationP151:
         assert d["boxes"]["box6_output_tax"] == "850.0000"
         assert d["computed_snapshot"]["box6_output_tax"] == "900.0000"
 
-    def test_the_amendment_appends_the_structured_entry(self):
+    def test_the_amendment_appends_the_structured_entry(self) -> None:
         """M-02's second half: the amendment trail — a structured
         {reason, filer, at, previous_status} entry, not a timestamped
         string append."""
@@ -175,7 +175,7 @@ class TestTheDeclarationP151:
         assert entry["at"] is not None
         assert entry["previous_status"] == "FILED"
 
-    def test_a_pre_rung_row_amends_without_a_crash(self):
+    def test_a_pre_rung_row_amends_without_a_crash(self) -> None:
         """The honest fallback: a pre-v1.2.40 FILED row has no
         declaration; the amendment still works (the notes-only trail,
         disclosed) — never a crash on the legacy book. The legacy row is
@@ -207,7 +207,7 @@ class TestTheDeclarationP151:
         assert "Amendment: P151: the legacy amendment" in (amended.notes or "")
         assert amended.filing_declaration is None, "the legacy row stays NULL (the honest state)"
 
-    def test_the_detail_serializer_surfaces_the_declaration(self):
+    def test_the_detail_serializer_surfaces_the_declaration(self) -> None:
         """The read surface: the detail's `filing_declaration` block —
         the API consumer's receipt."""
         from apps.gst.serializers import GSTReturnDetailSerializer
@@ -224,7 +224,7 @@ class TestTheDeclarationP151:
 
 
 class TestTheRungSourceGatesP151:
-    def test_the_schema_rung_carries_the_column(self):
+    def test_the_schema_rung_carries_the_column(self) -> None:
         sql = (Path("database_schema.sql")).read_text(encoding="utf-8")
         assert "filing_declaration" in sql, "the v1.2.40 column"
         # P158/P189 in-step: v1.2.51 -> v1.2.52 (the retained-asset schedule rung, M-08).
@@ -234,9 +234,10 @@ class TestTheRungSourceGatesP151:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert "Version:    1.2.58" in sql, "the header bump"
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert "Version:    1.2.59" in sql, "the header bump"
         assert "-- Version:    1.2.40" not in sql.split("VERSION CHANGELOG")[0]
 
-    def test_the_model_carries_the_field(self):
+    def test_the_model_carries_the_field(self) -> None:
         model = (Path("apps/core/models/gst_return.py")).read_text(encoding="utf-8")
         assert "filing_declaration" in model, "the model field"

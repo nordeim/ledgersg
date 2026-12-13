@@ -82,7 +82,7 @@ def _client(user):
 
 
 class TestContactEditTruth:
-    def test_patch_gst_reg_number_persists(self):
+    def test_patch_gst_reg_number_persists(self) -> None:
         """RED for M-4: gst_reg_number PATCHes must persist (today: dropped)."""
         user, org, contact = _org_with_contact()
         client = _client(user)
@@ -101,7 +101,7 @@ class TestContactEditTruth:
             "is silently dropped"
         )
 
-    def test_list_rows_carry_uen_and_peppol_id(self):
+    def test_list_rows_carry_uen_and_peppol_id(self) -> None:
         """RED for H-1 (backend half): list rows carry the badge fields.
 
         The edit dialog prefilled from the LIST payload — uen/peppol_id
@@ -121,7 +121,7 @@ class TestContactEditTruth:
             "list rows must carry peppol_id (the row badge claims it)"
         )
 
-    def test_partial_patch_does_not_erase_unsent_fields(self):
+    def test_partial_patch_does_not_erase_unsent_fields(self) -> None:
         """Contract guard: PATCHing only email must preserve UEN/Peppol/address.
 
         The fixed dialog prefills from the detail payload and PATCHes the

@@ -57,7 +57,7 @@ def _system_band(code, rate, effective_from, effective_to=None):
 
 class TestTaxCodeListDedupeP14:
     @pytest.mark.django_db
-    def test_org_row_shadows_the_identical_system_band(self, test_organisation):
+    def test_org_row_shadows_the_identical_system_band(self, test_organisation) -> None:
         """RED for M-10: a (code, effective_from, effective_to) band that
         exists in BOTH scopes returns ONE row — the org row."""
         _system_band("SR", "0.0900", date(2024, 1, 1))
@@ -73,7 +73,7 @@ class TestTaxCodeListDedupeP14:
         assert sr_rows[0].id == org_row.id, "the org row wins the shadowing"
 
     @pytest.mark.django_db
-    def test_history_bands_are_not_collapsed(self, test_organisation):
+    def test_history_bands_are_not_collapsed(self, test_organisation) -> None:
         """Control: distinct effective bands are legitimate rate history —
         SR's 2007/2023/2024 bands all stay (the dedupe is per band, not per
         code)."""
@@ -89,7 +89,7 @@ class TestTaxCodeListDedupeP14:
         )
 
     @pytest.mark.django_db
-    def test_effective_on_resolution_is_unchanged(self, test_organisation):
+    def test_effective_on_resolution_is_unchanged(self, test_organisation) -> None:
         """Control: the ?effective_on= resolution keeps returning one row per
         code (the pre-existing contract)."""
         _system_band("SR", "0.0900", date(2024, 1, 1))

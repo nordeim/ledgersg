@@ -31,7 +31,7 @@ def _sealed_token(value: str = "JBSWY3DPEHPK3PXP") -> str:
 
 
 class TestSealResealLogP161:
-    def test_reseal_emits_one_debug_record(self):
+    def test_reseal_emits_one_debug_record(self) -> None:
         """RED at base: the idempotent branch returns silently.
 
         The order-dependence lesson (twice learned): caplog capture —

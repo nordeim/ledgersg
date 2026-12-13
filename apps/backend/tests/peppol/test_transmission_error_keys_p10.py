@@ -26,7 +26,7 @@ class TestTransmissionErrorKeysP10(TestCase):
         service.validation_service.validate_invoice_xml.return_value = validation_result
         return service
 
-    def test_schema_errors_surface_in_the_failure_message(self):
+    def test_schema_errors_surface_in_the_failure_message(self) -> None:
         """The REAL validator shape: {is_valid, schema_errors, schematron_errors}."""
         service = self._service_with_failed_validation(
             {
@@ -52,7 +52,7 @@ class TestTransmissionErrorKeysP10(TestCase):
         )
         self.assertNotIn("Unknown validation error", result.error_message)
 
-    def test_schematron_errors_surface_too(self):
+    def test_schematron_errors_surface_too(self) -> None:
         service = self._service_with_failed_validation(
             {
                 "is_valid": False,

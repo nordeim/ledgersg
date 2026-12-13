@@ -23,7 +23,7 @@ SCAN_DIRS = ["apps", "common", "config"]
 NAIVE_PATTERNS = ("date.today()", "datetime.today()", "datetime.now()")
 
 
-def test_no_naive_today_in_production_code():
+def test_no_naive_today_in_production_code() -> None:
     offenders = []
     for scan_dir in SCAN_DIRS:
         for path in (BACKEND_ROOT / scan_dir).rglob("*.py"):

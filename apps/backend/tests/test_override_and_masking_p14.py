@@ -121,7 +121,7 @@ class TestF5OverrideControlP14:
                 override_reason="fix",
             )
 
-    def test_serializer_exposes_override_reason(self):
+    def test_serializer_exposes_override_reason(self) -> None:
         """The wire contract carries the new field."""
         serializer = GSTReturnFileSerializer(
             data={

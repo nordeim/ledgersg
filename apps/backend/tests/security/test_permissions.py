@@ -11,7 +11,7 @@ from apps.core.models import Organisation, Role, UserOrganisation
 
 
 @pytest.mark.django_db
-def test_permission_denied_for_viewer_role(auth_client, test_user):
+def test_permission_denied_for_viewer_role(auth_client, test_user) -> None:
     """Test that users with viewer role cannot create invoices."""
     # Create org with viewer role
     org = Organisation.objects.create(
@@ -56,7 +56,7 @@ def test_permission_denied_for_viewer_role(auth_client, test_user):
 
 
 @pytest.mark.django_db
-def test_permission_allowed_for_owner_role(auth_client, test_organisation):
+def test_permission_allowed_for_owner_role(auth_client, test_organisation) -> None:
     """Test that owners can perform all operations."""
     # Owner should be able to create accounts
     url = f"/api/v1/{test_organisation.id}/accounts/"
@@ -72,7 +72,7 @@ def test_permission_allowed_for_owner_role(auth_client, test_organisation):
 
 
 @pytest.mark.django_db
-def test_permission_create_journals(auth_client, test_organisation):
+def test_permission_create_journals(auth_client, test_organisation) -> None:
     """Test CanCreateJournals permission."""
     url = f"/api/v1/{test_organisation.id}/journal-entries/entries/"
 
@@ -85,7 +85,7 @@ def test_permission_create_journals(auth_client, test_organisation):
 
 
 @pytest.mark.django_db
-def test_permission_file_gst(auth_client, test_organisation):
+def test_permission_file_gst(auth_client, test_organisation) -> None:
     """Test CanFileGST permission."""
     url = f"/api/v1/{test_organisation.id}/gst/returns/"
 
@@ -99,7 +99,7 @@ def test_permission_file_gst(auth_client, test_organisation):
 
 
 @pytest.mark.django_db
-def test_permission_superadmin_bypass(auth_client, test_user):
+def test_permission_superadmin_bypass(auth_client, test_user) -> None:
     """Test that superadmins can access any organisation."""
     # Make user superadmin
     test_user.is_superadmin = True
@@ -122,7 +122,7 @@ def test_permission_superadmin_bypass(auth_client, test_user):
 
 
 @pytest.mark.django_db
-def test_permission_unauthenticated(api_client, test_organisation):
+def test_permission_unauthenticated(api_client, test_organisation) -> None:
     """Test that unauthenticated requests are rejected."""
     endpoints = [
         f"/api/v1/{test_organisation.id}/",

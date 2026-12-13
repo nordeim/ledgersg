@@ -84,11 +84,41 @@ class MFAConfirmSerializer(serializers.Serializer[dict[str, Any]]):
 class MFAStepUpSerializer(serializers.Serializer[dict[str, Any]]):
     """P137/H-02 — the per-operation re-verification code (the write-only
     6-digit shape of the login serializer's ``totp_code``; P145: the
-    strict 6-digit regex)."""
+    strict 6-digit regex).
+
+    P202 (report 7's R5-I2): the optional ``scope`` — the seam the
+    ceremony is being opened FOR (the 403's own disclosure). Validated
+    against the gate's registry; a bogus scope answers the typed
+    ``invalid_step_up_scope`` (fail-closed on drift, never a silent
+    ungat). The two crown jewels (``filing``/``role_grants``) demand a
+    window stamped for themselves — the client threads the scope it
+    received; an omitted scope keeps the shared window for the
+    ordinary seams."""
 
     totp_code = serializers.RegexField(
         regex=r"^\d{6}$", max_length=6, write_only=True, trim_whitespace=True
     )
+    scope = serializers.CharField(
+        required=False,
+        allow_null=True,
+        write_only=True,
+        max_length=32,
+        trim_whitespace=True,
+    )
+
+    def validate_scope(self, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None
+        from apps.core.services.mfa_service import STEP_UP_SCOPES
+        from common.exceptions import ValidationError
+
+        if value not in STEP_UP_SCOPES:
+            raise ValidationError(
+                "Unknown step-up scope — the ceremony can only be opened "
+                "for a scope the gate itself registered.",
+                code="invalid_step_up_scope",
+            )
+        return value
 
 
 class MFADeactivateSerializer(serializers.Serializer[dict[str, Any]]):

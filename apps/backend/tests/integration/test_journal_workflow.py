@@ -99,7 +99,7 @@ def test_journal_entry_unbalanced_rejected(
 
 
 @pytest.mark.django_db
-def test_journal_entry_validate_balance(auth_client, test_organisation, test_accounts):
+def test_journal_entry_validate_balance(auth_client, test_organisation, test_accounts) -> None:
     """Test the balance validation endpoint."""
     url = f"/api/v1/{test_organisation.id}/journal-entries/entries/validate/"
 
@@ -125,7 +125,7 @@ def test_journal_entry_validate_balance(auth_client, test_organisation, test_acc
 
 
 @pytest.mark.django_db
-def test_journal_entry_validate_unbalanced(auth_client, test_organisation, test_accounts):
+def test_journal_entry_validate_unbalanced(auth_client, test_organisation, test_accounts) -> None:
     """Test validation catches unbalanced entries."""
     url = f"/api/v1/{test_organisation.id}/journal-entries/entries/validate/"
 
@@ -297,7 +297,7 @@ def test_account_balance(
 
 
 @pytest.mark.django_db
-def test_journal_entry_types(auth_client, test_organisation):
+def test_journal_entry_types(auth_client, test_organisation) -> None:
     """Test getting journal entry types."""
     url = f"/api/v1/{test_organisation.id}/journal-entries/entries/types/"
 

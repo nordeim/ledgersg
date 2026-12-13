@@ -78,7 +78,7 @@ def _bash_n(path: Path) -> str:
 
 
 class TestDockerBackendStackP95:
-    def test_compose_serves_as_the_least_privilege_app_role(self):
+    def test_compose_serves_as_the_least_privilege_app_role(self) -> None:
         """The api/celery/beat services connect as ``ledgersg_app`` —
         the §15 least-privilege role — never the ``POSTGRES_USER``
         superuser (FORCE RLS is inert for superusers; the contained
@@ -115,7 +115,7 @@ class TestDockerBackendStackP95:
                 f"the {service} block must not carry the superuser literal"
             )
 
-    def test_compose_publishes_infrastructure_ports_on_loopback_only(self):
+    def test_compose_publishes_infrastructure_ports_on_loopback_only(self) -> None:
         """5432 and 6379 bind to 127.0.0.1 — the database and Redis are
         host-local infrastructure; only the API's 8000 is the served
         surface (A05: the old shape exposed both on all interfaces)."""
@@ -148,7 +148,7 @@ class TestDockerBackendStackP95:
             "the api port 8000 stays the served surface"
         )
 
-    def test_redis_requires_authentication(self):
+    def test_redis_requires_authentication(self) -> None:
         """Redis runs with --requirepass, REDIS_URL carries the
         password, and the compose healthcheck authenticates (A05: the
         old shape was an unauthenticated open port)."""
@@ -166,7 +166,7 @@ class TestDockerBackendStackP95:
             "REDIS_URL must carry the redis password for the api service"
         )
 
-    def test_secrets_and_debug_are_env_driven(self):
+    def test_secrets_and_debug_are_env_driven(self) -> None:
         """DEBUG defaults to off and SECRET_KEY is env-required — the
         compose carries no insecure literal (A05: the P94 anchor shipped
         DEBUG='true' + a hardcoded development SECRET_KEY)."""
@@ -182,7 +182,7 @@ class TestDockerBackendStackP95:
             "the insecure SECRET_KEY literal must not exist in the compose"
         )
 
-    def test_images_are_digest_pinned(self):
+    def test_images_are_digest_pinned(self) -> None:
         """Every base image reference carries a sha256 digest — the
         L-01 supply-chain class (a floating tag can be republished under
         the same name with different content)."""
@@ -196,7 +196,7 @@ class TestDockerBackendStackP95:
         for ref in refs + from_refs:
             assert "@sha256:" in ref, f"image reference {ref!r} must be digest-pinned"
 
-    def test_beat_tables_provisioned_and_app_role_script(self):
+    def test_beat_tables_provisioned_and_app_role_script(self) -> None:
         """The P94 beat container finds its tables: §15c creates the
         django_celery_beat tables (granted to the app role) — the
         DatabaseScheduler reads its models at boot, and v1.2.5 omitted

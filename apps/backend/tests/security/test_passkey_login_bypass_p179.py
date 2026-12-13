@@ -90,7 +90,7 @@ class TestThePasskeyLoginBypassP179:
             "the bypass minted the token pair (AUD-01's impact half)"
         )
 
-    def test_the_login_begin_sibling_mints_no_tokens(self, api_client, test_user):
+    def test_the_login_begin_sibling_mints_no_tokens(self, api_client, test_user) -> None:
         """The sibling door: ``webauthn/login/begin`` (password-verified)
         mints the assertion options — never the token pair; a bypass
         cannot hide behind the begin endpoint either."""
@@ -108,7 +108,7 @@ class TestThePasskeyLoginBypassP179:
             "the begin endpoint minted tokens (the sibling bypass)"
         )
 
-    def test_the_totp_factor_precedence_row_is_untouched(self, api_client, test_user):
+    def test_the_totp_factor_precedence_row_is_untouched(self, api_client, test_user) -> None:
         """The precedence contract (P136/P139): a user with BOTH factors
         submitting password + a TOTP code stays on the TOTP path — the
         webauthn gate never fires for the confirmed-TOTP population."""

@@ -113,7 +113,7 @@ def _privileged(user: AppUser) -> None:
 
 
 class TestTheWindow:
-    def test_a_factor_holder_without_a_window_is_refused_typed(self, test_user):
+    def test_a_factor_holder_without_a_window_is_refused_typed(self, test_user) -> None:
         _enabled_device(test_user)
         with pytest.raises(MfaStepUpRequired) as err:
             mfa_service.deactivate(test_user, _OLD_PW, sid="sid-p190-a")
@@ -124,14 +124,14 @@ class TestTheWindow:
         device = TotpDevice.objects.get(user=test_user)
         assert device.revoked_at is None
 
-    def test_a_fresh_window_admits_the_disarm(self, test_user):
+    def test_a_fresh_window_admits_the_disarm(self, test_user) -> None:
         secret = _enabled_device(test_user)
         _open_window(test_user, secret, "sid-p190-a")
         mfa_service.deactivate(test_user, _OLD_PW, sid="sid-p190-a")
         device = TotpDevice.objects.get(user=test_user)
         assert device.revoked_at is not None, "the disarm proceeded"
 
-    def test_a_stale_window_refuses(self, test_user, monkeypatch):
+    def test_a_stale_window_refuses(self, test_user, monkeypatch) -> None:
         secret = _enabled_device(test_user)
         _open_window(test_user, secret, "sid-p190-a")
         # age the stamp past the TTL
@@ -143,7 +143,7 @@ class TestTheWindow:
         with pytest.raises(MfaStepUpRequired):
             mfa_service.deactivate(test_user, _OLD_PW, sid="sid-p190-a")
 
-    def test_a_wrong_sid_window_refuses(self, test_user):
+    def test_a_wrong_sid_window_refuses(self, test_user) -> None:
         secret = _enabled_device(test_user)
         _open_window(test_user, secret, "sid-p190-a")
         with pytest.raises(MfaStepUpRequired):
@@ -156,7 +156,7 @@ class TestTheWindow:
 
 
 class TestTheOrder:
-    def test_the_password_gate_still_runs_first(self, test_user, monkeypatch):
+    def test_the_password_gate_still_runs_first(self, test_user, monkeypatch) -> None:
         """A wrong password increments the P101 lockout counter even
         without any window (the P145 shape preserved)."""
         secret = _enabled_device(test_user)
@@ -167,14 +167,14 @@ class TestTheOrder:
             mfa_service.deactivate(test_user, "definitely-wrong", sid="sid-p190-a")
         assert err.value.code == "invalid_credentials"
 
-    def test_a_factor_less_caller_keeps_the_not_enabled_shape(self, test_user):
+    def test_a_factor_less_caller_keeps_the_not_enabled_shape(self, test_user) -> None:
         from common.exceptions import ValidationError
 
         with pytest.raises(ValidationError) as err:
             mfa_service.deactivate(test_user, _OLD_PW, sid="sid-p190-a")
         assert err.value.code == "mfa_not_enabled"
 
-    def test_the_atomic_tail_lands_only_on_the_gated_success(self, test_user):
+    def test_the_atomic_tail_lands_only_on_the_gated_success(self, test_user) -> None:
         secret = _enabled_device(test_user)
         # a window-less call: nothing lands
         with pytest.raises(MfaStepUpRequired):
@@ -193,18 +193,18 @@ class TestTheOrder:
 
 
 class TestTheLineage:
-    def test_a_sid_less_caller_fail_closes(self, test_user):
+    def test_a_sid_less_caller_fail_closes(self, test_user) -> None:
         secret = _enabled_device(test_user)
         _open_window(test_user, secret, "sid-p190-a")
         with pytest.raises(MfaStepUpRequired):
             mfa_service.deactivate(test_user, _OLD_PW)  # sid=None
 
-    def test_the_own_sid_passes_through(self, test_user):
+    def test_the_own_sid_passes_through(self, test_user) -> None:
         secret = _enabled_device(test_user)
         _open_window(test_user, secret, "sid-p190-mine")
         mfa_service.deactivate(test_user, _OLD_PW, sid="sid-p190-mine")
 
-    def test_a_re_minted_token_refuses(self, test_user):
+    def test_a_re_minted_token_refuses(self, test_user) -> None:
         """The window opened on lineage A; the caller now holds a
         token minted on lineage B — the stamp's sid no longer
         matches (the P149 foreign-mint doctrine)."""
@@ -220,14 +220,14 @@ class TestTheLineage:
 
 
 class TestThePrivileged:
-    def test_a_privileged_actor_with_a_window_disarms(self, test_user):
+    def test_a_privileged_actor_with_a_window_disarms(self, test_user) -> None:
         _privileged(test_user)
         secret = _enabled_device(test_user)
         _open_window(test_user, secret, "sid-p190-priv")
         mfa_service.deactivate(test_user, _OLD_PW, sid="sid-p190-priv")
         assert TotpDevice.objects.get(user=test_user).revoked_at is not None
 
-    def test_a_privileged_actor_without_a_window_refuses(self, test_user):
+    def test_a_privileged_actor_without_a_window_refuses(self, test_user) -> None:
         _privileged(test_user)
         _enabled_device(test_user)
         with pytest.raises(MfaStepUpRequired) as err:
@@ -253,7 +253,7 @@ class TestTheViewSeam:
             access.payload["sid"] = sid
         api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
 
-    def test_the_post_without_a_window_answers_403(self, api_client, test_user):
+    def test_the_post_without_a_window_answers_403(self, api_client, test_user) -> None:
         _enabled_device(test_user)
         self._jwt(api_client, test_user, "sid-p190-view")
         response = api_client.post(
@@ -264,7 +264,7 @@ class TestTheViewSeam:
         details = response.json()["error"].get("details", {})
         assert details.get("scope") == "mfa_deactivate"
 
-    def test_the_post_after_the_ceremony_answers_200(self, api_client, test_user):
+    def test_the_post_after_the_ceremony_answers_200(self, api_client, test_user) -> None:
         secret = _enabled_device(test_user)
         self._jwt(api_client, test_user, "sid-p190-view")
         _open_window(test_user, secret, "sid-p190-view")

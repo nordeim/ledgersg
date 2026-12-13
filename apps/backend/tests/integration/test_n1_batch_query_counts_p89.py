@@ -275,7 +275,7 @@ class TestCashPositionQueryCountP89:
 
     PAYMENT = 'banking"."payment'
 
-    def test_cash_position_is_account_count_independent(self, test_organisation, test_user):
+    def test_cash_position_is_account_count_independent(self, test_organisation, test_user) -> None:
         from apps.core.models import Account, BankAccount, Contact, Payment
         from apps.reporting.services.dashboard_service import DashboardService
 

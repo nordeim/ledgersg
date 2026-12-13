@@ -94,7 +94,7 @@ def _credit_note_pair(org, contact=None):
 class TestRelatedDocumentOnDetailSerializer:
     """The detail serializer exposes the original-invoice reference."""
 
-    def test_detail_serializer_carries_related_document(self, test_organisation):
+    def test_detail_serializer_carries_related_document(self, test_organisation) -> None:
         """The serializer-level gate: a credit note serializes its
         original as {id, document_number, issue_date} (RED on the base
         tree: the key is absent from the serializer's fields)."""
@@ -250,7 +250,7 @@ class TestInvoicePathUnchanged:
         body = response.json()
         assert body.get("related_document", None) is None
 
-    def test_list_serializer_still_carries_related_document_id(self, test_organisation):
+    def test_list_serializer_still_carries_related_document_id(self, test_organisation) -> None:
         """The P9/C-6 pin re-asserted: the LIST serializer keeps
         related_document_id (the quotes CONVERTED badge gates on it)
         (PASSES on the base tree; must stay green)."""

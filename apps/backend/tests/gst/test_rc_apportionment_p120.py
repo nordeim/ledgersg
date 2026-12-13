@@ -160,7 +160,7 @@ def _draft_return(org, start=date(2024, 1, 1), end=date(2024, 1, 31)) -> GSTRetu
 
 
 class TestRCSchemaP120:
-    def test_the_schema_header_is_v1221(self):
+    def test_the_schema_header_is_v1221(self) -> None:
         import re
 
         # P121 in-step: v1.2.21 -> v1.2.22 (the period-lock DB trigger).
@@ -180,13 +180,14 @@ class TestRCSchemaP120:
 # P197 in-step: v1.2.55 -> v1.2.56 (the generic email-outbox rung).
 # P198 in-step: v1.2.56 -> v1.2.57 (the passkey-arm probe-ladder rung — ADD COLUMN ONLY).
 # P201 in-step: v1.2.57 -> v1.2.58 (the F5↔FILED-F8 cross-type overlap rung — TRIGGER-BODY-ONLY).
-        assert header and header.group(1) == "1.2.58", (
+# P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
+        assert header and header.group(1) == "1.2.59", (
             "the header must carry the changelog's latest version (v1.2.30 — "
             "the P132 audit-coverage core/gst rung)"
         )
         assert "v1.2.30 (2026-12-08)" in _schema_sql(), "the changelog's newest row"
 
-    def test_the_rs_seed_is_non_claimable(self):
+    def test_the_rs_seed_is_non_claimable(self) -> None:
         """The seed row itself: is_claimable FALSE (the audit's
         fail-closed default)."""
         assert "('RS',   'Reverse Charge'," in _schema_sql(), (
@@ -212,7 +213,7 @@ class TestRCSchemaP120:
         )
         assert is_reverse_charge == "TRUE", "the self-charge mechanics stay"
 
-    def test_the_idempotent_p120_update_block_ships(self):
+    def test_the_idempotent_p120_update_block_ships(self) -> None:
         """The upgrade path: the P120 UPDATE re-seeds the system row AND
         every org-scoped RS copy (a v1.2.20 host re-runs it via the §13
         ladder; the WHERE makes the second pass a no-op)."""
@@ -344,7 +345,7 @@ class TestRCApportionmentP120:
             "RC input tax (rate 100%) — the code never claims it"
         )
 
-    def test_the_system_catalogue_rs_row_is_the_attribution_shape(self):
+    def test_the_system_catalogue_rs_row_is_the_attribution_shape(self) -> None:
         """The live catalogue itself (the row orgs adopt): the P120
         block re-seeds it — the engine test above exercises a COPY of
         this row, this pin names the source."""

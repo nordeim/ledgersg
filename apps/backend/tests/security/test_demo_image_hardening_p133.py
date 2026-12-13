@@ -37,7 +37,7 @@ def _create_role_sites(text: str) -> list[str]:
 
 
 class TestTheFailClosedGuard:
-    def test_the_entrypoint_requires_a_real_password(self):
+    def test_the_entrypoint_requires_a_real_password(self) -> None:
         """THE fail-closed gate: the entrypoint refuses to start when
         DB_PASSWORD is unset, empty, or the historical baked default
         (the audit's own fix — the image is no longer shippable with
@@ -54,7 +54,7 @@ class TestTheFailClosedGuard:
             f"'{DEFAULT_PASSWORD}'" in text
         ), "the guard must refuse the historical baked default too"
 
-    def test_no_baked_default_password_remains(self):
+    def test_no_baked_default_password_remains(self) -> None:
         """The Dockerfile no longer bakes the default (the image ships
         with the requirement, not the credential)."""
         text = DOCKERFILE.read_text(encoding="utf-8")
@@ -64,7 +64,7 @@ class TestTheFailClosedGuard:
 
 
 class TestThePsqlVariableQuoting:
-    def test_the_entrypoint_role_creates_use_psql_variables(self):
+    def test_the_entrypoint_role_creates_use_psql_variables(self) -> None:
         """THE injection closure: the CREATE ROLE statements use
         ``psql -v pw=...`` with ``:'pw'`` placeholder quoting — the
         password never rides the SQL text (the audit's own fix)."""
@@ -81,7 +81,7 @@ class TestThePsqlVariableQuoting:
         assert "-v pw=" in text, "the psql variable must be set"
         assert ":'pw'" in text, "the placeholder quoting must be used"
 
-    def test_the_dockerfile_role_create_uses_psql_variables(self):
+    def test_the_dockerfile_role_create_uses_psql_variables(self) -> None:
         """The same closure on the Dockerfile's own CREATE ROLE site
         (the image-build-time user)."""
         text = DOCKERFILE.read_text(encoding="utf-8")
@@ -96,7 +96,7 @@ class TestThePsqlVariableQuoting:
 
 
 class TestTheTrustScoping:
-    def test_the_hba_trust_line_is_scoped_to_postgres(self):
+    def test_the_hba_trust_line_is_scoped_to_postgres(self) -> None:
         """THE trust scoping: the pg_hba ``local ... trust`` line covers
         the postgres OS user ONLY (the audit's own fix); every other
         local connection authenticates (scram-sha-256, the PG14+
@@ -122,7 +122,7 @@ class TestTheTrustScoping:
 
 
 class TestTheDemoOnlyDoctrine:
-    def test_the_hf_doc_states_the_demo_only_posture(self):
+    def test_the_hf_doc_states_the_demo_only_posture(self) -> None:
         """The doc-truth row: the image's own doc states it is the
         demo surface, NOT the §15 hardened deployment posture."""
         text = HF_DOC.read_text(encoding="utf-8")
