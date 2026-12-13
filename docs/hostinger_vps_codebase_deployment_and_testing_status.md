@@ -154,3 +154,140 @@ E2E_API_URL=http://194.164.64.163:8000 PLAYWRIGHT_BASE_URL=http://194.164.64.163
 - Redis: `AUTH +OK / PING +PONG / SELECT +OK` on :16379; `zig cc` build exit 0 (`/tmp/redis-build3.log`).
 
 *Final report. A copy is at `~/codebase_deployment_and_testing_status.md` on the VPS (uploaded via scp after host recovery) and at `codebase_deployment_and_testing_status.md` in the workstation repo checkout. End-state verified **in-box** after final restart: API :8000/:8001 health 200, web :3000 307, PostgreSQL running (socket), Redis PONG on :16379. **External reachability caveat:** curls from the operator workstation to `194.164.64.163:8000/3000` time out while identical in-box curls succeed — Hostinger appears to drop inbound traffic to non-standard ports (SSH :65002 works from outside). Public access therefore requires the Apache domain proxy (`~/domains/…/public_html`, ports 80/443) in front of the services — not configured here (no domain was specified). Note also the cage repeatedly kills daemons under load (§7) — if health checks fail later, restart per §2/§9 commands; all data/config persists on disk.*
+
+
+---
+
+## Addendum (2026-12-13, follow-up) — Public domain serving WORKING
+
+Supersedes the earlier "public reachability unverified/blocked"
+notes. The Hostinger domain
+**https://velvety-olivedrab-narwhal-24.hostingersite.com/** now serves
+the full LedgerSG stack (frontend + API, same-origin), verified from
+outside the VPS.
+
+### How (measured failures first, then the working design)
+
+| Approach | Measured result |
+|----------|-----------------|
+| `.htaccess` `[P]` proxy rewrite | Degrades to 302 redirect to raw IP:port — unusable |
+| PHP proxy over TCP (loopback or public-IP hairpin) | Every connect `ECONNREFUSED` from the PHP context, though shell hairpin works |
+| **PHP front-controller proxy over Unix sockets + TCP bridge (deployed)** | Works end-to-end |
+
+- `~/domains/velvety-olivedrab-narwhal-24.hostingersite.com/public_html/.htaccess`
+  rewrites non-file requests to `index.php`; the placeholder was
+  preserved as `default.php.hostinger-placeholder.bak` (revert path).
+- `public_html/index.php` relays over `~/pgrun/api.sock` (→ Django
+  :8000) for `/api/*` and `~/pgrun/web.sock` (→ Next :3000) otherwise;
+  bridges are `~/unixbridge.py` under daemonize names
+  `bridge-web`/`bridge-api`. Proxied responses carry
+  `x-ledgerproxy: php-unix-socket`.
+- Same-origin envs: `NEXT_PUBLIC_API_URL=https://<domain>` (baked
+  into the production build; CSP `connect-src 'self' https://<domain>`),
+  backend `ALLOWED_HOSTS`/`CORS_ALLOWED_ORIGINS`/`INVITATION_WEB_URL`/
+  `WEBAUTHN_ORIGIN`/`WEBAUTHN_RP_ID` set to the domain.
+- Web now runs the **production standalone server**
+  (`.next/standalone/server.js`, :3000) instead of `next dev`.
+  Cage-specific build form: `CIRCLE_NODE_TOTAL=3 npx next build
+  --webpack` (Turbopack build dies in its CSS worker; default
+  page-data worker count `os.cpus()-1` spawns EAGAIN).
+
+### Verified externally (workstation → domain)
+
+Root 307 → /dashboard · /login 200 + JS/CSS chunks 200 ·
+/api/v1/health/ 200 · login 200 (tokens + Secure/HttpOnly cookies
+relayed) · /auth/me/ 200 · cookie refresh 200 · multipart statement
+import 201 (imported=1; the probe row was deleted afterwards,
+substrate restored).
+
+### Operational notes
+
+- The two bridges are load-bearing (502 if down) and are included
+  in the SKILL's A.9 survival restart. If the host kills services,
+  restart bridges + PG + Redis + backends + standalone web per
+  SKILL §13/A.9 (now A.9 includes bridges).
+- Full procedure, sources (bridge + proxy), and pitfalls:
+  `ledgersg-hostinger-vps-deployment_SKILL.md` §15 + A.10/A.11.
+
+
+---
+
+## Addendum 2 (2026-12-13) — Keep-alive watchdog deployed (auto-restart)
+
+**Status: IMPLEMENTED, RUNNING, externally verified.** A detached
+watchdog daemon now keeps all LedgerSG services alive in the
+background despite this host having no cron/systemd/at/supervisor
+and a history of killing daemons under load/freeze (§0.3 of the
+SKILL). Full runbook + source: `ledgersg-hostinger-vps-deployment_SKILL.md`
+§13 ("Primary survival mechanism") + Appendix A.12.
+
+### Deployed artefacts
+
+| Artefact | Path / name |
+|----------|-------------|
+| Watchdog source (stdlib-only Python) | `~/ledgersg_watchdog.py` |
+| Daemon (via `scripts/daemonize.py watchdog`) | pid `/tmp/daemon-watchdog.pid` |
+| Log | `~/logs/watchdog.log` (self-truncates at 10 MB) |
+| Heartbeat (rewritten every tick) | `~/watchdog.heartbeat` |
+| Single-instance lock | `~/watchdog.lock` (flock) |
+
+### Supervised services + health checks
+
+The four core services, plus backend8001 and the two PHP-proxy
+bridges the public domain depends on (7 total). Checks never use
+loopback (dead in-cage): PostgreSQL `SELECT 1` over the Unix
+socket `~/pgrun`; Redis RESP AUTH+PING on `194.164.64.163:16379`;
+both backends `GET /api/v1/health/` = 200 on the public-IP
+hairpin; web `GET /` ∈ {200,307,308} on :3000; each bridge probed
+with a live HTTP request through its Unix socket.
+
+### Restart policy (method)
+
+- Tick every 15 s; restart a service after **3 consecutive**
+  failed checks (~45 s), per-service exponential backoff
+  60 s → 300 s cap (resets on first UP).
+- **Host-distress guard**: ≥4 simultaneous failures = probable
+  host freeze → defer all restarts that tick (no restart storm).
+- Stops are pidfile-based, guarded by `/proc/<pid>/cmdline`
+  token match (incl. Next's rewritten `next-server` title):
+  SIGTERM → 10 s grace → SIGKILL for wedged processes. Starts
+  reuse the exact `daemonize.py` commands of the manual
+  procedure (SKILL A.9), so watchdog and manual restarts are
+  identical. PostgreSQL: `pg_ctl start`, or `-m fast -w restart`
+  if running-but-wedged.
+- Every check is exception-wrapped; the loop cannot die from one
+  bad probe. Manual modes: `--status` (read-only table),
+  `--once` (immediate-restart pass; refuses while the daemon
+  holds the flock).
+
+### Verification proofs (executed live, 2026-12-13)
+
+1. backend8001 killed (pid 2758363, 12:03:43) → watchdog
+   `RESTARTING` 12:04:16 → healthy by +40 s poll, new pid
+   3411825 — fully unaided.
+2. Web frozen with `SIGSTOP` (pid 3080068, 12:07:45) →
+   timeouts → `RESTARTING` 12:08:59 → SIGKILL path →
+   relaunched 12:09:09 → healthy ~50 s later, new pid 3495092.
+3. Post-test audit: exactly 1 instance of watchdog / web / each
+   backend / each bridge / redis / postmaster; `--status` 7/7
+   UP (exit 0); external domain root 307, login 200, health 200.
+
+### Operations cheat-sheet
+
+```bash
+python3 ~/ledgersg_watchdog.py --status      # UP/DOWN table
+tail -f ~/logs/watchdog.log                  # restart decisions
+cat ~/watchdog.heartbeat                     # stale = watchdog dead
+kill $(cat /tmp/daemon-watchdog.pid)         # stop watchdog only
+# restart watchdog (then it converges all services itself):
+python3 ~/ledgersg/scripts/daemonize.py watchdog ~/logs/watchdog.log "$HOME" \
+  /usr/bin/bash -lc 'exec python3 ~/ledgersg_watchdog.py'
+```
+
+### Limit (host-imposed)
+
+Nothing in the cage can revive the watchdog itself (no
+scheduler). A host reboot/reset still requires the manual A.9
+procedure. Recommended external check: poll the domain and the
+heartbeat age from the workstation; if stale, restart the
+watchdog (above) — the only manual step remaining.

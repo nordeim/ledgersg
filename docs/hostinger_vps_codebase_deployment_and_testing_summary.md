@@ -66,3 +66,65 @@ Important Context
 - Redis password file: ~/.redis_pass on VPS (mode 600, generated via secrets.token_urlsafe(24)); ledgersg_app password is documented dev default CHANGE_ME_IN_PRODUCTION (schema bootstrap seam --set=app_password=…) — 13 RLS tests depend on it.
 - Working method that avoided quoting disasters: write step scripts locally under /tmp/opencode/deploy/, scp to VPS /tmp/stepN.sh, run with bash; long jobs via nohup … > /tmp/<job>.log 2>&1 & + poll logs. Avoid broad pkill -f patterns (they match daemonized services) — kill by pidfile/PID.
 - Local workstation repo state: only new untracked files from this session are codebase_deployment_and_testing_status.md and ledgersg-hostinger-vps-deployment_SKILL.md at repo root (nothing committed/pushed by this session).
+
+---
+
+Yes — and it's now live. https://velvety-olivedrab-narwhal-24.hostingersite.com/ serves the full LedgerSG stack (frontend + API, same-origin), verified from outside the VPS.
+What I tested (all measured, not assumed)
+Approach	Result
+.htaccess [P] proxy rewrite	LiteSpeed degrades it to a 302 redirect to the raw IP:3000 — externally firewalled, useless
+PHP reverse proxy over TCP	Every connect refused from the PHP context — loopback and the public-IP hairpin that works fine from shell processes
+PHP proxy over Unix sockets + TCP bridge	Works end-to-end (deployed below)
+I also read hostinger-headless_SKILL.md: the official flow deploys frontends as managed type:"nodejs" apps via the Hostinger connector, but that needs the connector's OAuth sign-in and the full skill folder (run-log.mjs, connect/, steps/ — none exist here, only the orchestrator .md), and it wouldn't expose the Django backend anyway. The PHP-proxy route achieves the same public URL using only in-cage parts.
+Deployed architecture
+browser ─HTTPS─> hcdn edge ─> LiteSpeed (.htaccess front controller)
+  └─> public_html/index.php (PHP proxy)
+        ├─ /api/* ─unix ~/pgrun/api.sock─> bridge ─> Django :8000
+        └─ /*     ─unix ~/pgrun/web.sock─> bridge ─> Next standalone :3000
+- public_html/.htaccess + index.php (proxy: buffers/decodes chunked responses, rewrites Location hosts, preserves multiple Set-Cookie, rebuilds multipart bodies from $_FILES since php://input is empty for them)
+- ~/unixbridge.py ×2 (daemonized as bridge-web/bridge-api)
+- Placeholder preserved as default.php.hostinger-placeholder.bak — revert = move it back, delete index.php/.htaccess
+- Same-origin envs: NEXT_PUBLIC_API_URL=https://<domain> (baked in; served CSP shows connect-src 'self' https://velvety-…), backend ALLOWED_HOSTS/CORS/INVITATION_WEB_URL/WEBAUTHN_* set to the domain — passkeys now have a real HTTPS origin
+- Web cut over from next dev to the production standalone server. Cage build form that works: CIRCLE_NODE_TOTAL=3 npx next build --webpack (Turbopack build dies in its CSS worker; the default 24 page-data workers die with spawn EAGAIN)
+Verified externally (workstation → domain)
+Root 307 → /dashboard · /login 200 with real chunks/CSS · /api/v1/health/ 200 · login 200 (demo@ledgersg.sg / demo1234pass — tokens + Secure; HttpOnly cookies relayed) · /auth/me/ 200 · cookie-jar refresh 200 · multipart statement import 201 (probe row deleted after, substrate restored) · every response carries x-ledgerproxy: php-unix-socket
+Caveats
+- The two bridges are load-bearing (502 if they die) — now included in the SKILL's A.9 survival restart.
+- Verification is HTTP-level (curl); no real-browser session was driven (Chromium remains cage-blocked from earlier work).
+- WebSocket upgrades return 426 through the proxy — only affects dev-server HMR, which production standalone doesn't use.
+Updated and uploaded: ledgersg-hostinger-vps-deployment_SKILL.md (§15 + A.10/A.11 with full bridge/proxy sources, 1,447 lines) and the deployment report (addendum superseding the earlier "public reachability blocked" note) — copies on the VPS and in this repo.
+
+---
+
+Yes — implemented, running, and proven with live kill tests.
+What runs now
+A single detached watchdog daemon (~/ledgersg_watchdog.py, started via the repo's daemonize.py so it survives SSH logout) supervises all four named services — PostgreSQL 17, Redis, API backend, standalone web frontend — plus backend8001 and the two PHP-proxy bridges the public domain depends on.
+- Checks every 15s: PG via SELECT 1 on its Unix socket, Redis via AUTH/PING, both backends + web via HTTP health on the public-IP hairpin, bridges via a live request through each socket
+- Restart policy: after 3 consecutive failures (~45s), stop the old process by pidfile (verifying /proc/<pid>/cmdline first — SIGTERM, then SIGKILL after 10s for wedged processes), start fresh via daemonize.py; per-service backoff 60s → 300s cap
+- Host-distress guard: if 4+ services fail together (host freeze signature), it defers all restarts that tick instead of restart-storming an already drowning host
+- Single-instance via flock; heartbeat at ~/watchdog.heartbeat, decisions in ~/logs/watchdog.log
+Proven autonomously (not theoretical)
+1. backend8001 killed → watchdog restarted it unaided in ~33s (new PID, healthy)
+2. Web SIGSTOP-frozen (wedged-but-alive) → detected by timeout, SIGTERM→SIGKILL, restarted, healthy in ~50s
+Post-test: exactly one instance of every service, --status all UP, domain externally 307/200/200.
+Operate it
+python3 ~/ledgersg_watchdog.py --status   # UP/DOWN table, read-only
+tail -f ~/logs/watchdog.log               # restart decisions
+cat ~/watchdog.heartbeat                  # liveness at a glance
+kill $(cat /tmp/daemon-watchdog.pid)      # stop watchdog (services keep running)
+Honest limit
+There's no cron/systemd/at in this cage, so nothing revives the watchdog itself if the host kills it or the account reboots — if watchdog.heartbeat goes stale, restarting the watchdog (one command in SKILL A.12) is the only manual step left; it then converges every service by itself. The manual A.9 restart script remains as fallback.
+Distilled into the SKILL (§13 pointer + A.12 full source/ops, now 1,908 lines) and the deployment report (Addendum 2), copies updated on both VPS and this repo.
+
+Both documents updated and synced (SHA-256 verified identical on VPS and this repo; watchdog re-checked live: 7/7 UP, heartbeat 13s fresh).
+ledgersg-hostinger-vps-deployment_SKILL.md (§13, now a full keep-alive runbook)
+- Supervision table — each service (PG17, Redis, backend8000/8001, web, both bridges), its in-cage-safe health check, pidfile + cmdline-token stop guard, and restart action
+- The method — 15s tick, restart after 3 consecutive failures, per-service backoff 60s→300s, host-distress guard (≥4 simultaneous failures defers restarts), SIGTERM→SIGKILL stop discipline with /proc token verification, heartbeat/flock/log self-maintenance
+- Install/start/stop — exact commands (daemonize.py watchdog …, --status/--once semantics incl. the flock refusal)
+- Log-reading glossary — every line type (DOWN xN, RESTARTING, host distress suspected, cmdline mismatch … refusing, …) and what it means
+- Verification proofs — the two live kill tests with timestamps/PIDs (dead backend8001 revived unaided; SIGSTOP-wedged web SIGKILL-restarted)
+- Limits — nothing revives the watchdog itself; heartbeat staleness is the detector
+- Appendix A.12 — full deployed source, verified byte-identical to ~/ledgersg_watchdog.py on the VPS (sha 38e9b55a…, 409 lines)
+codebase_deployment_and_testing_status.md (Addendum 2 rewritten)
+Deployed artefacts table, supervised-service checks, restart policy, both verification proofs with timestamps, operations cheat-sheet (--status, log tail, heartbeat, stop/restart watchdog), and the host-imposed limit with the external-monitoring recommendation.
+The one-line summary now in both docs: within host uptime, any single-service outage self-heals in ~1–2 minutes with no operator action; if ~/watchdog.heartbeat ever goes stale, restarting the watchdog is the only manual step left.

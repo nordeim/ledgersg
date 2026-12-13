@@ -608,6 +608,135 @@ venv activation (Appendix A.8). Verify with a fresh login shell:
 
 ## 13. Survival operations
 
+**Primary survival mechanism — the watchdog daemon (A.12, full
+source).** There is no cron/systemd/at/supervisor in this cage, and
+the host periodically kills daemons (load storms, freezes — §0.3).
+Persistence is therefore one detached Python watchdog:
+`~/ledgersg_watchdog.py`, started via the repo's `daemonize.py`
+(double-fork + setsid + exec, so it survives SSH logout and
+tool-session teardown), pidfile `/tmp/daemon-watchdog.pid`, log
+`~/logs/watchdog.log`, heartbeat `~/watchdog.heartbeat`,
+single-instance flock `~/watchdog.lock`. It supervises the four
+core services **plus** backend8001 and the two domain bridges
+(without the bridges the public domain 502s even when everything
+else is up).
+
+#### What it supervises, and how
+
+| Service | Health check (path that works in-cage) | Stop guard (pidfile + cmdline token) | Restart action |
+|---------|----------------------------------------|--------------------------------------|----------------|
+| `postgresql` | `psql -h ~/pgrun … SELECT 1` over the Unix socket | `pg_ctl status` (server-managed) | `pg_ctl start`; if running-but-wedged, `pg_ctl -m fast -w restart` |
+| `redis` | RESP `AUTH`+`PING` → `+PONG` on `PubIP:16379` | `~/redis/redis.pid`, token `redis-server` | kill, relaunch with `~/.redis_pass` |
+| `backend8000` | `GET PubIP:8000/api/v1/health/` = 200 | `/tmp/daemon-backend.pid`, token `runserver` | kill, `daemonize.py backend … runserver 0.0.0.0:8000` |
+| `backend8001` | same on `:8001` | `/tmp/daemon-backend8001.pid`, token `runserver` | kill, daemonize with `ledgersg_app` env |
+| `web` | `GET PubIP:3000/` ∈ {200, 307, 308} | `/tmp/daemon-web.pid`, token `next-server` **or** `standalone/server.js` (Next rewrites its process title) | kill, `daemonize.py web … node .next/standalone/server.js` |
+| `bridge-web` | live `GET /login` through `~/pgrun/web.sock` → `HTTP/…` | `/tmp/daemon-bridge-web.pid`, token `unixbridge.py` | kill, daemonize bridge → `:3000` |
+| `bridge-api` | live `GET /api/v1/health/` through `~/pgrun/api.sock` | `/tmp/daemon-bridge-api.pid`, token `unixbridge.py` | kill, daemonize bridge → `:8000` |
+
+Loopback is never used (dead in-cage, §0.2.1); every check goes
+over a socket/path proven reachable from a cage process.
+
+#### Restart policy (the method)
+
+1. **Tick** every 15s; each check is exception-wrapped — one bad
+   check can never kill the loop.
+2. **Threshold**: a service restarts after **3 consecutive** failed
+   checks (~45s; longer when checks time out). Transient load
+   blips and first-request compiles do not trigger restarts.
+3. **Backoff**: per service, `min(60s · 2^level, 300s)` between
+   restart attempts; level resets on the first UP check. A
+   crash-looping (bad) deploy therefore restarts at most every
+   5 minutes — read the log instead of expecting recovery.
+4. **Host-distress guard**: if **≥4 services fail in the same
+   tick**, log `host distress suspected` and restart *nothing*
+   that tick (failures keep counting). Mass simultaneous failure
+   is the freeze signature (§13 below); restart-storming a frozen
+   host only deepens the `EAGAIN` ration exhaustion.
+5. **Stop discipline**: SIGTERM to the pidfile PID **only if**
+   `/proc/<pid>/cmdline` contains the service token (guards
+   against recycled PIDs); after 10s SIGTERM grace, SIGKILL
+   (the wedged/`SIGSTOP`ed-process case — proven below). Fresh
+   starts go through `daemonize.py` with the exact service
+   commands from §10/A.9, so watchdog restarts and manual starts
+   are byte-identical.
+6. **Self-maintenance**: heartbeat file rewritten every tick
+   (`<iso-timestamp>` + per-service up/down) — staleness is the
+   "watchdog itself is dead" detector; log self-truncates at
+   10 MB; SIGTERM exits cleanly releasing the flock.
+
+#### Install / start / stop (exact commands; source in A.12)
+
+```bash
+# install (once): copy A.12 source to ~/ledgersg_watchdog.py, then
+python3 -m py_compile ~/ledgersg_watchdog.py
+mkdir -p ~/logs
+python3 ~/ledgersg/scripts/daemonize.py watchdog ~/logs/watchdog.log "$HOME" \
+  /usr/bin/bash -lc 'exec python3 ~/ledgersg_watchdog.py'
+sleep 20; cat ~/watchdog.heartbeat     # fresh timestamp + 7× up = live
+
+# day-2 operation
+python3 ~/ledgersg_watchdog.py --status   # read-only UP/DOWN table (exit 1 if any down)
+python3 ~/ledgersg_watchdog.py --once     # one immediate-restart pass (see flock note)
+tail -f ~/logs/watchdog.log               # decisions as they happen
+kill $(cat /tmp/daemon-watchdog.pid)      # stop watchdog (services keep running)
+```
+
+- `--once` takes the same flock as the daemon: while the daemon
+  runs it exits with `another watchdog instance holds the lock`.
+  That is by design — just wait ≤~1 tick for the daemon, or stop
+  it first for a manual pass.
+- If the heartbeat goes stale (watchdog died): restart the
+  watchdog first (command above) and let it converge the
+  services; use the manual A.9 script only if the watchdog
+  itself fails to start.
+
+#### Reading `~/logs/watchdog.log`
+
+| Line fragment | Meaning |
+|---|---|
+| `watchdog start (pid=…, interval=15s, threshold=3)` | daemon booted (or restarted) |
+| `<svc>: DOWN xN (…)` | Nth consecutive failed check (logged at 1, then every 6th) |
+| `<svc>: RESTARTING (failures=3, backoff_level=K)` | threshold met — stop+start executing |
+| `stopping pid …` / `SIGKILL sent` | pidfile stop in progress / grace expired |
+| `daemonize <svc>: rc=0` | fresh instance launched |
+| `<svc>: next restart eligible in Ns` | backoff armed if it stays down |
+| `<svc>: recovered` | UP again after failures (note: after a *watchdog* restart the counter was reset, so recovery shows via heartbeat/`--status`, not this line) |
+| `host distress suspected (N services down)` | freeze guard engaged; restarts deferred |
+| `another watchdog instance holds the lock` | duplicate start refused |
+| `cmdline mismatch … refusing` | pidfile PID recycled by something else — watchdog will not kill it; investigate manually |
+
+#### Verification proofs (executed 2026-12-13)
+
+1. **Dead-process restart**: `kill` backend8001 (pid 2758363) at
+   12:03:43 → `DOWN x1` ticks → `RESTARTING` 12:04:16 →
+   health 200 by the +40s poll, new pid 3411825. Unaided.
+2. **Wedged-process restart**: `SIGSTOP` web (pid 3080068,
+   cmdline `next-server (v16.4.6)`) at 12:07:45 → timeouts →
+   `RESTARTING` 12:08:59 → SIGTERM grace → SIGKILL →
+   `daemonize web rc=0` 12:09:09 → healthy by +50s poll, new pid
+   3495092 (bridge-web, whose upstream was frozen, restarted in
+   the same tick — harmless).
+3. **Post-test audit**: exactly one instance each of watchdog,
+   web, both runservers, both bridges, redis, postmaster;
+   `--status` 7/7 UP; external domain root 307 / login 200 /
+   health 200.
+
+#### Limits (host-imposed, read before relying on this)
+
+- **Nothing revives the watchdog.** No scheduler exists in the
+  cage; a host reboot/account reset kills everything and only
+  the A.9 manual procedure (or an operator restarting the
+  watchdog, which then converges services) brings the stack
+  back. The heartbeat's staleness is the signal — poll it (and
+  the domain) from outside the VPS if unattended operation
+  matters.
+- Within host uptime the watchdog bounds any single-service
+  outage to ~1–2 minutes (threshold + start time) and any
+  crash-loop to one restart per ≤5 minutes.
+- PostgreSQL wedged-restart uses `-m fast` (drops connections;
+  data is durable on disk). Redis has `save ''` — a restart
+  loses cache contents only, by design (§5).
+
 - **Restart everything** (after a freeze/kill): the Appendix A.9
   script — PG (pg_ctl start), Redis (with `~/.redis_pass`), both
   backends + web via `daemonize.py`. Verify **in-box**:
@@ -1009,6 +1138,14 @@ pgrep -f "redis-server.*16379" >/dev/null || \
   ~/redis/root/usr/bin/redis-server --port 16379 --bind 0.0.0.0 --protected-mode no \
     --requirepass "$PW" --daemonize yes --dir ~/redis/data --save '' --appendonly no \
     --pidfile ~/redis/redis.pid --logfile ~/redis/redis.log
+# Unix-socket bridges for the PHP domain proxy (§15) — PHP cannot use TCP.
+for p in /tmp/daemon-bridge-web.pid /tmp/daemon-bridge-api.pid; do
+  [ -f "$p" ] && kill "$(cat "$p")" 2>/dev/null
+done
+python3 ~/ledgersg/scripts/daemonize.py bridge-web /tmp/bridge-web.log "$HOME" \
+  /usr/bin/bash -lc "exec python3 $HOME/unixbridge.py $HOME/pgrun/web.sock $PUBIP 3000"
+python3 ~/ledgersg/scripts/daemonize.py bridge-api /tmp/bridge-api.log "$HOME" \
+  /usr/bin/bash -lc "exec python3 $HOME/unixbridge.py $HOME/pgrun/api.sock $PUBIP 8000"
 cd ~/ledgersg/apps/backend || exit 1
 pgrep -f "runserver 0.0.0.0:8000" >/dev/null || \
   python3 ~/ledgersg/scripts/daemonize.py backend /tmp/backend.log "$PWD" \
@@ -1025,6 +1162,843 @@ curl -s -m 10 -o /dev/null -w "api8000:%{http_code}\n" http://$PUBIP:8000/api/v1
 curl -s -m 10 -o /dev/null -w "api8001:%{http_code}\n" http://$PUBIP:8001/api/v1/health/
 curl -s -m 20 -o /dev/null -w "web3000:%{http_code}\n" http://$PUBIP:3000/
 ```
+
+---
+
+
+---
+
+## 15. Serving the public domain (velvety-olivedrab-narwhal-24.hostingersite.com)
+
+**Added 2026-12-13 (follow-up pass).** The domain's HTTPS endpoint is
+terminated by Hostinger's edge (`hcdn`) in front of the account's
+LiteSpeed/PHP handler, document root
+`~/domains/<domain>/public_html`. Inbound internet to the cage's
+non-standard ports (:3000/:8000) is firewalled, so the domain is the
+ONLY externally reachable HTTP path. Two obvious approaches were
+tested and both fail on this host — measured, not guessed:
+
+| Approach | Result |
+|----------|--------|
+| `.htaccess` `RewriteRule … [P]` proxy to the services | **Fails**: LiteSpeed degrades it to a `302` redirect to the raw IP:port (firewalled externally) |
+| PHP reverse proxy over TCP (curl/streams to `127.0.0.1` or the public-IP hairpin) | **Fails**: every connect from the PHP context is instantly `ECONNREFUSED` — including the hairpin that works fine from shell processes |
+| **PHP reverse proxy over Unix sockets + bridge (this section)** | **Works end-to-end**: page, chunks, API, login, cookie refresh, multipart CSV import (201) all verified from outside the VPS |
+
+### 15.1 Architecture
+
+```
+browser ──HTTPS──> hcdn edge ──> LiteSpeed (.htaccess front controller)
+                                   └─> public_html/index.php  (PHP proxy)
+                                         ├─ /api/* ─unix ~/pgrun/api.sock─> bridge ─TCP hairpin─> Django :8000
+                                         └─ /*     ─unix ~/pgrun/web.sock─> bridge ─TCP hairpin─> Next standalone :3000
+```
+
+- `public_html/.htaccess` — three lines: rewrite everything that is
+  not an existing file/dir to `index.php`.
+- `public_html/index.php` — the proxy (source: Appendix A.11). It
+  buffers each upstream response (bodies here are small), decodes
+  chunked transfer-encoding, rewrites absolute `Location:` hosts,
+  forwards multiple `Set-Cookie` headers correctly, and splits
+  `/api/*` to Django vs everything else to Next. WebSocket upgrades
+  get `426` (dev-mode HMR only; the production standalone server
+  needs no websockets).
+- `~/unixbridge.py` — threaded Unix→TCP forwarder (source: A.10),
+  started via `scripts/daemonize.py` as `bridge-web` / `bridge-api`,
+  sockets at `~/pgrun/web.sock` / `~/pgrun/api.sock` (mode 777; PHP
+  runs as the same uid).
+- The Hostinger placeholder `default.php` is preserved renamed as
+  `default.php.hostinger-placeholder.bak` (revert = move it back and
+  delete `index.php` + `.htaccess`).
+
+### 15.2 Same-origin configuration (required — do not skip)
+
+The browser must talk ONLY to the domain. Bake/set:
+
+- Web build env: `NEXT_PUBLIC_API_URL=https://<domain>` (visible in
+  the served CSP as `connect-src 'self' https://<domain>` — verify).
+- Backend `.env`: `ALLOWED_HOSTS` += domain, `CORS_ALLOWED_ORIGINS`
+  += `https://<domain>`, `INVITATION_WEB_URL=https://<domain>`,
+  `WEBAUTHN_ORIGIN=https://<domain>`, `WEBAUTHN_RP_ID=<domain>`
+  (passkeys now have a real HTTPS origin).
+- Restart backend :8000 and the web server after env changes.
+
+### 15.3 Production web build on this cage
+
+`npm run build:server` fails here twice over; the validated form is:
+
+```bash
+cd ~/ledgersg/apps/web
+taskset -c 0,1 env CIRCLE_NODE_TOTAL=3 NEXT_OUTPUT_MODE=standalone \
+  npx next build --webpack
+cp -r .next/static .next/standalone/.next/
+```
+
+- **Turbopack build dies** in its CSS worker (`TurbopackInternalError …
+  node process exited before we could connect`) — always `--webpack`.
+- **Page-data collection spawns `os.cpus().length - 1` workers**
+  (24 here; `os.cpus()` ignores `taskset` affinity) and dies with
+  `spawn …/node EAGAIN`. `CIRCLE_NODE_TOTAL=3` caps Next's default
+  `experimental.cpus` to 2 — no config patch needed.
+- Standalone start (replaces the dev server):
+  `env PORT=3000 HOSTNAME=0.0.0.0 NODE_ENV=production taskset -c 0,1 node .next/standalone/server.js`
+  via `daemonize.py web …`.
+
+### 15.4 Verified externally (workstation curls via the domain)
+
+Root `307 → /dashboard` · `/login` 200 (real title/chunks/CSS) ·
+`/api/v1/health/` 200 JSON · login 200 (access token + both cookies
+relayed; refresh-token cookie `Secure; HttpOnly; SameSite=Lax`) ·
+`/auth/me/` 200 with token · cookie-jar refresh 200 ·
+multipart statement import **201 imported=1**. Every proxied
+response carries `x-ledgerproxy: php-unix-socket`.
+
+### 15.5 Pitfalls specific to this layer
+
+- **PHP `Authorization` forwarding works** on this LiteSpeed handler
+  (`HTTP_AUTHORIZATION` present) — no `REDIRECT_HTTP_AUTHORIZATION`
+  shim needed. Verify with an authenticated endpoint before assuming.
+- **Multipart**: `php://input` is empty for `multipart/form-data`
+  under PHP, so the proxy rebuilds the body from `$_FILES`/`$_POST`
+  against the original boundary (flat fields; statement import is
+  the consumer). Proven live (201 above).
+- **The bridges are now load-bearing**: if they die, the domain
+  serves `502 Bad Gateway: upstream socket unavailable`. They are
+  in the A.9 survival script; check `/tmp/bridge-*.log`.
+- **Cookie host semantics**: upstream `Host:` is the public IP, but
+  cookies carry no `Domain` attribute, so browsers scope them to the
+  domain — the refresh-cookie flow works unchanged same-origin.
+- **Official alternative not used**: the Hostinger Headless flow
+  (`hostinger-headless_SKILL.md`) deploys frontends as managed
+  `type:"nodejs"` apps through the Hostinger connector — but that
+  needs the connector's OAuth sign-in + the full skill folder
+  (run-log/connect/steps), none of which exist in this SSH-only
+  environment, and it would not expose our Django backend anyway.
+  The PHP proxy achieves the same public URL with only in-cage parts.
+
+### A.10 Unix-socket bridge (~/unixbridge.py)
+
+```python
+#!/usr/bin/env python3
+"""Unix-socket -> TCP bridge for the Hostinger cage.
+
+PHP (LiteSpeed handler) cannot open TCP connections to our services
+(loopback dead; even public-IP hairpin refused from PHP context), but
+it can connect to Unix sockets. This bridge listens on Unix sockets
+in ~/pgrun and forwards each connection to the TCP service via the
+public-IP hairpin (which works from shell processes).
+
+Usage: bridge.py <sock_path> <upstream_host> <upstream_port>
+"""
+import socket, sys, threading, os
+
+sock_path, up_host, up_port = sys.argv[1], sys.argv[2], int(sys.argv[3])
+
+if os.path.exists(sock_path):
+    os.unlink(sock_path)
+srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+srv.bind(sock_path)
+os.chmod(sock_path, 0o777)
+srv.listen(64)
+
+def pump(src, dst):
+    try:
+        while True:
+            data = src.recv(65536)
+            if not data:
+                break
+            dst.sendall(data)
+    except OSError:
+        pass
+    finally:
+        try:
+            dst.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+def handle(client):
+    try:
+        up = socket.create_connection((up_host, up_port), timeout=10)
+    except OSError:
+        client.close()
+        return
+    threading.Thread(target=pump, args=(client, up), daemon=True).start()
+    threading.Thread(target=pump, args=(up, client), daemon=True).start()
+
+while True:
+    c, _ = srv.accept()
+    threading.Thread(target=handle, args=(c,), daemon=True).start()
+```
+
+Start (via `scripts/daemonize.py`, names `bridge-web`/`bridge-api`,
+logs `/tmp/bridge-web.log` / `/tmp/bridge-api.log`):
+
+```bash
+python3 ~/ledgersg/scripts/daemonize.py bridge-web /tmp/bridge-web.log "$HOME" \
+  /usr/bin/bash -lc "exec python3 $HOME/unixbridge.py $HOME/pgrun/web.sock 194.164.64.163 3000"
+python3 ~/ledgersg/scripts/daemonize.py bridge-api /tmp/bridge-api.log "$HOME" \
+  /usr/bin/bash -lc "exec python3 $HOME/unixbridge.py $HOME/pgrun/api.sock 194.164.64.163 8000"
+```
+
+### A.11 PHP front-controller proxy (public_html/index.php)
+
+```php
+<?php
+/*
+ * LedgerSG front-controller reverse proxy (Hostinger CageFS workaround).
+ *
+ * Why this exists: the LiteSpeed PHP handler in this cage cannot open
+ * TCP connections to our own services (loopback dead; public-IP hairpin
+ * refused from PHP context), and .htaccess [P] proxy rewrites degrade
+ * to redirects. PHP CAN connect to Unix sockets, so this proxy relays
+ * over ~/pgrun/*.sock bridges (~/unixbridge.py) which forward to the
+ * real TCP services via the public-IP hairpin.
+ *
+ * Routing (same-origin split):
+ *   /api/*  -> Django  (:8000 via api.sock)
+ *   /*      -> Next.js (:3000 via web.sock)
+ *
+ * Installed at the document root as index.php with an .htaccess
+ * front-controller rewrite. The same file works under a subdir
+ * (prefix stripped automatically) for pre-flight testing.
+ *
+ * Implementation note: the whole upstream response is buffered before
+ * sending. Bodies in this app (HTML pages, JSON, statement-import CSV
+ * uploads, invoice PDFs) are small enough for that to be safe, and it
+ * makes chunked-transfer decoding trivially correct.
+ */
+declare(strict_types=1);
+
+@ini_set('memory_limit', '256M');
+@set_time_limit(120);
+
+$base = rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/');   // '' at docroot, '/probeproxy' in tests
+$uri  = $_SERVER['REQUEST_URI'] ?? '/';
+$parts = parse_url($uri);
+$path  = $parts['path'] ?? '/';
+if ($base !== '' && strpos($path, $base) === 0) {
+    $path = substr($path, strlen($base)) ?: '/';
+}
+$query  = $parts['query'] ?? '';
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+// WebSocket upgrades (Next *dev* HMR) cannot be relayed by PHP.
+// Production standalone needs no websockets.
+if (!empty($_SERVER['HTTP_UPGRADE']) && strtolower($_SERVER['HTTP_UPGRADE']) === 'websocket') {
+    http_response_code(426);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo "WebSocket upgrade is not supported through the PHP proxy (dev HMR only).";
+    exit;
+}
+
+$isApi        = ($path === '/api' || strpos($path, '/api/') === 0);
+$sockPath     = $isApi ? '/home/u413004886/pgrun/api.sock' : '/home/u413004886/pgrun/web.sock';
+$upstreamHost = $isApi ? '194.164.64.163:8000' : '194.164.64.163:3000';
+
+$errno = 0; $errstr = '';
+$fp = @stream_socket_client('unix://' . $sockPath, $errno, $errstr, 10);
+if (!$fp) {
+    http_response_code(502);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo "Bad Gateway: upstream socket unavailable ({$sockPath})";
+    exit;
+}
+stream_set_timeout($fp, 120);
+
+// ---- Request body (raw). multipart/form-data arrives parsed by PHP, so
+// php://input can be empty there: rebuild the body from $_FILES/$_POST.
+$body = '';
+if (!in_array($method, ['GET', 'HEAD'], true)) {
+    $raw = file_get_contents('php://input');
+    $body = ($raw === false) ? '' : $raw;
+    if ($body === '' && isset($_SERVER['CONTENT_TYPE'])
+        && strpos($_SERVER['CONTENT_TYPE'], 'multipart/form-data') === 0
+        && !empty($_FILES)) {
+        $body = rebuild_multipart($_FILES, $_POST, $_SERVER['CONTENT_TYPE']);
+    }
+}
+
+// ---- Build upstream request (HTTP/1.0 -> close-delimited replies) ----
+$reqPath = $path . ($query !== '' ? '?' . $query : '');
+$lines = ["{$method} {$reqPath} HTTP/1.0", "Host: {$upstreamHost}"];
+foreach ($_SERVER as $k => $v) {
+    if (strpos($k, 'HTTP_') === 0) {
+        $name = str_replace(' ', '-', ucwords(strtolower(str_replace('_', ' ', substr($k, 5)))));
+        if (in_array($name, ['Host', 'Connection', 'Accept-Encoding', 'Content-Length', 'Upgrade'], true)) { continue; }
+        if (strpos($name, 'Proxy-') === 0) { continue; }
+        $lines[] = "{$name}: {$v}";
+    }
+}
+if (isset($_SERVER['CONTENT_TYPE']) && $_SERVER['CONTENT_TYPE'] !== '') {
+    $lines[] = 'Content-Type: ' . $_SERVER['CONTENT_TYPE'];
+}
+if ($body !== '') {
+    $lines[] = 'Content-Length: ' . strlen($body);
+}
+$lines[] = 'Connection: close';
+fwrite($fp, implode("\r\n", $lines) . "\r\n\r\n" . $body);
+
+// ---- Read the whole upstream response, then split head/body ----
+$rawResp = '';
+while (!feof($fp)) {
+    $d = fread($fp, 65536);
+    if ($d === false || $d === '') { break; }
+    $rawResp .= $d;
+}
+fclose($fp);
+
+$splitAt = strpos($rawResp, "\r\n\r\n"); $sepLen = 4;
+if ($splitAt === false) { $splitAt = strpos($rawResp, "\n\n"); $sepLen = 2; }
+if ($splitAt === false) {
+    http_response_code(502);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo 'Bad Gateway: malformed upstream response';
+    exit;
+}
+$head = substr($rawResp, 0, $splitAt);
+$respBody = substr($rawResp, $splitAt + $sepLen);
+$headLines = preg_split("/\r\n|\n/", $head);
+$statusText = array_shift($headLines);
+$code = 502;
+if (preg_match('#^HTTP/\d+\.\d+\s+(\d+)#', (string)$statusText, $m)) { $code = (int)$m[1]; }
+
+$respHeaders = [];
+$chunked = false;
+foreach ($headLines as $hl) {
+    if (strpos($hl, ':') === false) { continue; }
+    [$n, $v] = explode(':', $hl, 2);
+    $n = trim($n); $v = trim($v);
+    if (strtolower($n) === 'transfer-encoding' && stripos($v, 'chunked') !== false) { $chunked = true; }
+    $respHeaders[] = [$n, $v];
+}
+if ($chunked) { $respBody = decode_chunked($respBody); }
+
+while (ob_get_level() > 0) { ob_end_flush(); }
+http_response_code($code);
+$hop = ['connection', 'keep-alive', 'transfer-encoding', 'te', 'trailer', 'proxy-connection', 'proxy-authenticate', 'proxy-authorization', 'upgrade'];
+foreach ($respHeaders as [$n, $v]) {
+    $ln = strtolower($n);
+    if (in_array($ln, $hop, true)) { continue; }
+    if ($ln === 'location') {
+        $v = str_replace(
+            ['http://194.164.64.163:3000', 'http://194.164.64.163:8000'],
+            'https://' . ($_SERVER['HTTP_HOST'] ?? ''),
+            $v
+        );
+    }
+    if ($ln === 'set-cookie') {
+        header("{$n}: {$v}", false);   // never replace earlier Set-Cookie
+    } elseif (!$chunked || $ln !== 'content-length') {
+        header("{$n}: {$v}", true);
+    }
+}
+header('X-LedgerProxy: php-unix-socket');
+if ($chunked) { header('Content-Length: ' . strlen($respBody)); }
+echo $respBody;
+
+function decode_chunked(string $data): string
+{
+    $out = ''; $pos = 0; $len = strlen($data);
+    while ($pos < $len) {
+        $eol = strpos($data, "\r\n", $pos);
+        if ($eol === false) {
+            $eol = strpos($data, "\n", $pos);
+            if ($eol === false) { break; }
+            $sizeStr = trim(substr($data, $pos, $eol - $pos));
+            $semi = strpos($sizeStr, ';');
+            if ($semi !== false) { $sizeStr = substr($sizeStr, 0, $semi); }
+            $size = hexdec($sizeStr);
+            $pos = $eol + 1;
+            if ($size === 0) { break; }
+            $out .= substr($data, $pos, $size);
+            $pos += $size + 1;
+            continue;
+        }
+        $sizeStr = trim(substr($data, $pos, $eol - $pos));
+        $semi = strpos($sizeStr, ';');
+        if ($semi !== false) { $sizeStr = substr($sizeStr, 0, $semi); }
+        $size = hexdec($sizeStr);
+        $pos = $eol + 2;
+        if ($size === 0) { break; }
+        $out .= substr($data, $pos, $size);
+        $pos += $size + 2; // payload + trailing CRLF
+    }
+    return $out;
+}
+
+function rebuild_multipart(array $files, array $post, string $contentType): string
+{
+    if (!preg_match('/boundary=(.+)$/', $contentType, $m)) { return ''; }
+    $boundary = trim($m[1], '"');
+    $body = '';
+    foreach ($post as $k => $v) {
+        if (is_array($v)) { continue; } // nested fields: statement import uses flat fields
+        $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$k}\"\r\n\r\n{$v}\r\n";
+    }
+    foreach ($files as $k => $f) {
+        if (!isset($f['tmp_name']) || $f['tmp_name'] === '' || !is_uploaded_file($f['tmp_name'])) { continue; }
+        $data = file_get_contents($f['tmp_name']);
+        $fname = str_replace('"', '', (string)($f['name'] ?? ''));
+        $ftype = $f['type'] ?? 'application/octet-stream';
+        $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$k}\"; filename=\"{$fname}\"\r\nContent-Type: {$ftype}\r\n\r\n{$data}\r\n";
+    }
+    $body .= "--{$boundary}--\r\n";
+    return $body;
+}
+```
+
+Install into the document root with:
+
+```apache
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L,QSA]
+```
+
+(Pre-flight it under a subdir first — the script strips its own
+directory prefix automatically; then move `index.php` + `.htaccess`
+to the root and rename the placeholder `default.php` aside.)
+
+---
+
+
+### A.12 Watchdog daemon (~/ledgersg_watchdog.py) — persistence layer
+
+```python
+#!/usr/bin/env python3
+"""LedgerSG watchdog — health-check + auto-restart for the Hostinger cage.
+
+Why: this host has no systemd/cron/at, and its daemons (PG, Django,
+Next, Redis) get killed under load storms and host freezes. This
+single detached watchdog (started via scripts/daemonize.py) polls
+every service every 15s and restarts only the dead ones, with
+per-service backoff and a host-distress guard (4+ simultaneous
+failures = probable host freeze -> defer restarts instead of storming).
+
+Supervised services (the named four + the load-bearing extras):
+  postgresql   rootless PG17 cluster ~/pgdata (socket ~/pgrun)
+  redis        Redis 7.2.5 :16379 w/ requirepass (~/.redis_pass)
+  backend8000  Django runserver (role ledgersg)      [API]
+  backend8001  Django runserver (role ledgersg_app)  [rls_smoke]
+  web          Next.js standalone :3000              [frontend]
+  bridge-web   unix->TCP bridge ~/pgrun/web.sock     [domain proxy]
+  bridge-api   unix->TCP bridge ~/pgrun/api.sock     [domain proxy]
+
+Usage:
+  ledgersg_watchdog.py            # foreground loop (daemonize me)
+  ledgersg_watchdog.py --status   # one check pass, print table, no restarts
+  ledgersg_watchdog.py --once     # one pass incl. immediate restart of any down service
+
+Start (detached, survives SSH logout):
+  python3 ~/ledgersg/scripts/daemonize.py watchdog ~/logs/watchdog.log "$HOME" \
+      /usr/bin/bash -lc 'exec python3 ~/ledgersg_watchdog.py'
+"""
+import argparse
+import fcntl
+import http.client
+import os
+import signal
+import socket
+import subprocess
+import sys
+import time
+from datetime import datetime
+
+HOME = "/home/u413004886"
+PUBIP = "194.164.64.163"
+PGDATA = f"{HOME}/pgdata"
+PGRUN = f"{HOME}/pgrun"
+REDIS_BIN = f"{HOME}/redis/root/usr/bin/redis-server"
+REDIS_PASS = f"{HOME}/.redis_pass"
+BACKEND_DIR = f"{HOME}/ledgersg/apps/backend"
+WEB_DIR = f"{HOME}/ledgersg/apps/web"
+DAEMONIZE = f"{HOME}/ledgersg/scripts/daemonize.py"
+LOCK_PATH = f"{HOME}/watchdog.lock"
+HEARTBEAT = f"{HOME}/watchdog.heartbeat"
+LOG_PATH = f"{HOME}/logs/watchdog.log"
+
+INTERVAL = 15          # seconds between ticks
+FAIL_THRESHOLD = 3     # consecutive failed checks before a restart (~45s)
+MAX_BACKOFF = 300      # seconds, per-service restart backoff cap
+
+ENV = dict(os.environ)
+ENV["PATH"] = f"{HOME}/bin:{HOME}/pgsql/usr/pgsql-17/bin:" + ENV.get("PATH", "")
+ENV["LD_LIBRARY_PATH"] = (
+    f"{HOME}/pgsql/usr/pgsql-17/lib:{HOME}/pgsql/usr/lib:"
+    f"{HOME}/pgsql/usr/lib/x86_64-linux-gnu:{ENV.get('LD_LIBRARY_PATH', '')}"
+)
+
+STOP = False
+
+
+def _sig(_signum, _frame):
+    global STOP
+    STOP = True
+
+
+def log(msg):
+    print(f"[{datetime.now().isoformat(timespec='seconds')}] {msg}", flush=True)
+
+
+def run(cmd, timeout=30):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=ENV)
+        return r.returncode, (r.stdout + r.stderr).strip()
+    except Exception as e:  # noqa: BLE001 - watchdog must never die on one check
+        return -1, f"{type(e).__name__}: {e}"
+
+
+# ---------------------------------------------------------------- pid utils
+def read_pid(path):
+    try:
+        return int(open(path).read().strip())
+    except Exception:
+        return None
+
+
+def pid_alive(pid):
+    if not pid:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def pid_cmdline(pid):
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            return f.read().replace(b"\x00", b" ").decode(errors="replace")
+    except Exception:
+        return ""
+
+
+def kill_pidfile(path, expected, term_timeout=10):
+    """SIGTERM the pid in `path` only if it is alive AND its cmdline matches."""
+    pid = read_pid(path)
+    if not pid_alive(pid):
+        return
+    cmd = pid_cmdline(pid)
+    tokens = expected if isinstance(expected, (list, tuple)) else [expected]
+    if tokens and not any(tok in cmd for tok in tokens if tok):
+        log(f"kill_pidfile({path}): pid {pid} cmdline mismatch ({cmd[:80]!r}) — refusing")
+        return
+    log(f"stopping pid {pid} ({path})")
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except OSError:
+        return
+    for _ in range(term_timeout * 2):
+        if not pid_alive(pid):
+            return
+        time.sleep(0.5)
+    try:
+        os.kill(pid, signal.SIGKILL)
+        log(f"SIGKILL sent to pid {pid}")
+    except OSError:
+        pass
+
+
+# ------------------------------------------------------------------ checks
+def check_pg():
+    rc, out = run([
+        f"{HOME}/pgsql/usr/pgsql-17/bin/psql", "-h", PGRUN, "-p", "5432",
+        "-U", "ledgersg", "-d", "ledgersg_dev", "-Atc", "SELECT 1",
+    ], timeout=10)
+    return rc == 0 and out.strip().splitlines()[-1:] == ["1"], f"psql rc={rc} {out[:80]}"
+
+
+def check_redis():
+    try:
+        pw = open(REDIS_PASS).read().strip()
+    except Exception as e:
+        return False, f"no redis pass file: {e}"
+    s = socket.socket()
+    s.settimeout(5)
+    try:
+        s.connect((PUBIP, 16379))
+        s.sendall(f"*2\r\n$4\r\nAUTH\r\n${len(pw)}\r\n{pw}\r\n".encode())
+        r = s.recv(64).decode(errors="replace")
+        if "+OK" not in r:
+            return False, f"AUTH -> {r.strip()[:40]}"
+        s.sendall(b"*1\r\n$4\r\nPING\r\n")
+        r = s.recv(64).decode(errors="replace")
+        return "+PONG" in r, f"PING -> {r.strip()[:40]}"
+    except Exception as e:  # noqa: BLE001
+        return False, f"{type(e).__name__}: {e}"
+    finally:
+        s.close()
+
+
+def check_http(port, path, ok_codes):
+    conn = http.client.HTTPConnection(PUBIP, port, timeout=8)
+    try:
+        conn.request("GET", path, headers={"Host": f"{PUBIP}:{port}"})
+        resp = conn.getresponse()
+        resp.read(64)
+        return resp.status in ok_codes, f"HTTP {resp.status}"
+    except Exception as e:  # noqa: BLE001
+        return False, f"{type(e).__name__}: {e}"
+    finally:
+        conn.close()
+
+
+def check_api(port):
+    return check_http(port, "/api/v1/health/", {200})
+
+
+def check_web():
+    return check_http(3000, "/", {200, 307, 308})
+
+
+def check_bridge(sock_path, host_hdr, path):
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(6)
+    try:
+        s.connect(sock_path)
+        s.sendall(f"GET {path} HTTP/1.0\r\nHost: {host_hdr}\r\nConnection: close\r\n\r\n".encode())
+        resp = s.recv(128).decode(errors="replace")
+        first = resp.splitlines()[0] if resp else ""
+        return first.startswith("HTTP/"), first[:60]
+    except Exception as e:  # noqa: BLE001
+        return False, f"{type(e).__name__}: {e}"
+    finally:
+        s.close()
+
+
+# ------------------------------------------------------------------ starts
+def daemonize(name, logfile, cwd, bash_cmd):
+    rc, out = run([
+        "python3", DAEMONIZE, name, logfile, cwd,
+        "/usr/bin/bash", "-lc", bash_cmd,
+    ], timeout=30)
+    log(f"daemonize {name}: rc={rc} {out[:120]}")
+    return rc == 0
+
+
+def restart_pg():
+    rc, out = run(["pg_ctl", "-D", PGDATA, "status"], timeout=15)
+    if rc != 0:
+        rc, out = run(["pg_ctl", "-D", PGDATA, "-l", f"{PGDATA}/server.log", "start"], timeout=60)
+        log(f"pg start: rc={rc} {out[:160]}")
+    else:
+        rc, out = run(["pg_ctl", "-D", PGDATA, "-l", f"{PGDATA}/server.log",
+                       "-m", "fast", "-w", "restart"], timeout=90)
+        log(f"pg restart (wedged): rc={rc} {out[:160]}")
+
+
+def restart_redis():
+    kill_pidfile(f"{HOME}/redis/redis.pid", "redis-server")
+    try:
+        pw = open(REDIS_PASS).read().strip()
+    except Exception as e:
+        log(f"redis: cannot read pass file: {e}")
+        return
+    rc, out = run([
+        REDIS_BIN, "--port", "16379", "--bind", "0.0.0.0", "--protected-mode", "no",
+        "--requirepass", pw, "--daemonize", "yes", "--dir", f"{HOME}/redis/data",
+        "--save", "", "--appendonly", "no",
+        "--pidfile", f"{HOME}/redis/redis.pid", "--logfile", f"{HOME}/redis/redis.log",
+    ], timeout=20)
+    log(f"redis start: rc={rc} {out[:120]}")
+
+
+def restart_backend8000():
+    kill_pidfile("/tmp/daemon-backend.pid", "runserver")
+    daemonize("backend", "/tmp/backend.log", BACKEND_DIR,
+              "exec .venv/bin/python manage.py runserver 0.0.0.0:8000 --noreload")
+
+
+def restart_backend8001():
+    kill_pidfile("/tmp/daemon-backend8001.pid", "runserver")
+    daemonize("backend8001", "/tmp/backend-8001.log", BACKEND_DIR,
+              "export DB_USER=ledgersg_app DB_PASSWORD=CHANGE_ME_IN_PRODUCTION "
+              f"DB_HOST={PGRUN} DB_PORT=5432; "
+              "exec .venv/bin/python manage.py runserver 0.0.0.0:8001 --noreload")
+
+
+def restart_web():
+    # Next rewrites the process title to "next-server (v16.4.6)", so the
+    # standalone/server.js path is only visible in the first moments.
+    kill_pidfile("/tmp/daemon-web.pid", ("next-server", "standalone/server.js"))
+    daemonize("web", "/tmp/web.log", WEB_DIR,
+              "exec env PORT=3000 HOSTNAME=0.0.0.0 NODE_ENV=production "
+              "taskset -c 0,1 node .next/standalone/server.js")
+
+
+def restart_bridge_web():
+    kill_pidfile("/tmp/daemon-bridge-web.pid", "unixbridge.py")
+    daemonize("bridge-web", "/tmp/bridge-web.log", HOME,
+              f"exec python3 {HOME}/unixbridge.py {PGRUN}/web.sock {PUBIP} 3000")
+
+
+def restart_bridge_api():
+    kill_pidfile("/tmp/daemon-bridge-api.pid", "unixbridge.py")
+    daemonize("bridge-api", "/tmp/bridge-api.log", HOME,
+              f"exec python3 {HOME}/unixbridge.py {PGRUN}/api.sock {PUBIP} 8000")
+
+
+class Service:
+    def __init__(self, name, check, restart):
+        self.name = name
+        self.check = check
+        self.restart = restart
+        self.failures = 0
+        self.backoff_level = 0
+        self.next_retry_ts = 0.0
+        self.last_state = None
+
+
+SERVICES = [
+    Service("postgresql", check_pg, restart_pg),
+    Service("redis", check_redis, restart_redis),
+    Service("backend8000", lambda: check_api(8000), restart_backend8000),
+    Service("backend8001", lambda: check_api(8001), restart_backend8001),
+    Service("web", check_web, restart_web),
+    Service("bridge-web",
+            lambda: check_bridge(f"{PGRUN}/web.sock", f"{PUBIP}:3000", "/login"),
+            restart_bridge_web),
+    Service("bridge-api",
+            lambda: check_bridge(f"{PGRUN}/api.sock", f"{PUBIP}:8000", "/api/v1/health/"),
+            restart_bridge_api),
+]
+
+
+def tick(force=False):
+    now = time.time()
+    states = {}
+    down = []
+    for svc in SERVICES:
+        try:
+            ok, detail = svc.check()
+        except Exception as e:  # noqa: BLE001
+            ok, detail = False, f"check raised {type(e).__name__}: {e}"
+        states[svc.name] = "up" if ok else f"down ({detail})"
+        if ok:
+            if svc.failures:
+                log(f"{svc.name}: recovered ({detail})")
+            svc.failures = 0
+            svc.backoff_level = 0
+            svc.last_state = True
+        else:
+            svc.failures += 1
+            svc.last_state = False
+            down.append(svc)
+            if svc.failures == 1 or svc.failures % 6 == 0:
+                log(f"{svc.name}: DOWN x{svc.failures} ({detail})")
+
+    # Host-distress guard: mass simultaneous failure smells like a host
+    # freeze/load storm — restarting everything at once makes it worse.
+    distress = len(down) >= 4 and not force
+    if distress:
+        log(f"host distress suspected ({len(down)} services down) — deferring restarts this tick")
+
+    for svc in down:
+        due = force or (svc.failures >= FAIL_THRESHOLD and now >= svc.next_retry_ts)
+        if distress or not due:
+            continue
+        log(f"{svc.name}: RESTARTING (failures={svc.failures}, backoff_level={svc.backoff_level})")
+        try:
+            svc.restart()
+        except Exception as e:  # noqa: BLE001
+            log(f"{svc.name}: restart raised {type(e).__name__}: {e}")
+        svc.failures = 0
+        delay = min(60 * (2 ** svc.backoff_level), MAX_BACKOFF)
+        svc.backoff_level += 1
+        svc.next_retry_ts = time.time() + delay
+        log(f"{svc.name}: next restart eligible in {delay}s if still down")
+
+    try:
+        with open(HEARTBEAT, "w") as f:
+            f.write(datetime.now().isoformat(timespec="seconds") + "\n")
+            for name, st in states.items():
+                f.write(f"{name}: {st}\n")
+    except Exception:
+        pass
+    return states
+
+
+def maybe_truncate_log():
+    try:
+        if os.path.exists(LOG_PATH) and os.path.getsize(LOG_PATH) > 10 * 1024 * 1024:
+            os.truncate(LOG_PATH, 0)
+            log("watchdog log truncated at 10MB")
+    except Exception:
+        pass
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--status", action="store_true", help="check once, print table, exit")
+    ap.add_argument("--once", action="store_true", help="one pass incl. immediate restarts")
+    args = ap.parse_args()
+
+    if args.status:
+        all_up = True
+        for svc in SERVICES:
+            try:
+                ok, detail = svc.check()
+            except Exception as e:  # noqa: BLE001
+                ok, detail = False, str(e)
+            all_up = all_up and ok
+            print(f"{'UP  ' if ok else 'DOWN'} {svc.name:<14} {detail}")
+        return 0 if all_up else 1
+
+    # single-instance lock
+    lock_fd = open(LOCK_PATH, "w")
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        log("another watchdog instance holds the lock — exiting")
+        return 1
+
+    signal.signal(signal.SIGTERM, _sig)
+    signal.signal(signal.SIGINT, _sig)
+    log(f"watchdog start (pid={os.getpid()}, interval={INTERVAL}s, threshold={FAIL_THRESHOLD})")
+    log("services: " + ", ".join(s.name for s in SERVICES))
+
+    while not STOP:
+        maybe_truncate_log()
+        tick(force=args.once)
+        if args.once:
+            log("--once pass complete")
+            break
+        for _ in range(INTERVAL):
+            if STOP:
+                break
+            time.sleep(1)
+    log("watchdog stopping")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
+```bash
+# start detached (survives SSH logout; single-instance flocked)
+mkdir -p ~/logs
+python3 ~/ledgersg/scripts/daemonize.py watchdog ~/logs/watchdog.log "$HOME" \
+  /usr/bin/bash -lc 'exec python3 ~/ledgersg_watchdog.py'
+# observe / operate
+python3 ~/ledgersg_watchdog.py --status     # UP/DOWN table, no restarts
+tail -f ~/logs/watchdog.log                 # restart decisions, backoff
+cat ~/watchdog.heartbeat                    # last tick state per service
+kill $(cat /tmp/daemon-watchdog.pid)        # stop (services keep running)
+```
+
+Watchdog implementation notes (learned live): pidfiles from
+`daemonize.py` contain the final exec'd PID, so the watchdog stops
+services by pidfile — but only after verifying `/proc/<pid>/cmdline`
+matches the service (Next rewrites its title to
+`next-server (v16.4.6)`; accept that token or `standalone/server.js`).
+Health checks must use shell-reachable paths (public-IP hairpin for
+TCP, the PG Unix socket for Postgres, the bridge sockets for the
+domain path) — never loopback. A wedged-but-alive process (e.g.
+SIGSTOP) fails its HTTP check, gets SIGTERM, then SIGKILL after 10s,
+then a fresh start.
+
 
 ---
 
