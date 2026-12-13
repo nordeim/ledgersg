@@ -160,3 +160,36 @@ Browser verification
 Real Chromium (Playwright, this workstation) against your exact URL: page loads, demo credentials submit, authenticated dashboard renders with live data (org, user, overdue invoices). Only benign noise: favicon 404 and the expected pre-login 401 probe.
 Please retry sign-in now — it should go straight through.
 Both docs updated and synced (hash-verified): SKILL §13 policy point 4 + log glossary + mass-kill proof #3 + refreshed A.12 source (byte-identical to the deployed watchdog); report Addendum 3 with the incident timeline. The lesson is recorded in both: any "defer when everything is broken" guard needs a bound and a dependency-ordered escape hatch — unbounded deferral is indistinguishable from giving up.
+
+---
+
+Yes — that's exactly how the frontend itself talks to it. Let me prove it live with programmatic calls (health, login → token, authenticated endpoints) and check the token lifetime config:
++2 commands, 1 thought, 1 tool
+Yes — verified live just now. The base URL is:
+https://velvety-olivedrab-narwhal-24.hostingersite.com/api/v1
+Proof (executed from this workstation)
+- GET /api/v1/health/ → 200 {"status":"healthy","database":"connected",…} (no auth needed)
+- POST /api/v1/auth/login/ with demo credentials → 200 + JWT access token
+- GET /api/v1/auth/me/ with that token → 200, user profile
+- GET /api/v1/auth/organisations/ → 200, org Ledger Demo Pte Ltd
+- GET /api/v1/{org_id}/banking/bank-accounts/ → 200, real account
+- GET /api/v1/{org_id}/invoicing/documents/?limit=1 → 200, real invoice
+How auth works for scripts
+1. POST /auth/login/ (or /auth/register/) with {"email","password"} JSON → returns tokens.access + tokens.refresh
+2. Send Authorization: Bearer <access> on every call. This deployment runs development settings: access token 1 hour, refresh token 30 days (production settings tighten to 15 min / 7 days). Refresh via POST /auth/refresh/ with the refresh token in the JSON body — the HttpOnly-cookie flow is the browser variant of the same endpoint.
+3. Most resources are org-scoped: /api/v1/{org_id}/…. Lists return {results, count} with ?limit=&offset= + ?search=.
+Minimal example:
+B=https://velvety-olivedrab-narwhal-24.hostingersite.com/api/v1
+TOK=$(curl -s -H 'Content-Type: application/json' \
+  -d '{"email":"demo@ledgersg.sg","password":"demo1234pass"}' $B/auth/login/ \
+  | python3 -c "import json,sys; print(json.load(sys.stdin)['tokens']['access'])")
+curl -s -H "Authorization: Bearer $TOK" $B/auth/me/
+import urllib.request, json
+B = "https://velvety-olivedrab-narwhal-24.hostingersite.com/api/v1"
+req = urllib.request.Request(B + "/auth/login/", data=json.dumps(
+    {"email": "demo@ledgersg.sg", "password": "demo1234pass"}).encode(),
+    headers={"Content-Type": "application/json"}, method="POST")
+tok = json.loads(urllib.request.urlopen(req).read())["tokens"]["access"]
+req = urllib.request.Request(B + "/auth/me/", headers={"Authorization": f"Bearer {tok}"})
+print(urllib.request.urlopen(req).read().decode())
+Caveats: this is the demo/dev-settings instance (demo substrate data — treat accordingly), standard rate limits apply (anon/user throttles per IP/user), keep trailing slashes on paths, and CORS doesn't affect non-browser clients.
