@@ -143,7 +143,12 @@ class DashboardService:
                 "cash_on_hand": self._format_display(cash_on_hand),
                 "gst_threshold_status": threshold_status.get("status", "SAFE"),
                 "gst_threshold_utilization": threshold_status.get("utilization", 0),
-                "gst_threshold_amount": self._format_display(
+                # P209 (R9-L8): the rolling 12-month turnover renames to
+                # its own name — the pre-P209 ``gst_threshold_amount``
+                # carried the CURRENT TURNOVER under the threshold's
+                # name (the audit's misnomer row: "SGD 1,300.15" beside
+                # the limit's "SGD 1,000,000.00")
+                "current_turnover": self._format_display(
                     threshold_status.get("amount", Decimal("0.0000"))
                 ),
                 "gst_threshold_limit": self._format_display(self.GST_THRESHOLD_LIMIT),
@@ -176,7 +181,7 @@ class DashboardService:
             "cash_on_hand": "SGD 0.00",
             "gst_threshold_status": "SAFE",
             "gst_threshold_utilization": 0,
-            "gst_threshold_amount": "SGD 0.00",
+            "current_turnover": "SGD 0.00",
             "gst_threshold_limit": "SGD 1,000,000.00",
             "compliance_alerts": [],
             "invoices_pending": 0,

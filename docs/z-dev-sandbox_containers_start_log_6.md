@@ -579,3 +579,33 @@ canonical matrix to reproduce in-mirror on the next refresh:
 **pytest 3615 / vitest 1312 / e2e 86** (badge 5013; the expect-lines
 in `docker/run_z_sandbox_tests.sh` are bumped to match). The mirror's
 own live-refresh procedure is unchanged (the owner's side action).
+
+## P209 addendum (2026-12-14 — the envelope-unification wave's note)
+
+The repo moved past the P208 tree (this session's P209 wave at the
+post-`c246b5f9` tree): the envelope unification landed — the JSON
+404/500 fallback handlers for `/api/` (R9-L1's production half), the
+DRF-native error-envelope unification (F-08: every serializer 400
+and detail-only 401-405-429 shape rides the ONE envelope, the field
+errors under `details.field_errors`, the web api-client reading the
+same key), the lock-cap operator unlock (`mfa_unlock_totp_device` —
+the reseal precedent's shape, R9-L2), and the dashboard threshold
+rename (`current_turnover` on the dashboard; `gst_threshold_limit`
+on the alerts twin, R9-L8). **Schema rung v1.2.63 — FUNCTION rider +
+CONSTRAINT rider** (the `audit.append_event` auth-shape action
+vocabulary gains `MFA_DEVICE_OPERATOR_UNLOCK`; the
+`chk_event_log_action` CHECK re-derives with the word): the census
+HOLDS at 42/141, and the rung was applied idempotently to BOTH local
+databases this session (the extracted function block + the ALTER
+pair, one `psql -f` each) — verified live (the function carries the
+word; the constraint carries the word; the p158 literal-run gate
+re-proven after the comment apostrophe lesson below). The NEXT
+mirror refresh must apply the same two rung blocks on the held
+volumes (or wipe); the canonical matrix to reproduce in-mirror:
+**pytest 3704 / vitest 1314 / e2e 86** (badge 5104; the expect-lines
+in `docker/run_z_sandbox_tests.sh` are bumped to match). The
+live-lesson for any future rung author: **an apostrophe inside a SQL
+comment ("report 2's R9-L2") shifts the p158 gate's literal-run
+regex across the whole file** — write possessives without the
+apostrophe ("report-2 R9-L2") in every comment that will live inside
+database_schema.sql.

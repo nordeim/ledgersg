@@ -194,7 +194,11 @@ class TestFrequencyTransitionP208:
             format="json",
         )
         assert response.status_code == 400, response.data
-        assert "gst_filing_frequency" in response.data, response.data
+        # P209 in-step: the field error rides error.details.field_errors
+        # (the unified envelope)
+        assert "gst_filing_frequency" in response.data["error"]["details"][
+            "field_errors"
+        ], response.data
         assert "live" in str(response.data).lower(), (
             "the message names the live census + the controlled path"
         )

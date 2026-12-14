@@ -72,7 +72,7 @@ class DashboardAlertsView(APIView):
         invoice_counts = service._get_invoice_counts(UUID(str(org_id)))
 
         threshold_warning = threshold.get("status") in ("WARNING", "EXCEEDED")
-        threshold_amount = str(service.GST_THRESHOLD_LIMIT)
+        threshold_limit = str(service.GST_THRESHOLD_LIMIT)
 
         unreconciled = BankTransaction.objects.filter(
             org_id=UUID(str(org_id)), is_reconciled=False
@@ -96,7 +96,12 @@ class DashboardAlertsView(APIView):
             {
                 "alerts": alerts,
                 "gst_threshold_warning": threshold_warning,
-                "gst_threshold_amount": threshold_amount,
+                # P209 (R9-L8): the alerts endpoint's twin misnomer — the
+                # pre-P209 ``gst_threshold_amount`` here carried the LIMIT
+                # itself under the amount's name (the same key, two
+                # endpoints, two meanings); the key now carries its own
+                # value under its own name
+                "gst_threshold_limit": threshold_limit,
                 "overdue_invoices_count": invoice_counts.get("overdue", 0),
                 "unreconciled_transactions_count": unreconciled,
                 "unpaid_bills_count": unpaid_bills,

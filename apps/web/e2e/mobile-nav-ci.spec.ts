@@ -131,7 +131,7 @@ async function installMockBackend(page: Page) {
         cash_on_hand: "SGD 0.00",
         gst_threshold_status: "SAFE",
         gst_threshold_utilization: 0,
-        gst_threshold_amount: "SGD 0.00",
+        current_turnover: "SGD 0.00",
         gst_threshold_limit: "SGD 1,000,000.00",
         compliance_alerts: [],
         invoices_pending: 0,

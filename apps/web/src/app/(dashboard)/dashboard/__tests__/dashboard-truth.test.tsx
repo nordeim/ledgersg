@@ -63,7 +63,7 @@ const METRICS = {
   cash_on_hand: "SGD 12,000.00",
   gst_threshold_status: "SAFE",
   gst_threshold_utilization: 4,
-  gst_threshold_amount: "SGD 39,500.00",
+  current_turnover: "SGD 39,500.00",
   gst_threshold_limit: "SGD 1,000,000.00",
   compliance_alerts: [
     {

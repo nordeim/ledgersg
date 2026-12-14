@@ -195,7 +195,9 @@ class TestTheShapeLayer:
             format="json",
         )
         assert bad_email.status_code == status.HTTP_400_BAD_REQUEST
-        assert "email" in bad_email.data
+        assert "email" in bad_email.data["error"]["details"][  # P209 in-step
+            "field_errors"
+        ]
 
         weak_pw = api_client.post(
             REGISTER_URL,
@@ -207,7 +209,9 @@ class TestTheShapeLayer:
             format="json",
         )
         assert weak_pw.status_code == status.HTTP_400_BAD_REQUEST
-        assert "password" in weak_pw.data
+        assert "password" in weak_pw.data["error"]["details"][  # P209 in-step
+            "field_errors"
+        ]
 
 
 class TestTheServiceBranch:

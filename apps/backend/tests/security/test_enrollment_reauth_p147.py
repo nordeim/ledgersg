@@ -176,10 +176,12 @@ class TestReAuthViewShapeP147:
         client.force_authenticate(user=user)
         response = client.post("/api/v1/auth/mfa/", {}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
-        # the MFADeactivateSerializer's own contract: the missing field
-        # is the DRF shape (no envelope); a WRONG password is the typed
-        # invalid_credentials envelope (the verifier's refusal)
-        assert "password" in response.data, "the missing-field refusal names the field"
+        # P209 in-step (the unified envelope): the missing field now rides
+        # error.details.field_errors like every serializer 400; a WRONG
+        # password stays the typed invalid_credentials envelope
+        assert "password" in response.data["error"]["details"][
+            "field_errors"
+        ], "the missing-field refusal names the field"
 
     def test_the_confirm_post_without_password_is_the_typed_400(self) -> None:
         client = APIClient()

@@ -237,7 +237,10 @@ class TestTheApprovalPatch:
             format="json",
         )
         assert response.status_code == 400, response.data
-        assert "gst_filing_frequency" in response.data, response.data
+        # P209 in-step: the field error rides error.details.field_errors
+        assert "gst_filing_frequency" in response.data["error"]["details"][
+            "field_errors"
+        ], response.data
         org.refresh_from_db()
         assert org.gst_filing_frequency == "MONTHLY", "the refusal held"
 
@@ -268,7 +271,10 @@ class TestTheApprovalPatch:
             format="json",
         )
         assert response.status_code == 400, response.data
-        assert "igds_approved" in response.data, response.data
+        # P209 in-step: the field error rides error.details.field_errors
+        assert "igds_approved" in response.data["error"]["details"][
+            "field_errors"
+        ], response.data
         org.refresh_from_db()
         assert org.igds_approved is False
 

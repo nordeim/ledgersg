@@ -162,7 +162,7 @@ docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
 
 ## Running the suites inside the mirror
 
-### Backend (expect 3676 passed — the manifest's own count, see below)
+### Backend (expect 3704 passed — the manifest's own count, see below)
 
 The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
 in this stack — the container exports `DB_NAME=ledgersg_dev`,
@@ -414,7 +414,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3676 passed** · web **1312
+Expected suite totals: backend **3704 passed** · web **1314
 passed (160 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
@@ -461,6 +461,32 @@ on a mirror refresh (every leg is application-level — image rebuild
 alone carries the code). The next `bash
 docker/run_z_sandbox_tests.sh` expect-line is 3676/1312/86 (badge
 5074).
+
+**P209 addendum (2026-12-14):** the repo's canonical counts moved
+3676 → **3704** backend (+28 the envelope-unification wave's rows —
+the JSON 404/500 fallback handlers for `/api/` [R9-L1's production
+half: the unknown sub-routes and malformed-UUID paths answer the
+typed envelope, never Django HTML], the DRF-native error-envelope
+unification [F-08: every serializer 400 and detail-only
+401-405-429 shape rides the ONE `{"error":{code,message,details}}`
+contract, the field errors under `details.field_errors`], the
+lock-cap operator unlock [R9-L2: the `mfa_unlock_totp_device`
+command — dry-run default, `--commit`, the audited
+`MFA_DEVICE_OPERATOR_UNLOCK` row], the dashboard threshold rename
+[R9-L8: `gst_threshold_amount` → `current_turnover` on the
+dashboard; the alerts twin → `gst_threshold_limit`]) and 1312 →
+**1314** web (+2 the unified-envelope contract rows in
+`api-client-errors`). **Schema rung v1.2.63** (FUNCTION rider +
+CONSTRAINT rider — `audit.append_event`'s auth-shape action
+vocabulary gains `MFA_DEVICE_OPERATOR_UNLOCK`, and the
+`chk_event_log_action` CHECK re-derives with the word; the census
+HOLDS at 42/141). A mirror refresh on a HELD volume needs the two
+idempotent rung blocks re-applied from the schema file on BOTH
+databases (the full `CREATE OR REPLACE FUNCTION audit.append_event`
++ the drop-and-re-add ALTER pair) — or the volume wipe (a fresh
+initdb carries the rung by construction; the rung is data-inert for
+existing rows). The next `bash docker/run_z_sandbox_tests.sh`
+expect-line is 3704/1314/86 (badge 5104).
 
 FULL LIVE mirror run is the provenance row above (2026-12-13, P205,
 3594/1312/86 at schema v1.2.61 — the P201–P204 rungs applied by

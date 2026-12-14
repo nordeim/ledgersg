@@ -216,8 +216,20 @@ async function handleResponse<T>(response: Response): Promise<T> {
     // matched neither shape, so every business-rule failure surfaced as the
     // generic "Request failed: Bad Request" — hiding messages like
     // "Void reason is required." from users.
-    const envelope = (errorData as { error?: { code?: string; message?: string; details?: Record<string, unknown> } })
-      .error;
+    // P209/F-08: the envelope is now UNIFIED — the serializer field errors
+    // ride error.details.field_errors (the message carries the same
+    // "field: msg" summary the raw-shape extractor built, so the toast UX
+    // is unchanged); the raw top-level reader stays as the legacy fallback
+    // for the local test mocks that still emit the pre-P209 shape.
+    const envelope = (
+      errorData as {
+        error?: {
+          code?: string;
+          message?: string;
+          details?: Record<string, unknown> & { field_errors?: Record<string, string[]> };
+        };
+      }
+    ).error;
     const message = resolveErrorMessage(
       errorData,
       envelope?.message,
@@ -227,7 +239,10 @@ async function handleResponse<T>(response: Response): Promise<T> {
     throw new ApiError(
       response.status,
       message,
-      (envelope?.details as Record<string, string[]> | undefined) ??
+      // P209/F-08: the field-error map rides error.details.field_errors
+      // (the unified envelope's programmatic surface); the legacy
+      // top-level DRF shape stays the fallback for the pre-P209 mocks.
+      extractDrfFieldErrorsMap(errorData) ??
         (errorData as { errors?: Record<string, string[]> }).errors,
       // P134: the typed code + the structured details ride the thrown
       // ApiError — the forms branch on them (the 409 confirm-retry).
@@ -257,6 +272,24 @@ function extractDrfFieldErrors(errorData: unknown): string {
     }
   }
   return "";
+}
+
+/**
+ * P209/F-08: the raw field-error MAP from either error shape — the
+ * unified envelope's details.field_errors, or the legacy top-level
+ * DRF body (the pre-P209 shape the local mocks may still emit).
+ * Returns undefined when neither shape carries field errors.
+ */
+function extractDrfFieldErrorsMap(errorData: unknown): Record<string, string[]> | undefined {
+  if (typeof errorData !== "object" || errorData === null) return undefined;
+  const envelopeDetails = (errorData as { error?: { details?: { field_errors?: Record<string, string[]> } } })
+    .error?.details?.field_errors;
+  if (envelopeDetails && typeof envelopeDetails === "object") return envelopeDetails;
+  const entries = Object.entries(errorData as Record<string, unknown>);
+  const fieldEntries = entries.filter(
+    ([, value]) => Array.isArray(value) && value.length > 0 && typeof value[0] === "string"
+  ) as [string, string[]][];
+  return fieldEntries.length > 0 ? Object.fromEntries(fieldEntries) : undefined;
 }
 
 /**

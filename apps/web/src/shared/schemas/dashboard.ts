@@ -45,7 +45,7 @@ export const dashboardMetricsSchema = z.object({
   // GST Threshold Monitoring (IRAS Compliance)
   gst_threshold_status: z.enum(GST_THRESHOLD_STATUS),
   gst_threshold_utilization: z.number(), // 0-100 percentage
-  gst_threshold_amount: z.string(), // Current rolling 12-month taxable turnover
+  current_turnover: z.string(), // Current rolling 12-month taxable turnover (P209/R9-L8 — the pre-P209 gst_threshold_amount misnomer renamed)
   gst_threshold_limit: z.string(), // S$1,000,000
 
   // Compliance Alerts

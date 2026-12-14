@@ -10,6 +10,36 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from rest_framework import status
+from rest_framework.exceptions import (  # noqa: E402 — after the P169 annotation-only block; the map needs the runtime classes
+    AuthenticationFailed as _DrfAuthenticationFailed,
+)
+from rest_framework.exceptions import (
+    MethodNotAllowed as _DrfMethodNotAllowed,
+)
+from rest_framework.exceptions import (
+    NotAcceptable as _DrfNotAcceptable,
+)
+from rest_framework.exceptions import (
+    NotAuthenticated as _DrfNotAuthenticated,
+)
+from rest_framework.exceptions import (
+    NotFound as _DrfNotFound,
+)
+from rest_framework.exceptions import (
+    ParseError as _DrfParseError,
+)
+from rest_framework.exceptions import (
+    PermissionDenied as _DrfPermissionDenied,
+)
+from rest_framework.exceptions import (
+    Throttled as _DrfThrottled,
+)
+from rest_framework.exceptions import (
+    UnsupportedMediaType as _DrfUnsupportedMediaType,
+)
+from rest_framework.exceptions import (
+    ValidationError as _DrfValidationError,
+)
 from rest_framework.response import Response
 from rest_framework.response import Response as DRFResponse  # noqa: E402
 from rest_framework.views import exception_handler
@@ -266,6 +296,92 @@ def rate_limit_exceeded_view(
     )
 
 
+# P209 (F-08/R9-L1, the envelope unification family): the typed-code
+# table for the DRF-native exception classes — every detail-only body
+# maps its class to the envelope's own vocabulary (the pre-P209 shapes
+# were the bare {"detail": ...} bodies the 2026-12-13 audit's P4 row
+# flagged: "a client must handle two shapes").
+
+
+_DRF_NATIVE_CODE_MAP: dict[type[Exception], str] = {
+    _DrfNotAuthenticated: "not_authenticated",
+    _DrfAuthenticationFailed: "authentication_failed",
+    _DrfPermissionDenied: "permission_denied",
+    _DrfNotFound: "not_found",
+    _DrfMethodNotAllowed: "method_not_allowed",
+    _DrfParseError: "parse_error",
+    _DrfNotAcceptable: "not_acceptable",
+    _DrfUnsupportedMediaType: "unsupported_media_type",
+    _DrfThrottled: "rate_limit_exceeded",
+    _DrfValidationError: "validation_error",
+}
+
+
+def _field_error_summary(body: Any) -> str:
+    """The web-parity summary for a serializer-error body: the FIRST
+    field's ``field: first-message`` — the exact string the web's own
+    ``extractDrfFieldErrors`` renders today, so the toast UX is
+    byte-identical through the unification. The full structure rides
+    ``details.field_errors`` (the programmatic surface)."""
+    if isinstance(body, dict):
+        for key, value in body.items():
+            if isinstance(value, (list, tuple)) and value and isinstance(value[0], str):
+                return f"{key}: {value[0]}"
+            if isinstance(value, str):
+                return f"{key}: {value}"
+        if body:
+            return str(next(iter(body.values())))
+        return "Validation failed"
+    if isinstance(body, list) and body:
+        return str(body[0])
+    return "Validation failed"
+
+
+def _envelope_drf_native(body: Any, exc: Exception) -> Any:
+    """Wrap every DRF-native error body into the ONE typed envelope
+    (P209/F-08 — the audit's own remedy: "normalise serializer errors
+    into the envelope").
+
+    The shapes and their unified envelopes:
+    - the serializer field-error dict (``{"field": ["msg"]}``, the
+      ``non_field_errors`` key included): the ``validation_error``
+      envelope — the original dict under ``details.field_errors``, the
+      message carrying the web-parity summary;
+    - the ``{"detail": ...}`` (+extras) bodies: the class's mapped code
+      from ``_DRF_NATIVE_CODE_MAP``, DRF's own detail string as the
+      message, the body's extras under ``details``;
+    - a body already carrying the ``error`` key (the typed domain
+      refusals) or a non-dict non-list body: returned untouched.
+    """
+    if isinstance(body, dict) and "error" in body:
+        # already an envelope (a typed domain refusal or a wrapped view
+        # response) — the unification never double-wraps
+        return body
+    if isinstance(body, dict) and "detail" in body:
+        code = _DRF_NATIVE_CODE_MAP.get(type(exc), "error")
+        detail = body["detail"]
+        extras: dict[str, Any] = {k: v for k, v in body.items() if k != "detail"}
+        message = str(detail) if detail is not None else "An error occurred"
+        return {
+            "error": {
+                "code": code,
+                "message": message,
+                "details": extras,
+            }
+        }
+    if isinstance(body, (dict, list)):
+        # the serializer validation family (the field dict, the
+        # non_field_errors dict, the bare-list shape)
+        return {
+            "error": {
+                "code": "validation_error",
+                "message": _field_error_summary(body),
+                "details": {"field_errors": body},
+            }
+        }
+    return body
+
+
 def custom_exception_handler(
     exc: Exception, context: dict[str, Any]
 ) -> DRFResponse | None:
@@ -348,8 +464,18 @@ def custom_exception_handler(
     # Fall back to DRF's default exception handler
     response = exception_handler(exc, context)
 
-    # If DRF handled it, return as-is
+    # P209 (F-08/R9-L1 — the envelope unification): every DRF-native
+    # body rides the ONE typed envelope. The serializer ValidationErrors
+    # (the field-error dicts, non_field_errors) wrap as
+    # ``validation_error`` with the original dict under
+    # ``details.field_errors`` (the message carries the web-parity
+    # ``field: msg`` summary); the detail-only shapes (the 401/403/404/
+    # 405/parse/throttle families) map their class through
+    # ``_DRF_NATIVE_CODE_MAP`` with DRF's own detail string as the
+    # message. The pre-envelope bodies never return from this handler
+    # — one contract, every consumer surfaces at once.
     if response is not None:
+        response.data = _envelope_drf_native(response.data, exc)
         return response
 
     # Unhandled exception - return generic 500.

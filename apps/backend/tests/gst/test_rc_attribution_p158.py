@@ -390,7 +390,8 @@ class TestTheSchemaRungP158:
 # P203 in-step: v1.2.59 -> v1.2.60 (the RC/OVR regime rung — ADD COLUMN ONLY x2).
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
-        assert header and header.group(1) == "1.2.62", (
+# P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
+        assert header and header.group(1) == "1.2.63", (
             "the header bump rides the rung (the P156/P157 convention)"
         )
 

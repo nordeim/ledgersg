@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.62                                                      ║
+-- ║   Version:    1.2.63                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -1769,6 +1769,10 @@ CREATE TABLE audit.event_log (
             -- — every escalating-ladder lock emits it (the notify-the-user
             -- evidence surface; additive).
             'MFA_DEVICE_LOCKED',
+            -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence
+            -- word — the mfa_unlock_totp_device command and its committed unlock
+            -- (the §12.6 operator-shell recovery channel; additive).
+            'MFA_DEVICE_OPERATOR_UNLOCK',
         'DNC_CHECK_RECORDED',
         'REMINDER_SENT'
         )),
@@ -5567,8 +5571,8 @@ BEGIN
             RAISE EXCEPTION 'audit append: the auth shape requires the acting user'
                 USING ERRCODE = '42501';
         END IF;
-        IF p_action NOT IN ('LOGIN', 'LOGOUT', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED', 'MFA_ENABLED', 'MFA_DISABLED', 'MFA_STEP_UP', 'BREACH_ALERT', 'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED', 'MFA_DEVICE_LOCKED') THEN
-            RAISE EXCEPTION 'audit append: the core.app_user shape is the auth-shape vocabulary only (LOGIN/LOGOUT/PASSWORD_RESET/EMAIL_VERIFIED/ACCOUNT_LOCKED/ACCOUNT_UNLOCKED/MFA_ENABLED/MFA_DISABLED/MFA_STEP_UP/BREACH_ALERT/MFA_PASSKEY_ADDED/MFA_PASSKEY_REMOVED/MFA_DEVICE_LOCKED)'
+        IF p_action NOT IN ('LOGIN', 'LOGOUT', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED', 'MFA_ENABLED', 'MFA_DISABLED', 'MFA_STEP_UP', 'BREACH_ALERT', 'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED', 'MFA_DEVICE_LOCKED', 'MFA_DEVICE_OPERATOR_UNLOCK') THEN
+            RAISE EXCEPTION 'audit append: the core.app_user shape is the auth-shape vocabulary only (LOGIN/LOGOUT/PASSWORD_RESET/EMAIL_VERIFIED/ACCOUNT_LOCKED/ACCOUNT_UNLOCKED/MFA_ENABLED/MFA_DISABLED/MFA_STEP_UP/BREACH_ALERT/MFA_PASSKEY_ADDED/MFA_PASSKEY_REMOVED/MFA_DEVICE_LOCKED/MFA_DEVICE_OPERATOR_UNLOCK)'
                 USING ERRCODE = '42501';
         END IF;
         IF p_entity_id IS DISTINCT FROM p_user_id THEN
@@ -6252,6 +6256,8 @@ ALTER TABLE audit.event_log
         'REMINDER_SENT',
         -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
         'MFA_DEVICE_LOCKED'
+        -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
+        'MFA_DEVICE_OPERATOR_UNLOCK'
     ));
 
 -- ============================================================================
@@ -6841,6 +6847,8 @@ ALTER TABLE audit.event_log
         'REMINDER_SENT',
         -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
         'MFA_DEVICE_LOCKED'
+        -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
+        'MFA_DEVICE_OPERATOR_UNLOCK'
     ));
 -- ============================================================================
 -- §P139  THE WEBAUTHN/PASSKEY SURFACE (v1.2.33 — audit 2's H-02's third
@@ -7112,6 +7120,8 @@ ALTER TABLE audit.event_log
         'REMINDER_SENT',
         -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
         'MFA_DEVICE_LOCKED'
+        -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
+        'MFA_DEVICE_OPERATOR_UNLOCK'
     ));
 -- ============================================================================
 -- §P141  THE BREACH-ALERT FORCED-RESET ESCALATION (v1.2.34 — the P140
@@ -7358,6 +7368,8 @@ ALTER TABLE audit.event_log
         'REMINDER_SENT',
         -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
         'MFA_DEVICE_LOCKED'
+        -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
+        'MFA_DEVICE_OPERATOR_UNLOCK'
     ));
 
 -- CONSTRAINT rider (the census UNCHANGED — the same 137 policies): the
@@ -7383,6 +7395,8 @@ ALTER TABLE audit.event_log
         -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
         -- (the escalating ladder's every-lock emission)
         'MFA_DEVICE_LOCKED'
+        -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
+        'MFA_DEVICE_OPERATOR_UNLOCK'
     ));
 
 -- v1.2.43 — the P158 attributable-RC catalogue rung (DATA-ONLY:
@@ -8406,6 +8420,40 @@ COMMENT ON COLUMN gst.threshold_snapshot.regime_alert_level
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.63 (2026-12-14) — the P209 operator-unlock audit word rung
+-- (FUNCTION rider + CONSTRAINT rider, audit-2 R9-L2 — the 2026-12-13
+-- report Low): the auth-shape action vocabulary gains
+-- MFA_DEVICE_OPERATOR_UNLOCK — the mfa_unlock_totp_device management
+-- command lands its audit row through the auth
+-- shape (entity app_user, entity_id = the acting user — the device
+-- row is user-scoped, never org-bearing; the append_event whitelist
+-- never takes totp_device as an org source). The CHECK constraint
+-- re-derives with the word (the P194 drop+re-add form; the census
+-- HOLDS at 42/141 — no new object, the constraint is replaced).
+-- The gates: tests/security/test_mfa_operator_unlock_p209.py.
+
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS event_log_action_check;
+ALTER TABLE audit.event_log DROP CONSTRAINT IF EXISTS chk_event_log_action;
+ALTER TABLE audit.event_log
+    ADD CONSTRAINT chk_event_log_action CHECK (action IN (
+        'CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'VOID',
+        'REVERSE', 'FILE', 'SEND', 'RECONCILE', 'LOGIN',
+        'LOGOUT', 'EXPORT', 'IMPORT', 'SETTINGS_CHANGE',
+        'PASSWORD_RESET', 'EMAIL_VERIFIED', 'ACCOUNT_LOCKED',
+        'CONSENT_GRANT', 'CONSENT_WITHDRAW', 'DATA_EXPORT', 'DATA_ERASE',
+        'PEPPOL_ACK',
+        'ACCOUNT_UNLOCKED', 'PDPA_BREACH_LOGGED', 'PDPA_BREACH_UPDATED',
+        'PERIOD_LOCK_OVERRIDE',
+        'MFA_ENABLED', 'MFA_DISABLED',
+        'MFA_STEP_UP', 'BREACH_ALERT',
+        'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
+        'DNC_CHECK_RECORDED',
+        'REMINDER_SENT',
+        'MFA_DEVICE_LOCKED',
+        -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
+        'MFA_DEVICE_OPERATOR_UNLOCK'
+    ));
 
 -- v1.2.62 (2026-12-14) — the P207 MFA-policy resolver rung (FUNCTION
 -- ONLY, audit 4's R8-H3 — the 2026-12-13 reports' highest remaining

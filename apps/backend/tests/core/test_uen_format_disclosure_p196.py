@@ -78,7 +78,9 @@ class TestTheRefusalScope:
         payload = _org_payload("garbage!!", "M12345678K")
         response = auth_client.post(ORG_URL, payload, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-        message = str(response.data["uen"])
+        message = str(
+            response.data["error"]["details"]["field_errors"]["uen"]
+        )  # P209 in-step: the unified envelope path
         assert "format" in message.lower()
         assert "not verified" in message.lower(), (
             "the P196 disclosure: the refusal names the format-only scope "
@@ -94,5 +96,7 @@ class TestTheRefusalScope:
             format="json",
         )
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-        message = str(response.data["uen"])
+        message = str(
+            response.data["error"]["details"]["field_errors"]["uen"]
+        )  # P209 in-step: the unified envelope path
         assert "not verified" in message.lower()

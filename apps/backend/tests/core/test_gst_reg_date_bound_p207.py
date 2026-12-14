@@ -105,7 +105,10 @@ class TestTheCreatePathBound:
             format="json",
         )
         assert response.status_code == 400, response.data
-        assert "gst_reg_date" in response.data, response.data
+        # P209 in-step: the field error rides error.details.field_errors
+        assert "gst_reg_date" in response.data["error"]["details"][
+            "field_errors"
+        ], response.data
 
     def test_c3_the_near_future_within_tolerance_passes(self) -> None:
         user = _user()
@@ -181,7 +184,10 @@ class TestTheSettingsPatchBound:
             format="json",
         )
         assert response.status_code == 400, response.data
-        assert "gst_reg_date" in response.data, response.data
+        # P209 in-step: the field error rides error.details.field_errors
+        assert "gst_reg_date" in response.data["error"]["details"][
+            "field_errors"
+        ], response.data
         org.refresh_from_db()
         assert org.gst_reg_date == date(2024, 6, 1)
 

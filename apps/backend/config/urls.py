@@ -11,7 +11,7 @@ from contextlib import suppress
 from django.conf import settings
 from django.contrib import admin
 from django.db import connection
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.urls import include, path
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
@@ -188,6 +188,69 @@ def api_root(request: Request) -> HttpResponse:
             },
         }
     )
+
+
+# P209 (audit report 2's R9-L1, the envelope unification family): the
+# JSON 404/500 fallback handlers for /api/ — the production surface the
+# audit flagged live (unknown sub-routes and malformed-UUID paths
+# answered Django's HTML page; a JSON API answering HTML breaks every
+# scripted consumer). Every /api/ path answers the typed
+# {"error": {code, message, details}} envelope; every non-API path
+# keeps Django's default HTML behaviour (the web's own routes are the
+# frontend's). The DEBUG=True technical page in the z_sandbox dev
+# profile stays IGNORED per the owner's standing instruction (the
+# R9-H2 dev-profile rider: with DEBUG=True Django short-circuits the
+# handlers and shows the debug page — never touched here).
+def _api_path_wants_json(request: HttpRequest) -> bool:
+    """The /api/ namespace answers the JSON envelope; everything else
+    keeps Django's default HTML (the passthrough contract)."""
+    return request.path.startswith("/api/")
+
+
+def api_json_404(request: HttpRequest, exception: Exception | None = None) -> HttpResponse:
+    """handler404 — the JSON envelope for /api/ misses (unknown
+    sub-routes, malformed-UUID converter misses); HTML elsewhere."""
+    if _api_path_wants_json(request):
+        return JsonResponse(
+            {
+                "error": {
+                    "code": "not_found",
+                    "message": "Resource not found",
+                    "details": {},
+                }
+            },
+            status=404,
+        )
+    from django.views.defaults import page_not_found
+
+    return page_not_found(request, exception)
+
+
+def api_json_500(request: HttpRequest) -> HttpResponse:
+    """handler500 — the JSON envelope for /api/ (the non-DRF 500 class:
+    the DRF-level unhandled exceptions already envelope through
+    custom_exception_handler; this is the Django-level net); HTML
+    elsewhere."""
+    if _api_path_wants_json(request):
+        return JsonResponse(
+            {
+                "error": {
+                    "code": "internal_error",
+                    "message": "An internal server error occurred",
+                    "details": {},
+                }
+            },
+            status=500,
+        )
+    from django.views.defaults import server_error
+
+    return server_error(request)
+
+
+# The ROOT urlconf handler registrations (Django resolves these when
+# DEBUG=False — the production and testing profiles).
+handler404 = "config.urls.api_json_404"
+handler500 = "config.urls.api_json_500"
 
 
 # Org-scoped URLs - will be expanded as modules are built

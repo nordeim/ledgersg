@@ -361,7 +361,9 @@ def test_create_organisation_duplicate_uen_is_a_clean_400(auth_client, test_user
 
     second = auth_client.post(url, _org_create_payload(name="UEN Guard Org 2"), format="json")
     assert second.status_code == status.HTTP_400_BAD_REQUEST, second.data
-    assert "uen" in second.data, second.data
+    assert "uen" in second.data["error"]["details"]["field_errors"], (  # P209 in-step
+        second.data
+    )
 
 
 @pytest.mark.django_db
@@ -384,4 +386,6 @@ def test_update_organisation_duplicate_uen_is_a_clean_400(auth_client, test_orga
     )
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
-    assert "uen" in response.data, response.data
+    assert "uen" in response.data["error"]["details"]["field_errors"], (  # P209 in-step
+        response.data
+    )

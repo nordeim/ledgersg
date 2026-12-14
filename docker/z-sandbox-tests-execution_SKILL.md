@@ -595,6 +595,28 @@ expect-lines read 3615/1312/86; the badge 5013. The mobile-nav 17/17
 standing TailwindCSS v4 verdict was re-proven at the P206 tree in the
 foreground e2e (no v4 bug).
 
+## P209 addendum (2026-12-14) — the envelope-unification wave's own refresh note
+
+The canonical counts moved again (the P209 wave, 2026-12-14): backend
+**3676 → 3704** (+28 the envelope-unification rows — the JSON
+404/500 fallback handlers for `/api/`, the DRF-native
+error-envelope unification with the in-step corpus sweep, the
+`mfa_unlock_totp_device` operator unlock, the dashboard threshold
+rename), web **1312 → 1314** (+2 the unified-envelope contract rows),
+e2e 86 — badge **5104**. **Schema rung v1.2.63 — FUNCTION rider +
+CONSTRAINT rider** (the `audit.append_event` auth-shape action
+vocabulary gains `MFA_DEVICE_OPERATOR_UNLOCK`; the
+`chk_event_log_action` CHECK re-derives with the word): the census
+HOLDS at 42/141, BUT the mirror refresh must apply the TWO idempotent
+rung blocks from the schema file on BOTH databases after the image
+rebuild (the full `CREATE OR REPLACE FUNCTION audit.append_event` +
+the drop-and-re-add ALTER pair; a fresh initdb carries the rung by
+construction; an EXISTING v1.2.62 volume needs the two-block
+application, never a wipe — the rung is data-inert for existing
+rows). The runner's expect-lines read 3704/1314/86; the badge 5104.
+The mobile-nav 17/17 standing TailwindCSS v4 verdict was re-proven
+at the P209 tree in the foreground e2e (no v4 bug).
+
 ## P208 addendum (2026-12-14) — the filing-seam four-eyes wave's own refresh note
 
 The canonical counts moved again (the P208 wave, 2026-12-14): backend

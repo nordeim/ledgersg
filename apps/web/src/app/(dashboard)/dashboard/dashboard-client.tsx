@@ -305,7 +305,7 @@ export function DashboardClient() {
                 />
               </div>
               <p className="text-xs text-text-muted mt-2">
-                {data.gst_threshold_amount} / {data.gst_threshold_limit}
+                {data.current_turnover} / {data.gst_threshold_limit}
               </p>
             </div>
           </CardContent>

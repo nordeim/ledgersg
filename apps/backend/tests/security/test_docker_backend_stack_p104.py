@@ -138,7 +138,7 @@ class TestDockerBackendStackP104:
         # P207 in-step: the count HOLDS at 42 (the MFA-policy resolver
         # rung v1.2.62 — FUNCTION ONLY, the P134 role-rung precedent)
         assert m and m.group(1) == "42", (
-            "the outbox rung era (v1.2.62) holds the expected count at 42"
+            "the outbox rung era (v1.2.63) holds the expected count at 42"
         )
         assert 'b"42\\n"' in text, "the self-test's fake db must answer 42 in step"
         assert "pdpa_breach_log" in text, "the count's own comment names the P104 table"

@@ -7,6 +7,10 @@
  * errorData.detail — neither key exists in the envelope — so every
  * business-rule failure surfaced as the generic "Request failed: Bad
  * Request" (which is exactly what hid the always-broken Void button).
+ *
+ * P209/F-08: the envelope is UNIFIED — every error answers the envelope;
+ * the serializer field errors ride error.details.field_errors. The
+ * legacy top-level raw shape stays supported (the pre-P209 mocks).
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -67,13 +71,43 @@ describe("api-client error envelope (P7/F-7)", () => {
     });
   });
 
+  it("P209/F-08: reads the unified envelope's field_errors map (message + errors)", async () => {
+    global.fetch = vi.fn().mockResolvedValue(
+      mockErrorResponse(400, {
+        error: {
+          code: "validation_error",
+          message: "gst_reg_number: must start with M",
+          details: { field_errors: { gst_reg_number: ["must start with M"] } },
+        },
+      })
+    );
+
+    await expect(api.get("/api/v1/x/")).rejects.toMatchObject({
+      status: 400,
+      message: "gst_reg_number: must start with M",
+      errors: { gst_reg_number: ["must start with M"] },
+    });
+  });
+
+  it("P209/F-08: the legacy raw field map still surfaces through ApiError.errors", async () => {
+    global.fetch = vi.fn().mockResolvedValue(
+      mockErrorResponse(400, { gst_reg_number: ["must start with M"] })
+    );
+
+    await expect(api.get("/api/v1/x/")).rejects.toMatchObject({
+      status: 400,
+      message: "gst_reg_number: must start with M",
+      errors: { gst_reg_number: ["must start with M"] },
+    });
+  });
+
   it("carries envelope details through ApiError.errors", async () => {
     global.fetch = vi.fn().mockResolvedValue(
       mockErrorResponse(400, {
         error: {
           code: "validation_error",
           message: "Invalid payload",
-          details: { gst_reg_number: "must start with M" },
+          details: { field_errors: { gst_reg_number: ["must start with M"] } },
         },
       })
     );
@@ -81,7 +115,7 @@ describe("api-client error envelope (P7/F-7)", () => {
     await expect(api.get("/api/v1/x/")).rejects.toMatchObject({
       status: 400,
       message: "Invalid payload",
-      errors: { gst_reg_number: "must start with M" },
+      errors: { gst_reg_number: ["must start with M"] },
     });
   });
 
