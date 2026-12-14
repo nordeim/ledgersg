@@ -485,3 +485,150 @@ Local monitor — relocated per your instruction, installed via sudo
 - Old ~/bin/ledgersg-vps-poll.py retired; user pete crontab empty (its spool didn't survive the reboot — another reason cron.d is the durable home); cron daemon active + enabled across the reboot.
 - Proven firing unattended: journal shows CRON (pete) CMD (/opt/venv/bin/python3 …/hostinger-vps-watchdog-monitor.py) at 06:20:01 and 06:22:01, each with an all-UP poll line (heartbeat age 2–3s).
 Docs updated and hash-synced everywhere (SKILL §13 + refreshed A.12 embed; report Addendum 5). Note the root-level *.md files are symlinks into docs/, so there's a single canonical copy of each.
+
+---
+
+All lint gates clean (ruff ×2, tsc, eslint). Launching the full pytest run (3764 expected) in background with the skip-clearing env seams:
++4 commands, 1 edit
+pytest 3764/3764 passed, 0 skipped (383s — includes the p110 fresh-boot test via env seams, plus the corpus/Django-floor/P210 gates). Now rls_smoke (17/17 expected) and vitest:
++1 command, 1 edit
+rls_smoke 17/17 green as ledgersg_app. Polling vitest:
++2 commands, 1 thought
+vitest 1314/1314 (160 files). Quick npm audit, then the timeboxed e2e attempt (mobile-nav-ci, the always-on 15 — cage Chromium limits expected):
++1 command, 1 edit, 1 thought
+npm audit 0/0; e2e identical cage signature (pthread_create (11), same 4 viewport tests fail — environment-blocked, not app-red). Final phase: external verification + live spot-check that the P210 fixes for my earlier Viewer findings (X-1/X-2/X-3/X-6) actually landed on the VPS build:
++1 command, 1 edit
+All P210 fixes verified live (X-1 typed envelope, X-2 fiscal-years 200, X-3 GST reads 200, X-6 bodyless 204) with clean teardown. Final domain sweep + Addendum 7 documentation:
++1 command, 1 thought
+Refresh complete — VPS now on f6cf0da4 (P214), schema v1.2.65, Django 6.0.11, all green
+Database (ladder, not full-reload — per DEPLOYMENT §13's live-host prohibition)
+- Backup first: pg_dump -Fc both DBs → ~/backups/pre-refresh-20261214T084338/ (both pg_restore -l-valid).
+- Applied the missing idempotent rungs to both DBs, extracted from database_schema.sql: v1.2.62 resolver function, v1.2.63 operator-unlock audit word (CHECK + append_event whitelist), v1.2.65 email-outbox kinds. v1.2.64 is seed-only (nothing to apply). All markers verified present after; census unchanged (dev 42/141, test 44/141 incl. pre-existing core.auth_group*).
+- Demo substrate preserved (12 docs in the demo org). Note: the DB also holds pre-existing scratch residue — two extra same-named "Ledger Demo Pte Ltd" orgs + an RLS-smoke org from earlier verification runs (4 orgs total). Untouched by the refresh; GC-able via scripts/gc_probe_orgs.py if you want it canonicalised.
+Code merge (your .bak handling was exactly right)
+Upstream had touched only version-pin assertions in the 4 backed-up test files, so I merged just the socket-DSN line onto the HEAD versions (.bak copies retained). git status = exactly the 8 known host-adaptation files, minimal diffs.
+Redeploy
+pip install -e .[dev] → Django 6.0.11 (the P212 seven-CVE floor), manage.py check clean · web standalone rebuilt (next build --webpack + static copy) · backends/web restarted via daemonize.py, watchdog/guard clean-restarted (pidfiles == actual PIDs) · PG/Redis/bridges kept live throughout (ladder applied in place).
+Test battery
+Gate	Result
+ruff ×2 · tsc · eslint	0 / 0 / 0
+pytest	3764/3764, 0 skipped (383s — p110 fresh-boot test included via env seams; corpus, Django-floor and P210 gates inside)
+rls_smoke (:8001, ledgersg_app)	17/17
+vitest (Node v24.24.0)	1314/1314 (160 files)
+npm audit full/prod	0 / 0
+e2e mobile-nav-ci (timeboxed)	11 passed / 4 failed — identical cage pthread_create (11) signature as the original deployment; environment-blocked, not app-red (86/86 on canonical sandbox per upstream P214)
+External URL verification (public domain)
+Root 307 · login 200 · health 200 · unauthenticated /api/v1/organisations/ 401. Plus a live Viewer spot-check that upstream P210 fixed every gap from my earlier audit: fiscal-years GET 200 (X-2), GST returns GET 200 (X-3), banking write 403 now in the typed permission_denied envelope (X-1), contact DELETE 204 bodyless (X-6), audit-log still 403, PII still masked — throwaway user created, verified, revoked, deleted, counts restored.
+Issues hit during refresh (all resolved, recorded in Addendum 7)
+- My rung extractor truncated two COMMENT statements at semicolons inside the strings — functions themselves applied fine; comments re-applied correctly and verified.
+- Watchdog pidfile was stale again (flock-refused respawn clobbering the pre-exec pidfile — the known residual race); clean restart fixed it (pidfile == actual).
+- Correction to my earlier duplicate-Owner note: direct DB evidence shows 1 global Owner + per-org Owners, which is the by-design pair. No duplicate-seed bug on this substrate.
+Current state: 7/7 services UP, domain healthy, all three revival layers intact. Documented as Addendum 7 in the status report, hash-synced local ↔ VPS (1f9c88cb…).
+
+Done — SKILL + status updated and synced, merge evaluation written
+Documentation updates (all hash-verified local ↔ VPS)
+docs/ledgersg-hostinger-vps-deployment_SKILL.md (+101 lines):
+- Provenance now records the P214 refresh; end-state corrected (dev census 42/141 with test-DB framework tables noted; web is the production standalone behind the PHP proxy, not the dev server)
+- §8 gained the upstream-merge pointer; §11.1 records the identical e2e cage signature re-measured at P214
+- §14 lessons 24–28: ladder COMMENT-extraction semicolon trap · wholesale .bak restore anti-pattern · residual watchdog-pidfile clobber race · substrate counting by org id not name · test-DB census 44≠42 explained
+- New Appendix A.13 codifies the refresh procedure (backup → diff-merge → marker probes → ladder → rebuild/restart → battery → external/RBAC spot-check)
+- ⚠️ Gate discipline discovered and honoured: the upstream P213 gate regex-pins every framework-version mention in this file to the current pin — verified 9/9 passing on the VPS with the updated SKILL (the gate test itself ran there, since the workstation has no Django env)
+docs/hostinger_vps_codebase_deployment_and_testing_status.md: header now carries a current-status pointer (body kept verbatim as the P205-era record), plus Addendum 8 summarising both updates. The installed skill copy (~/.agents/skills/hostinger-vps-deployment/) was refreshed from the same files.
+Merge evaluation — docs/changes_merge_request_with_justifications.md (new)
+CR	Change	Verdict
+CR-4	Playwright webServer.url honours PLAYWRIGHT_BASE_URL	Merge as-is — baseURL (line 63) already uses this exact expression; the probe is simply inconsistent upstream. Byte-identical when unset.
+CR-2	TEST_REDIS_URL in testing settings	Merge as-is — follows the file's own config(..., default=...) idiom (lines 72–75); testing-profile only.
+CR-1	Development ALLOWED_HOSTS env	Merge, but in base.py's Csv() idiom rather than the VPS manual-split form — same seam, one behaviour per variable across profiles; P96's explicit-loopback default preserved.
+CR-3	Five DSN test files (9 sites)	Merge only as a TEST_PG_HOST env seam — never the literal socket path, which would break canonical/CI/Docker. Concatenation form keeps the {db} placeholder intact and the unset-env DSN byte-identical; dedicated name follows the PGBIN_PSQL precedent over coupling to DB_HOST.
+The CR document includes per-change upstream/VPS/proposed snippets (verbatim diffs), default-parity proofs, collision checks (no CI workflow sets any of these variables), maintainer verification commands for unset+set modes, an explicit not-proposed list (literal path, site .env values, watchdog/bridge/PHP artifacts, .bak files), and the post-merge VPS follow-through (drop in-tree patches, export the three env vars — git status returns to clean).
+One honest correction carried into the docs: my Addendum 6 "duplicate Owner seed" note was wrong — direct DB evidence shows 1 global Owner + per-org Owners, which is by design (already corrected in Addendum 7).
+Nothing committed — local changes are M on the two docs plus the new CR file, ready for your review/commit. VPS services untouched by this docs pass (7/7 UP, domain healthy).
+
+---
+
+Objective
+- Deploy LedgerSG from https://github.com/nordeim/ledgersg.git to Hostinger VPS 194.164.64.163, run tests per docs/session_412.md, clean up unused artifacts, update Node, serve publicly via Hostinger domain, keep services alive via watchdog + external cron monitoring, verify API authorization externally (including a throwaway Viewer user), refresh/redeploy to latest upstream, and distill deployment/verification/merge-evaluation into report, SKILL, and change-request documents.
+Requirements
+- SSH: ssh -p 65002 u413004886@194.164.64.163 -i /home/pete/.ssh/id_ed25519-host-jp890; proceed on best judgment without blocking on user.
+- Final deployment report at ~/codebase_deployment_and_testing_status.md on VPS.
+- Cleanup: remove old/unused PG binary+data and redis folders, keep only final-deployment needs; clean/re-link ~/bin (node24 node/npm/npx); clean PATH/LD_LIBRARY_PATH in VPS ~/.profile.
+- Node update 24.11 → v24.24.0 from https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz into ~/node24/ using uv pip install zstandard + tarfile fallback.
+- SKILL.md named ledgersg-hostinger-vps-deployment_SKILL.md: discovered environment/quirks first, validated step-by-step procedure, lessons/pitfalls, appendix installer scripts.
+- Public serving via Hostinger domain https://velvety-olivedrab-narwhal-24.hostingersite.com/ (docroot ~/domains/velvety-olivedrab-narwhal-24.hostingersite.com/public_html/default.php).
+- Keep-alive: health-check + auto-restart for frontend web, API backend, PG17, Redis as background process; document process/method in status.md + SKILL.md.
+- Local monitoring cron (user pete) must run script persisted in /home/project/Ledger-SG/docs/ — never /tmp — installed via sudo using template /etc/cron.d/pete-jobs: */2 * * * * pete /opt/venv/bin/python3 /home/project/Ledger-SG/docs/hostinger-vps-watchdog-monitor.py.
+- API authorization verification must follow API_CLI_Usage_Guide.md at repo root; Viewer verification via throwaway user, read-vs-write enforcement, delete afterwards, highlight bugs/gaps.
+- After user git pull on VPS: meticulously refresh/rebuild/redeploy DB + services to latest codebase, re-run tests, then external URL verification.
+- Update VPS status.md + SKILL.md with new status/findings/lessons/anti-patterns; evaluate host-adaptation patches for upstream safety; create docs/changes_merge_request_with_justifications.md with snippets/examples.
+Decisions
+- Dedicated PG cluster ~/pgdata :5432, socket ~/pgrun; deleted superseded ~/pgdata2.
+- PostgreSQL via Unix socket (DB_HOST=/home/u413004886/pgrun) everywhere; servers bind 0.0.0.0, clients use public-IP hairpin 194.164.64.163 (loopback TCP dead in cage).
+- Redis 7.2.5 built with zig cc sequentially (make -j1 CC="$HOME/zig/zig cc" MALLOC=libc); TCP :16379 + requirepass (~/.redis_pass) because :6379 cage-blocked and unix:// REDIS_URL breaks Celery/tests.
+- Node v24.x in ~/node24 (v24.24.0 final, npm 11.21.3), linked from ~/bin; Node 26 rejected (breaks one vitest file).
+- Everything heavy under taskset -c 0,1; Next dev uses --webpack; production web is standalone (node .next/standalone/server.js); build form CIRCLE_NODE_TOTAL=3 npx next build --webpack + copy .next/static into standalone.
+- Four host-adaptation patch families on VPS copy only (8 modified files): development.py ALLOWED_HOSTS env, testing.py TEST_REDIS_URL, 5 test-file socket DSNs, playwright.config.ts PLAYWRIGHT_BASE_URL — uncommitted upstream; merge verdicts in CR doc (CR-4/CR-2 as-is, CR-1 in Csv() idiom, CR-3 as TEST_PG_HOST seam never literal path).
+- Public domain via PHP front-controller proxy over Unix sockets: .htaccess [P] degrades to 302 and PHP-context TCP refused, so PHP relays via ~/unixbridge.py bridges (~/pgrun/api.sock→Django :8000 /api/*, ~/pgrun/web.sock→Next :3000 otherwise); placeholder kept as default.php.hostinger-placeholder.bak.
+- Same-origin envs on domain: NEXT_PUBLIC_API_URL=https://velvety-olivedrab-narwhal-24.hostingersite.com, backend ALLOWED_HOSTS/CORS_ALLOWED_ORIGINS/INVITATION_WEB_URL/WEBAUTHN_ORIGIN/WEBAUTHN_RP_ID set to domain.
+- Keep-alive layers: watchdog daemon → guard (--guard, heartbeat-age revival) → ~/.profile ensure on SSH login → workstation cron.d poller; watchdog restarts are byte-identical daemonize.py commands.
+- Watchdog distress guard bounded: defer 4 ticks (~1 min), then priority recovery one-per-tick (postgresql → redis → bridge-api → backend8000 → backend8001 → bridge-web → web); unbounded deferral caused 2026-12-13 deadlock outage.
+- PostgreSQL max_connections 50 → 100 via ALTER SYSTEM (slot-exhaustion FATALs caused backend8001 500 flaps).
+- Watchdog/guard rewrite own pidfiles after acquiring flock (daemonize pre-exec pidfile clobbered by flock-refused respawns — residual race remains, lesson 26).
+- Local monitor canonicalized to /etc/cron.d/pete-jobs (sudo, root 644) + /home/project/Ledger-SG/docs/hostinger-vps-watchdog-monitor.py; user pete crontab intentionally empty; old ~/bin/ledgersg-vps-poll.py retired/deleted.
+- e2e recorded environment-blocked (cage thread limits), not app-red.
+- P214 refresh: ladder-upgrade DBs in place (never full-reload live dev DB per DEPLOYMENT §13), pg_dump backup first; test DB keeps +2 framework tables (44 objects vs dev 42, expected).
+- Viewer P210 gaps (banking 403 envelope X-1, fiscal-years read X-2, GST returns read X-3, global-role seed X-4, guide annotation X-5, contact DELETE 204 X-6) confirmed fixed upstream and spot-verified live post-refresh.
+Work State
+Completed
+- Original deployment: repo on VPS @ 2fb03f39 (P205 2e3c1a2d); PG17.4 cluster ~/pgdata + socket ~/pgrun, DBs ledgersg_dev + test_ledgersg_dev; Redis authenticated :16379; backend venv Django 6.0.10; web deps clean; Playwright browsers installed; demo substrate bootstrapped.
+- Cleanup done (~940MB freed); ~/bin relinked (node/npm/npx/corepack → ~/node24, PG tools → ~/pgsql/usr/pgsql-17/bin/*); ~/.profile cleaned (backup ~/.profile.bak-20261213).
+- Node updated to v24.24.0 in ~/node24/ (zstd snippet fails on XZ → tarfile r:xz fallback).
+- Public domain serving deployed and externally verified: / 307, /login 200, /api/v1/health/ 200, login POST 200 (cookies relayed), multipart statement import 201 (probe row deleted).
+- Watchdog deployed (~/ledgersg_watchdog.py, logs ~/logs/watchdog.log/watchdog-guard.log, heartbeat ~/watchdog.heartbeat): kill/wedge/mass-kill recoveries proven (7/7 ~105s unaided after bounded-guard fix); pidfile self-heal redeployed.
+- Sign-in outage diagnosed/fixed (mass service death + unbounded distress deferral); real-Chromium sign-in verified.
+- Post-reboot (2026-12-14) verification: cage restart ~21:30 UTC self-recovered; local cron relocated to project docs + /etc/cron.d/pete-jobs via sudo, unattended firing proven (journal CMD 06:20:01/06:22:01 local).
+- Original tests: pytest 3594/3594, vitest 1312/1312 (Node 24), rls_smoke 17/17 on :8001, ruff/tsc/eslint clean.
+- External API auth verification (2026-12-14): unauthenticated/garbage/forged/tampered tokens → 401 on /api/v1/organisations/ and all org-scoped routes; valid token + own org → 200; valid token + random org → 403 unauthorized_org_access; direct ports 8000/8001/3000/16379 firewalled from internet; bypass attempts (slash-less, double-slash, spoofed X-Forwarded-For/X-User-Id/X-Org-Id, query token) failed.
+- Throwaway Viewer verification (full lifecycle register→stamp→invite→accept→probes→revoke→ORM delete): 81 recorded probes, all 39 Viewer writes 403 (incl. self-escalation to Owner, self-delete, unlock), reads per flags, contact email masked billing@…→b***@…, immediate revocation; user deleted (login then 401), members/substrate counts restored exactly. Gaps found (all fail-closed/minor): 4× 403 envelope shapes, fiscal-years GET 403, GST returns GET 403, contact DELETE 200-vs-204, Django-version mention trap — documented Addendum 6.
+- P214 refresh (2026-12-14): VPS f6cf0da4 (= local HEAD, P214 6c4b6bdb, schema v1.2.65), user-pulled with .bak backups; DSN merge by diff (upstream touched only version pins); pg_dump -Fc backups ~/backups/pre-refresh-20261214T084338/ (both valid); ladder rungs v1.2.62 (resolver fn), v1.2.63 (operator-unlock CHECK + append_event whitelist), v1.2.65 (outbox kinds) applied both DBs, markers=1, census dev 42/141 test 44/141; v1.2.64 seed-only n/a. COMMENT-extraction truncations fixed and verified.
+- Deps/rebuild: Django 6.0.11 installed (manage.py check clean, 1 known ratelimit warning), npm install no-op/audit 0/0, web standalone rebuilt + static copied, backends/web/watchdog+guard restarted (pidfiles == actual), 7/7 UP.
+- P214 battery: ruff×2 0, tsc 0, eslint 0, pytest 3764/3764 0 skipped (383s, incl. p110 skip-clear envs + corpus/floor/P210 gates), rls_smoke 17/17, vitest 1314/1314 (160 files), npm audit 0/0; e2e mobile-nav-ci timeboxed 11 passed/4 failed (identical pthread_create (11) cage signature).
+- External post-refresh verification: root 307, login 200, health 200, unauth 401; Viewer spot-check all PASS (X-2 fiscal-years GET 200, X-3 GST returns GET 200, X-1 banking 403 typed permission_denied, X-6 contact DELETE 204 bodyless, audit-log still 403, PII masked), throwaway deleted, counts restored.
+- Docs refresh: SKILL updated (provenance, census/web-form end-state, §8 merge pointer, §11.1 re-measurement, lessons 24–28, new Appendix A.13 refresh procedure; P213 pinned rows verified intact and gate test re-run on VPS 9/9); status.md header pointer + Addendum 8; installed skill copy ~/.agents/skills/hostinger-vps-deployment/ updated. Hash-synced local↔VPS: SKILL 5343ecb8…488a21, status fcc82133…ee5b7.
+- Merge-request evaluation created: /home/project/Ledger-SG/docs/changes_merge_request_with_justifications.md (dd724990…e7beecf, VPS home copy ~/changes_merge_request_with_justifications.md hash-verified) — CR-1..CR-4 verdicts with before/after snippets, safety proofs, maintainer verification steps, explicit non-merges (literal socket path, site .env, watchdog/bridge/PHP artifacts, .bak files).
+Active
+- (none) — all user-requested tasks through 2026-12-14 completed. Local docs changes uncommitted (SKILL/status modified, CR doc new/untracked); nothing committed/pushed by these sessions. Upstream merge of CR-1..CR-4 is a pending maintainer decision, not agent work in flight.
+Blocked
+- e2e:full (86) not completable in cage: Chromium pthread_create: Resource temporarily unavailable (11) on launch/resize; best observed mobile-nav-ci 11 passed/4 failed, identical at P205 and P214; same specs pass 86/86 on canonical sandbox.
+- No in-cage scheduler (no cron/at/systemd usable in VPS cage): watchdog revival depends on guard/profile/local-workstation layers; if workstation off and guard+profile both fail, recovery waits for next SSH login or manual A.9.
+- Upstream CR-1..CR-4 unmerged: VPS keeps its 8 local adaptation files until upstream lands them, then VPS should drop patches and export TEST_REDIS_URL/TEST_PG_HOST/PLAYWRIGHT_BASE_URL instead.
+Next Move
+1. Verify liveness: curl https://velvety-olivedrab-narwhal-24.hostingersite.com/api/v1/health/, SSH python3 ~/ledgersg_watchdog.py --status, heartbeat age in ~/watchdog.heartbeat; check local poller log ~/.local/state/ledgersg-poller/poller.log.
+2. If services down: restart watchdog first per SKILL A.12/A.13 (it converges services); manual fallback A.9 (PG pg_ctl start → Redis with ~/.redis_pass → backends/bridges/web via daemonize.py).
+3. Commit/push local docs (SKILL, status) + new CR doc when user decides; after upstream merges CR-1..CR-4, remove VPS patches and set env seams (TEST_REDIS_URL, TEST_PG_HOST=/home/u413004886/pgrun, PLAYWRIGHT_BASE_URL), confirm git status clean on VPS.
+4. Optional hardening (report §8/SKILL §13.1): production settings, DEBUG=false, real SECRET_KEY, rotate ledgersg_app/Redis passwords; retry e2e in quiet load windows with stock config + headless shell, Node 24.
+5. Optional: GC scratch substrate residue (2 extra same-named demo orgs + RLS-smoke org; scripts/gc_probe_orgs.py signature collection) — count by org id, not name.
+Relevant Files
+- /home/project/Ledger-SG/docs/hostinger_vps_codebase_deployment_and_testing_status.md: canonical status report (root symlink; VPS copy ~/codebase_deployment_and_testing_status.md); Addenda 1–8, latest = P214 refresh (7) + docs/CR evaluation (8).
+- /home/project/Ledger-SG/docs/ledgersg-hostinger-vps-deployment_SKILL.md: canonical deployment SKILL (2174→2275 lines post-refresh; root symlink; VPS copy ~/ledgersg-hostinger-vps-deployment_SKILL.md; gate-pinned figures — never write a second framework version number in this file or test_unpinned_surface_truth_p213.py fails); installed copy ~/.agents/skills/hostinger-vps-deployment/SKILL.md.
+- /home/project/Ledger-SG/docs/changes_merge_request_with_justifications.md: upstream merge request CR-1..CR-4 with snippets/justifications (VPS copy ~/changes_merge_request_with_justifications.md).
+- /home/project/Ledger-SG/docs/hostinger-vps-watchdog-monitor.py: workstation cron poller (canonical, reboot-persistent); log ~/.local/state/ledgersg-poller/poller.log.
+- /etc/cron.d/pete-jobs: sudo-installed cron.d entry running monitor every 2 min as pete via /opt/venv/bin/python3.
+- /home/project/Ledger-SG/API_CLI_Usage_Guide.md: API contract guide used for auth/Viewer/refresh journeys (register calm 201, P197 verified gate, P87 invite→accept, P210 read-posture fixes).
+- ~/ledgersg (VPS): deployed tree @ f6cf0da4 with exactly 8 uncommitted host-adaptation files + .bak DSN backups; .env files contain secrets (do not print).
+- ~/ledgersg_watchdog.py (VPS): watchdog + --guard source (embed in SKILL A.12, byte-identical); ~/unixbridge.py: Unix→TCP bridges.
+- ~/domains/velvety-olivedrab-narwhal-24.hostingersite.com/public_html/index.php + .htaccess: PHP domain proxy; placeholder default.php.hostinger-placeholder.bak.
+- ~/backups/pre-refresh-20261214T084338/ (VPS): pre-P214 pg_dump -Fc of both DBs (rollback point).
+- ~/pgdata, ~/pgrun, ~/pgsql (VPS): PG cluster, sockets (web.sock, api.sock, .s.PGSQL.5432), binaries incl. contrib.
+- ~/redis/root/usr/bin/redis-server, ~/redis/data: built Redis + data; password ~/.redis_pass (mode 600, value not recorded here).
+- ~/node24 (VPS): Node v24.24.0; ~/.profile (+ backups .bak-20261213, .bak-20261213-watchdog): PATH/LD + watchdog-ensure block.
+- scripts/daemonize.py (repo + VPS): double-fork daemonizer for all services/watchdog/guard; pidfiles /tmp/daemon-*.pid.
+Important Context
+- Host quirks (VPS CageFS/RHEL9): loopback TCP dead (bind OK, connect ECONNREFUSED) — Unix sockets or public-IP hairpin; port 6379 blocked (Redis :16379); inbound to non-standard ports firewalled; no gcc/cc/clang (zig cc only); 64 visible CPUs → worker-farm EAGAIN/pthread_create (11) — wrap heavy tools in taskset -c 0,1; /tmp noexec (VPS) and wiped on local reboot; host load 25–35; periodic mass-kill events and cage restarts (~21:30 UTC 2026-12-13); no /etc/os-release, blind ss//proc/net/tcp.
+- Canonical-host rule on domain: everything same-origin https://velvety-olivedrab-narwhal-24.hostingersite.com (page + API …/api/v1); never mix localhost/IP forms (SameSite refresh cookie).
+- Service start pattern: python3 scripts/daemonize.py <name> <log> <cwd> /usr/bin/bash -lc 'exec …'; logs /tmp/backend.log, /tmp/backend-8001.log, /tmp/web.log, /tmp/bridge-*.log; web production cmd env PORT=3000 HOSTNAME=0.0.0.0 NODE_ENV=production taskset -c 0,1 node .next/standalone/server.js.
+- Watchdog constants: tick 15s, FAIL_THRESHOLD=3, backoff min(60*2^level,300), DISTRESS_DEFER_TICKS=4, guard stale >75s, profile ensure >120s, poller stale >120s; stops pidfile+/proc cmdline-token guarded, SIGTERM 10s → SIGKILL. Residual race: flock-refused respawn clobbers pidfile with dead PID (self-heal only on flock success) — restart pair cleanly by anchored exact cmdline pids.
+- Test invocations: pytest single-process taskset -c 0,1 .venv/bin/python -m pytest -q -rs with TEST_REDIS_URL=redis://:***@194.164.64.163:16379/1 + PGBIN_PSQL/DB_HOST/DB_USER for zero-skip; rls_smoke from repo root against :8001; vitest Node 24 only. P214 counts: pytest 3764, vitest 1314 (160 files), e2e 86, badge 5164, schema v1.2.65 census dev 42/141 test 44/141 (extra core.auth_group/auth_group_permissions).
+- Schema doctrine: NEVER full-reload database_schema.sql over live dev DB (DROP…CASCADE); upgrade via §13 ladder rungs, probe markers per DB (census unchanged across P207+ rungs); extract COMMENT blocks anchoring on closing quote/dollar-tag (semicolons inside comment prose truncate naive slices).
+- API auth: POST /api/v1/auth/login/ → Bearer (add X-LedgerSG-API-Client: v1 for refresh in body); org-scoped paths /api/v1/{org_id}/… (NOT /organisations/{id}/…); lists {results, count} with ?limit=&offset=; demo user demo@ledgersg.sg/demo1234pass (demo substrate only); org b1f65eac-75ed-4ade-8977-929157585d22 is the canonical demo org (12 docs) — two extra same-named orgs are scratch residue, count by org id.
+- Auth/RBAC facts proven live: P197 unverified login = state-blind 401 (correct password, counter untouched); pending membership 403 on org routes until accept; revocation immediate (no cache window); Viewer system role flags = all write can_* False, can_view_reports=True, can_view_contact_pii=False; P210 fixes live (fiscal-years/GST-returns reads member-open, banking 403 typed permission_denied, contact DELETE bodyless 204).
+- Local workstation: git repo /home/project/Ledger-SG @ f6cf0da4 — SKILL/status modified, CR doc new, monitor script untracked/new, nothing committed/pushed by these sessions; /tmp/opencode step scripts wiped by reboot (regenerate from SKILL/report if needed).

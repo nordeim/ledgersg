@@ -1,6 +1,7 @@
 # LedgerSG — Hostinger VPS Deployment & Testing Status Report
 
-- **Date:** 2026-12-13 (UTC)
+- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-14 (P214, Addendum 7)
+- **Current status:** see the latest Addendum (Addendum 8) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
 - **Target:** Hostinger shared VPS `194.164.64.163`, SSH user `u413004886`, host `us-bos-web1510.main-hosting.eu`
 - **Source repo:** `https://github.com/nordeim/ledgersg.git` → deployed tree `~/ledgersg` at commit **`2fb03f39`** ("z-sandbox containers refresh", on top of P205 `2e3c1a2d`)
 - **Headline result:** Application **deployed and verified running** (PostgreSQL 17, Redis, Django API ×2, Next.js web, demo substrate). **pytest 3594/3594 ✅ · rls_smoke 17/17 ✅ · vitest 1312/1312 ✅** (the single Node-26-only failure proven by a Node-24 rerun) · ruff/tsc/eslint clean · health endpoints 200/200, web 307. e2e:full is the last gate in flight at this writing (see §4/§9). Mid-run the host froze for ~50 min (SSH session channel + HTTP unresponsive); it recovered on its own — PG had died and was restarted; all state on disk was intact (§7).
@@ -504,3 +505,106 @@ accept 200 -> org access 200 -> revoke 204 -> 403 -> user deleted
 6. Phone/fax PII masking not live-verifiable here (canonical contact
    phone/fax are empty; email masking proven; phone path is the
    same masking seam, covered upstream by unit tests).
+
+---
+
+## Addendum 7 (2026-12-14) — Refresh/redeploy to P214 (f6cf0da4): ladder-upgraded DBs, Django 6.0.11, full battery green
+
+**Trigger**: operator `git pull`ed the latest `nordeim/ledgersg` on the
+VPS (HEAD `f6cf0da4`, P214; deployed was `2fb03f39`/P205-era) with the
+host-adaptation patches backed up first (4 DSN test files as `.bak`).
+
+**Refresh executed**:
+- Backups: `pg_dump -Fc` both DBs to
+  `~/backups/pre-refresh-20261214T084338/` (verified `pg_restore -l`).
+- DSN merge: upstream had touched only version-pin assertions in the 4
+  `.bak` files — merged by applying the socket-DSN line onto HEAD
+  versions (`.bak` copies retained). `git status` = exactly the 8
+  known host-adaptation files modified, minimal diffs.
+- Database (§13 ladder, never full-reload over live data): rungs
+  v1.2.62 (resolver function), v1.2.63 (operator-unlock audit word —
+  CHECK + `append_event` whitelist), v1.2.65 (email-outbox kinds)
+  applied idempotently to BOTH DBs from blocks extracted out of
+  `database_schema.sql`; v1.2.64 is seed-only (nothing to apply).
+  Markers all present post-apply; census unchanged (dev 42/141, test
+  44/141 incl. pre-existing `core.auth_group*` framework tables).
+  Demo-org substrate preserved by construction (12 docs); the DB also
+  holds pre-existing scratch residue (2 extra same-named demo orgs +
+  an RLS-smoke org from earlier verification runs).
+- Deps: `pip install -e .[dev]` -> **Django 6.0.11** (closes the
+  P212 seven-CVE floor); `manage.py check` clean (1 known ratelimit
+  warning). `npm install` no-op (lockfile unchanged), audit 0/0.
+- Web: standalone rebuilt (`next build --webpack`, static copied);
+  backends + web restarted via `daemonize.py`; watchdog/guard
+  clean-restarted (pidfiles == actual PIDs); PG/Redis/bridges kept
+  running throughout (ladder applied live).
+
+**Test battery (this tree, on the cage)**: ruff x2 0 · tsc 0 ·
+eslint 0 · **pytest 3764/3764, 0 skipped** (383s, single-process
+taskset + `TEST_REDIS_URL` + p110 skip-clear envs in one pass;
+corpus/Django-floor/P210 gates inside) · **rls_smoke 17/17** as
+`ledgersg_app` vs :8001 · **vitest 1314/1314** (160 files, Node
+v24.24.0) · e2e mobile-nav-ci timeboxed: 11 passed / 4 failed — the
+identical cage `pthread_create (11)` signature as the original
+deployment (environment-blocked, not app-red; same specs 86/86 on
+the canonical sandbox per upstream P214).
+
+**External URL verification (public domain)**: root 307, login 200,
+health 200, unauthenticated `/api/v1/organisations/` 401. Plus the
+Viewer spot-check of the P210 fixes for Addendum 6's findings —
+all PASS live: fiscal-years GET 200 (X-2), GST returns GET 200
+(X-3), banking write 403 now typed `permission_denied` envelope
+(X-1), contact DELETE bodyless 204 (X-6), audit-log still 403,
+contact PII still masked; throwaway user revoked + deleted,
+members/substrate counts restored. (Addendum 6's duplicate-Owner
+note corrected on direct DB evidence: 1 global Owner + per-org
+Owners is the by-design pair; the global seed count is 1.)
+
+**Current state**: VPS on `f6cf0da4` / schema v1.2.65 / Django
+6.0.11; watchdog `--status` 7/7 UP; domain healthy; three revival
+layers intact. Docs synced (hash-verified).
+
+---
+
+## Addendum 8 (2026-12-14) — Docs refresh (SKILL + this report) and upstream merge-request evaluation
+
+**SKILL updated** (`docs/ledgersg-hostinger-vps-deployment_SKILL.md`,
+the gate-pinned copy): provenance line now records the P214 refresh;
+end-state census/web-form lines corrected (dev 42/141 with the test
+DB's +2 framework tables; web is the production standalone behind
+the PHP proxy, not the dev server); §8 carries the upstream-merge
+pointer; §11.1 records the identical e2e cage signature re-measured
+at P214; §14 gains lessons 24-28 (ladder COMMENT-extraction
+semicolon trap, wholesale `.bak` restore anti-pattern, the residual
+watchdog-pidfile clobber race, substrate counting by org id not
+name, test-DB census 44≠42 explained); new **Appendix A.13**
+codifies the refresh procedure (backup -> diff-merge -> marker
+probes -> ladder -> rebuild/restart -> battery -> external/RBAC
+spot-check). All four P213 gate-pinned rows verified intact after
+the edits (framework pin set, end-state figures, §11 manifest row,
+p110 arithmetic) — including the discipline that the SKILL must
+never carry a second version number for the framework anywhere in
+prose, or the pin gate fails.
+
+**Host-adaptation merge evaluation** — full analysis in the new
+`docs/changes_merge_request_with_justifications.md` (CR-1..CR-4,
+with before/after snippets and per-change safety proofs):
+
+- CR-4 (Playwright `webServer.url` env) and CR-2 (`TEST_REDIS_URL`):
+  **merge as-is** — defaults byte-identical when env unset.
+- CR-1 (`ALLOWED_HOSTS` in development.py): **merge in the base
+  profile's own `Csv()` idiom** (the VPS manual-split form is
+  equivalent but non-idiomatic beside base.py:97).
+- CR-3 (five DSN test files): **do NOT merge the literal socket
+  path** — it breaks every non-CageFS host. Merge instead as a
+  `TEST_PG_HOST` env seam (concatenation form; byte-identical DSN
+  when unset), which the VPS then uses with the socket directory.
+- Explicitly not proposed: site `.env` values, the watchdog /
+  socket-bridge / PHP-proxy host artifacts (live outside the repo
+  tree by design), and the `.bak` patch copies.
+
+**Current state**: VPS on `f6cf0da4` / schema v1.2.65 (Addendum 7);
+7/7 UP; docs synced local <-> VPS (hash-verified); the CR document
+is the pending upstream decision — no VPS-side change until merged
+upstream, at which point the VPS patches should be dropped in its
+favour (CR-3's seam keeps the socket working via env).

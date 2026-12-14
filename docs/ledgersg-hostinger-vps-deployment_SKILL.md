@@ -15,7 +15,8 @@ allowed-tools: Bash(ssh:*), Bash(scp:*), Bash(bash /tmp/step*.sh:*), Bash(python
 # LedgerSG — Hostinger VPS Deployment SKILL
 
 This skill distills one complete, executed deployment (2026-12-13, repo
-`nordeim/ledgersg` @ `2fb03f39`, on top of P205 `2e3c1a2d`) so a future
+`nordeim/ledgersg` @ `2fb03f39`, on top of P205 `2e3c1a2d`), refreshed
+in place to P214 (`f6cf0da4`) on 2026-12-14 (Appendix A.13), so a future
 agent can replicate it **without re-deriving every workaround the hard
 way**. Read §0 first — this host breaks the assumptions every stock
 runbook (including this repo's own `docs/DEPLOYMENT.md` §1–§11 and the
@@ -26,10 +27,12 @@ third-party binary (PostgreSQL RPMs, contrib, zig, Redis, Node).
 
 **End state this skill produces:** rootless PG 17 cluster `~/pgdata`
 (socket `~/pgrun`, DBs `ledgersg_dev` + `test_ledgersg_dev`, schema
-42 objects / 141 policies each) · Redis 7.2.5 on authenticated TCP
+42 objects / 141 policies on the dev DB; the test DB the same plus
+2 framework tables) · Redis 7.2.5 on authenticated TCP
 :16379 · backend venv (Django 6.0.11) · Node **v24.24.0** in `~/node24`
 via `~/bin` symlinks · API on :8000 (role `ledgersg`) and :8001 (role
-`ledgersg_app`) · web dev server :3000 · demo substrate bootstrapped ·
+`ledgersg_app`) · web standalone :3000 behind the domain PHP proxy (§15) ·
+demo substrate bootstrapped ·
 pytest **3764/3764**, vitest **1314/1314**, rls_smoke **17/17**, ruff/
 tsc/eslint clean · e2e partially blocked by the cage thread limit
 (§11.1) · cleaned `~/bin` + `~/.profile` · report at
@@ -440,6 +443,15 @@ url: process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000",  // host-adapta
 Do **not** add `launchOptions` to this file: the validated
 best-known config is the stock one + headless shell, no args (§11.1).
 
+**Upstream-merge status (2026-12-14):** evaluated in
+`docs/changes_merge_request_with_justifications.md` — Patch 2
+(`TEST_REDIS_URL`) and Patch 4 (Playwright `webServer.url`) merge
+as-is with unchanged defaults; Patch 1 (`ALLOWED_HOSTS`) merges in
+the base profile's own `Csv()` idiom; Patch 3 (the five DSN files)
+must merge as a `TEST_PG_HOST` env seam — **never** as the literal
+socket path above, which would break every other host. Until merged,
+all four patches stay VPS-local.
+
 ## 9. Phase 7 — Installs (background, then poll logs)
 
 ```bash
@@ -581,7 +593,10 @@ skip by design here (runner pattern-matches
 the same specs pass 86/86 on the canonical sandbox. Retry in quiet
 load windows; do not burn hours on launch-arg folklore. If a run
 hangs with ~0 CPU and no browser process, kill it (worker wedged
-on a dead launch) rather than waiting.
+on a dead launch) rather than waiting. Re-measured at the P214
+refresh (2026-12-14): identical 11 passed / 4 failed on
+`mobile-nav-ci` under the same `pthread_create (11)` signature —
+the cage ceiling, not a regression.
 
 ## 12. Phase 10 — Cleanup (after everything is green)
 
@@ -941,6 +956,35 @@ symptom, skip straight to the fix.
 23. **Declaring done on in-box curls alone.** Also check from the
     workstation — that's how the inbound-firewall caveat (§0.2.3)
     was found. Report reachability exactly as measured, per path.
+24. **Extracting ladder SQL by the first `;`.** The schema's
+    `COMMENT` prose contains semicolons inside the quoted string —
+    a naive slice truncates mid-string and the COMMENT silently
+    fails while the FUNCTION succeeds. Anchor extraction on the
+    closing quote / dollar-tag, and verify with `obj_description`
+    + marker queries, not exit codes alone (A.13).
+25. **Restoring a `.bak` host file wholesale over a pulled tree.**
+    The pre-pull copy reverts upstream's version-pin bumps (and
+    fails the security/doc gates) along with your one transport
+    line. Always `diff` the `.bak` against HEAD first and merge
+    only your line onto the new upstream file (A.13).
+26. **The watchdog pidfile can still lie after the self-heal.**
+    `daemonize.py` writes the pidfile pre-exec; a flock-*refused*
+    respawn exits before the self-heal rewrite and leaves a dead
+    PID in the file while the real watchdog runs. After any manual
+    restart window, restart the watchdog+guard pair cleanly (kill
+    by anchored exact cmdline, not the stale pidfile) and assert
+    pidfile == actual PID.
+27. **Counting substrate by org NAME.** Bootstrap re-runs mint
+    additional orgs carrying the *same* name ("Ledger Demo Pte
+    Ltd" ×3 on this DB, each with its own 12 documents). Name-based
+    SQL counts aggregate them and look like data duplication.
+    Count by org id — or through the demo user's own membership
+    list, which is the surface that matters.
+28. **Test-DB census 44 ≠ dev-DB 42 is not drift.**
+    `core.auth_group` + `core.auth_group_permissions` (framework
+    tables) exist only in `test_ledgersg_dev`. The domain census
+    (42/141) is a dev-DB reading; record the test DB's +2 as
+    expected, or every future census comparison looks broken.
 
 ---
 
@@ -2158,6 +2202,63 @@ then a fresh start.
 
 
 ---
+
+### A.13 Refreshing to a newer upstream in place (the P214 pass, 2026-12-14)
+
+Validated refresh from the P205-era tree to P214 (`f6cf0da4`, schema
+v1.2.65) without disturbing the substrate — the operator pulls,
+backs up the host patches (`.bak`), and the agent merges + ladders +
+rebuilds + retests:
+
+1. **Backup first.** `pg_dump -Fc` both DBs to
+   `~/backups/pre-refresh-<ts>/`; verify each with `pg_restore -l`.
+   This is the only rollback for the ladder step.
+2. **Merge the `.bak` DSN files by diff, never wholesale** (lesson 25):
+   `git checkout HEAD -- <files>`, then re-apply only the transport
+   line. Confirm `git status` shows exactly the 8 known
+   host-adaptation files modified.
+3. **Probe rung markers per DB before applying anything.** The census
+   (42/141) does not move across the P207+ rungs, so an object count
+   tells you nothing. Probe: the function in `pg_proc`, the word in
+   the `audit.event_log` CHECK (`pg_get_constraintdef`), the kind
+   words in `core.email_outbox`'s CHECK, and
+   `prosrc LIKE '%<WORD>%'` on `audit.append_event` for the whitelist.
+4. **Extract rung blocks carefully** (lesson 24): the FUNCTION block
+   lives in the schema body (§10b for v1.2.62), the CONSTRAINT blocks
+   in the §13 changelog section. Apply with `ON_ERROR_STOP=1` to
+   BOTH databases; a seed-only rung (v1.2.64) carries no SQL for an
+   existing DB — confirm from its comment before skipping.
+   **Never** full-reload `database_schema.sql` over the live dev DB
+   (DEPLOYMENT §13: its §1 path DROP…CASCADEs every schema).
+5. **Verify after**: markers present on both DBs, census unchanged,
+   demo-org counts by **id** (lesson 27), `obj_description` present
+   for functions whose COMMENT you applied.
+6. **Deps**: `pip install -e ".[dev]"` (watch for the pin bump; the
+   P214 pass took the current security patch release) +
+   `manage.py check` clean. Check the web lockfile diff before
+   assuming `npm install` is needed; run `npm audit` (full + prod).
+   Note: the `pip-audit` binary is **not** in the VPS venv — the
+   in-suite dependency-floor gate covers the pin; don't chase it.
+7. **Rebuild + restart**: `rm -rf .next/standalone`, build with
+   `CIRCLE_NODE_TOTAL=3 npx next build --webpack` under taskset,
+   copy `.next/static` into the standalone tree. PG/Redis/bridges
+   can stay up for a ladder-class refresh; restart backends + web
+   via `daemonize.py`, then clean-restart watchdog+guard and assert
+   pidfile == actual (lesson 26). In-box curls: health 200/200,
+   web 307.
+8. **Battery**: ruff ×2, tsc, eslint; pytest single-process with
+   `TEST_REDIS_URL` + `PGBIN_PSQL` + `DB_HOST`/`DB_USER` envs set
+   for the p110 skip-clear in the SAME pass (3764/3764, 0 skipped,
+   ~6-7 min under cage load); rls_smoke vs :8001; vitest. e2e:
+   timebox `mobile-nav-ci` only (§11.1 — same signature expected).
+9. **External + RBAC spot-check when upstream touched authz**: domain
+   sweep (root/login/health/unauth 401), then a throwaway Viewer
+   (register -> verify-stamp -> invite -> accept) probing each
+   changed seam, with revoke + ORM-delete cleanup and count proof.
+   The P210 read-posture fixes (fiscal-years read, GST returns read,
+   typed banking 403, bodyless-204 contact delete) were each
+   verified live this way on the refreshed build.
+
 
 **End of skill.** Companion documents: `docs/DEPLOYMENT.md` (canonical
 full guide), `docs/ledgersg-dev-sandbox-setup-and-configation_SKILL.md`
