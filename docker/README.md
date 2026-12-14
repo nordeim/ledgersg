@@ -22,26 +22,26 @@ differences, stated plainly:
 
 > **Proven live (2026-12-10, refreshed 2026-12-12, Docker 29.7.2):**
 > this stack was built and booted on a Docker host and all three
-> suites were run green inside it — latest refresh (P205 at
-> `2e3c1a2d`, session log `93038159`, 2026-12-13): volumes WIPED
-> and re-initdb'd at schema **v1.2.61** (the P201–P204 rungs —
-> v1.2.58 trigger-body, v1.2.59 step-up scope, v1.2.60 regime
-> columns, v1.2.61 snapshot columns — all ADD-COLUMN class, the
-> census holds at 42/141 both databases; the pre-wipe volumes
-> were four rungs behind with every rung column absent, the
-> census count alone would have lied), api+web images rebuilt
-> from HEAD (P201–P205 production code + the two dependency pins
-> tightened at P201), and the FULL canonical run green in the
-> mirror: backend **3594 passed** (506s), web **1312 passed
-> (160 files)**, e2e **86 passed** (9.0m) — the session_412
-> matrix reproduced in-mirror. External phase: P193 knobs
-> re-applied plus the two new compose knobs —
-> `Z_SANDBOX_BUILD_SHA` = HEAD (public health now self-reports
-> the additive `build_sha`) and `Z_SANDBOX_SESSION_HINT_DOMAIN`
-> = the registrable domain, which **closed the split-host
-> reload bounce live** (both CLI browsers: login → full reload
-> stays on the dashboard — see the limitation row below).
-> Prior refreshes: P200 (`51fc0dfa`, images rebuilt on HELD
+> suites were run green inside it — latest refresh (P215 tree at
+> `5ed53f1c`, 2026-12-14): volumes WIPED and re-initdb'd at
+> schema **v1.2.65** (the P206–P211 rungs v1.2.62–v1.2.65, all
+> ADD-COLUMN/CONSTRAINT class — the census holds at 42/141 both
+> databases), api+web images rebuilt from HEAD (P206–P215
+> production code + Django 6.0.10 → 6.0.11), and the FULL
+> canonical run green in the mirror: backend **3777 passed**
+> (513s), web **1314 passed (160 files)**, e2e **86 passed**
+> (7.9m). External phase: the seven knobs re-applied
+> (`BUILD_SHA` = HEAD, hint-domain closure intact) — CORS
+> refusal, health + `build_sha`, `rpId`, CSP, browser login +
+> reload-survives all re-verified live. This refresh also
+> diagnosed and closed the host-disk-full failure class
+> (pitfall #23 — 11.13GB of builder cache pruned; the transient
+> register/confirm 500s across the first attempts were disk-full
+> write failures, not app defects) and hardened the runner
+> (census move-aside covers named root files; FR mint retries;
+> register/confirm channel warm-up).
+> Prior refreshes: P205 (`2e3c1a2d`, volumes wiped at v1.2.61,
+> full matrix 3594/1312/86, reload bounce closed live), P200 (`51fc0dfa`, images rebuilt on HELD
 > v1.2.57 volumes, CORS residual closed live, targeted rows),
 > P199 full matrix 3449/1278/86 at v1.2.57 (session_403), P192
 > 3200/1237/86 at v1.2.52, P178 3022/1119/86 at v1.2.47. The
@@ -223,7 +223,7 @@ Why each piece:
   junk: `.venv`, `backup.docker`, …) fails it. The script moves such
   dirs to a sibling backup dir for the backend run and restores them.
 
-### Web unit (expect 1312 passed, 160 files)
+### Web unit (expect 1314 passed, 160 files)
 
 ```bash
 docker exec z_sandbox_web sh -c 'ln -sfn /repo/docs /docs'
@@ -355,6 +355,7 @@ stays in `/app`.
 | 20 | external login works, full reload bounces to `/login` (split web/api hostnames) | host-only `session_hint` cookie on the API hostname is invisible to JS on the web hostname — no pre-flight refresh after reload | single-hostname tunnel routing (option 1), or **the P202 `SESSION_HINT_COOKIE_DOMAIN` knob (option 2 — SHIPPED; applied + verified live at the P205 refresh: both CLI browsers stay on `/dashboard/` across a full reload)**: set it to the shared registrable domain (the mirror's passthrough is `Z_SANDBOX_SESSION_HINT_DOMAIN`) and the hint morsel carries `Domain=`; the HttpOnly refresh token stays host-only; see External access above |
 | 21 | substrate bootstrap: `FAIL: no verification token in /tmp/backend.log` on a fresh DB | since P197 the verify-email token is delivered to the api container's stdout (console backend; the outbox row still stamps SENT inline) — the host has no `/tmp/backend.log` unless one is streamed | stream `sudo docker logs -f z_sandbox_api` to the file `E2E_BACKEND_LOG` points at for the bootstrap (the runner does this since 2026-12-12; the e2e leg's in-web streamer is the same channel) |
 | 22 | mirror reruns only: substrate bootstrap fails *again* (`no verification token` / `confirm rejected twice`) on a verified standing demo; forced-reset spec stuck at `/login/` | two P197 edges the mirror arming missed: the bootstrap demands a live token confirm even for an already-verified user (resend is a calm no-op; the token history died with the last api recreate), and the mirror's forced-reset pair was registered but never verified (native runner verifies it — `e2e-full-runner.mjs` §1b — the verified-email login gate then refuses the pair) | runner (2026-12-12): skip the bootstrap when demo login + substrate documents already exist; verify the forced-reset pair from the streamed log exactly like the native runner |
+| 23 | intermittent 500s on WRITE paths only (register 500, confirm `internal_error`, empty confirm bodies, one outbox flake) while reads stay green; eventually the DB checkpointer PANICs `No space left on device` and crash-loops once | the HOST disk reached 100% (`/Home1` 139G/147G): Docker builder cache (13.4GB) + stale images squeezed out WAL checkpoint temp writes and log writes first — reads survive, writes fail | check `df -h` on the Docker root BEFORE debugging app code; `sudo docker builder prune -f` reclaimed 11.13GB at the P215 refresh (disk back to 91%, 14G free) and every transient vanished (steady-state loops 3/3 green). Prune between refresh cycles; never debug a write-path 500 on a full disk |
 
 ## Bugs found by the mirror (fixed at source)
 
@@ -394,8 +395,8 @@ on the non-org-scoped auth routes, where the tenant org GUC is unset:
    polluted volume fail there too; wipe or compact between e2e runs.
 
 The two P170 fixes are behaviour-identical under the superuser posture (the
-backend suite: 3594 passed under the current manifest counts); item 3
-changes only the wrong-session case (the web suite: 1312 passed — the
+backend suite: 3777 passed under the current manifest counts); item 3
+changes only the wrong-session case (the web suite: 1314 passed — the
 P200 flip-guard row included). All
 three are pinned end-to-end by
 the mirror's own e2e journeys (`email-invitations.spec.ts`,
@@ -607,9 +608,10 @@ initdb carries the rung by construction; the rung is data-inert for
 existing rows). The next `bash docker/run_z_sandbox_tests.sh`
 expect-line is 3704/1314/86 (badge 5104).
 
-FULL LIVE mirror run is the provenance row above (2026-12-13, P205,
-3594/1312/86 at schema v1.2.61 — the P201–P204 rungs applied by
-volume wipe + image rebuild; the P200 refresh before it rebuilt
+FULL LIVE mirror run is the provenance row above (2026-12-14, P215,
+3777/1314/86 at schema v1.2.65 — the P206–P211 rungs applied by
+volume wipe + image rebuild; the P205 refresh before it wiped at
+v1.2.61 with the same shape, and the P200 refresh before that rebuilt
 the images on the held volumes and re-verified the changed rows +
 the external surface —
 see the provenance row); the P201 counts (3504/1287/86) were proven

@@ -145,3 +145,9 @@ Still operator-side (unchanged): Cloudflare Access gating (H-3), demo-password r
 - **Build provenance (P201 knob, applied):** `Z_SANDBOX_BUILD_SHA` = HEAD at the refresh — the public health body self-reports the additive `build_sha` (now `93038159…`, the session-log commit) beside the trio; no detail blocks leak publicly, the token'd in-network body is unchanged in shape.
 - **Refresh shape:** volumes wiped (v1.2.57 → v1.2.61, four ADD-COLUMN/trigger rungs — the census held 42/141 throughout, so the wipe was driven by the rung-column probes, not the count), images rebuilt, full canonical run green in-mirror (3594/1312/86). R2-M-01 CORS stays closed (attacker refused / allowed exact, re-verified), health gate and `rpId` unchanged, trusted proxies still wired-not-probed.
 - Still operator-side: Cloudflare Access gating (H-3), demo-password rotation, edge Always-HTTPS/HSTS, production settings for any real hosting (R1-H-2).
+
+## Execution addendum (2026-12-14, P215 mirror refresh)
+
+- Refresh shape: volumes wiped (v1.2.61 → v1.2.65), images rebuilt from HEAD `5ed53f1c`, full canonical run green in-mirror (3777/1314/86). All closed rows re-verified live on the tunnel: R2-M-01 CORS (attacker refused / allowed exact), R2-M-03 reload closure (agent-browser: login → full reload stays `/dashboard/`), R2-M-02 `rpId`, R1-L-2 health gate (public = trio + additive `build_sha`, now `5ed53f1c…`), CSP `connect-src 'self' https://ledgersg-api.jesspete.shop`. Trusted proxies still wired-not-probed (R1-M-2).
+- Environment note: the host disk hit 100% mid-refresh (builder cache; DB checkpointer PANIC + one clean crash-recovery, substrate intact) producing transient write-path 500s — pruned 11.13GB (`docker builder prune -f`), all transients gone. See README pitfall #23; prune between refresh cycles.
+- Still operator-side, unchanged: Cloudflare Access (H-3), demo-password rotation, edge Always-HTTPS/HSTS, production settings for real hosting (R1-H-2).

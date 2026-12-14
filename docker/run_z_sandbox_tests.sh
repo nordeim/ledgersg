@@ -33,7 +33,7 @@
 #      BREACH_EMAIL_CORPUS_FILE-equipped). Afterwards the plain
 #      api/web containers are restored.
 #
-# EXPECTED (P205 matrix — the session_394 form at the manifest counts):
+# EXPECTED (P215 matrix — the session_394 form at the manifest counts):
 #   backend pytest 3777 passed · vitest 1314 passed · e2e 86 passed
 #
 # USAGE
@@ -237,6 +237,16 @@ if [ "$RUN_BACKEND" = 1 ]; then
     mv "$REPO_ROOT/$name" "$BACKUP_DIR/$name" && MOVED_DIRS+=("$name") \
       && echo "  moved aside (census): $name"
   done
+  # The census gate also whitelists root FILES (LIVE_ROOT_MD); the
+  # owner's untracked VPS working files at the root are moved aside
+  # by name for the run and restored by the same trap (P215 refresh:
+  # the root census failed on exactly these two).
+  for name in codebase_deployment_and_testing_status.md \
+              ledgersg-hostinger-vps-deployment_SKILL.md; do
+    [ -e "$REPO_ROOT/$name" ] || [ -L "$REPO_ROOT/$name" ] || continue
+    mv "$REPO_ROOT/$name" "$BACKUP_DIR/$name" && MOVED_DIRS+=("$name") \
+      && echo "  moved aside (census): $name"
+  done
   # The lint-gate tests exec apps/backend/.venv/bin/ruff — the image
   # venv lives at /opt/venv, so shim the expected path (absolute
   # target resolves inside the container; removed by the trap).
@@ -296,9 +306,21 @@ if [ "$RUN_E2E" = 1 ]; then
   BREACH_EMAIL_CORPUS_FILE=/repo/docker/.e2e-breach-corpus.txt \
     compose up -d --wait --wait-timeout 300 api >/dev/null 2>&1 \
     || echo "  WARNING: corpus api recreate failed — forced-reset spec will skip/fail"
-  reg_code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 -X POST \
-    http://127.0.0.1:8000/api/v1/auth/register/ -H 'Content-Type: application/json' \
-    -d "{\"email\":\"$FR_EMAIL\",\"password\":\"$FR_PASS\",\"full_name\":\"E2E Forced Reset Probe\"}")
+  # P215-refresh hardening: the corpus-armed register/confirm pair
+  # intermittently 500s in the first window after the api recreate
+  # (observed live twice: register 500, then confirm internal_error —
+  # both pass in steady state, 3/3 isolated loops green). An
+  # unhandled-exception 500 rolls its transaction back (user absent /
+  # token unconsumed), so same-identity retries are safe.
+  reg_code=500
+  for _ in 1 2 3; do
+    reg_code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 -X POST \
+      http://127.0.0.1:8000/api/v1/auth/register/ -H 'Content-Type: application/json' \
+      -d "{\"email\":\"$FR_EMAIL\",\"password\":\"$FR_PASS\",\"full_name\":\"E2E Forced Reset Probe\"}")
+    [ "$reg_code" = 201 ] && break
+    echo "  FR register attempt HTTP $reg_code — retrying"
+    sleep 3
+  done
   echo "  dedicated pair registered HTTP $reg_code (corpus: 1 line)"
   # P197 verified-email gates: an unverified pair cannot log in (the
   # state-blind 401) — verify it here exactly like the native runner
@@ -326,6 +348,13 @@ print(tokens[-1] if tokens else "None")
   fi
   fr_confirm=$(curl -s -m 10 -X POST http://127.0.0.1:8000/api/v1/auth/verify-email/confirm/ \
     -H 'Content-Type: application/json' -d "{\"token\":\"$FR_TOKEN\"}")
+  for _ in 1 2 3; do
+    case "$fr_confirm" in *"Email verified successfully"*) break ;; esac
+    echo "  FR confirm not accepted (${fr_confirm}) — retrying same token"
+    sleep 3
+    fr_confirm=$(curl -s -m 10 -X POST http://127.0.0.1:8000/api/v1/auth/verify-email/confirm/ \
+      -H 'Content-Type: application/json' -d "{\"token\":\"$FR_TOKEN\"}")
+  done
   echo "  dedicated pair verify confirm: $fr_confirm"
 
   log "e2e prep — HTTP forwarder in web + backend-log streamer"
@@ -334,6 +363,40 @@ print(tokens[-1] if tokens else "None")
     | sudo docker exec -i z_sandbox_web sh -c 'cat > /tmp/backend.log' &
   STREAMER_PID=$!
   sleep 3
+  # Channel warm-up (P215 refresh): the e2e leg's substrate bootstrap
+  # depends on this same register→confirm channel moments later, and
+  # the channel intermittently 500s in the post-recreate window (see
+  # the FR retry note above). A disposable register+confirm smoke
+  # (bounded retries; token read host-side from the api log) absorbs
+  # the window before the runner starts. The probe's later token in
+  # the streamed log is harmless: the bootstrap's own resend mints a
+  # newer token, which its latest-token grep picks.
+  WARM_OK=""
+  for _ in 1 2 3; do
+    WARM_EMAIL="e2e-warm-$(date +%s)-$(openssl rand -hex 4)@ledgersg.sg"
+    wreg=$(curl -s -o /dev/null -w '%{http_code}' -m 10 -X POST \
+      http://127.0.0.1:8000/api/v1/auth/register/ -H 'Content-Type: application/json' \
+      -d "{\"email\":\"$WARM_EMAIL\",\"password\":\"WarmProbe123!\",\"full_name\":\"E2E Warm Probe\"}")
+    [ "$wreg" = 201 ] || { sleep 3; continue; }
+    sleep 2
+    WARM_TOKEN=$(sudo docker logs z_sandbox_api 2>/dev/null | python3 -c '
+import re, sys
+raw = sys.stdin.read()
+normalized = raw.replace("=3D", "=").replace("=\r\n", "").replace("=\n", "")
+tokens = re.findall(r"verify-email\?token=([A-Za-z0-9_-]{20,})", normalized)
+print(tokens[-1] if tokens else "None")
+')
+    wconf=$(curl -s -m 10 -X POST http://127.0.0.1:8000/api/v1/auth/verify-email/confirm/ \
+      -H 'Content-Type: application/json' -d "{\"token\":\"$WARM_TOKEN\"}")
+    case "$wconf" in *"Email verified successfully"*) WARM_OK=1; break ;; esac
+    echo "  warm-up confirm not accepted (${wconf}) — retrying smoke"
+    sleep 3
+  done
+  if [ -n "$WARM_OK" ]; then
+    echo "  register/confirm channel warm (probe verified)"
+  else
+    echo "  WARNING: register/confirm channel warm-up failed — e2e substrate bootstrap may fail"
+  fi
   sudo docker exec z_sandbox_web sh -c 'test -s /tmp/backend.log && echo "  backend.log streaming ($(stat -c%s /tmp/backend.log) bytes)"'
 
   log "e2e — runner from /app (expect 86 passed)"

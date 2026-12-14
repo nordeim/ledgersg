@@ -539,6 +539,24 @@ knobs beside the P193 five (§12): `Z_SANDBOX_BUILD_SHA` = HEAD
 latter CLOSED the split-host reload bounce live (both CLI
 browsers: login → full reload stays on `/dashboard/`). The
 runner's compose() now forwards both knobs.
+P215 mirror refresh EXECUTED (owner-side, 2026-12-14): volumes
+WIPED — four more rungs behind (v1.2.61 → v1.2.65, census holds
+42/141) — images rebuilt from HEAD `5ed53f1c` (P206–P215 code +
+Django 6.0.11), FULL canonical run green in-mirror: backend
+3777 (513s) / web 1314 / e2e 86 (7.9m). The refresh's first
+attempts failed intermittently on write paths (register 500,
+confirm `internal_error`, one outbox flake) — root-caused LIVE to
+the host disk at 100% (builder cache 13.4GB; the DB checkpointer
+PANIC'd on a temp write, infra README pitfall #23):
+`docker builder prune -f` reclaimed 11.13GB and every transient
+vanished (isolated loops 3/3 green). Runner hardened in-step:
+the census move-aside now also covers the two named untracked
+root files (the gate fails on FILES, not only dirs), the FR mint
+retries register/confirm (unhandled-500 = rolled-back txn =
+same-identity retry is safe), and a disposable register+confirm
+warm-up smoke absorbs the post-recreate window before the e2e
+leg. External phase: seven knobs re-applied, reload closure
+intact, all probes green.
 P204 (the regime-evidence wave, 2026-12-13): schema rung
 **v1.2.61 ADD COLUMN ONLY ×5** (`gst.threshold_snapshot`'s
 registration_regime + rc_imported_services_value +
