@@ -415,7 +415,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3777 passed** · web **1314
+Expected suite totals: backend **3791 passed** · web **1314
 passed (160 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
@@ -479,6 +479,31 @@ DROP + re-ADD block applied to both databases (the
 the statement pair), a wipe-and-reseed needs nothing. The runner's
 expect-lines read **3739/1314/86** (badge 5139).
 
+**P216 addendum (2026-12-14):** the truth-corpus +
+payment-evidence-bounds wave — the six 2026-12-14 round-10 audit
+reports (`docs/Independent_Code_Review_Audit_Report_2026-12-14_{1..6}.md`)
+validated at the live tree; their four actionable residuals closed:
+(1) the truth-corpus drift family — the CURRENT-status surfaces the
+p84 gate did NOT pin re-aimed at the manifest truth source (the
+AGENTS/PAD headers' P201-era sentence, the PAD's Total-Passing/
+stack/census rows, the CLAUDE backend+database rows, the README
+roadmap's unchecked 2FA/MFA row — now checked DONE P136→P211);
+(2) the three `{value!r}` repr-leak sites in `return_service.py`
+moved to the plain rendering; (3) the IGDS whole-dollar presentation
+tail — Boxes 18/19/20 join `_WHOLE_DOLLAR_BOXES` (IRAS: only Boxes
+6 and 7 carry cents); (4) the payment-date upper bound — a future
+`payment_date` on the pay endpoint answers the typed 400
+`future_dated_payment` (the serializer bound + the service parity
+seam). The standing gate
+`tests/security/test_truth_corpus_payment_bounds_p216.py` (14 rows)
+pins all four families. **A mirror refresh at THIS rung needs NO
+schema work and NO venv work** — v1.2.65 and Django 6.0.11 both
+hold; the rebuild simply bakes the new tree (the runner's
+expect-lines read **3791/1314/86**, badge 5191 — the count-bump
+edit rides the standing `run_z_sandbox_tests.sh` expect-lines
+convention). The dev/demo posture family deliberately untouched per
+the owner's standing instruction.
+
 **P215 addendum (2026-12-14):** the host-adaptation env-seam merge
 wave — the Hostinger VPS change request CR-1…CR-4
 (`docs/changes_merge_request_with_justifications.md`, the pending
@@ -507,7 +532,7 @@ by construction (the mirror itself never sets any of the four env
 names; the e2e readiness probe still reuses the running :3000 dev
 server). A mirror refresh needs ONLY the image rebuild (the baked
 tree picks up the new gate module + the re-aimed expect-lines). The
-runner's expect-lines read **3777/1314/86** (badge 5177).
+runner's expect-lines read **3791/1314/86** (badge 5191).
 
 **P214 addendum (2026-12-14):** the app-tier doc-truth wave — a docs +
 standing-gate wave (no production code, no schema rung, no web-code

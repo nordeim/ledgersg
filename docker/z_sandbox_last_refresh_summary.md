@@ -50,7 +50,7 @@ Relevant Files
 - apps/backend/apps/core/services/membership_service.py: P170 accept fix — GUC pin before membership.save(update_fields=[...]).
 - apps/backend/apps/core/views/_refresh_cookie.py: host-only session_hint/set_session_hint (no Domain attr) — root of split-host reload limitation.
 - apps/web/src/lib/csp.ts + apps/web/src/proxy.ts + apps/web/src/lib/api-client.ts: CSP connect-src 'self' ${apiUrl}, session-evidence/silent-refresh logic (hasSessionEvidence).
-- scripts/status_manifest.json: live expected counts (3777/1314/86, badge 5177 at last read).
+- scripts/status_manifest.json: live expected counts (3791/1314/86, badge 5191 at last read — the P216 count wave).
 - scripts/bootstrap_demo_substrate_session40.sh: demo substrate seeder; verify step reads token from ${E2E_BACKEND_LOG:-/tmp/backend.log}.
 - docs/session_419.md: latest numbered session log (P215-era waves P206–P215; the P215 native matrix 3777/1314/86 reproduced in-mirror at this refresh); docs/session_412.md is the P205 log; docs/session_406.md is the P200 log.
 Important Context

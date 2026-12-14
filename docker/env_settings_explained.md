@@ -132,3 +132,17 @@ The expect-lines in `docker/run_z_sandbox_tests.sh` now read
 Volumes wiped (v1.2.61 → v1.2.65, four more rungs), images rebuilt from HEAD `5ed53f1c` (Django 6.0.11), FULL canonical run green in-mirror (3777/1314/86). The seven knobs re-applied unchanged in shape: public health carries `build_sha` beside the trio (now `5ed53f1c…`), the hint cookie still carries `Domain=jesspete.shop` (browser reload-survives re-verified), CORS attacker-refused held, health token rotated fresh.
 
 One environment execution note worth more than the knobs: the refresh's early attempts failed intermittently on write paths only (register 500, confirm `internal_error`, empty confirm bodies) while reads stayed green. Root cause was the HOST disk at 100% (`/Home1` — Docker builder cache 13.4GB; the DB checkpointer eventually PANIC'd on a temp write and crash-recovered cleanly, substrate intact). `sudo docker builder prune -f` reclaimed 11.13GB (disk 100% → 91%) and every transient vanished — isolated register→confirm loops ran 3/3 green. New standing rule: check `df -h` on the Docker root before debugging any write-path 500 (README pitfall #23). The runner also gained, in-step: census move-aside for named root FILES, FR mint retries, and a register/confirm warm-up smoke.
+
+---
+
+# Execution addendum — 2026-12-14 P216 (the truth-corpus + payment-evidence-bounds wave)
+
+No new env knob this wave. The contract changes an operator can see: a
+future-dated `payment_date` on the pay endpoint answers the typed 400
+`future_dated_payment`; the IGDS filing-amounts presentation (Boxes
+18/19/20) renders whole dollars; three operator validation messages
+dropped their Python-repr text. The count surfaces moved: the
+manifest/README/AGENTS/PAD/CLAUDE rows read 3791/1314/86 (badge 5191);
+`docker/run_z_sandbox_tests.sh`'s expect-lines follow. A mirror
+refresh at this rung needs NO schema work and NO venv work — the
+rebuild bakes the new tree.

@@ -124,13 +124,13 @@ class TestTheEngineAndRelationsRows:
                 f"{doc.name}: the stale 'PostgreSQL 16+' engine line must go"
             )
 
-    def test_the_relations_row_says_39(self) -> None:
-        """The live census: 39 domain objects (38 tables + 1 view) — the
+    def test_the_relations_row_says_42(self) -> None:
+        """The live census: 42 domain objects (41 tables + 1 view) — the
         §4 verification query's own number. The PAD's '30 relations (29
         tables + 1 view)' row is three schema rungs stale."""
         for doc in (AGENTS, PAD):
             text = doc.read_text()
-            assert "**39 domain objects** (38 tables + 1 view" in text, (
+            assert "**42 domain objects** (41 tables + 1 view" in text, (
                 f"{doc.name}'s relations row must say 39 domain objects "
                 "(38 tables + 1 view) — the §4-verified census"
             )

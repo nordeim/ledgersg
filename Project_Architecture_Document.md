@@ -1,8 +1,13 @@
 # LedgerSG — Project Architecture Document (PAD)
 
 > **Single Source of Truth for Developers and Coding Agents**
-> **Version**: 3.99.41
-> **Last Updated**: 2026-12-09
+> **Version**: 3.99.49
+> **Last Updated**: 2026-12-14
+> **Current status**: see `CHANGELOG.md` (the top entry) and
+> `scripts/status_manifest.json` — the ONLY current-status surfaces.
+> At P216: pytest 3791 · vitest 1314 (160 files) · tsc 0 · eslint 0 ·
+> ruff ×2 0 · mypy 0/0 + 3441/3441 (tests) · rls_smoke 17/17 · e2e
+> 86 · mobile-nav 17/17 · badge 5191 · schema v1.2.65 · census 42/141.
 > **P144 note**: the read-only-transaction doctrine for safe-method
 > requests (audit 1's F-05 deeper half — the PDF route's named closure;
 > CODE-ONLY, the schema rung v1.2.35 HOLDS, the census UNCHANGED at
@@ -560,7 +565,7 @@
 ### Key Metrics (P57, 2026-11-30)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **5,177 Tests Passing** | 3777 Backend + 1314 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
+| **Test Coverage** | **5,191 Tests Passing** | 3791 Backend + 1314 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 33 Tables + 1 View (+2 public token tables), Row-Level Security Enforced |
@@ -579,9 +584,9 @@ suite and the standing p84 corpus gate.
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
 | **Frontend Unit** | 1314 (160 files) | 100% | Vitest + RTL | ✅ Passing |
-| **Backend (pytest)** | 3777 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
+| **Backend (pytest)** | 3791 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
 | **E2E (Playwright)** | 86 (15 always + 71 backend-gated) | 100% live | Playwright | ✅ Passing |
-| **Total Passing** | **4,110** | — | Mixed | ✅ Verified |
+| **Total Passing** | **5,191** | — | Mixed | ✅ Verified |
 
 ---
 
@@ -707,7 +712,7 @@ flowchart TB
 ```text
 ledgersg/   (repo root — clone anywhere; the P13-era absolute path is retired)
 ├── apps/
-│   ├── backend/                  # Django 6.0.10 Project
+│   ├── backend/                  # Django 6.0.11 Project
 │   │   ├── apps/                 # Domain Modules
 │   │   │   ├── banking/          # Bank Accounts, Payments, Recon
 │   │   │   ├── coa/              # Chart of Accounts
@@ -786,7 +791,7 @@ Every dashboard page is wired to the real API — mock fixtures are deleted:
 
 ## Backend Architecture
 
-**Stack**: Django 6.0.10, DRF 3.18.3, Celery 5.4+, Redis 7+.
+**Stack**: Django 6.0.11, DRF 3.18.3, Celery 5.4+, Redis 7+.
 
 ### Middleware Chain (Request Lifecycle)
 The order is critical for security and RLS.
@@ -848,7 +853,7 @@ class InvoiceService:
 | `invoicing` | Sales/purchases, contacts | `document`, `document_line`, `document_attachment` | 3 |
 | `banking` | Cash management | `bank_account`, `payment`, `payment_allocation`, `bank_transaction` | 4 |
 | `audit` | Immutable audit trail | `event_log`, `org_event_log` (view) | 2 |
-| **Total** | | | **39 domain objects** (38 tables + 1 view — the §4 verification query counts both; the pre-P139 30-relations row was three schema rungs stale, corrected 2026-12-11, P159) |
+| **Total** | | | **42 domain objects** (41 tables + 1 view — the §4 verification query counts both; the pre-P216 39-objects row was a stale census rung, corrected 2026-12-14, P216) |
 
 ### RLS Policies
 Every tenant-data table has RLS enabled (schema v1.2.0 §17 completed the

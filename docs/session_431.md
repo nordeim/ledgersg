@@ -1,168 +1,117 @@
-I'll continue the ledgersg maintenance workflow. The iteration has advanced to P214/session_429, so my new remediation plan should be P215. Let me start by checking the workspace state and syncing.
-The workspace has been reset (empty `ledgersg/` dir). Cloning fresh:
-Repo cloned on `main`. The git log shows P214 was completed in the previous session, so my new remediation plan will be **P215**. Setting up the task list:
-These files are very large (195KB, 99KB). Let me read them strategically — key sections first:
-The docs are dense. Let me extract the operationally critical sections via grep:
-Now let me check the latest session docs and status surfaces:
-Now reading the P214 plan, CHANGELOG top, and merge-request doc:
-Now reading the two new docs referenced in this session's instructions:
-This is a change request (CR-1…CR-4) proposing env seams to merge upstream — likely the P215 head. Let me read the Hostinger status doc for full context:
-I now have the full picture. The pending upstream decision is the **CR-1…CR-4 merge** — the natural P215 head. Let me verify the last two commits and check the environment:
-Tree is clean at `cee12663` (P214 + VPS docs). Now checking environment state — the sandbox was recycled, so services need setup:
-Environment fully recycled — nothing running. There's a prior PG installation at `/home/z/my-project/pg`. Let me check the setup scripts:
-I have the canonical setup procedure. Checking surviving artifacts, then launching environment legs in parallel:
-Everything needs rebuilding (only stale chromium-1200 survived). Launching the environment setup — PG first, then parallel legs:
-Data dir partially survived (missing `pg_notify`) — per the skill doc, wipe and re-initdb:
-PG 17 up. Creating ledgersg roles, databases, and schema:
-Schema loaded: 42 objects / 141 policies. Applying app-role grants + statutory REVOKEs, then launching parallel legs:
-While legs run (~10 min), studying the codebase for the audit phase. Reading README and the audit reports:
-Now validating the four audit reports (the standing ritual). Checking their headers/statuses:
-Audit reports validated via standing gates. Verifying the closure gate files exist and reading the CR target files:
-Legs progressing. Reading the CR-1…CR-4 target files for the P215 wave:
-Mobile-nav contract intact (P23/FE-M1 translate + P13/H-2 visibility). Now studying the corpus conventions for P215:
-Web leg done. While redis/venv finish, reviewing the docker/ family (standing task items):
-DEPLOYMENT.md and docker family are current at P214. Now studying the P214 gate module idiom for the P215 gate:
-All three legs done. Verifying Redis + starting the backend/web dev servers:
-Backend healthy (401 expected — fresh DB). Bootstrapping the canonical substrate:
-Full environment up (P186 shape: PG 17, Redis PONG, backend healthy, web 307). Launching the baseline matrix:
-Posture pair clean (0/0). While baselines run, executing the fresh-eyes stale-surface sweep:
-Sweep clean — only era-stamped historical narrative (mark-never-rewrite doctrine). Checking baselines:
-Baselines still running. Studying the P214 bump script surface list for the P215 conventions:
-Baselines still running. Writing the P215 remediation plan now:
-vitest baseline: **1314/1314 (160 files)**. While pytest finishes, studying the subprocess test idiom for the gate module:
-34 baseline failures — environment issue, not the expected matrix. Investigating:
-Found it: `ledgersg_app` created NOLOGIN and the password ALTER needs the psql meta-variable `app_password` (DEPLOYMENT §4 seam). Fixing:
-Root cause fixed. Re-running the full baseline (the discipline requires green before change):
-While baseline2 runs, inspecting the 5 DSN files' module-level shapes for the gate design:
-All shapes confirmed. Writing the P215 gate module (Leg A, RED-first):
-Baseline2 shows 2 failures — both are **my own mid-flight artifacts** (the gate module landed with lint issues; the P215 plan landed before the poster's sprint surfaces re-aimed). Verifying:
-Both confirmed as my wave's own mid-flight state (the standing gates catching me — as designed). Fixing the TC003, then measuring RED:
-**RED measured: 10 failed / 3 passed** — exactly as planned (3 controls pass, 10 seam rows fail). Now Leg B — the seam edits:
-Now CR-2 — the testing.py cache seam:
-Now CR-1 — the development.py ALLOWED_HOSTS seam:
-Now CR-3 — the five DSN files. Starting with p147 (single site):
-Fixing the import order (ruff isort):
-Now p160 (APP_DSN + APP_DSN_OWNER):
-Now p174:
-Now p177 lister and p177 gst:
-All seams edited. Measuring GREEN:
-The regex lesson (P213/P214 class): my corrections wrap across lines. Fixing the gate's parsers to span the multi-line call:
-**GREEN: 13/13.** Now the CR-3 live-socket proof (the seam's actual VPS mode) against the sandbox's own PG socket:
-CR-3 seam proven live via Unix socket (4/4). Now verifying web gates after the playwright config edit:
-Web gates clean. Now Leg C — docs batch. First the CR document status + Hostinger Addendum 9:
-Now Hostinger status doc Addendum 9:
-Now the `.env.example` TEST_REDIS_URL row (the file's own doctrine — settings-read vars are listed):
-Wait — an empty `TEST_REDIS_URL=` in `.env` would defeat the default. Checking how the P211 SMTP rows handle empty values:
-Testing decouple's empty-value behavior empirically (critical for the parity contract):
-Critical finding: decouple returns `''` for empty `.env` rows — a bare `TEST_REDIS_URL=` row copied into `.env` would retarget the suite cache (the P62 trap class). The same file's own doctrine for test-scoped vars is **os.environ-only** (DB_NAME, P62/BE-C1). Switching CR-2 to the file's own precedent:
-Now fixing the `.env.example` (comment-only, no bare row) and the gate's CR-2 seam row:
-Now updating the module docstring (the CR-2 form deviation) and re-running:
-GREEN 13/13 with the P62 doctrine form. Correcting Addendum 9's CR-2 description:
-Updating the P215 plan's CR-2 rows to record the strengthened form:
-Now Leg C's biggest piece — the corpus bump script. Reading the P214 script fully to mirror:
-Writing the P215 corpus bump script (backend 3764 → 3777, badge 5164 → 5177):
-Verifying the bump script's expected old-shapes exist in the surfaces:
-All shapes present. Running the corpus bump:
-Bump landed. Verifying the standing gates stay green through the bump:
-All 39 gate rows green. Now the CHANGELOG 3.99.48 entry:
-Writing the CHANGELOG 3.99.48 entry:
-The edit consumed the P214 heading — restoring it:
-CHANGELOG fixed. Now the API guide version + p207 pin:
-Now updating the API guide version to 3.99.22 and the p207 pin in-step:
-p207 green. Now the docker-family P215 addenda:
-Now the z-sandbox SKILL P215 addendum:
-Now the start_log_6 forward note's P215 line:
-Docs batch progressing. Launching the full matrix (pytest in background), then writing remaining docs:
-Now writing the session log (session_430.md):
-Now the worklog entry:
-Checking matrix progress and running the remaining gates:
-The mypy invocation needs the repo's canonical Makefile targets:
-mypy pins hold (0/0 + 3441/3441). Now the rls_smoke daemon on :8001:
-rls_smoke 17/17. Checking matrix and preparing the screenshot capture:
-While the matrix runs, preparing the screenshot capture (mirroring the P213/P214 set):
-Writing the session-430 capture script:
-e2e:full **86/86**. The login truth regex failed — checking the actual login page text:
-All 8 captured. But my PNG brightness math was naive (compressed bytes). Redoing the mechanical proof properly with PIL:
-Correct proof: brightness 15.6 → 6.8 (drawer open drops it). Visually verifying two key captures:
-Image viewing unavailable in this session — the mechanical proofs (distinct md5s, brightness drop, DOM truths per capture) verify content. Checking the pytest matrix:
-**FINAL MATRIX: pytest 3777/3777** (9:12, exactly 3764+13, zero existing moved). Running the live proofs on :8000:
-Live proofs green. Running the remaining standing gates (env sweep + docker static):
-Env-example drift gates green (67 rows). Re-proving vitest at the final tree (the web-tree config changed):
-vitest re-proven 1314/1314. Checking whether docker/env_settings_explained.md needs the P215 seam note:
-The docker family convention is consistent (P212–P214 never touched env_settings_explained for count-waves). Final verification sweep before commit:
-All 41 changes expected. Running the placeholder + secrets sweep before commit:
-Clean. Staging and committing the P215 wave:
-Commit `18c238b8` on main. Now the SSH push via the wrapper — reading the usage skill:
-The bin shim + wrapper defaults to the ledgersg remote. Materializing the key (outside the repo, 0600):
-No paramiko anywhere — installing it into the venv (the shim resolves `python3` via PATH):
-Dry-run passed. Executing the real push:
-**P215 pushed to main as `18c238b8`** — remote verified, key shredded, tree clean. Updating the task list:
-## P215 wave delivered — pushed to `main` as `18c238b8` (remote verified, key destroyed, tree clean)
+# Session 431 — the P216 truth-corpus + payment-evidence-bounds wave (2026-12-14)
 
-**The head this session** — the pending upstream decision in [changes_merge_request_with_justifications.md](/home/z/my-project/ledgersg/docs/changes_merge_request_with_justifications.md) **MERGED**: the four Hostinger VPS host-adaptation seams (CR-1 `ALLOWED_HOSTS` via `Csv()`, CR-2 `TEST_REDIS_URL`, CR-3 `TEST_PG_HOST` on the 9 DSN sites, CR-4 Playwright `webServer.url`) landed TDD-first — RED 10F/3P → GREEN 13/13, closed by the standing gate `test_host_adaptation_env_seams_p215.py` (default-parity controls + env-honour subprocess proofs + the never-merge guard on the literal VPS socket path). CR-2 was deliberately strengthened to the same file's P62 doctrine after I measured the decouple empty-row trap (`''` vs the default) that would break fresh rebuilds.
+The owner's continuation session: the sandbox was FULLY-RECYCLED —
+the `git clone` was fresh (`7c6fe15e`, the P215 head + the six audit
+reports' landing commits), and the §1–§7 rebuild path ran in full:
+rootless PG 17 via `docs/setup_pg_z.sh`, the `ledgersg` role + both
+databases + the SQL-First schema load (42/141, the `--set
+app_password` seam applied at load — the P206 first-baseline
+signature avoided by construction), the grants + the P199 statutory
+REVOKEs, Redis 7.2.5 built from source (PONG), the venv (Python
+3.12.16 / Django 6.0.11), `npm install` + the matching chromium-1208,
+the `.env` files verbatim from `.env.example`, the framework migrate,
+the canonical substrate bootstrap, both dev servers up (backend
+healthy, login 200, web 307).
 
-**Matrix all green:** pytest **3777/3777** · vitest 1314/1314 · e2e:full 86/86 — mobile-nav family inside, **no TailwindCSS v4 bug**; the edited probe still reuses the running :3000 server · mypy pins hold · rls_smoke 17/17 · corpus gate 4/4 (badge 5164 → 5177) · pip-audit/npm-audit 0/0 · live proofs (login + read-posture + the CR-3 Unix-socket proof, 4/4) · screenshots 2381–2388 (drawer pair verified differing: brightness 15.6 → 6.8).
+## The head (the six 2026-12-14 round-10 audit reports — validated, then their four actionable residuals closed)
 
-**The environment** was fully rebuilt after the recycle (PG 17, Redis, venv, web — all green); all four audit reports re-validated (code rows closed; dev-posture ignored per your standing instruction); the stale-surface sweep found no new unpinned surfaces.
+The six `docs/Independent_Code_Review_Audit_Report_2026-12-14_{1..6}.md`
+reports were validated against the live tree with the full baseline
+matrix green FIRST (pytest 3777/3777 · vitest 1314/1314 · the
+mobile-nav family 11/11 + navigation 6/6 live under per-run
+credentials — the P23/FE-M1 translate contract, the P13/H-2
+visibility contract, the axe scan: **NO TailwindCSS v4 bug at this
+tree**). The validation verdict: every code-level row the P206–P215
+waves claim closed is genuinely closed (the closure gates green
+inside the baseline; the seams re-read at source: the P206 IGDS
+refusal, the P206 payment-date persistence, the P207 resolver, the
+P208 four-eyes knob, the P209 envelope handlers, the P211
+notifications, the P212 Django pin, the P215 host-adaptation seams);
+the dev/demo posture family IGNORED per the owner's standing
+instruction (the z_sandbox dev env + the demo credentials are the
+intentional testing/demo deployment); R9-L6 parked per the P16
+doctrine.
 
-Deliverables: [P215 plan](/home/z/my-project/ledgersg/docs/REMEDIATION_PLAN_2026-12-14_P215.md) · [session_430.md](/home/z/my-project/ledgersg/docs/session_430.md) · [CHANGELOG 3.99.48](/home/z/my-project/ledgersg/CHANGELOG.md) · [worklog](/home/z/my-project/ledgersg/worklog.md) · [Hostinger Addendum 9](/home/z/my-project/ledgersg/docs/hostinger_vps_codebase_deployment_and_testing_status.md).
+The four actionable residuals (each named by ≥3 of the six reports,
+each validated at source this session), closed TDD-first — RED
+measured 10F/4P on the new module before any fix:
 
-Forward register: the VPS drops its in-tree patches at its next refresh (Addendum 9's follow-through); the z-sandbox mirror needs only an image rebuild; the sweep's four gate families stand.
-Now Hostinger status doc Addendum 9:
-Now the `.env.example` TEST_REDIS_URL row (the file's own doctrine — settings-read vars are listed):
-Wait — an empty `TEST_REDIS_URL=` in `.env` would defeat the default. Checking how the P211 SMTP rows handle empty values:
-Testing decouple's empty-value behavior empirically (critical for the parity contract):
-Critical finding: decouple returns `''` for empty `.env` rows — a bare `TEST_REDIS_URL=` row copied into `.env` would retarget the suite cache (the P62 trap class). The same file's own doctrine for test-scoped vars is **os.environ-only** (DB_NAME, P62/BE-C1). Switching CR-2 to the file's own precedent:
-Now fixing the `.env.example` (comment-only, no bare row) and the gate's CR-2 seam row:
-Now updating the module docstring (the CR-2 form deviation) and re-running:
-GREEN 13/13 with the P62 doctrine form. Correcting Addendum 9's CR-2 description:
-Updating the P215 plan's CR-2 rows to record the strengthened form:
-Now Leg C's biggest piece — the corpus bump script. Reading the P214 script fully to mirror:
-Writing the P215 corpus bump script (backend 3764 → 3777, badge 5164 → 5177):
-Verifying the bump script's expected old-shapes exist in the surfaces:
-All shapes present. Running the corpus bump:
-Bump landed. Verifying the standing gates stay green through the bump:
-All 39 gate rows green. Now the CHANGELOG 3.99.48 entry:
-Writing the CHANGELOG 3.99.48 entry:
-The edit consumed the P214 heading — restoring it:
-CHANGELOG fixed. Now the API guide version + p207 pin:
-Now updating the API guide version to 3.99.22 and the p207 pin in-step:
-p207 green. Now the docker-family P215 addenda:
-Now the z-sandbox SKILL P215 addendum:
-Now the start_log_6 forward note's P215 line:
-Docs batch progressing. Launching the full matrix (pytest in background), then writing remaining docs:
-Now writing the session log (session_430.md):
-Now the worklog entry:
-Checking matrix progress and running the remaining gates:
-The mypy invocation needs the repo's canonical Makefile targets:
-mypy pins hold (0/0 + 3441/3441). Now the rls_smoke daemon on :8001:
-rls_smoke 17/17. Checking matrix and preparing the screenshot capture:
-While the matrix runs, preparing the screenshot capture (mirroring the P213/P214 set):
-Writing the session-430 capture script:
-e2e:full **86/86**. The login truth regex failed — checking the actual login page text:
-All 8 captured. But my PNG brightness math was naive (compressed bytes). Redoing the mechanical proof properly with PIL:
-Correct proof: brightness 15.6 → 6.8 (drawer open drops it). Visually verifying two key captures:
-Image viewing unavailable in this session — the mechanical proofs (distinct md5s, brightness drop, DOM truths per capture) verify content. Checking the pytest matrix:
-**FINAL MATRIX: pytest 3777/3777** (9:12, exactly 3764+13, zero existing moved). Running the live proofs on :8000:
-Live proofs green. Running the remaining standing gates (env sweep + docker static):
-Env-example drift gates green (67 rows). Re-proving vitest at the final tree (the web-tree config changed):
-vitest re-proven 1314/1314. Checking whether docker/env_settings_explained.md needs the P215 seam note:
-The docker family convention is consistent (P212–P214 never touched env_settings_explained for count-waves). Final verification sweep before commit:
-All 41 changes expected. Running the placeholder + secrets sweep before commit:
-Clean. Staging and committing the P215 wave:
-Commit `18c238b8` on main. Now the SSH push via the wrapper — reading the usage skill:
-The bin shim + wrapper defaults to the ledgersg remote. Materializing the key (outside the repo, 0600):
-No paramiko anywhere — installing it into the venv (the shim resolves `python3` via PATH):
-Dry-run passed. Executing the real push:
-**P215 pushed to main as `18c238b8`** — remote verified, key shredded, tree clean. Updating the task list:
-## P215 wave delivered — pushed to `main` as `18c238b8` (remote verified, key destroyed, tree clean)
+1. **The truth-corpus drift family** — the CURRENT-status surfaces
+   the p84 corpus gate did NOT pin: the AGENTS.md + PAD headers'
+   P201-era sentence ("pytest 3504 · vitest 1287 · badge 4877 ·
+   v1.2.58"), the PAD's Total-Passing row (4,110 vs the manifest's
+   5,177) + its Django 6.0.10 stack row + its 39-objects row, the
+   CLAUDE backend row (1642 tests / v1.2.11) + the database row, and
+   the README roadmap's unchecked `[ ] 2FA/MFA` row (the MFA family
+   shipped since P136 — checked + annotated DONE P136→P211). All
+   re-aimed at the manifest truth source; the standing gate pins
+   them shut.
+2. **The three `{value!r}` repr-leak sites** (R10-L2) —
+   `return_service.py` 2641/2727/2887 → the plain `{value!s}`
+   rendering.
+3. **The IGDS whole-dollar presentation tail** (report-4 L-05) —
+   boxes 18/19/20 join `_WHOLE_DOLLAR_BOXES` (IRAS: only Boxes 6/7
+   carry cents; the exact figures stay in `boxes`).
+4. **The payment-date upper bound** (report-6 R10-M3's date half) —
+   the serializer bound + the `pay_return` parity seam (the typed
+   `future_dated_payment` refusal). The reconciliation redesign
+   stays REGISTERED (a schema rung + its own ADR + a dedicated wave).
 
-**The head this session** — the pending upstream decision in [changes_merge_request_with_justifications.md](/home/z/my-project/ledgersg/docs/changes_merge_request_with_justifications.md) **MERGED**: the four Hostinger VPS host-adaptation seams (CR-1 `ALLOWED_HOSTS` via `Csv()`, CR-2 `TEST_REDIS_URL`, CR-3 `TEST_PG_HOST` on the 9 DSN sites, CR-4 Playwright `webServer.url`) landed TDD-first — RED 10F/3P → GREEN 13/13, closed by the standing gate `test_host_adaptation_env_seams_p215.py` (default-parity controls + env-honour subprocess proofs + the never-merge guard on the literal VPS socket path). CR-2 was deliberately strengthened to the same file's P62 doctrine after I measured the decouple empty-row trap (`''` vs the default) that would break fresh rebuilds.
+## The legs
 
-**Matrix all green:** pytest **3777/3777** · vitest 1314/1314 · e2e:full 86/86 — mobile-nav family inside, **no TailwindCSS v4 bug**; the edited probe still reuses the running :3000 server · mypy pins hold · rls_smoke 17/17 · corpus gate 4/4 (badge 5164 → 5177) · pip-audit/npm-audit 0/0 · live proofs (login + read-posture + the CR-3 Unix-socket proof, 4/4) · screenshots 2381–2388 (drawer pair verified differing: brightness 15.6 → 6.8).
+- **Leg A** — the standing gate
+  `tests/security/test_truth_corpus_payment_bounds_p216.py` (14
+  rows: the five truth-corpus rows reading the manifest directly, the
+  repr-leak row, the two IGDS rows, the three payment-bound rows, the
+  P215 seam-parity controls). RED 10F/4P → GREEN 14/14.
+- **Leg B** — the corrections: the five doc surfaces re-aimed; the
+  three repr sites; the whole-dollar set; the two payment bounds.
+- **Leg C** — the docs batch: CHANGELOG 3.99.49; the API guide
+  3.99.23 (the p207 pin re-aimed in-step); the corpus bump
+  `scripts/bump_status_corpus_p216.py` (backend 3777 → 3791, badge
+  5177 → 5191: the manifest + README badge/intro/Backend row/expected
+  comment + AGENTS/PAD headers + CLAUDE row + DEPLOYMENT §7 + the
+  poster's tiles/sprint/prov/plan links + the Hostinger skill's
+  figure rows + the TESTING tail + the docker summary + the runner's
+  expect-lines); the docker-family P216 addenda (README + the
+  z-sandbox SKILL + the env-settings note); the sandbox SKILL §8
+  count; this session log + the worklog entry.
+- **Leg D** — the full matrix + the live proofs + the screenshots
+  (the canonical 8 + the 375px drawer pair).
 
-**The environment** was fully rebuilt after the recycle (PG 17, Redis, venv, web — all green); all four audit reports re-validated (code rows closed; dev-posture ignored per your standing instruction); the stale-surface sweep found no new unpinned surfaces.
+## The matrix (this session's own runs)
 
-Deliverables: [P215 plan](/home/z/my-project/ledgersg/docs/REMEDIATION_PLAN_2026-12-14_P215.md) · [session_430.md](/home/z/my-project/ledgersg/docs/session_430.md) · [CHANGELOG 3.99.48](/home/z/my-project/ledgersg/CHANGELOG.md) · [worklog](/home/z/my-project/ledgersg/worklog.md) · [Hostinger Addendum 9](/home/z/my-project/ledgersg/docs/hostinger_vps_codebase_deployment_and_testing_status.md).
+pytest **3791/3791** (exactly 3777 + the module's own 14 rows; ZERO
+existing tests moved — the GST family re-proven 572/572 in-step) ·
+vitest **1314/1314** (160 files — no web-code change) · ruff ×2 0
+(product + the new module clean) · mypy pins hold (product 0/0 +
+tests **3441/3441**) · the standing gates green through the bump
+(p84 corpus 4/4 · p213 9/9 · p214 13/13 · p215 13/13) · the
+mobile-nav family **11/11 + navigation 6/6 live** under per-run
+credentials (the standing TailwindCSS v4 verdict re-proven: no v4 bug
+at this tree) · the live proofs on :8000 (the health + the login 200
++ the P210 read-posture surfaces).
 
-Forward register: the VPS drops its in-tree patches at its next refresh (Addendum 9's follow-through); the z-sandbox mirror needs only an image rebuild; the sweep's four gate families stand.
+## The fallout (the honest count)
+
+Three authoring-path lessons closed in-step (the repo-root
+`parents[]` depth for the gate's repo-relative reads, the multi-line
+blockquote status sentence needing the joined-line matcher, the
+era-stamped P15 narrative's historical Django 6.0.10 sentence staying
+era-stamped per the P64 doctrine — the gate narrowed to the LIVING
+rows). The corpus bump's own in-step re-aim convention fired five
+times (the poster tiles + sprint + prov + plan links; the Hostinger
+skill's four figure rows; the TESTING tail; the p84 corpus surfaces;
+the runner's expect-lines) — all closed in the same step, the
+standing convention working as designed.
+
+## Next
+
+The P217 register: the payment-reconciliation redesign (the audits'
+M-01/M-03 full form — a schema rung + an ADR); the F7 supersession
+chain (report-4's M-01 — the UNIQUE constraint + lifecycle change);
+the four-eyes default flip (the owner's policy decision, registered
+since P209); the resolver's caller-binding hardening (report-6
+R10-L1's SQL-level form); the 14-day privileged MFA window (the owner
+decision); the dev-posture family (IGNORED per the standing
+instruction); the next audit's findings as the owner directs.

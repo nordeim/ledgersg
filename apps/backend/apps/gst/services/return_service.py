@@ -2638,7 +2638,7 @@ class GSTReturnService:
         value = Decimal(str(open_market_value))
         if not value.is_finite() or value < 0:
             raise ValidationError(
-                f"The open market value {open_market_value!r} must be a "
+                f"The open market value {open_market_value!s} must be a "
                 "finite non-negative number.",
                 code="retained_asset_invalid_value",
             )
@@ -2724,7 +2724,7 @@ class GSTReturnService:
             stated = Decimal(str(retained_assets_total_omv))
             if not stated.is_finite() or stated < 0:
                 raise ValidationError(
-                    f"The declared total {retained_assets_total_omv!r} must "
+                    f"The declared total {retained_assets_total_omv!s} must "
                     "be a finite non-negative number.",
                     code="retained_asset_invalid_total",
                 )
@@ -2884,8 +2884,22 @@ class GSTReturnService:
                 )
             if payment_amount is None or payment_amount <= 0:
                 raise ValidationError(
-                    f"Invalid payment amount {payment_amount!r} — the "
+                    f"Invalid payment amount {payment_amount!s} — the "
                     "recorded amount must be a positive number."
+                )
+
+            # P216 (report 6's R10-M3 date half): the service parity
+            # gate — the future-date refusal the serializer carries
+            # holds HERE too (never trust the view to pre-validate:
+            # the CLI / any API-client path that drives the service
+            # directly is bounded the same way). The org-timezone
+            # convention governs the comparison (timezone.localdate()
+            # — the same clock the paid_at stamp below uses).
+            if payment_date > dj_tz.localdate():
+                raise ValidationError(
+                    "The payment date cannot be in the future — the "
+                    "settlement evidence records what already happened.",
+                    code="future_dated_payment",
                 )
 
             # P206 (audit 2026-12-13 report 4's R8-M2): the operator's

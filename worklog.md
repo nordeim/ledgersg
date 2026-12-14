@@ -1,5 +1,42 @@
 # LedgerSG — Worklog
 
+# Worklog — LedgerSG maintenance (the P-waves)
+
+## Session 431 (2026-12-14) — the P216 truth-corpus + payment-evidence-bounds wave
+
+**P216 delivered — pushed to `main`.** The six 2026-12-14 round-10 audit
+reports (`docs/Independent_Code_Review_Audit_Report_2026-12-14_{1..6}.md`)
+validated at the live tree `7c6fe15e` with the FULL baseline matrix green
+(pytest 3777/3777 · vitest 1314/1314 · the mobile-nav family 11/11 +
+navigation 6/6 live under per-run credentials — **NO TailwindCSS v4 bug**),
+then their four actionable residuals closed TDD-first (RED 10F/4P → GREEN
+14/14 on the new standing gate
+`tests/security/test_truth_corpus_payment_bounds_p216.py`):
+
+1. the truth-corpus drift family — the AGENTS/PAD headers' P201-era
+   sentence, the PAD's Total-Passing (4,110)/stack/census rows, the CLAUDE
+   backend+database rows (1642/v1.2.11), the README roadmap's unchecked
+   2FA/MFA row — all re-aimed at the manifest, pinned shut by the gate;
+2. the three `{value!r}` repr-leak sites in `return_service.py` → the
+   plain `{value!s}` rendering;
+3. the IGDS whole-dollar presentation tail — Boxes 18/19/20 join
+   `_WHOLE_DOLLAR_BOXES`;
+4. the payment-date upper bound — the serializer bound + the `pay_return`
+   parity seam (the typed `future_dated_payment` refusal).
+
+The matrix: pytest **3791/3791** (exactly 3777 + the module's 14 rows;
+ZERO existing moved — the GST family 572/572 in-step) · vitest 1314/1314 ·
+ruff ×2 0 · mypy pins hold (product 0/0 + tests 3441/3441) · the standing
+gates green through the bump (p84/p213/p214/p215) · the corpus bump
+(backend 3777 → 3791, badge 5177 → 5191) riding every surface in-step
+(README badge/intro/Backend row, AGENTS/PAD headers, CLAUDE rows,
+DEPLOYMENT §7, the poster's tiles/sprint/prov/plan links, the Hostinger
+skill's figures, the TESTING tail, the docker family's runner
+expect-lines + addenda). CHANGELOG 3.99.49 · the API guide 3.99.23 (the
+p207 pin re-aimed). The dev/demo posture family IGNORED per the owner's
+standing instruction; the environment was fully rebuilt after the
+recycle (PG 17, Redis, venv, web — all green).
+
 ## 2026-12-14 — Session 430 / P215 — THE HOST-ADAPTATION ENV-SEAM MERGE WAVE (the Hostinger VPS change request CR-1…CR-4 — `docs/changes_merge_request_with_justifications.md`, the pending upstream decision Addendum 8 records — merged upstream as four default-parity env seams), closed by the standing gate `tests/security/test_host_adaptation_env_seams_p215.py` (13 rows) + the seam edits
 
 **The mandate:** the owner's 2026-12-14 continuation session — the sandbox FULLY-RECYCLED (the third complete-rebuild class): the fresh `git clone` (`cee12663`), the §1–§7 rebuild path in full (rootless PG 17 after a half-alive data-dir wipe, the roles + both databases + the schema load [42/141, the P199 statutory REVOKEs], Redis 7.2.5 from source, the venv, npm + chromium-1208, the `.env` files, the framework migrate, the substrate bootstrap, both dev servers up [backend healthy, login 200, web 307]). The four 2026-12-13 audit reports re-validated: every code-level row closed by the P206–P214 waves; the dev-posture family IGNORED per the owner's standing instruction. The fresh-eyes stale-surface sweep: NO new unpinned surface. **The baseline re-proven BEFORE any change: pytest 3764/3764 + vitest 1314/1314** (the first rebuild run's 34 failures all the one fresh-load root cause — the §15 `ledgersg_app` password meta-variable, fixed per the §4 load-time seam; the second run's 2 both the wave's own mid-flight artifacts, closed in-step). **The posture pair re-proven: pip-audit 0 / npm audit 0** (the per-session cadence row). **The RED measured 10F/3P** — the 10 seam rows failing exactly as the plan predicted, the 3 default-parity controls passing as designed.

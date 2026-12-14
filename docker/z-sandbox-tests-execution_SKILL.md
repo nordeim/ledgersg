@@ -634,6 +634,24 @@ expect-lines read **3739/1314/86** (badge 5139). The mobile-nav
 17/17 standing TailwindCSS v4 verdict was re-proven at the P211 tree
 in the foreground e2e (no v4 bug).
 
+## P216 addendum (2026-12-14) — the truth-corpus + payment-evidence-bounds wave's own refresh note
+
+The canonical counts moved again (the P216 wave, 2026-12-14): backend
+**3777 → 3791** (+10 the p216 truth-corpus + payment-evidence-bounds
+gate rows — the six 2026-12-14 round-10 audit reports' four actionable
+residuals: the truth-corpus drift family [the AGENTS/PAD headers'
+P201-era sentence, the PAD's Total-Passing 4,110/stack/census rows,
+the CLAUDE backend+database rows, the README roadmap's unchecked
+2FA/MFA row], the three `!r` repr-leak sites moved to the plain
+rendering, the IGDS Boxes 18/19/20 whole-dollar presentation tail,
+and the payment-date upper bound [the typed `future_dated_payment`
+refusal]). A mirror refresh at THIS rung needs NO schema work and NO
+venv work — v1.2.65 and Django 6.0.11 both hold; the rebuild simply
+bakes the new tree (the runner's expect-lines read **3791/1314/86**,
+badge 5191 — the count-bump edit to `run_z_sandbox_tests.sh`'s
+expect-lines rides the standing convention). The vitest and e2e
+counts are unchanged.
+
 ## P215 addendum (2026-12-14) — the host-adaptation env-seam merge wave's own refresh note
 
 The canonical counts moved again (the P215 wave, 2026-12-14): backend

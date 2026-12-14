@@ -35,7 +35,7 @@ third-party binary (PostgreSQL RPMs, contrib, zig, Redis, Node).
 via `~/bin` symlinks · API on :8000 (role `ledgersg`) and :8001 (role
 `ledgersg_app`) · web standalone :3000 behind the domain PHP proxy (§15) ·
 demo substrate bootstrapped ·
-pytest **3777/3777**, vitest **1314/1314**, rls_smoke **17/17**, ruff/
+pytest **3791/3791**, vitest **1314/1314**, rls_smoke **17/17**, ruff/
 tsc/eslint clean · e2e partially blocked by the cage thread limit
 (§11.1) · cleaned `~/bin` + `~/.profile` · report at
 `~/codebase_deployment_and_testing_status.md`.
@@ -517,7 +517,7 @@ instance (§0.3).
 
 ## 11. Phase 9 — The test battery (in this order, taskset-pinned)
 
-Manifest for the validated tree: pytest **3777** · vitest **1314**
+Manifest for the validated tree: pytest **3791** · vitest **1314**
 (160 files) · e2e **86** · rls_smoke **17/17**.
 
 ```bash
@@ -557,7 +557,7 @@ cd ~/ledgersg/apps/backend
 DB_HOST=$HOME/pgrun DB_USER=ledgersg PGBIN_PSQL=$HOME/pgsql/usr/pgsql-17/bin/psql \
   .venv/bin/python -m pytest -q \
   tests/security/test_docker_backend_stack_p110.py::TestSchemaFreshBootOrderingP110::test_the_live_on_error_stop_fresh_boot_load
-# → 3776 passed + this 1 = 3777/3777
+# → 3786 passed + this 1 = 3791/3791
 ```
 
 **First-run failure taxonomy (if you skip a fix above, expect these,
@@ -2311,7 +2311,7 @@ rebuilds + retests:
    web 307.
 8. **Battery**: ruff ×2, tsc, eslint; pytest single-process with
    `TEST_REDIS_URL` + `PGBIN_PSQL` + `DB_HOST`/`DB_USER` envs set
-   for the p110 skip-clear in the SAME pass (3764/3764, 0 skipped,
+   for the p110 skip-clear in the SAME pass (3791/3791, 0 skipped,
    ~6-7 min under cage load); rls_smoke vs :8001; vitest. e2e:
    timebox `mobile-nav-ci` only (§11.1 — same signature expected).
 9. **External + RBAC spot-check when upstream touched authz**: domain

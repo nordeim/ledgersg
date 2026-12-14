@@ -442,6 +442,15 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
             "box15_electronic_marketplace",
             "box16_lvg_marketplace",
             "box17_lvg_own_supply",
+            # P216 (report 4's L-05): the IGDS presentation tail —
+            # Boxes 18/19/20 join the set. IRAS's own "Completing GST
+            # returns" text: only Boxes 6 and 7 carry cents; "all
+            # other boxes omit cents". The exact 4dp figures stay in
+            # `boxes`; the filing presentation is what the filer
+            # transcribes onto the myTax form.
+            "box18_net_gst_copy",
+            "box19_deferred_import_gst",
+            "box20_total_tax",
             "box21_imports_under_scheme",
         }
     )
@@ -1010,7 +1019,9 @@ class GSTReturnPaymentSerializer(serializers.Serializer[dict[str, Any]]):
     shape with REAL semantics behind it (the columns ship in v1.2.38).
 
     The gates: a positive amount (the operator determination against
-    Box 18), a payment date, and a reference <= 100 chars.
+    Box 18), a payment date (never in the future — the P216 bound,
+    report 6's R10-M3 date half: the settlement evidence records what
+    already happened), and a reference <= 100 chars.
     """
 
     payment_date = serializers.DateField()
@@ -1018,6 +1029,24 @@ class GSTReturnPaymentSerializer(serializers.Serializer[dict[str, Any]]):
         max_digits=15, decimal_places=2, min_value=Decimal("0.01")
     )
     payment_reference = serializers.CharField(max_length=100)
+
+    def validate_payment_date(self, value: Any) -> Any:
+        """P216: the settlement date is EVIDENCE against the filed
+        statutory record — a future date records something that has
+        not happened. The upper bound is today (the org-timezone
+        convention rides the service seam, where
+        ``timezone.localdate()`` governs; the serializer's bound is
+        the runner-local today, the same comparison the service
+        makes). Past dates stay legal (the operator records what the
+        bank statement says)."""
+        from django.utils import timezone as _tz
+
+        if value > _tz.localdate():
+            raise serializers.ValidationError(
+                "The payment date cannot be in the future — the "
+                "settlement evidence records what already happened."
+            )
+        return value
 
 
 
