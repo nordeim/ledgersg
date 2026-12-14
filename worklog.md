@@ -2,6 +2,25 @@
 
 # Worklog — LedgerSG maintenance (the P-waves)
 
+## Session 437 (2026-12-14) — the third verification pass (all-green; the session-436 artifacts)
+
+**A third pure verification session on `a0e36a6a` — nothing remediable
+found; the tree confirmed at the manifest truth for the third consecutive
+verification pass.** The full loop re-run on the owner's session-log commit
+(session_436.md = the committed session-435 report). The matrix: **pytest
+3791/3791** (exit 0, zero flakes) · **vitest 1314/1314** · **the mobile-nav
+family live 13/13** (the Tailwind v4 `translate` compiled-contract + axe
+rows green — the standing verdict re-proven live: **NO TailwindCSS v4 bug**,
+the FOURTH consecutive live proof) · the standing gates 93 rows green ·
+the P216 seams re-verified at source · the census 42/141 on BOTH databases
+(the house query) · the docker runner expect-lines + the API guide
+(3.99.23) aligned at HEAD. The artifacts: the canonical screenshot set
+**2592–2599** (ALL 8 PIXEL-VERIFIED; the md5s byte-identical across the
+433/435/436 sets — the canonical-substrate stability proven over three
+consecutive sessions). No P218 plan warranted — the third pass with the
+same verdict: every actionable row closed, the dev/demo posture family
+IGNORED per the owner's standing instruction. Dev/demo posture unchanged.
+
 ## Session 435 (2026-12-14) — the second verification pass (all-green; the session-435 artifacts)
 
 **A second pure verification session on `f32408d6` — nothing remediable
