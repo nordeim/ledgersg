@@ -611,7 +611,20 @@ CONSTRAINT email_outbox_kind_check CHECK (kind IN (... the six prior
 kinds plus MFA_DEVICE_LOCKED, MFA_DISABLED, RECOVERY_CODE_USED))`
 on both databases); the canonical matrix to reproduce in-mirror:
 **pytest 3739 / vitest 1314 / e2e 86** (badge 5139; the expect-lines
-in `docker/run_z_sandbox_tests.sh` are bumped to match). The
+in `docker/run_z_sandbox_tests.sh` are bumped to match). **The P212
+line (2026-12-14, session 424):** the dependency-security wave moved
+the backend count again — **pytest 3742 / vitest 1314 / e2e 86**
+(badge 5142; the +3 is the p212 dependency-security floor gate —
+the seven-CVE register's floor row + the manifest↔venv coherence
+row + the floor-constant self-check) AND the venv stack itself moved
+— **Django 6.0.10 → 6.0.11** (the patch release closing the
+seven-CVE pip-audit register): a mirror refresh after P212 needs NO
+schema work (v1.2.65 holds — the rung list above is unchanged) but
+MUST rebuild the image so the manifest's `django==6.0.11` flows
+into the baked venv (the Dockerfile installs from pyproject; no
+image-layer pin exists to re-aim). pip-audit + npm audit re-proven
+0 vulnerabilities at the bumped tree.
+The
 live-lesson for any future rung author: **an apostrophe inside a SQL
 comment ("report 2's R9-L2") shifts the p158 gate's literal-run
 regex across the whole file** — write possessives without the

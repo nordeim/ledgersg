@@ -595,6 +595,45 @@ expect-lines read 3615/1312/86; the badge 5013. The mobile-nav 17/17
 standing TailwindCSS v4 verdict was re-proven at the P206 tree in the
 foreground e2e (no v4 bug).
 
+## P211 addendum (2026-12-14) — the out-of-band security-notification wave's own refresh note
+
+The canonical counts moved again (the P211 wave, 2026-12-14): backend
+**3726 → 3739** (+13 the p211 security-notification modules — the
+three notification kinds MFA_DEVICE_LOCKED / MFA_DISABLED /
+RECOVERY_CODE_USED riding the P197 outbox seam, the notification
+service + the three plain-text templates + the four call sites
+[mfa_service's lock/disarm/consume + webauthn_service's twin lock],
+the production SMTP knobs + the live AgentMail relay proof through
+the owner's own inbox), web holds at **1314**, e2e holds at 86 —
+badge **5139**. **Schema rung v1.2.65 — CONSTRAINT-WIDENING ONLY**
+(the `core.email_outbox.kind` CHECK gains the three notification
+kinds; the census HOLDS at 42/141): a mirror refresh on a HELD
+volume needs the rung's idempotent DROP + re-ADD constraint block
+applied to both databases (the
+`docs/z-dev-sandbox_containers_start_log_6.md` forward note carries
+the statement pair); a wipe-and-reseed needs nothing. The runner's
+expect-lines read **3739/1314/86** (badge 5139). The mobile-nav
+17/17 standing TailwindCSS v4 verdict was re-proven at the P211 tree
+in the foreground e2e (no v4 bug).
+
+## P212 addendum (2026-12-14) — the dependency-security wave's own refresh note
+
+The canonical counts moved again (the P212 wave, 2026-12-14): backend
+**3739 → 3742** (+3 the p212 dependency-security floor gate — the
+seven-CVE pip-audit register's floor row [Django ≥ 6.0.11], the
+manifest↔venv coherence row, the floor-constant self-check), web
+holds at **1314**, e2e holds at 86 — badge **5142**. The bump itself:
+**Django 6.0.10 → 6.0.11** (the patch release fixing the
+seven-CVE register — CVE-2026-132092 [the `range`/`in`-lookup SQL
+injection row], -132809, -115868, -127929, -119642, -124827,
+-125673); the manifest's `django==6.0.11` flows into every image
+build automatically (the Dockerfile installs from pyproject — no
+image-layer pin exists to re-aim). NO schema rung — v1.2.65 holds,
+the census HOLDS at 42/141, a mirror refresh needs ONLY the image
+rebuild. pip-audit + npm audit re-proven **0 vulnerabilities** at
+the bumped tree. The runner's expect-lines read **3742/1314/86**
+(badge 5142).
+
 ## P210 addendum (2026-12-14) — the read-posture-unification wave's own refresh note
 
 The canonical counts moved again (the P210 wave, 2026-12-14): backend

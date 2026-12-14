@@ -162,7 +162,7 @@ docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
 
 ## Running the suites inside the mirror
 
-### Backend (expect 3739 passed — the manifest's own count, see below)
+### Backend (expect 3742 passed — the manifest's own count, see below)
 
 The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
 in this stack — the container exports `DB_NAME=ledgersg_dev`,
@@ -414,7 +414,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3739 passed** · web **1314
+Expected suite totals: backend **3742 passed** · web **1314
 passed (160 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
@@ -461,6 +461,35 @@ on a mirror refresh (every leg is application-level — image rebuild
 alone carries the code). The next `bash
 docker/run_z_sandbox_tests.sh` expect-line is 3676/1312/86 (badge
 5074).
+
+**P211 addendum (2026-12-14):** the out-of-band security-notification
+wave (audit report 1's F-09 closed — the AgentMail SMTP side arrived):
+backend 3726 → **3739** (+13 the p211 security-notification modules —
+the three notification kinds MFA_DEVICE_LOCKED / MFA_DISABLED /
+RECOVERY_CODE_USED riding the P197 outbox seam, the notification
+service + the three plain-text templates + the four call sites, the
+production SMTP knobs + the live AgentMail relay proof); web holds at
+**1314**; e2e holds at 86 — badge **5139**. **Schema rung
+v1.2.65 — CONSTRAINT-WIDENING ONLY** (the `core.email_outbox.kind`
+CHECK gains the three notification kinds; the census HOLDS at
+42/141): a mirror refresh on a HELD volume needs the rung's idempotent
+DROP + re-ADD block applied to both databases (the
+`docs/z-dev-sandbox_containers_start_log_6.md` forward note carries
+the statement pair), a wipe-and-reseed needs nothing. The runner's
+expect-lines read **3739/1314/86** (badge 5139).
+
+**P212 addendum (2026-12-14):** the dependency-security wave — the
+Django 6.0.10 → **6.0.11** patch bump (the seven-CVE pip-audit
+register the standing posture check surfaced; the manifest's
+`django==6.0.11` flows into every image build automatically — no
+image-layer pin exists to re-aim) + the tests/security
+`test_dependency_security_floor_p212.py` gate (the CVE floor + the
+manifest↔venv coherence rows, +3): backend 3739 → **3742**; web holds
+at **1314**; e2e holds at 86 — badge **5142**. NO schema rung —
+v1.2.65 holds, the census HOLDS at 42/141, a mirror refresh needs
+ONLY the image rebuild. pip-audit + npm audit re-proven **0
+vulnerabilities** at the bumped tree. The runner's expect-lines read
+**3742/1314/86** (badge 5142).
 
 **P210 addendum (2026-12-14):** the read-posture unification wave
 (the external API authorization audit's six validated findings):
