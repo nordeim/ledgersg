@@ -49,6 +49,12 @@ class EmailOutbox(models.Model):
     KIND_BREACH_ALERT = "BREACH_ALERT"
     KIND_FILING_REMINDER = "FILING_REMINDER"
     KIND_INVOICE = "INVOICE"
+    # P211 (F-09, the out-of-band security notifications): the three
+    # kinds the security-notification seam speaks — the TOTP/passkey
+    # device lock, the disarm, the single-use recovery-code consume.
+    KIND_MFA_DEVICE_LOCKED = "MFA_DEVICE_LOCKED"
+    KIND_MFA_DISABLED = "MFA_DISABLED"
+    KIND_RECOVERY_CODE_USED = "RECOVERY_CODE_USED"
 
     KINDS = [
         (KIND_VERIFICATION_EMAIL, "The email-verification link (P101)"),
@@ -57,6 +63,9 @@ class EmailOutbox(models.Model):
         (KIND_BREACH_ALERT, "The breach-alert warning (P137)"),
         (KIND_FILING_REMINDER, "The filing-due reminder (P186)"),
         (KIND_INVOICE, "The invoice/credit-note PDF email"),
+        (KIND_MFA_DEVICE_LOCKED, "The device-lock notice (P211/F-09)"),
+        (KIND_MFA_DISABLED, "The MFA-disable notice (P211/F-09)"),
+        (KIND_RECOVERY_CODE_USED, "The recovery-code-use notice (P211/F-09)"),
     ]
 
     STATUS_PENDING = "PENDING"

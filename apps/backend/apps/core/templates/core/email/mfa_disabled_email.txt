@@ -1,0 +1,28 @@
+Hello {{ user_name }},
+
+Multi-factor authentication was just TURNED OFF on your LedgerSG
+account ({{ email }}).
+
+What this means: the second factor (the authenticator app or passkey)
+no longer protects the account. The disable itself required your
+password and a fresh factor check, so this message is the out-of-band
+confirmation — if you just did this, nothing further is needed.
+
+If this was NOT you: your password AND a live factor were compromised
+together. Change your password immediately, re-enable multi-factor
+authentication (Settings -> Security), and check the recent activity on
+your account.
+
+What to do now:
+
+  1. If you disabled it yourself, consider re-enabling it later — the
+     protection is free and the sign-in cost is one code.
+  2. Every session was revoked by the disable (the standing doctrine) —
+     you will sign in fresh everywhere.
+
+We will never email you asking you to click a link to "unlock" or
+"verify" an account, and we never ask for your password or a one-time
+code by email. When in doubt, sign in by typing the site address
+yourself.
+
+— LedgerSG Security

@@ -600,9 +600,17 @@ databases this session (the extracted function block + the ALTER
 pair, one `psql -f` each) — verified live (the function carries the
 word; the constraint carries the word; the p158 literal-run gate
 re-proven after the comment apostrophe lesson below). The NEXT
-mirror refresh must apply the same two rung blocks on the held
-volumes (or wipe); the canonical matrix to reproduce in-mirror:
-**pytest 3704 / vitest 1314 / e2e 86** (badge 5104; the expect-lines
+mirror refresh must apply the same two rung blocks PLUS the later
+rungs on the held volumes (or wipe): v1.2.64 (P210 — the §14a
+global-role seed guard, DATA-SEED ONLY: a wipe-and-reseed needs
+nothing, a held-volume refresh needs nothing either — the guards live
+in the file the fresh loads read) and v1.2.65 (P211 — the email-outbox
+kind CHECK widening: `ALTER TABLE core.email_outbox DROP CONSTRAINT
+IF EXISTS email_outbox_kind_check; ALTER TABLE core.email_outbox ADD
+CONSTRAINT email_outbox_kind_check CHECK (kind IN (... the six prior
+kinds plus MFA_DEVICE_LOCKED, MFA_DISABLED, RECOVERY_CODE_USED))`
+on both databases); the canonical matrix to reproduce in-mirror:
+**pytest 3739 / vitest 1314 / e2e 86** (badge 5139; the expect-lines
 in `docker/run_z_sandbox_tests.sh` are bumped to match). The
 live-lesson for any future rung author: **an apostrophe inside a SQL
 comment ("report 2's R9-L2") shifts the p158 gate's literal-run

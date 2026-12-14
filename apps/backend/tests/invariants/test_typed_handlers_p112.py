@@ -257,9 +257,22 @@ class TestTreeGateP112:
         registration-delivery precedent verbatim: a transport failure
         NEVER raises — the row stays PENDING for the command's drain;
         NOT a swallow — the row + last_error are the failure record) —
+        examined, deliberate, freeze bumped honestly.
+
+        P211 in-step: 55 -> 57 — the security-notification service's
+        TWO new catches, both the DOCUMENTED house classes: (1) the
+        render guard (the plain-text template render inside _notify:
+        a malformed context must never break the business request —
+        the audit row inside the transaction is the fail-closed
+        evidence, this email is the courtesy); (2) the send guard (the
+        breach-alert precedent's calm doctrine verbatim — the P197
+        send_via_outbox already swallows transport failures internally,
+        the outer guard covers the queue-write failure class: the
+        lock/consume/disarm stands whatever the outbox row write does,
+        pinned by the P211 module's availability control row) —
         examined, deliberate, freeze bumped honestly."""
         annotated = _annotated_broad_excepts()
-        assert len(annotated) <= 55, (
-            "the annotated broad-except set grew beyond the post-P197 freeze "
+        assert len(annotated) <= 57, (
+            "the annotated broad-except set grew beyond the post-P211 freeze "
             f"(now {len(annotated)}): {annotated}"
         )

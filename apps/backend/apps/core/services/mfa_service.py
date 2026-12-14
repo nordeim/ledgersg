@@ -331,12 +331,19 @@ def _record_wrong_code(device: TotpDevice) -> None:
             failed_attempts=0,
         )
     )
-    # P194/M-3: every lock lands the notify-the-user evidence row (the
-    # e-mail dispatch stays the standing forward row it already is)
+    # P194/M-3: every lock lands the notify-the-user evidence row.
+    # P211/F-09: the out-of-band e-mail dispatch the audit asked for
+    # rides the P197 outbox (the calm doctrine — never breaks the lock).
     if locked:
         row = TotpDevice.objects.filter(pk=device.pk).first()
         if row is not None:
             _emit_mfa_audit(row.user, "MFA_DEVICE_LOCKED")
+            if row.locked_until is not None:
+                from apps.core.services import security_notification_service
+
+                security_notification_service.notify_totp_device_locked(
+                    row.user, row.locked_until
+                )
 
 
 def _record_success(device: TotpDevice, matched: int) -> bool:
@@ -412,6 +419,17 @@ def _consume_recovery_code(user: AppUser, code: str) -> bool:
         # failures" — the recovery use IS the reset moment).
         TotpDevice.objects.filter(user=user, revoked_at=None).update(
             failed_attempts=0, locked_until=None, lock_count=0
+        )
+        # P211/F-09: the single-use consume's out-of-band notice, the
+        # audit's own "N codes left" count riding the body (the calm
+        # doctrine — the consume stands whatever the send does)
+        from apps.core.services import security_notification_service
+
+        remaining = TotpRecoveryCode.objects.filter(
+            user=user, used_at=None, revoked_at=None
+        ).count()
+        security_notification_service.notify_recovery_code_used(
+            user, remaining
         )
     return consumed == 1
 
@@ -636,6 +654,13 @@ def deactivate(user: AppUser, password: str, sid: str | None = None) -> None:
         # event in both directions
         blacklist_all_user_tokens(user)
         _emit_mfa_audit(user, "MFA_DISABLED", critical=True)
+    # P211/F-09: the out-of-band disable notice — AFTER the atomic tail
+    # (the audit row is the fail-closed evidence inside the transaction;
+    # the e-mail is the courtesy that never rolls a completed disarm
+    # back — the breach-alert precedent's own calm doctrine)
+    from apps.core.services import security_notification_service
+
+    security_notification_service.notify_mfa_disabled(user)
 
 
 def status(user: AppUser) -> dict[str, bool]:

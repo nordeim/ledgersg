@@ -1,0 +1,31 @@
+Hello {{ user_name }},
+
+A RECOVERY CODE was just used to sign in to your LedgerSG account
+({{ email }}) — the single-use fallback code that bypasses the
+multi-factor check.
+
+{{ remaining }} recovery code{{ remaining|pluralize }} remain{{ remaining|pluralize }} on your account.
+
+What this means: recovery codes exist for the moment you lose access
+to your authenticator — each one works exactly once. If you just used
+one, nothing further is needed; the count above is your remaining
+supply.
+
+If this was NOT you: someone has your password AND a recovery code.
+Change your password immediately, review your multi-factor settings
+(Settings -> Security), and treat the remaining recovery codes as
+burned — re-enrolling the factor mints a fresh set.
+
+What to do now:
+
+  1. Keep an eye on the remaining count — at zero, a locked-out
+     future has no fallback but the password-reset flow.
+  2. Consider re-enrolling the factor to mint a fresh full set when
+     the codes run low.
+
+We will never email you asking you to click a link to "unlock" or
+"verify" an account, and we never ask for your password or a one-time
+code by email. When in doubt, sign in by typing the site address
+yourself.
+
+— LedgerSG Security

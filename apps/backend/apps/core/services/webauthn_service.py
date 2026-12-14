@@ -270,6 +270,24 @@ def _charge_required_probe(user: AppUser) -> None:
         )
     if locked:
         _emit_audit(user, "MFA_DEVICE_LOCKED", critical=False)
+        # P211/F-09: the passkey twin's out-of-band lock notice — the
+        # same kind, the arm word carries the differentiator (the calm
+        # doctrine: the lock stands whatever the send does; the window
+        # figure is the live set's EARLIEST lock — the honest "any of
+        # your passkeys unlocks again in about N minutes")
+        earliest = (
+            WebauthnCredential.objects.filter(
+                user=user, revoked_at=None, locked_until__gt=timezone.now()
+            )
+            .order_by("locked_until")
+            .first()
+        )
+        if earliest is not None and earliest.locked_until is not None:
+            from apps.core.services import security_notification_service
+
+            security_notification_service.notify_passkey_locked(
+                user, earliest.locked_until
+            )
 
 
 def _reset_live_set_ladder(user: AppUser) -> None:

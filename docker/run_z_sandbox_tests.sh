@@ -12,7 +12,7 @@
 #      need the monorepo layout the per-app build contexts cannot give.
 #   2. Verifies the fail-closed census (42 objects / 141 policies, both
 #      databases) and seeds the demo substrate through the API.
-#   3. Runs the backend suite (3726) from the MOUNTED tree
+#   3. Runs the backend suite (3739) from the MOUNTED tree
 #      (/repo/apps/backend) with the orchestrator's env overrides —
 #      DB_NAME=test_ledgersg_dev (never the dev DB), superuser DB_USER,
 #      testing settings — plus a loopback forwarder inside the api
@@ -34,7 +34,7 @@
 #      api/web containers are restored.
 #
 # EXPECTED (P205 matrix — the session_394 form at the manifest counts):
-#   backend pytest 3726 passed · vitest 1314 passed · e2e 86 passed
+#   backend pytest 3739 passed · vitest 1314 passed · e2e 86 passed
 #
 # USAGE
 #   bash docker/run_z_sandbox_tests.sh [--skip-build] [--skip-up]
@@ -250,7 +250,7 @@ if [ "$RUN_BACKEND" = 1 ]; then
     'command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null 2>&1)'
   start_forwarder z_sandbox_api ""
 
-  log "backend suite — pytest from /repo/apps/backend (expect 3726 passed)"
+  log "backend suite — pytest from /repo/apps/backend (expect 3739 passed)"
   # DB_NAME=test_ledgersg_dev: the container's own DB_NAME=ledgersg_dev
   # must NEVER be the pytest target (P62 doctrine; testing.py reads
   # DB_NAME from the environment). DB_USER=ledgersg: the suite's own

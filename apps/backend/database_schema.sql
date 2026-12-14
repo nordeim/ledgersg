@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.64                                                      ║
+-- ║   Version:    1.2.65                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -8093,7 +8093,9 @@ CREATE TABLE IF NOT EXISTS core.email_outbox (
     kind             VARCHAR(30) NOT NULL CHECK (kind IN (
                          'VERIFICATION_EMAIL', 'PASSWORD_RESET',
                          'INVITATION', 'BREACH_ALERT',
-                         'FILING_REMINDER', 'INVOICE')),
+                         'FILING_REMINDER', 'INVOICE',
+                         'MFA_DEVICE_LOCKED', 'MFA_DISABLED',
+                         'RECOVERY_CODE_USED')),
     recipient_email  VARCHAR(254) NOT NULL,
     subject          VARCHAR(255) NOT NULL,
     body             TEXT NOT NULL,
@@ -8464,6 +8466,28 @@ COMMENT ON COLUMN gst.threshold_snapshot.regime_alert_level
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.65 (2026-12-14) — the P211 out-of-band security-notification rung
+-- (audit report 1's F-09, the LOW row that waited on the owner's SMTP
+-- side through P207/P209/P210 — the AgentMail credentials arrived this
+-- session): core.email_outbox.kind's CHECK widens with the three
+-- notification kinds — MFA_DEVICE_LOCKED (the TOTP lock + the passkey
+-- twin's lock), MFA_DISABLED (the disarm), RECOVERY_CODE_USED (the
+-- single-use consume, the body carrying "N codes left"). The dispatch
+-- rides the P197 outbox seam (send_via_outbox — queue-in-transaction +
+-- best-effort dispatch, the availability doctrine; the bounded-retry
+-- drain). CONSTRAINT-WIDENING ONLY: the rung replaces the kind CHECK,
+-- adds NO object — the census HOLDS at 42/141. The gates:
+-- tests/core/test_security_notifications_p211.py.
+
+ALTER TABLE core.email_outbox DROP CONSTRAINT IF EXISTS email_outbox_kind_check;
+ALTER TABLE core.email_outbox
+    ADD CONSTRAINT email_outbox_kind_check CHECK (kind IN (
+        'VERIFICATION_EMAIL', 'PASSWORD_RESET',
+        'INVITATION', 'BREACH_ALERT',
+        'FILING_REMINDER', 'INVOICE',
+        'MFA_DEVICE_LOCKED', 'MFA_DISABLED',
+        'RECOVERY_CODE_USED'));
 
 -- v1.2.64 (2026-12-14) — the P210 global-role seed-idempotence rung
 -- (the external API authorization audit's finding 4, validated live on

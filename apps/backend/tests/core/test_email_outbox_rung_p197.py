@@ -211,6 +211,11 @@ class TestTheModelMap:
             "BREACH_ALERT",
             "FILING_REMINDER",
             "INVOICE",
+            # P211 (F-09): the three out-of-band security-notification
+            # kinds the v1.2.65 rung widened the CHECK with
+            "MFA_DEVICE_LOCKED",
+            "MFA_DISABLED",
+            "RECOVERY_CODE_USED",
         }
         statuses = {c[0] for c in EmailOutbox._meta.get_field("status").choices}
         assert statuses == {"PENDING", "SENT", "FAILED"}
@@ -252,6 +257,6 @@ class TestTheSchemaHeaderRung:
         probe-ladder ADD COLUMN rung — this row rides the header, not
         the rung it was born in)."""
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "Version:    1.2.64" in text, (
+        assert "Version:    1.2.65" in text, (
             "the schema header must read 1.2.57"
         )

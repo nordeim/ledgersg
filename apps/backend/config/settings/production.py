@@ -188,6 +188,31 @@ STORAGES = {
 }
 
 # =============================================================================
+# EMAIL (SMTP) — the P211/F-09 wiring
+# =============================================================================
+
+# P211 (audit report 1's F-09): the out-of-band security notifications
+# (device lock / MFA disable / recovery-code use) ride the P197 outbox,
+# whose transport is this EMAIL_BACKEND. The development/service
+# profiles stay console (the z_sandbox dev doctrine — UNTOUCHED); the
+# production host wires a real relay through the six knobs below.
+# Every default is Django's own — a host that sets nothing keeps the
+# pre-P211 posture byte-identically (the smtp backend against
+# localhost:25, no credentials, no SSL). The worked example shape (an
+# agent-grade SMTP provider): EMAIL_HOST=smtp.<provider-host>,
+# EMAIL_PORT=465, EMAIL_USE_SSL=true, EMAIL_HOST_USER=<the inbox
+# address>, EMAIL_HOST_PASSWORD=<the provider's API key>. No live
+# credential ships in this file or .env.example (the P95 doctrine).
+EMAIL_BACKEND = config(
+    "EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend"
+)
+EMAIL_HOST = config("EMAIL_HOST", default="localhost")
+EMAIL_PORT = config("EMAIL_PORT", default=25, cast=int)
+EMAIL_USE_SSL = config("EMAIL_USE_SSL", default=False, cast=bool)
+EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", default="")  # noqa: S105 — the env-sourced relay credential, never a literal
+
+# =============================================================================
 # ADMINS AND MANAGERS
 # =============================================================================
 

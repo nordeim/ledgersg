@@ -1,0 +1,27 @@
+Hello {{ user_name }},
+
+Our security systems just LOCKED the {{ arm }} on your LedgerSG account
+after repeated failed sign-in attempts — the lock lifts in about
+{{ minutes }} minutes.
+
+What this means: someone (or an automated probe) tried and failed to
+pass the multi-factor check on your account several times in a row. If
+that was you mistyping codes, you can simply wait the window out. If it
+was NOT you, someone has your password — treat it as compromised.
+
+What to do now:
+
+  1. If you cannot wait, sign in with one of your recovery codes (the
+     single-use fallback codes issued when you set the factor up) — a
+     recovery code clears the lock immediately.
+  2. If this was not you: change your password today, then re-check
+     your multi-factor settings in the app (Settings -> Security).
+  3. A successful factor check resets the whole ladder — the lock count
+     clears when the legitimate holder passes.
+
+We will never email you asking you to click a link to "unlock" or
+"verify" an account, and we never ask for your password or a one-time
+code by email. When in doubt, sign in by typing the site address
+yourself.
+
+— LedgerSG Security
