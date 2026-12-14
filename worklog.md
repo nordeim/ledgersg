@@ -2,6 +2,38 @@
 
 # Worklog — LedgerSG maintenance (the P-waves)
 
+## Session 433 (2026-12-14) — the P216 verification pass (no new residuals; the session-433 artifacts)
+
+**A pure verification session on `c07a9961` — nothing remediable found; the
+tree confirmed at the manifest truth.** The full loop re-run: the corpus
+docs re-reviewed (AGENTS/CLAUDE/README/PAD + P215/P216 plans + CHANGELOG +
+worklog + session_432), the six 2026-12-14 audit reports re-validated at
+the live tree, all four P216 residuals re-verified AT SOURCE (the `{value!s}`
+renderings, the `_WHOLE_DOLLAR_BOXES` 18/19/20 rows, the
+`future_dated_payment` seam, the serializer bound), and the environment
+confirmed standing (PG 17 + Redis + backend + web — all four legs up
+through the session, no rebuild).
+
+The matrix (all by execution, canonical invocations): **pytest
+3791/3791** (the p186 flake did not recur) · **vitest 1314/1314** ·
+**the mobile-nav family live 13/13** (7 + 6 navigation rows under the
+per-run credentials the runner convention mints — the Tailwind v4
+`translate` compiled-contract row and the axe scan green; the standing
+verdict re-proven: **NO TailwindCSS v4 bug**) · ruff 0 · **mypy ratchet
+product 0/0 + tests 3441/3441** · the corpus gates (p84/p159/p178/p191/
+p207/p213/p214/p215/p216) green · the docker runner expect-lines aligned
+(3791 · 1314 · 86).
+
+The one correction: the manifest's `note` still said "+10" where the
+shipped p216 module measured 14 rows — fixed to "+14", the four corpus
+gates re-run green after the edit (33 rows). The session artifacts: the
+canonical screenshot set **2568–2575** (the 8 standing surfaces on the
+reset canonical substrate, captured + pixel-verified by the house pair
+`capture-screenshots-session.js` / `verify-screenshots-session.py`) + this
+log + `docs/session_433.md`. No P217 plan file: a plan with zero
+remediation rows is noise, not a document. Dev/demo posture family
+IGNORED per the owner's standing instruction.
+
 ## Session 431 (2026-12-14) — the P216 truth-corpus + payment-evidence-bounds wave
 
 **P216 delivered — pushed to `main`.** The six 2026-12-14 round-10 audit
