@@ -444,3 +444,63 @@ flock-refused respawns clobber.) A.12 embed refreshed.
 **Current state**: VPS 7/7 UP (watchdog `--status` exit 0),
 domain healthy, three revival layers intact (watchdog → guard →
 workstation cron.d poller), docs synced (hash-verified).
+
+---
+
+## Addendum 6 (2026-12-14) — Throwaway Viewer RBAC verification (live, public domain)
+
+**Method**: per `API_CLI_Usage_Guide.md` (P87 invite/accept lines 521-567,
+P88 roles, P196 register, P197 verified-email gate). Admin (demo Owner)
+invited a throwaway user as the system **Viewer** role (live flags:
+every write `can_*` False, `can_view_reports` True,
+`can_view_contact_pii` False); 81 recorded probes + 3 supplementary
+checks, all over `https://velvety-olivedrab-narwhal-24.hostingersite.com`;
+every write payload otherwise-valid (admin control: contact create
+201 / deactivate, proving payload validity); destructive verbs used
+random-UUID targets or same-value PATCHes. User deleted afterwards
+(revoke 204 -> ORM delete; login then 401; members + substrate counts
+byte-identical to baseline: 12 docs / 0 payments / 65 accounts /
+1 contact / 1 bank account / 12 journal entries; 1 soft-deactivated
+control-contact row remains DB-side, filtered from all lists).
+
+**Result — no write bypass found.** All 38 Viewer write probes
+**403**: org/settings/policy, account + tax-code CRUD, contact
+create/patch/delete, document create/approve/void/send/
+send-invoicenow/add-line/delete-line, MANUAL journal create, bank
+account create, payment receive (+make shape)/void/allocate,
+reconcile/unreconcile, statement import, GST return
+create/file/review/recompute, fiscal open/close, peppol settings
+PATCH (supplementary correct-verb check), PDPA breach-log create,
+member invite/unlock/**self role-change to Owner**/self-delete.
+Reads: all data reads 200 incl. PDF; contact email PII masked for
+Viewer (`billing@...` -> `b***@...`, admin unmasked); audit-log +
+export + subject-access 403 by design (`can_manage_org` /
+`can_export_data`); GST returns list 403 (`CanFileGST` class gates
+GET too); pre-accept pending member 403 on org routes; revocation
+effective on the very next call (no cache window).
+
+**Lifecycle gates proven live**: P197 unverified login = state-blind
+401 `invalid_credentials` (correct password, counter untouched);
+register 201 calm -> verify -> login 200 -> invite 201 pending ->
+accept 200 -> org access 200 -> revoke 204 -> 403 -> user deleted
+-> login 401.
+
+**Minor gaps (all fail-closed / cosmetic — no privilege bug):**
+1. Four different 403 body shapes by endpoint family (DRF
+   `{"detail": ...}` vs typed `unauthorized_org_access` vs members'
+   `permission_denied` vs banking's plain-string `{"error": "..."}`).
+2. `GET fiscal-years/` 403 for Viewer (class-level
+   `CanCreateJournals`, organisations.py:297) while
+   `GET fiscal-periods/` is 200 — sibling read-posture inconsistency.
+3. GST returns list/detail reads denied to Viewer despite
+   read-only posture (dashboard `gst_payable` reads fine).
+4. Two identical global (`org=NULL`) system **Owner** roles on this
+   substrate (seeded 11 min apart; PG `UNIQUE(org,name)` cannot
+   dedupe NULL-org rows) — duplicate dropdown rows, identical flags.
+5. Contact DELETE answers 200 soft-deactivate vs 204 elsewhere;
+   P196 guide example predates the P197 gate (register-then-login
+   now needs the verification click first — the harness tripped on
+   exactly this).
+6. Phone/fax PII masking not live-verifiable here (canonical contact
+   phone/fax are empty; email masking proven; phone path is the
+   same masking seam, covered upstream by unit tests).
