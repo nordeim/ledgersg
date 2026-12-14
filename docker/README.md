@@ -162,7 +162,7 @@ docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
 
 ## Running the suites inside the mirror
 
-### Backend (expect 3764 passed — the manifest's own count, see below)
+### Backend (expect 3777 passed — the manifest's own count, see below)
 
 The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
 in this stack — the container exports `DB_NAME=ledgersg_dev`,
@@ -414,7 +414,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3764 passed** · web **1314
+Expected suite totals: backend **3777 passed** · web **1314
 passed (160 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
@@ -477,6 +477,36 @@ DROP + re-ADD block applied to both databases (the
 `docs/z-dev-sandbox_containers_start_log_6.md` forward note carries
 the statement pair), a wipe-and-reseed needs nothing. The runner's
 expect-lines read **3739/1314/86** (badge 5139).
+
+**P215 addendum (2026-12-14):** the host-adaptation env-seam merge
+wave — the Hostinger VPS change request CR-1…CR-4
+(`docs/changes_merge_request_with_justifications.md`, the pending
+upstream decision Addendum 8 records) merged upstream as four
+default-parity env seams: CR-4 the Playwright `webServer.url`
+readiness probe honours `PLAYWRIGHT_BASE_URL` (the `baseURL` line's
+own expression — a hardcoded loopback probe never reuses the
+running server on a host where the dev server is reachable at the
+env URL but not at loopback); CR-2 the testing cache `LOCATION`
+honours `TEST_REDIS_URL` (invocation-env-only, the P62/BE-C1 DB_NAME
+doctrine — the CR document's `config()` form measurably resolves an
+EMPTY `.env` row to `''` instead of the default, the empty-row trap);
+CR-1 the development `ALLOWED_HOSTS` honours the env seam in the
+base profile's own `Csv()` idiom; CR-3 the five live-DB DSN test
+files (9 sites) honour `TEST_PG_HOST` via the concatenation form
+(the literal VPS socket path merged NOWHERE — the never-merge guard
+row pins that). Closed by the standing gate
+`tests/security/test_host_adaptation_env_seams_p215.py` (13 rows:
+the seam rows + the default-parity controls + the env-honour
+subprocess proofs + the never-merge guard): backend 3764 → **3777**
+(+13 the gate's own rows); web holds at **1314**; e2e holds at 86 —
+badge **5177**. NO schema rung — v1.2.65 holds, the census HOLDS at
+42/141; NO production behaviour change — the seams default
+byte-identical, so the canonical/CI/docker behaviour is UNCHANGED
+by construction (the mirror itself never sets any of the four env
+names; the e2e readiness probe still reuses the running :3000 dev
+server). A mirror refresh needs ONLY the image rebuild (the baked
+tree picks up the new gate module + the re-aimed expect-lines). The
+runner's expect-lines read **3777/1314/86** (badge 5177).
 
 **P214 addendum (2026-12-14):** the app-tier doc-truth wave — a docs +
 standing-gate wave (no production code, no schema rung, no web-code

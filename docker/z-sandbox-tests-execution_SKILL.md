@@ -616,6 +616,28 @@ expect-lines read **3739/1314/86** (badge 5139). The mobile-nav
 17/17 standing TailwindCSS v4 verdict was re-proven at the P211 tree
 in the foreground e2e (no v4 bug).
 
+## P215 addendum (2026-12-14) — the host-adaptation env-seam merge wave's own refresh note
+
+The canonical counts moved again (the P215 wave, 2026-12-14): backend
+**3764 → 3777** (+13 the p215 host-adaptation env-seam gate — the
+Hostinger VPS change request CR-1…CR-4
+[`docs/changes_merge_request_with_justifications.md`] merged upstream
+as four default-parity env seams: the Playwright `webServer.url`
+readiness probe honours `PLAYWRIGHT_BASE_URL`; the testing cache
+`LOCATION` honours `TEST_REDIS_URL` [invocation-env-only, the
+P62/BE-C1 DB_NAME doctrine — the CR document's `config()` form
+measurably resolves an EMPTY `.env` row to `''` instead of the
+default]; the development `ALLOWED_HOSTS` honours the env seam in the
+base profile's own `Csv()` idiom; the five live-DB DSN test files
+honour `TEST_PG_HOST` [9 sites, the literal VPS socket path merged
+NOWHERE]). A mirror refresh at THIS rung needs NO schema work, NO
+venv work and NO env work — v1.2.65 and Django 6.0.11 both hold, and
+the seams default byte-identical, so the mirror's own invocations
+(the runner never sets any of the four env names) are UNCHANGED by
+construction; the rebuild simply bakes the new tree (the runner's
+expect-lines read **3777/1314/86**, badge 5177). The vitest and e2e
+counts are unchanged.
+
 ## P214 addendum (2026-12-14) — the app-tier doc-truth wave's own refresh note
 
 The canonical counts moved again (the P214 wave, 2026-12-14): backend

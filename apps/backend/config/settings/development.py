@@ -8,6 +8,7 @@ Development settings for LedgerSG API.
 - Expanded logging
 """
 
+from decouple import Csv
 from decouple import config as _cors_config
 
 from .base import *
@@ -40,9 +41,15 @@ MFA_ENCRYPTION_KEY = "ZGV2LW9ubHktdGhyb3dhd2F5LW1mYS1rZXktMDAwMDA="  # noqa: S10
 # =============================================================================
 
 # P96/L-05 (audit): the wildcard is gone — the explicit loopback pair is
-# the whole list (dev binds to loopback; a mis-booted host no longer
-# inherits "*").
-ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+# the DEFAULT (dev binds to loopback; a mis-booted host no longer
+# inherits "*"). P215/CR-1: the value honours the ALLOWED_HOSTS env seam
+# in the base profile's own Csv() idiom (base.py:97's exact cast) — the
+# literal list silently ignored the env value the base profile itself
+# reads, 400-ing every request on a bind-0.0.0.0 host (the CageFS class
+# the Hostinger VPS documents). Env unset: byte-identical pair + type.
+ALLOWED_HOSTS = _cors_config(
+    "ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv()
+)
 
 # =============================================================================
 # EMAIL BACKEND

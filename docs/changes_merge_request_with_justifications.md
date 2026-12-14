@@ -1,6 +1,16 @@
 # Change request — merge the Hostinger VPS host-adaptation env seams upstream (CR-1 … CR-4)
 
-- **Status:** proposal for upstream review · **Date:** 2026-12-14
+- **Status:** **MERGED UPSTREAM at P215** (session 430, 2026-12-14 —
+  all four seams landed in the standing gate
+  `apps/backend/tests/security/test_host_adaptation_env_seams_p215.py`
+  [13 rows: the seam rows + the default-parity controls + the
+  env-honour subprocess proofs + the never-merge guard]; CR-2 landed
+  in the strengthened `os.environ` form — the same testing file's own
+  P62/BE-C1 DB_NAME doctrine for test-scoped knobs, immune to the
+  measured decouple empty-row trap (`''` vs the default) that the
+  canonical `.env.example`→`.env` copy flow would trip; the
+  live-socket mode re-proven against the canonical sandbox's own PG
+  socket directory) · **Date:** 2026-12-14
 - **Proposer context:** LedgerSG deployment on a Hostinger shared VPS
   (CageFS, no root) — full record in
   `docs/hostinger_vps_codebase_deployment_and_testing_status.md`,

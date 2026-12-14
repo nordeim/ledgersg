@@ -1,7 +1,7 @@
 # LedgerSG — Hostinger VPS Deployment & Testing Status Report
 
-- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-14 (P214, Addendum 7)
-- **Current status:** see the latest Addendum (Addendum 8) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
+- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-14 (P215, Addendum 9)
+- **Current status:** see the latest Addendum (Addendum 9 — CR-1…CR-4 merged upstream at P215) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
 - **Target:** Hostinger shared VPS `194.164.64.163`, SSH user `u413004886`, host `us-bos-web1510.main-hosting.eu`
 - **Source repo:** `https://github.com/nordeim/ledgersg.git` → deployed tree `~/ledgersg` at commit **`2fb03f39`** ("z-sandbox containers refresh", on top of P205 `2e3c1a2d`)
 - **Headline result:** Application **deployed and verified running** (PostgreSQL 17, Redis, Django API ×2, Next.js web, demo substrate). **pytest 3594/3594 ✅ · rls_smoke 17/17 ✅ · vitest 1312/1312 ✅** (the single Node-26-only failure proven by a Node-24 rerun) · ruff/tsc/eslint clean · health endpoints 200/200, web 307. e2e:full is the last gate in flight at this writing (see §4/§9). Mid-run the host froze for ~50 min (SSH session channel + HTTP unresponsive); it recovered on its own — PG had died and was restarted; all state on disk was intact (§7).
@@ -608,3 +608,51 @@ with before/after snippets and per-change safety proofs):
 is the pending upstream decision — no VPS-side change until merged
 upstream, at which point the VPS patches should be dropped in its
 favour (CR-3's seam keeps the socket working via env).
+
+---
+
+## Addendum 9 (2026-12-14) — CR-1…CR-4 MERGED UPSTREAM at P215
+
+The change request
+(`docs/changes_merge_request_with_justifications.md`) landed upstream
+in session 430 / wave P215, in exactly the four forms the request
+proposed:
+
+- **CR-4** — `apps/web/playwright.config.ts`'s `webServer.url` reads
+  `process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000"`
+  (the `baseURL` line's own expression).
+- **CR-2** — `config/settings/testing.py`'s cache `LOCATION` reads
+  `os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/1")` —
+  the same file's own P62/BE-C1 DB_NAME doctrine for test-scoped
+  knobs (a deliberate strengthening over the CR document's literal
+  `config()` form: decouple measurably resolves an EMPTY `.env` row
+  to `''` instead of the default, so the canonical
+  `.env.example`→`.env` copy flow would retarget the suite's cache —
+  the P62 trap class; invocation envs are honoured identically).
+- **CR-1** — `config/settings/development.py`'s `ALLOWED_HOSTS`
+  reads `_cors_config("ALLOWED_HOSTS", default="localhost,127.0.0.1",
+  cast=Csv())` (the base profile's exact `base.py:97` idiom, the P96
+  default posture preserved).
+- **CR-3** — the five live-DB DSN files read
+  `os.environ.get("TEST_PG_HOST", "127.0.0.1")` via the
+  concatenation form (all 9 sites; the `{db}` placeholder and the
+  literal 5432 port untouched); the literal VPS socket path merged
+  NOWHERE (the standing never-merge guard row pins that).
+
+The standing gate
+`apps/backend/tests/security/test_host_adaptation_env_seams_p215.py`
+(13 rows) pins every seam to the default-parity contract (env unset →
+byte-identical values, the controls) plus the env-honour proofs
+(the CR-1/CR-2 subprocess rows). The live-socket mode was re-proven
+against the canonical sandbox's own PG socket directory
+(`TEST_PG_HOST=<socket-dir>` → the p147 suite connects over the
+Unix socket, 4/4) — the exact mode this VPS runs.
+
+**VPS follow-through (per the CR document's own section):** at the
+VPS's next refresh, `git pull` brings the seams; the VPS then drops
+its in-tree patches and instead exports, in its test/service
+invocations only: `TEST_REDIS_URL`, `TEST_PG_HOST=/home/u413004886/pgrun`,
+`PLAYWRIGHT_BASE_URL` (the domain URL), with `ALLOWED_HOSTS` already
+in the VPS `.env` (CR-1 makes it effective in the dev profile with
+no code change there). `git status` on the VPS then returns to clean
+— the cage's quirks become environment, not code.

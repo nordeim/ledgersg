@@ -623,7 +623,21 @@ schema work (v1.2.65 holds — the rung list above is unchanged) but
 MUST rebuild the image so the manifest's `django==6.0.11` flows
 into the baked venv (the Dockerfile installs from pyproject; no
 image-layer pin exists to re-aim). pip-audit + npm audit re-proven
-0 vulnerabilities at the bumped tree. **The P214 line (2026-12-14,
+0 vulnerabilities at the bumped tree. **The P215 line (2026-12-14,
+session 430):** the host-adaptation env-seam merge wave — the
+Hostinger VPS change request CR-1…CR-4 merged upstream as four
+default-parity env seams (the Playwright `webServer.url` probe
+honours `PLAYWRIGHT_BASE_URL`; the testing cache `LOCATION` honours
+`TEST_REDIS_URL` invocation-env-only in the P62 doctrine; the
+development `ALLOWED_HOSTS` honours the env in the `Csv()` idiom;
+the five live-DB DSN files honour `TEST_PG_HOST` — 9 sites, the
+literal VPS socket path merged nowhere), closed by the standing
+gate `tests/security/test_host_adaptation_env_seams_p215.py` (13
+rows): backend **3764 → 3777**, badge **5164 → 5177**. NO schema
+rung, NO venv change, NO production behaviour change — the seams
+default byte-identical, and the mirror itself never sets any of the
+four env names, so a mirror refresh needs ONLY the image rebuild
+(the runner's expect-lines read 3777/1314/86). **The P214 line (2026-12-14,
 session 428):** the app-tier doc-truth wave — a docs +
 standing-gate-only wave (no production code, no schema rung, no
 web-code change, no venv change): backend **3751 → 3764** (+13 the

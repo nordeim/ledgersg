@@ -97,7 +97,20 @@ PASSWORD_HASHERS = [
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": "redis://localhost:6379/1",
+        # P215/CR-2: the test cache location honours TEST_REDIS_URL —
+        # the test-invocation-only seam for hosts whose test Redis
+        # lives off-loopback (the CageFS class the Hostinger VPS
+        # documents: authenticated TCP on :16379). Read from the
+        # INVOCATION ENVIRONMENT only, in the P62/BE-C1 DB_NAME doctrine
+        # (the same file's own idiom for test-scoped knobs): a stray
+        # .env row — including an EMPTY one, which decouple resolves to
+        # '' rather than the default — must never retarget the suite's
+        # cache. Env unset: the canonical /1-db loopback string,
+        # byte-identical. Point it ONLY at a disposable test cache,
+        # never a shared production Redis.
+        "LOCATION": os.environ.get(
+            "TEST_REDIS_URL", "redis://localhost:6379/1"
+        ),
     }
 }
 

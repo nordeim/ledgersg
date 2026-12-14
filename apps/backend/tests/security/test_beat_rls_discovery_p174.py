@@ -40,6 +40,7 @@ census UNCHANGED at 39/129/34.
 
 from __future__ import annotations
 
+import os
 import re
 import uuid
 from datetime import UTC, date, datetime, timedelta
@@ -53,18 +54,26 @@ from django.test import TestCase
 
 SCHEMA = Path(__file__).resolve().parents[2] / "database_schema.sql"
 
+# P215/CR-3: the host segment honours the TEST_PG_HOST env seam — the
+# test-invocation-only knob for hosts where PostgreSQL is reached off
+# loopback (the Unix-socket CageFS class the Hostinger VPS documents:
+# TEST_PG_HOST=<the socket directory>). Env unset: the byte-identical
+# loopback DSN (the concatenation form keeps the {db} placeholder and
+# the literal 5432 port untouched).
+_PG_TEST_HOST = os.environ.get("TEST_PG_HOST", "127.0.0.1")
+
 # the APP-ROLE connection (the RLS-subject role — the `ledgersg` owner
 # role bypasses RLS, so the live-DB proofs must run as ledgersg_app;
 # the P160 suite's own DSN shape, the dev-parity password the sandbox
 # skill documents)
 APP_DSN = (
-    "host=127.0.0.1 port=5432 dbname={db} user=ledgersg_app "
+    "host=" + _PG_TEST_HOST + " port=5432 dbname={db} user=ledgersg_app "
     "password=CHANGE_ME_IN_PRODUCTION"
 )
 # the OWNER-role connection (seeding + the sweep — the P160 suite's
 # own two-connection shape)
 OWNER_DSN = (
-    "host=127.0.0.1 port=5432 dbname={db} user=ledgersg "
+    "host=" + _PG_TEST_HOST + " port=5432 dbname={db} user=ledgersg "
     "password=ledgersg_secret_to_change"
 )
 

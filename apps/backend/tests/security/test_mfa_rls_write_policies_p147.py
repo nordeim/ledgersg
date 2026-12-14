@@ -15,6 +15,7 @@ The census invariant: the policy COUNT is unchanged (129; the domain
 objects 39 / covered tables 34 hold too) — an expression-only rung.
 """
 
+import os
 from pathlib import Path
 from uuid import uuid4
 
@@ -25,8 +26,16 @@ from apps.core.models import AppUser, TotpDevice
 
 SCHEMA = Path("database_schema.sql")
 
+# P215/CR-3: the host segment honours the TEST_PG_HOST env seam — the
+# test-invocation-only knob for hosts where PostgreSQL is reached off
+# loopback (the Unix-socket CageFS class the Hostinger VPS documents:
+# TEST_PG_HOST=<the socket directory>). Env unset: the byte-identical
+# loopback DSN (the concatenation form keeps the {db} placeholder and
+# the literal 5432 port untouched).
+_PG_TEST_HOST = os.environ.get("TEST_PG_HOST", "127.0.0.1")
+
 APP_DSN = (
-    "host=127.0.0.1 port=5432 dbname={db} user=ledgersg_app "
+    "host=" + _PG_TEST_HOST + " port=5432 dbname={db} user=ledgersg_app "
     "password=CHANGE_ME_IN_PRODUCTION"
 )
 

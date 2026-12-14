@@ -137,7 +137,14 @@ export default defineConfig({
        caveat (documented, not fixable at this level): under
        reuseExistingServer a pre-existing server on :3000 is still reused
        by design (CI does not reuse). */
-    url: "http://localhost:3000",
+    /* P215/CR-4: the readiness probe honours PLAYWRIGHT_BASE_URL —
+       the same seam + fallback the baseURL line above reads. On a
+       host where the dev server is reachable at the env URL but not
+       at loopback (the CageFS class the Hostinger VPS documents), a
+       hardcoded loopback probe never reuses the running server and
+       launches a doomed second one (the duplicate-dev-server .next
+       corruption class, SKILL §14). Env unset: byte-identical. */
+    url: process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 120 * 1000,
   },
