@@ -2,6 +2,28 @@
 
 # Worklog — LedgerSG maintenance (the P-waves)
 
+## Session 435 (2026-12-14) — the second verification pass (all-green; the session-435 artifacts)
+
+**A second pure verification session on `f32408d6` — nothing remediable
+found; the tree confirmed at the manifest truth again.** The full loop
+re-run on the owner's session-log commit (session_434.md = the committed
+session-433 report). The matrix: **pytest 3791/3791** (exit 0, zero
+flakes) · **vitest 1314/1314** · **the mobile-nav family live 13/13** (the
+Tailwind v4 `translate` compiled-contract + axe rows green — the standing
+verdict re-proven live: **NO TailwindCSS v4 bug**) · the standing gates 93
+rows green in-session (the corpus/honesty family 62 + the P215/P214/p207
+family 31) · the P216 seams re-verified at source · the census query run
+the house way: **42 objects / 141 policies on BOTH databases** (the
+diagnostic note: the naive public-schema read shows only the 13 Django
+framework tables — the business tables live in the seven namespaced
+schemas; the runner's pg_class-over-seven-schemas census is the correct
+instrument) · the docker runner expect-lines + the API guide (3.99.23)
+aligned at HEAD. The artifacts: the canonical screenshot set **2584–2591**
+(ALL 8 PIXEL-VERIFIED; the md5s byte-identical to the session-433 set —
+the canonical-substrate stability re-proven). No P218 plan warranted —
+the same verdict: every actionable row closed, the dev/demo posture family
+IGNORED per the owner's standing instruction. Dev/demo posture unchanged.
+
 ## Session 433 (2026-12-14) — the P216 verification pass (no new residuals; the session-433 artifacts)
 
 **A pure verification session on `c07a9961` — nothing remediable found; the
