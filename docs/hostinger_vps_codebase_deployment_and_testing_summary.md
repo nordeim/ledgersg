@@ -632,3 +632,21 @@ Important Context
 - API auth: POST /api/v1/auth/login/ → Bearer (add X-LedgerSG-API-Client: v1 for refresh in body); org-scoped paths /api/v1/{org_id}/… (NOT /organisations/{id}/…); lists {results, count} with ?limit=&offset=; demo user demo@ledgersg.sg/demo1234pass (demo substrate only); org b1f65eac-75ed-4ade-8977-929157585d22 is the canonical demo org (12 docs) — two extra same-named orgs are scratch residue, count by org id.
 - Auth/RBAC facts proven live: P197 unverified login = state-blind 401 (correct password, counter untouched); pending membership 403 on org routes until accept; revocation immediate (no cache window); Viewer system role flags = all write can_* False, can_view_reports=True, can_view_contact_pii=False; P210 fixes live (fiscal-years/GST-returns reads member-open, banking 403 typed permission_denied, contact DELETE bodyless 204).
 - Local workstation: git repo /home/project/Ledger-SG @ f6cf0da4 — SKILL/status modified, CR doc new, monitor script untracked/new, nothing committed/pushed by these sessions; /tmp/opencode step scripts wiped by reboot (regenerate from SKILL/report if needed).
+
+---
+
+Done — all three fixes applied and verified
+1. Upstream gate fix — apps/backend/tests/security/test_host_adaptation_env_seams_p215.py
+- CR-2 control (test_testing_cache_default_is_the_loopback_value): in-process settings assert → scrubbed-env subprocess (pops TEST_REDIS_URL, mirrors the honour-proof shape). Since CR-2 reads os.environ only, the pop isolates fully — no .env can leak. Unused django.conf.settings import removed.
+- CR-1 control → renamed test_dev_allowed_hosts_resolves_the_host_chain: expects what the host chain resolves (.env row when present — last-row-wins, export-prefix and quote handling mirroring decouple — else the code default the sibling row pins statically). On a host with neither, it reduces to today's exact byte-identical pair; on the VPS it additionally proves the .env value flows through the seam (the original CR-1 bug). Design was decided by probe: decouple's search walks from the settings module, never cwd, so cwd isolation was ruled out empirically.
+- Module docstring gained a follow-up paragraph recording both re-scopings and their measured causes. Row count unchanged (13) — no test added/removed, no manifest/figure change.
+- Verification: py_compile clean, no lines >88, previewed on the VPS under the exact documented invocation that failed before → 13/13 passed, ruff clean.
+2. VPS tidy — executed
+8 .bak files (diff-audit clean: seam-only deltas) + stray root txt deleted; previewed gate/SKILL copies restored pristine via git checkout. VPS: git status clean @ 8a6b368b, watchdog 7/7 UP, domain root 307 / login 200 / health 200 / unauth 401.
+3. Docs updated + hash-synced (local ↔ VPS home copies ↔ installed skill copy)
+SKILL (673a4416…): provenance records the P215 refresh; §8 pointer corrected to MERGED at P215 (it still said "stay VPS-local" upstream); §11 invocation note (env exports, host-proofed controls, interrupted-run warning); lessons 29–31 (interrupted-run leftovers, host-isolating parity controls, watchdog dying mid-recovery); new Appendix A.14 (the P215 refresh instance: mv→pull, diff-audit, no-ladder/no-rebuild conditions, env replacement). All four P213 gate-pinned rows verified intact locally and by preview-running the gate on the VPS (9/9).
+Status report (9a38f4ae…): header pointer → Addendum 10; Addendum 10 records the executed refresh, the diff audit, the outage found/fixed (watchdog dead mid-recovery → restored, pidfiles exact, backends on P215 code; second mass-kill unaided recovery), the 3775-passed/2-control-failures battery truth with per-failure isolation proofs, the leftover-row incident, and the tidy.
+Pending (yours)
+Local tree holds exactly 3 modified files, uncommitted:
+test_host_adaptation_env_seams_p215.py · …_SKILL.md · …_status.md (+239/−26).
+Commit + push those, then one VPS git pull lands the gate fix — after which the documented invocation runs the full suite green in-box (3777/3777 expected; the only VPS-vs-canonical deltas left are the cage's e2e thread ceiling).

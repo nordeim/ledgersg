@@ -45,6 +45,25 @@ canonical/CI/docker behaviour unchanged by construction), and the
 env-set value honouring the operator's env. The CR-3 rows also
 carry the never-merge guard: no DSN file may carry the literal VPS
 socket path — the one form the change request forbids.
+
+Follow-up (2026-12-14, post-merge VPS verification): two parity
+controls were re-scoped after the merged gate ran on the Hostinger
+VPS itself — the host class CR-1/CR-2 exist to support. The CR-2
+control asserted the RUNNING session's cache LOCATION, which
+inherits the operator's exported TEST_REDIS_URL (the documented
+VPS invocation) and failed there while the honour proof passed;
+it now measures in a scrubbed-env subprocess (CR-2 reads
+os.environ only, so popping the var isolates fully). The CR-1
+control popped the process env and assumed isolation, but the
+development profile resolves ALLOWED_HOSTS through decouple,
+whose search walks up from the settings module — the operator's
+apps/backend/.env still resolves, and a correctly configured
+host's .env legitimately sets the value. The control now expects
+what the host chain resolves (the .env row when present, else
+the code default the sibling row pins statically): on a host
+with neither, that IS today's byte-identical pair; on the VPS it
+additionally proves the .env value flows through the seam (the
+original CR-1 bug was a hardcoded list ignoring both).
 """
 
 from __future__ import annotations
@@ -57,7 +76,6 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from django.conf import settings
 from django.test import SimpleTestCase
 
 if TYPE_CHECKING:
@@ -94,10 +112,11 @@ OWNER_DSN_LITERAL = (
 # the change request forbids — it breaks every non-CageFS host)
 VPS_SOCKET_PATH = "/home/u413004886/pgrun"
 
-# the CR-2/CR-1 subprocess probes' expected values
+# the CR-2/CR-1 subprocess probes' expected values (the CR-1
+# parity expectation is computed from the host chain in-row —
+# see test_dev_allowed_hosts_resolves_the_host_chain)
 TEST_REDIS_DEFAULT = "redis://localhost:6379/1"
 TEST_REDIS_ENV = "redis://127.0.0.1:6399/9"
-DEV_HOSTS_DEFAULT = "['localhost', '127.0.0.1']"
 DEV_HOSTS_ENV = "['localhost', 'example.test']"
 
 
@@ -190,14 +209,38 @@ class TestCR2TestingCacheSeam(SimpleTestCase):
         )
 
     def test_testing_cache_default_is_the_loopback_value(self) -> None:
-        """The control: the running (env-unset) session's value IS
-        today's literal — the parity proof at the settings level."""
-        assert (
-            settings.CACHES["default"]["LOCATION"] == TEST_REDIS_DEFAULT
-        ), (
+        """The control: a scrubbed-env settings load yields today's
+        literal — the parity proof at the settings level. Measured
+        in a subprocess with TEST_REDIS_URL popped, never from the
+        running session: the session inherits the operator's
+        invocation env, and exporting TEST_REDIS_URL is exactly
+        the documented VPS invocation for this seam (the
+        post-merge VPS verification: the in-process assert failed
+        there while the honour proof passed). CR-2 reads
+        os.environ only, so the pop isolates fully — no .env row
+        can leak into LOCATION."""
+        code = (
+            "import django; django.setup(); "
+            "from django.conf import settings; "
+            "print(settings.CACHES['default']['LOCATION'])"
+        )
+        env = dict(os.environ)
+        env["DJANGO_SETTINGS_MODULE"] = "config.settings.testing"
+        env.pop("TEST_REDIS_URL", None)
+        result = subprocess.run(
+            [sys.executable, "-c", code],
+            capture_output=True,
+            text=True,
+            cwd=BACKEND,
+            env=env,
+        )
+        assert result.returncode == 0, (
+            f"the subprocess probe failed: {result.stderr[-500:]}"
+        )
+        assert result.stdout.strip() == TEST_REDIS_DEFAULT, (
             "the env-unset testing cache LOCATION must be "
             f"byte-identical to today's literal ({TEST_REDIS_DEFAULT}) — "
-            f"found {settings.CACHES['default']['LOCATION']}"
+            f"found {result.stdout.strip()}"
         )
 
     def test_testing_cache_honours_the_env(self) -> None:
@@ -255,9 +298,29 @@ class TestCR1DevAllowedHostsSeam(SimpleTestCase):
             "(the P96 posture preserved — never '*')"
         )
 
-    def test_dev_allowed_hosts_default_parity(self) -> None:
-        """The parity proof: env unset → the byte-identical value
-        AND type (['localhost', '127.0.0.1'])."""
+    def test_dev_allowed_hosts_resolves_the_host_chain(self) -> None:
+        """The parity proof, host-aware: with ALLOWED_HOSTS unset
+        in the process env, the development value is what the host
+        chain resolves — the apps/backend/.env row when the host
+        carries one, else the code default (the loopback pair the
+        sibling row pins statically). Popping the env alone does
+        NOT isolate the probe: decouple's search walks up from
+        the settings module, so the operator's .env still
+        resolves (the post-merge VPS verification: the old probe
+        asserted the bare default and failed on a correctly
+        configured host whose .env legitimately sets the value).
+        On a host with neither env nor .env row this reduces to
+        the byte-identical pair; on the VPS it additionally pins
+        that the .env value flows through the seam — the original
+        CR-1 bug was a hardcoded list ignoring both."""
+        expected_hosts = ["localhost", "127.0.0.1"]
+        env_file = BACKEND / ".env"
+        if env_file.exists():
+            for line in env_file.read_text(encoding="utf-8").splitlines():
+                candidate = line.strip().removeprefix("export ").strip()
+                if candidate.startswith("ALLOWED_HOSTS="):
+                    raw = candidate.split("=", 1)[1].strip().strip("'\"")
+                    expected_hosts = [p.strip() for p in raw.split(",")]
         code = (
             "import django; django.setup(); "
             "from django.conf import settings; "
@@ -276,9 +339,10 @@ class TestCR1DevAllowedHostsSeam(SimpleTestCase):
         assert result.returncode == 0, (
             f"the subprocess probe failed: {result.stderr[-500:]}"
         )
-        assert result.stdout.strip() == DEV_HOSTS_DEFAULT, (
-            "the env-unset development ALLOWED_HOSTS must be exactly "
-            f"{DEV_HOSTS_DEFAULT} (the P96 default posture) — found "
+        assert result.stdout.strip() == str(expected_hosts), (
+            "the env-unset development ALLOWED_HOSTS must resolve "
+            "the host chain (.env row when present, else the code "
+            f"default {expected_hosts}) — found "
             f"{result.stdout.strip()}"
         )
 
