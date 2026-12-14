@@ -22,25 +22,25 @@ differences, stated plainly:
 
 > **Proven live (2026-12-10, refreshed 2026-12-12, Docker 29.7.2):**
 > this stack was built and booted on a Docker host and all three
-> suites were run green inside it — latest refresh (P215 tree at
-> `5ed53f1c`, 2026-12-14): volumes WIPED and re-initdb'd at
-> schema **v1.2.65** (the P206–P211 rungs v1.2.62–v1.2.65, all
-> ADD-COLUMN/CONSTRAINT class — the census holds at 42/141 both
-> databases), api+web images rebuilt from HEAD (P206–P215
-> production code + Django 6.0.10 → 6.0.11), and the FULL
-> canonical run green in the mirror: backend **3777 passed**
-> (513s), web **1314 passed (160 files)**, e2e **86 passed**
-> (7.9m). External phase: the seven knobs re-applied
-> (`BUILD_SHA` = HEAD, hint-domain closure intact) — CORS
-> refusal, health + `build_sha`, `rpId`, CSP, browser login +
-> reload-survives all re-verified live. This refresh also
-> diagnosed and closed the host-disk-full failure class
-> (pitfall #23 — 11.13GB of builder cache pruned; the transient
-> register/confirm 500s across the first attempts were disk-full
-> write failures, not app defects) and hardened the runner
-> (census move-aside covers named root files; FR mint retries;
-> register/confirm channel warm-up).
-> Prior refreshes: P205 (`2e3c1a2d`, volumes wiped at v1.2.61,
+> suites were run green inside it — latest refresh (P216 tree at
+> `508d838c`, 2026-12-15): volumes WIPED (by instruction — P216
+> added no schema rung) and re-initdb'd at schema **v1.2.65**
+> (the census holds at 42/141 both databases), builder cache
+> pruned pre-emptively (793.8MB — the pitfall #23 doctrine),
+> api+web images rebuilt from HEAD (the P216 truth-corpus +
+> payment-evidence-bounds wave; backend 3777 → 3791), and the
+> FULL canonical run green in the mirror on the first pass:
+> backend **3791 passed** (531s), web **1314 passed (160 files)**,
+> e2e **86 passed** (7.7m). External phase: the seven knobs
+> re-applied (`BUILD_SHA` = HEAD `508d838c`, fresh health token,
+> hint-domain closure intact) — CORS refusal, health +
+> `build_sha`, `rpId`, CSP, browser login + reload-survives all
+> re-verified live.
+> Prior refreshes: P215 (`5ed53f1c`, volumes wiped at v1.2.65,
+> full matrix 3777/1314/86 — the host-disk-full failure class
+> diagnosed + closed, pitfall #23, and the runner hardened:
+> census move-aside covers named root files; FR mint retries;
+> register/confirm channel warm-up), P205 (`2e3c1a2d`, volumes wiped at v1.2.61,
 > full matrix 3594/1312/86, reload bounce closed live), P200 (`51fc0dfa`, images rebuilt on HELD
 > v1.2.57 volumes, CORS residual closed live, targeted rows),
 > P199 full matrix 3449/1278/86 at v1.2.57 (session_403), P192
@@ -633,9 +633,11 @@ initdb carries the rung by construction; the rung is data-inert for
 existing rows). The next `bash docker/run_z_sandbox_tests.sh`
 expect-line is 3704/1314/86 (badge 5104).
 
-FULL LIVE mirror run is the provenance row above (2026-12-14, P215,
-3777/1314/86 at schema v1.2.65 — the P206–P211 rungs applied by
-volume wipe + image rebuild; the P205 refresh before it wiped at
+FULL LIVE mirror run is the provenance row above (2026-12-15, P216,
+3791/1314/86 at schema v1.2.65 — volume wipe by instruction (no
+rung change at P216) + image rebuild; the P215 refresh before it
+applied the P206–P211 rungs the same way, and the P205 refresh
+before that wiped at
 v1.2.61 with the same shape, and the P200 refresh before that rebuilt
 the images on the held volumes and re-verified the changed rows +
 the external surface —

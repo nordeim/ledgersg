@@ -539,6 +539,17 @@ knobs beside the P193 five (§12): `Z_SANDBOX_BUILD_SHA` = HEAD
 latter CLOSED the split-host reload bounce live (both CLI
 browsers: login → full reload stays on `/dashboard/`). The
 runner's compose() now forwards both knobs.
+P216 mirror refresh EXECUTED (2026-12-15): volumes WIPED by
+instruction (P216 added NO rung — v1.2.65 holds, census 42/141
+both DBs), builder cache pruned pre-emptively (793.8MB, the
+pitfall #23 doctrine applied BEFORE the run), images rebuilt
+from HEAD `508d838c` (the P216 wave: backend 3777 → 3791), FULL
+canonical run green in-mirror FIRST PASS: backend 3791 (531s) /
+web 1314 / e2e 86 (7.7m) — no incidents, no retries needed (the
+P215 runner hardening carried the run). External phase: seven
+knobs re-applied (fresh health token, BUILD_SHA=508d838c),
+CORS/health/rpId/CSP green, browser login + reload-survives
+re-verified.
 P215 mirror refresh EXECUTED (owner-side, 2026-12-14): volumes
 WIPED — four more rungs behind (v1.2.61 → v1.2.65, census holds
 42/141) — images rebuilt from HEAD `5ed53f1c` (P206–P215 code +

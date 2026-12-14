@@ -33,7 +33,7 @@
 #      BREACH_EMAIL_CORPUS_FILE-equipped). Afterwards the plain
 #      api/web containers are restored.
 #
-# EXPECTED (P215 matrix — the session_394 form at the manifest counts):
+# EXPECTED (P216 matrix — the session_394 form at the manifest counts):
 #   backend pytest 3791 passed · vitest 1314 passed · e2e 86 passed
 #
 # USAGE
@@ -106,7 +106,12 @@ cleanup() {
   # restore root dirs moved aside for the census gate
   if [ -n "$BACKUP_DIR" ]; then
     for d in "${MOVED_DIRS[@]}"; do
-      [ -e "$BACKUP_DIR/$d" ] && mv "$BACKUP_DIR/$d" "$REPO_ROOT/$d"
+      # -e || -L: a moved-aside RELATIVE symlink is broken while in
+      # the backup dir (its target resolves against the wrong root),
+      # so a plain -e test would skip its restore forever (the two
+      # owner root files, observed live at the P215 + P216 refreshes).
+      [ -e "$BACKUP_DIR/$d" ] || [ -L "$BACKUP_DIR/$d" ] || continue
+      mv "$BACKUP_DIR/$d" "$REPO_ROOT/$d"
     done
     rmdir "$BACKUP_DIR" 2>/dev/null || true
   fi

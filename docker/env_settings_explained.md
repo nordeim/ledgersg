@@ -146,3 +146,9 @@ manifest/README/AGENTS/PAD/CLAUDE rows read 3791/1314/86 (badge 5191);
 `docker/run_z_sandbox_tests.sh`'s expect-lines follow. A mirror
 refresh at this rung needs NO schema work and NO venv work — the
 rebuild bakes the new tree.
+
+---
+
+# Execution addendum — 2026-12-15 P216 mirror refresh
+
+Volumes wiped by instruction (fresh initdb at the same v1.2.65 rung — P216 added no schema change; census 42/141 both DBs), builder cache pruned pre-emptively (793.8MB), images rebuilt from HEAD `508d838c`, FULL canonical run green in-mirror on the first pass (3791/1314/86; backend 531s, e2e 7.7m). The seven knobs re-applied unchanged in shape: public health self-reports `build_sha` = `508d838c…`, the hint cookie still carries `Domain=jesspete.shop` (browser reload-survives re-verified), CORS attacker-refused held, health token rotated fresh. No suite incidents this refresh — the pitfall #23 pre-emptive prune plus the P215 runner hardening (census move-aside incl. root files, FR retries, warm-up smoke) carried the run clean first pass. One post-run trap defect found and fixed: the cleanup's plain `-e` test never restores moved-aside RELATIVE symlinks (broken while in the backup dir — their targets resolve against the wrong root), so the two owner root files were left in the backup dir; restored manually intact, and the trap now tests `-e || -L` like the move-aside guard (same defect as the P215 incident, now root-caused).
