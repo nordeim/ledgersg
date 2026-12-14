@@ -650,3 +650,31 @@ Pending (yours)
 Local tree holds exactly 3 modified files, uncommitted:
 test_host_adaptation_env_seams_p215.py · …_SKILL.md · …_status.md (+239/−26).
 Commit + push those, then one VPS git pull lands the gate fix — after which the documented invocation runs the full suite green in-box (3777/3777 expected; the only VPS-vs-canonical deltas left are the cage's e2e thread ceiling).
+
+---
+
+Verified — commit, push, and VPS pull all landed cleanly ✅
+Local: HEAD 64300919 ("host vps updates") contains exactly the gate fix + SKILL/status updates; tracked tree clean.
+VPS: HEAD 64300919 (same commit), git status clean, and the pulled files are byte-identical to local (matching SHA-256 for both the gate module and the SKILL).
+Gates re-run from the VPS's own pulled tree under the documented invocation (all env exports set):
+test_host_adaptation_env_seams_p215.py .............   [100%]
+22 passed in 2.31s        (13 × P215 seam gate + 9 × P213 pinned-surface gate)
+The two host-sensitive controls that failed in the full-suite run now pass in their real environment — the scrubbed-env CR-2 probe and the host-chain CR-1 probe both work against the live VPS .env and invocation envs.
+Services: untouched by the pull (commit changed only tests + docs, no app code), still 7/7 UP; domain root 307 / health 200. No restart was needed.
+Steady state restored: upstream and VPS trees identical at 64300919, patches fully retired (env seams only), docs synced in all copies. The next full-suite run on the VPS should read 3777/3777 under the documented invocation.
+
+Short answer: yes — but surgically. The script was already good; it had two precise blind spots, now closed and live
+What the log proved: the poller had already revived a dead watchdog+guard pair 4 times today (00:08 / 01:12 / 02:16 / 03:20, tier-1, hourly deaths). But in the 18:52 all-died event it saw 3 services down, heartbeat 74s, procs gone and stayed observe-only because its stale threshold was 120s — recovery came from your SSH login seconds before the poller's next tick would have fired. Two gaps:
+Changes applied to docs/hostinger-vps-watchdog-monitor.py (already effective via cron)
+1. Guard-dead blind window closed — stale now also fires at heartbeat >75s with services DOWN (past the guard's own revival deadline ⇒ guard is dead too). The 18:52 shape now triggers tier-1 immediately instead of waiting a full cycle.
+2. Tier-2 pidfile race closed — tier-2 previously spawned both daemons unconditionally; a spawn losing the flock race writes its pre-exec pidfile over the live daemon's (lesson 26, reproduced today). Tier-2 now rechecks anchored exact-cmdline counts, spawns only proven-absent daemons, anchored-kills a present-but-stale watchdog first, and verifies/repairs pidfiles against the actual PIDs. The probe count itself is anchored now (old unanchored pgrep self-matched the probe and read 4 at rest; real counts read 1/1 — verified live).
+3. Wedged-watchdog escalation — DOWN across ≥4 consecutive polls (~8 min, beyond the watchdog's distress+backoff worst case) despite a young heartbeat now escalates to an anchored watchdog restart (10-min cooldown, streak persisted in down_streak.json).
+Cron cadence kept at */2: the stale threshold dominates detection latency, and the on-box guard covers the ≤75s cases — */1 would buy little.
+Verification
+- Healthy-path live run + subsequent cron ticks: new log format (watchdog_procs=1 guard_procs=1), rc=0, streak state initializing.
+- Streak load/save and module import tested offline; py_compile clean.
+- Honest caveat (also recorded in the docs): the anchored tier-2 and streak-escalation paths have not live-fired yet — tier-1's four same-day recoveries remain the revival proof. First real tier-2 firing should be read in poller.log when it happens.
+- SKILL §5 poller subsection rewritten to match (pinned rows re-verified), Addendum 11 appended to the status report; all copies hash-synced to the VPS (hashes match), VPS tree still clean, 7/7 UP.
+Pending your commit
+3 modified files: the poller script (+197/−48 reshaped tiers), SKILL, status report. (Your staged …_summary.md change is untouched.)
+

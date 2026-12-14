@@ -812,15 +812,31 @@ failure domain from the cage:
   `CRON … (pete) CMD (/opt/venv/bin/python3 …/hostinger-vps-watchdog-monitor.py)`
   on even-minute boundaries.
 - **Each run**: probes the public domain health URL independently,
-  then SSHes in for the watchdog `--status` table + heartbeat age.
-  Response tiers: all-UP → log OK. Some DOWN + fresh heartbeat →
-  log WARN and leave recovery to the watchdog. **Heartbeat stale
-  (>120s) → revival**: tier 1 `bash -lc true` (login-profile ensure
-  respawns watchdog+guard), recheck after 25s; tier 2 direct
-  `daemonize.py` spawn of both. SSH unreachable → ALERT log only.
+  then SSHes in for the watchdog `--status` table + heartbeat age
+  + anchored-exact watchdog/guard counts and pidfile PIDs
+  (anchored `pgrep` — the old unanchored count self-matched the
+  probe and read 4 at rest; the real counts read 1/1).
+  Response tiers: all-UP → log OK. Some DOWN + young heartbeat
+  (≤75s) → log WARN, leave recovery to the watchdog, track the
+  streak; **≥4 consecutive DOWN polls (~8 min, beyond the
+  watchdog's distress+backoff worst case) → anchored watchdog
+  restart** (wedged-but-ticking escalation, 10-min cooldown).
+  **Heartbeat stale (>120s), or >75s with services DOWN** (past
+  the guard's own deadline = guard dead too; the 2026-12-14
+  18:52 event sat in exactly that window) **→ revival**: tier 1
+  `bash -lc true` (login-profile ensure respawns watchdog+guard),
+  recheck after 25s; tier 2 anchored recheck — spawn only
+  proven-absent daemons (unconditional spawns clobber pidfiles,
+  lesson 26), anchored-kill a present-but-stale watchdog first,
+  then verify pidfiles against the anchored actual PIDs and
+  rewrite mismatches. SSH unreachable → ALERT log only.
   Staleness is checked *before* the all-UP early return — testing
   caught the dead-watchdog-with-healthy-services case slipping
   past the naive order (fixed before deployment completion).
+  Tier-1 revival fired 4× on 2026-12-14 pre-hardening (hourly
+  watchdog deaths); the anchored tier-2/streak paths are
+  live-verified only on healthy ticks so far — read the poll
+  log when they first fire for real.
 - **Proven**: manual run all-UP; killed watchdog+guard → at 163s
   stale the poller revived both via tier 1 (new pids
   1495080/1494977, heartbeat fresh); cron fired unattended

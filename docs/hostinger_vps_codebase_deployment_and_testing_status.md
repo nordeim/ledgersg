@@ -1,7 +1,7 @@
 # LedgerSG — Hostinger VPS Deployment & Testing Status Report
 
-- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-14 (P215 refresh + gate follow-up, Addenda 9–10)
-- **Current status:** see the latest Addendum (Addendum 10 — P215 refresh executed on the VPS + gate follow-up) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
+- **Date:** 2026-12-13 (UTC) · **Last refreshed:** 2026-12-14 (P215 refresh + gate follow-up + poller hardening, Addenda 9–11)
+- **Current status:** see the latest Addendum (Addendum 11 — workstation poller hardening) — the body below is the original P205-era deployment record, kept verbatim per the historical-lines doctrine.
 - **Target:** Hostinger shared VPS `194.164.64.163`, SSH user `u413004886`, host `us-bos-web1510.main-hosting.eu`
 - **Source repo:** `https://github.com/nordeim/ledgersg.git` → deployed tree `~/ledgersg` at commit **`2fb03f39`** ("z-sandbox containers refresh", on top of P205 `2e3c1a2d`)
 - **Headline result:** Application **deployed and verified running** (PostgreSQL 17, Redis, Django API ×2, Next.js web, demo substrate). **pytest 3594/3594 ✅ · rls_smoke 17/17 ✅ · vitest 1312/1312 ✅** (the single Node-26-only failure proven by a Node-24 rerun) · ruff/tsc/eslint clean · health endpoints 200/200, web 307. e2e:full is the last gate in flight at this writing (see §4/§9). Mid-run the host froze for ~50 min (SSH session channel + HTTP unresponsive); it recovered on its own — PG had died and was restarted; all state on disk was intact (§7).
@@ -726,3 +726,50 @@ gate-pinned rows verified intact.
 200 / unauthenticated 401. Pending: commit + push of the gate
 follow-up, then one more VPS pull to land it (after which the
 documented invocation runs the full suite green in-box).
+
+---
+
+## Addendum 11 (2026-12-14) — Workstation poller hardened (stale-tier widening, anchored tier-2, streak escalation)
+
+The cron poller (`docs/hostinger-vps-watchdog-monitor.py`, every
+2 min via `/etc/cron.d/pete-jobs`) already revived a dead
+watchdog/guard pair via tier-1 four times on 2026-12-14 (hourly
+deaths in the small hours). The 18:52 all-died event exposed
+two precise gaps, now closed:
+
+- **Guard-dead blind window.** At 18:52 the poller saw 3 services
+  down with heartbeat 74s and watchdog/guard processes gone,
+  but the >120s stale threshold meant observe-only; recovery
+  came from an operator SSH login seconds before the poller's
+  next tick would have fired. Stale is now also declared at
+  heartbeat >75s with services DOWN — past the guard's own
+  revival deadline, the guard must be dead too.
+- **Tier-2 pidfile race.** Tier-2 spawned both daemons
+  unconditionally; a spawn losing the flock race leaves its
+  pre-exec pidfile write clobbering the live daemon's pidfile
+  with a dead PID (SKILL lesson 26). Tier-2 now rechecks
+  anchored exact-cmdline counts and spawns only proven-absent
+  daemons (anchored-kill first when present-but-stale), then
+  verifies pidfiles against the anchored actual PIDs and
+  rewrites mismatches. The probe's process count is likewise
+  anchored — the old unanchored `pgrep` self-matched the probe
+  itself and read 4 at rest; the real counts read watchdog 1 /
+  guard 1 (verified live).
+- **Wedged-watchdog escalation.** DOWN across ≥4 consecutive
+  polls (~8 min — beyond the watchdog's distress + backoff
+  worst case) with a young heartbeat now escalates to an
+  anchored watchdog restart (10-min cooldown; streak persisted
+  in `~/.local/state/ledgersg-poller/down_streak.json`).
+
+Live-verified post-change: healthy cron ticks in the new format
+(rc=0, streak state initializing). The anchored tier-2 and
+streak-escalation paths are not yet live-fired — tier-1's four
+same-day recoveries stand as the revival proof, and the first
+real tier-2 firing should be read in the poll log when it
+happens. SKILL §5's poller subsection updated in step (pinned
+rows verified intact).
+
+**Current state:** unchanged from Addendum 10 (7/7 UP, external
+healthy, VPS tree clean at `64300919`). The poller hardening is
+workstation-local (already effective via the cron entry) plus
+the in-repo script change, pending commit.
