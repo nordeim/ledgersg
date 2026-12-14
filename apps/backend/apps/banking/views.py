@@ -31,6 +31,7 @@ from apps.banking.serializers import (
 from apps.banking.services import BankAccountService, PaymentService, ReconciliationService
 from apps.core.permissions import CanManageBanking, IsOrgMember
 from apps.core.services import mfa_service
+from common.exceptions import PermissionDenied
 from common.exceptions import ValidationError as AppValidationError
 from common.views import wrap_response
 
@@ -70,11 +71,12 @@ class BankAccountListView(APIView):
     @wrap_response
     def post(self, request: Request, org_id: str) -> Response:
         """Create a new bank account."""
+        # P210/X-1: the typed refusal — the plain-string body rode the
+        # pre-P209 shape (the external API authorization audit
+        # finding 1: banking was the outlier against the
+        # typed-envelope doctrine).
         if not CanManageBanking().has_permission(request, self):
-            return Response(
-                {"error": "You do not have permission to manage bank accounts."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            raise PermissionDenied("You do not have permission to manage bank accounts.")
 
         serializer = BankAccountCreateSerializer(
             data=request.data,
@@ -118,11 +120,12 @@ class BankAccountDetailView(APIView):
     @wrap_response
     def patch(self, request: Request, org_id: str, account_id: str) -> Response:
         """Update a bank account."""
+        # P210/X-1: the typed refusal — the plain-string body rode the
+        # pre-P209 shape (the external API authorization audit
+        # finding 1: banking was the outlier against the
+        # typed-envelope doctrine).
         if not CanManageBanking().has_permission(request, self):
-            return Response(
-                {"error": "You do not have permission to manage bank accounts."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            raise PermissionDenied("You do not have permission to manage bank accounts.")
 
         # P10/M-1: the instance must be bound so partial-PATCH semantics
         # hold — the PayNow pair validation reads the persisted values for
@@ -175,11 +178,12 @@ class BankAccountDetailView(APIView):
     @wrap_response
     def delete(self, request: Request, org_id: str, account_id: str) -> Response:
         """Deactivate a bank account (soft delete)."""
+        # P210/X-1: the typed refusal — the plain-string body rode the
+        # pre-P209 shape (the external API authorization audit
+        # finding 1: banking was the outlier against the
+        # typed-envelope doctrine).
         if not CanManageBanking().has_permission(request, self):
-            return Response(
-                {"error": "You do not have permission to manage bank accounts."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            raise PermissionDenied("You do not have permission to manage bank accounts.")
 
         account = BankAccountService.deactivate(
             org_id=UUID(str(org_id)),
@@ -292,11 +296,12 @@ class ReceivePaymentView(APIView):
     @wrap_response
     def post(self, request: Request, org_id: str) -> Response:
         """Create a received payment from a customer."""
+        # P210/X-1: the typed refusal — the plain-string body rode the
+        # pre-P209 shape (the external API authorization audit
+        # finding 1: banking was the outlier against the
+        # typed-envelope doctrine).
         if not CanManageBanking().has_permission(request, self):
-            return Response(
-                {"error": "You do not have permission to manage payments."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            raise PermissionDenied("You do not have permission to manage payments.")
 
         serializer = PaymentReceiveSerializer(
             data=request.data,
@@ -333,11 +338,12 @@ class MakePaymentView(APIView):
     @wrap_response
     def post(self, request: Request, org_id: str) -> Response:
         """Create a payment made to a supplier."""
+        # P210/X-1: the typed refusal — the plain-string body rode the
+        # pre-P209 shape (the external API authorization audit
+        # finding 1: banking was the outlier against the
+        # typed-envelope doctrine).
         if not CanManageBanking().has_permission(request, self):
-            return Response(
-                {"error": "You do not have permission to manage payments."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            raise PermissionDenied("You do not have permission to manage payments.")
 
         serializer = PaymentMakeSerializer(
             data=request.data,
@@ -398,11 +404,12 @@ class PaymentAllocateView(APIView):
     @wrap_response
     def post(self, request: Request, org_id: str, payment_id: str) -> Response:
         """Allocate a payment to one or more documents."""
+        # P210/X-1: the typed refusal — the plain-string body rode the
+        # pre-P209 shape (the external API authorization audit
+        # finding 1: banking was the outlier against the
+        # typed-envelope doctrine).
         if not CanManageBanking().has_permission(request, self):
-            return Response(
-                {"error": "You do not have permission to manage payments."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            raise PermissionDenied("You do not have permission to manage payments.")
 
         serializer = BulkAllocationSerializer(
             data={
@@ -460,11 +467,12 @@ class PaymentVoidView(APIView):
     @wrap_response
     def post(self, request: Request, org_id: str, payment_id: str) -> Response:
         """Void a payment."""
+        # P210/X-1: the typed refusal — the plain-string body rode the
+        # pre-P209 shape (the external API authorization audit
+        # finding 1: banking was the outlier against the
+        # typed-envelope doctrine).
         if not CanManageBanking().has_permission(request, self):
-            return Response(
-                {"error": "You do not have permission to manage payments."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            raise PermissionDenied("You do not have permission to manage payments.")
 
         serializer = PaymentVoidSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -552,11 +560,12 @@ class BankTransactionImportView(APIView):
     @wrap_response
     def post(self, request: Request, org_id: str) -> Response:
         """Import bank transactions from a CSV file."""
+        # P210/X-1: the typed refusal — the plain-string body rode the
+        # pre-P209 shape (the external API authorization audit
+        # finding 1: banking was the outlier against the
+        # typed-envelope doctrine).
         if not CanManageBanking().has_permission(request, self):
-            return Response(
-                {"error": "You do not have permission to manage bank transactions."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            raise PermissionDenied("You do not have permission to manage bank transactions.")
 
         serializer = BankTransactionImportSerializer(
             data=request.data,
@@ -594,11 +603,12 @@ class BankTransactionReconcileView(APIView):
     @wrap_response
     def post(self, request: Request, org_id: str, transaction_id: str) -> Response:
         """Reconcile a bank transaction to a payment."""
+        # P210/X-1: the typed refusal — the plain-string body rode the
+        # pre-P209 shape (the external API authorization audit
+        # finding 1: banking was the outlier against the
+        # typed-envelope doctrine).
         if not CanManageBanking().has_permission(request, self):
-            return Response(
-                {"error": "You do not have permission to reconcile transactions."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            raise PermissionDenied("You do not have permission to reconcile transactions.")
 
         serializer = BankTransactionReconcileSerializer(
             data=request.data,
@@ -632,11 +642,12 @@ class BankTransactionUnreconcileView(APIView):
     @wrap_response
     def post(self, request: Request, org_id: str, transaction_id: str) -> Response:
         """Remove reconciliation from a bank transaction."""
+        # P210/X-1: the typed refusal — the plain-string body rode the
+        # pre-P209 shape (the external API authorization audit
+        # finding 1: banking was the outlier against the
+        # typed-envelope doctrine).
         if not CanManageBanking().has_permission(request, self):
-            return Response(
-                {"error": "You do not have permission to reconcile transactions."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            raise PermissionDenied("You do not have permission to reconcile transactions.")
 
         transaction_obj = ReconciliationService.unreconcile(
             org_id=UUID(str(org_id)),

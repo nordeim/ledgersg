@@ -195,21 +195,22 @@ class ContactDetailView(APIView):
 
     @wrap_response
     def delete(self, request: Request, org_id: UUID, contact_id: UUID) -> Response:
-        """Deactivate contact."""
+        """Deactivate contact.
+
+        P210/X-6 (the external API authorization audit's finding 6):
+        the DELETE rides the BODYLESS 204 — the P106 verb doctrine
+        (RFC 9110 §9.3.5; the org deactivate and the member revoke
+        already answer bodyless 204s; the 200 + {message, contact}
+        body was the last DELETE surface off the contract). The
+        soft-deactivation itself is unchanged.
+        """
         # P14/M-5: the Viewer role is read-only.
         require_permission(request, "can_create_invoices")
 
 
-        contact = ContactService.deactivate_contact(UUID(str(org_id)), UUID(str(contact_id)))
+        ContactService.deactivate_contact(UUID(str(org_id)), UUID(str(contact_id)))
 
-        return Response(
-            {
-                "message": "Contact deactivated",
-                "contact": ContactDetailSerializer(
-                    contact, context={"pii_visible": _pii_visible(request)}
-                ).data,
-            }
-        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class InvoiceDocumentListCreateView(APIView):

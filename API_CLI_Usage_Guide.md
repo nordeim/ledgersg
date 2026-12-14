@@ -1,4 +1,4 @@
-> **Version**: 3.99.16 (the P209 sprint — the envelope unification wave: (1) the JSON 404/500 fallback handlers [R9-L1's production half — every unknown `/api/` sub-route and malformed-UUID path answers the typed `{"error":{code,message,details}}` envelope, never Django's HTML page; non-API paths keep the default HTML behaviour]; (2) the DRF-native error-envelope unification [F-08 — every serializer 400 and detail-only 401/403/404/405/parse/throttle shape now rides the ONE envelope contract; the serializer field errors live under `error.details.field_errors`, the message carries the same "field: msg" summary; the detail-only shapes map through the typed code table (`not_authenticated` / `permission_denied` / `not_found` / `method_not_allowed` / `parse_error` / `rate_limit_exceeded` …) with DRF's own detail string as the message]; (3) the lock-cap operator unlock [R9-L2 — the new `python manage.py mfa_unlock_totp_device --user <email> --commit` command clears a cap-locked TOTP device's full ladder, landing the audited `MFA_DEVICE_OPERATOR_UNLOCK` row; the recovery-path runbook lands in DEPLOYMENT §12]; (4) the dashboard threshold rename [R9-L8 — the dashboard's `gst_threshold_amount` misnomer becomes `current_turnover` (the rolling 12-month turnover it always carried); the alerts endpoint's twin misnomer becomes `gst_threshold_limit` (the limit it always carried)]; (5) the FILED self-attestation copy [F-11 — FILED means recorded as filed, not accepted by IRAS])
+> **Version**: 3.99.17 (the P210 sprint — the read-posture unification wave: the external API authorization audit's six validated findings closed: (1) the banking 403 typed-envelope family [X-1 — the ten plain-string sites now raise the typed `permission_denied` envelope, the message text unchanged; the LAST plain-string 403 in the API]; (2) the fiscal-year list read [X-2 — `GET /{org_id}/fiscal-years/` is member-open (the read-only Viewer reads the fiscal calendar — the class-level `CanCreateJournals` spill retired)]; (3) the GST returns read [X-3 — `GET /{org_id}/gst/returns/` and the detail GET are member-open (the sibling F7/LPA/deadlines/turnover posture), every write keeps `CanFileGST` at the method level]; (4) the global-role seed idempotence [X-4 — schema rung v1.2.64: the §14a seed's five guarded INSERTs; a re-run of the seed block is a no-op]; (5) the register→login example annotation [X-5 — the P196 example now states the P197 gate: a fresh unverified account's login answers the state-blind 401 until the emailed link is confirmed]; (6) the contact DELETE verb [X-6 — `DELETE /{org_id}/invoicing/contacts/{contact_id}/` answers the bodyless 204 per the P106 doctrine, RFC 9110 §9.3.5])
 DOCTRINE for safe-method requests [audit 1's F-05 deeper half — the
 PDF route's named closure; CODE-ONLY middleware seam, zero API
 contract changes; the API surface is UNCHANGED from 3.76.0: the same
@@ -4412,6 +4412,20 @@ curl -s -H "Authorization: Bearer $TOKEN" \
   "$API/api/v1/$ORG/reports/aged/?type=payables&as_at=2026-12-09" | jq '.totals'
 ```
 
+## P210 Addendum — the read-posture unification (the external API authorization audit's six findings: the banking 403 envelope · the fiscal-year read · the GST returns read · the seed idempotence · the register→login annotation · the contact DELETE verb)
+
+**X-1 — the banking 403 rides the typed envelope (the audit's finding 1).** The banking family was the LAST plain-string 403 in the API: `POST /{org_id}/banking/payments/receive/` (and the make/void/allocate paths), the bank-account create/patch/delete trio, the statement import, and the reconcile/unreconcile pair answered `{"error": "You do not have permission to manage payments."}` for a Viewer. All ten sites now answer the P209 unified envelope: **403 `{"error": {"code": "permission_denied", "message": "You do not have permission to manage payments.", "details": {}}}`** — the message text is byte-identical (the toast UX unchanged); only the shape joins the contract. A member WITH `can_manage_banking` is unaffected (the gate still passes them to the serializer).
+
+**X-2 — the fiscal-year list read is member-open (the audit's finding 2).** `GET /api/v1/{org_id}/fiscal-years/` previously carried a class-level `CanCreateJournals` gate — a Viewer (read-only) got a 403 on a pure read while the sibling `GET /{org_id}/fiscal-periods/` was member-open. The view is GET-only (the class-level write gate gated nothing but the read); the read is now **member-open** — every accepted member reads the org's fiscal calendar. The write surfaces (the period/year CLOSE endpoints) keep their `can_manage_org` gates unchanged.
+
+**X-3 — the GST returns reads are member-open (the audit's finding 3).** `GET /{org_id}/gst/returns/` (the list — the P196 paginated envelope unchanged) and `GET /{org_id}/gst/returns/{return_id}/` (the detail) previously carried a class-level `CanFileGST` gate — a read-only Viewer could see `gst_payable` on the dashboard but not the returns surface (the audit's own flag). Both GETs are now **member-open**, matching the four sibling GST reads that were already member-open (the F7/LPA proposals, the deadlines, the turnover status). Every WRITE keeps the `CanFileGST` gate — the create path (`POST /gst/returns/`), the F5 recompute (`POST /gst/returns/{id}/`), file, review, request-f7, amend, incidental-exempt, retained-assets, declare-final, and the turnover snapshots — now enforced at the METHOD level with the typed 403 `permission_denied`.
+
+**X-4 — the global-role seed is idempotent (the audit's finding 4; schema rung v1.2.64).** The schema file's §14a system-role seed (Owner/Admin/Accountant/Bookkeeper/Viewer — the global `org IS NULL` rows) is now the guarded `INSERT … WHERE NOT EXISTS` form: re-running the seed block (the re-bootstrap class) is a no-op. The audit's live substrate had two identical NULL-org Owner rows (Postgres UNIQUE(org, name) cannot dedupe NULL-org rows) — the class of defect is closed for every fresh load; existing substrates keep any pre-P210 duplicates (de-duplication is data surgery, not a schema rung — the p210 gate `tests/security/test_role_seed_idempotence_p210.py` proves the five rows exist exactly once on a fresh load).
+
+**X-5 — the register→login example states the verification step (the audit's finding 5).** The P196 §2 example (register → login → 200) now carries the annotation: **a fresh unverified account's login answers the state-blind 401 `invalid_credentials` — with the CORRECT password — until the emailed link is confirmed** (`POST /api/v1/auth/verify-email/confirm/` with the single-use token). Scripted harnesses MUST insert the confirm between register and login; the `# 200` envelope in the example is the response AFTER the verification step.
+
+**X-6 — the contact DELETE answers a bodyless 204 (the audit's finding 6; the P106 verb doctrine).** `DELETE /api/v1/{org_id}/invoicing/contacts/{contact_id}/` (the soft-deactivate) now answers **204 with no body** — the same verb contract as the org deactivate (P106) and the member revoke. The soft-deactivation itself is unchanged (the row's deactivated stamp lands behind the 204); the Viewer 403 gate is unchanged.
+
 ## P209 Addendum — the unified error envelope (F-08/R9-L1) + the JSON 404/500 handlers · the operator unlock (R9-L2) · the dashboard rename (R9-L8)
 
 **The unified error envelope (F-08 — every error answers the ONE contract).** Every error response now carries `{"error": {"code", "message", "details"}}` — the pre-P209 corpus answered the typed domain refusals in the envelope but the DRF-native shapes went bare: serializer validation was `{"field": ["msg"]}` or `{"non_field_errors": ["msg"]}`, the detail-only shapes were `{"detail": "..."}`. All of them now ride the envelope:
@@ -5170,6 +5184,21 @@ mutation, no delivery — the enumeration oracle is dead). **No tokens are
 minted at register** — the response carries no `user`, no `tokens`, no
 session cookie (the pre-P196 envelope answered only for a fresh address,
 which was itself the oracle). The ceremony is register → login:
+
+> **P210/X-5 annotation (the external API authorization audit's finding
+> 5 — the trap its own first harness run fell into): the login below
+> answers 401 `invalid_credentials` for a FRESH account until the
+> emailed verification link is confirmed.** The P197 verified-email gate
+> (§1 of the P197 Addendum, which supersedes this example's original
+> register→login→200 walk) makes the fresh-account login STATE-BLIND —
+> the CORRECT password on an unverified account answers the same generic
+> 401 a WRONG password answers, and the lockout counter is NOT touched.
+> The ceremony is register → **the emailed link confirm** → login; the
+> `# 200` envelope below is the response AFTER the verification step
+> (`POST /api/v1/auth/verify-email/confirm/` with the single-use
+> token). Scripted harnesses MUST insert the confirm between register
+> and login or every fresh-account probe will read as "wrong password /
+> account lost".
 
 ```bash
 curl -s -X POST "$BASE/api/v1/auth/login/" \

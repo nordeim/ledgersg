@@ -162,7 +162,7 @@ docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
 
 ## Running the suites inside the mirror
 
-### Backend (expect 3704 passed — the manifest's own count, see below)
+### Backend (expect 3726 passed — the manifest's own count, see below)
 
 The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
 in this stack — the container exports `DB_NAME=ledgersg_dev`,
@@ -414,7 +414,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3704 passed** · web **1314
+Expected suite totals: backend **3726 passed** · web **1314
 passed (160 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
@@ -461,6 +461,25 @@ on a mirror refresh (every leg is application-level — image rebuild
 alone carries the code). The next `bash
 docker/run_z_sandbox_tests.sh` expect-line is 3676/1312/86 (badge
 5074).
+
+**P210 addendum (2026-12-14):** the read-posture unification wave
+(the external API authorization audit's six validated findings):
+backend 3704 → **3726** (+22 — the banking 403 typed-envelope family
+[X-1: the ten plain-string sites raise the typed `permission_denied`,
+the message text unchanged], the fiscal-year list read spill [X-2:
+the GET joins the sibling periods posture, member-open], the GST
+returns read gate [X-3: the list/detail GETs member-open, the writes
+keep `CanFileGST` at the method level], the global-role seed
+idempotence [X-4], the contact DELETE bodyless-204 verb [X-6]); web
+holds at **1314**; e2e holds at 86 — badge **5126**. **Schema rung
+v1.2.64 — DATA-SEED ONLY** (the §14a system-roles seed becomes the
+five guarded `WHERE NOT EXISTS` INSERTs; the census HOLDS at 42/141).
+A mirror refresh on a HELD volume needs NO rung application — the
+guards live in the schema FILE (a fresh initdb carries them by
+construction; an existing volume's role rows are untouched — the
+guard prevents the re-run class, never performs surgery). The next
+`bash docker/run_z_sandbox_tests.sh` expect-line is 3726/1314/86
+(badge 5126).
 
 **P209 addendum (2026-12-14):** the repo's canonical counts moved
 3676 → **3704** backend (+28 the envelope-unification wave's rows —

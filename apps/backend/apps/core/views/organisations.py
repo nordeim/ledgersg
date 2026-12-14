@@ -29,7 +29,6 @@ from apps.core.models import (
     Organisation,
 )
 from apps.core.permissions import (
-    CanCreateJournals,
     CanManageOrg,
     CanViewReports,
     IsOrgMember,
@@ -290,11 +289,18 @@ class GSTRegistrationView(APIView):
 class FiscalYearListView(APIView):
     """
     GET: List fiscal years
-    POST: Create new fiscal year
+
+    P210/X-2 (the external API authorization audit's finding 2): the
+    class-level CanCreateJournals gate is RETIRED — the view is
+    GET-only (the docstring's stale "POST: Create new fiscal year"
+    named a method that never existed; the org-creation bootstrap mints
+    the fiscal years), so the write gate gated nothing but the read —
+    the spill that 403'd the read-only Viewer on a read surface. The
+    read joins the sibling FiscalPeriodListView posture: member-open.
     """
 
     authentication_classes = [JWTAuthentication]
-    permission_classes = [IsAuthenticated, IsOrgMember, CanCreateJournals]
+    permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
     def get(self, request: Request, org_id: UUID) -> Response:

@@ -595,6 +595,26 @@ expect-lines read 3615/1312/86; the badge 5013. The mobile-nav 17/17
 standing TailwindCSS v4 verdict was re-proven at the P206 tree in the
 foreground e2e (no v4 bug).
 
+## P210 addendum (2026-12-14) — the read-posture-unification wave's own refresh note
+
+The canonical counts moved again (the P210 wave, 2026-12-14): backend
+**3704 → 3726** (+22 the read-posture-unification rows — the external
+API authorization audit's six validated findings: the banking 403
+typed-envelope family, the fiscal-year list read spill, the GST
+returns read gate, the global-role seed idempotence, the register→
+login example annotation, the contact DELETE bodyless-204 verb), web
+holds at **1314**, e2e holds at 86 — badge **5126**. **Schema rung
+v1.2.64 — DATA-SEED ONLY** (the §14a system-roles seed becomes the
+five guarded `WHERE NOT EXISTS` INSERTs; the census HOLDS at
+42/141): a mirror refresh needs ONLY the image rebuild — NO rung
+application on held volumes (the guards live in the schema FILE; a
+fresh initdb carries them by construction; an existing volume's role
+rows are untouched — the guard prevents the seed RE-RUN class, never
+performs surgery on existing data). The runner's expect-lines read
+3726/1314/86; the badge 5126. The mobile-nav 17/17 standing
+TailwindCSS v4 verdict was re-proven at the P210 tree in the
+foreground e2e (no v4 bug).
+
 ## P209 addendum (2026-12-14) — the envelope-unification wave's own refresh note
 
 The canonical counts moved again (the P209 wave, 2026-12-14): backend

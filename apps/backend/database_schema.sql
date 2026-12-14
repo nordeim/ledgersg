@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.63                                                      ║
+-- ║   Version:    1.2.64                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -3783,22 +3783,66 @@ CREATE INDEX idx_bank_txn_unreconciled ON banking.bank_transaction(bank_account_
 -- 14a. System Roles
 -- ──────────────────────────────────────────────
 
+-- P210/X-4 (v1.2.64, the external API authorization audit finding 4):
+-- the five global-role INSERTs are the GUARDED form — the audit live
+-- substrate carried TWO identical NULL-org Owner rows (seeded 11
+-- minutes apart: Postgres UNIQUE(org, name) treats NULL orgs as
+-- DISTINCT, so a re-run of the block silently appended the whole five
+-- again). The WHERE NOT EXISTS guard makes the re-run a no-op; the
+-- other seed families carry explicit PKs whose re-run fails LOUD
+-- (duplicate-key) — the roles family was the silent-duplicate outlier.
+-- Existing substrates carrying pre-P210 duplicates keep their rows
+-- (the guard prevents the class, never performs surgery).
 INSERT INTO core.role (name, description, is_system,
     can_manage_org, can_manage_users, can_manage_coa,
     can_create_invoices, can_approve_invoices, can_void_invoices,
     can_create_journals, can_manage_banking, can_file_gst,
     can_view_reports, can_export_data, can_view_contact_pii
-) VALUES
-    ('Owner', 'Business owner with full access',
-        TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE),
-    ('Admin', 'Administrator — manages settings and users',
-        TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE),
-    ('Accountant', 'Full accounting access without org management',
-        TRUE, FALSE, FALSE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE),
-    ('Bookkeeper', 'Day-to-day transaction entry',
-        TRUE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, TRUE, TRUE, FALSE, TRUE, FALSE, TRUE),
-    ('Viewer', 'Read-only access to reports and documents',
-        TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE);
+)
+SELECT 'Owner', 'Business owner with full access',
+    TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM core.role WHERE org_id IS NULL AND name = 'Owner');
+
+INSERT INTO core.role (name, description, is_system,
+    can_manage_org, can_manage_users, can_manage_coa,
+    can_create_invoices, can_approve_invoices, can_void_invoices,
+    can_create_journals, can_manage_banking, can_file_gst,
+    can_view_reports, can_export_data, can_view_contact_pii
+)
+SELECT 'Admin', 'Administrator — manages settings and users',
+    TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM core.role WHERE org_id IS NULL AND name = 'Admin');
+
+INSERT INTO core.role (name, description, is_system,
+    can_manage_org, can_manage_users, can_manage_coa,
+    can_create_invoices, can_approve_invoices, can_void_invoices,
+    can_create_journals, can_manage_banking, can_file_gst,
+    can_view_reports, can_export_data, can_view_contact_pii
+)
+SELECT 'Accountant', 'Full accounting access without org management',
+    TRUE, FALSE, FALSE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM core.role WHERE org_id IS NULL AND name = 'Accountant');
+
+INSERT INTO core.role (name, description, is_system,
+    can_manage_org, can_manage_users, can_manage_coa,
+    can_create_invoices, can_approve_invoices, can_void_invoices,
+    can_create_journals, can_manage_banking, can_file_gst,
+    can_view_reports, can_export_data, can_view_contact_pii
+)
+SELECT 'Bookkeeper', 'Day-to-day transaction entry',
+    TRUE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, TRUE, TRUE, FALSE, TRUE, FALSE, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM core.role WHERE org_id IS NULL AND name = 'Bookkeeper');
+
+INSERT INTO core.role (name, description, is_system,
+    can_manage_org, can_manage_users, can_manage_coa,
+    can_create_invoices, can_approve_invoices, can_void_invoices,
+    can_create_journals, can_manage_banking, can_file_gst,
+    can_view_reports, can_export_data, can_view_contact_pii
+)
+SELECT 'Viewer', 'Read-only access to reports and documents',
+    TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE
+WHERE NOT EXISTS (SELECT 1 FROM core.role WHERE org_id IS NULL AND name = 'Viewer');
+
 
 
 -- ──────────────────────────────────────────────
@@ -8420,6 +8464,21 @@ COMMENT ON COLUMN gst.threshold_snapshot.regime_alert_level
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.64 (2026-12-14) — the P210 global-role seed-idempotence rung
+-- (the external API authorization audit's finding 4, validated live on
+-- the audit's own substrate: two identical NULL-org Owner rows seeded
+-- 11 minutes apart). The §14a system-roles seed becomes the GUARDED
+-- form — each of the five global-role INSERTs carries
+-- WHERE NOT EXISTS (SELECT 1 FROM core.role WHERE org_id IS NULL AND
+-- name = ...) so a re-run of the seed block (the VPS re-bootstrap
+-- class) is a no-op instead of silently appending a second
+-- Owner/Admin/Accountant/Bookkeeper/Viewer row (Postgres UNIQUE(org,
+-- name) treats NULL orgs as DISTINCT — the dedupe the constraint
+-- could never make). NO new object: the census HOLDS at 42/141; the
+-- rung is DATA-SEED only, nothing applies to an existing DB (the
+-- guards live in the file the fresh loads read). The gates:
+-- tests/security/test_role_seed_idempotence_p210.py.
 
 -- v1.2.63 (2026-12-14) — the P209 operator-unlock audit word rung
 -- (FUNCTION rider + CONSTRAINT rider, audit-2 R9-L2 — the 2026-12-13

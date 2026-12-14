@@ -42,7 +42,7 @@ from apps.gst.services import (
     TaxCodeService,
 )
 from common.decimal_utils import money
-from common.exceptions import ResourceNotFound, ValidationError
+from common.exceptions import PermissionDenied, ResourceNotFound, ValidationError
 from common.views import wrap_response
 
 
@@ -372,10 +372,18 @@ class GSTReturnListCreateView(APIView):
     """
     GET: List GST returns
     POST: Create GST return periods
+
+    P210/X-3 (the external API authorization audit's finding 3): the
+    class-level CanFileGST gate is retired for the READ — the
+    read-only Viewer reads the returns surface (the sibling posture:
+    the F7/LPA proposals, the deadlines, the turnover status are
+    member-open; the dashboard already surfaces the GST figures to
+    the Viewer). The POST (the create path) keeps the CanFileGST gate
+    at the METHOD level (the typed refusal).
     """
 
     authentication_classes = [JWTAuthentication]
-    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
+    permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
     def get(self, request: Request, org_id: str) -> Response:
@@ -420,6 +428,10 @@ class GSTReturnListCreateView(APIView):
     @wrap_response
     def post(self, request: Request, org_id: str) -> Response:
         """Create GST return periods."""
+        # P210/X-3: the write gate moves from the class to the method
+        # (the read above it is member-open).
+        if not CanFileGST().has_permission(request, self):
+            raise PermissionDenied("You do not have permission to file GST returns.")
 
         serializer = GSTReturnCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -485,10 +497,14 @@ class GSTReturnDetailView(APIView):
     """
     GET: Get GST return details
     POST: Generate F5 data
+
+    P210/X-3: the class-level CanFileGST gate is retired for the READ
+    (the member-open sibling posture — see GSTReturnListCreateView);
+    the POST (the F5 recompute) keeps the gate at the METHOD level.
     """
 
     authentication_classes = [JWTAuthentication]
-    permission_classes = [IsAuthenticated, IsOrgMember, CanFileGST]
+    permission_classes = [IsAuthenticated, IsOrgMember]
 
     @wrap_response
     def get(self, request: Request, org_id: str, return_id: str) -> Response:
@@ -502,6 +518,10 @@ class GSTReturnDetailView(APIView):
     def post(self, request: Request, org_id: str, return_id: str) -> Response:
         """Generate/regenerate F5 data."""
         from uuid import UUID
+
+        # P210/X-3: the write gate moves from the class to the method.
+        if not CanFileGST().has_permission(request, self):
+            raise PermissionDenied("You do not have permission to file GST returns.")
 
         force = request.query_params.get("force", "false").lower() == "true"
 

@@ -459,7 +459,7 @@ class TestTheSourcePins:
         DEFINER, STABLE, the pinned search_path (the M-6a discipline),
         and the v1.2.62 header (the FUNCTION-only rung)."""
         sql = SCHEMA.read_text(encoding="utf-8")
-        assert "Version:    1.2.63" in sql, "the schema header rung"
+        assert "Version:    1.2.64" in sql, "the schema header rung"
         m = re.search(
             r"CREATE OR REPLACE FUNCTION\s+"
             r"core\.resolve_enforced_mfa_bindings",
