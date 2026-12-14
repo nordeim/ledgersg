@@ -199,9 +199,11 @@ class TestTheGuideRoutesResolve:
         contract; P208 in-step: the guide header moved to 3.99.15;
         P209 in-step: the guide header moved to 3.99.16;
         P210 in-step: the guide header moved to 3.99.17;
-        P211 in-step: the guide header moved to 3.99.18)."""
+        P211 in-step: the guide header moved to 3.99.18;
+        P212 in-step: the guide header moved to 3.99.19;
+        P213 in-step: the guide header moved to 3.99.20)."""
         text = GUIDE.read_text(encoding="utf-8")
         head = text[:4000]
-        assert "3.99.19" in head, "the guide's version header (P212 in-step)"
+        assert "3.99.20" in head, "the guide's version header (P213 in-step)"
+        assert "P212" in head, "the guide's P212 sprint note"
         assert "P211" in head, "the guide's P211 sprint note"
-        assert "P210" in head, "the guide's P210 sprint note"

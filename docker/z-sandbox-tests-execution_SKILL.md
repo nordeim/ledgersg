@@ -616,6 +616,33 @@ expect-lines read **3739/1314/86** (badge 5139). The mobile-nav
 17/17 standing TailwindCSS v4 verdict was re-proven at the P211 tree
 in the foreground e2e (no v4 bug).
 
+## P213 addendum (2026-12-14) — the unpinned-surface truth wave's own refresh note
+
+The canonical counts moved again (the P213 wave, 2026-12-14): backend
+**3742 → 3751** (+9 the p213 unpinned-surface truth gate — the
+standing stale-live-figure sweep found the drift class P212's F-A
+closed on the docker family on TWO more unpinned surfaces: the
+poster's stat-tile family [the RLS-policies tile 129 vs the live
+census 141, the domain-objects tile 39 vs 42, the no-JS/sr-only
+tests fallback 4,268 vs the manifest badge, the prov line's stale
+sprint/schema/manifest-date triple + the top comment's second stale
+schema version, the sprint tile + both plan links twelve waves
+stale] + the Hostinger skill's live rows [the Django 6.0.10 venv row
++ install comment vs the pyproject's 6.0.11, the end-state figures
+3594/1312 + the §11 validated-tree manifest row + the p110
+arithmetic vs the manifest]), pinned shut by
+`tests/security/test_unpinned_surface_truth_p213.py` — 9 rows
+reading the live truth sources [the manifest, the schema header, the
+test-DB census, the pyproject pin, the docs/ plan register] — the P84
+corpus-truth doctrine extended past the finite pinned set). A
+docs + gate wave ONLY: no production code, no schema rung — v1.2.65
+holds, the census HOLDS at 42/141 — no web-code change, no
+image-layer change (the venv stack holds at Django 6.0.11;
+pip-audit + npm audit re-proven 0 vulnerabilities this session). A
+mirror refresh needs ONLY the image rebuild (the baked tree picks up
+the new gate module). The runner's expect-lines read
+**3751/1314/86** (badge 5151).
+
 ## P212 addendum (2026-12-14) — the dependency-security wave's own refresh note
 
 The canonical counts moved again (the P212 wave, 2026-12-14): backend

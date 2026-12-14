@@ -623,7 +623,17 @@ schema work (v1.2.65 holds — the rung list above is unchanged) but
 MUST rebuild the image so the manifest's `django==6.0.11` flows
 into the baked venv (the Dockerfile installs from pyproject; no
 image-layer pin exists to re-aim). pip-audit + npm audit re-proven
-0 vulnerabilities at the bumped tree.
+0 vulnerabilities at the bumped tree. **The P213 line (2026-12-14,
+session 426):** the unpinned-surface truth wave — a docs +
+standing-gate-only wave (no production code, no schema rung, no
+web-code change, no venv change): backend **3742 → 3751** (+9 the
+`tests/security/test_unpinned_surface_truth_p213.py` gate — the
+poster's stat-tile family + the Hostinger skill's live rows pinned
+to the manifest/schema-header/test-DB-census/pyproject-pin/plan-
+register), badge **5142 → 5151**. A mirror refresh after P213
+needs NO schema work and NO venv work — v1.2.65 and Django 6.0.11
+both hold; the next image rebuild simply bakes the new tree (the
+runner's expect-lines read 3751/1314/86).
 The
 live-lesson for any future rung author: **an apostrophe inside a SQL
 comment ("report 2's R9-L2") shifts the p158 gate's literal-run

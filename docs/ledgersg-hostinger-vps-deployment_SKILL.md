@@ -27,10 +27,10 @@ third-party binary (PostgreSQL RPMs, contrib, zig, Redis, Node).
 **End state this skill produces:** rootless PG 17 cluster `~/pgdata`
 (socket `~/pgrun`, DBs `ledgersg_dev` + `test_ledgersg_dev`, schema
 42 objects / 141 policies each) · Redis 7.2.5 on authenticated TCP
-:16379 · backend venv (Django 6.0.10) · Node **v24.24.0** in `~/node24`
+:16379 · backend venv (Django 6.0.11) · Node **v24.24.0** in `~/node24`
 via `~/bin` symlinks · API on :8000 (role `ledgersg`) and :8001 (role
 `ledgersg_app`) · web dev server :3000 · demo substrate bootstrapped ·
-pytest **3594/3594**, vitest **1312/1312**, rls_smoke **17/17**, ruff/
+pytest **3751/3751**, vitest **1314/1314**, rls_smoke **17/17**, ruff/
 tsc/eslint clean · e2e partially blocked by the cage thread limit
 (§11.1) · cleaned `~/bin` + `~/.profile` · report at
 `~/codebase_deployment_and_testing_status.md`.
@@ -447,7 +447,7 @@ best-known config is the stock one + headless shell, no args (§11.1).
 cd ~/ledgersg/apps/backend
 python3 -m venv .venv
 .venv/bin/pip install --upgrade pip
-.venv/bin/pip install -e ".[dev]"     # Django 6.0.10 etc. — log to /tmp/venv-install.log
+.venv/bin/pip install -e ".[dev]"     # Django 6.0.11 etc. — log to /tmp/venv-install.log
 .venv/bin/python -c "import django; print(django.__version__)"
 .venv/bin/python manage.py check      # expect: 1 warning (django_ratelimit RedisCache note) — that's clean here
 
@@ -499,7 +499,7 @@ instance (§0.3).
 
 ## 11. Phase 9 — The test battery (in this order, taskset-pinned)
 
-Manifest for the validated tree: pytest **3594** · vitest **1312**
+Manifest for the validated tree: pytest **3751** · vitest **1314**
 (160 files) · e2e **86** · rls_smoke **17/17**.
 
 ```bash
@@ -539,7 +539,7 @@ cd ~/ledgersg/apps/backend
 DB_HOST=$HOME/pgrun DB_USER=ledgersg PGBIN_PSQL=$HOME/pgsql/usr/pgsql-17/bin/psql \
   .venv/bin/python -m pytest -q \
   tests/security/test_docker_backend_stack_p110.py::TestSchemaFreshBootOrderingP110::test_the_live_on_error_stop_fresh_boot_load
-# → 3593 passed + this 1 = 3594/3594
+# → 3750 passed + this 1 = 3751/3751
 ```
 
 **First-run failure taxonomy (if you skip a fix above, expect these,
