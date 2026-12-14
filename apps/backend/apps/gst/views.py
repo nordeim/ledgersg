@@ -655,7 +655,7 @@ class GSTReturnIncidentalExemptView(APIView):
     formula's N2/N3). CanFileGST — the GST-surface convention; the DB
     trigger trg_audit_gst_return lands the evidence row and the reason
     rides the row's notes. A declared value requires the recompute
-    (POST /gst/returns/{id}/generate/?force=true) to move the ratio.
+    (POST /gst/returns/{id}/?force=true) to move the ratio.
     """
 
     authentication_classes = [JWTAuthentication]
@@ -678,7 +678,7 @@ class GSTReturnIncidentalExemptView(APIView):
             {
                 "message": (
                     "Incidental-exempt declaration recorded — recompute the "
-                    "return (POST /gst/returns/{id}/generate/?force=true) "
+                    "return (POST /gst/returns/{id}/?force=true) "
                     "so the ratio reflects the denominator deduction."
                 ),
                 "return": GSTReturnDetailSerializer(gst_return).data,

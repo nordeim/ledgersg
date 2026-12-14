@@ -103,3 +103,15 @@ backend (+21 the file-seam-integrity wave's rows — no schema rung, the
 census holds at 42/141, the pins stay v1.2.61; a mirror refresh needs
 only the image rebuild). The expect-lines in
 `docker/run_z_sandbox_tests.sh` now read 3615/1312/86.
+
+**P207 note (2026-12-14):** the canonical counts moved 3615 → **3647**
+backend (+32 the MFA-policy-resolver wave: the resolver rung v1.2.62 —
+audit 4's R8-H3 closed by the SECURITY DEFINER resolver
+`core.resolve_enforced_mfa_bindings`; the IGDS onboarding write surface
+F-02; the registration-date bound F-07; the API-guide route sweep's
+doc-test R9-L5). **Schema rung v1.2.62 — FUNCTION ONLY**: the census
+holds at 42/141, but an existing v1.2.61 mirror volume needs the one
+idempotent function application (the `CREATE OR REPLACE` from the
+schema file on both DBs — a fresh initdb carries it by construction).
+The expect-lines in `docker/run_z_sandbox_tests.sh` now read
+3647/1312/86; the badge 5045.

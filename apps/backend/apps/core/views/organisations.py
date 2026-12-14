@@ -62,6 +62,11 @@ _GST_CRITICAL_SETTINGS: frozenset[str] = frozenset(
         # registration answers); a PATCH touching it demands the
         # fresh step-up window like its GST siblings do.
         "gst_registration_regime",
+        # P207 (F-02, audit 1's Medium): the IGDS approval — the Import
+        # GST Deferment Scheme approval is the tax-registration shape
+        # (the audit's own scope row: "under the existing gst_settings
+        # step-up scope").
+        "igds_approved",
     }
 )
 
@@ -384,6 +389,10 @@ class OrganisationSettingsView(APIView):
                     "gst_reg_number": org.gst_reg_number,
                     "gst_scheme": org.gst_scheme,
                     "gst_filing_frequency": org.gst_filing_frequency,
+                    # P207 (F-02): the IGDS approval surfaces in the
+                    # settings GET envelope (the onboarding seam's
+                    # visibility row).
+                    "igds_approved": org.igds_approved,
                     "peppol_participant_id": org.peppol_participant_id,
                     "invoicenow_enabled": org.invoicenow_enabled,
                 }

@@ -4,6 +4,7 @@ Organisation serializers for LedgerSG.
 Serializers for Organisation, FiscalYear, FiscalPeriod, Role, and UserOrganisation.
 """
 
+from datetime import date, timedelta
 from typing import Any
 
 from django.utils import timezone
@@ -58,6 +59,11 @@ class OrganisationSerializer(serializers.ModelSerializer[Organisation]):
             "gst_registration_regime",
             "gst_reg_number",
             "gst_reg_date",
+            # P207 (F-02 + F-07): the IGDS approval + the filing
+            # frequency finally surface in the org payload — the
+            # onboarding seam's own visibility rows.
+            "igds_approved",
+            "gst_filing_frequency",
             "peppol_participant_id",
             "invoicenow_enabled",
             "fy_start_month",
@@ -122,6 +128,29 @@ class OrganisationCreateSerializer(serializers.Serializer[dict[str, Any]]):
                 raise serializers.ValidationError(
                     {"gst_reg_date": "GST registration date is required when GST is registered."}
                 )
+
+
+        # P207 (F-07, audit 1's Low — the date half): the GST
+        # registration-date bound — a date more than 30 days in the
+        # future refuses (the audit's own "2099-01-01" repro; a
+        # near-future effective-date registration within the tolerance
+        # passes; past dates unchanged). The registration date is a
+        # past-or-recently-effective statutory fact, never an open
+        # horizon.
+        _reg_date = data.get("gst_reg_date")
+        if isinstance(_reg_date, date) and _reg_date > (
+            timezone.localdate() + timedelta(days=30)
+        ):
+            raise serializers.ValidationError(
+                {
+                    "gst_reg_date": (
+                        "GST registration date cannot be more than 30 days "
+                        "in the future — IRAS registration takes effect on a "
+                        "known or recently-announced date, never an open "
+                        "horizon (the 2026-12-13 audit's F-07)."
+                    )
+                }
+            )
 
         # P14/M-1: format-validate the identity numbers (three ACRA UEN
         # formats; the IRAS M-form in both documented lengths, or the
@@ -383,6 +412,14 @@ class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
     gst_filing_frequency = serializers.ChoiceField(
         choices=GST_FILING_FREQUENCY_CHOICES, required=False
     )
+    # P207 (F-02, audit 1's Medium): the IGDS approval write surface —
+    # the Import GST Deferment Scheme approval finally reaches the API
+    # (pre-P207 it was read-only at the model/DB: no serializer, service,
+    # view or UI wrote it — an IGDS-approved customer could not be
+    # onboarded). Under the gst_settings step-up scope (the tax-
+    # registration shape); the IRAS monthly obligation is enforced at
+    # validate() (the force + the hard-monthly refusal).
+    igds_approved = serializers.BooleanField(required=False)
     # Was max_length=63 — the schema column is VARCHAR(50).
     timezone = serializers.CharField(max_length=50, required=False, allow_blank=True)
     gst_reg_date = serializers.DateField(required=False, allow_null=True)
@@ -407,6 +444,9 @@ class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
                 "gst_reg_date": instance.gst_reg_date,
                 "gst_scheme": instance.gst_scheme,
                 "gst_filing_frequency": instance.gst_filing_frequency,
+                # P207 (F-02): the IGDS seam joins the instance-merged
+                # effective set (the approval's own consistency pair).
+                "igds_approved": instance.igds_approved,
             }
             effective.update({k: v for k, v in data.items() if k in effective})
         else:
@@ -425,6 +465,71 @@ class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
                 raise serializers.ValidationError(
                     {"gst_reg_date": "GST registration date is required when GST is registered."}
                 )
+
+        # P207 (F-07, the settings-PATCH half): the same 30-day future
+        # bound, instance-merged — a PATCH with a far-future date
+        # refuses identically (the audit's own repro path).
+        _reg_date = effective.get("gst_reg_date")
+        if isinstance(_reg_date, date) and _reg_date > (
+            timezone.localdate() + timedelta(days=30)
+        ):
+            raise serializers.ValidationError(
+                {
+                    "gst_reg_date": (
+                        "GST registration date cannot be more than 30 days "
+                        "in the future — IRAS registration takes effect on a "
+                        "known or recently-announced date, never an open "
+                        "horizon (the 2026-12-13 audit's F-07)."
+                    )
+                }
+            )
+
+        # P207 (F-02): the IGDS pair — the approval requires GST
+        # registration (the chk_igds_requires_gst DB CHECK surfaces as
+        # the typed 400 here, never the IntegrityError 500 — the P11/M-5
+        # doctrine).
+        if effective.get("igds_approved") and not effective.get("gst_registered"):
+            raise serializers.ValidationError(
+                {
+                    "igds_approved": (
+                        "IGDS approval requires GST registration — register "
+                        "the organisation for GST first (chk_igds_requires_gst)."
+                    )
+                }
+            )
+
+        # P207 (F-02): the IRAS monthly obligation — IGDS-approved
+        # businesses file MONTHLY (the audit's own fix text: "force
+        # filing_frequency=MONTHLY when set"). Three shapes:
+        # (a) the payload itself carries a non-monthly frequency while
+        #     IGDS stands (instance or payload) — the contradiction is
+        #     REFUSED loudly, never silently overridden;
+        # (b) the approval PATCH without a frequency word on a
+        #     non-monthly org — the statutory FORCE (updated_fields
+        #     names both);
+        # (c) a MONTHLY org — nothing to do.
+        _monthly = ("monthly", "MONTHLY")
+        if effective.get("igds_approved"):
+            if "gst_filing_frequency" in data and data[
+                "gst_filing_frequency"
+            ] not in _monthly:
+                raise serializers.ValidationError(
+                    {
+                        "gst_filing_frequency": (
+                            "IGDS-approved organisations file monthly "
+                            "(IRAS); the frequency cannot move off MONTHLY "
+                            "while the IGDS approval stands."
+                        )
+                    }
+                )
+            if (
+                "igds_approved" in data
+                and effective.get("gst_filing_frequency") not in _monthly
+            ):
+                # the silent force: the approval PATCH without a
+                # frequency word moves the org to MONTHLY (the statutory
+                # obligation rides the approval)
+                data["gst_filing_frequency"] = "MONTHLY"
         return data
 
 

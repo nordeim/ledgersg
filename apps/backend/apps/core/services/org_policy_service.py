@@ -176,34 +176,41 @@ def list_policies(org: Organisation) -> list[dict[str, Any]]:
 def enforced_mfa_bindings(user_id: uuid.UUID) -> list[dict[str, Any]]:
     """Every knob-on org + the knob-listed role the actor holds there
     (accepted memberships only). Empty list = no bindings. The refusal
-    IS the disclosure: the bindings name each enforcing org + role."""
-    knob_rows = OrganisationSetting.objects.filter(
-        setting_key=MFA_POLICY_KEY
-    ).values_list("org_id", "setting_value")
-    orgs_by_id: dict[uuid.UUID, list[str]] = {}
-    for org_id, value in knob_rows:
-        roles = (value or {}).get("roles") or []
-        if roles:
-            orgs_by_id.setdefault(org_id, []).extend(str(r) for r in roles)
-    if not orgs_by_id:
+    IS the disclosure: the bindings name each enforcing org + role.
+
+    P207 (R8-H3): the consult goes through the SECURITY DEFINER
+    resolver ``core.resolve_enforced_mfa_bindings`` (schema v1.2.62) —
+    the pre-P207 ORM knob read (``core.organisation_setting`` under the
+    generic SELECT policy ``org_id = core.current_org_id()``) was
+    RLS-INVISIBLE under the ``ledgersg_app`` role on the auth routes
+    (the middleware sets only ``app.current_user_id`` there — the org
+    GUC is NULL), so the consult returned NO bindings and the
+    login/refresh gates passed a past-window listed factor-less actor
+    (the 2026-12-13 audit's fail-open). The resolver returns ONLY the
+    caller's own binding rows — the exact triple this function's own
+    disclosure always carried (no new tenant data surfaces; a foreign
+    user's consult returns nothing)."""
+    from django.db import connection
+
+    if user_id is None:
+        # the None-tolerant contract the ORM consult always had (the
+        # pre-P157 first query carried no user predicate; the membership
+        # query with user_id=None answered empty) — the seam's own
+        # factor-less branches call the consult before the actor is
+        # guaranteed (the P149 pay path's None actor, the p193 ghost
+        # rows) and the honest answer is NO bindings, never a DataError
         return []
-    memberships = UserOrganisation.objects.filter(
-        user_id=user_id,
-        accepted_at__isnull=False,
-        org_id__in=list(orgs_by_id),
-    ).select_related("org", "role")
-    bindings: list[dict[str, Any]] = []
-    for membership in memberships:
-        listed = orgs_by_id.get(membership.org_id, [])
-        if membership.role and membership.role.name in listed:
-            bindings.append(
-                {
-                    "org_id": membership.org_id,
-                    "org_name": membership.org.name,
-                    "role": membership.role.name,
-                }
-            )
-    return bindings
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT org_id, org_name, role_name "
+            "FROM core.resolve_enforced_mfa_bindings(%s)",
+            [str(user_id)],
+        )
+        rows = cursor.fetchall()
+    return [
+        {"org_id": row[0], "org_name": row[1], "role": row[2]}
+        for row in rows
+    ]
 
 
 def _window_active(deadline: Any) -> bool:

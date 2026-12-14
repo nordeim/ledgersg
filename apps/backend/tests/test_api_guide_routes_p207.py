@@ -1,0 +1,203 @@
+"""P207 — the API-guide route sweep's doc-test (audit 2's R9-L5, the
+2026-12-13 report's Low — the forward register's standing candidate):
+every ABSOLUTE route the guide documents must resolve against the live
+URL registry.
+
+The audit's measured finding: ``API_CLI_Usage_Guide.md`` documents
+``POST …/returns/{id}/generate/`` in at least 8 places; that route
+does not exist (the recompute is ``POST …/returns/{id}/`` with
+``?force=true``). A P20 erratum exists, but later sections repeat
+the error. The audit's fix: "Sweep the guide and add a doc test that
+greps documented routes against ``urls.py``."
+
+This module IS that doc test:
+
+- It extracts every absolute ``/api/v1/...`` route string the guide
+  documents (placeholders ``{...}`` normalized; query strings and
+  trailing punctuation stripped).
+- It walks Django's registered URL patterns (every include level),
+  normalizing ``<converter:name>`` segments to wildcards.
+- A documented route PASSES when some registered pattern matches it
+  segment-wise, where a registered WILDCARD matches any documented
+  literal (``settings/policies/gst_registration_forecast`` resolves
+  through ``settings/policies/<str:key>/``) and a documented wildcard
+  matches a registered wildcard (``{org_id}`` ↔ ``<uuid:org_id>``).
+
+The deliberate exceptions — routes the guide documents AS the wrong
+route (the trap notes, the historical narrative) — live in
+``DOCUMENTED_TRAPS`` with their reasons; every other documented route
+must resolve. No DB access: the registry walk is pure URL-conf.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import pytest
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+GUIDE = BACKEND_ROOT.parent.parent / "API_CLI_Usage_Guide.md"
+
+# the guide's deliberate dead-route mentions — documented AS wrong or
+# AS history, never as the callable surface:
+DOCUMENTED_TRAPS: frozenset[str] = frozenset(
+    {
+        # the org-detail URL trap note: "PATCH /api/v1/organisations/
+        # {id}/ 404s" — the guide documents the 404 itself
+        "/api/v1/organisations/{id}",
+        # the journal-entries ❌ Incorrect example (the wrong URL the
+        # guide teaches the caller NOT to use)
+        "/api/v1/{orgId}/journal/entries",
+        # the P148 historical narrative (the pay route's removal-era
+        # path, superseded by /{org_id}/gst/returns/{id}/pay/)
+        "/api/v1/orgs/{org}/gst/returns/{return_id}/pay",
+    }
+)
+
+
+def _segments(route: str) -> tuple[str, ...]:
+    segs: list[str] = []
+    for seg in route.strip("/").split("/"):
+        if not seg:
+            continue
+        if any(ch in seg for ch in "{}()") or seg.startswith("<") or (
+            "?P" in seg
+        ):
+            segs.append("*")
+        else:
+            segs.append(seg)
+    return tuple(segs)
+
+
+def _documented_routes() -> set[str]:
+    text = GUIDE.read_text(encoding="utf-8")
+    found: set[str] = set()
+    for raw in re.findall(r"/api/v1/[A-Za-z0-9_{}/.\-]+", text):
+        route = raw.rstrip("/.,;:`")
+        route = route.split("?")[0]
+        if route:
+            found.add(route)
+    return found
+
+
+def _registered_patterns() -> set[tuple[str, ...]]:
+    from django.urls import URLPattern, URLResolver, get_resolver
+
+    def walk(
+        patterns: list[URLPattern | URLResolver], prefix: str = ""
+    ) -> Iterator[str]:
+        for p in patterns:
+            route = str(p.pattern)
+            if hasattr(p, "url_patterns"):
+                yield from walk(p.url_patterns, prefix + route)
+            else:
+                yield prefix + route
+
+    pats: set[tuple[str, ...]] = set()
+    for pat in walk(get_resolver().url_patterns):
+        norm = _segments(pat)
+        if norm:
+            pats.add(norm)
+    return pats
+
+
+def _matches(doc: tuple[str, ...], reg: tuple[str, ...]) -> bool:
+    if len(doc) != len(reg):
+        return False
+    for d, r in zip(doc, reg, strict=False):  # equal lengths proven above
+        if r == "*":
+            continue  # a registered wildcard matches any documented literal
+        if d == "*" and r != "*":
+            return False  # a documented wildcard needs a registered wildcard
+        if d != r:
+            return False
+    return True
+
+
+@pytest.fixture(scope="module")
+def registry() -> set[tuple[str, ...]]:
+    import django
+    from django.conf import settings
+
+    if not settings.configured:
+        import os
+
+        os.environ.setdefault(
+            "DJANGO_SETTINGS_MODULE", "config.settings.development"
+        )
+        django.setup()
+    return _registered_patterns()
+
+
+class TestTheGuideRoutesResolve:
+    def test_the_guide_exists_and_carries_routes(self) -> None:
+        assert GUIDE.exists(), "the guide must exist at the repo root"
+        routes = _documented_routes()
+        assert len(routes) >= 100, (
+            f"the guide documents {len(routes)} absolute routes — the "
+            "sweep must not have removed the documentation itself"
+        )
+
+    def test_every_documented_route_resolves(
+        self, registry: set[tuple[str, ...]]
+    ) -> None:
+        """The sweep's own gate: every absolute documented route
+        resolves against the live URL registry (the registered
+        wildcard matches any documented literal; the documented
+        wildcard needs a registered wildcard)."""
+        dead = sorted(
+            route
+            for route in _documented_routes() - DOCUMENTED_TRAPS
+            if not any(
+                _matches(_segments(route), reg) for reg in registry
+            )
+        )
+        assert dead == [], (
+            f"the guide documents routes that do not exist — the R9-L5 "
+            f"drift class: {dead}"
+        )
+
+    def test_the_trap_whitelist_stays_deliberate(
+        self, registry: set[tuple[str, ...]]
+    ) -> None:
+        """Every whitelisted trap is still dead BY DESIGN (if a trap
+        route ever becomes live, the whitelist entry is stale — the
+        sweep's hygiene row)."""
+        live_traps = sorted(
+            route
+            for route in DOCUMENTED_TRAPS
+            if any(_matches(_segments(route), reg) for reg in registry)
+        )
+        assert live_traps == [], (
+            f"these trap routes now RESOLVE — remove them from the "
+            f"whitelist: {live_traps}"
+        )
+
+    def test_the_generate_route_is_gone_from_the_guide(self) -> None:
+        """The audit's own named row: the ``/generate/`` route family
+        must be gone from the guide's callable documentation (the
+        force-recompute POST is the real surface)."""
+        text = GUIDE.read_text(encoding="utf-8")
+        live = [
+            m.start()
+            for m in re.finditer(
+                r"/api/v1/\{[^}]+\}/gst/returns/\{[^}]+\}/generate/?", text
+            )
+        ]
+        assert live == [], (
+            f"the dead /generate/ route remains documented at "
+            f"{len(live)} absolute positions — the R9-L5 sweep"
+        )
+
+    def test_the_guide_carries_the_sweep_note(self) -> None:
+        """The version header moves with the sweep (the 3.99.14
+        contract)."""
+        text = GUIDE.read_text(encoding="utf-8")
+        head = text[:4000]
+        assert "3.99.14" in head, "the guide's version header (P207)"
+        assert "P207" in head, "the guide's P207 sprint note"

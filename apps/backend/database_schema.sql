@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.61                                                      ║
+-- ║   Version:    1.2.62                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -2705,6 +2705,69 @@ $$;
 
 COMMENT ON FUNCTION core.generate_fiscal_periods
     IS 'Auto-generates 12 monthly periods + 1 adjustment period for a fiscal year.';
+
+
+-- ─────────────────────────────────────────────
+-- 10b. P207 (v1.2.62) — the org-policy MFA resolver (R8-H3)
+-- ─────────────────────────────────────────────
+-- The 2026-12-13 audit 4's HIGH finding: the org-policy MFA consult
+-- (`enforced_mfa_bindings`) reads `core.organisation_setting` for the
+-- `require_mfa_for_roles` knob rows — on the AUTH routes the middleware
+-- sets ONLY `app.current_user_id` (no org GUC), and the table's generic
+-- SELECT policy is `org_id = core.current_org_id()`, so under the
+-- documented `ledgersg_app` serving role the policy query returns NO
+-- rows and `bindings` is empty — a factor-less member of a knob-listed
+-- role, past the 14-day grace window, is treated as having no enforcing
+-- bindings at login/refresh (the fail-open gap in the control meant for
+-- otherwise-unprivileged roles).
+-- The fix is the audit's own named shape: a narrowly-scoped SECURITY
+-- DEFINER resolver that returns ONLY the caller's accepted org/role
+-- binding rows — the exact triple the refusal's own disclosure already
+-- names (org_id / org_name / role_name), so no new tenant data surfaces;
+-- a foreign user's consult returns nothing for other tenants' orgs. The
+-- existing RLS policy is UNTOUCHED (the audit's "do not weaken" row).
+-- The definer discipline is the audit.append_event precedent (M-6a):
+-- owned by the schema-loading superuser (which bypasses RLS — the §19
+-- doctrine documents the same for audit.log_change), the pinned
+-- search_path, STABLE (a read-only consult).
+-- FUNCTION ONLY: no table, no policy, no trigger, no index — the census
+-- HOLDS at 42/141 (the P134 role-rung precedent: a function lives in
+-- pg_proc, moving neither the information_schema.tables count nor the
+-- pg_policies count).
+
+CREATE OR REPLACE FUNCTION core.resolve_enforced_mfa_bindings(
+    p_user_id UUID
+)
+RETURNS TABLE(
+    org_id     UUID,
+    org_name   VARCHAR(255),
+    role_name  VARCHAR(50)
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, core  -- the M-6a discipline: never resolve through the caller's path
+AS $$
+    SELECT uo.org_id,
+           o.name,
+           r.name
+    FROM core.user_organisation uo
+    JOIN core.organisation o ON o.id = uo.org_id
+    JOIN core.role r ON r.id = uo.role_id
+    JOIN core.organisation_setting s ON s.org_id = uo.org_id
+    JOIN LATERAL jsonb_array_elements_text(
+             CASE WHEN jsonb_typeof(s.setting_value -> 'roles') = 'array'
+                  THEN s.setting_value -> 'roles'
+                  ELSE '[]'::jsonb
+             END
+         ) AS listed(listed_role) ON r.name = listed.listed_role
+    WHERE uo.user_id = p_user_id
+      AND uo.accepted_at IS NOT NULL
+      AND s.setting_key = 'require_mfa_for_roles'
+$$;
+
+COMMENT ON FUNCTION core.resolve_enforced_mfa_bindings
+    IS 'P207 (v1.2.62): the org-policy MFA consult resolver — the caller''s accepted org/role bindings in knob-on orgs (R8-H3: the RLS-invisible organisation_setting read under the app role on auth routes; SECURITY DEFINER, owned by the schema-loading superuser, the pinned search_path — the audit.append_event discipline). Returns only the caller''s own binding rows; no cross-tenant disclosure.';
 
 
 -- ============================================================================
@@ -8343,6 +8406,27 @@ COMMENT ON COLUMN gst.threshold_snapshot.regime_alert_level
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.62 (2026-12-14) — the P207 MFA-policy resolver rung (FUNCTION
+-- ONLY, audit 4's R8-H3 — the 2026-12-13 reports' highest remaining
+-- finding): core.resolve_enforced_mfa_bindings(p_user_id) — the SECURITY
+-- DEFINER resolver the audit's own fix names. The org-policy MFA consult
+-- (enforced_mfa_bindings) read core.organisation_setting for the
+-- require_mfa_for_roles knob rows; on the auth routes the middleware sets
+-- only app.current_user_id (no org GUC), so under the ledgersg_app role
+-- the table's generic SELECT policy (org_id = core.current_org_id())
+-- returned NO rows — a factor-less past-window listed member was treated
+-- as binding-free at login/refresh (the fail-open). The resolver returns
+-- only the caller's own accepted org/role binding rows (the triple the
+-- refusal already disclosed — no new tenant data; a foreign consult
+-- returns nothing), the pinned search_path + STABLE (the append_event M-6a
+-- discipline), owned by the schema-loading superuser (the §19 doctrine:
+-- SECURITY DEFINER bypasses RLS for its own reads). The RLS policy is
+-- untouched (the audit's "do not weaken" row). FUNCTION ONLY — the census
+-- HOLDS at 42/141 (the P134 role-rung precedent). The service consult
+-- rewires to the function; the app-role HTTP regression (a non-privileged
+-- listed role + the expired window, login AND refresh) is the live :8001
+-- proof. The gates: tests/security/test_mfa_policy_resolver_p207.py.
 
 -- v1.2.61 (2026-12-13) — the P204 regime-evidence rung (ADD COLUMN
 -- ONLY ×5, the P203 forward register's snapshot row): the monthly

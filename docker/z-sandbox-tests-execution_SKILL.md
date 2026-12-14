@@ -594,3 +594,19 @@ the §12 doctrine names would all answer present). The runner's
 expect-lines read 3615/1312/86; the badge 5013. The mobile-nav 17/17
 standing TailwindCSS v4 verdict was re-proven at the P206 tree in the
 foreground e2e (no v4 bug).
+
+## P207 addendum (2026-12-14) — the MFA-policy-resolver wave's own refresh note
+
+The canonical counts moved again (the P207 wave, 2026-12-14): backend
+**3615 → 3647** (+32 the MFA-policy-resolver rows — the resolver rung's
+app-role rows, the IGDS onboarding write surface, the registration-date
+bound, the guide doc-test), web 1312 unchanged, e2e 86 unchanged.
+**Schema rung v1.2.62 — FUNCTION ONLY** (`core.resolve_enforced_mfa_
+bindings`, the SECURITY DEFINER resolver): the census HOLDS at 42/141,
+BUT the mirror refresh must apply the function — the idempotent
+`CREATE OR REPLACE` from the schema file on BOTH databases after the
+image rebuild (a fresh initdb carries it by construction; an EXISTING
+v1.2.61 volume needs the one function application, never a wipe —
+the rung is data-inert). The runner's expect-lines read 3647/1312/86;
+the badge 5045. The mobile-nav 17/17 standing TailwindCSS v4 verdict
+was re-proven at the P207 tree in the foreground e2e (no v4 bug).

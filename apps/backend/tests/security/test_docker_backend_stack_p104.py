@@ -135,8 +135,10 @@ class TestDockerBackendStackP104:
         # v1.2.52 — the FIRST new table since P139)
         # P197 in-step: 41 -> 42 (the generic email-outbox rung's
         # core.email_outbox, v1.2.56)
+        # P207 in-step: the count HOLDS at 42 (the MFA-policy resolver
+        # rung v1.2.62 — FUNCTION ONLY, the P134 role-rung precedent)
         assert m and m.group(1) == "42", (
-            "the outbox rung (v1.2.61) moves the expected count to 42"
+            "the outbox rung era (v1.2.62) holds the expected count at 42"
         )
         assert 'b"42\\n"' in text, "the self-test's fake db must answer 42 in step"
         assert "pdpa_breach_log" in text, "the count's own comment names the P104 table"

@@ -162,7 +162,7 @@ docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
 
 ## Running the suites inside the mirror
 
-### Backend (expect 3615 passed — the manifest's own count, see below)
+### Backend (expect 3647 passed — the manifest's own count, see below)
 
 The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
 in this stack — the container exports `DB_NAME=ledgersg_dev`,
@@ -414,7 +414,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3615 passed** · web **1312
+Expected suite totals: backend **3647 passed** · web **1312
 passed (160 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
@@ -430,6 +430,23 @@ normalisation, the rider pair; NO schema rung — the census HOLDS at
 wipe — only the image rebuild for the baked app code). The next
 `bash docker/run_z_sandbox_tests.sh` expect-line is 3615/1312/86
 (badge 5013).
+
+**P207 addendum (2026-12-14):** the repo's canonical counts moved
+3615 → **3647** backend (+32 the MFA-policy-resolver wave's rows — the
+resolver rung `core.resolve_enforced_mfa_bindings` [audit 4's R8-H3:
+the org-policy MFA consult's RLS-invisible knob read under the app
+role on auth routes, closed by the SECURITY DEFINER resolver], the
+IGDS onboarding write surface [F-02 — the settings PATCH's
+`igds_approved` under the gst_settings step-up + the MONTHLY force +
+the exposure pair], the registration-date bound [F-07], the
+API-guide route sweep's doc-test [R9-L5]). Schema rung **v1.2.62 —
+FUNCTION ONLY**: the census HOLDS at 42/141, but a mirror refresh
+must now also apply the function (the idempotent
+`CREATE OR REPLACE FUNCTION core.resolve_enforced_mfa_bindings` from
+the schema file on BOTH databases — NO volume wipe needed, the
+rung is data-inert; the initdb fresh load carries it by
+construction). The next `bash docker/run_z_sandbox_tests.sh`
+expect-line is 3647/1312/86 (badge 5045).
 
 FULL LIVE mirror run is the provenance row above (2026-12-13, P205,
 3594/1312/86 at schema v1.2.61 — the P201–P204 rungs applied by

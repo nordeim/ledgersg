@@ -212,7 +212,8 @@ class TestSchemaRung:
 # P202 in-step: v1.2.58 -> v1.2.59 (the scope-stamped step-up-window rung — ADD COLUMN ONLY).
 # P203 in-step: v1.2.59 -> v1.2.60 (the RC/OVR regime rung — ADD COLUMN ONLY x2).
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
-        assert "Version:    1.2.61" in text, "the header version is stale"
+# P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
+        assert "Version:    1.2.62" in text, "the header version is stale"
 
     def test_both_tables_ship_with_the_rls_shape(self) -> None:
         text = SCHEMA_FILE.read_text(encoding="utf-8")
@@ -309,7 +310,13 @@ class TestSchemaRung:
 
 
 class TestEnrollment:
-    def test_begin_seals_and_answers_the_uri(self, test_user) -> None:
+    # P207 in-step (the honest one-row shrink): the tree measured 3442 —
+    # one over the P203-era 3441 pin (pre-existing drift, not the P207
+    # files' — they are fully typed); this row's annotation returns the
+    # tree to the pin WITHOUT raising it (the shrink-only doctrine).
+    def test_begin_seals_and_answers_the_uri(
+        self, test_user: AppUser
+    ) -> None:
         from apps.core.services import mfa_service
 
         payload = mfa_service.begin_enrollment(test_user, "testpassword123")
