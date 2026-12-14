@@ -78,7 +78,7 @@ def pagination_fx(test_organisation, test_user, test_accounts, test_tax_codes, t
         )
     for i in range(12):
         JournalService.create_entry(
-            **_entry_kwargs(fx, (test_accounts["1200"], test_accounts["4000"]), i)
+            **_entry_kwargs(fx, (test_accounts["1410"], test_accounts["4000"]), i)
         )
 
     # 5 contacts; index 0 and 1 share the SAME name (the tiebreaker probe)
@@ -111,7 +111,7 @@ def pagination_fx(test_organisation, test_user, test_accounts, test_tax_codes, t
 
     bank = BankAccount.objects.create(
         org=fx["org"],
-        gl_account=test_accounts["1200"],
+        gl_account=test_accounts["1410"],
         account_name="P24 Operating",
         bank_name="P24 Bank",
         account_number="001-246-810",
@@ -227,11 +227,11 @@ class TestLedgerPaginationP24:
     def test_next_previous_carry_the_callers_filters(self, auth_client, pagination_fx):
         """The account filter survives into the next/previous URLs —
         paging within a filtered set must not widen it."""
-        account_id = str(pagination_fx["accounts"]["1200"].id)
+        account_id = str(pagination_fx["accounts"]["1410"].id)
         response = auth_client.get(_ledger_url(pagination_fx) + f"?limit=5&account_id={account_id}")
         assert response.status_code == status.HTTP_200_OK
-        # P47/BE-P47-M2: 14, not 16 — the 12 manual-entry 1200 lines + the
-        # 2 payments' bank-side Dr 1200 lines; the unallocated payments'
+        # P47/BE-P47-M2: 14, not 16 — the 12 manual-entry 1410 lines + the
+        # 2 payments' bank-side Dr 1410 lines; the unallocated payments'
         # AR credit lines moved to 2510 Deposits Received (the credit
         # side of the received-but-unapplied advance).
         assert response.data["count"] == 14

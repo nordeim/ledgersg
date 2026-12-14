@@ -226,11 +226,19 @@ class TestFilingGateTripletP145:
             GSTReturnService.file_return(
                 org_id=org.id, return_id=ret.id, filed_by_id=test_user.id
             )
-        # The designed exit: force the recompute, then file.
+        # The designed exit: force the recompute, then file. P208
+        # (F-06): the recomputed return carries a nonzero
+        # box13_gl_variance (the fixture's GL-vs-document divergence)
+        # — the filing now rides the REVIEWED attestation (the variance
+        # gate's own doctrine: the review transition IS the
+        # attestation the compute's warning demands).
         recomputed = GSTReturnService.generate_f5(
             org_id=org.id, return_id=ret.id, force_recalculate=True
         )
         assert recomputed.status == "COMPUTED"
+        GSTReturnService.review_return(
+            org_id=org.id, return_id=ret.id, reviewed_by_id=test_user.id
+        )
         filed = GSTReturnService.file_return(
             org_id=org.id, return_id=ret.id, filed_by_id=test_user.id
         )

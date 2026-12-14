@@ -24,7 +24,7 @@ def posted_entry(test_user, test_organisation, test_accounts, test_fiscal_period
         narration="Test entry",
         lines=[
             {
-                "account_id": test_accounts["1200"].id,
+                "account_id": test_accounts["1410"].id,
                 "debit": Decimal("100.00"),
                 "credit": Decimal("0.00"),
                 "description": "AR",
@@ -44,7 +44,7 @@ def posted_entry(test_user, test_organisation, test_accounts, test_fiscal_period
 def test_get_account_balance_sums_debits_credits(test_organisation, test_accounts, posted_entry):
     """Account balance must aggregate debits minus credits for the account."""
     balance = JournalService.get_account_balance(
-        org_id=test_organisation.id, account_id=test_accounts["1200"].id
+        org_id=test_organisation.id, account_id=test_accounts["1410"].id
     )
     assert balance == Decimal("100.00")
 
@@ -61,7 +61,7 @@ def test_get_account_balance_respects_date_cutoff(
     """Balance as-of a date before the entry must exclude it."""
     balance = JournalService.get_account_balance(
         org_id=test_organisation.id,
-        account_id=test_accounts["1200"].id,
+        account_id=test_accounts["1410"].id,
         date_to=date(2024, 1, 1),
     )
     assert balance == Decimal("0.00")
@@ -75,7 +75,7 @@ def test_get_trial_balance_returns_rows(test_organisation, test_accounts, posted
     assert isinstance(result, list) and len(result) >= 2
 
     by_code = {row["account_code"]: row for row in result}
-    ar = by_code.get("1200")
+    ar = by_code.get("1410")
     rev = by_code.get("4000")
     assert ar is not None and rev is not None
 
@@ -102,7 +102,7 @@ def test_coa_trial_balance_aggregates_journal_lines(test_organisation, test_acco
     assert isinstance(result, list) and len(result) >= 2
 
     by_code = {row["code"]: row for row in result}
-    ar = by_code.get("1200")
+    ar = by_code.get("1410")
     rev = by_code.get("4000")
     assert ar is not None, "account with postings must appear in the trial balance"
     assert rev is not None
@@ -144,5 +144,5 @@ def test_coa_trial_balance_fiscal_year_filter(
     # Same fixture data either way; the filter must not crash and must
     # still see the entry when the year matches.
     by_code = {row["code"]: row for row in included}
-    assert Decimal(by_code["1200"]["total_debit"]) == Decimal("100.00")
+    assert Decimal(by_code["1410"]["total_debit"]) == Decimal("100.00")
     assert isinstance(excluded, list)

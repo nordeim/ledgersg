@@ -21,7 +21,7 @@ from typing import Any
 from uuid import UUID
 
 from django.db import connection, transaction
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from apps.core.models import Account, FiscalPeriod, InvoiceDocument, JournalEntry, JournalLine
@@ -230,6 +230,50 @@ class JournalService:
         # rounding line on 6990 (below) — never by a tolerance.
         if total_debits != total_credits:
             raise ValidationError(f"Debits ({total_debits}) must equal credits ({total_credits}).")
+
+        # P208 (audit report 2's R9-M1, the account-class half): the
+        # MANUAL surface's control-account guard — a manual line on a
+        # system or control account (is_system OR is_control: the
+        # AR/AP subledger pair, the GST input/output family, the
+        # retained-earnings class) is REFUSED with the typed
+        # system_control_account. The schema's own doctrine — the
+        # coa.account.is_control column comment — has said it all
+        # along: "Control accounts (AR, AP) receive postings only from
+        # sub-ledger documents, not manual journals"; the audit's live
+        # repro was the exact shape (a MANUAL CR to 2600 GST Output Tax
+        # moved the GL GST liability with NO Box 6 movement — the
+        # silent GL-to-F5 reconciliation break). The sanctioned paths
+        # stay open: the document posting services post 1200/2600 by
+        # design (their own source_type words), and the REVERSAL flow
+        # (the §11c trigger verifies the pair) is exempt — the guard
+        # keys on the MANUAL word ALONE.
+        if effective_source_type == "MANUAL":
+            _account_ids = [
+                line.get("account_id") for line in lines if line.get("account_id")
+            ]
+            if _account_ids:
+                _flagged = list(
+                    Account.objects.filter(
+                        org_id=org_id,
+                        id__in=_account_ids,
+                    )
+                    .filter(Q(is_system=True) | Q(is_control=True))
+                    .values_list("code", "name")
+                )
+                if _flagged:
+                    code, name = _flagged[0]
+                    raise ValidationError(
+                        f"Manual journal lines cannot post to the system "
+                        f"control account {code} ({name}) — AR/AP and the "
+                        "GST/retained-earnings families are subledger- and "
+                        "system-managed (the coa.account is_control "
+                        "doctrine: their GL movements ride the document "
+                        "posting services and the tax computation, never "
+                        "a manual entry). Post the entry to an operating "
+                        "account instead, or use the sanctioned document "
+                        "flows.",
+                        code="system_control_account",
+                    )
 
         if not fiscal_period_id:
             fiscal_period = JournalService._get_fiscal_period(org_id, entry_date)

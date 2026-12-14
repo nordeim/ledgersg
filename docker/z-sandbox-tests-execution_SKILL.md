@@ -595,6 +595,18 @@ expect-lines read 3615/1312/86; the badge 5013. The mobile-nav 17/17
 standing TailwindCSS v4 verdict was re-proven at the P206 tree in the
 foreground e2e (no v4 bug).
 
+## P208 addendum (2026-12-14) — the filing-seam four-eyes wave's own refresh note
+
+The canonical counts moved again (the P208 wave, 2026-12-14): backend
+**3647 → 3676** (+29), web 1312, e2e 86 — badge **5074**. NO schema
+rung this wave (the census HOLDS at 42/141, the pins stay v1.2.62):
+a mirror refresh needs ONLY the image rebuild (the wave's four legs
+are application-level — the four-eyes policy toggle, the
+control-account guard, the frequency-transition control, the
+Box-13 variance gate/BCRS guard); NO volume wipe, NO function
+application. The expect-lines inside `run_z_sandbox_tests.sh`
+already carry the new counts.
+
 ## P207 addendum (2026-12-14) — the MFA-policy-resolver wave's own refresh note
 
 The canonical counts moved again (the P207 wave, 2026-12-14): backend

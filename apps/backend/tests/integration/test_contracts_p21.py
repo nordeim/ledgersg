@@ -68,7 +68,7 @@ def bank_accounts_fixture(
         accounts.append(
             BankAccount.objects.create(
                 org=org,
-                gl_account=test_accounts["1200"],
+                gl_account=test_accounts["1410"],
                 account_name=name,
                 bank_name="Test Bank",
                 account_number=f"001-999-{i:03d}",
@@ -349,7 +349,7 @@ class TestDashboardCacheCommitTruthP21:
         with patch.object(DashboardService, "invalidate_dashboard_cache") as spy:
             with django_capture_on_commit_callbacks(execute=False) as callbacks:
                 JournalService.create_entry(
-                    **_manual_entry_kwargs(fx, (test_accounts["1200"], test_accounts["4000"]))
+                    **_manual_entry_kwargs(fx, (test_accounts["1410"], test_accounts["4000"]))
                 )
                 assert spy.call_count == 0, (
                     "the invalidation must not run inside the transaction (BE-P21-M3)"
@@ -371,12 +371,12 @@ class TestDashboardCacheCommitTruthP21:
         a balance GET between the delete and the commit re-seeds the
         pre-posting value and it survives to TTL."""
         fx = void_fixture
-        balance_key = f"account_balance:{test_accounts['1200'].id}"
+        balance_key = f"account_balance:{test_accounts['1410'].id}"
         cache.set(balance_key, "stale-balance")
 
         with django_capture_on_commit_callbacks(execute=False) as callbacks:
             JournalService.create_entry(
-                **_manual_entry_kwargs(fx, (test_accounts["1200"], test_accounts["4000"]))
+                **_manual_entry_kwargs(fx, (test_accounts["1410"], test_accounts["4000"]))
             )
             assert cache.get(balance_key) is not None, (
                 "the account_balance delete must wait for commit — running "

@@ -175,7 +175,7 @@ def _journal_entry(
         narration="P119 immutability entry",
         user_id=user_id,
         lines=[
-            {"account_id": accounts["1200"].id, "debit": Decimal("100.00"), "credit": 0},
+            {"account_id": accounts["1410"].id, "debit": Decimal("100.00"), "credit": 0},
             {"account_id": accounts["4000"].id, "debit": 0, "credit": Decimal("100.00")},
         ],
     )

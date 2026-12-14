@@ -189,7 +189,7 @@ class TestGSTLockP14:
                         "credit": Decimal("0"),
                     },
                     {
-                        "account_id": fx["accounts"]["1200"].id,
+                        "account_id": fx["accounts"]["1410"].id,
                         "debit": Decimal("0"),
                         "credit": Decimal("10.00"),
                     },
@@ -258,7 +258,7 @@ class TestPaymentVoidLockP16:
         )
         bank = BankAccount.objects.create(
             org=org,
-            gl_account=test_accounts["1200"],
+            gl_account=test_accounts["1410"],
             account_name="Void Lock Bank",
             bank_name="Test Bank",
             account_number="001-777-001",

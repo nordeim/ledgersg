@@ -262,36 +262,47 @@ def test_accounts(test_organisation: Organisation) -> dict[str, Account]:
     # Deposits Received + 1410 Deposits Paid join the chart — the seed
     # creates them for every real org, and an unallocated payment's
     # remainder posts there.
+    # P208 (audit 2's R9-M1's account-class half): the flags now MIRROR
+    # the real seed (core.seed_default_chart_of_accounts) — pre-P208
+    # this fixture stamped is_system=True on EVERY account (a fixture
+    # simplification that diverged from the seed and would have made
+    # the control-account guard fire on every revenue line in the
+    # corpus). The seed's own truth: the AR/AP pair is
+    # system+control (1200/2100), the GST input/output family is
+    # system (1600/2600), and every operating account (revenue,
+    # expenses, deposits, FX, rounding) is NEITHER — the manual journal
+    # surface's ordinary class.
     account_data = [
-        ("1200", "Accounts Receivable", "ASSET_CURRENT"),
-        ("1410", "Deposits Paid", "ASSET_CURRENT"),
-        ("1600", "GST Input Tax", "ASSET_CURRENT"),
-        ("2100", "Accounts Payable", "LIABILITY_CURRENT"),
-        ("2200", "Accrued Expenses", "LIABILITY_CURRENT"),
-        ("2510", "Deposits Received", "LIABILITY_CURRENT"),
-        ("2600", "GST Output Tax", "LIABILITY_CURRENT"),
-        ("4000", "Sales Revenue", "REVENUE"),
-        ("5000", "Cost of Sales", "COS"),
-        ("6100", "Rent Expense", "EXPENSE_ADMIN"),
+        ("1200", "Accounts Receivable", "ASSET_CURRENT", True, True),
+        ("1410", "Deposits Paid", "ASSET_CURRENT", False, False),
+        ("1600", "GST Input Tax", "ASSET_CURRENT", True, False),
+        ("2100", "Accounts Payable", "LIABILITY_CURRENT", True, True),
+        ("2200", "Accrued Expenses", "LIABILITY_CURRENT", False, False),
+        ("2510", "Deposits Received", "LIABILITY_CURRENT", False, False),
+        ("2600", "GST Output Tax", "LIABILITY_CURRENT", True, False),
+        ("4000", "Sales Revenue", "REVENUE", False, False),
+        ("5000", "Cost of Sales", "COS", False, False),
+        ("6100", "Rent Expense", "EXPENSE_ADMIN", False, False),
         # P82: the FX recognition accounts — the real seed chart carries
         # these (7500 Foreign Exchange Gain / 8100 Foreign Exchange
         # Loss, verified live); the fixture mirror was missing them and
         # the P82 realized-FX posting resolves them by code.
-        ("7500", "Foreign Exchange Gain", "OTHER_INCOME"),
-        ("8100", "Foreign Exchange Loss", "OTHER_EXPENSE"),
+        ("7500", "Foreign Exchange Gain", "OTHER_INCOME", False, False),
+        ("8100", "Foreign Exchange Loss", "OTHER_EXPENSE", False, False),
         # P96/A17: the rounding control account — the real seed chart
         # carries 6990 Rounding Difference (verified live); the FX
         # conversion residue posts there as an explicit line.
-        ("6990", "Rounding Difference", "OTHER_EXPENSE"),
+        ("6990", "Rounding Difference", "OTHER_EXPENSE", False, False),
     ]
 
-    for code, name, account_type in account_data:
+    for code, name, account_type, is_system, is_control in account_data:
         acc = Account.objects.create(
             org=test_organisation,
             code=code,
             name=name,
             account_type=account_type,
-            is_system=True,
+            is_system=is_system,
+            is_control=is_control,
             is_active=True,
         )
         accounts[code] = acc

@@ -573,7 +573,7 @@ class TestJournalPostingAccountGateP18:
             is_active=True,
         )
         payload = self._entry_payload(test_organisation, header)
-        payload["lines"][1]["account_id"] = str(test_accounts["1200"].id)
+        payload["lines"][1]["account_id"] = str(test_accounts["1410"].id)
 
         with pytest.raises(ServiceValidationError, match="(?i)header"):
             JournalService.create_entry(
@@ -605,7 +605,7 @@ class TestJournalPostingAccountGateP18:
             is_active=False,
         )
         payload = self._entry_payload(test_organisation, archived)
-        payload["lines"][1]["account_id"] = str(test_accounts["1200"].id)
+        payload["lines"][1]["account_id"] = str(test_accounts["1410"].id)
 
         with pytest.raises(ServiceValidationError, match="(?i)inactive|archived|not active"):
             JournalService.create_entry(

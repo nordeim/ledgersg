@@ -81,6 +81,10 @@ def main():
             # daemon names carry their port in the filename).
             "/tmp/daemon-8001.log",
             "/tmp/daemon-8000.log",
+            # P208 (the session-416 escape): the survived :8001 daemon
+            # from session 414 writes to the P207-suffixed name.
+            "/tmp/backend_8001_p207.log",
+            "/tmp/backend_8000_p207.log",
         ]
         existing = [p for p in candidates if os.path.exists(p)]
         # the targeted server's own family wins (the discovery's own

@@ -196,8 +196,8 @@ class TestTheGuideRoutesResolve:
 
     def test_the_guide_carries_the_sweep_note(self) -> None:
         """The version header moves with the sweep (the 3.99.14
-        contract)."""
+        contract; P208 in-step: the guide header moved to 3.99.15)."""
         text = GUIDE.read_text(encoding="utf-8")
         head = text[:4000]
-        assert "3.99.14" in head, "the guide's version header (P207)"
-        assert "P207" in head, "the guide's P207 sprint note"
+        assert "3.99.15" in head, "the guide's version header (P208 in-step)"
+        assert "P208" in head, "the guide's P208 sprint note"

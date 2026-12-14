@@ -39,7 +39,7 @@ def _entry(org_id, accounts, user_id, **kwargs):
         user_id=user_id,
         lines=[
             {
-                "account_id": accounts["1200"].id,
+                "account_id": accounts["1410"].id,
                 "debit": Decimal("100.00"),
                 "credit": 0,
             },

@@ -83,7 +83,11 @@ def _account(org, code, name, type_code, group):
         name=name,
         account_type=group,
         account_type_ref=_fk(org, type_code),
-        is_system=True,
+        # P208 (R9-M1's account-class half): the reporting corpus's
+        # P&L accounts are operating accounts (the seed's revenue and
+        # expense families carry neither flag) — the manual journal
+        # surface now refuses system/control lines.
+        is_system=False,
         is_active=True,
     )
 

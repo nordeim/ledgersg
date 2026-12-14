@@ -62,7 +62,7 @@ def test_ledger_endpoint_returns_flat_lines(
         test_organisation,
         test_fiscal_period,
         test_user,
-        test_accounts["1200"],
+        test_accounts["1410"],
         test_accounts["4000"],
     )
 
@@ -95,8 +95,8 @@ def test_ledger_endpoint_returns_flat_lines(
     for row in rows:
         assert fields.issubset(row.keys()), f"missing: {fields - set(row.keys())}"
 
-    ar_row = next(r for r in rows if r["account_code"] == "1200")
-    assert ar_row["account_name"] == "Accounts Receivable"
+    ar_row = next(r for r in rows if r["account_code"] == "1410")
+    assert ar_row["account_name"] == "Deposits Paid"
     assert ar_row["debit"] == "100.0000"
     assert ar_row["credit"] == "0.0000"
     assert ar_row["entry_number"] == 1
@@ -118,7 +118,7 @@ def test_ledger_endpoint_is_org_scoped(
         test_organisation,
         test_fiscal_period,
         test_user,
-        test_accounts["1200"],
+        test_accounts["1410"],
         test_accounts["4000"],
     )
 
@@ -150,7 +150,7 @@ def test_ledger_endpoint_date_filter(
         test_organisation,
         test_fiscal_period,
         test_user,
-        test_accounts["1200"],
+        test_accounts["1410"],
         test_accounts["4000"],
         day=10,
     )
@@ -158,7 +158,7 @@ def test_ledger_endpoint_date_filter(
         test_organisation,
         test_fiscal_period,
         test_user,
-        test_accounts["1200"],
+        test_accounts["1410"],
         test_accounts["4000"],
         day=20,
     )

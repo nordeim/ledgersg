@@ -88,7 +88,7 @@ def detail_fx(test_organisation, test_user, test_accounts, test_tax_codes, test_
         narration="P29 detail query probe",
         lines=[
             {
-                "account_id": str(test_accounts["1200"].id),
+                "account_id": str(test_accounts["1410"].id),
                 "debit": "100.00",
                 "credit": "0",
                 "description": "P29 debit line",
@@ -115,7 +115,7 @@ def detail_fx(test_organisation, test_user, test_accounts, test_tax_codes, test_
 
     bank = BankAccount.objects.create(
         org=fx["org"],
-        gl_account=test_accounts["1200"],
+        gl_account=test_accounts["1410"],
         account_name="P29 Operating",
         bank_name="P29 Bank",
         account_number="001-135-790",
@@ -231,7 +231,7 @@ class TestJournalEntryDetailQueryCountP29:
 
         # the counter-pin: the payload is unchanged
         assert len(response.data["lines"]) == 3
-        assert {line["account_code"] for line in response.data["lines"]} == {"1200", "4000"}
+        assert {line["account_code"] for line in response.data["lines"]} == {"1410", "4000"}
 
 
 class TestPaymentDetailQueryCountP29:

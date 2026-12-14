@@ -82,7 +82,7 @@ def pagination_fx(test_organisation, test_user, test_accounts, test_tax_codes, t
         )
     for i in range(6):
         JournalService.create_entry(
-            **_entry_kwargs(fx, (test_accounts["1200"], test_accounts["4000"]), i)
+            **_entry_kwargs(fx, (test_accounts["1410"], test_accounts["4000"]), i)
         )
 
     contact = ContactService.create_contact(
@@ -111,7 +111,7 @@ def pagination_fx(test_organisation, test_user, test_accounts, test_tax_codes, t
 
     bank = BankAccount.objects.create(
         org=fx["org"],
-        gl_account=test_accounts["1200"],
+        gl_account=test_accounts["1410"],
         account_name="P25 Operating",
         bank_name="P25 Bank",
         account_number="001-258-135",
@@ -270,7 +270,7 @@ class TestEnvelopeShapePinsP25:
         ``http://localhost/...`` leak on the tunnel). The P25
         contract's surviving half — the caller's filters ride the
         page link verbatim — is re-pinned on the relative shape."""
-        account_id = str(pagination_fx["accounts"]["1200"].id)
+        account_id = str(pagination_fx["accounts"]["1410"].id)
         response = auth_client.get(_ledger_url(pagination_fx) + f"?account_id={account_id}&limit=2")
         assert response.status_code == status.HTTP_200_OK, response.data
         nxt = response.data["next"]

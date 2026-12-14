@@ -170,7 +170,12 @@ class TestCustomAccountTypeRefP8:
             code="1010",
             name="Cash",
             account_type="ASSET_CURRENT",
-            is_system=True,
+            # P208 (R9-M1's account-class half): the local pairing
+            # account is NOT a system account (the real seed's 1010
+            # Petty Cash is neither is_system nor is_control — the
+            # fixture's own divergence); the manual journal surface
+            # now refuses system/control lines.
+            is_system=False,
             is_active=True,
         )
         custom = Account.objects.get(id=account_id)

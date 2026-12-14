@@ -555,6 +555,14 @@ class TestTheDeclarationEndpointP156:
               Decimal("20000.00"), Decimal("0.00"))
         ret = _draft_return(org)
         computed = GSTReturnService.generate_f5(org_id=org.id, return_id=ret.id)
+        # P208 (F-06): the computed return carries a nonzero
+        # box13_gl_variance (the fixture's GL-vs-document divergence)
+        # — the filing rides the REVIEWED attestation (the variance
+        # gate's own doctrine), then the FILED record refuses the
+        # declaration (this test's own intent).
+        GSTReturnService.review_return(
+            org_id=org.id, return_id=computed.id, reviewed_by_id=test_user.id
+        )
         filed = GSTReturnService.file_return(
             org_id=org.id,
             return_id=computed.id,

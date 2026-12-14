@@ -298,7 +298,7 @@ class TestArchiveAccountCacheGateP19:
                     "description": "cache-gate probe debit",
                 },
                 {
-                    "account_id": str(test_accounts["1200"].id),
+                    "account_id": str(test_accounts["1410"].id),
                     "debit": Decimal("0"),
                     "credit": Decimal("10.0000"),
                     "description": "cache-gate probe credit",
@@ -351,7 +351,7 @@ class TestCreateEntryLocksAccountP19:
                         "description": "probe debit",
                     },
                     {
-                        "account_id": str(test_accounts["1200"].id),
+                        "account_id": str(test_accounts["1410"].id),
                         "debit": Decimal("0"),
                         "credit": Decimal("5.0000"),
                         "description": "probe credit",

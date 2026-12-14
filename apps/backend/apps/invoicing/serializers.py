@@ -382,6 +382,50 @@ class InvoiceLineCreateSerializer(serializers.Serializer[dict[str, Any]]):
                     )
                 }
             )
+        # P208 (audit report 1's F-06): the BCRS deposit guard — a
+        # deposit line flagged ``is_bcrs_deposit`` is a LIABILITY
+        # movement, never revenue: posting it to a REVENUE/OTHER_INCOME
+        # account overstates Box 13 (the P&L revenue basis) by the
+        # pass-through deposit — the audit's own live repro (a S$200
+        # deposit line on 4000 Sales Revenue filed straight from
+        # COMPUTED with the overstatement). The account-type pair is
+        # the repo's own Box-13 GL basis (REVENUE + OTHER_INCOME —
+        # the ``calculation_service`` COALESCE(at.code, a.account_type)
+        # resolution: the FK code first, the char fallback).
+        if data.get("is_bcrs_deposit"):
+            from apps.core.models import Account
+
+            _account_id = data.get("account_id")
+            try:
+                account = (
+                    Account.objects.get(id=_account_id)
+                    if _account_id is not None
+                    else None
+                )
+            except Account.DoesNotExist:
+                account = None
+            if account is not None:
+                _type_ref = account.account_type_ref
+                type_code = (
+                    _type_ref.code
+                    if _type_ref is not None
+                    else account.account_type
+                )
+                if type_code in ("REVENUE", "OTHER_INCOME"):
+                    raise serializers.ValidationError(
+                        {
+                            "account_id": (
+                                "A BCRS deposit line cannot post to a "
+                                "revenue account (the account's type is "
+                                f"{type_code}) — a deposit is a liability "
+                                "movement, never revenue: posting it here "
+                                "overstates Box 13 (the P&L revenue basis) "
+                                "by the pass-through deposit. Post the "
+                                "deposit to the deposits liability family "
+                                "(e.g. 2510 Deposits Received) instead."
+                            )
+                        }
+                    )
         return data
 
 

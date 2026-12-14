@@ -33,7 +33,7 @@ def test_create_journal_entry_success(
     """Test creating a balanced journal entry."""
     url = f"/api/v1/{test_organisation.id}/journal-entries/entries/"
 
-    ar_account = test_accounts["1200"]
+    ar_account = test_accounts["1410"]
     revenue_account = test_accounts["4000"]
 
     response = auth_client.post(
@@ -75,7 +75,7 @@ def test_journal_entry_unbalanced_rejected(
     """Test that unbalanced journal entries are rejected."""
     url = f"/api/v1/{test_organisation.id}/journal-entries/entries/"
 
-    ar_account = test_accounts["1200"]
+    ar_account = test_accounts["1410"]
 
     response = auth_client.post(
         url,
@@ -103,7 +103,7 @@ def test_journal_entry_validate_balance(auth_client, test_organisation, test_acc
     """Test the balance validation endpoint."""
     url = f"/api/v1/{test_organisation.id}/journal-entries/entries/validate/"
 
-    ar_account = test_accounts["1200"]
+    ar_account = test_accounts["1410"]
     revenue_account = test_accounts["4000"]
 
     response = auth_client.post(
@@ -129,7 +129,7 @@ def test_journal_entry_validate_unbalanced(auth_client, test_organisation, test_
     """Test validation catches unbalanced entries."""
     url = f"/api/v1/{test_organisation.id}/journal-entries/entries/validate/"
 
-    ar_account = test_accounts["1200"]
+    ar_account = test_accounts["1410"]
 
     response = auth_client.post(
         url,
@@ -158,7 +158,7 @@ def test_journal_entry_reversal(
     """Test creating a reversal entry."""
     from apps.journal.services import JournalService
 
-    ar_account = test_accounts["1200"]
+    ar_account = test_accounts["1410"]
     revenue_account = test_accounts["4000"]
 
     original = JournalService.create_entry(
@@ -215,7 +215,7 @@ def test_trial_balance(
     """Test trial balance generation."""
     from apps.journal.services import JournalService
 
-    ar_account = test_accounts["1200"]
+    ar_account = test_accounts["1410"]
     revenue_account = test_accounts["4000"]
 
     JournalService.create_entry(
@@ -262,7 +262,7 @@ def test_account_balance(
     """Test getting account running balance."""
     from apps.journal.services import JournalService
 
-    ar_account = test_accounts["1200"]
+    ar_account = test_accounts["1410"]
     revenue_account = test_accounts["4000"]
 
     JournalService.create_entry(
@@ -328,7 +328,7 @@ def test_journal_entry_double_reversal_refused(
     """
     from apps.journal.services import JournalService
 
-    ar_account = test_accounts["1200"]
+    ar_account = test_accounts["1410"]
     revenue_account = test_accounts["4000"]
 
     original = JournalService.create_entry(

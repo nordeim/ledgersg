@@ -117,7 +117,7 @@ class TestJournalSerializerToleranceP19:
                         "description": "probe debit",
                     },
                     {
-                        "account_id": str(test_accounts["1200"].id),
+                        "account_id": str(test_accounts["1410"].id),
                         "debit": "0",
                         "credit": "10.0000",
                         "description": "probe credit",
@@ -242,7 +242,7 @@ class TestJournalListQueryCountP19:
                         "description": f"probe {i} debit",
                     },
                     {
-                        "account_id": str(test_accounts["1200"].id),
+                        "account_id": str(test_accounts["1410"].id),
                         "debit": Decimal("0"),
                         "credit": Decimal("1.0000"),
                         "description": f"probe {i} credit",
@@ -314,7 +314,7 @@ class TestCsvImportSizeCapP19:
 
         bank = BankAccount.objects.create(
             org=test_organisation,
-            gl_account=test_accounts["1200"],
+            gl_account=test_accounts["1410"],
             account_name="CSV Cap Bank",
             bank_name="Test Bank",
             account_number="001-999-002",
@@ -345,7 +345,7 @@ class TestCsvImportSizeCapP19:
 
         bank = BankAccount.objects.create(
             org=test_organisation,
-            gl_account=test_accounts["1200"],
+            gl_account=test_accounts["1410"],
             account_name="CSV Rows Bank",
             bank_name="Test Bank",
             account_number="001-999-003",
@@ -376,7 +376,7 @@ class TestCsvImportSizeCapP19:
 
         bank = BankAccount.objects.create(
             org=test_organisation,
-            gl_account=test_accounts["1200"],
+            gl_account=test_accounts["1410"],
             account_name="CSV Small Bank",
             bank_name="Test Bank",
             account_number="001-999-004",

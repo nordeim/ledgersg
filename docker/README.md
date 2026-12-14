@@ -162,7 +162,7 @@ docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
 
 ## Running the suites inside the mirror
 
-### Backend (expect 3647 passed — the manifest's own count, see below)
+### Backend (expect 3676 passed — the manifest's own count, see below)
 
 The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
 in this stack — the container exports `DB_NAME=ledgersg_dev`,
@@ -414,7 +414,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3647 passed** · web **1312
+Expected suite totals: backend **3676 passed** · web **1312
 passed (160 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
@@ -447,6 +447,20 @@ the schema file on BOTH databases — NO volume wipe needed, the
 rung is data-inert; the initdb fresh load carries it by
 construction). The next `bash docker/run_z_sandbox_tests.sh`
 expect-line is 3647/1312/86 (badge 5045).
+
+**P208 addendum (2026-12-14):** the repo's canonical counts moved
+3647 → **3676** backend (+29 the filing-seam-four-eyes wave's rows —
+the `require_four_eyes_filing` policy toggle [R9-M2: the strict
+reviewer≠filer mode at the filing seam], the manual-journal
+control-account guard [R9-M1's account half — the
+`test_accounts` fixture now mirrors the real seed's flags], the
+frequency-transition control [R8-L2], the Box-13 variance gate + the
+BCRS deposit guard [F-06]). **NO schema rung** — the census HOLDS at
+42/141, the pins stay v1.2.62, and NO function application is needed
+on a mirror refresh (every leg is application-level — image rebuild
+alone carries the code). The next `bash
+docker/run_z_sandbox_tests.sh` expect-line is 3676/1312/86 (badge
+5074).
 
 FULL LIVE mirror run is the provenance row above (2026-12-13, P205,
 3594/1312/86 at schema v1.2.61 — the P201–P204 rungs applied by

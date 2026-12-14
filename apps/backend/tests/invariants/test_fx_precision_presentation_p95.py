@@ -51,7 +51,7 @@ def test_fx_line_rate_keeps_six_decimals(
         user_id=test_user.id,
         lines=[
             {
-                "account_id": test_accounts["1200"].id,
+                "account_id": test_accounts["1410"].id,
                 "debit": Decimal("1000000.00"),
                 "credit": 0,
                 "currency": "JPY",

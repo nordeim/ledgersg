@@ -45,7 +45,7 @@ class TestJournalServiceFieldAlignment:
         test_user: AppUser,
     ) -> None:
         """create_entry should accept 'source_type' parameter."""
-        ar_account = test_accounts["1200"]
+        ar_account = test_accounts["1410"]
         revenue_account = test_accounts["4000"]
 
         entry = JournalService.create_entry(
@@ -81,7 +81,7 @@ class TestJournalServiceFieldAlignment:
         test_user: AppUser,
     ) -> None:
         """source_type must be one of the SQL CHECK constraint values."""
-        ar_account = test_accounts["1200"]
+        ar_account = test_accounts["1410"]
         revenue_account = test_accounts["4000"]
 
         valid_types = [
@@ -129,7 +129,7 @@ class TestJournalServiceFieldAlignment:
         test_fiscal_period: FiscalPeriod,
     ) -> None:
         """Invalid source_type should raise ValidationError."""
-        ar_account = test_accounts["1200"]
+        ar_account = test_accounts["1410"]
         revenue_account = test_accounts["4000"]
 
         invalid_types = ["INVOICE", "CREDIT_NOTE", "PAYMENT", "ADJUSTMENT", "OPENING", "CLOSING"]
@@ -167,7 +167,7 @@ class TestJournalServiceFieldAlignment:
         test_user: AppUser,
     ) -> None:
         """list_entries should filter by 'source_type'."""
-        ar_account = test_accounts["1200"]
+        ar_account = test_accounts["1410"]
         revenue_account = test_accounts["4000"]
 
         JournalService.create_entry(
@@ -228,7 +228,7 @@ class TestJournalServiceFieldAlignment:
         test_user: AppUser,
     ) -> None:
         """create_entry parameter should be 'narration'."""
-        ar_account = test_accounts["1200"]
+        ar_account = test_accounts["1410"]
         revenue_account = test_accounts["4000"]
 
         entry = JournalService.create_entry(
@@ -263,7 +263,7 @@ class TestJournalServiceFieldAlignment:
         test_user: AppUser,
     ) -> None:
         """create_entry should use 'source_id' for source document reference."""
-        ar_account = test_accounts["1200"]
+        ar_account = test_accounts["1410"]
         revenue_account = test_accounts["4000"]
 
         test_source_id = UUID("00000000-0000-0000-0000-000000000999")
@@ -326,7 +326,7 @@ class TestJournalServiceFieldAlignment:
             currency="SGD",
         )
 
-        ar_account = test_accounts["1200"]
+        ar_account = test_accounts["1410"]
         revenue_account = test_accounts["4000"]
         gst_account = test_accounts["2200"]
 
@@ -369,7 +369,7 @@ class TestJournalServiceBackwardsCompatibility:
         test_user: AppUser,
     ) -> None:
         """Old parameter names should still work via backwards compatibility layer."""
-        ar_account = test_accounts["1200"]
+        ar_account = test_accounts["1410"]
         revenue_account = test_accounts["4000"]
 
         import warnings

@@ -75,7 +75,7 @@ def two_invoice_payment_fixture(
         )
     bank = BankAccount.objects.create(
         org=org,
-        gl_account=test_accounts["1200"],
+        gl_account=test_accounts["1410"],
         account_name="P20 Void Bank",
         bank_name="Test Bank",
         account_number="001-999-001",
@@ -477,7 +477,7 @@ class TestCreateEntryInvalidatesBalanceCacheP20:
                 lines=[
                     {"account_id": account.id, "debit": Decimal("100.00"), "credit": Decimal("0")},
                     {
-                        "account_id": test_accounts["1200"].id,
+                        "account_id": test_accounts["1410"].id,
                         "debit": Decimal("0"),
                         "credit": Decimal("100.00"),
                     },
@@ -539,7 +539,7 @@ class TestUnreconcilePaymentLockOrgFilterP20:
             )
         bank = BankAccount.objects.create(
             org=org,
-            gl_account=test_accounts["1200"],
+            gl_account=test_accounts["1410"],
             account_name="P20 Unrec Bank",
             bank_name="Test Bank",
             account_number="001-999-002",

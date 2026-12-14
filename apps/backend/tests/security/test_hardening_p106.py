@@ -257,7 +257,7 @@ class TestJournalSerializerExactBalance:
             narration="the totals pin",
             lines=[
                 {
-                    "account_id": test_accounts["1200"].id,
+                    "account_id": test_accounts["1410"].id,
                     "debit": Decimal("100.0001"),
                     "credit": Decimal("0.00"),
                 },

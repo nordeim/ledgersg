@@ -449,6 +449,46 @@ class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
                 "igds_approved": instance.igds_approved,
             }
             effective.update({k: v for k, v in data.items() if k in effective})
+            # P208 (R8-L2, audit 4's Low): the frequency-transition
+            # control — the settings PATCH can no longer change
+            # MONTHLY <-> QUARTERLY while live (DRAFT/COMPUTED/
+            # REVIEWED) returns exist: the period boundaries were laid
+            # under the old calendar and a mid-flight change creates
+            # the mixed-calendar the audit traced. The census rides the
+            # repo's own live-status triple (the _live_outstanding_f5s
+            # vocabulary). The caller's OWN frequency word alone fires
+            # it — the P207 IGDS monthly FORCE (injected below, never
+            # in the payload) is the statutory obligation riding the
+            # approval, not a calendar preference: it bypasses by
+            # construction (this check runs BEFORE the force
+            # injection, and the force rewrites the payload dict).
+            if (
+                "gst_filing_frequency" in data
+                and data["gst_filing_frequency"]
+                != instance.gst_filing_frequency
+            ):
+                from apps.core.models import GSTReturn
+
+                live = GSTReturn.objects.filter(
+                    org_id=instance.id,
+                    status__in=("DRAFT", "COMPUTED", "REVIEWED"),
+                ).count()
+                if live:
+                    raise serializers.ValidationError(
+                        {
+                            "gst_filing_frequency": (
+                                f"Cannot change the filing frequency while "
+                                f"{live} live return(s) (DRAFT/COMPUTED/"
+                                "REVIEWED) exist — their period boundaries "
+                                "were laid under the current calendar (the "
+                                "R8-L2 mixed-calendar control). Close or "
+                                "file the live returns first (the "
+                                "amendment flow is the correction path), "
+                                "then change the frequency — the calendar "
+                                "regenerates cleanly."
+                            )
+                        }
+                    )
         else:
             effective = dict(data)
 

@@ -49,6 +49,10 @@ if TYPE_CHECKING:
 
 MFA_POLICY_KEY = "require_mfa_for_roles"
 CLASSIFICATION_KEY = "gst_org_classification"
+# P208 (audit report 2's R9-M2): the four-eyes filing toggle — the
+# org-level maker-checker knob (reviewer != filer made an enforceable
+# org policy; the single-user fallback documented honestly).
+FOUR_EYES_KEY = "require_four_eyes_filing"
 FORECAST_KEY = "gst_registration_forecast"
 # P203 (the ADR-P202 execution contract) — the two regime-declaration
 # keys: the RC prospective (the §10.1.1(b) imported-services
@@ -84,6 +88,14 @@ _POLICY_DESCRIPTIONS: dict[str, str] = {
         "regulation 34 business (IRAS 'GST: Partial Exemption and Input "
         "Tax Recovery', para 5.1: banks, insurers, pawnbrokers, debt "
         "factors and the like). Drives the apportionment disclosure only."
+    ),
+    FOUR_EYES_KEY: (
+        "P208 (audit 2's R9-M2): the four-eyes filing toggle — when "
+        "enabled, the filing seam REFUSES reviewer==filer regardless of "
+        "the member census (the strict maker-checker mode; the "
+        "single-user org must bring a second filing-capable member, or "
+        "the org manager turns the knob off — the documented "
+        "single-user fallback)."
     ),
     FORECAST_KEY: (
         "The P182 GST-registration prospective declaration (ADR-P182, "
@@ -145,6 +157,26 @@ def get_policy(org: Organisation, key: str) -> dict[str, Any] | None:
         .first()
     )
     return row if row is not None else None
+
+
+def four_eyes_filing_enabled(org_id: uuid.UUID) -> bool:
+    """P208 (R9-M2): the four-eyes filing knob — True only when the
+    org saved ``require_four_eyes_filing`` with ``enabled: true`` (a
+    corrupt or absent row reads OFF — the fail-safe default; the
+    P154 count-based gate keeps its own doctrine when the knob is
+    off). Called from the filing seam's own org-scoped path (the org
+    GUC is set there — the plain ORM read is RLS-visible by
+    construction, the P207 resolver doctrine's own distinction)."""
+    from apps.core.models import OrganisationSetting
+
+    row = (
+        OrganisationSetting.objects.filter(
+            org_id=org_id, setting_key=FOUR_EYES_KEY
+        )
+        .values_list("setting_value", flat=True)
+        .first()
+    )
+    return bool(row and row.get("enabled") is True)
 
 
 def get_classification(org: Organisation) -> str:
@@ -410,6 +442,25 @@ def _validate_classification(org: Organisation, value: Any) -> dict[str, Any]:
     return {"classification": str(value["classification"])}
 
 
+def _validate_four_eyes(org: Organisation, value: Any) -> dict[str, Any]:
+    """P208 (R9-M2): the four-eyes filing knob's validator — the
+    body IS ``{"enabled": true|false}`` (the registry's dict shape;
+    the explicit OFF is the documented single-user fallback). A
+    non-dict payload or a non-bool ``enabled`` is the registry's
+    own typed ``invalid_policy_value``."""
+    if not isinstance(value, dict) or not isinstance(
+        value.get("enabled"), bool
+    ):
+        raise ValidationError(
+            "The four-eyes filing policy must be the dict "
+            '{"enabled": true} or {"enabled": false} — the boolean '
+            "toggle for the strict reviewer!=filer segregation on the "
+            "filing seam (audit 2's R9-M2).",
+            code="invalid_policy_value",
+        )
+    return {"enabled": bool(value["enabled"])}
+
+
 # P182 / audit 2's H-02 (ADR-P182): the prospective registration test
 # is the operator's own EVIDENCED expectation — a 12-month forecast
 # amount + a REQUIRED evidence basis + an effective window. The
@@ -526,6 +577,9 @@ def _make_regime_forecast_validator(amount_field: str) -> Any:
 POLICY_VALIDATORS: dict[str, Any] = {
     MFA_POLICY_KEY: _validate_mfa_roles,
     CLASSIFICATION_KEY: _validate_classification,
+    # P208 (R9-M2): the four-eyes filing toggle rides the same
+    # registry (the P157 upsert surface — no stamping rider).
+    FOUR_EYES_KEY: _validate_four_eyes,
     FORECAST_KEY: _validate_forecast,
     # P203 (the ADR-P202 execution contract): the two regime
     # declarations ride the SAME evidenced-forecast contract — a

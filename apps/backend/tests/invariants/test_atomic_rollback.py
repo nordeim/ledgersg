@@ -221,7 +221,7 @@ def test_reversal_second_phase_failure_leaves_no_orphan(
     from apps.core.models import JournalEntry
     from apps.journal.services import JournalService
 
-    ar_account = test_accounts["1200"]
+    ar_account = test_accounts["1410"]
     revenue_account = test_accounts["4000"]
 
     original = JournalService.create_entry(
@@ -308,7 +308,7 @@ def test_submil_imbalance_is_typed_400_not_commit_500(
     from apps.journal.services import JournalService
     from common.exceptions import ValidationError as LedgerValidationError
 
-    ar_account = test_accounts["1200"]
+    ar_account = test_accounts["1410"]
     revenue_account = test_accounts["4000"]
 
     with pytest.raises(LedgerValidationError, match="equal credits"):

@@ -297,7 +297,7 @@ class TestPeriodLockTriggerP121:
                 narration="P121 service path",
                 lines=[
                     {
-                        "account_id": str(test_accounts["1200"].id),
+                        "account_id": str(test_accounts["1410"].id),
                         "debit": Decimal("100.00"),
                         "credit": Decimal("0.00"),
                         "description": "P121 service line",

@@ -104,6 +104,15 @@ census holds at 42/141, the pins stay v1.2.61; a mirror refresh needs
 only the image rebuild). The expect-lines in
 `docker/run_z_sandbox_tests.sh` now read 3615/1312/86.
 
+**P208 note (2026-12-14):** the canonical counts moved 3647 → **3676**
+backend (+29 the filing-seam-four-eyes rows: the four-eyes filing
+toggle `require_four_eyes_filing` [the org policy registry's new key
+— an org-level maker-checker control, no env knob], the
+manual-journal control-account guard, the frequency-transition
+control, the Box-13 variance gate + the BCRS deposit guard). NO
+schema rung (v1.2.62 pins hold — no function application on refresh);
+web 1312 / e2e 86 unchanged (no web-code change); badge **5074**.
+
 **P207 note (2026-12-14):** the canonical counts moved 3615 → **3647**
 backend (+32 the MFA-policy-resolver wave: the resolver rung v1.2.62 —
 audit 4's R8-H3 closed by the SECURITY DEFINER resolver

@@ -1462,18 +1462,73 @@ class GSTReturnService:
             # The gate fires only on the REVIEWED path — a COMPUTED
             # return carries no reviewer stamps (the P108 override gate
             # owns the filer-written-figures class).
+            #
+            # P208 (audit 2's R9-M2): the four-eyes toggle — the
+            # org-level maker-checker knob (require_four_eyes_filing,
+            # the P157 policy registry's own key). Knob ON: the
+            # reviewer==filer refusal fires REGARDLESS of the member
+            # census — the strict mode; the single-user org must bring
+            # a second filing-capable member (or the org manager turns
+            # the knob off — the toggle IS the documented single-user
+            # fallback). Knob off/absent: the P154 count-based gate
+            # keeps its own doctrine, unchanged.
+            from apps.core.services.org_policy_service import (
+                four_eyes_filing_enabled,
+            )
+
+            _four_eyes = four_eyes_filing_enabled(org_id)
             if (
                 gst_return.reviewed_by_id is not None
                 and gst_return.reviewed_by_id == filed_by_id
-                and _org_can_file_count(org_id) >= 2
+                and (_four_eyes or _org_can_file_count(org_id) >= 2)
             ):
                 raise ValidationError(
                     "The reviewer and the filer must be different people "
-                    "(segregation of duties): this return was reviewed by the "
-                    "filing member, and the organisation has other "
-                    "filing-capable members. Have a different member with "
-                    "filing rights file this return, or have them review it.",
+                    + (
+                        "(four-eyes filing is ENFORCED for this "
+                        "organisation — the require_four_eyes_filing "
+                        "policy is on; a single-member org must add a "
+                        "second filing-capable member, or the org "
+                        "manager turns the policy off): "
+                        if _four_eyes
+                        else "(segregation of duties): "
+                    )
+                    + "this return was reviewed by the filing member"
+                    + (
+                        ", and the organisation has other filing-capable "
+                        "members. Have a different member with filing "
+                        "rights file this return, or have them review it."
+                        if not _four_eyes
+                        else "."
+                    ),
                     code="reviewer_filer_same",
+                )
+
+            # P208 (audit report 1's F-06): the Box-13 variance gate —
+            # a COMPUTED return whose box13_gl_variance is nonzero
+            # refuses the FILED transition with the typed
+            # box13_variance_review_required: the P183 compute's own
+            # warning ("review the reconciliation before filing")
+            # becomes the gate it always claimed to be. The REVIEWED
+            # transition IS the human attestation the warning demands
+            # (a REVIEWED return still files); a zero-variance COMPUTED
+            # return still files directly (the gate fires ONLY on the
+            # nonzero divergence — the audit's own remedy shape:
+            # "require REVIEWED when box13_gl_variance != 0").
+            if (
+                gst_return.status == "COMPUTED"
+                and (gst_return.box13_gl_variance or Decimal("0")) != 0
+            ):
+                raise ValidationError(
+                    "Box 13 (the P&L revenue basis) diverges from the "
+                    f"document-sum basis by {gst_return.box13_gl_variance} "
+                    "— the variance must be attested before the statutory "
+                    "record files: pass the REVIEWED transition (the "
+                    "review IS the attestation the compute's own warning "
+                    "demands), or recompute after reconciling the GL "
+                    "(the force recompute refreshes the variance under "
+                    "the same lock).",
+                    code="box13_variance_review_required",
                 )
 
             # P145 (audit 1's H-02, gate 2): an OPEN period cannot be
