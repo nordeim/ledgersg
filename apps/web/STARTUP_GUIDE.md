@@ -7,11 +7,11 @@
 
 ## Overview
 
-The LedgerSG frontend supports **two modes** of operation:
+The LedgerSG frontend supports **two supported modes** of operation (plus one experimental output mode that is not a deployment path):
 
 1. **Development Mode** (`npm run dev`) - Full backend integration with hot reload
-2. **Production Server Mode** (`npm run build:server` → `npm run start`) - Backend API integration
-3. **Static Export Mode** (`npm run build` → `npm run serve`) - CDN deployment only
+2. **Production Server Mode** (`npm run build:server` → `npm run start`) - Backend API integration (the only production path)
+3. **Static Export** - experimental only (`NEXT_OUTPUT_MODE=export` in `next.config.ts`; no build or serve script exists — do not ship it)
 
 ---
 
@@ -24,14 +24,14 @@ The LedgerSG frontend supports **two modes** of operation:
 
 ### 1. Start Backend
 ```bash
-cd /home/project/Ledger-SG/apps/backend
-source /opt/venv/bin/activate
+cd apps/backend
+source .venv/bin/activate
 python manage.py runserver 0.0.0.0:8000
 ```
 
 ### 2. Start Frontend (Development Mode)
 ```bash
-cd /home/project/Ledger-SG/apps/web
+cd apps/web
 npm run dev
 ```
 
@@ -45,7 +45,7 @@ Use this mode for **production deployment with backend API integration**.
 
 ### Step 1: Build for Production
 ```bash
-cd /home/project/Ledger-SG/apps/web
+cd apps/web
 
 # Clean previous builds
 npm run clean
@@ -76,27 +76,14 @@ NODE_ENV=production PORT=3000 npm run start:prod
 
 ---
 
-## Static Export Mode (CDN Deployment)
+## Static Export (experimental — not a supported path)
 
-Use this mode **only for static CDN deployment** without backend integration.
-
-### Build & Serve
-```bash
-cd /home/project/Ledger-SG/apps/web
-
-# Build static export
-npm run build
-
-# Serve static files
-npm run serve
-```
-
-### ⚠️ Limitations of Static Export
-❌ No backend API integration  
-❌ No authentication (JWT)  
-❌ No dynamic data fetching  
-❌ No React Query server state  
-❌ Login/logout non-functional  
+The `NEXT_OUTPUT_MODE=export` mode is honoured for experiments only
+(see `next.config.ts`); it is **not a supported deployment path** —
+no build or serve script exists for it, and the backend integration,
+auth, and data fetching all require the server build. Use
+**Production Server Mode** (`npm run build:server` → `npm run start`)
+for every real deployment.
 
 ---
 
@@ -108,13 +95,13 @@ npm run serve
 # Backend API URL
 NEXT_PUBLIC_API_URL=http://localhost:8000
 
-# Output mode: "standalone" (server) or "export" (static)
+# Output mode: "standalone" (server — the supported path) or
+# "export" (experimental only)
 NEXT_OUTPUT_MODE=standalone
 
-# Feature flags
-NEXT_PUBLIC_ENABLE_PEPPOL=true
-NEXT_PUBLIC_ENABLE_GST_F5=true
-NEXT_PUBLIC_ENABLE_BCRS=true
+# The NEXT_PUBLIC_ENABLE_PEPPOL / _GST_F5 / _BCRS flags are
+# RESERVED — NOT read by the code (see .env.example); they do not
+# gate any feature and can be omitted.
 ```
 
 ### Port Configuration
@@ -142,12 +129,11 @@ npm run start         # Start production server
 npm run start:prod    # Start with production settings
 ```
 
-### Static Export (CDN Only)
-```bash
-npm run build         # Build static export
-npm run build:static  # Same as above
-npm run serve         # Serve static files (no backend)
-```
+### Static Export (experimental — not a script path)
+There is no static-export script pair: the experimental
+`NEXT_OUTPUT_MODE=export` mode builds nothing shippable and no
+`build`/`serve`/`build:static` script exists in `package.json`.
+Every real deployment goes through `build:server`.
 
 ### Testing
 ```bash
@@ -285,7 +271,7 @@ If you see:
 ⚠ Statically exporting a Next.js application via `next export` disables API routes
 ```
 
-**Solution**: You're using `npm run build` (static) instead of `npm run build:server` (server mode).
+**Solution**: You're building in static-export mode instead of server mode — build with `npm run build:server`.
 
 ---
 

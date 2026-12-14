@@ -6,7 +6,7 @@ Enterprise-grade accounting API for Singapore SMBs.
 
 ### Prerequisites
 
-- Python 3.13+
+- Python 3.12+ (the pyproject's `requires-python` pin)
 - PostgreSQL 16+
 - Redis 7+
 - Docker (optional)
@@ -69,11 +69,11 @@ make format
 # Type checking
 make typecheck
 
+# Migrations are PERMANENTLY DISABLED (SQL-First — the schema is
+# database_schema.sql; `make migrate` is a deliberate exit-1 guard)
+
 # Django shell
 make shell
-
-# Run migrations
-make migrate
 ```
 
 ## Project Structure
@@ -100,7 +100,7 @@ apps/backend/
 │   ├── banking/           # Bank accounts, payments
 │   ├── peppol/            # InvoiceNow integration
 │   └── reporting/         # Reports
-└── database_schema.sql    # PostgreSQL schema v1.2.4 (the sole schema authority)
+└── database_schema.sql    # PostgreSQL schema v1.2.65 (the sole schema authority — the header's own figure)
 ```
 
 ## Architecture
@@ -110,7 +110,7 @@ apps/backend/
 1. **Unmanaged Models**: Django models use `managed = False` — schema is DDL-managed
 2. **Service Layer**: Business logic in `services/`, thin views as controllers
 3. **RLS Security**: Row-Level Security via PostgreSQL session variables
-4. **Decimal Precision**: All money as `NUMERIC(19,4)` with `ROUND_HALF_UP` (130 columns across the schema)
+4. **Decimal Precision**: All money as `NUMERIC(19,4)` with `ROUND_HALF_UP` (61 columns across the schema — the DB-derived census)
 5. **Atomic Requests**: Every view in single transaction for RLS
 
 ### Database Schema
@@ -131,16 +131,19 @@ apps/backend/
 | `POST /api/v1/auth/register/` | User registration |
 | `POST /api/v1/auth/login/` | User login (JWT) |
 | `GET /api/v1/organisations/` | List organisations |
-| `GET /api/v1/{org_id}/invoices/` | List invoices |
+| `GET /api/v1/{org_id}/invoicing/documents/` | List invoice documents |
+
+The full API surface (every route, envelope, and status code): [`API_CLI_Usage_Guide.md`](../../API_CLI_Usage_Guide.md).
 
 ## Testing
 
 ```bash
-# Run all tests
+# Run all tests (the canonical invocation — `--reuse-db --no-migrations`
+# ride the pytest.ini addopts; the test DB is test_ledgersg_dev)
 pytest
 
-# Run specific test file
-pytest apps/core/tests/test_auth.py
+# Run a specific test file (the real layout is tests/<family>/)
+pytest tests/integration/test_auth_api.py
 
 # Run with coverage
 pytest --cov=apps --cov-report=html

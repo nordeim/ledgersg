@@ -623,7 +623,20 @@ schema work (v1.2.65 holds — the rung list above is unchanged) but
 MUST rebuild the image so the manifest's `django==6.0.11` flows
 into the baked venv (the Dockerfile installs from pyproject; no
 image-layer pin exists to re-aim). pip-audit + npm audit re-proven
-0 vulnerabilities at the bumped tree. **The P213 line (2026-12-14,
+0 vulnerabilities at the bumped tree. **The P214 line (2026-12-14,
+session 428):** the app-tier doc-truth wave — a docs +
+standing-gate-only wave (no production code, no schema rung, no
+web-code change, no venv change): backend **3751 → 3764** (+13 the
+`tests/security/test_apptier_doc_truth_p214.py` gate — the
+app-level operator docs [the backend README + the TESTING guide +
+the web STARTUP_GUIDE/README pair] pinned to the pyproject pins,
+the schema header, the test-DB census, the URL resolver, the
+Makefile, the settings' canonical DB name, the package.json
+scripts, the manifest), badge **5151 → 5164**. A mirror refresh
+after P214 needs NO schema work and NO venv work — v1.2.65 and
+Django 6.0.11 both hold; the next image rebuild simply bakes the
+new tree (the runner's expect-lines read 3764/1314/86).
+**The P213 line (2026-12-14,
 session 426):** the unpinned-surface truth wave — a docs +
 standing-gate-only wave (no production code, no schema rung, no
 web-code change, no venv change): backend **3742 → 3751** (+9 the

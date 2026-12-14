@@ -616,6 +616,30 @@ expect-lines read **3739/1314/86** (badge 5139). The mobile-nav
 17/17 standing TailwindCSS v4 verdict was re-proven at the P211 tree
 in the foreground e2e (no v4 bug).
 
+## P214 addendum (2026-12-14) — the app-tier doc-truth wave's own refresh note
+
+The canonical counts moved again (the P214 wave, 2026-12-14): backend
+**3751 → 3764** (+13 the p214 app-tier doc-truth gate — the standing
+stale-live-figure sweep found the drift class P213's gate shut on the
+poster + Hostinger families on the app-level operator docs: the
+backend README's six stale rows [the Python 3.13+ floor vs the
+pyproject's >=3.12, the schema row v1.2.4 vs the header's v1.2.65,
+the 130-column NUMERIC claim vs the live census 61, the dead pytest
+example path, make migrate presented as a runnable command while
+the target is the exit-1 SQL-First guard, the nonexistent
+/invoices/ endpoint row vs the real invoicing/documents/ route] +
+the TESTING guide's three [ledgersg_test vs the canonical
+test_ledgersg_dev, the "migrations are applied" instruction vs the
+--no-migrations doctrine, the tail's Test Count 51 vs the manifest]
++ the web STARTUP_GUIDE/README pair [the foreign /home/project and
+/opt/venv paths, the dead npm build/serve scripts, the reserved
+ENABLE_* flags presented as required, the create-next-app
+boilerplate]). A mirror refresh at THIS rung needs NO schema work
+and NO venv work — v1.2.65 and Django 6.0.11 both hold; the rebuild
+simply bakes the new tree (the runner's expect-lines read
+**3764/1314/86**, badge 5164). The vitest and e2e counts are
+unchanged (a docs + gate wave — no web code, no production code).
+
 ## P213 addendum (2026-12-14) — the unpinned-surface truth wave's own refresh note
 
 The canonical counts moved again (the P213 wave, 2026-12-14): backend

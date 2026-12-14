@@ -402,9 +402,9 @@ python tests/test_db_conn.py
 ### Permission Denied Errors
 
 Tests require proper database permissions. Ensure:
-1. Test database exists (`ledgersg_test`)
+1. Test database exists (`test_ledgersg_dev` — the settings' canonical default; `DB_NAME` is read from the environment only)
 2. User has CREATE/DROP permissions
-3. Migrations are applied
+3. The SQL-First schema is loaded (`database_schema.sql` — the suite runs `--reuse-db --no-migrations`; migrations are permanently disabled, `make migrate` exits 1 by design)
 
 ### Fixture Failures
 
@@ -425,6 +425,6 @@ Tests use factories and fixtures to create test data:
 
 ---
 
-**Last Updated**: 2026-02-25  
-**Test Count**: 51  
-**Status**: Phase 3 Integration Testing — Complete ✅
+**Last Updated**: 2026-12-14  
+**Test Count**: 3764 (manifest-pinned — `scripts/status_manifest.json`)  
+**Status**: The standing suite — the manifest is the live truth (the P84 corpus-truth doctrine)

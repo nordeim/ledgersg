@@ -162,7 +162,7 @@ docker exec z_sandbox_db psql -U ledgersg -d ledgersg_dev -c \
 
 ## Running the suites inside the mirror
 
-### Backend (expect 3751 passed — the manifest's own count, see below)
+### Backend (expect 3764 passed — the manifest's own count, see below)
 
 The bare `docker exec z_sandbox_api python -m pytest -q` is **wrong**
 in this stack — the container exports `DB_NAME=ledgersg_dev`,
@@ -414,7 +414,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3751 passed** · web **1314
+Expected suite totals: backend **3764 passed** · web **1314
 passed (160 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
@@ -477,6 +477,29 @@ DROP + re-ADD block applied to both databases (the
 `docs/z-dev-sandbox_containers_start_log_6.md` forward note carries
 the statement pair), a wipe-and-reseed needs nothing. The runner's
 expect-lines read **3739/1314/86** (badge 5139).
+
+**P214 addendum (2026-12-14):** the app-tier doc-truth wave — a docs +
+standing-gate wave (no production code, no schema rung, no web-code
+change, no image-layer change): the drift class P213's gate shut on
+the poster + Hostinger families was found on the app-level operator
+docs (`apps/backend/README.md` — the Python floor, the schema row,
+the NUMERIC census, the dead pytest path, the make-migrate guard
+row, the nonexistent endpoint row; `apps/backend/TESTING.md` — the
+test-DB name, the migration doctrine, the tail count; the web
+STARTUP_GUIDE/README pair — the foreign paths, the dead npm
+scripts, the reserved flags), closed by the standing gate
+`tests/security/test_apptier_doc_truth_p214.py` (13 rows pinning
+the app-tier family to the live truth sources — the pyproject, the
+schema header, the test-DB census, the URL resolver, the Makefile,
+the settings' canonical DB name, the package.json scripts, the
+manifest): backend 3751 → **3764** (+13 the gate's own rows); web
+holds at **1314**; e2e holds at 86 — badge **5164**. NO schema
+rung — v1.2.65 holds, the census HOLDS at 42/141; the venv stack
+is untouched (Django 6.0.11 holds; pip-audit + npm audit re-proven
+**0 vulnerabilities** this session). A mirror refresh needs ONLY
+the image rebuild (the baked tree picks up the new gate module +
+the re-aimed expect-lines). The runner's expect-lines read
+**3764/1314/86** (badge 5164).
 
 **P213 addendum (2026-12-14):** the unpinned-surface truth wave — a
 docs + standing-gate wave (no production code, no schema rung, no
