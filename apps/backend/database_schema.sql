@@ -6345,13 +6345,13 @@ ALTER TABLE audit.event_log
         'DNC_CHECK_RECORDED',
         'REMINDER_SENT',
         -- P221 (v1.2.67): the IGDS approval-declaration vocabulary.
-        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN',
         -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
-        'MFA_DEVICE_LOCKED'
+        'MFA_DEVICE_LOCKED',
         -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
-        'MFA_DEVICE_OPERATOR_UNLOCK'
+        'MFA_DEVICE_OPERATOR_UNLOCK',
         -- P211 (v1.2.65): the recovery-code consume word
-        'RECOVERY_CODE_USED'
+        'RECOVERY_CODE_USED',
         -- P221 (v1.2.67): the IGDS approval-declaration vocabulary —
         -- the approval toggle own typed evidence words.
         'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
@@ -6943,13 +6943,13 @@ ALTER TABLE audit.event_log
         'DNC_CHECK_RECORDED',
         'REMINDER_SENT',
         -- P221 (v1.2.67): the IGDS approval-declaration vocabulary.
-        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN',
         -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
-        'MFA_DEVICE_LOCKED'
+        'MFA_DEVICE_LOCKED',
         -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
-        'MFA_DEVICE_OPERATOR_UNLOCK'
+        'MFA_DEVICE_OPERATOR_UNLOCK',
         -- P211 (v1.2.65): the recovery-code consume word
-        'RECOVERY_CODE_USED'
+        'RECOVERY_CODE_USED',
         -- P221 (v1.2.67): the IGDS approval-declaration vocabulary —
         -- the approval toggle own typed evidence words.
         'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
@@ -7223,13 +7223,13 @@ ALTER TABLE audit.event_log
         'DNC_CHECK_RECORDED',
         'REMINDER_SENT',
         -- P221 (v1.2.67): the IGDS approval-declaration vocabulary.
-        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN',
         -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
-        'MFA_DEVICE_LOCKED'
+        'MFA_DEVICE_LOCKED',
         -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
-        'MFA_DEVICE_OPERATOR_UNLOCK'
+        'MFA_DEVICE_OPERATOR_UNLOCK',
         -- P211 (v1.2.65): the recovery-code consume word
-        'RECOVERY_CODE_USED'
+        'RECOVERY_CODE_USED',
         -- P221 (v1.2.67): the IGDS approval-declaration vocabulary —
         -- the approval toggle own typed evidence words.
         'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
@@ -7478,13 +7478,13 @@ ALTER TABLE audit.event_log
         'DNC_CHECK_RECORDED',
         'REMINDER_SENT',
         -- P221 (v1.2.67): the IGDS approval-declaration vocabulary.
-        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN',
         -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
-        'MFA_DEVICE_LOCKED'
+        'MFA_DEVICE_LOCKED',
         -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
-        'MFA_DEVICE_OPERATOR_UNLOCK'
+        'MFA_DEVICE_OPERATOR_UNLOCK',
         -- P211 (v1.2.65): the recovery-code consume word
-        'RECOVERY_CODE_USED'
+        'RECOVERY_CODE_USED',
         -- P221 (v1.2.67): the IGDS approval-declaration vocabulary —
         -- the approval toggle own typed evidence words.
         'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
@@ -7514,10 +7514,10 @@ ALTER TABLE audit.event_log
         -- source doctrine).
         'RECOVERY_CODE_USED',
         -- P221 (v1.2.67): the IGDS approval-declaration vocabulary.
-        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN',
         -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
         -- (the escalating ladder's every-lock emission)
-        'MFA_DEVICE_LOCKED'
+        'MFA_DEVICE_LOCKED',
         -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
         'MFA_DEVICE_OPERATOR_UNLOCK'
     ));
@@ -8569,6 +8569,17 @@ ALTER TABLE core.organisation
         OR (igds_approved = TRUE AND igds_approval_reference IS NOT NULL)
     ) NOT VALID;
 
+-- v1.2.67a (P222, 2026-12-15 — the external mirror-refresh wave, bug
+-- #4's own demanded regression shape): the missing-comma doctrine —
+-- after any rung that re-derives the audit vocabulary, diff the LIVE
+-- pg_get_constraintdef word list against the file's final block; a
+-- word-literal line inside a vocabulary list WITHOUT its trailing
+-- comma (another word line following) is the concatenation class
+-- (Postgres merges adjacent literals across the newline into one
+-- bogus word — invisible to every count-based gate, caught only by
+-- execution on a fresh load). The six latent sites this wave closed
+-- (the blocks 2-7 tails) + the standing gate
+-- tests/security/test_audit_vocab_live_census_p222.py (11 rows).
 -- v1.2.67 (2026-12-15) — the P221 IGDS evidence-model rung (report 3
 -- A3-M05 / report 2 M-03 / the register LSG-04, held since P217): the
 -- approval evidence triple on core.organisation — igds_approval_reference

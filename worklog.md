@@ -15244,3 +15244,27 @@ DEPLOYMENT ladder row, the Hostinger p110 arithmetic.
 rows (F7 supersession · the payment reconciliation · the F8 public
 route · the UEN entity-claim) — each its own wave. The IGDS
 evidence row is CLOSED.
+
+## Session 449 / P222 — the missing-comma regression-gate wave (the external finding closed with its own demanded gate)
+
+**The task:** the owner's 2026-12-15 continuation session — the
+workspace re-cloned after a sandbox recycle (HEAD `ea8dde5f`), the
+environment rebuilt from scratch (PG 17 initdb · Redis · the venv ·
+backend + web), the external mirror-refresh finding (bug #4) validated
+at source, then the regression gate.
+
+**The find (this wave's own material):** the P222 scanner found SIX
+more latent missing-comma sites in vocabulary blocks 2–7 (the owner's
+final-block fix alone left them — any standalone re-apply would
+CHECK-fail-swallow four audit words' emits). All six closed; both live
+DBs re-applied (39 words, 0 merged); the doctrine row landed.
+
+**The gate:** tests/security/test_audit_vocab_live_census_p222.py (11
+rows — the adjacent-literal scanner, the live pg_get_constraintdef
+word-for-word census, the file/live set parity, the doctrine pin, the
+planted-literal control). GREEN 11/11.
+
+**The matrix after:** pytest **3853/3853** (3842 + 11) · vitest
+1314/1314 · e2e 86/86 · ruff 0 · badge **5253** · the schema version
+HOLDS at v1.2.67 · the mobile-nav family 17/17 live — the TENTH
+consecutive live proof, NO TailwindCSS v4 bug.
