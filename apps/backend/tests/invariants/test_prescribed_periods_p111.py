@@ -96,7 +96,7 @@ class TestSchemaP111:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert header and header.group(1) == "1.2.66", (
+        assert header and header.group(1) == "1.2.67", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
         assert "v1.2.19 (2026-12-07)" in SCHEMA_SQL, "the P111 changelog row"
@@ -391,7 +391,16 @@ class TestIGDSGatingP111:
         """An IGDS-approved org keeps the P99 derived pair (18 = Box 8;
         20 = 18 + 19)."""
         test_organisation.igds_approved = True
-        test_organisation.save(update_fields=["igds_approved"])
+        # P221 in-step: the flip carries its evidence (chk_igds_evidence)
+        test_organisation.igds_approval_reference = "IGDS-P111-0001"
+        test_organisation.igds_approval_date = date(2026, 1, 1)
+        test_organisation.save(
+            update_fields=[
+                "igds_approved",
+                "igds_approval_reference",
+                "igds_approval_date",
+            ]
+        )
         computed = GSTReturnService.generate_f5(
             org_id=test_organisation.id, return_id=f5_fixture.id
         )

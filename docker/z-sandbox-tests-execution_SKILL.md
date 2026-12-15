@@ -658,7 +658,7 @@ rendering, the IGDS Boxes 18/19/20 whole-dollar presentation tail,
 and the payment-date upper bound [the typed `future_dated_payment`
 refusal]). A mirror refresh at THIS rung needs NO schema work and NO
 venv work — v1.2.66 and Django 6.0.11 both hold; the rebuild simply
-bakes the new tree (the runner's expect-lines read **3829/1314/86**,
+bakes the new tree (the runner's expect-lines read **3842/1314/86**,
 badge 5191 — the count-bump edit to `run_z_sandbox_tests.sh`'s
 expect-lines rides the standing convention). The vitest and e2e
 counts are unchanged.

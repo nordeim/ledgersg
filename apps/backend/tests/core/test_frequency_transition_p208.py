@@ -253,7 +253,13 @@ class TestFrequencyTransitionP208:
 
         response = client.patch(
             f"/api/v1/{org.id}/settings/",
-            {"igds_approved": True},
+            {
+                "igds_approved": True,
+                # P221 in-step: the approval carries its evidence (the
+                # reference-required surface — A3-M05's own demand)
+                "igds_approval_reference": "IGDS-P208-0001",
+                "igds_approval_date": "2026-06-01",
+            },
             format="json",
         )
         assert response.status_code == 200, response.data

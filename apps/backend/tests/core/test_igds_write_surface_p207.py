@@ -106,6 +106,15 @@ def _org(
 ) -> Organisation:
     from apps.core.models import Organisation
 
+    # P221 in-step: an approved org is born WITH its evidence (the
+    # chk_igds_evidence CHECK fires at INSERT — the approval without
+    # a reference is the A3-M05 finding itself).
+    _kw: dict = {}
+    if igds:
+        _kw = {
+            "igds_approval_reference": "IGDS-P207-0001",
+            "igds_approval_date": date(2024, 1, 1),
+        }
     return Organisation.objects.create(
         id=uuid.uuid4(),
         name=f"P207 IGDS Org {uuid.uuid4().hex[:4]}",
@@ -122,6 +131,7 @@ def _org(
         base_currency="SGD",
         timezone="Asia/Singapore",
         is_active=True,
+        **_kw,
     )
 
 
@@ -178,6 +188,11 @@ def substrate() -> tuple[APIClient, Organisation]:
 def igds_org() -> tuple[APIClient, Organisation]:
     user = _user()
     org = _org(gst_registered=True, igds=True, frequency="MONTHLY")
+    # P221 in-step: an approved org carries its evidence (the
+    # chk_igds_evidence CHECK + the reference-required surface — the
+    # approval without evidence is the A3-M05 finding itself).
+    org.igds_approval_reference = "IGDS-P207-0001"
+    org.igds_approval_date = date(2024, 1, 1)
     _owner(org, user)
     return _client(user), org
 
@@ -194,7 +209,11 @@ class TestTheApprovalPatch:
         client, org = substrate
         response = client.patch(
             f"/api/v1/{org.id}/settings/",
-            {"igds_approved": True},
+            {
+                "igds_approved": True,
+                "igds_approval_reference": "IGDS-P207-0002",
+                "igds_approval_date": "2026-06-01",
+            },
             format="json",
         )
         assert response.status_code == 200, response.data
@@ -223,11 +242,21 @@ class TestTheApprovalPatch:
         org.save()
         response = client.patch(
             f"/api/v1/{org.id}/settings/",
-            {"igds_approved": True},
+            {
+                "igds_approved": True,
+                "igds_approval_reference": "IGDS-P207-0003",
+                "igds_approval_date": "2026-06-01",
+            },
             format="json",
         )
         assert response.status_code == 200, response.data
-        assert response.data["updated_fields"] == ["igds_approved"]
+        # P221 in-step: the evidence triple lands beside the flag (the
+        # approval's own write names all its columns now)
+        assert response.data["updated_fields"] == [
+            "igds_approved",
+            "igds_approval_reference",
+            "igds_approval_date",
+        ]
 
     def test_b2_the_hard_monthly_refusal(self, igds_org: tuple[APIClient, Organisation]) -> None:
         client, org = igds_org
@@ -253,7 +282,12 @@ class TestTheApprovalPatch:
         client, org = substrate
         response = client.patch(
             f"/api/v1/{org.id}/settings/",
-            {"igds_approved": True, "gst_filing_frequency": "QUARTERLY"},
+            {
+                "igds_approved": True,
+                "gst_filing_frequency": "QUARTERLY",
+                "igds_approval_reference": "IGDS-P207-0004",
+                "igds_approval_date": "2026-06-01",
+            },
             format="json",
         )
         assert response.status_code == 400, response.data
@@ -267,7 +301,11 @@ class TestTheApprovalPatch:
         client = _client(user)
         response = client.patch(
             f"/api/v1/{org.id}/settings/",
-            {"igds_approved": True},
+            {
+                "igds_approved": True,
+                "igds_approval_reference": "IGDS-P207-0005",
+                "igds_approval_date": "2026-06-01",
+            },
             format="json",
         )
         assert response.status_code == 400, response.data
@@ -289,9 +327,18 @@ class TestTheApprovalPatch:
             format="json",
         )
         assert response.status_code == 200, response.data
-        assert response.data["updated_fields"] == ["igds_approved"]
+        # P221 in-step: the un-approval clears the evidence triple —
+        # the write names the flag + the three cleared columns.
+        assert response.data["updated_fields"] == [
+            "igds_approved",
+            "igds_approval_reference",
+            "igds_approval_date",
+            "igds_attestation_text",
+        ]
         org.refresh_from_db()
         assert org.igds_approved is False
+        assert org.igds_approval_reference is None
+        assert org.igds_approval_date is None
 
 
 # ---------------------------------------------------------------------------

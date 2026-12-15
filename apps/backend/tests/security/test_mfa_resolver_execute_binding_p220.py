@@ -290,9 +290,14 @@ class TestTheSchemaFilePinsP220:
         GUC-binding vocabulary (the enforced truth, not the absolute
         claim the report flags)."""
         s = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "v1.2.66" in s, "the schema version rung must be stamped"
+        assert "v1.2.67" in s, (
+            "the schema version rung must be stamped"
+        )
+        # the comment block rides AT the resolver definition — anchor
+        # there (the P221 v1.2.67 rung text now precedes it in the
+        # changelog section; a version-string window no longer reaches)
         i = s.find("resolve_enforced_mfa_bindings")
-        rung_blk = s[s.find("v1.2.66") : s.find("v1.2.66") + 3000]
+        rung_blk = s[i : i + 4000]
         assert "app.current_user_id" in rung_blk, (
             "the rung's comment must name the GUC binding"
         )

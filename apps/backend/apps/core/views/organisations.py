@@ -67,8 +67,13 @@ _GST_CRITICAL_SETTINGS: frozenset[str] = frozenset(
         # P207 (F-02, audit 1's Medium): the IGDS approval — the Import
         # GST Deferment Scheme approval is the tax-registration shape
         # (the audit's own scope row: "under the existing gst_settings
-        # step-up scope").
+        # step-up scope"). P221: the evidence triple rides the same
+        # gate (the reference/date/attestation are the approval's own
+        # statutory mutation class).
         "igds_approved",
+        "igds_approval_reference",
+        "igds_approval_date",
+        "igds_attestation_text",
     }
 )
 
@@ -403,8 +408,14 @@ class OrganisationSettingsView(APIView):
                     "gst_filing_frequency": org.gst_filing_frequency,
                     # P207 (F-02): the IGDS approval surfaces in the
                     # settings GET envelope (the onboarding seam's
-                    # visibility row).
+                    # visibility row). P221: the honest label + the
+                    # evidence read-back (the declaration is the
+                    # operator own claim — declared, not IRAS-verified).
                     "igds_approved": org.igds_approved,
+                    "igds_verification": "declared",
+                    "igds_approval_reference": org.igds_approval_reference,
+                    "igds_approval_date": org.igds_approval_date,
+                    "igds_attestation_text": org.igds_attestation_text,
                     "peppol_participant_id": org.peppol_participant_id,
                     "invoicenow_enabled": org.invoicenow_enabled,
                 }
@@ -465,6 +476,41 @@ class OrganisationSettingsView(APIView):
         for field, value in validated.items():
             setattr(org, field, value)
             updated_fields.append(field)
+
+        # P221 (A3-M05 "+ audit" arm): the IGDS approval toggle emits
+        # its typed critical audit row — the privileged statutory
+        # mutation and its audit row commit atomically (the P126
+        # doctrine; the evidence triple rides the payload). The
+        # emission sits INSIDE the caller's transaction: an emission
+        # failure rolls the toggle back with it.
+        _igds_flipped = "igds_approved" in validated
+        if _igds_flipped:
+            from apps.core.models import AuditEventLog
+
+            caller = request.user
+            _uid = caller.id if isinstance(caller, AppUser) else None
+            AuditEventLog.emit(
+                user_id=_uid,
+                action=(
+                    "IGDS_APPROVAL_DECLARED"
+                    if org.igds_approved
+                    else "IGDS_APPROVAL_WITHDRAWN"
+                ),
+                entity_schema="core",
+                entity_table="organisation",
+                entity_id=org.id,
+                new_data={
+                    "igds_approved": org.igds_approved,
+                    "igds_approval_reference": org.igds_approval_reference,
+                    "igds_approval_date": (
+                        str(org.igds_approval_date)
+                        if org.igds_approval_date
+                        else None
+                    ),
+                    "igds_verification": "declared",
+                },
+                critical=True,
+            )
 
         # P11/L-9: the UEN check-then-write is racy — the concurrent loser
         # hits the DB UNIQUE constraint; surface the same 400 field error.

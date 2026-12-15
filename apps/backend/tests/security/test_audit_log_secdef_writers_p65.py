@@ -344,15 +344,17 @@ class TestAppendEventGuards:
             conn.close()
 
     def test_non_whitelisted_entity_table_rejected(self, test_organisation) -> None:
-        """(S5b) the entity whitelist — core.organisation is not an
-        emission table; the org would be derived from NEW.id semantics
-        the emission shape never carries."""
+        """(S5b) the entity whitelist — a non-emission table (core.role)
+        is refused; P221 in-step: core.organisation itself joined the
+        whitelist (the IGDS approval toggle audits on the org row — its
+        own id IS the org_id), so the class proof rides core.role now.
+        """
         conn = self._connect_as_app()
         try:
             with pytest.raises(InsufficientPrivilege), conn.transaction():
                 conn.execute(
                     "SELECT audit.append_event(NULL, 'CREATE', 'core', "
-                    "'organisation', %s, NULL, NULL, NULL, NULL, %s::jsonb)",
+                    "'role', %s, NULL, NULL, NULL, NULL, %s::jsonb)",
                     (test_organisation.id, json.dumps({"forged": True})),
                 )
         finally:

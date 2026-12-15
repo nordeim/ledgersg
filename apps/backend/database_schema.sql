@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.66                                                      ║
+-- ║   Version:    1.2.67                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -201,6 +201,10 @@ CREATE TABLE core.organisation (
     -- business is GST-registered by construction.
     igds_approved      BOOLEAN NOT NULL DEFAULT FALSE
         CONSTRAINT chk_igds_requires_gst CHECK (igds_approved = FALSE OR gst_registered = TRUE),
+    -- P221 (v1.2.67): the IGDS approval evidence triple (A3-M05/LSG-04)
+    igds_approval_reference VARCHAR(100),
+    igds_approval_date     DATE,
+    igds_attestation_text  VARCHAR(500),
     gst_scheme          VARCHAR(30) DEFAULT 'STANDARD'
         CHECK (gst_scheme IN ('standard', 'cash', 'margin', 'STANDARD', 'CASH', 'MARGIN')),  -- Accounting basis for GST
     gst_filing_frequency VARCHAR(15) NOT NULL DEFAULT 'QUARTERLY'
@@ -1774,7 +1778,14 @@ CREATE TABLE audit.event_log (
             -- (the §12.6 operator-shell recovery channel; additive).
             'MFA_DEVICE_OPERATOR_UNLOCK',
         'DNC_CHECK_RECORDED',
-        'REMINDER_SENT'
+        'REMINDER_SENT',
+        -- P211 (v1.2.65): the recovery-code consume word (the single-
+        -- source doctrine).
+        'RECOVERY_CODE_USED',
+        -- P221 (v1.2.67): the IGDS approval-declaration vocabulary —
+        -- the approval toggle own typed evidence words (the single-
+        -- source doctrine: every action-CHECK list identical).
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
         )),
     entity_schema       VARCHAR(30) NOT NULL,              -- 'invoicing', 'journal', 'gst', etc.
     entity_table        VARCHAR(50) NOT NULL,              -- 'document', 'entry', 'return', etc.
@@ -5691,6 +5702,11 @@ BEGIN
             -- row the caller did not fabricate. The email-invitation
             -- grant emits on its own org-bearing row the same way.
             ('core', 'user_organisation'),
+            -- P221 (A3-M05/LSG-04): the org itself joins the whitelist —
+            -- the IGDS approval toggle audits on the organisation row
+            -- (its own id IS the org_id; the emission anchor is the
+            -- audited statutory mutation's own subject).
+            ('core', 'organisation'),
             ('core', 'email_invitation'),
             -- P102/M-03 (v1.2.11): the PDPA entities — the consent
             -- lifecycle rows and the subject-rights events on the
@@ -5727,9 +5743,16 @@ BEGIN
                 v_src_schema, v_src_table
                 USING ERRCODE = '42501';
         END IF;
-        EXECUTE format('SELECT org_id FROM %I.%I WHERE id = $1', v_src_schema, v_src_table)
-        INTO v_org_id
-        USING v_src_id;
+        -- P221: the organisation row is its own org anchor (its id IS
+        -- the org_id — the table carries no org_id column of its own);
+        -- every other member derives from its live row's org_id.
+        IF (v_src_schema, v_src_table) = ('core', 'organisation') THEN
+            v_org_id := v_src_id;
+        ELSE
+            EXECUTE format('SELECT org_id FROM %I.%I WHERE id = $1', v_src_schema, v_src_table)
+            INTO v_org_id
+            USING v_src_id;
+        END IF;
         IF v_org_id IS NULL THEN
             RAISE EXCEPTION 'audit append: unknown org-source %.% %',
                 v_src_schema, v_src_table, v_src_id
@@ -6321,10 +6344,17 @@ ALTER TABLE audit.event_log
         'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
         'DNC_CHECK_RECORDED',
         'REMINDER_SENT',
+        -- P221 (v1.2.67): the IGDS approval-declaration vocabulary.
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
         -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
         'MFA_DEVICE_LOCKED'
         -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
         'MFA_DEVICE_OPERATOR_UNLOCK'
+        -- P211 (v1.2.65): the recovery-code consume word
+        'RECOVERY_CODE_USED'
+        -- P221 (v1.2.67): the IGDS approval-declaration vocabulary —
+        -- the approval toggle own typed evidence words.
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
     ));
 
 -- ============================================================================
@@ -6912,10 +6942,17 @@ ALTER TABLE audit.event_log
         'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
         'DNC_CHECK_RECORDED',
         'REMINDER_SENT',
+        -- P221 (v1.2.67): the IGDS approval-declaration vocabulary.
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
         -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
         'MFA_DEVICE_LOCKED'
         -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
         'MFA_DEVICE_OPERATOR_UNLOCK'
+        -- P211 (v1.2.65): the recovery-code consume word
+        'RECOVERY_CODE_USED'
+        -- P221 (v1.2.67): the IGDS approval-declaration vocabulary —
+        -- the approval toggle own typed evidence words.
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
     ));
 -- ============================================================================
 -- §P139  THE WEBAUTHN/PASSKEY SURFACE (v1.2.33 — audit 2's H-02's third
@@ -7185,10 +7222,17 @@ ALTER TABLE audit.event_log
         'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
         'DNC_CHECK_RECORDED',
         'REMINDER_SENT',
+        -- P221 (v1.2.67): the IGDS approval-declaration vocabulary.
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
         -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
         'MFA_DEVICE_LOCKED'
         -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
         'MFA_DEVICE_OPERATOR_UNLOCK'
+        -- P211 (v1.2.65): the recovery-code consume word
+        'RECOVERY_CODE_USED'
+        -- P221 (v1.2.67): the IGDS approval-declaration vocabulary —
+        -- the approval toggle own typed evidence words.
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
     ));
 -- ============================================================================
 -- §P141  THE BREACH-ALERT FORCED-RESET ESCALATION (v1.2.34 — the P140
@@ -7433,10 +7477,17 @@ ALTER TABLE audit.event_log
         'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
         'DNC_CHECK_RECORDED',
         'REMINDER_SENT',
+        -- P221 (v1.2.67): the IGDS approval-declaration vocabulary.
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
         -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
         'MFA_DEVICE_LOCKED'
         -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
         'MFA_DEVICE_OPERATOR_UNLOCK'
+        -- P211 (v1.2.65): the recovery-code consume word
+        'RECOVERY_CODE_USED'
+        -- P221 (v1.2.67): the IGDS approval-declaration vocabulary —
+        -- the approval toggle own typed evidence words.
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
     ));
 
 -- CONSTRAINT rider (the census UNCHANGED — the same 137 policies): the
@@ -7459,6 +7510,11 @@ ALTER TABLE audit.event_log
         'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
         'DNC_CHECK_RECORDED',
         'REMINDER_SENT',
+        -- P211 (v1.2.65): the recovery-code consume word (the single-
+        -- source doctrine).
+        'RECOVERY_CODE_USED',
+        -- P221 (v1.2.67): the IGDS approval-declaration vocabulary.
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
         -- P194 (v1.2.54, report 1's M-3): the device-lock evidence word
         -- (the escalating ladder's every-lock emission)
         'MFA_DEVICE_LOCKED'
@@ -8490,6 +8546,43 @@ COMMENT ON COLUMN gst.threshold_snapshot.regime_alert_level
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.67 (2026-12-15) — the P221 IGDS evidence rung (report 3 A3-M05 /
+-- report 2 M-03 / the register LSG-04, held since P217): the approval
+-- evidence triple on core.organisation (ADD COLUMN ONLY x3 + one CHECK —
+-- the census HOLDS at 42/141, the P111/P203 precedent):
+-- igds_approval_reference VARCHAR(100) + igds_approval_date DATE +
+-- igds_attestation_text VARCHAR(500). The CHECK (NOT VALID — the
+-- existing rows are grandfathered, the P134 house shape for additive
+-- CHECKs): evidence NULL when the approval is off, the reference
+-- present when on. The write surface: the settings PATCH requires the
+-- reference + a not-future date when flipping the approval ON; the
+-- un-approval clears the triple; the toggle emits the typed critical
+-- audit rows (IGDS_APPROVAL_DECLARED / IGDS_APPROVAL_WITHDRAWN, the
+-- P126 doctrine); every read surface gains igds_verification =
+-- 'declared' (the operator own claim, labelled as such — declared, not
+-- IRAS-verified). The gate: tests/core/test_igds_evidence_p221.py
+-- (14 rows).
+ALTER TABLE core.organisation
+    ADD CONSTRAINT chk_igds_evidence
+    CHECK (
+        (igds_approved = FALSE AND igds_approval_reference IS NULL)
+        OR (igds_approved = TRUE AND igds_approval_reference IS NOT NULL)
+    ) NOT VALID;
+
+-- v1.2.67 (2026-12-15) — the P221 IGDS evidence-model rung (report 3
+-- A3-M05 / report 2 M-03 / the register LSG-04, held since P217): the
+-- approval evidence triple on core.organisation — igds_approval_reference
+-- VARCHAR(100) + igds_approval_date DATE + igds_attestation_text
+-- VARCHAR(500) + the chk_igds_evidence CHECK (NOT VALID, the existing
+-- rows grandfathered: evidence NULL when off, the reference present when
+-- on; ADD COLUMN ONLY x3 + one CHECK — the census HOLDS at 42/141, the
+-- P111/P203 precedent). The write surface requires the reference + a
+-- not-future date when flipping the approval ON (IRAS requires
+-- Comptroller approval — an evidence-free self-declaration is exactly
+-- the finding); the un-approval clears the triple; the toggle emits
+-- the typed critical audit rows; every read surface gains
+-- igds_verification = 'declared' (declared, not IRAS-verified). The
+-- gate: tests/core/test_igds_evidence_p221.py (14 rows).
 -- v1.2.66 (2026-12-15) — the P220 MFA resolver binding + EXECUTE-hygiene
 -- rung (report 4 LSG-L02, the row held REGISTERED since P216): the
 -- resolver trusted its argument — the WHERE filtered on the SUPPLIED
@@ -8583,6 +8676,11 @@ ALTER TABLE audit.event_log
         'MFA_PASSKEY_ADDED', 'MFA_PASSKEY_REMOVED',
         'DNC_CHECK_RECORDED',
         'REMINDER_SENT',
+        -- P211 (v1.2.65): the recovery-code consume word (the single-
+        -- source doctrine).
+        'RECOVERY_CODE_USED',
+        -- P221 (v1.2.67): the IGDS approval-declaration vocabulary.
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
         'MFA_DEVICE_LOCKED',
         -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
         'MFA_DEVICE_OPERATOR_UNLOCK'

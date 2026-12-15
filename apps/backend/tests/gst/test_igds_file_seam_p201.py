@@ -61,6 +61,16 @@ def _book(
         gst_reg_number="M12345678K" if igds else "",
         gst_reg_date=date(2024, 1, 1) if igds else date(2024, 1, 1),
         igds_approved=igds,
+        # P221 in-step: an approved org is born WITH its evidence
+        # (chk_igds_evidence — the A3-M05 finding itself)
+        **(
+            {
+                "igds_approval_reference": "IGDS-P201-0001",
+                "igds_approval_date": date(2026, 1, 1),
+            }
+            if igds
+            else {}
+        ),
     )
     role = Role.objects.create(
         org=org,

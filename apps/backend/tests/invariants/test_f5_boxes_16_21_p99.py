@@ -203,7 +203,12 @@ def test_generate_f5_writes_the_derived_boxes(test_organisation, f5_fixture, gst
     # the derived pair lands (18 = box8; 20 = 18 + 19)
     from apps.core.models import Organisation as _Org
 
-    _Org.objects.filter(id=test_organisation.id).update(igds_approved=True)
+    # P221 in-step: the flip carries its evidence (chk_igds_evidence)
+    _Org.objects.filter(id=test_organisation.id).update(
+        igds_approved=True,
+        igds_approval_reference="IGDS-P99-0001",
+        igds_approval_date=date(2026, 1, 1),
+    )
     GSTReturnService.generate_f5(
         org_id=test_organisation.id, return_id=gst_return_period.id, force_recalculate=True
     )
@@ -256,7 +261,12 @@ def test_filing_with_manual_boxes_and_the_derived_follow(
     IGDS-APPROVED filer's own section — the org flips to the approved
     posture first (IRAS: Boxes 18-21 are the IGDS section; the
     non-IGDS refusal is its own row below)."""
-    Organisation.objects.filter(id=test_organisation.id).update(igds_approved=True)
+    # P221 in-step: the flip carries its evidence (chk_igds_evidence)
+    Organisation.objects.filter(id=test_organisation.id).update(
+        igds_approved=True,
+        igds_approval_reference="IGDS-P99-0002",
+        igds_approval_date=date(2026, 1, 1),
+    )
     test_organisation.refresh_from_db()
     GSTReturnService.generate_f5(org_id=test_organisation.id, return_id=gst_return_period.id)
     GSTReturnService.review_return(

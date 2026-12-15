@@ -135,6 +135,30 @@ class Organisation(BaseModel):
         default=False,
         db_column="igds_approved",
     )
+    # P221 (v1.2.67): the IGDS approval evidence triple (A3-M05 /
+    # LSG-04) — the Comptroller approval reference + its effective
+    # date + the operator attestation note. The columns are additive
+    # (ADD COLUMN ONLY — the census HOLDS at 42/141); the settings
+    # PATCH requires the reference + a not-future date when the flag
+    # flips ON, and the un-approval clears the triple (the
+    # chk_igds_evidence DB CHECK keeps the row coherent).
+    igds_approval_reference = models.CharField(
+        max_length=100,
+        null=True,
+        blank=True,
+        db_column="igds_approval_reference",
+    )
+    igds_approval_date = models.DateField(
+        null=True,
+        blank=True,
+        db_column="igds_approval_date",
+    )
+    igds_attestation_text = models.CharField(
+        max_length=500,
+        null=True,
+        blank=True,
+        db_column="igds_attestation_text",
+    )
     # CRITICAL FIX: Match SQL CHECK constraint values (both cases accepted)
     GST_SCHEMES = [
         ("STANDARD", "Standard GST"),

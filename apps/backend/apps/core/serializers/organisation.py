@@ -43,6 +43,18 @@ def ensure_uen_available(uen: str | None, exclude_org: Organisation | None = Non
 
 
 class OrganisationSerializer(serializers.ModelSerializer[Organisation]):
+    # P221 (A3-M05 / LSG-04): the honest label — the IGDS declaration is
+    # the operator own claim ("declared", not IRAS-verified); the
+    # IRAS-verified state is a future vocabulary slot no channel yet
+    # carries (never invented).
+    igds_verification = serializers.SerializerMethodField()
+    igds_approval_reference = serializers.CharField(read_only=True)
+    igds_approval_date = serializers.DateField(read_only=True)
+    igds_attestation_text = serializers.CharField(read_only=True)
+
+    def get_igds_verification(self, obj: Organisation) -> str:
+        return "declared" if obj.igds_approved else "none"
+
     """Serializer for Organisation model."""
 
     fy_start_month = serializers.IntegerField(min_value=1, max_value=12)
@@ -63,6 +75,13 @@ class OrganisationSerializer(serializers.ModelSerializer[Organisation]):
             # frequency finally surface in the org payload — the
             # onboarding seam's own visibility rows.
             "igds_approved",
+            # P221 (A3-M05): the honest label + the evidence triple in
+            # the org payload (the declaration labelled as declared,
+            # not IRAS-verified).
+            "igds_verification",
+            "igds_approval_reference",
+            "igds_approval_date",
+            "igds_attestation_text",
             "gst_filing_frequency",
             "peppol_participant_id",
             "invoicenow_enabled",
@@ -420,6 +439,19 @@ class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
     # registration shape); the IRAS monthly obligation is enforced at
     # validate() (the force + the hard-monthly refusal).
     igds_approved = serializers.BooleanField(required=False)
+    # P221 (A3-M05 / LSG-04): the IGDS approval evidence triple — the
+    # reference + date are REQUIRED inputs when the flag flips ON (the
+    # Comptroller approval is a statutory fact, never a bare boolean);
+    # the attestation text is the operator own optional note.
+    igds_approval_reference = serializers.CharField(
+        max_length=100, required=False, allow_null=True, allow_blank=True
+    )
+    igds_approval_date = serializers.DateField(
+        required=False, allow_null=True
+    )
+    igds_attestation_text = serializers.CharField(
+        max_length=500, required=False, allow_null=True, allow_blank=True
+    )
     # P217 (LSG-M02 — the live no-op PATCH): the deregistration date
     # joins the SETTINGS write surface — the F8 final-return creation's
     # own dependency (its error text points here).
@@ -451,6 +483,11 @@ class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
                 # P207 (F-02): the IGDS seam joins the instance-merged
                 # effective set (the approval's own consistency pair).
                 "igds_approved": instance.igds_approved,
+                # P221: the honest label + the evidence read-back
+                "igds_verification": "declared",
+                "igds_approval_reference": instance.igds_approval_reference,
+                "igds_approval_date": instance.igds_approval_date,
+                "igds_attestation_text": instance.igds_attestation_text,
                 # P217: the deregistration date joins the effective
                 # set (set-requires-gst_registered reads the merged
                 # truth, the IGDS seam's own convention).
@@ -538,6 +575,67 @@ class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
                 }
             )
 
+        # P221 (A3-M05 / LSG-04): the IGDS evidence requirement — the
+        # approval flip ON demands its evidence: the Comptroller
+        # approval reference (IRAS requires Comptroller approval; a
+        # bare boolean is the evidence-free self-declaration the
+        # finding names) + the effective date (not in the future —
+        # the P206 org-today convention). The un-approval clears the
+        # triple (the row's own coherence; the DB CHECK's own truth).
+        if "igds_approved" in data:
+            _turning_on = data["igds_approved"] and (
+                instance is None or not instance.igds_approved
+            )
+            if _turning_on:
+                _ref = data.get("igds_approval_reference")
+                if not _ref:
+                    raise serializers.ValidationError(
+                        {
+                            "igds_approval_reference": (
+                                "The IGDS approval requires its evidence: the "
+                                "Comptroller approval reference (IRAS requires "
+                                "Comptroller approval for IGDS — a bare "
+                                "self-declaration is not the approval)."
+                            )
+                        }
+                    )
+                _ref = str(_ref).strip()
+                if not _ref:
+                    raise serializers.ValidationError(
+                        {
+                            "igds_approval_reference": (
+                                "The approval reference cannot be blank."
+                            )
+                        }
+                    )
+                data["igds_approval_reference"] = _ref
+                _apprd = data.get("igds_approval_date")
+                if _apprd is None:
+                    raise serializers.ValidationError(
+                        {
+                            "igds_approval_date": (
+                                "The IGDS approval requires its effective "
+                                "date (the Comptroller approval date)."
+                            )
+                        }
+                    )
+                from django.utils import timezone as _dj_tz
+
+                if _apprd > _dj_tz.localdate():
+                    raise serializers.ValidationError(
+                        {
+                            "igds_approval_date": (
+                                "The approval date cannot be in the future "
+                                "— the Comptroller approval is a past fact."
+                            )
+                        }
+                    )
+            elif not data["igds_approved"]:
+                # the un-approval clears the evidence triple (the
+                # withdrawn approval carries no live evidence)
+                data["igds_approval_reference"] = None
+                data["igds_approval_date"] = None
+                data["igds_attestation_text"] = None
         # P207 (F-02): the IGDS pair — the approval requires GST
         # registration (the chk_igds_requires_gst DB CHECK surfaces as
         # the typed 400 here, never the IntegrityError 500 — the P11/M-5

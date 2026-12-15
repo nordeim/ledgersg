@@ -15209,3 +15209,38 @@ carried since P219 (its manifest read 3822 vs the true 3821 — a
 inherited the wrong baseline (3830) while the tree collects **3829**.
 Corrected across the manifest + all surfaces (badge 5229); the corpus
 gates re-verified green on the honest figures.
+
+## Session 447 / P221 — the IGDS evidence-model wave (A3-M05/LSG-04 closed)
+
+**The task:** the owner's 2026-12-15 continuation session (session
+446's prompt) — workspace refreshed, environment verified, smoke
+matrix green (standing gates 26/26 · ruff 0 · the mobile-nav family
+17/17 live — the NINTH consecutive live proof, NO TailwindCSS v4
+bug), then the fifth-order audit: of the P216 register's five
+redesign rows, the IGDS evidence model is the one that fits a single
+additive rung, validated open at source (the bare `BooleanField`).
+
+**The fix (TDD RED-first, +13 backend tests → 3842, schema rung
+v1.2.67 — ADD COLUMN ONLY x3 + one NOT VALID CHECK, the census HOLDS
+at 42/141):** the evidence triple on `core.organisation` + the
+settings PATCH's reference-plus-not-future-date requirement + the
+un-approval's triple clear + the typed critical audit rows (the
+`append_event` whitelist gains `('core','organisation')` with the
+org-anchor special-case; the action vocabulary widened at all seven
+sites — the single-source doctrine) + the honest
+`igds_verification: "declared"` label on every read. Gate GREEN
+13/13; the battery 3842/3842 (the honest arithmetic — the P220
+lesson applied: collected-count before + gate rows = after).
+
+**The fallout re-aimed in-step:** the IGDS-family fixtures
+(p207/p208/p193/p109/p99/p111/p201/p206), the p65 class-proof, the
+p103 single-source gate, the version-pin families, the poster, the
+DEPLOYMENT ladder row, the Hostinger p110 arithmetic.
+
+**The matrix after:** pytest **3842/3842** · vitest 1314/1314 · e2e
+86/86 · ruff 0. Corpus: backend 3829 → 3842, badge 5229 → 5242.
+
+**The standing register after:** the P216 register's four remaining
+rows (F7 supersession · the payment reconciliation · the F8 public
+route · the UEN entity-claim) — each its own wave. The IGDS
+evidence row is CLOSED.

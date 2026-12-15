@@ -16,7 +16,7 @@ corpus-pinned surface read current:
   screen-reader fallback under the tests counter read 4,268 (the
   live badge: 5,142 — a sighted/screen-reader divergence on an
   accessibility surface), the prov line read "sprint P178 · schema
-  v1.2.47 · manifest 2026-12-11" (the live schema: v1.2.66; the
+  v1.2.47 · manifest 2026-12-11" (the live schema: v1.2.67; the
   top comment separately read v1.2.61 — TWO mutually-inconsistent
   stale versions on one file), and the sprint tile + both plan
   links named P178.
@@ -250,7 +250,7 @@ class TestThePosterEraSurfaces:
 
         RED at the P212 tree: the top comment read v1.2.61 while the
         prov line read v1.2.47 — two mutually-inconsistent stale
-        versions on the one file, both ≠ the live v1.2.66.
+        versions on the one file, both ≠ the live v1.2.67.
         """
         expected = _schema_version()
         text = POSTER.read_text()

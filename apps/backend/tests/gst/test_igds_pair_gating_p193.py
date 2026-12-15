@@ -162,7 +162,16 @@ class TestNonIgesApportionmentP193:
         apportionment fixture: an IGDS org's 18 = the FINAL Box 8
         (post-apportionment) and 20 = 18 + 19."""
         test_organisation.igds_approved = True
-        test_organisation.save(update_fields=["igds_approved"])
+        # P221 in-step: the flip carries its evidence (chk_igds_evidence)
+        test_organisation.igds_approval_reference = "IGDS-P193-0001"
+        test_organisation.igds_approval_date = date(2026, 1, 1)
+        test_organisation.save(
+            update_fields=[
+                "igds_approved",
+                "igds_approval_reference",
+                "igds_approval_date",
+            ]
+        )
         gst_return = GSTReturnService.create_return_periods(
             org_id=test_organisation.id, filing_frequency="MONTHLY",
             start_date=date(2026, 3, 1), periods=1,
@@ -207,7 +216,16 @@ class TestNonIgesApportionmentP193:
         """The twin's IGDS arm re-pinned: an IGDS org's twin row keeps
         18 = Box 8 and 20 = 18 + 19 (the P99/A11 contract)."""
         test_organisation.igds_approved = True
-        test_organisation.save(update_fields=["igds_approved"])
+        # P221 in-step: the flip carries its evidence (chk_igds_evidence)
+        test_organisation.igds_approval_reference = "IGDS-P193-0001"
+        test_organisation.igds_approval_date = date(2026, 1, 1)
+        test_organisation.save(
+            update_fields=[
+                "igds_approved",
+                "igds_approval_reference",
+                "igds_approval_date",
+            ]
+        )
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT gst.compute_f5_return(%s, %s, %s)",

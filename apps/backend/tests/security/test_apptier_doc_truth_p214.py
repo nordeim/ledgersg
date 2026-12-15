@@ -10,7 +10,7 @@ inside each app directory:
 - **F-A — ``apps/backend/README.md`` (six stale rows):** the
   prerequisites row read "Python 3.13+" (the pyproject pins
   ``>=3.12``); the Project Structure tree's schema row read
-  "schema v1.2.4" (the header: v1.2.66); the Design Principles row
+  "schema v1.2.4" (the header: v1.2.67); the Design Principles row
   read "130 columns" NUMERIC(19,4) (the live census: 61); the
   Testing block pointed at a nonexistent ``apps/core/tests/
   test_auth.py``; the Development Commands block listed ``make
@@ -152,7 +152,7 @@ class TestTheBackendReadme:
         """The Project Structure tree's schema row == the schema header.
 
         RED at the P213 tree: the row read "schema v1.2.4" while the
-        header read v1.2.66 — sixty-plus rungs stale.
+        header read v1.2.67 — sixty-plus rungs stale.
         """
         expected = _schema_version()
         text = BACKEND_README.read_text()

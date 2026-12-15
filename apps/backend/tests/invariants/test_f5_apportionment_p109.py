@@ -310,7 +310,7 @@ class TestSchemaP109:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert header and header.group(1) == "1.2.66", (
+        assert header and header.group(1) == "1.2.67", (
             "the header must carry the changelog's latest version (v1.2.31)"
         )
 
@@ -680,7 +680,16 @@ class TestGenerateF5AppliesApportionment:
         # apportionment itself) is unchanged under either flag, the
         # restatement identity needs the IGDS org.
         org.igds_approved = True
-        org.save(update_fields=["igds_approved"])
+        # P221 in-step: the flip carries its evidence (chk_igds_evidence)
+        org.igds_approval_reference = "IGDS-P109-0001"
+        org.igds_approval_date = date(2026, 1, 1)
+        org.save(
+            update_fields=[
+                "igds_approved",
+                "igds_approval_reference",
+                "igds_approval_date",
+            ]
+        )
         result = GSTReturnService.generate_f5(org_id=org.id, return_id=row.id)
 
         # taxable 1,000 / total 1,650 → 60.61% → 61 (nearest whole)
