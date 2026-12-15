@@ -22,31 +22,31 @@ differences, stated plainly:
 
 > **Proven live (2026-12-10, refreshed 2026-12-12, Docker 29.7.2):**
 > this stack was built and booted on a Docker host and all three
-> suites were run green inside it — latest refresh (P221 tree at
-> `3622aa4d`, 2026-12-15): volumes WIPED (by instruction) and
-> re-initdb'd at schema **v1.2.67** (the P220 FUNCTION-only rung
-> v1.2.66 + the P221 ADD-COLUMN rung v1.2.67 — the census holds
-> at 42/141 both databases), builder cache pruned pre-emptively
-> (793.8MB — the pitfall #23 doctrine), api+web images rebuilt
-> from HEAD (the P217–P221 waves; backend 3791 → 3842). The
-> first canonical run exposed TWO genuine at-HEAD defects, both
-> fixed at source and re-proven (bug #4 below): a missing comma
-> in the schema's final `chk_event_log_action` re-derive merged
-> two audit vocabulary words into one bogus literal (36 backend
-> failures on fresh load — every `MFA_DEVICE_LOCKED` /
-> `IGDS_APPROVAL_WITHDRAWN` emit CHECK-failed, swallowed, and
-> poisoned its transaction), and the API-guide sweep-note pin's
-> 5000-byte head window had been outgrown again (P214 note at
-> byte 5544; widened to 6000, the P219 convention). After the
-> fixes + a second wipe: backend **3853 passed** (511s; one p186
-> timing flake on the first post-fix run, re-proven 3/3 in
-> isolation and clean on the leg re-run), web **1314 passed
-> (160 files)**, e2e **86 passed** (7.4m). External phase: the
-> seven knobs re-applied (`BUILD_SHA` = HEAD `3622aa4d`, fresh
-> health token, hint-domain closure intact) — CORS refusal,
-> health + `build_sha`, `rpId`, CSP, browser login +
-> reload-survives all re-verified live.
-> Prior refreshes: P216 (`508d838c`, volumes wiped at v1.2.65,
+> suites were run green inside it — latest refresh (P222 tree at
+> `bb420eb8`, 2026-12-15): volumes WIPED (by instruction) and
+> re-initdb'd at schema **v1.2.67** (NO rung change at P222 —
+> the wave was file-internal: the bug #4 regression gate plus
+> six more comma sites in the intermediate vocabulary blocks;
+> the census holds at 42/141 both databases), builder cache
+> pruned pre-emptively (793.9MB — the pitfall #23 doctrine),
+> api+web images rebuilt from HEAD (backend 3842 → 3853, +11
+> the p222 gate rows), and the FULL canonical run green on the
+> FIRST PASS: backend **3853 passed** (511s), web **1314 passed
+> (160 files)**, e2e **86 passed** (7.8m). The fresh-load
+> `chk_event_log_action` word census verified on BOTH databases
+> (39 words, zero merged, `IGDS_APPROVAL_DECLARED` /
+> `IGDS_APPROVAL_WITHDRAWN` / `MFA_DEVICE_LOCKED` each present
+> as separate entries — the bug #4 class is closed at source
+> upstream, pinned permanently by the P222 gate's scanner +
+> live-census rows). External phase: the seven knobs re-applied
+> (`BUILD_SHA` = HEAD `bb420eb8`, fresh health token,
+> hint-domain closure intact) — CORS refusal, health +
+> `build_sha`, `rpId`, CSP, browser login + reload-survives all
+> re-verified live.
+> Prior refreshes: P221 (`3622aa4d`, volumes wiped at v1.2.67,
+> full matrix 3842/1314/86 after two at-source fixes — bug #4
+> below + the outgrown guide-window pin; one p186 timing flake
+> re-proven in isolation), P216 (`508d838c`, volumes wiped at v1.2.65,
 > full matrix 3791/1314/86 first pass), P215 (`5ed53f1c`, volumes wiped at v1.2.65,
 > full matrix 3777/1314/86 — the host-disk-full failure class
 > diagnosed + closed, pitfall #23, and the runner hardened:
@@ -427,6 +427,16 @@ on the non-org-scoped auth routes, where the tenant org GUC is unset:
    words as separate entries) — verified at this refresh; the
    file-wide adjacent-literal scan found no other defective site
    (the remaining hits are intentional multi-line literals).
+   **Class closure (P222, upstream):** the standing gate
+   `tests/security/test_audit_vocab_live_census_p222.py` (the
+   adjacent-literal scanner over all seven vocabulary blocks +
+   the live word-for-word census) found SIX more latent sites of
+   the same class in the intermediate blocks — executed
+   standalone on any re-apply they would merge the same words;
+   all fixed file-internally (no rung), and this P222 mirror
+   refresh re-verified the census on a fresh load (39 words, 0
+   merged, both DBs). The mirror's own scan pattern was narrower
+   than the gate's per-block scanner — the gate is the authority.
 
 The two P170 fixes are behaviour-identical under the superuser posture (the
 backend suite: 3777 passed under the current manifest counts); item 3
@@ -667,12 +677,12 @@ initdb carries the rung by construction; the rung is data-inert for
 existing rows). The next `bash docker/run_z_sandbox_tests.sh`
 expect-line is 3704/1314/86 (badge 5104).
 
-FULL LIVE mirror run is the provenance row above (2026-12-15, P221,
-3842/1314/86 at schema v1.2.67 — volume wipe by instruction + image
-rebuild; the first run exposed bug #4 (the merged audit-vocabulary
-literal) + the outgrown guide-window pin, both fixed at source and
-re-proven on a second wipe; the P216 refresh before it wiped at
-v1.2.65, and the P205 refresh before that
+FULL LIVE mirror run is the provenance row above (2026-12-15, P222,
+3853/1314/86 at schema v1.2.67 — volume wipe by instruction + image
+rebuild, green first pass with the bug #4 word census verified on
+both databases; the P221 refresh before it exposed bug #4 + the
+outgrown guide-window pin, both fixed at source upstream and closed
+as a class by the P222 gate; the P205 refresh before that
 before that wiped at
 v1.2.61 with the same shape, and the P200 refresh before that rebuilt
 the images on the held volumes and re-verified the changed rows +

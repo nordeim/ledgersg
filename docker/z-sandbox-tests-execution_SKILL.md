@@ -539,6 +539,22 @@ knobs beside the P193 five (§12): `Z_SANDBOX_BUILD_SHA` = HEAD
 latter CLOSED the split-host reload bounce live (both CLI
 browsers: login → full reload stays on `/dashboard/`). The
 runner's compose() now forwards both knobs.
+P222 mirror refresh EXECUTED (2026-12-15): volumes WIPED by
+instruction — fresh initdb at schema v1.2.67 (NO rung change at
+P222: file-internal comma fixes + the regression gate; census
+42/141) — images rebuilt from HEAD `bb420eb8` (backend 3842 →
+3853), FULL canonical run green FIRST PASS: backend 3853 (511s)
+/ web 1314 / e2e 86 (7.8m). Fresh-load chk_event_log_action word
+census verified on BOTH databases (39 words, 0 merged — the
+bug #4 class closed upstream by the P222 gate:
+tests/security/test_audit_vocab_live_census_p222.py, whose
+first run found SIX more latent comma sites in the intermediate
+vocabulary blocks beyond the mirror's final-block fix). The
+mirror→upstream loop is proven end-to-end: mirror found bug #4
+by execution → fix landed upstream → gate closed the class →
+this refresh re-proves it on a fresh load. External phase:
+seven knobs re-applied (BUILD_SHA=bb420eb8), all probes green,
+browser login + reload-survives re-verified.
 P221 mirror refresh EXECUTED (2026-12-15): volumes WIPED by
 instruction — fresh initdb at schema v1.2.67 (P220 FUNCTION-only
 v1.2.66 + P221 ADD-COLUMN v1.2.67; census holds 42/141) — images
