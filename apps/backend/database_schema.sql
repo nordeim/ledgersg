@@ -5746,8 +5746,13 @@ BEGIN
         -- P221: the organisation row is its own org anchor (its id IS
         -- the org_id — the table carries no org_id column of its own);
         -- every other member derives from its live row's org_id.
+        -- P223 (report 6's LSG8-M09): the branch SELECTS the live row
+        -- — the existence check every other whitelisted member carries
+        -- (a bogus UUID must RAISE the unknown-org refusal below,
+        -- never land a row anchored to a nonexistent organisation; the
+        -- bare assignment was the P221 regression the audit traced).
         IF (v_src_schema, v_src_table) = ('core', 'organisation') THEN
-            v_org_id := v_src_id;
+            SELECT id INTO v_org_id FROM core.organisation WHERE id = v_src_id;
         ELSE
             EXECUTE format('SELECT org_id FROM %I.%I WHERE id = $1', v_src_schema, v_src_table)
             INTO v_org_id

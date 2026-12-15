@@ -412,7 +412,13 @@ class OrganisationSettingsView(APIView):
                     # evidence read-back (the declaration is the
                     # operator own claim — declared, not IRAS-verified).
                     "igds_approved": org.igds_approved,
-                    "igds_verification": "declared",
+                    # P223 (report 6's LSG8-L01): the truthful label —
+                    # "declared" ONLY on an approved org; an
+                    # unapproved/withdrawn org reads "none" (the
+                    # hard-coded "declared" lied on every read)
+                    "igds_verification": (
+                        "declared" if org.igds_approved else "none"
+                    ),
                     "igds_approval_reference": org.igds_approval_reference,
                     "igds_approval_date": org.igds_approval_date,
                     "igds_attestation_text": org.igds_attestation_text,
@@ -442,7 +448,15 @@ class OrganisationSettingsView(APIView):
         # P11/M-5: the instance is bound BEFORE validation so the
         # GST-consistency pair (and any instance-aware check) reads the
         # instance-merged effective values instead of the payload alone.
-        serializer = OrganisationSettingsSerializer(org, data=request.data)
+        # P223 (LSG8-M03): the settings_patch context flag arms the
+        # serializer's unknown-key refusal on THIS surface (the
+        # settings PATCH is the false-success surface the audit
+        # probed; other consumers of the serializer stay permissive).
+        serializer = OrganisationSettingsSerializer(
+            org,
+            data=request.data,
+            context={"settings_patch": True},
+        )
         serializer.is_valid(raise_exception=True)
         validated = serializer.validated_data
 
@@ -507,7 +521,11 @@ class OrganisationSettingsView(APIView):
                         if org.igds_approval_date
                         else None
                     ),
-                    "igds_verification": "declared",
+                    # P223 (LSG8-L01): the audit payload's label rides
+                    # the same truthful rule as the read surfaces
+                    "igds_verification": (
+                        "declared" if org.igds_approved else "none"
+                    ),
                 },
                 critical=True,
             )

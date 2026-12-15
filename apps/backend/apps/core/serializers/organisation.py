@@ -470,6 +470,27 @@ class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
         # P17/BE-M3: identity fields normalize + validate on PATCH too.
         data = _normalize_uen_fields(data)
         instance = self.instance
+        # P223 (report 5's LSG8-M03 — the false-success class): an
+        # UNKNOWN key in the payload is the typed 400
+        # ``unknown_settings_key`` — DRF's default silently drops
+        # undeclared keys, so the PATCH answered 200 "Settings updated
+        # successfully" with ``updated_fields: []`` for a typo'd or
+        # client-drifted key (the audit's live-proven E20: the caller
+        # believes a write happened that never did). The declared-field
+        # set below IS the allowlist; additive fields extend it here.
+        if self.context.get("settings_patch") and self.initial_data is not None:
+            _known = set(self.fields.keys())
+            _unknown = set(self.initial_data.keys()) - _known
+            if _unknown:
+                raise serializers.ValidationError(
+                    {
+                        "non_field_errors": (
+                            f"Unknown settings key(s) {sorted(_unknown)} — "
+                            "the settings PATCH accepts only its declared "
+                            "fields; nothing was written."
+                        )
+                    }
+                )
         # P164 (the typing slice): the instance-merged read shape — a
         # typed dict, then the explicit .get reads (mypy cannot infer
         # attribute access on a plain dict literal's keys).
@@ -483,8 +504,12 @@ class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
                 # P207 (F-02): the IGDS seam joins the instance-merged
                 # effective set (the approval's own consistency pair).
                 "igds_approved": instance.igds_approved,
-                # P221: the honest label + the evidence read-back
-                "igds_verification": "declared",
+                # P221: the honest label + the evidence read-back;
+                # P223 (LSG8-L01): the label rides the truthful rule
+                # — "declared" only on an approved org, else "none"
+                "igds_verification": (
+                    "declared" if instance.igds_approved else "none"
+                ),
                 "igds_approval_reference": instance.igds_approval_reference,
                 "igds_approval_date": instance.igds_approval_date,
                 "igds_attestation_text": instance.igds_attestation_text,
@@ -508,6 +533,28 @@ class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
                     )
                 }
             )
+        # P223 (report 5's LSG8-M03 — the impossible chronology): a
+        # deregistration date EARLIER than the registration date is a
+        # record that cannot be true — the typed 400 (the audit's
+        # live-proven E19: a 2025-01-01 dereg against a 2026-01-01
+        # registration landed 200). The instance-merged effective pair
+        # (a PATCH carrying only the dereg date reads the instance's
+        # own registration date).
+        if _dereg is not None:
+            _regd = effective.get("gst_reg_date")
+            if _regd is not None and _dereg < _regd:
+                raise serializers.ValidationError(
+                    {
+                        "gst_dereg_date": (
+                            "The GST deregistration date cannot precede the "
+                            f"registration date {_regd.isoformat()} — the "
+                            "statutory chronology is registration then "
+                            "cancellation (IRAS: file the F8 within 30 days "
+                            "of ceasing to be registered, never before "
+                            "registration itself)."
+                        )
+                    }
+                )
         # P208 (R8-L2, audit 4's Low): the frequency-transition
         # control — the settings PATCH can no longer change
         # MONTHLY <-> QUARTERLY while live (DRAFT/COMPUTED/
@@ -575,13 +622,75 @@ class OrganisationSettingsSerializer(serializers.Serializer[Organisation]):
                 }
             )
 
-        # P221 (A3-M05 / LSG-04): the IGDS evidence requirement — the
+        # P221 (A3-M05 / LSG-04) + P223 (report 6's LSG8-M05 — the
+        # evidence-only bypass): the IGDS evidence requirement — the
         # approval flip ON demands its evidence: the Comptroller
         # approval reference (IRAS requires Comptroller approval; a
         # bare boolean is the evidence-free self-declaration the
         # finding names) + the effective date (not in the future —
         # the P206 org-today convention). The un-approval clears the
         # triple (the row's own coherence; the DB CHECK's own truth).
+        # P223: the rules run whenever ANY IGDS key rides the payload
+        # AND the instance-merged state is approved — an evidence-only
+        # write (a future date, a NULL date) on an approved org is the
+        # same statutory incoherence the flip-on gate refuses (the
+        # audit's live-proven bypass: a 2027 date then a NULL date
+        # both landed 200 with the approval still active).
+        _igds_keys_in_payload = (
+            "igds_approved",
+            "igds_approval_reference",
+            "igds_approval_date",
+            "igds_attestation_text",
+        )
+        _any_igds_key = any(k in data for k in _igds_keys_in_payload)
+        _merged_approved = bool(effective.get("igds_approved"))
+        if _any_igds_key and _merged_approved:
+            # the effective evidence triple the write must leave
+            # behind — the payload's own value where present, the
+            # instance's where not
+            _ref = (
+                data["igds_approval_reference"]
+                if "igds_approval_reference" in data
+                else effective.get("igds_approval_reference")
+            )
+            if _ref is None or not str(_ref).strip():
+                raise serializers.ValidationError(
+                    {
+                        "igds_approval_reference": (
+                            "The IGDS approval requires its evidence: the "
+                            "Comptroller approval reference (IRAS requires "
+                            "Comptroller approval for IGDS — a bare "
+                            "self-declaration is not the approval)."
+                        )
+                    }
+                )
+            _apprd = (
+                data["igds_approval_date"]
+                if "igds_approval_date" in data
+                else effective.get("igds_approval_date")
+            )
+            if _apprd is None:
+                raise serializers.ValidationError(
+                    {
+                        "igds_approval_date": (
+                            "The IGDS approval requires its effective "
+                            "date (the Comptroller approval date)."
+                        )
+                    }
+                )
+            from django.utils import timezone as _dj_tz
+
+            if _apprd > _dj_tz.localdate():
+                raise serializers.ValidationError(
+                    {
+                        "igds_approval_date": (
+                            "The approval date cannot be in the future "
+                            "— the Comptroller approval is a past fact."
+                        )
+                    }
+                )
+            if "igds_approval_reference" in data:
+                data["igds_approval_reference"] = str(_ref).strip()
         if "igds_approved" in data:
             _turning_on = data["igds_approved"] and (
                 instance is None or not instance.igds_approved

@@ -1,3 +1,40 @@
+## Session 451 / P223 — the report-5/report-6 actionable-follow-ups wave (2026-12-15)
+
+**The environment rebuilt from scratch after the recycle** (the
+repo's own setup legs: PG 17 rootless, Redis 7.2.5, the venv, npm +
+chromium; the ledgersg/ledgersg_app roles, both DBs at v1.2.67/141
+policies, the §9 bootstrap substrate, the :8000/:3000 stack).
+
+**The mobile-nav verdict (the standing concern): re-proven live for
+the ELEVENTH consecutive session — 7/7 e2e + 4/4 CI spec + 23 vitest
+rows. NO TailwindCSS v4 bug.**
+
+**The two audit reports validated LIVE** (report 5 + report 6): M02
+(the negative journal pair's 500), M03 (the unknown-key false-success
+200 + the dereg-before-reg acceptance), M05 (the evidence-only IGDS
+bypass — a future then a NULL date persisted under an active
+approval), L01 (the hardcoded "declared" label) all reproduced on
+this stack; M06 (emit without savepoint) + M09 (the append_event org
+branch's missing existence check) validated at source. The dev/demo
+posture family IGNORED per the owner's standing instruction.
+
+**The fix (TDD, 15-row gate, 11 RED → 15/15 GREEN; NO schema rung —
+census HOLDS 42/141, version HOLDS v1.2.67):** the journal line
+min_value pair (the 500 → the typed 400); the IGDS evidence rules
+extended to evidence-only writes; the truthful label at all three
+sites; the unknown-key typed 400 + the dereg-after-reg ordering; the
+non-critical emit savepoint; the append_event org existence check
+(landed at the schema file + BOTH live DBs).
+
+**The final matrix:** pytest 3868/3868 (3853 + 15, honest arithmetic)
+· vitest 1314/1314 · tsc 0 · eslint 0 · ruff 0 · e2e:full 86/86 ·
+badge 5253 → 5268 · the env sweep zero-drift · screenshots
+2704-2713 (10 files, ALL pixel-verified) · the corpus gates green.
+
+**The standing register:** the P216 redesign rows + the
+journal.line composite-FK family (R5-M01) — each its own rung + ADR +
+wave. The reports' actionable code rows are CLOSED.
+
 # LedgerSG — Worklog
 
 # Worklog — LedgerSG maintenance (the P-waves)

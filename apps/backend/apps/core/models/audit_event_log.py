@@ -9,7 +9,7 @@ import typing
 import uuid
 
 from django.contrib.postgres.fields import ArrayField
-from django.db import connection, models
+from django.db import connection, models, transaction
 
 logger = logging.getLogger(__name__)
 
@@ -140,11 +140,42 @@ class AuditEventLog(models.Model):
             request_path,
         ]
         try:
-            with connection.cursor() as cursor:
-                # every parameter is cast explicitly: psycopg sends the
-                # un-cast text params as `unknown`, which fails Postgres'
-                # function-signature resolution (proven live — the
-                # emission silently died behind the except below).
+            # P223 (report 5's LSG8-M06 — the transaction-poisoning
+            # class): the emission runs inside its own savepoint on the
+            # NON-critical branch. Under ATOMIC_REQUESTS the caller's
+            # transaction is already open; a DB error inside the
+            # writer (a CHECK violation on an unknown/merged action
+            # word, a whitelist RAISE) puts the OUTER transaction in
+            # the aborted state, and the Python ``except`` cannot
+            # un-abort it — the next statement in the request dies
+            # "current transaction is aborted" (the exact mechanism
+            # behind the P221 fused-literal regression's 36-suite
+            # failures). ``transaction.atomic()`` here opens a
+            # savepoint: a failed emission rolls back ONLY itself,
+            # and the caller's transaction stays usable. The
+            # CRITICAL branch (``critical=True``) deliberately does
+            # NOT take the savepoint: the P126 doctrine wants its
+            # failure to roll the caller back WITH it (the privileged
+            # mutation and its audit row stay atomic).
+            if critical:
+                with connection.cursor() as cursor:
+                    # every parameter is cast explicitly: psycopg sends the
+                    # un-cast text params as `unknown`, which fails Postgres'
+                    # function-signature resolution (proven live — the
+                    # emission silently died behind the except below).
+                    cursor.execute(
+                        "SELECT audit.append_event("
+                        "%s::uuid, %s::text, %s::text, %s::text, %s::uuid, "
+                        "%s::text, %s::text, %s::uuid, "
+                        "%s::jsonb, %s::jsonb, %s::inet, %s::text, %s::text)",
+                        params,
+                    )
+                    row = cursor.fetchone()
+                    # P134 (audit 2's M-02 rider): the success leg of the
+                    # metrics seam — the landed row counts toward total.
+                    _increment("emit_total")
+                    return row[0] if row else None
+            with transaction.atomic(), connection.cursor() as cursor:
                 cursor.execute(
                     "SELECT audit.append_event("
                     "%s::uuid, %s::text, %s::text, %s::text, %s::uuid, "

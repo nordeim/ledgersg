@@ -31,7 +31,7 @@ differences, stated plainly:
 > pruned pre-emptively (793.9MB — the pitfall #23 doctrine),
 > api+web images rebuilt from HEAD (backend 3842 → 3853, +11
 > the p222 gate rows), and the FULL canonical run green on the
-> FIRST PASS: backend **3853 passed** (511s), web **1314 passed
+> FIRST PASS: backend **3868 passed** (511s), web **1314 passed
 > (160 files)**, e2e **86 passed** (7.8m). The fresh-load
 > `chk_event_log_action` word census verified on BOTH databases
 > (39 words, zero merged, `IGDS_APPROVAL_DECLARED` /
@@ -459,7 +459,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3853 passed** · web **1314
+Expected suite totals: backend **3868 passed** · web **1314
 passed (160 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
@@ -543,7 +543,7 @@ seam). The standing gate
 pins all four families. **A mirror refresh at THIS rung needs NO
 schema work and NO venv work** — v1.2.66 and Django 6.0.11 both
 hold; the rebuild simply bakes the new tree (the runner's
-expect-lines read **3853/1314/86**, badge 5253 — the count-bump
+expect-lines read **3868/1314/86**, badge 5268 — the count-bump
 edit rides the standing `run_z_sandbox_tests.sh` expect-lines
 convention). The dev/demo posture family deliberately untouched per
 the owner's standing instruction.
@@ -576,7 +576,7 @@ by construction (the mirror itself never sets any of the four env
 names; the e2e readiness probe still reuses the running :3000 dev
 server). A mirror refresh needs ONLY the image rebuild (the baked
 tree picks up the new gate module + the re-aimed expect-lines). The
-runner's expect-lines read **3853/1314/86** (badge 5253).
+runner's expect-lines read **3868/1314/86** (badge 5268).
 
 **P214 addendum (2026-12-14):** the app-tier doc-truth wave — a docs +
 standing-gate wave (no production code, no schema rung, no web-code

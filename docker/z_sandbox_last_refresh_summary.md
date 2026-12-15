@@ -80,3 +80,13 @@ backend (+21 the file-seam-integrity wave's rows — no schema rung, the
 census holds at 42/141, the pins stay v1.2.61; a mirror refresh needs
 only the image rebuild). The expect-lines in
 `docker/run_z_sandbox_tests.sh` now read 3615/1312/86.
+
+
+## P223 (2026-12-15, session 451) — the mirror's numbers at this tree
+
+The P223 wave (the report-5/report-6 code rows) holds the schema at
+v1.2.67 / 42 objects / 141 policies / 39 audit words (no rung — the
+append_event fix is function-body-internal). The runner's
+expect-lines read **3868/1314/86** (badge 5268) after the corpus bump
+(scripts/bump_status_corpus_p223.py). The dev/demo posture family is
+unchanged per the owner's standing instruction.

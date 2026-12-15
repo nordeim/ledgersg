@@ -6,6 +6,16 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.56] — 2026-12-15 — P223: the report-5/report-6 actionable-follow-ups wave (the two 2026-12-15 audit reports' validated code rows closed TDD-first), closed by the standing gate `tests/core/test_p223_audit_followups.py` (15 rows)
+
+**The mandate:** the owner's 2026-12-15 continuation session — the environment rebuilt from scratch after the recycle (PG 17 · Redis · venv · web; both DBs at v1.2.67/141), the mobile-nav family re-proven live (the ELEVENTH consecutive proof, NO TailwindCSS v4 bug), then the two audit reports validated LIVE: LSG8-M02/M03/M05/L01 reproduced on this stack; M06/M09 validated at source. The dev/demo posture family IGNORED per the owner's standing instruction.
+
+**The fix (15-row gate, 11 RED / 4 controls → 15/15 GREEN; NO schema rung — the census HOLDS at 42/141, the version HOLDS at v1.2.67):** (1) the journal line pair's `min_value=0` — the DB CHECK surfaces as the typed 400, never the 500; (2) the IGDS evidence rules extend to ANY IGDS-keyed write on an approved org (the future/NULL evidence-only dates refused); (3) all three label sites read the truthful `declared-if-approved-else-none`; (4) the settings PATCH refuses unknown keys with the typed 400 + enforces dereg-after-reg ordering; (5) the non-critical emit branch's savepoint (a failed emission rolls back only itself — the P221 poison class closed at the seam); (6) `append_event`'s organisation branch SELECTs the live row (a bogus UUID RAISES) — landed at the schema file + BOTH live DBs.
+
+**The verification matrix:** pytest **3868/3868** (3853 + 15, the honest arithmetic) · vitest 1314/1314 · tsc 0 · eslint 0 · ruff 0 · e2e:full 86/86 · the corpus gates green (badge 5253 → 5268) · the env sweep zero-drift · screenshots 2704-2713 (10 files, ALL pixel-verified).
+
+**The standing register after this wave:** the P216 redesign rows (F7 supersession, payment reconciliation, F8 public route, UEN entity-claim) + the journal.line composite-FK/insert-seal family (R5-M01) — each its own schema rung + ADR + dedicated wave.
+
 ## [3.99.55] — 2026-12-15 — P222: the missing-comma regression-gate wave (the external mirror-refresh finding, docs/external_test_discovered_bug_with_fix_for_review_and_validation.md bug #4 — the owner's z_sandbox Docker run found a missing comma at database_schema.sql:8683 that made Postgres concatenate 'IGDS_APPROVAL_WITHDRAWN' + 'MFA_DEVICE_LOCKED' into one bogus CHECK word, fixed by the owner at ea8dde5f), closed with the standing gate the finding's own regression-shape demand prescribed
 
 **The mandate:** the owner's 2026-12-15 continuation session (session 449's prompt) — the workspace re-cloned after a sandbox recycle (HEAD ea8dde5f), the environment rebuilt from scratch (PG 17 rootless initdb · Redis · the venv · backend + web), the external finding validated at source, then the regression gate.

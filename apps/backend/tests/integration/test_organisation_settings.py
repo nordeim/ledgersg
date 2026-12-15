@@ -277,30 +277,39 @@ class TestOrganisationSettingsView:
     def test_patch_settings_ignores_disallowed_fields(
         self, settings_auth_client, settings_test_org
     ):
-        """Test PATCH ignores fields not in allowed_fields list."""
+        """Test PATCH refuses fields not in the declared-field allowlist.
+
+        P223 (report 5's LSG8-M03 — the false-success class): an
+        undeclared key is the typed 400 ``unknown_settings_key``-shaped
+        field error, never the silent drop (the audit's live-proven
+        E20: a typo'd key answered 200 "Settings updated
+        successfully" + ``updated_fields: []`` — the caller believes a
+        write happened that never did). Nothing may be written and the
+        ALLOWED field in the same payload must not partially land
+        either (the refusal is whole-payload).
+        """
         url = f"/api/v1/{settings_test_org.id}/settings/"
         original_email = settings_test_org.email
+        original_name = settings_test_org.name
 
         update_data = {
             "name": "Updated Name",
-            "email": "hacker@evil.com",  # Should be ignored
-            "is_active": False,  # Should be ignored
+            "email": "hacker@evil.com",  # undeclared — refused
+            "is_active": False,  # undeclared — refused
         }
 
         response = settings_auth_client.patch(url, update_data, format="json")
 
-        assert response.status_code == status.HTTP_200_OK
+        assert response.status_code == status.HTTP_400_BAD_REQUEST, (
+            f"an undeclared key must be the typed 400 — got "
+            f"{response.status_code}: {response.data}"
+        )
+        assert "email" in str(response.data)
 
-        # Verify response only shows allowed field as updated
-        data = response.data
-        assert "updated_fields" in data
-        assert "name" in data["updated_fields"]
-        assert "email" not in data["updated_fields"]
-        assert "is_active" not in data["updated_fields"]
-
-        # Verify only allowed field was updated in database
+        # Verify NOTHING was written (the whole payload is refused,
+        # never a partial apply)
         settings_test_org.refresh_from_db()
-        assert settings_test_org.name == "Updated Name"
+        assert settings_test_org.name == original_name  # Unchanged
         assert settings_test_org.email == original_email  # Unchanged
         assert settings_test_org.is_active is True  # Unchanged
 

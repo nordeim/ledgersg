@@ -36,8 +36,19 @@ class JournalLineCreateSerializer(serializers.Serializer[dict[str, Any]]):
 
     account_id = serializers.UUIDField()
     description = serializers.CharField(max_length=500, required=False, allow_blank=True)
-    debit = serializers.DecimalField(max_digits=15, decimal_places=4, default=Decimal("0"))
-    credit = serializers.DecimalField(max_digits=15, decimal_places=4, default=Decimal("0"))
+    # P223 (report 5's LSG8-M02): the min_value pair — the DB's
+    # chk_debit_xor_credit CHECK already refuses negatives; the bound
+    # here surfaces it as the typed 400, never the 500 IntegrityError
+    # (the audit's live-proven failure: a balanced -5/-5 pair died
+    # the 500 on the DB CHECK).
+    debit = serializers.DecimalField(
+        max_digits=15, decimal_places=4, default=Decimal("0"),
+        min_value=Decimal("0"),
+    )
+    credit = serializers.DecimalField(
+        max_digits=15, decimal_places=4, default=Decimal("0"),
+        min_value=Decimal("0"),
+    )
 
     def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         """Validate that line has either debit or credit."""
