@@ -123,7 +123,10 @@ class TestUenNormalizationStoredP16:
                 "name": "Case Probe P16",
                 "entity_type": "PRIVATE_LIMITED",
                 "uen": "12345678a",  # lowercase — must normalize on write
-                "currency": "SGD",
+                # P226 (LSG10-L04): the unknown-key gate — the pre-P226
+                # payload carried "currency" (a silently-dropped unknown
+                # key; the declared field is base_currency)
+                "base_currency": "SGD",
             },
             context={"request_user": test_user},
         )

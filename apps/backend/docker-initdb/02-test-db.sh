@@ -139,9 +139,24 @@ verify_writer_or_die() {
         exit 1
     fi
     echo "[02-test-db] ${label}: append_event refuses a nonexistent organisation (the LSG8-M09 existence check)"
+    # P226 (the definer EXECUTE hygiene, initdb-time — LSG9-L01/LSG10-L01):
+    # no SECURITY DEFINER function in the domain schemas may carry
+    # PUBLIC EXECUTE (an implicit privilege-escalation surface any role
+    # on the cluster could invoke). The v1.2.69 rung narrows the family;
+    # a stale volume still carrying PUBLIC execute surfaces UNHEALTHY.
+    local public_definers
+    public_definers=$(psql -tA --username "$POSTGRES_USER" --dbname "$db" -c \
+        "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.prosecdef AND n.nspname IN ('core','coa','gst','journal','invoicing','banking','audit') AND has_function_privilege('public', p.oid, 'EXECUTE')" | tr -d '[:space:]')
+    if [ "$public_definers" != "0" ]; then
+        echo "[02-test-db] ERROR: ${label} carries ${public_definers} SECURITY DEFINER" >&2
+        echo "[02-test-db] functions with PUBLIC EXECUTE (the P226 hygiene rung is absent —" >&2
+        echo "[02-test-db] the schema file predates v1.2.69). Aborting." >&2
+        exit 1
+    fi
+    echo "[02-test-db] ${label}: 0 PUBLIC-EXECUTE SECURITY DEFINER functions (the P226 hygiene)"
 }
 
 verify_writer_or_die "$DEV_DB" "the dev database ${DEV_DB}"
 verify_writer_or_die "$TEST_DB" "the test database ${TEST_DB}"
 
-echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check"
+echo "[02-test-db] done — both dev databases carry the SQL-First schema v${SCHEMA_VERSION} (${DEV_DB} + ${TEST_DB}), each verified at ${EXPECTED_DOMAIN_OBJECTS} domain objects / ${EXPECTED_POLICIES} RLS policies / 0 merged audit words / the append_event existence check / 0 PUBLIC-EXECUTE definers"

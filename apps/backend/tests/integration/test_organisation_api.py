@@ -301,7 +301,10 @@ def test_create_organisation_with_address_field_is_no_crash(auth_client) -> None
     """P7/F-3: the create serializer advertised an `address` field the
     Organisation model does not have — POSTing it (a field the API itself
     declared) crashed with TypeError -> 500. The phantom field is gone;
-    sending it is a clean no-op exactly like the PATCH path (P6/F-10)."""
+    P226 (LSG10-L04) tightened the contract further: an unknown key is
+    now the typed 400 naming it (never again accepted-then-dropped —
+    the silent no-op masked payload mistakes; the audit's own
+    gst_filing_frequency repro)."""
     url = "/api/v1/organisations/"
     data = {
         "name": "Address Sender Org",
@@ -314,13 +317,11 @@ def test_create_organisation_with_address_field_is_no_crash(auth_client) -> None
 
     response = auth_client.post(url, data, format="json")
 
-    assert response.status_code == status.HTTP_201_CREATED, response.data
-    org = Organisation.objects.get(id=response.data["id"])
-    # The phantom key is ignored (no crash, no phantom attribute write).
-    assert not hasattr(org, "address")
-    # Real contact fields round-trip.
-    assert org.contact_email == "ops@address-sender.sg"
-    assert org.contact_phone == "+65 6555 0000"
+    # P226: the unknown key refuses with the typed 400 (a clean,
+    # named field error — not a crash, not a silent drop)
+    assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
+    assert "address" in str(response.data), "the refusal must name the key"
+    assert not Organisation.objects.filter(name="Address Sender Org").exists()
 
 
 @pytest.mark.django_db

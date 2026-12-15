@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.68                                                      ║
+-- ║   Version:    1.2.69                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -2158,6 +2158,12 @@ DECLARE
     -- the pre-P183 document-sum basis + the GL-figure variance
     v_box13_document_basis NUMERIC(19,4) := 0;
     v_box13_gl_variance    NUMERIC(19,4) := 0;
+    -- P226 (v1.2.69, report 2's LSG10-L03): the out-of-scope
+    -- document-sum — the KNOWN reconciling item subtracted before the
+    -- variance (an OS supply is revenue the GL read includes but no
+    -- F5 supply box can carry — explained divergence, never a
+    -- REVIEWED-forcing variance)
+    v_box13_out_of_scope   NUMERIC(19,4) := 0;
     v_box14         NUMERIC(19,4) := 0;
     v_box15         NUMERIC(19,4) := 0;
     -- P109 (v1.2.17): the partial-exemption apportionment — the standard
@@ -2511,7 +2517,33 @@ BEGIN
         AND je.entry_date BETWEEN p_period_start AND p_period_end
         AND COALESCE(at.code, a.account_type) = 'REVENUE';
 
-    v_box13_gl_variance := v_box13 - v_box13_document_basis;
+    v_box13_gl_variance := v_box13 - v_box13_document_basis - v_box13_out_of_scope;
+    -- P226 (v1.2.69, report 2's LSG10-L03): the out-of-scope
+    -- document-sum — the SALES-side lines whose tax code carries NO
+    -- supply box (the OS family; NULL boxes never enter the
+    -- document-sum basis above). Revenue to the GL, invisible to the
+    -- F5 boxes: the KNOWN reconciling item. Credit notes net it
+    -- identically (the same sign convention the basis carries).
+    SELECT COALESCE(SUM(
+        CASE
+            WHEN d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE')
+                THEN COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
+            WHEN d.document_type = 'SALES_CREDIT_NOTE'
+                THEN -COALESCE(NULLIF(dl.base_line_amount, 0), dl.line_amount)
+            ELSE 0
+        END
+    ), 0)
+    INTO v_box13_out_of_scope
+    FROM invoicing.document d
+    JOIN invoicing.document_line dl ON dl.document_id = d.id
+    JOIN gst.tax_code tc ON tc.id = dl.tax_code_id
+        AND tc.f5_supply_box IS NULL
+        AND tc.is_output = TRUE
+    WHERE d.org_id = p_org_id
+        AND COALESCE(d.tax_point_date, d.document_date) BETWEEN p_period_start AND p_period_end
+        AND d.status IN ('APPROVED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'OVERDUE')
+        AND d.document_type IN ('SALES_INVOICE', 'SALES_DEBIT_NOTE', 'SALES_CREDIT_NOTE')
+        AND dl.is_bcrs_deposit = FALSE;
 
     -- Box 14: Reverse charge supplies — P148 (v1.2.37): the RC
     -- aggregation computes BOTH the value (Box 14) and the output tax
@@ -8551,6 +8583,132 @@ COMMENT ON COLUMN gst.threshold_snapshot.regime_alert_level
 -- VERSION CHANGELOG
 -- ============================================================================
 
+-- v1.2.69 (2026-12-16) — the P226 P224-doctrine-completion rung (the
+-- 2026-12-16 audit reports 1+2: LSG9-M01/LSG9-M02 + LSG10-M02/LSG10-M03,
+-- validated live by report 2 and at source this session): the
+-- fiscal-year tenancy pair + the period/year pairing + the
+-- same-transaction lineage seal (posting_txid) + the definer EXECUTE
+-- hygiene (the P220 pattern x7). ADDITIVE + data-inert (the census
+-- HOLDS at 42/141 — constraints, columns, triggers and privileges are
+-- not policies). The gates:
+-- tests/security/test_journal_year_tenancy_seal_p226.py (the N1/N2/N4/N5
+-- probes + the controls) + tests/security/test_definer_privileges_p226.py
+-- (the definer census).
+--   (a) core.fiscal_year      UNIQUE (id, org_id) — the composite parent key
+--   (b) journal.entry FK (fiscal_year_id, org_id) -> core.fiscal_year
+--       (id, org_id) — the entry's year belongs to the entry's org (N1:
+--       an org-A entry carrying org B's fiscal year)
+--   (c) core.fiscal_period    UNIQUE (id, fiscal_year_id) — the pairing key
+--   (d) journal.entry FK (fiscal_period_id, fiscal_year_id) ->
+--       core.fiscal_period (id, fiscal_year_id) — the entry's period
+--       belongs to the entry's OWN fiscal year (N2: FY2025 declared with
+--       a period of another year)
+--   (e) journal.entry.posting_txid BIGINT NOT NULL DEFAULT txid_current()
+--       — the posting-transaction identity. Legacy rows (an upgraded
+--       live DB) backfill to the sentinel 0: never appendable, the
+--       correct posture for already-posted entries.
+--   (f) journal.seal_line_insert REWRITTEN — a line may only join an
+--       entry whose posting_txid EQUALS the current txid_current() (the
+--       N4 t0/t1/t2 interleaving + the N5 future-posted_at shapes are
+--       refused by IDENTITY, not by a clock; the posted_at comparison
+--       is retired — subsumed; the service layer's single-transaction
+--       posting — entry + all lines in ONE transaction.atomic() —
+--       passes untouched)
+--   (g) REVOKE EXECUTE ... FROM PUBLIC on the seven remaining SECURITY
+--       DEFINER functions (report 1's LSG9-L01 / report 2's LSG10-L01;
+--       each keeps its ledgersg_app grant — the P220 pattern, applied
+--       to the family)
+DO $$ BEGIN
+    ALTER TABLE core.fiscal_year ADD CONSTRAINT uq_fiscal_year_id_org UNIQUE (id, org_id);
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL; END $$;
+DO $$ BEGIN
+    ALTER TABLE journal.entry ADD CONSTRAINT fk_entry_fiscal_year_org
+        FOREIGN KEY (fiscal_year_id, org_id) REFERENCES core.fiscal_year (id, org_id) NOT VALID;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL; END $$;
+DO $$ BEGIN
+    ALTER TABLE core.fiscal_period ADD CONSTRAINT uq_fiscal_period_id_year UNIQUE (id, fiscal_year_id);
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL; END $$;
+DO $$ BEGIN
+    ALTER TABLE journal.entry ADD CONSTRAINT fk_entry_period_year
+        FOREIGN KEY (fiscal_period_id, fiscal_year_id) REFERENCES core.fiscal_period (id, fiscal_year_id) NOT VALID;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL; END $$;
+ALTER TABLE journal.entry VALIDATE CONSTRAINT fk_entry_fiscal_year_org;
+ALTER TABLE journal.entry VALIDATE CONSTRAINT fk_entry_period_year;
+
+-- (e) the posting-transaction identity: new rows stamp txid_current()
+-- at INSERT (the DEFAULT); the backfill assigns legacy rows the
+-- sentinel 0 (never appendable — the seal refuses any later line; the
+-- immutability trigger's guard list is untouched: posting_txid is not
+-- a statutory column and the backfill UPDATE changes nothing it
+-- guards). NULL (the ADD COLUMN intermediate state) is refused by the
+-- NOT NULL constraint.
+ALTER TABLE journal.entry ADD COLUMN IF NOT EXISTS posting_txid BIGINT;
+UPDATE journal.entry SET posting_txid = 0 WHERE posting_txid IS NULL;
+ALTER TABLE journal.entry ALTER COLUMN posting_txid SET NOT NULL;
+ALTER TABLE journal.entry ALTER COLUMN posting_txid SET DEFAULT txid_current();
+
+-- (f) the lineage seal: the posting IDENTITY, not a clock. A line may
+-- only join an entry in the entry's OWN posting transaction — the
+-- entry's posting_txid must equal the current txid_current(). The
+-- N4 interleaving (A open at t0, B posts+commits at t1, A appends at
+-- t2 — the parent's posted_at is AFTER A's xact_start, so the
+-- retired clock comparison admitted it) and the N5 future-posted_at
+-- shape (the clock never catches up) are both refused by the IDENTITY
+-- mismatch. The legacy sentinel 0 never matches a live xid. The
+-- service layer's posting path (entry + lines in ONE transaction)
+-- passes: both stamps carry the same xid.
+CREATE OR REPLACE FUNCTION journal.seal_line_insert()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_posting_txid BIGINT;
+BEGIN
+    SELECT e.posting_txid INTO v_posting_txid
+      FROM journal.entry e WHERE e.id = NEW.entry_id;
+    IF v_posting_txid IS NULL THEN
+        -- a never-posted entry (the posting transaction itself will
+        -- insert these lines; posted_at is NOT NULL so this arm is the
+        -- defensive shape only)
+        RETURN NEW;
+    END IF;
+    IF v_posting_txid <> txid_current() THEN
+        RAISE EXCEPTION 'Journal entry % was posted in a different transaction; lines may only be added in the entry''s own posting transaction. Create a reversal entry instead.', NEW.entry_id;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS trg_journal_line_insert_seal ON journal.line;
+CREATE TRIGGER trg_journal_line_insert_seal
+    BEFORE INSERT ON journal.line
+    FOR EACH ROW EXECUTE FUNCTION journal.seal_line_insert();
+
+-- (g) the definer EXECUTE hygiene: the blanket §15 grant leaves the
+-- default PUBLIC execute riding under every SECURITY DEFINER function
+-- (any role on the cluster could invoke the body AS the owner). The
+-- P220 pair closed the resolver; this rung closes the remaining
+-- seven. Each keeps (or gains) its explicit ledgersg_app grant — the
+-- DISCOVERY this rung shipped: audit.append_event had NEVER carried
+-- one (the app-role writer path in
+-- apps/core/models/audit_event_log.py rode PUBLIC execute — the
+-- revoke alone would have broken the audit writer's direct calls;
+-- the explicit grant is the pair's second half, the P220 shape).
+-- The schema-loading superuser keeps EXECUTE implicitly as the owner.
+REVOKE EXECUTE ON FUNCTION audit.append_event(UUID, TEXT, TEXT, TEXT, UUID, TEXT, TEXT, UUID, JSONB, JSONB, INET, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION audit.append_event(UUID, TEXT, TEXT, TEXT, UUID, TEXT, TEXT, UUID, JSONB, JSONB, INET, TEXT, TEXT) TO ledgersg_app;
+REVOKE EXECUTE ON FUNCTION audit.log_change() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION audit.log_change() TO ledgersg_app;
+REVOKE EXECUTE ON FUNCTION core.claim_webauthn_credential(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.claim_webauthn_credential(TEXT) TO ledgersg_app;
+REVOKE EXECUTE ON FUNCTION core.list_organisation_ids(BOOLEAN, BOOLEAN) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.list_organisation_ids(BOOLEAN, BOOLEAN) TO ledgersg_app;
+REVOKE EXECUTE ON FUNCTION core.list_overdue_breach_org_ids() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.list_overdue_breach_org_ids() TO ledgersg_app;
+REVOKE EXECUTE ON FUNCTION core.purge_expired_pdpa_tokens(INT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.purge_expired_pdpa_tokens(INT) TO ledgersg_app;
+REVOKE EXECUTE ON FUNCTION gst.list_inflight_transmission_pairs() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION gst.list_inflight_transmission_pairs() TO ledgersg_app;
+
 -- v1.2.68 (2026-12-15) — the P224 journal-line tenancy/immutability INSERT
 -- rung (report 5 LSG8-M01, validated live session 452): the composite-FK
 -- family + the insert seal — the audit's four probes (T8c/T11/T12/T13,
@@ -10018,5 +10176,5 @@ ALTER TABLE audit.event_log
 
 -- ╔══════════════════════════════════════════════════════════════════════════════╗
 -- ║  END OF SCHEMA SCRIPT                                                      ║
--- ║  LedgerSG v1.2.14 — PostgreSQL 16 Database Initialization                 ║
+-- ║  LedgerSG v1.2.69 — PostgreSQL 16 Database Initialization                 ║
 -- ╚════════════════════════════════════════════════════════════════════════════╝

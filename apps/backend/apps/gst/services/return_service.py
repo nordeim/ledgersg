@@ -586,6 +586,78 @@ class GSTReturnService:
     """Service class for GST return operations."""
 
     @staticmethod
+    def current_prescribed_period(
+        filing_frequency: str | None,
+        prescribed_offset_months: int | None,
+        today: date | None = None,
+    ) -> tuple[date, date, date]:
+        """P226 (LSG10-M06, the 2026-12-16 report 2): the org's CURRENT
+        prescribed period — the single source of truth for every
+        "current GST period / filing due date" consumer (the dashboard
+        previously hard-coded calendar quarters + a day-30 due date,
+        wrong for every monthly filer, every staggered-quarter
+        registrant and every 31-day due month).
+
+        The arithmetic mirrors ``create_return_periods``'s own anchors
+        (P111/P158):
+
+        * MONTHLY — the calendar month containing ``today``; the due
+          date is the LAST day of the following month (IRAS: "the
+          return is due 1 month after the end of your accounting
+          period").
+        * QUARTERLY — the window anchored where
+          ``(m − offset) mod 3 == 0`` (absolute months; offset None =
+          calendar-aligned); the due date is the last day of the month
+          after period end.
+
+        Args:
+            filing_frequency: the org's ``gst_filing_frequency``
+                (MONTHLY/QUARTERLY; anything else degrades to the
+                calendar-quarter shape — the legacy default).
+            prescribed_offset_months: the org's
+                ``gst_prescribed_offset_months`` (None/0-11).
+            today: the anchor date (defaults to the SGT date line).
+
+        Returns:
+            (period_start, period_end, filing_due_date).
+        """
+        if today is None:
+            today = timezone.localdate()
+        frequency = (filing_frequency or "").strip().upper()
+        if frequency == "MONTHLY":
+            period_start = today.replace(day=1)
+            period_end = today.replace(
+                day=monthrange(today.year, today.month)[1]
+            )
+        else:
+            # QUARTERLY (the legacy default for any unknown value — the
+            # create-path's own degradation shape). NOTE the direction:
+            # the CURRENT period's anchor is the LAST anchor at-or-
+            # BEFORE today (today sits INSIDE the window) — the inverse
+            # of create_return_periods' forward anchor (which generates
+            # the NEXT window from a start date).
+            m = today.year * 12 + (today.month - 1)
+            offset = prescribed_offset_months
+            back = (m - offset) % 3 if offset is not None else m % 3
+            period_start_m = m - back
+            period_start = date(
+                period_start_m // 12, (period_start_m % 12) + 1, 1
+            )
+            period_end_m = period_start_m + 2
+            period_end = date(
+                period_end_m // 12,
+                (period_end_m % 12) + 1,
+                monthrange(period_end_m // 12, (period_end_m % 12) + 1)[1],
+            )
+        # the due date: the last day of the month following period end
+        due_m = (period_end.year * 12 + (period_end.month - 1)) + 1
+        due_year, due_month = due_m // 12, (due_m % 12) + 1
+        filing_due_date = date(
+            due_year, due_month, monthrange(due_year, due_month)[1]
+        )
+        return period_start, period_end, filing_due_date
+
+    @staticmethod
     def list_returns(
         org_id: UUID, status: str | None = None, year: int | None = None
     ) -> models.QuerySet[GSTReturn]:
@@ -2924,9 +2996,13 @@ class GSTReturnService:
                     "first: POST /gst/returns/{id}/file/)."
                 )
             if gst_return.paid_at is not None:
+                # P226 (LSG10-L02): the recorded date renders in the
+                # org zone — the same date the operator declared (the
+                # UTC-stored stamp reads the PREVIOUS day raw: the
+                # audit's live off-by-one)
                 raise ValidationError(
                     "The return's payment is already recorded "
-                    f"({gst_return.paid_at:%Y-%m-%d}, reference "
+                    f"({dj_tz.localtime(gst_return.paid_at):%Y-%m-%d}, reference "
                     f"'{gst_return.payment_reference}') — one payment "
                     "per return; the amendment path is the remedy, never "
                     "a silent overwrite."

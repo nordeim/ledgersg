@@ -212,3 +212,12 @@ DEBUG_PROPAGATE_EXCEPTIONS = True
 # P17/BE-L3: the /admin/ route mounts only when ENABLE_ADMIN is true
 # (gated in config/urls.py — development convenience, production OFF).
 ENABLE_ADMIN = config("ENABLE_ADMIN", default=False, cast=bool)
+
+# P226 (LSG10-L05, the 2026-12-16 report 2): the tolerant urlconf
+# profile — the router's module-include seam logs every ImportError at
+# ERROR and FAILS THE BOOT outside tests (a broken module import
+# serving a partial API behind a green /health/ is the silent-partial-
+# outage the audit found). The test suite keeps the tolerant shape (its
+# own module-swapping patterns rely on it) — but the ERROR log still
+# fires, so a broken test-environment import is never silent.
+URLCONF_TOLERANT_IMPORTS = True

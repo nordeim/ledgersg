@@ -133,7 +133,42 @@ class OrganisationCreateSerializer(serializers.Serializer[dict[str, Any]]):
         return normalized
 
     def validate(self, data: dict[str, Any]) -> dict[str, Any]:
-        """Validate GST registration fields + identity-number formats."""
+        """Validate GST registration fields + identity-number formats.
+
+        P226 (LSG10-L04, the 2026-12-16 report 2): unknown payload keys
+        refuse with a typed 400 — the pre-P226 shape accepted-then-
+        dropped them (``gst_filing_frequency: MONTHLY`` returned 201
+        while the org silently defaulted QUARTERLY, and a later monthly
+        F5 create was refused — the exact class P223 closed for the
+        settings PATCH, left open on the create path).
+        """
+        # P226/LSG10-L04: the unknown-key gate (a plain DRF Serializer
+        # ignores undeclared keys by design — the create must refuse
+        # them instead of silently dropping)
+        known_fields = set(self.fields)
+        unknown = set(self.initial_data) - known_fields if isinstance(
+            self.initial_data, dict
+        ) else set()
+        if unknown:
+            raise serializers.ValidationError(
+                {
+                    key: (
+                        f"'{key}' is not a create field — it is not "
+                        "declared on OrganisationCreateSerializer and "
+                        "was previously accepted-then-dropped (a silent "
+                        "no-op)."
+                        + (
+                            " The organisation's filing frequency is set "
+                            "via the org-settings PATCH surface "
+                            "(PATCH /api/v1/{org_id}/settings/ with "
+                            "gst_filing_frequency)."
+                            if key == "gst_filing_frequency"
+                            else ""
+                        )
+                    )
+                    for key in sorted(unknown)
+                }
+            )
         if data.get("gst_registered"):
             if not data.get("gst_reg_number"):
                 raise serializers.ValidationError(

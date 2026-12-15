@@ -1,6 +1,6 @@
 # REMEDIATION PLAN — P224 — 2026-12-15 (session 452)
 
-## The LSG8-M01 journal-line tenancy/immutability wave — the registered redesign row closed TDD-first (schema rung v1.2.68: +3 constraints, +1 trigger; the census moves 42/141 → 42/144)
+## The LSG8-M01 journal-line tenancy/immutability wave — the registered redesign row closed TDD-first (schema rung v1.2.68: +3 constraints, +1 trigger; the census HOLDS at 42/141 — constraints and triggers are not policies)
 
 The head: the owner's 2026-12-15 continuation session (the
 session_452 tree at `fa0bcec5` — the session-log commit only; the

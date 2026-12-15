@@ -107,6 +107,33 @@ first — they are the mistakes that repeat.
    before the victim row) finds the culprit family in a handful of
    runs.
 
+11. **A FRESH test DB can fail a gate row that lived on residue — the
+   P226/session-456 find**: the P224 gate's T11 row (the two-connection
+   seal proof) `SELECT`ed an `core.app_user` row from a SECOND
+   connection and assumed one existed — every prior environment's
+   `--reuse-db` test DB carried committed residue, so the row passed;
+   the never-run suite on the fresh rebuild failed it with
+   `TypeError: 'NoneType' object is not subscriptable` BEFORE reaching
+   its own probe. Fixed at source in P226 (the row builds its own
+   committed `app_user` in the substrate + tears it down); the LESSON
+   for any fresh rebuild: a first-baseline failure on a
+   two-connection/raw-SQL row is a residue-dependency smell — check the
+   row's committed-substrate assumptions before touching the code.
+
+12. **The §13 re-run exception class + the definer-grant pair (the
+   P226/session-456 rebuild's own rung work)**: re-applying a rung
+   whose DO blocks say `EXCEPTION WHEN duplicate_object THEN NULL`
+   DIES on the second application — a re-applied UNIQUE constraint
+   raises `42P07 duplicate_table` ("relation already exists"), which
+   `duplicate_object` does NOT catch; the v1.2.69 blocks catch BOTH
+   (`WHEN duplicate_object OR duplicate_table`). And the definer
+   EXECUTE hygiene carries a PAIR per function (REVOKE FROM PUBLIC +
+   GRANT TO ledgersg_app): the revoke alone BREAKS the app-role audit
+   writer — `audit.append_event` had never carried an explicit app
+   grant (it rode PUBLIC execute; the discovery shipped with the
+   `tests/security/test_definer_privileges_p226.py` census). Never
+   apply one half of the pair.
+
 ## 1. Survey what survived the recycle (the P39/P63 doctrine)
 
 The sandbox can be recycled between messages; different layers survive

@@ -17,7 +17,7 @@ restored, the post-restore suites green):
 * **T13** — an org-A entry pointing at org B's FISCAL PERIOD COMMITs
   (P95 closed only the UPDATE path; the INSERT path stayed open).
 
-The fix (schema rung v1.2.68 — additive, data-inert: composite
+The fix (schema rung v1.2.69 — additive, data-inert: composite
 UNIQUE+FK pairs + the tx-start insert seal; the census HOLDS 42/141 —
 constraints and triggers are not policies):
 
@@ -222,9 +222,20 @@ class TestTheFourProbesP224:
             "user=ledgersg password=ledgersg_secret_to_change"
         )
         marker = f"P224T11-{uuid.uuid4().hex[:8]}"
+        marker_user = f"p224-t11-{uuid.uuid4().hex[:8]}@ledgersg.sg"
         # 1) the committed substrate (connection 1): org + FY + period +
-        #    accounts + the posted entry with its balanced pair
+        #    accounts + a self-sufficient app_user + the posted entry
+        #    with its balanced pair (the P226 fresh-DB fix: the row
+        #    used to SELECT an app_user from residue — the never-run
+        #    suite on a fresh test DB carries none and the row died
+        #    with TypeError before reaching its own probe)
         with psycopg.connect(dsn) as conn:
+            p224_user_id = conn.execute(
+                """INSERT INTO core.app_user (id, email, password, full_name)
+                   VALUES (%s, %s, 'pbkdf2-placeholder', 'P224 T11 probe user')
+                   RETURNING id""",
+                [uuid.uuid4(), marker_user],
+            ).fetchone()[0]
             conn.execute(
                 """INSERT INTO core.organisation
                    (id, name, legal_name, uen, entity_type, gst_registered,
@@ -267,16 +278,13 @@ class TestTheFourProbesP224:
                    RETURNING id""",
                 [str(marker_uuid)],
             ).fetchone()[0]
-            user_row = conn.execute(
-                "SELECT id FROM core.app_user LIMIT 1"
-            ).fetchone()
             entry_id = conn.execute(
                 """INSERT INTO journal.entry
                    (org_id, entry_number, entry_date, fiscal_year_id,
                     fiscal_period_id, posted_by, source_type, narration)
                    VALUES (%s, 99911, current_date, %s, %s, %s,
                            'MANUAL', %s) RETURNING id""",
-                [str(marker_uuid), str(fy), str(period), str(user_row[0]),
+                [str(marker_uuid), str(fy), str(period), str(p224_user_id),
                  marker],
             ).fetchone()[0]
             conn.execute(
@@ -314,6 +322,10 @@ class TestTheFourProbesP224:
         #    substrate-restore precedent)
         with psycopg.connect(dsn) as conn:
             conn.execute("SET session_replication_role = replica")
+            conn.execute(
+                "DELETE FROM core.app_user WHERE email = %s",
+                [marker_user],
+            )
             conn.execute(
                 "DELETE FROM core.organisation WHERE id = %s",
                 [str(marker_uuid)],

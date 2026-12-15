@@ -63,20 +63,20 @@ class TestTheAgentResetP154:
 
     def test_the_version_banner_moved_to_2_10_0(self) -> None:
         script = ORCHESTRATOR.read_text(encoding="utf-8")
-        # P179 in-step: 2.10.0 -> 2.11.0 -> 2.12.0 (the P223 audit-writer truth pair;
+        # P179 in-step: 2.10.0 -> 2.11.0 -> 2.13.0 (the P223 audit-writer truth pair;
         # the banner pin moves with it — the standing convention).
-        assert "v2.12.0" in script, (
-            "the orchestrator version banner must read 2.12.0 (the P154 "
+        assert "v2.13.0" in script, (
+            "the orchestrator version banner must read 2.13.0 (the P154 "
             "agent-reset batch + the P179 PG 17 family alignment + the P223 "
             "audit-writer truth pair)"
         )
 
     def test_the_p110_gate_version_pin_moved_in_step(self) -> None:
         """The standing convention: the version pin moves with the
-        banner (2.9.0 → 2.10.0 → 2.11.0 → 2.12.0)."""
+        banner (2.9.0 → 2.10.0 → 2.11.0 → 2.13.0)."""
         gate = P110_GATE.read_text(encoding="utf-8")
-        assert "v2.12.0" in gate, (
-            "the p110 gate's version pin must read 2.12.0 in-step with the "
+        assert "v2.13.0" in gate, (
+            "the p110 gate's version pin must read 2.13.0 in-step with the "
             "orchestrator banner"
         )
 

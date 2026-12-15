@@ -284,6 +284,26 @@ class TaxCodeService:
 
         return tax_code
 
+    # P226 (LSG10-M01, the 2026-12-16 report 2): the statutory field
+    # family — value-changes refuse on org-owned rows (write-once; a
+    # rate edit in place retroactively changes every future computation
+    # that resolves the code and silently disagrees with every FILED
+    # return computed under the old rate). IRAS rates change by
+    # effective-dated rows (the system SR trio 9/8/7%), never by
+    # mutation. A no-op resubmission of the identical value is NOT a
+    # change and stays legal (idempotent client re-submissions).
+    STATUTORY_FIELDS = (
+        "rate",
+        "f5_supply_box",
+        "f5_purchase_box",
+        "f5_tax_box",
+        "is_gst_charged",
+        "effective_from",
+        "effective_to",
+        "is_input",
+        "is_output",
+    )
+
     @staticmethod
     def update_tax_code(
         org_id: UUID, tax_code_id: UUID, **updates: Any
@@ -305,6 +325,29 @@ class TaxCodeService:
                 "updated. Create an organisation-specific tax code to "
                 "shadow it (same code, your own effective window)."
             )
+
+        # P226 (LSG10-M01): the write-once guard — the SERVICE seam (not
+        # just the serializer), so the mass-assignment hole stays closed
+        # for any future caller. The audit's live repro: PATCH
+        # {"rate": "0.0500"} re-aimed the org's SR row 9% -> 5% while
+        # the description still read 9%.
+        for key in TaxCodeService.STATUTORY_FIELDS:
+            if key not in updates:
+                continue
+            new_value = updates[key]
+            old_value = getattr(tax_code, key)
+            if new_value != old_value and not (
+                new_value is None and old_value is None
+            ):
+                raise ValidationError(
+                    f"'{key}' is a statutory tax-code field and cannot be "
+                    "changed in place — IRAS rates and F5 box mappings "
+                    "change by new effective-dated rows, never by "
+                    "mutation (every FILED return computed under the "
+                    "old value would silently disagree). The editable "
+                    "family is name/description/is_active.",
+                    code="statutory_field_immutable",
+                )
 
         for key, value in updates.items():
             if hasattr(tax_code, key):

@@ -4,7 +4,7 @@ manifest-parity wave.
 The finding (Verified): the README's ``Current Status`` table still
 carries figures three-plus months stale — ``924 unit tests`` (the
 manifest says 1314), ``2235 tests passing`` (3876), ``v1.2.19`` (the
-schema header says v1.2.68) — while the same file's header block and
+schema header says v1.2.69) — while the same file's header block and
 the corpus-truth gate (p84) carry the live numbers. An operator
 reading the table makes release decisions from stale counts.
 
@@ -14,7 +14,7 @@ same way the p159/p84 gates pin the other surfaces — the table can
 never drift again without a failing row.
 
 The gate rows (3): the frontend row (1314 + the e2e figure), the
-backend row (3876), the database row (v1.2.68).
+backend row (3876), the database row (v1.2.69).
 """
 
 from __future__ import annotations
@@ -77,7 +77,7 @@ class TestReadmeCurrentStatusTableP225:
 
     def test_the_database_row_carries_the_schema_header_version(self) -> None:
         """The database row's version figure must read the schema
-        header (v1.2.68 — not the stale v1.2.19)."""
+        header (v1.2.69 — not the stale v1.2.19)."""
         text = README.read_text(encoding="utf-8")
         row = re.search(
             r"\| \*\*Database\*\* \| v(1\.2\.\d+) \|", text)

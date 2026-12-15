@@ -7,10 +7,10 @@
 > `scripts/status_manifest.json` — the ONLY current-status surfaces
 > (the N-3 head-drift doctrine: this header no longer carries a
 > per-wave status note that goes stale; the changelog's top entry is
-> the live truth). At P225: pytest 3879 · vitest 1314 (160 files) ·
+> the live truth). At P226: pytest 3911 · vitest 1314 (160 files) ·
 > tsc 0 · eslint 0 · ruff ×2 0 · mypy 0/0 + 3441/3441 (tests) ·
-> rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · badge 5279 · schema
-> v1.2.67 · census 42/141.
+> rls_smoke 17/17 · e2e 86 · mobile-nav 17/17 · badge 5311 · schema
+> v1.2.69 · census 42/141.
 > **P89 note**: the email-token invitations pass (the P87 invite model's
 > registered boundary, closed) + the N+1 perf batch (the P87 sweep's
 > registered notes): schema §20 (v1.2.5) — core.email_invitation
@@ -557,7 +557,7 @@
 ### Key Metrics (P57, 2026-11-30)
 | Metric | Value | Details |
 |--------|-------|---------|
-| **Test Coverage** | **5,279 Tests Passing** | 3879 Backend + 1314 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
+| **Test Coverage** | **5,311 Tests Passing** | 3911 Backend + 1314 Frontend unit + 86 e2e (15 always + 71 backend-gated; 86/86 live-green, deterministic, incl. the fresh-DB first-run proof + the P51 two-consecutive-runs run-stability proof + the P52 full-set pick contract (pinned by the p52 probe) + the P53 compacted-substrate first-run proof (pinned by the p53 probe) + the P54 GC'd-DB proof (pinned by the p54 probe) + the P55 reset-substrate proof (pinned by the p55 probe) + the P40 credit-notes journey with the P45 credit-note creation block + the P46 copy-lines pre-fill block + the P41 converted-link journey with the P43 wrong-route block + the P44 URL-prefill guard block + the P107 breach-clock journeys: the notifiable clock round-trip, the not-notifiable boundary, the settings chip walk + the P108 F5 statutory-notes journeys: the quiet-month flags round-trip + the review gate, the reports-page chip walk) + the 13-step runtime-role smoke |
 | **API Surface** | **~86 Leaf Endpoints** | RESTful, JSON-API compliant (mount-counting yields "90+"); every LIST endpoint returns the unified `{results, count}` envelope (P21) with the additive `?limit=&offset=` pagination + next/previous + total-count (P24) |
 | **Security** | **Defense-in-Depth** | CSP (env-aware, P13-consolidated), Rate Limiting, RLS, 4-Layer Auth |
 | **Database** | **7 Schemas** | 33 Tables + 1 View (+2 public token tables), Row-Level Security Enforced |
@@ -576,9 +576,9 @@ suite and the standing p84 corpus gate.
 | Suite | Tests | Pass Rate | Framework | Status |
 |-------|-------|-----------|-----------|--------|
 | **Frontend Unit** | 1314 (160 files) | 100% | Vitest + RTL | ✅ Passing |
-| **Backend (pytest)** | 3879 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
+| **Backend (pytest)** | 3911 passed / 0 skipped | 100% of run | pytest (the ZERO-SKIP suite) | ✅ Passing |
 | **E2E (Playwright)** | 86 (15 always + 71 backend-gated) | 100% live | Playwright | ✅ Passing |
-| **Total Passing** | **5,279** | — | Mixed | ✅ Verified |
+| **Total Passing** | **5,311** | — | Mixed | ✅ Verified |
 
 ---
 
@@ -925,7 +925,7 @@ npm run dev
 
 **The contained backend alternative (P154 — the Docker route)**: no local
 PostgreSQL/Redis/venv needed — `cd apps/backend && ./backend_api_service_docker.sh`
-(orchestrator v2.12.0 — P223 added the audit-writer truth pair to the
+(orchestrator v2.13.0 — P223 added the audit-writer truth pair to the
 health contract: the merged-audit-vocabulary census [the P221/P222
 missing-comma class, 0 merged words on both databases] + the append_event
 bogus-organisation refusal [LSG8-M09 — a stale volume still carrying the

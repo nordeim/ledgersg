@@ -15,7 +15,7 @@
 #      the initdb chain's 02-test-db.sh ALSO verifies the two writer
 #      truths at first boot (0 merged audit-vocabulary words + the
 #      append_event bogus-organisation refusal) — the LSG8-M09 class.
-#   3. Runs the backend suite (3879) from the MOUNTED tree
+#   3. Runs the backend suite (3911) from the MOUNTED tree
 #      (/repo/apps/backend) with the orchestrator's env overrides —
 #      DB_NAME=test_ledgersg_dev (never the dev DB), superuser DB_USER,
 #      testing settings — plus a loopback forwarder inside the api
@@ -37,7 +37,7 @@
 #      api/web containers are restored.
 #
 # EXPECTED (P216 matrix — the session_394 form at the manifest counts):
-#   backend pytest 3879 passed · vitest 1314 passed · e2e 86 passed
+#   backend pytest 3911 passed · vitest 1314 passed · e2e 86 passed
 #
 # USAGE
 #   bash docker/run_z_sandbox_tests.sh [--skip-build] [--skip-up]
@@ -97,6 +97,32 @@ compose() { sudo env \
 
 log() { printf '\n=== %s ===\n' "$*"; }
 RESULTS=()
+
+# P226 (LSG9-L02, the 2026-12-16 report 1): the evidence-log family —
+# every suite's COMPLETE output tees to a timestamped artifact under
+# docker/logs/, the console keeps its short tail, and a failure prints
+# the failing-summary block + the artifact path (the P225 refresh's
+# own "one failing sibling was lost to the runner's tail-3 truncation"
+# — never again). The runner FAILS if the evidence log cannot be
+# written (an unverifiable run is a failed run).
+RUN_STAMP="$(date +%Y%m%d-%H%M%S)"
+LOG_DIR="$REPO_ROOT/docker/logs/$RUN_STAMP"
+if ! mkdir -p "$LOG_DIR" 2>/dev/null; then
+  echo "FATAL: cannot create the evidence log dir $LOG_DIR — the run's output would be unverifiable (the P226 evidence contract)" >&2
+  exit 2
+fi
+log "evidence logs: $LOG_DIR"
+
+summarize_failures() {
+  # summarize_failures <suite-name> <exit-code>: on failure, print the
+  # failing-identity block from the evidence log + the artifact path.
+  local suite="$1" rc="$2" logfile="$LOG_DIR/$1.log"
+  if [ "$rc" != 0 ]; then
+    echo "--- $suite FAILED (exit $rc) — the failing rows (full log: $logfile):"
+    grep -E "^(FAILED|ERROR) " "$logfile" | head -30 || true
+    grep -E "=+ .*(failed|error).* =+" "$logfile" | tail -3 || true
+  fi
+}
 
 # ── cleanup trap: restore host prep + stop auxiliaries ───────────────
 MOVED_DIRS=()
@@ -286,7 +312,7 @@ if [ "$RUN_BACKEND" = 1 ]; then
     'command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null 2>&1)'
   start_forwarder z_sandbox_api ""
 
-  log "backend suite — pytest from /repo/apps/backend (expect 3879 passed)"
+  log "backend suite — pytest from /repo/apps/backend (expect 3911 passed)"
   # DB_NAME=test_ledgersg_dev: the container's own DB_NAME=ledgersg_dev
   # must NEVER be the pytest target (P62 doctrine; testing.py reads
   # DB_NAME from the environment). DB_USER=ledgersg: the suite's own
@@ -298,9 +324,10 @@ if [ "$RUN_BACKEND" = 1 ]; then
     -e DB_PASSWORD="$Z_SANDBOX_DB_PASSWORD" \
     -e DJANGO_SETTINGS_MODULE=config.settings.testing \
     -e RUFF_CACHE_DIR=/tmp/ruff-cache \
-    z_sandbox_api python -m pytest -q -p no:cacheprovider 2>&1 | tail -3
-  rc=${PIPESTATUS[0]}
-  [ "$rc" = 0 ] && RESULTS+=("backend: PASS") || RESULTS+=("backend: FAIL (exit $rc)")
+    z_sandbox_api python -m pytest -q -p no:cacheprovider 2>&1 | tee "$LOG_DIR/backend-pytest.log" | tail -3
+  rc=${PIPESTATUS[0]}; tee_rc=${PIPESTATUS[1]}
+  [ "$tee_rc" = 0 ] || { echo "FATAL: backend evidence log unwritable" >&2; RESULTS+=("backend: FAIL (evidence log)"); }
+  [ "$rc" = 0 ] && RESULTS+=("backend: PASS") || { RESULTS+=("backend: FAIL (exit $rc)"); summarize_failures backend-pytest "$rc"; }
 fi
 
 # ── 6. web unit suite (from the image tree + /docs symlink) ─────────
@@ -310,9 +337,10 @@ if [ "$RUN_WEB" = 1 ]; then
     'ln -sfn /repo/docs /docs; ls /docs/parity_fixtures/gst_parity_p152.json >/dev/null && echo "  parity fixture reachable"'
   log "web suite — vitest from /app (expect 1314 passed)"
   set +e
-  sudo docker exec -w /app z_sandbox_web npx vitest run 2>&1 | tail -4
-  rc=${PIPESTATUS[0]}
-  [ "$rc" = 0 ] && RESULTS+=("web: PASS") || RESULTS+=("web: FAIL (exit $rc)")
+  sudo docker exec -w /app z_sandbox_web npx vitest run 2>&1 | tee "$LOG_DIR/web-vitest.log" | tail -4
+  rc=${PIPESTATUS[0]}; tee_rc=${PIPESTATUS[1]}
+  [ "$tee_rc" = 0 ] || { echo "FATAL: web evidence log unwritable" >&2; RESULTS+=("web: FAIL (evidence log)"); }
+  [ "$rc" = 0 ] && RESULTS+=("web: PASS") || { RESULTS+=("web: FAIL (exit $rc)"); summarize_failures web-vitest "$rc"; }
 fi
 
 # ── 7. e2e:full (runner inside web, corpus-armed api) ───────────────
@@ -433,9 +461,10 @@ print(tokens[-1] if tokens else "None")
     -e E2E_FORCED_RESET_EMAIL="$FR_EMAIL" \
     -e E2E_FORCED_RESET_PASSWORD="$FR_PASS" \
     z_sandbox_web node scripts/e2e-full-runner.mjs 2>&1 \
-      | tee "${E2E_LOG:-/tmp/z-sandbox-e2e.log}" | tail -6
-  rc=${PIPESTATUS[0]}
-  [ "$rc" = 0 ] && RESULTS+=("e2e: PASS") || RESULTS+=("e2e: FAIL (exit $rc)")
+      | tee "${E2E_LOG:-$LOG_DIR/e2e-full.log}" | tail -6
+  rc=${PIPESTATUS[0]}; tee_rc=${PIPESTATUS[1]}
+  [ "$tee_rc" = 0 ] || { echo "FATAL: e2e evidence log unwritable" >&2; RESULTS+=("e2e: FAIL (evidence log)"); }
+  [ "$rc" = 0 ] && RESULTS+=("e2e: PASS") || { RESULTS+=("e2e: FAIL (exit $rc)"); summarize_failures e2e-full "$rc"; }
 
   log "e2e restore — plain api + web (corpus off, default API URL)"
   kill "$STREAMER_PID" 2>/dev/null || true; STREAMER_PID=""

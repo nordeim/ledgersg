@@ -6,6 +6,74 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.59] — 2026-12-16 — P226: the 2026-12-16 three-report wave (schema rung v1.2.69 — the P224 doctrine completion + the report-2 code-level rows), closed by the P226 gate family (32 rows across 8 modules)
+
+The three independent audit reports (2026-12-16 _1/_2/_3) reviewed,
+reconciled against the prior five, and validated LIVE on the public
+mirror. The actionable code-level rows closed TDD-first this wave:
+
+- **LSG9-M01/LSG10-M02 (the N1/N2 probes)** — ``journal.entry``'s
+  fiscal-year linkage was tenant-blind and period/year-unpaired: rung
+  v1.2.69 lands ``core.fiscal_year UNIQUE (id, org_id)`` + the entry
+  composite FK ``(fiscal_year_id, org_id)`` + ``core.fiscal_period
+  UNIQUE (id, fiscal_year_id)`` + the pairing FK
+  ``(fiscal_period_id, fiscal_year_id)``.
+- **LSG9-M02/LSG10-M03 (the N4/N5 probes)** — the P224 timestamp seal
+  admitted the t0/t1/t2 interleaving and a future ``posted_at``: the
+  REWRITTEN ``journal.seal_line_insert`` proves same-transaction
+  lineage (``journal.entry.posting_txid`` DEFAULT ``txid_current()``;
+  legacy rows backfill the never-appendable sentinel 0).
+- **LSG9-L01/LSG10-L01** — the definer EXECUTE hygiene: REVOKE FROM
+  PUBLIC + explicit ledgersg_app GRANT on the seven SECURITY DEFINER
+  functions (the discovery: ``audit.append_event`` had NEVER carried
+  the app grant — the revoke-alone would have broken the app-role
+  audit writer).
+- **LSG10-M01** — the tax-code statutory write-once
+  (``statutory_field_immutable``; the audit's live 9%→5% PATCH repro).
+- **LSG10-M06** — the dashboard's prescribed-period truth
+  (``GSTReturnService.current_prescribed_period``: MONTHLY windows,
+  staggered quarters, last-day-of-month due dates — the day-30 shape
+  is gone).
+- **LSG10-L02** — the payment-date honesty (the nested ``payment.paid_at``
+  renders the declared org-zone DATE; the message prints localtime).
+- **LSG10-L03** — the box-13 out-of-scope known reconciling item
+  (``box13_out_of_scope`` disclosure; the variance reads the
+  UNEXPLAINED divergence; the SQL twin carries the same basis).
+- **LSG10-L04** — the org-create unknown-key gate (the P223 class,
+  create path).
+- **LSG10-L05** — the router boot honesty (``_include_org_module`` +
+  ``URLCONF_TOLERANT_IMPORTS`` + the route census — a broken module
+  import fails the boot loudly outside tests).
+- **LSG9-L02** — the runner's evidence-log family (complete teed
+  output per suite under ``docker/logs/<stamp>/``, the
+  failing-identity block + artifact path on failure, an unwritable
+  log fails the run).
+- **LSG9-L03/LSG10-L06** — the status-drift sweep (the AGENTS/PAD
+  headers, the CLAUDE Database row, the schema END banner v1.2.14 →
+  v1.2.69, the README footer, the P224 plan heading's 42/144 typo).
+- **This session's own find** — the P224 gate's T11 row failed on a
+  FRESH test DB (the committed-``app_user``-residue assumption);
+  fixed self-sufficient.
+
+The dev/demo posture family (the reports' C01/H01/H02/M04/M08 arms —
+the z_sandbox tunnel mirrors) stays IGNORED per the owner's standing
+instruction; the four statutory redesigns (F7 supersession, F8
+creation route, payment reconciliation, UEN claim-verification) + the
+filing-governance defaults + the GitHub branch-protection owner action
+stay REGISTERED (each its own rung + ADR + wave).
+
+The final matrix: pytest **3911/3911** (+32) · vitest 1314/1314 ·
+tsc 0 · eslint 0 · ruff ×2 0 · rls_smoke 17/17 · mobile-nav 7/7 live
+(the FOURTEENTH consecutive proof, NO TailwindCSS v4 bug — re-proven
+BEFORE the rung landed) · the census HOLDS 42/141 on both live DBs +
+the fresh scratch load · badge 5279 → 5311 · schema v1.2.68 → v1.2.69.
+The corpus re-aimed in-step (the p226 bump script); the backend Docker
+health contract gains the definer-hygiene probe (the orchestrator
+v2.13.0 + the initdb chain); the docker/ mirror docs carry the P226
+refresh brief. Plan:
+[REMEDIATION_PLAN_2026-12-16_P226.md](docs/REMEDIATION_PLAN_2026-12-16_P226.md)
++ the execution record.
+
 ## [3.99.58] — 2026-12-15 — P225: the README Current Status table's manifest-parity wave (report 6's LSG8-L04 — the stale-figures row closed TDD-first), closed by the standing gate `tests/security/test_readme_status_table_p225.py` (3 rows)
 
 The audit's Verified row: the README's ``Current Status`` table still

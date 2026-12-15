@@ -457,6 +457,54 @@ def _append_event_org_existence(client: Any) -> CheckResult:
     )
 
 
+def _definer_execute_hygiene(client: Any) -> CheckResult:
+    """P226 (reports 1+2: LSG9-L01/LSG10-L01): no SECURITY DEFINER
+    function in the domain schemas may carry PUBLIC EXECUTE — an
+    implicit privilege-escalation surface any role on the cluster
+    could invoke AS the owner. The v1.2.69 rung narrows the family
+    (REVOKE FROM PUBLIC + the explicit ledgersg_app GRANTs — the
+    append_event discovery: the app-role writer path rode PUBLIC
+    execute); a stale volume still carrying PUBLIC execute surfaces
+    UNHEALTHY instead of silently serving the escalation surface."""
+    name = "no PUBLIC-EXECUTE SECURITY DEFINER functions (the P226 hygiene)"
+    try:
+        container = client.containers.get(DB_CONTAINER)
+    except Exception as exc:
+        return CheckResult(name, False, f"db not found ({exc.__class__.__name__})")
+    probe = (
+        "SELECT n.nspname || '.' || p.proname FROM pg_proc p "
+        "JOIN pg_namespace n ON n.oid = p.pronamespace "
+        "WHERE p.prosecdef AND n.nspname IN "
+        "('core','coa','gst','journal','invoicing','banking','audit') "
+        "AND has_function_privilege('public', p.oid, 'EXECUTE')"
+    )
+    try:
+        code, out = container.exec_run(
+            ["psql", "-U", "ledgersg", "-d", "ledgersg_dev", "-tAc", probe]
+        )
+    except Exception as exc:
+        return CheckResult(name, False, f"{exc.__class__.__name__}: {exc}")
+    if isinstance(out, (bytes, bytearray)):
+        text = (out or b"").decode(errors="replace")
+    else:
+        text = str(out or "")
+    offenders = [line.strip() for line in text.splitlines() if line.strip()]
+    if offenders:
+        return CheckResult(
+            name,
+            False,
+            f"SECURITY DEFINER functions carrying PUBLIC EXECUTE: "
+            f"{', '.join(offenders)} (apply the §13 ladder or reinit: "
+            "database_schema.sql at v1.2.69+ carries the REVOKE + GRANT "
+            "family)",
+        )
+    return CheckResult(
+        name,
+        True,
+        "the definer family is PUBLIC-revoked (the v1.2.69 hygiene rung)",
+    )
+
+
 def _beat_rows_seeded(client: Any) -> CheckResult:
     """P176/NEW-7: the scheduler's schedule is seeded — the enabled
     PeriodicTask count in the dev database floors at the nine seeded
@@ -527,6 +575,7 @@ def check_stack(client: Any = None, api_url: str = API_URL) -> StackReport:
     report.results.append(_both_databases(client))
     report.results.append(_app_role_posture(client))
     report.results.append(_append_event_org_existence(client))
+    report.results.append(_definer_execute_hygiene(client))
     report.results.append(_beat_rows_seeded(client))
     report.results.append(_api_health(api_url))
     return report

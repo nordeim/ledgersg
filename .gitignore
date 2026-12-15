@@ -67,3 +67,7 @@ startup_log.txt
 # P17: untracked runtime artifact (was committed by an earlier session)
 apps/backend/database_connection_status.txt
 .pytest_cache/
+
+# P226 (LSG9-L02): the z-sandbox runner’s evidence-log artifacts
+# (docker/logs/<stamp>/*.log — complete teed suite output; never committed)
+docker/logs/

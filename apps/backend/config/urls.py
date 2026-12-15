@@ -6,7 +6,6 @@ health check endpoint, admin (development only).
 """
 
 import logging
-from contextlib import suppress
 
 from django.conf import settings
 from django.contrib import admin
@@ -256,6 +255,47 @@ handler500 = "config.urls.api_json_500"
 # Org-scoped URLs - will be expanded as modules are built
 org_scoped_urlpatterns = []
 
+
+def _include_org_module(prefix: str, module_urls: str):
+    """P226 (LSG10-L05, the 2026-12-16 report 2): the module include
+    seam — a broken import is an ERROR log + a LOUD boot failure
+    outside the tolerant profile, never a silent partial outage.
+
+    The pre-P226 ``with suppress(ImportError)`` blocks removed the
+    WHOLE module's API while ``/health/`` stayed green (the audit's
+    silent-partial-outage finding). The tolerant profile
+    (``URLCONF_TOLERANT_IMPORTS``, True only in
+    ``config.settings.testing``) keeps the suite's own module-
+    swapping patterns working — but still logs at ERROR.
+
+    Returns the ``path()`` entry on success; ``None`` in the tolerant
+    profile's failure arm (the caller skips the append).
+    """
+    try:
+        return path(prefix, include(module_urls))
+    except ImportError as exc:
+        logger.error(
+            "org-scoped module include FAILED for %s (%s) — the "
+            "module's API is NOT mounted%s",
+            module_urls,
+            exc,
+            " (tolerant profile: continuing — the boot stays up)"
+            if getattr(settings, "URLCONF_TOLERANT_IMPORTS", False)
+            else "",
+        )
+        if not getattr(settings, "URLCONF_TOLERANT_IMPORTS", False):
+            raise
+        return None
+
+
+def _append_include(prefix: str, module_urls: str) -> None:
+    """The suppress-block replacement: include + append, tolerating
+    the tolerant profile's None arm."""
+    entry = _include_org_module(prefix, module_urls)
+    if entry is not None:
+        org_scoped_urlpatterns.append(entry)
+
+
 # Core module org-scoped URLs (org detail, gst, fiscal-years, summary)
 try:
     from apps.core.urls import org_scoped_urlpatterns as core_org_urls
@@ -263,33 +303,20 @@ try:
     # Include core org-scoped URLs at root of org_id path
     org_scoped_urlpatterns.append(path("", include(core_org_urls)))
 except ImportError:
-    pass
+    logger.exception(
+        "org-scoped core module include FAILED — the core API is NOT mounted"
+    )
 
-# Try to include app URLs if they exist. The try-imports mirror the
-# sibling blocks: include("...") itself raises the ImportError the
-# except guards (P30/BE-P30-H1: the redundant availability-probe
-# imports — whose names were never used — are gone; behaviour is
-# identical).
-with suppress(ImportError):
-    org_scoped_urlpatterns.append(path("accounts/", include("apps.coa.urls")))
-
-with suppress(ImportError):
-    org_scoped_urlpatterns.append(path("journal-entries/", include("apps.journal.urls")))
-
-with suppress(ImportError):
-    org_scoped_urlpatterns.append(path("peppol/", include("apps.peppol.urls")))
-
-with suppress(ImportError):
-    org_scoped_urlpatterns.append(path("reports/", include("apps.reporting.urls")))
-
-with suppress(ImportError):
-    org_scoped_urlpatterns.append(path("gst/", include("apps.gst.urls")))
-
-with suppress(ImportError):
-    org_scoped_urlpatterns.append(path("invoicing/", include("apps.invoicing.urls")))
-
-with suppress(ImportError):
-    org_scoped_urlpatterns.append(path("banking/", include("apps.banking.urls")))
+# The module includes (P226/LSG10-L05: the suppress blocks became the
+# logging + fail-loud seam above — a broken module import now fails the
+# boot outside tests instead of silently serving a partial API)
+_append_include("accounts/", "apps.coa.urls")
+_append_include("journal-entries/", "apps.journal.urls")
+_append_include("peppol/", "apps.peppol.urls")
+_append_include("reports/", "apps.reporting.urls")
+_append_include("gst/", "apps.gst.urls")
+_append_include("invoicing/", "apps.invoicing.urls")
+_append_include("banking/", "apps.banking.urls")
 
 
 urlpatterns = debug_urlpatterns + [

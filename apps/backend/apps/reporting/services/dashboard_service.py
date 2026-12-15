@@ -20,6 +20,7 @@ from apps.core.models import (
     BankAccount,
     FiscalYear,
     InvoiceDocument,
+    Organisation,
     Payment,
 )
 from common.decimal_utils import money
@@ -89,25 +90,26 @@ class DashboardService:
 
         today = timezone.localdate()
 
-        current_quarter = (today.month - 1) // 3 + 1
-        period_start = date(today.year, (current_quarter - 1) * 3 + 1, 1)
+        # P226 (LSG10-M06, the 2026-12-16 report 2): the prescribed-period
+        # truth — the org's OWN filing frequency + prescribed offset
+        # through the same anchor arithmetic create_return_periods
+        # carries (the single source of truth). The pre-P226 block
+        # hard-coded calendar quarters + a day-30 due date from today
+        # alone — wrong for every monthly filer, every staggered-quarter
+        # registrant (Dec–Feb, P111) and every 31-day due month.
+        from apps.gst.services.return_service import GSTReturnService
 
-        if current_quarter == 4:
-            period_end = date(today.year, 12, 31)
-        else:
-            next_month = current_quarter * 3 + 1
-            next_year = today.year
-            if next_month > 12:
-                next_month = 1
-                next_year += 1
-            period_end = date(next_year, next_month, 1) - timedelta(days=1)
-
-        filing_month = period_end.month + 1
-        filing_year = period_end.year
-        if filing_month > 12:
-            filing_month = 1
-            filing_year += 1
-        filing_due_date = date(filing_year, filing_month, 30)
+        try:
+            org_row = Organisation.objects.get(id=org_uuid)
+            period_start, period_end, filing_due_date = (
+                GSTReturnService.current_prescribed_period(
+                    org_row.gst_filing_frequency,
+                    org_row.gst_prescribed_offset_months,
+                    today,
+                )
+            )
+        except Organisation.DoesNotExist:
+            return self._get_empty_dashboard()
         days_remaining = (filing_due_date - today).days
 
         try:
@@ -443,20 +445,22 @@ class DashboardService:
                 }
             )
 
-        # Check for GST filing deadline
-        current_quarter = (today.month - 1) // 3 + 1
-        if current_quarter == 4:
-            period_end = date(today.year, 12, 31)
-        else:
-            next_month = current_quarter * 3 + 1
-            period_end = date(today.year, next_month, 1) - timedelta(days=1)
+        # Check for GST filing deadline — P226: the SAME prescribed-period
+        # truth the period block carries (one truth, two consumers; the
+        # pre-P226 block re-computed its own calendar quarter + day 30)
+        from apps.core.models import Organisation
+        from apps.gst.services.return_service import GSTReturnService
 
-        filing_month = period_end.month + 1
-        filing_year = period_end.year
-        if filing_month > 12:
-            filing_month = 1
-            filing_year += 1
-        filing_due_date = date(filing_year, filing_month, 30)
+        org_row = Organisation.objects.filter(id=org_uuid).first()
+        filing_frequency = getattr(org_row, "gst_filing_frequency", None) if org_row else None
+        prescribed_offset = (
+            getattr(org_row, "gst_prescribed_offset_months", None) if org_row else None
+        )
+        _, _, filing_due_date = GSTReturnService.current_prescribed_period(
+            filing_frequency,
+            prescribed_offset,
+            today,
+        )
         days_remaining = (filing_due_date - today).days
 
         if days_remaining <= 14 and days_remaining > 0:

@@ -1,3 +1,36 @@
+## Session 457 / P226 — the 2026-12-16 three-report wave (2026-12-16)
+
+The environment was rebuilt from scratch (PG 17 rootless, Redis 7.2.5
+from source, the venv, node_modules + chromium-1208, both DBs loaded
+at v1.2.68 census 42/141, the P199 REVOKEs, the demo substrate, the
+:8000/:8001/:3000 trio). The baseline: pytest 3878/3879 (1 fresh-DB
+failure — the P224 T11 row's committed-residue assumption, fixed
+self-sufficient) · vitest 1314/1314 · tsc/eslint/ruff 0 · rls_smoke
+17/17 · mobile-nav 7/7 live (the FOURTEENTH consecutive proof, NO
+TailwindCSS v4 bug). The three 2026-12-16 audit reports reviewed +
+validated at source; the actionable code rows closed TDD-first (32
+gate rows across 8 modules, RED first): schema rung v1.2.69 (the
+fiscal-year tenancy pair + the period/year pairing + the posting_txid
+lineage seal — the N1/N2/N4/N5 probes — + the definer EXECUTE hygiene
+×7 with the append_event grant-hole discovery + the box13 OOS SQL
+twin), the tax-code statutory write-once, the dashboard
+prescribed-period truth, the payment-date honesty, the box13 OOS
+known-reconciling item, the org-create unknown-key gate, the router
+boot honesty, the runner's evidence-log family, and the status-drift
+sweep (the AGENTS/PAD headers, the schema END banner v1.2.14 →
+v1.2.69, the README footer, the P224 plan heading typo). The corpus
+re-aimed in-step (badge 5279 → 5311, backend 3879 → 3911, the p226
+bump script); the backend Docker health contract gains the
+definer-hygiene probe (orchestrator v2.13.0 + the initdb chain); the
+docker/ mirror docs carry the P226 refresh brief (volume wipe
+required at the next refresh — the rung's columns/constraints/
+privileges). The dev/demo posture family stays IGNORED per the
+owner's standing instruction; the four statutory redesigns + the
+filing-governance defaults + the GitHub branch-protection owner
+action stay REGISTERED. Final: pytest 3911/3911 · vitest 1314/1314 ·
+tsc/eslint/ruff 0 · rls_smoke 17/17 · census HOLDS 42/141 on both
+live DBs + the fresh scratch load · schema v1.2.69.
+
 ## Session 455 / P225 — the README Current Status manifest-parity wave (2026-12-15)
 
 Report 6's LSG8-L04 closed TDD-first (the 3-row gate

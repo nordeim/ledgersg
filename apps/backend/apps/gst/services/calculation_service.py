@@ -362,6 +362,14 @@ class GSTCalculationService:
             # P120 legacy_fallback_rows disclosure pattern).
             "box13_document_basis": Decimal("0.00"),
             "box13_gl_variance": Decimal("0.00"),
+            # P226 (LSG10-L03, the 2026-12-16 report 2): the
+            # out-of-scope document-sum — the KNOWN reconciling item.
+            # An OS supply is revenue the GL read (Box 13's own basis)
+            # includes but NO F5 supply box can carry: explained
+            # divergence, subtracted before the variance so the P208
+            # REVIEWED-forcing gate never fires on an out-of-scope-only
+            # period (the audit's live false positive).
+            "box13_out_of_scope": Decimal("0.00"),
             "box14": Decimal("0.00"),
             # P109 (v1.2.17): the residual input-tax pool — the raw
             # two-truths figure the return-level standard method
@@ -418,6 +426,14 @@ class GSTCalculationService:
                     # nets credit notes identically to Box 3.
                     if supply_box == 3 and is_reg33:
                         boxes["exempt_reg33"] += amount
+                elif supply_box is None:
+                    # P226 (LSG10-L03): the OOS family — SALES-side rows
+                    # whose tax code carries NO supply box (out of scope
+                    # of the GST system). Revenue to the GL, invisible to
+                    # the F5 boxes: the KNOWN reconciling item, netted
+                    # with the same sign convention the basis carries
+                    # (credit notes net it identically).
+                    boxes["box13_out_of_scope"] += amount
                 # Output tax feeds Box 6 via the tax-box mapping
                 if tax_box == 6:
                     boxes["box6"] += gst_amount
@@ -472,7 +488,16 @@ class GSTCalculationService:
             org_id, period_start, period_end
         )
         boxes["box13"] = gl_revenue
-        boxes["box13_gl_variance"] = gl_revenue - boxes["box13_document_basis"]
+        # P226 (LSG10-L03): the variance is the UNEXPLAINED divergence —
+        # the OOS revenue is explained (a statutory non-supply that is
+        # still P&L revenue), subtracted before the variance the P208
+        # gate consumes. Real reconciliation gaps (journal-only revenue,
+        # non-REVENUE document lines, window differences) still read.
+        boxes["box13_gl_variance"] = (
+            gl_revenue
+            - boxes["box13_document_basis"]
+            - boxes["box13_out_of_scope"]
+        )
 
         # P120: the fallback count is an int — it rides alongside the
         # money strings, never through the 2-dp quantize

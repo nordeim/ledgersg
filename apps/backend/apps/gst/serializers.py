@@ -556,9 +556,24 @@ class GSTReturnDetailSerializer(serializers.ModelSerializer[GSTReturn]):
 
     def get_payment(self, obj: GSTReturn) -> dict[str, Any]:
         """P149/Leg A: the settlement evidence on the FILED record —
-        quiet (None fields) while unpaid; one-shot once recorded."""
+        quiet (None fields) while unpaid; one-shot once recorded.
+
+        P226 (LSG10-L02, the 2026-12-16 report 2): ``paid_at`` renders
+        the org-zone DATE the operator declared (the SGT date line the
+        ``payment_date`` input carried), never the raw UTC instant of
+        the stamp — midnight SGT re-serialised as UTC reads the
+        PREVIOUS day (the audit's live off-by-one). The top-level
+        ``paid_at`` field keeps the aware-timestamp shape (the DRF
+        render, the API contract); this nested surface is the
+        declared-date carrier."""
+        from django.utils import timezone as dj_timezone
+
         return {
-            "paid_at": obj.paid_at.isoformat() if obj.paid_at else None,
+            "paid_at": (
+                dj_timezone.localtime(obj.paid_at).date().isoformat()
+                if obj.paid_at
+                else None
+            ),
             "payment_amount": (
                 str(obj.payment_amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
                 if obj.payment_amount is not None
