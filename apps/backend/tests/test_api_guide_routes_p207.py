@@ -204,9 +204,16 @@ class TestTheGuideRoutesResolve:
         P213 in-step: the guide header moved to 3.99.20;
         P214 in-step: the guide header moved to 3.99.21;
         P215 in-step: the guide header moved to 3.99.22;
-        P216 in-step: the guide header moved to 3.99.23)."""
+        P216 in-step: the guide header moved to 3.99.23;
+        P217 in-step: the guide header moved to 3.99.24;
+        P218 in-step: the guide header moved to 3.99.25;
+        P219 in-step: the guide header moved to 3.99.26 — the register
+        rows' growth pushed the P214 note past the old 4000-byte head
+        window (4083); the window widens to 5000, the in-step
+        convention)."""
         text = GUIDE.read_text(encoding="utf-8")
-        head = text[:4000]
+        head = text[:5000]
+        assert "3.99.26" in head, "the guide's version header (P219 in-step)"
         assert "3.99.23" in head, "the guide's version header (P216 in-step)"
         assert "P215" in head, "the guide's P215 sprint note"
         assert "P214" in head, "the guide's P214 sprint note"

@@ -549,6 +549,39 @@ def build_final_return_checklist(gst_return: GSTReturn) -> dict[str, Any]:
     return {"items": items, "never_blocks_filing": True}
 
 
+def _integrity_error_is_retained_asset_duplicate(exc: Exception) -> bool:
+    """P219: only the DDL's own UNIQUE(return_id, description) violation
+    (SQLSTATE 23505 + ``uq_retained_asset_description``) is the
+    duplicate-description fact; every other integrity violation is a
+    different fact and must surface the honest typed refusal (the
+    ``_integrity_error_is_uen_unique`` precedent, applied verbatim)."""
+    cause = getattr(exc, "__cause__", None) or exc
+    sqlstate = getattr(cause, "sqlstate", None) or getattr(cause, "pgcode", "") or ""
+    constraint = (
+        getattr(getattr(cause, "diag", None), "constraint_name", None) or ""
+    )
+    # the pair: the DDL's own name (uq_retained_asset_description) AND the
+    # ORM-migration's live name (retained_asset_return_id_description_key)
+    # — the test DB (built by migrations) and the canonical schema
+    # database disagree on the name; both are the SAME declared
+    # UNIQUE(return_id, description).
+    return sqlstate == "23505" and constraint in (
+        "",
+        "uq_retained_asset_description",
+        "retained_asset_return_id_description_key",
+    )
+
+
+def _violation_text(exc: Exception) -> str:
+    """The diagnostic-safe violation text for the honest refusal (the
+    constraint's own name — never the row values, never a secret)."""
+    cause = getattr(exc, "__cause__", None) or exc
+    constraint = (
+        getattr(getattr(cause, "diag", None), "constraint_name", None) or ""
+    )
+    return constraint or str(cause)[:120]
+
+
 class GSTReturnService:
     """Service class for GST return operations."""
 
@@ -2656,11 +2689,27 @@ class GSTReturnService:
                     source_document_ref=(source_document_ref or "").strip(),
                 )
             except IntegrityError as exc:
+                # P219 (the 2026-12-15 reports' LSG-L04 class, the LAST
+                # actionable residual): the catch narrows to the DDL's own
+                # named violation (SQLSTATE 23505 +
+                # uq_retained_asset_description — the
+                # UNIQUE(return_id, description) the duplicate remedy
+                # describes); every other integrity failure re-raises through
+                # the honest typed refusal (the constraint's own text, never
+                # the misleading duplicate remedy, never the raw 500) — the
+                # P206/P217 precedent applied to the F8 declaration seam.
+                if _integrity_error_is_retained_asset_duplicate(exc):
+                    raise ValidationError(
+                        f"'{description.strip()}' is already on the schedule "
+                        "for this F8 — the description is the per-return "
+                        "duplicate key; rename the entry or remove the "
+                        "existing row.",
+                        code="retained_asset_duplicate",
+                    ) from exc
                 raise ValidationError(
-                    f"'{description.strip()}' is already on the schedule for "
-                    "this F8 — the description is the per-return duplicate "
-                    "key; rename the entry or remove the existing row.",
-                    code="retained_asset_duplicate",
+                    "The retained-asset declaration was refused by the "
+                    f"database: {_violation_text(exc)}",
+                    code="retained_asset_refused",
                 ) from exc
             # P195/M-10: the row's evidence changed under the review —
             # the attestation resets with the stamps (the P158 clear)

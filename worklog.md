@@ -15103,3 +15103,52 @@ dev/demo posture family IGNORED per the owner's standing instruction.
 register row) · the poster re-aimed · docs/session_441.md · this
 worklog entry · the sandbox SKILL's P218 notes · the P218 plan's
 execution record.
+
+## Session 443 / P219 — the retained-asset integrity-truth wave (the four 2026-12-15 reports, third-order)
+
+**The task:** the owner's 2026-12-15 continuation session (session
+442's prompt) — the workspace refreshed (the remote's `1d352a91` = the
+session-441 log preserved as `docs/session_442.md`; the code tree
+byte-identical to the pushed P218 state), the environment verified, the
+smoke matrix green (the corpus gates + the P217/P218 standing gates
+29/29 · ruff 0 · the mobile-nav family 17/17 live — the SEVENTH
+consecutive live proof, NO TailwindCSS v4 bug), then the third-order
+audit: the class sweeps.
+
+**The sweeps' verdict:** the P126 criticality family CLEAN at source
+(every privileged-mutation emission critical=True; the observability
+rows deliberately fail-open per the doctrine — recorded in the plan);
+the dev/demo posture family still IGNORED per the owner's standing
+instruction; the P216 register still REGISTERED; and ONE genuinely open
+LSG-L04-class residual — the LAST actionable code-level row the four
+2026-12-15 reports carry: the F8 retained-asset declaration's
+IntegrityError catch (`gst/services/return_service.py:2658`) mapped
+every violation to the misleading duplicate-description remedy.
+
+**The fix (TDD RED-first, +5 backend tests → 3822):** the gate
+`tests/gst/test_retained_asset_integrity_truth_p219.py` measured 4 RED
+/ 1 control on the P218 tree; the one code-seam edit narrows the catch
+to the named violation alone (SQLSTATE 23505 + the constraint pair:
+the DDL's `uq_retained_asset_description` / the ORM-migration's
+`retained_asset_return_id_description_key` — the live probe's own
+discovery, both the SAME declared UNIQUE(return_id, description));
+every other violation surfaces the honest typed
+`retained_asset_refused` refusal carrying the constraint's own text.
+Gate GREEN 5/5; fallout ZERO (the existing family rows are the
+controls).
+
+**The matrix after:** pytest **3822/3822** · vitest 1314/1314 · e2e
+86/86 · ruff 0 · the corpus bump (backend 3816 → 3822, badge 5216 →
+5222, the surfaces re-aimed by `scripts/bump_status_corpus_p219.py`) ·
+NO schema rung — v1.2.65 holds, the census holds at 42/141.
+
+**The docs batch:** CHANGELOG 3.99.52 · the API guide 3.99.26 (the P219
+register row) · the poster re-aimed · docs/session_443.md · this
+worklog entry · the sandbox SKILL's P219 notes · the P219 plan's
+execution record.
+
+**The standing register after this wave:** the next wave's material is
+the P216 register's SCHEMA RUNGS (F7 supersession, the payment
+reconciliation, the F8 public route, the IGDS evidence, the UEN
+entity-claim) + the LSG-L02 EXECUTE-hygiene row — this wave closed the
+last actionable CODE-level residual the four 2026-12-15 reports carry.
