@@ -457,9 +457,11 @@ class TestTheSourcePins:
     def test_a6_the_resolver_lives_in_the_schema_with_the_rung(self) -> None:
         """(A6) The resolver is IN database_schema.sql — SECURITY
         DEFINER, STABLE, the pinned search_path (the M-6a discipline),
-        and the v1.2.62 header (the FUNCTION-only rung)."""
+        and the schema header (the FUNCTION-only rung; P220 in-step:
+        the header moved v1.2.65 → v1.2.66 — the resolver binding +
+        EXECUTE-hygiene rung)."""
         sql = SCHEMA.read_text(encoding="utf-8")
-        assert "Version:    1.2.65" in sql, "the schema header rung"
+        assert "Version:    1.2.66" in sql, "the schema header rung"
         m = re.search(
             r"CREATE OR REPLACE FUNCTION\s+"
             r"core\.resolve_enforced_mfa_bindings",

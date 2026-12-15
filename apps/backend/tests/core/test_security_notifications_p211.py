@@ -137,7 +137,7 @@ class TestTheKindRung:
         """The header pin + the VERSION CHANGELOG row (the p91 doc-drift
         gate derives from the same pair)."""
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "Version:    1.2.65" in text, (
+        assert "Version:    1.2.66" in text, (
             "the schema header carries the v1.2.65 pin"
         )
         assert "v1.2.65 (2026-12-14)" in text, (
@@ -145,8 +145,9 @@ class TestTheKindRung:
         )
 
     def test_the_ladder_gains_the_rung_row(self) -> None:
-        """DEPLOYMENT §13's ladder names the v1.2.65 row (the p91 class's
-        own gate)."""
+        """DEPLOYMENT §13's ladder names the v1.2.65+ rows (the p91
+        class's own gate; P220 in-step: the ladder's newest row is the
+        v1.2.65 → v1.2.66 resolver-hygiene rung)."""
         deployment = (
             Path(__file__).resolve().parents[4] / "docs/DEPLOYMENT.md"
         )

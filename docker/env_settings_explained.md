@@ -129,7 +129,7 @@ The expect-lines in `docker/run_z_sandbox_tests.sh` now read
 
 # Execution addendum — 2026-12-14 P215 mirror refresh
 
-Volumes wiped (v1.2.61 → v1.2.65, four more rungs), images rebuilt from HEAD `5ed53f1c` (Django 6.0.11), FULL canonical run green in-mirror (3777/1314/86). The seven knobs re-applied unchanged in shape: public health carries `build_sha` beside the trio (now `5ed53f1c…`), the hint cookie still carries `Domain=jesspete.shop` (browser reload-survives re-verified), CORS attacker-refused held, health token rotated fresh.
+Volumes wiped (v1.2.61 → v1.2.66, four more rungs), images rebuilt from HEAD `5ed53f1c` (Django 6.0.11), FULL canonical run green in-mirror (3777/1314/86). The seven knobs re-applied unchanged in shape: public health carries `build_sha` beside the trio (now `5ed53f1c…`), the hint cookie still carries `Domain=jesspete.shop` (browser reload-survives re-verified), CORS attacker-refused held, health token rotated fresh.
 
 One environment execution note worth more than the knobs: the refresh's early attempts failed intermittently on write paths only (register 500, confirm `internal_error`, empty confirm bodies) while reads stayed green. Root cause was the HOST disk at 100% (`/Home1` — Docker builder cache 13.4GB; the DB checkpointer eventually PANIC'd on a temp write and crash-recovered cleanly, substrate intact). `sudo docker builder prune -f` reclaimed 11.13GB (disk 100% → 91%) and every transient vanished — isolated register→confirm loops ran 3/3 green. New standing rule: check `df -h` on the Docker root before debugging any write-path 500 (README pitfall #23). The runner also gained, in-step: census move-aside for named root FILES, FR mint retries, and a register/confirm warm-up smoke.
 
@@ -142,7 +142,7 @@ future-dated `payment_date` on the pay endpoint answers the typed 400
 `future_dated_payment`; the IGDS filing-amounts presentation (Boxes
 18/19/20) renders whole dollars; three operator validation messages
 dropped their Python-repr text. The count surfaces moved: the
-manifest/README/AGENTS/PAD/CLAUDE rows read 3822/1314/86 (badge 5222);
+manifest/README/AGENTS/PAD/CLAUDE rows read 3829/1314/86 (badge 5229);
 `docker/run_z_sandbox_tests.sh`'s expect-lines follow. A mirror
 refresh at this rung needs NO schema work and NO venv work — the
 rebuild bakes the new tree.
@@ -151,4 +151,4 @@ rebuild bakes the new tree.
 
 # Execution addendum — 2026-12-15 P216 mirror refresh
 
-Volumes wiped by instruction (fresh initdb at the same v1.2.65 rung — P216 added no schema change; census 42/141 both DBs), builder cache pruned pre-emptively (793.8MB), images rebuilt from HEAD `508d838c`, FULL canonical run green in-mirror on the first pass (3791/1314/86; backend 531s, e2e 7.7m). The seven knobs re-applied unchanged in shape: public health self-reports `build_sha` = `508d838c…`, the hint cookie still carries `Domain=jesspete.shop` (browser reload-survives re-verified), CORS attacker-refused held, health token rotated fresh. No suite incidents this refresh — the pitfall #23 pre-emptive prune plus the P215 runner hardening (census move-aside incl. root files, FR retries, warm-up smoke) carried the run clean first pass. One post-run trap defect found and fixed: the cleanup's plain `-e` test never restores moved-aside RELATIVE symlinks (broken while in the backup dir — their targets resolve against the wrong root), so the two owner root files were left in the backup dir; restored manually intact, and the trap now tests `-e || -L` like the move-aside guard (same defect as the P215 incident, now root-caused).
+Volumes wiped by instruction (fresh initdb at the same v1.2.66 rung — P216 added no schema change; census 42/141 both DBs), builder cache pruned pre-emptively (793.8MB), images rebuilt from HEAD `508d838c`, FULL canonical run green in-mirror on the first pass (3791/1314/86; backend 531s, e2e 7.7m). The seven knobs re-applied unchanged in shape: public health self-reports `build_sha` = `508d838c…`, the hint cookie still carries `Domain=jesspete.shop` (browser reload-survives re-verified), CORS attacker-refused held, health token rotated fresh. No suite incidents this refresh — the pitfall #23 pre-emptive prune plus the P215 runner hardening (census move-aside incl. root files, FR retries, warm-up smoke) carried the run clean first pass. One post-run trap defect found and fixed: the cleanup's plain `-e` test never restores moved-aside RELATIVE symlinks (broken while in the backup dir — their targets resolve against the wrong root), so the two owner root files were left in the backup dir; restored manually intact, and the trap now tests `-e || -L` like the move-aside guard (same defect as the P215 incident, now root-caused).

@@ -540,7 +540,7 @@ latter CLOSED the split-host reload bounce live (both CLI
 browsers: login → full reload stays on `/dashboard/`). The
 runner's compose() now forwards both knobs.
 P216 mirror refresh EXECUTED (2026-12-15): volumes WIPED by
-instruction (P216 added NO rung — v1.2.65 holds, census 42/141
+instruction (P216 added NO rung — v1.2.66 holds, census 42/141
 both DBs), builder cache pruned pre-emptively (793.8MB, the
 pitfall #23 doctrine applied BEFORE the run), images rebuilt
 from HEAD `508d838c` (the P216 wave: backend 3777 → 3791), FULL
@@ -551,7 +551,7 @@ knobs re-applied (fresh health token, BUILD_SHA=508d838c),
 CORS/health/rpId/CSP green, browser login + reload-survives
 re-verified.
 P215 mirror refresh EXECUTED (owner-side, 2026-12-14): volumes
-WIPED — four more rungs behind (v1.2.61 → v1.2.65, census holds
+WIPED — four more rungs behind (v1.2.61 → v1.2.66, census holds
 42/141) — images rebuilt from HEAD `5ed53f1c` (P206–P215 code +
 Django 6.0.11), FULL canonical run green in-mirror: backend
 3777 (513s) / web 1314 / e2e 86 (7.9m). The refresh's first
@@ -634,7 +634,7 @@ service + the three plain-text templates + the four call sites
 [mfa_service's lock/disarm/consume + webauthn_service's twin lock],
 the production SMTP knobs + the live AgentMail relay proof through
 the owner's own inbox), web holds at **1314**, e2e holds at 86 —
-badge **5139**. **Schema rung v1.2.65 — CONSTRAINT-WIDENING ONLY**
+badge **5139**. **Schema rung v1.2.66 — CONSTRAINT-WIDENING ONLY**
 (the `core.email_outbox.kind` CHECK gains the three notification
 kinds; the census HOLDS at 42/141): a mirror refresh on a HELD
 volume needs the rung's idempotent DROP + re-ADD constraint block
@@ -657,8 +657,8 @@ the CLAUDE backend+database rows, the README roadmap's unchecked
 rendering, the IGDS Boxes 18/19/20 whole-dollar presentation tail,
 and the payment-date upper bound [the typed `future_dated_payment`
 refusal]). A mirror refresh at THIS rung needs NO schema work and NO
-venv work — v1.2.65 and Django 6.0.11 both hold; the rebuild simply
-bakes the new tree (the runner's expect-lines read **3822/1314/86**,
+venv work — v1.2.66 and Django 6.0.11 both hold; the rebuild simply
+bakes the new tree (the runner's expect-lines read **3829/1314/86**,
 badge 5191 — the count-bump edit to `run_z_sandbox_tests.sh`'s
 expect-lines rides the standing convention). The vitest and e2e
 counts are unchanged.
@@ -678,7 +678,7 @@ default]; the development `ALLOWED_HOSTS` honours the env seam in the
 base profile's own `Csv()` idiom; the five live-DB DSN test files
 honour `TEST_PG_HOST` [9 sites, the literal VPS socket path merged
 NOWHERE]). A mirror refresh at THIS rung needs NO schema work, NO
-venv work and NO env work — v1.2.65 and Django 6.0.11 both hold, and
+venv work and NO env work — v1.2.66 and Django 6.0.11 both hold, and
 the seams default byte-identical, so the mirror's own invocations
 (the runner never sets any of the four env names) are UNCHANGED by
 construction; the rebuild simply bakes the new tree (the runner's
@@ -692,7 +692,7 @@ The canonical counts moved again (the P214 wave, 2026-12-14): backend
 stale-live-figure sweep found the drift class P213's gate shut on the
 poster + Hostinger families on the app-level operator docs: the
 backend README's six stale rows [the Python 3.13+ floor vs the
-pyproject's >=3.12, the schema row v1.2.4 vs the header's v1.2.65,
+pyproject's >=3.12, the schema row v1.2.4 vs the header's v1.2.66,
 the 130-column NUMERIC claim vs the live census 61, the dead pytest
 example path, make migrate presented as a runnable command while
 the target is the exit-1 SQL-First guard, the nonexistent
@@ -704,7 +704,7 @@ test_ledgersg_dev, the "migrations are applied" instruction vs the
 /opt/venv paths, the dead npm build/serve scripts, the reserved
 ENABLE_* flags presented as required, the create-next-app
 boilerplate]). A mirror refresh at THIS rung needs NO schema work
-and NO venv work — v1.2.65 and Django 6.0.11 both hold; the rebuild
+and NO venv work — v1.2.66 and Django 6.0.11 both hold; the rebuild
 simply bakes the new tree (the runner's expect-lines read
 **3764/1314/86**, badge 5164). The vitest and e2e counts are
 unchanged (a docs + gate wave — no web code, no production code).
@@ -728,7 +728,7 @@ arithmetic vs the manifest]), pinned shut by
 reading the live truth sources [the manifest, the schema header, the
 test-DB census, the pyproject pin, the docs/ plan register] — the P84
 corpus-truth doctrine extended past the finite pinned set). A
-docs + gate wave ONLY: no production code, no schema rung — v1.2.65
+docs + gate wave ONLY: no production code, no schema rung — v1.2.66
 holds, the census HOLDS at 42/141 — no web-code change, no
 image-layer change (the venv stack holds at Django 6.0.11;
 pip-audit + npm audit re-proven 0 vulnerabilities this session). A
@@ -748,7 +748,7 @@ seven-CVE register — CVE-2026-132092 [the `range`/`in`-lookup SQL
 injection row], -132809, -115868, -127929, -119642, -124827,
 -125673); the manifest's `django==6.0.11` flows into every image
 build automatically (the Dockerfile installs from pyproject — no
-image-layer pin exists to re-aim). NO schema rung — v1.2.65 holds,
+image-layer pin exists to re-aim). NO schema rung — v1.2.66 holds,
 the census HOLDS at 42/141, a mirror refresh needs ONLY the image
 rebuild. pip-audit + npm audit re-proven **0 vulnerabilities** at
 the bumped tree. The runner's expect-lines read **3742/1314/86**

@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.65                                                      ║
+-- ║   Version:    1.2.66                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -2766,12 +2766,23 @@ AS $$
              END
          ) AS listed(listed_role) ON r.name = listed.listed_role
     WHERE uo.user_id = p_user_id
+      -- P220 (report 4 LSG-L02): the argument is never trusted over
+      -- the caller's own identity — a non-NULL app.current_user_id that
+      -- MISMATCHES the argument answers the EMPTY set (indistinguishable
+      -- from "no bindings"; an error text would itself disclose the
+      -- enforcement state); a NULL GUC (the operator/CLI path with no
+      -- login context) keeps the argument path — the documented
+      -- trusted-caller contract.
+      AND (
+            core.current_user_id() IS NULL
+            OR uo.user_id = core.current_user_id()
+      )
       AND uo.accepted_at IS NOT NULL
       AND s.setting_key = 'require_mfa_for_roles'
 $$;
 
 COMMENT ON FUNCTION core.resolve_enforced_mfa_bindings
-    IS 'P207 (v1.2.62): the org-policy MFA consult resolver — the caller''s accepted org/role bindings in knob-on orgs (R8-H3: the RLS-invisible organisation_setting read under the app role on auth routes; SECURITY DEFINER, owned by the schema-loading superuser, the pinned search_path — the audit.append_event discipline). Returns only the caller''s own binding rows; no cross-tenant disclosure.';
+    IS 'P207 (v1.2.62) + P220 (v1.2.66): the org-policy MFA consult resolver — the caller''s accepted org/role bindings in knob-on orgs (R8-H3: the RLS-invisible organisation_setting read under the app role on auth routes; SECURITY DEFINER, owned by the schema-loading superuser, the pinned search_path — the audit.append_event discipline). Returns only the GUC-matching caller''s own binding rows (a non-NULL app.current_user_id that mismatches the argument answers the empty set — the argument is never trusted over the caller''s own identity, LSG-L02); a NULL GUC keeps the argument path (the trusted-caller contract). No cross-tenant disclosure.';
 
 
 -- ============================================================================
@@ -4741,6 +4752,18 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA
 
 -- Function execution grants
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA core, gst, journal, audit
+    TO ledgersg_app;
+
+-- P220 (v1.2.66, report 4 LSG-L02) — the MFA resolver
+-- function-specific EXECUTE hygiene: the blanket grant above leaves
+-- the default PUBLIC execute riding under it (any role on the
+-- DB could consult the resolver); the pair narrows the consult to the
+-- serving role alone (the owner keeps it implicitly as the
+-- schema-loading superuser). FUNCTION ONLY — the census HOLDS at
+-- 42/141 (the P134 role-rung precedent).
+REVOKE EXECUTE ON FUNCTION core.resolve_enforced_mfa_bindings(UUID)
+    FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.resolve_enforced_mfa_bindings(UUID)
     TO ledgersg_app;
 
 -- Default grants for future tables (created by migrations)
@@ -8466,6 +8489,33 @@ COMMENT ON COLUMN gst.threshold_snapshot.regime_alert_level
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.66 (2026-12-15) — the P220 MFA resolver binding + EXECUTE-hygiene
+-- rung (report 4 LSG-L02, the row held REGISTERED since P216): the
+-- resolver trusted its argument — the WHERE filtered on the SUPPLIED
+-- UUID, never consulting app.current_user_id (every live caller
+-- happened to pass its own id, but an injection as the app role could
+-- enumerate another user's org/role bindings — defence in depth, the
+-- report's own framing). The rung: (1) the WHERE gains the GUC-binding
+-- arm — a non-NULL app.current_user_id that MISMATCHES the argument
+-- answers the EMPTY set (never an error: the empty answer is
+-- indistinguishable from "no bindings", no fingerprint text); a NULL
+-- GUC (the operator/CLI path with no login context) keeps the argument
+-- path (the documented trusted-caller contract). (2) The
+-- function-specific EXECUTE pair — REVOKE from PUBLIC, GRANT to
+-- ledgersg_app (the blanket §15 grant left PostgreSQL's default PUBLIC
+-- execute riding under it; the live DB showed PUBLIC + app + owner all
+-- holding EXECUTE). (3) The comment re-worded to the enforced truth
+-- (the GUC-matching caller's own bindings — the absolute "foreign
+-- returns nothing" claim the argument-trust gap never enforced). The
+-- gates: tests/security/test_mfa_resolver_execute_binding_p220.py (8
+-- rows — the mismatched-argument truth rows, the matching + NULL-GUC
+-- controls, the EXECUTE-posture rows, the schema-file pins). FUNCTION
+-- ONLY: no table, no policy, no trigger, no index — the census HOLDS
+-- at 42/141 (the P134 role-rung precedent). The callers pass their own
+-- actor id everywhere (verified by grep — the consult is called only
+-- through enforced_mfa_bindings(user.id)), so NO app-code change rides
+-- this rung.
 
 -- v1.2.65 (2026-12-14) — the P211 out-of-band security-notification rung
 -- (audit report 1's F-09, the LOW row that waited on the owner's SMTP

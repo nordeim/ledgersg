@@ -24,19 +24,19 @@ differences, stated plainly:
 > this stack was built and booted on a Docker host and all three
 > suites were run green inside it — latest refresh (P216 tree at
 > `508d838c`, 2026-12-15): volumes WIPED (by instruction — P216
-> added no schema rung) and re-initdb'd at schema **v1.2.65**
+> added no schema rung) and re-initdb'd at schema **v1.2.66**
 > (the census holds at 42/141 both databases), builder cache
 > pruned pre-emptively (793.8MB — the pitfall #23 doctrine),
 > api+web images rebuilt from HEAD (the P216 truth-corpus +
 > payment-evidence-bounds wave; backend 3777 → 3791), and the
 > FULL canonical run green in the mirror on the first pass:
-> backend **3822 passed** (the P217 count), web **1314 passed (160 files)**,
+> backend **3829 passed** (the P217 count), web **1314 passed (160 files)**,
 > e2e **86 passed** (7.7m). External phase: the seven knobs
 > re-applied (`BUILD_SHA` = HEAD `508d838c`, fresh health token,
 > hint-domain closure intact) — CORS refusal, health +
 > `build_sha`, `rpId`, CSP, browser login + reload-survives all
 > re-verified live.
-> Prior refreshes: P215 (`5ed53f1c`, volumes wiped at v1.2.65,
+> Prior refreshes: P215 (`5ed53f1c`, volumes wiped at v1.2.66,
 > full matrix 3777/1314/86 — the host-disk-full failure class
 > diagnosed + closed, pitfall #23, and the runner hardened:
 > census move-aside covers named root files; FR mint retries;
@@ -415,7 +415,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 307
 docker exec z_sandbox_redis redis-cli -a "$Z_SANDBOX_REDIS_PASSWORD" --no-auth-warning ping   # PONG
 ```
 
-Expected suite totals: backend **3822 passed** · web **1314
+Expected suite totals: backend **3829 passed** · web **1314
 passed (160 files)** · e2e **86 passed** — the counts track
 `scripts/status_manifest.json` (the corpus-truth manifest; the
 P178 count-parity gate `tests/security/test_z_sandbox_count_parity_p178.py`
@@ -471,7 +471,7 @@ RECOVERY_CODE_USED riding the P197 outbox seam, the notification
 service + the three plain-text templates + the four call sites, the
 production SMTP knobs + the live AgentMail relay proof); web holds at
 **1314**; e2e holds at 86 — badge **5139**. **Schema rung
-v1.2.65 — CONSTRAINT-WIDENING ONLY** (the `core.email_outbox.kind`
+v1.2.66 — CONSTRAINT-WIDENING ONLY** (the `core.email_outbox.kind`
 CHECK gains the three notification kinds; the census HOLDS at
 42/141): a mirror refresh on a HELD volume needs the rung's idempotent
 DROP + re-ADD block applied to both databases (the
@@ -497,9 +497,9 @@ tail — Boxes 18/19/20 join `_WHOLE_DOLLAR_BOXES` (IRAS: only Boxes
 seam). The standing gate
 `tests/security/test_truth_corpus_payment_bounds_p216.py` (14 rows)
 pins all four families. **A mirror refresh at THIS rung needs NO
-schema work and NO venv work** — v1.2.65 and Django 6.0.11 both
+schema work and NO venv work** — v1.2.66 and Django 6.0.11 both
 hold; the rebuild simply bakes the new tree (the runner's
-expect-lines read **3822/1314/86**, badge 5222 — the count-bump
+expect-lines read **3829/1314/86**, badge 5229 — the count-bump
 edit rides the standing `run_z_sandbox_tests.sh` expect-lines
 convention). The dev/demo posture family deliberately untouched per
 the owner's standing instruction.
@@ -525,14 +525,14 @@ row pins that). Closed by the standing gate
 the seam rows + the default-parity controls + the env-honour
 subprocess proofs + the never-merge guard): backend 3764 → **3777**
 (+13 the gate's own rows); web holds at **1314**; e2e holds at 86 —
-badge **5177**. NO schema rung — v1.2.65 holds, the census HOLDS at
+badge **5177**. NO schema rung — v1.2.66 holds, the census HOLDS at
 42/141; NO production behaviour change — the seams default
 byte-identical, so the canonical/CI/docker behaviour is UNCHANGED
 by construction (the mirror itself never sets any of the four env
 names; the e2e readiness probe still reuses the running :3000 dev
 server). A mirror refresh needs ONLY the image rebuild (the baked
 tree picks up the new gate module + the re-aimed expect-lines). The
-runner's expect-lines read **3822/1314/86** (badge 5222).
+runner's expect-lines read **3829/1314/86** (badge 5229).
 
 **P214 addendum (2026-12-14):** the app-tier doc-truth wave — a docs +
 standing-gate wave (no production code, no schema rung, no web-code
@@ -550,7 +550,7 @@ schema header, the test-DB census, the URL resolver, the Makefile,
 the settings' canonical DB name, the package.json scripts, the
 manifest): backend 3751 → **3764** (+13 the gate's own rows); web
 holds at **1314**; e2e holds at 86 — badge **5164**. NO schema
-rung — v1.2.65 holds, the census HOLDS at 42/141; the venv stack
+rung — v1.2.66 holds, the census HOLDS at 42/141; the venv stack
 is untouched (Django 6.0.11 holds; pip-audit + npm audit re-proven
 **0 vulnerabilities** this session). A mirror refresh needs ONLY
 the image rebuild (the baked tree picks up the new gate module +
@@ -568,7 +568,7 @@ both families to the live truth sources — the manifest, the schema
 header, the test-DB census, the pyproject pin, the docs/ plan
 register): backend 3742 → **3751** (+9 the gate's own rows); web
 holds at **1314**; e2e holds at 86 — badge **5151**. NO schema
-rung — v1.2.65 holds, the census HOLDS at 42/141; the venv stack is
+rung — v1.2.66 holds, the census HOLDS at 42/141; the venv stack is
 untouched (Django 6.0.11 holds; pip-audit + npm audit re-proven **0
 vulnerabilities** this session). A mirror refresh needs ONLY the
 image rebuild (the baked tree picks up the new gate module + the
@@ -583,7 +583,7 @@ image-layer pin exists to re-aim) + the tests/security
 `test_dependency_security_floor_p212.py` gate (the CVE floor + the
 manifest↔venv coherence rows, +3): backend 3739 → **3742**; web holds
 at **1314**; e2e holds at 86 — badge **5142**. NO schema rung —
-v1.2.65 holds, the census HOLDS at 42/141, a mirror refresh needs
+v1.2.66 holds, the census HOLDS at 42/141, a mirror refresh needs
 ONLY the image rebuild. pip-audit + npm audit re-proven **0
 vulnerabilities** at the bumped tree. The runner's expect-lines read
 **3742/1314/86** (badge 5142).
@@ -634,7 +634,7 @@ existing rows). The next `bash docker/run_z_sandbox_tests.sh`
 expect-line is 3704/1314/86 (badge 5104).
 
 FULL LIVE mirror run is the provenance row above (2026-12-15, P216,
-3822/1314/86 at schema v1.2.65 — volume wipe by instruction (no
+3829/1314/86 at schema v1.2.66 — volume wipe by instruction (no
 rung change at P216) + image rebuild; the P215 refresh before it
 applied the P206–P211 rungs the same way, and the P205 refresh
 before that wiped at

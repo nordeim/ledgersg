@@ -271,8 +271,8 @@ class TestSchemaFreshBootOrderingP110:
 # P204 in-step: v1.2.60 -> v1.2.61 (the regime-evidence rung — ADD COLUMN ONLY x5).
 # P207 in-step: v1.2.61 -> v1.2.62 (the MFA-policy resolver rung — FUNCTION ONLY).
 # P209 in-step: v1.2.62 -> v1.2.63 (the operator-unlock word rung — FUNCTION + CONSTRAINT rider).
-        assert "Version:    1.2.65" in text, "the header must carry v1.2.35"
-        assert "v1.2.65 (2026-12-14)" in text, (
+        assert "Version:    1.2.66" in text, "the header must carry v1.2.35"
+        assert "v1.2.66 (2026-12-15)" in text, (
             "the changelog must carry the P142 row"
         )
         assert "v1.2.34 (2026-12-09)" in text, (

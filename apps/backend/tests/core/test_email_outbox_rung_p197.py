@@ -257,6 +257,6 @@ class TestTheSchemaHeaderRung:
         probe-ladder ADD COLUMN rung — this row rides the header, not
         the rung it was born in)."""
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "Version:    1.2.65" in text, (
+        assert "Version:    1.2.66" in text, (
             "the schema header must read 1.2.57"
         )

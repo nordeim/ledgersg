@@ -15152,3 +15152,60 @@ the P216 register's SCHEMA RUNGS (F7 supersession, the payment
 reconciliation, the F8 public route, the IGDS evidence, the UEN
 entity-claim) + the LSG-L02 EXECUTE-hygiene row — this wave closed the
 last actionable CODE-level residual the four 2026-12-15 reports carry.
+
+## Session 445 / P220 — the MFA resolver EXECUTE-hygiene + argument-binding wave (LSG-L02 closed)
+
+**The task:** the owner's 2026-12-15 continuation session (session
+444's prompt) — the workspace refreshed (the remote's `ee429013` = the
+session-443 log preserved as `docs/session_444.md`; the code tree
+byte-identical to the pushed P219 state), the environment verified,
+the smoke matrix green (the standing gates 34/34 · ruff 0 · the
+mobile-nav family 17/17 live — the EIGHTH consecutive live proof, NO
+TailwindCSS v4 bug), then the fourth-order audit: the register's next
+material.
+
+**The verdict:** the P216 redesign family each needs an ADR + a
+dedicated wave; LSG-L02 — report 4's defence-in-depth row — is the one
+row that fits a single tight schema rung: the resolver trusts its
+argument (the WHERE filters on the supplied UUID, never consulting
+`app.current_user_id`), the blanket §15 grant leaves PUBLIC's default
+execute riding under it (the live DB answered TRUE), and the comment's
+absolute "foreign returns nothing" claim was never enforced.
+
+**The fix (TDD RED-first, +8 backend tests → 3829, schema rung
+v1.2.66 — FUNCTION ONLY, the census HOLDS at 42/141):** the gate
+measured 5 RED / 3 controls; the rung landed — (1) the GUC-binding
+arm: a non-NULL `app.current_user_id` that MISMATCHES the argument
+answers the EMPTY set (never an error — the empty answer is
+indistinguishable from "no bindings"); a NULL GUC keeps the argument
+path (the trusted-caller contract for the operator/CLI consult);
+(2) the REVOKE-from-PUBLIC + GRANT-to-app EXECUTE pair after the
+blanket grant; (3) the comment re-worded to the enforced truth. Applied
+live to both DBs; gate GREEN 8/8.
+
+**The fallout (all in-step pin re-aims):** the p207 header pin, the
+p214 backend-README row, the p213 poster top-comment pin, TESTING.md's
+tail count; the corpus gates 22/22 after the bump (backend 3822 →
+3829, badge 5222 → 5229, the schema-version pins v1.2.65 → v1.2.66).
+
+**The matrix after:** pytest **3829/3829** · vitest 1314/1314 · e2e
+86/86 · ruff 0.
+
+**The docs batch:** CHANGELOG 3.99.53 · the API guide 3.99.27 (the API
+surface UNCHANGED row) · the poster re-aimed · docs/session_445.md ·
+this worklog entry · the sandbox SKILL's P220 notes · the P220 plan's
+execution record.
+
+**The standing register after this wave:** the P216 register (F7
+supersession, the payment reconciliation, the F8 public route, the
+IGDS evidence, the UEN entity-claim) is the whole remaining queue —
+the four 2026-12-15 reports' rows are now all closed,
+ignored-by-instruction, or registered-as-redesign.
+
+**The honest-count correction (recorded):** mid-verification the
+collected-count ground truth surfaced a corpus arithmetic error
+carried since P219 (its manifest read 3822 vs the true 3821 — a
+"+6 docstring vs 5 gate rows" slip); this session's first bump
+inherited the wrong baseline (3830) while the tree collects **3829**.
+Corrected across the manifest + all surfaces (badge 5229); the corpus
+gates re-verified green on the honest figures.
