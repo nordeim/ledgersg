@@ -90,7 +90,8 @@ class TestTheAmendStepUpP179:
         filed_return = _filed_return(test_organisation)
         secret = _enabled_device(test_user)
         mfa_service.step_up(
-            test_user, _fresh_step_code(secret), sid="p179-amend-lineage"
+            test_user, _fresh_step_code(secret), sid="p179-amend-lineage",
+            scope="gst_amend",
         )
         row = GSTReturnService.amend_return(
             org_id=filed_return.org_id,
@@ -143,7 +144,7 @@ class TestTheAmendStepUpP179:
         client = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
         secret = _enabled_device(test_user)
-        mfa_service.step_up(test_user, _fresh_step_code(secret), sid=sid)
+        mfa_service.step_up(test_user, _fresh_step_code(secret), sid=sid, scope="gst_amend")
         response = client.post(
             f"/api/v1/{test_organisation.id}/gst/returns/"
             f"{filed_return.id}/amend/",

@@ -536,7 +536,9 @@ class TestTheStepUpFactor:
 
         challenge = b64url_decode(begin.data["public_key"]["challenge"])
         assertion = authenticator.assertion_response(challenge, sign_count=1)
-        finish = auth_client.post(ASSERTION_FINISH, assertion, format="json")
+        finish = auth_client.post(
+            ASSERTION_FINISH, {**assertion, "scope": "exports"}, format="json"
+        )
         assert finish.status_code == status.HTTP_200_OK, finish.data
         assert "step_up_expires_at" in finish.data
         # the seam gate: the window is open for the passkey actor's OWN
@@ -592,7 +594,11 @@ class TestTheStepUpFactor:
 
         secret = _enroll_totp(test_user)
         code = _next_totp_code(secret)
-        auth_client.post("/api/v1/auth/mfa/step-up/", {"totp_code": code}, format="json")
+        auth_client.post(
+            "/api/v1/auth/mfa/step-up/",
+            {"totp_code": code, "scope": "exports"},
+            format="json",
+        )
         test_user.refresh_from_db()
         assert test_user.mfa_step_up_at is not None, "the totp path writes the user-level stamp"
         sid = AppUser.objects.filter(pk=test_user.pk).values_list(
@@ -629,7 +635,9 @@ class TestTheStepUpFactor:
 
         challenge = b64url_decode(begin.data["public_key"]["challenge"])
         assertion = _enroll.assertion_response(challenge, sign_count=1)
-        first = auth_client.post(ASSERTION_FINISH, assertion, format="json")
+        first = auth_client.post(
+            ASSERTION_FINISH, {**assertion, "scope": "exports"}, format="json"
+        )
         assert first.status_code == status.HTTP_200_OK, first.data
         sid = AppUser.objects.filter(pk=test_user.pk).values_list(
             "mfa_step_up_sid", flat=True
@@ -885,16 +893,19 @@ def _enroll_passkey(user: AppUser):
     return authenticator
 
 
-def _p194_open_step_up_window(user: AppUser, authenticator, sid: str) -> None:
+def _p194_open_step_up_window(
+    user: AppUser, authenticator, sid: str, scope: str = "passkey_removal"
+) -> None:
     """P194/M-08: the removal rows' own window opener — the passkey
-    step-up ceremony bound to the caller's sid lineage."""
+    step-up ceremony bound to the caller's sid lineage. P218: the
+    window is stamped for the seam's OWN scope."""
     from apps.core.services import webauthn_service
     from tests.security.software_authenticator import b64url_decode
 
     begin = webauthn_service.begin_step_up(user)
     challenge = b64url_decode(begin["public_key"]["challenge"])
     payload = authenticator.assertion_response(challenge, sign_count=1)
-    webauthn_service.finish_assertion(payload, sid=sid)
+    webauthn_service.finish_assertion(payload, sid=sid, scope=scope)
 
 
 def _sid_of_token(access_token: str) -> str:

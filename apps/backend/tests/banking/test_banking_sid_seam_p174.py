@@ -218,7 +218,8 @@ class TestTheSidSeamP174:
         fx = payment_world
         secret = _enabled_device(fx["user"])
         mfa_service.step_up(
-            fx["user"], _fresh_step_code(secret), sid="p174-pay-lineage"
+            fx["user"], _fresh_step_code(secret), sid="p174-pay-lineage",
+            scope="payments",
         )
         payment = PaymentService.create_received_with_allocations(
             org_id=fx["org"].id,
@@ -243,7 +244,8 @@ class TestTheSidSeamP174:
         fx = payment_world
         secret = _enabled_device(fx["user"])
         mfa_service.step_up(
-            fx["user"], _fresh_step_code(secret), sid="p174-pay-lineage"
+            fx["user"], _fresh_step_code(secret), sid="p174-pay-lineage",
+            scope="payments",
         )
         payment = PaymentService.create_made_with_allocations(
             org_id=fx["org"].id,
@@ -296,7 +298,7 @@ class TestTheViewThreadingP174:
         fx = payment_world
         client, sid = _client_with_sid(fx["user"])
         secret = _enabled_device(fx["user"])
-        mfa_service.step_up(fx["user"], _fresh_step_code(secret), sid=sid)
+        mfa_service.step_up(fx["user"], _fresh_step_code(secret), sid=sid, scope="payments")
         response = client.post(
             f"/api/v1/{fx['org'].id}/banking/payments/receive/",
             _receive_payload(fx),

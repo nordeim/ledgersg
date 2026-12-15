@@ -113,7 +113,8 @@ class TestTheSidSeamP173:
         filed_return = _filed_return(test_organisation)
         secret = _enabled_device(test_user)
         mfa_service.step_up(
-            test_user, _fresh_step_code(secret), sid="p173-pay-lineage"
+            test_user, _fresh_step_code(secret), sid="p173-pay-lineage",
+            scope="gst_payment",
         )
         row = GSTReturnService.pay_return(
             org_id=filed_return.org_id,
@@ -164,7 +165,7 @@ class TestTheViewThreadingP173:
         client, sid = _client_with_sid(test_user)
         secret = _enabled_device(test_user)
         mfa_service.step_up(
-            test_user, _fresh_step_code(secret), sid=sid
+            test_user, _fresh_step_code(secret), sid=sid, scope="gst_payment"
         )
         response = client.post(
             f"/api/v1/{test_organisation.id}/gst/returns/{gst_return.id}/pay/",

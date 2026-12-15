@@ -44,6 +44,7 @@ import uuid as uuid_module
 from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from apps.core.models import AppUser, AuditEventLog, TotpDevice
 from apps.core.models.totp_device import TotpDevice as TotpDeviceModel
@@ -139,41 +140,50 @@ class Command(BaseCommand):
             )
             return
 
-        # the commit: the full ladder reset (the P101/P194 vocabulary's
-        # own fields — the next wrong code starts at rung #1)
-        TotpDeviceModel.objects.filter(pk=device.pk).update(
-            locked_until=None,
-            lock_count=0,
-            failed_attempts=0,
-        )
-        device.refresh_from_db()
+        # P218 (report 4's LSG-L03): the unlock is a privileged
+        # mutation — the reset AND its audit row land inside ONE
+        # transaction, and the emit rides the CRITICAL (fail-closed)
+        # path: a real unlock that cannot be audited does not happen
+        # (the P126 contract the membership mutations ride).
+        with transaction.atomic():
+            # the commit: the full ladder reset (the P101/P194
+            # vocabulary's own fields — the next wrong code starts at
+            # rung #1)
+            TotpDeviceModel.objects.filter(pk=device.pk).update(
+                locked_until=None,
+                lock_count=0,
+                failed_attempts=0,
+            )
+            device.refresh_from_db()
 
-        # the audit row (the operator unlock IS the auditable event), on
-        # the AUTH shape the function's own whitelist pins: entity
-        # app_user + entity_id = the acting user (the device row is
-        # user-scoped, never org-bearing — the append_event whitelist
-        # never takes totp_device as an org source; the rung v1.2.63
-        # word MFA_DEVICE_OPERATOR_UNLOCK rides the auth-shape
-        # vocabulary). The row's new_data carries the account's email +
-        # the cleared triple — never a secret
-        AuditEventLog.emit(
-            user_id=user.id,
-            action=_ACTION,
-            entity_schema="core",
-            entity_table="app_user",
-            entity_id=user.id,
-            new_data={
-                "email": user.email,
-                "device_id": str(device.pk),
-                "cleared": {
-                    "locked_until": None,
-                    "lock_count": 0,
-                    "failed_attempts": 0,
+            # the audit row (the operator unlock IS the auditable
+            # event), on the AUTH shape the function's own whitelist
+            # pins: entity app_user + entity_id = the acting user (the
+            # device row is user-scoped, never org-bearing — the
+            # append_event whitelist never takes totp_device as an org
+            # source; the rung v1.2.63 word MFA_DEVICE_OPERATOR_UNLOCK
+            # rides the auth-shape vocabulary). The row's new_data
+            # carries the account's email + the cleared triple — never
+            # a secret
+            AuditEventLog.emit(
+                user_id=user.id,
+                action=_ACTION,
+                entity_schema="core",
+                entity_table="app_user",
+                entity_id=user.id,
+                new_data={
+                    "email": user.email,
+                    "device_id": str(device.pk),
+                    "cleared": {
+                        "locked_until": None,
+                        "lock_count": 0,
+                        "failed_attempts": 0,
+                    },
+                    "was_locked": locked_now,
+                    "surface": "management_command:mfa_unlock_totp_device",
                 },
-                "was_locked": locked_now,
-                "surface": "management_command:mfa_unlock_totp_device",
-            },
-        )
+                critical=True,
+            )
 
         self.stdout.write(
             f"[mfa-unlock] {user.email}: device {device.pk} unlocked — "

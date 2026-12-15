@@ -247,7 +247,9 @@ class TestTheNotificationSeam:
         secret, _codes = _enabled_device(user)
         sid = "sid-p211-disarm"
         _next_totp_step()
-        mfa_service.step_up(user, pyotp.TOTP(secret).now(), sid=sid)
+        mfa_service.step_up(
+            user, pyotp.TOTP(secret).now(), sid=sid, scope="mfa_deactivate"
+        )
         mail.outbox.clear()
         mfa_service.deactivate(user, _OLD_PW, sid=sid)
         rows = EmailOutbox.objects.filter(

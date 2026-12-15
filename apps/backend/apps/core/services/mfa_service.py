@@ -955,14 +955,30 @@ STEP_UP_SCOPES: frozenset[str] = frozenset(
     }
 )
 
-# P202 (report 7's R5-I2): the crown jewels demand a window stamped for
-# THEIR own scope — one fresh code no longer opens every gated seam. A
-# window covers its OWN scope plus every NON-stamped scope; the
-# stamped pair never covers each other. An unstamped window (a NULL
-# scope — a pre-change row, a ceremony without the param) keeps the
-# shared model for the ordinary scopes and simply re-steps-up for the
-# two here — fail-closed, additive, non-breaking.
-STEP_UP_STAMPED_SCOPES: frozenset[str] = frozenset({"filing", "role_grants"})
+# P202 (report 7's R5-I2) + P218 (the 2026-12-15 reports' LSG-L01/
+# LSG7-L01): the WHOLE registry demands a window stamped for its own
+# scope — one fresh code no longer opens any other gated seam. The
+# stamped set EQUALS the registry (the p218 gate pins the equality: a
+# future scope joins BOTH frozensets or the gate fails — drift can
+# never silently ungat a seam). An unstamped window (a NULL scope — a
+# pre-change row, a ceremony without the param) covers NOTHING —
+# fail-closed, the P202 doctrine extended to the whole registry.
+STEP_UP_STAMPED_SCOPES: frozenset[str] = frozenset(
+    {
+        "filing",
+        "gst_amend",
+        "gst_payment",
+        "payments",
+        "exports",
+        "role_grants",
+        "mfa_deactivate",
+        "passkey_removal",
+        "org_deactivation",
+        "gst_registration",
+        "gst_settings",
+        "bank_details",
+    }
+)
 
 
 def require_step_up(user_id: uuid.UUID, scope: str, sid: str | None = None) -> None:

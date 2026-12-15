@@ -115,15 +115,19 @@ def _sid_client(user: AppUser) -> tuple[APIClient, str, str]:
     return client, sid, _OLD_PW
 
 
-def _open_step_up_window(user: AppUser, authenticator, sid: str) -> None:
+def _open_step_up_window(
+    user: AppUser, authenticator, sid: str, scope: str | None = None
+) -> None:
     """The webauthn step-up ceremony (the passkey is the actor's
-    factor) bound to the CALLER's sid lineage."""
+    factor) bound to the CALLER's sid lineage. P218: the window is
+    stamped for the seam's OWN scope (the whole-registry stamping — a
+    window covers only its own scope)."""
     from tests.security.software_authenticator import b64url_decode
 
     begin = webauthn_service.begin_step_up(user)
     challenge = b64url_decode(begin["public_key"]["challenge"])
     payload = authenticator.assertion_response(challenge, sign_count=1)
-    webauthn_service.finish_assertion(payload, sid=sid)
+    webauthn_service.finish_assertion(payload, sid=sid, scope=scope)
 
 
 def _assert_step_up_refusal(response, scope: str) -> None:
@@ -214,7 +218,7 @@ class TestPasskeyRemovalGateP194:
     def test_a_fresh_window_passes_the_removal(self, test_user) -> None:
         authenticator = _enroll_passkey(test_user)
         client, sid, password = _sid_client(test_user)
-        _open_step_up_window(test_user, authenticator, sid)
+        _open_step_up_window(test_user, authenticator, sid, scope="passkey_removal")
         credential_id = _live_credential_id(test_user)
 
         response = client.delete(
@@ -280,7 +284,7 @@ class TestOrgDeactivationGateP194:
     def test_a_fresh_window_deactivates(self, test_user, test_organisation) -> None:
         authenticator = _enroll_passkey(test_user)
         client, sid, _ = _sid_client(test_user)
-        _open_step_up_window(test_user, authenticator, sid)
+        _open_step_up_window(test_user, authenticator, sid, scope="org_deactivation")
 
         response = client.delete(
             ORG_DETAIL.format(org_id=test_organisation.id), format="json"
@@ -331,7 +335,7 @@ class TestGstRegistrationGateP194:
     def test_a_fresh_window_registers(self, test_user, test_organisation) -> None:
         authenticator = _enroll_passkey(test_user)
         client, sid, _ = _sid_client(test_user)
-        _open_step_up_window(test_user, authenticator, sid)
+        _open_step_up_window(test_user, authenticator, sid, scope="gst_registration")
 
         response = client.post(
             GST_TOGGLE.format(org_id=test_organisation.id),
@@ -380,7 +384,7 @@ class TestGstSettingsGateP194:
     ) -> None:
         authenticator = _enroll_passkey(test_user)
         client, sid, _ = _sid_client(test_user)
-        _open_step_up_window(test_user, authenticator, sid)
+        _open_step_up_window(test_user, authenticator, sid, scope="gst_settings")
 
         response = client.patch(
             ORG_SETTINGS.format(org_id=test_organisation.id),
@@ -417,7 +421,7 @@ class TestBankDetailsGateP194:
     ) -> None:
         authenticator = _enroll_passkey(test_user)
         client, sid, _ = _sid_client(test_user)
-        _open_step_up_window(test_user, authenticator, sid)
+        _open_step_up_window(test_user, authenticator, sid, scope="bank_details")
         account = _bank_account_row(test_organisation, test_user.id)
 
         response = client.patch(

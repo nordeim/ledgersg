@@ -91,7 +91,10 @@ def _open_window(user: AppUser, secret: str, sid: str = "sid-p184") -> None:
     import time as _time
 
     next_step = (int(_time.time() // 30) + 1) * 30
-    mfa_service.step_up(user, _totp_for(secret).at(next_step), sid=sid)
+    mfa_service.step_up(
+        user, _totp_for(secret).at(next_step), sid=sid,
+        scope="mfa_deactivate",
+    )
 
 
 def _passkey_payload(user: AppUser) -> tuple[dict, object]:
@@ -122,7 +125,7 @@ def _open_passkey_window(user: AppUser, authenticator, sid: str = "sid-p184") ->
     begin = webauthn_service.begin_step_up(user)
     challenge = b64url_decode(begin["public_key"]["challenge"])
     assertion = authenticator.assertion_response(challenge, sign_count=1)
-    webauthn_service.finish_assertion(assertion, sid=sid)
+    webauthn_service.finish_assertion(assertion, sid=sid, scope="passkey_removal")
 
 
 @pytest.mark.django_db

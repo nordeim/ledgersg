@@ -188,24 +188,39 @@ class TestTheStampedScopesDemandTheirOwnStampP202:
 
 class TestTheSharedModelHoldsP202:
     def test_an_ordinary_scope_accepts_the_unstamped_window(self) -> None:
-        """The pin: an ordinary seam keeps the GitHub-sudo model — an
-        unstamped fresh window covers it (no UX regression for the
-        settings/banking/export seams)."""
+        """P218 re-aim: the shared model is RETIRED — the whole registry
+        is stamped (an unstamped window covers NOTHING; the ordinary
+        seam re-ceremonies for its own scope, exactly like the crown
+        jewels)."""
+        from common.exceptions import MfaStepUpRequired
+
         user = _user("f@p202.test")
         secret = _enabled_device(user)
         mfa_service.step_up(user, _fresh_step_code(secret), sid="sid-session-a")
-        mfa_service.require_step_up(user.id, scope="gst_settings", sid="sid-session-a")
+        with pytest.raises(MfaStepUpRequired):
+            mfa_service.require_step_up(
+                user.id, scope="gst_settings", sid="sid-session-a"
+            )
 
     def test_a_filing_stamped_window_still_covers_ordinary_scopes(self) -> None:
-        """One ceremony, many ordinary seams: a filing-stamped window
-        covers every NON-stamped scope (the shared model's rider)."""
+        """P218 re-aim: the cross-walk is refused BOTH ways — a
+        filing-stamped window covers NOTHING else (the whole registry
+        is stamped; one ceremony, ONE seam)."""
+        from common.exceptions import MfaStepUpRequired
+
         user = _user("g@p202.test")
         secret = _enabled_device(user)
         mfa_service.step_up(
             user, _fresh_step_code(secret), sid="sid-session-a", scope="filing"
         )
-        mfa_service.require_step_up(user.id, scope="gst_settings", sid="sid-session-a")
-        mfa_service.require_step_up(user.id, scope="payments", sid="sid-session-a")
+        with pytest.raises(MfaStepUpRequired):
+            mfa_service.require_step_up(
+                user.id, scope="gst_settings", sid="sid-session-a"
+            )
+        with pytest.raises(MfaStepUpRequired):
+            mfa_service.require_step_up(
+                user.id, scope="payments", sid="sid-session-a"
+            )
 
     def test_a_role_grants_stamp_does_not_cover_filing(self) -> None:
         """The cross-jewel refusal: the two crown jewels never cover

@@ -92,7 +92,9 @@ def _open_window(user: AppUser, secret: str, sid: str) -> None:
     now = int(time.time())
     next_step = (now // 30 + 1) * 30
     time.sleep(max(0, next_step - now) + 0.2)
-    mfa_service.step_up(user, pyotp.TOTP(secret).now(), sid=sid)
+    mfa_service.step_up(
+        user, pyotp.TOTP(secret).now(), sid=sid, scope="mfa_deactivate"
+    )
 
 
 def _privileged(user: AppUser) -> None:

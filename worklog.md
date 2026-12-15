@@ -15060,3 +15060,46 @@ owner's standing instruction.
 **The docs batch:** CHANGELOG 3.99.50 · the API guide 3.99.24 (the P217
 register row) · the poster re-aimed · docs/session_439.md · this
 worklog entry · the canonical screenshot set 2600-2607.
+
+## Session 441 / P218 — the step-up scope-stamping + unlock-audit-atomicity wave (the four 2026-12-15 reports, second-order)
+
+**The task:** the owner's 2026-12-15 continuation session (session 440's
+prompt) — the workspace refreshed (the remote's `176bfd58` = the
+session-439 log preserved as `docs/session_440.md`; the code tree
+byte-identical to the pushed P217 state), the environment verified, the
+smoke matrix green (the corpus gates + the P217 standing gate 29/29 ·
+ruff 0 · the mobile-nav family 13/13 live — the SIXTH consecutive live
+proof, NO TailwindCSS v4 bug), then the second-order audit of the four
+reports against the post-P217 tree.
+
+**The two residuals closed (both `Verified at source`, both carried by
+≥2 of the four reports):**
+
+- **LSG-L01/LSG7-L01 (the step-up scope-stamping gap)** — the stamped
+  set held only `{filing, role_grants}`; the other ten scopes accepted
+  any fresh same-session window. **Fix:** `STEP_UP_STAMPED_SCOPES`
+  equals the WHOLE registry (the twelve) — a window covers ONLY its own
+  scope (one ceremony, one seam); an unstamped window covers NOTHING
+  (the P202 doctrine extended registry-wide); the p218 gate pins the
+  registry equality.
+- **LSG-L03 (the unlock's audit atomicity)** — the reset + the audit
+  row now land inside ONE `transaction.atomic()` with `critical=True`
+  (the P126 contract: an unlock that cannot be audited does not happen).
+
+**The fallout re-aimed in-step (the whole-registry stamping's
+intentional tightening):** the existing ceremony helpers stamp their own
+seam's scope — p136/p146/p184/p190 (the disarm/passkey windows), p194
+(the five gates), p139 (the exports family + the sidless lineage row),
+p202 (the shared-model rows re-aimed at the refusal direction — the
+shared model RETIRED, pinned by the re-aimed rows).
+
+**The matrix after:** pytest **3816/3816** · vitest 1314/1314 · e2e
+86/86 · ruff 0 · the corpus bump (backend 3807 → 3816, badge 5207 →
+5216, the surfaces re-aimed by `scripts/bump_status_corpus_p218.py`) ·
+NO schema rung — v1.2.65 holds, the census holds at 42/141 · the
+dev/demo posture family IGNORED per the owner's standing instruction.
+
+**The docs batch:** CHANGELOG 3.99.51 · the API guide 3.99.25 (the P218
+register row) · the poster re-aimed · docs/session_441.md · this
+worklog entry · the sandbox SKILL's P218 notes · the P218 plan's
+execution record.

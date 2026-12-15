@@ -147,7 +147,9 @@ def _open_window(user: AppUser, secret: str, sid: str = "sid-p136") -> None:
     next-step code; the enrollment consumed the current step)."""
     from apps.core.services import mfa_service
 
-    mfa_service.step_up(user, _next_step_code(secret), sid=sid)
+    mfa_service.step_up(
+            user, _next_step_code(secret), sid=sid, scope="mfa_deactivate"
+        )
 
 
 def _fresh_key() -> str:
@@ -890,7 +892,14 @@ class TestTheViews:
         assert windowless.status_code == status.HTTP_403_FORBIDDEN
         assert windowless.data["error"]["code"] == "mfa_step_up_required"
         step_code = _next_step_code(enroll.data["secret"])
-        auth_client.post(MFA_STEP_UP, {"totp_code": step_code}, format="json")
+        # P218: the window is stamped for the deactivate seam's OWN
+        # scope (the whole-registry stamping — the ceremony payload
+        # carries it)
+        auth_client.post(
+            MFA_STEP_UP,
+            {"totp_code": step_code, "scope": "mfa_deactivate"},
+            format="json",
+        )
         right = auth_client.post(
             MFA_DEACTIVATE, {"password": _OLD_PW}, format="json"
         )
