@@ -176,3 +176,9 @@ census + the append_event organisation existence check) read the
 databases through the existing container exec seam, no knob. The
 `Z_SANDBOX_*` family is unchanged; the dev/demo posture stays IGNORED
 per the owner's standing instruction.
+
+---
+
+# Execution addendum — 2026-12-16 P225 mirror refresh
+
+Volumes wiped by instruction → fresh initdb at schema **v1.2.68** (the P224 journal INSERT-seal rung; census 42/141 both DBs), builder pruned (793.9MB), images rebuilt from HEAD `aca87402`, FULL run green after two in-step fixes: backend **3879** (532s) / web **1314** / e2e **86** (7.6m). Run 1 read 3876/3-failed: (1) the p213 poster gate — poster's sprint tile + plan links still named P224 (register head P225); re-aimed at source in `docs/ledgersg_poster.html`. (2) The p224 T11 seal row + one unnamed sibling — loopback-forwarder timing (the runner's flat `sleep 2` raced the relay bind; the p224 gate's raw psycopg connects to `host=localhost` need the relay). Runner hardened: `start_forwarder` polls until the relay answers (≤15s). Isolated p224 file 8/8, backend-leg re-run clean. Post-load: P224 composite FKs ×3 + seal trigger present both DBs; `chk_event_log_action` census intact. Seven knobs re-applied: `build_sha` = `aca87402…`, closure intact, CORS held, token fresh.

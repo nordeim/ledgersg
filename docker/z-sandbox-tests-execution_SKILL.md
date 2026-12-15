@@ -539,6 +539,27 @@ knobs beside the P193 five (§12): `Z_SANDBOX_BUILD_SHA` = HEAD
 latter CLOSED the split-host reload bounce live (both CLI
 browsers: login → full reload stays on `/dashboard/`). The
 runner's compose() now forwards both knobs.
+P225 mirror refresh EXECUTED (2026-12-16): volumes WIPED by
+instruction — fresh initdb at schema v1.2.68 (the P224 journal
+INSERT-seal rung; census 42/141) — images rebuilt from HEAD
+`aca87402` (P223–P225 waves; backend 3853 → 3879). Run 1 read
+3876 passed / 3 failed, two causes: (1) the p213 poster gate —
+the poster's sprint tile + both plan links still named P224
+(the P225 wave re-aimed the poster's count tile but not its
+sprint surfaces); fixed at source in docs/ledgersg_poster.html
+(tile + 2 links → P225), gate green in-mirror after. (2) The
+p224 T11 seal row (+ one unnamed sibling lost to the runner's
+tail-3 truncation): the loopback-hardcoded raw-psycopg connects
+read connection-refused — the runner's flat `sleep 2` after
+`exec -d` races the forwarder's bind under load; with the relay
+confirmed listening the p224 file is 8/8 isolated and the
+backend-leg re-run is clean 3879/3879 (532s). Runner hardened:
+start_forwarder now polls the probe port until the relay
+answers (≤15s, loud WARNING otherwise) instead of sleeping 2s.
+Post-load probes: P224 composite FKs ×3 + seal trigger present
+both DBs; chk_event_log_action census intact (P222 gate green
+in-mirror). External phase: seven knobs (BUILD_SHA=aca87402),
+all probes green, browser login + reload-survives verified.
 P222 mirror refresh EXECUTED (2026-12-15): volumes WIPED by
 instruction — fresh initdb at schema v1.2.67 (NO rung change at
 P222: file-internal comma fixes + the regression gate; census

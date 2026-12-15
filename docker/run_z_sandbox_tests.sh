@@ -227,7 +227,25 @@ except OSError:
   fi
   sudo docker exec -d ${2:+-e "$2"} -e Z_SANDBOX_REDIS_PASSWORD="$Z_SANDBOX_REDIS_PASSWORD" \
     "$1" python3 /repo/docker/z-sandbox-loopback-forwarder.py
-  sleep 2
+  # Bounded listen-wait (P225 refresh): a flat sleep 2 races the
+  # relay's bind under load — loopback-hardcoded tests (the p224
+  # seal gate's raw psycopg connects) then read as connection-refused
+  # flakes. Poll the probe port until the relay answers (≤15s).
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    if sudo docker exec "$1" python3 -c "
+import socket,sys
+probe = 8000 if '$2' else 6379
+try:
+    socket.create_connection(('127.0.0.1', probe), timeout=2).close()
+except OSError:
+    sys.exit(1)
+" 2>/dev/null; then
+      echo "forwarder listening in $1"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "WARNING: forwarder in $1 not answering after 15s — loopback-hardcoded tests may fail"
 }
 
 # ── 5. backend suite (from the mounted tree) ─────────────────────────

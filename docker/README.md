@@ -22,32 +22,34 @@ differences, stated plainly:
 
 > **Proven live (2026-12-10, refreshed 2026-12-12, Docker 29.7.2):**
 > this stack was built and booted on a Docker host and all three
-> suites were run green inside it — latest refresh (P222 tree at
-> `bb420eb8`, 2026-12-15; the P223 wave [report-5/report-6 code
-> rows, 15 gate rows, no schema rung — v1.2.67 HOLDS] landed
-> upstream after it and bumps the expect-lines to 3879/1314/86
-> (badge 5279; the next mirror refresh validates them): volumes
-> WIPED (by instruction) and
-> re-initdb'd at schema **v1.2.67** (NO rung change at P222 —
-> the wave was file-internal: the bug #4 regression gate plus
-> six more comma sites in the intermediate vocabulary blocks;
+> suites were run green inside it — latest refresh (P225 tree at
+> `aca87402`, 2026-12-16): volumes WIPED (by instruction) and
+> re-initdb'd at schema **v1.2.68** (the P224 journal-insert-seal
+> rung — three composite FKs + `trg_journal_line_insert_seal`;
 > the census holds at 42/141 both databases), builder cache
 > pruned pre-emptively (793.9MB — the pitfall #23 doctrine),
-> api+web images rebuilt from HEAD (backend 3842 → 3853 → 3868 [the P223
-> report-5/report-6 code rows, +15 gate rows]), and the FULL canonical
-> run green on the FIRST PASS: backend **3879 passed** (511s), web **1314 passed
-> (160 files)**, e2e **86 passed** (7.8m). The fresh-load
-> `chk_event_log_action` word census verified on BOTH databases
-> (39 words, zero merged, `IGDS_APPROVAL_DECLARED` /
-> `IGDS_APPROVAL_WITHDRAWN` / `MFA_DEVICE_LOCKED` each present
-> as separate entries — the bug #4 class is closed at source
-> upstream, pinned permanently by the P222 gate's scanner +
-> live-census rows). External phase: the seven knobs re-applied
-> (`BUILD_SHA` = HEAD `bb420eb8`, fresh health token,
+> api+web images rebuilt from HEAD (the P223–P225 waves;
+> backend 3853 → 3879). The first canonical run read backend
+> 3876 passed / 3 failed: the p213 poster gate (the poster's
+> sprint tile + plan links still named P224 while the register
+> head is P225 — fixed at source in the poster, the in-step
+> re-aim) and the p224 T11 seal row + one unnamed sibling
+> (loopback-forwarder timing: the runner's flat `sleep 2` raced
+> the relay's bind under load — hardened to a bounded
+> listen-wait; with the relay confirmed listening the p224 file
+> runs 8/8 and the backend-leg re-run is clean). Final:
+> backend **3879 passed** (532s), web **1314 passed (160 files)**,
+> e2e **86 passed** (7.6m). Post-load probes verified: the P224
+> composite FKs + seal trigger present on both databases, the
+> `chk_event_log_action` census intact (the P222 gate green
+> in-mirror). External phase: the seven knobs re-applied
+> (`BUILD_SHA` = HEAD `aca87402`, fresh health token,
 > hint-domain closure intact) — CORS refusal, health +
 > `build_sha`, `rpId`, CSP, browser login + reload-survives all
 > re-verified live.
-> Prior refreshes: P221 (`3622aa4d`, volumes wiped at v1.2.67,
+> Prior refreshes: P222 (`bb420eb8`, volumes wiped at v1.2.67,
+> full matrix 3853/1314/86 first pass; the bug #4 word census
+> verified on the fresh load), P221 (`3622aa4d`, volumes wiped at v1.2.67,
 > full matrix 3842/1314/86 after two at-source fixes — bug #4
 > below + the outgrown guide-window pin; one p186 timing flake
 > re-proven in isolation), P216 (`508d838c`, volumes wiped at v1.2.65,
@@ -681,10 +683,13 @@ initdb carries the rung by construction; the rung is data-inert for
 existing rows). The next `bash docker/run_z_sandbox_tests.sh`
 expect-line is 3704/1314/86 (badge 5104).
 
-FULL LIVE mirror run is the provenance row above (2026-12-15, P222,
-3853/1314/86 at schema v1.2.67 — volume wipe by instruction + image
-rebuild, green first pass with the bug #4 word census verified on
-both databases; the P221 refresh before it exposed bug #4 + the
+FULL LIVE mirror run is the provenance row above (2026-12-16, P225,
+3879/1314/86 at schema v1.2.68 — volume wipe by instruction + image
+rebuild; run 1 read 3 backend failures (the poster P224→P225
+re-aim + the forwarder listen-wait hardening, both fixed in-step),
+the leg re-run clean 3879/3879; the P222 refresh before it was green
+first pass at v1.2.67 with the bug #4 word census verified, and the
+P221 refresh before that exposed bug #4 + the
 outgrown guide-window pin, both fixed at source upstream and closed
 as a class by the P222 gate; the P205 refresh before that
 before that wiped at
