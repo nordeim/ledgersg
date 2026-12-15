@@ -1,3 +1,16 @@
+## Session 453 / P224 — the journal-line tenancy/immutability INSERT rung (2026-12-15)
+
+The baseline re-verified green (pytest 3868/3868 · vitest 1314/1314 ·
+tsc/eslint/ruff 0 · mobile-nav 7/7 live — the TWELFTH consecutive
+proof, NO TailwindCSS v4 bug), then report 5's LSG8-M01 closed: the
+four audit probes (T8c/T11/T12/T13) reproduced live as ledgersg_app,
+the substrate restored, then the v1.2.68 rung (three composite
+UNIQUE/FK pairs + the insert seal) landed at the schema file + BOTH
+live DBs, the 8-row gate RED → GREEN, the fallout re-aimed (33
+version-pin files, the PAD/AGENTS/CLAUDE/README rows, DEPLOYMENT §13,
+the docker figures, the Hostinger skill, the poster, the manifest).
+Final: pytest 3876/3876 · census HOLDS 42/141 · badge 5276.
+
 ## Session 451 / P223 — the report-5/report-6 actionable-follow-ups wave (2026-12-15)
 
 **The environment rebuilt from scratch after the recycle** (the

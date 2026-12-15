@@ -6,6 +6,37 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.57] — 2026-12-15 — P224: the journal-line tenancy/immutability INSERT rung (report 5's LSG8-M01 — the registered redesign row closed TDD-first), closed by the standing gate `tests/invariants/test_journal_insert_seal_p224.py` (8 rows)
+
+**Schema rung v1.2.68** (ADDITIVE, data-inert: three composite UNIQUE keys
++ three composite FKs NOT VALID → VALIDATE + one BEFORE INSERT trigger;
+the census HOLDS at 42/141 — constraints and triggers are not policies).
+The audit's four probes (T8c/T11/T12/T13 — reproduced with real COMMITs
+as `ledgersg_app` on the live v1.2.67 stack this session, the substrate
+restored after each) closed at the database level:
+
+- `journal.entry` UNIQUE `(id, org_id)` + composite FK
+  `(fiscal_period_id, org_id)` → `core.fiscal_period` — an entry's
+  period belongs to its org (**T13**'s INSERT arm closed; the P95
+  UPDATE guard stays);
+- `journal.line` composite FK `(entry_id, org_id)` → entry (**T8c** —
+  cross-tenant line-tagging refused);
+- `journal.line` composite FK `(account_id, org_id)` → `coa.account`
+  (**T12** — cross-tenant accounts refused);
+- `trg_journal_line_insert_seal` — a line may only join an entry in the
+  entry's own posting transaction (**T11** — the append-after-posting
+  path refused; the service layer's single-transaction posting passes
+  untouched — pinned by the gate's two-connection control row).
+
+The corpus re-aimed in-step: badge 5268 → 5276 (backend 3868 → 3876,
++8 gate rows); the version pins re-aimed v1.2.67 → v1.2.68 (the p110/
+p141/p103/p216 gates, the PAD/AGENTS/CLAUDE/README/backend-README/
+TESTING.md rows, DEPLOYMENT §13's ladder step, the docker runner's
+expect-lines, the Hostinger skill's figures, the poster's tile).
+
+The dev/demo posture family IGNORED per the owner's standing
+instruction.
+
 ## [3.99.56] — 2026-12-15 — P223: the report-5/report-6 actionable-follow-ups wave (the two 2026-12-15 audit reports' validated code rows closed TDD-first), closed by the standing gate `tests/core/test_p223_audit_followups.py` (15 rows)
 
 **The mandate:** the owner's 2026-12-15 continuation session — the environment rebuilt from scratch after the recycle (PG 17 · Redis · venv · web; both DBs at v1.2.67/141), the mobile-nav family re-proven live (the ELEVENTH consecutive proof, NO TailwindCSS v4 bug), then the two audit reports validated LIVE: LSG8-M02/M03/M05/L01 reproduced on this stack; M06/M09 validated at source. The dev/demo posture family IGNORED per the owner's standing instruction.

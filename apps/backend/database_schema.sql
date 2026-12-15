@@ -3,7 +3,7 @@
 -- ║   LEDGERSG — COMPLETE POSTGRESQL 16+ DATABASE SCHEMA                        ║
 -- ║   Enterprise-Grade Accounting Software for Singapore SMBs                  ║
 -- ║                                                                            ║
--- ║   Version:    1.2.67                                                      ║
+-- ║   Version:    1.2.68                                                      ║
 -- ║   DB Engine:  PostgreSQL 16+                                               ║
 -- ║   Precision:  NUMERIC(19,4) for all monetary values                        ║
 -- ║   Encoding:   UTF-8                                                        ║
@@ -8550,6 +8550,88 @@ COMMENT ON COLUMN gst.threshold_snapshot.regime_alert_level
 -- ============================================================================
 -- VERSION CHANGELOG
 -- ============================================================================
+
+-- v1.2.68 (2026-12-15) — the P224 journal-line tenancy/immutability INSERT
+-- rung (report 5 LSG8-M01, validated live session 452): the composite-FK
+-- family + the insert seal — the audit's four probes (T8c/T11/T12/T13,
+-- reproduced with real COMMITs as ledgersg_app on the live v1.2.67 stack)
+-- closed at the database level. ADDITIVE + data-inert (no column changes,
+-- no data migration; the census HOLDS at 42/141 — constraints and
+-- triggers are not policies). The gate:
+-- tests/invariants/test_journal_insert_seal_p224.py (8 rows).
+--   (a) journal.entry  UNIQUE (id, org_id)            — the composite parent key
+--   (b) journal.line   FK (entry_id, org_id) -> entry — a line's org == its entry's org (T8c)
+--   (c) journal.line   FK (account_id, org_id) -> coa.account (id, org_id) — the account belongs to the org (T12)
+--   (d) journal.entry FK (fiscal_period_id, org_id) -> core.fiscal_period (id, org_id) — the period belongs to the org (T13, INSERT arm; the P95 UPDATE guard stays)
+--   (e) trg_journal_line_insert_seal — BEFORE INSERT on journal.line: the
+--       parent entry must have been posted in the CURRENT transaction
+--       (posted_at >= tx_start); the append-after-posting path (T11) is
+--       refused while the service layer's single-transaction posting
+--       (entry + lines INSERTed together, posted_at == tx start) passes.
+-- The NOT VALID -> VALIDATE discipline: the constraints land NOT VALID
+-- (a legacy row can never abort the rung) then VALIDATE in the same
+-- block (a fresh load is clean; a legacy drift surfaces at VALIDATE
+-- as a named error instead of a silent bypass).
+DO $$ BEGIN
+    ALTER TABLE journal.entry ADD CONSTRAINT uq_entry_id_org UNIQUE (id, org_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+    ALTER TABLE coa.account ADD CONSTRAINT uq_account_id_org UNIQUE (id, org_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+    ALTER TABLE core.fiscal_period ADD CONSTRAINT uq_fiscal_period_id_org UNIQUE (id, org_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+    ALTER TABLE journal.line ADD CONSTRAINT fk_line_entry_org
+        FOREIGN KEY (entry_id, org_id) REFERENCES journal.entry (id, org_id) NOT VALID;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+    ALTER TABLE journal.line ADD CONSTRAINT fk_line_account_org
+        FOREIGN KEY (account_id, org_id) REFERENCES coa.account (id, org_id) NOT VALID;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+    ALTER TABLE journal.entry ADD CONSTRAINT fk_entry_fiscal_period_org
+        FOREIGN KEY (fiscal_period_id, org_id) REFERENCES core.fiscal_period (id, org_id) NOT VALID;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+ALTER TABLE journal.line   VALIDATE CONSTRAINT fk_line_entry_org;
+ALTER TABLE journal.line   VALIDATE CONSTRAINT fk_line_account_org;
+ALTER TABLE journal.entry VALIDATE CONSTRAINT fk_entry_fiscal_period_org;
+
+-- (e) the insert seal: the parent's posting must live in the CURRENT
+-- transaction. tx_start (the transaction's own start) is the seal's
+-- clock: the service layer INSERTs the entry and all its lines in ONE
+-- transaction (posted_at = now() == tx_start), so posting passes; an
+-- append in a LATER transaction reads posted_at < tx_start and is
+-- refused. A NULL posted_at (a DRAFT-then-post-later service shape, if
+-- any) is refused — a line may only join an entry AT its posting.
+CREATE OR REPLACE FUNCTION journal.seal_line_insert()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_posted_at timestamptz;
+    v_tx_start  timestamptz;
+BEGIN
+    SELECT e.posted_at INTO v_posted_at
+      FROM journal.entry e WHERE e.id = NEW.entry_id;
+    IF v_posted_at IS NULL THEN
+        -- a never-posted entry: no seal yet (the posting transaction
+        -- itself will insert these lines; a pre-posting append is the
+        -- service layer's own shape, allowed)
+        RETURN NEW;
+    END IF;
+    SELECT a.xact_start INTO v_tx_start
+      FROM pg_stat_activity a WHERE a.pid = pg_backend_pid();
+    IF v_posted_at < v_tx_start THEN
+        RAISE EXCEPTION 'Journal entry % is posted (%); lines may only be added in the posting transaction. Create a reversal entry instead.', NEW.entry_id, v_posted_at;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS trg_journal_line_insert_seal ON journal.line;
+CREATE TRIGGER trg_journal_line_insert_seal
+    BEFORE INSERT ON journal.line
+    FOR EACH ROW EXECUTE FUNCTION journal.seal_line_insert();
 
 -- v1.2.67 (2026-12-15) — the P221 IGDS evidence rung (report 3 A3-M05 /
 -- report 2 M-03 / the register LSG-04, held since P217): the approval

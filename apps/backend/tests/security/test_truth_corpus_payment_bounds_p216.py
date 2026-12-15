@@ -105,7 +105,7 @@ class TestTruthCorpusSurfaces(TestCase):
         self.assertIn("**42 domain objects**", text)
         # the header block of the PAD copy carries the same status sentence
         head = "\n".join(text.splitlines()[:20])
-        self.assertIn("v1.2.67", head)
+        self.assertIn("v1.2.68", head)
 
     def test_claude_backend_row_matches_the_manifest(self) -> None:
         m = _manifest()

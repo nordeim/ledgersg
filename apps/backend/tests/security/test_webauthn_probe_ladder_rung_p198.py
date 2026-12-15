@@ -98,7 +98,7 @@ class TestTheSchemaRung:
         """The header pin + the VERSION CHANGELOG row — the p91
         doc-drift gate derives from the same pair."""
         text = SCHEMA_FILE.read_text(encoding="utf-8")
-        assert "Version:    1.2.67" in text, (
+        assert "Version:    1.2.68" in text, (
             "the schema header carries the new rung pin"
         )
         assert "v1.2.67 (2026-12-15)" in text, (
