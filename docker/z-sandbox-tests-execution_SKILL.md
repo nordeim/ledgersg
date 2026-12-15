@@ -539,6 +539,30 @@ knobs beside the P193 five (§12): `Z_SANDBOX_BUILD_SHA` = HEAD
 latter CLOSED the split-host reload bounce live (both CLI
 browsers: login → full reload stays on `/dashboard/`). The
 runner's compose() now forwards both knobs.
+P221 mirror refresh EXECUTED (2026-12-15): volumes WIPED by
+instruction — fresh initdb at schema v1.2.67 (P220 FUNCTION-only
+v1.2.66 + P221 ADD-COLUMN v1.2.67; census holds 42/141) — images
+rebuilt from HEAD `3622aa4d` (P217–P221 waves; backend 3791 →
+3842). FIRST RUN EXPOSED TWO GENUINE AT-HEAD DEFECTS (both fixed
+at source, both only visible on a fresh full run): (1) a missing
+comma in database_schema.sql's final chk_event_log_action
+re-derive merged 'IGDS_APPROVAL_WITHDRAWN' + 'MFA_DEVICE_LOCKED'
+into one bogus concatenated literal (Postgres joins adjacent
+literals across a newline) — every such audit emit CHECK-failed,
+swallowed fail-open, and poisoned its transaction: 36 backend
+failures. Owner-side DBs applied live never saw it (their
+constraint predates the file's last ALTER). Infra README bug #4.
+(2) The p207 guide sweep-note pin's 5000-byte head window was
+outgrown again (P214 note at byte 5544; widened to 6000, the
+P219 convention). Post-fix + second wipe: backend 3842 (511s;
+one p186 timing flake, 3/3 in isolation, clean on the leg re-run)
+/ web 1314 / e2e 86 (7.4m). LESSON for future refreshes: after
+rung waves that re-derive the audit vocabulary, diff the LIVE
+constraint word list against the file's final block — a missing
+comma is invisible to every count-based gate (census holds,
+suite counts hold) and only execution catches it. External
+phase: seven knobs re-applied (BUILD_SHA=3622aa4d), all probes
+green, browser login + reload-survives re-verified.
 P216 mirror refresh EXECUTED (2026-12-15): volumes WIPED by
 instruction (P216 added NO rung — v1.2.66 holds, census 42/141
 both DBs), builder cache pruned pre-emptively (793.8MB, the

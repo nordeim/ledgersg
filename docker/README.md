@@ -22,21 +22,32 @@ differences, stated plainly:
 
 > **Proven live (2026-12-10, refreshed 2026-12-12, Docker 29.7.2):**
 > this stack was built and booted on a Docker host and all three
-> suites were run green inside it — latest refresh (P216 tree at
-> `508d838c`, 2026-12-15): volumes WIPED (by instruction — P216
-> added no schema rung) and re-initdb'd at schema **v1.2.66**
-> (the census holds at 42/141 both databases), builder cache
-> pruned pre-emptively (793.8MB — the pitfall #23 doctrine),
-> api+web images rebuilt from HEAD (the P216 truth-corpus +
-> payment-evidence-bounds wave; backend 3777 → 3791), and the
-> FULL canonical run green in the mirror on the first pass:
-> backend **3842 passed** (the P217 count), web **1314 passed (160 files)**,
-> e2e **86 passed** (7.7m). External phase: the seven knobs
-> re-applied (`BUILD_SHA` = HEAD `508d838c`, fresh health token,
-> hint-domain closure intact) — CORS refusal, health +
-> `build_sha`, `rpId`, CSP, browser login + reload-survives all
-> re-verified live.
-> Prior refreshes: P215 (`5ed53f1c`, volumes wiped at v1.2.66,
+> suites were run green inside it — latest refresh (P221 tree at
+> `3622aa4d`, 2026-12-15): volumes WIPED (by instruction) and
+> re-initdb'd at schema **v1.2.67** (the P220 FUNCTION-only rung
+> v1.2.66 + the P221 ADD-COLUMN rung v1.2.67 — the census holds
+> at 42/141 both databases), builder cache pruned pre-emptively
+> (793.8MB — the pitfall #23 doctrine), api+web images rebuilt
+> from HEAD (the P217–P221 waves; backend 3791 → 3842). The
+> first canonical run exposed TWO genuine at-HEAD defects, both
+> fixed at source and re-proven (bug #4 below): a missing comma
+> in the schema's final `chk_event_log_action` re-derive merged
+> two audit vocabulary words into one bogus literal (36 backend
+> failures on fresh load — every `MFA_DEVICE_LOCKED` /
+> `IGDS_APPROVAL_WITHDRAWN` emit CHECK-failed, swallowed, and
+> poisoned its transaction), and the API-guide sweep-note pin's
+> 5000-byte head window had been outgrown again (P214 note at
+> byte 5544; widened to 6000, the P219 convention). After the
+> fixes + a second wipe: backend **3842 passed** (511s; one p186
+> timing flake on the first post-fix run, re-proven 3/3 in
+> isolation and clean on the leg re-run), web **1314 passed
+> (160 files)**, e2e **86 passed** (7.4m). External phase: the
+> seven knobs re-applied (`BUILD_SHA` = HEAD `3622aa4d`, fresh
+> health token, hint-domain closure intact) — CORS refusal,
+> health + `build_sha`, `rpId`, CSP, browser login +
+> reload-survives all re-verified live.
+> Prior refreshes: P216 (`508d838c`, volumes wiped at v1.2.65,
+> full matrix 3791/1314/86 first pass), P215 (`5ed53f1c`, volumes wiped at v1.2.65,
 > full matrix 3777/1314/86 — the host-disk-full failure class
 > diagnosed + closed, pitfall #23, and the runner hardened:
 > census move-aside covers named root files; FR mint retries;
@@ -394,6 +405,29 @@ on the non-org-scoped auth routes, where the tenant org GUC is unset:
    locator counts in later specs (members) then trip on — reruns on a
    polluted volume fail there too; wipe or compact between e2e runs.
 
+4. **The audit-action CHECK silently lost two vocabulary words**
+   (found live 2026-12-15, P221 refresh): in `database_schema.sql`'s
+   final `chk_event_log_action` re-derive, the line
+   `'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'` was missing
+   its trailing comma before `'MFA_DEVICE_LOCKED'` — Postgres
+   concatenates string literals separated only by a newline, so the
+   CHECK admitted the single bogus word
+   `'IGDS_APPROVAL_WITHDRAWNMFA_DEVICE_LOCKED'` and neither real
+   word. Every `MFA_DEVICE_LOCKED` / `IGDS_APPROVAL_WITHDRAWN` audit
+   emit then failed its CHECK: swallowed fail-open in production
+   (audit rows silently lost — the device-lock and IGDS-withdrawal
+   evidence never landed), and in the test suite the swallowed error
+   poisoned the enclosing transaction (`InFailedSqlTransaction` at
+   the next query — 36 backend failures on a fresh mirror load,
+   while DBs whose constraint predates/anticipates the file never
+   see it). The P221 gate's own live-apply masked it the same way.
+   Fix (`apps/backend/database_schema.sql` line 8683): the missing
+   comma. Regression shape: a fresh-load constraint-word census
+   (the live `pg_get_constraintdef` word list must contain both
+   words as separate entries) — verified at this refresh; the
+   file-wide adjacent-literal scan found no other defective site
+   (the remaining hits are intentional multi-line literals).
+
 The two P170 fixes are behaviour-identical under the superuser posture (the
 backend suite: 3777 passed under the current manifest counts); item 3
 changes only the wrong-session case (the web suite: 1314 passed — the
@@ -633,10 +667,12 @@ initdb carries the rung by construction; the rung is data-inert for
 existing rows). The next `bash docker/run_z_sandbox_tests.sh`
 expect-line is 3704/1314/86 (badge 5104).
 
-FULL LIVE mirror run is the provenance row above (2026-12-15, P216,
-3829/1314/86 at schema v1.2.66 — volume wipe by instruction (no
-rung change at P216) + image rebuild; the P215 refresh before it
-applied the P206–P211 rungs the same way, and the P205 refresh
+FULL LIVE mirror run is the provenance row above (2026-12-15, P221,
+3842/1314/86 at schema v1.2.67 — volume wipe by instruction + image
+rebuild; the first run exposed bug #4 (the merged audit-vocabulary
+literal) + the outgrown guide-window pin, both fixed at source and
+re-proven on a second wipe; the P216 refresh before it wiped at
+v1.2.65, and the P205 refresh before that
 before that wiped at
 v1.2.61 with the same shape, and the P200 refresh before that rebuilt
 the images on the held volumes and re-verified the changed rows +

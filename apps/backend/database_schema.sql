@@ -8680,7 +8680,7 @@ ALTER TABLE audit.event_log
         -- source doctrine).
         'RECOVERY_CODE_USED',
         -- P221 (v1.2.67): the IGDS approval-declaration vocabulary.
-        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN'
+        'IGDS_APPROVAL_DECLARED', 'IGDS_APPROVAL_WITHDRAWN',
         'MFA_DEVICE_LOCKED',
         -- P209 (v1.2.63, report-2 R9-L2): the operator-unlock evidence word
         'MFA_DEVICE_OPERATOR_UNLOCK'
