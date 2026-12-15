@@ -1,3 +1,18 @@
+## Session 455 / P225 — the README Current Status manifest-parity wave (2026-12-15)
+
+Report 6's LSG8-L04 closed TDD-first (the 3-row gate
+tests/security/test_readme_status_table_p225.py: RED 3/3 → GREEN 3/3
+— the table's stale figures 924/2235/v1.2.19 re-aimed to the
+manifest's 1314/3879/v1.2.68, pinned so they can never drift again),
+the corpus re-aimed in-step (badge 5279; the AGENTS/PAD/CLAUDE/README/
+TESTING.md rows, DEPLOYMENT §7, the docker figures, the Hostinger
+skill, the poster), the standing screenshot ask delivered (the
+session-455 10-page set 2714-2723, all pixel-verified, the mobile-nav
+pair the THIRTEENTH consecutive live proof — NO TailwindCSS v4 bug),
+and the .env.example zero-drift check passed (exact key parity).
+Final: pytest 3879/3879 · vitest 1314/1314 · tsc/eslint/ruff 0 ·
+census HOLDS 42/141.
+
 ## Session 453 / P224 — the journal-line tenancy/immutability INSERT rung (2026-12-15)
 
 The baseline re-verified green (pytest 3868/3868 · vitest 1314/1314 ·

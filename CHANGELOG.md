@@ -6,6 +6,44 @@ session log; the claim→proof map lives in
 `docs/CLAIMS_REGISTRY.md`; the counts live in
 `scripts/status_manifest.json`.
 
+## [3.99.58] — 2026-12-15 — P225: the README Current Status table's manifest-parity wave (report 6's LSG8-L04 — the stale-figures row closed TDD-first), closed by the standing gate `tests/security/test_readme_status_table_p225.py` (3 rows)
+
+The audit's Verified row: the README's ``Current Status`` table still
+carried figures three-plus months stale — ``924 unit tests`` (the
+manifest says 1314), ``2235 tests passing`` (3876), ``v1.2.19`` (the
+schema header says v1.2.68) — while the same file's header block and
+the corpus-truth gate carried the live numbers. An operator reading
+the table made release decisions from stale counts.
+
+The fix (L04's own recommended shape): the three rows re-aimed to the
+manifest-pinned figures (the frontend row 1314 unit + 86 e2e; the
+backend row 3876→3879 tests passing after this wave's own +3; the
+database row v1.2.68), and the 3-row gate pins them to the manifest
+the same way the p159/p84 gates pin the other surfaces — the table can
+never drift again without a failing row. RED 3/3 → GREEN 3/3 on the
+unfixed tree.
+
+The corpus re-aimed in-step: badge 5276 → 5279 (backend 3876 → 3879,
++3 gate rows); the AGENTS/PAD/CLAUDE/README/backend-README/TESTING.md
+rows, DEPLOYMENT §7's expected-output comment, the docker runner's
+expect-lines + README totals, the Hostinger skill's figures, the
+poster's tile + meta (5,279).
+
+The screenshot set refreshed (the standing ask deferred from P224):
+the session-455 10-page capture (2714-2723 — login, dashboard,
+invoices, ledger, settings, banking, reports, the Trial Balance tab,
+the mobile nav closed + open), all 10 pixel-verified non-blank and
+pairwise distinct (the flat trial-balance shot was a duplicate of the
+reports frame — caught by the pixel check and re-captured through the
+tab click). The mobile-nav pair re-proves the TailwindCSS v4 verdict
+POST-P225: NO bug (the THIRTEENTH consecutive live proof, 7/7 e2e).
+
+The `.env.example` zero-drift check: exact key parity with the live
+`.env` (no missing rows, no extra rows).
+
+The dev/demo posture family IGNORED per the owner's standing
+instruction.
+
 ## [3.99.57] — 2026-12-15 — P224: the journal-line tenancy/immutability INSERT rung (report 5's LSG8-M01 — the registered redesign row closed TDD-first), closed by the standing gate `tests/invariants/test_journal_insert_seal_p224.py` (8 rows)
 
 **Schema rung v1.2.68** (ADDITIVE, data-inert: three composite UNIQUE keys
